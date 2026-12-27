@@ -2296,7 +2296,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
     };
   }
-  var KIN_UNI = /lunge|split squat|step-up|single[- ]|one[- ]arm|1-arm|pistol|bulgarian|cossack|unilateral/i;
   var LOAD_STEPS = {
     kg: [2.5, 2, 1, 0.5],
     lb: [5, 2.5]
@@ -2498,8 +2497,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const v3 = t4[k2];
       o3[k2] = v3 == null ? null : isNum(numOr(v3, NaN)) ? numOr(v3, 0) : null;
     }
-    const to = numOr(t4.to, NaN);
+    const to = numOr(t4.to, NaN), r4 = numOr(t4.r, NaN);
     if (isNum(to)) o3.to = to;
+    if (isNum(r4) && r4 >= 1) o3.r = Math.min(r4, LIMITS.reps);
     const rs = arr(t4.rs);
     if (rs)
       o3.rs = rs.slice(0, LIMITS.sets).map((v3) => {
@@ -3087,10 +3087,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var CHANGE_PLATES = { kg: [2, 1.5, 1, 0.5], lb: [1.25] };
   var inUnitIn = (M3, kg2) => UIn(M3) === "lb" ? kg2 / LB : kg2;
   var kgOfIn = (M3, v3) => UIn(M3) === "lb" ? v3 * LB : v3;
-  function typedBoundIn(M3, v3, most) {
-    return kgOfIn(M3, Math.min(v3, Math.floor(inUnitIn(M3, most) / TYPED_STEP + EPS_SAME) * TYPED_STEP));
+  function typedBoundIn(M3, v3, most2) {
+    return kgOfIn(M3, Math.min(v3, Math.floor(inUnitIn(M3, most2) / TYPED_STEP + EPS_SAME) * TYPED_STEP));
   }
-  var typedBoundOfIn = (M3, ex, v3, most) => typedBoundIn(liftModelIn(M3, ex), v3, most);
+  var typedBoundOfIn = (M3, ex, v3, most2) => typedBoundIn(liftModelIn(M3, ex), v3, most2);
   var toDIn = (M3, kg2) => kg2 == null ? null : inUnitIn(M3, kg2);
   var fromDIn = (M3, v3) => v3 == null ? null : kgOfIn(M3, v3);
   var stepReadOfIn = (M3, ex, v3, u4) => stepReadIn(liftModelIn(M3, ex), v3, u4);
@@ -3098,7 +3098,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var fromDOfIn = (M3, ex, v3) => fromDIn(liftModelIn(M3, ex), v3);
   var toDAppIn = (M3, kg2) => toDIn(appModelIn(M3), kg2);
   var fromDAppIn = (M3, v3) => fromDIn(appModelIn(M3), v3);
-  var typedBoundAppIn = (M3, v3, most) => typedBoundIn(appModelIn(M3), v3, most);
+  var typedBoundAppIn = (M3, v3, most2) => typedBoundIn(appModelIn(M3), v3, most2);
   var toDBodyIn = (M3, kg2) => toDOfIn(M3, bodyIn(M3), kg2);
   var fromDBodyIn = (M3, v3) => fromDOfIn(M3, bodyIn(M3), v3);
   function unitStepIn(M3) {
@@ -3599,6 +3599,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var LIGHTER_READING = 0.93;
   var USUAL_BEFORE = 2;
   var CLEARLY_OFF = 2;
+  var CLEARLY_EASY = { over: 3, top: 5 };
+  var FLOOR = { share: 2 / 3, least: 3 };
+  var floorOf = (lo) => Math.min(lo - 1, Math.max(FLOOR.least, Math.round(lo * FLOOR.share)));
   var FATIGUE_RIR = 1;
   var lighter = (x2) => !!x2 && !!(x2.deload || x2.light || x2.auto);
   var offTarget = (x2) => lighter(x2) || !!(x2 && x2.short);
@@ -3606,9 +3609,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function jumpPct(ex, plan) {
     return plan && plan.jump != null && isNum(+plan.jump) ? Math.max(0, +plan.jump) / PERCENT : isCompound(ex) ? JUMP_COMPOUND : JUMP_ISOLATION;
   }
-  var JUMP_CAP = 1.1, JUMP_CAP_LIGHT = 1.15, LIGHT_LIFT_KG = 20, JUMP_CAP_EARLY = 1.25, EARLY_SESSIONS = 3;
-  function jumpCap(ex, loadKg, early) {
-    return early ? JUMP_CAP_EARLY : !isCompound(ex) && loadKg < LIGHT_LIFT_KG ? JUMP_CAP_LIGHT : JUMP_CAP;
+  var JUMP_CAP = 1.1, JUMP_CAP_LIGHT = 1.15, LIGHT_LIFT_KG = 20;
+  function jumpCap(ex, loadKg) {
+    return !isCompound(ex) && loadKg < LIGHT_LIFT_KG ? JUMP_CAP_LIGHT : JUMP_CAP;
   }
   var BACK_DAYS = 28;
   var BACK_RIR = 2;
@@ -4190,12 +4193,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     while (b2) [a2, b2] = [b2, a2 % b2];
     return a2;
   }
-  function sideSums(list, most) {
+  function sideSums(list, most2) {
     const cents = list.map((x2) => Math.round(x2 * PLATE_CENTS)).filter((x2) => x2 > 0);
     if (!cents.length) return null;
     const g2 = cents.reduce(gcd);
     const ps = cents.map((x2) => x2 / g2);
-    const n3 = Math.floor(most * PLATE_CENTS / g2 + COUNT_EPS);
+    const n3 = Math.floor(most2 * PLATE_CENTS / g2 + COUNT_EPS);
     const ok = new Array(n3 + 1).fill(false);
     ok[0] = true;
     for (const p3 of ps) for (let i5 = p3; i5 <= n3; i5++) if (!ok[i5] && ok[i5 - p3]) ok[i5] = true;
@@ -7724,8 +7727,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return tried(x2, (p3) => Math.abs(p3.w - w2) < EPS_SAME);
   }
   function builtOn(x2, repMin) {
-    const w2 = workLoad(x2.pts, repMin), g2 = x2.raised && x2.goal ? x2.goal.w : w2;
-    return w2 > g2 + EPS_SAME && triedAt(x2, g2).length && triedAt(x2, w2).every((p3) => p3.r < repMin) ? g2 : w2;
+    if (!x2.pts.length) return Math.min(...(x2.miss ?? []).map((p3) => p3.w));
+    const w2 = workLoad(x2.pts, repMin), g2 = x2.goal?.w ?? w2, floor = floorOf(repMin), there = triedAt(x2, g2);
+    if (!there.length) return w2;
+    if (w2 > g2 + EPS_SAME) return x2.raised && triedAt(x2, w2).every((p3) => p3.r < floor) ? g2 : w2;
+    return w2 < g2 - EPS_SAME && there.some((p3) => p3.r >= floor) && there.some((p3) => p3.r < repMin) ? g2 : w2;
   }
   var countedAt = (x2, w2) => x2.raised ? tried(x2, (p3) => p3.w > w2 - EPS_SAME) : triedAt(x2, w2);
   function tried(x2, at2) {
@@ -7745,7 +7751,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   function readingOf(q, k2) {
     if (q.tRaw == null) return null;
-    let sum = 0, n3 = 0, missed = 0;
+    let sum2 = 0, n3 = 0, missed = 0;
     for (const p3 of triedAt(q, q.topW).slice(0, k2)) {
       if (p3.missed) {
         missed++;
@@ -7753,11 +7759,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       const t4 = trendE(p3.load, p3.r, 0);
       if (t4 != null) {
-        sum += t4;
+        sum2 += t4;
         n3++;
       }
     }
-    return n3 + missed ? sum / (n3 + missed) : q.tRaw;
+    return n3 + missed ? sum2 / (n3 + missed) : q.tRaw;
   }
   function repsOf(q, k2) {
     const at2 = triedAt(q, q.topW).slice(0, k2);
@@ -8057,6 +8063,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       markBreaks(byEx[id]);
       markBuilding(byEx[id]);
     }
+    for (const id of Object.keys(V2.missed)) {
+      const at2 = [...byEx[id] || [], ...V2.missed[id]].map((x2) => ({ ...x2, x: x2 }));
+      machineKeys(at2.sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : 0));
+      for (const k2 of at2) if (!k2.x.pts.length) k2.x.mk = k2.mk;
+    }
     const anchor = sessions.length ? sessions[sessions.length - 1].date : M3.today();
     const winStart = addDays(anchor, -TREND_DAYS);
     idxAutoLighter(byEx, (d3) => weekStartIn(M3, d3));
@@ -8091,6 +8102,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     prs.sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : 0);
     M3.c._idx = {
       byEx,
+      missed: V2.missed,
       exStats,
       scores,
       prs,
@@ -8110,6 +8122,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const every = IDXIn(M3).byEx[exId] || [];
     const all = T2 === void 0 ? every : every.filter((x2) => x2.date <= T2);
     const key = machineKeyIn(M3, exId, T2);
+    return key ? onMachine(all, key) : [];
+  }
+  function missedReadIn(M3, exId, T2) {
+    const key = machineKeyIn(M3, exId, T2);
+    const all = (IDXIn(M3).missed[exId] || []).filter((x2) => x2.date <= T2);
     return key ? onMachine(all, key) : [];
   }
   function draftMachineIn(M3, exId) {
@@ -8219,7 +8236,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
   }
   function idxSessionsIn(M3, sessions) {
-    const byEx = {}, sessVol = [], weekSets = {}, weekConf = {}, dayMus = {}, dayMeta2 = {}, weekHard = {};
+    const byEx = {}, missed = {}, sessVol = [], weekSets = {}, weekConf = {}, dayMus = {}, dayMeta2 = {}, weekHard = {};
     const recentFrom = addDays(M3.today(), -RECENT_DAYS);
     const seenEx = /* @__PURE__ */ new Set();
     let rirLogged = 0, rirTotal = 0;
@@ -8238,7 +8255,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         rirTotal += rc.total;
         seenEx.add(b2.exId);
         const work = b2.sets.filter(isWork);
-        if (!work.length) continue;
         const main = work.filter((s3) => !s3.drop);
         const ptsSrc = main.length ? main : work;
         const point = (s3) => {
@@ -8254,11 +8270,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           };
         };
         const pts = ptsSrc.map(point);
+        const marks = { ...b2.nw ? { nw: true } : {}, ...b2.mc ? { named: b2.mc } : {} };
         const miss = [];
         let seen = 0;
         for (const s3 of b2.sets)
           if (ptsSrc.includes(s3)) seen++;
           else if (!s3.warm && !s3.drop && isMissed(s3)) miss.push({ ...point(s3), at: seen });
+        if (!pts.length) {
+          const eased = ss.deload || deloadDayIn(M3, ss.date) || ss.light || b2.light || b2.inj;
+          if (miss.length && !eased)
+            (missed[b2.exId] || (missed[b2.exId] = [])).push({
+              ...{ date: ss.date, sid: ss.id, mk: FIRST_MACHINE, pts, miss, rr: b2.rr || null, ...marks },
+              ...judged(ss.ex, b2)
+            });
+          continue;
+        }
         const topW = workLoad(pts, b2.rr ? b2.rr[0] : 0);
         const tr = pts.filter((p3) => Math.abs(p3.w - topW) < EPS_SAME && p3.rir != null);
         const atTop = atLoad(pts, topW);
@@ -8299,8 +8325,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           held: !!b2.inj,
           rr: b2.rr || null,
           ...b2.ps ? { ps: b2.ps } : {},
-          ...b2.nw ? { nw: true } : {},
-          ...b2.mc ? { named: b2.mc } : {},
+          ...marks,
           // Its machine, given by machineKeys once the lift's sessions are all in.
           mk: FIRST_MACHINE,
           // Read from its drop sets alone: neither the PR list nor the bests board reads it, as no drop set feeds a PR.
@@ -8316,7 +8341,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
       sessVol.push({ date: ss.date, vol, id: ss.id, day: ss.dayName });
     }
-    return { byEx, sessVol, weekSets, weekConf, dayMus, dayMeta: dayMeta2, weekHard, rirLogged, rirTotal };
+    return { byEx, missed, sessVol, weekSets, weekConf, dayMus, dayMeta: dayMeta2, weekHard, rirLogged, rirTotal };
   }
   function markBreaks(xs) {
     const seen = /* @__PURE__ */ new Set();
@@ -8341,7 +8366,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     }
   }
-  var atAsked = (x2) => !!x2.goal && x2.topW >= x2.goal.w - EPS_SAME;
+  var atAsked = (x2) => {
+    const w2 = x2.goal?.w;
+    return w2 != null && (x2.topW >= w2 - EPS_SAME || (x2.miss ?? []).some((p3) => p3.w >= w2 - EPS_SAME));
+  };
   function removeWhere(a2, f3) {
     for (let i5 = a2.length - 1; i5 >= 0; i5--) if (f3(a2[i5])) a2.splice(i5, 1);
   }
@@ -8899,9 +8927,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const st = exps.length < every.length ? statsUpToIn(M3, exId, exps) : I2.exStats[exId];
     return { ex, exps, st, heaviest, w: w2, load: own2 + (w2 - typed), own: own2 };
   }
-  function allTimeBestsIn(M3, id, upTo) {
+  function allTimeBestsIn(M3, id, upTo2) {
     const all = IDXIn(M3).byEx[id];
-    const exps = all ? liftReadIn(M3, id, upTo || void 0) : all;
+    const exps = all ? liftReadIn(M3, id, upTo2 || void 0) : all;
     if (!exps || !exps.length) return null;
     const ex = EXIn(M3, id);
     return { ex, ...recordsOfIn(M3, ex, exps) };
@@ -8949,6 +8977,149 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       front: front.map((f3) => ({ p: f3.p, date: f3.date, sid: f3.sid })),
       last
     };
+  }
+
+  // src/app/nextload.ts
+  var PAST = 5;
+  var STUCK_RUN = 3;
+  var BACK_OFF = 0.9;
+  var MOST_UP = 1.25;
+  var FAILED_DAYS = 28;
+  var HELD_RUN = 8;
+  var TIRED = 1;
+  var same = (a2, b2) => Math.abs(a2 - b2) < EPS_SAME;
+  var most = (a2) => Math.max(...a2);
+  var least = (a2) => Math.min(...a2);
+  var sum = (a2) => a2.reduce((t4, r4) => t4 + r4, 0);
+  var under = (r4, lo) => r4 < 1 || r4 < floorOf(lo);
+  function lands(L2, w2, r4, x2) {
+    if (!L2.reads || !(w2 + L2.body > 0) || !(x2 + L2.body > 0)) return null;
+    return rtfAt(e1At(w2 + L2.body, Math.max(1, r4)), x2 + L2.body);
+  }
+  var gives = (n3, r4) => n3 == null || n3 >= r4 - EPS;
+  function lighterThan(L2, w2, ok) {
+    let last = null;
+    for (let x2 = L2.below(w2); x2 != null; x2 = L2.below(x2)) {
+      if (ok(x2)) return x2;
+      last = x2;
+    }
+    return last;
+  }
+  function heaviestTo(L2, w2, top, ok) {
+    let best = null;
+    for (let x2 = L2.above(w2); x2 != null && x2 <= top + EPS; x2 = L2.above(x2)) if (ok(x2)) best = x2;
+    return best;
+  }
+  function upTo(L2, w2, at2) {
+    let x2 = L2.above(w2);
+    for (let y2 = x2; y2 != null && x2 != null && Math.abs(y2 - at2) <= Math.abs(x2 - at2) + EPS; y2 = L2.above(y2)) x2 = y2;
+    return x2;
+  }
+  var shareOf = (w2, body, share) => w2 < 0 && !(body > 0) ? w2 * (2 - share) : (w2 + body) * share - body;
+  function nearest(L2, w2, want) {
+    let best = w2;
+    for (let x2 = w2; x2 != null; x2 = x2 > want ? L2.below(x2) : null)
+      if (Math.abs(x2 - want) <= Math.abs(best - want) + EPS) best = x2;
+    return best;
+  }
+  function comeDown(L2, T2, changed = false) {
+    const a2 = T2[T2.length - 1];
+    if (!a2) return null;
+    const { lo, hi } = L2, w2 = a2.over ?? a2.w, best = a2.over != null ? 0 : most(a2.felt), before2 = T2.slice(0, -1), last = before2[before2.length - 1];
+    const done = (t4) => t4.over == null && least(t4.reps) >= lo;
+    if (best < lo && last && same(last.w, w2) && done(last)) return { k: "back", w: w2 };
+    const from = a2.over != null ? a2.w : w2, on = a2.over != null && !under(most(a2.felt), lo) ? goOn(L2, a2).w : null, suits = on != null && on > w2 - EPS_SAME ? a2.w : on;
+    const fits = suits ?? lighterThan(L2, from, (x2) => gives(lands(L2, from, most(a2.felt), x2), lo)), held6 = before2.slice(-HELD_RUN).filter((t4, i5, all) => t4.w < w2 - EPS_SAME && done(t4) && !all.slice(i5 + 1).some((u4) => same(u4.w, t4.w))).map((t4) => t4.w), to = fits == null ? null : Math.max(fits, ...held6);
+    const down = (x2) => ({
+      k: "heavy",
+      w: x2,
+      r: suits != null || x2 > (fits ?? x2) ? lo : expected(L2, from, most(a2.felt), x2)
+    });
+    if (under(best, lo)) return to == null ? null : down(to);
+    const run2 = T2.slice(-STUCK_RUN), stuck = run2.length === STUCK_RUN && run2.every((t4) => t4.over == null && same(t4.w, w2));
+    if (lo === hi && stuck && run2.every((t4) => least(t4.reps) < lo)) {
+      const off = nearest(L2, w2, shareOf(w2, L2.body, BACK_OFF));
+      if (off < w2 - EPS_SAME) return { k: "stuck", w: off };
+    }
+    const low = stuck && lo < hi && run2.every((t4) => most(t4.reps) < lo) && sum(a2.reps) <= sum(run2[0].reps);
+    if (to != null && best < lo && (changed || low) && (lands(L2, w2, best, to) ?? 0) <= hi + PAST + EPS) return down(to);
+    return null;
+  }
+  function goOn(L2, t4, { to = null, failed: failed2 = null } = {}) {
+    const { lo, hi } = L2, w2 = t4.w, have = least(t4.felt), fl = floorOf(lo);
+    if (have < hi) return { k: "beat", w: w2 };
+    const next2 = L2.above(w2);
+    if (next2 == null) return { k: "more", w: w2, next: null, at: null };
+    const usual = upTo(L2, w2, w2 + L2.step(w2));
+    if (to != null && w2 < to - EPS_SAME) return { k: "up", w: Math.min(to, usual ?? next2) };
+    const out = (x3) => failed2 != null && x3 >= failed2.to - EPS_SAME;
+    const x2 = usual != null && !out(usual) && gives(lands(L2, w2, hi, usual), Math.max(lo - 1, fl)) ? usual : next2;
+    const from = failed2 != null && out(x2) ? Math.floor(failed2.reps) + 1 : hi, first = Math.max(hi, from);
+    let at2 = first;
+    while (at2 <= hi + PAST && !gives(lands(L2, w2, at2, x2), fl)) at2++;
+    const near = at2 <= hi + PAST;
+    if (near ? have < at2 - EPS : have < first || !gives(lands(L2, w2, have, x2), fl))
+      return { k: "more", w: w2, next: x2, at: near ? at2 : null };
+    const far = have >= hi + CLEARLY_OFF && L2.reads ? heaviestTo(L2, w2, w2 * MOST_UP, (y2) => !out(y2) && gives(lands(L2, w2, have, y2), (lo + hi) / 2)) : null;
+    return { k: "up", w: Math.max(x2, far ?? x2) };
+  }
+  function expected(L2, w2, r4, x2) {
+    const n3 = lands(L2, w2, r4, x2);
+    return n3 == null || n3 >= L2.lo - 1 - EPS ? L2.lo : Math.max(1, floorOf(L2.lo), Math.floor(n3 + EPS));
+  }
+  var spareOver = (spare, want) => spare != null && spare > want && spare >= Math.min(CLEARLY_EASY.top, want + CLEARLY_EASY.over) ? spare - want : 0;
+  function setsLeft(L2, s3) {
+    const { lo, hi } = L2, { w: w2, r: r4, spare, want } = s3;
+    const extra = spareOver(spare, want), felt = r4 + extra;
+    const up = felt >= hi + CLEARLY_OFF || extra > 0 && felt >= hi, down = r4 < 1 || !extra && r4 <= Math.min(lo, s3.aimed) - CLEARLY_OFF;
+    if (!up && !down) return null;
+    const all = r4 < 1 ? 1 : r4 + (spare ?? want);
+    const left = (x3) => {
+      const n3 = lands(L2, w2, all, x3);
+      return n3 == null ? null : n3 - want - TIRED;
+    };
+    const told = (x3) => ({
+      w: x3,
+      r: Math.max(1, Math.min(hi, Math.floor((left(x3) ?? lo) + EPS)))
+    });
+    if (down) {
+      const x3 = lighterThan(L2, w2, (y2) => gives(left(y2), lo));
+      if (s3.did != null && s3.did < w2 - EPS_SAME && s3.did > (x3 ?? 0) + EPS_SAME) return { w: s3.did, r: lo };
+      return x3 != null && (under(felt, lo) || (left(x3) ?? 0) <= hi + PAST + EPS) ? told(x3) : null;
+    }
+    const far = L2.reads ? heaviestTo(L2, w2, w2 * MOST_UP, (y2) => gives(left(y2), (lo + hi) / 2)) : null, next2 = L2.above(w2);
+    const x2 = far ?? (next2 != null && gives(left(next2), floorOf(lo)) ? next2 : null);
+    return x2 != null ? told(x2) : r4 < hi ? { w: w2, r: hi } : null;
+  }
+  function triesOf(xs, plan, want, from, loadOf3) {
+    const lo = +plan.repMin;
+    const read = (x2, w2) => triedAt(x2, w2).slice(0, Math.max(1, +plan.sets || Infinity));
+    return xs.flatMap((x2) => {
+      if (x2.date < from) return [];
+      const w2 = loadOf3(x2), sets = read(x2, w2), reps = sets.map((p3) => p3.r);
+      if (!sets.length || x2.short === "sets" && least(reps) < lo) return [];
+      const g2 = x2.goal && x2.goal.w > w2 + EPS_SAME ? read(x2, x2.goal.w) : [];
+      const over2 = g2.length && g2.every((p3) => under(feltOf(p3, want), lo)) ? x2.goal?.w ?? null : null;
+      return [{ x: x2, w: w2, reps, felt: sets.map((p3) => feltOf(p3, want)), over: over2 }];
+    });
+  }
+  var feltOf = (p3, want) => p3.r + spareOver(p3.rir, want);
+  function buildingTo(T2) {
+    return T2.reduce((to, t4) => {
+      const goal = t4.x.goal?.to ?? to;
+      return goal != null && t4.w < goal - EPS_SAME ? goal : null;
+    }, null);
+  }
+  function failedFrom(T2, w2, lo, now3) {
+    for (let i5 = T2.length - 1; i5 > 0; i5--) {
+      const from = T2[i5 - 1], to = T2[i5].over ?? T2[i5].w;
+      if (!same(from.w, w2) || !(to > w2 + EPS_SAME)) continue;
+      let j3 = i5;
+      while (j3 < T2.length && T2[j3].over == null && T2[j3].w >= to - EPS_SAME) j3++;
+      const back = T2[j3], missed = T2[i5].over != null || least(T2[j3 - 1].reps) < lo;
+      return back && missed && daysBetween(back.x.date, now3) <= FAILED_DAYS ? { to, reps: least(from.felt) } : null;
+    }
+    return null;
   }
 
   // src/app/loadsteps.ts
@@ -9017,9 +9188,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const tp = inUnitIn(M3, top);
     if (!down && !ex.assist && !(ex.bw && !(bwK > 0)) && d3 > tp + EPS) {
       const tot = top + bwK;
-      const most = Math.max(x2, inUnitIn(M3, tot * jumpCap(ex, tot) - bwK));
-      const under = at2(Math.floor((most - o3) / st + EPS));
-      if (d3 > most + EPS && under > tp + EPS && !(whole && under < tp + sl - EPS)) d3 = under;
+      const most2 = Math.max(x2, inUnitIn(M3, tot * jumpCap(ex, tot) - bwK));
+      const under2 = at2(Math.floor((most2 - o3) / st + EPS));
+      if (d3 > most2 + EPS && under2 > tp + EPS && !(whole && under2 < tp + sl - EPS)) d3 = under2;
     }
     const cp = capOfIn(M3, ex, plan, top);
     return cp != null && kgOfIn(M3, d3) > cp + EPS ? null : kgOfIn(M3, d3);
@@ -9035,8 +9206,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const out = onLoad(res, nw), t4 = res.tgt;
     if (!t4 || t4.kind !== "reps") return out;
     const at2 = t4.w ?? res.w, rs = t4.rs || [], up = nw > at2 + EPS;
-    const why = res.why.k === "reps only" ? { ...res.why, at: "fixed" } : { k: "beat", over: false };
-    const anew = { near, why, buildTo: void 0 };
+    const why = { k: "beat", over: false };
+    const anew = { near, why };
     if (up && !smallMoveIn(M3, ex, at2, nw, rs))
       return { ...out, ...anew, tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest: t4.prevBest } };
     const a2 = repsAtIn(M3, ex, plan, at2, nw, rs);
@@ -9079,9 +9250,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (f3 == null) return null;
       eq.push(Math.min(top, f3));
     }
-    const last = rs.reduce((s3, r4) => s3 + r4, 0), sum = eq.reduce((s3, r4) => s3 + r4, 0);
+    const last = rs.reduce((s3, r4) => s3 + r4, 0), sum2 = eq.reduce((s3, r4) => s3 + r4, 0);
     if (eq.every((x2, i5) => Math.abs(x2 - Math.min(top, rs[i5])) < 1)) return { same: true, total: last, rs: [...rs] };
-    const total = Math.min(Math.floor(sum + EPS), top * rs.length - 1);
+    const total = Math.min(Math.floor(sum2 + EPS), top * rs.length - 1);
     const per = eq.map((x2) => Math.floor(x2 + EPS));
     const part = (i5) => eq[i5] - per[i5];
     const order = eq.map((_2, i5) => i5);
@@ -9250,44 +9421,50 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const u4 = unitStepIn(M3);
     return Math.abs(setStepIn(M3, ex, plan) - u4) < EPS_SAME && incOfIn(M3, ex, plan) > u4 + EPS_SAME ? u4 : null;
   }
-  function halfUpIn(M3, ex, plan, at2, to) {
+  function rungsIn(M3, ex, plan, at2) {
     M3 = liftModelIn(M3, ex);
-    if (ex.inc != null || Math.abs(setStepIn(M3, ex, plan) - unitStepIn(M3)) > EPS_SAME) return null;
-    const half = at2 + (to - at2) / 2;
-    const own2 = heavierLoadIn(M3, ex, plan, at2, half);
-    if (own2 != null) return own2;
-    const g2 = barHalfIn(M3, ex, plan);
-    const k2 = g2 ? Math.floor((half - at2) / g2 + EPS) : 0;
-    return g2 && k2 >= 1 ? at2 + k2 * g2 : null;
-  }
-  function lowerToIn(M3, ex, plan, from, to) {
-    M3 = liftModelIn(M3, ex);
-    const g2 = hereIn(M3, ex, from) ? barHalfIn(M3, ex, plan) : null;
-    if (!g2) return lighterLoadIn(M3, ex, plan, from, to);
-    const w2 = from - Math.max(1, Math.ceil((from - to) / g2 - EPS)) * g2;
-    return Math.max(w2, Math.min(loadFloorIn(M3, ex), from));
-  }
-  function nearestTo(M3, ex, plan, from, want) {
-    M3 = liftModelIn(M3, ex);
-    if (!(want < from - EPS_SAME)) return from;
-    const step2 = incOfIn(M3, ex, plan, from);
-    let lo, up;
-    if (ex.assist && from <= 0) {
-      if (!(step2 > 0)) return from;
-      lo = from - Math.ceil((from - want) / step2 - EPS_SAME) * step2;
-      up = lo + step2;
-    } else {
-      lo = lowerToIn(M3, ex, plan, from, Math.max(0, want));
-      const g2 = hereIn(M3, ex, from) ? barHalfIn(M3, ex, plan) : null;
-      up = g2 ? lo + g2 : loadsForIn(M3, ex, plan, from).above(lo) ?? from;
+    const cap = capOfIn(M3, ex, plan, at2), t4 = rackTolIn(M3), Ls = loadsForIn(M3, ex, plan, at2);
+    if (Ls.kind !== "step") {
+      const rack = gymRackIn(M3, ex, plan), top = rack?.[rack.length - 1] ?? Infinity, gap = rack && at2 > top + rackTolIn(M3, rack, at2) ? rackGapIn(M3, rack, at2) : 0;
+      return {
+        below: (w2) => gap > 0 && w2 - gap > top + t4 ? w2 - gap : Ls.below(w2),
+        above: (w2) => {
+          const u4 = Ls.above(w2) ?? (gap > 0 ? w2 + gap : null);
+          return u4 == null || cap != null && u4 > cap + t4 ? null : u4;
+        }
+      };
     }
-    const usual = (w2) => w2 < from && step2 > 0 && Math.abs((from - w2) / step2 - Math.round((from - w2) / step2)) < EPS;
-    const least = ex.assist ? -Infinity : ex.bw ? 0 : EPS_SAME;
-    return [from, Math.min(up, from), lo].filter((w2) => w2 >= least && w2 <= from).reduce((a2, b2) => {
-      const nearer = Math.abs(a2 - want) - Math.abs(b2 - want);
-      return nearer > EPS_SAME || nearer > -EPS_SAME && (usual(b2) || !usual(a2)) ? b2 : a2;
-    });
+    const g2 = barHalfIn(M3, ex, plan) ?? stackStepIn(M3, ex, plan) ?? incOfIn(M3, ex, plan, at2);
+    if (!(g2 > 0)) return { below: () => null, above: () => null };
+    const floor = loadFloorIn(M3, ex), least2 = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : g2), other = !ex.timed && otherIn(M3, ex, at2) && onStep(inUnitIn(M3, g2), TYPED_STEP), from = other ? floor : at2, tk = other ? Math.max(EPS_SAME, t4 / g2) : EPS_SAME;
+    const rung = (k2) => from + k2 * g2;
+    return {
+      below: (w2) => {
+        const d3 = rung(Math.ceil((w2 - from) / g2 - tk) - 1);
+        return d3 >= least2 - EPS_SAME ? d3 : w2 > least2 + EPS_SAME ? least2 : null;
+      },
+      above: (w2) => {
+        if (ex.assist && w2 >= -EPS) return null;
+        const k2 = Math.floor((w2 - from) / g2 + tk) + 1;
+        const sliver = other && Math.abs(w2 - at2) < EPS_SAME && rung(k2) - w2 < jumpPct(ex, plan) * Math.abs(w2);
+        const u4 = rung(sliver ? k2 + 1 : k2);
+        if (ex.assist && u4 > 0) return 0;
+        return cap == null || u4 <= cap + EPS_SAME ? u4 : cap > w2 + EPS_SAME ? cap : null;
+      }
+    };
   }
+  function ruleLiftIn(M3, ex, plan, at2) {
+    const body = bwRefLoadIn(M3, ex);
+    return {
+      lo: +plan.repMin,
+      hi: +plan.repMax,
+      body,
+      reads: !noE1(ex) && (!(ex.bw || ex.assist) || body > 0),
+      step: (w2) => ex.timed ? incOfIn(M3, ex, plan, w2) : progStepIn(M3, ex, plan, w2 + body, w2),
+      ...rungsIn(M3, ex, plan, at2)
+    };
+  }
+  var nearestTo = (M3, ex, plan, from, want) => nearest(rungsIn(M3, ex, plan, from), from, want);
   function progStepIn(M3, ex, plan, loadKg, at2) {
     M3 = liftModelIn(M3, ex);
     if (at2 != null) {
@@ -9761,9 +9938,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return a2.basis ? `${at2}, as on ${fmtDateFrom(a2.basis, M3.today())}` : `${at2}, same as last time`;
     if (!t4) return "";
     const s3 = ex.timed ? "s" : "", reps = ex.timed ? "" : " reps";
+    if (t4.r != null) return `${at2} for ${repSpan(plan.repMin, plan.repMax, "-")}${reps}, ${t4.repMin} or more at first`;
+    if (a2.why.k === "more") return `${at2} for ${t4.repMin}${s3} or more in every ${ex.timed ? "hold" : "set"}`;
     if (t4.kind === "load") return `${at2} for ${t4.repMin}${s3}+${reps} in every set`;
-    const more = a2.why.k === "build" ? `, building to ${a2.buildTo} each` : a2.why.k === "reps only" && a2.why.at === "heaviest" && !a2.why.unhelped && !ex.timed ? ", the heaviest available" : "";
-    return `${Number(t4.total) + 1}${s3}+${reps} ${overSets(Number(t4.n), plan, ex.timed ? "hold" : "set")} at ${at2}${more}`;
+    const top = a2.why.k === "beat" && a2.why.end === "heaviest" ? ", the heaviest available" : "";
+    return `${Number(t4.total) + 1}${s3}+${reps} ${overSets(Number(t4.n), plan, ex.timed ? "hold" : "set")} at ${at2}${top}`;
   }
   function whyIn(M3, ex, plan, a2, target2) {
     const y2 = a2.why, w2 = a2.w ?? 0, top = a2.top ?? w2, t4 = a2.tgt;
@@ -9785,6 +9964,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const sc = effScaleOf(M3.s.settings);
     const rr = +plan.rir || 0;
     const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? "" : "s"}, ${rr >= 1 ? `about ${rr} to spare` : "to the last good rep"}`;
+    const s3 = ex.timed ? "s" : "";
+    const rpe = sc === "rpe" ? "RPE " : "";
+    const light = (rir) => `${rpe || "RIR "}${effAt(sc, rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light.`;
+    const goal = () => `${at2} for ${span}${ex.timed ? "s" : " reps"}.${t4?.r != null ? ` ${t4.repMin} or more is fine at first.` : ""}`;
     switch (y2.k) {
       case "injury": {
         const flag = `Injury flagged (${injLabel(a2.inj ?? "")})`;
@@ -9818,52 +10001,53 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return `Back at your load from before the break: ${at2} for ${y2.reps}+ reps in every set next.`;
       case "returning":
         return `Back from the break: those sets say ${at2} fits your usual ${y2.reps} reps, so ${at2} next${w2 < y2.to - EPS_SAME && at2 !== lbl(y2.to) ? `, on the way back to ${lbl(y2.to)}` : ""}. Aim for ${t4?.repMin}+ reps in every set.`;
-      case "easy": {
-        const rpe = sc === "rpe" ? "RPE " : "";
-        return `${rpe || "RIR "}${effAt(sc, y2.rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light. Try ${at2} for ${span} reps.`;
-      }
+      case "easy":
+        return `${light(y2.rir)} Try ${goal()}`;
       case "past":
-        return `Every set at ${was} reached ${y2.reps}+ reps, well past your ${rangeWords(plan)}. Try ${at2} for ${span} reps.`;
+        return `Every set at ${was} reached ${y2.reps}+ reps, well past your ${rangeWords(plan)}. Try ${goal()}`;
       case "heavy":
-        if (ex.timed)
-          return `Holds at ${was} stopped at ${y2.reps}s, under your ${span}s. Drop to ${at2} and build back up.`;
-        return `Top sets at ${was} stopped at ${y2.reps} rep${y2.reps === 1 ? "" : "s"}, below your ${rangeWords(plan)}. Drop to ${at2} and build back up.`;
+        return `Down to ${goal()} ${sentence(was)} was too heavy for ${span}${ex.timed ? "s" : ""}.`;
       case "bad day":
         return ex.timed ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at2} and get back to ${plan.repMin}s+ in every hold.` : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at2} and get back to ${plan.repMin}+ in every set.`;
       case "stuck":
-        return ex.timed ? `Holds missed at ${was} three workouts in a row. Down to ${at2} for ${plan.repMin}s+, a rule of thumb, then build back up.` : `Reps missed at ${was} three workouts in a row. Down to ${at2} for ${plan.repMin}+ in every set, a rule of thumb, then build back up.`;
+        return `Down to ${at2}, then back up to ${was}. ${ex.timed ? "Holds" : "Reps"} missed three workouts in a row.`;
       case "back off":
-        return `Stalled at ${was}. Down to ${at2} for ${t4?.repMin}${ex.timed ? "s" : ""}+ in every set, a rule of thumb, then build back up.`;
-      case "build":
-        return `Every set at ${was} hit ${plan.repMax}. ${other ? `The next load up, ${lbl(y2.next)}, is a large step` : `The next step, ${fmtWIn(M3, y2.next - top)} ${UIn(M3)}, is large`} for this load, so build every set to ${a2.buildTo} here first.`;
+        return `Stalled at ${was}. Down to ${at2} for ${plan.repMin}${ex.timed ? "s" : ""}+ in every ${ex.timed ? "hold" : "set"}, then back up.`;
+      case "more": {
+        const lead = y2.rir != null ? light(y2.rir) : `Every ${ex.timed ? "hold" : "set"} at ${was} hit ${plan.repMax}${s3}.`;
+        if (y2.next == null) return `${lead} ${endWords(y2.end, plan, ex)}`;
+        const next2 = lbl(y2.next);
+        return y2.at != null ? `${lead} ${sentence(next2)} once every ${ex.timed ? "hold" : "set"} reaches ${y2.at}${s3}.` : `${lead} ${sentence(next2)} is a big jump from here, so do ${plan.repMax}${s3} or more. Try a set of it when you feel ready, or type a load in between if you have one.`;
+      }
       case "up": {
-        if (ex.timed)
-          return `Every hold at ${was} reached ${plan.repMax}s: ${up}${ex.bw ? " (a plate or a vest)" : ""} and aim for ${plan.repMin}s+.`;
         const go = !ex.assist ? up : w2 === 0 ? "try it without help" : other ? up : `take ${fmtWIn(M3, w2 - top)} ${UIn(M3)} of help off`;
-        const most = y2.cap != null && w2 >= y2.cap - EPS_SAME ? ", which is the heaviest available," : "";
-        return `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t4?.repMin}+ reps${y2.big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ""}.`;
+        const most2 = y2.cap != null && w2 >= y2.cap - EPS_SAME ? ", the heaviest available," : "";
+        if (ex.timed)
+          return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? " (a plate or a vest)" : ""}${most2} and aim for ${plan.repMin}s+.`;
+        return t4?.r != null ? `Every set at ${was} hit ${plan.repMax}: ${go}${most2} for ${span} reps. ${t4.repMin} or more is fine at first.` : `Every set at ${was} hit ${plan.repMax}: ${go}${most2} and aim for ${t4?.repMin}+ reps.`;
       }
       case "beat": {
-        const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, ex.timed ? "hold" : "set")} at ${at2}`;
-        return ex.timed ? `${beat}. When every hold reaches ${plan.repMax}s, add load.` : `${beat}${y2.over ? ` (a set past ${plan.repMax} counts as ${plan.repMax})` : ""}. When every set at that load reaches ${plan.repMax}, ${ex.assist ? "take some help off" : "add load"}.`;
-      }
-      case "reps only": {
-        const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, ex.timed ? "hold" : "set")} at ${at2}.`;
-        if (ex.timed)
-          return y2.stage === "past" ? `${beat} Every hold reached ${y2.most}s+ on bodyweight alone. Add a little load (a plate or a vest) by typing it, or make each hold harder with a harder version.` : y2.stage === "under" ? `${beat} That is your bodyweight, so build the holds up to ${plan.repMin}s or more.` : `${beat} That is your bodyweight, so keep adding time past ${plan.repMax}s.`;
-        const where = {
-          heaviest: "the heaviest load available",
-          bodyweight: "your bodyweight",
-          fixed: "a fixed load (load step 0)",
-          step: "as far as this load goes before the next one"
-        }[y2.at];
-        const lead = y2.unhelped ? "With no help left" : `That is ${where}`;
-        if (y2.stage === "past")
-          return y2.bare ? `${beat} Every set reached ${y2.most}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.` : `${beat} Every set reached ${y2.most}+ ${y2.unhelped ? "with no help" : `at ${where}`}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.`;
-        return y2.stage === "under" ? `${beat} ${lead}, so build the reps up to ${plan.repMin} or more.` : `${beat} ${lead}, so keep adding reps past ${plan.repMax}${y2.unhelped ? "; the lift without the machine, with load added, comes after" : ""}.`;
+        const what = ex.timed ? "hold" : "set";
+        const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, what)} at ${at2}`;
+        const over2 = y2.over ? ` (a ${what} past ${plan.repMax}${s3} counts as ${plan.repMax}${s3})` : "";
+        return y2.end ? [`${beat}${over2}.`, STAYS[y2.end] && `${STAYS[y2.end]}, so the ${ex.timed ? "seconds" : "reps"} go up.`].filter(Boolean).join(" ") : `${beat}${over2}. When every ${what} at that load reaches ${plan.repMax}${s3}, ${ex.assist ? "take some help off" : "add load"}.`;
       }
     }
   }
+  var STAYS = {
+    heaviest: "Nothing heavier here",
+    fixed: "This load doesn't change",
+    unhelped: "No help left to take off",
+    bodyweight: "",
+    core: ""
+  };
+  function endWords(end, plan, ex) {
+    const hold = !!ex.timed, top = `${plan.repMax}${hold ? "s" : ""} or more`, stays = STAYS[end ?? "heaviest"];
+    const next2 = end === "unhelped" ? " The lift without the machine comes next." : end === "bodyweight" ? ` Ready for more? Add a little load (${hold ? "a plate" : "a belt"} or a vest) by typing it.` : "";
+    return `${stays ? `${stays}, so go` : "Go"} for ${top}.${next2}`;
+  }
+  var HARDER = `To make it harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`;
+  var sentence = (t4) => t4.charAt(0).toUpperCase() + t4.slice(1);
   function easierTextIn(M3, ex, e5, due = false) {
     M3 = liftModelIn(M3, ex);
     const sc = effScaleOf(M3.s.settings);
@@ -9878,7 +10062,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const target2 = targetIn(M3, plan, ex, a2, at2);
     const why = whyIn(M3, ex, plan, a2, target2);
     const text = a2.last && y2.k !== "same" ? `${a2.last} ${why}` : why;
-    const harder = y2.k === "reps only" && y2.stage === "past" && !ex.timed ? `Past ${y2.most} reps ${y2.unhelped ? "with no help" : y2.at === "heaviest" ? "at the heaviest load" : "at this load"}: slow the lowering to ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.` : null;
+    const harder = y2.k === "more" && y2.end != null && !ex.timed ? HARDER : null;
     return {
       ...a2,
       text,
@@ -9889,82 +10073,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
   }
 
-  // src/app/nextload.ts
-  var FAR_UNDER = 3;
-  var HOLD_REP = 0.1;
-  var HEAVY_RUN = 2;
-  var STUCK_RUN = 3;
-  var BACK_OFF = 0.9;
-  function triesOf(xs, plan, from, loadOf3) {
-    const lo = +plan.repMin;
-    return xs.flatMap((x2) => {
-      if (x2.date < from) return [];
-      const w2 = loadOf3(x2), every = triedAt(x2, w2), sets = every.slice(0, Math.max(1, +plan.sets || Infinity)), best = Math.max(...every.map((p3) => p3.r)), left = x2.short === "sets";
-      if (!sets.length || left && best < lo) return [];
-      return [{ x: x2, w: w2, sets, every, best, under: best < lo, missed: !left && sets.some((p3) => p3.r < lo) }];
-    });
-  }
-  var same = (a2, b2) => Math.abs(a2 - b2) < EPS_SAME;
-  function beatAsk(a2, before2) {
-    if (a2.x.goal) return !!a2.x.reached;
-    if (!before2 || !same(before2.w, a2.w)) return false;
-    const sum = (s3) => s3.reduce((t4, p3) => t4 + p3.r, 0);
-    return sum(a2.sets.slice(0, before2.sets.length)) > sum(before2.sets);
-  }
-  var shortOfAsk = (a2, before2) => a2.x.goal?.kind === "load" ? a2.sets.every((p3) => p3.r < (a2.x.goal?.r ?? 0)) : !beatAsk(a2, before2);
-  var farUnder = (r4, bottom, timed2) => r4 <= bottom - FAR_UNDER * (timed2 ? bottom * HOLD_REP : 1) + EPS;
-  var doneBefore = (T2, i5) => T2.slice(0, Math.max(0, i5)).some((t4) => t4.w >= T2[i5].w - EPS_SAME && !t4.missed);
-  function badDay(T2, x2) {
-    const i5 = T2.findIndex((t4) => t4.x === x2);
-    return i5 >= 0 && T2[i5].under && doneBefore(T2, i5);
-  }
-  function tooHeavy(T2, repMin, timed2 = false) {
-    const run2 = T2.slice(-HEAVY_RUN), a2 = run2[run2.length - 1];
-    const fails = (t4) => t4.under && shortOfAsk(t4, T2[T2.indexOf(t4) - 1]);
-    if (!a2 || !fails(a2)) return false;
-    const before2 = T2[T2.length - 2], g2 = a2.x.goal;
-    if (before2 && a2.w > before2.w + EPS_SAME && !doneBefore(T2, T2.length - 1)) {
-      const asked2 = g2 && g2.kind === "load" ? Math.min(g2.r, repMin) : repMin;
-      if (farUnder(a2.best, asked2, timed2)) return true;
-    }
-    return run2.length === HEAVY_RUN && run2.every(fails);
-  }
-  function doneUnder(T2, w2) {
-    let held6 = null;
-    for (const t4 of T2) {
-      if (t4.missed && held6 != null && t4.w <= held6 + EPS_SAME) held6 = null;
-      if (!t4.missed && t4.w < w2 - EPS_SAME && (held6 == null || t4.w > held6)) held6 = t4.w;
-    }
-    return held6;
-  }
-  function stuckRun(T2, plan) {
-    const run2 = T2.slice(-STUCK_RUN);
-    return +plan.repMin === +plan.repMax && run2.length === STUCK_RUN && run2.every((t4) => t4.missed && same(t4.w, run2[0].w));
-  }
-  var noneReached = (T2) => T2.length >= STUCK_RUN && T2.slice(-STUCK_RUN).every((t4) => t4.under);
-  function buildingTo(T2) {
-    return T2.reduce((to, t4) => {
-      const goal = t4.x.goal?.to ?? to;
-      return goal != null && t4.w < goal - EPS_SAME ? goal : null;
-    }, null);
-  }
-  function loweredAfterStep(T2, full) {
-    return T2.some((t4, j3) => {
-      const high = T2[j3 - 1];
-      if (!high || !high.missed || !(t4.w < high.w - EPS_SAME)) return false;
-      let i5 = j3 - 1;
-      while (i5 > 0 && T2[i5 - 1].w >= high.w - EPS_SAME) i5--;
-      return i5 > 0 && T2[i5].w - T2[i5 - 1].w >= full(T2[i5 - 1].w) - EPS_SAME;
-    });
-  }
-  var tooBig = (reps, repMin) => reps < 1 || farUnder(reps, repMin, false);
-
   // src/app/engine.ts
-  var REPS_MAXED = { min: 3, share: 0.4 };
   var LIGHT_HOLD = 2 / 3;
-  var FIXED_RANGE = 3;
-  var BUILD_PAST = { min: 2, share: 0.25 };
-  var BUILD_TOP = FIT_MAX_RTF;
   var KIN = { days: 120, compound: 0.8, isolation: 0.9 };
   var lightWord = (o3) => o3.deload ? "Deload" : o3.ease ? "Ease Back In" : "Lighter Day";
   function daysOffIn(M3, exId, opts) {
@@ -10005,9 +10115,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var raisesLoad = (a2) => a2.w != null && a2.top != null && a2.w > a2.top + EPS_SAME;
   function easedLoadIn(M3, ex, plan, w0) {
-    const bl = bwRefLoadIn(M3, ex);
     if (!(w0 > 0 || ex.assist)) return w0;
-    const want = ex.assist && !(bl > 0) ? w0 * (2 - LIGHT_SHARE) : (w0 + bl) * LIGHT_SHARE - bl;
+    const want = shareOf(w0, bwRefLoadIn(M3, ex), LIGHT_SHARE);
     return ex.bw && !ex.assist && want <= 0 ? 0 : nearestTo(M3, ex, plan, w0, want);
   }
   function askIn(M3, exId, plan, opts) {
@@ -10102,20 +10211,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out;
   }
   function sgSameDayIn(M3, C2) {
-    const { ex, last, T: T2, top, planPts, lastR, lastS, basis, opts, plan } = C2;
+    const { ex, last, T: T2, top, planPts, was, opts, plan } = C2;
     if (!opts.before || last.date !== T2 || !(planPts.length > 0)) return null;
     if (!(last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))) return null;
     const sets = last.pts.map((p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}×${p3.r}`).join(", ");
-    return {
-      top,
-      w: top,
-      why: { k: "same", sets, today: T2 === M3.today() },
-      lastR,
-      basis,
-      last: lastS,
-      tgt: null,
-      same: true
-    };
+    return { ...was, w: top, why: { k: "same", sets, today: T2 === M3.today() }, tgt: null, same: true };
   }
   function repeatsIn(M3, ex, plan, all) {
     const want = [+plan.repMin, +plan.repMax];
@@ -10132,9 +10232,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return xs.length ? xs : all;
   }
   function sgHeldIn(M3, C2) {
-    const { exId, plan, last, top, lastS, basis } = C2;
+    const { exId, plan, last, top, was } = C2;
     if (!holdsIn(M3, exId)) return null;
-    return { top, w: top, ...heldIn2(M3, last, +plan.repMin), basis, last: lastS, tgt: null };
+    return { ...was, w: top, ...heldIn2(M3, last, +plan.repMin), tgt: null };
   }
   var heldIn2 = (M3, x2, repMin) => ({
     why: { k: "held", all: !pushesIn(M3) },
@@ -10167,44 +10267,42 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const noAdd = !!ex.bw && !ex.assist && !(all || []).some((x2) => x2.pts.some((p3) => p3.w > EPS_SAME));
     let since = (all ?? []).length - 1;
     while (all && since > 0 && !brokeAfterIn(M3, exId, all[since - 1], all[since].date)) since--;
-    const early = !!all && all.length - since <= EARLY_SESSIONS;
-    const tries = triesOf(
-      done,
-      plan,
-      all?.[since]?.date ?? "",
-      (x2) => ex.timed ? Math.max(...x2.pts.map((p3) => p3.w)) : builtOn(x2, +plan.repMin)
+    const spare = ex.timed ? Infinity : +plan.rir || 0;
+    const none = missedReadIn(M3, exId, T2).filter(
+      (x2) => (!fullRR.length || sameRR(x2.rr, want)) && !done.some((d3) => d3.date === x2.date)
     );
-    if (ex.timed) return suggestTimedIn(M3, ex, plan, exps, opts, injM, seen, noAdd, away, early ? [] : tries);
+    const worked = [...done, ...none].sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : 0);
+    const from = all?.[since]?.date ?? addDays(lastRead?.date ?? addDays(T2, -LONG_BREAK_DAYS), 1);
+    const tries = triesOf(
+      worked,
+      plan,
+      spare,
+      from,
+      (x2) => ex.timed && x2.pts.length ? Math.max(...x2.pts.map((p3) => p3.w)) : builtOn(x2, +plan.repMin)
+    );
+    const unread = { lastR: [], last: "" };
+    const missed = injM || exps?.length ? null : sgDownIn(M3, { ex, plan, noAdd, prevBest: null, was: unread }, tries);
+    if (missed) return missed;
+    if (ex.timed) return suggestTimedIn(M3, ex, plan, exps, opts, injM, seen, noAdd, away, tries, T2);
     if (!every || !all || !seen || !exps || !exps.length) return sgFirstIn(M3, ex, plan, T2, injM, away);
-    const last = exps[exps.length - 1], ws = last.pts;
+    const last = exps[exps.length - 1];
     const stx = all.length < every.length ? statsUpToIn(M3, exId, all) : IDXIn(M3).exStats[exId] || {};
     const top = builtOn(last, +plan.repMin);
-    const step2 = incOfIn(M3, ex, plan, top);
-    const abW = ["abs", "obliques"].includes(ex.primary);
-    const cap = capOfIn(M3, ex, plan, top);
-    const noHelp = !!ex.assist && top >= -EPS;
-    const atCap = atCapOfIn(M3, ex, plan, top, cap) || noHelp;
-    const capW = (w2) => cap != null ? Math.min(w2, cap) : w2;
     const topPts = triedAt(last, top);
     const planPts = topPts.slice(0, Math.max(1, +plan.sets || topPts.length));
     const L0 = lastOf(seen, last, (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}×${p3.r}`, M3.today(), +plan.repMin);
-    const lastR = L0.lastR, lastS = L0.line, basis = L0.basis;
-    const prevBest = stx.best == null ? null : stx.best;
+    const was = { top, lastR: L0.lastR, basis: L0.basis, last: L0.line };
     if (injM)
       return {
-        top,
+        ...was,
         prev: L0.prev,
         prevOff: L0.prevOff,
         w: top,
         why: { k: "injury" },
-        lastR,
         lastW: L0.lastW,
-        basis,
-        last: lastS,
         tgt: null,
         inj: injM
       };
-    const tgtRir = +plan.rir || 0;
     const counted2 = countedAt(last, top);
     const tp = counted2.slice(0, Math.max(1, +plan.sets || counted2.length));
     const C2 = {
@@ -10214,42 +10312,29 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       opts,
       T: T2,
       all,
-      every,
       exps,
-      done,
-      seen,
-      inRR,
-      injM,
       last,
-      ws,
-      stx,
+      tries,
       top,
-      step: step2,
-      noAdd,
-      abW,
-      cap,
-      atCap,
-      capW,
-      topPts,
+      at: top,
       planPts,
-      noHelp,
-      lastR,
-      lastS,
-      basis,
-      prevBest,
-      tgtRir,
-      early,
       tp,
-      tries
+      spare,
+      noAdd,
+      // Heaviest available load (top of the stack or rack), if set.
+      cap: capOfIn(M3, ex, plan, top),
+      prevBest: stx.best ?? null,
+      was,
+      drift: stx.easier || null
     };
-    const usual = sgSameDayIn(M3, C2) || sgHeldIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgEasyIn(M3, C2) || sgPastRangeIn(M3, C2) || sgTooHeavyIn(M3, C2) || sgStuckIn(M3, C2) || sgNoStep(C2) || sgTopOfRangeIn(M3, C2) || sgBadDay(C2) || sgReps(C2);
+    const usual = sgSameDayIn(M3, C2) || sgHeldIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgNextIn(M3, C2);
     const res = opts.backOff && sgBackOffIn(M3, C2, usual) || usual;
     const tgt = res.tgt && res.tgt.kind === "load" ? { ...res.tgt, n: tp.length } : res.tgt;
     return res.last ? { ...res, tgt, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : { ...res, tgt };
   }
   function sgAfterReturnIn(M3, C2) {
-    const { ex, plan, all, exps, last, top, cap, planPts, lastR, lastS, basis, prevBest, tgtRir } = C2;
-    if (C2.injM || C2.noAdd || ex.assist || noE1(ex) || !(top > 0)) return null;
+    const { ex, plan, all, exps, last, top, cap, planPts, was, prevBest, spare } = C2;
+    if (C2.noAdd || ex.assist || noE1(ex) || !(top > 0)) return null;
     const i5 = all.indexOf(last);
     let j3 = i5;
     while (j3 > 0 && !brokeAfterIn(M3, C2.exId, all[j3 - 1], all[j3].date)) j3--;
@@ -10264,12 +10349,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (backAt.length > 1 || backAt[0] !== last || !(top >= preTop - EPS_SAME) || at2.length >= +plan.sets || at2.some((p3) => p3.missed) || !(fewest >= +plan.repMin))
         return null;
       return {
-        top,
+        ...was,
         w: top,
         why: { k: "returned", reps: fewest },
-        lastR,
-        basis,
-        last: lastS,
         tgt: { kind: "load", w: top, repMin: fewest, prevBest }
       };
     }
@@ -10284,24 +10366,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const rs = pre.pts.filter((p3) => Math.abs(p3.w - preTop) < EPS_SAME).map((p3) => p3.r).sort((a2, b2) => a2 - b2);
     if (!rs.length) return null;
     const preR = Math.max(+plan.repMin, Math.min(+plan.repMax, rs[Math.floor((rs.length - 1) / 2)]));
-    const want = Math.min(loadForIn(M3, ex, est, preR, tgtRir), preTop);
+    const want = Math.min(loadForIn(M3, ex, est, preR, spare), preTop);
     const up = heavierLoadIn(M3, ex, plan, top, cap != null ? Math.min(want, cap) : want);
     if (up == null) return null;
     const g2 = unitGridIn(M3, ex, plan, top, up, true);
     const nw = g2 == null ? up : g2 > top + EPS_SAME ? g2 : null;
     if (nw == null) return null;
     return {
-      top,
+      ...was,
       w: nw,
       why: { k: "returning", reps: preR, to: preTop },
-      lastR,
-      basis,
-      last: lastS,
       tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest }
     };
   }
-  function loadForIn(M3, ex, est, reps, spare, most = Infinity) {
-    return Math.min(e1inv(est, reps + Math.min(spare, E1_MAX_RIR)), most) - bwRefLoadIn(M3, ex);
+  function loadForIn(M3, ex, est, reps, spare) {
+    return e1inv(est, reps + Math.min(spare, E1_MAX_RIR)) - bwRefLoadIn(M3, ex);
   }
   function sgFirstIn(M3, ex, plan, T2, injM, away) {
     const w0 = ex.bw && !ex.assist ? 0 : null;
@@ -10315,313 +10394,134 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (kin) return { ...was, w: kin.w, why: { k: "kin", ...on }, ...none, kin: kin.ex.id };
     return { ...was, w: w0, why: { k: "first", ...on }, ...none };
   }
-  function sgEasyIn(M3, C2) {
-    const { ex, plan, top, step: step2, noAdd, atCap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, early } = C2;
-    if (step2 > 0 && !atCap && !noAdd && !noE1(ex) && !(ex.bw && !(bwRefLoadIn(M3, ex) > 0)) && planPts.length && planPts.every((p3) => p3.rir != null && p3.rir >= tgtRir + CLEARLY_OFF && p3.r >= plan.repMin)) {
-      const est = bestFit(topPts, (p3) => Math.min(p3.rir, E1_MAX_RIR))?.est ?? null;
-      const bwNow = bwRefLoadIn(M3, ex);
-      const topLoad = top + bwNow;
-      if (est != null && topLoad > 0) {
-        const mid2 = Math.round((+plan.repMin + +plan.repMax) / 2);
-        const want = loadForIn(M3, ex, est, mid2, tgtRir, topLoad * jumpCap(ex, topLoad, early));
-        let k2 = Math.floor((want - top) / step2 + EPS_SAME);
-        const easy5 = planPts.every((p3) => p3.rir >= RIR_CALL_TOP);
-        if (k2 < 1 && easy5) k2 = 1;
-        const onR = offGrid(M3, ex, plan, top) != null;
-        const rk = onR ? heavierLoadIn(M3, ex, plan, top, want) ?? (easy5 ? top + step2 : null) : null;
-        if (onR ? rk != null : k2 >= 1) {
-          const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step2) : capW(top + k2 * step2);
-          const rr = r1(planPts.reduce((a2, p3) => a2 + p3.rir, 0) / planPts.length);
-          return {
-            top,
-            w: nw,
-            why: { k: "easy", rir: rr },
-            lastR,
-            basis,
-            last: lastS,
-            tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest }
-          };
-        }
-      }
-    }
-    return null;
+  function endOf(L2, C2, w2) {
+    if (C2.noAdd) return ["abs", "obliques"].includes(C2.ex.primary) ? "core" : "bodyweight";
+    if (C2.ex.assist && w2 >= -EPS) return "unhelped";
+    return L2.step(w2) > 0 ? "heaviest" : "fixed";
   }
-  function sgPastRangeIn(M3, C2) {
-    const { ex, plan, top, step: step2, noAdd, atCap, capW, topPts, lastR, lastS, basis, prevBest, tgtRir, early } = C2;
-    if (step2 > 0 && !atCap && !noAdd && !noE1(ex) && topPts.length && topPts.every((p3) => p3.r >= +plan.repMax + CLEARLY_OFF)) {
-      const est = bestFit(topPts, (p3) => p3.rq)?.est ?? null;
-      const bwNow = bwRefLoadIn(M3, ex);
-      const topLoad = top + bwNow;
-      if (est != null && topLoad > 0) {
-        const mid2 = Math.round((+plan.repMin + +plan.repMax) / 2);
-        const want = loadForIn(M3, ex, est, mid2, tgtRir, topLoad * jumpCap(ex, topLoad, early));
-        const k2 = Math.floor((want - top) / step2 + EPS_SAME);
-        const one = progStepIn(M3, ex, plan, topLoad, top);
-        const onR = offGrid(M3, ex, plan, top) != null;
-        const rk = onR ? heavierLoadIn(M3, ex, plan, top, want) : null;
-        if (onR ? rk != null && rk - top > one + EPS_SAME : k2 >= 1 && k2 * step2 > one + EPS_SAME) {
-          const nw = rk != null ? capW(rk) : ex.assist && top < 0 ? Math.min(0, top + k2 * step2) : capW(top + k2 * step2);
-          const minR = Math.min(...topPts.map((p3) => p3.r));
-          return {
-            top,
-            w: nw,
-            why: { k: "past", reps: minR },
-            lastR,
-            basis,
-            last: lastS,
-            tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest }
-          };
-        }
-      }
-    }
-    return null;
-  }
-  function sgTooHeavyIn(M3, C2) {
-    const { ex, plan, tries, inRR, early, step: step2, noAdd, tgtRir } = C2;
-    const a2 = tries[tries.length - 1], before2 = tries[tries.length - 2], lo = +plan.repMin;
-    if (!a2 || !(step2 > 0) || noAdd || !a2.under) return null;
-    const finding = !inRR || early && lo - a2.best >= CLEARLY_OFF && !(before2 && a2.w > before2.w + EPS_SAME) && !badDay(tries, a2.x);
-    if (!finding && !tooHeavy(tries, lo)) return null;
-    const est = bestFit(a2.every, (p3) => p3.rq)?.est ?? null;
-    const fits = est != null ? loadForIn(M3, ex, est, lo, tgtRir) : before2 && before2.w < a2.w ? before2.w : a2.w;
-    return lighterFor(C2, a2, downToIn(M3, C2, a2.w, Math.max(fits, doneUnder(tries, a2.w) ?? fits), finding));
-  }
-  function lighterFor(C2, a2, w2) {
-    const { plan, lastR, lastS, basis, prevBest } = C2;
-    if (w2 == null) return null;
-    return {
-      top: a2.w,
-      w: w2,
-      why: { k: "heavy", reps: a2.best },
-      lastR,
-      basis,
-      last: lastS,
-      tgt: { kind: "load", w: w2, repMin: +plan.repMin, prevBest },
-      down: true
-    };
-  }
-  function downToIn(M3, C2, w2, want, whole = false) {
-    const { ex, plan } = C2;
-    if (!(want < w2 - EPS_SAME)) return null;
-    const step2 = incOfIn(M3, ex, plan, w2);
-    const nw = ex.assist && w2 <= 0 ? w2 - Math.ceil((w2 - want) / step2 - EPS_SAME) * step2 : (whole ? lighterLoadIn : lowerToIn)(M3, ex, plan, w2, Math.max(0, want));
-    return nw < w2 - EPS_SAME && (nw > 0 || !!ex.bw && (nw >= 0 || !!ex.assist)) ? nw : null;
-  }
-  function sgStuckIn(M3, C2) {
-    const { plan, tries, step: step2, noAdd } = C2;
-    if (!(step2 > 0) || noAdd || !stuckRun(tries, plan)) return null;
+  var liftAtIn = (M3, C2, w2) => ({
+    ...ruleLiftIn(M3, C2.ex, C2.plan, w2),
+    ...C2.noAdd ? { below: () => null, above: () => null } : {}
+  });
+  var atLoadOf = (plan, w2, r4, prevBest) => ({
+    kind: "load",
+    w: w2,
+    ...r4 < +plan.repMin ? { repMin: Math.max(1, floorOf(+plan.repMin)), r: r4 } : { repMin: +plan.repMin },
+    prevBest
+  });
+  function sgDownIn(M3, C2, tries) {
+    const { plan, prevBest, was } = C2;
     const a2 = tries[tries.length - 1];
-    return backOffFrom(M3, C2, a2.w, "stuck") ?? (noneReached(tries) ? lighterFor(C2, a2, downToIn(M3, C2, a2.w, a2.w - step2)) : null);
-  }
-  function sgBackOffIn(M3, C2, usual) {
-    const { exId, plan, top } = C2;
-    if (!["beat", "build"].includes(usual.why.k) || +plan.repMin === +plan.repMax) return null;
-    return IDXIn(M3).exStats[exId]?.stalled ? backOffFrom(M3, C2, top, "back off") : null;
-  }
-  function backOffFrom(M3, C2, w2, k2) {
-    const { ex, plan, lastR, lastS, basis, prevBest } = C2;
-    const bw = bwRefLoadIn(M3, ex), to = (w2 + bw) * BACK_OFF - bw;
-    if (ex.bw && !ex.assist && !(w2 > EPS_SAME)) return null;
-    const nw = nearestTo(M3, ex, plan, w2, to);
-    if (!(nw < w2 - EPS_SAME)) return null;
+    if (!a2) return null;
+    const lo = +plan.repMin, top = a2.over ?? a2.w;
+    const down = comeDown(liftAtIn(M3, C2, top), tries, !(a2.x.rr && sameRR(a2.x.rr, [lo, +plan.repMax])));
+    if (!down) return null;
+    const { w: w2 } = down;
+    if (down.k === "back") return { ...was, top, w: w2, why: { k: "bad day" }, tgt: atLoadOf(plan, w2, lo, prevBest) };
+    const stuck = down.k === "stuck";
     return {
-      top: w2,
-      w: nw,
-      why: { k: k2 },
-      lastR,
-      basis,
-      last: lastS,
-      tgt: { kind: "load", w: nw, repMin: +plan.repMin, prevBest, to: w2 },
+      ...was,
+      top,
+      w: w2,
+      why: { k: stuck ? "stuck" : "heavy" },
+      tgt: { ...atLoadOf(plan, w2, down.k === "heavy" ? down.r : lo, prevBest), ...stuck ? { to: top } : {} },
       down: true
     };
   }
-  var repsOnly = (plan, pts, how) => {
-    const most = +plan.repMax + Math.max(REPS_MAXED.min, Math.round(+plan.repMax * REPS_MAXED.share));
-    const stage = pts.every((p3) => p3.r >= most) ? "past" : pts.every((p3) => p3.r < +plan.repMin) ? "under" : "in";
-    return { k: "reps only", ...how, stage, most };
-  };
-  function sgNoStep(C2) {
-    const { plan, top, step: step2, noAdd, abW, atCap, noHelp, topPts, lastR, lastS, basis, prevBest, tp } = C2;
-    if (atCap || !(step2 > 0) || noAdd) {
+  function sgNextIn(M3, C2) {
+    const { ex, plan, T: T2, last, tries, at: at2, planPts, spare, noAdd, prevBest, was } = C2;
+    const lo = +plan.repMin, hi = +plan.repMax, a2 = tries[tries.length - 1];
+    const L2 = liftAtIn(M3, C2, at2), felt = planPts.map((p3) => feltOf(p3, spare)), least2 = Math.min(...planPts.map((p3) => p3.r));
+    const to = buildingTo(tries), s3 = goOn(L2, { w: at2, felt }, { to, failed: failedFrom(tries, at2, lo, T2) });
+    const down = sgDownIn(M3, C2, tries), repeats = down?.why.k === "bad day" && last !== a2?.x && s3.k !== "up" && Math.abs(at2 - (down.w ?? at2)) < EPS_SAME;
+    if (down && !repeats) return down;
+    const rir = least2 < hi ? r1(planPts.reduce((t4, p3) => t4 + (p3.rir ?? 0), 0) / planPts.length) : null;
+    if (s3.k === "more")
       return {
-        top,
-        w: top,
-        why: repsOnly(plan, topPts, {
-          at: atCap ? "heaviest" : noAdd ? "bodyweight" : "fixed",
-          unhelped: noHelp,
-          bare: noAdd && !abW
-        }),
-        lastR,
-        basis,
-        last: lastS,
-        tgt: {
-          kind: "reps",
-          w: top,
-          total: tp.reduce((a2, p3) => a2 + p3.r, 0),
-          n: tp.length,
-          rs: tp.map((p3) => p3.r),
-          prevBest
-        },
-        capped: atCap
+        ...was,
+        w: at2,
+        why: { k: "more", next: s3.next, at: s3.at, end: s3.next == null ? endOf(L2, C2, at2) : null, rir },
+        tgt: { kind: "load", w: at2, repMin: hi, prevBest },
+        capped: s3.next == null && !noAdd
       };
-    }
-    return null;
+    if (s3.k === "up")
+      return {
+        ...was,
+        w: s3.w,
+        why: rir != null ? { k: "easy", rir } : least2 >= hi + CLEARLY_OFF && s3.w - at2 > L2.step(at2) + EPS_SAME && to == null ? { k: "past", reps: least2 } : { k: "up", cap: capOfIn(M3, ex, plan, at2) },
+        tgt: atLoadOf(plan, s3.w, to != null ? lo : expected(L2, at2, Math.min(...felt), s3.w), prevBest)
+      };
+    return {
+      ...was,
+      w: at2,
+      ...beatIn(C2, L2.above(at2) == null ? endOf(L2, C2, at2) : null),
+      capped: L2.above(at2) == null && !noAdd
+    };
   }
-  function sgTopOfRangeIn(M3, C2) {
-    const { ex, plan, top, cap, capW, topPts, planPts, lastR, lastS, basis, prevBest, tgtRir, tp, early, tries } = C2;
-    if (!planPts.every((p3) => p3.r >= plan.repMax)) return null;
-    const bw = bwRefLoadIn(M3, ex), lo = +plan.repMin, hi = +plan.repMax;
-    const usualFrom2 = (w2) => progStepIn(M3, ex, plan, w2 + bw, w2);
-    const usual = capW(top + usualFrom2(top));
-    if (ex.assist) {
-      const aw = top < 0 ? Math.min(0, usual) : usual;
-      return {
-        top,
-        w: aw,
-        why: { k: "up", big: false, cap: null },
-        lastR,
-        basis,
-        last: lastS,
-        tgt: { kind: "load", w: aw, repMin: lo, prevBest }
-      };
-    }
-    const shown3 = (w2) => capW(unitGridIn(M3, ex, plan, top, w2, false, true) ?? w2);
-    const build = (next2, to2) => ({
-      top,
-      w: top,
-      why: { k: "build", next: next2 },
-      lastR,
-      basis,
-      last: lastS,
+  function beatIn(C2, end) {
+    const { plan, last, at: at2, tp, prevBest, drift } = C2;
+    const hi = +plan.repMax;
+    const rs = tp.map((p3) => Math.min(p3.r, hi)), sum2 = rs.reduce((t4, r4) => t4 + r4, 0);
+    const g2 = last.reached && last.goal, beat = g2 && g2.kind === "reps" && Math.abs(g2.w - at2) < EPS_SAME && rs.length >= g2.n ? g2.r : 0;
+    return {
+      why: { k: "beat", over: tp.some((p3) => p3.r > hi), end },
       tgt: {
         kind: "reps",
-        w: top,
-        total: tp.reduce((a2, p3) => a2 + p3.r, 0),
-        n: tp.length,
-        rs: tp.map((p3) => p3.r),
+        w: at2,
+        total: Math.max(sum2, Math.min(beat, hi * rs.length - 1)),
+        n: rs.length,
+        rs,
         prevBest
       },
-      buildTo: to2
-    });
-    const reads = !noE1(ex) && !(ex.bw && !(bw > 0)) && !topPts.every((p3) => p3.rir != null && p3.rir >= RIR_CALL_TOP);
-    const best = Math.max(...topPts.map((p3) => p3.r));
-    const lands = (w2, r4) => {
-      const est2 = reads ? fitE(top + bw, r4, 0) : null;
-      return est2 == null ? null : rtfAt(est2, w2 + bw);
-    };
-    const to = buildingTo(tries);
-    let nw = shown3(to != null ? Math.min(usual, to) : usual);
-    const wide = hi - lo >= FIXED_RANGE, q = Math.min(tgtRir, E1_MAX_RIR);
-    const far = (w2, r4 = best) => {
-      const n3 = lands(w2, r4);
-      return n3 != null && tooBig(n3, lo);
-    };
-    const buildFor = (w2) => {
-      let r4 = hi;
-      while (r4 < BUILD_TOP && far(w2, r4)) r4++;
-      if (!wide || !(w2 + bw > 0 && top + bw > 0)) return r4;
-      const past = hi + Math.max(BUILD_PAST.min, Math.round(hi * BUILD_PAST.share));
-      return Math.max(r4, Math.min(past, Math.ceil(rtfAt(e1At(w2 + bw, lo + q), top + bw) - q - EPS)));
-    };
-    const least = Math.min(...topPts.map((p3) => p3.r));
-    if (!early || wide) {
-      const failed2 = !early && to == null && loweredAfterStep(tries, usualFrom2);
-      if (failed2 || far(nw) || far(nw, hi) && buildFor(nw) > least) {
-        const half = early ? null : halfUpIn(M3, ex, plan, top, usual);
-        const next2 = half != null ? shown3(half) : nw;
-        if (far(next2)) {
-          if (best >= BUILD_TOP)
-            return {
-              ...build(next2, best),
-              why: {
-                ...repsOnly(plan, topPts, { at: "step", unhelped: false, bare: false }),
-                stage: "past",
-                most: BUILD_TOP
-              },
-              buildTo: void 0
-            };
-          return build(next2, buildFor(next2));
-        }
-        nw = next2;
-      }
-    }
-    let aim = lo;
-    const est = reads ? bestFit(topPts, (p3) => p3.rq)?.est ?? null : null;
-    const f3 = est ? rtfAt(est, nw + bw) : null;
-    const cost = f3 != null ? rtfAt(est, top + bw) - f3 : 0;
-    if (f3 != null && cost >= BIG_STEP_REPS && wide) {
-      const can = Math.floor(f3 - q + EPS);
-      if (can < aim) aim = Math.max(1, can);
-    }
-    const big = aim < lo;
-    if (big) {
-      const Z2 = buildFor(nw);
-      if (Z2 > least) return build(nw, Z2);
-    }
-    return {
-      top,
-      w: nw,
-      why: { k: "up", big, cap },
-      lastR,
-      basis,
-      last: lastS,
-      tgt: { kind: "load", w: nw, repMin: aim, prevBest }
+      drift
     };
   }
-  function sgBadDay(C2) {
-    const { plan, last, tries, top, lastR, lastS, basis, prevBest } = C2;
-    if (!badDay(tries, last)) return null;
+  function sgBackOffIn(M3, C2, usual) {
+    const { ex, exId, plan, top, noAdd, prevBest, was } = C2;
+    if (usual.why.k !== "beat" || noAdd || +plan.repMin === +plan.repMax) return null;
+    if (!IDXIn(M3).exStats[exId]?.stalled) return null;
+    const w2 = nearestTo(M3, ex, plan, top, shareOf(top, bwRefLoadIn(M3, ex), BACK_OFF));
+    if (!(w2 < top - EPS_SAME)) return null;
     return {
-      top,
-      w: top,
-      why: { k: "bad day" },
-      lastR,
-      basis,
-      last: lastS,
-      tgt: { kind: "load", w: top, repMin: +plan.repMin, prevBest }
+      ...was,
+      w: w2,
+      why: { k: "back off" },
+      tgt: { kind: "load", w: w2, repMin: +plan.repMin, prevBest, to: top },
+      down: true
     };
   }
-  function sgReps(C2) {
-    const { plan, stx, top, last, lastR, lastS, basis, prevBest, tp } = C2;
-    const hi = +plan.repMax;
-    const tc = tp.map((p3) => ({ ...p3, r: Math.min(p3.r, hi) })), sum = tc.reduce((a2, p3) => a2 + p3.r, 0);
-    const g2 = last.reached && last.goal, beat = g2 && g2.kind === "reps" && Math.abs(g2.w - top) < EPS_SAME && tc.length >= g2.n ? g2.r : 0;
-    return {
-      top,
-      w: top,
-      why: { k: "beat", over: tp.some((p3) => p3.r > hi) },
-      lastR,
-      basis,
-      last: lastS,
-      tgt: { kind: "reps", w: top, total: Math.max(sum, beat), n: tc.length, rs: tc.map((p3) => p3.r), prevBest },
-      drift: stx.easier || null
-    };
-  }
+  var KIN_GROUPS = [
+    ["bench", "declineBench", "floorPress", "incBench", "pauseBench"],
+    ["dbBench", "incDb"],
+    ["dbFly", "incDbFly"],
+    ["bbRow", "pendlayRow", "sealRow"],
+    ["rdl", "sldl"],
+    ["deadlift", "sumoDl", "trapBarDl"],
+    ["hipThrust", "gluteBridge"],
+    ["backSquat", "frontSquat", "pauseSquat"],
+    ["bss", "revLunge", "stepUp"],
+    ["ohp", "zPress"],
+    ["arnold", "seatedDbPress"],
+    ["dbCurl", "hammer", "inclineCurl", "spiderCurl"],
+    ["bbCurl", "dragCurl", "ezCurl", "preacher"]
+  ];
   function kinOfIn(M3, ex, T2) {
-    if (!ex || ex.bw || ex.assist || ex.timed || noE1(ex) || !["barbell", "dumbbell", "kettlebell", "landmine", "other"].includes(ex.equip))
-      return null;
-    const I2 = IDXIn(M3);
+    if (!ex || ex.bw || ex.assist || ex.timed || noE1(ex)) return null;
     const from = addDays(T2, -KIN.days);
-    const own2 = ex.from ? EXIn(M3, ex.from) : null;
-    if (own2 && own2.id === ex.from && !own2.bw && !own2.assist && !own2.timed && !noE1(own2) && own2.equip === ex.equip && loadMode(own2) === loadMode(ex) && !!own2.perSide === !!ex.perSide) {
-      const xs = (I2.byEx[own2.id] || []).filter((x3) => x3.date <= T2 && !offTarget(x3));
-      const x2 = xs[xs.length - 1];
-      if (x2 && x2.date >= from) return { ex: own2, x: x2 };
-    }
-    const pat = patternOf(ex);
-    if (!pat) return null;
-    let best = null;
-    for (const id of Object.keys(I2.byEx)) {
-      if (id === ex.id) continue;
+    const newest2 = (id) => {
       const e5 = EXIn(M3, id);
-      if (!e5 || e5.archived || e5.bw || e5.assist || e5.timed || noE1(e5) || e5.equip !== ex.equip || loadMode(e5) !== loadMode(ex) || !!e5.perSide !== !!ex.perSide || KIN_UNI.test(e5.name) !== KIN_UNI.test(ex.name) || e5.primary !== ex.primary || patternOf(e5) !== pat)
-        continue;
-      const xs = I2.byEx[id].filter((x3) => x3.date <= T2 && !offTarget(x3));
-      const x2 = xs[xs.length - 1];
-      if (!x2 || x2.date < from) continue;
-      if (!best || x2.date > best.x.date) best = { ex: e5, x: x2 };
-    }
-    return best;
+      if (e5.id !== id || e5.bw || e5.assist || e5.timed || noE1(e5)) return null;
+      if (e5.equip !== ex.equip || loadMode(e5) !== loadMode(ex) || !!e5.perSide !== !!ex.perSide) return null;
+      const x2 = (IDXIn(M3).byEx[id] || []).filter((q) => q.date <= T2 && !offTarget(q)).pop();
+      return x2 && x2.date >= from ? { ex: e5, x: x2 } : null;
+    };
+    const own2 = ex.from && !onMachines(ex) ? newest2(ex.from) : null;
+    if (own2) return own2;
+    const group = KIN_GROUPS.find((g2) => g2.includes(ex.id)) ?? [];
+    return group.reduce((best, id) => {
+      const k2 = id === ex.id || EXIn(M3, id).archived ? null : newest2(id);
+      return k2 && (!best || k2.x.date > best.x.date) ? k2 : best;
+    }, null);
   }
   function kinStartIn(M3, ex, plan, T2) {
     const k2 = kinOfIn(M3, ex, T2);
@@ -10652,7 +10552,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!(w2 > 0)) return null;
     return { ex: k2.ex, w: w2 };
   }
-  function suggestTimedIn(M3, ex, plan, exps, opts, injM, all, noAdd, away, tries) {
+  function suggestTimedIn(M3, ex, plan, exps, opts, injM, all, noAdd, away, tries, T2) {
     opts = opts || {};
     if (!exps || !exps.length) {
       const none = { w: ex.bw ? 0 : null, lastR: [], last: "", tgt: null };
@@ -10695,51 +10595,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         back: Math.round(off / WEEK_DAYS)
       };
     if (holdsIn(M3, ex.id)) return { ...was, ...heldIn2(M3, last) };
-    const step2 = incOfIn(M3, ex, plan, at2);
-    const cap = capOfIn(M3, ex, plan, at2);
-    const lo = +plan.repMin;
-    const goTo = (w2, why, more) => ({
-      ...was,
-      w: w2,
-      why,
-      tgt: {
-        kind: "load",
-        w: w2,
-        repMin: lo,
-        n: Math.min(topPts.length, +plan.sets || topPts.length),
-        prevBest: null,
-        ...more
-      }
+    const planPts = triedAt(last, top).slice(0, Math.max(1, +plan.sets || topPts.length));
+    const next2 = sgNextIn(M3, {
+      ex,
+      plan,
+      T: T2,
+      last,
+      tries,
+      top,
+      at: at2,
+      planPts,
+      tp: planPts,
+      spare: Infinity,
+      noAdd,
+      prevBest: null,
+      was,
+      drift: null
     });
-    const a2 = tries[tries.length - 1];
-    if (a2 && step2 > 0 && !noAdd) {
-      const lower = (to) => {
-        const w2 = ex.assist && a2.w <= 0 ? a2.w - step2 : lowerToIn(M3, ex, plan, a2.w, Math.max(0, to));
-        return w2 < a2.w - EPS_SAME && (w2 > 0 || ex.bw) ? w2 : null;
-      };
-      const heavy = tooHeavy(tries, lo, true) ? lower(a2.w - step2) : null;
-      if (heavy != null) return { ...goTo(heavy, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
-      const off2 = stuckRun(tries, plan) ? nearestTo(M3, ex, plan, a2.w, a2.w * BACK_OFF) : a2.w;
-      if (off2 < a2.w - EPS_SAME) return { ...goTo(off2, { k: "stuck" }, { to: a2.w }), top: a2.w, down: true };
-      const less = stuckRun(tries, plan) && noneReached(tries) ? lower(a2.w - step2) : null;
-      if (less != null) return { ...goTo(less, { k: "heavy", reps: a2.best }), top: a2.w, down: true };
-    }
-    const planned = triedAt(last, top).slice(0, Math.max(1, +plan.sets || topPts.length));
-    if (step2 > 0 && !noAdd && planned.every((p3) => p3.r >= plan.repMax) && !atCapOfIn(M3, ex, plan, at2, cap))
-      return goTo(cap != null ? Math.min(at2 + step2, cap) : at2 + step2, { k: "up", big: false, cap });
-    if (!noAdd && badDay(tries, last)) return goTo(at2, { k: "bad day" });
-    return {
-      ...was,
-      why: noAdd ? repsOnly(plan, topPts, { at: "bodyweight", unhelped: false, bare: true }) : { k: "beat", over: false },
-      tgt: {
-        kind: "reps",
-        w: at2,
-        total: planned.reduce((t4, p3) => t4 + p3.r, 0),
-        n: planned.length,
-        rs: planned.map((p3) => p3.r),
-        prevBest: null
-      }
-    };
+    return next2.tgt?.kind === "load" ? { ...next2, tgt: { ...next2.tgt, n: planPts.length } } : next2;
   }
 
   // src/app/time.ts
@@ -12064,7 +11937,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const { sg } = askForIn(M3, id, plan, { deload: deloadTodayIn(M3) });
     return {
       top: lw.length > 0 && lw.every((q) => q.r >= +plan.repMax),
-      next: raisesLoad(sg) ? "load" : sg.tgt?.kind === "reps" ? "reps" : null
+      next: raisesLoad(sg) ? "load" : sg.tgt?.kind === "reps" || sg.why.k === "more" ? "reps" : null
     };
   }
   function quietWeekIn(M3) {
@@ -12120,17 +11993,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       lag: lag.has(m3) ? 1 : 0
     })).sort((a2, b2) => b2.pri - a2.pri || b2.lag - a2.lag || b2.lo - b2.got - (a2.lo - a2.got) || a2.got / a2.lo - b2.got / b2.lo);
   }
-  function shortfallLineIn(M3, R2, avg, under) {
+  function shortfallLineIn(M3, R2, avg, under2) {
     const per = plannedPerWeek(R2);
-    if (under.length && !freeModeIn(M3) && per > 0 && Math.round(avg._sess) < per)
+    if (under2.length && !freeModeIn(M3) && per > 0 && Math.round(avg._sess) < per)
       return {
         tone: "yellow",
         text: `You made ${r1(avg._sess)} of ${per} planned sessions a week. Getting them in matters more than adding sets.`,
         why: `The plan's sets count on every planned session. Lately you've made ${r1(avg._sess)} of ${per} a week. A routine with fewer days may fit better.`,
         act: null
       };
-    if (under.length) {
-      const u4 = under[0];
+    if (under2.length) {
+      const u4 = under2[0];
       const gap = Math.max(1, Math.ceil(u4.lo - u4.got));
       const exId = liftForIn(M3, u4.m).id;
       const planned = plannedSetsIn(M3, R2)[u4.m] || 0;
@@ -12139,14 +12012,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!freeModeIn(M3) && !belowMin(planned, u4.lo))
         return {
           tone: "yellow",
-          text: `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week, target ${u4.lo}-${u4.hi}. Your plan has ${r1(planned)}: do every planned set${M3.s.settings.rirMode === "off" ? "" : `, to ${hard}`}.${under.length > 1 ? ` ${under.length - 1} more below target.` : ""}`,
+          text: `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week, target ${u4.lo}-${u4.hi}. Your plan has ${r1(planned)}: do every planned set${M3.s.settings.rirMode === "off" ? "" : `, to ${hard}`}.${under2.length > 1 ? ` ${under2.length - 1} more below target.` : ""}`,
           why: `Average over your recent full weeks. The plan has enough sets, so the gap is sets ${M3.s.settings.rirMode === "off" ? "skipped." : `skipped or ended ${easy}. A set counts as hard at ${hard}; a new lift's first sessions often end easier while its load is found.`}`,
           act: { label: `See ${ML[u4.m]}`, sec: "volume", m: u4.m }
         };
       const how = exId ? `Add ${gap} set${gap > 1 ? "s" : ""} a week to ${exNameIn(M3, exId)}.` : "Add an exercise for it.";
       return {
         tone: "yellow",
-        text: `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week, target ${u4.lo}-${u4.hi}. ${how}${under.length > 1 ? ` ${under.length - 1} more below target.` : ""}`,
+        text: `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week, target ${u4.lo}-${u4.hi}. ${how}${under2.length > 1 ? ` ${under2.length - 1} more below target.` : ""}`,
         why: `Average over your recent full weeks. Biggest gap first, priority muscles before the rest.${exId ? "" : " Nothing in your routine trains it directly."}`,
         act: { label: `See ${ML[u4.m]}`, sec: "volume", m: u4.m }
       };
@@ -12229,8 +12102,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const mst = avg ? muscleStatusIn(M3, avg) : null;
     if (avg && mst) {
-      const under = shortMusclesIn(M3, avg);
-      const line = shortfallLineIn(M3, R2, avg, under);
+      const under2 = shortMusclesIn(M3, avg);
+      const line = shortfallLineIn(M3, R2, avg, under2);
       if (line) return line;
     }
     const stuck = stalled.filter((id) => !verdictIn(M3).falling.includes(id));
@@ -12292,7 +12165,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!s3 || s3.warm || s3.drop) return null;
     for (let i5 = si - 1; i5 >= 0; i5--) {
       const x2 = b2.sets[i5];
-      if (!x2 || x2.warm || x2.drop || x2.w == null || isMissed(x2)) continue;
+      if (!x2 || x2.warm || x2.drop || x2.w == null) continue;
+      if (isMissed(x2) && b2.adj?.at !== i5 && x2.nx == null) continue;
       if (!x2.done && oddLoadIn(M3, b2, i5, date) != null) continue;
       return i5;
     }
@@ -12362,24 +12236,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return (ex.barKg ?? 0) > 0 ? `${say2(w2)} is under this lift's ${say2(bar2)} bar.` : `${say2(w2)} is under the ${say2(bar2)} bar set in **Settings**.`;
   }
   function heaviestLoggedIn(M3, date) {
-    let most = 0;
+    let most2 = 0;
     for (const S4 of M3.s.sessions) {
       if (S4.date > date) continue;
-      for (const e5 of S4.ex) for (const x2 of e5.sets) if (isWork(x2) && !x2.drop && x2.w != null && x2.w > most) most = x2.w;
+      for (const e5 of S4.ex) for (const x2 of e5.sets) if (isWork(x2) && !x2.drop && x2.w != null && x2.w > most2) most2 = x2.w;
     }
-    return most;
+    return most2;
   }
   function oddLoadIn(M3, b2, si, date) {
     M3 = liftModelIn(M3, EXIn(M3, b2.exId));
     const s3 = b2.sets[si];
-    const under = underBarIn(M3, b2, si, date);
-    if (!s3 || s3.warm || s3.drop) return under;
+    const under2 = underBarIn(M3, b2, si, date);
+    if (!s3 || s3.warm || s3.drop) return under2;
     const ex = EXIn(M3, b2.exId);
     const w2 = effWIn(M3, b2, si, date);
     if (ex.assist || ex.timed || w2 == null) return null;
     const bw = bwLoadIn(M3, ex, date);
     const load2 = bw + w2;
-    if (!(load2 > 0)) return under;
+    if (!(load2 > 0)) return under2;
     const say2 = (x2) => `${loadLabelIn(M3, ex, x2)}${ex.bw ? "" : " " + UIn(M3)}`;
     let top = 0, topW = 0;
     b2.sets.forEach((x2, i5) => {
@@ -12408,24 +12282,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (mx != null) {
         if (w2 > mx + EPS) return `${say2(w2)} is more than this exercise's heaviest available, ${say2(mx)}.`;
       } else {
-        const most = heaviestLoggedIn(M3, date);
-        if (most > 0 && w2 > most * ODD_FIRST + EPS)
-          return `${say2(w2)} is more than ${timesWord(ODD_FIRST)} the heaviest logged on any exercise, ${say2(most)}.`;
+        const most2 = heaviestLoggedIn(M3, date);
+        if (most2 > 0 && w2 > most2 * ODD_FIRST + EPS)
+          return `${say2(w2)} is more than ${timesWord(ODD_FIRST)} the heaviest logged on any exercise, ${say2(most2)}.`;
       }
     }
     if (ex.bw && w2 > 0) {
       const kg2 = bwAtIn(M3, date);
       if (kg2 != null && kg2 > 0 && w2 >= kg2 * ODD_ADDED_BW - EPS)
         return `${say2(w2)} adds ${pctOf(ODD_ADDED_BW)}% or more of your bodyweight, ${fmtWIn(M3, kg2)} ${UIn(M3)}.`;
-      let most = 0;
-      for (const x2 of read) for (const p3 of x2.pts) most = Math.max(most, p3.w);
+      let most2 = 0;
+      for (const x2 of read) for (const p3 of x2.pts) most2 = Math.max(most2, p3.w);
       b2.sets.forEach((x2, i5) => {
-        if (i5 !== si && x2.done && isWork(x2) && !x2.drop && x2.w != null) most = Math.max(most, x2.w);
+        if (i5 !== si && x2.done && isWork(x2) && !x2.drop && x2.w != null) most2 = Math.max(most2, x2.w);
       });
-      if (most > 0 && w2 > most * ODD_ADDED_BEST + EPS)
-        return `${say2(w2)} is more than ${timesWord(ODD_ADDED_BEST)} the most added on this exercise, ${say2(most)}.`;
+      if (most2 > 0 && w2 > most2 * ODD_ADDED_BEST + EPS)
+        return `${say2(w2)} is more than ${timesWord(ODD_ADDED_BEST)} the most added on this exercise, ${say2(most2)}.`;
     }
-    return under;
+    return under2;
   }
   var ODD_REPS = 30, ODD_REPS_TIMES = 2;
   function oddRepsIn(M3, b2, s3) {
@@ -12466,10 +12340,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return null;
     };
     const t4 = b2.tgt, toLoad = !!t4 && t4.kind === "load", lo = +b2.plan.repMin, last = lastRForIn(M3, b2, si), there = last != null && here(lastLoadOf(b2));
-    if (lo > 0 && lo === +b2.plan.repMax && (!ex.timed || t4)) return there && t4?.kind === "reps" ? Math.max(lo, last) : lo;
-    if (b2.adj && si > b2.adj.at && here(b2.adj.w)) return above(b2.adj.at + 1, true) ?? b2.adj.r;
     const asked2 = toLoad && +(t4.repMin ?? 0) > 0 ? +(t4.repMin ?? 0) : lo > 0 ? lo : null;
-    if (toLoad && here(t4.w)) return above(0, true) ?? asked2;
+    const byApp = b2.adj && si > b2.adj.at && here(b2.adj.w) ? { from: b2.adj.at + 1, r: b2.adj.r } : toLoad && t4.r != null && here(t4.w) ? { from: 0, r: t4.r } : null;
+    const next2 = byApp ? above(byApp.from, true) ?? byApp.r : null;
+    if (lo > 0 && lo === +b2.plan.repMax && (!ex.timed || t4)) {
+      if (next2 != null && byApp && byApp.r < lo) return Math.min(lo, next2);
+      return there && t4 && !byApp ? Math.max(lo, last) : lo;
+    }
+    if (next2 != null) return next2;
+    if (toLoad && here(t4.w)) return there && last >= (asked2 ?? 0) ? last : above(0, true) ?? asked2;
     if (there || !t4 && last != null) return last;
     return above(0, true) ?? atLoadIn(M3, b2, si, w2, last) ?? (toLoad ? null : last) ?? above(0, false) ?? asked2;
   }
@@ -12540,18 +12419,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/adjust.ts
-  function stretchTopIn(M3, exId, plan) {
-    const xs = sinceLongBreakOnIn(M3, exId, liftReadIn(M3, exId, M3.today()), M3.today());
-    if (!xs.length) return null;
-    let i5 = xs.length - 1;
-    while (i5 > 0 && !brokeAfterIn(M3, exId, xs[i5 - 1], xs[i5].date)) i5--;
-    let t4 = null;
-    for (const x2 of xs.slice(i5)) {
-      const w2 = workLoad(x2.pts, +plan.repMin);
-      if (t4 == null || w2 > t4) t4 = w2;
-    }
-    return t4;
-  }
   function bwNoLoadIn(M3, ex, b2) {
     if (!ex || !ex.bw || ex.assist) return false;
     if (b2 && b2.sets.some((x2) => +(x2.w ?? 0) > EPS_SAME)) return false;
@@ -12560,70 +12427,43 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function nextSetsIn(M3, b2, si, lastR) {
     M3 = liftModelIn(M3, EXIn(M3, b2.exId));
     const s3 = b2.sets[si];
-    if (!s3 || !(+(s3.r ?? 0) > 0) || s3.w == null) return null;
+    if (!s3 || s3.r == null || s3.r === "" || s3.w == null) return null;
     const ex = EXIn(M3, b2.exId);
     const p3 = b2.plan;
-    if (ex.timed || ex.assist || noE1(ex) || exInjuryIn(M3, ex) || !(+p3.repMin > 0)) return null;
-    if (!(incOfIn(M3, ex, p3, s3.w) > 0) || bwNoLoadIn(M3, ex, b2)) return null;
-    if (ex.bw && !(bwRefLoadIn(M3, ex) > 0)) return null;
-    const sc = effScaleOf(M3.s.settings);
-    const back = backDaysIn(M3, b2.exId, p3, {}) > BACK_DAYS;
-    const tgt = +p3.rir || 0, lo = +p3.repMin, hi = +p3.repMax, r4 = +(s3.r ?? 0);
-    const q = s3.rir == null || s3.rir === "" ? null : +s3.rir;
-    const at2 = M3.s.draft && M3.s.draft.ex.includes(b2) ? M3.s.draft : M3.today();
-    const qe = q != null ? q : back ? BACK_RIR : rirEstIn(M3, s3, ex, at2);
-    const bw = bwRefLoadIn(M3, ex), Lt = s3.w + bw;
-    const expR = b2.tgt && b2.tgt.kind === "load" && +(b2.tgt.repMin ?? 0) > 0 ? +(b2.tgt.repMin ?? 0) : lastR != null ? lastR : lo;
-    const offLight = q != null && q >= tgt + CLEARLY_OFF && r4 >= lo || r4 >= hi + CLEARLY_OFF;
-    const light = offLight || back && r4 >= lo, heavy = r4 <= Math.min(lo, expR) - CLEARLY_OFF && (q == null || q <= tgt);
-    if (!(Lt > 0) || !(light || heavy)) return null;
-    const est = fitE(Lt, r4, qe == null ? 0 : Math.min(qe, E1_MAX_RIR));
-    if (!est) return null;
-    const pre = back ? suggestCoreIn(M3, b2.exId, p3, {}) : null;
-    const preTop = pre && pre.top != null && pre.top > 0 ? pre.top : null;
-    const resUp = back ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR)) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
-    const resDown = back ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
-    const n3 = b2.sets.slice(0, si + 1).filter((x2) => !x2.warm && !x2.drop).length;
-    const easy = () => sc === "rpe" ? `set ${n3} was RPE ${effAt(sc, q ?? 0)}, against a target of RPE ${effAt(sc, tgt)}` : `set ${n3} had ${effAt(sc, q ?? 0)} ${sc === "spare" ? "to spare" : "in reserve"}, against a target of ${effAt(sc, tgt)}`;
-    let nw = null;
-    if (light) {
-      const byEst = e1inv(est, back ? lo + resUp : Math.round((lo + hi) / 2) + resUp) - bw;
-      const done = back ? preTop : stretchTopIn(M3, b2.exId, p3);
-      const lim = back && done != null ? done : Math.max(done ?? -Infinity, Lt * jumpCap(ex, Lt, false) - bw);
-      const want = Math.min(byEst, lim);
-      const cap = capOfIn(M3, ex, p3);
-      nw = heavierLoadIn(M3, ex, p3, s3.w, cap != null ? Math.min(want, cap) : want, true);
-      if (nw == null && q != null && q >= RIR_CALL_TOP) {
-        const step2 = s3.w + incOfIn(M3, ex, p3, s3.w), one = back ? Math.min(step2, lim) : step2;
-        nw = heavierLoadIn(M3, ex, p3, s3.w, cap != null ? Math.min(one, cap) : one, true);
-      }
-    } else {
-      const want = e1inv(est, lo + resDown) - bw;
-      const w2 = lighterLoadIn(M3, ex, p3, s3.w, Math.max(0, want), true);
-      nw = w2 < s3.w - EPS_SAME ? w2 : null;
-      if (nw != null && ex.bw && nw < 0) nw = 0;
+    if (ex.assist || exInjuryIn(M3, ex) || !(+p3.repMin > 0) || bwNoLoadIn(M3, ex, b2)) return null;
+    const L2 = ruleLiftIn(M3, ex, p3, s3.w);
+    if (!L2.reads || !(s3.w + L2.body > 0)) return null;
+    const { lo, hi } = L2, w2 = s3.w, r4 = +s3.r, want = +p3.rir || 0, spare = s3.rir == null || s3.rir === "" ? null : +s3.rir;
+    const at2 = (x3, up, why2) => ({
+      at: si,
+      w: x3.w,
+      from: w2,
+      r: x3.r,
+      up,
+      why: why2,
+      ...typeof s3.rid === "string" ? { rid: s3.rid } : {}
+    });
+    const n3 = b2.sets.slice(0, si + 1).filter((x3) => !x3.warm && !x3.drop).length, sc = effScaleOf(M3.s.settings);
+    const why = (up) => !up ? `set ${n3} stopped at ${r4}, under your ${rangeWords(p3)}` : spare != null && spareOver(spare, want) > 0 ? sc === "rpe" ? `set ${n3} was RPE ${effAt(sc, spare)}, against a target of RPE ${effAt(sc, want)}` : `set ${n3} had ${effAt(sc, spare)} ${sc === "spare" ? "to spare" : "in reserve"}, against a target of ${effAt(sc, want)}` : r4 >= hi + CLEARLY_OFF ? `set ${n3} went ${r4} reps, past your ${hi}` : `set ${n3} showed more strength than a first session back asks`;
+    if (r4 >= lo && backDaysIn(M3, b2.exId, p3, {}) > BACK_DAYS) {
+      const pre = suggestCoreIn(M3, b2.exId, p3, {}).top;
+      const x3 = backTo(L2, w2, r4 + (spare ?? BACK_RIR), Math.max(BACK_RIR, want), pre != null && pre > 0 ? pre : Infinity);
+      return x3 && at2(x3, true, why(true));
     }
-    if (nw != null) {
-      const f3 = rtfAt(est, nw + bw);
-      const er = f3 == null ? lo : Math.max(lo, Math.min(hi, Math.floor(f3 - (light ? resUp : resDown) + EPS)));
-      const why = light ? q != null && q >= tgt + CLEARLY_OFF ? easy() : r4 >= hi + CLEARLY_OFF ? `set ${n3} went ${r4} reps, past your ${hi}` : `set ${n3} showed more strength than a first session back asks` : `set ${n3} stopped at ${r4}, under your ${rangeWords(p3)}`;
-      return { at: si, w: nw, from: s3.w, r: er, up: light, why, ...typeof s3.rid === "string" ? { rid: s3.rid } : {} };
+    const t4 = b2.tgt;
+    const aimed = t4?.kind === "load" && +(t4.repMin ?? 0) > 0 ? t4.r ?? +(t4.repMin ?? 0) : lastR ?? lo;
+    const did2 = b2.sets.slice(0, si).filter((q) => q.done && !q.warm && !q.drop && q.w != null && q.w < w2 - EPS_SAME && +(q.r || 0) >= lo).reduce((m3, q) => Math.max(m3 ?? 0, q.w ?? 0), null);
+    const x2 = setsLeft(L2, { w: w2, r: r4, spare, want, aimed, did: did2 });
+    return x2 && at2(x2, x2.w >= w2 - EPS_SAME, why(x2.w >= w2 - EPS_SAME));
+  }
+  function backTo(L2, w2, all, keep, most2) {
+    let best = null;
+    for (let x2 = L2.above(w2); x2 != null && x2 <= most2 + EPS_SAME; x2 = L2.above(x2)) {
+      const n3 = (lands(L2, w2, all, x2) ?? 0) - keep;
+      if (n3 < L2.lo - EPS) break;
+      best = { w: x2, r: Math.min(L2.hi, Math.floor(n3 + EPS)) };
     }
-    if (light && q != null && q >= tgt + CLEARLY_OFF && r4 < hi) {
-      const f3 = rtfAt(est, Lt);
-      const er = f3 == null ? null : Math.min(hi, Math.floor(f3 - (back ? resUp : Math.min(tgt, E1_MAX_RIR)) + EPS));
-      if (er != null && er > r4)
-        return {
-          at: si,
-          w: s3.w,
-          from: s3.w,
-          r: er,
-          up: true,
-          why: easy(),
-          ...typeof s3.rid === "string" ? { rid: s3.rid } : {}
-        };
-    }
-    return null;
+    return best;
   }
 
   // src/app/live.ts
@@ -17507,8 +17347,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (backfilled) saveMeta();
     return todo;
   }
-  function tooBigSaid(tooBig2) {
-    return tooBig2.includes("core") ? "Routines and settings are too large to save to your account. Export a backup." : tooBig2.some((i5) => i5.startsWith("b-")) ? "A year of body data is too large to save to your account. Export a backup." : tooBig2.includes("draft") ? "Your workout is too large to save to your account. Export a backup." : "One month of sessions is too large to save to your account. Export a backup.";
+  function tooBigSaid(tooBig) {
+    return tooBig.includes("core") ? "Routines and settings are too large to save to your account. Export a backup." : tooBig.some((i5) => i5.startsWith("b-")) ? "A year of body data is too large to save to your account. Export a backup." : tooBig.includes("draft") ? "Your workout is too large to save to your account. Export a backup." : "One month of sessions is too large to save to your account. Export a backup.";
   }
   var HAND_OVERS = 3;
   var handedOver = 0;
@@ -17590,7 +17430,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       let adopted = false, moreBody2 = false, again2 = false;
       const stat = { conflicts: 0, lost: [] };
       let dn = null;
-      const tooBig2 = [];
+      const tooBig = [];
       const raced = [];
       const legB = legacyBodyBase();
       const tellTakenIn = () => {
@@ -17685,7 +17525,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
               }
             }
             if (json.length > DOC_MAX) {
-              tooBig2.push(x2.id);
+              tooBig.push(x2.id);
               log("sync-flush", { code: "too_big", id: x2.id, len: json.length });
               done = true;
               continue;
@@ -17735,9 +17575,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       cloud.retry = 0;
       handedOver = 0;
       if (moreBody2 || again2) cloudSoon();
-      if (tooBig2.length) {
+      if (tooBig.length) {
         saveMeta();
-        setCloud("offline", tooBigSaid(tooBig2));
+        setCloud("offline", tooBigSaid(tooBig));
         return;
       }
       cloud.last = Date.now();
@@ -18105,9 +17945,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function rowsGated(R2) {
     const G = {
       push: (rows2, top) => gated(() => R2.push(rows2, top)),
-      pull: (since, most) => gated(() => R2.pull(since, most)),
+      pull: (since, most2) => gated(() => R2.pull(since, most2)),
       digest: () => gated(() => R2.digest()),
-      list: (since, most) => gated(() => R2.list(since, most))
+      list: (since, most2) => gated(() => R2.list(since, most2))
     };
     const g2 = R2.guarded;
     if (typeof g2 === "function") G.guarded = () => gated(() => g2.call(R2));
@@ -19215,11 +19055,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }).filter((x2) => x2 > 0);
     return { avg, n: ss.length, plan: pl.length ? Math.round(pl.reduce((a2, b2) => a2 + b2, 0) / pl.length) : null };
   }
-  function bestLine(exId, upTo) {
-    const r4 = allTimeBests(exId, upTo);
+  function bestLine(exId, upTo2) {
+    const r4 = allTimeBests(exId, upTo2);
     if (!r4 || !r4.heavy) return "";
     const ex = r4.ex;
-    const exps = (IDX().byEx[exId] || []).filter((x2) => !upTo || x2.date <= upTo);
+    const exps = (IDX().byEx[exId] || []).filter((x2) => !upTo2 || x2.date <= upTo2);
     const last = exps[exps.length - 1];
     const when = last && r4.heavy.date === last.date ? "" : `, ${fmtDate(r4.heavy.date)}`;
     return `Heaviest ${setShort(ex, r4.heavy.p)}${loadNote(ex)}${when}`;
@@ -19327,16 +19167,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const pr = pair2(k2);
       if (!pr) continue;
       const { b: b2, L: L2 } = pr;
-      let weeks = 0, span = 0, sum = 0;
+      let weeks = 0, span = 0, sum2 = 0;
       for (let wk = weekStart(b2.date); wk <= weekStart(L2.date); wk = addDays(wk, WEEK_DAYS)) {
         span++;
         const ws = I2.weekSets[wk];
         if (!ws) continue;
         const v3 = mus.reduce((a2, m3) => a2 + (ws[m3] || 0), 0);
         weeks++;
-        sum += v3;
+        sum2 += v3;
       }
-      out.push({ k: k2, mus, from: b2.date, to: L2.date, d: at2(L2, k2) - at2(b2, k2), sets: weeks ? sum / weeks : 0, weeks, span });
+      out.push({ k: k2, mus, from: b2.date, to: L2.date, d: at2(L2, k2) - at2(b2, k2), sets: weeks ? sum2 / weeks : 0, weeks, span });
     }
     return out;
   }
@@ -19773,17 +19613,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var FIT_STEPS = ["fit1", "fit2", "fit3"];
   function fitLines(root2) {
     for (const el of root2.querySelectorAll("[data-fit]")) {
-      const most = Number(el.dataset.fit) || 2;
+      const most2 = Number(el.dataset.fit) || 2;
       const at2 = (n3) => {
         el.classList.remove(...FIT_STEPS);
         if (n3) el.classList.add(FIT_STEPS[n3 - 1]);
       };
       let need = 0;
       at2(0);
-      while (need < FIT_STEPS.length && linesOf(el) > most) at2(++need);
+      while (need < FIT_STEPS.length && linesOf(el) > most2) at2(++need);
       if (need < FIT_STEPS.length && iAlone(el)) {
         at2(need + 1);
-        if (iAlone(el) || linesOf(el) > most) at2(need);
+        if (iAlone(el) || linesOf(el) > most2) at2(need);
       }
     }
   }
@@ -24175,7 +24015,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       const L0 = lines[li] || "";
       const L2 = L0.replace(/^[\s\-•*–]+/, "").trim();
       if (!L2) continue;
-      const under = li > 0 && !!(lines[li - 1] || "").trim();
+      const under2 = li > 0 && !!(lines[li - 1] || "").trim();
       if (/\bkgs?\b|\dkg/i.test(L2)) {
         hint = hint || "kg";
         named2.kg = true;
@@ -24192,7 +24032,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         e0.setsText[e0.setsText.length - 1] += " " + L2;
         continue;
       }
-      if (dt && pend && under && REPS.test(L2)) dt = null;
+      if (dt && pend && under2 && REPS.test(L2)) dt = null;
       if (dt) {
         const rest = dateLineRest(L2);
         if (!/\d/.test(rest)) {
@@ -25277,8 +25117,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const y0 = pageY(), a2 = a1.getBoundingClientRect().top;
     const cs = getComputedStyle(a1);
     const m0 = parseFloat(cs.marginTop) || 0, sm = parseFloat(cs.scrollMarginTop) || 0;
-    const most = pageMost();
-    const y1 = Math.max(0, Math.min(most, y0 + a2 - frameTop() - sm));
+    const most2 = pageMost();
+    const y1 = Math.max(0, Math.min(most2, y0 + a2 - frameTop() - sm));
     const vEnd = y0 + a2 - y1;
     const held6 = Math.max(0, top0 - a2);
     let calm = false;
@@ -25785,7 +25625,7 @@ ${u4 !== appU() ? b`<p class="small u-m0">Suggestions show in ${appU()}, on the 
     const s3 = state.settings;
     const c4 = calStats();
     const raw = c4.raw ?? 0;
-    const sum = !c4.n ? "No calibration sets yet. Start one from a machine or cable exercise's ⋯ menu." : !c4.recent ? `${c4.n} calibration set${c4.n === 1 ? "" : "s"}, none in the last ${CAL_WEEKS} weeks.` : `${c4.recent} recent calibration set${c4.recent === 1 ? "" : "s"}: median miss ${raw > 0 ? "+" : ""}${r1(raw)} reps (${raw > 0 ? "you stop with more left than you call" : raw < 0 ? "closer to failure than you call" : "accurate"}). Correction applied: ${c4.bias > 0 ? "+" : ""}${c4.bias}.`;
+    const sum2 = !c4.n ? "No calibration sets yet. Start one from a machine or cable exercise's ⋯ menu." : !c4.recent ? `${c4.n} calibration set${c4.n === 1 ? "" : "s"}, none in the last ${CAL_WEEKS} weeks.` : `${c4.recent} recent calibration set${c4.recent === 1 ? "" : "s"}: median miss ${raw > 0 ? "+" : ""}${r1(raw)} reps (${raw > 0 ? "you stop with more left than you call" : raw < 0 ? "closer to failure than you call" : "accurate"}). Correction applied: ${c4.bias > 0 ? "+" : ""}${c4.bias}.`;
     const sc = rirScale();
     return b`<p class="small u-m0"><b>Reps in Reserve</b> (RIR): reps you could still have done. RIR 3 or less is a hard set.</p>
 <label class="field">Reps in Reserve<select data-bind="rirMode">
@@ -25813,7 +25653,7 @@ ${u4 !== appU() ? b`<p class="small u-m0">Suggestions show in ${appU()}, on the 
 <p class="small muted hastip u-m4-0-0" data-tip="Leave RIR blank and the app uses your usual RIR on that lift (the middle of your last 12 weeks, once you've rated 3; a rule of thumb). Before that, a blank set counts as hard, and as 0 reps left for estimates, which never inflates a PR. Recovery, calibration, and the light-load check use only RIR you entered.">Skipping RIR on some sets is fine.</p>
 `}${s3.rirMode === "cal" && c4.recent < 2 ? b`<p class="small u-m0"><b>Needs ${CAL_MIN} calibration sets from the last ${CAL_WEEKS} weeks before any correction applies.</b></p>
 ` : A}
-<p class="small hastip u-m4-0-0" data-tip="Off hides RIR: every working set counts as hard, and estimates use reps alone. Corrected shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.">${sum}</p>
+<p class="small hastip u-m4-0-0" data-tip="Off hides RIR: every working set counts as hard, and estimates use reps alone. Corrected shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.">${sum2}</p>
 `;
   }
   function layoutSettings() {
@@ -27698,8 +27538,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   var BW_SAID = "Totals on bodyweight lifts count all of your bodyweight on pull-ups, chin-ups, and dips, and a share of it on the others.";
   var BW_GOAL_TOL = 0.15;
   var WHTR = [0.5, 0.6];
-  function whtrBands(f3, under = "under") {
-    return `${under} ${f3(WHTR[0])} healthy, ${f3(WHTR[0])} to ${(WHTR[1] - 1 / HUNDREDTHS).toFixed(2)} increased, ${f3(WHTR[1])} or more high`;
+  function whtrBands(f3, under2 = "under") {
+    return `${under2} ${f3(WHTR[0])} healthy, ${f3(WHTR[0])} to ${(WHTR[1] - 1 / HUNDREDTHS).toFixed(2)} increased, ${f3(WHTR[1])} or more high`;
   }
   var RIR_COVER_PCT = 70;
   var chartNoticeUsed = false;
@@ -28162,12 +28002,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       ]);
     }
     const from = addDays(today(), -(RECENT_DAYS - 1));
-    const most = Object.entries(I2.byEx).map(([id, xs]) => {
+    const most2 = Object.entries(I2.byEx).map(([id, xs]) => {
       const inW = (xs || []).filter((x2) => x2.date >= from);
       return { id, n: inW.length, sets: inW.reduce((a2, x2) => a2 + x2.pts.length, 0) };
     }).filter((x2) => x2.n > 1).sort((a2, b2) => b2.n - a2.n || b2.sets - a2.sets || exName(a2.id).localeCompare(exName(b2.id)))[0];
-    if (most)
-      out.push(["Most Trained", exName(most.id), `${most.n} workouts, ${most.sets} sets in ${RECENT_WEEKS} weeks`]);
+    if (most2)
+      out.push(["Most Trained", exName(most2.id), `${most2.n} workouts, ${most2.sets} sets in ${RECENT_WEEKS} weeks`]);
     const first = sortedSessions()[0];
     const total = I2.sessVol.reduce((a2, x2) => a2 + x2.vol, 0);
     if (first && total > 0) out.push(["Lifted in Total", `${fmtBig(total)} ${appU()}`, `since ${fmtDate(first.date)}`]);
@@ -30934,7 +30774,7 @@ ${onList()}</div>`;
     if (!a2 || !b2.sets.some((x2, i5) => i5 > a2.at && !x2.done && !x2.warm && !x2.drop && showsLoad(b2, i5, a2.w))) return "";
     const lb = (w2) => rowLoad(b2, w2);
     if (Math.abs(a2.w - a2.from) < EPS)
-      return b`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a2.r} reps at ${lb(a2.w)}</b>, because ${a2.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
+      return b`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a2.r} reps or more at ${lb(a2.w)}</b>, because ${a2.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
     return b`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${lb(a2.w)}</b>, ${a2.up ? "up" : "down"} because ${a2.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep ${lb(a2.from)}</button></p>`;
   }
   function effOpts() {
@@ -38059,8 +37899,6 @@ Or skip the rest.${repeats}`,
   var TRACKED_SAID = andList([...MK.filter((m3) => !TARGETED.has(m3) && !TRACK_ONLY.has(m3)), ...TRACK_ONLY].map(musSaid));
   var NO_FOCUS_SAID = andList([...TRACK_ONLY].map(musSaid));
   var S3 = PROFILE_PLAN.strength, B4 = PROFILE_PLAN.both, F2 = PROFILE_PLAN.first;
-  var CAP = pctOf(JUMP_CAP - 1), CAP_LIGHT = pctOf(JUMP_CAP_LIGHT - 1), CAP_EARLY = pctOf(JUMP_CAP_EARLY - 1);
-  var lightLift = (kg2) => kg2 ? `${LIGHT_LIFT_KG} kg` : `about ${Math.round(LIGHT_LIFT_KG / LB / DEFAULT_STEP.lb) * DEFAULT_STEP.lb} lb`;
   var stepWords = (st, kg2) => kg2 ? `${st.kg} kg` : `${st.lb} lb`;
   function guideSheet(m3) {
     const off = state.settings.rirMode === "off";
@@ -38098,7 +37936,7 @@ Or skip the rest.${repeats}`,
    <p><b>RIR Check</b>: once you have rated your sets in ${CAL_OFFER.sessions} sessions, one machine or cable exercise may ask for one set to failure, to see how far your RIR calls are off. <b>Not Now</b>, or finishing without it, waits ${CAL_OFFER.weeks} weeks.</p>
    <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight, from the session named above the sets; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up (kept, never analysed), twice for a drop set (counts ${shareWords(DROP_CREDIT)} a set of volume, never as a PR or target). <b>+ Drop</b> beside + Set adds one at about ${pctOf(DROP_START)}% once a set is done; warm-ups are in the exercise's ⋯ menu.</p>
    <p><b>Supersets</b>: an exercise's ⋯ menu, Superset with the next one (Finish then offers to keep it in your plan), or <b>Plan</b>'s <b>Superset with Next</b>. The rest timer waits until the partners are done, and session minutes leave out the rest between them.</p>
-   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Up: ${CLEARLY_OFF} or more reps in reserve over your target with the reps in your range, or ${CLEARLY_OFF} or more reps past the top; on a first session back after a break, any set in your range that shows more strength. Down: ${CLEARLY_OFF} or more reps under both the range and what today asked for, without reserve to spare. The new load is what that set says you can do in the middle of the range (up) or at its bottom (down), with ${numWord(FATIGUE_RIR)} more rep in reserve, in real steps, at most ${CAP}% up past the loads you have done since a break (${CAP_LIGHT}% on light isolation lifts), and at least one step when a set was rated ${RIR_CALL_TOP} or more in reserve. On a first session back they aim for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. When no heavier load fits, the same load for more reps. A blank effort reads as your usual (on a first session back, as ${BACK_RIR} in reserve). Keep stays on your load. After a raise, the target names the new load, and every rep at the target's own load or heavier counts toward it, also when a later set brings the load back down. Type the old load over the raise, and the target stays as it was. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
+   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Down: no reps at all, or ${CLEARLY_OFF} or more under what this load was expected to give, to the heaviest load that set says fits the bottom of the range with your target RIR and ${numWord(TIRED)} rep for tiredness. Up: ${CLEARLY_OFF} or more reps past the top, or a set rated clearly easy whose reps with those left reach the top, to the heaviest load that fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more. With no load that fits, the same one for the top of the range or more. A set you don't rate is read at your target RIR, and you never have to rate one. <b>Clearly easy</b> is ${CLEARLY_EASY.over} or more in reserve over your target, or ${CLEARLY_EASY.top}; less is within the error of a rating. On a first session back after a break, any set in the range that shows more strength moves them up, for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. Doing what was asked never brings the load down. Keep stays on your load. After a raise, the target names the new load, and every rep at the target's own load or heavier counts toward it, also when a later set brings the load back down. Type the old load over the raise, and the target stays as it was. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, a timed hold, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
    <p><b>+ Set and − Set</b>: − Set takes an empty row first and asks before a filled one. Removing anything you entered asks first, and Undo follows.</p>
    <p><b>Muscles Worked</b>, in an exercise's ⋯ menu, shows what it trains on the body: the main muscle in your accent colour, helpers lighter (they count ${shareWords(HELPER_CREDIT)} a set). Flat or 3D, as on Today's map. The exercise editor shows the same as you pick the muscles.</p>
    <p><b>Order</b>: drag an exercise by its ⠿ to move it, or use the arrow keys on the ⠿, or Move up and Move down in its ⋯ menu. A superset split by a move becomes two single exercises. An exercise you start ahead of ones not yet touched moves up, to just after the last one you started.</p>
@@ -38111,25 +37949,24 @@ Or skip the rest.${repeats}`,
         "rules",
         "How Targets Are Set",
         `<p class="muted">These are estimates from your log, not medical or coaching advice. Adjust them to how you feel on the day, and stop on pain.</p>
-   <p><b>In short.</b> Your target comes from your last full session. Every set at the top of the range, or ${CLEARLY_OFF}+ reps in reserve over your target: more weight. Well short of the range: less. Anything else: same weight, more total reps. During a session, the next sets change only after a set that was clearly off (or, on a first session back after a break, one that shows more strength): ${CLEARLY_OFF} or more reps past the top, or ${CLEARLY_OFF} or more in reserve over your target with the reps in the range, heavier; ${CLEARLY_OFF} or more reps under the range and under what was asked, lighter; anything else, the same load, with last time's reps in grey. Loads show in grey, taken when you tick the set, or typed in for you with <b>Settings</b>, <b>Rest Timer and Logging</b>, <b>Fill In Suggested Loads</b>. A load you type is never changed. Every target on the session screen has an i beside it, Why this target, which gives the reason for that exact number and what makes the load go up next. The details follow.</p>
+   <p><b>In short.</b> Your target comes from your last full session. Every set at the top of the range: more weight, once the next weight still gives enough reps. Every set far short of the range: less. Anything else: same weight, more total reps. During a session, the next sets change only after a set that was clearly off; anything else, the same load, with last time's reps in grey. No target asks for more reps than the top of your range: past it, reps are yours to choose. Loads show in grey, taken when you tick the set. A load you type is never changed. Every target on the session screen has an i beside it, Why this target, which gives the reason for that exact number and what makes the load go up next. The details follow.</p>
    <p><b>A target is not a record.</b> The target is what to beat in today's session, worked out from your last full session of that lift. A record is the best you have ever done: the heaviest set of a lift shows while you train it, and every record is under <b>Stats</b>, <b>Records</b>, <b>All-Time Bests</b>. A PR is the moment you set one, and it is announced as you log the set, on any day. Lifts you did before this app count the same way once they are in: <b>History</b>, <b>Log a Past Workout</b>.</p>
    <p>Each exercise progresses from its <strong>last full session in the rep range you plan for it that day</strong>, so the same lift on a heavy day and a light day progresses on each separately. A range not used within ${TREND_WEEKS} weeks of training before your latest session of the lift (time on a break of more than ${BACK_DAYS / WEEK_DAYS} weeks is not counted) starts from that latest session instead.</p>
    <p><b>Working Weight</b>: the weight you did the most sets with (the heavier on a tie), ignoring anything under ${pctOf(WORK_FLOOR)}% of your heaviest. One or two heavy top sets before back-off sets count for bests and PRs; targets, grey reps, and trends follow the back-off sets.</p>
-   <p><b>Every Set at the Top of the Range</b>: add load, in whole steps of the exercise's load step, about ${pct1(JUMP_COMPOUND)}% of the load on compound lifts and ${pct1(JUMP_ISOLATION)}% on isolation lifts, at least one step. <b>Plan</b>, <b>Load Jump %</b> sets a different share for one exercise (0: one step every time). When one step is large for the load (it costs ${BIG_STEP_REPS} reps or more, as 5 lb on a 35 lb dumbbell does), on a range ${FIXED_RANGE} or more reps wide, you first build a few reps past the top at this load, up to ${shareWords(BUILD_PAST.share)} of the top of the range more (${numWord(BUILD_PAST.min)} at least), until your estimate says the new load allows the bottom of the range; then the load goes up. Past that, the load goes up anyway, with the reps your estimate allows there as the target. A fixed-rep plan (5 x 5, 3 x 3-5) goes up a step every time all its sets are done.</p>
-   <p><b>A Step That Is Too Big</b>: where the usual step would leave you ${FAR_UNDER} reps or more under the range, or you've had to come down from one before, half of it is taken (5 lb where a bar goes up 10), if the load exists: on a bar unless <b>Your Gym</b> says no, on a stack or dumbbells where <b>Your Gym</b> or your log shows it. With no load between, the step waits while your reps build, to ${BUILD_TOP} at most, then each rep is made harder. A step you set on an exercise is never halved, and a lift's first ${EARLY_SESSIONS} sessions take the usual one.</p>
+   <p><b>Every Set at the Top of the Range</b>: add load, in whole steps of the exercise's load step, about ${pct1(JUMP_COMPOUND)}% of the load on compound lifts and ${pct1(JUMP_ISOLATION)}% on isolation lifts, at least one step. <b>Plan</b>, <b>Load Jump %</b> sets a different share for one exercise (0: one step every time). Where that would leave you more than a rep under the range, the smallest step you have is taken instead (5 lb where a bar goes up 10). A new load often gives fewer reps than the range at first: two thirds of the bottom of the range is enough (5 of 8, 3 of 5), and the target says so.</p>
+   <p><b>When the Next Weight Is a Big Jump</b>: 25 lb after 20 lb is a quarter more. The load stays, for the top of the range or more, and the target says how many reps in every set bring the next one, never more than ${PAST} past the top. Where even that isn't enough, as from 10 lb to 15 or 20, it says the next weight is a big jump and gives no number: try a set of it when you feel ready, or type a load in between if you have one. If your own reps get you there, the app offers it.</p>
+   <p><b>A Step That Came Back Down</b>: for ${FAILED_DAYS} days that load is not asked for again until you do one more rep a set than you did before it, and a smaller step is taken where you have one.</p>
    <p><b>Load Steps</b>, with none set on the exercise: ${stepWords(EQUIP_STEP.bar, kg2)} on a barbell, a Smith machine, or a machine stack; ${stepWords(EQUIP_STEP.each, kg2)} on a dumbbell; ${stepWords(DEFAULT_STEP, kg2)} on anything else, including the help on an assisted machine and load added to a bodyweight lift (rules of thumb: the smallest jumps most gyms can load). Your gym, in <b>Settings</b>, and the exercise's own load step come first.</p>
    <p><b>Dumbbells and Kettlebells</b> step by what your rack has: with no load step set on the exercise, the step fits every load you logged on it (12, 14, and 16 kg is a rack in 2 kg steps; 12.5 and 15, one in 2.5).</p>
    <p><b>Hold the Weight</b> (in a workout's ⋯ menu under <b>Load Step</b>, or in <b>Plan</b> under <b>Load</b>): last time's sets at last time's weight, every time, until you change it. The next sets don't move, and the lift is never called stalled. A lighter day, a break, and an injury still take the load down, and PRs still count. <b>Push Me to Progress</b>, in <b>Settings</b>, does the same for every lift when it is off.</p>
-   <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its grey reps, so one bad set is not the next plan. A session clearly below your usual repeats the last target (One rule for every session, below); a second in a row is your usual, and then every set under the range at a load you've done in it before asks for the bottom of the range in every set again.</p>
-   <p><b>Well Past the Range</b> (every set ${CLEARLY_OFF} or more reps over the top, as after moving the range down): the load your estimated 1RM gives for the middle of the range, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), in whole steps.</p>
-   <p><b>Too Heavy</b>: down to the load your estimate says fits the bottom of the range, never under one you've done in it unless you missed reps there since. That is when every set is under the range and under what was asked ${numWord(HEAVY_RUN)} workouts in a row, or once by ${FAR_UNDER} reps or more at a load you just went up to, or it is your first time in a range, as after an import. One bad day at a load you've done in the range asks for the bottom of the range there again. A single session clearly below your usual is not read this way: it repeats the last target, and a second in a row becomes your usual.</p>
-   <p><b>Stuck</b>: on a plan of one number of reps (5 x 5), reps missed at one load ${numWord(STUCK_RUN)} workouts in a row take about ${pctOf(1 - BACK_OFF)}% off, by the nearest load you have, then you build back up. On a rep range the same is offered on a stalled lift, as <b>Back Off</b>, and never done for you. Until the lift is back at the old load it isn't called stalled. A rule of thumb. Workouts with sets left out never count toward this or <b>Too Heavy</b>.</p>
-   <p><b>Too Easy</b> (every top set logged ${CLEARLY_OFF} or more RIR above the target): the same estimate sets a heavier load, at most ${CAP}% more (${CAP_LIGHT}% on isolation lifts under ${lightLift(kg2)}), and at least one step when every set was rated ${RIR_CALL_TOP} or more in reserve, where the estimate is only a floor.</p>
-   <p><b>The First ${EARLY_SESSIONS} Sessions</b> of a lift, counted again after a break or on a machine or equipment you add, find its load: there the most these two can add is ${CAP_EARLY}%, so a first guess well under what you can do moves up by what your reps and reps in reserve allow, not a step at a time. A set rated ${RIR_CALL_TOP} or more in reserve is read as ${E1_MAX_RIR}, so from such sets the load moves about a step a session: rate the reps left as closely as you can. For picking a load only, sets past ${E1_MAX_REPS} reps to failure are read with Epley up to ${FIT_MAX_RTF}, so a set of 25 still moves the load the right amount (never shown as a 1RM). A rule of thumb.</p>
-   <p><b>The First Session of a Close Variation</b> (a hammer curl after DB curls, a front squat after back squats) starts from the related lift's last full session in the last ${KIN.days} days, when both use the same equipment, load, main muscle, and movement, with both arms or both legs at once. About ${pctOf(KIN.isolation)}% of its estimate (${pctOf(KIN.compound)}% on a compound lift), for the middle of the range with ${numWord(FATIGUE_RIR)} more rep in reserve, rounded down. Machines and cables start fresh, since two machines' numbers do not compare. The card says it as a guess from that lift.</p>
+   <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its grey reps, so one bad set is not the next plan. A session clearly below your usual repeats the last target (One rule for every session, below); a second in a row is your usual.</p>
+   <p><b>Well Past the Range</b> (every set ${CLEARLY_OFF} or more reps over the top, or rated clearly easy): straight to the heaviest load your estimate says fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more.</p>
+   <p><b>Too Heavy</b>: when no set reaches two thirds of the bottom of the range, the load goes down to the heaviest one your estimate says fits the bottom of it, but never under one you did in the range the last time you used it, in your last ${numWord(HELD_RUN)} workouts. One bad day at a load you did in the range the time before is asked for once more; a second in a row goes down. When every set is under a rep range, by less, ${numWord(STUCK_RUN)} workouts in a row and your reps aren't rising, it goes down the same way. Move a lift to a range of more reps, and its load moves to one that fits at once.</p>
+   <p><b>Stuck</b>: on a plan of one number of reps (5 x 5), a set missed at one load ${numWord(STUCK_RUN)} workouts in a row takes about ${pctOf(1 - BACK_OFF)}% off, by the nearest load you have, then the usual steps take you back up. Where the nearest load is the one you're on, as on light dumbbells, it stays. On a rep range the same is offered on a stalled lift, as <b>Back Off</b>, and never done for you. Until the lift is back at the old load it isn't called stalled. A rule of thumb. Workouts with sets left out never count toward this or <b>Too Heavy</b>.</p>
+   <p><b>The First Session of a Close Variation</b> (a hammer curl after DB curls, a front squat after back squats) starts from the related lift's last full session in the last ${KIN.days} days: about ${pctOf(KIN.isolation)}% of its estimate (${pctOf(KIN.compound)}% on a compound lift), for the middle of the range with ${numWord(FATIGUE_RIR)} more rep in reserve, rounded down. Only between lifts a coach would compare, such as flat, incline, decline, and paused bench presses, squats, conventional and sumo deadlifts, or curls with the same equipment (our judgement, not a measurement). Anything else asks you to pick a load, machines and cables too, since two machines' numbers do not compare. The card says it as a guess from that lift.</p>
    <p><b>Make a Variation</b> (in an exercise's ⋯ menu, or in <b>Edit Exercise</b>): a copy of the lift under a new name, its muscles, equipment, and settings with it. <b>Separate</b> is a lift of its own, with its own history, targets, and PRs; its first load is a guess from the lift it was made from, when that lift was done in the last ${KIN.days} days on the same equipment, loaded the same way. <b>Counts With</b> is the same lift under another name: its workouts are that lift's history, targets, and PRs, shown by the variation's name. The app never decides on its own that two lifts are alike.</p>
    <p><b>Load Due</b> (on Today and <b>Stats</b>): your last ${numWord(DRIFT_N)} sessions of a lift in its range at the same load and at least the same reps, with the reps in reserve on its top set rising by 1 or more, so the load is getting easier (a rule of thumb), and today's target is at more load. Not on a lift on a break today: the way back sets the load.</p>
-   <p><b>At the Heaviest Load Available</b> (set on the exercise), or with a load step of 0: more reps, then harder reps.</p>
+   <p><b>At the Heaviest Load Available</b> (set on the exercise), or with a load step of 0: the top of the range or more, then harder reps.</p>
    <p><b>Assisted Machines</b>: less help is progress. <b>Timed Holds</b>: add seconds, then load. <b>Bodyweight Lifts and Holds Never Done with Added Load</b> (push-ups, pull-ups, a hanging leg raise, a plank): more reps or seconds, then harder ones or a little added load when you type it; the app never adds load you did not use.</p>
    <p><b>Back After More than ${BACK_DAYS / WEEK_DAYS} Weeks off a Lift</b>, up to ${awayWords(LONG_BREAK_DAYS)}: about ${pctOf(LIGHT_SHARE)}% of its last working weight, with ${BACK_RIR} or more reps in reserve (rule of thumb). The ${BACK_DAYS / WEEK_DAYS} weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left. That first session back is the lift's new start: its trend and stall test start again from it, never drawn across the break. Until the lift is back at its load from before the break, each full session sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load (rule of thumb). Back at it in fewer than your planned sets, the next session asks every set at it, for the fewest reps you did there. Then the usual rules. A Lighter day or a deload as the first session back sets no target, so the session after it is still back. A timed hold comes back the same way, at its load, holding about ${pctOf(LIGHT_SHARE)}% as long.</p>
    <p><b>Back After More than ${awayWords(LONG_BREAK_DAYS)} off a Lift</b>, it starts fresh, as a lift never done: pick a load for your first session back and the next is worked out from it, so nothing from before the break is asked of you (rule of thumb: after that long, the strength left varies too much to guess). Your records stay. All-time bests keeps the best you ever did and, beside it, your best since you came back; a set is a PR only when it beats every set you ever did, and the recap says when you beat your best since you came back.</p>
@@ -39440,6 +39277,7 @@ Or skip the rest.${repeats}`,
       loadNote,
       progStep,
       jumpCap,
+      nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
       setSecs,
       setupSecs,
       recovery,

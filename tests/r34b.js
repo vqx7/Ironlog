@@ -266,12 +266,12 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // B-F5: auto-mark on (the default): reps typed, then the RIR box, then 4. The adjustment holds, and holds when re-rated 5.
     const bench4 = [['h1', '2026-10-04', 'bench', [[180, 10, 2], [180, 9, 2], [180, 9, 2], [180, 8, 2]], [6, 10]]];
-    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 2, sets: 4, auto: true });
+    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 1, sets: 4, auto: true });
     await typeIn('r', 0, 10);
     await click('.rirb[data-b="0"][data-s="0"]');
     await click('.rirstrip [data-act="rirPick"][data-v="4"]');
     let r = await rows();
-    ok(r.adj && r.adj.w > 180 && r.shown.slice(1).every(w => +w === r.adj.w) && /Next sets/.test(r.line), 'B-F5: auto-mark on, 180 x 10 rated 4 against 2: the rows under it move up and the line shows', r);
+    ok(r.adj && r.adj.w > 180 && r.shown.slice(1).every(w => +w === r.adj.w) && /Next sets/.test(r.line), 'B-F5: auto-mark on, 180 x 10 rated 4 against 1: the rows under it move up and the line shows', r);
     const up1 = r.adj && r.adj.w;
     await click('.rirb[data-b="0"][data-s="0"]');
     await click('.rirstrip [data-act="rirPick"][data-v="5"]');
@@ -279,7 +279,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     ok(r.adj && r.adj.w >= up1 && r.shown.slice(1).every(w => +w === r.adj.w), 'B-F5: re-rated 5, the adjustment holds (it was undone back to 180 before)', r);
 
     // B-F7: a warm-up added after an adjustment keeps it on its own set; that set made a warm-up drops it.
-    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 2, sets: 4 });
+    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 1, sets: 4 });
     await tick(0, 10, 4);
     const before = await rows();
     await ev(() => window.__ironlog.ACT.wAdd({ dataset: { b: '0' } }));
@@ -301,7 +301,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     ok(/under your 6-10 range/.test(r.line), 'B-F16: the down line says "under your 6-10 range", not "under your 6"', r.line);
 
     // B-F4: the line goes once no set is left under it.
-    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 2, sets: 2 });
+    await setup({ ss: bench4, ex: 'bench', lo: 6, hi: 10, rir: 1, sets: 2 });
     await tick(0, 10, 4);
     const l1 = (await rows()).line;
     await tick(1, 9, 2);
@@ -465,8 +465,8 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // A10, B-F10, C-F16: the Guide covers what r33 and r34 added and states the adjustment as the code does.
     const guide = await ev(async () => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.sheet details').forEach(d => d.open = true); const t = document.querySelector('.sheet').innerText; L.ACT.mClose(); return t; });
-    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best for Its Reps', '15%'];
-    ok(need.every(w => guide.includes(w)), 'the Guide covers breaks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 15% cap on light isolation lifts', need.filter(w => !guide.includes(w)));
+    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best for Its Reps', '25%'];
+    ok(need.every(w => guide.includes(w)), 'the Guide covers breaks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 25% cap on a move up in one workout', need.filter(w => !guide.includes(w)));
 
     // A16: wording found repeated or odd.
     const a16 = await ev(() => {

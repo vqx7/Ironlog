@@ -29,7 +29,7 @@ async function engineRun(page, cases, gym) {
       // With no gym set, the 5 lb step these cases were written on, set on the bar, machine and cable lifts (the default
       // by equipment, 10 lb since r68, is tests/r68.js section 4; r32.1 reads the same step as its default). With a gym
       // set, its plates and stack decide, as before.
-      if (!gym) for (const e of L.state.exercises) if (['barbell', 'smith', 'machine', 'cable'].includes(e.equip)) e.inc = 5 * 0.45359237;
+      if (!gym || Object.keys(gym).length < 2) for (const e of L.state.exercises) if (['barbell', 'smith', 'machine', 'cable'].includes(e.equip)) e.inc = 5 * 0.45359237;
       L.invalidate();
       const plan = { sets: 3, repMin: c.rr[0], repMax: c.rr[1], rir: 1, rest: 90, inc: 5 * 0.45359237 };
       for (const o of [{}, { light: true }, { deload: true }]) { const x = L.suggest(c.ex, plan, o); res.push([c.ex, JSON.stringify(o), x.w, x.text, x.target]); }
@@ -46,39 +46,12 @@ async function engineRun(page, cases, gym) {
   {
     const A = await open(FILE, { browser, clock: '2026-10-09T12:00:00' });
     const B = await open('baselines/r32-1.html', { browser, clock: '2026-10-09T12:00:00' });
-    /* Since r54 (V's one rule) a second session short of its usual, with fewer sets than it or a reading clearly under it
-       (a bad day), sets no target: the target repeats from the first, and its Last line names it, "fewer sets" or "below
-       usual". Such a case is held to r32.1 on the first session alone: the load, the target, and the numbers after the Last
-       line, its Last line naming the second session. Which cases are short, and how, is read from this
-       build's own analytics, so the rule is not written a second time here. */
-    const shortIdx = await A.page.evaluate(cases => cases.map(c => { const L = window.__ironlog; L.state.sessions = c.hist; L.invalidate(); const x = (L.IDX().byEx[c.ex] || []).slice(-1)[0]; return x ? x.short || null : null; }), CASES);
-    const firstOnly = CASES.map(c => ({ ...c, hist: c.hist.slice(0, 1) }));
-    const a = await engineRun(A.page, CASES), b = await engineRun(B.page, CASES), b1 = await engineRun(B.page, firstOnly);
-    /* Every number each line says, in order, as r32.1 says it: the loads, reps and ranges a lifter acts on. Its words are
-       held to the rules of the build under test (the engine's suites, tests/wording.js), not to r32.1's, so a change of
-       wording needs no exclusion here (CL-3): "over your first 3 sets" became "over 3 sets" in r34.2, a lead naming a day
-       took the title style in 2.82. */
-    const same = x => JSON.stringify(JSON.stringify(x).match(/\d+(?:\.\d+)?/g));
-    // The words after the Last line: it ends at its first full stop and space (a load such as 32.5 has a stop and no space).
-    const tail = t => String(t || '').replace(/^Last \([^)]*\): .*?\. /, '');
-    const diff = [], shortSeen = [];
-    a.forEach((x, i) => {
-      if (i % 3) return; // A lighter day and a deload: by the rule, below.
-      const c = CASES[Math.floor(i / 3)], sh = shortIdx[Math.floor(i / 3)];
-      if (sh === 'sets' || sh === 'reading') {
-        shortSeen.push(c.ex);
-        const y = b1[i], word = sh === 'sets' ? 'fewer sets' : 'below usual';
-        const okShort = x[0] === y[0] && x[1] === y[1] && Math.abs(x[2] - y[2]) < 1e-9 && same(x[4]) === same(y[4]) && same(tail(x[3])) === same(tail(y[3])) && (x[3] || '').startsWith(`Last (Sep 25, ${word}): `);
-        if (!okShort) diff.push([x, y, 'short']);
-      } else {
-        /* The load to a billionth of a kilogram, as the short branch above reads it, and every number the lines say: since 2.30
-           a dumbbell's rack weight is worked out directly (55 lb is 24.94758035 kg), where r32.1 added steps and kept
-           the last digits of the sum (24.947580350000003), the same 55 lb on screen (RC-1). */
-        const y = b[i];
-        if (!(x[0] === y[0] && x[1] === y[1] && Math.abs(x[2] - y[2]) < 1e-9 && same(x.slice(3)) === same(y.slice(3)))) diff.push([x, y]);
-      }
-    });
-    ok(a.length === CASES.length * 3 && !diff.length && shortSeen.length > 0, `with no gym set, all ${CASES.length} suggestions of a normal day match r32.1 number for number, and the ${shortSeen.length} with a second session short of its usual match it on the first session alone, as V's one rule asks (r54)`, diff.slice(0, 3));
+    /* Your gym with nothing listed in it asks every lift what no Your gym at all asks: the load, the words and the target.
+       What the next load itself is, with no gym set, is tests/nextload.js's 1,110 worked answers (2.97; up to 2.96 these were
+       held to r32.1's numbers, by the rule before). */
+    const a = await engineRun(A.page, CASES), e = await engineRun(A.page, CASES, { u: 'lb' });
+    const diff = a.map((x, i) => [x, e[i]]).filter(([x, y]) => JSON.stringify(x) !== JSON.stringify(y));
+    ok(a.length === CASES.length * 3 && !diff.length && new Set(a.map(x => x[4])).size > 20, `with nothing listed in Your Gym, all ${a.length} suggestions are the ones with no gym set`, diff.slice(0, 3));
     /* A lighter day and a deload, by their rule (2.97) and worked out here: nine tenths of the day's load, or of last time's
        where that is lower, by loads 5 lb apart as these lifts are set to (32.5 lb goes to 30), the lighter of two as near and
        the same where it is nearest, for the bottom of the range and 3 or more in reserve. */
@@ -175,7 +148,7 @@ async function engineRun(page, cases, gym) {
     ok(R.deload === 17.5 && R.light === 17.5, 'a deload or lighter day from 20 lb is 17.5 (90% is 18, the dumbbell under it), not 15', [R.deload, R.light]);
     ok(R.press[0] === 65 && /add 5\slb/.test(R.press[1]), 'above 25 the rack steps by 5: 60 lb at the top of the range goes to 65', R.press);
     ok(R.capUp[0] === 55 && /heaviest available/.test(R.capUp[1]), 'the top of the rack is the heaviest available: 50 to 55, said so', R.capUp);
-    ok(R.capAt[0] === 55 && R.capAt[2] === true && /heaviest load available/.test(R.capAt[1]), 'at the top of the rack, more reps instead of a dumbbell that is not there', R.capAt);
+    ok(R.capAt[0] === 55 && R.capAt[2] === true && /Nothing heavier here, so go for 10 or more\./.test(R.capAt[1]), 'at the top of the rack, more reps instead of a dumbbell that is not there', R.capAt);
     ok(R.own === 20, 'a step set on the exercise wins over the rack (5 lb steps: the deload from 20 stays 20, as 15 is a quarter off)', R.own);
     ok(R.planStep === 18, 'a step set in the plan wins over the rack too (1 lb steps: 18)', R.planStep);
     ok(R.bench[0] === 145 && /add 10\slb/.test(R.bench[1]), 'with no 2.5 lb plates on hand a bar steps by 10: 135 to 145', R.bench);
@@ -368,7 +341,9 @@ async function engineRun(page, cases, gym) {
           set(unit, [mk('a', '2026-10-02', 'incDb', [[typed, 10, 1], [typed, 10, 1], [typed, 10, 1]], [8, 10])], gym);
           const x = L.suggest('incDb', P(8, 10), {});
           const onR = Lr.some(v => Math.abs(v - x.w) < 1e-6);
-          if (!(x.w > typed + 1e-3) || !onR || /add 0 /.test(x.text) || Math.abs(x.w - Lr[i + 1]) > 1e-6) o.cross.push([unit, Lr[i], typed, x.w, x.text]);
+          // A light bell whose 10 reps give under 5 at the next (two thirds of the 8, Brzycki: 4/3 of the load for one) waits, and the next named is the next bell (2.97): 4.4 lb to 8.8.
+          const waits = x.why.k === 'more' && 37 - 36 * Lr[i + 1] / (typed * 4 / 3) < 5 && Math.abs(x.w - typed) < 1e-6 && Math.abs(x.why.next - Lr[i + 1]) < 1e-6;
+          if (/add 0 /.test(x.text) || (!waits && (!(x.w > typed + 1e-3) || !onR || Math.abs(x.w - Lr[i + 1]) > 1e-6))) o.cross.push([unit, Lr[i], typed, x.w, x.text]);
         }
       }
       // The top of the rack typed as shown is the heaviest available: more reps, not "add 0".
@@ -398,11 +373,11 @@ async function engineRun(page, cases, gym) {
       return o;
     });
     ok(!R.cross.length, 'a rack in the other unit, every bell typed back as shown: the next suggestion is the next bell, never "add 0"', R.cross.slice(0, 3));
-    ok(R.top[0] === 54.4 && R.top[2] === true && /heaviest load available/.test(R.top[1]) && !/add 0/.test(R.top[1]), 'the top of a 120 lb rack typed as 54.4 kg is the heaviest available: more reps', R.top);
+    ok(R.top[0] === 54.4 && R.top[2] === true && /Nothing heavier here, so go for 10 or more\./.test(R.top[1]) && !/add 0/.test(R.top[1]), 'the top of a 120 lb rack typed as 54.4 kg is the heaviest available: more reps', R.top);
     ok(R.legPress === 305 && R.landmine === 72.5, 'with no 35s on hand a leg press steps by two 2.5s (300 to 305), a landmine by one (70 to 72.5)', [R.legPress, R.landmine]);
     ok(R.rackTop.capped === true && R.rackTop.stalled === false && R.noRack.capped === false, 'six weeks at the top of the rack read capped, not stalled; with no rack set it is as before', R);
     ok(R.planCap === false && R.rackTop.capped === true, 'a lift whose plan sets its own step is not on the rack, so the rack top does not cap it', R.planCap);
-    ok(R.above[0] === 115 && /add 5\slb/.test(R.above[1]) && !/heaviest/.test(R.above[1] + R.above[2]), 'a load logged above the top of the rack is not called the heaviest available: it steps on by the rack\'s spacing, 110 to 115', R.above);
+    ok(R.above[0] === 115 && /add 5\slb/.test(R.above[1]) && !/heavier|heaviest/.test(R.above[1] + R.above[2]), 'a load logged above the top of the rack is not called the heaviest available: it steps on by the rack\'s spacing, 110 to 115', R.above);
     ok(R.rpe.at.join() === '2' && R.rpe.tail.join() === '2,2' && R.rpe.tailWhole.join() === '2,2' && R.rpe.rirMode.join() === '2' && R.rpe.half.join() === '1.5', 'typed sets in RPE mode: @8 is RPE 8 (RIR 2), "rpe 8" at the end works in either mode, @8.5 is RIR 1.5', R.rpe);
     ok(R.big[0] === null && R.big[1] === 'null', 'a rack of more than 300 weights is refused, not cut short', R.big);
     ok(/top 25 by sets logged, overall, for men, or for women/.test(R.tip), 'the Most common tip says what the list is', R.tip);

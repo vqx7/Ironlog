@@ -219,7 +219,7 @@ function adjLine(b: DraftBlock, bi: number): Part {
   if (!a || !b.sets.some((x, i) => i > a.at && !x.done && !x.warm && !x.drop && showsLoad(b, i, a.w))) return '';
   const lb = (w: number): string => rowLoad(b, w);
   if (Math.abs(a.w - a.from) < EPS)
-    return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
+    return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps or more at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
   return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${lb(a.w)}</b>, ${a.up ? 'up' : 'down'} because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep ${lb(a.from)}</button></p>`;
 }
 

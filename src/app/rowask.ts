@@ -43,12 +43,13 @@ const lastLoadOf = (b: DraftBlock): number | null =>
 
 /* The reps in gray, which the checkmark, auto-mark and the keyboard's Done take as the set's reps. For a working set at
    the load its row holds or shows, the first of these there is:
-   - a plan that names one number (5 x 5) shows that number (V, 2026-12-25), or last time's where they went past it at a
-     load that can't go up;
    - under a set the app moved the next ones from, at the load it moved them to: the reps done there since, else what the
      estimate expects there (nextSetsIn);
-   - at a load the app raised or lowered to (a load target): the set above's there, else the target's own reps. Last
-     time's were at another load, and a tick would log reps never done at this one;
+   - a plan that names one number (5 x 5) shows that number (V, 2026-12-25), or last time's where they went past it at the
+     same load, or the fewer a step up is expected to give at first;
+   - at the load a target asks for in every set: last time's reps for that set where they were done at that load and
+     reached it, else the set above's there, else the reps expected (Target's r), or the target's own. Last
+     time's at another load are not shown, as a tick would log reps never done at this one;
    - last time's reps for that set, at last time's load only; on a day with nothing to beat (a deload, a lighter day, a
      return, an injury) the reps asked, whatever the load, since those sets are kept easy and say nothing of what a load allows;
    - the reps of the nearest set above done at this load;
@@ -82,11 +83,22 @@ function repsAtIn(M: Model, b: DraftBlock, si: number, w: number | null): number
     lo = +b.plan.repMin,
     last = lastRForIn(M, b, si),
     there = last != null && here(lastLoadOf(b));
-  // A hold with nothing to beat (a deload, a return) is asked for less than its plan says, which last time's seconds hold (suggestTimedIn).
-  if (lo > 0 && lo === +b.plan.repMax && (!ex.timed || t)) return there && t?.kind === 'reps' ? Math.max(lo, last) : lo;
-  if (b.adj && si > b.adj.at && here(b.adj.w)) return above(b.adj.at + 1, true) ?? b.adj.r;
   const asked = toLoad && +(t.repMin ?? 0) > 0 ? +(t.repMin ?? 0) : lo > 0 ? lo : null;
-  if (toLoad && here(t.w)) return above(0, true) ?? asked;
+  // Under the app's own move, or after a step up that gives fewer reps than the plan's at first: the row to look above from, and the reps expected there.
+  const byApp =
+    b.adj && si > b.adj.at && here(b.adj.w)
+      ? { from: b.adj.at + 1, r: b.adj.r }
+      : toLoad && t.r != null && here(t.w)
+        ? { from: 0, r: t.r }
+        : null;
+  const next = byApp ? (above(byApp.from, true) ?? byApp.r) : null;
+  // A hold with nothing to beat (a deload, a return) is asked for less than its plan says, which last time's seconds hold (suggestTimedIn).
+  if (lo > 0 && lo === +b.plan.repMax && (!ex.timed || t)) {
+    if (next != null && byApp && byApp.r < lo) return Math.min(lo, next);
+    return there && t && !byApp ? Math.max(lo, last) : lo;
+  }
+  if (next != null) return next;
+  if (toLoad && here(t.w)) return there && last >= (asked ?? 0) ? last : (above(0, true) ?? asked);
   if (there || (!t && last != null)) return last;
   return above(0, true) ?? atLoadIn(M, b, si, w, last) ?? (toLoad ? null : last) ?? above(0, false) ?? asked;
 }

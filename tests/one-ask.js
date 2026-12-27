@@ -161,15 +161,16 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     for (const done of [false, true]) {
       const D = await lift({ ...calf, last: [11, 11, 10, 10, 10] }); await typed(D, 0, 19); await typed(D, 1, 20); if (done) await tick(D, 2);
       const said = await D.ev(() => document.querySelector('#view [data-act="adjKeep"]').innerText); await D.page.click('#view [data-act="adjKeep"]'); await wait(150); const w = (await card(D)).rows.map(r => +r.w);
-      ok(/^Keep 200\slb$/.test(said) && w.slice(done ? 3 : 2).every(x => x === 200), `5. raised twice, ${done ? 'one set done at the second raise' : 'none done at the second'}: Keep 200 leaves the rest at 200`, { said, w }); await D.ctx.close();
+      ok(/^Keep 210\slb$/.test(said) && w.slice(done ? 3 : 2).every(x => x === 210), `5. raised twice, ${done ? 'one set done at the second raise' : 'none done at the second'}: Keep 210, the first raise, leaves the rest at 210`, { said, w }); await D.ctx.close();
     }
     // The other way: the app brings the load down, one set is done there, and the lifter keeps the old one.
     const B = await lift({ ...calf, last: [11, 11, 11, 11] }); await typed(B, 0, 5); const low = +(await card(B)).rows[1].w; await tick(B, 1); await B.page.click('#view [data-act="adjKeep"]'); await wait(150); const bk = await card(B);
     ok(low < 190 && bk.rows.slice(2).every(r => +r.w === 190), '5. brought down, one set done there, then Keep 190: the rest are at 190', { low, bk }); await B.ctx.close();
-    // The raise was too heavy: a set done at it, the next one missed, then Keep.
+    // The raise was too heavy: a set done at it, the next one missed. The sets left go back to 190, done in the plan today (2.97; before, they
+    // stayed at the raise until Keep was tapped), never to a load worked out under it.
     {
-      const M = await lift({ ...calf, last: [11, 11, 10, 10, 10], }); await typed(M, 0, 19); await tick(M, 1); await typed(M, 2, 0); await M.page.click('#view [data-act="adjKeep"]'); await wait(150); const m = await card(M);
-      ok(m.rows.slice(3).every(r => +r.w === 190), `5. a set missed at the raised load, then Keep 190: the rest are at 190`, m.rows.map(r => r.w)); await M.ctx.close();
+      const M = await lift({ ...calf, last: [11, 11, 10, 10, 10], }); await typed(M, 0, 19); await tick(M, 1); await typed(M, 2, 0); const m = await card(M);
+      ok(m.rows.slice(3).every(r => +r.w === 190), `5. a set missed at the raised load: the rest are back at 190, done today`, m.rows.map(r => r.w)); await M.ctx.close();
     }
     // One heavier set, the suggested load typed for the next, the app opened again: a set rated or ticked moves only the app's rows.
     {
@@ -301,7 +302,7 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
       const look = () => {
         tap('#blk-0 [data-act="bOpen"]'); // every set ticked closes the exercise; a tap opens it, as a lifter's would
         const b = L.state.draft.ex[0], line = ($('#blk-0 .adjline') || {}).innerText || '';
-        return { rows: b.sets.map((x, k) => { const i = cell('w', k); return { w: num(i.value || i.placeholder), done: !!x.done, typed: i.value !== '' }; }), target: $('#blk-0 .hint b').innerText, next: line ? num(/Next sets: (?:\d+ reps at )?([\d.]+)/.exec(line)[1]) : null, keep: /Keep ([\d.]+)/.test(line) ? num(/Keep ([\d.]+)/.exec(line)[1]) : null, count: ($('#tp-0') || {}).innerText || '' };
+        return { rows: b.sets.map((x, k) => { const i = cell('w', k); return { w: num(i.value || i.placeholder), done: !!x.done, typed: i.value !== '' }; }), target: $('#blk-0 .hint b').innerText, next: line ? num(/Next sets: (?:\d+ reps or more at )?([\d.]+)/.exec(line)[1]) : null, keep: /Keep ([\d.]+)/.test(line) ? num(/Keep ([\d.]+)/.exec(line)[1]) : null, count: ($('#tp-0') || {}).innerText || '' };
       };
       const walk = async seed => {
         let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));

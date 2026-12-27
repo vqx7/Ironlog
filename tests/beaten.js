@@ -2,10 +2,10 @@
 // give one answer. A feature suite (CLAUDE.md, Tests): every made-up lifter here does a workout by taps, finishes it, and
 // starts the next one a week later. Sections 1 and 3 to 6 fail on the build before (`node tests/beaten.js
 // baselines/r154.html`); 2 is a guard that passes on both.
-//   1  The app raises the last set (190 x 10, 190 x 21, then 200 x 15 against 34 reps): the card and the recap say beaten,
+//   1  The app raises the last set (190 x 10, 190 x 21, then 220 x 15 against 34 reps): the card and the recap say beaten,
 //      and the next target is past it, over all three sets; its gray reps and "+1" add up to it (NEW-438).
 //   2  Guard: a raised set never holds a step back, and sets at the raised load are built on as they were.
-//   3  The raise was too much (190 x 21, then 6 at 200): the next target is never at a load under the one just beaten.
+//   3  The raise was too much (190 x 21, then 6 at 220): the next target is never at a load under the one just beaten.
 //   4  The app asks for a much lighter load and it is done as asked: the next target builds from there, not back at the
 //      load that was too heavy.
 //   5  Fewer sets than last time: both kinds of target say it stays, the recap doesn't name it, and it does stay.
@@ -87,7 +87,7 @@ const loads = c => c.rows.map(r => +r.w).join();
     ok(/^35\+ reps over 3 sets at 190\slb/.test((await card(P)).target), '1. last time 11, 12, 11 at 190: asked for 35 or more', await card(P));
     await sets(P, [10, 21, 15]);
     const c = await card(P);
-    ok(loads(c) === '190,190,200' && /^Beaten: 46 reps/.test(c.count) && c.gold, '1. 10, 21, then 15 at the 200 the app moved to: beaten, 46 reps', c);
+    ok(loads(c) === '190,190,220' && /^Beaten: 46 reps/.test(c.count) && c.gold, '1. 10, 21, then 15 at the 220 the app moved to: beaten, 46 reps', c);
     const n = await next(P);
     ok(/Calf Raise/.test(n.recap), '1. the recap names it as beaten', n.recap);
     const m = /^(\d+)\+ reps over 3 sets at 190\slb/.exec(n.target);
@@ -98,17 +98,17 @@ const loads = c => c.rows.map(r => +r.w).join();
   // ---- 2. Guard: a raised set holds nothing back.
   if (run(2)) {
     const P = await lift(calf); await sets(P, [15, 21, 12]); const c = await card(P), n = await next(P);
-    ok(loads(c) === '190,190,200' && /^200\slb for 10\+ reps in every set/.test(n.target), '2. the top of the range at 190 twice, then 12 at the raised 200: 200 for every set next', { c, n });
+    ok(loads(c) === '190,190,220' && /^200\slb for 10\+ reps in every set/.test(n.target), '2. the top of the range at 190 twice, then 12 at the raised 220: the next step, 200, for every set next', { c, n });
     await P.ctx.close();
     const Q = await lift(calf); await sets(Q, [21, 13, 12]); const q = await card(Q), k = await next(Q);
-    ok(loads(q) === '190,200,200' && / at 200\slb/.test(k.target), '2. two of three sets done at the raised 200: 200 again next', { q, k });
+    ok(loads(q) === '190,220,220' && / at 220\slb/.test(k.target), '2. two of three sets done at the raised 220: 220 again next', { q, k });
     await Q.ctx.close();
   }
   // ---- 3. The raise was too much.
   if (run(3)) {
     const P = await lift({ ...calf, last: [[190, 12], [190, 11]] });
     await sets(P, [21, 6]); const c = await card(P), n = await next(P), w = +((n.rows[0] || {}).w);
-    ok(loads(c) === '190,200' && /^Beaten: 27 reps/.test(c.count), '3. 21, then 6 at the raised 200: beaten, 27 reps', c);
+    ok(loads(c) === '190,220' && /^Beaten: 27 reps/.test(c.count), '3. 21, then 6 at the raised 220: beaten, 27 reps', c);
     ok(w >= 190 && n.target !== '24+ reps over 2 sets at 190 lb', '3. the next workout is never at a load under the one just beaten', n);
     await P.ctx.close();
   }

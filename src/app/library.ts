@@ -807,10 +807,6 @@ export function kindFields(
   };
 }
 
-// One leg or arm at a time, by name: a lunge is not a squat at 90% of its load.
-// (Read by the engine's kinOf: a close variation's first session.)
-export const KIN_UNI = /lunge|split squat|step-up|single[- ]|one[- ]arm|1-arm|pistol|bulgarian|cossack|unilateral/i;
-
 /** The spacings loads come in, per unit, largest first: plates in pairs
     (2.5 kg and 5 lb, and with the small plates 1 kg and 2.5 lb) and dumbbell
     racks (2.5, 2, 1 or 0.5 kg; 5 or 2.5 lb, never 1, V's call: 12 lb went

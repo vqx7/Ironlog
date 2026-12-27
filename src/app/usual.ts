@@ -4,7 +4,7 @@
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
 import { EPS, EPS_SAME } from './util';
-import { LIGHTER_LOAD, lighter, sameRR, trendE, USUAL_BEFORE, workLoad } from './formulas';
+import { LIGHTER_LOAD, floorOf, lighter, sameRR, trendE, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
     usual level: 97% of the best strength reading of the sessions it is
@@ -55,17 +55,24 @@ function setsAt(q: Exposure, usualW: number): number {
    as three sets of 5, every set made, and step up, and a 4-set plan would
    read "over your first 2 sets". */
 /** A session's sets at load w as tried, in order, a missed one with its 0 reps and `missed` set. */
-export function triedAt(x: Exposure, w: number): (ExPoint & { missed?: true })[] {
+export function triedAt(x: Pick<Exposure, 'pts' | 'miss'>, w: number): (ExPoint & { missed?: true })[] {
   return tried(x, p => Math.abs(p.w - w) < EPS_SAME);
 }
-/* The load the next target starts from: the session's working load. A load the app itself raised to is one only once a set
-   there reached the range: 190 x 20, then 6 at the raised 200, is a day at 190, not a sign that 200 is too heavy and
-   the next workout belongs at 160. */
-/** The load of a session its next target is built on; `repMin` is the bottom of the range. */
-export function builtOn(x: Exposure, repMin: number): number {
+/* The load the next target starts from: the session's working load, but where the sets left the load asked for. Moved up
+   from it, the heavier load is the one only once a set there reached the floor of the plan (floorOf): 190 x 20, then 6 at
+   the raised 200, is a day at 190, not a sign that 200 is too heavy and the next workout belongs at 160. Moved down from
+   it after a set that reached the floor and missed the plan, the load asked for is still the one: 225 x 5, then 225 x 3
+   and 205 for the rest, repeats 225. A heavy top set before back-off sets is neither, and never the one. */
+/** The load of a session its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
+export function builtOn(x: Pick<Exposure, 'pts' | 'miss' | 'goal' | 'raised'>, repMin: number): number {
+  if (!x.pts.length) return Math.min(...(x.miss ?? []).map(p => p.w));
   const w = workLoad(x.pts, repMin),
-    g = x.raised && x.goal ? x.goal.w : w;
-  return w > g + EPS_SAME && triedAt(x, g).length && triedAt(x, w).every(p => p.r < repMin) ? g : w;
+    g = x.goal?.w ?? w,
+    floor = floorOf(repMin),
+    there = triedAt(x, g);
+  if (!there.length) return w;
+  if (w > g + EPS_SAME) return x.raised && triedAt(x, w).every(p => p.r < floor) ? g : w;
+  return w < g - EPS_SAME && there.some(p => p.r >= floor) && there.some(p => p.r < repMin) ? g : w;
 }
 
 /* The sets a target of reps is set from: those at the working load, and once the app itself raised the sets that day,
@@ -77,7 +84,7 @@ export function builtOn(x: Exposure, repMin: number): number {
 export const countedAt = (x: Exposure, w: number): (ExPoint & { missed?: true })[] =>
   x.raised ? tried(x, p => p.w > w - EPS_SAME) : triedAt(x, w);
 /** A session's sets that `at` picks, as tried, in the order done. */
-function tried(x: Exposure, at: (p: ExPoint) => boolean): (ExPoint & { missed?: true })[] {
+function tried(x: Pick<Exposure, 'pts' | 'miss'>, at: (p: ExPoint) => boolean): (ExPoint & { missed?: true })[] {
   const miss = (x.miss || []).filter(at);
   const out: (ExPoint & { missed?: true })[] = [];
   let k = 0;

@@ -20,7 +20,7 @@ import { bwAtIn, bwLoadIn } from './setread';
 /* The load a row shows in grey while its load field is empty, and the load settleLoad writes in when the set is
    ticked or saved at Finish: the load of the nearest working set above that has one, else the block's suggestion;
    none on a warm-up or a drop set. A missed set's load (a lift tried and not made) is passed over, so the row under it
-   shows the last load done. So is a load typed and not yet ticked that the app would ask about (oddLoadIn): a slipped
+   shows the last load done, unless the app moved the sets under it from there, or was told to keep them. So is a load typed and not yet ticked that the app would ask about (oddLoadIn): a slipped
    digit stays in its own row, and the rows under it, the step strip on them and a set added keep what they showed
    until it is fixed, or logged as typed, when it is the session's own. After a set the app adjusted from (b.adj),
    the rows under it carry the adjusted load; after one the lifter tapped Keep under (nx), the load Keep named. */
@@ -31,7 +31,8 @@ export function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): n
   if (!s || s.warm || s.drop) return null;
   for (let i = si - 1; i >= 0; i--) {
     const x = b.sets[i];
-    if (!x || x.warm || x.drop || x.w == null || isMissed(x)) continue;
+    if (!x || x.warm || x.drop || x.w == null) continue;
+    if (isMissed(x) && b.adj?.at !== i && x.nx == null) continue;
     if (!x.done && oddLoadIn(M, b, i, date) != null) continue;
     return i;
   }

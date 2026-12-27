@@ -10,17 +10,17 @@
 // asks and the next sets it gives are held to what the rules say, worked out
 // here from the estimate the app states (Brzycki to 10 reps to failure,
 // Epley past it, docs/EVIDENCE.md):
-//   - an adjustment up is never lighter than its set, and one down is lighter;
-//   - its load is on the lift's steps from the set's load (or its rack or
-//     plates), never under the bar;
+//   - when they move (2.97): up after 2 or more reps past the top, or a set rated clearly easy (3 or more in reserve
+//     over the plan, or 5) whose reps with those left reach the top; down after 2 or more under the bottom, or none;
+//     otherwise not, but on a first session back, where a set in the range that shows more strength may move them;
+//   - a load goes up or down as said; one that stays asks for the top of the range or more, never fewer;
+//   - every load is one the lifter's equipment makes: pairs of plates on the bar, 5 lb dumbbells, Your gym's own;
 //   - the reps it states leave the reserve its aim says by the set's own
 //     estimate: the target plus one for fatigue, or on a first session back
-//     the return's own 2 or more (rule 4), a set left unrated there read as
-//     2 in reserve, what the return asked (V's decision 1, r64);
+//     the return's own 2 or more (rule 4), a set left unrated read as the plan's reserve, or there as
+//     2 in reserve, what the return asked (V's decision 1, r64); a load brought down lands on the bottom of the range;
 //   - on a first session back it never asks past the load from before the
-//     break (rules 3 and 4), and anywhere else past the loads done since the
-//     last break it rises at most 10% (15% on a light isolation lift), or
-//     one step when the set was rated 5 or more in reserve (r34.2);
+//     break (rules 3 and 4), and anywhere else it rises at most a quarter, or to the next load the lifter has;
 //   - and a first session back done as asked (every set at its load for the
 //     bottom of the range or more, at 2 or more in reserve or unrated) never
 //     asks less the next session, nor past the load from before the break
@@ -70,11 +70,9 @@ const RIRS = [null, 0, 1, 2, 3, 4, 5];
     if (L.ui.modal) { const m = L.ui.modal; L.ACT.mClose(); return { skip: 'asked: ' + m.title }; }
     const b2 = L.state.draft.ex[0];
     const bw = ex.bw ? L.bwRefLoad(ex) : 0;
-    // A blank effort reads as the lift's usual, but on a first session back as 2 in reserve, what the return asked (V's decision 1, r64).
-    const rq = c.rir != null ? c.rir : c.brk > L.BACK_DAYS ? 2 : L.rirEst(b2.sets[0], ex, L.state.draft);
-    return { w0, adj: b2.adj || null, step: L.incOf(ex, b2.plan, w0), bar: L.exBarKg(ex), barbell: ex.equip === 'barbell', bw, rq, iso: !L.isCompound(ex), est: L.fitE(w0 + bw, c.r, rq == null ? 0 : Math.min(rq, 4)), preKg: kg(c.P), hint: b2.hint, next: L.heavierLoad(ex, b2.plan, w0, w0 + L.incOf(ex, b2.plan, w0) * 4) == null ? null : (() => { let t = w0 + L.incOf(ex, b2.plan, w0) * 0.5, h = null; for (let k = 0; k < 40 && h == null; k++, t += L.incOf(ex, b2.plan, w0) * 0.5) h = L.heavierLoad(ex, b2.plan, w0, t); return h; })() };
+    return { w0, adj: b2.adj || null, step: L.incOf(ex, b2.plan, w0), bar: L.exBarKg(ex), barbell: ex.equip === 'barbell', bw, preKg: kg(c.P), hint: b2.hint, next: L.heavierLoad(ex, b2.plan, w0, w0 + L.incOf(ex, b2.plan, w0) * 4) == null ? null : (() => { let t = w0 + L.incOf(ex, b2.plan, w0) * 0.5, h = null; for (let k = 0; k < 40 && h == null; k++, t += L.incOf(ex, b2.plan, w0) * 0.5) h = L.heavierLoad(ex, b2.plan, w0, t); return h; })() };
   }, c);
-  const fitE = (load, r, q) => { const t = r + Math.max(0, Math.min(q == null ? 0 : q, 4)); return t <= 10 ? load * 36 / (37 - t) : t <= 30 ? load * (1 + t / 30) : null; };
+  const fitE = (load, t) => (t <= 10 ? load * 36 / (37 - t) : load * (1 + t / 30));
   const rtfAt = (est, load) => { const b = 37 - 36 * load / est; return b <= 10 ? b : 30 * (est / load - 1); };
   let n = 0, adjN = 0;
   for (const [id, unit, Pl, gym] of LIFTS) for (const [lo, hi, tgt] of PLANS) for (const brk of BREAKS) {
@@ -85,27 +83,33 @@ const RIRS = [null, 0, 1, 2, 3, 4, 5];
       n++;
       const name = `${id} ${unit}${gym ? (gym.plates ? ' (gym plates)' : ' (dumbbells in tens)') : ''} ${lo}-${hi} @${tgt}${back ? `, ${brk / 7} weeks off` : ''}: ${x.w0 != null ? Math.round((unit === 'kg' ? x.w0 : x.w0 / LB) * 10) / 10 : '?'} x ${r} @${rir == null ? '-' : rir}`;
       if (x.skip) continue;
-      const a = x.adj;
+      const a = x.adj, tol = 1e-6, mine = v => (unit === 'kg' ? v : v / LB);
+      // The set read on its own: the reps left, and what counts past the plan's reserve.
+      const spare = rir != null ? rir : back ? 2 : tgt, extra = rir != null && rir > tgt && rir >= Math.min(5, tgt + 3) ? rir - tgt : 0;
+      const up = r + extra >= hi + 2 || (extra > 0 && r + extra >= hi), down = r < 1 || (!extra && r <= lo - 2);
+      const est = fitE(x.w0 + x.bw, Math.max(1, r) + (r < 1 ? 0 : spare)), landsAt = (w, want = tgt + 1) => rtfAt(est, w + x.bw) - want;
+      const by = gym && gym.db ? gym.db.st : id === 'cableFly' ? 5 : unit === 'kg' ? 2.5 : 5 /* a stack's pins, a pair of plates or a dumbbell */, floor = Math.max(1, Math.min(lo - 1, Math.max(3, Math.round(lo * 2 / 3))));
+      if (back && r >= lo) ok(!a || a.up, `${name}: a set in the range on a first session back never brings the load down`, a);
+      else if (!up && !down) ok(!a, `${name}: a set that did what was asked, or nearly, moves nothing`, a);
+      // Where nothing moves, there is no load that suits: the next one up gives under the floor, or a light load's next one down gives reps far past the plan.
+      else if (up) ok(a ? a.up : r >= hi && (x.next == null || landsAt(x.next) < floor - 1e-6), `${name}: a set clearly past the plan moves the next ones up, where the next load suits it`, a);
+      else ok(a ? !a.up : r >= floor && landsAt(x.w0 - by * (unit === 'kg' ? 1 : LB)) > hi + 5, `${name}: a set clearly under the plan brings the next ones down, where a lighter load suits it`, a);
       if (!a) continue;
       adjN++;
-      const tol = 1e-6;
-      ok(a.up ? a.w >= x.w0 - tol && (a.w > x.w0 + tol || a.r > r) : a.w < x.w0 - tol, `${name}: an up is never lighter than its set, a down is lighter`, a);
-      // On the steps from the set's load, or Your gym's plates or dumbbells.
+      const same = Math.abs(a.w - x.w0) < tol;
+      ok(a.up ? a.w >= x.w0 - tol : a.w < x.w0 - tol, `${name}: an up is never lighter than its set, a down is lighter`, a);
+      if (same) { ok(a.r === hi, `${name}: a load that stays asks for the top of the range or more`, a); continue; }
+      // A load the equipment makes.
       if (gym && gym.plates) { let left = (a.w / LB - 45) / 2; for (const p of gym.plates) while (left >= p - 1e-6) left -= p; ok(Math.abs(left) < 1e-6, `${name}: a load the gym's plates make`, { lb: a.w / LB }); }
       else if (gym && gym.db) { const lb = a.w / LB; ok(Math.abs(lb / 10 - Math.round(lb / 10)) < 1e-6 && lb >= 10 && lb <= 120, `${name}: one of the gym's dumbbells`, { lb }); }
-      else { const k = (a.w - x.w0) / x.step; ok(Math.abs(k - Math.round(k)) < 1e-6, `${name}: on the lift's steps from the set`, { a, step: x.step }); }
+      else { const k = mine(a.w) / by; ok(Math.abs(k - Math.round(k)) < 1e-6, `${name}: a load a lifter can set, in steps of ${by} ${unit}`, { a, is: mine(a.w) }); }
       if (x.barbell) ok(a.w >= x.bar - tol, `${name}: never under the bar`, a);
       // The reserve its stated reps leave, by the set's own estimate.
-      const est = x.est;
-      if (est) {
-        const same = a.up && Math.abs(a.w - x.w0) < tol;
-        const want = back ? (a.up ? Math.max(2, tgt) : Math.max(2, tgt + 1)) : same ? tgt : tgt + 1;
-        const left = rtfAt(est, a.w + x.bw) - a.r;
-        ok(left >= want - 1e-6 || a.r === lo, `${name}: ${a.r} reps at the new load leave ${want}+ in reserve`, { left, a });
-      }
+      const want = back && a.up ? Math.max(2, tgt) : tgt + 1, lands = landsAt(a.w, want);
+      ok(lands >= a.r - 1e-6, `${name}: ${a.r} reps at the new load leave ${want}+ in reserve`, { lands, a });
+      ok(lands >= (a.up && !back ? floor : lo) - 1e-6, `${name}: the new load suits the plan`, { lands, a });
       if (back) ok(a.w <= x.preKg + tol, `${name}: a first session back never asks past the load before the break`, { a, pre: x.preKg });
-      // Rated 5 or more in reserve, the top of the scale, one real step is always taken, past the cap if need be (r34.2): the next load on its steps or rack.
-      else if (a.up && a.w > x.preKg + tol) ok(a.w + x.bw <= (x.w0 + x.bw) * (x.iso && x.w0 + x.bw < 20 ? 1.15 : 1.1) + tol || (rir >= 5 && x.next != null && Math.abs(a.w - x.next) < tol), `${name}: past the loads done since the break, at most 10% up (one step at 5 or more in reserve)`, { a, next: x.next });
+      else if (a.up) ok(a.w <= x.w0 * 1.25 + tol || Math.abs(a.w - x.next) < tol, `${name}: at most a quarter up, or the next load there is`, { a, next: x.next });
     }
   }
   // A first session back done as asked never asks less the next session (rule 5).
@@ -132,7 +136,8 @@ const RIRS = [null, 0, 1, 2, 3, 4, 5];
   for (const [id, unit, Pl] of LIFTS.filter(l => !l[3])) for (const [lo, hi, tgt] of PLANS) for (const brk of [42, 70]) for (const r of [lo, lo + 2, hi]) for (const rir of [null, 2, 3, 4]) {
     const x = await asked({ id, unit, P: Pl, lo, hi, tgt, brk, r, rir, T });
     ok(x.ret != null && x.next != null && x.next >= x.ret - 1e-6, `${id} ${unit} ${lo}-${hi} @${tgt}, back after ${brk / 7} weeks, the return done as asked (${r} reps @${rir == null ? '-' : rir} at its load): the next session asks no less`, x);
-    ok(x.next != null && x.next <= x.pre + 1e-6, `${id} ${unit} ${lo}-${hi} @${tgt}, back after ${brk / 7} weeks, the return done as asked (${r} reps @${rir == null ? '-' : rir} at its load): the next session asks no more than the load before the break`, x);
+    // Where no lighter load is near a tenth off (20 lb dumbbells), the return is at the old load itself, and the usual rule goes on from it.
+    ok(x.next != null && x.next <= (x.ret < x.pre - 1e-6 ? x.pre : x.pre + 5 * LB) + 1e-6, `${id} ${unit} ${lo}-${hi} @${tgt}, back after ${brk / 7} weeks, the return done as asked (${r} reps @${rir == null ? '-' : rir} at its load): the next session asks no more than the load before the break`, x);
   }
   ok(!P.errors.length, 'no page errors', P.errors);
   await browser.close();

@@ -197,7 +197,7 @@ export function stuckNextIn(M: Model, id: string): { top: boolean; next: 'load' 
   const { sg } = askForIn(M, id, plan, { deload: deloadTodayIn(M) });
   return {
     top: lw.length > 0 && lw.every(q => q.r >= +plan.repMax),
-    next: raisesLoad(sg) ? 'load' : sg.tgt?.kind === 'reps' ? 'reps' : null
+    next: raisesLoad(sg) ? 'load' : sg.tgt?.kind === 'reps' || sg.why.k === 'more' ? 'reps' : null
   };
 }
 

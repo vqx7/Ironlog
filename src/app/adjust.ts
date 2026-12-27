@@ -1,85 +1,39 @@
 /* Adjusting the next sets in a session: after a set well over or under its target,
    the sets after it are offered a load or reps that fit. Each function that reads the log takes the model first. */
 
-import type { DraftBlock, NextSetsAdj, Plan } from './types';
+import type { DraftBlock, NextSetsAdj } from './types';
 import type { ExerciseLike, Model } from './model';
 
 import { EXIn, exInjuryIn, liftModelIn } from './model';
-import { IDXIn, brokeAfterIn, liftReadIn, sinceLongBreakOnIn } from './analytics';
-import { capOfIn } from './gym';
+import { IDXIn } from './analytics';
 import { EPS, EPS_SAME } from './util';
-import {
-  BACK_DAYS,
-  sinceLongBreak,
-  E1_MAX_RIR,
-  e1inv,
-  fitE,
-  jumpCap,
-  rtfAt,
-  workLoad,
-  RIR_CALL_TOP,
-  BACK_RIR,
-  CLEARLY_OFF,
-  FATIGUE_RIR
-} from './formulas';
-import { noE1 } from './library';
+import { BACK_DAYS, sinceLongBreak, BACK_RIR, CLEARLY_OFF } from './formulas';
 import { effAt, effScaleOf, rangeWords } from './format';
-import { heavierLoadIn, incOfIn, lighterLoadIn } from './loadsteps';
+import { ruleLiftIn } from './loadsteps';
+import { lands, setsLeft, spareOver } from './nextload';
+import type { Lift } from './nextload';
 import { backDaysIn, suggestCoreIn } from './engine';
-import type { ReadDay } from './setread';
-import { bwRefLoadIn, rirEstIn } from './setread';
 /* ---------- Adjusting the next sets (V) ----------
    Coaches who program by effort move the next set from how the last one
    went. After a ticked working set, when it was clearly off, the rows below
-   that are still the app's (nothing typed) take a new load:
-   - lighter than planned: 2 or more reps in reserve over the target with the
-     reps in the range, or 2 or more reps past the top of the range (the
-     same 2 that moves the next session's load from the estimate; V: 3 left
-     the load alone after 14 reps on a 10 to 12 range);
-   - heavier than planned: 2 or more reps under both the bottom of the range
-     and what this session expected of the set (last time's reps at this
-     load, or the target's minimum after a new load), not stopped early (no
-     reserve over the target). A lift building reps up from under the range
-     (a large step) is expected there and is left alone.
-   The new load is what the set's own estimate says allows the middle of the
-   range (up) or the bottom of it (down) at the target RIR with one rep more
-   in reserve for fatigue, in whole steps or on the rack. Past the loads the
-   lift has done since its last break it goes at most 10% up (15% on light
-   isolation lifts, jumpCap); up to them the estimate alone bounds it. On the
-   first session back after a break (backDaysIn) the next
+   that are still the app's (nothing typed) take a new load, by the rule the next workout's load comes from (nextload.ts
+   setsLeft): down after no reps, or 2 or more under what this load was expected to give (last time's reps there, or the
+   target's after a new load), never past the plan's bottom; up after 2 or more reps past the top of the plan, or a set
+   rated clearly easy (nextload.ts spareOver) whose reps with those left reach the top. A set not rated is read at the
+   reserve the plan asks. A rep or two lost per set is normal fatigue and changes nothing.
+   On the first session back after a break (backDaysIn) the next
    sets aim where the return's own words do, the bottom of the range with 2
    or more in reserve, and never past the load from before the break (165
-   x 10 at 3 in reserve gives 185 x 6, 165 x 6 at 3 gives 170, where the 10%
-   cap and the middle of the range would hold them at 175 and 165 for 8);
-   any set there in the range whose estimate gives a heavier load moves them
+   x 10 at 3 in reserve gives 185 x 6); any set there in the range whose reps give a heavier load moves them
    (V's decision 1), not only one clearly off, and a
    blank effort there reads as BACK_RIR in reserve (165 x 10 at 2, or
    unrated, gives 185 x 6). Conventions, meant to err light.
-   A rep or two lost per set is normal fatigue and changes nothing. What the
+   What the
    session decides (adjusting off in Settings, Keep, a warm-up, a drop, an
    unticked set, no row left to move, a past workout, an edit, a lighter day
-   or deload) is the session screen's (workout.ts); what the lift decides is
+   or deload, a lift held at its weight) is the session screen's (workout.ts); what the lift decides is
    here: a timed hold, an assisted lift, a lift with no estimate, an injury,
    no range or step, and a bodyweight lift with no load or no weigh-in. */
-/* The heaviest working load a lift has been done at in its stretch up to
-   its last session, from its last break before it (all of its sessions when
-   it has had none), or null with none: the loads a next-sets adjustment
-   re-approaches without the 10% cap. Read only when the lift
-   is not back after a break, so its last session is in today's stretch. */
-function stretchTopIn(M: Model, exId: string, plan: Plan): number | null {
-  // After a long break the lift starts fresh: loads from before it are no re-approach.
-  const xs = sinceLongBreakOnIn(M, exId, liftReadIn(M, exId, M.today()), M.today());
-  if (!xs.length) return null;
-  let i = xs.length - 1;
-  while (i > 0 && !brokeAfterIn(M, exId, xs[i - 1], xs[i].date)) i--;
-  let t: number | null = null;
-  for (const x of xs.slice(i)) {
-    const w = workLoad(x.pts, +plan.repMin);
-    if (t == null || w > t) t = w;
-  }
-  return t;
-}
-
 /* A bodyweight lift never done with added load (not push-ups at BW x 20
    moved to BW+10 mid-session, a load the lifter never had, which one tap
    would log). It progresses by reps until the lifter
@@ -96,106 +50,63 @@ export function bwNoLoadIn(M: Model, ex: ExerciseLike | null | undefined, b?: Dr
 export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | null): NextSetsAdj | null {
   M = liftModelIn(M, EXIn(M, b.exId));
   const s = b.sets[si];
-  if (!s || !(+(s.r ?? 0) > 0) || s.w == null) return null;
+  if (!s || s.r == null || s.r === '' || s.w == null) return null;
   const ex = EXIn(M, b.exId);
   const p = b.plan;
-  if (ex.timed || ex.assist || noE1(ex) || exInjuryIn(M, ex) || !(+p.repMin > 0)) return null;
-  if (!(incOfIn(M, ex, p, s.w) > 0) || bwNoLoadIn(M, ex, b)) return null;
-  // Nor a bodyweight lift with no weigh-in, which has no total load to estimate from.
-  if (ex.bw && !(bwRefLoadIn(M, ex) > 0)) return null;
-  const sc = effScaleOf(M.s.settings);
-  // A first session back after a break: its reserve is the return's, 2 or more; the load from before it is a re-approach, and the most it asks.
-  const back = backDaysIn(M, b.exId, p, {}) > BACK_DAYS;
-  /* A blank effort is read as the lift's usual effort, as everywhere else
-     (not as failure here only, which would drop the load further), but on a
-     first session back, where it reads as BACK_RIR, what the return
-     asked (V's decision 1). */
-  const tgt = +p.rir || 0,
-    lo = +p.repMin,
-    hi = +p.repMax,
-    r = +(s.r ?? 0);
-  const q = s.rir == null || s.rir === '' ? null : +s.rir;
-  // Read as a row of the workout open, as once it is saved; a block of none, as of today.
-  const at: ReadDay = M.s.draft && M.s.draft.ex.includes(b) ? M.s.draft : M.today();
-  const qe = q != null ? q : back ? BACK_RIR : rirEstIn(M, s, ex, at);
-  const bw = bwRefLoadIn(M, ex),
-    Lt = s.w + bw;
-  const expR =
-    b.tgt && b.tgt.kind === 'load' && +(b.tgt.repMin ?? 0) > 0 ? +(b.tgt.repMin ?? 0) : lastR != null ? lastR : lo;
-  /* On a first session back any set in the range whose estimate gives a
-     heavier load moves the next sets up, not only one clearly off the plan
-     (V's decision 1: 165 x 10 at 2 in reserve, or unrated, would leave them
-     at 165, where its estimate gives 185 x 6). */
-  const offLight = (q != null && q >= tgt + CLEARLY_OFF && r >= lo) || r >= hi + CLEARLY_OFF;
-  const light = offLight || (back && r >= lo),
-    heavy = r <= Math.min(lo, expR) - CLEARLY_OFF && (q == null || q <= tgt);
-  if (!(Lt > 0) || !(light || heavy)) return null;
-  const est = fitE(Lt, r, qe == null ? 0 : Math.min(qe, E1_MAX_RIR));
-  if (!est) return null;
-  const pre = back ? suggestCoreIn(M, b.exId, p, {}) : null;
-  const preTop = pre && pre.top != null && pre.top > 0 ? pre.top : null;
-  const resUp = back ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR)) : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
-  const resDown = back
-    ? Math.max(BACK_RIR, Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR)
-    : Math.min(tgt, E1_MAX_RIR) + FATIGUE_RIR;
-  const n = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
-  const easy = (): string =>
-    sc === 'rpe'
-      ? `set ${n} was RPE ${effAt(sc, q ?? 0)}, against a target of RPE ${effAt(sc, tgt)}`
-      : `set ${n} had ${effAt(sc, q ?? 0)} ${sc === 'spare' ? 'to spare' : 'in reserve'}, against a target of ${effAt(sc, tgt)}`;
-  let nw: number | null = null;
-  if (light) {
-    const byEst = e1inv(est, back ? lo + resUp : Math.round((lo + hi) / 2) + resUp) - bw;
-    const done = back ? preTop : stretchTopIn(M, b.exId, p);
-    const lim = back && done != null ? done : Math.max(done ?? -Infinity, Lt * jumpCap(ex, Lt, false) - bw);
-    const want = Math.min(byEst, lim);
-    const cap = capOfIn(M, ex, p);
-    nw = heavierLoadIn(M, ex, p, s.w, cap != null ? Math.min(want, cap) : want, true);
-    /* Rated 5 or more in reserve, the top of the scale, the estimate is
-       only a floor, so one real step is always right even where it is
-       more than the cap allows (else 20 lb curls at 5+ in
-       reserve never move, a 5 lb step being 25% of the load). On a
-       first session back the load from before the break is still the most. */
-    if (nw == null && q != null && q >= RIR_CALL_TOP) {
-      const step = s.w + incOfIn(M, ex, p, s.w),
-        one = back ? Math.min(step, lim) : step;
-      nw = heavierLoadIn(M, ex, p, s.w, cap != null ? Math.min(one, cap) : one, true);
-    }
-  } else {
-    const want = e1inv(est, lo + resDown) - bw;
-    const w = lighterLoadIn(M, ex, p, s.w, Math.max(0, want), true);
-    nw = w < s.w - EPS_SAME ? w : null;
-    if (nw != null && ex.bw && nw < 0) nw = 0;
-  }
-  if (nw != null) {
-    const f = rtfAt(est, nw + bw);
-    const er = f == null ? lo : Math.max(lo, Math.min(hi, Math.floor(f - (light ? resUp : resDown) + EPS)));
-    const why = light
-      ? q != null && q >= tgt + CLEARLY_OFF
-        ? easy()
+  if (ex.assist || exInjuryIn(M, ex) || !(+p.repMin > 0) || bwNoLoadIn(M, ex, b)) return null;
+  const L = ruleLiftIn(M, ex, p, s.w);
+  // Nor a lift with no reading of its reps: a hold, one with no estimate, a bodyweight lift with no weigh-in.
+  if (!L.reads || !(s.w + L.body > 0)) return null;
+  const { lo, hi } = L,
+    w = s.w,
+    r = +s.r,
+    want = +p.rir || 0,
+    spare = s.rir == null || s.rir === '' ? null : +s.rir;
+  const at = (x: { w: number; r: number }, up: boolean, why: string): NextSetsAdj => ({
+    at: si,
+    w: x.w,
+    from: w,
+    r: x.r,
+    up,
+    why,
+    ...(typeof s.rid === 'string' ? { rid: s.rid } : {})
+  });
+  const n = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length,
+    sc = effScaleOf(M.s.settings);
+  const why = (up: boolean): string =>
+    !up
+      ? `set ${n} stopped at ${r}, under your ${rangeWords(p)}`
+      : spare != null && spareOver(spare, want) > 0
+        ? sc === 'rpe'
+          ? `set ${n} was RPE ${effAt(sc, spare)}, against a target of RPE ${effAt(sc, want)}`
+          : `set ${n} had ${effAt(sc, spare)} ${sc === 'spare' ? 'to spare' : 'in reserve'}, against a target of ${effAt(sc, want)}`
         : r >= hi + CLEARLY_OFF
           ? `set ${n} went ${r} reps, past your ${hi}`
-          : `set ${n} showed more strength than a first session back asks`
-      : `set ${n} stopped at ${r}, under your ${rangeWords(p)}`;
-    return { at: si, w: nw, from: s.w, r: er, up: light, why, ...(typeof s.rid === 'string' ? { rid: s.rid } : {}) };
+          : `set ${n} showed more strength than a first session back asks`;
+  // The first session back after a break, up to the load from before it, at the return's own reserve.
+  if (r >= lo && backDaysIn(M, b.exId, p, {}) > BACK_DAYS) {
+    const pre = suggestCoreIn(M, b.exId, p, {}).top;
+    const x = backTo(L, w, r + (spare ?? BACK_RIR), Math.max(BACK_RIR, want), pre != null && pre > 0 ? pre : Infinity);
+    return x && at(x, true, why(true));
   }
-  if (light && q != null && q >= tgt + CLEARLY_OFF && r < hi) {
-    /* No heavier load fits (the next step is more than the estimate
-       allows): the same load for more reps, so a set this easy is not
-       met with silence (V). Reps the estimate gives at the target
-       effort, up to the top of the range. */
-    const f = rtfAt(est, Lt);
-    const er = f == null ? null : Math.min(hi, Math.floor(f - (back ? resUp : Math.min(tgt, E1_MAX_RIR)) + EPS));
-    if (er != null && er > r)
-      return {
-        at: si,
-        w: s.w,
-        from: s.w,
-        r: er,
-        up: true,
-        why: easy(),
-        ...(typeof s.rid === 'string' ? { rid: s.rid } : {})
-      };
+  const t = b.tgt;
+  const aimed = t?.kind === 'load' && +(t.repMin ?? 0) > 0 ? (t.r ?? +(t.repMin ?? 0)) : (lastR ?? lo);
+  // The heaviest lighter load a set of this workout reached the plan at.
+  const did = b.sets
+    .slice(0, si)
+    .filter(q => q.done && !q.warm && !q.drop && q.w != null && q.w < w - EPS_SAME && +(q.r || 0) >= lo)
+    .reduce<number | null>((m, q) => Math.max(m ?? 0, q.w ?? 0), null);
+  const x = setsLeft(L, { w, r, spare, want, aimed, did });
+  return x && at(x, x.w >= w - EPS_SAME, why(x.w >= w - EPS_SAME));
+}
+
+/** The heaviest load over `w` and up to `most` that leaves the plan's bottom at `keep` in reserve, by `all` reps to failure at `w`, with the reps to expect there; or null. */
+function backTo(L: Lift, w: number, all: number, keep: number, most: number): { w: number; r: number } | null {
+  let best: { w: number; r: number } | null = null;
+  for (let x = L.above(w); x != null && x <= most + EPS_SAME; x = L.above(x)) {
+    const n = (lands(L, w, all, x) ?? 0) - keep;
+    if (n < L.lo - EPS) break;
+    best = { w: x, r: Math.min(L.hi, Math.floor(n + EPS)) };
   }
-  return null;
+  return best;
 }

@@ -1,12 +1,12 @@
-// Progressive overload over nine weekly sessions, through the session screen
+// Progressive overload over ten weekly sessions, through the session screen
 // the way it is used, for five kinds of lift (barbell, dumbbells, cable
 // stack, pull-up with added load, assisted pull-up). Each week the reps are typed and every set ticked with
 // the real fields and buttons, then the session is finished and the app is
 // reopened a week later. The next session's loads, targets, "Last" line and
 // grey reps are checked against an independent copy of the rules:
 //   - every top set at the top of the rep range: load goes up one step
-//     (5 lb here; on assisted lifts, 5 lb less help), unless that step is large
-//     for the load: then more reps at the same load first (r32);
+//     (5 lb here; on assisted lifts, 5 lb less help) once those reps say it lands on two thirds of the
+//     bottom of the range or better: then more reps at the same load first (2.97);
 //   - otherwise: same load, beat the rep total;
 //   - V's one rule (r54): a session with fewer sets than usual (Short on time)
 //     or a reading clearly under its usual at no heavier load (a bad day), and
@@ -15,9 +15,9 @@
 //     one with fewer sets (same loads and reps) but not a deload or a bad day;
 //     when the target is a new load, grey reps are the bottom of the range (r27);
 //   - a deload week: half the sets, lighter loads on a real step;
-//   - two sessions in a row below the range at the same load: the load drops,
-//     on a real step, and never below zero (the first of them a bad day, which
-//     repeats the target, since r54).
+//   - three sessions in a row with every set below the range at the same load, the reps not
+//     rising: the load drops, on a real step, and never below zero (the first of them a bad day,
+//     which repeats the target, since r54).
 // Nothing shown may read NaN or undefined, and what is saved is what was shown.
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
@@ -40,7 +40,8 @@ const PLAN = [
   { reps: MID },                                   // 6: back to the target from the last full session
   { reps: e => e.id === 'bench' ? [6, 6, 5] : MID(e) },   // 7: bench just under the range at one set
   { reps: e => e.id === 'bench' ? [5, 4, 4] : MID(e) },   // 8: bench under, at the same load: still holds (gap 1)
-  { reps: e => e.id === 'bench' ? [5, 4, 4] : MID(e) },   // 9: under again, same load, twice running: the load drops next
+  { reps: e => e.id === 'bench' ? [5, 4, 4] : MID(e) },   // 9: under again, same load
+  { reps: e => e.id === 'bench' ? [5, 4, 4] : MID(e) },   // 10: a third time running, and no more reps: the load drops next
 ];
 
 (async () => {
@@ -51,10 +52,8 @@ const PLAN = [
     let state = null; const allErrors = [];
     // The independent model: per lift, the sessions logged, newest last.
     const hist = Object.fromEntries(EXS.map(e => [e.id, [{ load: e.start, reps: [8, 8, 8].map(r => Math.min(r, e.max)), kind: 'full', date: '2026-08-31' }]]));
-    // r32: before a step that is large for the load, more reps at this load first: the reps
-    // that make the new load reachable for the bottom of the range at 1 RIR (Brzycki up to 10
-    // reps to failure, Epley past it), when that is at most a quarter of the top of the range
-    // (at least 2) past it; else the step, with the aim below.
+    // 2.97: the step is taken once last time's reps give two thirds of the bottom of the range at it, or more, by the
+    // same estimate (Brzycki up to 10 reps, Epley past it).
     const est = (load, rt) => rt <= 10 ? load * 36 / (37 - rt) : load * (1 + rt / 30);
     const rtfAt = (E, load) => { const b = 37 - 36 * load / E; return b <= 10 ? b : 30 * (E / load - 1); };
     /* V's one rule (r54), copied here: a session's reading is its strength reading by reps alone (Brzycki up to 10,
@@ -87,14 +86,7 @@ const PLAN = [
       if (!L.reps.every(r => r >= e.max)) return L.load;
       if (e.kind === 'assist') return Math.min(0, L.load + 5);
       const bw = e.kind === 'bw' ? 180 : 0; const from = L.load + bw, to = L.load + 5 + bw;
-      // At the planned 1 RIR (blank RIR reads as 0 for the estimate here); only a step costing
-      // 1.5 reps or more counts as large. Build to at most a quarter of the top of the range past it.
-      const E = est(from, Math.max(...L.reps)); const aim = Math.floor(rtfAt(E, to) - 1 + 1e-9); const cost = rtfAt(E, from) - rtfAt(E, to);
-      if (aim < e.min && from > 0 && cost >= 1.5) {
-        const ext2 = e.max + Math.max(2, Math.round(e.max * 0.25)); const Z = Math.min(ext2, Math.ceil(rtfAt(est(to, e.min + 1), from) - 1 - 1e-9));
-        if (Z > Math.min(...L.reps)) return L.load;
-      }
-      return L.load + 5;
+      return rtfAt(est(from, Math.min(...L.reps)), to) >= Math.max(3, Math.round(e.min * 2 / 3)) - 1e-9 ? L.load + 5 : L.load;
     };
     for (let wk = 0; wk <= PLAN.length; wk++) {
       const date = new Date(Date.UTC(2026, 8, 7 + 7 * wk)).toISOString().slice(0, 10);
@@ -152,13 +144,10 @@ const PLAN = [
         const newLoad = !step.deload && exp !== h.filter(x => x.kind === 'full').slice(-1)[0].load;
         const repsFrom = recent.kind === 'deload' || recent.kind === 'reading' ? h.filter(x => x.kind === 'full').slice(-1)[0] : recent;
         if (newLoad) {
-          // r31.1, r32: after a step that is large for the load, the aim is what the estimate allows at 1 RIR
-          // (Epley past 10 reps to failure, Brzycki up to 10, blank RIR read as 0 here).
+          // 2.97: the bottom of the range, or what the estimate gives where the step costs more than a rep under it.
           const L0 = h.filter(x => x.kind === 'full').slice(-1)[0]; const bw = e.kind === 'bw' ? 180 : 0;
-          const rt = Math.max(...L0.reps); const from = L0.load + bw, to = exp + bw;
-          const e1 = rt <= 10 ? from * 36 / (37 - rt) : from * (1 + rt / 30); const rtf = 37 - 36 * to / e1;
-          const f = rtf <= 10 ? rtf : 30 * (e1 / to - 1); const big = rt - f >= 1.5;
-          const aim = big ? Math.min(e.min, Math.max(1, Math.floor(f - 1 + 1e-9))) : e.min;
+          const rt = Math.min(...L0.reps); const from = L0.load + bw, to = exp + bw;
+          const f = rtfAt(est(from, rt), to), aim = f >= e.min - 1 - 1e-9 ? e.min : Math.floor(f + 1e-9);
           const rph = s.rows.map(r => +r.rph);
           ok(rph.every(v => v === aim), T + W + e.id + ' grey reps are ' + aim + ' on every set (a new load, so not last time\'s reps' + (aim < e.min ? '; a large step, so what the estimate allows' : '') + ')', rph);
         } else if (step.deload) {
@@ -215,14 +204,14 @@ const PLAN = [
       allErrors.push(...P.errors);
       await P.ctx.close();
     }
-    // After two sessions in a row under the range at the same load, the bench load drops, on a real step, above zero.
-    const P = await open('index.html', { browser, touch: true, clock: '2026-11-16T10:00:00', state });
+    // After three sessions in a row under the range at the same load, the bench load drops, on a real step, above zero.
+    const P = await open('index.html', { browser, touch: true, clock: '2026-11-23T10:00:00', state });
     const drop = await P.page.evaluate(([LB]) => { const L = window.__ironlog; const b = L.newBlock('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB }, {}); return { w: Math.round(b.sw / LB * 100) / 100, text: b.hint, target: b.target }; }, [LB]);
     const lastBench = hist.bench.filter(h => h.kind === 'full').slice(-1)[0].load;
-    ok(drop.w < lastBench && drop.w > 0 && Math.abs(drop.w / 5 - Math.round(drop.w / 5)) < 1e-9 && /Drop to/.test(drop.text || ''), T + 'two sessions under the range at the same load: bench drops from ' + lastBench + ' to ' + drop.w + ', on a 5 lb step', drop);
+    ok(drop.w < lastBench && drop.w > 0 && Math.abs(drop.w / 5 - Math.round(drop.w / 5)) < 1e-9 && /Down to/.test(drop.text || ''), T + 'three sessions under the range at the same load: bench drops from ' + lastBench + ' to ' + drop.w + ', on a 5 lb step', drop);
     allErrors.push(...P.errors);
     await P.ctx.close();
-    ok(!allErrors.length, T + 'no page errors in nine weeks (' + allErrors.join(' | ') + ')');
+    ok(!allErrors.length, T + 'no page errors in ten weeks (' + allErrors.join(' | ') + ')');
     await browser.close();
   }
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

@@ -28,16 +28,23 @@ const readBack = raw => {
         // A load as the lift's own label says it, then the note of what it is (per dumbbell, a side).
         const says = (text, w) => text.startsWith(L.loadLabel(ex, w) + (ex.bw ? '' : ' '));
         if (t) {
-          const total = /^([\d.]+)(?:s)?\+ (?:reps )?(in one (?:set|hold)|over (?:your first )?(\d+) (?:sets|holds)) at (.*)$/.exec(q.target), each = /^(.*) for ([\d.]+)s?\+(?: reps)? in every set$/.exec(q.target);
+          const total = /^([\d.]+)(?:s)?\+ (?:reps )?(in one (?:set|hold)|over (?:your first )?(\d+) (?:sets|holds)) at (.*)$/.exec(q.target), each = /^(.*) for ([\d.]+)s?(?:\+(?: reps)?| or more) in every (?:set|hold)$/.exec(q.target), few = /^(.*) for ([\d.]+(?:-[\d.]+)?) reps, ([\d.]+) or more at first$/.exec(q.target);
           if (t.kind === 'reps') see('a target in total', !!total && +total[1] === t.total + 1 && +(total[3] || 1) === t.n && says(total[4], q.w), `${t.total + 1} over ${t.n}`);
+          else if (t.r != null) see('a target with fewer reps at first', !!few && few[2] === (p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`) && +few[3] === t.repMin && t.repMin <= t.r && t.r < p.repMin && says(few[1], q.w), `${t.repMin}, ${t.r} expected`);
           else see('a target in every set', !!each && +each[2] === t.repMin && says(each[1], q.w), `${t.repMin} in every set`);
         } else see('no target', q.target === '', 'nothing to beat, so nothing said');
         const span = p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`;
         let m;
-        if ((m = /(?:below|well past) your ([\d.]+(?:-[\d.]+)?)/.exec(said))) see('the range', m[1] === span, span);
+        if ((m = /(?:below your|well past your|too heavy for) (\d+(?:-\d+)?)/.exec(said))) see('the range', m[1] === span, span);
+        if ((m = / ([\d.]+) or more is fine at first/.exec(said))) see('the fewest fine at first', !!t && t.r != null && +m[1] === t.repMin, t && t.repMin);
+        // The load that comes next and the reps it comes at, or that it is a big jump.
+        if (q.why.k === 'more' && q.why.next != null) {
+          m = /([−+]?[\d.]+)[^.]*(?:\.\d+[^.]*)* once every (?:set|hold) reaches ([\d.]+)/.exec(said);
+          see('the next load and when it comes', q.why.at != null ? !!m && +m[2] === q.why.at && said.includes(L.loadLabel(ex, q.why.next)) : /is a big jump from here/.test(said) && said.includes(L.loadLabel(ex, q.why.next)), `${q.why.next} at ${q.why.at}`);
+        }
         if ((m = / for ([\d.]+(?:-[\d.]+)?) (?:with|reps\.)/.exec(said))) see('the range to lift in', m[1] === span, span);
         if ((m = /with (\d+) or more (?:reps )?(?:in reserve|to spare)/.exec(said))) see('the reps to spare', +m[1] === (q.back ? 2 : 3), 'a lighter day or a return');
-        if ((m = /(?:hit|reaches|reached) ([\d.]+)(?:s)?[:.,]/.exec(said))) see('the top of the range', +m[1] === +p.repMax, p.repMax);
+        if ((m = /(?:hit|at that load reaches|reached) ([\d.]+)(?:s)?[:.,]/.exec(said))) see('the top of the range', +m[1] === +p.repMax, p.repMax);
         // Last time's load is quoted as last time's line has it: a load the lifter never did is never said as done.
         if (!ex.timed && q.last && (m = /^ (?:Every set|Top sets) (?:at|fell under [\d.]+ at) (?:BW)?[+−]?([\d.]+)/.exec(said))) see('the load done', (q.last + (q.basis || '')).includes(m[1]) || !!q.basis, q.last);
       }
@@ -57,20 +64,20 @@ const readBack = raw => {
     for (const k of Object.keys(r.seen)) seen[k] = (seen[k] || 0) + r.seen[k];
     bad.push(...r.bad.map(b => ({ log: i, ...b })));
   }
-  for (const k of ['a target in total', 'a target in every set', 'no target', 'the range', 'the range to lift in', 'the reps to spare', 'the top of the range', 'the load done']) {
+  for (const k of ['a target in total', 'a target in every set', 'a target with fewer reps at first', 'the fewest fine at first', 'the next load and when it comes', 'no target', 'the range', 'the range to lift in', 'the reps to spare', 'the top of the range', 'the load done']) {
     const off = bad.filter(b => b.why.startsWith(k + ':'));
-    ok(seen[k] > 100 && !off.length, `${k}, in the words as in the ask: ${seen[k] || 0} read on ${N} logs`, { wrong: off.length, first: off[0] });
+    ok(seen[k] > (/at first$/.test(k) ? 50 : 100) && !off.length, `${k}, in the words as in the ask: ${seen[k] || 0} read on ${N} logs`, { wrong: off.length, first: off[0] });
   }
-  /* The one it was found on: Hammer Curl, 2 sets of 12 to 20, done once at 8 lb, with dumbbells from 5 lb in fives. */
+  /* The one it was found on: Hammer Curl, 2 sets of 12 to 20, done once at 8 lb and too heavy, with dumbbells from 5 lb in fives. */
   const one = await P.page.evaluate(() => {
     const L = window.__ironlog, LB = 0.45359237, s = JSON.parse(JSON.stringify(L.state));
     Object.assign(s.settings, { unit: 'lb', rirScale: undefined, gym: { u: 'lb', db: { lo: 5, hi: 100, st: 5 } } });
-    s.draft = null; s.injuries = []; s.sessions = [{ id: 'h1', date: '2026-10-05', dayName: 'Arms', notes: '', ex: [{ exId: 'hammer', rr: [12, 20], sets: [{ w: 8 * LB, r: 10, u: 'lb' }, { w: 8 * LB, r: 10, u: 'lb' }] }] }];
+    s.draft = null; s.injuries = []; s.sessions = [{ id: 'h1', date: '2026-10-05', dayName: 'Arms', notes: '', ex: [{ exId: 'hammer', rr: [12, 20], sets: [{ w: 8 * LB, r: 7, u: 'lb' }, { w: 8 * LB, r: 7, u: 'lb' }] }] }];
     L.state = L.normalize(s); L.invalidate();
     const q = L.suggest('hammer', { sets: 2, repMin: 12, repMax: 20, rir: 2, rest: 60, inc: 5 * LB }, {});
     return { text: q.text, target: q.target, w: Math.round(q.w / LB) };
   });
-  ok(one.w === 5 && /below your 12-20/.test(one.text) && /\b12\+ reps in every set/.test(one.target), 'Hammer Curl, 12 to 20, 8 lb for 10 with dumbbells in fives: "below your 12-20 range", "12+ reps in every set"', one);
+  ok(one.w === 5 && /\b8\slb per dumbbell was too heavy for 12-20\./.test(one.text) && /\b5\slb per dumbbell for 12\+ reps in every set/.test(one.target), 'Hammer Curl, 12 to 20, 8 lb for 7 with dumbbells in fives: "too heavy for 12-20", "5 lb per dumbbell for 12+ reps in every set"', one);
   ok(!P.errors.length, 'no page errors', P.errors.slice(0, 3));
   await P.browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

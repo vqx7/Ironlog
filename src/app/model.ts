@@ -111,6 +111,12 @@ export interface Exposure {
   dropOnly?: true;
 }
 
+/** A lift's workout as the next-load rule reads it: its sets, done and missed, and what it was asked. */
+export type Worked = Pick<
+  Exposure,
+  'date' | 'sid' | 'mk' | 'pts' | 'miss' | 'rr' | 'goal' | 'raised' | 'short' | 'nw' | 'named'
+>;
+
 /* A lift's machines (390 C, V 2026-11-14). Each session of a lift was done on one machine, named by a key: the one
    it was saved with (mc, read as `named`); else the machine its stretch
    began on, the session that added a machine or equipment (nw) at or before it, or the lift's first machine (FIRST_MACHINE).
@@ -266,6 +272,8 @@ export interface LighterWeek {
     sessions a week it planned then, where its sessions recorded it (`weekPw`). */
 export interface Idx {
   byEx: Partial<Record<string, Exposure[]>>;
+  /** Each lift's workouts with every set missed: no exposure, since no volume, PR, estimate or trend reads them; the load asked next does. */
+  missed: Partial<Record<string, Worked[]>>;
   exStats: Partial<Record<string, ExStat>>;
   scores: Score[];
   prs: Pr[];
@@ -327,34 +335,29 @@ export type Why =
   | { k: 'returned'; reps: number }
   /** On the way back to the load from before the break (`to`), by what the last sets say fits `reps` reps. */
   | { k: 'returning'; reps: number; to: number }
-  /** Every set easier than planned: the reps in reserve they were rated, on average. */
+  /** The next load, by sets rated easier than planned: the reps in reserve they were rated, on average. */
   | { k: 'easy'; rir: number }
-  /** Every set well past the range: the fewest reps of them. */
+  /** A load up by more than a step, from sets well past the range: the fewest reps of them. */
   | { k: 'past'; reps: number }
-  /** Too heavy: the most reps a set reached, under the range. */
-  | { k: 'heavy'; reps: number }
+  /** Too heavy for the plan, so down. */
+  | { k: 'heavy' }
   /** Stuck: reps missed at one load three workouts in a row on one number of reps, so about 10% off (the target's `to` is that load). */
   | { k: 'stuck' }
   /** About 10% off a stalled lift, taken by the lifter (the target's `to` is the load to build back to). */
   | { k: 'back off' }
-  /** No load to go up to, so reps: at the heaviest there is, on bodyweight never loaded, a load that never changes, or one whose next step is too big (`step`); `unhelped`, an
-      assisted lift with no help left; `bare`, bodyweight never loaded where a load could be added (not ab work); whether every set is under the range, or past `most`, where harder reps come next. */
-  | {
-      k: 'reps only';
-      at: 'heaviest' | 'bodyweight' | 'fixed' | 'step';
-      unhelped: boolean;
-      bare: boolean;
-      stage: 'under' | 'in' | 'past';
-      most: number;
-    }
-  /** The next load (`next`) is a large step from this one: reps first (Ask's buildTo). */
-  | { k: 'build'; next: number }
-  /** Every set at the top of the range: the next load; `big`, fewer reps than the range at first; `cap`, the heaviest load there is. */
-  | { k: 'up'; big: boolean; cap: number | null }
+  /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is. */
+  | { k: 'up'; cap: number | null }
+  /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`,
+      or is too big a jump to say (`at` null), or there is none (`end`); `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | { k: 'more'; next: number | null; at: number | null; end: End | null; rir: number | null }
   /** Every set under the range at a load done in it before. */
   | { k: 'bad day' }
-  /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top. */
-  | { k: 'beat'; over: boolean };
+  /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to go up to. */
+  | { k: 'beat'; over: boolean; end?: End | null };
+
+/** Why a lift has no load to go up to: at the heaviest there is, a load that never changes (load step 0), an assisted lift with no
+    help left, or bodyweight never loaded, where a load could be added (`bodyweight`) or not (`core`, ab work). */
+export type End = 'heaviest' | 'fixed' | 'unhelped' | 'bodyweight' | 'core';
 
 /** What the load engine asks of one lift, as data: the load (null with none to give), the reps to gray in (`lastR`), the
     target the session is scored against (`tgt`) and why (`why`). Its words are made from it last (Suggestion). `last` is
@@ -363,8 +366,8 @@ export type Why =
     some were left out of the column), the date of the full session it came
     from when not the last (`basis`), a note on reps getting easier (`drift`), an
     injury, a close variation started from (`kin`), a drop below the range
-    (`down`), the heaviest load available (`capped`), reps to build to before
-    a large step (`buildTo`), and the weeks off for a lift back after a break. */
+    (`down`), the heaviest load available (`capped`), and the weeks off for a
+    lift back after a break. */
 export interface Ask {
   w: number | null;
   lastR: number[];
@@ -385,7 +388,6 @@ export interface Ask {
   kin?: string | undefined;
   down?: boolean | undefined;
   capped?: boolean | undefined;
-  buildTo?: number | undefined;
   back?: number | undefined;
   /** The days a lift was away when it starts fresh after a long break: nothing from before it is asked. */
   away?: number | undefined;

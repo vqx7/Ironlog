@@ -242,16 +242,15 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     window.__reset('lb', [window.__sess('2026-09-28', 'bench', 135 * LB, [12, 12, 12], { rr: [10, 12], rir: 0 })]);
     const plan = { sets: 3, repMin: 4, repMax: 6, rir: 1, rest: 180, inc: 5 * LB };
     const early = A.suggest('bench', plan);
-    // Past a lift's first 3 sessions the 10% cap applies (r31: up to 25% while its load is being found).
+    // One rule for a lift's first session and any later one (2.97).
     window.__reset('lb', ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'].map(d => window.__sess(d, 'bench', 135 * LB, [12, 12, 12], { rr: [10, 12], rir: 0 })));
     const sg = A.suggest('bench', plan);
     return { w: sg.w / LB, ew: early.w / LB, kind: sg.tgt && sg.tgt.kind, text: sg.text, e1: A.e1(135 * LB, 12, 0) / LB, inv: A.e1inv(A.e1(135 * LB, 12, 0), 6) / LB };
   }, [LB]);
-  ok(near(r9.ew, 160), '9. the same after one session only: 160 lb, the estimate in whole steps (inside the 25% cap of a first session)', r9);
-  // Independent: Epley at 12 reps to failure, 135 x (1 + 12/30) = 189; for 6 reps
-  // to failure (middle of 4-6 is 5, plus 1 RIR) Brzycki gives 189 x 31/36 = 162.75;
-  // capped at 10% over 135 = 148.5; whole 5 lb steps from 135: 145.
-  ok(near(r9.e1, 189, 0.01) && near(r9.w, 145) && r9.kind === 'load', '9. 3 x 12 at 135 to failure for 4 sessions, then a 4-6 plan: 145 lb (10% cap, whole steps), not one step to 140', r9);
+  // Independent: Epley at 12 reps, 135 x (1 + 12/30) = 189; for 5, the middle of 4-6, Brzycki gives 189 x 32/36 = 168;
+  // whole 5 lb steps from 135: 165, under a quarter more (168.75).
+  ok(near(r9.e1, 189, 0.01) && near(r9.w, 165) && r9.kind === 'load', '9. 3 x 12 at 135 for 4 sessions, then a 4-6 plan: 165 lb, what those reps give for 5, not one step to 140', r9);
+  ok(near(r9.ew, 165), '9. the same after one session only', r9);
 
   // ---- 10. A target that starts at 0.
   const r10 = await ev(([LB]) => {
@@ -305,10 +304,10 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const sg = A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 });
     return { w: sg.w / LB, kind: sg.tgt && sg.tgt.kind, total: sg.tgt && sg.tgt.total, text: sg.text, target: sg.target };
   }, [LB]);
-  ok(near(r13.w, 25) && r13.kind === 'reps' && r13.total === 36 && !/add 0/.test(r13.text) && /fixed load/.test(r13.text) && !/heaviest/.test(r13.target), '13. step 0: same 25 lb, beat 36 reps, "a fixed load", never "add 0 lb"', r13);
+  ok(near(r13.w, 25) && !/add 0/.test(r13.text) && /This load doesn't change, so go for 12 or more\./.test(r13.text) && /for 12 or more/.test(r13.target) && !/heavier/i.test(r13.text + r13.target), '13. step 0: same 25 lb, 12 or more in every set, never "add 0 lb"', r13);
 
   const r13b = await ev(([LB]) => { const A = window.__ironlog; window.__reset('lb', [window.__sess('2026-09-28', 'dbCurl', 25 * LB, [5, 5, 5], { rr: [8, 12] })]); return A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 }).text; }, [LB]);
-  ok(/build the reps up to 8/.test(r13b) && !/past 12/.test(r13b), '13. step 0 below the range says to build the reps up to 8, not past 12', r13b);
+  ok(/This load doesn't change, so the reps go up\./.test(r13b) && !/12/.test(r13b), '13. step 0 below the range: more reps than last time, nothing about 12', r13b);
 
   // ---- 14. Pick for me in a deload session.
   const r14 = await ev(([LB]) => {
@@ -372,7 +371,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const its = [{ uid: 'p1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }, { uid: 'p2', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }];
     const setUp = () => window.__reset('lb', [window.__sess('2026-09-28', 'bench', 135 * LB, [10, 10, 10], { rr: [6, 10], rid: 'R9', did: 'A' })], null,
       s => { s.routines = [{ id: 'R9', name: 'Two days', schedule: 'cycle', days: [{ id: 'A', name: 'A', rest: false, items: [{ ...its[0] }] }, { id: 'B', name: 'B', rest: false, items: [{ ...its[1] }] }] }]; s.activeRoutineId = 'R9'; }, true);
-    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { kind: g.tgt && g.tgt.kind, w: Math.round(g.w / LB * 100) / 100, fixed: /fixed load/.test(g.text) }; }); };
+    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This load doesn't change/.test(g.text) }; }); };
     const out = {};
     // Plan: day A's step typed 0.
     setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.render(); await wait(150);
@@ -393,11 +392,11 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     A.state.draft = null; A.saveNow();
     return out;
   }, [LB]);
-  const fixed = d => d.length === 2 && d.every(x => x.kind === 'reps' && near(x.w, 135, 1e-6) && x.fixed);
+  const fixed = d => d.length === 2 && d.every(x => near(x.w, 135, 1e-6) && x.fixed);
   ok(r18.plan.field && r18.plan.inc === 0 && fixed(r18.plan.days), '18. 0 typed as day A\'s step in Plan is the lift\'s: a fixed load at 135 lb on both days (L4-9)', r18.plan);
   ok(r18.editor.inc === 0 && fixed(r18.editor.days), '18. 0 saved in the exercise editor: the same on both days (L4-9)', r18.editor);
   ok(r18.session.inc === 0 && fixed(r18.session.days), '18. 0 saved in a session\'s Load Step: taken, the same on both days (L4-9)', r18.session);
-  ok(near(r18.after.inc, 5, 1e-6) && r18.after.days.every(x => x.kind !== 'reps' || !x.fixed) && r18.after.days.every(x => !x.fixed), '18. a 5 lb step typed after it: neither day is a fixed load any more', r18.after);
+  ok(near(r18.after.inc, 5, 1e-6) && r18.after.days.every(x => !x.fixed), '18. a 5 lb step typed after it: neither day is a fixed load any more', r18.after);
 
   ok(!errors.length, 'no page errors (' + errors.join(' | ') + ')');
   await browser.close();

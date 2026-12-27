@@ -59,6 +59,7 @@ import {
   e1,
   e1inv,
   fitE,
+  floorOf,
   jumpCap,
   lighter,
   offTarget,
@@ -75,6 +76,7 @@ import {
   setupSecs,
   workLoad
 } from './formulas';
+import { comeDown, expected, goOn, lands, setsLeft } from './nextload';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
 import { goalOf } from './judge';
@@ -692,6 +694,7 @@ function exposeForTests(): void {
     loadNote,
     progStep,
     jumpCap,
+    nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
     setSecs,
     setupSecs,
     recovery,

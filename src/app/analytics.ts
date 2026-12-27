@@ -16,7 +16,8 @@ import type {
   MissedPoint,
   Model,
   Pr,
-  Score
+  Score,
+  Worked
 } from './model';
 import { MK, SLOW_RECOVERY, noE1, onMachines } from './library';
 import { addDays, daysBetween, median, r1, EPS, EPS_SAME, WEEK_DAYS, PERCENT, MILLIONTHS } from './util';
@@ -34,6 +35,7 @@ import {
   liftKeysIn,
   machineInUseIn,
   machineKeyIn,
+  machineKeys,
   machinesOf,
   onMachine,
   sortedSessionsIn,
@@ -128,6 +130,12 @@ export function IDXIn(M: Model): Idx {
     markBreaks(byEx[id]);
     markBuilding(byEx[id]);
   }
+  // A workout with every set missed is on the machine it names, else on the one the lift was on by then.
+  for (const id of Object.keys(V.missed)) {
+    const at = [...(byEx[id] || []), ...V.missed[id]].map(x => ({ ...x, x }));
+    machineKeys(at.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)));
+    for (const k of at) if (!k.x.pts.length) k.x.mk = k.mk;
+  }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
   const winStart = addDays(anchor, -TREND_DAYS);
   idxAutoLighter(byEx, d => weekStartIn(M, d));
@@ -165,6 +173,7 @@ export function IDXIn(M: Model): Idx {
   prs.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   M.c._idx = {
     byEx,
+    missed: V.missed,
     exStats,
     scores,
     prs,
@@ -191,6 +200,13 @@ export function liftReadIn(M: Model, exId: string, T?: string): Exposure[] {
   const every = IDXIn(M).byEx[exId] || [];
   const all = T === undefined ? every : every.filter(x => x.date <= T);
   const key = machineKeyIn(M, exId, T);
+  return key ? onMachine(all, key) : [];
+}
+
+/** A lift's workouts up to a date with every set missed, on the machine in use (Idx's missed). */
+export function missedReadIn(M: Model, exId: string, T: string): Worked[] {
+  const key = machineKeyIn(M, exId, T);
+  const all = (IDXIn(M).missed[exId] || []).filter(x => x.date <= T);
   return key ? onMachine(all, key) : [];
 }
 
@@ -409,6 +425,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
   // dayMeta: per date and muscle, what changes recovery time: sets taken to
   // failure, sets all left at RECOVERY_EASY_RIR+ RIR, slow-recovery lifts, a first exposure.
   const byEx: Record<string, Exposure[]> = {},
+    missed: Record<string, Worked[]> = {},
     sessVol: Idx['sessVol'] = [],
     weekSets: Record<string, Record<string, number>> = {},
     weekConf: Record<string, Record<string, number>> = {},
@@ -435,7 +452,6 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
       rirTotal += rc.total;
       seenEx.add(b.exId);
       const work = b.sets.filter(isWork);
-      if (!work.length) continue;
       /* Drop sets are real work (they count toward hard sets and tonnage) but
          they are done fatigued at a reduced load, so they never feed e1RM,
          PRs, or next session's target. If a block is nothing but drop sets,
@@ -461,6 +477,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
         };
       };
       const pts = ptsSrc.map(point);
+      const marks = { ...(b.nw ? { nw: true as const } : {}), ...(b.mc ? { named: b.mc } : {}) };
       /* Missed sets (V): kept for the Last line, each with the number
          of the session's sets read before it, so the line lists every set in
          the order done; the next target reads them as sets short of the range
@@ -472,6 +489,15 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
       for (const s of b.sets)
         if (ptsSrc.includes(s)) seen++;
         else if (!s.warm && !s.drop && isMissed(s)) miss.push({ ...point(s), at: seen });
+      if (!pts.length) {
+        const eased = ss.deload || deloadDayIn(M, ss.date) || ss.light || b.light || b.inj;
+        if (miss.length && !eased)
+          (missed[b.exId] || (missed[b.exId] = [])).push({
+            ...{ date: ss.date, sid: ss.id, mk: FIRST_MACHINE, pts, miss, rr: b.rr || null, ...marks },
+            ...judged(ss.ex, b)
+          });
+        continue;
+      }
       // Mean logged RIR on the sets at this session's top load, or null if none was logged.
       // The working load: a heavy top single is not where reps are built.
       const topW = workLoad(pts, b.rr ? b.rr[0] : 0);
@@ -534,8 +560,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
         held: !!b.inj,
         rr: b.rr || null,
         ...(b.ps ? { ps: b.ps } : {}),
-        ...(b.nw ? { nw: true as const } : {}),
-        ...(b.mc ? { named: b.mc } : {}),
+        ...marks,
         // Its machine, given by machineKeys once the lift's sessions are all in.
         mk: FIRST_MACHINE,
         // Read from its drop sets alone: neither the PR list nor the bests board reads it, as no drop set feeds a PR.
@@ -551,7 +576,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     }
     sessVol.push({ date: ss.date, vol, id: ss.id, day: ss.dayName });
   }
-  return { byEx, sessVol, weekSets, weekConf, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
+  return { byEx, missed, sessVol, weekSets, weekConf, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
 }
 
 /* Each of a lift's sessions back from a break, read as liftOffIn reads it: more than BACK_DAYS (or LONG_BREAK_DAYS)
@@ -595,8 +620,11 @@ function markBuilding(xs: readonly Exposure[]): void {
 /* A lift done at the load the app itself asked for, on a day with something to beat, is never one done lighter: the app
    brings a load down when it was too heavy, and read as lighter, the workout done as asked would set no target, so the
    same load would be asked again and again (V, 2026-12-25). */
-/** Whether a lift's session was done at the load it was asked for, or heavier (above). */
-const atAsked = (x: Exposure): boolean => !!x.goal && x.topW >= x.goal.w - EPS_SAME;
+/** Whether a lift's session was done at the load it was asked for, or heavier, or missed there and brought down (above). */
+const atAsked = (x: Exposure): boolean => {
+  const w = x.goal?.w;
+  return w != null && (x.topW >= w - EPS_SAME || (x.miss ?? []).some(p => p.w >= w - EPS_SAME));
+};
 
 /* Removes in place the items of a list that match (the lighter reading's lists are read by reference). */
 function removeWhere<T>(a: T[], f: (x: T) => boolean): void {

@@ -86,12 +86,13 @@ const FILE = 'index.html';
       const d = L.state.draft; d.ex.push(L.newBlock('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 5 * LB }, {})); L.saveNow(); L.ui.tab = 'today'; L.render();
       const b = d.ex[0]; const sw = Math.round(b.sw / LB);
       const inp = document.querySelector('[data-f="r"][data-b="0"][data-s="0"]'); inp.value = '10'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
-      b.sets[0].rir = 3; document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]').click(); await new Promise(r => setTimeout(r, 120));
+      b.sets[0].rir = 4; document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]').click(); await new Promise(r => setTimeout(r, 120));
       return { sw, adj: b.adj ? { w: Math.round(b.adj.w / LB), from: Math.round(b.adj.from / LB), r: b.adj.r } : null, line: (document.getElementById('adj-0') || {}).innerText || '', rph: [...document.querySelectorAll('[data-f="r"][data-b="0"]')].map(i => i.value || i.placeholder), wph: [...document.querySelectorAll('[data-f="w"][data-b="0"]')].map(i => i.value || i.placeholder) };
     });
-    // 20 x 10 at 3 in reserve: 13 to failure, Epley 28.7; 12 reps at 1 in reserve wants 20.5, under the next dumbbell (25), so the same 20 for 12.
-    ok(easy.sw === 20 && easy.adj && easy.adj.w === 20 && easy.adj.from === 20 && easy.adj.r === 12, 'curls 20 x 10 at 3 in reserve (target 1), no heavier dumbbell fits: the next sets aim for 12 at 20' + T, easy);
-    ok(/Next sets: 12 reps at 20\slb/.test(easy.line) && /3 in reserve, against a target of 1/.test(easy.line) && /Keep as It Was/.test(easy.line), 'the line says 12 reps at 20 lb, why, and Keep as It Was' + T, easy.line);
+    // 20 x 10 at 4 in reserve, clearly easy for a target of 1: 14 to failure, Epley 29.3. The next dumbbell, 25, would give 4 with 1 in reserve and one for
+    // tiredness, under the 5 that suit 8 to 12, so the same 20 for 12 or more.
+    ok(easy.sw === 20 && easy.adj && easy.adj.w === 20 && easy.adj.from === 20 && easy.adj.r === 12, 'curls 20 x 10 at 4 in reserve (target 1), no heavier dumbbell fits: the next sets aim for 12 or more at 20' + T, easy);
+    ok(/Next sets: 12 reps or more at 20\slb/.test(easy.line) && /4 in reserve, against a target of 1/.test(easy.line) && /Keep as It Was/.test(easy.line), 'the line says 12 reps or more at 20 lb, why, and Keep as It Was' + T, easy.line);
     ok(easy.rph[1] === '12' && easy.rph[2] === '12' && easy.wph.slice(1).every(v => v === '20'), 'grey reps under it read 12, loads stay 20' + T, easy);
     const kept = await ev(async () => { document.querySelector('[data-act="adjKeep"][data-b="0"]').click(); await new Promise(r => setTimeout(r, 80)); const b = window.__ironlog.state.draft.ex[0]; return { adj: !!b.adj, r1: (document.querySelector('[data-f="r"][data-b="0"][data-s="1"]') || {}).placeholder }; });
     ok(!kept.adj && kept.r1 !== '12', 'Keep as It Was puts the grey reps back' + T, kept);

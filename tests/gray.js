@@ -6,7 +6,7 @@
 //   3  a hold on a lighter day or a deload shows about two thirds of last time's seconds, as its words say;
 //   4  what the app asked of a set is what it last moved the sets to, after an untick and a set added (NEW-442);
 //   5  on every made-up log: a row at last time's load shows last time's reps, a row at another load shows neither more
-//      than a lighter load's reps nor fewer than a heavier one's, and a new load's target shows the target's own reps.
+//      than a lighter load's reps nor fewer than a heavier one's, and a new load's target shows the reps expected there.
 //   GRAY_LOGS=200 node tests/gray.js     more logs (default 40)
 const { open } = require('./h');
 const { wide } = require('./wide');
@@ -44,9 +44,12 @@ const readRows = raw => {
       // The sets of the last session at the load they were most done at, as the Last column lists them ("185×10").
       const last = (b.prev || []).map(x => { const m = /^(.*)×(\d+)$/.exec(x); return m && { w: m[1], r: +m[2] }; });
       const grays = b.sets.map((_, i) => L.greyR(b, i));
-      if (p.repMin === p.repMax && !ex.timed) { if (!(t && t.kind === 'reps')) see('one number in the plan', grays.every(r => r === p.repMin), { grays }); else see('one number in the plan', grays.every(r => r >= p.repMin), { grays }); continue; }
+      // At last time's load, reps past the plan's one number show as they were; at a new one, that number, or the fewer said to be fine at first.
+      const stays = t && (t.kind === 'reps' || same(t.w, b.lastW));
+      if (p.repMin === p.repMax && !ex.timed) { see('one number in the plan', stays ? grays.every(r => r >= p.repMin) : grays.every(r => r === (t?.r ?? p.repMin)), { grays, r: t?.r }); continue; }
       if (ex.timed) continue;
-      if (t && t.kind === 'load') see('a new load: the target\'s own reps', grays.every(r => r === t.repMin), { grays, want: t.repMin });
+      if (t && t.kind === 'load' && !stays) see('a new load: the target\'s own reps', grays.every(r => r === (t.r ?? t.repMin)), { grays, want: t.r ?? t.repMin });
+      if (t && t.kind === 'load' && stays) see('the same load, for the top of the plan or more: that or last time\'s more', grays.every((r, i) => r >= t.repMin && (r === t.repMin || !!b.basis || !!b.prevOff || (last[i] && last[i].r === r))), { grays, last, want: t.repMin });
       if (t && t.kind === 'reps' && !b.basis && !b.prevOff) b.sets.forEach((_, i) => { const x = last[i]; if (x && x.w === L.typedLabel(ex, t.w, L.effU(b, i))) see('last time\'s load: last time\'s reps', grays[i] === x.r || (x.r < p.repMin && grays[i] === p.repMin), { i, gray: grays[i], last: x }); });
       if (!(w0 > 0) || !t || ex.assist) continue;
       // The first row at loads up and down from the one asked: more load never shows more reps, and less never fewer (a load the app would ask about, under the bar, apart).
@@ -66,14 +69,14 @@ const readRows = raw => {
   // ---- 1. A top set, then a lighter one.
   await start(P, { id: 'bench', plan: { sets: 2, repMin: 5, repMax: 8 }, last: [[205, 5], [205, 5], [175, 10]] });
   ok((await rows(P)).join() === '205x5,205x5', '1. last time 205x5, 205x5, 175x10: the rows ask 205 for 5', await rows(P));
-  await typeLoad(P, 0, 175);
+  await typeLoad(P, 0, 185);
   let r = await rows(P), reps = +r[0].split('x')[1];
-  ok(/^175x/.test(r[0]) && reps >= 8 && reps <= 11, '1. 175 typed in place of 205: the reps are what 175 allows (8 to 11), not the 5 done at 205', r);
+  ok(/^185x/.test(r[0]) && reps >= 7 && reps <= 9, '1. 185 typed in place of 205: the reps are what 185 allows (7 to 9), not the 5 done at 205', r);
   await tick(P, 0);
-  ok((await saved(P))[0] === `175x${reps}`, '1. the checkmark saves the load and the reps the row showed', await saved(P));
-  ok((await rows(P))[1] === `175x${reps}`, '1. the next row repeats that set: its load and its reps', await rows(P));
+  ok((await saved(P))[0] === `185x${reps}`, '1. the checkmark saves the load and the reps the row showed', await saved(P));
+  ok((await rows(P))[1] === `185x${reps}`, '1. the next row repeats that set: its load and its reps', await rows(P));
   await typeLoad(P, 1, 205);
-  ok((await rows(P))[1] === '205x5', '1. 205 typed in the next row: last time\'s 5 reps at 205, not the reps just done at 175', await rows(P));
+  ok((await rows(P))[1] === '205x5', '1. 205 typed in the next row: last time\'s 5 reps at 205, not the reps just done at 185', await rows(P));
   await start(P, { id: 'bench', plan: { sets: 2, repMin: 8, repMax: 12 }, last: [[175, 10], [175, 10]] });
   await typeLoad(P, 0, 205);
   r = await rows(P); reps = +r[0].split('x')[1];
@@ -111,7 +114,7 @@ const readRows = raw => {
     for (const k of Object.keys(x.seen)) seen[k] = (seen[k] || 0) + x.seen[k];
     bad.push(...x.bad.map(b => ({ log: i, ...b })));
   }
-  for (const [k, least] of [['one number in the plan', 100], ['a new load: the target\'s own reps', 50], ['last time\'s load: last time\'s reps', 100], ['more load, no more reps', 200], ['under a set at another load: that set\'s reps', 100]]) {
+  for (const [k, least] of [['one number in the plan', 100], ['a new load: the target\'s own reps', 30], ['the same load, for the top of the plan or more: that or last time\'s more', 10], ['last time\'s load: last time\'s reps', 100], ['more load, no more reps', 200], ['under a set at another load: that set\'s reps', 100]]) {
     const off = bad.filter(b => b.k === k);
     ok((seen[k] || 0) >= least && !off.length, `5. ${k}: ${seen[k] || 0} read on ${N} logs`, { wrong: off.length, some: off.slice(0, 3) });
   }

@@ -4,7 +4,7 @@
    turned "12 to 20" into "52 to 20". Each function that reads the log, the date or a cache takes the model first (model.ts). */
 
 import type { Plan } from './types';
-import type { Ask, Drift, ExerciseLike, Model, Suggestion } from './model';
+import type { Ask, Drift, End, ExerciseLike, Model, Suggestion } from './model';
 
 import { EXIn, UIn, holdsIn, liftModelIn } from './model';
 import { BACK_RIR, LIGHT_SHARE } from './formulas';
@@ -28,14 +28,12 @@ function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): s
   if (!t) return '';
   const s = ex.timed ? 's' : '',
     reps = ex.timed ? '' : ' reps';
+  // Fewer reps than the plan's are fine at first, or the plan's top or more: said as such, since neither is a number to hit exactly.
+  if (t.r != null) return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, ${t.repMin} or more at first`;
+  if (a.why.k === 'more') return `${at} for ${t.repMin}${s} or more in every ${ex.timed ? 'hold' : 'set'}`;
   if (t.kind === 'load') return `${at} for ${t.repMin}${s}+${reps} in every set`;
-  const more =
-    a.why.k === 'build'
-      ? `, building to ${a.buildTo} each`
-      : a.why.k === 'reps only' && a.why.at === 'heaviest' && !a.why.unhelped && !ex.timed
-        ? ', the heaviest available'
-        : '';
-  return `${Number(t.total) + 1}${s}+${reps} ${overSets(Number(t.n), plan, ex.timed ? 'hold' : 'set')} at ${at}${more}`;
+  const top = a.why.k === 'beat' && a.why.end === 'heaviest' ? ', the heaviest available' : '';
+  return `${Number(t.total) + 1}${s}+${reps} ${overSets(Number(t.n), plan, ex.timed ? 'hold' : 'set')} at ${at}${top}`;
 }
 
 /** Why, in words: the sentence after the line of last time's sets. */
@@ -69,6 +67,14 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
   const rr = +plan.rir || 0;
   // A first session: the reps and the reps to spare, in one short line a new lifter can act on (V, 2026-11-14: no "a load you could lift about 14 times", which read as 14 reps, and no explaining).
   const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? '' : 's'}, ${rr >= 1 ? `about ${rr} to spare` : 'to the last good rep'}`;
+  const s = ex.timed ? 's' : '';
+  // In the lifter's effort scale (RPE lifters are not told RIR).
+  const rpe = sc === 'rpe' ? 'RPE ' : '';
+  const light = (rir: number): string =>
+    `${rpe || 'RIR '}${effAt(sc, rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light.`;
+  // The load asked for and the plan's reps, with what is fine there at first where it gives fewer.
+  const goal = (): string =>
+    `${at} for ${span}${ex.timed ? 's' : ' reps'}.${t?.r != null ? ` ${t.repMin} or more is fine at first.` : ''}`;
   switch (y.k) {
     case 'injury': {
       const flag = `Injury flagged (${injLabel(a.inj ?? '')})`;
@@ -115,32 +121,30 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       return `Back at your load from before the break: ${at} for ${y.reps}+ reps in every set next.`;
     case 'returning':
       return `Back from the break: those sets say ${at} fits your usual ${y.reps} reps, so ${at} next${w < y.to - EPS_SAME && at !== lbl(y.to) ? `, on the way back to ${lbl(y.to)}` : ''}. Aim for ${t?.repMin}+ reps in every set.`;
-    case 'easy': {
-      // In the lifter's effort scale (RPE lifters are not told RIR).
-      const rpe = sc === 'rpe' ? 'RPE ' : '';
-      return `${rpe || 'RIR '}${effAt(sc, y.rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light. Try ${at} for ${span} reps.`;
-    }
+    case 'easy':
+      return `${light(y.rir)} Try ${goal()}`;
     case 'past':
-      return `Every set at ${was} reached ${y.reps}+ reps, well past your ${rangeWords(plan)}. Try ${at} for ${span} reps.`;
+      return `Every set at ${was} reached ${y.reps}+ reps, well past your ${rangeWords(plan)}. Try ${goal()}`;
     case 'heavy':
-      if (ex.timed)
-        return `Holds at ${was} stopped at ${y.reps}s, under your ${span}s. Drop to ${at} and build back up.`;
-      return `Top sets at ${was} stopped at ${y.reps} rep${y.reps === 1 ? '' : 's'}, below your ${rangeWords(plan)}. Drop to ${at} and build back up.`;
+      return `Down to ${goal()} ${sentence(was)} was too heavy for ${span}${ex.timed ? 's' : ''}.`;
     case 'bad day':
       return ex.timed
         ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at} and get back to ${plan.repMin}s+ in every hold.`
         : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at} and get back to ${plan.repMin}+ in every set.`;
     case 'stuck':
-      return ex.timed
-        ? `Holds missed at ${was} three workouts in a row. Down to ${at} for ${plan.repMin}s+, a rule of thumb, then build back up.`
-        : `Reps missed at ${was} three workouts in a row. Down to ${at} for ${plan.repMin}+ in every set, a rule of thumb, then build back up.`;
+      return `Down to ${at}, then back up to ${was}. ${ex.timed ? 'Holds' : 'Reps'} missed three workouts in a row.`;
     case 'back off':
-      return `Stalled at ${was}. Down to ${at} for ${t?.repMin}${ex.timed ? 's' : ''}+ in every set, a rule of thumb, then build back up.`;
-    case 'build':
-      return `Every set at ${was} hit ${plan.repMax}. ${other ? `The next load up, ${lbl(y.next)}, is a large step` : `The next step, ${fmtWIn(M, y.next - top)} ${UIn(M)}, is large`} for this load, so build every set to ${a.buildTo} here first.`;
+      return `Stalled at ${was}. Down to ${at} for ${plan.repMin}${ex.timed ? 's' : ''}+ in every ${ex.timed ? 'hold' : 'set'}, then back up.`;
+    case 'more': {
+      const lead =
+        y.rir != null ? light(y.rir) : `Every ${ex.timed ? 'hold' : 'set'} at ${was} hit ${plan.repMax}${s}.`;
+      if (y.next == null) return `${lead} ${endWords(y.end, plan, ex)}`;
+      const next = lbl(y.next);
+      return y.at != null
+        ? `${lead} ${sentence(next)} once every ${ex.timed ? 'hold' : 'set'} reaches ${y.at}${s}.`
+        : `${lead} ${sentence(next)} is a big jump from here, so do ${plan.repMax}${s} or more. Try a set of it when you feel ready, or type a load in between if you have one.`;
+    }
     case 'up': {
-      if (ex.timed)
-        return `Every hold at ${was} reached ${plan.repMax}s: ${up}${ex.bw ? ' (a plate or a vest)' : ''} and aim for ${plan.repMin}s+.`;
       const go = !ex.assist
         ? up
         : w === 0
@@ -148,41 +152,54 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
           : other
             ? up
             : `take ${fmtWIn(M, w - top)} ${UIn(M)} of help off`;
-      const most = y.cap != null && w >= y.cap - EPS_SAME ? ', which is the heaviest available,' : '';
-      return `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t?.repMin}+ reps${y.big ? `, then build back to ${plan.repMax}. It's a big step for this load, so expect fewer reps at first` : ''}.`;
+      const most = y.cap != null && w >= y.cap - EPS_SAME ? ', the heaviest available,' : '';
+      if (ex.timed)
+        return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
+      return t?.r != null
+        ? `Every set at ${was} hit ${plan.repMax}: ${go}${most} for ${span} reps. ${t.repMin} or more is fine at first.`
+        : `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t?.repMin}+ reps.`;
     }
     case 'beat': {
-      const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, ex.timed ? 'hold' : 'set')} at ${at}`;
-      return ex.timed
-        ? `${beat}. When every hold reaches ${plan.repMax}s, add load.`
-        : `${beat}${y.over ? ` (a set past ${plan.repMax} counts as ${plan.repMax})` : ''}. When every set at that load reaches ${plan.repMax}, ${ex.assist ? 'take some help off' : 'add load'}.`;
-    }
-    case 'reps only': {
-      const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, ex.timed ? 'hold' : 'set')} at ${at}.`;
-      if (ex.timed)
-        return y.stage === 'past'
-          ? `${beat} Every hold reached ${y.most}s+ on bodyweight alone. Add a little load (a plate or a vest) by typing it, or make each hold harder with a harder version.`
-          : y.stage === 'under'
-            ? `${beat} That is your bodyweight, so build the holds up to ${plan.repMin}s or more.`
-            : `${beat} That is your bodyweight, so keep adding time past ${plan.repMax}s.`;
-      const where = {
-        heaviest: 'the heaviest load available',
-        bodyweight: 'your bodyweight',
-        fixed: 'a fixed load (load step 0)',
-        step: 'as far as this load goes before the next one'
-      }[y.at];
-      // An assisted lift at no help: the unassisted lift with added load is what comes after the reps.
-      const lead = y.unhelped ? 'With no help left' : `That is ${where}`;
-      if (y.stage === 'past')
-        return y.bare
-          ? `${beat} Every set reached ${y.most}+ on bodyweight alone. Add a little load (a belt or a vest) by typing it, or make each rep harder: a ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} second lowering, a pause, or a harder version.`
-          : `${beat} Every set reached ${y.most}+ ${y.unhelped ? 'with no help' : `at ${where}`}, so make reps harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or finish with a drop set. Note the change so the numbers stay comparable.`;
-      return y.stage === 'under'
-        ? `${beat} ${lead}, so build the reps up to ${plan.repMin} or more.`
-        : `${beat} ${lead}, so keep adding reps past ${plan.repMax}${y.unhelped ? '; the lift without the machine, with load added, comes after' : ''}.`;
+      const what = ex.timed ? 'hold' : 'set';
+      const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, what)} at ${at}`;
+      const over = y.over ? ` (a ${what} past ${plan.repMax}${s} counts as ${plan.repMax}${s})` : '';
+      return y.end
+        ? [`${beat}${over}.`, STAYS[y.end] && `${STAYS[y.end]}, so the ${ex.timed ? 'seconds' : 'reps'} go up.`]
+            .filter(Boolean)
+            .join(' ')
+        : `${beat}${over}. When every ${what} at that load reaches ${plan.repMax}${s}, ${ex.assist ? 'take some help off' : 'add load'}.`;
     }
   }
 }
+
+/** Why a lift with no load to go up to stays at the one it has; nothing where that is the lifter's own body. */
+const STAYS: Record<End, string> = {
+  heaviest: 'Nothing heavier here',
+  fixed: "This load doesn't change",
+  unhelped: 'No help left to take off',
+  bodyweight: '',
+  core: ''
+};
+
+/** What such a lift is asked once every set is at the top of the range: the top, or more. */
+function endWords(end: End | null, plan: Plan, ex: ExerciseLike): string {
+  const hold = !!ex.timed,
+    top = `${plan.repMax}${hold ? 's' : ''} or more`,
+    stays = STAYS[end ?? 'heaviest'];
+  const next =
+    end === 'unhelped'
+      ? ' The lift without the machine comes next.'
+      : end === 'bodyweight'
+        ? ` Ready for more? Add a little load (${hold ? 'a plate' : 'a belt'} or a vest) by typing it.`
+        : '';
+  return `${stays ? `${stays}, so go` : 'Go'} for ${top}.${next}`;
+}
+
+/** How to make each rep harder where the load can't go up, once every set is at the top of the range. */
+const HARDER = `To make it harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`;
+
+/** Words as a sentence of their own: a load of none ("BW") or a number stands as it is. */
+const sentence = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** The note that a lift is getting easier at a load (RIR climbing at the same reps); with room to add load only where the
     lift's target does (`due`, engine.ts raisesLoad). */
@@ -207,10 +224,7 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
   const why = whyIn(M, ex, plan, a, target);
   // What was done earlier the same day is said in place of last time.
   const text = a.last && y.k !== 'same' ? `${a.last} ${why}` : why;
-  const harder =
-    y.k === 'reps only' && y.stage === 'past' && !ex.timed
-      ? `Past ${y.most} reps ${y.unhelped ? 'with no help' : y.at === 'heaviest' ? 'at the heaviest load' : 'at this load'}: slow the lowering to ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`
-      : null;
+  const harder = y.k === 'more' && y.end != null && !ex.timed ? HARDER : null;
   return {
     ...a,
     text,

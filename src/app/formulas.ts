@@ -316,12 +316,17 @@ export const LIGHTER_READING = 0.93;
 /** A lift's usual (V's one rule) is the middle of its session and the USUAL_BEFORE sessions before it in its range, not done lighter (a convention). */
 export const USUAL_BEFORE = 2;
 
-/** How far off its plan a set must be to be clearly off, in reps or in reps
-    in reserve: past the top of the range, short of the bottom, or easier than
-    the target RIR, by this many or more. It moves the next session's load
-    from the estimate and the next sets in a session (V: 3 left the
-    load alone after 14 reps on a 10 to 12 range). A convention. */
+/** How far off its plan a set must be to be clearly off, in reps: past the
+    top of the range, or short of the bottom, by this many or more. It moves
+    the next session's load from the estimate and the next sets in a session
+    (V: 3 left the load alone after 14 reps on a 10 to 12 range). A convention. */
 export const CLEARLY_OFF = 2;
+/** When a rating says a set was clearly easier than its plan: `over` more reps in reserve than it asks, or the `top` of the scale. Less is within the error of a rating. */
+export const CLEARLY_EASY = { over: 3, top: 5 } as const;
+/** The fewest reps a load may give and still suit a plan: this share of the plan's bottom, `least` at the least, and always under it (a choice). */
+export const FLOOR = { share: 2 / 3, least: 3 } as const;
+/** The fewest reps at which a load still suits a plan whose bottom is `lo`. */
+export const floorOf = (lo: number): number => Math.min(lo - 1, Math.max(FLOOR.least, Math.round(lo * FLOOR.share)));
 /** The rep more in reserve a load set from an estimate leaves for fatigue: the next sets in a session, and a close variation's first session (a convention, meant to err light). */
 export const FATIGUE_RIR = 1;
 
@@ -368,21 +373,16 @@ export function jumpPct(
       : JUMP_ISOLATION;
 }
 
-/** The most one session's adjustment may raise the load, as a multiple of it
-    (conventions): JUMP_CAP, or JUMP_CAP_LIGHT on an isolation lift under
-    LIGHT_LIFT_KG, where one plate or dumbbell step is a large fraction, and
-    JUMP_CAP_EARLY in a lift's first EARLY_SESSIONS sessions, while its
-    load is still being found. One rep of RIR error is normal, so bigger jumps
-    overshoot. */
-export const JUMP_CAP = 1.1,
+/** The most a load is moved up at once by being put on the nearest load of the unit on screen, as a multiple of it
+    (conventions): JUMP_CAP, or JUMP_CAP_LIGHT on an isolation lift under LIGHT_LIFT_KG, where one plate or dumbbell
+    step is a large fraction. */
+const JUMP_CAP = 1.1,
   JUMP_CAP_LIGHT = 1.15,
-  LIGHT_LIFT_KG = 20,
-  JUMP_CAP_EARLY = 1.25,
-  EARLY_SESSIONS = 3;
+  LIGHT_LIFT_KG = 20;
 
-/** The cap above for a lift at a load (kg); early: one of its first EARLY_SESSIONS sessions. */
-export function jumpCap(ex: Parameters<typeof isCompound>[0], loadKg: number, early?: boolean): number {
-  return early ? JUMP_CAP_EARLY : !isCompound(ex) && loadKg < LIGHT_LIFT_KG ? JUMP_CAP_LIGHT : JUMP_CAP;
+/** The cap above for a lift at a load (kg). */
+export function jumpCap(ex: Parameters<typeof isCompound>[0], loadKg: number): number {
+  return !isCompound(ex) && loadKg < LIGHT_LIFT_KG ? JUMP_CAP_LIGHT : JUMP_CAP;
 }
 
 /* Back after more than 4 weeks off a lift (a convention; else after 6
