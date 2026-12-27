@@ -332,7 +332,9 @@ export function weekCard(): TemplateResult {
     sk: 'today:week',
     key: 'week',
     title: 'This Week',
-    sub: noLog() ? `${w.planDays} sessions planned` : `${w.doneDays} of ${w.planDays} sessions`,
+    sub: noLog()
+      ? `${w.planDays} session${w.planDays === 1 ? '' : 's'} planned`
+      : `${w.doneDays} of ${w.planDays} sessions`,
     body
   });
 }

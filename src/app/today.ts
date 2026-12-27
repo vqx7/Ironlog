@@ -1281,17 +1281,22 @@ export const TODAY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     ui.bwKept = undefined;
-    act(() => {
-      state.bodyweights = state.bodyweights.filter(b => b.date !== date);
-      state.bodyweights.push({ id: uid(), date, kg, demo: false });
-    });
+    // A second weigh-in on a day takes the first one's place, and says so with the way back.
+    const was = state.bodyweights.some(b => b.date === date);
+    act(
+      () => {
+        state.bodyweights = state.bodyweights.filter(b => b.date !== date);
+        state.bodyweights.push({ id: uid(), date, kg, demo: false });
+      },
+      { undo: was }
+    );
     // The fields are kept between draws now (lit-html): the weigh-in logged leaves them as a fresh card shows them.
     if (inp) inp.value = '';
     if (de) de.value = today();
     // Saved from the bodyweight sheet: the sheet has done its job.
     if (ui.modal && ui.modal.kind === 'bw') closeModal();
     rerenderKeepScroll();
-    say('bodyweightLogged');
+    say(was ? 'bodyweightReplaced' : 'bodyweightLogged');
   },
   bwLater() {
     prefSet(BWSNOOZE_KEY, addDays(today(), 2));

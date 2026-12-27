@@ -143,7 +143,8 @@ async function exportFile(
     'Yes, I Have the File',
     () => {
       if (onSaved) onSaved();
-      say('backupRecorded');
+      // Only a backup brings a log back, so only one is said as recorded.
+      say(onSaved ? 'backupRecorded' : okMsg);
     },
     false,
     {

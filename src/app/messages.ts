@@ -140,7 +140,7 @@ const TABLE = {
 
   // ---- Backups, export, the profile photo and install.
   backupSaved: fixed('tap', 'Backup saved', 'Export Backup, the file saved'),
-  csvSaved: fixed('tap', 'CSV saved', 'Export a Spreadsheet, the file saved'),
+  csvSaved: fixed('tap', 'Spreadsheet saved', 'Export a Spreadsheet, the file saved'),
   saveCancelled: fixed('tap', 'Save cancelled', 'the save sheet closed without saving'),
   backupRecorded: fixed('tap', 'Backup recorded', 'a backup shared to another app'),
   noSessionsToExport: fixed('tap', 'No workouts to export', 'Export a Spreadsheet with nothing logged'),
@@ -892,6 +892,9 @@ const TABLE = {
     'a weigh-in out of range'
   ),
   bodyweightLogged: fixed('tap', 'Bodyweight logged', 'a weigh-in saved'),
+  bodyweightReplaced: fixed('tap', "That day's bodyweight replaced", 'a second weigh-in saved for one day', {
+    undo: true
+  }),
   entryDeleted: fixed('tap', 'Entry deleted', 'a weigh-in or measurement deleted', { undo: true }),
   tooLarge: valued(
     'tap',

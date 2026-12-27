@@ -26,6 +26,7 @@
 //      Bests, that its totals count your bodyweight (all of it on pull-ups, chin-ups and dips, a share on push-ups and
 //      the rest), and nowhere else on Stats; the workout shows the sets as done, with no share of bodyweight; the Guide
 //      lists each share and where it comes from; pull-ups, chin-ups and dips count the whole body, as the note says.
+//  14  A second weigh-in on a day takes the first one's place and says so, and Undo brings the first back (3.0, NEW-491).
 // BODYWEIGHT_ONLY=1,2 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -344,6 +345,18 @@ async function pickPullups(P, mode) {
     ok(/Bodyweight Lifts in Totals/.test(guide) && /all of it on pull-ups, chin-ups, and dips/.test(guide) && /64% on a push-up/.test(guide) && /70% with the feet raised/.test(guide) && /body-segment/.test(guide), 'the Guide lists how each bodyweight lift is counted and where it comes from', guide.slice(0, 200));
     const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
     ok(!errs.length, 'no page errors (13)', errs);
+    await P.browser.close();
+  }
+
+  if (run(14)) {
+    const P = await phone({ onboarded: true });
+    const weigh = async v => { await P.page.evaluate(() => window.__ironlog.openModal({ kind: 'bw' })); await wait(200); await P.page.fill('#modal input[inputmode="decimal"]', v); await P.page.click('#modal [data-act="addBW"]'); await wait(250); return { said: await toastNow(P), lb: await P.page.evaluate(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237))) }; };
+    const one = await weigh('181'), two = await weigh('179');
+    ok(one.lb.join() === '181' && !/Undo/.test(one.said) && two.lb.join() === '179' && /replaced/.test(two.said) && /Undo/.test(two.said), "14. the day's second weigh-in replaces the first, and says so", { one, two });
+    await P.page.click('#toast [data-act="undo"]').catch(() => {}); await wait(250);
+    const back = await P.page.evaluate(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237)));
+    ok(back.join() === '181', '14. Undo brings the first back', back);
+    ok(!P.errors.length, '14. no page errors', P.errors);
     await P.browser.close();
   }
 

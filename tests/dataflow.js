@@ -35,7 +35,13 @@ await b.ctx.close();
 // ---- 3. CSV export: columns and load meaning
 const [dl]=await Promise.all([page.waitForEvent('download'),ev(()=>window.__ironlog.exportCSV())]);
 const csv=require('fs').readFileSync(await dl.path(),'utf8').split('\r\n');
-await page.waitForTimeout(100);ok(await ev(()=>window.__ironlog.ui.modal&&window.__ironlog.ui.modal.kind==='confirm'),'asks whether the file downloaded');await page.click('[data-act="mCancel"]');
+await page.waitForTimeout(100);ok(await ev(()=>window.__ironlog.ui.modal&&window.__ironlog.ui.modal.kind==='confirm'),'asks whether the file downloaded');
+// Yes, the spreadsheet is there: that is what is said, and no backup is.
+{
+  await page.getByRole('button', { name: 'Yes, I Have the File' }).click();
+  const at = await ev(() => ({ said: document.getElementById('toast').innerText, backup: window.__ironlog.state.settings.lastBackup || null }));
+  ok(/Spreadsheet saved/.test(at.said) && !/Backup/.test(at.said), 'the file there, it says the spreadsheet is saved, not a backup', at);
+}
 ok(csv[0].includes('load_entry')&&csv[1].includes('total, bar included'),'CSV carries the load meaning',csv.slice(0,2));
 // Each row says its load as typed and its unit (390's Release B): a set typed in kg in an lb app, bench marked kg, comes
 // back from the CSV as typed, 100 kg, not the 220.5 lb its load column rounds to.

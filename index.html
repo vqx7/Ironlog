@@ -20317,7 +20317,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     // ---- Backups, export, the profile photo and install.
     backupSaved: fixed("tap", "Backup saved", "Export Backup, the file saved"),
-    csvSaved: fixed("tap", "CSV saved", "Export a Spreadsheet, the file saved"),
+    csvSaved: fixed("tap", "Spreadsheet saved", "Export a Spreadsheet, the file saved"),
     saveCancelled: fixed("tap", "Save cancelled", "the save sheet closed without saving"),
     backupRecorded: fixed("tap", "Backup recorded", "a backup shared to another app"),
     noSessionsToExport: fixed("tap", "No workouts to export", "Export a Spreadsheet with nothing logged"),
@@ -21045,6 +21045,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "a weigh-in out of range"
     ),
     bodyweightLogged: fixed("tap", "Bodyweight logged", "a weigh-in saved"),
+    bodyweightReplaced: fixed("tap", "That day's bodyweight replaced", "a second weigh-in saved for one day", {
+      undo: true
+    }),
     entryDeleted: fixed("tap", "Entry deleted", "a weigh-in or measurement deleted", { undo: true }),
     tooLarge: valued(
       "tap",
@@ -29293,7 +29296,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this week. F
       sk: "today:week",
       key: "week",
       title: "This Week",
-      sub: noLog() ? `${w2.planDays} sessions planned` : `${w2.doneDays} of ${w2.planDays} sessions`,
+      sub: noLog() ? `${w2.planDays} session${w2.planDays === 1 ? "" : "s"} planned` : `${w2.doneDays} of ${w2.planDays} sessions`,
       body
     });
   }
@@ -30836,15 +30839,19 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         return;
       }
       ui.bwKept = void 0;
-      act(() => {
-        state.bodyweights = state.bodyweights.filter((b2) => b2.date !== date);
-        state.bodyweights.push({ id: uid(), date, kg: kg2, demo: false });
-      });
+      const was = state.bodyweights.some((b2) => b2.date === date);
+      act(
+        () => {
+          state.bodyweights = state.bodyweights.filter((b2) => b2.date !== date);
+          state.bodyweights.push({ id: uid(), date, kg: kg2, demo: false });
+        },
+        { undo: was }
+      );
       if (inp) inp.value = "";
       if (de) de.value = today();
       if (ui.modal && ui.modal.kind === "bw") closeModal();
       rerenderKeepScroll();
-      say("bodyweightLogged");
+      say(was ? "bodyweightReplaced" : "bodyweightLogged");
     },
     bwLater() {
       prefSet(BWSNOOZE_KEY, addDays(today(), 2));
@@ -34394,7 +34401,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       "Yes, I Have the File",
       () => {
         if (onSaved2) onSaved2();
-        say("backupRecorded");
+        say(onSaved2 ? "backupRecorded" : okMsg);
       },
       false,
       {
