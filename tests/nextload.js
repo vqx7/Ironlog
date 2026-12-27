@@ -20,6 +20,8 @@
 //      gym in pounds has.
 //   10 One lift, one number: the load a target goes up to is the load plus goes up to, for every lift of the library.
 //   11 One rep more, on a range: which set asks for it once three workouts are the same, and when it stops asking.
+//   12 The same by taps, week after week: a load missed and left three times, raises done by gray alone, sets left out with
+//      every rep made, and a leg press at 360 lb.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fs = require('fs'), path = require('path');
@@ -254,36 +256,38 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     await Q.ctx.close(); await Q.browser.close();
   }
 
+  /* A phone with one lift on its one day: `log` a week apart, the last a week ago, then workouts begun, done and finished by
+     taps, the clock moved on to the next one. */
+  const CLOCK = `(()=>{const R=Date;let off=new R('${TODAY}T10:00:00').getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})();`;
+  const lift = async ({ rr = [6, 10], log, light = false, sets = 3, w = 390, id = 'bench' }) => {
+    const Q = await open(FILE, { w, h: 844, rir: 'off', setup: ctx => ctx.addInitScript(CLOCK) });
+    await Q.page.evaluate(([rr, log, sets, TODAY, id]) => {
+      const L = window.__ironlog, S = L.state, LB = 0.45359237;
+      Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: 'off' });
+      S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: id, sets, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
+      S.sessions = log.map(([w, rs], i) => ({ id: 'h' + i, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: id, rr, ps: sets, sets: rs.map(r => ({ w: w * LB, u: 'lb', r, rir: null })) }] }));
+      for (const k of ['installLater', 'tipWake', 'rirTip']) localStorage.setItem(L.KEY + '.' + k, '1');
+      L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
+    }, [rr, log, sets, TODAY, id]);
+    await begin(Q, light); return Q;
+  };
+  const begin = async (Q, light) => {
+    await Q.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'today'; L.render(); }); await wait(100);
+    if (light) await Q.page.evaluate(() => window.__ironlog.ACT.startSession({ dataset: { day: '0', light: '1' } })); else await Q.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])');
+    await wait(200);
+  };
+  const card = Q => Q.page.evaluate(() => {
+    const one = s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, off = document.querySelector('#blk-0 [data-act="bBackOff"]');
+    return { target: one('#blk-0 .hint b'), offer: off ? off.closest('#tp-0').innerText.replace(/\s+/g, ' ').trim() : '', high: off ? (r => [-20, 20].every(k => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + k) === off) ? 40 : 0)(off.getBoundingClientRect()) : 0, rowY: Math.round(document.querySelector('#blk-0 .sg:not(.head)').getBoundingClientRect().y), loads: [...document.querySelectorAll('#blk-0 .sg:not(.head) [data-f="w"]')].map(e => e.value || e.placeholder).join(), toast: one('#toast') };
+  });
+  const setsDone = async (Q, rs) => { for (let k = 0; k < rs.length; k++) { await Q.page.fill(`#view input[data-f="r"][data-b="0"][data-s="${k}"]`, String(rs[k])); await Q.page.evaluate(() => document.activeElement && document.activeElement.blur()); await wait(100); await Q.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${k}"]`); await wait(120); } };
+  const next = async (Q, date) => {
+    await Q.page.click('#view [data-act="finish"]');
+    for (let k = 0; k < 6; k++) { await wait(200); if (!(await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await Q.page.click('#modal [data-act="mOk"]'); }
+    await wait(200); await Q.page.evaluate(d => window.__setClock(d + 'T10:00:00'), date); await begin(Q); return card(Q);
+  };
   // ---- 4. "Back Off" on a stalled lift, by taps.
   if (run(4)) {
-    const CLOCK = `(()=>{const R=Date;let off=new R('${TODAY}T10:00:00').getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})();`;
-    const lift = async ({ rr = [6, 10], log, light = false, sets = 3, w = 390, id = 'bench' }) => {
-      const Q = await open(FILE, { w, h: 844, rir: 'off', setup: ctx => ctx.addInitScript(CLOCK) });
-      await Q.page.evaluate(([rr, log, sets, TODAY, id]) => {
-        const L = window.__ironlog, S = L.state, LB = 0.45359237;
-        Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: 'off' });
-        S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: id, sets, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
-        S.sessions = log.map(([w, rs], i) => ({ id: 'h' + i, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: id, rr, ps: sets, sets: rs.map(r => ({ w: w * LB, u: 'lb', r, rir: null })) }] }));
-        for (const k of ['installLater', 'tipWake', 'rirTip']) localStorage.setItem(L.KEY + '.' + k, '1');
-        L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
-      }, [rr, log, sets, TODAY, id]);
-      await begin(Q, light); return Q;
-    };
-    const begin = async (Q, light) => {
-      await Q.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'today'; L.render(); }); await wait(100);
-      if (light) await Q.page.evaluate(() => window.__ironlog.ACT.startSession({ dataset: { day: '0', light: '1' } })); else await Q.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])');
-      await wait(200);
-    };
-    const card = Q => Q.page.evaluate(() => {
-      const one = s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, off = document.querySelector('#blk-0 [data-act="bBackOff"]');
-      return { target: one('#blk-0 .hint b'), offer: off ? off.closest('#tp-0').innerText.replace(/\s+/g, ' ').trim() : '', high: off ? (r => [-20, 20].every(k => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + k) === off) ? 40 : 0)(off.getBoundingClientRect()) : 0, rowY: Math.round(document.querySelector('#blk-0 .sg:not(.head)').getBoundingClientRect().y), loads: [...document.querySelectorAll('#blk-0 .sg:not(.head) [data-f="w"]')].map(e => e.value || e.placeholder).join(), toast: one('#toast') };
-    });
-    const setsDone = async (Q, rs) => { for (let k = 0; k < rs.length; k++) { await Q.page.fill(`#view input[data-f="r"][data-b="0"][data-s="${k}"]`, String(rs[k])); await Q.page.evaluate(() => document.activeElement && document.activeElement.blur()); await wait(100); await Q.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${k}"]`); await wait(120); } };
-    const next = async (Q, date) => {
-      await Q.page.click('#view [data-act="finish"]');
-      for (let k = 0; k < 6; k++) { await wait(200); if (!(await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await Q.page.click('#modal [data-act="mOk"]'); }
-      await wait(200); await Q.page.evaluate(d => window.__setClock(d + 'T10:00:00'), date); await begin(Q); return card(Q);
-    };
     const FLAT = same(10, 185, [8, 7, 7]);
     const Q = await lift({ log: FLAT }), a = await card(Q);
     // 185 less a tenth is 166.5: 165 on the bar.
@@ -544,6 +548,45 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
       return window.__ironlog.nextLoad.oneMore ? window.__ironlog.nextLoad.oneMore(L, log.map(reps => ({ w: 135, reps, felt: reps, over: null, early: false }))) : 'no such rule';
     }), cases);
     cases.forEach(([m, , , want], i) => ok(got[i] === want, `11. one rep more: ${m}`, [got[i], want]));
+  }
+
+  // ---- 12. The rules of 2.98 as a lifter meets them, week after week, by taps alone: nothing asked a fourth time (V, 2026-12-27).
+  if (run(12)) {
+    const week = k => new Date(Date.parse(TODAY + 'T12:00:00Z') + k * 7 * 864e5).toISOString().slice(0, 10);
+    /** Ticks the first `n` sets with the reps in gray, nothing typed. */
+    const gray = async (Q, n) => { for (let k = 0; k < n; k++) { await Q.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${k}"]`); await wait(150); } };
+    const said = Q => Q.page.evaluate(() => document.querySelector('#blk-0').innerText.replace(/\s+/g, ' '));
+    const why = Q => Q.page.evaluate(() => { const L = window.__ironlog; return L.suggest(L.state.draft.ex[0].exId, L.state.draft.ex[0].plan, { before: L.state.draft.date }).text; });
+    // 225 x 5 x 5 with 5, 4 and gone, three times: each finished by "Finish" with sets left.
+    const A = await lift({ rr: [5, 5], sets: 5, log: [[220, [5, 5, 5, 5, 5]]] }), a = [(await card(A)).loads];
+    for (let k = 1; k <= 3; k++) { await setsDone(A, [5, 4]); a.push((await next(A, week(k))).loads); }
+    const five = w => Array(5).fill(w).join();
+    ok(a[0] === five(225) && a[1] === five(225) && a[2] === five(225) && a[3] === five(200), '12. 225 for 5, 4 and gone: 225 again once and twice, and 200 after the third', a);
+    ok(/three|3 workouts in a row/.test(await why(A)) && /225/.test(await why(A)), '12. and it says why, and that 225 is where it goes back to', await why(A));
+    await A.ctx.close(); await A.browser.close();
+    // 10 lb raises, only the reps in gray ticked: 15 lb after the third workout, back to 10 the moment a set shows it is too heavy, and left at 10.
+    const B = await lift({ id: 'dbLateral', rr: [12, 15], log: [[10, [15, 15, 14]], [10, [15, 15, 15]]] }), b = [(await card(B)).loads];
+    for (let k = 1; k <= 2; k++) { await gray(B, 3); b.push((await next(B, week(k))).loads); }
+    ok(b.join('|') === '10,10,10|10,10,10|15,15,15', '12. 10 lb x 15 by gray alone: 15 lb after the third workout at the top', b);
+    await setsDone(B, [5]); const b1 = await card(B);
+    ok(b1.loads === '15,10,10', '12. one set of 5 at 15, and the sets left go back to 10', b1);
+    await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="1"]'); await wait(150); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="2"]'); await wait(150);
+    const b2 = await next(B, week(3)), b2w = await why(B);
+    ok(b2.loads === '10,10,10' && /15\slb/.test(b2w), '12. the week after: 10 lb, and when 15 comes back', [b2, b2w]);
+    await B.ctx.close(); await B.browser.close();
+    // Every rep made and gone after two of three sets.
+    const C = await lift({ rr: [8, 12], log: [[185, [12, 12, 11]]] }), c = [];
+    for (let k = 1; k <= 3; k++) { await setsDone(C, [12, 12]); c.push((await next(C, week(k))).loads); }
+    ok(c.join('|') === '185,185,185|185,185,185|195,195,195', '12. 12, 12 and gone on 8 to 12: 185 once and twice, 195 after the third', c);
+    await C.ctx.close(); await C.browser.close();
+    // The leg press V asked about: 20 lb up from 360, and plus and minus go the same way.
+    const D = await lift({ id: 'legPress', rr: [8, 12], log: [[360, [12, 12, 11]]] });
+    await setsDone(D, [12, 12, 12]); const d0 = await next(D, week(1));
+    ok(d0.loads === '380,380,380', '12. a leg press at 360 x 12 in every set: 380', d0);
+    const tap = async dir => { await D.page.click(`#blk-0 [data-act="sStep"][data-sf="w"][data-d="${dir}"]`); await wait(150); return (await card(D)).loads.split(',')[0]; };
+    const d1 = [await tap(1), await tap(-1), await tap(-1), await tap(1)];
+    ok(d1.join() === '400,380,360,380', '12. and plus takes it to 400, minus back to 380 and 360', d1);
+    ok(!D.errors.length, '12. no page errors', D.errors); await D.ctx.close(); await D.browser.close();
   }
 
   await P.ctx.close(); await P.browser.close();
