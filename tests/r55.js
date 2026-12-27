@@ -32,7 +32,7 @@
 // the real buttons first: logging (e), swaps and lighter days (g), the
 // sessions after (f), and Plan, the weeks and the screens (h); tests/SUITES.md
 // lists every case.
-const { open } = require('./h');
+const { open, savedCsv } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FILE = process.argv[2] || 'index.html';
@@ -399,7 +399,7 @@ const LB = 0.45359237;
     await log([{ ...ses('cv1', '2026-10-08', 'bench', [6, 10], [[100 * LB, 8], [120 * LB, 0], [100 * LB, 7]]), notes: 'felt strong', durMin: 61 }]);
     await ev(() => { const L = window.__ironlog; L.state.cardio = [{ id: 'k1', date: '2026-10-09', kind: 'run', min: 30, hr: 150, when: 'post', dist: 5, note: 'easy' }]; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); });
     const keep = await ev(() => JSON.stringify({ r: window.__ironlog.state.routines, a: window.__ironlog.state.activeRoutineId }));
-    const csv = await ev(async () => { const L = window.__ironlog; let out = null; window.claude = { use: async k => (k === 'downloads' ? { save: async o => { out = o.data; } } : null) }; await L.exportCSV(); delete window.claude; return out; });
+    const csv = await savedCsv(page);
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.state.cardio = []; L.invalidate(); L.saveNow(); L.render(); });
     await ev(t => window.__ironlog.impStart({ text: t }), csv); await wait(300);
     await page.click('#modal [data-act="impGo"]'); await wait(500);

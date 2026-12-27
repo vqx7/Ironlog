@@ -149,9 +149,9 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     window.__reset('kg', [window.__sess('2026-09-28', 'bench', 60, [10, 10, 10], { rr: [6, 10] })], null, null, true);
     const tpl = A.routineFromTemplate('ul4'); const it = tpl.days[0].items.find(i => i.exId === 'bench') || tpl.days.flatMap(d => d.items).find(i => i.exId === 'bench');
     const sg = A.suggest('bench', { ...it, repMin: 6, repMax: 10 });
-    const lbStep = A.incOf(A.EX('bench'), { inc: 5 * LB });
+    const lbStep = A.usualStep(A.EX('bench'), { ...it, inc: 5 * LB, repMin: 6, repMax: 10 }, 60);
     window.__reset('lb', [], null, null, true);
-    const lbBack = A.incOf(A.EX('bench'), { inc: 2.5 }) / LB;
+    const lbBack = A.usualStep(A.EX('bench'), { ...it, inc: 2.5, repMin: 6, repMax: 10 }, 135 * LB) / LB;
     return { item: it && it.inc, step: lbStep, w: sg.w, text: sg.text, lbBack };
   }, [LB]);
   ok(near(r4.step, 5) && near(r4.w, 65) && /add 5\skg/.test(r4.text), '4. in kg a barbell\'s default step reads 5 kg: 60 kg x 10 x 3 goes to 65 kg ("add 5 kg", never a step converted from lb)', r4);

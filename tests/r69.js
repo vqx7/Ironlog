@@ -22,8 +22,7 @@
 //   9  Stats, Consistency: "Adherence, 4 weeks: 24 of 24", the percentage and the old sentence in its tip; one week
 //      singular; the other states as before.
 //  10  Stats, By region: "Every region on target." with what that means in the card's tip.
-//  11  Settings, Your data: the privacy and suggestions notes one short line each, every word they said in the i,
-//      on this device and inside Claude.
+//  11  Settings, Your data: the privacy and suggestions notes one short line each, every word they said in the i.
 //  12  (a guard) Settings, Effort: what RIR is stays on screen (V's r27 ruling, kept: V, 2026-11-03); the setting works.
 // `node tests/r69.js [page]`; R69=1,3 runs some.
 const { open, engine, wkOp } = require('./h');
@@ -309,8 +308,6 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(s.tip === 'Estimates from your log, not medical or coaching advice. Train within your limits and stop on pain. ' + SAFETY, '11. its i: every word the note said, then the full notice', s.tip);
     const t = await tapTip(D.page, '#privacy .tipi');
     ok(!!t && t === p.tip, '11. a tap on the i shows it', t);
-    const c = await D.page.evaluate(() => { window.claude = { use: () => null }; const L = window.__ironlog; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const e = document.getElementById('privacy'); const q = e.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); const r = { line: q.textContent.replace(/\s+/g, ' ').trim(), tip: e.querySelector('.tipi').getAttribute('data-tip') }; delete window.claude; L.render(); return r; });
-    ok(c.line === 'Privacy: stored with your Claude account.' && c.tip === 'No ads, no tracking. Your log is stored with your Claude account. Export and CSV files go only where you save them.', '11. inside Claude: one line, every word in the i', c);
     ok(!D.errors.length, '11. no page errors', D.errors);
     await D.ctx.close();
   });

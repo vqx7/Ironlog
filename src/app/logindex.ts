@@ -559,7 +559,7 @@ function markBuilding(xs: readonly Exposure[]): void {
 /* A lift done at the load the app itself asked for, on a day with something to beat, is never one done lighter: the app
    brings a load down when it was too heavy, and read as lighter, the workout done as asked would set no target, so the
    same load would be asked again and again (V, 2026-12-25). Nor is one with a set tried there and the rest lighter: missed,
-   it is the day which says the load is too heavy; done, the sets after it are the lifter's choice (nextload.ts lighterAfter). */
+   it is the day which says the load is too heavy; done, the sets after it are the lifter's choice (nextload.ts triesOf). */
 /** Whether a lift's session tried a set at the load it was asked for, or heavier (above). */
 const atAsked = (x: Exposure): boolean => {
   const w = x.goal?.w;

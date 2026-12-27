@@ -18,19 +18,15 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-- 2.92 to 2.96 are live, each merged and approved by V: 2.96 (#168, build r154) on 2026-12-24.
-- **2.97** (#169, build r155) was merged by V on 2026-12-27, with exactly the commit that was checked (8f09ffd0). It is live once
-  he presses "Approve and deploy" on main's run 52117307627 and that run's `live` job passes; until then the site is 2.96.
-  CHANGELOG.md says what it holds; docs/RULES.md holds its rules ("The next load", looking back). Nobody has used it on a real iPhone.
-- **2.97.1** (build r156, on the branch `r156`) is one fault's fix and the documents that waited for the next change to the code: after a
-  workout came in from another phone, or a sign-in on a phone already set up, the numbers on screen stayed old (NEW-536), in the live
-  2.96 and in 2.97. It is a release of its own because it corrects numbers the live app shows wrong, where V's "No, all in 2.98" was about
-  the training changes; whether it goes out now or with 2.98 is his choice.
-- **2.96** is one way of saving (docs/RULES.md, R; CHANGELOG.md says it in plain
-  words). It holds what was planned as 2.96 and 2.96.1 but for one thing: the old saving in documents still runs for the
-  suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
-  V says so (NEW-394). Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
-  account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
+- 2.92 to 2.97.1 are live, each merged and approved by V; 2.97.1 (#171, build r156), with all of 2.97 (#169) in it, since
+  2026-12-27. CHANGELOG.md says what each holds. Nobody has used 2.97.1 on a real iPhone.
+- **2.98** is being built on the branch `r157`, in two parts. The first changes no plan and no screen: one list of the loads a
+  lift has and one reading of a workout in place of several (`loadsteps.ts`, `nextload.ts`), the old way of saving taken out
+  (NEW-540; V's yes, 2026-12-27) and each test run once, on the packaged app. What a lifter sees of it is in NEW-541, NEW-542 and the
+  rules under "The next load" (three workouts in a row, one load step a lift). The second, the new kinds of plans and their
+  screens, waits for V's yes to one design; only the beginning of `src/app/lines.ts` is written, and nothing uses it.
+- **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
+  move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`).
 - **The order from here** (V, 2026-12-24, 26 and 27): 2.98 for more kinds of plans, then the screens (3.0), each from one page of
   rules an independent checker has attacked. No small release of training changes between: asked again on 2026-12-27, V chose everything in 2.98. The whole app was read as
   one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
@@ -79,26 +75,20 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.96 after it went live: "Copy Diagnostics" from one of V's phones came on 2026-12-25 (synced, no difference found, no
-   error kept); the other he takes as fine, not checked. The "Accounts on documents" and "App errors" queries are read by V. Then "Erase Everything" and "Remove Photo" delete the old
-   copy a moved account kept, with the next release (NEW-463; V's yes, 2026-12-24).
-2. 2.97 live, then V's newest backup date and the renewal of ironapp.org (OWNER.md, Now, 5 and 10).
-3. Right after 2.97, a step of its own (V, 2026-12-26): fewer tests that find nothing of their own. The second pass over the
-   packaged copy, the suites named after releases joined by subject (`tests/SUITES.md`), the rules no check holds (item 172),
-   docs/RULES.md at one rule a line (item 73), and the old saving's code that only the stand-in cloud runs, deleted with
-   the checks that hold it alone. Each check that goes is named with what covers it, and V sees the list first. What is known for it: of 110 runs that failed
-   on GitHub from 2026-10-02 to 2026-12-27, the packaged copy's second pass alone found one fault of the app (NEW-180, the phone
-   asked twice to keep the log); a suite failed
-   in WebKit alone 46 times, faults and tests both, so that run stays. The old saving's tests hid a fault by running on it (NEW-536), so
-   they are moved to a stand-in that has the account's rows rather than deleted: tried on 2026-12-27, most of `tests/storage-sync.js`
-   passes there unchanged (NEW-537 and NEW-538 are what else it showed). `logJoinedDraft`,
-   `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
+1. 2.98's first part finished: every suite on it, the engine's coverage, then one short list for V of what changed, with
+   the lines and tests before and after.
+2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now, 5 and 10).
+3. Left of the tests' own work (V, 2026-12-26): the suites named after releases join their subject as 3.0 redraws each screen
+   (`tests/SUITES.md`), the rules no check holds (item 172), docs/RULES.md at one rule a line (item 73). What was learned: of 110
+   runs that failed on GitHub from 2026-10-02 to 2026-12-27, the packaged copy's second pass alone found one fault of the app
+   (NEW-180), and a suite failed in WebKit alone 46 times, faults and tests both, so that run stays. The old saving's tests hid a
+   fault by running on code no lifter ran (NEW-536), so they were moved to the account's rows, not deleted.
+   Two tabs on one phone still join a clash by the log's documents (`mergeChunk` and what follows it, sync.ts), with rules of
+   their own beside the rows' one (`decide`, rowsrule.ts): the next place where one rule could do the work of two.
 4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
-5. 2.98, "More kinds of plans": lines of sets, percentages, the all-out last set, the same workout three times in a row asking for something else on the fourth (NEW-532, NEW-533), one practical load step a lift
-   (NEW-531), a weight missed three times running (NEW-534), and old deletions and errors cleared on time (NEW-516, NEW-517). Its rules
-   were read by someone who didn't write them and agreed by V on 2026-12-27; it is built next, on a branch of its own, its contents closed. The
-   screens for the new kinds of sets wait for V's OK on their drawings. Then the screens as one, 3.0: what
-   was planned as 3.1 to 3.6, from one page of its rules in the same way.
+5. 2.98's second part, "More kinds of plans", once V says yes to the one design: lines of sets, percentages, the all-out last set
+   and their screens, with a review of the finished code by the thread that challenged the rules, before V is asked to merge.
+   Then the screens as one, 3.0: what was planned as 3.1 to 3.6, from one page of its rules in the same way.
 6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
    2026-12-26, so he copies none by hand.
 
@@ -128,8 +118,8 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
   runs that failed on GitHub (2.95, 2.95.1, 2.95.3) failed in a suite not run here first.
 - A full `npm test` on the laptop took 93 min 20 s (2026-12-23, on 17aef8ac, Chromium, four suites at a time). It was not
   a pass: `r55-1` failed once, on an error from the computer's sound (NEW-432), and passed five times alone after it.
-- Before a push (V, 2026-12-23): the type check, `join:check`, hygiene, and every suite the change touches, on the source
-  and on the standalone build (CLAUDE.md, How work is done 1 has the commands). The full `npm test` isn't required here
+- Before a push (V, 2026-12-23): the type check, `join:check`, hygiene, and every suite the change touches, on the build it runs on
+  (CLAUDE.md, How work is done 1 has the commands). The full `npm test` isn't required here
   any more; for a change to something most suites use, it still finds which ones the change touches.
 - A suite run beside others here needs `IRONLOG_BUILT=1` after one `npm run build` and one preview build: without it
   each suite builds `dist/` again and pulls it from under the others (2026-12-24).
@@ -147,7 +137,7 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
   comes alone.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
 - In the cloud: 4 cores, so 3 suites at a time; a suite past ten minutes runs in the background. Its Chromium is not the one
-  Playwright downloads, so the tests are pointed at it (`executablePath`, by a file loaded before them). A new push to `r155` stops GitHub's run in progress.
+  Playwright downloads, so the tests are pointed at it (`executablePath`, by a file loaded before them). A new push to a branch stops GitHub's run in progress.
 - `wording`, `migration` and `engine` hold every sentence, every stored field and the share of the engine that is run: any new
   help text, field or module meets them. Run all three to their end before a push (2026-12-27: a push missed each).
 - A check that reads a property the app no longer has passes without checking anything (2026-12-27: six suites did). Before a

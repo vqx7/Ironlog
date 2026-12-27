@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(500);
   ok(!(await bar()), 'first install: no update prompt');
 
-  // Privacy line, outside Claude.
+  // The privacy line.
   const priv = await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render();
     document.querySelectorAll('#view details').forEach(d => d.open = true); const p = document.getElementById('privacy'); return p ? { t: p.innerText, tip: (p.querySelector('.tipi') || {}).dataset } : null; });
   // Since r69 the line is short and every word it said is in its i (V, 2026-11-03).
@@ -113,10 +113,6 @@ const server = http.createServer((req, res) => {
   ok((await ver()) === v2, 'offline after the update: the new version opens');
   await ctx.setOffline(false);
 
-  // Inside Claude the line says where the log lives there instead.
-  const privC = await page.evaluate(() => { window.claude = { use: () => null }; const L = window.__ironlog; L.ui.tab = 'settings'; L.render();
-    document.querySelectorAll('#view details').forEach(d => d.open = true); const t = document.getElementById('privacy').innerText; delete window.claude; L.render(); return t; });
-  ok(/stored with your Claude account/.test(privC) && !/sent nowhere/.test(privC), 'inside Claude the privacy line names the Claude account: ' + privC);
   ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 
   // A first install never offers an update. Fifteen first installs, each in a new context: in WebKit the bar showed now

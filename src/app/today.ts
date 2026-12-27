@@ -223,7 +223,7 @@ declare global {
    not hide the tabs around it). */
 /** Whether the first page is held open on this device after a sign-out. */
 export function obGate(): boolean {
-  if (!AUTH() || window.claude || acct.user) return false;
+  if (!AUTH() || acct.user) return false;
   return prefGet(OB_OUT) === '1';
 }
 /** Lets the first page go after a sign-in made here. */
@@ -235,7 +235,7 @@ export function obActive(): boolean {
   return !state.draft && (obGate() || (!state.settings.onboarded && !state.sessions.length));
 }
 function obAcctOffered(): boolean {
-  if (!AUTH() || window.claude || acct.user) return false;
+  if (!AUTH() || acct.user) return false;
   return prefGet(OB_ACCT) !== 'later';
 }
 
@@ -408,9 +408,9 @@ export function mountObTour(): void {
 }
 function obView(): TemplateResult {
   // Still finding out whether this device is signed in, or pulling its log: show nothing that could flash away. A first pull that failed shows the page, or with no answer it would wait for ever.
-  if (!cloudChecked || (AUTH() && !window.claude && !acct.checked) || cloudFirstPull())
+  if (!cloudChecked || (AUTH() && !acct.checked) || cloudFirstPull())
     return html`<div class="ob"><div class="ob-splash"><p class="ob-logo">${markup(LOCKUP)}</p></div></div>`;
-  const acctStep = !!AUTH() && !window.claude;
+  const acctStep = !!AUTH();
   const undo = undoStack.length
     ? html`<button class="linkbtn ob-skip" data-act="undo">${undoLabel()}</button>`
     : nothing;
@@ -472,12 +472,12 @@ function welcomeCard(): Part {
 /* Signed out: one slim line on Today, because a log that lives only on the
    phone is the biggest risk to it. In a browser it waits behind Get the app
    (topLine). "Not Now" hides it on this device until an account is
-   used. Never shown inside Claude, during a first run (the welcome card
+   used. Never shown during a first run (the welcome card
    offers it there), or before the sign-in check. Someone who just chose
    Continue without an account is not asked again on the next screen (not two bars and a toast on the first Today); the line
    comes back once a session is saved. */
 function acctBar(): Part {
-  if (!AUTH() || window.claude || !acct.checked || acct.user || cloud.on || !state.settings.onboarded) return nothing;
+  if (!AUTH() || !acct.checked || acct.user || cloud.on || !state.settings.onboarded) return nothing;
   if (prefGet(ACCT_LATER)) return nothing;
   if (prefGet(OB_ACCT) === 'later' && !state.sessions.some(x => !x.demo)) return nothing;
   return html`<div class="acctbar" id="acctBar"><span class="small"><b>Only on this phone.</b><span class="ab-more"> An account keeps it safe.</span></span><button class="btn sm primary" data-act="acctOpen" data-mode="signup">Create Account</button><button class="ib" aria-label="Not Now" data-act="acctLater">✕</button></div>`;
@@ -506,8 +506,8 @@ function iconBar(): Part {
    offer a real install: the build catches that offer and Install uses it. An
    iPhone has no install button for websites (Apple allows only Share > Add
    to Home Screen), so there Install opens a short picture guide for the
-   browser in use (installSheet). Nothing shows once installed, inside
-   Claude, or in the plain source file. An iPhone's button says Add to Home
+   browser in use (installSheet). Nothing shows once installed or in
+   the plain source file. An iPhone's button says Add to Home
    Screen. */
 function installBar(): Part {
   if (!canInstallHere()) return nothing;
@@ -524,7 +524,7 @@ function installBar(): Part {
    or one the account already has. It
    waits behind the other lines (topLine), and stays out of the first run and the demo. */
 function photoBar(): Part {
-  if (!AUTH() || window.claude || !acct.checked || !acct.user || !state.settings.onboarded) return nothing;
+  if (!AUTH() || !acct.checked || !acct.user || !state.settings.onboarded) return nothing;
   if (prefGet(PHOTO_ASKED) || photoUrl() || state.sessions.some(x => x.demo)) return nothing;
   return html`<div class="acctbar" id="photoBar"><span class="small"><b>Add a profile photo.</b><span class="ab-more"> It shows at the top right on any phone you sign in on.</span></span><label class="btn sm primary">Add Photo<input type="file" accept="image/*" data-photo hidden></label><button class="ib" aria-label="Not Now" data-act="photoLater">✕</button></div>`;
 }

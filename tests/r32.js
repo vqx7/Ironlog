@@ -77,7 +77,7 @@ const seed = (L, unit, exId, list, rr) => {
         // Three sessions, the last one at the top of the range.
         seed(L, 'kg', id, [['2026-09-22', [[w, lo + 1, 1], [w, lo, 1], [w, lo, 1]]], ['2026-09-29', [[w, hi - 1, 1], [w, hi - 1, 1], [w, hi - 2, 1]]], ['2026-10-03', [[w, hi, 1], [w, hi, 1], [w, hi, 1]]]], [lo, hi]);
         const n = L.suggest(id, plan, {}), l = L.suggest(id, plan, { light: true });
-        out.push({ id, w, n: n.w, l: l.w, step: L.incOf(L.EX(id), plan), text: n.text });
+        out.push({ id, w, n: n.w, l: l.w, step: L.usualStep(L.EX(id), plan), text: n.text });
       }
       // 2 kg, 2.5 kg and lb racks: a lighter day under 12 kg.
       seed(L, 'kg', 'dbLateral', [['2026-10-03', [[12, 13, 1], [12, 13, 1]]]], [12, 15]);

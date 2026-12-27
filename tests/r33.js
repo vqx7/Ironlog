@@ -438,7 +438,7 @@ async function engineRun(page, cases, gym) {
   }
 
   // ---------- Part 2 (once): the built app's first page and sign-out ----------
-  if (!process.env.IRONLOG_FILE) {
+  {
     const { start, quietHibp } = require('./fake-supabase');
     require('./h').build();
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-r33-'));

@@ -1,6 +1,6 @@
-// Device B edits session S while device A deletes it. The chunk merge keeps
-// B's edited copy (documented: "changed on one side and deleted on the other is kept"),
-// but the trash tombstone from core then drops it in normalize().
+// Device B edits session S, not knowing device A has deleted it: the later of the two stands, so the edit is kept and S
+// is in History, not in Recently deleted. The edit is made after the deletion by the pages' own clocks too (each page's
+// clock starts at its opening, so B's runs behind A's by the time between the openings).
 const {open,engine}=require(require('path').join(__dirname,'..','h.js'));
 const {cloudSetup,wait}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
 (async()=>{const browser=await engine.launch();
@@ -14,7 +14,8 @@ await A.page.evaluate(()=>{const L=window.__ironlog;L.ui.tab='history';L.ui.hist
 await A.page.click('[data-act="histDel"]');await A.page.click('[data-act="mOk"]');await wait(100);
 await A.page.evaluate(()=>window.__ironlog.flush());await wait(400);
 // B edits S offline (changes reps 8 -> 10, note) and saves
-await B.page.evaluate(()=>{const L=window.__ironlog;const s=L.state.sessions.find(x=>x.id==='S');s.ex[0].sets[0].r=10;s.notes='edited on B';L.invalidate();});
+const [ta,tb]=[await A.page.evaluate(()=>Date.now()),await B.page.evaluate(()=>Date.now())];await wait(Math.max(0,ta-tb)+100);
+await B.page.evaluate(()=>{const L=window.__ironlog;L.act(()=>{const s=L.state.sessions.find(x=>x.id==='S');s.ex[0].sets[0].r=10;s.notes='edited on B';});});
 await B.page.evaluate(()=>window.__ironlog.sync());await wait(800);
 const r=await B.page.evaluate(()=>({sessions:window.__ironlog.state.sessions.map(s=>s.id+':'+s.notes),trash:window.__ironlog.state.trash.map(t=>t.id+':'+t.data.notes)}));
 console.log('B after sync:',JSON.stringify(r));

@@ -116,11 +116,6 @@ const TABLE = {
     "Your account now holds this phone's log too",
     "a first sign-in joins the log on this phone to the account's"
   ),
-  logJoinedDraft: fixed(
-    'news',
-    "Your account now holds this phone's log too. Your other phone's workout is in **History**.",
-    "a first sign-in joins the logs, the other phone's open workout saved"
-  ),
   noRoomOther: fixed(
     'news',
     'No room on this phone for the other log. Export a backup first.',

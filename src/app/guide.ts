@@ -127,14 +127,11 @@ const setTable = (): string => {
 export function guideSheet(m: { open?: string | undefined }): TemplateResult {
   const off = state.settings.rirMode === 'off';
   const kg = appU() === 'kg';
-  const inClaude = !!(window.claude && typeof window.claude.use === 'function');
-  const accts = !inClaude && !!AUTH();
-  const where = inClaude
-    ? `<p><b>Your Log</b> is saved with your Claude account and in this browser.</p>`
-    : accts
-      ? `<p><b>Without an Account</b> your log is on this phone only: deleting the app deletes it. Export a backup in <b>Settings</b>, <b>Your Data</b>, and keep it in Files.</p>
+  const accts = !!AUTH();
+  const where = accts
+    ? `<p><b>Without an Account</b> your log is on this phone only: deleting the app deletes it. Export a backup in <b>Settings</b>, <b>Your Data</b>, and keep it in Files.</p>
    <p><b>With an Account</b> it is saved there too, and signing in on any device brings it back, with your profile photo if you add one. Only you and the app owner can see them. Your email is used only to sign in and reset your password; nothing is shared or sold. <b>Continue Without an Account</b> on the first page keeps everything on the phone, and the account can be added any time from the menu.</p>`
-      : `<p><b>Your Log</b> is saved in this browser only: clearing its data deletes it. Export a backup in <b>Settings</b>, <b>Your Data</b>.</p>`;
+    : `<p><b>Your Log</b> is saved in this browser only: clearing its data deletes it. Export a backup in <b>Settings</b>, <b>Your Data</b>.</p>`;
   const report = FB()
     ? '<p><b>Report a Problem</b> is in the menu at the top right and in <b>Settings</b>, <b>Help</b>. It needs an account, and never includes your workouts.</p>'
     : '<p><b>Report a Problem</b> is in the menu at the top right and in <b>Settings</b>, <b>Help</b>. Here it copies the details for a message instead of sending them, and never includes your workouts.</p>';

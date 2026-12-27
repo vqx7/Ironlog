@@ -2,32 +2,30 @@
 // tab B (which hears all of it and syncs: signed in), and there taps Sign Out (remove). Back in A, A hears B's sign-out,
 // then A's first read comes back. Asked: the phone, signed out with its log removed, holds no log of the account; and a
 // session deleted while signed out stays deleted once the lifter signs in again.
-//   node signout_lateread.js <source dir|-> [deaf] [rows] [lat=60] [nodel]
+//   node signout_lateread.js <source dir|-> [deaf] [lat=60] [nodel]
 const path = require('path');
 const L = require('./signlib');
 const src0 = process.argv[2] && process.argv[2] !== '-' ? path.resolve(process.argv[2]) : path.join(__dirname, '..', '..');
 const arg = k => process.argv.includes(k);
 const opt = Object.fromEntries(process.argv.slice(3).filter(a => a.includes('=')).map(a => a.split('=')));
-const LAT = Number(opt.lat || 60), DEAF = arg('deaf'), ROWS = arg('rows'), NODEL = arg('nodel');
+const LAT = Number(opt.lat || 60), DEAF = arg('deaf'), NODEL = arg('nodel');
 const dir = L.sourceOf(src0, 262144);
 (async () => {
-  const R = ROWS ? await require(path.join(__dirname, '..', 'rowsdb')).rowsDb() : null;
-  const C = L.accountOf(R ? { rows: { R, name: 'rc59lr' } } : {});
+  const C = await L.accountNew('rc59lr');
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
   const until = L.untilOf(clock, LAT);
   const G = L.tabGroup();
   const A = L.wire(await L.phoneOf(dir, { name: 'A', clock, seed: 811, group: G }).start(S => { for (const [id, d] of [['s1', '2026-11-16'], ['s2', '2026-11-03'], ['s3', '2026-10-27'], ['s4', '2026-10-20']]) S.sessions.push(L.mkSession(id, d)); S.settings.onboarded = true; S.settings.userName = 'start'; }), C);
   clock.t += 2000; await A.tick();
   await until(A, L.signIn(A, 'u')); await until(A, A.sync()); await until(A, A.settle());
-  if (ROWS) { if (!(await A.E.switchNow())) throw new Error('no switch'); await until(A, A.sync()); }
   const B = L.wire(await L.phoneOf(dir, { name: 'B', clock, seed: 812, group: G }).start(), C);
   B.show(); if (B.starting) await until(B, B.starting); await until(B, B.sync());
   for (let i = 0; i < 2; i++) { clock.t += 61000; for (const T of [A, B]) { await until(T, T.tick()); await until(T, T.sync()); } await L.turns(30); }
   const slow = async () => { for (let i = 0; i < LAT; i++) await L.turn(); };
   for (const T of [A, B]) T.hook = slow;
-  const acct = async () => (ROWS ? L.rowIds(C) : L.acctIds(C));
+  const acct = () => L.rowIds(C);
   const before = await acct();
-  L.note('build', A.E.DISPLAY_VERSION, DEAF ? 'A deaf' : 'A hears', ROWS ? 'rows' : 'docs', 'lat', LAT, 'account', JSON.stringify(before));
+  L.note('build', A.E.DISPLAY_VERSION, DEAF ? 'A deaf' : 'A hears', 'lat', LAT, 'account', JSON.stringify(before));
   // B in the background (frozen); the lifter in A: Sign Out (the log removed), then Sign In, its first read held.
   B.vis('hidden'); await until(B, B.settle()); await L.turns(30); B.freeze();
   clock.t += 5000;
@@ -36,7 +34,7 @@ const dir = L.sourceOf(src0, 262144);
   L.note('A signed out, the log removed:', gone, 'log', JSON.stringify(L.ids(A)));
   clock.t += 20000;
   let held = false, open; const gate = new Promise(r => { open = r; });
-  A.hook = async (kind, when) => { await slow(); if (!held && kind === (ROWS ? 'rows-pull' : 'list') && when === 'before') { held = true; await gate; } };
+  A.hook = async (kind, when) => { await slow(); if (!held && kind === 'rows-pull' && when === 'before') { held = true; await gate; } };
   const signing = L.signIn(A, 'u');
   for (let i = 0; i < 3000 && !held; i++) { await L.turn(); if (i % 30 === 29) { clock.t += 1000; A.fire(); } }
   L.ok(held, "(setup) A's first read of the account is on its way");
@@ -86,7 +84,7 @@ const dir = L.sourceOf(src0, 262144);
   await until(B, L.signIn(B, 'u')); B.starting = null;
   for (let i = 0; i < 3; i++) { clock.t += 61000; for (const T of [B]) { await until(T, T.tick()); await until(T, T.sync()); await L.turns(40); } }
   const end = await acct();
-  const s1 = ROWS ? null : ((Object.values(C.all('u')).flatMap(d => (d && Array.isArray(d.sessions) ? d.sessions : [])).find(x => x.id === 's1') || {}).notes);
+  const s1 = (((await L.held(C))['s-2026-11-2'] || { sessions: [] }).sessions.find(x => x.id === 's1') || {}).notes;
   const trash = B.state().trash.map(t => t.id + (t.clash ? '*' : ''));
   L.note('signed in again in B:', JSON.stringify({ account: end, log: L.ids(B), s1InAccount: s1, s1InLog: (B.state().sessions.find(x => x.id === 's1') || {}).notes, trash, toasts: B.toasts.slice(-3) }));
   if (deleted) L.ok(!end.includes('s3') && !L.ids(B).includes('s3'), 's3, deleted while signed out, stays deleted after signing in again', { account: end, log: L.ids(B) });

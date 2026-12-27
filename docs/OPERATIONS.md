@@ -14,12 +14,12 @@ Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a re
 with a recommendation), **GATE** (placed before anyone new is invited).
 
 Last checked: 2026-12-27 (the day 2.97 was merged; every line read against GitHub and the code, what only V can see as he last showed it)
-Backup last seen: 2026-12-22
+Backup last seen: 2026-12-25
 
 | Area | What | Status | Evidence | Row |
 |---|---|---|---|---|
 | Data | Each phone keeps its own log, written ahead to a second copy before the database | OK | `logstore.ts`; `tests/storage-sync.js` | |
-| Data | The account's database backed up every night, encrypted, kept where strangers can't download it, and restored every night into a throwaway database to prove it | OK | Runs in V's private repository (NEW-384). First green run 2026-12-22, about 10:39 PT, one file of 1.37 MB kept, seen on V's screenshot by the setup chat; V then opened the file with his passphrase. "Backup last seen" above is the date of the newest green run V showed; the daily check asks again after 14 days. It said 2026-12-25 for two days with nothing written down of what showed it, so on 2026-12-27 it went back to the run that is on record: V is asked for the newest one | NEW-345 |
+| Data | The account's database backed up every night, encrypted, kept where strangers can't download it, and restored every night into a throwaway database to prove it | OK | Runs in V's private repository (NEW-384). First green run 2026-12-22, about 10:39 PT, one file of 1.37 MB kept, seen on V's screenshot by the setup chat; V then opened the file with his passphrase. "Backup last seen" above is the date of the newest green run V showed; the daily check asks again after 14 days. Newest: V's screenshot of 2026-12-25, four green nights in a row, the last about five hours old | NEW-345 |
 | Data | The database never pauses for lack of use | OK | `.github/workflows/keepalive.yml` pings both projects daily; GitHub stops scheduled jobs after 60 days with no commits, so this check looks at its last run (green on each of the four days to 2026-12-26) | |
 | Data | Every saved shape loads in the current build | OK | `tests/migration.js` over every published build in `baselines/` | |
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |

@@ -142,18 +142,29 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
 
   /* ---------- 7. The documents guard ---------- */
   const doc = n => ({ v: 1, at: 1000 + n, et: 1000 + n, w: 'dev-ci.' + n, json: '{"sessions":[]}' });
-  const ref = (C, p) => C.db.doc(`data/users/${C.id}/${p}`);
-  ok((await ref(A, 'ci-doc').setIf(doc(1), null).then(() => true, e => String(e.message))) === true, '7. a document written while the documents decide');
+  const tokenOf = C => { const st = C.P.localStorage; for (let i = 0; i < st.length; i++) { const v = st.getItem(st.key(i)); if (v && v.includes('access_token')) try { return JSON.parse(v).access_token; } catch (e) { /* not the sign-in */ } } return null; };
+  /* A document written as the builds before 2.98 wrote one: added when it is new, else changed only where it still holds
+     the write mark read (`w`). 'taken' when one row was written; else what the server said. */
+  const docPut = async (C, id, data, w) => {
+    const at = `data/users/${C.id}/${id}`;
+    const q = new URLSearchParams(w ? { path: 'eq.' + at, 'data->>w': 'eq.' + w, select: 'path' } : { select: 'path' });
+    const r = await fetch(`${URL}/rest/v1/docs?${q}`, { method: w ? 'PATCH' : 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json', Prefer: 'return=representation', Authorization: 'Bearer ' + tokenOf(C) }, body: JSON.stringify(w ? { data } : { user_id: C.id, path: at, data }) });
+    const t = await r.text();
+    return r.status < 300 ? (JSON.parse(t).length === 1 ? 'taken' : 'nothing written') : (t.match(/docs_[a-z]+/) || [r.status + ' ' + t])[0];
+  };
+  const first = await docPut(A, 'ci-doc', doc(1));
+  ok(first === 'taken', '7. a document written while the documents decide', first);
   await A.db.rows.push([{ kind: 'meta', id: 'layout', body: JSON.stringify({ made: 'ci', decides: 'rows', level: 2, gen: 2, at: 1 }), t: Date.now(), dev: 'dev-ci', a: 0 }]);
-  const seen = { w: 'dev-ci.1' };
-  const frozen = await ref(A, 'ci-doc').setIf(doc(2), seen).then(() => 'taken', e => String(e.message));
+  const seen = 'dev-ci.1';
+  const frozen = await docPut(A, 'ci-doc', doc(2), seen);
   ok(frozen === 'docs_frozen', '7. with the rows deciding, a write is refused by name', frozen);
-  const back = await ref(A, 'ci-doc').setIf({ ...doc(3), back: true }, seen).then(() => 'taken', e => String(e.message));
+  const back = await docPut(A, 'ci-doc', { ...doc(3), back: true }, seen);
   ok(back === 'taken', '7. one carrying back is taken', back);
-  ok((await ref(B, 'ci-doc').setIf(doc(4), null).then(() => 'taken', e => String(e.message))) === 'taken', '7. the second account writes freely');
+  const free = await docPut(B, 'ci-doc', doc(4));
+  ok(free === 'taken', '7. the second account writes freely', free);
 
   // The copy of the log an account kept from before its move, which "Erase Everything" deletes: its own documents alone, with the rows deciding.
-  await ref(A, 'photo').setIf({ ...doc(5), back: true }, null);
+  await docPut(A, 'photo', { ...doc(5), back: true });
   const under = C => C.db.collection(`data/users/${C.id}`).get().then(s => s.docs.map(d => d.id).sort().join());
   await A.db.collection(`data/users/${A.id}`).remove('photo');
   const oneGone = await under(A);
@@ -162,11 +173,10 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   await A.db.collection(`data/users/${A.id}`).remove();
   ok(oneGone === 'ci-doc' && others === 'ci-doc' && (await under(A)) === '', '7. an account deletes one of its old documents, then all of them, and never another account\'s', { oneGone, others, left: await under(A) });
   // One document again, for the checks on every table below.
-  await ref(A, 'ci-doc').setIf({ ...doc(6), back: true }, null);
+  await docPut(A, 'ci-doc', { ...doc(6), back: true });
 
   /* ---------- 8. The error log ---------- */
   const add = (C, n) => C.db.errors.add({ version: '2.79', build: cfg.APP_VERSION, screen: 'today', area: 'ci', message: 'cap ' + n, stack: '', browser: 'node' }).then(() => 'taken', e => String(e.message));
-  const tokenOf = C => { const st = C.P.localStorage; for (let i = 0; i < st.length; i++) { const v = st.getItem(st.key(i)); if (v && v.includes('access_token')) try { return JSON.parse(v).access_token; } catch (e) { /* not the sign-in */ } } return null; };
   const read = await raw('/rest/v1/app_errors?select=message', undefined, tokenOf(A));
   ok(read.status >= 400 || read.body === '[]', '8. a read of the error log is refused, signed in', read.status + ' ' + read.body.slice(0, 80));
   const anon = await raw('/rest/v1/app_errors', { version: '2.79', build: 'b', screen: 's', area: 'ci', message: 'signed out', stack: '', browser: '' });

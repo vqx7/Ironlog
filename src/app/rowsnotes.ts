@@ -1,7 +1,7 @@
 /* What this phone knows of the account's rows: their notes, kept under a key of their own, the layout as last read,
    and whether the rows are off for this visit. The account's answers are taken into the notes here alone (takeIn,
    send), so every part of the rows reads a row one way. The notes can be made again from the account at any time,
-   and are forgotten wherever the document sync's notes stop describing the log on this phone (rowsForget). */
+   and are forgotten wherever the sync notes (syncnotes.ts) stop describing the log on this phone (rowsForget). */
 
 import { NET_MS } from './config';
 import { arr, parseJson, rec } from './records';
@@ -12,6 +12,7 @@ import type { CloudRows, RowIn } from './store';
 import { NOTES_BEFORE, NOTES_NOW, log, prefDel, prefGet, prefSet } from './storage';
 import { logOnPhone } from './save';
 import { gateHolds, gateMove } from './gate';
+import { withTimeout } from './providers';
 
 /** The key the rows' notes are saved under (taken over once from where an older build kept them, storage.ts notesTakenOver). */
 const ROWS_KEY = NOTES_NOW.rows;
@@ -142,20 +143,8 @@ export const said = (e: unknown): string => {
 export const keyOf = (kind: string, id: string): string => kind + '/' + id;
 /** The layout row's key in the notes. */
 export const LAYOUT_ROW = 'meta/layout';
-/** A request that gives up after the sync's wait for an answer. */
-export function soon<T>(p: Promise<T>): Promise<T> {
-  let t: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    p.finally(() => {
-      clearTimeout(t);
-    }),
-    new Promise<never>((_, rej) => {
-      t = setTimeout(() => {
-        rej(new Error('rows: no answer in time'));
-      }, NET_MS);
-    })
-  ]);
-}
+/** A request of the account's rows that gives up after the sync's wait for an answer. */
+export const soon = <T>(p: Promise<T>): Promise<T> => withTimeout(p, NET_MS, 'rows-late');
 /* What the account answers is a record with its last change number (`top`). Anything else, a table or function it could
    not find just then among them, says nothing of how the account is saved or of what it holds: it is a request that
    failed, and the sync asks again. Taken once as an account with no rows, it had the phone save the older way,
@@ -343,7 +332,7 @@ const forgets = new Set<() => void>();
 export function rowsOnForget(f: () => void): void {
   forgets.add(f);
 }
-/** Forgets the rows' notes and what was learnt of the account: wherever the document sync's notes stop describing the log on this phone (a sign-out, another account's log taken, the log replaced). A record the notes held and the new log lacks is then no deletion. */
+/** Forgets the rows' notes and what was learnt of the account: wherever the sync notes stop describing the log on this phone (a sign-out, another account's log taken, the log replaced). A record the notes held and the new log lacks is then no deletion. */
 export function rowsForget(): void {
   notes = null;
   written = null;
@@ -479,11 +468,11 @@ export function notesFor(acct: string, ep: number): { N: Notes; read: boolean } 
 }
 /** The notes in memory; null before a pass read them for this account and log. */
 export const notesNow = (): Notes | null => notes;
-/** Starts the rows' notes with what the document sync tells the rows (Ctx). */
+/** Starts the rows' notes with what sync.ts tells the rows (Ctx). */
 export function ctxSet(c: Ctx): void {
   ctx = c;
 }
-/** What the document sync told the rows at start; null before it did. */
+/** What sync.ts told the rows at start; null before it did. */
 export const ctxNow = (): Ctx | null => ctx;
 /** Whether the account's layout, as an answer last said, asks for a build newer than this one. */
 export const blockedNow = (): boolean => blocked;
@@ -504,7 +493,6 @@ export function layoutTaken(v: unknown): void {
   heed(layoutOf(v));
 }
 /** Whether the account is saved by its rows, the one way there is: everywhere but on a store with no rows, which only a test's stand-in account is. */
-export const byRows = (): boolean => !!(cloud.db && cloud.db.rows);
 
 /** Asks the account how it is saved: its layout, as this build reads it, and its last change number. No answer throws (answerOf), for the sync to handle as any failed request. */
 export async function layoutAsk(R: CloudRows): Promise<{ L: Layout | null; top: number }> {
@@ -556,7 +544,7 @@ export function rowsDecideHere(): boolean {
 }
 /** Reads the layout kept on the phone, once for each account: what an earlier visit learnt of it. */
 function keptRead(): void {
-  if (layoutFor === cloud.uid || !cloud.uid || !cloud.db || !cloud.db.rows) return;
+  if (layoutFor === cloud.uid || !cloud.uid || !cloud.db) return;
   layoutFor = cloud.uid;
   layoutText = prefGet(LAYOUT_KEY);
   let L: Rec | null = null;

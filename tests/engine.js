@@ -135,6 +135,7 @@ const EXTRA = {
   // 2.37 (ST-6): minus and plus, the next load down and up from on and off a lift's loads, with a step of its own, and from none.
   tapLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[20, 1], [20, -1], [5.443, 1], [50, -1], [170, 1], [0, -1], [0, 1]].map(([w, dir], i) => [e, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, ...(i === 3 ? { inc: 2.5 } : {}), ...(i === 4 ? { jump: 5 } : {}) }, w, dir, window.__ironlog.today()])),
   // 2.98: how far a lift goes up from a load, on its list, off it, none, and with a step of its own; and from the load it was last done at.
+  hasLoad: (s, ids) => { const L = window.__ironlog; return ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [20, 5.443, 61, -10, 0].map(w => [e, L.planFor(e.id), w])); },
   usualStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [20, 5.443, 50, null, 0, 1000].map((w, i) => [e, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, ...(i === 2 ? { inc: 2.5 } : {}) }, w])),
   liftStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[8, 12], [5, 5]].map(([repMin, repMax]) => [e, { sets: 3, repMin, repMax, rir: 1, rest: 90 }])),
   // 2.83 (NEW-283): Take a Break's reads: the spans the log holds, the one a day is in and whether it is a rest day,

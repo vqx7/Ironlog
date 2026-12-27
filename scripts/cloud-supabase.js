@@ -7,14 +7,15 @@
 
    window.ironlogAuth   sign up, sign in, sign out, password reset, and what an
                         emailed link just did (landing)
-   window.ironlogCloud  the database handle cloud sync uses: {db, userId},
-                        where db offers doc(path).get()/.setIf(obj, seen) and
-                        collection(path).get()/.remove(only).
+   window.ironlogCloud  the handle the sync uses: {db, userId}, where db offers
+                        rows (the account's log, one row per record), errors,
+                        and collection(path).get()/.remove(only) for the
+                        documents of an account from before its move to rows.
 
-   Data lives in one table, public.docs (user_id, path, data), with row level
-   security so a signed-in person reads and writes only their own rows. The
-   key here is the project's publishable key: it identifies the project and
-   grants nothing by itself; the table rule decides every read and write. */
+   Every table has row level security, so a signed-in person reads and writes
+   only their own rows. The key here is the project's publishable key: it
+   identifies the project and grants nothing by itself; the table rules decide
+   every read and write. */
 (function () {
   const CFG = window.IRONLOG_SUPABASE;
   if (!CFG || !CFG.url || !CFG.key || !window.supabase || typeof window.supabase.createClient !== 'function') return;
@@ -152,8 +153,6 @@
        never shown (2.28, the 2.27 review's 2.27-F7: a Postgres or sign-in service sentence reached the screen). */
     const OTHER = 'Something went wrong with your account. Try again; report a problem if it repeats.';
     let text = OTHER;
-    // The account's rows decide now and its documents are frozen (SUPABASE.md, Part 9): the app reads this name and goes on by the rows.
-    if (/docs_frozen/.test(msg)) return Object.assign(new Error('docs_frozen'), { code: 'error' });
     // A setup step still to do, shown in Your data like a table without
     // permissions ('denied'), while sync keeps retrying.
     if (PREVIEW && /PGRST106|PGRST205|42P01/.test(code)) return Object.assign(new Error('The preview\'s accounts are not set up yet. Its log stays on this phone.'), { code: 'denied' });
@@ -364,41 +363,9 @@
     return r;
   }
   async function uid() { const s = await session(); if (!s) throw Object.assign(new Error('Signed out'), { code: 'revoked' }); return s.user.id; }
+  /* The account's documents, how a log was saved before 2.96: read to move an account that still has them (rowsread.ts
+     docsRead), and deleted where the lifter asks; never written. */
   const db = {
-    doc(path) {
-      return {
-        async get() {
-          const { data, error } = await authed(() => sb.from('docs').select('data').eq('path', path).maybeSingle());
-          if (error) throw friendly(error);
-          return { id: last(path), exists: !!data, data: () => (data ? data.data : undefined) };
-        },
-        /* Writes the document only while the row still holds what the phone read (2.28, the 2.27 review's 2.27-F1),
-           in one request the database applies as one step: a new document is inserted, and refused when another
-           device made it first (the primary key); an existing one is updated only where its write mark (data's w),
-           or for a row a build before 2.28 wrote, its time (data's at) with no mark, is the one read. True when
-           written; false when another device wrote first, and the app reads it again, merges and tries again.
-           Before 2.28 every write was an upsert, and of two devices writing one month at once, the later write
-           replaced the other's, its sets gone from every phone. */
-        async setIf(obj, seen) {
-          const user_id = await uid();
-          const updated_at = new Date().toISOString();
-          if (!seen) {
-            const { data, error } = await authed(() => sb.from('docs').insert({ user_id, path, data: obj, updated_at }).select('path'));
-            if (error && String(error.code) === '23505') return false;
-            if (error) throw friendly(error);
-            return Array.isArray(data) && data.length === 1;
-          }
-          const { data, error } = await authed(() => {
-            const q = sb.from('docs').update({ data: obj, updated_at }).eq('path', path);
-            const held = typeof seen.w === 'string' ? q.eq('data->>w', seen.w)
-              : (seen.at === null ? q.is('data->>at', null) : q.eq('data->>at', String(seen.at))).is('data->>w', null);
-            return held.select('path');
-          });
-          if (error) throw friendly(error);
-          return Array.isArray(data) && data.length === 1;
-        }
-      };
-    },
     collection(path) {
       return {
         async get() {

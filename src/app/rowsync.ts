@@ -2,11 +2,11 @@
    record, each with its version, which the account joins itself. A sync here looks at what this phone changed since
    its notes, worked out from the log's content against the rows as last agreed; reads what changed in the account
    since; takes back as its own the writes it sent whose answer was lost; decides each record changed on both sides
-   by one rule; puts what it takes into the log in one change; and sends what is left. The documents are written
-   no more, and read once, when an account they still decide is moved (settled, rowsmove.ts).
+   by one rule; puts what it takes into the log in one change; and sends what is left. The documents an account was
+   kept in before are never written, and read once, when an account they still decide is moved (settled, rowsmove.ts).
 
-   It runs in the sync's own queue, as the documents' sync did, so the scheduler, its statuses and retries, offline, a
-   refused sign-in and a deleted account are handled by the code that handled them (sync.ts tells it how, at start).
+   It runs in the sync's own queue (sync.ts), which holds the scheduler, the statuses and retries, offline, a refused
+   sign-in and a deleted account, and tells it how at start.
    Its notes are in two keys: the rows as agreed (the rows' notes of the first phase), written when a row changes, and
    a small one written at each tick: the writes with no answer yet, the workout as agreed, and a workout kept here. */
 
@@ -88,7 +88,7 @@ import {
 } from './rowsread';
 import type { Counted, Docs, Got, Side } from './rowsread';
 
-/** What the document sync gives the rows' sync at start: how a sync's status is said, how a failure is handled (a refused sign-in, a deleted account, a retry), and how another tab's save is merged in. */
+/** What the module that runs the sync (sync.ts) gives the rows' at start: how a sync's status is said, how a failure is handled (a refused sign-in, a deleted account, a retry), and how another tab's save is merged in. */
 interface SyncCtx {
   status(st: CloudStatus, err?: string): void;
   fail(e: unknown): void;
@@ -101,7 +101,7 @@ const ROWS_LOST = 'Your account holds nothing this app can read. Your log stays 
 const ROWS_PART =
   'Part of your account could not be read. Nothing in it was changed, and your log stays on this phone. Report a problem.';
 let ctx: SyncCtx | null = null;
-/** Starts the rows' sync with what the document sync tells it. */
+/** Starts the rows' sync with what sync.ts tells it (above). */
 export function rowsyncStart(c: SyncCtx): void {
   ctx = c;
   rowsOnForget(syncForget);
@@ -577,7 +577,7 @@ interface Said {
   held: boolean;
 }
 
-/** Runs one sync of an account whose rows decide, in the sync's own queue. A failure is handled as the documents' sync handles one. */
+/** Runs one sync of an account whose rows decide, in the sync's own queue. */
 export async function rowSync(): Promise<void> {
   const R = cloud.db && cloud.db.rows;
   const C = ctxNow();
@@ -1350,7 +1350,7 @@ function firstRead(
   const M = draftCopy(state.draft);
   const mine = normalize({ ...state, draft: null });
   stripDemo(mine); // demo data never goes into an account
-  const { joined } = firstJoin(mine, normalize({ ...theirs, draft: null }));
+  const joined = firstJoin(mine, normalize({ ...theirs, draft: null }));
   setState(normalize({ ...joined, draft: draftCopy(M || T) }));
   if (M && T && M.id !== T.id) {
     W.held = { id: M.id, copy: null };

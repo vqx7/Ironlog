@@ -72,7 +72,7 @@ Each phase is its own pull request, tried in the preview before V merges it. Eac
 
 ### Storage and sync as they stand (r56.1)
 
-`normalize.ts` is the log as every build reads it; `storage.ts` the keys, the save on this device (`device`), the error log, Undo's steps (IndexedDB) and a log kept aside for another account (IndexedDB, `ironlog-aside`); `sync.ts` every write of the log, the account's documents, the sync notes, another tab, one workout open on two phones, and the account question. The rules in force, each in a comment where it lives: a document merges three ways against the copy both sides agreed on (`merge.ts`), a workout open on two phones set by set by row id; signing in to another account is settled before any sync by one rule, under a lock one tab holds at a time (`takeAccount`, `oneTab`); the sync notes describe the log on the phone, so they are never written while the log's save fails, nor over newer notes from another tab (`ep`, `saveMeta`, `onStorage`). V, 2026-10-24: a handful of users, each on the current build, so devices several builds apart and three phones on one workout are deferred, kept tracked in PENDING 337 (CLAUDE.md, How work is done 6).
+`normalize.ts` is the log as every build reads it; `storage.ts` the keys, the save on this device (`device`), the error log, Undo's steps (IndexedDB) and a log kept aside for another account (IndexedDB, `ironlog-aside`); `sync.ts` every write of the log, the one step that syncs (`cloudSync`), another tab, one workout open on two phones, and the account question. The account itself is its rows, one a record (`rowsync.ts` and the modules beside it; docs/RULES.md, R); the documents it was before 2.96 are read by the move of an old account alone (`rowsmove.ts`), and the code that saved in them went in 2.98. The rules in force, each in a comment where it lives: two tabs' logs join three ways against the last save both shared (`merge.ts`), a workout open on two phones set by set by row id; signing in to another account is settled before any sync by one rule, under a lock one tab holds at a time (`takeAccount`, `oneTab`); the sync notes describe the log on the phone, so they are never written while the log's save fails, nor over newer notes from another tab (`ep`, `saveMeta`, `onStorage`). V, 2026-10-24: a handful of users, each on the current build, so devices several builds apart and three phones on one workout are deferred, kept tracked in PENDING 337 (CLAUDE.md, How work is done 6).
 
 ### Phase 5 design (decided 2026-10-24, before r57)
 
@@ -98,10 +98,12 @@ Open types: 8
 
 **Comments say the reason, not the history (CA-4, 2.62).** A comment in `src/app/` names no tracker row, and a build only where the code still reads what that build saved or does (a field a build before r56.1 left out, the starter routine installs got before r29); the history behind a rule is `docs/ARCHIVE.md`'s. `tests/hygiene.js` refuses a tracker row in a comment and counts the builds named against the number below, which only falls, as the casts' does.
 
-Builds named in comments: 75
+Builds named in comments: 69
 
-Marks in r52's moved code (from baselines/r51.html): 1 casts, 6 non-null assertions
+Marks in r52's moved code (from baselines/r51.html): 1 casts, 4 non-null assertions
 Marks in r56's moved code (from baselines/r55.html): 2 casts, 1 non-null assertions
+r157 (2.98): 4 non-null assertions from 6 in r52's moved code: the loads a lift has are one list (`Loads`, loadsteps.ts), read by every rule that picks one, so the seven roundings that each asserted a rack or a grid went, and so did the four readings of one workout (`triesOf`, nextload.ts, is the one).
+
 r155 (2.97): 1 cast from 3 and 6 non-null assertions from 63 in r52's moved code, and 49 casts from 50: the next load is one module (`nextload.ts`) over the loads a lift can take, so the old rules' own reads of a grid and of a set went (NEW-500); the words of an ask are made in one place from its numbers (`askwords.ts`), so the engine's sentences and their loads read back went with them, the cases test what they read (`coreAskIn`), and a load's conversion takes a number and gives one (`inUnitIn`, `kgOfIn`). Looking back is six modules in place of the readings `analytics.ts` and `weeks.ts` each kept (NEW-501): `formulas.ts` the one score of a set, `trend.ts` a lift's one line and word, `prs.ts` and `bests.ts` what a set beat, `targets.ts` a muscle's week and what it is held to, over the plan as it is now, so no target is written into the log for a routine and the code that fitted, recorded and took them back is gone.
 r144 (2.95): 63 non-null assertions from 64 in r52's moved code: kinStartIn's `set!`, gone when the start stopped saying the set it was read from (item 147, the start said as a guess).
 r129 (2.80): 3 casts from 4 in r52's moved code: the log's map of exercises, its lookup now `exStoredIn` (the record as stored) beside `EXIn`, the lift as on the machine it is on (model.ts), counted with the code written since (Casts: 50 from 49); no cast added.
@@ -170,7 +172,7 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 
 <!-- generated by scripts/inventory.js: do not edit by hand -->
 
-131 modules, 61,953 lines of TypeScript.
+131 modules, 60,181 lines of TypeScript.
 
 | Layer | Module | Lines | Exports | What it is for (its opening comment) |
 |---|---|---|---|---|
@@ -183,32 +185,32 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 1 | `library.ts` | 1008 | 58 | The reference data about exercises and the body. |
 | 1 | `machines.ts` | 169 | 12 | A machine, cable or Smith lift's exercise in a session names the machine it was done on by a key (`mc`, read by machineKeys). |
 | 1 | `md5.ts` | 81 | 1 | MD5 of a text, as the account's rows keep one of each copy (SUPABASE.md, Part 8: the `sum` column, which the database works out itself). |
-| 1 | `messages.ts` | 1110 | 6 | Every message the app raises under the top bar, declared once (master plan, Change 7; V's items 2, 9, 22, 77). |
+| 1 | `messages.ts` | 1105 | 6 | Every message the app raises under the top bar, declared once (master plan, Change 7; V's items 2, 9, 22, 77). |
 | 1 | `model.ts` | 879 | 74 | The model the engine and the analytics read (ARCHITECTURE.md). |
 | 1 | `profile.ts` | 106 | 12 | Your training. |
 | 1 | `records.ts` | 323 | 27 | What a stored record may hold. |
 | 1 | `routines.ts` | 828 | 52 | Routines as data. |
 | 1 | `setkinds.ts` | 45 | 6 | What each kind of set counts toward, in one table. |
-| 1 | `units.ts` | 259 | 35 | Units and the plates a gym has. |
+| 1 | `units.ts` | 256 | 34 | Units and the plates a gym has. |
 | 1 | `util.ts` | 266 | 43 | General helpers with no knowledge of training. |
 | 2a | `bests.ts` | 184 | 6 | A lift's bests. |
 | 2a | `format.ts` | 211 | 26 | Words and numbers as the screens and the engine's sentences say them. |
 | 2a | `goals.ts` | 18 | 2 | Lift goals. |
 | 2a | `judge.ts` | 85 | 3 | Whether a workout reached what the app asked of a lift. |
-| 2a | `loads.ts` | 153 | 15 | What a load number means, in words. |
+| 2a | `loads.ts` | 140 | 14 | What a load number means, in words. |
 | 2a | `logindex.ts` | 1056 | 18 | The index of the log (IDXIn). |
 | 2a | `prs.ts` | 241 | 7 | What a PR is called, and the PR scorer. |
 | 2a | `session.ts` | 643 | 39 | A session in progress. |
 | 2a | `setread.ts` | 415 | 19 | Reading a set. |
 | 2a | `time.ts` | 117 | 4 | How long a session takes. |
 | 2a | `trend.ts` | 261 | 12 | Which way a lift is going. |
-| 2a | `usual.ts` | 250 | 7 | A lift's usual (V's one rule). |
+| 2a | `usual.ts` | 249 | 7 | A lift's usual (V's one rule). |
 | 2b | `adjust.ts` | 117 | 2 | Adjusting the next sets in a session. |
-| 2b | `askwords.ts` | 253 | 4 | The words of what the app asks of a lift. |
-| 2b | `engine.ts` | 1075 | 11 | The load engine. |
+| 2b | `askwords.ts` | 254 | 4 | The words of what the app asks of a lift. |
+| 2b | `engine.ts` | 1036 | 11 | The load engine. |
 | 2b | `lines.ts` | 157 | 13 | Plans with more than one kind of set, and percentages. |
-| 2b | `loadsteps.ts` | 1061 | 14 | The steps a load moves in. |
-| 2b | `nextload.ts` | 499 | 32 | The next load of a lift, and the load of the sets left in a workout. |
+| 2b | `loadsteps.ts` | 525 | 12 | The loads a lift has. |
+| 2b | `nextload.ts` | 506 | 30 | The next load of a lift, and the load of the sets left in a workout. |
 | 2b | `oddloads.ts` | 263 | 13 | Loads and reps far off. |
 | 2b | `rowask.ts` | 206 | 3 | What each set of a workout is asked, as its row shows it in gray. |
 | 2c | `charts.ts` | 37 | 5 | Chart windows. |
@@ -219,37 +221,37 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 2d | `pick.ts` | 942 | 15 | Pick for me, Limited equipment, Swap's closest matches and Short on time, as functions of the model. |
 | 2d | `plans.ts` | 192 | 3 | The plan a lift is done at, read with the analytics, and Finish's offer to change the routine (from routines.ts: under the analytics, it could read a lift's own sessions only from the records, by their labels, so a session the analytics read as done lighter, or short of its usual, set a lift's plan there). |
 | 3 | `act.ts` | 666 | 7 | The one way to change the log (ARCHITECTURE.md). |
-| 3 | `chunks.ts` | 184 | 16 | How the log splits into sync documents. |
+| 3 | `chunks.ts` | 180 | 14 | How the log splits into sync documents. |
 | 3 | `edits.ts` | 281 | 10 | What changed on this phone, and when. |
 | 3 | `errlog.ts` | 128 | 3 | The app's own error log in the account (SUPABASE.md Part 9). |
-| 3 | `firstjoin.ts` | 221 | 3 | The join of two logs a first sign-in makes, and of a log kept aside for an account with the log here. |
+| 3 | `firstjoin.ts` | 208 | 3 | The join of two logs a first sign-in makes, and of a log kept aside for an account with the log here. |
 | 3 | `gate.ts` | 149 | 8 | One copy of the app does account work at a time, through one gate. |
-| 3 | `live.ts` | 401 | 174 | The model the app runs on (ARCHITECTURE.md). |
+| 3 | `live.ts` | 400 | 173 | The model the app runs on (ARCHITECTURE.md). |
 | 3 | `logstore.ts` | 997 | 21 | The log kept on this phone. |
-| 3 | `merge.ts` | 634 | 15 | Record fingerprints and the three-way merge. |
+| 3 | `merge.ts` | 633 | 15 | Record fingerprints and the three-way merge. |
 | 3 | `modals.ts` | 283 | 18 | The open sheet. |
 | 3 | `normalize.ts` | 1891 | 18 | The log as every build reads it. |
 | 3 | `park.ts` | 178 | 8 | A workout in progress set aside (V, 2026-11-08: "go back and retroactively fix a prior workout first"). |
-| 3 | `photo.ts` | 186 | 12 | The profile photo, the account's. |
+| 3 | `photo.ts` | 184 | 12 | The profile photo, the account's. |
 | 3 | `pics.ts` | 353 | 8 | Pictures on notes. |
-| 3 | `providers.ts` | 147 | 7 | The services the build's account script provides (scripts/cloud-supabase.js). |
+| 3 | `providers.ts` | 151 | 8 | The services the build's account script provides (scripts/cloud-supabase.js). |
 | 3 | `rows.ts` | 32 | 3 | The account's rows as the screens and the problem reports see them. |
 | 3 | `rowsapply.ts` | 151 | 7 | Rows back into the log. |
 | 3 | `rowslog.ts` | 82 | 5 | The log as the account's rows hold it, record by record. |
 | 3 | `rowsmove.ts` | 189 | 1 | How an account is saved, settled before anything of it is read or written. |
-| 3 | `rowsnotes.ts` | 572 | 46 | What this phone knows of the account's rows. |
+| 3 | `rowsnotes.ts` | 560 | 45 | What this phone knows of the account's rows. |
 | 3 | `rowsread.ts` | 396 | 19 | The account as the rows' sync reads it. |
 | 3 | `rowsrule.ts` | 100 | 5 | The one rule for which copy of a record stands, wherever two copies of it meet once the rows decide. |
 | 3 | `rowsync.ts` | 1692 | 5 | The account's rows decide its log (the second phase). |
 | 3 | `save.ts` | 161 | 9 | The save of the log on this phone. |
 | 3 | `storage.ts` | 1321 | 68 | The save on this device. |
-| 3 | `store.ts` | 505 | 24 | The app's shared state, owned here. |
-| 3 | `sync.ts` | 2451 | 24 | Saving the log, and the account's copy of it. |
-| 3 | `syncnotes.ts` | 382 | 21 | The sync notes on this phone. |
+| 3 | `store.ts` | 450 | 19 | The app's shared state, owned here. |
+| 3 | `sync.ts` | 1477 | 21 | Saving the log, and the account's copy of it. |
+| 3 | `syncnotes.ts` | 328 | 20 | The sync notes on this phone. |
 | 3 | `timing.ts` | 18 | 3 | How long the app takes on the lifter's own phone (V's ok of 2026-12-20 to the timing line, kept back until then). |
 | 3 | `twoplaces.ts` | 201 | 6 | One workout in two places. |
-| 4 | `account.ts` | 805 | 8 | The account flow. |
-| 4 | `actsapp.ts` | 647 | 4 | The app's own taps. |
+| 4 | `account.ts` | 792 | 8 | The account flow. |
+| 4 | `actsapp.ts` | 622 | 4 | The app's own taps. |
 | 4 | `actsbreak.ts` | 266 | 2 | Take a Break's taps. |
 | 4 | `actslift.ts` | 759 | 1 | A lift's sheets inside a session and the log's smaller entries. |
 | 4 | `actspick.ts` | 877 | 3 | The exercise picker's choice and the exercise editor. |
@@ -261,12 +263,12 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 4 | `demo.ts` | 372 | 2 | Demo data (V, of an earlier demo: it "feels shitty and demotivates users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?"). |
 | 4 | `display.ts` | 1060 | 70 | Words and numbers more than one screen shows, imported by every screen that shows them, so each is said one way. |
 | 4 | `effort.ts` | 53 | 6 | The effort scale the lifter enters and reads effort in, with the Guide that names its ranges. |
-| 4 | `env.ts` | 76 | 4 | Where this copy of the app runs. |
+| 4 | `env.ts` | 71 | 4 | Where this copy of the app runs. |
 | 4 | `events.ts` | 396 | 3 | The page's listeners and its actions by data-act. |
 | 4 | `feedback.ts` | 47 | 8 | Problem reports. |
 | 4 | `frame.ts` | 264 | 11 | The screen frame. |
 | 4 | `graphs.ts` | 1009 | 4 | Stats' charts. |
-| 4 | `guide.ts` | 283 | 1 | The Guide. |
+| 4 | `guide.ts` | 280 | 1 | The Guide. |
 | 4 | `history.ts` | 430 | 3 | History. |
 | 4 | `icons.ts` | 75 | 19 | The logo and the small icons drawn in markup. |
 | 4 | `importflow.ts` | 1207 | 7 | Importing workouts (V's ask of 2026-09-28). |
@@ -276,11 +278,11 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 4 | `outside.ts` | 51 | 2 | A library loaded at run time from an address. |
 | 4 | `page.ts` | 567 | 19 | The page. |
 | 4 | `plan.ts` | 1113 | 14 | Plan. |
-| 4 | `report.ts` | 473 | 7 | Problem reports. |
+| 4 | `report.ts` | 472 | 7 | Problem reports. |
 | 4 | `screens.ts` | 405 | 4 | The page's draw. |
-| 4 | `settings.ts` | 1755 | 11 | Settings. |
+| 4 | `settings.ts` | 1737 | 11 | Settings. |
 | 4 | `sheets.ts` | 31 | 2 | The page's sheet layer. |
-| 4 | `sheetsaccount.ts` | 240 | 5 | The account's sheets. |
+| 4 | `sheetsaccount.ts` | 237 | 5 | The account's sheets. |
 | 4 | `sheetsapp.ts` | 158 | 4 | The app's own sheets. |
 | 4 | `sheetsbreak.ts` | 198 | 4 | Take a Break (V, 2026-12-06 and 12-07). |
 | 4 | `sheetsexercise.ts` | 188 | 5 | The sheets of an exercise in the library. |
@@ -304,6 +306,6 @@ Written by `node scripts/inventory.js` from the code; `tests/hygiene.js` fails a
 | 4 | `worksets.ts` | 1743 | 67 | The session in progress, set by set (from workout.ts). |
 | 4 | `workstate.ts` | 250 | 24 | The session screen's state between draws (from workout.ts). |
 | 4 | `worktaps.ts` | 1007 | 1 | The session screen's taps. |
-| 5 | `main.ts` | 1074 | 0 | The page's start. |
+| 5 | `main.ts` | 1071 | 0 | The page's start. |
 
 <!-- end of the generated part -->

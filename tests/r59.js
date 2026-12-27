@@ -53,7 +53,8 @@
 //      without an action draws Today for the new day;
 //  20  a screen kept on across midnight is drawn for the new day within a
 //      minute (both fail on r58 and every r59 commit to 531b458).
-const { open, engine, screenOf, screenLeaks } = require('./h');
+const { open, engine, screenOf, screenLeaks, SOURCE } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const FILE = process.argv[2] || 'index.html';
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 700) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -126,10 +127,8 @@ const SCREENS = [
   // ---- 1. Today and the week bar in each of these logs and states, drawn on this build with no page error and nothing
   // undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this section compared r58 and r59 as published, so it read
   // no code of the build under test (docs/ARCHIVE.md).
-  if (!run(1));
-  else if (process.env.IRONLOG_FILE) console.log('note r59 section 1 reads the source build');
-  else for (const [tab, name, seed, prep, env, init, root] of SCREENS) {
-    const b = await screenOf(FILE, { browser, seed: seed + FIX, tab, prep, env, init, root, spaces: true });
+  if (run(1)) for (const [tab, name, seed, prep, env, init, root] of SCREENS) {
+    const b = await screenOf(SOURCE, { browser, seed: seed + FIX, tab, prep, env, init, root, spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && b.tree.length > 0 && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
   }
@@ -458,27 +457,22 @@ const SCREENS = [
     ok(!Q.errors.length, '11. no page errors', Q.errors);
     await Q.page.context().close();
     // The same through the sync itself: an account whose writes get no answer for 21 s and then fail as a full copy.
-    // The flush gives up at 20 s, as before; the reason that comes after is in the error log (r58 and 2f6a50d lose it).
-    const C = await open(FILE, { browser, clock: '2026-10-24T10:00:00', setup: async ctx => ctx.addInitScript(() => {
-      window.claude = { use: async k => {
-        if (k === 'user') return { id: async () => 'u59' };
-        if (k === 'db') return {
-          doc: () => ({ get: async () => ({ exists: false, data: () => null }), set: () => new Promise((_, rej) => setTimeout(() => rej({ code: 'quota_exceeded', message: 'The copy is full' }), 21000)) }),
-          collection: () => ({ get: async () => ({ docs: [] }) })
-        };
-        return null;
-      } };
-    }) });
-    const f = await C.page.evaluate(async () => {
-      const L = window.__ironlog; const w = ms => new Promise(r => setTimeout(r, ms));
-      for (let i = 0; i < 100 && !L.cloudState().on; i++) await w(50);
-      L.state.settings.onboarded = true; L.makeDemo(); L.saveNow();
+    // The sync gives up at 20 s; the reason that comes after is in the error log (r58 and 2f6a50d lose it).
+    const cloud = pageAccount();
+    const C = await open(FILE, { browser, clock: '2026-10-24T10:00:00', setup: cloud.setup('u59') });
+    await C.page.evaluate(async () => { const L = window.__ironlog; for (let i = 0; i < 100 && !L.cloudState().on; i++) await new Promise(r => setTimeout(r, 50)); L.state.settings.onboarded = true; L.saveNow(); await L.flush(); });
+    cloud.hold(/./);
+    const going = C.page.evaluate(async () => {
+      const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms));
+      L.act(() => { L.state.settings.userName = 'V'; });
       const t0 = Date.now(); await L.flush(); const took = Date.now() - t0;
-      await w(2500);
+      await w(3500);
       return { on: L.cloudState().on, took, status: L.cloudState().status, logged: L.logBuf.map(e => [e.a, e.m]) };
     });
-    ok(f.on && f.took >= 19000 && f.logged.some(([a, m]) => a === 'sync-flush' && /timeout|Timed out/.test(m)), '11. the sync, its write unanswered, gives up at 20 s and logs a timeout, as before', { on: f.on, took: f.took, logged: f.logged });
-    ok(f.logged.some(([a, m]) => a === 'sync-write' && /The copy is full/.test(m)), '11. and the write\'s own failure, a full copy, is in the error log', f.logged);
+    await wait(21000); cloud.fail('quota_exceeded', /./, false, 'The copy is full'); cloud.release();
+    const f = await going;
+    ok(f.on && f.took >= 19000 && f.logged.some(([, m]) => /Timed out/.test(m)), '11. the sync, its write unanswered, gives up at 20 s and logs a timeout, as before', { on: f.on, took: f.took, logged: f.logged });
+    ok(f.logged.some(([a, m]) => a === 'rows-late' && /The copy is full/.test(m)), '11. and the write\'s own failure, a full copy, is in the error log', f.logged);
     await C.page.context().close();
   }
 
@@ -486,7 +480,8 @@ const SCREENS = [
   // without an account, as it should, with nothing to say why; fails on r58 and 2f6a50d).
   if (run(12)) {
     const C = await open(FILE, { browser, clock: '2026-10-24T10:00:00', setup: async ctx => ctx.addInitScript(() => {
-      window.claude = { use: async k => { if (k === 'db') throw new Error('The account service refused the sign-in'); return k === 'user' ? { id: async () => 'u59' } : null; } };
+      Object.defineProperty(window, 'ironlogCloud', { configurable: true, get: () => async () => { throw new Error('The account service refused the sign-in'); }, set: () => {} });
+      Object.defineProperty(window, 'ironlogAuth', { configurable: true, get: () => undefined, set: () => {} });
     }) });
     await wait(1500);
     const r = await C.page.evaluate(() => { const L = window.__ironlog; return { on: L.cloudState().on, status: L.cloudState().status, logged: L.logBuf.map(e => [e.a, e.m]) }; });

@@ -1,17 +1,8 @@
 // Data flow: storage, reload, draft recovery, backup round trip, CSV, trash,
-// undo, and two devices syncing through a shared (mock) cloud store.
-const {open}=require('./h');const { engine } = require('./h');
+// undo, and two devices syncing through one account (tests/pageaccount.js).
+const {open}=require('./h');const { engine } = require('./h');const {pageAccount}=require('./pageaccount');
 const fails=[];const ok=(c,m,x)=>{if(!c){fails.push(m);console.log('FAIL',m,x!==undefined?JSON.stringify(x):'');}else console.log('ok  ',m,x!==undefined?JSON.stringify(x).slice(0,160):'');};
-const store=new Map();
-const cloudSetup=async(ctx,page)=>{
-  await page.exposeFunction('__dbGet',p=>store.has(p)?store.get(p):null);
-  await page.exposeFunction('__dbSet',(p,v)=>{store.set(p,v);return true;});
-  await page.exposeFunction('__dbList',p=>JSON.stringify([...store.entries()].filter(([k])=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(([k,v])=>[k.slice(p.length+1),v])));
-  await page.addInitScript(()=>{window.claude={use:async k=>{
-    if(k==='user')return {id:async()=>'u1'};
-    if(k==='db')return {doc:p=>({get:async()=>{const v=await window.__dbGet(p);return v==null?{exists:false,data:()=>null}:{exists:true,data:()=>JSON.parse(v)};},set:async o=>{await window.__dbSet(p,JSON.stringify(o));return true;}}),collection:p=>({get:async()=>{const l=JSON.parse(await window.__dbList(p));return {docs:l.map(([id,v])=>({id,exists:true,data:()=>JSON.parse(v)}))};}})};
-    return null;}};});
-};
+const cloud=pageAccount();
 (async()=>{const browser=await engine.launch();
 // ---- 1. log a session through the UI, reload, it is there; draft survives reload
 {
@@ -199,8 +190,8 @@ await ctx.close();
 }
 // ---- 5. two devices through the cloud
 {
-const A=await open('index.html',{browser,clock:'2026-09-26T10:00:00',setup:cloudSetup});
-const B=await open('index.html',{browser,clock:'2026-09-26T10:00:00',setup:cloudSetup});
+const A=await open('index.html',{browser,clock:'2026-09-26T10:00:00',setup:cloud.setup('u1')});
+const B=await open('index.html',{browser,clock:'2026-09-26T10:00:00',setup:cloud.setup('u1')});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 await wait(800);
 const logOn=async(P,id,w)=>P.page.evaluate(([id,w])=>{const L=window.__ironlog;const R=L.state.routines[0];L.state.settings.onboarded=true;L.state.sessions.push({id,date:'2026-09-25',dayIdx:0,dayId:R.days[0].id,dayName:'Chest',routineId:R.id,notes:'',ex:[{exId:'bench',sets:[{w,r:8,rir:2}]}]});L.invalidate();},[id,w]);
@@ -221,7 +212,8 @@ ok(!bs.includes('sA')&&bs.includes('sB'),'a delete on A reaches B',bs);
 await A.page.evaluate(()=>{const L=window.__ironlog;L.state.exercises.find(e=>e.id==='legPress').load='side';L.invalidate();});await A.page.evaluate(()=>window.__ironlog.flush());await wait(300);
 await B.page.evaluate(()=>window.__ironlog.sync());await wait(500);
 ok(await B.page.evaluate(()=>window.__ironlog.state.exercises.find(e=>e.id==='legPress').load==='side'),'load setting syncs');
-const cs=[...store.keys()].sort();ok(cs.includes('data/users/u1/core')&&cs.some(k=>/s-2026-09-2/.test(k)),'cloud documents: core plus half-month chunks',cs);
+const inAcct={sessions:cloud.sessionsIn('u1').map(x=>x.id),legPress:cloud.doc('u1','core').exercises.find(e=>e.id==='legPress').load,trash:(cloud.doc('u1','core').trash||[]).length};
+ok(inAcct.sessions.join()==='sB'&&inAcct.legPress==='side','the account holds the same log: the session left, and the load setting',inAcct);
 ok(!A.errors.length&&!B.errors.length,'no console errors on either device',[...A.errors,...B.errors]);
 await A.ctx.close();await B.ctx.close();
 }

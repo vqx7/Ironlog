@@ -24,7 +24,7 @@ declare global {
    android-app:// referrer, which Chrome on Android gives any page another app opens (a link in Gmail), so a tab
    opened from an email would read as the app and sign itself in. Safari has its own flag. Get the app has one more
    reason to stay away (canInstallHere, below): this browser has installed the app (appinstalled, main.ts). */
-/** Running as an installed app (home screen), not in a browser tab or inside Claude (config.ts INSTALLED_MODES, the account script's too). */
+/** Running as an installed app (home screen), not in a browser tab (config.ts INSTALLED_MODES, the account script's too). */
 export function isStandalone(): boolean {
   try {
     if (navigator.standalone === true) return true;
@@ -45,14 +45,9 @@ export const coarse = (): boolean => {
   }
 };
 
-/** Whether this page can be installed from here: the built app, in a browser tab, not inside Claude. */
+/** Whether this page can be installed from here: the built app, in a browser tab. */
 export function canInstallHere(): boolean {
-  return (
-    !!window.IRONLOG_APP &&
-    !isStandalone() &&
-    !prefGet(APP_INSTALLED) &&
-    !(window.claude && typeof window.claude.use === 'function')
-  );
+  return !!window.IRONLOG_APP && !isStandalone() && !prefGet(APP_INSTALLED);
 }
 
 /** The Safari version from which iOS shows its compact bar, where Share sits in the ⋯ menu. */

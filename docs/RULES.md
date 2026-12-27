@@ -52,8 +52,7 @@ runs no further: one line over its page, the rest of it inert, "Your log did not
 (`LOST_LINE`, page.ts `lostShow`), nothing written or synced (`syncMayStart`), and the next start reads the log
 (NEW-301, RC50, RC51); a change made as that read fails is not kept, and the line says so at once (NEW-303). A sync
 decides and sends only on the log as stored: while another tab's documents are still being read, or where its tab
-cannot reach its log, the rows' pass stops (`otherTab`, rowsync.ts; RC52-1), and so do the documents' send and pull
-(`cloudFlush`, `pullAll`; NEW-310). An open slow to answer is waited
+cannot reach its log, the rows' pass stops (`otherTab`, rowsync.ts; RC52-1). An open slow to answer is waited
 for, the page saying so after 4 s and taking the line away once the log is read. A database gone with localStorage kept: the old text moves in again with the notes that pair with it
 (`notesBack`; NEW-302). A write's number goes on from the newest the database or the copy holds (REV49-2). A tab's own
 write that neither the database nor the copy holds is joined against its document as it stood before it, and written
@@ -87,8 +86,8 @@ older build's whole copies of the log too (2.86).
 
 ## G. One copy's account work at a time (2.91, `gate.ts`)
 
-every step of account work (a send or a pull of the
-documents, a rows pass, a sign-in's first read, Sign Out) runs under one Web Lock across a phone's copies
+every step of account work (a rows pass, a move, a
+sign-in's first read, Sign Out) runs under one Web Lock across a phone's copies
 of the app (`accountWork`), a copy frozen holding it given up after `LOCK_MS`; taps never wait for it. Every step reads
 the gate mark as it begins, checks it before each request and after each answer (`gated`, inside `storeOf`, so no
 request goes round it), and commits (the sync's notes, the rows' notes and small key, the log taken in) only while it
@@ -122,9 +121,8 @@ the next open writes on it, so opening the app changes nothing; what the lifter 
 own, never a value inside the settings, so two devices each making one keep both (2.83, V 2026-12-08); of two workouts in progress, the other device's ticked sets are saved;
 demo data never goes into an account (r55). A lift both logs hold, there or when a log kept aside is joined, is joined
 field by field: a setting made on one side only is kept (`joinExercises`, normalize.ts). A record changed on two
-phones or in two tabs keeps the later edit by that record's own edit time, kept in the sync notes and sent beside
-its document (`recAt`, `rt`), never in the record; where either copy has none (an older build), its document's edit
-time decides, and between tabs the other tab's copy (2.76). A session two tabs both changed is joined set by set and
+phones or in two tabs keeps the later edit by that record's own edit time, kept in its row and in the sync notes
+(`recAt`), never in the record; between tabs, where either copy has none (an older build), the other tab's copy (2.76). A session two tabs both changed is joined set by set and
 field by field against the last save both shared (`tabsJoin`, sync.ts), where its sets carry row ids. Every time a phone writes is later than every time it
 has seen (`laterThanSeen`). These times move only for the lifter's change: what the app writes on its own (a fix
 made at start, its own bookkeeping, a name it keeps, a newer build's reading of an old log) is sent, but moves none
@@ -289,7 +287,7 @@ gray load and its gray reps always belong together, since one tap saves both (V,
 `tests/gray.js`): the reps are last time's for that set only at last time's load for it. At a load the app raised or
 lowered to they are the set above's there, else the target's own; at any other load, typed, the set above's at that load,
 else what the last set done says it allows at the same effort (last time's 205 x 5 and 175 x 10 never read as 205 x 10).
-A load moved only because the gym or the unit has no such one keeps last time's effort (`evenRepsIn`, loadsteps.ts). A plan
+A load moved only because the gym or the unit has no such one keeps last time's effort (`onOwnLoadIn`, loadsteps.ts). A plan
 of one number (5 x 5) shows that number, or last time's past it at the same load. A deload, a lighter day, a return and an
 injury show the reps asked at whatever load is typed; a hold on a deload or a lighter day, two thirds of last time's
 seconds, as its words say. Reps typed that the app would ask about are not copied to the rows under them (`oddRepsIn`).
@@ -343,7 +341,7 @@ weight. Then one question decides: what would last time's reps be at the next lo
   on purpose (`atAsked`, logindex.ts).
 - **Leaving early with every rep made** (V, 2026-12-27; 2.98): once or twice asks the same again; three workouts in a row, with
   at least half the planned sets done, count like any other three. Fewer than half say nothing, however often (`endedAlike`).
-- **Lighter sets by choice after the ones asked for** (2.98; NEW-539; `lighterAfter`; `tests/nextload.js` 2 and 13): where every
+- **Lighter sets by choice after the ones asked for** (2.98; NEW-539; `triesOf` and `heard`, nextload.ts; `tests/nextload.js` 2 and 13): where every
   set at the load asked for is in the plan, the workout is never read at the lighter load, nor marked done lighter. Asked for
   185 lb on 8 to 12, 185 x 9, then 170 x 10, 10 asks 185 again. It says what leaving early after those sets does: 55 x 12, then
   50 x 12, 12, asks 55 once and twice, and 60 after the third in a row. It counts with at least half the planned sets at the
@@ -366,7 +364,10 @@ weight. Then one question decides: what would last time's reps be at the next lo
   the load whose plus comes back.
 A load under the first pin, or under one step of anything that takes a load, is never asked for, 0 among them (NEW-496). A load
 the app asks for is always one the lift has: on its rack, plates, stack or step in the unit on screen, counted from the load
-done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). A lift on its way back to a load it was
+done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). Done past the top of its
+rack, its loads go on by the rack's last gap, never past the heaviest typed; done under the bar set, it is on a lighter bar, and they
+are its steps with no bar under them (NEW-541). Last time's load where it is none of these is asked for as the nearest that is, the
+lighter of two as near, and the words say so (NEW-542; `loadsIn`, `ownLoadIn`, loadsteps.ts). A lift on its way back to a load it was
 taken down from has its workouts on the way left out of its trend (`to`), and a lift with no gain or going down, on a rep range, is offered
 the 10% on its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same rule in seconds. The spacing of a stack's plates is read from
 the loads logged on it where they are closer than the usual step (NEW-422), once two workouts stand on a place between them

@@ -149,6 +149,7 @@ import {
   gymOf,
   gymRack,
   hardCredit,
+  hasLoad,
   hasTarget,
   holds,
   measure,
@@ -167,7 +168,6 @@ import {
   priority,
   heavierLoad,
   IDX,
-  incOf,
   injuredSet,
   invalidate,
   isHard,
@@ -289,18 +289,17 @@ import {
 import {
   assemble,
   baseOf,
-  cloudFlush,
+  cloudSync,
   cloudInit,
-  cloudPull,
   cloudStop,
   cq,
   hasUnsent,
   mergeChunk,
   saveNow,
   syncStart,
-  takeOlder,
-  withTimeout
+  takeOlder
 } from './sync';
+import { withTimeout } from './providers';
 import { LOG_DB, kept, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
 import { writeLocal } from './save';
 import { act, undoNext } from './act';
@@ -608,7 +607,6 @@ function exposeForTests(): void {
     asked,
     lighterLoad,
     heavierLoad,
-    incOf,
     swapPlan,
     planSetsPerWeek,
     weekNeed,
@@ -671,6 +669,7 @@ function exposeForTests(): void {
     assemble,
     sessionMuscles,
     TRACK_ONLY,
+    hasLoad,
     hasTarget,
     holds,
     measure,
@@ -694,7 +693,7 @@ function exposeForTests(): void {
     Hx,
     mergeChunk,
     baseOf,
-    sync: () => cq(cloudPull),
+    sync: () => cq(cloudSync),
     TEMPLATES,
     lastRFor,
     impDate,
@@ -742,7 +741,7 @@ function exposeForTests(): void {
     cloudState: () => ({ on: cloud.on, status: cloud.status, err: cloud.err, uid: cloud.uid, acct: cloud.acct }),
     acctUser: () => acct.user,
     acctWaiting: waiting,
-    flush: () => cq(cloudFlush),
+    flush: () => cq(cloudSync),
     cloudInit,
     cloudStop,
     asideList,

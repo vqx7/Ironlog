@@ -3,7 +3,7 @@
 // snapshot and applyChunk() overwrites the chunk in state, erasing any edit made
 // to that chunk while the read was in flight.
 const {open,engine}=require(require('path').join(__dirname,'..','h.js'));
-const {cloudSetup,wait,delay}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
+const {account,slowReads,cloudSetup,wait}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
 (async()=>{const browser=await engine.launch();
 const A=await open(P,{browser,clock:'2026-09-20T10:00:00',setup:cloudSetup});
 const B=await open(P,{browser,clock:'2026-09-20T10:00:00',setup:cloudSetup});await wait(800);
@@ -12,15 +12,14 @@ await add(A,'s0');await A.page.evaluate(()=>window.__ironlog.flush());await wait
 await B.page.evaluate(()=>window.__ironlog.sync());await wait(500);
 await add(B,'sB');await B.page.evaluate(()=>window.__ironlog.flush());await wait(400);
 // A: new session s1, flush starts with a slow network read
-delay.get=2000;// slow network from here
+slowReads(2000);// slow network from here
 await add(A,'s1');// commit schedules the auto flush in 1.2 s
 await wait(1700);// flush is now awaiting the remote read
 await add(A,'s2');// logged while the read is in flight
 console.log('A during flight:',await A.page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id).sort()));
-await wait(2500);delay.get=0;
+await wait(2500);
 console.log('A after flush:',await A.page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id).sort()));
 console.log('A localStorage:',await A.page.evaluate(()=>JSON.parse(__stored()).sessions.map(s=>s.id).sort()));
 await wait(3000);
-const doc=JSON.parse(JSON.parse(require('./cloud.js').store.get('data/users/u1/s-2026-09-2')).json);
-console.log('cloud chunk:',doc.sessions.map(s=>s.id).sort());
+console.log('account:',account.sessionsIn('u1').map(s=>s.id).sort());
 await browser.close();})();

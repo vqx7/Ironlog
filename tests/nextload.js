@@ -24,6 +24,8 @@
 //      every rep made, and a leg press at 360 lb.
 //   13 The first sets as asked and the rest lighter by choice, on every load of section 6: the third in a row asks what three
 //      whole workouts do, the first two what was asked before.
+//   14 A load that is none of the lift's, worked by hand: typed in the other unit, one Your Gym's plates don't make, past
+//      the top of its rack, under the bar set, help on an assisted lift; its lighter day; and "+", "-" and warm-ups from it.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fs = require('fs'), path = require('path');
@@ -39,21 +41,23 @@ const floor = lo => Math.min(lo - 1, Math.max(3, Math.round((lo * 2) / 3)));
 
 /* One lift's workouts, a week apart, the last a week ago, each [load, reps of each set, more], where a set at another load
    is [load, reps] and `more` may name the plan it was done under (rr), what it was asked (goal), the ratings (rir),
-   that it was left early and that no unit was kept with its sets (none); and what is asked today: the load, the goal and the words, in the unit of the case. */
+   that it was left early, the unit its loads were typed in (u) and that none was kept with its sets (none); and what is asked today: the load, the goal and the words, in the unit of the case.
+   `kit`: Your Gym, and the lift's heaviest available, in the unit of the case. */
 const asks = (P, cases) => P.page.evaluate(([cases, TODAY]) => {
   const L = window.__ironlog, LB = 0.45359237, base = JSON.parse(JSON.stringify(L.state));
-  return cases.map(([id, [sets, lo, hi, u = 'lb'], log, opts]) => {
-    const U = u === 'kg' ? 1 : LB, s = JSON.parse(JSON.stringify(base)); s.draft = null; s.settings.unit = u; s.settings.rirMode = 'off'; s.bodyweights = [{ id: 'bw', date: '2026-10-01', kg: 180 * LB }];
-    s.sessions = log.map(([w, rs, x = {}], i) => ({ id: 'k' + i, date: x.date || new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: x.rr || [lo, hi], ps: sets, ...(x.goal ? { goal: { kind: 'load', r: lo, n: sets, ...x.goal, w: x.goal.w * U, ...(x.goal.to ? { to: x.goal.to * U } : {}) } } : {}), sets: rs.map((r, k) => ({ w: (Array.isArray(r) ? r[0] : w) * U, ...(x.none ? {} : { u }), r: Array.isArray(r) ? r[1] : r, rir: x.rir ? x.rir[k] : null })) }] }));
+  return cases.map(([id, [sets, lo, hi, u = 'lb'], log, opts, kit = {}]) => {
+    const U = u === 'kg' ? 1 : LB, s = JSON.parse(JSON.stringify(base)); s.draft = null; s.settings.unit = u; if (kit.gym) s.settings.gym = kit.gym;
+    if (kit.max) Object.assign(s.exercises.find(e => e.id === id), { maxLoad: kit.max * U, maxLoadU: u }); s.settings.rirMode = 'off'; s.bodyweights = [{ id: 'bw', date: '2026-10-01', kg: 180 * LB }];
+    s.sessions = log.map(([w, rs, x = {}], i) => ({ id: 'k' + i, date: x.date || new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: x.rr || [lo, hi], ps: sets, ...(x.goal ? { goal: { kind: 'load', r: lo, n: sets, ...x.goal, w: x.goal.w * U, ...(x.goal.to ? { to: x.goal.to * U } : {}) } } : {}), sets: rs.map((r, k) => ({ w: (Array.isArray(r) ? r[0] : w) * (x.u ? (x.u === 'kg' ? 1 : LB) : U), ...(x.none ? {} : { u: x.u || u }), r: Array.isArray(r) ? r[1] : r, rir: x.rir ? x.rir[k] : null })) }] }));
     if (s.sessions.some(x => x.ex[0].sets.some(q => q.rir != null))) s.settings.rirMode = 'int';
     L.state = L.normalize(s); L.invalidate();
     const q = L.suggest(id, { sets, repMin: lo, repMax: hi, rir: 1, rest: 90 }, opts || {}), t = q.tgt || {}, y = q.why || {}, n = x => x == null ? null : Math.round((x / U) * 100) / 100;
     return { w: n(q.w), k: y.k, next: n(y.next), at: y.at ?? null, left: y.left ?? null, kind: t.kind, min: t.repMin, r: t.r ?? null, total: t.total, to: n(t.to), target: q.target, text: q.text.replace(/^Last \([^)]*\): [^.]*\. /, '') };
   });
 }, [cases, TODAY]);
-/** Each case: what it is, the lift, its plan, its workouts, what must be asked, and how it is asked (a deload), if not as usual. */
+/** Each case: what it is, the lift, its plan, its workouts, what must be asked, how it is asked (a deload), if not as usual, and what the gym has. */
 async function table(P, list) {
-  const got = await asks(P, list.map(([, id, plan, log, , opts]) => [id, plan, log, opts]));
+  const got = await asks(P, list.map(([, id, plan, log, , opts, kit]) => [id, plan, log, opts, kit]));
   list.forEach(([what, , , , want], i) => ok(want(got[i]), what, got[i]));
 }
 const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
@@ -463,7 +467,7 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
         let seed = [...JSON.stringify(c)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7); const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), bell = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.7;
         const U = c.u === 'kg' ? 1 : LB, s0 = { ...JSON.parse(JSON.stringify(base)), settings: { ...base.settings, unit: c.u } }, t = T[c.curve], own = Math.exp(bell() * 0.18), plan = { sets: c.n, repMin: c.lo, repMax: c.hi, rir: 1 + c.z, rest: 90 };
         L.state = L.normalize(JSON.parse(JSON.stringify(s0))); L.invalidate();
-        const step = L.incOf(L.EX(c.id), plan), bar = L.EX(c.id).equip === 'barbell' ? (c.u === 'kg' ? 20 : 45 * LB) : step; let rm = c.rm * LB * (0.88 + rnd() * 0.25), w = bar;
+        const step = L.usualStep(L.EX(c.id), plan), bar = L.EX(c.id).equip === 'barbell' ? (c.u === 'kg' ? 20 : 45 * LB) : step; let rm = c.rm * LB * (0.88 + rnd() * 0.25), w = bar;
         for (let x = bar; x < rm; x += step) if (at(t, x / rm, own) - 1 - c.z >= c.lo + (c.hi - c.lo) / 3) w = x;
         const S = [], log = [];
         for (let k = 0; k < 40; k++) {
@@ -633,6 +637,40 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ok(up > used.length / 2, `13. and most of them go up (${up})`);
     const under = plain.map((a, i) => [used[i], a.w]).filter(([c, w]) => !(w >= c.w));
     ok(!under.length, `13. at the plan's fewest reps there, the lighter sets never bring the load down: ${under.length} do`, under.slice(0, 4));
+  }
+
+  if (run(14)) {
+    const NO25 = { gym: { u: 'lb', plates: [45, 25, 10, 5] } }, KG = { gym: { u: 'kg', plates: [20, 10, 5, 2.5] } }, TO50 = { gym: { u: 'lb', db: { lo: 5, hi: 50, st: 5 } } }, light = { deload: true, light: true };
+    const nine = (w, x) => [[w, [9, 9, 9], x]], at = (w, words) => a => a.w === w && (!words || words.test(a.text));
+    await table(P, [
+      ['14. a pulldown at 20 kg (44.1 lb), read in pounds: 40, the nearest of a stack in tens', 'latPulldown', [3, 8, 12], nine(20, { u: 'kg' }), at(40, /nearest load in lb/)],
+      ['14. a leg press at 102.5 kg (226 lb), read in pounds: 230', 'legPress', [3, 8, 12], nine(102.5, { u: 'kg' }), at(230, /nearest load in lb/)],
+      ["14. bench 185 lb on kilogram plates: 85 kg (187.4 lb), 2.4 lb off, not 80 kg, 8.6 off", 'bench', [3, 8, 12], nine(185), at(187.39, /nearest load your plates make/), {}, KG],
+      ['14. bench 60 kg (132.3 lb) on pound plates with no 2.5s: 135, not 125', 'bench', [3, 8, 12], nine(60, { u: 'kg' }), at(135, /nearest load your plates make/), {}, NO25],
+      ['14. a lighter day on 90 lb dumbbells, the rack written down to 50: 80, not 50', 'dbBench', [3, 8, 12], nine(90), at(80), light, TO50],
+      ['14. ... on 60s: 55', 'dbBench', [3, 8, 12], nine(60), at(55), light, TO50],
+      ['14. a guard: 60s x 12 three times, 62 the heaviest there is: never 65', 'dbBench', [3, 8, 12], same(3, 60, [12, 12, 12]), at(60), {}, { ...TO50, max: 62 }],
+      ['14. a 35 lb bar where 45 is set, x 9: 35 again, not 45', 'bench', [3, 8, 12], nine(35), at(35), {}, NO25],
+      ['14. ... its lighter day is never the heavier 45', 'bench', [3, 8, 12], nine(35), a => a.w > 0 && a.w <= 35, light, NO25],
+      ['14. bench at 20 lb read in kilograms: 10 kg, not the 20 kg bar', 'bench', [3, 8, 12, 'kg'], nine(20, { u: 'lb' }), at(10)],
+      ['14. a pull-up with 50 lb of help, its lighter day: 60, the next on a stack in tens', 'assistPullup', [3, 8, 12], nine(-50), at(-60), light]
+    ]);
+    /* The same by the screen's own actions: "+", "-" and a warm-up, on the first set. */
+    const taps = (id, w, gym, acts) => P.page.evaluate(([id, w, gym, acts, TODAY]) => {
+      const L = window.__ironlog, LB = 0.45359237, s = JSON.parse(JSON.stringify(L.state));
+      s.draft = null; s.settings.unit = 'lb'; s.settings.onboarded = true; if (gym) s.settings.gym = gym; else delete s.settings.gym;
+      s.routines = [{ id: 'R1', name: 'One', schedule: 'weekly', days: [{ id: 'A', name: 'x', items: [{ uid: 'u1', exId: id, sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120, ss: null }] }] }]; s.activeRoutineId = 'R1';
+      s.sessions = [{ id: 'k0', date: new Date(Date.parse(TODAY + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: [8, 12], ps: 3, sets: [9, 9, 9].map(r => ({ w: w * LB, u: 'lb', r })) }] }];
+      L.state = L.normalize(s); L.invalidate(); L.ACT.startSession({ dataset: { day: '0' } });
+      const b = L.state.draft.ex[0], lb = x => Math.round((x.w / LB) * 10) / 10;
+      const out = acts.map(a => { if (a === 'warm') { L.ACT.wAdd({ dataset: { b: '0' } }); return lb(b.sets.filter(x => x.warm).at(-1)); } L.ACT.sStep({ dataset: { b: '0', s: '0', sf: 'w', d: a === '+' ? '1' : '-1' } }); return lb(b.sets[0]); });
+      L.state.draft = null; L.invalidate(); return out;
+    }, [id, w, gym, acts, TODAY]);
+    const told = async (what, id, w, kit, acts, want) => { const got = await taps(id, w, kit && kit.gym, acts); ok(JSON.stringify(got) === JSON.stringify(want), what, got); };
+    await told('14. "+" on 60s past a rack written down to 50: 65, 70, 75', 'dbBench', 60, TO50, ['+', '+', '+'], [65, 70, 75]);
+    await told('14. "-" there: 55, 50, 45', 'dbBench', 60, TO50, ['-', '-', '-'], [55, 50, 45]);
+    await told("14. \"+\" on a leg press at 370: 20 lb a tap, as its own steps up", 'legPress', 370, null, ['+', '+'], [390, 410]);
+    await told('14. its warm-ups are on those steps too', 'legPress', 370, null, ['warm', 'warm', 'warm'], [130, 210, 270]);
   }
 
   await P.ctx.close(); await P.browser.close();

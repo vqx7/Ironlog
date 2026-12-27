@@ -8,15 +8,15 @@ const L = require('./signlib');
 const src0 = process.argv[2] && process.argv[2] !== '-' ? path.resolve(process.argv[2]) : path.join(__dirname, '..', '..');
 const dir = L.sourceOf(src0, 262144);
 (async () => {
-  const C = L.accountOf({});
+  const C = await L.accountNew('rc57st');
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
   const until = L.untilOf(clock, 0);
   const G = L.tabGroup();
   const A = L.wire(await L.phoneOf(dir, { name: 'A', clock, seed: 1011, group: G }).start(S => { S.sessions.push(L.mkSession('s1', '2026-11-16')); S.settings.onboarded = true; }), C);
   clock.t += 2000; await A.tick();
   await until(A, L.signIn(A, 'u')); await until(A, A.sync()); await until(A, A.settle());
-  const routines = () => { const core = C.all('u').core; return core && Array.isArray(core.routines) ? core.routines.map(r => r.name) : []; };
-  const before = routines();
+  const routines = async () => ((await L.held(C)).core.routines || []).map(r => r.name);
+  const before = await routines();
   L.note('build', A.E.DISPLAY_VERSION, 'the account holds the routines', JSON.stringify(before));
   for (let round = 1; round <= 2; round++) {
     clock.t += 60000;
@@ -26,11 +26,11 @@ const dir = L.sourceOf(src0, 262144);
     await L.turns(20);
     clock.t += 60000;
     await until(A, L.signIn(A, 'u')); for (let i = 0; i < 3; i++) { clock.t += 61000; await until(A, A.tick()); await until(A, A.sync()); }
-    L.note(`round ${round}: the account holds`, JSON.stringify(routines()), 'the phone', JSON.stringify(A.state().routines.map(r => r.name)));
+    L.note(`round ${round}: the account holds`, JSON.stringify(await routines()), 'the phone', JSON.stringify(A.state().routines.map(r => r.name)));
   }
-  L.ok(JSON.stringify(routines()) === JSON.stringify(before), 'the account holds its own routines and no second copy of the starter', routines());
+  L.ok(JSON.stringify(await routines()) === JSON.stringify(before), 'the account holds its own routines and no second copy of the starter', await routines());
   L.ok(JSON.stringify(A.state().routines.map(r => r.name)) === JSON.stringify(before), 'and the phone the same', A.state().routines.map(r => r.name));
-  const w = (C.all('u')['b-2026'] || { bodyweights: [] }).bodyweights.map(b => b.id).sort();
+  const w = ((await L.held(C))['b-2026'] || { bodyweights: [] }).bodyweights.map(b => b.id).sort();
   L.ok(JSON.stringify(w) === '["w1","w2"]' && A.state().bodyweights.map(b => b.id).sort().join() === 'w1,w2', 'both weigh-ins are kept, on the phone and in the account', [w, A.state().bodyweights.map(b => b.id)]);
   console.log(L.failed() ? `${L.failed()} FAILED on ${src0}` : `ALL PASS on ${src0}`);
   process.exit(L.failed() ? 1 : 0);

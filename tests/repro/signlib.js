@@ -18,6 +18,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { phoneOf, accountOf, tabGroup, rng } = require(path.join(__dirname, '..', 'sim'));
+const { rowsDb } = require(path.join(__dirname, '..', 'rowsdb'));
+const { docsOfRows } = require(path.join(__dirname, '..', 'pageaccount'));
 const AUTHK = 'sb-auth-token';
 const turn = () => new Promise(r => setImmediate(r));
 const turns = async n => { for (let k = 0; k < n; k++) await turn(); };
@@ -121,11 +123,11 @@ async function signOut(T, remove, mid) {
   return gone;
 }
 /** The account's sessions (documents) of user `uid`, by id, sorted. */
-const acctIds = (C, uid = 'u') => {
-  const all = C.all(uid);
-  return Object.entries(all).filter(([k, d]) => k.startsWith('s-') && d && Array.isArray(d.sessions)).flatMap(([, d]) => d.sessions).map(s => s.id).sort();
-};
+/** An account, empty, on its rows (tests/rowsdb.js). */
+const accountNew = async name => accountOf({ rows: { R: await rowsDb(), name } });
+/** What the account holds, as the documents a phone splits its log into. */
+const held = async C => docsOfRows(await C.rows());
 const ids = T => T.state().sessions.map(s => s.id).sort();
 /** The account's sessions in its rows: live ones, by id, sorted. */
 const rowIds = async C => (await C.rows()).filter(r => r.kind === 'session' && r.body != null && !(r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev)).map(r => r.id).sort();
-module.exports = { phoneOf, accountOf, tabGroup, rng, AUTHK, turn, turns, mkSession, sourceOf, ok, note, failed, untilOf, sessionIn, wire, signIn, signOut, acctIds, ids, rowIds };
+module.exports = { phoneOf, accountOf, tabGroup, rng, AUTHK, turn, turns, mkSession, sourceOf, ok, note, failed, untilOf, sessionIn, wire, signIn, signOut, accountNew, held, ids, rowIds };

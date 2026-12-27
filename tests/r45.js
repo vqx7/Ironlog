@@ -116,7 +116,7 @@ const PW = 'correct horse 45';
   await F.ctx.close();
 
   // ---- 6. The same lift again later in a session: dashes and the whole Last line on the later block, never a set from the wrong block.
-  const { open } = require('./h');
+  const { open } = require('./h'); const { pageAccount } = require('./pageaccount');
   const G = await open('index.html', { browser, clock: '2026-10-13T10:00:00' });
   const dup = await G.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.render(); document.querySelector('[data-act="startSession"]').click();
     const d = L.state.draft; // A lift whose target is more reps, so its grey reps are last time's (after a new load they are the range's bottom anyway).
@@ -178,21 +178,9 @@ const PW = 'correct horse 45';
 
   // ---- 9. The session in progress finished or discarded on another device says so (audit item 288), not the generic two-devices note.
   {
-    const store = new Map();
-    const cloudSetup = async (ctx, page) => {
-      await page.exposeFunction('__dbGet', p => store.has(p) ? store.get(p) : null);
-      await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-      await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-      await page.addInitScript(() => {
-        window.claude = { use: async k => {
-          if (k === 'user') return { id: async () => 'u1' };
-          if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); } }),
-            collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-          return null; } };
-      });
-    };
-    const A = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: cloudSetup });
-    const B = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: cloudSetup });
+    const cloud = pageAccount();
+    const A = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: cloud.setup('u1') });
+    const B = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: cloud.setup('u1') });
     await wait(800);
     // What A said since a step began, every message in turn: news about the log is never lost, so a message raised
     // while earlier news is still unread is said after it (2.78.1), and is read here wherever it falls.

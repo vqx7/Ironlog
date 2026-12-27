@@ -9,7 +9,6 @@ const { open } = require('./h');
 const fs = require('fs');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const DIST = !!process.env.IRONLOG_FILE;
 
 (async () => {
   const P = await open('index.html', { touch: true, clock: '2026-10-04T10:00:00' });

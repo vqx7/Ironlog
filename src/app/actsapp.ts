@@ -64,8 +64,6 @@ function markExported(): void {
   );
 }
 
-/** A code an error carries, else ''. */
-const codeIs = (e: unknown, c: string): boolean => !!e && typeof e === 'object' && 'code' in e && e.code === c;
 /** An error's name, else ''. */
 const nameIs = (e: unknown, n: string): boolean => e instanceof Error && e.name === n;
 
@@ -76,7 +74,7 @@ const LINK_MS = 1000;
    the save, so that path marks the export itself. The anchor fallback confirms
    nothing: it can be blocked silently by a sandboxed frame, and the old code
    still cleared the "Backup due" nag. So that path asks. */
-/** Saves a file the best way this browser allows (the downloads service, the share sheet in the installed app, a download link), or shows its text to copy. */
+/** Saves a file the best way this browser allows (the share sheet in the installed app, a download link), or shows its text to copy. */
 async function exportFile(
   data: string,
   filename: string,
@@ -86,29 +84,6 @@ async function exportFile(
   fallbackTitle: string,
   fallbackHelp: string
 ): Promise<void> {
-  /* The downloads service where the page runs inside Claude (retired), which
-     says when a file is saved. Waited for only there: everywhere else the
-     share sheet and the download link run in the tap itself, since a browser may refuse them once the tap has passed. */
-  try {
-    const c = window.claude;
-    const dl = c && typeof c.use === 'function' ? await c.use('downloads') : null;
-    if (dl) {
-      try {
-        await dl.save({ filename, data });
-        if (onSaved) onSaved();
-        say(okMsg);
-        return;
-      } catch (e) {
-        if (codeIs(e, 'declined')) {
-          say('saveCancelled');
-          return;
-        }
-        log('export', e);
-      }
-    }
-  } catch (e) {
-    log('export', e);
-  }
   /* The installed app on a phone: the share sheet is how a file reaches Files
      or iCloud Drive (a download link inside a home-screen app on iOS opens a
      preview with nowhere to save). A completed share is taken as saved. */

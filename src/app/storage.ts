@@ -39,7 +39,7 @@ export const KEY = ENV === 'preview' ? `${STORAGE_ID}-preview.v1` : `${STORAGE_I
    moved in: a pair with the log's old text, which an older build (a merge reverted) reads as a log and notes that
    agree, so it syncs from where they stood and takes in what is newer, never reading what it lacks as deleted. They go
    together with that text (logstore.ts dropOld). */
-/** The document sync's notes, the rows' notes and the rows' small key, as an older build kept them (above). */
+/** The sync notes, the rows' notes and the rows' small key, as an older build kept them (above). */
 export const NOTES_BEFORE = { sync: KEY + '.sync', rows: KEY + '.rows', now: KEY + '.rows.now' } as const;
 /** The keys this build keeps the same notes under (syncnotes.ts SYNC_KEY, rowsnotes.ts ROWS_KEY and NOW_KEY). */
 export const NOTES_NOW = { sync: KEY + '.notes', rows: KEY + '.rownotes', now: KEY + '.rownow' } as const;

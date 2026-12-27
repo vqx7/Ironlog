@@ -3236,7 +3236,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       ok48(shown.load === 'Total on the Implement' && shown.plates === 'Plates per Side, No Bar' && a.head === 'TOTAL' && all(a, '85') && a.load === null && a.plates === null && JSON.stringify(a.kinds) === '{"0":"plates"}',
         'Edit Exercise on Cybex, kept as plates, shows the total on plates a side; saved as shown, the lift keeps its own setting and Cybex its plates (85)', { shown, a });
       await X.editor(); await X.loadTo('stack'); await X.save();
-      const b = await X.look(); const step = await P.ev(() => { const L = window.__ironlog; return Math.round((L.incOf(L.EX('machPress'), L.state.draft.ex[0].plan) / 0.45359237) * 100) / 100; });
+      const b = await X.look(); const step = await P.ev(() => { const L = window.__ironlog; return Math.round((L.usualStep(L.EX('machPress'), L.state.draft.ex[0].plan) / 0.45359237) * 100) / 100; });
       await X.pickM('c1'); const c = await X.look();
       ok48(b.head === 'STACK' && all(b, '90') && step === 10 && b.load === 'stack' && b.kinds === null && c.head === 'STACK',
         '"Weight is entered as" set to the stack there: a stack on every machine, Cybex stepping 10 lb again (90) though Plate Helper still says plates a side, and Hammer a stack', { b, step, c });

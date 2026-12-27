@@ -88,8 +88,6 @@ function nameJoined(st: State, unnamed: ReadonlyMap<string, ReadonlySet<string>>
   nameSessions(st, named);
 }
 
-/** A first sign-in on a phone that holds a log of its own: the two combined (below), the account's copy made the agreed base; true when the other phone's workout in progress was saved as a session. */
-
 /** Whether log `S` holds anything the lifter made, as a first sign-in reads it, whichever layer decides the account:
     never demo data; a session, a weigh-in, a measurement, cardio, a workout, a routine the lifter built, a custom
     exercise, an injury flagged, a break or an area eased back in. With none, the account's log is taken as it is. A
@@ -130,8 +128,8 @@ function coreLists(first: State, second: State): Rec {
     b: Rec = second;
   return Object.fromEntries(CORE_ARR.filter(k => !JOINED_APART.has(k)).map(k => [k, unionById(arr(a[k]), arr(b[k]))]));
 }
-/** A first sign-in's join of the phone's log `mine` with the account's `rState`, as `mergeFirstLink` in sync.ts makes it and a log kept aside is joined (joinLogs): the joined log, its machines named, and whether the other phone's workout in progress was saved as a session. */
-export function firstJoin(mine: State, rState: State): { joined: State; keptDraft: boolean } {
+/** A first sign-in's join of the phone's log `mine` with the account's `rState`, both without their workout in progress, which the rows settle (rowsync.ts firstRead): the joined log, its machines named. */
+export function firstJoin(mine: State, rState: State): State {
   // a routine or exercise made here is the phone's own too, never replaced by the account's
   /* The log with more in it has the settings, unless they were never the lifter's: a log not set up yet (the settings are
      the app's own, on a new phone or one whose own could not be read) has none to give. */
@@ -140,12 +138,7 @@ export function firstJoin(mine: State, rState: State): { joined: State; keptDraf
   /* Settings come from the side with more sessions, but exercises and routines are combined by id, so a custom
      exercise or routine made on the other device is not lost and its logged sets keep their name. A routine both hold
      is that side's copy; a lift both hold is that side's with each field set only on the other side taken from there
-     (normalize.ts joinExercises), so neither phone's kg or lb, step, heaviest load, goal or bar for a lift is lost.
-     Of two workouts in progress, this device's stays in progress and the other's ticked sets and cardio are saved, as
-     Finish saves them, never dropped. */
-  const aside = state.draft && rState.draft && rState.draft.id !== state.draft.id ? rState.draft : null;
-  const kept = aside ? draftSession(aside) : null;
-  const keptDraft = !!kept && ![...mine.sessions, ...rState.sessions].some(x => x.id === kept.id);
+     (normalize.ts joinExercises), so neither phone's kg or lb, step, heaviest load, goal or bar for a lift is lost. */
   const own = firstUnnamed(mine.sessions, rState.sessions);
   /* A session or cardio entry both logs hold with different contents (an old backup restored on the phone, say) keeps
      the account's copy, the one every other device has, and the phone's is put aside in Recently deleted, so nothing
@@ -167,19 +160,14 @@ export function firstJoin(mine: State, rState: State): { joined: State; keptDraf
       return y;
     });
   };
-  const acctSessions = acct(
-      keptDraft && kept ? [...rState.sessions, kept] : rState.sessions,
-      own.sessions,
-      'session',
-      keptOnSession
-    ),
-    acctCardio = acct(aside ? [...rState.cardio, ...draftCardio(aside)] : rState.cardio, mine.cardio, 'cardio', y => y);
+  const acctSessions = acct(rState.sessions, own.sessions, 'session', keptOnSession),
+    acctCardio = acct(rState.cardio, mine.cardio, 'cardio', y => y);
   /* The phone's starter routine left as it came, with no session or workout on it, is not the lifter's (madeHere):
      every Sign Out leaves a fresh one on the phone, so joined by id each sign-in after it put another copy into the
      account. It is left out, as picking a routine leaves it out (dropStarter); the account's log always holds a routine
      of its own. A workout begun on it keeps it, so the workout's routine is still in the log. */
   const begun: { routineId: string }[] = [...mine.sessions];
-  for (const d of [mine.draft, state.draft]) if (d) begun.push(d);
+  if (state.draft) begun.push(state.draft);
   const phoneRoutines = dropStarter(mine.routines, begun, starterSigs());
   const joined = normalize({
     ...base,
@@ -192,13 +180,12 @@ export function firstJoin(mine: State, rState: State): { joined: State; keptDraf
     bodyweights: unionById(mine.bodyweights, rState.bodyweights),
     measurements: unionById(mine.measurements, rState.measurements),
     cardio: unionById(acctCardio, mine.cardio),
-    trash,
-    draft: state.draft || rState.draft
+    trash
   });
   nameJoined(joined, own.unnamed, own.own);
-  return { joined, keptDraft };
+  return joined;
 }
-/** A log kept aside joined with the lifter's log here, as a first link joins them: every record of both by id (the log kept aside winning a clash, a lift both hold joined field by field as a first link joins it), its settings, and the workout in progress here, which stays open as a first link keeps this device's, the other's ticked sets and cardio saved. */
+/** A log kept aside joined with the lifter's log here, every record of both by id (the log kept aside winning a clash, a lift both hold joined field by field as a first sign-in joins it), its settings, and the workout in progress here, which stays open, the other's ticked sets and cardio saved. */
 export function joinLogs(base: State, here: State): State {
   const away = base.draft && here.draft && here.draft.id !== base.draft.id ? base.draft : null;
   const kept = away ? draftSession(away) : null;

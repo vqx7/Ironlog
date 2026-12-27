@@ -7,8 +7,8 @@
 //   hears: B hears what it missed, in order (the control).
 //   done: A's first read has come back before the lifter goes to B (the control).
 // Asked: the account, both tabs and the app opened again hold s1..s4.
-//   rows: the account's rows decide. fail: A's first read gets no answer, and the lifter goes to B a minute later.
-//   node signout_signin.js <source dir|-> <h1|h2> [rows] [fail] [hears] [done] [cap=4096] [lat=60]
+//   fail: A's first read gets no answer, and the lifter goes to B a minute later.
+//   node signout_signin.js <source dir|-> <h1|h2> [fail] [hears] [done] [cap=4096] [lat=60]
 const path = require('path');
 const L = require('./signlib');
 const src0 = process.argv[2] && process.argv[2] !== '-' ? path.resolve(process.argv[2]) : path.join(__dirname, '..', '..');
@@ -16,25 +16,23 @@ const MODE = process.argv[3] || 'h1';
 const arg = k => process.argv.includes(k);
 const opt = Object.fromEntries(process.argv.slice(4).filter(a => a.includes('=')).map(a => a.split('=')));
 const CAP = Number(opt.cap || 4096), LAT = Number(opt.lat || 60);
-const HEARS = arg('hears'), DONE = arg('done'), ROWS = arg('rows'), FAILREAD = arg('fail');
+const HEARS = arg('hears'), DONE = arg('done'), FAILREAD = arg('fail');
 const dir = L.sourceOf(src0, CAP);
 (async () => {
-  const R = ROWS ? await require(path.join(__dirname, '..', 'rowsdb')).rowsDb() : null;
-  const C = L.accountOf(R ? { rows: { R, name: 'rc57sh' + MODE + HEARS + DONE } } : {});
-  const acctNow = async () => (ROWS ? L.rowIds(C) : L.acctIds(C));
+  const C = await L.accountNew('rc57sh' + MODE + HEARS + DONE);
+  const acctNow = () => L.rowIds(C);
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
   const until = L.untilOf(clock, LAT);
   const G = L.tabGroup();
   const A = L.wire(await L.phoneOf(dir, { name: 'A', clock, seed: 811, group: G }).start(S => { for (const [id, d] of [['s1', '2026-11-16'], ['s2', '2026-11-03'], ['s3', '2026-10-27'], ['s4', '2026-10-20']]) S.sessions.push(L.mkSession(id, d)); S.settings.onboarded = true; S.settings.userName = 'start'; }), C);
   clock.t += 2000; await A.tick();
   await until(A, L.signIn(A, 'u')); await until(A, A.sync()); await until(A, A.settle());
-  if (ROWS) { if (!(await A.E.switchNow())) throw new Error('no switch'); await until(A, A.sync()); }
   const B = L.wire(await L.phoneOf(dir, { name: 'B', clock, seed: 812, group: G }).start(), C);
   B.show(); await until(B, B.starting); await until(B, B.sync());
   for (let i = 0; i < 2; i++) { clock.t += 61000; for (const T of [A, B]) { await until(T, T.tick()); await until(T, T.sync()); } await L.turns(30); }
   const slow = async () => { for (let i = 0; i < LAT; i++) await L.turn(); };
   for (const T of [A, B]) T.hook = slow;
-  L.note('build', A.E.DISPLAY_VERSION, ROWS ? 'rows decide' : 'documents decide', MODE, HEARS ? 'B hears' : 'B deaf', DONE ? "A's read back first" : "A's read on its way", 'lat', LAT);
+  L.note('build', A.E.DISPLAY_VERSION, MODE, HEARS ? 'B hears' : 'B deaf', DONE ? "A's read back first" : "A's read on its way", 'lat', LAT);
   const before = await acctNow();
   L.ok(before.length === 4, '(setup) the account holds s1..s4', before);
   // The lifter in A; B in the background.
@@ -62,9 +60,9 @@ const dir = L.sourceOf(src0, CAP);
   // Tab A: Sign In again to the same account, typed in.
   clock.t += 30000;
   let held = false, open; const gate = new Promise(r => { open = r; });
-  A.hook = async (kind, when) => { await slow(); if (!DONE && !FAILREAD && !held && kind === 'list' && when === 'before') { held = true; await gate; } };
+  A.hook = async (kind, when) => { await slow(); if (!DONE && !FAILREAD && !held && kind === 'rows-pull' && when === 'before') { held = true; await gate; } };
   // fail: A's first read gets no answer (a weak signal); the lifter goes to tab B a minute later.
-  if (FAILREAD) { A.drop = { kind: 'list', when: 'before', n: 1 }; held = true; }
+  if (FAILREAD) { A.drop = { kind: 'rows-pull', when: 'before', n: 1 }; held = true; }
   const signing = L.signIn(A, 'u');
   if (FAILREAD) { await until(A, signing); clock.t += 60000; }
   for (let i = 0; i < 2000 && !held && !DONE; i++) { await L.turn(); if (i % 30 === 29) { clock.t += 1000; A.fire(); } }
@@ -90,7 +88,7 @@ const dir = L.sourceOf(src0, CAP);
   const A2 = L.wire(await L.phoneOf(dir, { name: 'A2', clock, seed: 813, storage: G.ls }).start(), C);
   A2.show(); if (A2.starting) await until(A2, A2.starting); await until(A2, A2.sync());
   L.ok(JSON.stringify(L.ids(A2)) === JSON.stringify(before), 'the app opened again holds s1..s4', L.ids(A2));
-  const tag = `${MODE}${ROWS ? ', rows' : ''}${HEARS ? ', hears' : ''}${DONE ? ', done' : ''}${FAILREAD ? ', first read failed' : ''}`;
+  const tag = `${MODE}${HEARS ? ', hears' : ''}${DONE ? ', done' : ''}${FAILREAD ? ', first read failed' : ''}`;
   console.log(L.failed() ? `${L.failed()} FAILED on ${src0} (${tag})` : `ALL PASS on ${src0} (${tag})`);
   process.exit(L.failed() ? 1 : 0);
 })().catch(e => { console.log('crashed', e && e.stack || e); process.exit(2); });

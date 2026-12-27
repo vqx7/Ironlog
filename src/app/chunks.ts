@@ -44,7 +44,7 @@ const bySess = sessCmp;
    syncing. Builds before r22 read only core, draft and s- documents and never
    touch a b- document, so they cannot delete one; they still write weigh-ins
    into core, and those are picked up (legacyBody) and moved on the next sync. */
-export const bodyChunkOf = (date: unknown): string => 'b-' + yearOf(String(date || ''));
+const bodyChunkOf = (date: unknown): string => 'b-' + yearOf(String(date || ''));
 
 /** One sync document: core's fields, the draft, or the lists of dated
     records a session or body document holds. */
@@ -112,10 +112,6 @@ export function chunksOf(st: Save): Record<string, Doc> {
 /** A document with nothing in it: core has no empty form, so null. */
 export const emptyChunk = (id: string): Rec | null =>
   id === 'core' ? null : id === 'draft' ? { draft: null } : id.startsWith('b-') ? {} : { sessions: [] };
-
-/** A document's merge base: the one it recorded, or for a body document never seen, the base core had before r22. */
-export const baseFor = <B>(id: string, m: { b?: B } | null | undefined, legB: B | null): B | null =>
-  m && m.b ? m.b : id.startsWith('b-') ? legB : null;
 
 /* Weigh-ins and measurements that a build before r22 wrote into core. */
 export function legacyBody(raw: { bodyweights?: unknown; measurements?: unknown } | null | undefined): {

@@ -10,7 +10,7 @@ Last updated: 2026-12-27. Live: version 2.96. You merged 2.97 (pull request #169
 2. **Done 2026-12-23: your private notes have their second copy** (NEW-430), in your private repository `ironlog-notes`. Claude on the laptop sends what changed at the end of each session.
 3. **Your project's other documents:** done, nothing to do. They came with the project when it was upgraded on 2026-12-26; your export stays on hold, on your word (2026-12-22).
 4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.
-5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
+5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. You showed four green nights on 2026-12-25. By 2027-01-08, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
 6. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
 7. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
 8. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.

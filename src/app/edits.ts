@@ -252,8 +252,8 @@ export function resyncLocalH(): void {
    sent as any change is, but is no edit: the edit time it set was the moment the app made it, which outranked a
    lifter's edit made before it on another phone wherever the two clashed, and lost that edit. The lifter's
    edits made before it are noted first, with their own times; once it is saved, the log is taken as seen, so it moves
-   no document's edit time. A document it changed then differs from the copy last agreed, so the flush still sends it,
-   with the edit time the document had (cloudFlush). */
+   no document's edit time. A document it changed then differs from the copy last agreed, so the sync still sends it,
+   with the edit time the document had. */
 /** Saves a change the app made on its own by `save`, and takes the log as seen with it: also one that takes a record out, which a lifter's change notes at once (markEdit). */
 export function appSave(save: () => void): void {
   appSaving = true;

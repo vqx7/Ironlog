@@ -580,7 +580,7 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // REV48-5: the same area flagged on the phone and in the account before a first sign-in is one injury: the first
     // day and note of the one flagged first, the other's note where it has none, the ask of the one flagged later.
     {
-      const C = accountOf({}); const clock = { t: T0 };
+      const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-one-knee' } }); const clock = { t: T0 };
       const A = await phoneOf(SRC, { name: 'A', clock, seed: 111 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23')); S.settings.onboarded = true; S.injuries = [{ id: 'ia', m: 'j_knee', note: '', date: '2026-11-20' }]; });
       clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
       const B = await phoneOf(SRC, { name: 'B', clock, seed: 112 }).start(S => { S.sessions.push(mk('b1', '2026-12-01')); S.settings.onboarded = true; S.injuries = [{ id: 'ib', m: 'j_knee', note: 'left, squats only', date: '2026-11-25', ask: '2026-12-16' }]; });
@@ -593,7 +593,7 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     // A first sign-in: a phone with a log of its own, a rest planned, an area eased back in and an injury flagged,
     // signing in to an account that holds more sessions.
     {
-      const C = accountOf({}); const clock = { t: T0 };
+      const R = await rowsDb(); const C = accountOf({ rows: { R, name: 'acct-first-join' } }); const clock = { t: T0 };
       const A = await phoneOf(SRC, { name: 'A', clock, seed: 101 }).start(S => { S.sessions.push(mk('s1', '2026-11-30'), mk('s2', '2026-11-23'), mk('s3', '2026-11-16'), mk('s4', '2026-11-09')); S.settings.onboarded = true; });
       clock.t += 2000; await A.tick(); A.signIn(C); await A.sync();
       const B = await phoneOf(SRC, { name: 'B', clock, seed: 102 }).start(S => {

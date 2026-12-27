@@ -24,7 +24,8 @@
 //      back online pulls the account at once, so a session another phone
 //      sent meanwhile comes in, as r62's did (r63's move had it only send
 //      this phone's; fails on the build before the fix, passes on r62).
-const { engine, screenOf, screenLeaks, open } = require('./h');
+const { engine, screenOf, screenLeaks, open, SOURCE } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const cfg = require('../scripts/config');
 const FILE = process.argv[2] || 'index.html';
 const fails = [];
@@ -113,10 +114,8 @@ const CASES = [
   // ---- 1. Every sheet and part of the page r63 moved, drawn on this build with no page error and nothing
   // undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this section compared r62 and r63 as published, so it read
   // no code of the build under test (docs/ARCHIVE.md).
-  if (!run(1));
-  else if (process.env.IRONLOG_FILE) console.log('note r63 section 1 reads the source build');
-  else for (const [name, init, seed, prep, want, root] of CASES.filter(c => !process.env.R63_CASE || c[0].includes(process.env.R63_CASE))) {
-    const b = await screenOf(FILE, { browser, seed, tab: 'today', prep, root: root || 'modal', spaces: true, init: init || undefined });
+  if (run(1)) for (const [name, init, seed, prep, want, root] of CASES.filter(c => !process.env.R63_CASE || c[0].includes(process.env.R63_CASE))) {
+    const b = await screenOf(SOURCE, { browser, seed, tab: 'today', prep, root: root || 'modal', spaces: true, init: init || undefined });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
     // The case is the part it names (a prep that missed it would read an empty sheet).
@@ -126,7 +125,7 @@ const CASES = [
   // ---- 2. Import, the backup check and the demo on generated notes, tables and typed sets, on this build: every call
   // answers without a crash and the page logs no error (CL-3, 2.40). Until 2.40 this section compared r62 and r63 as
   // published, call for call, so it read no code of the build under test (docs/ARCHIVE.md).
-  if (run(2) && !process.env.IRONLOG_FILE) {
+  if (run(2)) {
     // A small seeded generator, so a failure is the same input on every run.
     const rng = seed => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
     const NAMES = ['Bench press', 'bench', 'Bench Press (Barbell)', 'Incline DB press', 'incline dumbbell press', 'Lat pulldown', 'Lat Pulldown (Cable)', 'Squat (Barbell)', 'back squat', 'Deadlift (Barbell)', 'RDL', 'Romanian deadlift', 'Lateral raises', 'cable lateral raise', 'Pull Up (Assisted)', 'pullups', 'chin up', 'Dips', 'weighted dips', 'Plank', 'hammer curls', 'Bicep Curl (Dumbbell)', 'preacher curl machine', 'Leg press', 'Hack squat', 'Smith squat', 'Seated cable row', 'Face pull', 'Calf raise', 'Zottman Curl Weird Thing', 'constructor', '__proto__', 'toString', 'Ab wheel', 'Bulgarian split squat', 'Close grip bench', 'Overhead press', 'OHP', 'Front squat', 'Hip thrust'];
@@ -207,7 +206,7 @@ const CASES = [
     const G = { texts: [], tables: [] };
     for (let i = 0; i < N; i++) G.texts.push(note(r));
     for (let i = 0; i < Math.ceil(N / 3); i++) G.tables.push(table(r));
-    const Q = await open(FILE, { browser });
+    const Q = await open(SOURCE, { browser });
     await Q.page.clock.setFixedTime(new Date('2026-10-24T10:00:00'));
     const out = await digest(Q, 6300), errors = Q.errors.slice();
     await Q.ctx.close();
@@ -308,14 +307,14 @@ const CASES = [
   // every listener, hook name and action added since listed by hand, docs/ARCHIVE.md): drawing every tab again and again
   // leaves the page itself (window and document) with the same listeners, none piling up, and every button the source
   // names by its data-act has an action in the one table (no dead button).
-  if (run(4) && !process.env.IRONLOG_FILE) {
+  if (run(4)) {
     // The listeners on window and document, each by its event, phase and handler: added, and taken off when removed.
     const SPY = `(()=>{const live=window.__live=new Set();const ids=new WeakMap();let n=0;const idOf=f=>{if(!f||typeof f!=='object'&&typeof f!=='function')return 0;if(!ids.has(f))ids.set(f,++n);return ids.get(f);};
       const key=(t,type,fn,o)=>(t===window?'window':'document')+' '+type+' '+!!(o===true||(o&&o.capture))+' fn'+idOf(fn);
       const add=EventTarget.prototype.addEventListener,rem=EventTarget.prototype.removeEventListener;
       EventTarget.prototype.addEventListener=function(type,fn,o){if(this===window||this===document)live.add(key(this,type,fn,o));return add.call(this,type,fn,o);};
       EventTarget.prototype.removeEventListener=function(type,fn,o){if(this===window||this===document)live.delete(key(this,type,fn,o));return rem.call(this,type,fn,o);};})();`;
-    const Q = await open(FILE, { browser, setup: async ctx => { await ctx.addInitScript(SPY); } });
+    const Q = await open(SOURCE, { browser, setup: async ctx => { await ctx.addInitScript(SPY); } });
     await Q.page.waitForTimeout(300);
     // Every data-act the source writes as a word (a name made at run time is read where it is made).
     const named = [...new Set(require('./h').sourceTexts().join('\n').match(/data-act="[a-zA-Z0-9]+"/g).map(x => x.slice(10, -1)))];
@@ -335,36 +334,23 @@ const CASES = [
 
   // ---- 5. Back online, the sync pulls (the independent review of r63).
   if (run(5)) {
-    // Two phones on one stand-in account (as tests/storage-sync.js builds it).
-    const store = new Map();
-    const setup = uid => async (ctx, page) => {
-      await page.exposeFunction('__dbGet', p => (store.has(p) ? store.get(p) : null));
-      await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-      await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-      await page.addInitScript(u => {
-        window.__uid = u;
-        window.claude = { use: async k => {
-          if (k === 'user') return { id: async () => window.__uid };
-          if (k === 'db') return { doc: p => ({ get: async () => { if (window.__dbFail && new RegExp(window.__dbFail).test(p)) { window.__dbFail = null; throw new Error('read failed'); } const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }), collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-          return null;
-        } };
-      }, uid);
-    };
+    // Two phones on one stand-in account.
+    const cloud = pageAccount();
     const pause = ms => new Promise(r => setTimeout(r, ms));
-    const phone = async () => { const P = await open(FILE, { browser, clock: '2026-10-21T10:00:00', realStarter: true, setup: setup('u1') }); await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); }); return P; };
+    const phone = async () => { const P = await open(FILE, { browser, clock: '2026-10-21T10:00:00', realStarter: true, setup: cloud.setup('u1') }); await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); }); return P; };
     const flush = async P => { await P.page.evaluate(() => window.__ironlog.flush()); await pause(200); };
     const A = await phone(); await pause(900); await flush(A);
     const B = await phone(); await pause(1200);
     // B logs a session and sends it to the account.
     await B.page.evaluate(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'sB1', date: '2026-10-20', dayIdx: 0, dayId: null, dayName: 'Freestyle', routineId: '', free: true, ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 1, warm: false, drop: false }] }], notes: '' }); L.invalidate(); L.saveNow(); });
     await flush(B);
-    // A's connection drops: a change on A cannot be sent (its read before the write fails), so its sync stands offline.
-    await A.page.evaluate(() => { const L = window.__ironlog; L.state.settings.userName = 'Vee'; L.invalidate(); L.saveNow(); window.__dbFail = 'core'; });
+    // A's connection drops: a change on A cannot be sent (its next request fails), so its sync stands offline.
+    await A.page.evaluate(() => { const L = window.__ironlog; L.state.settings.userName = 'Vee'; L.invalidate(); L.saveNow(); window.__dbFail = true; });
     await A.page.evaluate(() => window.__ironlog.flush()); await pause(300);
     const off = await A.page.evaluate(() => window.__ironlog.cloudState().status);
     await A.page.evaluate(() => window.dispatchEvent(new Event('online'))); await pause(1500);
     const back = await A.page.evaluate(() => ({ has: window.__ironlog.state.sessions.some(s => s.id === 'sB1'), status: window.__ironlog.cloudState().status, name: window.__ironlog.state.settings.userName }));
-    const inAccount = [...store.values()].some(v => v.includes('Vee'));
+    const inAccount = (cloud.doc('u1', 'core').settings || {}).userName === 'Vee';
     ok(off === 'offline' && back.has && back.status === 'synced', '5. back online, the phone pulls: the session another phone sent meanwhile comes in at once, and the sync reads synced', { off, back });
     ok(back.name === 'Vee' && inAccount, '5. and the change made while offline is kept and sent', { back, inAccount });
     ok(!A.errors.length && !B.errors.length, '5. no page errors', [...A.errors, ...B.errors]);

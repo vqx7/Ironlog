@@ -5,9 +5,9 @@
 import type { Exercise } from './types';
 import type { ExerciseLike, Model } from './model';
 import { loadMode, PLATE_SIDE_IDS, isCompound, noE1 } from './library';
-import { r1, EPS, HUNDREDTHS } from './util';
+import { r1, HUNDREDTHS } from './util';
 import { UIn, appModelIn, appUIn, bodyIn, liftModelIn, liftUIn } from './model';
-import { DEFAULT_STEP, LB, TYPED_STEP, fromDIn, onStep, toDIn } from './units';
+import { LB, TYPED_STEP, onStep, toDIn } from './units';
 
 /** The load meanings a lifter can choose in the exercise editor. */
 export const LOAD_MODES: readonly (readonly [string, string])[] = [
@@ -137,17 +137,4 @@ export function saidLoadIn(
   return u != null && u !== UIn(M)
     ? typedLabelIn(M, ex, kg, u)
     : `${loadLabelIn(M, ex, kg)}${ex.bw ? '' : ' ' + UIn(M)}`;
-}
-
-/* Round a load to something you can actually put on a bar or pick off a rack:
-   nearest 5 lb, or nearest 2.5 kg. Its one reader is a lighter load on plain
-   steps, when the steps from the load in hand reach no load under it
-   (lighterLoadIn); anything the user types is left exactly as typed. */
-/* down: round toward lighter. A deload rounded to nearest could land back on
-   the full load (90% of 25 lb is 22.5, which rounded up to 25). toD of a
-   number is a number, and so is fromD's, as the two ! say. */
-export function roundLoadIn(M: Model, kg: number, down?: boolean): number {
-  const step = DEFAULT_STEP[UIn(M)];
-  const d = toDIn(M, kg)!;
-  return fromDIn(M, Math.max(step, (down ? Math.floor(d / step + EPS) : Math.round(d / step)) * step))!;
 }

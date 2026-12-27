@@ -15,29 +15,12 @@
 //       phone, and B's goes aside in its turn, nothing lost either way.
 // `node tests/room.js <page>` runs it on another build.
 const { open, engine } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 800) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FILE = process.argv[2] || 'index.html';
 const CLOCK = '2026-10-21T10:00:00';
 
-function cloudOf() {
-  const store = new Map(); const who = { now: null };
-  const setup = uid => async (ctx, page) => {
-    who.now = uid;
-    await page.exposeFunction('__who', () => who.now);
-    await page.exposeFunction('__dbGet', p => (store.has(p) ? store.get(p) : null));
-    await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-    await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-    await page.addInitScript(() => {
-      window.claude = { use: async k => {
-        if (k === 'user') return { id: async () => window.__who() };
-        if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }), collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-        return null;
-      } };
-    });
-  };
-  return { store, setup, signIn: uid => { who.now = uid; } };
-}
 // A log of about `chars` characters as saved: one session a day from 2020 on, six lifts of four sets, each set with its row id.
 const FILL = ([chars, tag]) => {
   const L = window.__ironlog; const S = L.state; S.settings.onboarded = true;
@@ -55,7 +38,7 @@ const held = () => Object.keys(localStorage).reduce((a, k) => a + k.length + (lo
 (async () => {
   const browser = await engine.launch();
   const pages = [];
-  const cloud = cloudOf();
+  const cloud = pageAccount();
   const P0 = await open(FILE, { browser, clock: CLOCK, realStarter: true }); pages.push(P0);
   const Q = await P0.page.evaluate(ROOM); await P0.ctx.close();
   console.log(`ok   this browser keeps ${Q} characters a site in localStorage (measured)`);
@@ -72,7 +55,7 @@ const held = () => Object.keys(localStorage).reduce((a, k) => a + k.length + (lo
   await wait(900);
   const nA = await P.ev(FILL, [Math.round(0.40 * Q), 'a']);
   await P.ev(() => window.__ironlog.flush()); await wait(300);
-  await P.ev(() => window.__ironlog.cloudStop()); cloud.signIn('acctB');
+  await P.ev(() => window.__ironlog.cloudStop()); await cloud.signIn(P, 'acctB');
   P.ev(() => { window.__ironlog.cloudInit(); }); await wait(1500);
   ok((await P.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind)) === 'confirm', 'set up: signing in to B on a phone holding A\'s log asks first', { nA, nB });
   await P.page.click('#modal [data-act="mAlt"]'); await wait(2500);
@@ -93,7 +76,7 @@ const held = () => Object.keys(localStorage).reduce((a, k) => a + k.length + (lo
   ok(r3.sessions === nB && r3.name === 'V' && r3.aside.some(a => a.acct === 'acctA' && a.sessions === nA), 'a reload opens on B\'s log, and A\'s is still kept aside', r3);
 
   // ---- (3) Signing in to A again: A's log comes back, saved, and B's goes aside.
-  await P.ev(() => window.__ironlog.cloudStop()); cloud.signIn('acctA');
+  await P.ev(() => window.__ironlog.cloudStop()); await cloud.signIn(P, 'acctA');
   P.ev(() => { window.__ironlog.cloudInit(); }); await wait(1500);
   if ((await P.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind)) === 'confirm') { await P.page.click('#modal [data-act="mAlt"]'); }
   await wait(2500);

@@ -5,9 +5,9 @@ const { execFile } = require('child_process');
 const path = require('path');
 
 const CASES = [
-  ['flush_race', [/A after flush: \[ 's0', 's1', 's2', 'sB' \]/, /cloud chunk: \[ 's0', 's1', 's2', 'sB' \]/], 'edit logged during a sync read survives'],
-  ['skew', [/A after pull: \[ 'sA', 'sB' \]/, /B after pull: \[ 'sA', 'sA2', 'sB' \]/], 'a device with a slow clock does not lose sessions'],
-  ['unreadable_wipe', [/cloud after: \{"sessions":\["s1","s2"\],"routine":"My routine"\}/], 'unreadable local save never wipes the cloud copy'],
+  ['flush_race', [/A after flush: \[ 's0', 's1', 's2', 'sB' \]/, /account: \[ 's0', 's1', 's2', 'sB' \]/], 'edit logged during a sync read survives'],
+  ['skew', [/A after pull: \[ 'sA', 'sB' \]/, /account after A writes: \[ 'sA', 'sA2', 'sB' \]/, /B after pull: \[ 'sA', 'sB', 'sA2' \]/], 'a device with a slow clock does not lose sessions'],
+  ['unreadable_wipe', [/account after: \{"sessions":\["s1","s2"\],"routine":"My routine"\}/], 'unreadable local save never wipes the cloud copy'],
   ['undo_stale', [/after reload: \[ 'old@2026-09-18', '[^']+@2026-09-20' \]/], 'Undo keeps sessions logged after the delete'],
   ['multitab', [/after B edit: \[ 'sA' \]/, /fresh tab after A closed, sessions: \[ 'sA' \]/], 'two tabs merge instead of overwriting'],
   ['edit_deleted_local', [/after reload: \[ 'S:edited' \]/], 'saving an edit of a deleted session keeps it'],
@@ -18,7 +18,7 @@ const CASES = [
   ['proto2', [/ctorOnly today:false dash:false history:false \[\]/, /ctorViaUI today:false dash:false history:false \[\]/], '"constructor" as an exercise id breaks nothing'],
   ['firstlink', [/B has myEx: true/], 'first sync keeps custom exercises from both sides'],
   ['dup_move', [/^A \[ 'S@2026-09-18:B note' \]$/m, /^B after reload \[ 'S@2026-09-18:B note' \]$/m], 'one id never shows as two sessions'],
-  ['core_growth', [/session chunk in cloud: true/], 'an oversized document does not block the others'],
+  ['core_growth', [/session in the account: true weigh-ins in the account: 2800/], 'an oversized document does not block the others'],
   ['bignum', [/stored bw: \[ 80, 400 \]/], 'absurd body numbers are capped', out => !/"crash":true/.test(out) && !/"bad":\["/.test(out)],
   ['undo_kinds', [/"afterEraseUndo":"a,b"/, /"afterImportUndo":"a,b"/, /"afterDeleteUndo":"a,b","bwKept":true,"trashA":false/, /errors \[\]/], 'Undo reverses erase, import and delete, and nothing else'],
   ['quota_once', [/stored done sets: 2/], 'saving resumes after a storage error'],
@@ -117,7 +117,6 @@ const CASES = [
   ['signout_signin', [/ALL PASS/], "Sign Out and Sign In again in one tab, the other's sync on all along, shown as the first read goes: nothing deleted (RC57-1)", null, ['-', 'h1']],
   ['signout_signin', [/ALL PASS/], 'the same with the other tab shown once while signed out (RC57-1)', null, ['-', 'h2']],
   ['signout_signin', [/ALL PASS/], 'the same with the first read unanswered (RC57-1)', null, ['-', 'h1', 'fail']],
-  ['signout_signin', [/ALL PASS/], 'the same with the rows deciding (RC57-1)', null, ['-', 'h1', 'rows']],
   ['signout_starter', [/ALL PASS/], 'Sign Out, a weigh-in, Sign In again, twice: no second copy of the starter routine (RC57-3; fails on 41e55e9 and 2.81)'],
   ['sign_walk', [/ALL PASS/], 'forty sign walks of two tabs, one hearing none of what it missed (RC57)', null, ['-', 'rows', '1', '40', 'steps=30', 'lat=30', 'deaf=1']],
   // The recheck of those fixes (RC58). Each fails on a7e2609.
@@ -127,13 +126,11 @@ const CASES = [
   ['signin_workout', [/ALL PASS/], "a first sign-in mid-workout on the starter routine: the workout's routine stays in the log (RC58-3)"],
   // The recheck of those fixes (RC59). Each fails on 7df4d1a.
   ['signout_lateread', [/ALL PASS/], "a sign-in's first read answered after the other tab signed out: nothing of the account's log is taken in signed out (RC59-1)"],
-  ['signout_lateread', [/ALL PASS/], 'the same with a session edited and deleted while signed out: it stays deleted (RC59-1)', null, ['-', 'editdel']],
   ['sign_walk', [/ALL PASS/], 'sign walks 5039 and 5326, the tab behind hearing: nothing deleted comes back (RC59-1)', null, ['-', 'rows', '5039', '1', 'steps=30', 'lat=30']],
   ['sign_walk', [/ALL PASS/], 'the same, walk 5326 (RC59-1)', null, ['-', 'rows', '5326', '1', 'steps=30', 'lat=30']],
   ['rows_pass_moved', [/ALL PASS/], "a rows pass whose push is answered after the other tab signed out and in, the tab deaf to it: no notes of the log before are written (RC59-2)", null, ['-', 'deaf']],
   // The recheck of those fixes (RC60). Each fails on 508d52e.
   ['pull_photo', [/ALL PASS/], "a pull whose photo write is answered after the other tab signed out: nothing read is taken in (RC60-1)"],
-  ['pull_photo', [/ALL PASS/], 'the same with a session edited and deleted while signed out: it stays deleted (RC60-1)', null, ['-', 'editdel']],
   // A send overtaken on every one of its tries gives up for now and sends again at its retry, undoing nothing (RC55-1; fails on 0e3a7e4).
   ['paced_walk', [/ALL PASS/], 'forty more, seeds 41 to 80 (RC55)', null, ['-', 'rows', '41', '40', 'lat=60']],
 ];

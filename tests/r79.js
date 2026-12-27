@@ -15,7 +15,7 @@
 //      History's count is a gold cup named "4 PRs smashed", with no text added to the screen (tests/acceptance.js).
 //   5  ST-5: the new parts fit a 320 px phone with no sideways scroll, with 44 px targets, in light and dark.
 // R79_ONLY=1,2 runs some sections.
-const { open } = require('./h');
+const { open, SOURCE } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -28,9 +28,9 @@ const DAY = '2026-11-07';
 const SIGNED_IN = "window.ironlogAuth={onChange(){},user(){return Promise.resolve({id:'u79',email:'v@example.com'});},signOut(){return Promise.resolve();}};";
 const SIGNED_OUT = 'window.ironlogAuth={onChange(){},user(){return Promise.resolve(null);},signOut(){return Promise.resolve();}};';
 
-/** The app on Today, set up, optionally with the demo log and an account service. */
+/** The app on Today, set up, optionally with the demo log; with an account service, on the source page: the built app's own account script would replace the stand-in (tests/storage-sync-account.js and tests/accounts.js read the photo and the line on it). */
 async function app(o = {}) {
-  const D = await open(FILE, { w: o.w || 390, h: 844, dark: !!o.dark, clock: DAY + 'T10:00:00', setup: o.auth ? ctx => ctx.addInitScript(o.auth) : undefined });
+  const D = await open(o.auth ? SOURCE : FILE, { w: o.w || 390, h: 844, dark: !!o.dark, clock: DAY + 'T10:00:00', setup: o.auth ? ctx => ctx.addInitScript(o.auth) : undefined });
   await D.page.evaluate(({ demo, theme }) => {
     const L = window.__ironlog; L.state.settings.onboarded = true; if (theme) L.state.settings.theme = theme;
     if (demo) { L.makeDemo(); for (const x of L.state.sessions) delete x.demo; }
@@ -56,12 +56,7 @@ const button = page => page.evaluate(() => new Promise(res => {
 }));
 
 (async () => {
-  // The built app brings its own account script, which replaces the stand-in signed-in service these sections
-  // use: on it, the photo is read signed in by tests/storage-sync-account.js and the line by tests/accounts.js, against a stand-in
-  // Supabase (since 2.34 section 1 is signed in too, as the photo is the account's).
-  const STUB_OK = !process.env.IRONLOG_FILE;
-  if (!STUB_OK) console.log('note r79 sections 1, 2 and 5 need a stand-in account service; on the built app tests/storage-sync-account.js and tests/accounts.js read the photo signed in');
-  if (run(1) && STUB_OK) try {
+  if (run(1)) try {
     // Signed in since 2.34 (R79-1, V 2026-11-08): the photo is the account's, offered only with an account (tests/storage-sync-account.js).
     const D = await app({ auth: SIGNED_IN });
     const pg = D.page;
@@ -101,7 +96,7 @@ const button = page => page.evaluate(() => new Promise(res => {
     await D.browser.close();
   } catch (e) { ok(false, '1. the section stopped', String(e).slice(0, 300)); }
 
-  if (run(2) && STUB_OK) try {
+  if (run(2)) try {
     const line = page => page.evaluate(() => { const b = document.getElementById('photoBar'); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; });
     const D = await app({ auth: SIGNED_IN });
     await D.page.waitForFunction(() => !!window.__ironlog.acctUser(), null, { timeout: 5000 }).catch(() => {});
@@ -243,7 +238,7 @@ const button = page => page.evaluate(() => new Promise(res => {
     await D.browser.close();
   } catch (e) { ok(false, '4. the section stopped', String(e).slice(0, 300)); }
 
-  if (run(5) && STUB_OK) try {
+  if (run(5)) try {
     for (const dark of [false, true]) {
       const D = await app({ w: 320, auth: SIGNED_IN, dark, theme: dark ? 'dark' : 'light' });
       const pg = D.page, th = dark ? 'dark' : 'light';

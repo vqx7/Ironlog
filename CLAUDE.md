@@ -17,9 +17,9 @@ preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone befor
 own. Build r156, version 2.97.1, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
-`cloudProvider()` still takes Claude's db when `window.claude` exists, because the sync suites use it as their
-stand-in cloud. It has no rows, so the old saving in documents runs only there (`sync.ts`, `merge.ts`); a real account is
-saved by its rows alone (2.96), and what those suites hold moves to the rows as the old saving goes.
+An account is saved by its rows, the one way since 2.96. The suites' stand-in account is those rows on a real Postgres engine
+(`tests/pageaccount.js`), and what saved in documents before is gone from the app (2.98) but for the step that moves an old
+account to its rows.
 
 ## Where to look
 
@@ -59,9 +59,9 @@ nothing is kept in a second place.
    Supabase test project (`supabase`, OWNER.md G1) and the check that no test was removed or loosened without a reason
    (`trust`, 2.92), and publishes the preview. That run is the gate: every job green on the exact head commit, read
    from GitHub's API. Locally, before every push that changes the code: `npx tsc --noEmit -p .`, `npm run join:check`,
-   `node tests/hygiene.js` and every suite the change touches, on both the source and the standalone build
-   (`npm run build`, then `IRONLOG_BUILT=1 IRONLOG_FILE=dist/index.html node tests/<suite>.js`). The full `npm test` is
-   not required there (V, 2026-12-23).
+   `node tests/hygiene.js` and every suite the change touches, each once, on the packaged copy lifters get
+   (`npm run build`, then `IRONLOG_BUILT=1 IRONLOG_FILE=dist/index.html node tests/<suite>.js`; V, 2026-12-27: `tests/run.js`
+   lists the few that need the source page). The full `npm test` is not required there (V, 2026-12-23).
 2. A change a lifter can see gets a test that fails without it, written before the fix, and run on the build before it
    (`node tests/<suite>.js baselines/rN.html`) to show that it fails there.
 3. Passing suites say behavior did not change, not that it is right. Check a number that moves against what a
@@ -144,7 +144,7 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   two copies read one the app kept), `storage.ts` (the keys, where the save stands (`device`),
   the error log (`log`), Undo's steps, a log kept aside for another account, in IndexedDB as Undo's copies are) and
   `logstore.ts` (where the log is kept on the phone, 2.85: the database, a document an entry, and the write-ahead copy in
-  localStorage), `sync.ts` (every write of the log, the account's documents, another tab, the account question), with the parts below
+  localStorage), `sync.ts` (every write of the log, the one step that syncs, another tab, the account question), with the parts below
   it that the account's rows share: `save.ts` (the save on the phone), `syncnotes.ts` (the sync notes), `edits.ts` (the
   lifter's edits noted), `twoplaces.ts` (one workout open on two phones), `firstjoin.ts` (a first sign-in's join) and
   `gate.ts` (the one lock and gate every step of account work passes, 2.91), and the account's rows, the one way it is
@@ -200,7 +200,7 @@ npm install
 npm run setup          # Chromium for Playwright (once)
 npm run setup:webkit   # WebKit for Playwright (once)
 npm run join           # builds index.html from src/ (after any edit in src/); npm run join:check compares
-npm test               # every suite, then the lifter-facing ones on dist/; must end "All suites passed"
+npm test               # every suite once, on dist/ but for the few that need the source page; must end "All suites passed"
 npm run test:webkit    # every suite in WebKit; add -- --shard 1/4 or -- --jobs 1
 npm run build          # writes dist/ only
 ```

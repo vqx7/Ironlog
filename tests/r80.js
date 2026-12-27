@@ -104,8 +104,7 @@ async function shortAt(page, v) {
   }
 
   if (run(2)) {
-    // a. The same answers as 2.33 on usual plates (a guard), read on both builds.
-    // The plates line read with them is gone (2.42, NEW-103: V removed it), so is not compared.
+    // a. Usual plates: a lighter load, a heavier one and the heaviest are ones the bar and the plates make, near what is asked.
     const probe = async (file, rule) => {
       const D = await open(file, { w: 390, h: 844, clock: DAY + 'T10:00:00' });
       const r = await D.page.evaluate(rule => {
@@ -118,14 +117,13 @@ async function shortAt(page, v) {
           const s = L.state; s.settings.onboarded = true; s.settings.unit = app; s.settings.gym = { u: gu, plates }; delete s.settings.barKg;
           s.sessions = []; s.draft = null; L.state = L.normalize(s); L.invalidate();
           const ex = L.EX('bench'), plan = { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 150 };
-          for (let at = 20; at <= 300 && !rule; at += 0.37) {
-            const f = v => (v == null ? null : Math.round(v * 1000) / 1000);
+          for (let at = 30; at <= 300 && !rule; at += 0.37) {
             // The heaviest load as a lifter types it, in the unit on screen: one typed in the other unit reads on this unit's
             // equipment since 2.65 (390's Release A, tests/progression.js P-42), so it is not this guard's.
             const cap = L.fromD(Math.round(L.toD(at) / 0.05) * 0.05);
-            out.push([gu, app, plates.join(','), f(at), f(L.incOf(ex, plan, at)), f(L.lighterLoad(ex, plan, at, at * 0.9)), f(L.heavierLoad(ex, plan, at, at * 1.03)), f(L.capOf({ ...ex, maxLoad: cap }, plan))].join('|'));
+            out.push({ gu, app, plates, at, cap, lighter: L.lighterLoad(ex, plan, at, at * 0.9), heavier: L.heavierLoad(ex, plan, at, at * 1.03), top: L.capOf({ ...ex, maxLoad: cap }, plan) });
           }
-          // The next load and a lighter day from a logged session at a few loads are read apart: held to their rule, not to 2.33 (2.97).
+          // The next load and a lighter day from a logged session at a few loads.
           for (const w of rule ? [60, 84.3, 102.1, 140] : []) {
             const one = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [10, 10, 10].map(r => ({ w, r, rir: 2, warm: false, drop: false })) }] });
             s.sessions = [one('g1', '2026-10-01'), one('g2', '2026-10-08')]; L.state = L.normalize(s); L.invalidate();
@@ -137,16 +135,25 @@ async function shortAt(page, v) {
       await D.browser.close();
       return r;
     };
-    const [before, now, asked] = await Promise.all([probe('baselines/r79.html'), probe(FILE), probe(FILE, true)]);
-    const diff = now.map((x, i) => [before[i], x]).filter(([a, b]) => a !== b);
-    ok(before.length === now.length && before.length > 4000 && !diff.length, `2a. guard: on usual plates every answer matches 2.33 (${now.length} cases)`, diff.slice(0, 6));
+    const [now, asked] = await Promise.all([probe(FILE), probe(FILE, true)]);
     // Every set at the top: the load the plates make nearest one step over the weight lifted, the step the bar's own at that
     // weight in the unit on screen (2.98: 10 lb from 100 lb, 5 kg from 50 kg). A lighter day: nearest nine tenths of it.
-    const LB = 0.45359237, wrong = asked.filter(({ gu, app, plates, w, next, light }) => {
+    const LB = 0.45359237, on = ({ gu, app, plates }, w) => {
       const u = gu === 'kg' ? 1 : LB, bar = gu === 'kg' ? 20 : 45, grid = 2 * Math.min(...plates), step = Math.max(app === 'kg' ? (w < 50 ? 2.5 : 5) : (w / LB < 100 ? 5 : 10) * LB, grid * u);
-      const off = x => Math.abs((x / u - bar) / grid - Math.round((x / u - bar) / grid)) > 1e-6, far = (x, y) => Math.abs(x - y) / u > grid / 2 + 1e-6;
+      return { u, grid, step, off: x => Math.abs((x / u - bar) / grid - Math.round((x / u - bar) / grid)) > 1e-6, bar: bar * u };
+    };
+    const wrong = asked.filter(({ gu, app, plates, w, next, light }) => {
+      const { u, grid, step, off } = on({ gu, app, plates }, w), far = (x, y) => Math.abs(x - y) / u > grid / 2 + 1e-6;
       return off(next) || off(light) || far(next, w + step) || !(next > w) || far(light, w * 0.9);
     });
+    // Nine tenths of a load or less, within a step and a pair of the smallest plates of it, the empty bar at the least; 3% more at the most, and
+    // some load wherever two steps fit in it; the heaviest typed, down to what the plates make. A sliver either way is the same load on screen.
+    const T = 0.06, bad = now.filter(c => {
+      const { u, grid, step, off, bar } = on(c, c.at), { at, cap, lighter, heavier, top } = c, aim = at * 0.9;
+      return off(lighter) || !(lighter < at) || (lighter > aim + T && lighter > bar + T) || lighter < Math.min(aim, at - T) - step - grid * u - T ||
+        (heavier == null ? at * 1.03 > at + 2 * step + grid * u : off(heavier) || !(heavier > at) || heavier > at * 1.03 + T) || off(top) || top > cap + T || top < cap - grid * u - T;
+    });
+    ok(now.length > 4000 && !bad.length, `2a. usual plates: a lighter load, a heavier one and the heaviest are ones the bar and plates make, near what is asked (${now.length} cases)`, [bad.length, ...bad.slice(0, 6)]);
     ok(asked.length === 24 && !wrong.length, '2a. the next load is the one the plates make nearest a step over the weight lifted, a lighter day nearest nine tenths of it (24 cases)', wrong.slice(0, 6));
 
     // b. Plates that are not whole multiples of the smallest: every load given is one the plates make.

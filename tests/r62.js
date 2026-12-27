@@ -16,7 +16,7 @@
 //      the grey load; Finish saves 225 x 8 on every set and the recap has
 //      no 0. A bodyweight lift's added load cleared keeps its tick (its load
 //      may be none). Fails on r61.
-const { engine, screenOf, screenLeaks, open } = require('./h');
+const { engine, screenOf, screenLeaks, open, SOURCE } = require('./h');
 const { wide, specOf } = require('./wide');
 const FILE = process.argv[2] || 'index.html';
 const fails = [];
@@ -33,10 +33,8 @@ const { SHEETS } = require('./sheetstates');
   // ---- 1. Every sheet, opened as the app opens it, drawn on this build with no page error and nothing
   // undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this section compared r61 and r62 as published, so it read
   // no code of the build under test (docs/ARCHIVE.md).
-  if (!run(1));
-  else if (process.env.IRONLOG_FILE) console.log('note r62 section 1 reads the source build');
-  else for (const [name, seed, prep, want] of SHEETS) {
-    const b = await screenOf(FILE, { browser, seed, tab: 'today', prep, root: 'modal', spaces: true });
+  if (run(1)) for (const [name, seed, prep, want] of SHEETS) {
+    const b = await screenOf(SOURCE, { browser, seed, tab: 'today', prep, root: 'modal', spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
     // The case is the sheet it names (a prep that missed it would read an empty sheet).
@@ -48,7 +46,7 @@ const { SHEETS } = require('./sheetstates');
   // ---- 2. Pick for me, the swaps, Limited equipment and Short on time on the wide histories, on this build: every call
   // answers without a crash, its sheet shows nothing undefined or NaN, and the page logs no error (CL-3, 2.40). Until 2.40
   // this section compared r61 and r62 as published, call for call, so it read no code of the build under test.
-  if (run(2) && !process.env.IRONLOG_FILE) {
+  if (run(2)) {
     const digest = spec => {
       const L = window.__ironlog;
       const ser = new Function(`return (${spec.ser})`)(), err = new Function(`return (${spec.err})`)();
@@ -99,7 +97,7 @@ const { SHEETS } = require('./sheetstates');
     };
     const T0 = new Date('2026-10-11T12:00:00');
     const setup = async (ctx, page) => { await page.clock.setFixedTime(T0); };
-    const B = await open(FILE, { browser, setup });
+    const B = await open(SOURCE, { browser, setup });
     const LIB = await B.page.evaluate(() => window.__ironlog.libExercises());
     let calls = 0; const crashed = [], leaked = [];
     const t0 = Date.now();

@@ -35,7 +35,7 @@
 //      a focus), which then counts on Stats, Plan and the map; Weekly set
 //      targets offers Set a target and Track only; Default targets takes them
 //      off, with Undo.
-const { open, engine, screenOf, screenLeaks, touchDriver } = require('./h');
+const { open, engine, screenOf, screenLeaks, touchDriver, SOURCE } = require('./h');
 const FILE = process.argv[2] || 'index.html';
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 700) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -99,10 +99,8 @@ const SCREENS = [
   // ---- 1. Plan, the library and Stats in each of these states, drawn on this build with no page error and nothing
   // undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this section held each screen to r57's,
   // pinned since r66 to r57 and r58 as published, so it read no code of the build under test (docs/ARCHIVE.md).
-  if (!run(1));
-  else if (process.env.IRONLOG_FILE) console.log('note r58 section 1 reads the source build');
-  else for (const [tab, name, seed, prep, env] of SCREENS) {
-    const b = await screenOf(FILE, { browser, seed: seed + FIX, tab, prep, env, spaces: true });
+  if (run(1)) for (const [tab, name, seed, prep, env] of SCREENS) {
+    const b = await screenOf(SOURCE, { browser, seed: seed + FIX, tab, prep, env, spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && b.tree.length > 0 && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
   }

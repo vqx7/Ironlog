@@ -10,7 +10,7 @@
 // the toasts that say a lift's name are scanned too, and every picture the app
 // keeps (a note's and the profile photo) is shown to hold none of what its file
 // hid: a location, a comment, or bytes after the picture's end.
-const { open } = require('./h'); const { engine } = require('./h');
+const { open, SOURCE } = require('./h'); const { engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } else console.log('ok  ', m); };
 const CLOCK = '2026-10-13T10:00:00';
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -207,24 +207,23 @@ const ALL = P.join(' ');
     const notes = (kept || []).map(audit);
     ok(notes.length === 1 && clean(notes[0]), 'pictures: a note\'s picture is kept as a new JPEG with no location, no comment and nothing after its end', notes);
     await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
-    // The profile photo, picked in the menu. The menu offers it only signed in: the source build has the stand-in
-    // account (tests/h.js), the standalone build (IRONLOG_FILE, tests/run.js) none, so there it is said and left to the
-    // source build's run, where it must be found.
-    await H.page.click('#saveState'); await wait(200);
+    // The profile photo, picked in the menu, which offers it only signed in: on the source page, with the stand-in account.
+    const S = await open(SOURCE, { browser, clock: CLOCK, setup: ctx => ctx.addInitScript(SIGNED_IN) });
+    await S.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); L.saveNow(); L.render(); });
+    await S.page.waitForFunction(() => !!window.__ironlog.acctUser(), null, { timeout: 5000 }).catch(() => {});
+    await S.page.click('#saveState'); await wait(200);
     const psel = '#modal #menuPhoto input[data-photo]';
-    const offered = !!(await H.page.$(psel));
-    if (!offered && process.env.IRONLOG_FILE) console.log('note pictures: the profile photo needs an account, which this build has none of; it runs on the source build');
-    else {
-      let photo = null;
-      if (offered) {
-        await H.page.setInputFiles(psel, { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
-        await H.page.waitForFunction(() => !!localStorage.getItem(window.__ironlog.KEY + '.photo'), null, { timeout: 8000 }).catch(() => {});
-        const url = await ev(() => localStorage.getItem(window.__ironlog.KEY + '.photo') || '');
-        const m = /^data:image\/jpeg;base64,(.+)$/.exec(url);
-        photo = m ? audit([...Buffer.from(m[1], 'base64')]) : { url: url.slice(0, 40) };
-      }
-      ok(clean(photo), 'pictures: the profile photo is kept as a new JPEG with no location, no comment and nothing after its end', photo);
+    let photo = null;
+    if (await S.page.$(psel)) {
+      await S.page.setInputFiles(psel, { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+      await S.page.waitForFunction(() => !!localStorage.getItem(window.__ironlog.KEY + '.photo'), null, { timeout: 8000 }).catch(() => {});
+      const url = await S.page.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.photo') || '');
+      const m = /^data:image\/jpeg;base64,(.+)$/.exec(url);
+      photo = m ? audit([...Buffer.from(m[1], 'base64')]) : { url: url.slice(0, 40) };
     }
+    ok(clean(photo), 'pictures: the profile photo is kept as a new JPEG with no location, no comment and nothing after its end', photo);
+    ok(!S.errors.length, 'pictures: no page errors with the profile photo', S.errors);
+    await S.ctx.close();
     ok(!H.errors.length, 'pictures: no page errors', H.errors);
     await H.ctx.close();
   }

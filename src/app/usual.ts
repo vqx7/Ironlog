@@ -58,21 +58,20 @@ function setsAt(q: Exposure, usualW: number): number {
 export function triedAt(x: Pick<Exposure, 'pts' | 'miss'>, w: number): (ExPoint & { missed?: true })[] {
   return tried(x, p => Math.abs(p.w - w) < EPS_SAME);
 }
-/* The load the next target starts from: the session's working load, but where the sets left the load asked for. Moved up
-   from it, the heavier load is the one only once a set there reached the floor of the plan (floorOf): 190 x 20, then 6 at
-   the raised 200, is a day at 190, not a sign that 200 is too heavy and the next workout belongs at 160. Moved down from
-   it after a set that reached the floor and missed the plan, the load asked for is still the one: 225 x 5, then 225 x 3
-   and 205 for the rest, repeats 225. A heavy top set before back-off sets is neither, and never the one. */
-/** The load of a session its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
+/* The load a workout is read at: its working load, but where that isn't the load asked for. Moved up from it, the heavier
+   load is the one only once a set there reached the floor of the plan (floorOf): 190 x 20, then 6 at the raised 200, is a
+   day at 190, not a sign that 200 is too heavy and the next workout belongs at 160. Moved down from it, the load asked
+   for is still the one where a set there reached the floor: 225 x 5, then 225 x 3 and 205 for the rest, repeats 225, and
+   185 x 12, then two lighter sets by choice, is a day at 185. A heavy top set before back-off sets is neither, and never
+   the one. */
+/** The load a workout says something of, which its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
 export function builtOn(x: Pick<Exposure, 'pts' | 'miss' | 'goal' | 'raised'>, repMin: number): number {
   if (!x.pts.length) return Math.min(...(x.miss ?? []).map(p => p.w));
   const w = workLoad(x.pts),
     g = x.goal?.w ?? w,
-    floor = floorOf(repMin),
-    there = triedAt(x, g);
-  if (!there.length) return w;
-  if (w > g + EPS_SAME) return x.raised && triedAt(x, w).every(p => p.r < floor) ? g : w;
-  return w < g - EPS_SAME && there.some(p => p.r >= floor) && there.some(p => p.r < repMin) ? g : w;
+    fits = (at: number): boolean => triedAt(x, at).some(p => p.r >= floorOf(repMin));
+  if (w > g + EPS_SAME) return x.raised && !fits(w) && triedAt(x, g).length ? g : w;
+  return fits(g) ? g : w;
 }
 
 /* The sets a target of reps is set from: those at the working load, and once the app itself raised the sets that day,

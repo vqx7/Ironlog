@@ -84,10 +84,10 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // 2.95.7: on GitHub each run is in exactly one shard, a suite with no time kept yet included, and the longest shard is near its even share.
   const { share } = require('./shards');
   const namesOf = k => (run.match(new RegExp(`const ${k}=\\[([^\\]]*)\\]`)) || ['', ''])[1].match(/[^',]+/g) || [];
-  const runs = [...namesOf('suites').map(s => ({ s, env: {} })), ...namesOf('distSuites').map(s => ({ s, env: { IRONLOG_FILE: 'dist/index.html' } })), { s: 'a-new-suite', env: {} }];
+  const onDist = namesOf('distSuites'), runs = [...namesOf('suites').map(s => ({ s, env: onDist.includes(s) ? { IRONLOG_FILE: 'dist/index.html' } : {} })), { s: 'a-new-suite', env: {} }];
   for (const browser of ['chromium', 'webkit']) {
     const { shards, load } = share(runs, 8, browser), dealt = shards.flat(), even = load.reduce((a, b) => a + b, 0) / 8;
-    ok(runs.length > 200 && dealt.length === runs.length && runs.every(x => dealt.includes(x)) && Math.max(...load) <= even * 1.15, `every run is in exactly one of GitHub's eight shards, the longest near an even share (${browser}: ${Math.round(Math.max(...load) / 60)} min of ${Math.round(even / 60)})`, { runs: runs.length, dealt: dealt.length, load });
+    ok(runs.length > 150 && onDist.length > 70 && onDist.every(s => namesOf('suites').includes(s)) && dealt.length === runs.length && runs.every(x => dealt.includes(x)) && Math.max(...load) <= even * 1.15, `every run is in exactly one of GitHub's eight shards, the longest near an even share (${browser}: ${Math.round(Math.max(...load) / 60)} min of ${Math.round(even / 60)})`, { runs: runs.length, dealt: dealt.length, load });
   }
   const missing = [...listed].filter(n => !files.includes(n));
   ok(missing.length === 0, 'every suite run.js names exists', missing);

@@ -70,7 +70,7 @@
 //      WebKit's private contexts may: each picture is kept as its bytes and
 //      type, the refusal logged once, shown in History after a reload, and
 //      written back the same way by the tidy.
-const { open, engine, tab } = require('./h');
+const { open, engine, tab, SOURCE, savedCsv } = require('./h');
 let browser;
 const FILE = process.argv[2] || process.env.IRONLOG_FILE || 'index.html';
 const fails = [];
@@ -489,8 +489,7 @@ const stored = H => H.ev(async secret => {
   // ---- 5b. Every full-width button looks as it did on r65.2 (read beside r65.2 itself). A comparison of two pages built
   // from src/: the standalone build (IRONLOG_FILE) shows buttons r65.2's source page never does (Create account and I have
   // an account on the first page), so the standalone run leaves this section to the source run, as r57's section 4 does.
-  if (run(5) && process.env.IRONLOG_FILE) console.log('note r66b section 5b compares source pages; it runs on the source build');
-  else if (run(5)) {
+  if (run(5)) {
     const R652 = 'baselines/r65-2.html';
     const PROPS = ['padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'border-top-width', 'border-top-color', 'border-radius', 'background-color', 'background-image', 'box-shadow', 'height', 'width', 'font-size', 'font-weight', 'color'];
     const STATES = [
@@ -524,7 +523,7 @@ const stored = H => H.ev(async secret => {
       for (const [, code] of STATES) old.push(keyed(await read(R652, dark, code)));
       const looks = new Set(old.flat().map(x => x.s));
       for (const [i, [name, code]] of STATES.entries()) {
-        const b = keyed(await read(FILE, dark, code));
+        const b = keyed(await read(SOURCE, dark, code));
         n += b.length;
         for (const y of b) {
           const x = old[i].find(z => z.key === y.key);
@@ -614,7 +613,7 @@ const stored = H => H.ev(async secret => {
       { exId: 'bench', rr: [6, 10], note: '+cmd|calc', sets: [{ w: 100, r: 8, rir: 2, warm: false, drop: false }] },
       { exId: 'assistPullup', rr: [6, 10], note: '@SUM(1+1)', sets: [{ w: -20, r: 8, rir: 2, warm: false, drop: false }] },
       { exId: 'ohp', rr: [6, 10], note: '-2+3', sets: [{ w: 40, r: 8, rir: 2, warm: false, drop: false }] }] }] });
-    const csv = await H.ev(async () => { const L = window.__ironlog; let out = null; window.claude = { use: async k => (k === 'downloads' ? { save: async o => { out = o.data; } } : null) }; await L.exportCSV(); delete window.claude; return out; });
+    const csv = await savedCsv(H.page);
     const rows = (csv || '').split(/\r?\n/).filter(Boolean);
     const head = rows[0].split(',');
     const cells = r => { const out = []; let cur = '', q = false; for (let i = 0; i < r.length; i++) { const ch = r[i]; if (q) { if (ch === '"' && r[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
@@ -636,7 +635,7 @@ const stored = H => H.ev(async secret => {
     // A note that starts with the lifter's own ' before =, +, - or @ keeps that ' through the export and back (the review of r66).
     const typed = { notes: "'@home' gym, short on time", ex: ["'+5 lb' next time", "'-1 hole' on the seat", "''=two marks", "'-5"] };
     await seed(H, { sessions: [{ id: 'c2', date: '2026-10-30', dayIdx: 0, dayId: 'D1', dayName: 'Push', routineId: 'R1', notes: typed.notes, ex: typed.ex.map((note, i) => ({ exId: ['bench', 'ohp', 'dbRow', 'bbCurl'][i], rr: [6, 10], note, sets: [{ w: 40, r: 8, rir: 2, warm: false, drop: false }] })) }] });
-    const csv2 = await H.ev(async () => { const L = window.__ironlog; let out = null; window.claude = { use: async k => (k === 'downloads' ? { save: async o => { out = o.data; } } : null) }; await L.exportCSV(); delete window.claude; return out; });
+    const csv2 = await savedCsv(H.page);
     await H.ev(() => { const L = window.__ironlog; L.state.sessions = []; L.invalidate(); L.saveNow(); L.render(); });
     await H.ev(t => window.__ironlog.impStart({ text: t }), csv2); await wait(300);
     await H.page.click('#modal [data-act="impGo"]'); await wait(500);
@@ -845,8 +844,7 @@ const stored = H => H.ev(async secret => {
   }
 
   // ---- 13. Pictures through a sign-out (the review of r66): the built app with the stand-in account service.
-  if (run(13) && process.env.IRONLOG_FILE) console.log('note r66b section 13 builds the app with the stand-in account; it runs on the source build');
-  else if (run(13)) {
+  if (run(13)) {
     const fs = require('fs'), os = require('os'), path = require('path');
     const { start, quietHibp } = require('./fake-supabase');
     const { cspFix, build, settle } = require('./h');

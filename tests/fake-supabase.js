@@ -11,6 +11,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { docsOfRows } = require('./pageaccount');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const b64u = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -93,19 +94,7 @@ function start(root, { tables = true } = {}) {
   function savedAs(docs, byUser) {
     const out = [...docs.values()].filter(r => !byUser.has(r.user_id));
     for (const [user_id, list] of byUser) {
-      const D = {}, at = p => (D[p] = D[p] || {}), into = (p, k, x) => { (at(p)[k] = at(p)[k] || []).push(x); };
-      at('core');
-      for (const r of list) {
-        if (r.body == null || ['meta', 'device', 'frozen'].includes(r.kind)) continue;
-        const x = JSON.parse(r.body), gone = r.gone_saw !== null && r.gone_saw === r.t && r.gone_saw_dev === r.dev, day = String((x && x.date) || '');
-        if (gone) { if (!r.gone_good) into('core', 'trash', { id: r.id, kind: r.kind, date: r.gone_day, data: x }); }
-        else if (r.kind === 'session' || r.kind === 'cardio') into(`s-${day.slice(0, 7)}-${+day.slice(8) < 16 ? 1 : 2}`, r.kind === 'session' ? 'sessions' : 'cardio', x);
-        else if (r.kind === 'bodyweight' || r.kind === 'measurement') into(`b-${day.slice(0, 4)}`, r.kind + 's', x);
-        else if (r.kind === 'draft') { if (x) at('draft').draft = x; }
-        else if (r.kind === 'photo') D.photo = x;
-        else if (r.kind === 'setting') { at('core').settings = at('core').settings || {}; at('core').settings[r.id] = x; }
-        else if (r.kind !== 'core') into('core', { routine: 'routines', exercise: 'exercises', injury: 'injuries', break: 'breaks', weekplan: 'weekPlans' }[r.kind] || r.kind, x);
-      }
+      const D = { core: {}, ...docsOfRows(list) };
       for (const p in D) out.push({ user_id, path: `data/users/${user_id}/${p}`, data: { json: JSON.stringify(D[p]) } });
     }
     return out;

@@ -54,7 +54,7 @@ import { log, unreadableForget, unreadableRaw } from './storage';
 import { arr, BW_MAX_KG, BW_MIN_KG, parseJson } from './records';
 import { cloudStop } from './sync';
 import { realCount } from './chunks';
-import { activeRoutine, appU, bodyU, EX, freeMode, IDX, invalidate, saidLoad } from './live';
+import { activeRoutine, appU, bodyU, EX, freeMode, IDX, saidLoad } from './live';
 import { cloud, setState, state, ui } from './store';
 import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
 import type { Bodyweight, CardioEntry, Exercise, Unit } from './types';
@@ -1081,7 +1081,6 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             settings: { ...state.settings, onboarded: true }
           })
         );
-        invalidate();
         const inf = first && b.sessions.length ? routineFromLog(state.sessions, b.ssOf) : null;
         made.v = inf;
         if (inf) {

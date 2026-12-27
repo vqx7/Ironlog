@@ -65,6 +65,10 @@ function startsOn(page) {
 }
 /** The page's reading of the log as stored (open, above), for every page of a context. */
 const STORED = `window.__stored=()=>{const L=window.__ironlog;return L&&L.storedText?L.storedText():localStorage.getItem(L&&L.KEY?L.KEY:'ironlog.v1');};`;
+/* Each suite runs once (tests/run.js), most of them on the app as it ships, dist/index.html, which IRONLOG_FILE names. A
+   section that needs the page as src/ builds it, with its stand-in account service, opens this one, or the old build named
+   on the command line. */
+const SOURCE = path.resolve(/\.html$/.test(process.argv[2] || '') ? process.argv[2] : path.join(__dirname, '..', 'index.html'));
 async function open(file, opts = {}) {
   // IRONLOG_FILE runs the same suites against another build (the standalone dist/index.html).
   if (file === 'index.html' && process.env.IRONLOG_FILE) file = process.env.IRONLOG_FILE;
@@ -388,4 +392,11 @@ function screensApart(a, b) {
   }
   return out;
 }
-module.exports = { open, everyScreen, screensApart, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };
+/** The CSV of the log as the app saves it: exported from page `page`, read from the download its link starts, and the question after it closed. */
+async function savedCsv(page) {
+  const [d] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.__ironlog.exportCSV())]);
+  const text = require('fs').readFileSync(await d.path(), 'utf8');
+  await page.evaluate(() => window.__ironlog.ACT.mClose());
+  return text;
+}
+module.exports = { SOURCE, savedCsv, open, everyScreen, screensApart, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };

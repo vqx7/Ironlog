@@ -21,11 +21,10 @@ import { FB_CATS, FB_CTX_MAX, FB_DAY, FB_IMG_MB, FB_MAX, FB_MIN, FB_TITLE } from
 import { ENV, KEY, log, logBuf, prefGet, prefSet } from './storage';
 import type { LogEntry } from './types';
 import { arr, parseJson } from './records';
-import { withTimeout } from './sync';
 import { appU, itemName } from './live';
 import { acct, cloud, sessionShown, state, ui } from './store';
 import type { FeedbackModal, Modal } from './modals';
-import { FB, codeOf, said } from './providers';
+import { FB, codeOf, said, withTimeout } from './providers';
 import type { Report } from './providers';
 import { rowsDiag } from './rows';
 import { timings } from './timing';

@@ -14,6 +14,7 @@ import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads
 import { unitOfIn } from './loadsteps';
 import { overSets } from './session';
 import { otherUnitIn } from './units';
+import { rackTolIn } from './gym';
 import { EPS_SAME, pctOf } from './util';
 
 /** The slower lowering suggested once reps are maxed, in seconds: a lifting convention, not a number the app reads back. */
@@ -65,7 +66,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
   const up = other ? `go to ${at}` : `add ${fmtWIn(M, w - top)} ${UIn(M)}`;
   const span = repSpan(plan.repMin, plan.repMax, '-');
   // A lighter day or a way back at the load it already had: the lift has no lighter one near enough (nearestTo).
-  const again = Math.abs(w - top) < EPS_SAME && w !== 0;
+  const again = Math.abs(w - top) <= rackTolIn(M) && w !== 0;
   const sc = effScaleOf(M.s.settings);
   const rr = +plan.rir || 0;
   // A first session: the reps and the reps to spare, in one short line a new lifter can act on (V, 2026-11-14: no "a load you could lift about 14 times", which read as 14 reps, and no explaining).

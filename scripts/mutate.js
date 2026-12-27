@@ -29,13 +29,15 @@ const ts = require('typescript');
 const ROOT = path.join(__dirname, '..');
 
 /* The core's modules and the suites that hold their rules, fastest first (seconds on one core of a GitHub runner, to
-   the nearest few: usual 1, unit-analytics 2, unit-math 10, week 30, loadrules 80, bests 120, progression 170). */
+   the nearest few: usual 1, unit-analytics 2, unit-math 10, week 30, loadrules 80, nextload 110, bests 120, progression 170). */
 const TARGETS = {
   'src/app/setread.ts': ['usual', 'unit-analytics', 'unit-math', 'progression'],
   'src/app/usual.ts': ['usual', 'unit-analytics', 'progression'],
   'src/app/prs.ts': ['unit-analytics', 'bests'],
   'src/app/trend.ts': ['unit-analytics', 'progression'],
-  'src/app/loadsteps.ts': ['unit-math', 'loadrules', 'progression'],
+  'src/app/nextload.ts': ['nextload', 'progression'],
+  'src/app/judge.ts': ['nextload', 'progression'],
+  'src/app/loadsteps.ts': ['unit-math', 'nextload', 'loadrules', 'progression'],
   'src/app/askwords.ts': ['askwords', 'progression'],
   'src/app/rowask.ts': ['gray', 'one-ask'],
   'src/app/units.ts': ['unit-math', 'loadrules'],
@@ -116,8 +118,9 @@ function rng(seed) {
   };
 }
 
-/* The sandbox: the repository copied without its history, the published builds and the old builds kept for the
-   migration suite, its node_modules linked. Every break is made and built there, never in the working tree. */
+/* The sandbox: the repository copied without the published builds and the old builds kept for the migration suite, its
+   node_modules and its history linked (tests/week.js takes an old build's source from it). Every break is made and built
+   there, never in the working tree. */
 function sandbox() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-sandbox-'));
   for (const f of fs.readdirSync(ROOT)) {
@@ -125,6 +128,7 @@ function sandbox() {
     fs.cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true });
   }
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+  fs.symlinkSync(path.join(ROOT, '.git'), path.join(dir, '.git'));
   fs.mkdirSync(path.join(dir, 'baselines'));
   return dir;
 }

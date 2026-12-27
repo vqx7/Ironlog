@@ -87,9 +87,6 @@ export const STEPS: Readonly<
 /** The most a free weight (a bar, plates, a dumbbell) is asked to go up at once without the lift's own reps saying the next load can be done: under a bar, a set lost can hurt (a choice). A stack has no such limit. */
 export const FREE_JUMP: Readonly<Record<'kg' | 'lb', number>> = { lb: 10, kg: 5 };
 
-/** What warm-ups, drop sets and the way back after a break are counted in on a bar and a stack, so none of them needs a small plate. */
-export const EASY_STEP: Readonly<Record<'kg' | 'lb', number>> = { lb: 10, kg: 5 };
-
 /** Whether a number is a whole number of a step, to a millionth of the step. */
 export const onStep = (v: number, step: number): boolean => Math.abs(v / step - Math.round(v / step)) < EPS_SAME;
 

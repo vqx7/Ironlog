@@ -120,7 +120,7 @@ import {
 } from './coach';
 import { easierTextIn } from './askwords';
 import { askForIn, daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
-import { hasLoadIn, heavierLoadIn, incOfIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
+import { hasLoadIn, heavierLoadIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
@@ -369,7 +369,6 @@ export const musTrend = live(musTrendIn);
 export const behindNext = live(behindNextIn);
 export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
-export const incOf = live(incOfIn);
 export const heavierLoad = live(heavierLoadIn);
 /** Where minus or plus takes a set's load, one step a lift. */
 export const tapLoad = live(tapLoadIn);

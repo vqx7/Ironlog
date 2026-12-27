@@ -660,7 +660,6 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
     setState(normalize(parseJson(was)));
     return 'unchanged';
   }
-  invalidate();
   saveNow();
   return { said: e.said || '' };
 }
