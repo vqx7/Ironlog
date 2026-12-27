@@ -74,12 +74,16 @@ export type PrMade = Each<Pr>;
 /** Each member of a union of PRs without its date, session and lift (distributed, so each kind keeps its own fields). */
 type Each<P> = P extends Pr ? Omit<P, 'date' | 'sid' | 'exId'> : never;
 
-/* A set of few enough reps to state a 1RM from is measured against a longer one as if that one had stopped there
-   (E1_MAX_REPS): past it the formulas spread too far to call a heavier set the weaker. So 80 x 10 after 75 x 15 is a
-   PR (V, 2026-11-04), as All-Time Bests shows its estimate as the best. Two longer sets are compared rep for rep. */
-/** The score of an earlier set `q` as a set of `r` reps is measured against it. */
-const scoreBeside = (read: PrRead, q: Pick<ExPoint, 'w' | 'r'>, r: number): number =>
-  scoreOf(read.base + q.w, r <= E1_MAX_REPS ? Math.min(q.r, E1_MAX_REPS) : q.r);
+/* A longer set beside one of few enough reps to state a 1RM from is read as if it had stopped there (E1_MAX_REPS): past
+   it the formulas spread too far to say which of the two is the stronger. So 80 x 10 after 75 x 15 is a PR, as All-Time
+   Bests shows its estimate as the best, and 100 x 18 after 120 x 8 is not (V, 2026-11-04). Two longer sets are compared
+   rep for rep. */
+/** How strong set `p` is against set `q`, 1 being as strong. Against a set of no load (reps alone, or help on a lift not scored), any load is stronger and none is as strong. */
+const besideIn = (read: PrRead, p: Pick<ExPoint, 'w' | 'r'>, q: Pick<ExPoint, 'w' | 'r'>): number => {
+  const upTo = Math.min(p.r, q.r) > E1_MAX_REPS ? Infinity : E1_MAX_REPS,
+    of = (x: Pick<ExPoint, 'w' | 'r'>): number => scoreOf(read.base + x.w, Math.min(x.r, upTo));
+  return of(q) > 0 ? of(p) / of(q) : 1 + Math.sign(of(p));
+};
 
 /** Judges a session's sets against what came before (h): the PR it makes, one a session, the biggest news first; null with none. */
 function prJudge(
@@ -97,9 +101,8 @@ function prJudge(
      lighter, so this can take a PR away and never make one. */
   const judged = sets.map(at => ({ at, w: prSameLoad(at.w, at.u ?? null, h.seen), r: at.r }));
   type Judged = (typeof judged)[number];
-  // The strongest set before, as a set of `r` reps is measured against it; and as one a 1RM is stated from is.
-  const bestFor = (r: number): number => Math.max(0, ...h.front.map(q => scoreBeside(read, q, r)));
-  const bestStated = bestFor(E1_MAX_REPS);
+  // How strong a set is against the strongest before it, as the two are measured beside each other.
+  const against = (p: Pick<ExPoint, 'w' | 'r'>): number => Math.min(...h.front.map(q => besideIn(read, p, q)));
   const strongest = (a: readonly Judged[]): Judged | undefined =>
     [...a].sort((p, q) => score(q) - score(p) || q.w - p.w || q.r - p.r)[0];
   /* A weight PR: more weight than any earlier working set of the lift, as logged (added load on a bodyweight lift, less
@@ -115,21 +118,18 @@ function prJudge(
   const wPR = strongest(heavy.filter(p => p.w >= wTop - EPS_SAME));
   // A best estimate: a set stronger than every one before it, of the reps a 1RM is stated from.
   const top = read.scored ? strongest(judged.filter(p => p.r > 0 && p.r <= E1_MAX_REPS)) : undefined;
-  const est = top && score(top) > bestStated + EPS_SAME ? top : undefined;
+  const est = top && against(top) > 1 + EPS_SAME ? top : undefined;
+  const bestStated = Math.max(0, ...h.front.map(q => scoreOf(read.base + q.w, Math.min(q.r, E1_MAX_REPS))));
   /* A rep PR: more reps at its load than any earlier set as heavy did, counted only when the set is at least 90% as
      strong as the strongest before it, a convention. Were any new load and rep pairing to count, 40 kg x 10 after
      95 kg x 5 would be a PR and the demo would show 54 PRs in 14 days. */
-  const repPR = strongest(
-    judged.filter(p => p.r > 0 && !dominated(h, p) && score(p) >= bestFor(p.r) * REP_PR_SHARE - EPS)
-  );
+  const repPR = strongest(judged.filter(p => p.r > 0 && !dominated(h, p) && against(p) >= REP_PR_SHARE - EPS));
   /* big: a PR that is counted and announced (not "8 new PRs" in a fifth session, every load step a weight PR and every
      added rep a rep PR): on a lift a score compares, a set stronger than every earlier one, or as strong with more reps
      than any set as heavy. A heavier set or more reps that is not stays in the list, the heavier set named in the recap
      as Heaviest yet. A lift with no score (a hold, a lift that turns about a joint, a bodyweight lift before any
      weigh-in) keeps every kind. A PR is a PR whatever the day is called (V 2026-10-18). */
-  const big =
-    !read.scored ||
-    judged.some(q => score(q) > bestFor(q.r) + EPS || (score(q) >= bestFor(q.r) - EPS && !dominated(h, q)));
+  const big = !read.scored || judged.some(q => against(q) > 1 + EPS || (against(q) >= 1 - EPS && !dominated(h, q)));
   // What the estimate of a set shows, as logged, and what it beat.
   const shown = (p: Judged): number => score(p.at);
   if (wPR) {
@@ -182,10 +182,9 @@ export function prOfSet(
   const done = before.filter(q => q.r > 0);
   const pr = alone(p, Math.max(-Infinity, ...done.map(q => q.w)));
   if (!pr) return null;
-  const me = scoreOf(read.base + p.w, p.r);
   const asStrong = (q: ExPoint): boolean => {
-    const was = scoreBeside(read, q, p.r);
-    return was > me + EPS || (was >= me - EPS && q.w >= p.w - EPS && q.r >= p.r);
+    const was = besideIn(read, q, p);
+    return was > 1 + EPS || (was >= 1 - EPS && q.w >= p.w - EPS && q.r >= p.r);
   };
   return done.some(q => asStrong(q) && alone(q, -Infinity)) ? null : pr;
 }
@@ -199,14 +198,14 @@ function prCounted(ex: ExerciseLike, h: PrSoFar, read: PrRead, sets: readonly Ex
   // The kinds, the smallest news first.
   const ORDER: readonly PrMade['type'][] = ['Rep PR', 'e1RM', 'Weight PR'];
   const rank = (t: PrMade['type']): number => ORDER.indexOf(t);
-  let top: { pr: PrMade; key: number } | null = null;
+  let top: { pr: PrMade; key: readonly [number, number] } | null = null;
   for (const [i, p] of sets.entries()) {
     const pr = prOfSet(ex, h, read, sets.slice(0, i), p);
     if (!pr) continue;
-    // Within a kind: the heaviest weight PR, else the strongest set.
-    const key = pr.type === 'Weight PR' ? pr.w : scoreOf(read.base + p.w, p.r);
-    if (!top || rank(pr.type) > rank(top.pr.type) || (rank(pr.type) === rank(top.pr.type) && key > top.key + EPS_SAME))
-      top = { pr, key };
+    // Within a kind: the heaviest weight PR, then the strongest set.
+    const key = [pr.type === 'Weight PR' ? pr.w : 0, scoreOf(read.base + p.w, p.r)] as const;
+    const more = top ? rank(pr.type) - rank(top.pr.type) || key[0] - top.key[0] : 1;
+    if (!top || more > EPS_SAME || (more >= -EPS_SAME && key[1] > top.key[1] + EPS_SAME)) top = { pr, key };
   }
   return top && top.pr;
 }

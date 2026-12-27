@@ -329,12 +329,17 @@ async function page() {
     const K = set('kg');
     const plan = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 };
     const first = ses('a', add(T, -14), 'bench', [8, 12], [[60, 12, 3], [60, 12, 3], [60, 12, 3]].map(K));
-    // As it is ticked: against the log before that day, as in a workout.
+    // As it is ticked: against the log before that day, as in a workout. 65 x 10 is stronger by weight and reps, 65 x 9 isn't (60 x 12
+    // is as strong), whatever they were rated: a rating never makes a record or hides one (V, 2026-12-26).
     await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first] });
-    const live = await ev(d => window.__ironlog.livePR('bench', { w: 65, r: 9, rir: 1, done: true, warm: false, drop: false }, d), add(T, -7));
-    await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first, ses('b', add(T, -7), 'bench', [8, 12], [[65, 9, 1], [65, 9, 1], [65, 9, 1]].map(K))] });
-    const r = { live, list: await ev(d => window.__ironlog.IDX().prs.filter(p => p.exId === 'bench' && p.date === d).map(p => p.type + (p.big ? ' counted' : '')), add(T, -7)) };
-    ok(r.live === 'Weight PR' && r.list.join() === 'Weight PR counted', '17. R72-4: 65 x 9 at 1 after 60 x 12 at 3 in reserve is a Weight PR as it is ticked and in the counted list (d230f03: Heaviest yet, no PR)', r);
+    const r = {};
+    for (const [reps, rir] of [[9, 1], [9, null], [10, 1], [10, null]]) {
+      await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first] });
+      const live = await ev(([d, n, e]) => window.__ironlog.livePR('bench', { w: 65, r: n, rir: e, done: true, warm: false, drop: false }, d), [add(T, -7), reps, rir]);
+      await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first, ses('b', add(T, -7), 'bench', [8, 12], [[65, reps, rir], [65, reps, rir], [65, reps, rir]].map(K))] });
+      r[`${reps}@${rir}`] = `${live} / ${await ev(d => window.__ironlog.IDX().prs.filter(p => p.exId === 'bench' && p.date === d).map(p => p.type + (p.big ? ' counted' : '')).join(), add(T, -7))}`;
+    }
+    ok(r['10@1'] === 'Weight PR / Weight PR counted' && r['10@null'] === r['10@1'] && r['9@1'] === 'null / Weight PR' && r['9@null'] === r['9@1'], '17. 65 x 10 after 60 x 12 is a Weight PR as it is ticked and in the counted list, 65 x 9 is Heaviest yet in both, rated or not', r);
     // A rep more at a load past 12 to failure is still a PR: section 5 holds the raises; here the leg press read at its ceiling.
     await seed({ unit: 'kg', exId: 'legPress', plan: { sets: 3, repMin: 10, repMax: 20, rir: 1, rest: 120, inc: 5 }, sessions: [12, 13, 14].map((n, i) => ses('l' + i, add(T, -7 * (3 - i)), 'legPress', [10, 20], [[100, n, 3], [100, n, 3], [100, n, 3]].map(K))) });
     const lp = await ev(() => window.__ironlog.IDX().prs.filter(p => p.exId === 'legPress' && p.big).map(p => p.date));

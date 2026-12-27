@@ -230,15 +230,13 @@ const PW = 'correct horse 45';
     await A.ctx.close(); await B.ctx.close();
   }
 
-  // ---- 10. A lift logged only as drop sets never counts toward "stalled at once" (audit item 289).
+  // ---- 10. A lift logged only as drop sets never reads as going down, nor counts toward "several lifts down at once" (audit item 289).
   {
     const Q = await open('index.html', { browser, clock: '2026-10-13T10:00:00' });
     const fs10 = await Q.page.evaluate(() => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true;
-      const mk = (i, drop) => ({ id: 'q' + i, date: `2026-09-${String(10 + i * 3).padStart(2, '0')}`, dayName: 'A', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 1, done: true, drop: drop || undefined }, { w: 50, r: 8, rir: 1, done: true, drop: drop || undefined }] }] });
-      s.sessions = [0, 1, 2, 3, 4, 5].map(i => mk(i, true)); L.invalidate(); const a = L.fatigueStalls(['bench']);
-      s.sessions.push(mk(6, false)); L.invalidate(); const b = L.fatigueStalls(['bench']);
-      return { a, b }; });
-    ok(fs10.a.length === 0 && fs10.b.join() === 'bench', 'a compound lift logged only as drop sets in its last 6 sessions is left out of "stalled at once"; one main set brings it back', fs10);
+      const at = drop => { s.sessions = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'q' + i, date: L.addDays('2026-08-20', i * 7), dayName: 'A', notes: '', ex: [{ exId: 'bench', sets: [0, 1].map(() => ({ w: 80 - i * 2, r: 8, rir: 1, done: true, drop: drop || undefined })) }] })); L.invalidate(); return L.IDX().exStats.bench.trend; };
+      const a = at(true), b = at(false); return { a: [a.word, a.n], b: [b.word, b.n] }; });
+    ok(fs10.a[0] !== 'down' && fs10.a[1] === 0 && fs10.b[0] === 'down' && fs10.b[1] === 8, 'eight falling workouts of drop sets alone say nothing of the lift; the same loads as main sets read as down', fs10);
     await Q.ctx.close();
   }
 

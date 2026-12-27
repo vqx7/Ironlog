@@ -320,7 +320,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   if (run(12)) await guard(async () => {
     const D = await demo('settings');
     await openAll(D.page);
-    const r = await D.page.evaluate(() => { const sel = document.querySelector('#view [data-bind="rirMode"]'); const sec = sel.closest('.sec-b'); return /Reps in Reserve \(RIR\): reps you could still have done\. RIR 3 or less is a hard set\./.test(sec.innerText); });
+    const r = await D.page.evaluate(() => { const sel = document.querySelector('#view [data-bind="rirMode"]'); const sec = sel.closest('.sec-b'); return /Reps in Reserve \(RIR\): reps you could still have done\. RIR 4 or less is a hard set\./.test(sec.innerText); });
     ok(r, '12. (a guard) the line saying what RIR is stays above the setting (V, r27)', r);
     await D.page.selectOption('#view [data-bind="rirMode"]', 'off'); await wait(150);
     ok(await D.page.evaluate(() => window.__ironlog.state.settings.rirMode === 'off'), '12. the setting still sets RIR off');

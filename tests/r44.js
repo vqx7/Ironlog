@@ -10,8 +10,6 @@ const CLOCK = '2026-10-13T10:00:00';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // The default weekly targets as shipped (src/11-data.js), copied, so a change there fails here.
 const BANDS = { chest: [10, 20], serratus: [2, 8], lats: [10, 20], upperBack: [10, 20], traps: [6, 16], lowerBack: [3, 10], frontDelts: [4, 12], sideDelts: [10, 20], rearDelts: [8, 16], rotatorCuff: [2, 8], biceps: [10, 20], triceps: [10, 20], forearms: [4, 12], abs: [6, 16], obliques: [3, 10], neck: [2, 10], quads: [10, 20], hamstrings: [10, 20], glutes: [8, 16], adductors: [4, 12], abductors: [4, 12], calves: [8, 16], tibialis: [2, 8] };
-const TRACK = new Set(['serratus', 'rotatorCuff', 'neck', 'tibialis']);
-const focusBand = (m, f) => TRACK.has(m) || !f.length ? BANDS[m] : f.includes(m) ? [Math.round(BANDS[m][0] * 1.3), Math.round(BANDS[m][1] * 1.3)] : [Math.ceil(BANDS[m][0] / 3), BANDS[m][1]];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 (async () => {
@@ -74,140 +72,116 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="goal"][data-v="strength"]');
   ok(same(await ev(() => window.__ironlog.state.settings.profile), { days: 4 }), 'a second tap on the goal clears it');
 
-  // ---------- 4. Focus muscles: only the app's own targets move ----------
-  // Since 2.97 a focus is a priority muscle with "Raise Weekly Targets": picked first where it isn't, then raised or put back.
+  // ---------- 4. A raised priority muscle: its target goes up, the app's others to maintenance, the lifter's own stay ----------
+  // Since 2.97 a target is worked out as it is read, from the routine in use, so nothing is stored to go stale: what each muscle should read is worked out here.
   const raise = async m => {
     if (!(await ev(m => window.__ironlog.priority().includes(m), m))) await P.page.click(`[data-mkey="profile"] [data-act="prio"][data-m="${m}"]`);
     await P.page.click(`[data-mkey="profile"] [data-act="prioRaise"][data-m="${m}"]`);
   };
-  await ev(() => { const L = window.__ironlog; L.state.settings.bands.biceps = [12, 18]; L.saveNow(); L.render(); });
-  const bands = () => ev(() => JSON.parse(JSON.stringify(window.__ironlog.state.settings.bands)));
-  const want = (f, typed) => { const o = {}; for (const m in BANDS) o[m] = typed && typed[m] ? typed[m] : focusBand(m, f); return o; };
+  const TARGETED = new Set(['chest', 'lats', 'upperBack', 'sideDelts', 'rearDelts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs']);
+  // The planned sets a week, from the routine's own days and the library's muscles: 1 for a main muscle, a half for a helper, over the length of the cycle.
+  const planOf = () => ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const o = {};
+    for (const d of R.days) if (!d.rest) for (const it of d.items) { const e = L.EX(it.exId); if (e.mobility) continue; const n = +it.sets || 0; o[e.primary] = (o[e.primary] || 0) + n; for (const m of e.secondary) o[m] = (o[m] || 0) + n / 2; }
+    const per = 7 / R.days.length; for (const m in o) o[m] *= per; return o; });
+  const want = (plan, f, own = {}) => { const o = {};
+    for (const m in BANDS) {
+      if (own[m]) { o[m] = [...own[m], 'own']; continue; }
+      if (f.includes(m)) { o[m] = [Math.round(BANDS[m][0] * 1.3), Math.round(BANDS[m][1] * 1.3), 'raised']; continue; }
+      const most = f.length ? Math.ceil(BANDS[m][0] / 3) : BANDS[m][0]; const lo = TARGETED.has(m) ? Math.min(most, Math.floor((plan[m] || 0) + 1e-9)) : 0;
+      o[m] = lo > 0 ? [lo, BANDS[m][1], 'plan'] : null;
+    } return o; };
+  const targets = () => ev(() => { const L = window.__ironlog; const o = {}; for (const m in L.BANDS) { const t = L.targetNow(m); o[m] = t ? [t.lo, t.hi, t.by] : null; } return o; });
   const diff = (got, exp) => Object.keys(BANDS).filter(m => !same(got[m], exp[m])).map(m => [m, got[m], exp[m]]);
+  const typeOwn = async (m, lo, hi) => { await ev(() => { const L = window.__ironlog; L.ui.folds['settings:bands'] = true; L.render(); });
+    for (const [bi, v] of [[0, lo], [1, hi]]) { const f = P.page.locator(`[data-band="${m}"][data-bi="${bi}"]`); await f.fill(String(v)); await f.blur(); await wait(60); } };
+  const plain = p => ev(p => { const L = window.__ironlog; L.state.settings.profile = p; L.state.settings.priorities = []; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.ownTargets; L.saveNow(); L.invalidate(); L.render(); }, p);
+  const toastNow = () => ev(() => document.getElementById('toast').innerText);
+
+  const plan = await planOf();
+  let t = await targets();
+  ok(!diff(t, want(plan, [])).length && t.chest[0] > 0 && t.neck === null, 'with no priority raised, each muscle\'s target is what the routine holds for it, up to the usual range; the ones lifters rarely train directly have none', diff(t, want(plan, [])));
+  await typeOwn('biceps', 12, 18);
+  t = await targets(); const before4 = t;
+  ok(!diff(t, want(plan, [], { biceps: [12, 18] })).length, 'a biceps target typed in Weekly Set Targets is the lifter\'s own', diff(t, want(plan, [], { biceps: [12, 18] })));
   await raise('chest');
-  let b = await bands(); let toastTxt = await ev(() => document.getElementById('toast').innerText);
-  ok(!diff(b, want(['chest'], { biceps: [12, 18] })).length && b.chest[0] === 13 && b.chest[1] === 26 && b.lats[0] === 4, 'chest as focus: 13 to 26 (30% up), the other major muscles at a third of their minimum, a typed target and tracked-only muscles unchanged', diff(b, want(['chest'], { biceps: [12, 18] })));
-  ok(/Weekly targets moved for 18 muscles\. Typed ones stay\./.test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved, that typed ones stay, with Undo', toastTxt);
+  t = await targets(); let toastTxt = await toastNow();
+  ok(!diff(t, want(plan, ['chest'], { biceps: [12, 18] })).length && same(t.chest, [13, 26, 'raised']) && t.lats[0] <= 4, 'chest raised: 13 to 26 (30% up), the others at a third of their minimum, the typed target and the muscles with none unchanged', diff(t, want(plan, ['chest'], { biceps: [12, 18] })));
+  const moved = Object.keys(BANDS).filter(m => !same(t[m], before4[m])).length;
+  ok(moved > 3 && new RegExp(`Weekly targets moved for ${moved} muscles\\. Typed ones stay\\.`).test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved (' + moved + '), that typed ones stay, with Undo', toastTxt);
   await raise('quads');
-  b = await bands();
-  ok(!diff(b, want(['chest', 'quads'], { biceps: [12, 18] })).length, 'quads added as a second focus', diff(b, want(['chest', 'quads'], { biceps: [12, 18] })));
+  t = await targets();
+  ok(!diff(t, want(plan, ['chest', 'quads'], { biceps: [12, 18] })).length, 'quads raised as well', diff(t, want(plan, ['chest', 'quads'], { biceps: [12, 18] })));
   await raise('lats');
   const third = await ev(() => ({ f: window.__ironlog.state.settings.profile.focus, t: document.getElementById('toast').innerText }));
-  ok(same(third.f, ['chest', 'quads']) && /Two at most/.test(third.t), 'a third focus is refused and says why', third);
-  // A target typed while focused stays when the focus comes off.
-  await ev(() => { const L = window.__ironlog; L.state.settings.bands.glutes = [9, 15]; L.saveNow(); });
+  ok(same(third.f, ['chest', 'quads']) && /Two at most/.test(third.t), 'a third is refused and says why', third);
+  // A target typed while muscles are raised stays when they no longer are.
+  await typeOwn('glutes', 9, 15);
   await raise('chest');
   await raise('quads');
-  b = await bands();
-  ok(!diff(b, want([], { biceps: [12, 18], glutes: [9, 15] })).length, 'with no focus left, the app\'s targets are the defaults again and both typed ones stay', diff(b, want([], { biceps: [12, 18], glutes: [9, 15] })));
+  t = await targets();
+  ok(!diff(t, want(plan, [], { biceps: [12, 18], glutes: [9, 15] })).length, 'with none raised, the app\'s targets follow the plan again and both typed ones stay', diff(t, want(plan, [], { biceps: [12, 18], glutes: [9, 15] })));
   await ev(() => window.__ironlog.ACT.undo()); await wait(100);
-  const un = await ev(() => ({ f: (window.__ironlog.state.settings.profile || {}).focus, q: window.__ironlog.state.settings.bands.quads }));
-  ok(same(un.f, ['quads']) && same(un.q, [13, 26]), 'Undo brings the last focus and its target back', un);
-  await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); L.render(); });
-  // From the r44 review: a target typed back to the plain default while a focus is on was typed, and stays.
+  t = await targets();
+  ok(!diff(t, want(plan, ['quads'], { biceps: [12, 18], glutes: [9, 15] })).length, 'Undo brings the last one back, raised, with the others\' targets', diff(t, want(plan, ['quads'], { biceps: [12, 18], glutes: [9, 15] })));
+
+  // A target typed at the usual numbers while a muscle is raised was typed, and stays (the r44 review).
+  await plain({ days: 4 });
   await raise('chest');
-  await ev(() => { const L = window.__ironlog; L.state.settings.bands.lats = [10, 20]; L.saveNow(); });
+  await typeOwn('lats', 10, 20);
   await raise('quads');
-  b = await bands();
-  ok(same(b.lats, [10, 20]) && same(b.quads, [13, 26]) && same(b.hamstrings, [4, 20]), 'a target typed back to the usual numbers while a focus is on stays typed', [b.lats, b.quads]);
-  // Undo is exact even with a target typed in between (no snapshot of its own), typed through the real field.
-  await ev(() => { const L = window.__ironlog; L.ui.folds['settings:bands'] = true; L.render(); });
-  await P.page.fill('[data-band="biceps"][data-bi="0"]', '12'); await P.page.locator('[data-band="biceps"][data-bi="0"]').blur();
-  await P.page.fill('[data-band="biceps"][data-bi="1"]', '18'); await P.page.locator('[data-band="biceps"][data-bi="1"]').blur(); await wait(100);
-  ok(same((await bands()).biceps, [12, 18]), 'the biceps target typed in Weekly Set Targets', (await bands()).biceps);
+  t = await targets();
+  ok(same(t.lats, [10, 20, 'own']) && same(t.quads, [13, 26, 'raised']) && t.hamstrings[0] <= 4, 'a target typed at the usual numbers while a muscle is raised stays typed', [t.lats, t.quads, t.hamstrings]);
+  // Undo is exact even with a target typed in between.
+  await typeOwn('biceps', 12, 18);
   await ev(() => window.__ironlog.ACT.undo()); await wait(100);
-  b = await bands(); const pu = await ev(() => window.__ironlog.state.settings.profile);
-  ok(same(pu.focus, ['chest']) && same(b.quads, [4, 20]) && same(b.hamstrings, [4, 20]) && same(b.biceps, [12, 18]) && same(b.lats, [10, 20]), 'Undo after a typed target puts back the focus and what it moved, and keeps the typed ones', [pu, b.quads, b.biceps]);
-  await ev(() => window.__ironlog.ACT.undo()); await wait(100);
-  b = await bands();
-  ok(!(await ev(() => (window.__ironlog.state.settings.profile || {}).focus)) && same(b.chest, [10, 20]) && same(b.hamstrings, [10, 20]) && same(b.biceps, [12, 18]), 'a second Undo takes the first focus off with its targets');
-  await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); });
-  // Targets fitted to the routine on a first run stay fitted through a focus on and off.
-  const rt = await ev(() => { const L = window.__ironlog; const R = L.routineFromTemplate('full3'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id; L.fitTargets(R);
-    const fit = JSON.parse(JSON.stringify(L.state.settings.bands)); const plan = L.plannedSets(R);
-    const p1 = { ...L.state.settings.profile, focus: ['biceps'] }; L.profMoveBands(L.state.settings.profile, p1); L.state.settings.profile = p1; const on = JSON.parse(JSON.stringify(L.state.settings.bands));
-    const note = L.planEvidenceNote(plan);
-    const p0 = { days: 4 }; L.profMoveBands(p1, p0); L.state.settings.profile = p0; const off = JSON.parse(JSON.stringify(L.state.settings.bands));
-    L.state.routines.pop(); L.state.activeRoutineId = was; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); return { fit, on, off, plan, note }; });
-  // A fitted routine: every target of the app's is fitted to the plan, as a first-run pick with the focus would make it.
-  const onWant = {}; for (const m in BANDS) { const d = focusBand(m, ['biceps']); onWant[m] = TRACK.has(m) || m === 'biceps' ? d : [Math.min(d[0], Math.floor(rt.plan[m] || 0)), d[1]]; }
-  // Plan's note names only muscles whose target was brought down to the plan, not ones a focus put at maintenance.
-  const noteWant = Object.keys(BANDS).filter(m => !TRACK.has(m) && BANDS[m][0] >= 8 && onWant[m][0] < Math.min(BANDS[m][0], focusBand(m, ['biceps'])[0]) && (rt.plan[m] || 0) < BANDS[m][0]);
-  const noteGot = (rt.note.split('in this plan: ')[1] || '').split('. <')[0];
-  ok(noteWant.every(m => noteGot.includes(m === 'upperBack' ? 'Upper back' : m.charAt(0).toUpperCase() + m.slice(1, 4))) && (noteGot.match(/ of /g) || []).length === noteWant.length, 'Plan\'s usual-range note lists only targets brought down to the plan, not a focus\'s maintenance', [noteWant, noteGot]);
-  // With a target typed while the focus is on, the others still come back fitted (the r44 review).
-  const rt2 = await ev(() => { const L = window.__ironlog; const R = L.routineFromTemplate('full3'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id;
-    for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.fitTargets(R); const fit = JSON.parse(JSON.stringify(L.state.settings.bands));
-    const p0 = { days: 4 }, p1 = { days: 4, focus: ['chest'] }; L.profMoveBands(p0, p1); L.state.settings.bands.biceps = [12, 20]; L.profMoveBands(p1, p0); const off = JSON.parse(JSON.stringify(L.state.settings.bands));
-    L.state.routines.pop(); L.state.activeRoutineId = was; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); return { fit, off }; });
-  ok(!diff(rt2.off, { ...rt2.fit, biceps: [12, 20] }).length, 'a target typed while the focus is on stays, and the others still come back to their fitted numbers', diff(rt2.off, { ...rt2.fit, biceps: [12, 20] }));
-  ok(same(rt.off, rt.fit) && !diff(rt.on, onWant).length, 'targets fitted to the routine stay fitted with a focus on and come back exactly when it is off', diff(rt.on, onWant));
+  t = await targets();
+  ok(!diff(t, want(plan, ['chest'], { biceps: [12, 18], lats: [10, 20] })).length, 'Undo after a typed target takes the second one down again and keeps what was typed', diff(t, want(plan, ['chest'], { biceps: [12, 18], lats: [10, 20] })));
+  // Picking a priority muscle and raising it are two taps, so two steps.
+  for (let i = 0; i < 2; i++) { await ev(() => window.__ironlog.ACT.undo()); await wait(100); }
+  t = await targets();
+  ok(!diff(t, want(plan, [], { biceps: [12, 18], lats: [10, 20] })).length, 'and Undo on takes the first down too, the typed ones still kept', diff(t, want(plan, [], { biceps: [12, 18], lats: [10, 20] })));
 
-  // One typed target that happens to equal the plan does not fit the others (the r44 review).
-  const co = await ev(() => { const L = window.__ironlog; const R = L.routineFromTemplate('ul4'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id;
-    for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; const plan = L.plannedSets(R); const m0 = Object.keys(L.BANDS).find(m => !L.TRACK_ONLY.has(m) && Math.floor(plan[m] || 0) < L.BANDS[m][0]);
-    L.state.settings.bands[m0] = [Math.floor(plan[m0] || 0), L.BANDS[m0][1]];
-    const p0 = { days: 4 }, p1 = { days: 4, focus: ['chest'] }; L.profMoveBands(p0, p1); const on = JSON.parse(JSON.stringify(L.state.settings.bands)); L.profMoveBands(p1, p0); const off = JSON.parse(JSON.stringify(L.state.settings.bands));
-    L.state.routines.pop(); L.state.activeRoutineId = was; const typed = [Math.floor(plan[m0] || 0), L.BANDS[m0][1]]; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); return { m0, typed, on, off }; });
-  const coWant = want([], { [co.m0]: co.typed }), coOn = want(['chest'], { [co.m0]: co.typed });
-  ok(!diff(co.on, coOn).length && !diff(co.off, coWant).length, `a typed ${co.m0} target equal to the plan leaves the others unfitted, and chest goes to 13 to 26`, [diff(co.on, coOn), diff(co.off, coWant)]);
+  // Another routine in use, whatever is raised: the targets are that routine's the same day, and come back with the first.
+  await plain({ days: 4 });
+  for (const tpl of ['full3', 'ul4', 'ppl6']) {
+    const was = await ev(k => { const L = window.__ironlog; const R = L.routineFromTemplate(k); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id; L.invalidate(); L.render(); return was; }, tpl);
+    const p2 = await planOf(); const a = await targets();
+    await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4, focus: ['biceps'] }; L.state.settings.priorities = ['biceps']; L.invalidate(); }); const b2 = await targets();
+    ok(!diff(a, want(p2, [])).length && !diff(b2, want(p2, ['biceps'])).length, tpl + ': the targets are this routine\'s, and with biceps raised its own again', [diff(a, want(p2, [])), diff(b2, want(p2, ['biceps']))]);
+    // Plan's note names only muscles the plan holds under what is asked of them, so not one left at maintenance on purpose.
+    const note = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); L.state.settings.profile = { days: 4 }; L.invalidate(); const none = L.planEvidenceNote(L.plannedSets(R)); L.state.settings.profile = { days: 4, focus: ['biceps'] }; L.invalidate(); return [none, L.planEvidenceNote(L.plannedSets(R))].map(x => (x.split('in this plan: ')[1] || '').split('. <')[0]); });
+    const under = f => Object.keys(BANDS).filter(m => TARGETED.has(m) && !f.includes(m) && BANDS[m][0] >= 8 && Math.round((p2[m] || 0) * 10) / 10 < (f.length ? Math.ceil(BANDS[m][0] / 3) : BANDS[m][0]));
+    ok(note.every((x, i) => (x.match(/ of /g) || []).length === under([[], ['biceps']][i]).length) && under([]).length >= under(['biceps']).length, tpl + ': Plan\'s usual-range note counts the muscles under what is asked, not ones a raised muscle put at maintenance', [note, under([]), under(['biceps'])]);
+    await ev(was => { const L = window.__ironlog; L.state.routines.pop(); L.state.activeRoutineId = was; L.state.settings.profile = { days: 4 }; L.state.settings.priorities = []; L.invalidate(); L.saveNow(); L.render(); }, was);
+  }
+  ok(!diff(await targets(), want(plan, [])).length, 'and back on the first routine, its targets are back exactly');
+  // A set added to the plan moves the target that day.
+  const added = await ev(() => { const L = window.__ironlog; const it = L.activeRoutine().days.flatMap(d => d.items).find(i => L.EX(i.exId).primary === 'hamstrings'); const m = L.EX(it.exId).primary; const a = L.targetNow(m), n = it.sets; it.sets = 1; L.invalidate(); const less = L.targetNow(m); it.sets = n; L.invalidate(); return { m, a, less }; });
+  ok(!added.less || added.less.lo < added.a.lo || added.a.lo === BANDS[added.m][0], 'fewer sets of ' + added.m + ' in the plan ask for fewer a week', added);
 
-  // Typed back to the app's own number, a target is the app's again (no list of typed targets to get stuck in).
-  await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); L.render(); });
+  // Default Targets takes every typed number off, whatever is raised; Undo puts them back and keeps one typed since.
   await raise('chest');
-  await ev(() => { const L = window.__ironlog; L.state.settings.bands.lats = [7, 20]; L.saveNow(); L.state.settings.bands.lats = [4, 20]; L.saveNow(); });
-  await raise('chest');
-  ok(same((await bands()).lats, [10, 20]), 'a target typed back to the app\'s number moves with the focus again', (await bands()).lats);
-  // Targets fitted before r44 recorded the floors count as typed and stay (the safe side), and Default targets brings everything back.
-  const old = await ev(() => { const L = window.__ironlog; const R = L.routineFromTemplate('full3'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id;
-    for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.fitTargets(R); const fit = JSON.parse(JSON.stringify(L.state.settings.bands)); const rec = JSON.parse(JSON.stringify(L.state.settings.bandsFit)); delete L.state.settings.bandsFit;
-    const p1 = { days: 4, focus: ['chest'] }; L.profMoveBands({ days: 4 }, p1); L.state.settings.profile = p1; const on = JSON.parse(JSON.stringify(L.state.settings.bands));
-    L.ui.tab = 'settings'; L.ui.folds['settings:bands'] = true; L.render(); return { was, rid: R.id, fit, rec, on }; });
-  const keptOld = Object.keys(BANDS).filter(m => !TRACK.has(m) && !same(old.fit[m], BANDS[m]));
-  ok(keptOld.length > 3 && keptOld.every(m => same(old.on[m], old.fit[m])) && Object.keys(old.rec).length === keptOld.length && keptOld.every(m => old.rec[m] === old.fit[m][0]), 'fitTargets records each floor it set; without that record, fitted targets count as typed and stay', keptOld);
+  await typeOwn('lats', 7, 20); await typeOwn('glutes', 9, 15);
+  t = await targets();
   await P.page.click('[data-act="bandsDefault"]'); await wait(80);
-  const dt = await ev(() => ({ b: JSON.parse(JSON.stringify(window.__ironlog.state.settings.bands)), fit: window.__ironlog.state.settings.bandsFit, t: document.getElementById('toast').innerText, dis: document.querySelector('[data-act="bandsDefault"]').disabled }));
-  ok(!diff(dt.b, want(['chest'])).length && dt.fit === undefined && /Undo/.test(dt.t) && dt.dis, 'Default Targets: every target back to the defaults with the focus, the fit cleared, Undo offered, then the button off', diff(dt.b, want(['chest'])));
+  const dt = { t: await targets(), said: await toastNow(), dis: await ev(() => document.querySelector('[data-act="bandsDefault"]').disabled) };
+  ok(!diff(dt.t, want(plan, ['chest'])).length && /Undo/.test(dt.said) && dt.dis, 'Default Targets: every target the app\'s again with chest still raised, Undo offered, then the button off', diff(dt.t, want(plan, ['chest'])));
+  await typeOwn('biceps', 12, 20);
   await ev(() => window.__ironlog.ACT.undo()); await wait(80);
-  ok(same(await bands(), old.on), 'Undo of Default Targets puts them back exactly');
-  await ev(k => { const L = window.__ironlog; L.state.routines = L.state.routines.filter(r => r.id !== k.rid); L.state.activeRoutineId = k.was; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); }, old);
-  const nf = await ev(() => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); const f = x => L.normalize({ ...s, settings: { ...s.settings, bandsFit: x } }).settings.bandsFit;
-    return [f({ lats: 6, chest: 9.5, neck: 2, nope: 1, quads: -1, calves: 0 }), f([]), f({}), f('x')]; });
-  ok(same(nf, [{ lats: 6, calves: 0 }, undefined, undefined, undefined]), 'the recorded floors keep only whole sets on muscles with a target, in muscle order; nothing valid stores no key', nf);
-
-  // From the review of the recorded floors:
-  // a focus whose own target was typed says so instead of nothing.
-  await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.state.settings.bands.chest = [6, 20]; L.saveNow(); L.ui.tab = 'settings'; L.render(); });
+  ok(!diff(await targets(), want(plan, ['chest'], { lats: [7, 20], glutes: [9, 15], biceps: [12, 20] })).length, 'Undo of Default Targets puts back what was typed, and keeps one typed since', diff(await targets(), want(plan, ['chest'], { lats: [7, 20], glutes: [9, 15], biceps: [12, 20] })));
+  // Raising a muscle with a typed target leaves it and says so.
+  await plain({ days: 4 });
+  await typeOwn('chest', 6, 20);
   await raise('chest');
-  const kt = await ev(() => ({ c: window.__ironlog.state.settings.bands.chest, t: document.getElementById('toast').innerText }));
-  ok(same(kt.c, [6, 20]) && /Your own Chest target stays\. Default Targets puts the app's back\./.test(kt.t) && /Undo/.test(kt.t), 'a focus on a typed target leaves it and says why, with Undo for the rest', kt);
-  // Undo of Default targets is exact with a target typed in between.
-  const ud = await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit;
-    const R = L.routineFromTemplate('full3'); L.state.routines.push(R); const was = L.state.activeRoutineId; L.state.activeRoutineId = R.id; L.fitTargets(R);
-    const b0 = JSON.parse(JSON.stringify(L.state.settings.bands)), f0 = JSON.parse(JSON.stringify(L.state.settings.bandsFit)); L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:bands'] = true; L.render(); return { was, rid: R.id, b0, f0 }; });
-  await P.page.click('[data-act="bandsDefault"]'); await wait(80);
-  await P.page.fill('[data-band="biceps"][data-bi="0"]', '12'); await P.page.locator('[data-band="biceps"][data-bi="0"]').blur(); await wait(80);
-  await ev(() => window.__ironlog.ACT.undo()); await wait(80);
-  const ua = await ev(() => ({ b: JSON.parse(JSON.stringify(window.__ironlog.state.settings.bands)), f: window.__ironlog.state.settings.bandsFit }));
-  ok(!diff(ua.b, { ...ud.b0, biceps: [12, 20] }).length && same(ua.f, ud.f0), 'Undo of Default Targets puts back the fitted targets and their floors, and keeps one typed since', diff(ua.b, { ...ud.b0, biceps: [12, 20] }));
-  // r29's guard holds: a second fit to another routine is refused, never raising a minimum.
-  const g = await ev(() => { const L = window.__ironlog; const before = JSON.parse(JSON.stringify(L.state.settings.bands)); const r = L.fitTargets(L.routineFromTemplate('ppl6')); return { r, same: JSON.stringify(before) === JSON.stringify(L.state.settings.bands) }; });
-  ok(g.r === false && g.same, 'fitting again to another routine is refused, as in r29', g);
-  // A focus muscle's floor is recorded at the fit, so taking the focus off brings it to the plan.
-  const ff = await ev(k => { const L = window.__ironlog; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.state.settings.profile = { focus: ['chest'] };
-    L.profMoveBands({}, L.state.settings.profile); const R = L.state.routines.find(r => r.id === k.rid); L.fitTargets(R); const on = L.state.settings.bands.chest.slice(); const plan = Math.floor(L.plannedSets(R).chest || 0);
-    L.profMoveBands(L.state.settings.profile, {}); delete L.state.settings.profile; const off = L.state.settings.bands.chest.slice();
-    L.state.routines = L.state.routines.filter(r => r.id !== k.rid); L.state.activeRoutineId = k.was; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); return { on, off, plan }; }, ud);
-  ok(ff.plan < 10 && same(ff.on, [13, 26]) && same(ff.off, [ff.plan, 20]), 'a focus muscle keeps 13 to 26 at the fit, and goes to the plan when the focus comes off', ff);
+  const kt = { t: await targets(), said: await toastNow() };
+  ok(same(kt.t.chest, [6, 20, 'own']) && /Your own Chest target stays\. Default Targets puts the app's back\./.test(kt.said) && /Undo/.test(kt.said), 'raising a muscle with a typed target leaves it and says why, with Undo for the rest', kt.said);
 
-  // A first-run pick fits the focus targets to the routine, as it fits the defaults (r29).
-  const ft = await ev(() => { const L = window.__ironlog; L.state.settings.profile = { focus: ['chest'] }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit;
-    L.profMoveBands({}, L.state.settings.profile); const R = L.routineFromTemplate('full3'); const plan = L.plannedSets(R); const changed = L.fitTargets(R);
-    const out = { changed, b: JSON.parse(JSON.stringify(L.state.settings.bands)), plan };
-    L.state.settings.bands.chest = [11, 22]; out.typed = L.fitTargets(R); return out; });
-  const fitWant = {}; for (const m in BANDS) { const d = focusBand(m, ['chest']); fitWant[m] = TRACK.has(m) || m === 'chest' ? d : [Math.min(d[0], Math.floor(ft.plan[m] || 0)), d[1]]; }
-  ok(ft.changed && !diff(ft.b, fitWant).length && ft.typed === false, 'a first-run routine pick fits the targets to its plan, the focus muscle kept at its raised target; a typed one stops it, as before', diff(ft.b, fitWant));
-  await ev(() => { const L = window.__ironlog; L.state.settings.profile = { days: 4 }; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.bandsFit; L.saveNow(); });
+  // A log from a build that wrote the app's own numbers over the lifter's (a first pick's minimums, a raised muscle's others) reads as if it never had; a typed one is kept.
+  const old = await ev(BANDS => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); const read = (bands, more) => { const n = L.normalize({ ...s, settings: { ...s.settings, ownTargets: undefined, profile: undefined, bandsFit: undefined, bands: { ...BANDS, ...bands }, ...more } }); return { b: n.settings.bands, fit: 'bandsFit' in n.settings }; };
+    return { fit: read({ chest: [7, 20], lats: [8, 20], biceps: [12, 18] }, { bandsFit: { chest: 7, lats: 8 } }), focus: read({ chest: [13, 26], lats: [4, 20], quads: [9, 20] }, { profile: { focus: ['chest'] } }), odd: read({ chest: [9, 20] }, {}) }; }, BANDS);
+  ok(same([old.fit.b.chest, old.fit.b.lats, old.fit.b.biceps, old.fit.fit], [[10, 20], [10, 20], [12, 18], false]), 'an older log\'s minimums brought down to a routine are the app\'s again; its typed biceps target stays', old.fit.b);
+  ok(same([old.focus.b.chest, old.focus.b.lats, old.focus.b.quads], [[10, 20], [10, 20], [9, 20]]) && same(old.odd.b.chest, [9, 20]), 'an older log with a raised muscle: the numbers it wrote are the app\'s again, and a number the app never writes was typed', [old.focus.b, old.odd.b.chest]);
+  await plain({ days: 4 });
 
   // ---------- 5. Apply: the routine in use changes only here ----------
   const before = await ev(() => JSON.parse(JSON.stringify(window.__ironlog.activeRoutine())));
@@ -281,17 +255,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.ctx.close();
 
-  // ---------- 8b. Targets fitted before r44: their floors recorded once at start, only when every target matches ----------
+  // ---------- 8b. Targets fitted before r44, with no record of it: the app's again at the start, only when every target matches ----------
   const Q = await open('index.html', { browser, clock: CLOCK });
   const fitted = await Q.page.evaluate(() => { const L = window.__ironlog; const s = L.normalize(JSON.parse(JSON.stringify(L.state))); delete s.settings.profile; delete s.settings.bandsFit; s.draft = null;
     const R = L.routineFromTemplate('full3'); s.routines.push(R); s.activeRoutineId = R.id; const p = L.plannedSets(R); const fit = {};
     for (const m in L.BANDS) { const lo = L.TRACK_ONLY.has(m) ? L.BANDS[m][0] : Math.min(L.BANDS[m][0], Math.floor(p[m] || 0)); s.settings.bands[m] = [lo, L.BANDS[m][1]]; if (lo < L.BANDS[m][0]) fit[m] = lo; }
     const typed = JSON.parse(JSON.stringify(s)); typed.settings.bands.biceps = [12, 20]; return { s, typed, fit }; });
   await Q.ctx.close();
-  for (const [st, wantFit, name] of [[fitted.s, fitted.fit, 'a save fitted to its routine gets its floors recorded at start'], [fitted.typed, undefined, 'one typed target and nothing is recorded']]) {
+  for (const [st, bands, by, name] of [[fitted.s, BANDS, 'plan', 'a save fitted to its routine follows its plan from the start, nothing of it kept as typed'], [fitted.typed, fitted.typed.settings.bands, 'own', 'one typed target and every number is left as it stands']]) {
     const B = await open('index.html', { browser, clock: CLOCK, state: st });
-    const got = await B.page.evaluate(() => { const r = JSON.parse(__stored()); return { mem: window.__ironlog.state.settings.bandsFit, saved: r.settings.bandsFit }; });
-    ok(same(got.mem, wantFit) && same(got.saved, wantFit), name, got);
+    const got = await B.page.evaluate(() => { const L = window.__ironlog; const r = JSON.parse(__stored()); return { mem: L.state.settings.bands, saved: r.settings.bands, fit: 'bandsFit' in r.settings, chest: L.targetNow('chest') }; });
+    ok(same(got.mem, bands) && same(got.saved, bands) && !got.fit && got.chest.by === by && got.chest.lo === fitted.fit.chest, name, got);
     await B.ctx.close();
   }
 

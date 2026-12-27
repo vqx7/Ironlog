@@ -223,19 +223,20 @@ const TODAY = '2026-10-26';
     }
   }
 
-  // ---- P-S2-2: a pull-up last done 39 days ago, flat for six sessions before.
+  // ---- P-S2-2: a pull-up last done 39 days ago, flat for nine workouts before.
   if (run('P-S2-2')) {
     const list = [];
-    for (let i = 0; i < 7; i++) list.push(ses('p' + i, add('2026-08-06', 7 * i), 'pullup', [6, 10], [[0, 8, 1], [0, 8, 1], [0, 8, 1]]));
+    for (let i = 0; i < 9; i++) list.push(ses('p' + i, add('2026-07-23', 7 * i), 'pullup', [6, 10], [[0, 8, 1], [0, 8, 1], [0, 8, 1]]));
     for (let i = 0; i < 4; i++) list.push(ses('q' + i, add('2026-10-05', 5 * i), 'bench', [6, 10], [[135 + 5 * i, 8, 1], [135 + 5 * i, 8, 1], [135 + 5 * i, 8, 1]]));
-    await log(list, { bw: [{ id: 'w1', date: '2026-08-01', kg: 80 }] });
-    const r = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.pullup || {}; return { stalled: L.stalledIds(), stall: !!st.stalled, coach: L.coach().text }; });
-    ok(!r.stalled.includes('pullup') && !r.stall && !/Pull-up has stalled/.test(r.coach), 'P-S2-2. a pull-up last done Sep 17, today Oct 26 (39 days, a break): not stalled, on Stats or by the coach (r63: stalled)', r);
-    // A guard: the same pull-ups up to 3 weeks ago are stalled.
+    const read = () => ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.pullup || {}; const t = document.createElement('div'); t.innerHTML = L.exHeadline('pullup'); return { word: st.trend && st.trend.word, head: t.innerText, coach: L.coach().text }; });
+    await log(list, { bw: [{ id: 'w1', date: '2026-07-20', kg: 80 }] });
+    const r = await read();
+    ok(r.word === null && /^Last done Thu Sep 17|^Last done Sep 17/.test(r.head) && !/no gain/i.test(r.head + r.coach), 'P-S2-2. a pull-up last done Sep 17, today Oct 26 (39 days, a break): no word for it, on Stats or by the coach (r63: stalled)', r);
+    // A guard: the same pull-ups up to 3 weeks ago have gained nothing.
     const near = list.filter(x => x.ex[0].exId === 'pullup').map(x => Object.assign({}, x, { date: add(x.date, 18) }));
-    await log([...near, ...list.filter(x => x.ex[0].exId !== 'pullup')], { bw: [{ id: 'w1', date: '2026-08-01', kg: 80 }] });
-    const g = await ev(() => window.__ironlog.stalledIds());
-    ok(g.includes('pullup'), 'P-S2-2. the same pull-ups up to 21 days ago: stalled (a guard)', g);
+    await log([...near, ...list.filter(x => x.ex[0].exId !== 'pullup')], { bw: [{ id: 'w1', date: '2026-07-20', kg: 80 }] });
+    const g = await read();
+    ok(g.word === 'flat' && /No gain over 8 weeks/.test(g.head), 'P-S2-2. the same pull-ups up to 21 days ago: no gain (a guard)', g);
   }
 
   // ---- P-S2-3: bodyweight typed as added load, ticked on the session screen.

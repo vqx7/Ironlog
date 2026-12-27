@@ -291,8 +291,8 @@ async function finish(D, date) {
     ok(r.none.bests.every(v => v == null) && r.none.atb == null && !r.none.prs.some(p => /e1RM/.test(p)), '6. NEW-72: no weigh-in, weighted pull-ups get no best estimate and no estimate PR (2.28: 26 to 29 kg, the added load alone)', r.none);
     ok(r.none.prs.includes('2026-10-29 Weight PR') && /BW\+22\.5/.test(r.none.next), '6. guard: their weight PR and next target are as before', r.none);
     ok(r.weighed.bests.filter((v, i) => i !== 2).every(v => v != null && v > 100) && r.weighed.atb > 100, '6. guard: once a weigh-in is logged, estimates read the body and the load (over 100 kg at 80 kg; the session of 12 with none added is past the estimate\'s reps either way)', r.weighed);
-    const guide = await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); return document.documentElement.innerHTML; });
-    ok(/With no weigh-in they count only the weight you add\. Estimates and trends wait for one\./.test(guide), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
+    const guide = await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); return document.querySelector('#modal').textContent.replace(/\s+/g, ' '); });
+    ok(guide.split('With no weigh-in they count only the weight you add.').length === 2 && guide.includes('a bodyweight lift with no weigh-in yet by its reps, at the load you use now'), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
     ok(!D.errors.length, '6. no page errors', D.errors);
     await D.browser.close();
   }

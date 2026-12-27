@@ -67,7 +67,7 @@ const run = n => !ONLY || ONLY.includes(n);
       for (const [k, w, r0] of [['same', 3, 7], ['more', 3, 8]]) {
         s.draft = null; s.sessions = [sess('p1', '2026-10-08', w, r0)];
         L.state = L.normalize(s); L.invalidate(); L.saveNow();
-        const set = { w, r: r0 + 1, rir: 0, warm: false, drop: false, done: true }; const kind = L.livePR('dbBench', set, '2026-10-15'); const live = kind ? kind + L.prBeat('dbBench', set, '2026-10-15', kind) : '';
+        const set = { w, r: r0 + 1, rir: 0, warm: false, drop: false, done: true }; const kind = L.livePR('dbBench', set, '2026-10-15'); const live = kind ? kind + L.prBeat('dbBench', set, '2026-10-15') : '';
         L.ACT.startFree(); await new Promise(q => setTimeout(q, 120));
         const f = L.state.draft; f.ex = [L.newBlock('dbBench', L.planFor('dbBench', null, null, false, f.date), {})];
         f.ex[0].sets.length = 1; Object.assign(f.ex[0].sets[0], { w, r: r0 + 1, rir: 0, done: true });
@@ -329,7 +329,7 @@ const run = n => !ONLY || ONLY.includes(n);
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.render();
       return true;
     });
-    const read = () => P.page.evaluate(() => { const L = window.__ironlog; L.render(); return JSON.stringify([L.daysOff('bench'), L.coach(), L.stalledIds(), L.weekStats(), L.liftRead('bench'), document.getElementById('view').innerText]); });
+    const read = () => P.page.evaluate(() => { const L = window.__ironlog; L.render(); return JSON.stringify([L.daysOff('bench'), L.coach(), L.IDX().exStats, L.weekStats(), L.liftRead('bench'), document.getElementById('view').innerText]); });
     await P.page.clock.setFixedTime(new Date('2026-10-20T23:59:00'));
     await P.page.evaluate(() => window.__ironlog.invalidate());
     await read();
@@ -530,19 +530,19 @@ const run = n => !ONLY || ONLY.includes(n);
       const drop = read([mk('d1', '2026-10-01', [set(80, 8, 2), set(80, 8, 2)]), mk('d2', '2026-10-05', [set(90, 8, 2, true)])]);
       const board = () => { const e = (L.allTimeBests('bench') || {}).est; return e ? { v: Math.round(e.v * 10) / 10, date: e.date } : null; };
       const dropBoard = board();
-      // Rated sessions give bench a usual of 2 in reserve (100 x 8 at 2: 133.3); then 97.5 x 10 with the effort left blank,
-      // read at 2: 12 to failure, Epley 97.5 x 1.4 = 136.5, a best estimate past every earlier one, not a heavier load.
+      // Rated sets of 100 x 8 (124.1 by weight and reps), then 97.5 x 10 with the effort left blank: 130 by weight and reps, a
+      // best estimate past every earlier one, not a heavier load. No rating is read for a record (V, 2026-12-26).
       const base = [mk('b1', '2026-09-20', [set(100, 8, 2), set(100, 8, 2)]), mk('b2', '2026-09-27', [set(100, 8, 2), set(100, 8, 2)])];
       const blank = read([...base, mk('b3', '2026-10-04', [set(97.5, 10, null)])]);
       const blankBoard = board();
       s.sessions = base; L.state = L.normalize(s); L.invalidate();
       const toast = L.livePR('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04');
-      const beat = L.prBeat('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04', toast || '');
-      return { drop, dropBoard, blank, blankBoard, toast, beat, usual: L.rirUsual('bench', L.today()) };
+      const beat = L.prBeat('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04');
+      return { drop, dropBoard, blank, blankBoard, toast, beat };
     });
     ok(!c.drop.some(p => p.sid === 'd2') && c.dropBoard && c.dropBoard.date === '2026-10-01', '15. a block of drop sets alone makes no PR in the list and no record on the board, as no drop set feeds one (r63: a Weight PR)', c);
     const b3 = c.blank.find(p => p.sid === 'b3');
-    ok(c.usual === 2 && b3 && b3.type === 'e1RM' && Math.abs(b3.value - 136.5) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && c.beat.includes(b3.value.toFixed(1)), '15. 97.5 x 10 with its effort blank is read at the usual 2 in reserve alike by the board, the list and the toast, one number (136.5)', c);
+    ok(b3 && b3.type === 'e1RM' && Math.abs(b3.value - 130) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && /1RM 130 kg; was 124\b/.test(c.beat), '15. 97.5 x 10 with its effort blank is read by its weight and reps alike by the board, the list and the toast, one number (130)', c);
   }
 
   // ---- 16. NEW-5: bench at 185 x 8 x 3 before a break; the first set back 165 x 8, the next sets moved up to 175 and 185.

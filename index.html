@@ -7810,23 +7810,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     seeLoads(h3.seen, x2.pts);
     h3.none = false;
   }
-  var scoreBeside = (read, q, r4) => scoreOf(read.base + q.w, r4 <= E1_MAX_REPS ? Math.min(q.r, E1_MAX_REPS) : q.r);
+  var besideIn = (read, p3, q) => {
+    const upTo2 = Math.min(p3.r, q.r) > E1_MAX_REPS ? Infinity : E1_MAX_REPS, of = (x2) => scoreOf(read.base + x2.w, Math.min(x2.r, upTo2));
+    return of(q) > 0 ? of(p3) / of(q) : 1 + Math.sign(of(p3));
+  };
   function prJudge(ex, h3, read, sets, heaviestHere = -Infinity) {
     if (h3.none) return null;
     const score = (q) => scoreOf(read.base + q.w, q.r);
     const judged3 = sets.map((at2) => ({ at: at2, w: prSameLoad(at2.w, at2.u ?? null, h3.seen), r: at2.r }));
-    const bestFor = (r4) => Math.max(0, ...h3.front.map((q) => scoreBeside(read, q, r4)));
-    const bestStated = bestFor(E1_MAX_REPS);
+    const against = (p3) => Math.min(...h3.front.map((q) => besideIn(read, p3, q)));
     const strongest = (a2) => [...a2].sort((p3, q) => score(q) - score(p3) || q.w - p3.w || q.r - p3.r)[0];
     const heavy = ex.timed ? [] : judged3.filter((p3) => p3.r > 0 && p3.w > h3.prevMaxW + EPS_SAME && p3.w + EPS_SAME >= heaviestHere);
     const wTop = Math.max(...heavy.map((p3) => p3.w));
     const wPR = strongest(heavy.filter((p3) => p3.w >= wTop - EPS_SAME));
     const top = read.scored ? strongest(judged3.filter((p3) => p3.r > 0 && p3.r <= E1_MAX_REPS)) : void 0;
-    const est = top && score(top) > bestStated + EPS_SAME ? top : void 0;
-    const repPR = strongest(
-      judged3.filter((p3) => p3.r > 0 && !dominated(h3, p3) && score(p3) >= bestFor(p3.r) * REP_PR_SHARE - EPS)
-    );
-    const big = !read.scored || judged3.some((q) => score(q) > bestFor(q.r) + EPS || score(q) >= bestFor(q.r) - EPS && !dominated(h3, q));
+    const est = top && against(top) > 1 + EPS_SAME ? top : void 0;
+    const bestStated = Math.max(0, ...h3.front.map((q) => scoreOf(read.base + q.w, Math.min(q.r, E1_MAX_REPS))));
+    const repPR = strongest(judged3.filter((p3) => p3.r > 0 && !dominated(h3, p3) && against(p3) >= REP_PR_SHARE - EPS));
+    const big = !read.scored || judged3.some((q) => against(q) > 1 + EPS || against(q) >= 1 - EPS && !dominated(h3, q));
     const shown3 = (p3) => score(p3.at);
     if (wPR) {
       const own2 = est && est === wPR;
@@ -7864,10 +7865,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const done = before2.filter((q) => q.r > 0);
     const pr = alone(p3, Math.max(-Infinity, ...done.map((q) => q.w)));
     if (!pr) return null;
-    const me = scoreOf(read.base + p3.w, p3.r);
     const asStrong = (q) => {
-      const was = scoreBeside(read, q, p3.r);
-      return was > me + EPS || was >= me - EPS && q.w >= p3.w - EPS && q.r >= p3.r;
+      const was = besideIn(read, q, p3);
+      return was > 1 + EPS || was >= 1 - EPS && q.w >= p3.w - EPS && q.r >= p3.r;
     };
     return done.some((q) => asStrong(q) && alone(q, -Infinity)) ? null : pr;
   }
@@ -7878,9 +7878,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const [i5, p3] of sets.entries()) {
       const pr = prOfSet(ex, h3, read, sets.slice(0, i5), p3);
       if (!pr) continue;
-      const key = pr.type === "Weight PR" ? pr.w : scoreOf(read.base + p3.w, p3.r);
-      if (!top || rank(pr.type) > rank(top.pr.type) || rank(pr.type) === rank(top.pr.type) && key > top.key + EPS_SAME)
-        top = { pr, key };
+      const key = [pr.type === "Weight PR" ? pr.w : 0, scoreOf(read.base + p3.w, p3.r)];
+      const more = top ? rank(pr.type) - rank(top.pr.type) || key[0] - top.key[0] : 1;
+      if (!top || more > EPS_SAME || more >= -EPS_SAME && key[1] > top.key[1] + EPS_SAME) top = { pr, key };
     }
     return top && top.pr;
   }
@@ -11119,16 +11119,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const end = addDays(ws, SUNDAY);
       const dayOf2 = new Map(M3.s.sessions.map((x2) => [x2.id, x2.dayId]));
       const setsThen = (day, it) => {
-        const all = byEx[it.exId] || [];
-        const by = all.filter((x2) => x2.date <= end);
-        if (!by.length) return all.length ? 0 : +it.sets;
+        const all2 = byEx[it.exId] || [];
+        const by = all2.filter((x2) => x2.date <= end);
+        if (!by.length) return all2.length ? 0 : +it.sets;
         const on = by.filter((x2) => dayOf2.get(x2.sid) === day);
         return (on.length ? on : by).reduce((a2, x2) => x2.ps ?? a2, +it.sets);
       };
-      was = plannedSetsIn(M3, {
+      const all = plannedSetsIn(M3, {
         ...R2,
         days: R2.days.map((d3) => ({ ...d3, items: d3.items.map((it) => ({ ...it, sets: setsThen(d3.id, it) })) }))
       });
+      const held6 = paceShare(R2, weekSessionsIn(M3, ws));
+      was = Object.fromEntries(Object.entries(all).map(([m3, n3]) => [m3, n3 * held6]));
     }
     M3.c._plans.set(ws, was);
     return was;
@@ -11148,13 +11150,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
+  function paceShare(R2, sess) {
+    const most2 = workoutsAWeek(R2);
+    return most2 ? Math.min(most2, Math.max(plannedPerWeek(R2), sess)) / most2 : 1;
+  }
   function planAtPaceIn(M3, m3, sess) {
     const plan = planNowIn(M3);
-    if (!plan) return null;
-    const R2 = activeRoutineIn(M3);
-    const most2 = workoutsAWeek(R2);
-    const pace2 = Math.min(most2, Math.max(plannedPerWeek(R2), sess));
-    return (plan[m3] || 0) * (most2 ? pace2 / most2 : 1);
+    return plan && (plan[m3] || 0) * paceShare(activeRoutineIn(M3), sess);
   }
   function planReachesIn(M3, m3, lo, sess) {
     const held6 = planAtPaceIn(M3, m3, sess);
@@ -26460,7 +26462,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const totSets = R2.days.reduce((a2, d3) => a2 + (d3.rest ? 0 : daySets(d3)), 0);
     const weekly = R2.schedule === "weekly";
     const tdays = trainDaysOf(R2);
-    const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R2))} planned sets a week` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
+    const meta = tdays ? b`${weekly ? `${tdays} training days a week` : tdays === R2.days.length ? `a ${R2.days.length}-day cycle` : `${tdays} training days in a ${R2.days.length}-day cycle`} · ${Math.round(totSets * weekFactor(R2))} planned sets a week${weekly || Number.isInteger(r1(workoutsAWeek(R2))) ? "" : " on average"}` : b`${weekly ? "Fixed Weekdays" : `${R2.days.length}-day cycle`} · no exercises yet`;
     const head = b`${pageTitle(isActive ? "Active Routine" : "Not Active", "Plan", meta, helpButton("plan"), true)}${howText("plan", `Drag an exercise's ⠿ to reorder it or move it to another day. The arrows and **Move To** do the same. Tap an exercise to change its sets, reps, ${rirOff() ? "reps to spare" : effName()}, rest, load step, or superset. In a cycle, drag a day's ⠿ (or use the arrow keys) to reorder days. A section's ⠿ moves the section.`)}`;
     const libBtn = b`<button type="button" class="libbtn" data-act="planLib"><span class="lb-i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="3" height="4" rx="1"/><rect x="6" y="7" width="3" height="10" rx="1.2"/><rect x="15" y="7" width="3" height="10" rx="1.2"/><rect x="18" y="10" width="3" height="4" rx="1"/><rect x="9" y="11" width="6" height="2"/></svg></span><span class="lb-t"><b>Exercise Library</b></span><span class="lb-c" aria-hidden="true">›</span></button>`;
     const routineSec = section({
@@ -27204,7 +27206,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     if (!st.fresh && st.last.date) {
       const wk = Math.max(1, Math.round(daysBetween(st.last.date, today()) / WEEK_DAYS));
       return line(
-        `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? "" : "s"} ago. Its trend picks up again after a few sessions.`
+        `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? "" : "s"} ago. Its trend picks up again after a few workouts.`
       );
     }
     const t4 = st.trend, best = allTimeBests(exId);
@@ -27213,6 +27215,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const said4 = trendLine(exId);
     if (t4.word === "early") {
       parts.push(`${said4}.`);
+      if (!noE1(ex) && !scored(ex)) parts.push("Weigh in to compare sets at different weights.");
       more.push(`A trend needs ${LINE.workouts} workouts of the lift over ${LINE.from / WEEK_DAYS} weeks.`);
     } else if (t4.word) {
       parts.push(`${said4}.`);
@@ -27386,7 +27389,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     return b`<p class="small" style=${`margin-top:6px;${at2 === "above" || at2 === "below" ? "color:var(--yellow)" : ""}`}><b>${rate}</b>, ${margin}. ${tipButton(
       `One line through your weigh-ins of the last ${BODY.days / WEEK_DAYS} weeks, so a single heavy or light day doesn't swing it. ${sign(r4.week)}% of your bodyweight a week.`,
       "How this is worked out"
-    )}${g2 != null && at2 ? ` Goal ${sign(g2)}% a week: ${GOAL_SAID[at2]}.` : ""}</p>`;
+    )}${g2 != null && at2 ? ` Goal ${g2 > 0 ? "+" : ""}${+g2.toFixed(2)}% a week: ${GOAL_SAID[at2]}.` : ""}</p>`;
   }
   function whtrLine(prompt) {
     const hc = state.settings.heightCm;
@@ -37395,6 +37398,7 @@ Or skip the rest.${repeats}`,
   // src/app/guide.ts
   var musSaid = (m3) => String(ML[m3]).toLowerCase();
   var TARGETED_SAID = andList([...TARGETED].map(musSaid));
+  var NEVER_SAID = andList([...TRACK_ONLY].map(musSaid));
   var TRACKED_SAID = andList([...MK.filter((m3) => !TARGETED.has(m3) && !TRACK_ONLY.has(m3)), ...TRACK_ONLY].map(musSaid));
   var S3 = PROFILE_PLAN.strength, B4 = PROFILE_PLAN.both, F2 = PROFILE_PLAN.first;
   var stepWords = (st, kg2) => kg2 ? `${st.kg} kg` : `${st.lb} lb`;
@@ -37482,8 +37486,8 @@ Or skip the rest.${repeats}`,
       [
         "stats",
         "Volume and Stats",
-        `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off ? " (with RIR off, every working set)" : ""}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With Settings, Count ${halfLbl()} as half a set on, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
-   <p><b>Weekly Targets</b> follow your plan: for each muscle lifters train directly for size (${TARGETED_SAID}), the number to reach is what the routine you use holds for it in a week, up to the usual range. Change the routine and it changes that day; a past week is read against the plan it had. On a cycle that isn't 7 days long, a week is the average over the cycle. To aim for a number of your own, type it in <b>Settings</b>, <b>Weekly Set Targets</b>, or raise a priority muscle's in <b>Your Training</b>; yours always wins, and <b>Follow My Plan</b> takes it off again. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b>. So is a muscle your routine doesn't train, and every muscle in Freestyle.</p>
+        `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off ? " (with RIR off, every working set)" : ""}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With <b>Count ${halfLbl()} as Half a Set</b> on in <b>Settings</b>, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
+   <p><b>Weekly Targets</b> follow your plan: for each muscle lifters train directly for size (${TARGETED_SAID}), the number to reach is what the routine you use holds for it in a week, up to the usual range. Change the routine and it changes that day; a past week is read against the plan it had. On a cycle that isn't 7 days long, a week is the average over the cycle. To aim for a number of your own, type it in <b>Settings</b>, <b>Weekly Set Targets</b>, or raise a priority muscle's in <b>Your Training</b>; yours always wins, and <b>Follow My Plan</b> takes it off again. ${upFirst(NEVER_SAID)} can't be raised there, only typed. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b>. So is a muscle your routine doesn't train, and every muscle in Freestyle.</p>
    <p><b>The Usual Range</b>: ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for a major muscle is typical in the studies, not a pass mark: fewer still build muscle, more slowly, and each set past it adds less. <b>Plan</b>, <b>Weekly Volume</b> names the major muscles your plan holds under it. Past ${FAR_ABOVE} a week a muscle reads far above the usual range.</p>
    <p><b>Below Target</b> means at least one whole set short in the weekly average. The advice for it is the same on Today and <b>Stats</b>, in this order: the planned workouts, when you make fewer than planned; then every planned set; and sets to add only for a target you set or raised, ${SETS_ADDED} a week at most. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle short only because of that reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its target, or against the usual range where it has none, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>

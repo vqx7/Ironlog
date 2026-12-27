@@ -67,6 +67,7 @@ import {
   musTrend,
   muscleStatus,
   noGainNext,
+  scored,
   planFor,
   saidLoad,
   sinceBack,
@@ -183,7 +184,7 @@ export function exHeadline(exId: string): Part {
   if (!st.fresh && st.last.date) {
     const wk = Math.max(1, Math.round(daysBetween(st.last.date, today()) / WEEK_DAYS));
     return line(
-      `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? '' : 's'} ago. Its trend picks up again after a few sessions.`
+      `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? '' : 's'} ago. Its trend picks up again after a few workouts.`
     );
   }
   const t = st.trend,
@@ -195,6 +196,8 @@ export function exHeadline(exId: string): Part {
   const said = trendLine(exId);
   if (t.word === 'early') {
     parts.push(`${said}.`);
+    // A bodyweight lift before any weigh-in is read at one added weight at a time.
+    if (!noE1(ex) && !scored(ex)) parts.push('Weigh in to compare sets at different weights.');
     more.push(`A trend needs ${LINE.workouts} workouts of the lift over ${LINE.from / WEEK_DAYS} weeks.`);
   } else if (t.word) {
     parts.push(`${said}.`);
@@ -447,7 +450,7 @@ function bwRateText(): TemplateResult {
   return html`<p class="small" style=${`margin-top:6px;${at === 'above' || at === 'below' ? 'color:var(--yellow)' : ''}`}><b>${rate}</b>, ${margin}. ${tipButton(
     `One line through your weigh-ins of the last ${BODY.days / WEEK_DAYS} weeks, so a single heavy or light day doesn't swing it. ${sign(r.week)}% of your bodyweight a week.`,
     'How this is worked out'
-  )}${g != null && at ? ` Goal ${sign(g)}% a week: ${GOAL_SAID[at]}.` : ''}</p>`;
+  )}${g != null && at ? ` Goal ${g > 0 ? '+' : ''}${+g.toFixed(2)}% a week: ${GOAL_SAID[at]}.` : ''}</p>`;
 }
 
 /* Waist to height: a waist under half your height is the usual cut-off for

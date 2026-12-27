@@ -1,7 +1,7 @@
 /* The Guide: it must say what the code does, so its words change with the
    rules they state. */
 
-import { andList, numWord, pct1, pctOf, shareWords, timesWord, MINUTE_S, WEEK_DAYS } from './util';
+import { andList, numWord, pct1, pctOf, shareWords, timesWord, upFirst, MINUTE_S, WEEK_DAYS } from './util';
 import {
   BACK_DAYS,
   BACK_RIR,
@@ -73,6 +73,8 @@ import { USUAL_SHARE } from './usual';
    the others in the muscles' order, the ones never a focus last. */
 const musSaid = (m: string): string => String(ML[m]).toLowerCase();
 const TARGETED_SAID = andList([...TARGETED].map(musSaid));
+/** The muscles Your Training can't raise. */
+const NEVER_SAID = andList([...TRACK_ONLY].map(musSaid));
 const TRACKED_SAID = andList([...MK.filter(m => !TARGETED.has(m) && !TRACK_ONLY.has(m)), ...TRACK_ONLY].map(musSaid));
 
 /* The Guide's numbers, each the constant its rule applies (the numbers pass), so a changed rule changes what the Guide says. The profile's plans
@@ -180,8 +182,8 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
     [
       'stats',
       'Volume and Stats',
-      `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off ? ' (with RIR off, every working set)' : ''}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With Settings, Count ${halfLbl()} as half a set on, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
-   <p><b>Weekly Targets</b> follow your plan: for each muscle lifters train directly for size (${TARGETED_SAID}), the number to reach is what the routine you use holds for it in a week, up to the usual range. Change the routine and it changes that day; a past week is read against the plan it had. On a cycle that isn't 7 days long, a week is the average over the cycle. To aim for a number of your own, type it in <b>Settings</b>, <b>Weekly Set Targets</b>, or raise a priority muscle's in <b>Your Training</b>; yours always wins, and <b>Follow My Plan</b> takes it off again. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b>. So is a muscle your routine doesn't train, and every muscle in Freestyle.</p>
+      `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off ? ' (with RIR off, every working set)' : ''}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With <b>Count ${halfLbl()} as Half a Set</b> on in <b>Settings</b>, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too (rule of thumb); estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
+   <p><b>Weekly Targets</b> follow your plan: for each muscle lifters train directly for size (${TARGETED_SAID}), the number to reach is what the routine you use holds for it in a week, up to the usual range. Change the routine and it changes that day; a past week is read against the plan it had. On a cycle that isn't 7 days long, a week is the average over the cycle. To aim for a number of your own, type it in <b>Settings</b>, <b>Weekly Set Targets</b>, or raise a priority muscle's in <b>Your Training</b>; yours always wins, and <b>Follow My Plan</b> takes it off again. ${upFirst(NEVER_SAID)} can't be raised there, only typed. Every other muscle (${TRACKED_SAID}) is tracked only: counted and shown, with no target, until you give it one with <b>Set a Target</b>. So is a muscle your routine doesn't train, and every muscle in Freestyle.</p>
    <p><b>The Usual Range</b>: ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for a major muscle is typical in the studies, not a pass mark: fewer still build muscle, more slowly, and each set past it adds less. <b>Plan</b>, <b>Weekly Volume</b> names the major muscles your plan holds under it. Past ${FAR_ABOVE} a week a muscle reads far above the usual range.</p>
    <p><b>Below Target</b> means at least one whole set short in the weekly average. The advice for it is the same on Today and <b>Stats</b>, in this order: the planned workouts, when you make fewer than planned; then every planned set; and sets to add only for a target you set or raised, ${SETS_ADDED} a week at most. On a routine run as a cycle, weeks can differ in which of its days fall in them (two days in turn, three times a week). A muscle short only because of that reads <b>On Plan</b> when every session and set the cycle had due in those weeks was done. The radar and the bars under <b>Muscles</b> on <b>Stats</b> measure each muscle and region against its target, or against the usual range where it has none, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>

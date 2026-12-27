@@ -320,7 +320,7 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
    on the same day of the routine where it was done there, and nothing where it was first done later, as it was added
    since. A lift never done yet is read as planned all along. Else raising a plan from 6 sets to 10 reads as four
    weeks of sets skipped, to a lifter who did every one. */
-/** The hard sets per muscle the plan of the week starting `ws` held (weekPlanIn), or null for a Freestyle week. */
+/** The hard sets per muscle the plan of the week starting `ws` held (weekPlanIn) at the pace trained, or null for a Freestyle week. */
 function weekPlannedIn(M: Model, ws: string): MuscleSets | null {
   const had = M.c._plans.get(ws);
   if (had !== undefined) return had;
@@ -338,10 +338,12 @@ function weekPlannedIn(M: Model, ws: string): MuscleSets | null {
       const on = by.filter(x => dayOf.get(x.sid) === day);
       return (on.length ? on : by).reduce((a, x) => x.ps ?? a, +it.sets);
     };
-    was = plannedSetsIn(M, {
+    const all = plannedSetsIn(M, {
       ...R,
       days: R.days.map(d => ({ ...d, items: d.items.map(it => ({ ...it, sets: setsThen(d.id, it) })) }))
     });
+    const held = paceShare(R, weekSessionsIn(M, ws));
+    was = Object.fromEntries(Object.entries(all).map(([m, n]) => [m, n * held]));
   }
   M.c._plans.set(ws, was);
   return was;
@@ -370,14 +372,15 @@ function weeksAskIn(M: Model, weeks: readonly string[]): MuscleSets {
    lifter trains: Strength 5 x 5 done on Monday, Wednesday and Friday is three workouts a week, not the 3.5 of training
    every other day, so what it holds for a muscle is read at the pace trained, from the fewest its weeks ask up to a day
    of it every calendar day. */
+/** The share of its average week (workoutsAWeek) a routine holds at `sess` workouts a week. */
+function paceShare(R: Routine, sess: number): number {
+  const most = workoutsAWeek(R);
+  return most ? Math.min(most, Math.max(plannedPerWeek(R), sess)) / most : 1;
+}
 /** The hard sets a week the plan in use holds for a muscle at `sess` workouts a week, or null with no plan followed. */
 export function planAtPaceIn(M: Model, m: MuscleKey, sess: number): number | null {
   const plan = planNowIn(M);
-  if (!plan) return null;
-  const R = activeRoutineIn(M);
-  const most = workoutsAWeek(R);
-  const pace = Math.min(most, Math.max(plannedPerWeek(R), sess));
-  return (plan[m] || 0) * (most ? pace / most : 1);
+  return plan && (plan[m] || 0) * paceShare(activeRoutineIn(M), sess);
 }
 /** Whether the plan in use, every set of it done at `sess` workouts a week, reaches `lo` sets of a muscle: always where the target is the plan's own. */
 export function planReachesIn(M: Model, m: MuscleKey, lo: number, sess: number): boolean {

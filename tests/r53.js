@@ -233,47 +233,46 @@ const FILE = process.argv[2] || 'index.html';
   const coach = await (async () => {
     await ev(() => {
       const L = window.__ironlog; const S = L.state;
-      const set = () => ({ w: 100, r: 8, rir: 1, warm: false, drop: false });
-      // Bench, back squat and Romanian deadlift at 100 x 8, 8 every Thursday for six weeks: three main lifts stalled.
-      const wk = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'];
-      S.sessions = wk.map((d, i) => ({ id: 'c' + i, date: d, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(), set()] })) }));
+      // Bench, back squat and Romanian deadlift from 115 to 100 x 8, 8 over eight Thursdays, the last three at 100: three main lifts down.
+      window.__fall = (id, dates, last) => dates.map((d, i) => { const w = last + 3 * Math.max(0, dates.length - 3 - i); return { id: id + i, date: d, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [0, 1].map(() => ({ w, r: 8, rir: 1, warm: false, drop: false })) })) }; });
+      window.__thu = n => Array.from({ length: n }, (_, i) => L.addDays('2026-08-20', 7 * i));
+      window.__down = () => Object.entries(L.IDX().exStats).filter(([, x]) => x.trend.word === 'down').map(([id]) => id).sort();
+      S.sessions = window.__fall('c', window.__thu(8), 100);
       // Then one Lighter day on Saturday 10 October, a poor night: bench at 90.
       S.sessions.push({ id: 'cl', date: '2026-10-10', dayIdx: 0, dayId: null, dayName: 'Session (lighter)', routineId: '', free: true, light: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 8, rir: 3, warm: false, drop: false }] }] });
       S.injuries = []; S.draft = null; S.deloadWeek = null; S.breaks = []; L.invalidate(); L.saveNow();
     });
-    const lighterDay = await ev(() => { const L = window.__ironlog; return { coach: L.coach().text, stalled: Object.entries(L.IDX().exStats).filter(([, x]) => x.stalled).map(([id]) => id).sort() }; });
-    // The same six weeks, and the Lighter day with the bench at 105 x 8, one set: a weight PR, so the bench is moving, not stalled; a PR is a PR whenever it happens (the fifth review).
-    await ev(() => { const L = window.__ironlog; const x = L.state.sessions.find(q => q.id === 'cl'); x.ex[0].sets = [{ w: 105, r: 8, rir: 1, warm: false, drop: false }]; L.invalidate(); L.saveNow(); });
-    const prDay = await ev(() => { const L = window.__ironlog; const I = L.IDX(); return { coach: L.coach().text, prs: I.prs.filter(p => p.sid === 'cl').map(p => p.type), light: I.byEx.bench.find(x => x.sid === 'cl').light, short: I.byEx.bench.find(x => x.sid === 'cl').short || null, stalled: Object.entries(I.exStats).filter(([, x]) => x.stalled).map(([id]) => id).sort() }; });
-    // The Lighter day's bench at 90 x 9, 3 in reserve: one rep more than the usual 8, at the lighter load. A rep PR at that load, not stronger than
-    // ever, so Recent PRs does not list it and it does not end the stall (the sixth review).
+    const lighterDay = await ev(() => { const L = window.__ironlog; return { coach: L.coach().text, down: window.__down() }; });
+    // The same weeks, and the Lighter day with the bench at 120 x 8, one set: a weight PR; a PR is a PR whenever it happens (the fifth review), and one good day doesn't turn a line of eight.
+    await ev(() => { const L = window.__ironlog; const x = L.state.sessions.find(q => q.id === 'cl'); x.ex[0].sets = [{ w: 120, r: 8, rir: 1, warm: false, drop: false }]; L.invalidate(); L.saveNow(); });
+    const prDay = await ev(() => { const L = window.__ironlog; const I = L.IDX(); return { coach: L.coach().text, prs: I.prs.filter(p => p.sid === 'cl').map(p => p.type), light: I.byEx.bench.find(x => x.sid === 'cl').light, short: I.byEx.bench.find(x => x.sid === 'cl').short || null, down: window.__down() }; });
+    // The Lighter day's bench at 90 x 9, 3 in reserve: done at less than any before it, so no PR: 100 x 8 was more reps' worth.
     await ev(() => { const L = window.__ironlog; const x = L.state.sessions.find(q => q.id === 'cl'); x.ex[0].sets = [{ w: 90, r: 9, rir: 3, warm: false, drop: false }]; L.invalidate(); L.saveNow(); });
-    const repDay = await ev(() => { const L = window.__ironlog; const I = L.IDX(); return { coach: L.coach().text, prs: I.prs.filter(p => p.sid === 'cl').map(p => p.type + (p.big ? ' listed' : '')), stalled: Object.entries(I.exStats).filter(([, x]) => x.stalled).map(([id]) => id).sort() }; });
-    // The same six weeks, the last as a deload begun mid-week: a normal Monday, then deload sessions on Wednesday and Friday (the review of r53).
-    const read = () => ev(() => { const L = window.__ironlog; L.invalidate(); return { coach: L.coach().text, stalled: Object.entries(L.IDX().exStats).filter(([, x]) => x.stalled).map(([id]) => id).sort() }; });
+    const repDay = await ev(() => { const L = window.__ironlog; const I = L.IDX(); return { coach: L.coach().text, prs: I.prs.filter(p => p.sid === 'cl').map(p => p.type + (p.big ? ' listed' : '')), down: window.__down() }; });
+    // The same weeks, the last as a deload begun mid-week: a normal Monday, then deload sessions on Wednesday and Friday (the review of r53).
+    const read = () => ev(() => { const L = window.__ironlog; L.invalidate(); return { coach: L.coach().text, down: window.__down() }; });
     await ev(() => {
       const L = window.__ironlog; const S = L.state;
       const set = () => ({ w: 100, r: 8, rir: 1, warm: false, drop: false });
       const ses = (id, date, deload) => ({ id, date, dayIdx: 0, dayId: null, dayName: deload ? 'Session (deload)' : 'Session', routineId: '', free: true, deload, notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: deload ? [{ ...set(), w: 90, rir: 3 }] : [set(), set()] })) });
-      S.sessions = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-05'].map((d, i) => ses('m' + i, d, false)).concat([ses('d1', '2026-10-07', true), ses('d2', '2026-10-09', true)]);
+      S.sessions = window.__fall('m', window.__thu(7), 100).concat([ses('mm', '2026-10-05', false), ses('d1', '2026-10-07', true), ses('d2', '2026-10-09', true)]);
       L.saveNow();
     });
     const afterDeload = await read();
-    // And six flat Thursdays, then a Lighter day this Monday, the only session of the week so far: not a lighter week yet.
+    // And eight falling Thursdays, then a Lighter day this Monday, the only session of the week so far: not a lighter week yet.
     await ev(() => {
       const L = window.__ironlog; const S = L.state;
-      const set = () => ({ w: 100, r: 8, rir: 1, warm: false, drop: false });
-      S.sessions = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'].map((d, i) => ({ id: 'w' + i, date: d, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(), set()] })) }));
+      S.sessions = window.__fall('w', window.__thu(8), 100);
       S.sessions.push({ id: 'wl', date: '2026-10-12', dayIdx: 0, dayId: null, dayName: 'Session (lighter)', routineId: '', free: true, light: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 8, rir: 3, warm: false, drop: false }] }] });
       L.saveNow();
     });
     const thisWeek = await read();
-    // The coach's other cases from the second review, each on six flat Thursdays to 1 October and the week after it (5 to 11 October) as set out.
+    // The coach's other cases from the second review, each on falling Thursdays to 1 October and the week after it (5 to 11 October) as set out.
     const weeks = async (late) => { await ev((late) => {
       const L = window.__ironlog; const S = L.state;
       const set = (w) => ({ w, r: 8, rir: 1, warm: false, drop: false });
       const ses = (id, date, mark, w) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, deload: mark === 'deload', light: mark === 'light', notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(w), set(w)] })) });
-      S.sessions = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01'].map((d, i) => ses('k' + i, d, '', 100)).concat(late.map(([id, d, mark, w]) => ses(id, d, mark, w)));
+      S.sessions = window.__fall('k', window.__thu(7), 100).concat(late.map(([id, d, mark, w]) => ses(id, d, mark, w)));
       S.deloadWeek = null; S.breaks = []; L.saveNow();
     }, late); };
     // A normal Monday and Wednesday, then Deload week tapped on the Saturday with nothing more done: no deload happened.
@@ -303,36 +302,35 @@ const FILE = process.argv[2] || 'index.html';
     await weeks([['n1', '2026-10-05', '', 100], ['n2', '2026-10-06', '', 100], ['f1', '2026-10-08', '', 90], ['f2', '2026-10-09', '', 90]]);
     await ev(() => { const L = window.__ironlog; L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'deload', from: '2026-10-05', to: L.addDays('2026-10-05', 6) }); L.saveNow(); });
     const freeDeload = await read();
-    // Back to the first six weeks and the Lighter day after them, for the injury check below.
+    // Back to the first weeks and the Lighter day after them, for the injury check below.
     await ev(() => {
       const L = window.__ironlog; const S = L.state;
-      const set = () => ({ w: 100, r: 8, rir: 1, warm: false, drop: false });
-      const wk = ['2026-09-03', '2026-09-10', '2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08'];
-      S.sessions = wk.map((d, i) => ({ id: 'c' + i, date: d, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: ['bench', 'backSquat', 'rdl'].map(exId => ({ exId, rr: [6, 10], sets: [set(), set()] })) }));
+      S.sessions = window.__fall('c', window.__thu(8), 100);
       S.sessions.push({ id: 'cl', date: '2026-10-10', dayIdx: 0, dayId: null, dayName: 'Session (lighter)', routineId: '', free: true, light: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 8, rir: 3, warm: false, drop: false }] }] });
       L.invalidate(); L.saveNow();
     });
     // The same, with the chest flagged as injured: the engine holds the bench press at last time's load.
     await ev(() => { const L = window.__ironlog; L.state.injuries = [{ m: 'chest', note: '' }]; L.invalidate(); L.saveNow(); });
-    const injured = await ev(() => { const L = window.__ironlog; return { stalled: Object.entries(L.IDX().exStats).filter(([, x]) => x.stalled).map(([id]) => id).sort(), coach: L.coach().text }; });
+    const injured = await ev(() => { const L = window.__ironlog; return { down: window.__down(), coach: L.coach().text }; });
     await ev(() => { const L = window.__ironlog; L.state.injuries = []; L.invalidate(); L.saveNow(); });
     return { lighterDay, prDay, repDay, afterDeload, thisWeek, markedLate, deloadFull, twoLight, oneDeload, fourDay, lightLate, deloadEarly, freeDeload, injured };
   })();
-  ok(JSON.stringify(coach.lighterDay.stalled) === '["backSquat","bench","rdl"]' && /^3 main lifts stalled at once/.test(coach.lighterDay.coach || ''), 'one Lighter Day after a poor night does not keep the deload away: three main lifts flat for six weeks, and the coach says so', coach.lighterDay);
-  // Since r54 (V's one rule) the one set at a heavier load than usual is short of its usual by its sets, not lighter, so its PR is in the stall's own stretch.
-  ok(JSON.stringify(coach.prDay.prs) === '["Weight PR"]' && coach.prDay.light === false && coach.prDay.short === 'sets' && JSON.stringify(coach.prDay.stalled) === '["backSquat","rdl"]' && !/^3 main lifts stalled at once/.test(coach.prDay.coach || '') && !/Bench Press has stalled/.test(coach.prDay.coach || ''), 'the same Lighter Day with the bench at 105 x 8, one set: a weight PR on a session short of its usual sets, and the bench no longer reads stalled beside it (two main lifts stalled, not three)', coach.prDay);
-  ok(JSON.stringify(coach.repDay.prs) === '["Rep PR"]' && JSON.stringify(coach.repDay.stalled) === '["backSquat","bench","rdl"]' && /^3 main lifts stalled at once/.test(coach.repDay.coach || ''), 'the Lighter Day\'s bench at 90 x 9 instead: a rep PR at the lighter load that Recent PRs does not list, so the bench still reads stalled and the coach still names all three', coach.repDay);
-  ok(JSON.stringify(coach.afterDeload.stalled) === '["backSquat","bench","rdl"]' && !/stalled at once/.test(coach.afterDeload.coach || ''), 'a deload begun mid-week, on Wednesday and Friday after a normal Monday: the coach does not ask for another deload the next week', coach.afterDeload);
-  ok(JSON.stringify(coach.thisWeek.stalled) === '["backSquat","bench","rdl"]' && /^3 main lifts stalled at once/.test(coach.thisWeek.coach || ''), 'a Lighter Day this Monday, the week\'s only session so far, is not a lighter week yet: the coach still names the three stalled lifts', coach.thisWeek);
-  ok(/^3 main lifts stalled at once/.test(coach.markedLate.coach || ''), 'Deload Week tapped on a Saturday after a normal week, with nothing done in it: the coach still names the three stalled lifts the next week', coach.markedLate);
-  ok(/^3 main lifts stalled at once/.test(coach.deloadFull.coach || ''), 'deload sessions where every lift was done at its usual load and reps for as many sets are no deload: the coach still names the three stalled lifts', coach.deloadFull);
-  ok(/^3 main lifts stalled at once/.test(coach.oneDeload.coach || ''), 'one deload session after a normal Monday and Wednesday is one day, not a deload week: the coach still names the three stalled lifts', coach.oneDeload);
-  ok(!/stalled at once/.test(coach.fourDay.coach || ''), 'four days a week, Deload Week tapped on Wednesday and done on Thursday and Friday: the coach does not ask for another deload the next week', coach.fourDay);
-  ok(/^3 main lifts stalled at once/.test(coach.lightLate.coach || ''), 'Lighter days on Thursday and Friday after three normal days are two of five, as they would be on Monday and Tuesday: the coach still names the three stalled lifts the next week', coach.lightLate);
-  ok(/^3 main lifts stalled at once/.test(coach.deloadEarly.coach || ''), 'deloads on Monday and Tuesday followed by two normal days are two of four, not a deload begun mid-week: the coach still names the three stalled lifts', coach.deloadEarly);
-  ok(!/stalled at once/.test(coach.freeDeload.coach || ''), 'in Freestyle mode, Deload Week tapped on Wednesday and blank sessions on Thursday and Friday done at 90: the coach does not ask for another deload the next week', coach.freeDeload);
-  ok(!/stalled at once/.test(coach.twoLight.coach || ''), 'Lighter days on Monday and Wednesday of this week, done lighter: a lighter week under way, so the coach does not ask for a deload on Thursday', coach.twoLight);
-  ok(JSON.stringify(coach.injured.stalled) === '["backSquat","rdl"]' && !/Bench/.test(coach.injured.coach || ''), 'a bench press held for a flagged chest injury is not called stalled, and the coach leaves it out', coach.injured);
+  const ALL3 = '["backSquat","bench","rdl"]', asks = c => /^Barbell Bench Press, Barbell Back Squat, and Romanian Deadlift are down over \d weeks\. Check sleep and food first\. A lighter week is an option\.$/.test(c.coach || ''), hush = c => !/lighter week/.test(c.coach || '');
+  ok(JSON.stringify(coach.lighterDay.down) === ALL3 && asks(coach.lighterDay), 'one Lighter Day after a poor night does not keep the offer away: three main lifts down over seven weeks, and the coach offers a lighter week', coach.lighterDay);
+  // Since r54 (V's one rule) the one set at a heavier load than usual is short of its usual by its sets, not lighter, so its PR is in the line's own stretch.
+  ok(JSON.stringify(coach.prDay.prs) === '["Weight PR"]' && coach.prDay.light === false && coach.prDay.short === 'sets' && coach.prDay.down.includes('backSquat') && !coach.prDay.down.includes('bench'), 'the same Lighter Day with the bench at 120 x 8, one set: a weight PR on a session short of its usual sets, and the bench no longer reads down', coach.prDay);
+  ok(!coach.repDay.prs.length && JSON.stringify(coach.repDay.down) === ALL3 && asks(coach.repDay), 'the Lighter Day\'s bench at 90 x 9 instead: less than 100 x 8 was, so no PR, and the coach still names all three', coach.repDay);
+  ok(JSON.stringify(coach.afterDeload.down) === ALL3 && hush(coach.afterDeload), 'a deload begun mid-week, on Wednesday and Friday after a normal Monday: the coach does not offer another the next week', coach.afterDeload);
+  ok(JSON.stringify(coach.thisWeek.down) === ALL3 && asks(coach.thisWeek), 'a Lighter Day this Monday, the week\'s only session so far, is not a lighter week yet: the coach still names the three lifts', coach.thisWeek);
+  ok(asks(coach.markedLate), 'Deload Week tapped on a Saturday after a normal week, with nothing done in it: the coach still names the three lifts the next week', coach.markedLate);
+  ok(asks(coach.deloadFull), 'deload sessions where every lift was done at its usual load and reps for as many sets are no deload: the coach still names the three lifts', coach.deloadFull);
+  ok(asks(coach.oneDeload), 'one deload session after a normal Monday and Wednesday is one day, not a deload week: the coach still names the three lifts', coach.oneDeload);
+  ok(hush(coach.fourDay), 'four days a week, Deload Week tapped on Wednesday and done on Thursday and Friday: the coach does not offer another the next week', coach.fourDay);
+  ok(asks(coach.lightLate), 'Lighter days on Thursday and Friday after three normal days are two of five, as they would be on Monday and Tuesday: the coach still names the three lifts the next week', coach.lightLate);
+  ok(asks(coach.deloadEarly), 'deloads on Monday and Tuesday followed by two normal days are two of four, not a deload begun mid-week: the coach still names the three lifts', coach.deloadEarly);
+  ok(hush(coach.freeDeload), 'in Freestyle mode, Deload Week tapped on Wednesday and blank sessions on Thursday and Friday done at 90: the coach does not offer another the next week', coach.freeDeload);
+  ok(hush(coach.twoLight), 'Lighter days on Monday and Wednesday of this week, done lighter: a lighter week under way, so the coach does not offer one on Thursday', coach.twoLight);
+  ok(JSON.stringify(coach.injured.down) === '["backSquat","rdl"]' && hush(coach.injured) && !/Bench/.test(coach.injured.coach || ''), 'a bench press held for a flagged chest injury is not said to be down, and the coach leaves it out', coach.injured);
 
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.browser.close();

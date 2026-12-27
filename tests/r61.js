@@ -103,7 +103,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       const t = m.innerText; L.ACT.mClose(); return t.replace(/\s+/g, ' ');
     });
     // A rating moves a load only when it is clearly easy: 3 or more over the target, or 5 (CLEARLY_EASY, 2.97).
-    ok(text.includes('Clearly easy is 3 or more in reserve over your target, or 5; less is within the error of a rating.') && text.includes('you never have to rate one'), '2. the Guide: how far a rating has to be from the plan before it counts, and that none is needed', text.match(/Clearly easy is[^.]*\./));
+    ok(text.includes('Clearly Easy is 3 or more in reserve over your target, or 5; less is within the error of a rating.') && text.includes('you never have to rate one'), '2. the Guide: how far a rating has to be from the plan before it counts, and that none is needed', text.match(/Clearly Easy is[^.]*\./));
     // A step too big for the range: the reps that bring it, never more than 5 past the top (PAST, 2.97).
     ok(text.includes('the target says how many reps in every set bring the next one, never more than 5 past the top'), '2. the Guide: the reps that bring a big step are never more than 5 past the top', text.match(/When the Next Weight Is a Big Jump[^.]*\.[^.]*\./));
     // A new level needs three lighter sessions in a row as well as two weeks (NEW_LEVEL, r31).
@@ -386,13 +386,14 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       const sg = L.suggest('legPress', { sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 120, inc: 5 }, {});
       const bests = L.allTimeBests('legPress');
       return { keys: sv ? Object.keys(sv.ex[0]) : null, nw: sv && sv.ex[0].nw, mc: sv && sv.ex[0].mc, sid: sv && sv.id, prs: I.prs.filter(p => p.exId === 'legPress' && p.sid === (sv && sv.id)).length, oldPrs: I.prs.filter(p => p.exId === 'legPress').length,
-        n: st.n, best: st.bestAll, pct: st.pct, stalled: st.stalled, line: L.liftTrend('legPress'), bestDate: bests && bests.est && bests.est.date, heavy: L.bestLine('legPress'), target: sg.target, w: sg.w, exps: I.byEx.legPress.length, hist: L.state.sessions.length };
+        n: st.n, best: st.bestAll, trend: st.trend, line: L.liftTrend('legPress'), bestDate: bests && bests.est && bests.est.date, heavy: L.bestLine('legPress'), target: sg.target, w: sg.w, exps: I.byEx.legPress.length, hist: L.state.sessions.length };
     });
     ok(fin.nw === true && fin.mc === fin.sid && fin.keys && fin.keys.slice(-3).join() === 'ps,nw,mc', '5. Finish saves the mark on the exercise, after the sets its plan gave it, and last the machine it began, named by the session (2.70: every machine lift\'s session names its machine)', fin);
     ok(fin.prs === 0 && fin.bestDate === '2026-10-15' && /280/.test(fin.heavy) && fin.n === 7 && fin.exps === 7 && fin.hist === 7,
       '5. saved: no PR, its bests are the new machine\'s (the best estimate and heaviest set from today), and its seven sessions are all kept and counted', fin);
-    ok(fin.line === '', '5. the lift\'s history sheet shows no trend line from the old gym\'s sessions: one session at the new machine is none yet (the independent review of r61)', fin.line);
-    ok(fin.pct == null && fin.stalled === false, '5. its trend starts over too: one session at the new machine is no trend yet (the old gym\'s 200 to 225 read with 280 would be a rise)', fin);
+    // The six workouts at the old gym rose 5 kg each, and the new machine's one workout is never read against them (2.97; before,
+    // the trend started over with every machine).
+    ok(fin.trend && fin.trend.word === 'up' && fin.trend.n === 7 && /Up over 6 weeks/.test(fin.line) && !fin.trend.n0, '5. its trend keeps what the first machine showed: the new machine\'s first workout neither makes a rise nor ends one', fin.trend);
     ok(fin.w != null && fin.w >= 280 && !/225/.test(fin.target), '5. the next target comes from the new machine\'s 280 x 11, not the old gym\'s loads', fin);
     // Opened again, the log reads the same (each session's fingerprint, as the sync compares it), and the exercise's fields in Finish's order.
     // (A session just saved is read with demo false from the next load on, as since r55; so both are read through normalize.)
