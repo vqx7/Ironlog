@@ -129,7 +129,7 @@ async function shortAt(page, v) {
           for (const w of rule ? [60, 84.3, 102.1, 140] : []) {
             const one = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [10, 10, 10].map(r => ({ w, r, rir: 2, warm: false, drop: false })) }] });
             s.sessions = [one('g1', '2026-10-01'), one('g2', '2026-10-08')]; L.state = L.normalize(s); L.invalidate();
-            out.push({ gu, plates, w, next: L.suggest('bench', plan, {}).w, light: L.suggest('bench', plan, { light: true }).w });
+            out.push({ gu, app, plates, w, next: L.suggest('bench', plan, {}).w, light: L.suggest('bench', plan, { light: true }).w });
           }
         }
         return out;
@@ -140,11 +140,12 @@ async function shortAt(page, v) {
     const [before, now, asked] = await Promise.all([probe('baselines/r79.html'), probe(FILE), probe(FILE, true)]);
     const diff = now.map((x, i) => [before[i], x]).filter(([a, b]) => a !== b);
     ok(before.length === now.length && before.length > 4000 && !diff.length, `2a. guard: on usual plates every answer matches 2.33 (${now.length} cases)`, diff.slice(0, 6));
-    // Every set at the top: the load the plates make nearest one step over the weight lifted. A lighter day: nearest nine tenths of it.
-    const LB = 0.45359237, wrong = asked.filter(({ gu, plates, w, next, light }) => {
-      const u = gu === 'kg' ? 1 : LB, bar = gu === 'kg' ? 20 : 45, grid = 2 * Math.min(...plates), step = Math.max(gu === 'kg' ? 2.5 : 5, grid);
+    // Every set at the top: the load the plates make nearest one step over the weight lifted, the step the bar's own at that
+    // weight in the unit on screen (2.98: 10 lb from 100 lb, 5 kg from 50 kg). A lighter day: nearest nine tenths of it.
+    const LB = 0.45359237, wrong = asked.filter(({ gu, app, plates, w, next, light }) => {
+      const u = gu === 'kg' ? 1 : LB, bar = gu === 'kg' ? 20 : 45, grid = 2 * Math.min(...plates), step = Math.max(app === 'kg' ? (w < 50 ? 2.5 : 5) : (w / LB < 100 ? 5 : 10) * LB, grid * u);
       const off = x => Math.abs((x / u - bar) / grid - Math.round((x / u - bar) / grid)) > 1e-6, far = (x, y) => Math.abs(x - y) / u > grid / 2 + 1e-6;
-      return off(next) || off(light) || far(next, w + step * u) || !(next > w) || far(light, w * 0.9);
+      return off(next) || off(light) || far(next, w + step) || !(next > w) || far(light, w * 0.9);
     });
     ok(asked.length === 24 && !wrong.length, '2a. the next load is the one the plates make nearest a step over the weight lifted, a lighter day nearest nine tenths of it (24 cases)', wrong.slice(0, 6));
 
