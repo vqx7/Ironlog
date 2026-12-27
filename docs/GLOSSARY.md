@@ -33,7 +33,7 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | break | time off | Days set with **Take a Break**: a deload, rest or an injury | `cleanBreaks` |
 | routine | program, plan (for the routine itself) | The plan of workouts a lifter follows; Plan is its tab | `activeRoutineIn` |
 | Freestyle | blank session | A workout not tied to a day of the routine | `liftReadIn` |
-| load step | increment | How far a lift's load moves at a time | `tapStepIn` |
+| load step | increment | How far a lift's load moves at a time | `stepLoadIn` |
 | Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
 | machine | | A machine, cable or Smith station, by the name the lifter gives it | `machineInUseIn` |
 | join, separate | merge, combine, link, split | Two of a lift's machines the lifter says are one, and one taken apart again | `machineOf`, `machinesJoined` |

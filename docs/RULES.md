@@ -314,14 +314,19 @@ before stands and comes first: an injury, the same lift twice in a day, the way 
 weight. Then one question decides: what would last time's reps be at the next load, by the rep formula?
 - **The floor** is two thirds of the plan's bottom, 3 at least (8 to 12: 5; 5 x 5: 3). A load that gives fewer is too heavy,
   and none is ever asked for that would.
-- **Every set at the top:** the usual step, V's 10 lb on a bar, where it lands within a rep of the plan; else the smallest step
-  the lift has (225 for 5 x 5 goes to 230). Where that lands under the floor, the load stays, for the top or more, and
-  the target says how many reps in every set bring the next load, five past the top at most (`PAST`); where five are too
-  few it says the step is a big one and gives no number. No target asks for more reps than the top of the plan (V, 2026-12-26).
-- **Whoever only does the reps shown moves up too** (2026-12-27, NEW-515): each workout in a row at a load with every set at the
-  top, past the first, counts as a rep more toward that number, and the target says how many more it takes ("or after 2 more
-  workouts like this"). The empty bar for 5 x 5 goes to 50 lb after three workouts of 5s. Not toward a load that just came
-  back down, which only the reps bring back, nor on a big jump (`rowAt`; `tests/nextload.js` 2 and 8).
+- **Every set at the top:** the lift's step (below) where it lands within a rep of the plan; else the next size down, then the
+  next (225 for 5 x 5 goes to 230). Where the smallest lands under the floor, the load stays, for the top or more, and
+  the target says how many reps in every set bring the next load, five past the top at most (`PAST`). No target asks for more
+  reps than the top of the plan (V, 2026-12-26).
+- **Nothing is asked a fourth time** (V, 2026-12-27; 2.98; `STUCK_RUN`; `tests/nextload.js` 2 and 8). Three workouts in a row
+  that end the same at one load, and the fourth asks for something else, on every lift, plan and kind of equipment: every set
+  at the top, the next load, however few reps it may give; the same reps inside a range, a rep more on the first set with the
+  fewest (`oneMore`); missed or under the range, a lighter load (below). Until then the target counts down ("or after 2 more
+  workouts like this"), and on the third it says to expect only a few reps and what happens if it is too heavy: the sets left go
+  back. A load that came back down is asked again after 28 days, not sooner, and the target names the day.
+- **On a bar, plates or a dumbbell a jump of over 10 lb or 5 kg** is asked only where the reps say it reaches the floor
+  (`FREE_JUMP`): under a load that can fall, a lost set can hurt. The target says the next load is too far and that any
+  load between can be typed.
 - **At a load that gives fewer than the plan at first**, the target says so ("3 or more at first"). A rep range is then asked for
   the floor in every set, with the reps to expect in gray. A plan of one number is asked for that number, in gray and to count
   as beaten (V, 2026-12-25): the floor says only what is fine, never what a 5 x 5 asks (NEW-508).
@@ -331,22 +336,30 @@ weight. Then one question decides: what would last time's reps be at the next lo
   third miss in a row of one number of reps. It counts whatever came after it, lighter sets or leaving (NEW-529). Every set under a
   rep range, by less, three workouts running with the reps not rising, against as many sets of the first: down the same way.
 - **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
-- **What counts as a miss** (2026-12-27, NEW-529, NEW-530; `triesOf`; `tests/nextload.js` 2). By a lot, no set at the floor:
-  always. By less: when the day was carried through, at the same load or with the sets left done lighter, by the app or the
-  lifter. Either is one of the three in a row. Not a miss: leaving after a near miss with nothing lighter done; lighter sets by
-  choice after sets that made the plan; one heavy set beyond what was asked. A missed day is never read as one done lighter on
-  purpose (`atAsked`, logindex.ts). A step up missed by less is asked once more, and
-  doesn't start the count of the workouts that earned it again.
-- **A step that came back down** is out for 28 days, unless one more rep a set is done than before it, or a set was in the plan there since; a smaller step is taken.
+- **What counts as a miss** (V, 2026-12-27; NEW-529, NEW-530; `triesOf`; `tests/nextload.js` 2): a set under the plan at the
+  load asked for, whatever came after it, the same load, lighter sets or leaving. 225 lb for 5, 4 and stop, three workouts in a
+  row, goes to 200 (2.98; it narrows the ruling of 2026-12-16, which keeps the load once and twice). Not a miss: lighter sets
+  by choice after sets that made the plan; one heavy set beyond what was asked. A missed day is never read as one done lighter
+  on purpose (`atAsked`, logindex.ts).
+- **Leaving early with every rep made** (V, 2026-12-27; 2.98): once or twice asks the same again; three workouts in a row, with
+  at least half the planned sets done, count like any other three. Fewer than half say nothing, however often (`endedAlike`).
+- **A step that came back down** is out for 28 days, and anything heavier with it from any load under it, unless one more rep a
+  set is done than before it, or a set was in the plan there since; a smaller step is taken.
 - **Anything else:** the same load, last time's total and one more.
 - **The sets left** follow the same rule from the set just done: down after no reps, 2 under what the load is known to give,
   or under the floor the first time at a new one; up from 2 past the top. Never under a lighter load still good that day: the one asked for, or one a set reached the plan at.
 - **A rating is never needed** (V, 2026-12-26). It counts only where it is clearly easy, 3 or more over the plan's reserve or 5 in
   all (`CLEARLY_EASY`): less is within the error of a rating.
+- **One load step a lift** (V, 2026-12-27: "No laughable increments please"; 2.98; `stepUp` and `stepDown`, nextload.ts;
+  `sizesIn`, loadsteps.ts; `tests/nextload.js` 5, `tests/engine.js`). How far a lift goes up from its load today is one answer,
+  read by the target, the plus and minus buttons and the words. In this order: the loads "Your Gym" or the lift's own rack
+  has; the step a lifter typed, exactly (with a "Load Jump %" too, that share in whole steps); else by how the lift is loaded
+  and how heavy it is (`STEPS`, units.ts; docs/EVIDENCE.md has the table). Too far for the plan, or just come back down: the
+  next size down. Leg machines loaded with plates never go up by less than 10 lb or 5 kg from 100 lb or 50 kg. Minus goes to
+  the load whose plus comes back.
 A load under the first pin, or under one step of anything that takes a load, is never asked for, 0 among them (NEW-496). A load
 the app asks for is always one the lift has: on its rack, plates, stack or step in the unit on screen, counted from the load
-done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). Leaving after a near
-miss is not failing; "What counts as a miss", above, says which workouts with sets left out are read. A lift on its way back to a load it was
+done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). A lift on its way back to a load it was
 taken down from has its workouts on the way left out of its trend (`to`), and a lift with no gain or going down, on a rep range, is offered
 the 10% on its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same rule in seconds. The spacing of a stack's plates is read from
 the loads logged on it where they are closer than the usual step (NEW-422), once two workouts stand on a place between them
@@ -491,8 +504,8 @@ Comeback (former bests); no restyle without V's direction; a style another build
 Appearance, changing colours and Today's art only, never a layout, flow or number, with nothing from a game or another
 app on screen (V, 2026-11-21); "on target", the 1RM display and mid-workout
 adjustments on by default are V's calls; each pill of the step strip is plain minus and plus around one number, what a
-tap adds or takes off: on the load the spacing of the lift's own loads where the set sits (`tapStepIn`, its Load step
-with no load), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); above a
+tap adds or takes off: on the load what the lift goes up by from there, the same as its target (`stepLoadIn`), with both
+numbers where plus and minus differ, "10 | 20 lb" (2.98), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); above a
 workout's first lift only its name, its ? and one **Workout** button, whose sheet holds the date, Check-in, Short on
 time, Bodyweight, Save for later and Discard (Discard also beside Finish; a past workout or an edit keeps its date
 and minutes in sight), and a lift's target box the target, then last time's date and the heaviest set on one line, each whole, a line each
