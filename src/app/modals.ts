@@ -221,6 +221,8 @@ export type Modal =
   | (SheetBase & { kind: 'bmenu'; b: number })
   | (SheetBase & RecapSheet & { kind: 'recap'; sid?: string | undefined })
   | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
+  // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
+  | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })
   | (SheetBase & { kind: 'inc'; exId: string; plan?: DraftBlock['plan'] | undefined; typed?: boolean | undefined })
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
   | (SheetBase & { kind: 'max'; exId: string; b?: number | undefined })

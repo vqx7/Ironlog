@@ -667,6 +667,30 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
       return { two: say([[-1, 80], [0, 78.6]]), many: say(Array.from({ length: 12 }, (_, i) => [-33 + i * 3, 80 - i * 0.17])) };
     }, T);
     ok(!bw.two.some(x => /[\d.]+ ?(%|lb|kg)/.test(x)) && bw.many.length, '9. two weigh-ins a day apart give no rate a week; twelve over a month do', bw);
+    // A weight that isn't changing, a scale's daily swing on it: 30 made-up lifters, and the same with a real loss under it.
+    const still = await ev(([T, swings]) => {
+      const L = window.__ironlog;
+      const day = n => {
+        const d = new Date(T + 'T12:00:00Z');
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+      };
+      return swings.map(({ at, loss }) => {
+        window.Q.load({ sessions: [{ date: day(-2), ex: [{ id: 'bench', w: 60, reps: [8, 8, 8], rr: [6, 10] }] }], bodyweights: at.map((s, i) => ({ id: `w${i}`, date: day(-3 * (at.length - 1 - i)), kg: 80 - loss * i + s })), settings: { onboarded: true } });
+        L.state.settings.hidden = [];
+        L.ui.folds['today:body'] = true;
+        L.ui.tab = 'dash';
+        L.render();
+        const stats = [...document.querySelectorAll('#view [data-mkey="body"] p')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).find(x => /give or take|Too early/.test(x)) || '';
+        const line = L.bodyRate([...L.state.bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1)), T);
+        L.ui.tab = 'today';
+        L.render();
+        return { stats, today: (document.querySelector('#view [data-mkey="body"]') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), zero: !line || Math.abs(line.week) <= line.margin };
+      });
+    }, [T, Array.from({ length: 30 }, (_, k) => ({ loss: k % 3 ? 0 : 0.17, at: Array.from({ length: 12 }, () => Math.round((u() - 0.5) * 12) / 10) }))]);
+    const said = x => [/^(Up|Down) about/.test(x.stats), /(Up|Down) about/.test(x.today)];
+    ok(still.filter(x => x.zero).length >= 15 && still.some(x => !x.zero), '9. (the made-up weigh-ins hold both: a range with zero in it, and one without)', still.map(x => x.zero));
+    ok(still.every(x => said(x).every(up => up === !x.zero)) && still.some(x => /^No clear change, give or take [\d.]+\s(lb|kg) a week\./.test(x.stats) && /No clear changegive or take [\d.]+\s(lb|kg) a week/.test(x.today)), '9. bodyweight is said to go up or down only when its range leaves zero out; else "No clear change", on Stats and Today', still.filter(x => said(x).some(up => up !== !x.zero)).slice(0, 3));
   });
 
   // ---- 10. Weekly sets.

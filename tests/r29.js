@@ -281,7 +281,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const P = await open('index.html', { w: 390, h: 844, clock: '2026-10-02T12:00:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     await ev(() => window.__ironlog.ACT.obSample()); await wait(150);
-    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await wait(200);
+    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const fit = await ev(() => {
       const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const plan = L.plannedSets(R); const b = L.state.settings.bands;
       const T = Object.fromEntries(Object.keys(L.BANDS).map(m => [m, L.targetNow(m)])); const at = m => Math.min(L.BANDS[m][0], Math.floor(plan[m] || 0));

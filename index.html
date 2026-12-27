@@ -1013,6 +1013,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:13px}
 .wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wkpick{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.wd7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.wd7 .chip{min-height:44px;padding:0;font-size:13px}
 .wkpick .chips{gap:4px}.wkpick .chip{min-height:44px;padding:0 13px;font-size:13.5px}
 .chartbox.tall{height:320px}
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
@@ -3570,6 +3571,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var CLEARLY_EASY = { over: 3, top: 5 };
   var FLOOR = { share: 2 / 3, least: 3 };
   var floorOf = (lo) => Math.min(lo - 1, Math.max(FLOOR.least, Math.round(lo * FLOOR.share)));
+  var fineAtFirst = (lo) => Math.max(1, floorOf(lo));
   var FATIGUE_RIR = 1;
   var lighter = (x2) => !!x2 && !!(x2.deload || x2.light || x2.auto);
   var offTarget = (x2) => lighter(x2) || !!(x2 && x2.short);
@@ -3806,6 +3808,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function routineFromTemplate(key) {
     const t4 = TEMPLATES.find((x2) => x2.key === key);
     return t4 ? routineOf(t4) : null;
+  }
+  var weekLong = (r4) => r4.days.length === WEEK_DAYS;
+  var workoutPlaces = (r4) => r4.days.flatMap((d3, i5) => d3.rest ? [] : [i5]);
+  function onWeekdays(r4, on) {
+    const work = r4.days.filter((d3) => !d3.rest), at2 = [...on].sort((a2, b2) => a2 - b2);
+    return {
+      ...r4,
+      schedule: "weekly",
+      days: DAYS.map((_2, i5) => work[at2.indexOf(i5)] ?? { id: uid(), name: "Rest", rest: true, items: [] })
+    };
   }
   function templateSigsBefore() {
     return TEMPLATES.map(
@@ -5964,14 +5976,25 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return {
       t: E2.t,
       a: E2.a,
-      m: E2.m,
+      // An entry kept by a build that cleaned nothing is cleaned as it is read.
+      m: E2.m.startsWith("{") ? E2.m : E2.m.split(SERVER).map(logClean).join(SERVER),
       v: E2.v,
-      ...typeof E2.s === "string" ? { s: E2.s } : {},
+      ...typeof E2.s === "string" ? { s: framesOf(E2.s) } : {},
       ...typeof E2.n === "number" && Number.isInteger(E2.n) && E2.n > 1 ? { n: E2.n } : {}
     };
   };
   var logCut = (t4) => String(t4).replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#)]*)[?#](?:[^\s):]|:(?!\d))*/gi, "$1");
   var LOG_LIMITS = { stackLines: 4, stackChars: 400, messageChars: 300, kept: 60 };
+  var SERVER = " (server: ";
+  var MARKS = /\p{L}['’](?=\p{L})|(['"`‘’“”«»])/gu;
+  function logClean(t4) {
+    const s3 = logCut(t4);
+    const marks = [...s3.matchAll(MARKS)].filter((m3) => m3[1]).map((m3) => m3.index);
+    const [first, last] = [marks[0], marks[marks.length - 1]];
+    const said4 = first === void 0 || last === void 0 ? s3 : `${s3.slice(0, first)}"..."${last > first ? s3.slice(last + 1) : ""}`;
+    return said4.replace(/[^\s@"]+@[^\s@"]+\.[^\s@"]+/g, "(email)");
+  }
+  var framesOf = (stack) => stack.split("\n").filter((l4) => /^\s*at \S|:\d+\)?$/.test(l4)).slice(0, LOG_LIMITS.stackLines).map((l4) => logClean(l4.trim())).join("\n").slice(0, LOG_LIMITS.stackChars);
   var logRead = false;
   function logLoad() {
     if (logRead) return;
@@ -6001,10 +6024,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       }
     try {
       const E2 = rec(err);
-      const said4 = E2 && typeof E2.serverSaid === "string" ? ` (server: ${E2.serverSaid})` : "";
-      const m3 = (E2 && E2.message ? E2.message : E2 ? JSON.stringify(err) : String(err)) + said4;
-      const st = E2 && typeof E2.stack === "string" ? logCut(E2.stack.split("\n").slice(0, LOG_LIMITS.stackLines).join("\n")).slice(0, LOG_LIMITS.stackChars) : "";
-      const t4 = (/* @__PURE__ */ new Date()).toISOString(), msg = logCut(m3).slice(0, LOG_LIMITS.messageChars);
+      const said4 = E2 && typeof E2.serverSaid === "string" ? `${SERVER}${logClean(E2.serverSaid)})` : "";
+      const m3 = (E2 && !E2.message ? JSON.stringify(err) : logClean(E2 ? E2.message : err)) + said4;
+      const st = E2 && typeof E2.stack === "string" ? framesOf(E2.stack) : "";
+      const t4 = (/* @__PURE__ */ new Date()).toISOString(), msg = m3.slice(0, LOG_LIMITS.messageChars);
       const last = logBuf[logBuf.length - 1];
       if (last && last.a === area && last.m === msg && last.v === APP_VERSION && (last.s || "") === st) {
         last.t = t4;
@@ -8753,13 +8776,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function expected(L2, w2, r4, x2) {
     const n3 = lands(L2, w2, r4, x2);
-    return n3 == null || n3 >= L2.lo - 1 - EPS ? L2.lo : Math.max(1, floorOf(L2.lo), Math.floor(n3 + EPS));
+    return n3 == null || n3 >= L2.lo - 1 - EPS ? L2.lo : Math.max(fineAtFirst(L2.lo), Math.floor(n3 + EPS));
   }
   var spareOver = (spare, want) => spare != null && spare > want && spare >= Math.min(CLEARLY_EASY.top, want + CLEARLY_EASY.over) ? spare - want : 0;
   function setsLeft(L2, s3) {
     const { lo, hi } = L2, { w: w2, r: r4, spare, want } = s3;
     const extra = spareOver(spare, want), felt = r4 + extra;
-    const up = felt >= hi + CLEARLY_OFF || extra > 0 && felt >= hi, down = r4 < 1 || !extra && r4 + Math.max(0, (spare ?? want) - want) <= Math.min(lo, s3.aimed) - CLEARLY_OFF;
+    const few = s3.aimed == null ? floorOf(lo) - 1 : Math.min(lo, s3.aimed) - CLEARLY_OFF;
+    const up = felt >= hi + CLEARLY_OFF || extra > 0 && felt >= hi, down = r4 < 1 || !extra && r4 + Math.max(0, (spare ?? want) - want) <= few;
     if (!up && !down) return null;
     const all = r4 < 1 ? 1 : r4 + (spare ?? want);
     const left = (x3) => {
@@ -9122,7 +9146,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const g2 = barHalfIn(M3, ex, plan) ?? stackStepIn(M3, ex, plan) ?? incOfIn(M3, ex, plan, at2);
     if (!(g2 > 0)) return { below: () => null, above: () => null };
     const floor = loadFloorIn(M3, ex), least2 = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : g2), other = !ex.timed && !hereIn(M3, ex, at2) && onStep(inUnitIn(M3, g2), TYPED_STEP), from = other ? floor : at2, tk = other ? Math.max(EPS_SAME, t4 / g2) : EPS_SAME;
-    const rung = (k2) => from + k2 * g2;
+    const rung = (k2) => {
+      const x2 = from + k2 * g2;
+      return Math.abs(x2) < EPS_SAME ? 0 : x2;
+    };
     return {
       below: (w2) => {
         const d3 = rung(Math.ceil((w2 - from) / g2 - tk) - 1);
@@ -9625,7 +9652,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return a2.basis ? `${at2}, as on ${fmtDateFrom(a2.basis, M3.today())}` : `${at2}, same as last time`;
     if (!t4) return "";
     const s3 = ex.timed ? "s" : "", reps = ex.timed ? "" : " reps";
-    if (t4.r != null) return `${at2} for ${repSpan(plan.repMin, plan.repMax, "-")}${reps}, ${t4.repMin} or more at first`;
+    if (t4.r != null)
+      return `${at2} for ${repSpan(plan.repMin, plan.repMax, "-")}${reps}, ${fineAtFirst(+plan.repMin)} or more at first`;
     if (a2.why.k === "more") return `${at2} for ${t4.repMin}${s3} or more in every ${ex.timed ? "hold" : "set"}`;
     if (t4.kind === "load") return `${at2} for ${t4.repMin}${s3}+${reps} in every set`;
     const top = a2.why.k === "beat" && a2.why.end === "heaviest" ? ", the heaviest available" : "";
@@ -9654,7 +9682,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const s3 = ex.timed ? "s" : "";
     const rpe = sc === "rpe" ? "RPE " : "";
     const light = (rir) => `${rpe || "RIR "}${effAt(sc, rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light.`;
-    const goal = () => `${at2} for ${span}${ex.timed ? "s" : " reps"}.${t4?.r != null ? ` ${t4.repMin} or more is fine at first.` : ""}`;
+    const goal = () => `${at2} for ${span}${ex.timed ? "s" : " reps"}.${t4?.r != null ? ` ${fineAtFirst(+plan.repMin)} or more is fine at first.` : ""}`;
     switch (y2.k) {
       case "injury": {
         const flag = `Injury flagged (${injLabel(a2.inj ?? "")})`;
@@ -9711,7 +9739,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const most2 = y2.cap != null && w2 >= y2.cap - EPS_SAME ? ", the heaviest available," : "";
         if (ex.timed)
           return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? " (a plate or a vest)" : ""}${most2} and aim for ${plan.repMin}s+.`;
-        return t4?.r != null ? `Every set at ${was} hit ${plan.repMax}: ${go}${most2} for ${span} reps. ${t4.repMin} or more is fine at first.` : `Every set at ${was} hit ${plan.repMax}: ${go}${most2} and aim for ${t4?.repMin}+ reps.`;
+        return t4?.r != null ? `Every set at ${was} hit ${plan.repMax}: ${go}${most2} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.` : `Every set at ${was} hit ${plan.repMax}: ${go}${most2} and aim for ${t4?.repMin}+ reps.`;
       }
       case "beat": {
         const what = ex.timed ? "hold" : "set";
@@ -10095,7 +10123,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var atLoadOf = (plan, w2, r4, prevBest) => ({
     kind: "load",
     w: w2,
-    ...r4 < +plan.repMin ? { repMin: Math.max(1, floorOf(+plan.repMin)), r: r4 } : { repMin: +plan.repMin },
+    repMin: r4 < +plan.repMin && +plan.repMin < +plan.repMax ? fineAtFirst(+plan.repMin) : +plan.repMin,
+    ...r4 < +plan.repMin ? { r: r4 } : {},
     prevBest
   });
   function sgDownIn(M3, C2, tries) {
@@ -12065,7 +12094,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const byApp = b2.adj && si > b2.adj.at && here(b2.adj.w) ? { from: b2.adj.at + 1, r: b2.adj.r } : toLoad && t4.r != null && here(t4.w) ? { from: 0, r: t4.r } : null;
     const next2 = byApp ? above(byApp.from, true) ?? byApp.r : null;
     if (lo > 0 && lo === +b2.plan.repMax && (!ex.timed || t4)) {
-      if (next2 != null && byApp && byApp.r < lo) return Math.min(lo, next2);
       return there && t4 && !byApp ? Math.max(lo, last) : lo;
     }
     if (next2 != null) return next2;
@@ -12172,8 +12200,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return x3 && at2(x3, true, why(true));
     }
     const t4 = b2.tgt;
-    const aimed = t4?.kind === "load" && +(t4.repMin ?? 0) > 0 ? t4.r ?? +(t4.repMin ?? 0) : lastR ?? lo;
-    const good = b2.sw != null ? [{ w: b2.sw, r: aimed }] : [];
+    const asked2 = t4?.kind === "load" && +(t4.repMin ?? 0) > 0, aimed = asked2 ? t4.r != null ? null : +(t4.repMin ?? 0) : lastR ?? lo;
+    const good = b2.sw != null ? [{ w: b2.sw, r: aimed ?? t4?.r ?? lo }] : [];
     for (const q of b2.sets.slice(0, si))
       if (q.done && !q.warm && !q.drop && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
     const back = good.reduce(
@@ -13972,27 +14000,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/errlog.ts
   var OWN = "errlog";
   var MAX_VISIT = 10, MAX_HELD = 10;
-  var MSG_MAX = 200, STACK_LINES = 4, STACK_MAX = 400, BROWSER_MAX = 160, SCREEN_MAX = 40, AREA_MAX = 24;
-  var REPEAT_LEN = 40;
+  var MSG_MAX = 200, STACK_MAX = 400, BROWSER_MAX = 160, SCREEN_MAX = 40, AREA_MAX = 24;
   var sent = /* @__PURE__ */ new Set();
   var held4 = [];
   var stopped = false;
   var cut = (t4, n3) => Array.from(t4).slice(0, n3).join("");
-  var QUOTES = /['"`‘’“”«»]/;
-  function scrub(t4) {
-    let s3 = logCut(t4);
-    const first = s3.search(QUOTES);
-    if (first >= 0) {
-      let last = -1;
-      for (let i5 = s3.length - 1; i5 > first; i5--)
-        if (QUOTES.test(s3.charAt(i5))) {
-          last = i5;
-          break;
-        }
-      s3 = last > first ? s3.slice(0, first) + '"..."' + s3.slice(last + 1) : s3.slice(0, first) + '"..."';
-    }
-    return s3.replace(/[^\s@"]+@[^\s@"]+\.[^\s@"]+/g, "(email)");
-  }
   function shapeOf(area, err) {
     if (area === OWN) return null;
     const E2 = rec(err);
@@ -14000,14 +14012,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const fault = area === "uncaught" || area === "promise" || !!stackText;
     if (!fault || netFault(err) || isMoved(err)) return null;
     const raw = E2 && typeof E2["message"] === "string" ? E2["message"] : typeof err === "string" ? err : String(err);
-    const message = cut(scrub(raw).trim(), MSG_MAX);
+    const message = cut(logClean(raw).trim(), MSG_MAX);
     if (!message) return null;
-    let lines = stackText.split("\n").filter((l4) => l4.trim());
-    if (lines.length && raw && lines[0]?.includes(raw.slice(0, REPEAT_LEN))) lines = lines.slice(1);
-    const stack = cut(
-      lines.slice(0, STACK_LINES).map((l4) => scrub(l4.trim())).join("\n"),
-      STACK_MAX
-    );
+    const stack = cut(framesOf(stackText), STACK_MAX);
     const screen = cut([ui.tab, ui.modal ? ui.modal.kind : ""].filter(Boolean).join(" "), SCREEN_MAX) || "start";
     const browser = typeof navigator !== "undefined" ? cut(String(navigator.userAgent || ""), BROWSER_MAX) : "";
     return {
@@ -15757,6 +15764,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return;
       }
       await levelRaised(R2, got.top, N2.rows[LAYOUT_ROW]);
+      await oldCopyOut(N2, acct2);
       writeAll(N2, W2);
       if (!otherTab()) return;
       const again2 = await sendOut(R2, N2, W2, sd);
@@ -15858,6 +15866,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function deletionsSent(N2, W2) {
     for (const k2 in cloud.gone) {
+      if (k2 === OLD_COPY) continue;
       const h3 = N2.rows[k2];
       const taken = k2 === DRAFT_KEY ? !(W2.draft && W2.draft.copy) : !h3 || placeOf2(h3) === "good";
       if (!W2.out[k2] && taken) delete cloud.gone[k2];
@@ -16020,7 +16029,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function rowsToSend(N2, W2) {
     const mine2 = mineNow();
     const keys = new Set(mine2.keys());
-    for (const k2 in N2.rows) if (MIRRORED.has(k2.slice(0, k2.indexOf("/")))) keys.add(k2);
+    for (const k2 in N2.rows) if (MIRRORED.has(k2.slice(0, k2.indexOf("/"))) || oldCopyRow(k2)) keys.add(k2);
     for (const k2 in W2.out) if (W2.out[k2]?.lost) keys.add(k2);
     const out = [];
     for (const k2 of keys) {
@@ -16052,6 +16061,22 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       a: 0,
       ...h3 ? { over_t: h3.t, over_dev: h3.dev } : {}
     };
+  }
+  var OLD_COPY = keyOf("docs", "all");
+  var oldCopyRow = (k2) => k2.startsWith("frozen/") && deletedHere(k2);
+  function oldCopyErased() {
+    cloud.gone[OLD_COPY] = laterThanSeen(Date.now());
+    saveMeta();
+  }
+  async function oldCopyOut(N2, acct2) {
+    const at2 = cloud.gone[OLD_COPY];
+    if (at2 === void 0 && !(photoPending() && !photoHeld())) return;
+    const gone2 = cloud.db?.collection(`data/users/${acct2}`).remove?.(at2 === void 0 ? PHOTO_DOC : void 0);
+    if (gone2) await soon(gone2);
+    if (at2 === void 0) return;
+    for (const k2 in N2.rows) if (k2.startsWith("frozen/")) cloud.gone[k2] = at2;
+    delete cloud.gone[OLD_COPY];
+    saveMeta();
   }
   async function sendOut(R2, N2, W2, sd) {
     const rows2 = rowsToSend(N2, W2);
@@ -16381,7 +16406,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           frozen.set(g2.id, null);
         }
       }
-    if (!frozen.size && !docs.list.length) return false;
+    if (!docs.list.length && !docs.unread.length) return false;
     const now3 = laterThanSeen(Date.now());
     const copy = docs.copies;
     const changed = /* @__PURE__ */ new Set();
@@ -17654,7 +17679,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       errors: raw.errors,
       collection: (p3) => {
         const c4 = raw.collection(p3);
-        return { get: () => gated(() => c4.get()) };
+        const gone2 = c4.remove;
+        return { get: () => gated(() => c4.get()), remove: gone2 && ((only) => gated(() => gone2.call(c4, only))) };
       },
       doc(path) {
         const d3 = raw.doc(path);
@@ -18694,10 +18720,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function bwRateSaid(r4) {
     const inUnit2 = (pct) => toDBody((bwRef() ?? 0) * pct / PERCENT) ?? 0;
     const v3 = inUnit2(r4.week), m3 = Math.max(Math.abs(inUnit2(r4.margin)), 2 * BW_FLAT);
-    return {
-      rate: Math.abs(v3) < BW_FLAT ? "Steady" : `${v3 > 0 ? "Up" : "Down"} about ${Math.abs(v3).toFixed(1)} ${bodyU()} a week`,
-      margin: `give or take ${m3.toFixed(1)}`
-    };
+    const margin = `give or take ${m3.toFixed(1)}`, week = `${bodyU()} a week`;
+    return Math.abs(r4.week) <= r4.margin || Math.abs(v3) < BW_FLAT ? { rate: TREND_SAID.unclear, margin: `${margin} ${week}` } : { rate: `${v3 > 0 ? "Up" : "Down"} about ${Math.abs(v3).toFixed(1)} ${week}`, margin };
   }
   function heightTxt(cm) {
     if (cm == null) return "";
@@ -26069,6 +26093,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
           });
           if (cloud.on) {
             photoRemove();
+            oldCopyErased();
             photoSyncSoon();
           } else photoForget();
           setSaveState();
@@ -29346,12 +29371,13 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     const t4 = today();
     const at2 = ui.todayAt;
     const ahead = chosen != null && at2 && typeof at2 === "object" && "d" in at2 && "di" in at2 && at2.di === chosen && typeof at2.d === "string" && at2.d > addDays(weekStart(t4), SUNDAY) ? at2.d : null;
+    const late = !!offer && offer.kind === "behind" && !noLog();
     const parts = weekly ? dayParts(day0) : [];
     const part = offer ? offer.part : chosen != null && ui.todayPart && parts.includes(ui.todayPart) ? ui.todayPart : ahead ? parts[0] ?? 1 : (weekSlots(R2).find((x2) => x2.di === di && !x2.doneOn) || { part: parts[0] ?? 1 }).part;
     const day = parts.length > 1 || part === 2 ? dayWorkout(day0, part) : day0;
-    const eyebrow = ahead ? weekly ? `Viewing ${DAYS[di]}, ${fmtDate(ahead)}` : `Viewing ${fmtDate(ahead)} · ${dayLabel(R2, di)}` : weekly ? offer && offer.kind === "behind" ? `Planned ${DAYS[di]}` : offer && offer.kind === "ahead" ? `Next up · ${DAYS[di]}` : di === wd ? "Today" : `Viewing ${DAYS[di]}` : `${cs && cs.restToday && chosen == null ? "Next: " : ""}${dayLabel(R2, di)}`;
+    const eyebrow = ahead ? weekly ? `Viewing ${DAYS[di]}, ${fmtDate(ahead)}` : `Viewing ${fmtDate(ahead)} · ${dayLabel(R2, di)}` : weekly ? late ? `Planned ${DAYS[di]}` : offer && offer.kind === "ahead" ? `Next up · ${DAYS[di]}` : di === wd || offer ? "Today" : `Viewing ${DAYS[di]}` : `${cs && cs.restToday && chosen == null ? "Next: " : ""}${dayLabel(R2, di)}`;
     let note = A;
-    if (offer && offer.kind !== "today") note = offerNote(R2, wd, offer);
+    if (offer && (late || offer.kind === "ahead")) note = offerNote(R2, wd, offer);
     else if (offer && offer.part === 2) note = secondNote(R2, wd);
     else if (cs && chosen == null) {
       if (cs.lastDate === t4) note = `${dayLabel(R2, cs.last)} ${cs.skipped ? "skipped" : "done"} today.`;
@@ -29365,7 +29391,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     const pill = breakPill();
     const restNow = restDay(t4);
     const free = state.settings.todayStart === "free" && chosen == null;
-    const banner0 = cardBanner(R2, wd, free ? null : offer);
+    const banner0 = cardBanner(R2, wd, free || !late ? null : offer);
     const welcome = welcomeCard();
     const above = welcome === A ? topLine() : welcome;
     const open = state.draft && awayFrom() ? state.draft : null;
@@ -29525,7 +29551,7 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
       key: "body",
       title: "Body",
       sub,
-      body: b`${last ? b`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${rate ? b`<div><div class="v">${rate.rate.replace(" a week", "")}</div><div class="l">a week, ${rate.margin}</div></div>` : A}</div>` : A}
+      body: b`${last ? b`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${rate ? b`<div><div class="v">${rate.rate.replace(" a week", "")}</div><div class="l">${rate.rate.endsWith(" a week") ? "a week, " : ""}${rate.margin}</div></div>` : A}</div>` : A}
 <div class="bw-entry"><label class="field">Date${i4(t4, b`<input type="date" id="bwDate" value=${t4} max=${t4}>`)}</label><div class="bw-w"><label class="field u-f1_m0" for="bwVal"><span>Weight<span class="vh"> (${bodyU()})</span></span>${bodyField("bwVal", { placeholder: last ? fmtBody(last.kg) : "" })}</label>${bodyUnitTap("bwVal")}</div><button class="btn primary" data-act="addBW" data-tip="Also used for pull-ups, dips, and other bodyweight lifts">${loggedToday ? "Update" : "Log"}</button></div>
 ${bws.length ? b`<ul class="bw-list" aria-label="Recent bodyweights">${bws.slice(0, BODY_SHOWN.weights).map(
         (b2) => b`<li><span class="d">${fmtDate(b2.date)}</span><span class="num">${fmtBody(b2.kg)} ${bodyU()}</span><button class="ib sm" data-act="delBW" data-id=${b2.id} aria-label=${`Delete ${fmtDate(b2.date)} entry`}>✕</button></li>`
@@ -33674,6 +33700,49 @@ ${JSON.stringify(ctx3, null, 1)}`;
     ui.bRoutine = r4.id;
     render();
   }
+  function addReady(r0, from) {
+    const r4 = fullRoutine(r0);
+    closeModal();
+    const same2 = state.routines.find((x2) => routineSig(x2) === routineSig(r4));
+    if (from === "welcome") {
+      let pa = [];
+      act(
+        () => {
+          if (same2) state.activeRoutineId = same2.id;
+          else {
+            state.routines = dropStarter(state.routines, state.sessions, starterSigs());
+            state.routines.push(r4);
+            state.activeRoutineId = r4.id;
+          }
+          pa = profApplyList(activeRoutine());
+          for (const x2 of pa) Object.assign(x2.it, x2.ch);
+          state.settings.onboarded = true;
+        },
+        { core: true }
+      );
+      ui.todayDay = null;
+      ui.tab = "today";
+      pageTo(0);
+      render();
+      sayWith("routineReady", { name: r4.name });
+      return;
+    }
+    if (same2) {
+      ui.bRoutine = same2.id;
+      render();
+      say("routineSame");
+      return;
+    }
+    act(
+      () => {
+        state.routines.push(r4);
+      },
+      { core: true }
+    );
+    ui.bRoutine = r4.id;
+    render();
+    sayWith("routineAdded", { name: r4.name });
+  }
   var ROUTINE_ACTS = {
     obSample() {
       openModal({ kind: "templates", from: "welcome" });
@@ -33687,49 +33756,26 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const m3 = ui.modal;
       const from = m3 && m3.kind === "templates" ? m3.from : "plan";
       const k2 = t4.dataset.k || "";
-      const r0 = routineFromTemplate(k2);
-      if (!r0) return;
-      const r4 = fullRoutine(r0);
-      closeModal();
-      const same2 = state.routines.find((x2) => routineSig(x2) === routineSig(r4));
-      if (from === "welcome") {
-        let pa = [];
-        act(
-          () => {
-            if (same2) state.activeRoutineId = same2.id;
-            else {
-              state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-              state.routines.push(r4);
-              state.activeRoutineId = r4.id;
-            }
-            pa = profApplyList(activeRoutine());
-            for (const x2 of pa) Object.assign(x2.it, x2.ch);
-            state.settings.onboarded = true;
-          },
-          { core: true }
-        );
-        ui.todayDay = null;
-        ui.tab = "today";
-        pageTo(0);
-        render();
-        sayWith("routineReady", { name: r4.name });
-        return;
-      }
-      if (same2) {
-        ui.bRoutine = same2.id;
-        render();
-        say("routineSame");
-        return;
-      }
-      act(
-        () => {
-          state.routines.push(r4);
-        },
-        { core: true }
-      );
-      ui.bRoutine = r4.id;
-      render();
-      sayWith("routineAdded", { name: r4.name });
+      const r4 = routineFromTemplate(k2);
+      if (!r4) return;
+      if (weekLong(r4)) openModal({ kind: "whenTrain", k: k2, from, on: workoutPlaces(r4) });
+      else addReady(r4, from);
+    },
+    whenDay(t4) {
+      const m3 = ui.modal, d3 = +(t4.dataset.d || 0);
+      if (!m3 || m3.kind !== "whenTrain") return;
+      m3.on = m3.on.includes(d3) ? m3.on.filter((x2) => x2 !== d3) : [...m3.on, d3];
+      renderModal();
+    },
+    whenSet() {
+      const m3 = ui.modal;
+      const r4 = m3 && m3.kind === "whenTrain" ? routineFromTemplate(m3.k) : null;
+      if (m3 && m3.kind === "whenTrain" && r4) addReady(onWeekdays(r4, m3.on), m3.from);
+    },
+    whenAny() {
+      const m3 = ui.modal;
+      const r4 = m3 && m3.kind === "whenTrain" ? routineFromTemplate(m3.k) : null;
+      if (m3 && m3.kind === "whenTrain" && r4) addReady(r4, m3.from);
     },
     rNew() {
       openModal({ kind: "routineNew" });
@@ -37435,7 +37481,7 @@ Or skip the rest.${repeats}`,
    <p><b>RIR Check</b>: once you have rated your sets in ${CAL_OFFER.sessions} sessions, one machine or cable exercise may ask for one set to failure, to see how far your RIR calls are off. <b>Not Now</b>, or finishing without it, waits ${CAL_OFFER.weeks} weeks.</p>
    <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight, from the session named above the sets; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up (kept, never analysed), twice for a drop set (counts ${shareWords(DROP_CREDIT)} a set of volume, never as a PR or target). <b>+ Drop</b> beside + Set adds one at about ${pctOf(DROP_START)}% once a set is done; warm-ups are in the exercise's ⋯ menu.</p>
    <p><b>Supersets</b>: an exercise's ⋯ menu, Superset with the next one (Finish then offers to keep it in your plan), or <b>Plan</b>'s <b>Superset with Next</b>. The rest timer waits until the partners are done, and session minutes leave out the rest between them.</p>
-   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Down: no reps at all, or ${CLEARLY_OFF} or more under what this load was expected to give, to the heaviest load that set says fits the bottom of the range with your target RIR and ${numWord(TIRED)} rep for tiredness. Up: ${CLEARLY_OFF} or more reps past the top, or a set rated clearly easy whose reps with those left reach the top, to the heaviest load that fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more. With no load that fits, the same one for the top of the range or more. A set you don't rate is read at your target RIR, and you never have to rate one. <b>Clearly Easy</b> is ${CLEARLY_EASY.over} or more in reserve over your target, or ${CLEARLY_EASY.top}; less is within the error of a rating. On a first session back after a break, any set in the range that shows more strength moves them up, for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. Doing what was asked never brings the load down. Keep stays on your load. After a raise, the target names the new load, and every rep at the target's own load or heavier counts toward it, also when a later set brings the load back down. Type the old load over the raise, and the target stays as it was. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, a timed hold, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
+   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Down: no reps at all, ${CLEARLY_OFF} or more under what this load was expected to give, or fewer than are fine at first on a new one, to the heaviest load that set says fits the bottom of the range with your target RIR and ${numWord(TIRED)} rep for tiredness. Up: ${CLEARLY_OFF} or more reps past the top, or a set rated clearly easy whose reps with those left reach the top, to the heaviest load that fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more. With no load that fits, the same one for the top of the range or more. A set you don't rate is read at your target RIR, and you never have to rate one. <b>Clearly Easy</b> is ${CLEARLY_EASY.over} or more in reserve over your target, or ${CLEARLY_EASY.top}; less is within the error of a rating. On a first session back after a break, any set in the range that shows more strength moves them up, for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. Doing what was asked never brings the load down. Keep stays on your load. After a raise, the target names the new load, and every rep at the target's own load or heavier counts toward it, also when a later set brings the load back down. Type the old load over the raise, and the target stays as it was. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, a timed hold, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
    <p><b>+ Set and − Set</b>: − Set takes an empty row first and asks before a filled one. Removing anything you entered asks first, and Undo follows.</p>
    <p><b>Muscles Worked</b>, in an exercise's ⋯ menu, shows what it trains on the body: the main muscle in your accent colour, helpers lighter (they count ${shareWords(HELPER_CREDIT)} a set). Flat or 3D, as on Today's map. The exercise editor shows the same as you pick the muscles.</p>
    <p><b>Order</b>: drag an exercise by its ⠿ to move it, or use the arrow keys on the ⠿, or Move up and Move down in its ⋯ menu. A superset split by a move becomes two single exercises. An exercise you start ahead of ones not yet touched moves up, to just after the last one you started.</p>
@@ -37506,7 +37552,7 @@ Or skip the rest.${repeats}`,
       [
         "plan",
         "Plan and Your Own Exercises",
-        `<p>A routine has days, and each exercise has sets, a rep range, a target RIR, rest, and a load step. The <b>Target RIR</b> is ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2. A <b>Numbered Cycle</b> runs Day 1, 2, 3 in order, so a missed day waits; <b>Fixed Weekdays</b> pin each day to a weekday.</p>
+        `<p>A routine has days, and each exercise has sets, a rep range, a target RIR, rest, and a load step. The <b>Target RIR</b> is ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2. A <b>Numbered Cycle</b> runs Day 1, 2, 3 in order, so a missed day waits; <b>Fixed Weekdays</b> pin each day to a weekday. A ready-made routine a week long asks <b>When Do You Train?</b> The weekdays you pick pin its days; <b>No Set Days</b> makes it a cycle. <b>Plan</b>, <b>Schedule</b> changes it.</p>
    <p><b>Your Own Exercise</b>: <b>Plan</b>, <b>Exercise Library</b>, <b>New Exercise</b>, or <b>+ New Exercise</b> when adding one. Set the primary and helper muscles, the equipment, what the number you type means (per dumbbell, total, per side, or stack), bodyweight or assisted, one side at a time, timed, Movement (compound or isolation), the load step, and the heaviest load available. Every number above uses them.</p>
    <p><b>Your Training</b> (Settings, and the routine picker on a first run) is optional. Strength starts new barbell, Smith, and machine compounds at ${S3.repMin} to ${S3.repMax} reps, ${S3.rir} in reserve, ${S3.rest / MINUTE_S} minutes' rest: heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1. Both starts them at ${B4.repMin} to ${B4.repMax}; that and the ${B4.rir} in reserve are rules of thumb. Under 1 year, whatever the goal, new exercises start at ${F2.repMin} to ${F2.repMax} reps; compounds stop ${F2.rirCompound} reps short and isolation lifts ${F2.rirIsolation}, a rule of thumb. Size keeps the defaults. Your routine changes only when you tap Apply, which raises rest but never turns a timer of 0 on; under 1 year it raises reps in reserve and keeps your ranges. <b>Priority Muscles</b> are kept longest by <b>Short on Time</b>, favoured by <b>Pick for Me</b>, and come first in advice; no target moves. <b>Raise Weekly Targets</b>, for up to ${numWord(FOCUS_MAX)} of them, sets theirs about ${pctOf(FOCUS_UP - 1)}% higher and asks no more than maintenance of the others, ${shareWords(MAINT_SHARE)} of the usual minimum; ${pctOf(FOCUS_UP - 1)}% is a rule of thumb, and targets you typed stay. With Strength, <b>Pick for Me</b> favours a heavy compound that shows no gain, is down, or is within ${pctOf(1 - STR_NEAR)}% of your best, rested, and not done for ${STR_REST} days (both numbers rules of thumb). <b>Days a Week</b> marks the ready-made routines that fit; every other day fits 3 or 4.</p>
    <p>Drag ⠿ to reorder exercises or move them between days, and to reorder days.</p>`
@@ -38162,6 +38208,18 @@ Or skip the rest.${repeats}`,
       return b`<button class="tpl" data-act="tplPick" data-k=${t4.key}><span class="tpl-t">${t4.name}${fits ? b` <span class="pill">Fits your days</span>` : ""}</span><span class="tpl-w">${t4.who} · ${min}</span></button>`;
     })}</div></div>`;
   }
+  function whenTrainSheet(m3) {
+    const r4 = routineFromTemplate(m3.k);
+    if (!r4) return b``;
+    const need = r4.days.filter((d3) => !d3.rest).length, ready2 = m3.on.length === need;
+    const plan = ready2 ? onWeekdays(r4, m3.on).days.flatMap((d3, i5) => d3.rest ? [] : [`${DAYS[i5]}: ${d3.name}`]) : [];
+    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>When Do You Train?</h3>${closeX()}</div>
+    <div class="wd7" role="group" aria-label="Training days">${DAYS.map((d3, i5) => b`<button class=${m3.on.includes(i5) ? "chip on" : "chip"} data-act="whenDay" data-d=${String(i5)} aria-pressed=${String(m3.on.includes(i5))}>${d3}</button>`)}</div>
+    <p class="small muted" id="whenPlan" role="status">${ready2 ? plan.join(", ") : `Pick ${need} days. ${m3.on.length} picked.`}</p>
+    <button class="btn primary fullw" data-act="whenSet" ?disabled=${!ready2}>Train on These Days</button>
+    <button class="btn fullw u-mt8" data-act="whenAny">No Set Days</button>
+    <p class="small muted">With no set days, the next workout waits until you train. Change it later in Plan, under Schedule.</p></div>`;
+  }
   function routineNewSheet() {
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>New Routine</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="rNewName" maxlength=${LIMITS.name} placeholder="e.g. Upper focus, 6 days"></label>
@@ -38455,6 +38513,7 @@ Or skip the rest.${repeats}`,
     recap: { draw: recapSheet, typed: false },
     imp: { draw: impSheet, typed: true },
     templates: { draw: templatesSheet, typed: false },
+    whenTrain: { draw: whenTrainSheet, typed: false },
     routineNew: { draw: routineNewSheet, typed: true },
     // The 3D body goes back to Today's map, coloured by the week again, facing the way it was, a turn still running stopped first, not going on, on Today's body.
     exMus: {

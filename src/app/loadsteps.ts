@@ -647,7 +647,11 @@ function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Pick<Lift,
     other = !ex.timed && !hereIn(M, ex, at) && onStep(inUnitIn(M, g), TYPED_STEP),
     from = other ? floor : at,
     tk = other ? Math.max(EPS_SAME, t / g) : EPS_SAME;
-  const rung = (k: number): number => from + k * g;
+  // Body weight alone is no load at all, not what the sums leave of one.
+  const rung = (k: number): number => {
+    const x = from + k * g;
+    return Math.abs(x) < EPS_SAME ? 0 : x;
+  };
   return {
     below: w => {
       const d = rung(Math.ceil((w - from) / g - tk) - 1);

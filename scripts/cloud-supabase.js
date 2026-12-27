@@ -9,7 +9,7 @@
                         emailed link just did (landing)
    window.ironlogCloud  the database handle cloud sync uses: {db, userId},
                         where db offers doc(path).get()/.setIf(obj, seen) and
-                        collection(path).get().
+                        collection(path).get()/.remove(only).
 
    Data lives in one table, public.docs (user_id, path, data), with row level
    security so a signed-in person reads and writes only their own rows. The
@@ -408,6 +408,15 @@
           const docs = (data || []).filter(r => r.path.indexOf('/', path.length + 1) < 0)
             .map(r => ({ id: last(r.path), exists: true, data: () => r.data }));
           return { docs };
+        },
+        /* Deletes the account's own documents under this path in one step, or only the one named (rowsync.ts
+           oldCopyOut): "Erase Everything" and "Remove Photo" take the copy left from before the account's move. */
+        async remove(only) {
+          const { error } = await authed(() => {
+            const q = sb.from('docs').delete();
+            return only ? q.eq('path', path + '/' + only) : q.like('path', likeEsc(path) + '/%');
+          });
+          if (error) throw friendly(error);
         }
       };
     }

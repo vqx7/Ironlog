@@ -550,7 +550,7 @@ export interface Target {
   prevBest?: number | null | undefined;
   /** The load to build back to, after about 10% off (Goal's `to`). */
   to?: number | undefined;
-  /** The reps to expect of each set, in gray, at a load that gives fewer than the plan's at first: `repMin` is then what is fine there. */
+  /** The reps to expect of each set at a load that gives fewer than the plan's at first (in gray on a rep range; a plan of one number shows that number). */
   r?: number | undefined;
 }
 

@@ -95,8 +95,11 @@ the session started from an old copy.
      PRs, bests, goals and a lift's one word read it (`setread.ts`, `prs.ts`, `trend.ts`); weekly targets follow the plan
      (`targets.ts`); the lighter week is a question (`coach.ts`). `tests/lookback.js`. The 296 older checks it changed are in
      PENDING.md, "Checks changed or removed", each with its reason.
-   - **Next, in this order:** a ready-made routine asks one thing (NEW-419); the account's old copy (NEW-463, NEW-464); two
-     machines said to be one (NEW-402 to 406); weigh-ins brought in with a log (item 60); NEW-375, NEW-378; every changed
+   - **Built, part 6:** a ready-made routine asks which days you train (NEW-419; `tests/set-days.js`).
+   - **Built, part 7:** "Erase Everything" and "Remove Photo" take the copy an older account kept from before its move
+     (NEW-463), the first two faults the independent review of 3401d8c found (NEW-508, NEW-509), and one function that
+     cleans the error log (NEW-464).
+   - **Next, in this order:** two machines said to be one (NEW-402 to 406); weigh-ins brought in with a log (item 60); NEW-375, NEW-378; every changed
      screen looked at in phone size; V's list of every target and screen that moves; the last checks on the final commit.
    - **Not in it** (V, 2026-12-26, on a card): lines of sets, percentages and the all-out last set. They are 2.98, "More kinds
      of plans", before 3.0.

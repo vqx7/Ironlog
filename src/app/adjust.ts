@@ -17,8 +17,8 @@ import { backDaysIn, suggestCoreIn } from './engine';
    Coaches who program by effort move the next set from how the last one
    went. After a ticked working set, when it was clearly off, the rows below
    that are still the app's (nothing typed) take a new load, by the rule the next workout's load comes from (nextload.ts
-   setsLeft): down after no reps, or 2 or more under what this load was expected to give (last time's reps there, or the
-   target's after a new load), never past the plan's bottom; up after 2 or more reps past the top of the plan, or a set
+   setsLeft): down after no reps, 2 or more under what this load is known to give (last time's reps there), or fewer than
+   are fine the first time at a new one, never past the plan's bottom; up after 2 or more reps past the top of the plan, or a set
    rated clearly easy (nextload.ts spareOver) whose reps with those left reach the top. A set not rated is read at the
    reserve the plan asks. A rep or two lost per set is normal fatigue and changes nothing.
    On the first session back after a break (backDaysIn) the next
@@ -90,9 +90,10 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
     return x && at(x, true, why(true));
   }
   const t = b.tgt;
-  const aimed = t?.kind === 'load' && +(t.repMin ?? 0) > 0 ? (t.r ?? +(t.repMin ?? 0)) : (lastR ?? lo);
+  const asked = t?.kind === 'load' && +(t.repMin ?? 0) > 0,
+    aimed = asked ? (t.r != null ? null : +(t.repMin ?? 0)) : (lastR ?? lo);
   // The lighter loads still good today, with the reps to expect: the one asked for, and any a set reached the plan at.
-  const good = b.sw != null ? [{ w: b.sw, r: aimed }] : [];
+  const good = b.sw != null ? [{ w: b.sw, r: aimed ?? t?.r ?? lo }] : [];
   for (const q of b.sets.slice(0, si))
     if (q.done && !q.warm && !q.drop && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
   const back = good.reduce<{ w: number; r: number } | null>(

@@ -313,7 +313,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
     await page.goto(fake.base + '/ironlog/'); await wait(2500);
     await step('Continue Without an Account', () => page.click('[data-act="obAcctLater"]'));
     await step('Pick a Ready-Made Routine', () => page.click('[data-act="obSample"]'));
-    await step('a routine picked', () => page.click('[data-act="tplPick"][data-k="full3"]'), 1500);
+    await step('a routine picked', async () => { await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('[data-act="whenAny"]'); }, 1500);
     await step('Start Session', () => page.click('.hero [data-act="startSession"]'), 1200);
     for (let i = 0; i < 3; i++) await step('a set ticked', async () => { const w = await page.$$('.sg input[data-f="w"]'); await w[i].fill('50'); await page.evaluate(() => document.activeElement.blur()); await page.click(`[data-act="sDone"][data-b="0"][data-s="${i}"]`); }, 700);
     await step('Finish', () => page.click('[data-act="finish"]'), 1200);

@@ -248,6 +248,22 @@ export function routineFromTemplate(key: string): NewRoutine | null {
   return t ? routineOf(t) : null;
 }
 
+/** Whether a routine's cycle is a week long, so that each of its workouts can keep a weekday. Every other day can't. */
+export const weekLong = (r: { days: readonly unknown[] }): boolean => r.days.length === WEEK_DAYS;
+/** The places of a routine's workouts among its days. */
+export const workoutPlaces = (r: { days: readonly { rest?: boolean }[] }): number[] =>
+  r.days.flatMap((d, i) => (d.rest ? [] : [i]));
+/** A ready-made routine on weekdays of the lifter's own (Monday 0): its workouts in their order, one on each, rest on the others. */
+export function onWeekdays(r: NewRoutine, on: readonly number[]): NewRoutine {
+  const work = r.days.filter(d => !d.rest),
+    at = [...on].sort((a, b) => a - b);
+  return {
+    ...r,
+    schedule: 'weekly',
+    days: DAYS.map((_, i) => work[at.indexOf(i)] ?? { id: uid(), name: 'Rest', rest: true, items: [] })
+  };
+}
+
 /** The signature of each ready-made routine as made up to r63, in the table's order: a copy made then, untouched, is still ready-made. Read from the table, so no ids are made and no random number is drawn. */
 export function templateSigsBefore(): string[] {
   return TEMPLATES.map(t =>

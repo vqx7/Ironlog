@@ -1,15 +1,16 @@
 /* The app's own error log in the account (SUPABASE.md Part 9): what broke, on which build and screen, so the app's
    owner sees a fault no one reported. Only faults go: an uncaught error, a rejected promise, or an error thrown with a
    stack that is not the network's (netFault). Never anything of the log, the notes, a field's contents, a name or an
-   email: the message and the stack are cut to a fixed shape first (shapeOf). Each error goes once a visit, at most
-   MAX_VISIT a visit, only signed in and online, outside the sync's queue and never waited for; an error met before the
-   account is known is held until it is, up to MAX_HELD. A failed send, or an account with no table for it, stops the
-   sends for the visit, and that failure is kept on the phone under an area that is never sent. */
+   email: the message and the stack are cleaned as the phone's own log cleans them (storage.ts logClean) and cut to a
+   fixed shape first (shapeOf). Each error goes once a visit, at most MAX_VISIT a visit, only signed in and online,
+   outside the sync's queue and never waited for; an error met before the account is known is held until it is, up to
+   MAX_HELD. A failed send, or an account with no table for it, stops the sends for the visit, and that failure is kept
+   on the phone under an area that is never sent. */
 
 import { APP_VERSION, DISPLAY_VERSION, NET_MS } from './config';
 import { rec } from './records';
 import { acct, cloud, ui } from './store';
-import { log, logCut, onLog } from './storage';
+import { framesOf, log, logClean, onLog } from './storage';
 import { netFault } from './providers';
 import { isMoved } from './gate';
 
@@ -18,16 +19,13 @@ const OWN = 'errlog';
 /** The errors sent in one visit, and held before the account is known. */
 const MAX_VISIT = 10,
   MAX_HELD = 10;
-/** The longest message, the stack's lines and characters in all, the browser's description, the screen's name and the
+/** The longest message, the stack's characters in all, the browser's description, the screen's name and the
     area's, in characters, as the table takes them. */
 const MSG_MAX = 200,
-  STACK_LINES = 4,
   STACK_MAX = 400,
   BROWSER_MAX = 160,
   SCREEN_MAX = 40,
   AREA_MAX = 24;
-/** How much of the message a stack's first line is matched by, to tell one that repeats it. */
-const REPEAT_LEN = 40;
 
 /** One error as the account's table takes it. */
 interface ErrRow {
@@ -49,24 +47,6 @@ let stopped = false;
 
 /** A text cut to `n` characters, whole characters only (an emoji is two units, and half of one is no text). */
 const cut = (t: string, n: number): string => Array.from(t).slice(0, n).join('');
-/* Everything from the first quote mark of any kind to the last is the text an error quotes, and an engine parsing what
-   the lifter typed quotes the lifter's own marks too: the span goes as one. */
-const QUOTES = /['"`‘’“”«»]/;
-/** A text with what it quotes taken out, any address cut to its path and any email address replaced. */
-function scrub(t: string): string {
-  let s = logCut(t);
-  const first = s.search(QUOTES);
-  if (first >= 0) {
-    let last = -1;
-    for (let i = s.length - 1; i > first; i--)
-      if (QUOTES.test(s.charAt(i))) {
-        last = i;
-        break;
-      }
-    s = last > first ? s.slice(0, first) + '"..."' + s.slice(last + 1) : s.slice(0, first) + '"..."';
-  }
-  return s.replace(/[^\s@"]+@[^\s@"]+\.[^\s@"]+/g, '(email)');
-}
 /** The error as the table takes it (above), or null when it is not one the log sends. */
 function shapeOf(area: string, err: unknown): ErrRow | null {
   if (area === OWN) return null;
@@ -75,18 +55,9 @@ function shapeOf(area: string, err: unknown): ErrRow | null {
   const fault = area === 'uncaught' || area === 'promise' || !!stackText;
   if (!fault || netFault(err) || isMoved(err)) return null;
   const raw = E && typeof E['message'] === 'string' ? E['message'] : typeof err === 'string' ? err : String(err);
-  const message = cut(scrub(raw).trim(), MSG_MAX);
+  const message = cut(logClean(raw).trim(), MSG_MAX);
   if (!message) return null;
-  // Chrome and Android repeat the error's name and its whole message on the stack's first line: it goes.
-  let lines = stackText.split('\n').filter(l => l.trim());
-  if (lines.length && raw && lines[0]?.includes(raw.slice(0, REPEAT_LEN))) lines = lines.slice(1);
-  const stack = cut(
-    lines
-      .slice(0, STACK_LINES)
-      .map(l => scrub(l.trim()))
-      .join('\n'),
-    STACK_MAX
-  );
+  const stack = cut(framesOf(stackText), STACK_MAX);
   const screen = cut([ui.tab, ui.modal ? ui.modal.kind : ''].filter(Boolean).join(' '), SCREEN_MAX) || 'start';
   const browser = typeof navigator !== 'undefined' ? cut(String(navigator.userAgent || ''), BROWSER_MAX) : '';
   return {

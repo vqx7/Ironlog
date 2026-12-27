@@ -8,7 +8,8 @@
 //      missed three times, a step that came back down, a workout with every set missed; and what the target says.
 //   3  The sets left of a workout: down after no reps or too few, up after far too many, never over what was asked.
 //   4  A stalled lift on a rep range: "Back Off" on its card, by taps: what it says, its Undo, the next workouts' targets;
-//      not on a lift that isn't stalled, on one number of reps, once a set is done, or on a lighter day.
+//      not on a lift that isn't stalled, on one number of reps, once a set is done, or on a lighter day. And a 5 x 5 over
+//      a step up: every row asks 5, and 3 in every set is not the target beaten.
 //   5  A hold by the same rule, in seconds.
 //   6  Limits, on every load and rep count of six kinds of equipment: a load the lifter has, never 0; never lighter for more
 //      reps; never lighter after what was asked; no step out of reach; no number over five past the plan.
@@ -72,6 +73,8 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
   const T3 = (w, rs) => same(3, w, rs);
   if (run(2)) await table(P, [
     ['2. bench 5 x 5 at 225 lb, every set done: 230, as 235 would give 3.6 reps', 'bench', [5, 5, 5], [[215, [5, 5, 5, 5, 5]], [225, [5, 5, 5, 5, 4]], [225, [5, 5, 5, 5, 5]]], a => a.w === 230 && a.min === 5],
+    ['2. a guard: bench 5 x 5 at 135 lb, every set done: 140 for 5 in every set, and 3 is fine at first', 'bench', [5, 5, 5], [[130, [5, 5, 5, 5, 5]], [135, [5, 5, 5, 5, 5]]], a => a.w === 140 && a.min === 5 && a.r === 3 && /140\slb for 5 reps, 3 or more at first/.test(a.target)],
+    ['2. pull-ups at 25 lb for 2, 2, 2 on 6 to 10: down to bodyweight, said as such', 'pullup', [3, 6, 10], [[25, [2, 2, 2]]], a => a.w === 0 && /Down to BW\b/.test(a.text) && /^BW\b/.test(a.target) && !/BW[+−-]0/.test(a.text + a.target)],
     ['2. a guard: bench 6 to 10 at 225 x 10: the usual 10 lb', 'bench', [3, 6, 10], [[225, [10, 9, 9]], [225, [10, 10, 10]]], a => a.w === 235 && a.min === 6],
     ['2. 25 lb dumbbells x 12 on 8 to 12: 30 lb, 5 or more fine at first, 6 in gray', 'dbCurl', [3, 8, 12], [[25, [12, 11, 11]], [25, [12, 12, 12]]], a => a.w === 30 && a.min === 5 && a.r === 6 && /5 or more/.test(a.text)],
     ['2. 20 lb x 12: it stays, for 12 or more, and 25 lb comes at 13', 'dbCurl', [3, 8, 12], [[20, [12, 11, 11]], [20, [12, 12, 12]]], a => a.w === 20 && a.min === 12 && a.at === 13 && /25\slb per dumbbell once every set reaches 13/.test(a.text)],
@@ -130,6 +133,8 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
       ['3. 225 x 0 on 5s, 225 x 5 last time: 180 for the sets left', left('bench', [3, 5, 5, 2], [225, [5, 5, 5]], [225, 0]), g => g && g.w === 180 && !g.up && /stopped at 0/.test(g.why)],
       ['3. a guard: 225 x 4, one short: nothing moves', left('bench', [3, 5, 5, 2], [225, [5, 5, 5]], [225, 4]), g => !g],
       ['3. 225 x 3, two short: down', left('bench', [3, 5, 5, 2], [225, [5, 5, 5]], [225, 3]), g => g && g.w < 225 && g.w >= 195 && !g.up],
+      ['3. 140 lb x 3 on 5 x 5 the first time there, the fewest that are fine: nothing moves', left('bench', [5, 5, 5, 2], [135, [5, 5, 5, 5, 5]], [140, 3]), g => !g],
+      ['3. 140 lb x 2 there: down, to 135 or less', left('bench', [5, 5, 5, 2], [135, [5, 5, 5, 5, 5]], [140, 2]), g => g && !g.up && g.w <= 135 && g.w >= 115],
       ['3. 30 lb x 6 on 8 to 12, the 6 it was expected to give: nothing moves', left('dbCurl', [3, 8, 12, 1], [25, [12, 12, 12]], [30, 6]), g => !g],
       ['3. 30 lb x 3 there: 20, as 25 would be 7', left('dbCurl', [3, 8, 12, 1], [25, [12, 12, 12]], [30, 3]), g => g && g.w === 20 && !g.up],
       ['3. a guard: 10 lb x 6 on 8 to 12, where 5 lb would be 19 reps: it stays', left('dbCurl', [3, 8, 12, 1], [10, [8, 8, 8]], [10, 6]), g => !g],
@@ -234,6 +239,21 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
       ['a lighter day', { log: FLAT, light: true }],
       ['a first set done', { log: FLAT }, Z => setsDone(Z, [8])]
     ]) { const Z = await lift(o); if (then) await then(Z); const z = await card(Z); ok(!z.offer && !!z.loads, `4. a guard: no "Back Off" on ${what}`, z); await Z.ctx.close(); await Z.browser.close(); }
+    // A plan of one number, over a step up: the rows ask that number, and fewer is never called beaten.
+    const F = await lift({ rr: [5, 5], sets: 5, log: [[95, [5, 5, 5, 5, 5]]] });
+    const rows = () => F.page.evaluate(() => [...document.querySelectorAll('#blk-0 .sg:not(.head)')].map(r => ['w', 'r'].map(f => { const e = r.querySelector(`[data-f="${f}"]`); return e.value || e.placeholder; }).join('x')).join());
+    const five = w => Array(5).fill(`${w}x5`).join(), f0 = await rows();
+    ok(f0 === five(100), '4. a guard: 95 lb 5 x 5 done, every row asks 100 for 5', f0);
+    await setsDone(F, [3, 3, 3, 3, 3]);
+    const said = await F.page.evaluate(() => document.querySelector('#blk-0').innerText.replace(/\s+/g, ' '));
+    ok(/0 of 5 sets hit 5\+/.test(said) && !/[Bb]eaten/.test(said), '4. a guard: 3 in every set is not the target beaten', said.slice(0, 400));
+    await F.page.click('#view [data-act="finish"]');
+    for (let k = 0; k < 6; k++) { await wait(200); if (!(await F.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await F.page.click('#modal [data-act="mOk"]'); }
+    await wait(200); const recap = await F.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+    ok(!/[Tt]arget [Bb]eaten|[Bb]eat your target/.test(recap), '4. a guard: nor does the recap say so', recap.slice(0, 500));
+    await F.page.evaluate(() => window.__setClock('2026-12-14T10:00:00')); await begin(F); const f1 = await rows();
+    ok(f1 === five(100), '4. a guard: and the next workout asks 100 for 5 again', f1);
+    await F.ctx.close(); await F.browser.close();
   }
 
   // ---- 5. Holds: seconds, with nothing to read another load by. Two thirds of 45 is 30.

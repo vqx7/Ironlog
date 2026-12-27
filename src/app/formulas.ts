@@ -271,6 +271,8 @@ export const CLEARLY_EASY = { over: 3, top: 5 } as const;
 export const FLOOR = { share: 2 / 3, least: 3 } as const;
 /** The fewest reps at which a load still suits a plan whose bottom is `lo`. */
 export const floorOf = (lo: number): number => Math.min(lo - 1, Math.max(FLOOR.least, Math.round(lo * FLOOR.share)));
+/** The fewest reps said to be fine the first time at a new load: the floor, and one at the least. */
+export const fineAtFirst = (lo: number): number => Math.max(1, floorOf(lo));
 /** The rep more in reserve a load set from an estimate leaves for fatigue: the next sets in a session, and a close variation's first session (a convention, meant to err light). */
 export const FATIGUE_RIR = 1;
 

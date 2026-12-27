@@ -99,8 +99,8 @@ for(const [file,label] of [['baselines/r154.html','r154'],['baselines/r153.html'
     ok(before.chest[0]===(typed?9:8)&&(label==='r43'?before.fit===null:before.fit&&before.fit.chest===8),`${label}: the pick fitted chest to 8 with that reading${label==='r43'?', and recorded no floors':', and recorded the floors'}`,before);
     ok(r.moved.join()===(typed?'chest':'')&&r.saved===(typed?'9,20':'10,20')&&!r.fit,`${label}: on this build every number the app wrote is the usual range again${typed?', chest as typed stays at 9':''}, and it is saved`,r);
     ok(r.chest.by===(typed?'own':'plan')&&r.chest.lo===(typed?9:8),`${label}: chest's target is ${typed?'the 9 typed':'the plan\'s 8'}`,r.chest);
-    // The three weeks averaged hold four A days, so chest is on plan; a target typed above what three workouts a week of the plan hold (7.5) is short.
-    ok(typed?/^Chest: 6\.7 hard sets a week, target 9-20\. Add 2 sets a week to Barbell Bench Press\./.test(r.coach):r.coach==='On track: every muscle on plan.',typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads on plan, not "add a set"`,r.coach);
+    // The three weeks averaged hold four A days, so chest is 6.7 of the 7 they ask, within a set of it; a target typed above what three workouts a week of the plan hold (7.5) is short.
+    ok(typed?/^Chest: 6\.7 hard sets a week, target 9-20\. Add 2 sets a week to Barbell Bench Press\./.test(r.coach):r.coach==='On track: every muscle at target.',typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target, not "add a set"`,r.coach);
     const raw2=await N.page.evaluate(()=>__stored());await N.ctx.close();
     const N2=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-15T10:00:00',realStarter:true});
     const again=await N2.page.evaluate(()=>window.__ironlog.state.settings.bands);

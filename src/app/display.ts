@@ -4,7 +4,7 @@
 import { IN, KM_MI, FT_IN } from './units';
 import { NIL, fmtDate, fmtWith, missedTag } from './format';
 import { bestFit, fitE, scoreOf, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
-import { BODY, bodyRate, trendSaid } from './trend';
+import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
 import { MK, ML, isCommon, loadMode, nameMatch } from './library';
 import { dayParts, dayWorkout, partOf, routineEmpty, routineSig, sessDayIdx } from './routines';
@@ -352,16 +352,17 @@ export function bwRate(): Line | 'early' | null {
 }
 /** Half the last digit the weekly rate shows (a tenth of a unit): less reads flat. */
 const BW_FLAT = 0.05;
-/** The bodyweight's weekly rate in words, in the scale's unit: "Down about 0.9 lb a week", and the margin beside it, "give or take 0.3". */
+/** The bodyweight's weekly rate in words, in the scale's unit: "Down about 0.9 lb a week" with "give or take 0.3"; while
+    its range still holds zero, a lift's own words, "No clear change", with "give or take 0.4 lb a week". */
 export function bwRateSaid(r: Line): { rate: string; margin: string } {
   const inUnit = (pct: number): number => toDBody(((bwRef() ?? 0) * pct) / PERCENT) ?? 0;
   const v = inUnit(r.week),
     m = Math.max(Math.abs(inUnit(r.margin)), 2 * BW_FLAT);
-  return {
-    rate:
-      Math.abs(v) < BW_FLAT ? 'Steady' : `${v > 0 ? 'Up' : 'Down'} about ${Math.abs(v).toFixed(1)} ${bodyU()} a week`,
-    margin: `give or take ${m.toFixed(1)}`
-  };
+  const margin = `give or take ${m.toFixed(1)}`,
+    week = `${bodyU()} a week`;
+  return Math.abs(r.week) <= r.margin || Math.abs(v) < BW_FLAT
+    ? { rate: TREND_SAID.unclear, margin: `${margin} ${week}` }
+    : { rate: `${v > 0 ? 'Up' : 'Down'} about ${Math.abs(v).toFixed(1)} ${week}`, margin };
 }
 
 /** A height kept in cm, as the lifter reads it: 5'10" with lb, 178 cm with kg. */

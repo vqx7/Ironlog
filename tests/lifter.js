@@ -27,7 +27,8 @@ const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); };
 const FILE = process.argv[2] || process.env.IRONLOG_FILE || 'index.html';
 const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-const MAIN = ['bench', 'backSquat', 'rdl', 'bbRow', 'latPulldown', 'ohp'];
+// The starter routine's main lifts.
+const MAIN = ['bench', 'backSquat', 'rdl', 'bbRow', 'latPulldown'];
 
 // A page whose clock can be moved, on the starter routine (Upper / lower, 4 days), in kg unless told.
 async function lifter(start, profile) {

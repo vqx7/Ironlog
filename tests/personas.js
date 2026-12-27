@@ -216,7 +216,7 @@ async function finish() {
     await ev(() => { const b = document.querySelector('[data-act="obAcctLater"]'); if (b) b.click(); });
     await wait(120);
     await page.click('#view [data-act="obSample"]'); await wait(150);
-    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await wait(200);
+    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const R = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); return { name: R.name, day: R.days.find(d => !d.rest && d.items.length) }; });
     ok(R.name === 'Full body, 3 days', '1. the routine picked is the one in use', R.name);
     const t1 = await H.text();

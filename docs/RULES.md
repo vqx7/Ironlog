@@ -146,7 +146,10 @@ document's own time and writer, every row read back and compared, and one last g
 log on the phone takes no part; it joins after, as any phone does. A document that can't be read, a row that reads back
 different, documents the server would still take from an old phone (`docs_guarded`), or rows with nothing that says how
 they are read: the account stays as it was, the phone says so or tries again, and the error log says which, so the owner
-sees it. The documents are never written or deleted. What reads them stays until no account is on them or V says so
+sees it. The documents are never written, and are deleted by two taps alone (V, 2026-12-24; NEW-463; `oldCopyOut`, rowsync.ts):
+**Erase Everything** takes them all, with the copies the account keeps of them, and **Remove Photo** the photo, since both say it
+leaves the account. A tap made with no signal, or cut off, is carried out by the next sync; Undo brings the log back as rows,
+never the documents. What reads them stays until no account is on them or V says so
 (V, 2026-12-22).
 
 A layout names the level of build it asks for: a build that doesn't know it stops syncing, keeps its log and says to
@@ -190,9 +193,12 @@ added to these modules or to the SQL gets a copy with that rule broken that must
 only faults, cut to a fixed shape with nothing of
 the log, a field, a name or an email; once a visit each, ten at most, signed in and online, never waited for. The
 phone's own log (Settings > More) keeps faults too: a request the network did not carry is not one, by the error's
-own code or words, never by whether the phone says it is online (2.81, NEW-270; `noSignal`, providers.ts).
+own code or words, never by whether the phone says it is online (2.81, NEW-270; `noSignal`, providers.ts). What it
+keeps, "Copy Diagnostics" copies and a problem report sends is cleaned by the same function as what the account takes
+(`logClean`, storage.ts): what an error quotes, an email address and an address's query are taken out, and of a stack
+only the places in the code are kept (2.97, NEW-464).
 
-**Sources:** the bugs and conventions docs/ARCHIVE.md lists; releases 2.79, 2.81; tracker rows NEW-270.
+**Sources:** the bugs and conventions docs/ARCHIVE.md lists; releases 2.79, 2.81, 2.97; tracker rows NEW-270, NEW-464.
 
 **Tests:** `tests/errlog.js`, `tests/sql-errors.js`, `tests/supabase-real.js`.
 
@@ -298,6 +304,9 @@ weight. Then one question decides: what would last time's reps be at the next lo
   the lift has (225 for 5 x 5 goes to 230). Where that lands under the floor, the load stays, for the top or more, and
   the target says how many reps in every set bring the next load, five past the top at most (`PAST`); where five are too
   few it says the step is a big one and gives no number. No target asks for more reps than the top of the plan (V, 2026-12-26).
+- **At a load that gives fewer than the plan at first**, the target says so ("3 or more at first"). A rep range is then asked for
+  the floor in every set, with the reps to expect in gray. A plan of one number is asked for that number, in gray and to count
+  as beaten (V, 2026-12-25): the floor says only what is fine, never what a 5 x 5 asks (NEW-508).
 - **Two reps or more past the top in every set:** the heaviest load that fits the middle of the plan, a quarter more at most.
 - **Too heavy:** no set at the floor, down at once to the heaviest load that fits the plan's bottom, never under one done in the
   plan the workout before; one bad day at a load done in the plan the time before is asked for once more. Every set under a
@@ -305,8 +314,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
 - **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
 - **A step that came back down** is out for 28 days, unless one more rep a set is done than before it; a smaller step is taken.
 - **Anything else:** the same load, last time's total and one more.
-- **The sets left** follow the same rule from the set just done: down after no reps, or 2 under what was expected; up from 2
-  past the top. Never under a lighter load still good that day: the one asked for, or one a set reached the plan at.
+- **The sets left** follow the same rule from the set just done: down after no reps, 2 under what the load is known to give,
+  or under the floor the first time at a new one; up from 2 past the top. Never under a lighter load still good that day: the one asked for, or one a set reached the plan at.
 - **A rating is never needed** (V, 2026-12-26). It counts only where it is clearly easy, 3 or more over the plan's reserve or 5 in
   all (`CLEARLY_EASY`): less is within the error of a rating.
 A load under the first pin, or under one step of anything that takes a load, is never asked for, 0 among them (NEW-496). A load
@@ -413,7 +422,8 @@ answers worked out outside the app). Every rule here works for a lifter who neve
 - **A lighter week is offered, never due** (`lighterOfferIn`): three or more main lifts down and more down than up, or six full weeks in a
   row with fewer than half the main lifts up; never within 4 weeks of one, and never for lifts that hold still.
 - **After two weeks or more with nothing trained**, none marked as rest, weekly counts are judged from the return.
-- **Bodyweight** says a rate once 5 weigh-ins over 2 weeks give one with a small margin, "give or take" and all (`bodyRate`).
+- **Bodyweight** says a rate once 5 weigh-ins over 2 weeks give one with a small margin, "give or take" and all (`bodyRate`);
+  while that range still holds zero it is "No clear change", never up or down (`bwRateSaid`).
 
 **Sources:** V's rulings of 2026-10-18, 2026-11-04, 2026-11-08, 2026-11-10, 2026-11-14, 2026-11-15, 2026-11-16, 2026-12-08, 2026-12-22, 2026-12-26; releases r61, 2.78.2, 2.80, 2.70, r56.2, r55.1, 2.81, 2.84, r58, 2.83, 2.75; tracker rows CL-2, NEW-165, NEW-110, NEW-166, 390 C, NEW-168, NEW-222, L4-5, NEW-257, L4-14, REV24-1, REV24-2, L4-12, NEW-263, NEW-264, NEW-269, NEW-396, NEW-397, NEW-398, NEW-399, NEW-400, NEW-416, NEW-438, NEW-473, NEW-474, NEW-475, NEW-476.
 
@@ -425,7 +435,7 @@ Today's card has two buttons under its start, each with a dropdown triangle: **C
 (another way to train today, **Skip It** among them) and **Take a Break** (a Deload, Rest or Injury, a start and a
 length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
 and on a rest day the start is **Train Anyway**, not orange; the card carries one banner at most, in its kind's
-colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
+colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**), never with nothing logged yet, when it is simply the first,
 then the offer of a lighter week
 (`lighterOfferIn`; V, 2026-12-07, NEW-283, and Looking back, above). Stats answers first (V,
 2026-12-13, NEW-322): three tiles (this week's workouts as the ring counts them, the streak, and the lifts with a PR in
@@ -492,9 +502,15 @@ left. Every kind of sheet says whether it holds typing (`typed` in `screens.ts`)
 lets go in every state it can change to, signed out partway included: Cancel, or Done or OK once nothing in it waits
 (V, 2026-12-23).
 
+**A ready-made routine asks one thing, when it is trained** (item 49; 2.97, NEW-419; `whenTrainSheet`, `onWeekdays`;
+`tests/set-days.js`). All were made as rotations, so one workout done a day late moved every week after it. Each one a week
+long now asks "When Do You Train?" as it is picked: weekdays, as many as it has workouts, its usual ones on, and each workout
+keeps its day (Fixed Weekdays); or "No Set Days", and it is the rotation it was, the next workout waiting. One that isn't a
+week long (every other day) can't keep weekdays and doesn't ask. Plan's Schedule changes it later.
+
 **Sources:** V's rulings of 2026-11-12, 2026-11-21, 2026-11-30, 2026-12-02, 2026-12-03, 2026-12-05, 2026-12-07, 2026-12-23; releases 2.77.1, 2.95.6, 2.95.7; tracker rows NEW-283, NEW-322, NEW-280, NEW-266, UAT-6, NEW-272, UAT-15, NEW-276, NEW-275, NEW-277, NEW-278, NEW-138, NEW-142, NEW-407, NEW-420, NEW-421, NEW-434, NEW-436.
 
-**Tests:** `tests/wording.js`, `tests/rulings.js`, `tests/session.js`, `tests/frame.js`, `tests/breaks.js`, `tests/bests.js` B-16, `tests/r84.js` sections 4 and 5, `tests/r73.js` section 9, `tests/typed-sets.js`.
+**Tests:** `tests/wording.js`, `tests/rulings.js`, `tests/session.js`, `tests/frame.js`, `tests/breaks.js`, `tests/bests.js` B-16, `tests/r84.js` sections 4 and 5, `tests/r73.js` section 9, `tests/typed-sets.js`, `tests/set-days.js`.
 
 ## C. Copy
 
@@ -555,7 +571,8 @@ The exceptions, each with its reason:
   saved session stays as it was.
 - **Finish** and saving an edit: what is saved is in History, where it can be edited again, or deleted with Undo.
 - **Sign Out**: the log stays in the account.
-- **Erase Everything** keeps Undo for the log; pictures go at once, and its question says so.
+- **Erase Everything** keeps Undo for the log; pictures go at once, and its question says so. In an account it takes the log's
+  rows and any documents left from before its move.
 
 `tests/hygiene.js` section 10 reads every message in the code that says something was removed, deleted, discarded,
 cleared, erased, filled, loaded, skipped, trimmed or forgotten, and fails on one without Undo that is not an exception

@@ -40,11 +40,11 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     const P = await open('index.html', { touch: true, clock: '2026-10-03T11:30:00', realStarter: true });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     await ev(() => { const L = window.__ironlog; L.ACT.obSample(); });
-    await page.click('[data-act="tplPick"][data-k="full3"]'); await wait(200);
+    await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const a = await ev(() => window.__ironlog.state.routines.map(r => r.name));
     ok(a.length === 1 && a[0] === 'Full body, 3 days', 'picking Full body replaces the untouched starter', a);
     await ev(() => { const L = window.__ironlog; const old = L.routineFromTemplate('legacy'); L.state.routines = [old]; L.state.activeRoutineId = old.id; L.state.settings.onboarded = false; L.render(); L.ACT.obSample(); });
-    await page.click('[data-act="tplPick"][data-k="ppl6"]'); await wait(200);
+    await page.click('[data-act="tplPick"][data-k="ppl6"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const b = await ev(() => window.__ironlog.state.routines.map(r => r.name));
     ok(b.length === 1 && b[0] === 'Push / pull / legs, 6 days', 'the pre-r29 six-day starter, untouched, is replaced as well', b);
     ok(!P.errors.length, 'no page errors (pick)', P.errors);
@@ -58,7 +58,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     for (const k of ['ul4', 'full3', 'db3']) {
       const r = await ev(async (k) => {
         const L = window.__ironlog; L.state.settings.onboarded = false; L.state.sessions = []; L.state.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); L.ui.tab = 'today'; L.render(); L.ACT.obSample();
-        await new Promise(r => setTimeout(r, 50)); document.querySelector(`[data-act="tplPick"][data-k="${k}"]`).click(); await new Promise(r => setTimeout(r, 50));
+        await new Promise(r => setTimeout(r, 50)); document.querySelector(`[data-act="tplPick"][data-k="${k}"]`).click(); document.querySelector('[data-act="whenAny"]').click(); await new Promise(r => setTimeout(r, 50));
         L.ui.folds['today:map'] = true; L.render();
         const card = document.querySelector('#view > [data-mkey="map"]');
         const cls = [...card.querySelectorAll('.mm')].map(g => [...g.classList].find(c => c.startsWith('st-')));

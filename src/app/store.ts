@@ -320,11 +320,17 @@ export interface CloudRows {
   /** Whether the account's documents are guarded once its rows decide (SUPABASE.md, Part 9): true where the guard is in place; absent on a backend that has no such call. */
   guarded?(): Promise<unknown>;
 }
+/** The documents under one path of the account. */
+interface CloudDocs {
+  get(): Promise<{ docs: (CloudSnap & { id: string })[] }>;
+  /** Deletes them all in one step, or only the one named (rowsync.ts oldCopyOut, the one place that does). Absent on the suites' stand-in, which has no rows. */
+  remove?: ((only?: string) => Promise<unknown>) | undefined;
+}
 /** The account's document store the sync uses: documents by path, a listing of a collection's documents, and, where
     the backend has them, the account's rows. */
 export interface CloudDb {
   doc(path: string): CloudRef;
-  collection(path: string): { get(): Promise<{ docs: (CloudSnap & { id: string })[] }> };
+  collection(path: string): CloudDocs;
   rows?: CloudRows | undefined;
   /** The app's own error log in the account, where the backend has one (errlog.ts). */
   errors?: CloudErrors | undefined;
@@ -350,7 +356,7 @@ export interface CloudDbIn {
     set?(doc: CloudDoc): Promise<unknown>;
     setIf?(doc: CloudDoc, seen: CloudSeen): Promise<boolean>;
   };
-  collection(path: string): { get(): Promise<{ docs: (CloudSnap & { id: string })[] }> };
+  collection(path: string): CloudDocs;
   rows?: CloudRows | undefined;
   errors?: CloudErrors | undefined;
 }

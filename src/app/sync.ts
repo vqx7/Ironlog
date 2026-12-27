@@ -1703,7 +1703,8 @@ export function storeOf(raw: CloudDbIn): CloudDb {
     errors: raw.errors,
     collection: p => {
       const c = raw.collection(p);
-      return { get: () => gated(() => c.get()) };
+      const gone = c.remove;
+      return { get: () => gated(() => c.get()), remove: gone && (only => gated(() => gone.call(c, only))) };
     },
     doc(path) {
       const d = raw.doc(path);

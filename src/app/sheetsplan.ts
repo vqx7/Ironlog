@@ -7,9 +7,17 @@
 import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { TEMPLATES, dayLabel, dayParts, dayWorkout, nextTrainIdx, routineFromTemplate } from './routines';
+import {
+  DAYS,
+  TEMPLATES,
+  dayLabel,
+  dayParts,
+  dayWorkout,
+  nextTrainIdx,
+  onWeekdays,
+  routineFromTemplate
+} from './routines';
 import { activeRoutine, dayMinutes, prof, cycleState } from './live';
-import {} from './display';
 import { estMin, min5 } from './format';
 import { WEEK_DAYS } from './util';
 import { ui } from './store';
@@ -43,6 +51,23 @@ export function templatesSheet(m: { from?: string | undefined; imported?: boolea
       const fits = !!pd && Math.abs((tr.length * WEEK_DAYS) / r.days.length - pd) <= FIT_DAYS;
       return html`<button class="tpl" data-act="tplPick" data-k=${t.key}><span class="tpl-t">${t.name}${fits ? html` <span class="pill">Fits your days</span>` : ''}</span><span class="tpl-w">${t.who} · ${min}</span></button>`;
     })}</div></div>`;
+}
+
+/* The one question a ready-made routine asks: every one is made as a rotation, and a lifter who trains Monday,
+   Tuesday, Thursday and Friday had each later week moved by one late workout. Both answers keep the same workouts. */
+/** When the lifter trains: the same weekdays every week, set here, or no set days, the next workout whenever they go. */
+export function whenTrainSheet(m: { k: string; on: readonly number[] }): TemplateResult {
+  const r = routineFromTemplate(m.k);
+  if (!r) return html``;
+  const need = r.days.filter(d => !d.rest).length,
+    ready = m.on.length === need;
+  const plan = ready ? onWeekdays(r, m.on).days.flatMap((d, i) => (d.rest ? [] : [`${DAYS[i]}: ${d.name}`])) : [];
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>When Do You Train?</h3>${closeX()}</div>
+    <div class="wd7" role="group" aria-label="Training days">${DAYS.map((d, i) => html`<button class=${m.on.includes(i) ? 'chip on' : 'chip'} data-act="whenDay" data-d=${String(i)} aria-pressed=${String(m.on.includes(i))}>${d}</button>`)}</div>
+    <p class="small muted" id="whenPlan" role="status">${ready ? plan.join(', ') : `Pick ${need} days. ${m.on.length} picked.`}</p>
+    <button class="btn primary fullw" data-act="whenSet" ?disabled=${!ready}>Train on These Days</button>
+    <button class="btn fullw u-mt8" data-act="whenAny">No Set Days</button>
+    <p class="small muted">With no set days, the next workout waits until you train. Change it later in Plan, under Schedule.</p></div>`;
 }
 
 /** A new routine: its name, three empty training days with rest days between. */

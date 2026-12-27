@@ -68,6 +68,7 @@ import {
   UNDO_DAYS
 } from './storage';
 import { cloudPull, cloudStop, cq, photoSyncSoon, setCloud } from './sync';
+import { oldCopyErased } from './rowsync';
 import { rowsDiag } from './rows';
 import { timings } from './timing';
 import type { TimedPart } from './timing';
@@ -1466,6 +1467,8 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         });
         if (cloud.on) {
           photoRemove();
+          // So does the copy the account kept from before it was moved to its rows.
+          oldCopyErased();
           photoSyncSoon();
         } else photoForget();
         setSaveState();

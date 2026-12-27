@@ -11,7 +11,7 @@ import type { Plan } from './types';
 import type { ExPoint, Worked } from './model';
 
 import { daysBetween, EPS, EPS_SAME } from './util';
-import { CLEARLY_EASY, CLEARLY_OFF, e1At, floorOf, rtfAt } from './formulas';
+import { CLEARLY_EASY, CLEARLY_OFF, e1At, fineAtFirst, floorOf, rtfAt } from './formulas';
 import { triedAt } from './usual';
 
 /** How far past the top of the plan the reps that bring the next load may be; further, it is a big jump and no number is given (a choice). */
@@ -204,7 +204,7 @@ export function goOn(
 /** The reps to expect the first time at load `x`, after `r` reps at `w`: the bottom of the plan where it lands within a rep of it, since one rep is noise; else what it gives, never under the floor. */
 export function expected(L: Lift, w: number, r: number, x: number): number {
   const n = lands(L, w, r, x);
-  return n == null || n >= L.lo - 1 - EPS ? L.lo : Math.max(1, floorOf(L.lo), Math.floor(n + EPS));
+  return n == null || n >= L.lo - 1 - EPS ? L.lo : Math.max(fineAtFirst(L.lo), Math.floor(n + EPS));
 }
 
 /** The reps left beyond the reserve a plan asks that count as reps: only where the set was rated clearly easy (CLEARLY_EASY). None for a set not rated. */
@@ -212,22 +212,31 @@ export const spareOver = (spare: number | null | undefined, want: number): numbe
   spare != null && spare > want && spare >= Math.min(CLEARLY_EASY.top, want + CLEARLY_EASY.over) ? spare - want : 0;
 
 /* The sets left in a workout, after a set of `r` reps at `w` with `spare` left in reserve (null: not rated), on a plan
-   that leaves `want`; `aimed` is the reps this load was expected to give, so a set that did what was asked never brings
-   it down. Down, to the plan's bottom with a rep for tiredness, and no lower than `back`, a lighter load still good
+   that leaves `want`; `aimed` is the reps this load is known to give, so a set that did what was asked never brings
+   it down, or null the first time at a new one, where the floor and up is fine. Down, to the plan's bottom with a rep for tiredness, and no lower than `back`, a lighter load still good
    today: the one asked for, where a heavier one was typed, or one a set of this workout reached the plan at; up, to the middle of the plan, else the next load where
    it lands on the floor. */
 /** The load and the reps to expect of the sets left, or null where they stay as they are; the same load with reps to go is `hi` or more. */
 export function setsLeft(
   L: Lift,
-  s: { w: number; r: number; spare: number | null; want: number; aimed: number; back: { w: number; r: number } | null }
+  s: {
+    w: number;
+    r: number;
+    spare: number | null;
+    want: number;
+    aimed: number | null;
+    back: { w: number; r: number } | null;
+  }
 ): { w: number; r: number } | null {
   const { lo, hi } = L,
     { w, r, spare, want } = s;
   const extra = spareOver(spare, want),
     felt = r + extra;
+  // The most reps that say the load is too heavy today.
+  const few = s.aimed == null ? floorOf(lo) - 1 : Math.min(lo, s.aimed) - CLEARLY_OFF;
   const up = felt >= hi + CLEARLY_OFF || (extra > 0 && felt >= hi),
     // A set stopped early with the plan's reps still in it, as it was rated, is not one too heavy.
-    down = r < 1 || (!extra && r + Math.max(0, (spare ?? want) - want) <= Math.min(lo, s.aimed) - CLEARLY_OFF);
+    down = r < 1 || (!extra && r + Math.max(0, (spare ?? want) - want) <= few);
   if (!up && !down) return null;
   const all = r < 1 ? 1 : r + (spare ?? want);
   const left = (x: number): number | null => {

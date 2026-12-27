@@ -212,9 +212,10 @@ const logEntryIn = (v: unknown): LogEntry | null => {
   return {
     t: E.t,
     a: E.a,
-    m: E.m,
+    // An entry kept by a build that cleaned nothing is cleaned as it is read.
+    m: E.m.startsWith('{') ? E.m : E.m.split(SERVER).map(logClean).join(SERVER),
     v: E.v,
-    ...(typeof E.s === 'string' ? { s: E.s } : {}),
+    ...(typeof E.s === 'string' ? { s: framesOf(E.s) } : {}),
     ...(typeof E.n === 'number' && Number.isInteger(E.n) && E.n > 1 ? { n: E.n } : {})
   };
 };
@@ -229,6 +230,33 @@ export const logCut = (t: unknown): string =>
   String(t).replace(/([a-z][a-z0-9+.-]*:\/\/[^\s?#)]*)[?#](?:[^\s):]|:(?!\d))*/gi, '$1');
 /** What the error log keeps: the first lines of a stack and how many characters of it, a message's characters, and how many entries. */
 const LOG_LIMITS = { stackLines: 4, stackChars: 400, messageChars: 300, kept: 60 } as const;
+/** What comes between the app's words and the server's in an entry of the log. */
+const SERVER = ' (server: ';
+/* A browser that can't read an entry, or a file being imported, quotes the place where it stopped, and that is what the
+   lifter typed. An engine quotes the lifter's own quote marks too, so everything from the first mark of any kind to
+   the last goes as one. An apostrophe inside a word is no mark: it is matched on its own, uncaptured. */
+const MARKS = /\p{L}['’](?=\p{L})|(['"`‘’“”«»])/gu;
+/** An error's words as the log keeps them, a report sends them and the account's error log takes them: what they quote
+    taken out, any address cut to its path, any email address replaced. */
+export function logClean(t: unknown): string {
+  const s = logCut(t);
+  const marks = [...s.matchAll(MARKS)].filter(m => m[1]).map(m => m.index);
+  const [first, last] = [marks[0], marks[marks.length - 1]];
+  // A mark with no other after it opens words that were cut short: they go to the end.
+  const said =
+    first === undefined || last === undefined ? s : `${s.slice(0, first)}"..."${last > first ? s.slice(last + 1) : ''}`;
+  return said.replace(/[^\s@"]+@[^\s@"]+\.[^\s@"]+/g, '(email)');
+}
+/** The places in the code of an error's stack, a line each, the first few. The rest of a stack is the message over again
+    (Chrome and Android begin it so), and that can quote what the lifter typed over several lines. */
+export const framesOf = (stack: string): string =>
+  stack
+    .split('\n')
+    .filter(l => /^\s*at \S|:\d+\)?$/.test(l))
+    .slice(0, LOG_LIMITS.stackLines)
+    .map(l => logClean(l.trim()))
+    .join('\n')
+    .slice(0, LOG_LIMITS.stackChars);
 /* The log as saved is read in before anything is recorded or shown: an error can come while the start still waits for
    the log's database, and writing the log then from what this page alone had recorded would put the saved one out. */
 let logRead = false;
@@ -257,7 +285,8 @@ const logHooks: ((area: string, err: unknown) => void)[] = [];
 export function onLog(f: (area: string, err: unknown) => void): void {
   logHooks.push(f);
 }
-/** Records an error under an area, with the first lines of its stack, in the log Settings can copy. */
+/** Records an error under an area, with the first places in its stack, in the log Settings can copy and a problem report
+    carries: cleaned as it is kept (logClean). */
 export function log(area: string, err: unknown): void {
   logLoad();
   for (const f of logHooks)
@@ -269,15 +298,13 @@ export function log(area: string, err: unknown): void {
   try {
     const E = rec(err);
     // What an account server said that the app does not show (serverSaid, scripts/cloud-supabase.js) is kept here.
-    const said = E && typeof E.serverSaid === 'string' ? ` (server: ${E.serverSaid})` : '';
-    const m = (E && E.message ? E.message : E ? JSON.stringify(err) : String(err)) + said;
-    // Where it broke, not only what it said: the first lines of the stack travel with a problem report, so a crash can be found in the code without the phone.
-    const st =
-      E && typeof E.stack === 'string'
-        ? logCut(E.stack.split('\n').slice(0, LOG_LIMITS.stackLines).join('\n')).slice(0, LOG_LIMITS.stackChars)
-        : '';
+    const said = E && typeof E.serverSaid === 'string' ? `${SERVER}${logClean(E.serverSaid)})` : '';
+    // An object with no message is the app's own note of ids and counts: kept as it is.
+    const m = (E && !E.message ? JSON.stringify(err) : logClean(E ? E.message : err)) + said;
+    // Where it broke, not only what it said: the places travel with a problem report, so a crash can be found in the code without the phone.
+    const st = E && typeof E.stack === 'string' ? framesOf(E.stack) : '';
     const t = new Date().toISOString(),
-      msg = logCut(m).slice(0, LOG_LIMITS.messageChars);
+      msg = m.slice(0, LOG_LIMITS.messageChars);
     /* The same error again (its area, message, build and place in the code), straight after itself, is counted on its line (n) with the time it last came, so one that
        repeats (a sign-in tried each time the app comes back to the screen, offline) cannot push an earlier one out of
        the LOG_LIMITS.kept kept or the 10 a problem report carries. */

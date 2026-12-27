@@ -94,14 +94,14 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(await synced(W) && !(await sheet(W)) && (await pg(W)) === 'start' && !(await W.ev(() => document.querySelector('#obPage [data-act="obAcctBack"]'))), 'confirmed: signed in and on Set up, with no way back to the account page', await pg(W));
   await W.page.click('#obPage [data-act="obUnit"][data-v="kg"]'); await wait(100);
   await W.page.click('#obPage [data-act="obSample"]'); await wait(150);
-  await W.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await wait(300);
+  await W.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await W.page.click('#modal [data-act="whenAny"]'); await wait(300);
   ok(await W.ev(() => { const L = window.__ironlog; return !document.getElementById('obPage') && L.state.settings.onboarded && L.state.settings.unit === 'kg' && L.ui.tab === 'today' && !!document.querySelector('.hero') && getComputedStyle(document.querySelector('.tabs')).display !== 'none'; }), 'kg and a routine picked: Today opens with the tabs back');
   // r32: after Continue without an account, the first Today does not ask again; the line comes back after a session.
   {
     const W4 = await device(null, false, true); await wait(600);
     await W4.page.click('#obPage [data-act="obAcctLater"]'); await wait(150);
     await W4.page.click('#obPage [data-act="obSample"]'); await wait(150);
-    await W4.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await wait(300);
+    await W4.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await W4.page.click('#modal [data-act="whenAny"]'); await wait(300);
     const first = await W4.ev(() => ({ today: !!document.querySelector('.hero'), bar: !!document.getElementById('acctBar') }));
     ok(first.today && !first.bar, 'r32: right after Continue Without an Account, Today does not offer the account again', first);
     const after = await W4.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'w4', date: L.today(), dayIdx: 0, dayId: null, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: null, warm: false, drop: false }] }] }); L.invalidate(); L.saveNow(); L.render(); return !!document.getElementById('acctBar'); });

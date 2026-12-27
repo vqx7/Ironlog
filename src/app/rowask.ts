@@ -45,8 +45,8 @@ const lastLoadOf = (b: DraftBlock): number | null =>
    the load its row holds or shows, the first of these there is:
    - under a set the app moved the next ones from, at the load it moved them to: the reps done there since, else what the
      estimate expects there (nextSetsIn);
-   - a plan that names one number (5 x 5) shows that number (V, 2026-12-25), or last time's where they went past it at the
-     same load, or the fewer a step up is expected to give at first;
+   - a plan that names one number (5 x 5) shows that number (V, 2026-12-25), at a new load too, or last time's where they
+     went past it at the same load;
    - at the load a target asks for in every set: last time's reps for that set where they were done at that load and
      reached it, else the set above's there, else the reps expected (Target's r), or the target's own. Last
      time's at another load are not shown, as a tick would log reps never done at this one;
@@ -94,7 +94,6 @@ function repsAtIn(M: Model, b: DraftBlock, si: number, w: number | null): number
   const next = byApp ? (above(byApp.from, true) ?? byApp.r) : null;
   // A hold with nothing to beat (a deload, a return) is asked for less than its plan says, which last time's seconds hold (suggestTimedIn).
   if (lo > 0 && lo === +b.plan.repMax && (!ex.timed || t)) {
-    if (next != null && byApp && byApp.r < lo) return Math.min(lo, next);
     return there && t && !byApp ? Math.max(lo, last) : lo;
   }
   if (next != null) return next;

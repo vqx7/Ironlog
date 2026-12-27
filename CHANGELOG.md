@@ -14,7 +14,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - The gray load and the gray reps of a set always belong together. After 205 x 5 and 175 x 10, the second set could show
   205 x 10, which you never did, and one tap saved it. Type another weight and the gray reps now show what you can expect
   at that weight.
-- A 5 x 5 plan shows 5 on every set. A plank or another hold on a deload or lighter day shows about two thirds of last
+- A 5 x 5 plan shows 5 on every set, at a new weight too. A plank or another hold on a deload or lighter day shows about two thirds of last
   time, as its sentence always said.
 - With "Your Gym" set up, a suggestion's sentence no longer shows wrong numbers, like "below your 52-20 range" on a
   12-20 plan.
@@ -29,22 +29,22 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "Load Due" on "Today", and "due a step up" in "Coach" and on "Stats", show only when your target really goes up in
   weight. When more reps come first, they say "Next: more reps."
 - "Next Session" on "Stats" is always the target "Today" shows, also on a deload, after a break and with "Ease Back In".
-- The next weight fits the lift. The usual step stays, and half of it is taken only where a whole one would leave you 3 or
-  more reps short, or where you've already had to come back down from one: 65 lb x 5 on an overhead press goes to 70, not
-  75. Dumbbells with no pair in between wait and build reps, never "15 lb for 1+ reps".
-- A weight that is too heavy comes down after two workouts under your range, not four, or at once when a step up left you 3
-  or more reps short, and never below one you've already done in that range. One bad day at a weight you've done before never brings it down, and leaving early doesn't count as
-  failing.
+- The next weight is one your reps say you can lift for your plan. 65 lb x 5 on an overhead press stays at 65 until every
+  set reaches 6, then goes to 70, not 75. Light dumbbells build a few reps first, never more than five past your range,
+  and never ask for "15 lb for 1+ reps".
+- A weight that is too heavy comes down at once when no set reaches two thirds of the bottom of your range, or after three
+  workouts under it with no progress, and never below one you've already done in that range. One bad day at a weight you've
+  done before never brings it down, and leaving early doesn't count as failing.
 - On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
   build back up. Before, the same weight could be asked for months.
-- A stalled lift on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo" takes it back. It isn't
-  called stalled while you build back up.
+- A lift that reads "No Gain" or "Down" on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo"
+  takes it back. The workouts building back up don't count toward either word.
 - "About 10% off" means the weight you have nearest it, on a lighter day, a deload, a first workout back and "Back Off"
   alike: 225 goes to 205, not 195. Where the next one down is too far, as from 20 lb dumbbells to 15, the weight stays, and
   the line says "same weight, half the sets". Before, a lighter day could halve a light lift.
 - A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
 - "Hold the Weight" keeps a lift at last time's weight until you say otherwise: in a workout under "Load Step", or in "Plan"
-  under "Load". Nothing asks for more, the next sets don't move, and it's never called stalled. PRs still count.
+  under "Load". Nothing asks for more, the next sets don't move, and it's never called a weak spot. PRs still count.
 - "Push Me to Progress", in "Settings" under "Your Training", does that for every lift at once when you turn it off. "Coach"
   then stops asking for more and "Today" stops asking about a deload.
 - "Fill In Suggested Loads" is gone from "Settings". Every weight the app suggests shows in gray, and checking the set off logs
@@ -81,6 +81,13 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   past a maximum you typed, or 30 sets a week.
 - Bodyweight's weekly rate needs weigh-ins from the last few weeks, and shows how sure it is.
 - Weights imported from pounds stay in pounds you can load: 140, not 142.3.
+- Pick a ready-made routine and it asks "When Do You Train?". Choose your weekdays and each workout keeps its day, however late
+  you did last week's, or "No Set Days" and the next workout waits for you. Before, one late workout moved every week after it.
+- "Erase Everything" and "Remove Photo" also clear the older copy some accounts still held from before 2.96. Before, it stayed
+  in the account. "Undo" still brings your log back.
+- A problem report and "Copy Diagnostics" never quote anything you typed. An error about a damaged entry could carry a few
+  characters of it.
+- A new lifter who starts in the middle of a week is no longer told that the first workout was "carried over" from Monday.
 
 ## 2.96
 

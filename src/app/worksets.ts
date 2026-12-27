@@ -820,11 +820,7 @@ export function keepNext(b: DraftBlock): void {
   toGray(b);
 }
 
-/* After a set is ticked, unticked or changed: judged again. Which rows are
-   still the app's is read before the old adjustment goes: with "Fill in
-   suggested loads" on they hold its load, and reading them after it is
-   dropped would put them back at once. Called inside a
-   change given to act. */
+/** Judges a set again once it is ticked, unticked or changed, and moves the sets still to come from it. Called inside a change given to act. */
 export function assessSet(bi: number, si: number): void {
   const d = state.draft;
   const b = d && d.ex[bi];

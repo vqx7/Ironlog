@@ -206,16 +206,16 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await F.page.click('.welcome [data-act="obSample"]'); await F.page.waitForTimeout(200);
   const list = await ev(() => [...document.querySelectorAll('#modal .tpl')].map(b => b.innerText.replace(/\s+/g, ' ')));
   ok(list.length === 9 && /Full body, 3 days/.test(list[0]) && list.some(t => /Full body, 3 days, trained/.test(t)) && list.some(t => /Full body, 2 days/.test(t)) && list.some(t => /Strength, 5 x 5/.test(t)) && list.every(t => /(~\d+\smin|\d+ to \d+\smin)/.test(t)), 'first run: nine ready-made routines (r30 adds 2 days and 5 x 5, r45 the trained 3 days), each with days and minutes (a range since r28)', list.map(t => t.slice(0, 60)));
-  await F.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await F.page.waitForTimeout(250);
+  await F.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await F.page.click('#modal [data-act="whenAny"]'); await F.page.waitForTimeout(250);
   const r = await ev(() => { const s = window.__ironlog.state; const R = s.routines.find(x => x.id === s.activeRoutineId); return { name: R.name, n: s.routines.length, days: R.days.map(d => d.name), onb: s.settings.onboarded, tab: window.__ironlog.ui.tab, hero: (document.querySelector('.hero h2') || {}).textContent }; });
   ok(r.name === 'Upper / lower, 4 days' && r.n === 1 && r.onb && r.tab === 'today' && /UPPER A/i.test(r.hero), 'picking one makes it the only, active routine and Today is ready', r);
   // In Plan: add another; the same one twice is not duplicated.
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.folds['program:routine'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
   await ev(() => document.querySelector('[data-act="rTemplate"]').click()); await F.page.waitForTimeout(150);
-  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.waitForTimeout(200);
+  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.click('#modal [data-act="whenAny"]'); await F.page.waitForTimeout(200);
   ok(await ev(() => { const s = window.__ironlog.state; return s.routines.length === 2 && s.routines[s.routines.length - 1].name === 'Push / pull / legs, 6 days' && s.routines.find(x => x.id === s.activeRoutineId).name === 'Upper / lower, 4 days'; }), 'Plan: a template is added without replacing the active routine');
   await ev(() => document.querySelector('[data-act="rTemplate"]').click()); await F.page.waitForTimeout(150);
-  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.waitForTimeout(200);
+  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.click('#modal [data-act="whenAny"]'); await F.page.waitForTimeout(200);
   ok(await ev(() => window.__ironlog.state.routines.length === 2) && /already have this routine/.test(await ev(() => document.getElementById('toast').innerText)), 'the same template twice opens the existing one instead');
   // Every template uses only library exercises and, apart from the two lighter ones, meets the default weekly targets.
   const chk = await ev(() => { const L = window.__ironlog; const ids = new Set(L.state.exercises.map(e => e.id)); const b = L.state.settings.bands; const minor = ['serratus', 'rotatorCuff', 'neck', 'tibialis', 'forearms', 'abductors', 'adductors', 'obliques', 'lowerBack', 'traps'];

@@ -211,7 +211,7 @@ function strongCsv(weeks, name) {
     await ev(() => window.__ironlog.ACT.impGo()); await wait(300);
     const a = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; return { kind: m && m.kind, imported: m && m.imported, t: document.getElementById('modal').innerText, n: L.state.sessions.length }; });
     ok(a.kind === 'templates' && a.imported && /pick the routine you follow/.test(a.t) && a.n === 3, 'when no day repeats the routine picker opens and says why', a);
-    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await wait(200);
+    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const b = await ev(() => { const L = window.__ironlog; return { name: L.state.routines.find(r => r.id === L.state.activeRoutineId).name, n: L.state.routines.length }; });
     ok(b.n === 1 && /Full body/.test(b.name), 'the pick replaces the starter', b);
     await P.browser.close();

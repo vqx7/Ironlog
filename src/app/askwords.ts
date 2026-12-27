@@ -7,7 +7,7 @@ import type { Plan } from './types';
 import type { Ask, Drift, End, ExerciseLike, Model, Suggestion } from './model';
 
 import { EXIn, UIn, holdsIn, liftModelIn } from './model';
-import { BACK_RIR, LIGHT_SHARE } from './formulas';
+import { BACK_RIR, LIGHT_SHARE, fineAtFirst } from './formulas';
 import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, fmtDateFrom, rangeWords, repSpan } from './format';
 import { injLabel } from './library';
 import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
@@ -29,7 +29,8 @@ function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): s
   const s = ex.timed ? 's' : '',
     reps = ex.timed ? '' : ' reps';
   // Fewer reps than the plan's are fine at first, or the plan's top or more: said as such, since neither is a number to hit exactly.
-  if (t.r != null) return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, ${t.repMin} or more at first`;
+  if (t.r != null)
+    return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, ${fineAtFirst(+plan.repMin)} or more at first`;
   if (a.why.k === 'more') return `${at} for ${t.repMin}${s} or more in every ${ex.timed ? 'hold' : 'set'}`;
   if (t.kind === 'load') return `${at} for ${t.repMin}${s}+${reps} in every set`;
   const top = a.why.k === 'beat' && a.why.end === 'heaviest' ? ', the heaviest available' : '';
@@ -74,7 +75,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     `${rpe || 'RIR '}${effAt(sc, rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light.`;
   // The load asked for and the plan's reps, with what is fine there at first where it gives fewer.
   const goal = (): string =>
-    `${at} for ${span}${ex.timed ? 's' : ' reps'}.${t?.r != null ? ` ${t.repMin} or more is fine at first.` : ''}`;
+    `${at} for ${span}${ex.timed ? 's' : ' reps'}.${t?.r != null ? ` ${fineAtFirst(+plan.repMin)} or more is fine at first.` : ''}`;
   switch (y.k) {
     case 'injury': {
       const flag = `Injury flagged (${injLabel(a.inj ?? '')})`;
@@ -156,7 +157,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       if (ex.timed)
         return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
       return t?.r != null
-        ? `Every set at ${was} hit ${plan.repMax}: ${go}${most} for ${span} reps. ${t.repMin} or more is fine at first.`
+        ? `Every set at ${was} hit ${plan.repMax}: ${go}${most} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.`
         : `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t?.repMin}+ reps.`;
     }
     case 'beat': {

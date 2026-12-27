@@ -1001,6 +1001,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:13px}
 .wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wkpick{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.wd7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.wd7 .chip{min-height:44px;padding:0;font-size:13px}
 .wkpick .chips{gap:4px}.wkpick .chip{min-height:44px;padding:0 13px;font-size:13.5px}
 .chartbox.tall{height:320px}
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}

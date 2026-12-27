@@ -138,6 +138,24 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   ok(early.some(r => r.area === 'load'), 'an error met as the app starts is held and sent once the account is known', early);
   ok(!early.some(r => /secret|squat|🏋/.test(JSON.stringify(r)) || LONE.test(r.message) || LONE.test(r.stack)), 'nothing typed in a damaged save is sent, and no half of a character', early);
 
+  // The phone's own log, which a problem report carries and Diagnostics copies, holds none of it either: one function
+  // cleans what the account takes and what the phone keeps. So does an entry an older build kept with the words in it.
+  const said = () => A.ev(async () => { const L = window.__ironlog; const kept = JSON.stringify(L.logBuf), report = JSON.stringify(L.fbContext({ cat: 'bug', msg: '' }).errors);
+    let copied = ''; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => undefined }); } catch (e) { /* the sheet's fallback is the same text */ }
+    await L.ACT.diagCopy(); const m = L.ui.modal || {}; if (m.kind === 'text') copied = m.text; L.ui.modal = null; L.render(); return { kept, report, copied }; });
+  const typedIn = x => ['kept', 'report', 'copied'].filter(k => /secret|squat|🏋|plan b/i.test(x[k]) || LONE.test(x[k]));
+  const s1 = await said();
+  ok(/"a":"load"/.test(s1.kept) && /"a":"load"/.test(s1.report) && /"load"/.test(s1.copied) && !typedIn(s1).length, "the damaged save's error is in the phone's log, a problem report and Diagnostics, with nothing typed in it", { where: typedIn(s1), s1 });
+  await A.ev(() => { const L = window.__ironlog; const e = (() => { try { JSON.parse('my secret\nat squat 300'); } catch (x) { return x; } })(); L.log('import', e);
+    L.log('note', new Error("The log's copy couldn't be read, and isn't replaced")); L.log('sync-flush', { code: 'raced', ids: ['u1'] });
+    const said = new Error('Something went wrong with your account.'); said.serverSaid = 'invalid input: "secret"'; L.log('account', said);
+    localStorage.setItem('ironlog.v1.log', JSON.stringify([...L.logBuf, { t: new Date().toISOString(), a: 'load', v: 'r154', m: 'Unexpected token \'m\', "my secret plan b" is not valid JSON', s: 'SyntaxError: Unexpected token \'m\', "my secret\nplan b" is not valid JSON\n    at f (https://ironapp.org/index.html:12:3)' }])); });
+  await A.reload();
+  const s2 = await said();
+  const line = a => JSON.parse(s2.kept).filter(x => x.a === a).slice(-1)[0] || {};
+  ok(line('import').m && !typedIn(s2).length, 'nor does a file read wrongly, over two lines, or an entry an older build kept with the words in it', { where: typedIn(s2), import: line('import'), load: line('load') });
+  ok(/index\.html:12:3/.test(line('load').s) && line('note').m === "The log's copy couldn't be read, and isn't replaced" && line('sync-flush').m === '{"code":"raced","ids":["u1"]}' && /^Something went wrong with your account\. \(server: invalid input: "\.\.\."\)$/.test(line('account').m), "the app's own words, its notes of ids and the place in the code stay", { load: line('load'), note: line('note'), sync: line('sync-flush'), account: line('account') });
+
   // ---- An error met as the app starts on a phone that turns out to be signed out: dropped, and not sent once the
   // lifter signs in later in that visit.
   fake.addUser('err2@example.com', PW);

@@ -132,7 +132,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       ok(who.length > 0 && !longWho.length, `2. each routine says who it is for in ${WORDS.who} words at most`, longWho);
       ok(intro.split(/\s+/).length <= 8, '2. the picker\'s line above the routines is one short sentence', intro);
     }
-    await N.page.click('[data-act="tplPick"]').catch(() => {}); await wait(500);
+    await N.page.click('[data-act="tplPick"]').catch(() => {}); await N.page.click('[data-act="whenAny"]').catch(() => {}); await wait(500);
     await N.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(200);
     await look(N, 'first Today');
     await N.browser.close();
@@ -313,7 +313,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     await said(N, 'Set up');
     await N.page.click('[data-act="obSample"]').catch(() => {}); await wait(400);
     await said(N, 'Pick a Routine');
-    await N.page.click('[data-act="tplPick"]').catch(() => {}); await wait(500);
+    await N.page.click('[data-act="tplPick"]').catch(() => {}); await N.page.click('[data-act="whenAny"]').catch(() => {}); await wait(500);
     await tabs(N, 'new install');
     await N.browser.close();
     // A lifter with a log who keeps it off: every tab, the sheets, a workout, a low check-in and its recap.

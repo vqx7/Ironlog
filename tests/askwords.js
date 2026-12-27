@@ -13,6 +13,8 @@ const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAI
 /** In the page: every ask of a log, its words read back against its numbers; how many of each kind were read, and what was wrong. */
 const readBack = raw => {
   const L = window.__ironlog, LB = 0.45359237, seen = {}, bad = [];
+  /** The fewest reps a load may give at first: two thirds of the plan's bottom, 3 at least, always under it, and one. */
+  const fine = lo => Math.max(1, Math.min(lo - 1, Math.max(3, Math.round((lo * 2) / 3))));
   const st = L.normalize(JSON.parse(JSON.stringify(raw)));
   for (const variant of ['as it is', 'the other unit', 'racks and plates']) {
     const s = JSON.parse(JSON.stringify(st)), kg = s.settings.unit === 'kg';
@@ -30,13 +32,13 @@ const readBack = raw => {
         if (t) {
           const total = /^([\d.]+)(?:s)?\+ (?:reps )?(in one (?:set|hold)|over (?:your first )?(\d+) (?:sets|holds)) at (.*)$/.exec(q.target), each = /^(.*) for ([\d.]+)s?(?:\+(?: reps)?| or more) in every (?:set|hold)$/.exec(q.target), few = /^(.*) for ([\d.]+(?:-[\d.]+)?) reps, ([\d.]+) or more at first$/.exec(q.target);
           if (t.kind === 'reps') see('a target in total', !!total && +total[1] === t.total + 1 && +(total[3] || 1) === t.n && says(total[4], q.w), `${t.total + 1} over ${t.n}`);
-          else if (t.r != null) see('a target with fewer reps at first', !!few && few[2] === (p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`) && +few[3] === t.repMin && t.repMin <= t.r && t.r < p.repMin && says(few[1], q.w), `${t.repMin}, ${t.r} expected`);
+          else if (t.r != null) see('a target with fewer reps at first', !!few && few[2] === (p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`) && +few[3] === fine(p.repMin) && t.repMin === (p.repMin === p.repMax ? p.repMin : fine(p.repMin)) && fine(p.repMin) <= t.r && t.r < p.repMin && says(few[1], q.w), `${t.repMin}, ${t.r} expected`);
           else see('a target in every set', !!each && +each[2] === t.repMin && says(each[1], q.w), `${t.repMin} in every set`);
         } else see('no target', q.target === '', 'nothing to beat, so nothing said');
         const span = p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`;
         let m;
         if ((m = /(?:below your|well past your|too heavy for) (\d+(?:-\d+)?)/.exec(said))) see('the range', m[1] === span, span);
-        if ((m = / ([\d.]+) or more is fine at first/.exec(said))) see('the fewest fine at first', !!t && t.r != null && +m[1] === t.repMin, t && t.repMin);
+        if ((m = / ([\d.]+) or more is fine at first/.exec(said))) see('the fewest fine at first', !!t && t.r != null && +m[1] === fine(p.repMin), fine(p.repMin));
         // The load that comes next and the reps it comes at, or that it is a big jump.
         if (q.why.k === 'more' && q.why.next != null) {
           m = /([−+]?[\d.]+)[^.]*(?:\.\d+[^.]*)* once every (?:set|hold) reaches ([\d.]+)/.exec(said);

@@ -152,6 +152,16 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   ok(back === 'taken', '7. one carrying back is taken', back);
   ok((await ref(B, 'ci-doc').setIf(doc(4), null).then(() => 'taken', e => String(e.message))) === 'taken', '7. the second account writes freely');
 
+  // The copy of the log an account kept from before its move, which "Erase Everything" deletes: its own documents alone, with the rows deciding.
+  await ref(A, 'photo').setIf({ ...doc(5), back: true }, null);
+  const under = C => C.db.collection(`data/users/${C.id}`).get().then(s => s.docs.map(d => d.id).sort().join());
+  await A.db.collection(`data/users/${A.id}`).remove('photo');
+  const oneGone = await under(A);
+  await A.db.collection(`data/users/${B.id}`).remove();
+  const others = await under(B);
+  await A.db.collection(`data/users/${A.id}`).remove();
+  ok(oneGone === 'ci-doc' && others === 'ci-doc' && (await under(A)) === '', '7. an account deletes one of its old documents, then all of them, and never another account\'s', { oneGone, others, left: await under(A) });
+
   /* ---------- 8. The error log ---------- */
   const add = (C, n) => C.db.errors.add({ version: '2.79', build: cfg.APP_VERSION, screen: 'today', area: 'ci', message: 'cap ' + n, stack: '', browser: 'node' }).then(() => 'taken', e => String(e.message));
   const tokenOf = C => { const st = C.P.localStorage; for (let i = 0; i < st.length; i++) { const v = st.getItem(st.key(i)); if (v && v.includes('access_token')) try { return JSON.parse(v).access_token; } catch (e) { /* not the sign-in */ } } return null; };

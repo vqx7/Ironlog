@@ -7,16 +7,17 @@ that changes any of it; brought current in 2.92 (2026-12-20), whose additions ar
 
 ## Where the data lives
 
-- **The log** is on the phone (the browser's storage for the site). Signed in, a copy syncs to the Supabase project,
-  one row per document, readable only by its own account (row level security) and by V as the project's owner
-  (Table Editor).
-- **One row per record** (2.78): from 2.78 the same project also holds each record of the log as a row of its own
-  (`records`), beside the documents, under the same row level security and
-  visible to V in the Table Editor. A phone can add and change its account's rows and never delete one; the
-  database works out each row's checksum itself. Deleting an account deletes them.
+- **The log** is on the phone (the browser's storage for the site). Signed in, a copy syncs to the Supabase project, one
+  row per record (`records`; the one way since 2.96), readable only by its own account (row level security) and by V as
+  the project's owner (Table Editor). A phone can add and change its account's rows and never delete one: a record deleted
+  for good keeps its row with no copy in it. The database works out each row's checksum itself. Deleting an account
+  deletes them.
+- **An older account's documents** (`docs`), the way before, stay as they were when it was moved to its rows, under the same
+  row level security. Nothing writes them. The app deletes them, its own account's alone, on two taps: "Erase Everything" all
+  of them, "Remove Photo" the photo (2.97, NEW-463).
 - **Problem reports** go to the `feedback` table: anyone signed in can add one, only accounts in `feedback_readers`
   (V) can read them. A server function turns each into an issue in V's private `ironlog-feedback` repository.
-- **The profile photo** (2.33; the account's since 2.34, R79-1) is one small JPEG, synced as a document of its own
+- **The profile photo** (2.33; the account's since 2.34, R79-1) is one small JPEG, synced as a row of its own
   beside the log's, under the same row level security and visible to V in the Table Editor as the log is. It leaves a
   phone that signs out and is deleted with the account. Signed out there is none.
 - **Pictures on notes** (r66, PENDING 373) stay on the phone. They are never sent anywhere, and are not in backups

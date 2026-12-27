@@ -107,7 +107,7 @@ async function from_r55b() {
       const O = await account('one@example.com', [mk('old1', '2026-10-01', 'Old phone day')]); await O.ctx.close();
       const A = await firstRun();
       await A.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await A.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await wait(400);
+      await A.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await A.page.click('#modal [data-act="whenAny"]'); await wait(400);
       await A.page.click('#view [data-act="startSession"]'); await wait(400);
       await A.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '135'); await A.page.locator('#view .sg input[data-f="w"][data-b="0"][data-s="0"]').blur(); await wait(200);
       for (let s = 0; s < 3; s++) { await A.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(200); }
@@ -128,7 +128,7 @@ async function from_r55b() {
       const A = await firstRun();
       await A.page.fill('#obBw', '180'); await A.page.locator('#obBw').blur(); await wait(300);
       await A.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await A.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await wait(400);
+      await A.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await A.page.click('#modal [data-act="whenAny"]'); await wait(400);
       await A.page.click('#view [data-act="startSession"]'); await wait(400);
       for (let s = 0; s < 2; s++) { await A.page.fill(`#view .sg input[data-f="w"][data-b="0"][data-s="${s}"]`, '135'); await A.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(200); }
       const bw0 = await A.ev(() => window.__ironlog.state.bodyweights.length);
@@ -205,7 +205,7 @@ async function from_r55b() {
       const o0 = await draftOf(O);
       const B = await firstRun();
       await B.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await B.page.click('#modal [data-act="tplPick"][data-k="full3"]'); await wait(400);
+      await B.page.click('#modal [data-act="tplPick"][data-k="full3"]'); await B.page.click('#modal [data-act="whenAny"]'); await wait(400);
       await B.page.click('#view [data-act="startSession"]'); await wait(400);
       await B.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '95'); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200); await answer(B);
       const b0 = await draftOf(B);
@@ -330,7 +330,7 @@ async function from_r55b() {
       const o0 = await O.ev(() => { const d = window.__ironlog.state.draft; return { id: d.id, cardio: d.cardio[0].id, t: d.begunAt || d.startedAt }; });
       const B = await firstRun();
       await B.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await B.page.click('#modal [data-act="tplPick"][data-k="full3"]'); await wait(400);
+      await B.page.click('#modal [data-act="tplPick"][data-k="full3"]'); await B.page.click('#modal [data-act="whenAny"]'); await wait(400);
       await B.page.click('#view [data-act="startSession"]'); await wait(400);
       await B.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '95'); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200); await answer(B);
       await B.signIn('thirteen@example.com');
@@ -1438,6 +1438,18 @@ async function real_update() {
   ok((await A.log()) === 'u1:typed on the new app,u2:typed on 2.95.9', 'and the updated one takes what it did', await A.log());
   await B.reload(); await B.pull(); await A.pull();
   ok((await seen(B)) === (await seen(A)) && (await A.log()) === 'u1:typed on the new app,u2:typed on 2.95.9' && (await B.ev(() => { const d = window.__ironlog.state.draft; return d && d.ex[0].sets.map(x => (x.done ? 'x' : '-')).join(''); })) === 'xx', 'both updated: one log on both, the workout open with both sets ticked', { a: await A.log(), b: await B.log() });
+
+  // The old copy the account kept: it goes with "Remove Photo" and "Erase Everything", by the taps, and by nothing before them.
+  const paths = () => [...fake.rows.values()].filter(r => r.user_id === U.id).map(r => r.path.split('/').pop()).sort();
+  const n0 = paths().length;
+  await A.close(); await A.page.click('#saveState'); await wait(300); await A.page.click('#modal [data-act="photoDel"]'); await wait(200); await A.page.click('#modal [data-act="mOk"]'); await wait(2500); await A.close();
+  ok(docs.includes('/photo') && n0 > 3 && !paths().includes('photo') && paths().length === n0 - 1, '"Remove Photo": the photo kept in the account from before its move is gone too, the rest of that copy as it was', { n0, now: paths() });
+  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelector('#view [data-act="resetAll"]').click(); }); await wait(200);
+  await A.page.click('#modal [data-act="mOk"]'); await wait(3000);
+  const texts = (await rowsOf()).map(r => r.body || '').join(' ') + docsOf(fake, U);
+  ok(paths().length === 0 && !/typed on|made up|"u1"|"k1"/.test(texts), '"Erase Everything": nothing of the log is left in the account, the copy from before its move included', { now: paths(), rows: (await rowsOf()).filter(r => /typed on|made up|"u1"|"k1"/.test(r.body || '')).map(r => r.kind + '/' + r.id) });
+  await A.ev(() => window.__ironlog.ACT.undo()); await wait(3000); await B.pull();
+  ok((await A.log()) === 'u1:typed on the new app,u2:typed on 2.95.9' && (await B.log()) === (await A.log()) && paths().length === 0, 'and Undo still brings the log back, on both phones', { a: await A.log(), b: await B.log() });
   ok(errors.length === 0, 'no error on any page', errors.slice(0, 3));
   await end();
 }

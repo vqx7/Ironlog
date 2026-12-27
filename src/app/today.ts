@@ -755,6 +755,8 @@ export function viewToday(): TemplateResult {
     at.d > addDays(weekStart(t), SUNDAY)
       ? at.d
       : null;
+  // A workout from earlier in the week still to do. With nothing logged yet it was never missed: it is simply the first.
+  const late = !!offer && offer.kind === 'behind' && !noLog();
   // Which of the day's workouts: the one offered, the one picked, else the first not done this week; on a
   // date past this week, its first (next Monday does not show this week's second workout, still to do).
   const parts = weekly ? dayParts(day0) : [];
@@ -771,16 +773,16 @@ export function viewToday(): TemplateResult {
       ? `Viewing ${DAYS[di]}, ${fmtDate(ahead)}`
       : `Viewing ${fmtDate(ahead)} · ${dayLabel(R, di)}`
     : weekly
-      ? offer && offer.kind === 'behind'
+      ? late
         ? `Planned ${DAYS[di]}`
         : offer && offer.kind === 'ahead'
           ? `Next up · ${DAYS[di]}`
-          : di === wd
+          : di === wd || offer
             ? 'Today'
             : `Viewing ${DAYS[di]}`
       : `${cs && cs.restToday && chosen == null ? 'Next: ' : ''}${dayLabel(R, di)}`;
   let note: Part = nothing;
-  if (offer && offer.kind !== 'today') note = offerNote(R, wd, offer);
+  if (offer && (late || offer.kind === 'ahead')) note = offerNote(R, wd, offer);
   else if (offer && offer.part === 2) note = secondNote(R, wd);
   else if (cs && chosen == null) {
     if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} ${cs.skipped ? 'skipped' : 'done'} today.`;
@@ -806,7 +808,7 @@ export function viewToday(): TemplateResult {
      plan's day stays one tap away, and Change day shows it as before. */
   const free = state.settings.todayStart === 'free' && chosen == null;
   // Freestyle follows no routine, so nothing of the routine's is carried over on its card.
-  const banner0 = cardBanner(R, wd, free ? null : offer);
+  const banner0 = cardBanner(R, wd, free || !late ? null : offer);
   const welcome = welcomeCard();
   const above = welcome === nothing ? topLine() : welcome;
   // Stepped away from a workout with Save for later: its card takes the start card's place, so Today offers no second start.
@@ -1056,7 +1058,7 @@ function bodyCard(): TemplateResult {
       last
         ? html`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${
             rate
-              ? html`<div><div class="v">${rate.rate.replace(' a week', '')}</div><div class="l">a week, ${rate.margin}</div></div>`
+              ? html`<div><div class="v">${rate.rate.replace(' a week', '')}</div><div class="l">${rate.rate.endsWith(' a week') ? 'a week, ' : ''}${rate.margin}</div></div>`
               : nothing
           }</div>`
         : nothing

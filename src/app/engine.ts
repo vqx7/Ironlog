@@ -24,7 +24,7 @@ import {
   atLoad,
   e1inv,
   bestFit,
-  floorOf,
+  fineAtFirst,
   lighter,
   offTarget,
   sameRR,
@@ -676,11 +676,12 @@ const liftAtIn = (M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd'>, w: number
   ...(C.noAdd ? { below: () => null, above: () => null } : {})
 });
 
-/** The target of every set at load `w`: the bottom of the plan, or the floor where only `r` reps are expected there at first. */
+/** The target of every set at load `w`: the bottom of the plan. Where only `r` reps are expected there at first, a range asks for the floor; a plan of one number still asks for that number. */
 const atLoadOf = (plan: Plan, w: number, r: number, prevBest: number | null): Target => ({
   kind: 'load',
   w,
-  ...(r < +plan.repMin ? { repMin: Math.max(1, floorOf(+plan.repMin)), r } : { repMin: +plan.repMin }),
+  repMin: r < +plan.repMin && +plan.repMin < +plan.repMax ? fineAtFirst(+plan.repMin) : +plan.repMin,
+  ...(r < +plan.repMin ? { r } : {}),
   prevBest
 });
 
