@@ -1268,12 +1268,16 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       S.settings.lastExport = '2026-11-11';
     }, arg: [new Date(Date.parse(DAY + 'T12:00:00Z') - TRASH_DAYS * 864e5).toISOString().slice(0, 10), new Date(Date.parse(DAY + 'T12:00:00Z') - (TRASH_DAYS + 1) * 864e5).toISOString().slice(0, 10)] });
     const ids = () => P.ev(() => window.__ironlog.state.trash.map(t => t.id));
-    // The days are counted by this phone's date where Recently deleted is shown, and when something is deleted (a
-    // change the lifter makes), never where the log is read, so every phone reads one log the same way (REV12-T2,
-    // S-26), and never as a change the app makes by itself at open (the review of 2.53, REV13-9: that marked the log
-    // as edited then, and an older edit kept here beat a later one made on another phone). The seeded log opened again:
+    // The days are counted by this phone's date where Recently deleted is shown, when something is deleted and as the app
+    // opens, never where the log is read, so every phone reads one log the same way (REV12-T2, S-26). As the app opens
+    // it is the app's own change, never an edit (the review of 2.53, REV13-9: marked as edited then, an older edit kept
+    // here beat a later one made on another phone; tests/storage-sync-account.js, S-8). The seeded log opened again:
+    const edits = () => P.ev(() => JSON.stringify(window.__ironlog.cloud.editAt));
+    // The seeded log's own edit noted first (edits.ts), so what is noted after is the opening's.
+    await P.page.waitForFunction(() => window.__ironlog.cloud.editAt.core > 0, null, { timeout: 5000 }).catch(() => {});
+    const edited = await edits();
     await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(500);
-    ok((await P.ev(() => window.__writes.length)) === 0, `S-8: opening the app with a deletion past its ${TRASH_DAYS} days changes nothing in the log (REV13-9)`, await P.ev(() => window.__writes.length));
+    ok(JSON.stringify((await ids()).sort()) === '["old30"]' && !(await P.stored()).trash.some(t => t.id === 'old31') && (await edits()) === edited, `S-8: the app opened, a deletion past its ${TRASH_DAYS} days is gone from the phone, one inside them kept, and nothing marked as edited`, { ids: await ids(), edited, now: await edits() });
     await P.tabTo('history'); await secOpen(P, 'history:trash');
     const listed = () => P.ev(() => [...document.querySelectorAll('#view [data-act="restore"]')].map(b => b.dataset.id));
     ok(JSON.stringify(await listed()) === '["old30"]', `S-8: a deletion ${TRASH_DAYS} days old is listed, one ${TRASH_DAYS + 1} days old is not`, await listed());
@@ -1282,7 +1286,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const said = await P.ev(() => { window.__ironlog.ACT.histDel({ dataset: { id: 't22' } }); const m = document.querySelector('#modal .sheet'); return m ? m.innerText.replace(/\s+/g, ' ') : ''; });
     ok(said.includes(`It stays under Recently Deleted for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`), 'S-8: the delete says how long Recently Deleted keeps it, and how many', said);
     await confirmOk(P);
-    ok(!(await P.stored()).trash.some(t => t.id === 'old31') && (await P.stored()).trash.some(t => t.id === 'old30'), `S-8: and that deletion, a change made, drops the one past its ${TRASH_DAYS} days from the save`, (await P.stored()).trash.map(t => t.id));
+    ok((await P.stored()).trash.map(t => t.id).join() === 't22,old30', `S-8: and that deletion joins the one inside its ${TRASH_DAYS} days in the save`, (await P.stored()).trash.map(t => t.id));
     await secOpen(P, 'history:trash');
     const row = await P.ev(() => { const b = document.querySelector('#view [data-act="restore"][data-id="t22"]'); return b ? b.closest('li').innerText.replace(/\s+/g, ' ') : null; });
     ok(row && /Day 22, .*deleted/.test(row), 'S-8: the deleted session is listed under Recently Deleted in History, newest first', row);

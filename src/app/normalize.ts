@@ -1417,7 +1417,7 @@ function cleanExercises(listed: unknown[], s: Rec, removedLib: readonly string[]
 }
 
 /* Entries past Recently deleted's days are hidden by this phone's date where they are shown and dropped when
-   something is deleted (act.ts trashShown and toTrash), not here: normalize reads every log the same way on every
+   something is deleted or the app starts (act.ts trashShown and toTrash, actsapp.ts trashTidy), not here: normalize reads every log the same way on every
    phone (it runs in the sync's comparison too), and by the phone's own date one in Los Angeles kept a deletion that
    one in Tokyo, a day ahead at that instant, dropped. */
 /** Recently deleted's one order: newest day first, then newest deleted first (an entry with no moment kept after

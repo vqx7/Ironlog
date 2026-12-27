@@ -86,7 +86,7 @@ const FILE = process.argv[2] || 'index.html';
     const half = await sg([lbS('h', 'dbCurl', [8, 12], [[12.5, 12], [12.5, 12], [12.5, 12]])], 'dbCurl', [8, 12]);
     const light = await sg([lbS('l', 'dbCurl', [8, 12], [[12, 10], [12, 10], [12, 10]])], 'dbCurl', [8, 12], { light: true });
     const r = { easy, top12, top17, half, light };
-    ok(easy.lb === 15 && top12.lb === 12 && /15\slb per dumbbell once every set reaches 13, or after one more workout like this\./.test(top12.text) && top17.lb === 20 && /add 3\slb/.test(top17.text) && half.lb === 15 && /add 2\.5\slb/.test(half.text) && light.lb === 10, 'dumbbell curls in lb between sessions: 12 lb done easily goes to 15, the next step from 12 or 17 lb is 3 lb, to the rack\'s next weight, from 12.5 lb it is 2.5, and a Lighter Day from 12 is 10 (r53: 13 lb, and steps of 1 lb)', r);
+    ok(easy.lb === 15 && top12.lb === 12 && /15\slb per dumbbell once every set reaches 13, or after 2 more workouts like this\./.test(top12.text) && top17.lb === 20 && /add 3\slb/.test(top17.text) && half.lb === 15 && /add 2\.5\slb/.test(half.text) && light.lb === 10, 'dumbbell curls in lb between sessions: 12 lb done easily goes to 15, the next step from 12 or 17 lb is 3 lb, to the rack\'s next weight, from 12.5 lb it is 2.5, and a Lighter Day from 12 is 10 (r53: 13 lb, and steps of 1 lb)', r);
     // The lightest dumbbells: a Lighter day or a deload keeps them, as nothing on the rack is lighter.
     const five = await sg([lbS('f', 'dbLateral', [12, 15], [[5, 13], [5, 13], [5, 13]])], 'dbLateral', [12, 15], { light: true });
     await log([ses('k2', '2026-10-08', 'dbLateral', [12, 15], [[2, 13], [2, 13], [2, 13]])], { unit: 'kg' });

@@ -620,7 +620,7 @@ export const neverMovesIn = (M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'>
   typedStepIn(liftModelIn(M, ex), ex, plan) === 0;
 
 /** Half where a machine's number is one side's: it takes half of every step and weight a machine logged as a total does. */
-const sideShare = (ex: ExerciseLike): number => (loadMode(ex) === 'side' ? 0.5 : 1);
+const sideShare = (ex: ExerciseLike): number => (loadMode(ex) === 'side' ? 1 / 2 : 1);
 
 /* How far apart a lift's loads are, where they are no list of their own (a rack, Your gym's plates on a bar): a step
    typed is the only one there is; a stack's plate; else the smallest pair of plates, and on a leg machine nothing under 10

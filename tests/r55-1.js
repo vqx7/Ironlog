@@ -303,7 +303,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     ok(exact.next === '110.2' && exact.lighter === '99.2' && typed.next === exact.next && typed.lighter === exact.lighter, 'Your Gym in kg, the app in lb: bench typed as shown, 110.2 lb (49.986 kg), is the 50 kg the plates make: a repeat stays at 110.2 and the lighter day is 99.2, as for 50 kg exactly (r55.1: 104.7 and 93.7)', { typed, exact });
     ok(typed.heavier === '115.7' && exact.heavier === '115.7' && typed.within1 === null && exact.within1 === null, 'and a heavier load from it mid-workout is 52.5 kg (115.7 lb), the next the plates make, and with only 1 kg of room there is none (r55.1 offered the same 50 kg as heavier than 49.986)', { typed, exact });
     const top = await run(110.2 * LB, [10, 10, 10]);
-    ok(top.next === '115.7', 'every set at the top of the range at 110.2 lb typed as shown steps up to 115.7 lb (52.5 kg), as 50 kg exactly does (r55.1 held it at 110.2)', top);
+    ok(top.next === '121.3', 'every set at the top of the range at 110.2 lb typed as shown steps up to 121.3 lb (55 kg), as 50 kg exactly does (r55.1 held it at 110.2)', top);
     await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.state.settings.unit = 'kg'; L.saveNow(); L.render(); });
   }
 
@@ -340,7 +340,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
       }
       return out;
     });
-    ok(run.join(' | ') === '115.7 x 10,10,10 -> 121.3 | 121.3 x 8,8,7 -> 121.3 | 121.3 x 10,10,10 -> 126.8 | 126.8 x 8,8,7 -> 126.8 | 126.8 x 10,10,10 -> 132.3 | 132.3 x 8,8,7 -> 132.3', 'six sessions typed as shown: each step up lands on the plates (55, 57.5, 60 kg) and each repeat stays there (d04ec3b: 115.7, 121.2, 115.7, 121.2, never progressing)', run);
+    ok(run.join(' | ') === '115.7 x 10,10,10 -> 126.8 | 126.8 x 8,8,7 -> 126.8 | 126.8 x 10,10,10 -> 137.8 | 137.8 x 8,8,7 -> 137.8 | 137.8 x 10,10,10 -> 148.8 | 148.8 x 8,8,7 -> 148.8', 'six sessions typed as shown: each step up lands on the plates (57.5, 62.5, 67.5 kg) and each repeat stays there (d04ec3b: 115.7, 121.2, 115.7, 121.2, never progressing)', run);
     await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.state.settings.unit = 'kg'; L.saveNow(); L.render(); });
   }
 

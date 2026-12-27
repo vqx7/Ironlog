@@ -173,8 +173,6 @@ export const pctOf = (share: number): number => Math.round(share * PERCENT);
 
 /** Rounded to one decimal. */
 export const r1 = (n: number): number => Math.round(n * TENTHS) / TENTHS;
-/** A share as a percent to one decimal, for the shares copy gives in tenths of a percent: 0.025 is 2.5. */
-export const pct1 = (share: number): number => r1(share * PERCENT);
 
 /** Rounded to three decimals. */
 export function r3(v: number): number {

@@ -76,7 +76,7 @@ import {
   statedE1,
   workLoad
 } from './formulas';
-import { comeDown, expected, goOn, lands, setsLeft } from './nextload';
+import { comeDown, expected, goOn, lands, oneMore, setsLeft } from './nextload';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
 import { goalOf } from './judge';
@@ -635,7 +635,7 @@ function exposeForTests(): void {
     loadWords,
     loadNote,
     liftStep,
-    nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
+    nextLoad: { comeDown, expected, floorOf, goOn, lands, oneMore, setsLeft },
     setSecs,
     setupSecs,
     recovery,

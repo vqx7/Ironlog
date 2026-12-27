@@ -18,6 +18,8 @@
 //      what they are asked, and where they end; and of lifters who only ever log the reps shown: how many are left at one load.
 //   9  A log saved before sets kept their unit, its kilograms rounded to pounds (12 kg as 26.46 lb): every ask is a weight a
 //      gym in pounds has.
+//   10 One lift, one number: the load a target goes up to is the load plus goes up to, for every lift of the library.
+//   11 One rep more, on a range: which set asks for it once three workouts are the same, and when it stops asking.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fs = require('fs'), path = require('path');
@@ -91,7 +93,7 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. the second one: one more workout like it', 'bench', [5, 5, 5], T5(2), a => a.w === 45 && /reaches 7, or after 1 more workout like this\./.test(a.text)],
     ['2. the third: 50 lb, 3 or more fine at first', 'bench', [5, 5, 5], T5(3), a => a.w === 50 && a.min === 5 && a.r === 3],
     ['2. a guard: 5s with one set short between them start the count again', 'bench', [5, 5, 5], [...T5(2), [45, [5, 5, 5, 5, 4]], ...T5(1)], a => a.w === 45 && a.left === 2],
-    ['2. 50 lb missed, back at 45 and 5s again and again: not asked at the third workout, only once the reps bring it or 28 days have passed', 'bench', [5, 5, 5], [...T5(3), [50, [2, 2, 2, 2, 2]], ...T5(3)], a => a.w === 45 && a.at === 7 && a.left == null && /50 lb again once every set reaches 7, or from Dec 15\.$/.test(a.text)],
+    ['2. 50 lb missed, back at 45 and 5s again and again: not asked at the third workout, only once the reps bring it or 28 days have passed', 'bench', [5, 5, 5], [...T5(3), [50, [2, 2, 2, 2, 2]], ...T5(3)], a => a.w === 45 && a.at === 7 && a.left == null && /50\slb again once every set reaches 7, or from Dec 15\.$/.test(a.text)],
     ['2. 15 lb dumbbells x 12 on 8 to 12, three workouts: 20 lb, and what to expect of it', 'dbCurl', [3, 8, 12], T3(15, [12, 12, 12]), a => a.w === 20 && a.k === 'up' && a.min === 5 && /3 workouts in a row\. Expect only a few reps\. If it's too heavy, your next sets go back to 15/.test(a.text) && !/in between/.test(a.text)],
     ['2. ... and after the fourth, 20 lb', 'dbCurl', [3, 8, 12], same(4, 15, [12, 12, 12]), a => a.w === 20],
     ['2. 10 lb dumbbells x 12, three workouts: 15 lb, a big jump that a weight in between would ease', 'dbCurl', [3, 8, 12], T3(10, [12, 12, 12]), a => a.w === 15 && a.k === 'up' && /If your gym has a weight in between, type it\./.test(a.text)],
@@ -480,6 +482,64 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     const got = await Q.page.evaluate(ids => { const L = window.__ironlog; L.invalidate(); return ids.map(id => { const g = L.suggest(id, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120 }, {}); return [id, Math.round(g.w / 0.45359237 * 100) / 100, g.target]; }); }, Object.keys(FILE));
     ok(got.every(([id, w]) => w > FILE[id][1] && Math.abs(w / 5 - Math.round(w / 5)) < 1e-6), `9. and from another app's file in pounds: ${got.map(x => x[2]).join('; ')}`, got);
     await Q.ctx.close();
+  }
+
+  // ---- 10. One lift, one number (V, 2026-12-27): what a target goes up by and what plus goes up by were two functions, so a
+  // bench at 225 for 5 x 5 was asked for 230 and plus went to 235. Every lift of the library, light to heavy, both units.
+  if (run(10)) {
+    const r = await P.page.evaluate(TODAY => {
+      const L = window.__ironlog, LB = 0.45359237, base = JSON.parse(JSON.stringify(L.state)), apart = [], back = []; base.draft = null; let n = 0;
+      const plus = (e, plan, w, dir) => L.tapLoad ? L.tapLoad(e, plan, w, dir, TODAY) : w + dir * L.tapStep(e, plan, w, dir);
+      for (const u of ['lb', 'kg']) {
+        const U = u === 'kg' ? 1 : LB, near = (a, b) => Math.abs(a - b) < 0.02 * U;
+        for (const e of base.exercises.filter(e => !e.timed)) for (const lb of [10, 20, 45, 60, 90, 95, 100, 135, 180, 225, 295, 300, 360, 365, 495, 600, 1000]) {
+          let w = u === 'kg' ? Math.round(lb / 2.2046 / 2.5) * 2.5 : lb;
+          if ((e.equip === 'barbell' && w * U < 20 * (u === 'kg' ? 1 : 45 / 44.1)) || (e.equip === 'dumbbell' && lb > 180) || (e.assist && lb > 180)) continue;
+          if (e.assist) w = -w;
+          for (const [lo, hi] of [[5, 5], [8, 12]]) {
+            const plan = { sets: 3, repMin: lo, repMax: hi, rir: 1, rest: 90 }, s = JSON.parse(JSON.stringify(base));
+            s.settings.unit = u; s.settings.rirMode = 'off'; s.bodyweights = [{ id: 'bw', date: '2026-10-01', kg: 180 * LB }];
+            s.sessions = [0, 1, 2].map(i => ({ id: 'k' + i, date: '2026-11-' + (10 + i * 7), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: e.id, rr: [lo, hi], ps: 3, sets: [1, 2, 3].map(() => ({ w: w * U, u, r: hi, rir: null })) }] }));
+            L.state = L.normalize(s); L.invalidate();
+            const q = L.suggest(e.id, plan, {}), y = q.why || {}, next = y.k === 'up' ? q.w : y.k === 'more' ? y.next : null;
+            if (next == null) continue;
+            n++;
+            const up = plus(L.EX(e.id), plan, w * U, 1), down = plus(L.EX(e.id), plan, w * U, -1), say = x => Math.round((x / U) * 100) / 100;
+            if (!near(next, up)) apart.push(`${e.id} ${w} ${u} ${lo}-${hi}: the target ${say(next)}, plus ${say(up)}`);
+            if (down != null && !near(plus(L.EX(e.id), plan, down, 1), w * U)) back.push(`${e.id} ${w} ${u} ${lo}-${hi}: minus ${say(down)}, then plus ${say(plus(L.EX(e.id), plan, down, 1))}`);
+          }
+        }
+      }
+      return { n, apart, back };
+    }, TODAY);
+    ok(r.n > 5000 && !r.apart.length, `10. ${r.n} asks of a next load: plus on the row goes to the same load (${r.apart.length} don't)`, r.apart.slice(0, 6));
+    // Off a load the lift doesn't step through (a 95 lb leg press goes up to 100, then by 10s) the way back can't always meet it.
+    ok(r.back.length < r.n * 0.05, `10. and minus then plus comes back where it was, but where the steps change size under it (${r.back.length} don't)`, r.back.slice(0, 12));
+  }
+
+  // ---- 11. One rep more (V, 2026-12-27): the same reps three workouts in a row inside a range, and the next asks for one
+  // more, on the first set with the fewest. The rule alone: no screen asks for it yet. [plan, workouts, the set it asks, from 0]
+  if (run(11)) {
+    const R = [8, 12], same = [9, 9, 8], x3 = [same, same, same];
+    const cases = [
+      ['9, 9, 8 twice: nothing yet', R, [same, same], null],
+      ['9, 9, 8 three times: set 3', R, x3, 2],
+      ['9, 8, 8 three times: the first of the lowest', R, [[9, 8, 8], [9, 8, 8], [9, 8, 8]], 1],
+      ['it came, 9, 9, 9: the next one, on set 1', R, [...x3, [9, 9, 9]], 0],
+      ['and again, 10, 9, 9: set 2', R, [...x3, [9, 9, 9], [10, 9, 9]], 1],
+      ["it didn't, 9, 9, 7: last time's reps again", R, [...x3, [9, 9, 7]], null],
+      ['another set had one more, 10, 9, 8: not the one asked for', R, [...x3, [10, 9, 8]], null],
+      ['a fourth 9, 9, 8: asked again', R, [...x3, same], 2],
+      ['12, 12, 11 three times: 12, the top, and never past it', R, [[12, 12, 11], [12, 12, 11], [12, 12, 11]], 2],
+      ['every set at the top: the next weight comes, not a rep', R, [[12, 12, 12], [12, 12, 12], [12, 12, 12]], null],
+      ['every set under the range three times: a lighter weight, not a rep', R, [[6, 6, 5], [6, 6, 5], [6, 6, 5]], null],
+      ['5 x 5, one number: 5, 5, 4 three times is a miss', [5, 5], [[5, 5, 4], [5, 5, 4], [5, 5, 4]], null]
+    ];
+    const got = await P.page.evaluate(cases => cases.map(([, [lo, hi], log]) => {
+      const L = { lo, hi, body: 0, reads: true, below: w => (w > 5 ? w - 5 : null), above: w => w + 5, sizes: w => [w >= 100 ? 10 : 5], free: null };
+      return window.__ironlog.nextLoad.oneMore ? window.__ironlog.nextLoad.oneMore(L, log.map(reps => ({ w: 135, reps, felt: reps, over: null, early: false }))) : 'no such rule';
+    }), cases);
+    cases.forEach(([m, , , want], i) => ok(got[i] === want, `11. one rep more: ${m}`, [got[i], want]));
   }
 
   await P.ctx.close(); await P.browser.close();

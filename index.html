@@ -1676,7 +1676,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var pctOf = (share) => Math.round(share * PERCENT);
   var r1 = (n3) => Math.round(n3 * TENTHS) / TENTHS;
-  var pct1 = (share) => r1(share * PERCENT);
   function r3(v3) {
     return Math.round(v3 * THOUSANDTHS) / THOUSANDTHS;
   }
@@ -9333,7 +9332,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return ex.inc != null || Math.abs(v3 - unitStepIn(M3)) > EPS_SAME ? v3 : null;
   }
   var neverMovesIn = (M3, ex, plan) => typedStepIn(liftModelIn(M3, ex), ex, plan) === 0;
-  var sideShare = (ex) => loadMode(ex) === "side" ? 0.5 : 1;
+  var sideShare = (ex) => loadMode(ex) === "side" ? 1 / 2 : 1;
   function spacingIn(M3, ex, plan) {
     const even = (g2) => ({ small: g2, big: g2, from: 0 });
     const typed = typedStepIn(M3, ex, plan);
@@ -14679,8 +14678,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     else if (lookScope && only) for (const id of only) lookScope.add(id);
     else lookScope = null;
   }
+  var appSaving = false;
   function markEdit(only) {
     lookAt(only ?? null);
+    if (appSaving) return;
     if (!cloud.pendAt) cloud.pendAt = Date.now();
     clearTimer(trackT);
     if (recordCount() < seenCount || seenOpen && !state.draft) trackEdits();
@@ -14743,6 +14744,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     } catch (e5) {
       log("sync-track", e5);
     }
+  }
+  function appSave(save) {
+    appSaving = true;
+    try {
+      save();
+    } finally {
+      appSaving = false;
+    }
+    seenAsIs();
   }
   function editsNoted() {
     trackEdits();
@@ -18566,9 +18576,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       stepDocs(step2, next2, !only);
     }
     if (only) checkTouched(checkBase, state, only);
-    if (opts.soon && !opts.app) saveSoon(only);
+    if (opts.app) appSave(() => saveNow(only, next2));
+    else if (opts.soon) saveSoon(only);
     else saveNow(only, next2);
-    if (opts.app) seenAsIs();
     return true;
   }
   function keepWeekPlan(was) {
@@ -18646,16 +18656,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function toTrash(kind, data) {
     if (kind === "routine" && plainTemplate(data)) return;
     const copy = rec(parseJson(JSON.stringify(data))) ?? {};
-    const cutoff = trashCutoff();
     const at2 = Math.max(laterThanSeen(Date.now()), ...state.trash.map((t4) => (t4.at || 0) + 1));
     state.trash = trashKept([
       { id: data.id, kind, date: today(), data: copy, at: at2 },
-      ...state.trash.filter((t4) => !(t4.id === data.id && t4.kind === kind) && (t4.clash || t4.date >= cutoff))
+      ...trashShown().filter((t4) => !(t4.id === data.id && t4.kind === kind))
     ]);
   }
-  var trashCutoff = () => addDays(today(), -TRASH_DAYS);
   function trashShown() {
-    const cutoff = trashCutoff();
+    const cutoff = addDays(today(), -TRASH_DAYS);
     return state.trash.filter((t4) => t4.clash || t4.date >= cutoff);
   }
   function nameLastStep(said4) {
@@ -33503,8 +33511,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
 
   // src/app/actsapp.ts
   function trashTidy() {
-    const tr = state.trash || [];
-    const keep = tr.filter((t4) => !(t4.kind === "routine" && plainTemplate(t4.data)));
+    const tr = state.trash, keep = trashShown().filter((t4) => !(t4.kind === "routine" && plainTemplate(t4.data)));
     if (keep.length !== tr.length)
       act(
         () => {
@@ -37926,7 +37933,7 @@ Or skip the rest.${repeats}`,
   ];
   var stepTable = (k2, kg2) => {
     const u4 = kg2 ? "kg" : "lb";
-    return STEPS[k2][u4].map(([from, step2]) => from ? `${step2} from ${from} ${u4}` : `${step2} ${u4}`).join("; ");
+    return STEPS[k2][u4].map(([from, step2]) => from ? `${step2} from ${from.toLocaleString()} ${u4}` : `${step2} ${u4}`).join("; ");
   };
   var SET_ROWS = [
     ["Working", "work"],
@@ -38009,7 +38016,8 @@ Or skip the rest.${repeats}`,
    <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its grey reps, so one bad set is not the next plan. A session clearly below your usual repeats the last target (One rule for every session, below); a second in a row is your usual.</p>
    <p><b>Well Past the Range</b> (every set ${CLEARLY_OFF} or more reps over the top, or rated clearly easy): straight to the heaviest load your estimate says fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more.</p>
    <p><b>Too Heavy</b>: when no set reaches two thirds of the bottom of the range, the load goes down to the heaviest one your estimate says fits the bottom of it, but never under one you did in the range the last time you used it, in your last ${numWord(HELD_RUN)} workouts. One bad day at a load you did in the range the time before is asked for once more; a second in a row goes down. When every set is under a rep range by less than that for ${numWord(STUCK_RUN)} workouts in a row and your reps aren't rising, it goes down the same way. Move a lift to a range of more reps, and its load moves to one that fits at once.</p>
-   <p><b>Stuck</b>: on a plan of one number of reps (5 x 5), a set missed at one load ${numWord(STUCK_RUN)} workouts in a row takes about ${pctOf(1 - BACK_OFF)}% off, by the nearest load you have, then the usual steps take you back up. Where the nearest load is the one you're on, as on light dumbbells, it stays. On a rep range the same is offered on a lift with no gain, or one that is down, as <b>Back Off</b>, and never done for you. Until the lift is back at the old load, nothing is said of its trend. A rule of thumb. A workout counts toward this and <b>Too Heavy</b> also when you did the sets left lighter after a miss. Leaving after a set only a little short doesn't.</p>
+   <p><b>Stuck</b>: on a plan of one number of reps (5 x 5), a set missed at one load ${numWord(STUCK_RUN)} workouts in a row takes about ${pctOf(1 - BACK_OFF)}% off, by the nearest load you have, then the usual steps take you back up. Where the nearest load is the one you're on, as on light dumbbells, it stays. On a rep range the same is offered on a lift with no gain, or one that is down, as <b>Back Off</b>, and never done for you. Until the lift is back at the old load, nothing is said of its trend. A rule of thumb.</p>
+   <p><b>Workouts Cut Short</b>: a set under your plan is a miss whatever came after it, the same load, lighter sets, or leaving. Once or twice the load stays; the third workout in a row brings it down. Leaving with every rep made asks for the same again, and three in a row, with at least half your sets done, count as three full workouts.</p>
    <p><b>The First Session of a Close Variation</b> (a hammer curl after DB curls, a front squat after back squats) starts from the related lift's last full session in the last ${KIN.days} days: about ${pctOf(KIN.isolation)}% of its estimate (${pctOf(KIN.compound)}% on a compound lift), for the middle of the range with ${numWord(FATIGUE_RIR)} more rep in reserve, rounded down. Only between lifts a coach would compare, such as two kinds of bench press, squat, or deadlift, or two curls with the same equipment (our judgement, not a measurement). Machines, cables, and anything else ask you to pick a load, since two machines' numbers do not compare. The card says it as a guess from that lift.</p>
    <p><b>Make a Variation</b> (in an exercise's ⋯ menu, or in <b>Edit Exercise</b>): a copy of the lift under a new name, its muscles, equipment, and settings with it. <b>Separate</b> is a lift of its own, with its own history, targets, and PRs; its first load is a guess from the lift it was made from, when that lift was done in the last ${KIN.days} days on the same equipment, loaded the same way. <b>Counts With</b> is the same lift under another name: its workouts are that lift's history, targets, and PRs, shown by the variation's name. The app never decides on its own that two lifts are alike.</p>
    <p><b>Load Due</b> (on Today and <b>Stats</b>): your last ${numWord(DRIFT_N)} sessions of a lift in its range at the same load and at least the same reps, with the reps in reserve on its top set rising by 1 or more, so the load is getting easier (a rule of thumb), and today's target is at more load. Not on a lift on a break today: the way back sets the load.</p>
@@ -39309,7 +39317,7 @@ Or skip the rest.${repeats}`,
       loadWords,
       loadNote,
       liftStep,
-      nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
+      nextLoad: { comeDown, expected, floorOf, goOn, lands, oneMore, setsLeft },
       setSecs,
       setupSecs,
       recovery,

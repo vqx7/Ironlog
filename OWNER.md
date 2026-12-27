@@ -221,6 +221,17 @@ What the right answer looks like, in short (the whole of it is `SUPABASE.md` Par
 - `feedback`: `signed-in people can add`, cmd `INSERT`, with_check `(user_id = ( SELECT auth.uid() AS uid))`, and `readers read feedback`, cmd `SELECT`. `feedback_readers`: `see own reader row`, cmd `SELECT`, using `(user_id = ( SELECT auth.uid() AS uid))`.
 - No other table in `public`; `storage`'s `objects` and `buckets` on, with no policy.
 
+### E4. Old app errors deleted on the day (2 minutes, before anyone new is invited)
+Status: to do, any time after 2.98 is live. The app's own errors are kept 90 days, but an old one goes only when a new one arrives (NEW-517). This has the database delete them once a day by itself. It deletes nothing of a lifter's log. Supabase, the live project > **SQL Editor** > **New query**, paste, **Run**.
+
+```sql
+-- Once a day, the app's own errors older than 90 days are deleted, whether or not a new one arrives (2.98).
+create extension if not exists pg_cron;
+select cron.schedule('old-app-errors', '23 9 * * *', $$delete from public.app_errors where at < now() - interval '90 days'$$);
+```
+
+To check, in a new query: `select jobname, schedule, active from cron.job;` shows one row, `old-app-errors`, with `active` true. Tell Claude what it shows.
+
 ### E3. Confirm how long a sign-in code and a reset link last (1 minute, read-only)
 Status: to do. The app says "1 hour" on the screens that send them (2.94); this checks that is the project's setting. Supabase, the live project > **Authentication** > **Sign In / Providers** > **Email** > **Email OTP Expiration**: it should read **3600** (seconds). If it reads another number, tell Claude the number; nothing needs changing in Supabase.
 

@@ -292,9 +292,9 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter([{ id: 'A', name: 'Pull', items: [['assistPullup', 3, 6, 10, 2]] }], weeks('A', []).map(([d, k]) => [d, k, [['assistPullup', [[-50, 10, 2], [-50, 10, 2], [-50, 10, 2]]]]]), { bw: 180 });
     await startOn(P, 0);
     s = await shows(P, 'assistPullup');
-    ok(s.tgt && s.tgt.kind === 'load' && Math.round(s.tgt.w / 0.45359237) === -40 && s.rows.every(r => r.w === 40) && /take 10 lb of help off/.test(s.hint.replace(/\u00a0/g, ' ')), 'P-15 assisted pull-ups with 50 lb of help, 10 x 3 at the top: 40 lb of help next, one plate of the stack off', s);
+    ok(s.tgt && s.tgt.kind === 'load' && Math.round(s.tgt.w / 0.45359237) === -40 && s.rows.every(r => r.w === 40) && /take 10\slb of help off/.test(s.hint), 'P-15 assisted pull-ups with 50 lb of help, 10 x 3 at the top: 40 lb of help next, one plate of the stack off', s);
     const g15 = await guideRules(P);
-    ok(/Machine stack, cable, or assisted machine\s*10 lb/.test(g15), 'P-15 the Guide says the help on an assisted machine moves 10 lb at a time, as a stack does', g15.slice(g15.indexOf('Load Steps'), g15.indexOf('Load Steps') + 300));
+    ok(/Machine stack, cable, or assisted machine\s*10\slb/.test(g15), 'P-15 the Guide says the help on an assisted machine moves 10 lb at a time, as a stack does', g15.slice(g15.indexOf('Load Steps'), g15.indexOf('Load Steps') + 300));
     await P.ctx.close(); await P.browser.close();
     // Timed holds: add seconds, then load. A plank held 45 s x 3 on 30-60 s: beat 135 s, no load.
     P = await lifter([{ id: 'A', name: 'Core', items: [['plank', 3, 30, 60, 0]] }], weeks('A', []).map(([d, k]) => [d, k, [['plank', [[0, 45, null], [0, 45, null], [0, 45, null]]]]]));

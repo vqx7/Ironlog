@@ -16,7 +16,7 @@ import { appU, shownEx, fmtWApp, IDX, liftU, loadOf, noBody, sortedSessions } fr
 import { LB } from './units';
 import { statedE1 } from './formulas';
 import { state, ui } from './store';
-import { act, undoStep } from './act';
+import { act, trashShown, undoStep } from './act';
 import { draftBack } from './worksets';
 import { isStandalone, installKind } from './env';
 import { distShow, distU, machineLabels, machineName } from './display';
@@ -41,10 +41,10 @@ import { rirOff } from './effort';
 import type { FixedId } from './messages';
 import { isMain } from './setkinds';
 
-/** Clears what earlier builds put in Recently deleted: a ready-made routine removed unchanged is not kept. Once, at start. */
+/** Lets go of what Recently deleted no longer keeps: entries past their days, on this phone and in the account, and a ready-made routine an earlier build kept though it was removed unchanged. At start. */
 export function trashTidy(): void {
-  const tr = state.trash || [];
-  const keep = tr.filter(t => !(t.kind === 'routine' && plainTemplate(t.data)));
+  const tr = state.trash,
+    keep = trashShown().filter(t => !(t.kind === 'routine' && plainTemplate(t.data)));
   // The app's own bookkeeping, no edit (act's `app`).
   if (keep.length !== tr.length)
     act(

@@ -1454,6 +1454,38 @@ async function real_update() {
   await end();
 }
 
+/* ---------- S-8: what Recently Deleted no longer keeps is gone, here and in the account (NEW-516) ----------
+   It said 30 days, and an entry past them went only with the next deletion: 49 days on it was still on the phone and in
+   the account. It goes as the app opens. A workout another phone brought back in time stays, and so does an earlier edit
+   made there: letting go of old entries is no edit of the lifter's. */
+async function kept_days() {
+  const ok = okAs('S-8');
+  const { fake, device, errors, end } = await phonesOn(SRC, 'kept');
+  const R = await fake.recordsOn(), U = fake.addUser('kept@example.com', 'correct horse 9');
+  const on = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const A = await device();
+  await put(A, ['r1', 'r2', 'r3', 'r4'].map((id, i) => sessOf(id, on(-40 - i), id)));
+  await A.signIn('kept@example.com');
+  await A.edit((S, days) => { for (const [id, date] of days) { S.trash.push({ id, kind: 'session', date, data: JSON.parse(JSON.stringify(S.sessions.find(x => x.id === id))) }); S.sessions = S.sessions.filter(x => x.id !== id); } }, [['r2', on(-31)], ['r3', on(-30)], ['r4', on(-31)]]);
+  const copies = async () => (await R.rows(U.id, 'records')).filter(r => r.kind === 'session').map(r => `${r.id}:${r.body === null ? 'no copy' : liveRow(r) ? 'log' : 'deleted'}`).sort().join();
+  const B = await device(); await B.signIn('kept@example.com');
+  ok((await copies()) === 'r1:log,r2:deleted,r3:deleted,r4:deleted' && (await B.log()) === 'r1:r1', '(setup) three deleted workouts in the account, 30 and 31 days old, on two phones', { rows: await copies(), b: await B.log() });
+  // The second phone, with no signal, had brought one back and changed a setting before the first opens the app.
+  await B.ctx.setOffline(true);
+  await B.edit(S => { S.sessions.push(S.trash.find(t => t.id === 'r4').data); S.trash = S.trash.filter(t => t.id !== 'r4'); S.settings.bwEvery = 30; }, null, false);
+  await A.reload();
+  const kept = D => D.ev(() => window.__ironlog.state.trash.map(t => t.id).sort().join());
+  ok((await kept(A)) === 'r3' && (await copies()) === 'r1:log,r2:no copy,r3:deleted,r4:no copy', 'the app opened: a workout deleted 31 days ago is gone from the phone and from the account, one 30 days ago is kept', { phone: await kept(A), rows: await copies() });
+  await B.ctx.setOffline(false); await wait(300); await B.pull(); await A.pull();
+  const set = D => D.ev(() => window.__ironlog.state.settings.bwEvery);
+  ok((await A.log()) === 'r1:r1,r4:r4' && (await B.log()) === 'r1:r1,r4:r4' && /r4:log/.test(await copies()), 'one the other phone had brought back, with no signal, is in the log on both', { a: await A.log(), b: await B.log(), rows: await copies() });
+  ok((await set(A)) === 30 && (await set(B)) === 30, 'and the setting changed there before is on both: letting go of old entries is no edit', [await set(A), await set(B)]);
+  await A.reload(); await B.reload();
+  ok((await kept(A)) === 'r3' && (await kept(B)) === 'r3' && (await A.log()) === (await B.log()) && CLEAN.test((await B.more()).line), 'both opened again: the same log and the same list, the account\'s check clean', { a: await kept(A), b: await kept(B), line: (await B.more()).line });
+  ok(!errors.length, 'no error on any page', errors.slice(0, 3));
+  await end();
+}
+
 /* ---------- S-37: what the screens say is read from the log the phone holds now, however that log came (NEW-536) ----------
    A workout done on another phone, and the account's log at a sign-in, were in History while the week's count, the
    records and the next weight stayed the old log's until the app was reopened: on 2.96 "0/4 workouts this week" and
@@ -1573,7 +1605,7 @@ async function from_screens() {
 }
 
 (async () => {
-  for (const [name, f] of [['r55b', from_r55b], ['r55-1b', from_r55_1b], ['r56-1b', from_r56_1b], ['r65b', from_r65b], ['r80b', from_r80b], ['rows', one_way], ['switch', real_update], ['screens', from_screens]]) {
+  for (const [name, f] of [['r55b', from_r55b], ['r55-1b', from_r55_1b], ['r56-1b', from_r56_1b], ['r65b', from_r65b], ['r80b', from_r80b], ['rows', one_way], ['switch', real_update], ['kept', kept_days], ['screens', from_screens]]) {
     if (ONLY && !ONLY.includes(name)) continue;
     await f();
   }
