@@ -327,7 +327,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
 - **Two reps or more past the top in every set:** the heaviest load that fits the middle of the plan, a quarter more at most.
 - **Too heavy:** no set at the floor, down at once to the heaviest load that fits the plan's bottom, never under one done in the
   plan the workout before; one bad day at a load where a set was in the plan the time before leaves it there once more, unless it is the
-  third miss in a row of one number of reps. Every set under a
+  third miss in a row of one number of reps. A day the app lowered the sets left counts as failed at the load it asked for, also
+  where one of the lighter sets fell short (NEW-529). Every set under a
   rep range, by less, three workouts running with the total not rising: down the same way.
 - **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
 - **A step that came back down** is out for 28 days, unless one more rep a set is done than before it; a smaller step is taken.
@@ -429,8 +430,8 @@ answers worked out outside the app). Every rule here works for a lifter who neve
   restarted only by a break; then one word that Stats, the muscle, the coach, the workout, "Pick for Me" and "Swap" all read:
   up, down (3% or more), no gain (8 weeks or more, and the line rules out a gain of 3%), no clear change, or too early to tell (under 6
   workouts or 4 weeks). Up and down last only while the last 8 weeks go on at half the line's pace or more, else those weeks are read
-  alone: a lift that climbed and has stood still since is not still up. One good or bad day never makes a word, nor takes one away: a
-  workout 7% or more off the one before it and the one after, the same way, isn't on the line (`steady`; a bad latest one waits for the
+  alone: a lift that climbed and has stood still since is not still up. One good or bad day never makes a lift up or down, and one
+  far off the others doesn't take a word away: a workout 7% or more off the one before it and the one after, the same way, isn't on the line (`steady`; a bad latest one waits for the
   next, a good one counts at once, so a lift never reads down on the day of its PR; two in a row count; not where a lift is read by its reps or seconds alone). What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
   Down says the same, but sleep and recovery first where no more lifts go up than down: tiredness shows in every lift, not in one (`behindNextIn`).

@@ -35,7 +35,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   weight too, and the target says how many are left: 5 x 5 with the empty bar goes to 50 lb after three workouts of 5s.
 - A weight that is too heavy comes down at once when no set reaches two thirds of the bottom of your range, or after three
   workouts under it with no progress, and never below one you've already done in that range. One bad day right after a
-  good one doesn't bring it down, and leaving early doesn't count as failing.
+  good one doesn't bring it down, and leaving early doesn't count as failing. Failing it again, then taking the lighter sets the
+  app offers, does count: it could ask for the same weight every time.
 - On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
   build back up. Before, the same weight could be asked for months.
 - A lift that reads "No Gain" or "Down" on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo"
@@ -69,8 +70,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   could do once, so a goal then says how close you are in percent alone. A new heaviest weight beats a higher estimate as
   the PR that's named first.
 - Every lift has one word for how it's going, the same on every screen: "Up", "Down", "No gain", "No clear change", or
-  "Too early to tell" until it has 6 workouts over 4 weeks. One good or bad day never makes it up or down, nor hides
-  that it is, and "No gain" takes 8 weeks. A lighter day, a deload and the way back from a break don't count against a lift.
+  "Too early to tell" until it has 6 workouts over 4 weeks. One good or bad day never makes it up or down, and "No gain" takes 8
+  weeks. A lighter day, a deload and the way back from a break don't count against a lift.
 - Weekly targets come from your own plan: a muscle is asked for the sets your plan gives it, never more. Added a ready-made
   plan and did every workout? "Coach" now says "On track: every muscle at target", where it could say your calves were 11
   sets short. A target you typed always wins, and "Raise Weekly Targets" still raises up to two muscles.

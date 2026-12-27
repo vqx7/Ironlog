@@ -95,6 +95,12 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. a second in a row: down to 205, where a best single of 231 gives 5', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [2, 2, 2]], [225, [2, 2, 2]]], a => a.w === 205 && a.min === 5],
     ['2. one where the app lowered the sets left, 225 x 0, then 195 x 8, 8: 225 once more', 'bench', [3, 5, 8], [[225, [5, 5, 5]], [195, [[225, 0], 8, 8], { goal: { w: 225 } }]], a => a.w === 225],
     ['2. the same again: 195, where the sets left were done', 'bench', [3, 5, 8], [[225, [5, 5, 5]], [195, [[225, 0], 6, 6], { goal: { w: 225 } }], [195, [[225, 0], 6, 6], { goal: { w: 225 } }]], a => a.w === 195],
+    // The app lowers the sets left and one of them falls short: the load asked for failed all the same.
+    ['2. 225 x 1, then 190 x 5, 5, 5, 4, after 225 x 5, 5, 5, 5, 4 on 5 x 5: 225 once more', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [190, [[225, 1], 5, 5, 5, 4], { goal: { w: 225 } }]], a => a.w === 225],
+    ['2. ... the same day again: down, where it asked 225 every time', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [190, [[225, 1], 5, 5, 5, 4], { goal: { w: 225 } }], [190, [[225, 1], 5, 5, 5, 4], { goal: { w: 225 } }]], a => a.w < 225],
+    ['2. ... and after a step up, 230 x 2, then 200 x 5, 5, 5, 4: back to 225, done the time before', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], [200, [[230, 2], 5, 5, 5, 4], { goal: { w: 230 } }]], a => a.w === 225],
+    ['2. ... on 8 to 12: 185 x 4, then 155 x 8, 7, twice after 185 x 9, 8, 8: down', 'bench', [3, 8, 12], [[185, [9, 8, 8]], [155, [[185, 4], 8, 7], { goal: { w: 185 } }], [155, [[185, 4], 8, 7], { goal: { w: 185 } }]], a => a.w < 185],
+    ['2. a guard: lighter sets by the lifter\'s own choice, 225 x 5, 5, then 190 x 8, 8, 8: no load came down', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [225, [5, 5, [190, 8], [190, 8], [190, 8]], { goal: { w: 225 } }]], a => a.w === 225],
     // The same where only some of that time's sets were in the plan: what was lifted last week says more than one bad day.
     ['2. one bad day, 185 x 4, 4, 3 after 185 x 8, 7, 7 on 8 to 12: 185 once more, for more than the 22 reps before it', 'bench', [3, 8, 12], [[185, [8, 7, 7]], [185, [4, 4, 3]]], a => a.w === 185 && a.k === 'beat' && a.total === 22],
     ['2. ... and 225 x 2s on 5 x 5 after 5, 5, 5, 5, 4: 225 once more, for more than 24', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [225, [2, 2, 2, 2, 2]]], a => a.w === 225 && a.total === 24],

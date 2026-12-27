@@ -104,8 +104,9 @@ the session started from an old copy.
    - **Built, part 9, proof on whole logs and real days:** the same log says the same however it was made (`tests/whole-log.js`),
      in pounds and kilograms (`tests/units.js`), and on days that go wrong (`tests/real-days.js`). What they found is fixed
      (NEW-512 to NEW-514), with the lifter who only logs the reps shown (NEW-515) and a weigh-in in notes (NEW-524). Last, from
-     the checks of the list for V: one bad day no longer brings a weight down or hides "Up" (NEW-527, NEW-528), and "Work Toward"
-     states no estimate from sets of 15 (NEW-526).
+     the checks of the list for V and the review of 93a5be22: one bad day no longer brings a weight down or hides "Up" (NEW-527,
+     NEW-528), a load that fails twice comes down also where the lighter sets were taken (NEW-529), and "Work Toward" states no
+     estimate from sets of 15 (NEW-526).
    - **Built, part 10:** the index of the log and the readings both sides use are a layer of their own, read by the engine and the
      analytics, which never read one another (item 54); `README.md` is an engineer's first page (NEW-352).
    - **Frozen since 2026-12-26, 23:05 in V's time:** a new finding goes to the plan, unless it loses a log or gives advice worse

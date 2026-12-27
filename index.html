@@ -8902,9 +8902,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return xs.flatMap((x2) => {
       if (x2.date < from) return [];
       const w2 = loadOf3(x2), sets = read(x2, w2), reps = sets.map((p3) => p3.r);
-      if (!sets.length || x2.short === "sets" && least(reps) < lo) return [];
+      if (!sets.length) return [];
       const g2 = x2.goal && x2.goal.w > w2 + EPS_SAME ? read(x2, x2.goal.w) : [];
       const over2 = g2.length && g2.every((p3) => under(feltOf(p3, want), lo) && !stoppedEarly(p3, want, lo)) ? x2.goal?.w ?? null : null;
+      if (over2 == null && x2.short === "sets" && least(reps) < lo) return [];
       return [
         { x: x2, w: w2, reps, felt: sets.map((p3) => feltOf(p3, want)), over: over2, early: sets.some((p3) => stoppedEarly(p3, want, lo)) }
       ];

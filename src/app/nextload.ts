@@ -278,7 +278,7 @@ export function setsLeft(
 
 /* ---------- a lift's workouts, as the rule reads them ---------- */
 
-/** A lift's workouts since `from`, oldest first; `loadOf` reads the load a workout is built on, `want` is the reserve its plan asks. One whose sets were left out is read only where every set reached the plan: leaving early is not failing. */
+/** A lift's workouts since `from`, oldest first; `loadOf` reads the load a workout is built on, `want` is the reserve its plan asks. One whose sets were left out is read only where every set reached the plan, since leaving early is not failing, or where the load asked for was too heavy before the sets left were lowered. */
 export function triesOf(
   xs: readonly Worked[],
   plan: Plan,
@@ -294,10 +294,12 @@ export function triesOf(
     const w = loadOf(x),
       sets = read(x, w),
       reps = sets.map(p => p.r);
-    if (!sets.length || (x.short === 'sets' && least(reps) < lo)) return [];
+    if (!sets.length) return [];
     const g = x.goal && x.goal.w > w + EPS_SAME ? read(x, x.goal.w) : [];
     const over =
       g.length && g.every(p => under(feltOf(p, want), lo) && !stoppedEarly(p, want, lo)) ? (x.goal?.w ?? null) : null;
+    // Fewer sets than planned with reps under it says nothing, unless the load asked for failed first: the sets left were then lowered.
+    if (over == null && x.short === 'sets' && least(reps) < lo) return [];
     return [
       { x, w, reps, felt: sets.map(p => feltOf(p, want)), over, early: sets.some(p => stoppedEarly(p, want, lo)) }
     ];
