@@ -1013,8 +1013,8 @@ export function heavierLoadIn(
 
 /* Minus and plus on a set, one step a lift (V, 2026-12-27): plus goes where a target from that load would (nextload.ts
    stepUp, with the steps up that came back down, `fails`), minus to the load whose plus comes back here, on the loads the
-   lift has (rungsIn). A load typed in the other unit is none of this unit's: its steps are counted from the nearest load
-   of its own (unitAnchorIn). Down never goes under the bar or the lightest bell, and up never past the heaviest load the
+   lift has (rungsIn). From a load typed in the other unit, none of this unit's, the first tap goes to the next one that is
+   (185 lb, read in kg, to 85, then 90). Down never goes under the bar or the lightest bell, and up never past the heaviest load the
    lift has. */
 /** The load minus (`dir` -1) or plus (1) takes a set from `from` (kg), or null when there is nothing further that way. */
 export function stepLoadIn(
@@ -1028,12 +1028,21 @@ export function stepLoadIn(
   M = liftModelIn(M, ex);
   const at = ownLoadIn(M, ex, plan, from),
     L = ruleLiftIn(M, ex, plan, at);
+  if (Math.abs(at - from) > EPS_SAME) return at > from === dir > 0 ? at : dir > 0 ? L.above(at) : L.below(at);
   return dir > 0 ? stepUp(L, at, fails) : stepDown(L, at);
 }
 /** The load a lift's steps are counted from: `from` itself, or its own nearest load where it was typed in the other unit. */
 function ownLoadIn(M: Model, ex: ExerciseLike, plan: Plan, from: number): number {
   const g = gapAt(spacingIn(M, ex, plan), from);
   return (loadsForIn(M, ex, plan, from, true).kind === 'step' && g > 0 ? unitAnchorIn(M, ex, from, g) : null) ?? from;
+}
+/** Whether `at` (kg) is a load the lift has: not one typed in the other unit, nor between two of its plates' or its rack's. */
+export function hasLoadIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): boolean {
+  M = liftModelIn(M, ex);
+  const L = ruleLiftIn(M, ex, plan, at),
+    under = L.below(at),
+    back = under == null ? null : L.above(under);
+  return Math.abs(ownLoadIn(M, ex, plan, at) - at) < EPS_SAME && Math.abs((back ?? at) - at) < EPS_SAME;
 }
 /** How far a lift goes up from load `at` (kg), as Load Step says it: the step typed on it as typed, else stepUp's; where nothing is heavier, or it was never done (`at` null), its smallest. */
 export function usualStepIn(

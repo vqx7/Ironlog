@@ -22,6 +22,8 @@
 //   11 One rep more, on a range: which set asks for it once three workouts are the same, and when it stops asking.
 //   12 The same by taps, week after week: a load missed and left three times, raises done by gray alone, sets left out with
 //      every rep made, and a leg press at 360 lb.
+//   13 The first sets as asked and the rest lighter by choice, on every load of section 6: the third in a row asks what three
+//      whole workouts do, the first two what was asked before.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fs = require('fs'), path = require('path');
@@ -136,7 +138,31 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. 125 missed after 130 x 5s, then the 115 it asked x 2, 100 x 5, 5, two workouts: down from 115, where it asked 115 every time', 'bench', [3, 5, 5], twice([[115, [5, 5, 5]], ...same(2, 130, [5, 5, 4]), [100, [[125, 0], 5, 5], { goal: { w: 125 } }], ...same(2, 115, [2, [100, 5], [100, 5]]).map(x => [...x, { goal: { w: 115 } }])]), a => a.w < 115 && a.w >= 100],
     ['2. ... 115 missed by less, 3 reps, three workouts: 105, where it asked for 130 again', 'bench', [3, 5, 5], twice([...same(2, 130, [5, 5, 4]), ...same(3, 115, [3, [100, 5], [100, 5]]).map(x => [...x, { goal: { w: 115 } }])]), a => a.w === 105 && a.to === 115],
     ['2. ... on 12 to 15: 30 lb x 9, then 25 x 15, 15, three workouts after 35s: 25', 'dbCurl', [3, 12, 15], twice([...same(2, 35, [13, 13, 12]), ...same(3, 30, [9, [25, 15], [25, 15]]).map(x => [...x, { goal: { w: 30 } }])]), a => a.w === 25],
-    ['2. a guard: 135 x 5, then 115 x 8, 8 by choice, says nothing of 135', 'bench', [3, 5, 5], [[125, [5, 5, 5]], [130, [5, 5, 5]], ...same(3, 135, [5, [115, 8], [115, 8]]).map(x => [...x, { goal: { w: 135 } }])], a => a.w === 135],
+    // The first sets as asked, the rest lighter by choice: the whole workout was done, so the third in a row counts as leaving early with every rep made does.
+    ['2. a guard: 135 x 5, then 115 x 8, 8 by choice, twice: 135 again', 'bench', [3, 5, 5], [[125, [5, 5, 5]], [130, [5, 5, 5]], ...EARLY(2, 135, [5, [115, 8], [115, 8]])], a => a.w === 135],
+    ['2. ... the third time: 140, where it asked 135 every time', 'bench', [3, 5, 5], [[125, [5, 5, 5]], [130, [5, 5, 5]], ...EARLY(3, 135, [5, [115, 8], [115, 8]])], a => a.w === 140 && /Every set at 135\slb hit 5/.test(a.text)],
+    ['2. ... on 8 to 12, 55 x 12, then 50 x 12, 12, twice: 55', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(2, 55, [12, [50, 12], [50, 12]])], a => a.w === 55],
+    ['2. ... three times: 60', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(3, 55, [12, [50, 12], [50, 12]])], a => a.w === 60],
+    ['2. ... then 60 x 8 with the 50s after: 60 again, not 55', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(3, 55, [12, [50, 12], [50, 12]]), ...EARLY(1, 60, [8, [50, 12], [50, 12]])], a => a.w === 60],
+    ['2. ... 200 x 5, then 180 x 5, 5, twice: 200, where it asked 185', 'bench', [3, 5, 5], [[195, [5, 5, 5]], ...EARLY(2, 200, [5, [180, 5], [180, 5]])], a => a.w === 200],
+    ['2. ... three times: 205', 'bench', [3, 5, 5], [[195, [5, 5, 5]], ...EARLY(3, 200, [5, [180, 5], [180, 5]])], a => a.w === 205],
+    ['2. ... one of five sets there, three times: 230', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], ...EARLY(3, 225, [5, [185, 5], [185, 5], [185, 5], [185, 5]])], a => a.w === 230],
+    // In the plan at the load asked, not at its top: never read at the lighter load either.
+    ['2. asked 185 on 8 to 12, 185 x 9, then 170 x 10, 10: 185 again, where it asked 170', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...EARLY(1, 185, [9, [170, 10], [170, 10]])], a => a.w === 185 && a.total === 25],
+    ['2. ... three times: 185, more than 9 in that set', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...EARLY(3, 185, [9, [170, 10], [170, 10]])], a => a.w === 185 && a.total === 9],
+    ['2. ... a step up to 195 done for 8, 9, then 10 before 185s: 195 still, where it went back to 185', 'bench', [3, 8, 12], [[185, [12, 12, 12]], ...[8, 9, 10].flatMap(n => EARLY(1, 195, [n, [185, 10], [185, 10]]))], a => a.w === 195],
+    ['2. ... on 12 to 15, 160 x 12, then 130 x 15, 15: 160 again, however often', 'bench', [3, 12, 15], [[150, [15, 15, 15]], ...EARLY(4, 160, [12, [130, 15], [130, 15]])], a => a.w === 160],
+    ['2. ... one planned set left out every time, 55 x 12, then 50 x 12, three times: 60', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(3, 55, [12, [50, 12]])], a => a.w === 60],
+    ['2. ... 230 x 5 four times, then 205 x 4, twice: 230', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...EARLY(2, 230, [5, 5, 5, 5, [205, 4]])], a => a.w === 230],
+    ['2. ... the third time: 235, a short lighter set takes nothing from four at 230', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...EARLY(3, 230, [5, 5, 5, 5, [205, 4]])], a => a.w === 235],
+    ['2. ... far lighter sets, 140 x 5, 5, then two, three and one of 115 to 120: 145, none of them read as a lighter day', 'latPull', [5, 5, 5], [[170, [5, 4, [135, 5], [135, 5], [135, 5]]], ...[[120, 120], [115, 115, 115], [120]].flatMap(xs => EARLY(1, 140, [5, 5, ...xs.map(x => [x, 5])]))], a => a.w === 145],
+    ['2. ... the first day back at 45 lb after 50 was missed, 45 x 5, 5, then 40s: 45 again, not 50', 'bench', [5, 5, 5], [...T5(3), [50, [2, 0, 0, 0, 0], { goal: { w: 50 } }], ...EARLY(1, 45, [5, 5, [40, 5], [40, 5], [40, 5]])], a => a.w === 45],
+    // A heavy single for its own sake: held against the lift only while its reps now say that load gives too few.
+    ['2. a guard: 155 x 1 of the lifter\'s own before 135 x 5s, then 135 x 10s: 160, where a best single of 180 gives 5', 'bench', [5, 5, 5], [[135, [5, 5, 5, 5, 5]], [135, [[155, 1], 5, 5, 5, 5, 5]], [135, [10, 10, 10, 10, 10]]], a => a.w === 160],
+    ['2. a guard: 170 typed for every set where 185 was asked: 170 is where the lift is', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...EARLY(1, 185, [[170, 10], [170, 10], [170, 10]])], a => a.w === 170],
+    ['2. a guard: ... with the lighter sets under the plan, 55 x 12, then 50 x 6, 6: never 60', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(3, 55, [12, [50, 6], [50, 6]])], a => a.w < 60],
+    ['2. a guard: ... with a set at the load asked short of the top, 55 x 12, 7, then 50 x 12: 55', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(3, 55, [12, 7, [50, 12]])], a => a.w === 55],
+    ['2. a guard: ... or one set of 12 at 55 and left: 55, however often', 'ohp', [3, 8, 12], [[55, [12, 11, 11]], ...EARLY(4, 55, [12])], a => a.w === 55],
     ['2. a guard: a single of 275 where 235 was asked, and left, is no miss of 235', 'bench', [3, 8, 12], [[225, [12, 12, 12]], [275, [1], { goal: { w: 235 } }]], a => a.w === 235],
     ['2. a guard: ... nor with one lighter set after it', 'bench', [3, 8, 12], [[225, [12, 12, 12]], [275, [1, [225, 8]], { goal: { w: 235 } }]], a => a.w === 235],
     ['2. left early after 230 x 4, 3, three times, nothing done lighter: a miss like any other, so 205', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...same(3, 230, [4, 3]).map(x => [...x, { goal: { w: 230 } }])], a => a.w === 205 && a.to === 230],
@@ -587,6 +613,26 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     const d1 = [await tap(1), await tap(-1), await tap(-1), await tap(1)];
     ok(d1.join() === '400,380,360,380', '12. and plus takes it to 400, minus back to 380 and 360', d1);
     ok(!D.errors.length, '12. no page errors', D.errors); await D.ctx.close(); await D.browser.close();
+  }
+
+  // ---- 13. The first sets as asked and the rest lighter by choice (V, 2026-12-27: nothing asked a fourth time). No load is
+  // worked out here: what the third in a row asks is what whole workouts at the top ask, and the first two change nothing.
+  if (run(13)) {
+    const cases = [];
+    for (const [gear, u, ws] of [['bar', 'lb', [65, 95, 135, 185, 225, 315]], ['bar', 'kg', [30, 60, 100, 140]], ['dumbbell', 'lb', [15, 25, 40, 60, 90]], ['dumbbell', 'kg', [8, 14, 24]], ['stack', 'lb', [30, 60, 100, 180]], ['stack', 'kg', [15, 40, 80]]])
+      for (const w of ws) for (const [n, lo, hi] of [[3, 5, 5], [5, 5, 5], [3, 6, 8], [3, 8, 12], [4, 12, 15]]) for (let at = 1; at < n; at++) for (const less of [1, 3]) cases.push({ gear, u, w, n, lo, hi, at, light: w - less * (gear === 'stack' ? (u === 'kg' ? 5 : 10) : gear === 'dumbbell' && u === 'kg' ? 2 : u === 'kg' ? 2.5 : 5) });
+    const of = f => cases.filter(c => c.light > 0).map(c => [LIFT[c.gear], [c.n, c.lo, c.hi, c.u], f(c)]);
+    const before = c => [[c.w, [c.hi, ...Array(c.n - 1).fill(c.hi - 1)]]], some = c => [...Array(c.at).fill(c.hi), ...Array(c.n - c.at).fill([c.light, c.hi])], whole = c => Array(c.n).fill(c.hi);
+    const fair = c => [...Array(c.at).fill(c.lo), ...Array(c.n - c.at).fill([c.light, c.hi])];
+    const used = cases.filter(c => c.light > 0), [none, one, two, three, full, plain] = await Promise.all([of(before), of(c => [...before(c), ...EARLY(1, c.w, some(c))]), of(c => [...before(c), ...EARLY(2, c.w, some(c))]), of(c => [...before(c), ...EARLY(3, c.w, some(c))]), of(c => [...before(c), ...EARLY(3, c.w, whole(c))]), of(c => [...before(c), ...EARLY(1, c.w, fair(c))])].map(x => asks(P, x)));
+    const bad = (a, b) => used.map((c, i) => [c, a[i], b[i]]).filter(([, x, y]) => x.w !== y.w || x.min !== y.min).map(([c, x, y]) => [c, x.w, x.min, y.w, y.min]);
+    const a1 = bad(one, none).concat(bad(two, none)), a3 = bad(three, full);
+    ok(used.length > 500 && !a1.length, `13. once and twice, the ask before it stands: ${used.length} lifters, ${a1.length} differ`, a1.slice(0, 4));
+    ok(!a3.length, `13. the third in a row asks what three whole workouts at the top ask: ${a3.length} differ`, a3.slice(0, 4));
+    const up = three.filter((a, i) => a.w > used[i].w).length;
+    ok(up > used.length / 2, `13. and most of them go up (${up})`);
+    const under = plain.map((a, i) => [used[i], a.w]).filter(([c, w]) => !(w >= c.w));
+    ok(!under.length, `13. at the plan's fewest reps there, the lighter sets never bring the load down: ${under.length} do`, under.slice(0, 4));
   }
 
   await P.ctx.close(); await P.browser.close();

@@ -59,6 +59,8 @@ import {
   failsOf,
   feltOf,
   goOn,
+  lighterAfter,
+  madeAll,
   rowAt,
   shareOf,
   triesOf
@@ -307,10 +309,10 @@ function rangeInUse(full: readonly Exposure[], want: readonly [number, number]):
    not simply the later one, and a second session the same day does not step up from the first (bench 140 x 10 x 3
    at 8:00 asking 145 at 17:00). */
 /** The lift's readings with one a day: on a day with more than one, the best of them, in date order. */
-function oneADay(xs: Exposure[] | undefined, repMin: number): Exposure[] | undefined {
+function oneADay(xs: Exposure[] | undefined, loadOf: (x: Exposure) => number): Exposure[] | undefined {
   if (!xs || xs.length < 2) return xs;
   const score = (x: Exposure): [number, number] => {
-    const w = builtOn(x, repMin);
+    const w = loadOf(x);
     return [w, triedAt(x, w).reduce((t, p) => t + p.r, 0)];
   };
   const out: Exposure[] = [];
@@ -326,6 +328,12 @@ function oneADay(xs: Exposure[] | undefined, repMin: number): Exposure[] | undef
   }
   return out;
 }
+/** Whether a workout of lift `ex` under `plan` made the plan at the load asked for and went lighter by choice (nextload.ts lighterAfter). A hold is read by its load alone. */
+const wentLighter = (ex: ExerciseLike, plan: Plan, x: Worked): boolean =>
+  !ex.timed && lighterAfter(x, plan, +plan.rir || 0) != null;
+/** The load (kg) a workout of a lift says something of: the one asked for where the rest was lighter by choice (wentLighter), else the one its next target is built on. */
+const readAt = (ex: ExerciseLike, plan: Plan, x: Worked): number =>
+  x.goal && wentLighter(ex, plan, x) ? x.goal.w : builtOn(x, +plan.repMin);
 /* A second session of a lift on a day it was already done in full: the same load and reps as the day's best
    session so far, no step up, nothing set to beat (a load progresses across days, not within one; the lifter
    can still type more). The next day reads the day's sessions as one (oneADay). Only for a session asked for on
@@ -349,7 +357,7 @@ function repeatsIn(M: Model, ex: ExerciseLike, plan: Plan, all: Exposure[]): Exp
   const want: [number, number] = [+plan.repMin, +plan.repMax];
   const own = all.filter(x => !x.deload && !x.light && !x.held);
   const inRange = rangeInUse(own, want) ? own.filter(x => sameRR(x.rr, want)) : own;
-  const xs = oneADay(inRange, want[0]) ?? [];
+  const xs = oneADay(inRange, x => builtOn(x, want[0])) ?? [];
   const back = xs[xs.length - 1],
     before = xs[xs.length - 2];
   if (before && back && brokeAfterIn(M, ex.id, before, back.date)) {
@@ -428,10 +436,11 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
   const inRR = rangeInUse(full, want);
   const fullRR = inRR ? full.filter(x => sameRR(x.rr, want)) : [];
   const held = !injM && holdsIn(M, exId);
+  const loadOf = (x: Worked): number => readAt(ex, plan, x);
   let exps =
     all && all.length && held
       ? repeatsIn(M, ex, plan, all)
-      : oneADay(all && all.length ? (fullRR.length ? fullRR : full.length ? full : all) : all, want[0]);
+      : oneADay(all && all.length ? (fullRR.length ? fullRR : full.length ? full : all) : all, loadOf);
   /* The same sessions with those short of their usual (V's one rule):
      a short session sets no target, but it was done, so a case that reads
      the session before last time's (two sessions under the range in a row,
@@ -445,9 +454,16 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
             ? all.filter(x => !lighter(x))
             : all
         : [],
-      want[0]
+      loadOf
     ) ?? [];
-  const seen = oneADay(inRR && all ? all.filter(x => sameRR(x.rr, want)) : all, want[0]);
+  const seen = oneADay(inRR && all ? all.filter(x => sameRR(x.rr, want)) : all, loadOf);
+  /* In the plan at the load asked for and lighter by choice after, a workout sets no target the first time or the second,
+     as one left early doesn't (below): the ask before it stands. On the first since a break it does. */
+  if (exps && !held && !injM) {
+    let k = exps.length;
+    while (k > 1 && wentLighter(ex, plan, exps[k - 1]) && !brokeAfterIn(M, exId, exps[k - 2], exps[k - 1].date)) k--;
+    exps = exps.slice(0, k);
+  }
   /* Ab work on bodyweight with no load ever added (a hanging leg raise, a
      crunch) progresses by reps, then harder reps (from the third
      review: a leg raise at 15 reps was told "BW+2.5 for 10+"). Once a load
@@ -473,10 +489,10 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
   const worked: Worked[] = [...done, ...none].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   // With none done since a long break, those missed since then alone.
   const from = all?.[since]?.date ?? addDays(lastRead?.date ?? addDays(T, -LONG_BREAK_DAYS), 1);
-  const tries = triesOf(worked, plan, spare, from, x =>
-    ex.timed && x.pts.length ? Math.max(...x.pts.map(p => p.w)) : builtOn(x, +plan.repMin)
+  let tries = triesOf(worked, plan, spare, from, x =>
+    ex.timed && x.pts.length ? Math.max(...x.pts.map(p => p.w)) : loadOf(x)
   );
-  /* Left early with every rep made, a workout sets no target the first time or the second; the third in a row that ended
+  /* Left early with every rep made, or done lighter after, a workout sets no target the first time or the second; the third in a row that ended
      the same, it does (V, 2026-12-27; nextload.ts endedAlike), or a lifter always short of time would never move. */
   const lastDate = exps?.[exps.length - 1]?.date ?? '';
   for (let i = tries.length - 1; i >= 0 && tries[i].x.date > lastDate; i--) {
@@ -485,6 +501,10 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
     exps = [...(exps ?? []), x];
     break;
   }
+  // Until then the ask before them stands: it is worked out from the workouts before them, not from both.
+  const last = exps?.[exps.length - 1]?.date ?? '';
+  while (tries.length > 1 && tries[tries.length - 1].x.date > last && madeAll(tries[tries.length - 1], +plan.repMin))
+    tries = tries.slice(0, -1);
   return { all, exps, seen, tries, away, spare, noAdd };
 }
 
@@ -530,7 +550,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   if (!every || !all || !seen || !exps || !exps.length) return sgFirstIn(M, ex, plan, T, injM, away);
   const last = exps[exps.length - 1];
   const stx: Partial<LiftBests> = all.length < every.length ? statsUpToIn(M, exId, all) : IDXIn(M).exStats[exId] || {};
-  const top = builtOn(last, +plan.repMin);
+  const top = readAt(ex, plan, last);
   // Only the sets at the top load decide progression: ramp-up sets at lighter
   // loads would otherwise block every load increase unless they also reached repMax.
   // As tried, a missed set among them with its 0 reps (triedAt).
@@ -625,7 +645,7 @@ function sgAfterReturnIn(M: Model, C: SuggestCtx): Ask | null {
   // The load from before the break: the last full session before it that the target reads (exps).
   const pre = exps.filter(x => x.date < all[j].date).pop();
   if (!pre) return null;
-  const preTop = builtOn(pre, +plan.repMin);
+  const preTop = readAt(ex, plan, pre);
   const backAt = all.slice(j, i + 1).filter(x => x.topW >= preTop - EPS_SAME);
   if (backAt.length) {
     /* Back at the load from before the break in this session alone, at fewer

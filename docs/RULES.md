@@ -343,6 +343,12 @@ weight. Then one question decides: what would last time's reps be at the next lo
   on purpose (`atAsked`, logindex.ts).
 - **Leaving early with every rep made** (V, 2026-12-27; 2.98): once or twice asks the same again; three workouts in a row, with
   at least half the planned sets done, count like any other three. Fewer than half say nothing, however often (`endedAlike`).
+- **Lighter sets by choice after the ones asked for** (2.98; NEW-539; `lighterAfter`; `tests/nextload.js` 2 and 13): where every
+  set at the load asked for is in the plan, the workout is never read at the lighter load, nor marked done lighter. Asked for
+  185 lb on 8 to 12, 185 x 9, then 170 x 10, 10 asks 185 again. It says what leaving early after those sets does: 55 x 12, then
+  50 x 12, 12, asks 55 once and twice, and 60 after the third in a row. It counts with at least half the planned sets at the
+  load asked for, or half of them done in all with none under the plan; fewer say nothing. A load typed for every set in place
+  of the one asked is where the lift is.
 - **A step that came back down** is out for 28 days, and anything heavier with it from any load under it, unless one more rep a
   set is done than before it, or a set was in the plan there since; a smaller step is taken. So is a heavier load the lifter
   tried without being asked for, where it gave under the floor and the reps at the usual load said it would (`failsOf`, 2.98).

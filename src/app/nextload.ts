@@ -11,7 +11,7 @@ import type { Plan } from './types';
 import type { ExPoint, Worked } from './model';
 
 import { addDays, daysBetween, EPS, EPS_SAME } from './util';
-import { CLEARLY_EASY, CLEARLY_OFF, E1_MAX_REPS, e1At, fineAtFirst, floorOf, rtfAt } from './formulas';
+import { CLEARLY_EASY, CLEARLY_OFF, E1_MAX_REPS, e1At, fineAtFirst, floorOf, rtfAt, workLoad } from './formulas';
 import { triedAt } from './usual';
 
 /** How far past the top of the plan the reps that bring the next load may be; further, it is a big jump and no number is given (a choice). */
@@ -152,7 +152,7 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
     best = a.over != null ? 0 : most(a.felt),
     before = T.slice(0, -1),
     last = before[before.length - 1];
-  const done = (t: Try): boolean => t.over == null && least(t.reps) >= lo;
+  const done = (t: Try): boolean => madeAll(t, lo);
   // A day the load failed outright is one of the run, also where the sets left were lowered.
   const run = T.slice(-STUCK_RUN),
     stuck = run.length === STUCK_RUN && run.every(t => same(t.over ?? t.w, w)),
@@ -303,6 +303,9 @@ export function oneMore(L: Lift, T: readonly Try[]): number | null {
 const alike = (run: readonly Try[]): boolean =>
   run.every(t => t.over == null && same(t.w, run[0].w) && t.reps.join() === run[0].reps.join());
 
+/** Whether every set of a workout at its load was in the plan. */
+export const madeAll = (t: Try, lo: number): boolean => t.over == null && least(t.reps) >= lo;
+
 /** Whether the last STUCK_RUN workouts of a lift ended the same way, every set at the top of the plan `hi` or the same reps in each: they count then, also where the lifter left before the last sets. */
 export function endedAlike(T: readonly Try[], hi: number): boolean {
   const run = T.slice(-STUCK_RUN);
@@ -379,7 +382,26 @@ export function setsLeft(
 /* A set under the plan is a miss of the load asked for, whatever came after it: the same load, lighter sets or leaving (V,
    2026-12-27, on 225 lb for 5, 4 and stop: at the third such day in a row the load comes down). Left early with every rep
    made, a workout says the load can be done, and counts with the others where at least half the planned sets were. Fewer
-   say nothing, nor does one heavy set beyond what was asked, nor sets at lighter loads done by choice. */
+   say nothing, nor does one heavy set beyond what was asked, nor sets at lighter loads done by choice, but where the whole
+   workout was done (lighterAfter). */
+/** A workout with every set at the load asked for in the plan and lighter ones by choice after them: it is read at the load asked for, never at the lighter one. `counts`, as one left early after its sets there does: at least half the planned sets were done there, or in all with none under the plan (12 at 55, then 12 and 12 at 50); else it says `nothing`. Null: any other workout, one whose sets are mostly there and under the top among them. */
+export function lighterAfter(
+  x: Pick<Worked, 'pts' | 'miss' | 'goal'>,
+  plan: Plan,
+  want: number
+): 'counts' | 'nothing' | null {
+  const g = x.goal?.w,
+    n = +plan.sets,
+    lo = +plan.repMin,
+    all = [...x.pts, ...(x.miss ?? [])];
+  if (g == null) return null;
+  const at = all.filter(p => same(p.w, g)),
+    after = all.filter(p => !same(p.w, g));
+  if (!at.length || at.length >= n || !after.length) return null;
+  if (at.some(p => p.r < lo) || after.some(p => p.w > g)) return null;
+  if (same(workLoad(x.pts), g) && !at.every(p => feltOf(p, want) >= +plan.repMax)) return null;
+  return at.length * 2 >= n || (all.length * 2 >= n && after.every(p => p.r >= lo)) ? 'counts' : 'nothing';
+}
 /** A lift's workouts since `from`, oldest first, those that say something of its load (above); `loadOf` reads the load a workout is built on, `want` is the reserve its plan asks. */
 export function triesOf(
   xs: readonly Worked[],
@@ -394,14 +416,15 @@ export function triesOf(
   const heavy = (ps: readonly ExPoint[]): boolean =>
     ps.every(p => under(feltOf(p, want), lo) && !stoppedEarly(p, want, lo));
   return xs.flatMap(x => {
-    if (x.date < from) return [];
+    const lighter = lighterAfter(x, plan, want);
+    if (x.date < from || lighter === 'nothing') return [];
     const w = loadOf(x),
       sets = read(x, w),
       reps = sets.map(p => p.r);
     if (!sets.length) return [];
     const g = x.goal && x.goal.w > w + EPS_SAME ? read(x, x.goal.w) : [];
     const over = g.length && heavy(g) ? (x.goal?.w ?? null) : null;
-    if (over == null && x.short === 'sets') {
+    if (over == null && x.short === 'sets' && !lighter) {
       const made = least(reps) >= lo,
         off = x.goal != null && (heavy(sets) ? w > x.goal.w + EPS_SAME : w < x.goal.w - EPS_SAME);
       if (off || (made ? sets.length * 2 < +plan.sets : heavy(sets) && !x.goal)) return [];
@@ -453,11 +476,14 @@ export function failsOf(L: Pick<Lift, 'lo' | 'body' | 'reads'>, T: readonly Try[
       w => w > from.w + EPS_SAME
     );
     const next = over.length ? least(over) : null;
+    // One it tried by itself is judged by its latest reps, not by those of that day: a heavy single holds nothing back once they say it fits.
+    const asked = goal != null && goal > from.w + EPS_SAME,
+      by = asked ? from : T[T.length - 1];
     const stayed =
       done.over == null &&
       same(done.w, from.w) &&
       next != null &&
-      !gives(lands(L, from.w, least(from.felt), next), floorOf(L.lo));
+      !gives(lands(L, by.w, least(by.felt), next), floorOf(L.lo));
     const to = stayed ? next : (done.over ?? done.w);
     if (!(to > from.w + EPS_SAME)) continue;
     seen.push(from.w);

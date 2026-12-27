@@ -262,8 +262,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     const Q = await lifter({ fresh: true });
     await start(Q);
     const p4 = await Q.ev(() => { const c = document.querySelector('#blk-0 .stepr-c'); return `${c.querySelector('.stepr-v').textContent.trim()} ` + [...document.querySelectorAll('#blk-0 .stepr-b')].map(x => x.disabled).join(); });
-    ok(p4 === asDrawn('10 lb true,false,false,false'), 'L-8: with no load yet, the pill says the step and minus is greyed', p4);
-    /* The lift's unit changed up top (its lb badge) changes the pill with it, and the load typed is kept as typed: 195 lb
+    ok(p4 === asDrawn('5 lb true,false,false,false'), 'L-8: with no load yet, the pill says the step and minus is greyed', p4);
+    /* The lift's unit changed up top (its lb badge) changes the pill with it, each a light load's step (2.98), and the load typed is kept as typed: 195 lb
        reads 88.5 kg, the pill 5 kg, plus goes to the next load a kg bar makes (90) and then 5 kg at a time, and back in
        lb it reads 195 again. */
     const toU = async u => { await Q.tap('#view [data-act="unitOpen"][data-b="0"]', 250); await Q.tap(`#modal [data-act="liftUnit"][data-v="${u}"]`, 300); if (await Q.modal()) await Q.ev(() => window.__ironlog.ACT.mClose()); await wait(150); };
@@ -274,8 +274,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await Q.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`); const u4 = await said();
     await Q.tap(`${btn('sStep', 0, 0)}[data-sf="w"][data-d="1"]`); const u5 = await said();
     await toU('lb'); const u6 = await said();
-    ok(u1 === asDrawn('5 kg | 1 rep at -') && u2 === asDrawn('10 lb | 1 rep at -') && u3 === asDrawn('5 kg | 1 rep at 88.5') && u4 === asDrawn('5 kg | 1 rep at 90') && u5 === asDrawn('5 kg | 1 rep at 95') && /^10\slb \| 1 rep at 209\.4/.test(u6),
-      'L-8: the lift switched to kg up top, the pill says 5 kg; back in lb, 10 lb; 195 lb typed reads 88.5 kg, plus goes to 90 and 95, and 95 kg reads in lb', { u1, u2, u3, u4, u5, u6 });
+    ok(u1 === asDrawn('2.5 kg | 1 rep at -') && u2 === asDrawn('5 lb | 1 rep at -') && u3 === asDrawn('5 kg | 1 rep at 88.5') && u4 === asDrawn('5 kg | 1 rep at 90') && u5 === asDrawn('5 kg | 1 rep at 95') && /^10\slb \| 1 rep at 209\.4/.test(u6),
+      'L-8: the lift switched to kg up top with no load yet, the pill says 2.5 kg; back in lb, 5 lb; 195 lb typed reads 88.5 kg, plus goes to 90 and 95, and 95 kg reads in lb', { u1, u2, u3, u4, u5, u6 });
     /* Every lift of the library, in lb and in kg, with and without Your gym's plates, on its own kind of loading, the
        other (Stack or Plates) where it has one, and a Load Step of its own: plus adds the step the lift goes up by from there,
        and minus goes to the load it comes back from (V, 2026-12-27: one step a lift). */
@@ -3041,7 +3041,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
   /* ---------- L-48: a machine is loaded with a stack or plates, each machine its own, one tap from the workout (2.80,
      2026-11-29: a plate-loaded machine read as a Stack column) ---------- */
-  /* One lift on two machines: Cybex (last done Nov 8 at 200 x 12, 12, 12) and Hammer (60 lb), at a gym whose plates are
+  /* One lift on two machines: Cybex (last done Nov 8 at 80 x 12, 12, 12) and Hammer (60 lb), at a gym whose plates are
      listed with 2.5 lb ones (Your Gym). The lift's sheet says Loaded with, Stack or Plates, for the machine it is on: kept
      for that machine, as its kg or lb is (L-46), and read wherever that machine is in use (model.ts EXIn), never copied
      onto the lift; a machine with none picked reads the lift's own setting, Edit Exercise's. The number typed is what is
@@ -3049,7 +3049,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
      as the library's pin machines and its Leg Press read. */
   if (run('L-48')) {
     const ok48 = okAs('L-48');
-    const seed = `(S, L) => { const LB = ${LB}; const mk = (id, date, w, reps, x) => ({ id, date, dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'machPress', rr: [8, 12], ps: 3, sets: reps.map(r => ({ w: w * LB, r, rir: 2, done: true })), ...(x || {}) }] }); S.sessions = [mk('a1', '2026-10-22', 200, [12, 12, 11]), mk('c1', '2026-10-29', 60, [12, 12, 12], { nw: true, mc: 'c1' }), mk('a2', '2026-11-08', 200, [12, 12, 12], { mc: '0' })]; S.exercises.find(e => e.id === 'machPress').machines = { 0: 'Cybex', c1: 'Hammer' }; S.settings.gym = { u: 'lb', plates: [45, 25, 10, 5, 2.5] }; }`;
+    const seed = `(S, L) => { const LB = ${LB}; const mk = (id, date, w, reps, x) => ({ id, date, dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'machPress', rr: [8, 12], ps: 3, sets: reps.map(r => ({ w: w * LB, r, rir: 2, done: true })), ...(x || {}) }] }); S.sessions = [mk('a1', '2026-10-22', 80, [12, 12, 11]), mk('c1', '2026-10-29', 60, [12, 12, 12], { nw: true, mc: 'c1' }), mk('a2', '2026-11-08', 80, [12, 12, 12], { mc: '0' })]; S.exercises.find(e => e.id === 'machPress').machines = { 0: 'Cybex', c1: 'Hammer' }; S.settings.gym = { u: 'lb', plates: [45, 25, 10, 5, 2.5] }; }`;
     const MP = [['machPress', 3, 8, 12, 120]];
     // A fresh lifter on that log; `more` runs last in the seed (a setting of the lift's own, a gym's plates).
     const open48 = (items = MP, more = '') => lifter({ items, fresh: true, seed: more ? `${seed.slice(0, -1)}${more} }` : seed, settings: { autoDone: false } });
@@ -3104,26 +3104,26 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P);
       const s0 = await X.look(), t0 = await X.sheet();
       const log0 = await logged(), rec0 = await rec();
-      ok48(s0.head === 'STACK' && all(s0, '210') && /on a stack/.test(s0.aria) && t0 === 'Machine Chest Press ✕ Weight on the stack. Weights In lb kg Loaded With Stack Plates',
-        'a machine lift reads as a stack, as the library\'s pin machines do: its column says Stack, the target steps 10 lb (210 after 200 x 12 at the top of the range), and its sheet offers Loaded with, Stack on', { s0, t0 });
+      ok48(s0.head === 'STACK' && all(s0, '90') && /on a stack/.test(s0.aria) && t0 === 'Machine Chest Press ✕ Weight on the stack. Weights In lb kg Loaded With Stack Plates',
+        'a machine lift reads as a stack, as the library\'s pin machines do: its column says Stack, the target steps 10 lb (90 after 80 x 12 at the top of the range), and its sheet offers Loaded with, Stack on', { s0, t0 });
       await X.kindTo('plates');
       const s1 = await X.look(), t1 = await X.sheet();
       const toast1 = await P.toast();
-      ok48(s1.head === 'TOTAL' && all(s1, '205') && /on plates/.test(s1.aria) && t1 === 'Machine Chest Press ✕ Total of the plates on it. Weights In lb kg Loaded With Stack Plates' && toast1 === 'Machine Chest Press on plates',
-        'Plates picked: the column says Total, the target steps two 2.5 lb plates (205), the sheet says to type the plates\' total, and the message says what the tap did', { s1, t1, toast1 });
+      ok48(s1.head === 'TOTAL' && all(s1, '85') && /on plates/.test(s1.aria) && t1 === 'Machine Chest Press ✕ Total of the plates on it. Weights In lb kg Loaded With Stack Plates' && toast1 === 'Machine Chest Press on plates',
+        'Plates picked: the column says Total, the target steps two 2.5 lb plates (85), the sheet says to type the plates\' total, and the message says what the tap did', { s1, t1, toast1 });
       ok48(JSON.stringify(s1.kinds) === '{"0":"plates"}' && s1.load === null && s1.plates === null && (await rec()) === rec0,
         'kept for Cybex, the machine it is on, and nothing else of the lift: Edit Exercise\'s settings stay as they were', { s1, same: (await rec()) === rec0 });
       ok48(JSON.stringify(await logged()) === JSON.stringify(log0), 'nothing logged changes: every set as typed, every session\'s weight lifted the same', { before: log0, after: await logged() });
       await P.tap('#toast [data-act="undo"]', 300);
       const s2 = await X.look();
-      ok48(s2.head === 'STACK' && all(s2, '210') && s2.kinds === null, 'the message\'s Undo puts Cybex back as it was', s2);
+      ok48(s2.head === 'STACK' && all(s2, '90') && s2.kinds === null, 'the message\'s Undo puts Cybex back as it was', s2);
       // Each machine its own: Hammer, with none picked, reads the lift's own setting; Cybex picked again, its plates.
       await X.kindTo('plates');
       await X.pickM('c1'); const s3 = await X.look();
       await X.pickM('0'); const s4 = await X.look();
       const rec4 = await rec();
-      ok48(s3.head === 'STACK' && all(s3, '70') && /on a stack/.test(s3.aria) && s4.head === 'TOTAL' && all(s4, '205') && rec4 === rec0,
-        'each machine keeps its own: Hammer, with none picked, reads the lift\'s own setting, a stack, 10 lb over its 60 lb x 12, and Cybex picked again is on plates (205); a pick copies nothing onto the lift', { s3, s4, same: rec4 === rec0 });
+      ok48(s3.head === 'STACK' && all(s3, '70') && /on a stack/.test(s3.aria) && s4.head === 'TOTAL' && all(s4, '85') && rec4 === rec0,
+        'each machine keeps its own: Hammer, with none picked, reads the lift\'s own setting, a stack, 10 lb over its 60 lb x 12, and Cybex picked again is on plates (85); a pick copies nothing onto the lift', { s3, s4, same: rec4 === rec0 });
       // Hammer said to be plates, then a stack again: one the same as the lift's own setting is no entry.
       await X.pickM('c1'); await X.kindTo('plates'); const k1 = (await X.look()).kinds;
       await X.kindTo('stack'); const k2 = (await X.look()).kinds;
@@ -3142,15 +3142,15 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P); await X.kindTo('plates'); await X.pickM('c1'); await X.discard();
       const today = await X.preview();
       await start(P); const s5 = await X.look();
-      ok48(today === '205' && s5.machine === '0' && s5.head === 'TOTAL' && all(s5, '205'),
-        'Cybex set to plates, Hammer picked, the workout discarded: Today\'s card asks 205, and the workout it starts is on Cybex, on plates, asking 205', { today, s5 });
+      ok48(today === '85' && s5.machine === '0' && s5.head === 'TOTAL' && all(s5, '85'),
+        'Cybex set to plates, Hammer picked, the workout discarded: Today\'s card asks 85, and the workout it starts is on Cybex, on plates, asking 85', { today, s5 });
       await P.close();
     }
     {
       const P = await open48([['bench', 3, 6, 10, REST_BENCH]]); const X = H48(P);
       await start(P); await X.add(); await X.kindTo('plates', 1); await X.pickM('c1', 1); await X.discard();
       await start(P); await X.add(); const b = await X.look(1);
-      ok48(b.machine === '0' && b.head === 'TOTAL' && all(b, '205'), 'a day that plans the bench alone: the lift added by + Add Exercise, Cybex set to plates, Hammer picked, discarded; added to the next workout it is on Cybex, on plates, asking 205', b);
+      ok48(b.machine === '0' && b.head === 'TOTAL' && all(b, '85'), 'a day that plans the bench alone: the lift added by + Add Exercise, Cybex set to plates, Hammer picked, discarded; added to the next workout it is on Cybex, on plates, asking 85', b);
       await P.close();
     }
 
@@ -3186,7 +3186,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }
     {
       const P = await open48(); const X = H48(P);
-      await start(P); await X.kindTo('plates'); await X.sets(0, 205, [10, 10, 10]); await X.finish();
+      await start(P); await X.kindTo('plates'); await X.sets(0, 85, [10, 10, 10]); await X.finish();
       const sid = await P.ev(() => window.__ironlog.state.sessions.find(x => x.date === '2026-11-11').id);
       await P.ev(id => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = id; L.render(); }, sid); await wait(200);
       await P.tap(`#view [data-act="histEdit"][data-id="${sid}"]`, 300);
@@ -3233,13 +3233,13 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await start(P); await X.kindTo('plates');
       const shown = await X.editor(); await X.save();
       const a = await X.look();
-      ok48(shown.load === 'Total on the Implement' && shown.plates === 'Plates per Side, No Bar' && a.head === 'TOTAL' && all(a, '205') && a.load === null && a.plates === null && JSON.stringify(a.kinds) === '{"0":"plates"}',
-        'Edit Exercise on Cybex, kept as plates, shows the total on plates a side; saved as shown, the lift keeps its own setting and Cybex its plates (205)', { shown, a });
+      ok48(shown.load === 'Total on the Implement' && shown.plates === 'Plates per Side, No Bar' && a.head === 'TOTAL' && all(a, '85') && a.load === null && a.plates === null && JSON.stringify(a.kinds) === '{"0":"plates"}',
+        'Edit Exercise on Cybex, kept as plates, shows the total on plates a side; saved as shown, the lift keeps its own setting and Cybex its plates (85)', { shown, a });
       await X.editor(); await X.loadTo('stack'); await X.save();
       const b = await X.look(); const step = await P.ev(() => { const L = window.__ironlog; return Math.round((L.incOf(L.EX('machPress'), L.state.draft.ex[0].plan) / 0.45359237) * 100) / 100; });
       await X.pickM('c1'); const c = await X.look();
-      ok48(b.head === 'STACK' && all(b, '210') && step === 10 && b.load === 'stack' && b.kinds === null && c.head === 'STACK',
-        '"Weight is entered as" set to the stack there: a stack on every machine, Cybex stepping 10 lb again (210) though Plate Helper still says plates a side, and Hammer a stack', { b, step, c });
+      ok48(b.head === 'STACK' && all(b, '90') && step === 10 && b.load === 'stack' && b.kinds === null && c.head === 'STACK',
+        '"Weight is entered as" set to the stack there: a stack on every machine, Cybex stepping 10 lb again (90) though Plate Helper still says plates a side, and Hammer a stack', { b, step, c });
       await P.close();
     }
     // A lift set in Edit exercise to the total on the implement, Plate helper left on Automatic, as a plate machine was set
@@ -3259,7 +3259,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
        Today's preview and the card alike, and + steps by them; the same machine said to be a stack steps by its 10 lb. */
     {
       const P = await lifter({ items: MP, fresh: true, seed, settings: { autoDone: false }, movable: true }); const X = H48(P);
-      await start(P); await X.kindTo('plates'); await X.sets(0, 205, [12, 12, 12]); await X.finish();
+      await start(P); await X.kindTo('plates'); await X.sets(0, 85, [12, 12, 12]); await X.finish();
       // The next day, as a lifter comes back to the gym.
       await P.ev(() => window.__setClock('2026-11-13T10:00:00'));
       const asked = await X.preview();
@@ -3273,18 +3273,18 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await X.kindTo('plates');
       await P.tap('#view [data-act="sStep"][data-sf="w"][data-d="1"]', 200);
       const up = await P.ev(() => window.__ironlog.state.draft.ex[0].sets[0].w);
-      ok48(asked === '210' && a.head === 'TOTAL' && all(a, '210') && Math.round(up / LB * 100) / 100 === 215 && b.head === 'STACK' && all(b, '215'),
-        'done on plates at 205 x 12, 12, 12: the next workout asks 210 on Today and on the card, and + goes to 215; the machine said to be a stack asks 215, a 10 lb step', { asked, a, b, up: up / LB });
+      ok48(asked === '90' && a.head === 'TOTAL' && all(a, '90') && Math.round(up / LB * 100) / 100 === 95 && b.head === 'STACK' && all(b, '95'),
+        'done on plates at 85 x 12, 12, 12: the next workout asks 90 on Today and on the card, and + goes to 95; the machine said to be a stack asks 95, a 10 lb step', { asked, a, b, up: up / LB });
       await P.close();
     }
 
     // Saved and opened again; the switch in an edit of a saved session; what is stored.
     {
       const P = await open48(); const X = H48(P);
-      await start(P); await X.kindTo('plates'); await X.sets(0, 205, [10, 10, 10]); await X.finish();
+      await start(P); await X.kindTo('plates'); await X.sets(0, 85, [10, 10, 10]); await X.finish();
       await P.page.reload(); await wait(700);
       const kept = await P.ev(() => { const L = window.__ironlog, q = L.state.sessions.find(x => x.date === '2026-11-11'), e = L.state.exercises.find(x => x.id === 'machPress'); return { sets: q ? q.ex[0].sets.map(x => Math.round(x.w / 0.45359237)) : null, load: e.load || null, plates: e.plates || null, kinds: e.machineKind || null }; });
-      ok48(kept.sets && kept.sets.join() === '205,205,205' && kept.load === null && kept.plates === null && JSON.stringify(kept.kinds) === '{"0":"plates"}', 'saved and opened again: the session holds 205 as typed, and Cybex is still on plates', kept);
+      ok48(kept.sets && kept.sets.join() === '85,85,85' && kept.load === null && kept.plates === null && JSON.stringify(kept.kinds) === '{"0":"plates"}', 'saved and opened again: the session holds 85 as typed, and Cybex is still on plates', kept);
       const qid = await P.ev(() => window.__ironlog.state.sessions.find(x => x.date === '2026-11-11').id);
       await P.ev(id => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = id; L.render(); }, qid); await wait(200);
       await P.tap(`#view [data-act="histEdit"][data-id="${qid}"]`, 300);

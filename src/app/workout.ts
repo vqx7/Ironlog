@@ -33,12 +33,14 @@ import {
   fmtWOf,
   greyR,
   greyW,
+  hasLoad,
   IDX,
   itemName,
   lastRFor,
   liftU,
   saidLoad,
-  shownEx
+  shownEx,
+  usualStep
 } from './live';
 import { sessionShown, state } from './store';
 import {
@@ -448,13 +450,14 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
      reads it (stepTo). The number and what it moves are one line of one weight and size, "10 lb", "1 rep" (V,
      2026-11-30: a small unit inside or under the pill looked off); a lb or kg is the same for one or more, a rep is
      not. */
-  const lw = (s.w != null ? s.w : effW(b, si, d.date)) ?? 0;
+  const now = s.w != null ? s.w : effW(b, si, d.date);
   const less = stepTo(b, si, -1, d.date),
     more = stepTo(b, si, 1, d.date);
-  // From a load typed in the other unit the tap goes to one of the lift's own: said as the load it goes to.
-  const by1 = (to: number | null): string => (to == null ? '' : fmtWOf(ex, Math.abs(to - lw)));
+  // With no load yet, or one the lift doesn't have (typed in the other unit), a tap goes to its next one, and the pill says its step.
+  const own = now != null && hasLoad(ex, b.plan, now);
+  const by1 = (to: number | null): string => (to == null || !own ? '' : fmtWOf(ex, Math.abs(to - now)));
   const [dn, up] = [by1(less), by1(more)];
-  const step = dn && up && dn !== up ? `${dn} | ${up}` : up || dn;
+  const step = (dn && up && dn !== up ? `${dn} | ${up}` : up || dn) || fmtWOf(ex, usualStep(ex, b.plan, now));
   const by = String(repStep(ex));
   const pill = (
     f: 'w' | 'r',

@@ -120,7 +120,7 @@ import {
 } from './coach';
 import { easierTextIn } from './askwords';
 import { askForIn, daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
-import { heavierLoadIn, incOfIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
+import { hasLoadIn, heavierLoadIn, incOfIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
@@ -377,6 +377,8 @@ export const tapLoad = live(tapLoadIn);
 export const liftStep = live(liftStepIn);
 /** How far a lift goes up from a load, for the demo's log. */
 export const usualStep = live(usualStepIn);
+/** Whether a load is one the lift has. */
+export const hasLoad = live(hasLoadIn);
 export const oddLoad = live(oddLoadIn);
 export const oddReps = live(oddRepsIn);
 export const greyR = live(greyRIn);

@@ -8362,8 +8362,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   var atAsked = (x2) => {
-    const w2 = x2.goal?.w, there = (p3) => w2 != null && p3.w >= w2 - EPS_SAME;
-    return there({ w: x2.topW }) || (x2.miss ?? []).some(there) || x2.pts.some((p3) => there(p3) && p3.r < (x2.rr?.[0] ?? 0));
+    const w2 = x2.goal?.w;
+    return w2 != null && [...x2.pts, ...x2.miss ?? []].some((p3) => p3.w >= w2 - EPS_SAME);
   };
   function removeWhere(a2, f3) {
     for (let i5 = a2.length - 1; i5 >= 0; i5--) if (f3(a2[i5])) a2.splice(i5, 1);
@@ -8891,7 +8891,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const a2 = T2[T2.length - 1];
     if (!a2 || a2.early && a2.over == null) return null;
     const { lo, hi } = L2, w2 = a2.over ?? a2.w, best = a2.over != null ? 0 : most(a2.felt), before2 = T2.slice(0, -1), last = before2[before2.length - 1];
-    const done = (t4) => t4.over == null && least(t4.reps) >= lo;
+    const done = (t4) => madeAll(t4, lo);
     const run2 = T2.slice(-STUCK_RUN), stuck = run2.length === STUCK_RUN && run2.every((t4) => same(t4.over ?? t4.w, w2)), missed = lo === hi && stuck && run2.every((t4) => t4.over != null || least(t4.reps) < lo);
     if (last && last.over == null && same(last.w, w2) && (done(last) ? best < lo : !missed && most(last.reps) >= lo && under(best, lo)))
       return { k: "back", w: w2 };
@@ -8970,6 +8970,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return b2 && was != null && (a2.reps[was] ?? 0) > b2.reps[was] ? a2.reps.indexOf(low) : null;
   }
   var alike = (run2) => run2.every((t4) => t4.over == null && same(t4.w, run2[0].w) && t4.reps.join() === run2[0].reps.join());
+  var madeAll = (t4, lo) => t4.over == null && least(t4.reps) >= lo;
   function endedAlike(T2, hi) {
     const run2 = T2.slice(-STUCK_RUN);
     return run2.length === STUCK_RUN && (alike(run2) || run2.every((t4) => t4.over == null && same(t4.w, run2[0].w) && least(t4.felt) >= hi));
@@ -9004,17 +9005,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const x2 = far ?? (next2 != null && gives(left(next2), floorOf(lo)) ? next2 : null);
     return x2 != null ? told(x2) : r4 < hi ? { w: w2, r: hi } : null;
   }
+  function lighterAfter(x2, plan, want) {
+    const g2 = x2.goal?.w, n3 = +plan.sets, lo = +plan.repMin, all = [...x2.pts, ...x2.miss ?? []];
+    if (g2 == null) return null;
+    const at2 = all.filter((p3) => same(p3.w, g2)), after3 = all.filter((p3) => !same(p3.w, g2));
+    if (!at2.length || at2.length >= n3 || !after3.length) return null;
+    if (at2.some((p3) => p3.r < lo) || after3.some((p3) => p3.w > g2)) return null;
+    if (same(workLoad(x2.pts), g2) && !at2.every((p3) => feltOf(p3, want) >= +plan.repMax)) return null;
+    return at2.length * 2 >= n3 || all.length * 2 >= n3 && after3.every((p3) => p3.r >= lo) ? "counts" : "nothing";
+  }
   function triesOf(xs, plan, want, from, loadOf3) {
     const lo = +plan.repMin;
     const read = (x2, w2) => triedAt(x2, w2).slice(0, Math.max(1, +plan.sets || Infinity));
     const heavy = (ps) => ps.every((p3) => under(feltOf(p3, want), lo) && !stoppedEarly(p3, want, lo));
     return xs.flatMap((x2) => {
-      if (x2.date < from) return [];
+      const lighter2 = lighterAfter(x2, plan, want);
+      if (x2.date < from || lighter2 === "nothing") return [];
       const w2 = loadOf3(x2), sets = read(x2, w2), reps = sets.map((p3) => p3.r);
       if (!sets.length) return [];
       const g2 = x2.goal && x2.goal.w > w2 + EPS_SAME ? read(x2, x2.goal.w) : [];
       const over2 = g2.length && heavy(g2) ? x2.goal?.w ?? null : null;
-      if (over2 == null && x2.short === "sets") {
+      if (over2 == null && x2.short === "sets" && !lighter2) {
         const made = least(reps) >= lo, off = x2.goal != null && (heavy(sets) ? w2 > x2.goal.w + EPS_SAME : w2 < x2.goal.w - EPS_SAME);
         if (off || (made ? sets.length * 2 < +plan.sets : heavy(sets) && !x2.goal)) return [];
       }
@@ -9046,7 +9057,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         (w2) => w2 > from.w + EPS_SAME
       );
       const next2 = over2.length ? least(over2) : null;
-      const stayed = done.over == null && same(done.w, from.w) && next2 != null && !gives(lands(L2, from.w, least(from.felt), next2), floorOf(L2.lo));
+      const asked2 = goal != null && goal > from.w + EPS_SAME, by = asked2 ? from : T2[T2.length - 1];
+      const stayed = done.over == null && same(done.w, from.w) && next2 != null && !gives(lands(L2, by.w, least(by.felt), next2), floorOf(L2.lo));
       const to = stayed ? next2 : done.over ?? done.w;
       if (!(to > from.w + EPS_SAME)) continue;
       seen.push(from.w);
@@ -9547,11 +9559,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function stepLoadIn(M3, ex, plan, from, dir, fails = []) {
     M3 = liftModelIn(M3, ex);
     const at2 = ownLoadIn(M3, ex, plan, from), L2 = ruleLiftIn(M3, ex, plan, at2);
+    if (Math.abs(at2 - from) > EPS_SAME) return at2 > from === dir > 0 ? at2 : dir > 0 ? L2.above(at2) : L2.below(at2);
     return dir > 0 ? stepUp(L2, at2, fails) : stepDown(L2, at2);
   }
   function ownLoadIn(M3, ex, plan, from) {
     const g2 = gapAt(spacingIn(M3, ex, plan), from);
     return (loadsForIn(M3, ex, plan, from, true).kind === "step" && g2 > 0 ? unitAnchorIn(M3, ex, from, g2) : null) ?? from;
+  }
+  function hasLoadIn(M3, ex, plan, at2) {
+    M3 = liftModelIn(M3, ex);
+    const L2 = ruleLiftIn(M3, ex, plan, at2), under2 = L2.below(at2), back = under2 == null ? null : L2.above(under2);
+    return Math.abs(ownLoadIn(M3, ex, plan, at2) - at2) < EPS_SAME && Math.abs((back ?? at2) - at2) < EPS_SAME;
   }
   function usualStepIn(M3, ex, plan, at2, fails = []) {
     M3 = liftModelIn(M3, ex);
@@ -10144,10 +10162,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return span <= IN_USE_DAYS;
   }
-  function oneADay(xs, repMin) {
+  function oneADay(xs, loadOf3) {
     if (!xs || xs.length < 2) return xs;
     const score = (x2) => {
-      const w2 = builtOn(x2, repMin);
+      const w2 = loadOf3(x2);
       return [w2, triedAt(x2, w2).reduce((t4, p3) => t4 + p3.r, 0)];
     };
     const out = [];
@@ -10162,6 +10180,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return out;
   }
+  var wentLighter = (ex, plan, x2) => !ex.timed && lighterAfter(x2, plan, +plan.rir || 0) != null;
+  var readAt = (ex, plan, x2) => x2.goal && wentLighter(ex, plan, x2) ? x2.goal.w : builtOn(x2, +plan.repMin);
   function sgSameDayIn(M3, C2) {
     const { ex, last, T: T2, top, planPts, was, opts, plan } = C2;
     if (!opts.before || last.date !== T2 || !(planPts.length > 0)) return null;
@@ -10173,7 +10193,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const want = [+plan.repMin, +plan.repMax];
     const own2 = all.filter((x2) => !x2.deload && !x2.light && !x2.held);
     const inRange = rangeInUse(own2, want) ? own2.filter((x2) => sameRR(x2.rr, want)) : own2;
-    const xs = oneADay(inRange, want[0]) ?? [];
+    const xs = oneADay(inRange, (x2) => builtOn(x2, want[0])) ?? [];
     const back = xs[xs.length - 1], before2 = xs[xs.length - 2];
     if (before2 && back && brokeAfterIn(M3, ex.id, before2, back.date)) {
       const was = builtOn(before2, want[0]), w2 = builtOn(back, want[0]);
@@ -10209,12 +10229,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const inRR = rangeInUse(full, want);
     const fullRR = inRR ? full.filter((x2) => sameRR(x2.rr, want)) : [];
     const held6 = !injM && holdsIn(M3, exId);
-    let exps = all && all.length && held6 ? repeatsIn(M3, ex, plan, all) : oneADay(all && all.length ? fullRR.length ? fullRR : full.length ? full : all : all, want[0]);
+    const loadOf3 = (x2) => readAt(ex, plan, x2);
+    let exps = all && all.length && held6 ? repeatsIn(M3, ex, plan, all) : oneADay(all && all.length ? fullRR.length ? fullRR : full.length ? full : all : all, loadOf3);
     const done = oneADay(
       all && all.length ? fullRR.length ? all.filter((x2) => !lighter(x2) && sameRR(x2.rr, want)) : full.length ? all.filter((x2) => !lighter(x2)) : all : [],
-      want[0]
+      loadOf3
     ) ?? [];
-    const seen = oneADay(inRR && all ? all.filter((x2) => sameRR(x2.rr, want)) : all, want[0]);
+    const seen = oneADay(inRR && all ? all.filter((x2) => sameRR(x2.rr, want)) : all, loadOf3);
+    if (exps && !held6 && !injM) {
+      let k2 = exps.length;
+      while (k2 > 1 && wentLighter(ex, plan, exps[k2 - 1]) && !brokeAfterIn(M3, exId, exps[k2 - 2], exps[k2 - 1].date)) k2--;
+      exps = exps.slice(0, k2);
+    }
     const noAdd = !!ex.bw && !ex.assist && !(all || []).some((x2) => x2.pts.some((p3) => p3.w > EPS_SAME));
     let since = (all ?? []).length - 1;
     while (all && since > 0 && !brokeAfterIn(M3, exId, all[since - 1], all[since].date)) since--;
@@ -10224,12 +10250,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     );
     const worked = [...done, ...none].sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : 0);
     const from = all?.[since]?.date ?? addDays(lastRead?.date ?? addDays(T2, -LONG_BREAK_DAYS), 1);
-    const tries = triesOf(
+    let tries = triesOf(
       worked,
       plan,
       spare,
       from,
-      (x2) => ex.timed && x2.pts.length ? Math.max(...x2.pts.map((p3) => p3.w)) : builtOn(x2, +plan.repMin)
+      (x2) => ex.timed && x2.pts.length ? Math.max(...x2.pts.map((p3) => p3.w)) : loadOf3(x2)
     );
     const lastDate = exps?.[exps.length - 1]?.date ?? "";
     for (let i5 = tries.length - 1; i5 >= 0 && tries[i5].x.date > lastDate; i5--) {
@@ -10238,6 +10264,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       exps = [...exps ?? [], x2];
       break;
     }
+    const last = exps?.[exps.length - 1]?.date ?? "";
+    while (tries.length > 1 && tries[tries.length - 1].x.date > last && madeAll(tries[tries.length - 1], +plan.repMin))
+      tries = tries.slice(0, -1);
     return { all, exps, seen, tries, away, spare, noAdd };
   }
   function failsIn(M3, ex, plan, T2) {
@@ -10265,7 +10294,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!every || !all || !seen || !exps || !exps.length) return sgFirstIn(M3, ex, plan, T2, injM, away);
     const last = exps[exps.length - 1];
     const stx = all.length < every.length ? statsUpToIn(M3, exId, all) : IDXIn(M3).exStats[exId] || {};
-    const top = builtOn(last, +plan.repMin);
+    const top = readAt(ex, plan, last);
     const topPts = triedAt(last, top);
     const planPts = topPts.slice(0, Math.max(1, +plan.sets || topPts.length));
     const L0 = lastOf(seen, last, (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}×${p3.r}`, M3.today(), +plan.repMin);
@@ -10319,7 +10348,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (j3 < 1) return null;
     const pre = exps.filter((x2) => x2.date < all[j3].date).pop();
     if (!pre) return null;
-    const preTop = builtOn(pre, +plan.repMin);
+    const preTop = readAt(ex, plan, pre);
     const backAt = all.slice(j3, i5 + 1).filter((x2) => x2.topW >= preTop - EPS_SAME);
     if (backAt.length) {
       const at2 = triedAt(last, top);
@@ -12673,6 +12702,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var tapLoad = live(tapLoadIn);
   var liftStep = live(liftStepIn);
   var usualStep = live(usualStepIn);
+  var hasLoad = live(hasLoadIn);
   var oddLoad = live(oddLoadIn);
   var oddReps = live(oddRepsIn);
   var greyR = live(greyRIn);
@@ -30818,11 +30848,12 @@ ${onList()}</div>`;
     const said4 = name;
     const r4 = +(s3.r ?? greyR(b2, si) ?? 0) || 0;
     const btn = (f3, dir, off, label, txt) => b`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f3} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off}>${txt}</button>`;
-    const lw = (s3.w != null ? s3.w : effW(b2, si, d3.date)) ?? 0;
+    const now3 = s3.w != null ? s3.w : effW(b2, si, d3.date);
     const less = stepTo(b2, si, -1, d3.date), more = stepTo(b2, si, 1, d3.date);
-    const by1 = (to) => to == null ? "" : fmtWOf(ex, Math.abs(to - lw));
+    const own2 = now3 != null && hasLoad(ex, b2.plan, now3);
+    const by1 = (to) => to == null || !own2 ? "" : fmtWOf(ex, Math.abs(to - now3));
     const [dn, up] = [by1(less), by1(more)];
-    const step2 = dn && up && dn !== up ? `${dn} | ${up}` : up || dn;
+    const step2 = (dn && up && dn !== up ? `${dn} | ${up}` : up || dn) || fmtWOf(ex, usualStep(ex, b2.plan, now3));
     const by = String(repStep(ex));
     const pill = (f3, v3, unit, dn2, up2, less2, more2) => b`<span class="stepr-c"><span class="stepr-g">${btn(f3, "-1", dn2, less2, "−")}<span class="stepr-v" aria-hidden="true"><b>${v3} ${unit}</b></span>${btn(f3, "1", up2, more2, "+")}</span></span>`;
     return b`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? "seconds" : "reps"}`}><div class="stepr-h"><span class="stepr-l">${said4}</span></div><div class="stepr-row">${ex.assist ? "" : pill(
