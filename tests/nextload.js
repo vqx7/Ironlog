@@ -70,7 +70,10 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
   }
 
   // ---- 2. By hand. 225 lb x 5 is a best single of 253: 235 for 3.6 of it, 230 for 4.3.
-  const T3 = (w, rs) => same(3, w, rs), T5 = n => same(n, 45, [5, 5, 5, 5, 5]);
+  const T3 = (w, rs) => same(3, w, rs), T5 = n => same(n, 45, [5, 5, 5, 5, 5]),
+    // Twice a week, not once.
+    twice = log => log.map(([w, rs, x], i) => [w, rs, { ...x, date: new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 4 * 864e5).toISOString().slice(0, 10) }]),
+    LOW5 = n => same(n, 230, [4, 3, [205, 5], [205, 5], [205, 5]]).map(x => [...x, { goal: { w: 230 } }]);
   if (run(2)) await table(P, [
     ['2. bench 5 x 5 at 225 lb, every set done: 230, as 235 would give 3.6 reps', 'bench', [5, 5, 5], [[215, [5, 5, 5, 5, 5]], [225, [5, 5, 5, 5, 4]], [225, [5, 5, 5, 5, 5]]], a => a.w === 230 && a.min === 5],
     ['2. a guard: bench 5 x 5 at 135 lb, every set done: 140 for 5 in every set, and 3 is fine at first', 'bench', [5, 5, 5], [[130, [5, 5, 5, 5, 5]], [135, [5, 5, 5, 5, 5]]], a => a.w === 140 && a.min === 5 && a.r === 3 && /140\slb for 5 reps, 3 or more at first/.test(a.target)],
@@ -100,6 +103,34 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. ... the same day again: down, where it asked 225 every time', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [190, [[225, 1], 5, 5, 5, 4], { goal: { w: 225 } }], [190, [[225, 1], 5, 5, 5, 4], { goal: { w: 225 } }]], a => a.w < 225],
     ['2. ... and after a step up, 230 x 2, then 200 x 5, 5, 5, 4: back to 225, done the time before', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], [200, [[230, 2], 5, 5, 5, 4], { goal: { w: 230 } }]], a => a.w === 225],
     ['2. ... on 8 to 12: 185 x 4, then 155 x 8, 7, twice after 185 x 9, 8, 8: down', 'bench', [3, 8, 12], [[185, [9, 8, 8]], [155, [[185, 4], 8, 7], { goal: { w: 185 } }], [155, [[185, 4], 8, 7], { goal: { w: 185 } }]], a => a.w < 185],
+    // The same where the load asked for was missed by less: a set of 3 or 4 there, then the sets left lowered. Not a day left early.
+    ['2. 225 x 5s, then 230 x 4, 3 and 205 x 5, 5, 5 on 5 x 5: 230 once more', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...LOW5(1)], a => a.w === 230],
+    ['2. ... twice: 230 a third time', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...LOW5(2)], a => a.w === 230],
+    ['2. ... three times: 205, a tenth off, where it asked 230 every time', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...LOW5(3)], a => a.w === 205 && a.to === 230 && a.min === 5],
+    ['2. ... and where one of the three was failed outright, 230 x 2, then 205s', 'bench', [5, 5, 5], [[230, [5, 5, 5, 5, 4]], [205, [[230, 2], 5, 5, 5, 5], { goal: { w: 230 } }], ...LOW5(2)], a => a.w === 205],
+    ['2. ... 120 x 3, 2, then 105 x 5 on 3 x 5, three times after 115 x 5s: down', 'ohp', [3, 5, 5], [[115, [5, 5, 5]], ...same(3, 120, [3, 2, [105, 5]]).map(x => [...x, { goal: { w: 120 } }])], a => a.w < 120 && a.w >= 105],
+    ['2. ... on 8 to 12: 185 x 7, 6, then 165 x 8, three times after 185 x 9, 8, 8: down', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...same(3, 185, [7, 6, [165, 8]]).map(x => [...x, { goal: { w: 185 } }])], a => a.w < 185 && a.w >= 165],
+    ['2. ... and 185 x 5, then 160 x 8, 8: down', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...same(3, 185, [5, [160, 8], [160, 8]]).map(x => [...x, { goal: { w: 185 } }])], a => a.w < 185 && a.w >= 160],
+    ['2. a guard: gaining there, 5, then 6, then 7 before the lighter sets: it stays', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...[5, 6, 7].map(r => [185, [r, [160, 8], [160, 8]], { goal: { w: 185 } }])], a => a.w === 185],
+    ['2. a guard: 50 lb for 5 x 5 after three workouts of 5s at 45, missed once with the sets left lowered: 50 once more', 'bench', [5, 5, 5], [...T5(3), [50, [3, 2, [45, 5], [45, 5], [45, 5]], { goal: { w: 50 } }]], a => a.w === 50],
+    ['2. ... and a fourth, 230 typed over the 205 it asked: 205 still', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...LOW5(3), [230, [4, 3, 3, [205, 5], [205, 5]], { goal: { w: 205, to: 230 } }]], a => a.w === 205],
+    ['2. a guard: one set of 7 there becoming three is a gain, 185 x 7, then 165s, twice, then 185 x 7, 7, 7: it stays', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...same(2, 185, [7, [165, 8], [165, 8]]).map(x => [...x, { goal: { w: 185 } }]), [185, [7, 7, 7], { goal: { w: 185 } }]], a => a.w === 185],
+    // A step up missed once and then made in one set there is no failed step, though the sets left were done lighter.
+    ['2. 50 lb dumbbells x 12s, 55 x 7 and 50s, then 55 x 9 and 50s: 55 again, where it asked for 13s at 50 first', 'dbBench', [3, 8, 12], [[50, [12, 12, 12]], [55, [7, [50, 11], [50, 10]], { goal: { w: 55 } }], [55, [9, [50, 12], [50, 12]], { goal: { w: 55 } }]], a => a.w === 55],
+    ['2. ... 5 x 5: 225s, 230 x 4 and 225s, then 230 x 5 and 225s: 230 again', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...[4, 5].map(r => [230, [r, [225, 5], [225, 5], [225, 5], [225, 5]], { goal: { w: 230 } }])], a => a.w === 230],
+    // Missed by a lot, two reps of five: too heavy, whatever came after.
+    ['2. 230 x 2 after 225 x 5s, and left: back to 225, where it asked 230 every time', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], [230, [2], { goal: { w: 230 } }]], a => a.w === 225],
+    ['2. ... on 8 to 12, 185 x 4 and left, after 185 x 9, 8, 8: 185 once more', 'bench', [3, 8, 12], [[185, [9, 8, 8]], [185, [4], { goal: { w: 185 } }]], a => a.w === 185],
+    ['2. ... twice: down', 'bench', [3, 8, 12], [[185, [9, 8, 8]], ...same(2, 185, [4]).map(x => [...x, { goal: { w: 185 } }])], a => a.w < 185],
+    // A load brought down a tenth or more and missed too, the sets left lowered: not a workout done lighter on purpose, which would say nothing of it.
+    ['2. 125 missed after 130 x 5s, then the 115 it asked x 2, 100 x 5, 5, two workouts: down from 115, where it asked 115 every time', 'bench', [3, 5, 5], twice([[115, [5, 5, 5]], ...same(2, 130, [5, 5, 4]), [100, [[125, 0], 5, 5], { goal: { w: 125 } }], ...same(2, 115, [2, [100, 5], [100, 5]]).map(x => [...x, { goal: { w: 115 } }])]), a => a.w < 115 && a.w >= 100],
+    ['2. ... 115 missed by less, 3 reps, three workouts: 105, where it asked for 130 again', 'bench', [3, 5, 5], twice([...same(2, 130, [5, 5, 4]), ...same(3, 115, [3, [100, 5], [100, 5]]).map(x => [...x, { goal: { w: 115 } }])]), a => a.w === 105 && a.to === 115],
+    ['2. ... on 12 to 15: 30 lb x 9, then 25 x 15, 15, three workouts after 35s: 25', 'dbCurl', [3, 12, 15], twice([...same(2, 35, [13, 13, 12]), ...same(3, 30, [9, [25, 15], [25, 15]]).map(x => [...x, { goal: { w: 30 } }])]), a => a.w === 25],
+    ['2. a guard: 135 x 5, then 115 x 8, 8 by choice, says nothing of 135', 'bench', [3, 5, 5], [[125, [5, 5, 5]], [130, [5, 5, 5]], ...same(3, 135, [5, [115, 8], [115, 8]]).map(x => [...x, { goal: { w: 135 } }])], a => a.w === 135],
+    ['2. a guard: a single of 275 where 235 was asked, and left, is no miss of 235', 'bench', [3, 8, 12], [[225, [12, 12, 12]], [275, [1], { goal: { w: 235 } }]], a => a.w === 235],
+    ['2. a guard: ... nor with one lighter set after it', 'bench', [3, 8, 12], [[225, [12, 12, 12]], [275, [1, [225, 8]], { goal: { w: 235 } }]], a => a.w === 235],
+    ['2. a guard: left early after 230 x 4, 3, three times, nothing done lighter: 230', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...same(3, 230, [4, 3]).map(x => [...x, { goal: { w: 230 } }])], a => a.w === 230],
+    ['2. a guard: lighter sets on the way up, 185 x 5, 205 x 5, then 230 x 4 and left, three times: 230', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 5]], ...same(3, 230, [[185, 5], [205, 5], 4]).map(x => [...x, { goal: { w: 230 } }])], a => a.w === 230],
     ['2. a guard: lighter sets by the lifter\'s own choice, 225 x 5, 5, then 190 x 8, 8, 8: no load came down', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [225, [5, 5, [190, 8], [190, 8], [190, 8]], { goal: { w: 225 } }]], a => a.w === 225],
     // The same where only some of that time's sets were in the plan: what was lifted last week says more than one bad day.
     ['2. one bad day, 185 x 4, 4, 3 after 185 x 8, 7, 7 on 8 to 12: 185 once more, for more than the 22 reps before it', 'bench', [3, 8, 12], [[185, [8, 7, 7]], [185, [4, 4, 3]]], a => a.w === 185 && a.k === 'beat' && a.total === 22],

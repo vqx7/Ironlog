@@ -75,6 +75,13 @@ export function builtOn(x: Pick<Exposure, 'pts' | 'miss' | 'goal' | 'raised'>, r
   return w < g - EPS_SAME && there.some(p => p.r >= floor) && there.some(p => p.r < repMin) ? g : w;
 }
 
+/** Whether a session's sets left were done lighter once one at load `w` fell short of the plan's bottom `repMin`: it was missed there, not left early. */
+export function wentLighter(x: Pick<Exposure, 'pts' | 'miss'>, w: number, repMin: number): boolean {
+  const all = tried(x, () => true),
+    short = all.findIndex(p => Math.abs(p.w - w) < EPS_SAME && p.r < repMin);
+  return short >= 0 && all.slice(short).some(p => p.w < w - EPS_SAME);
+}
+
 /* The sets a target of reps is set from: those at the working load, and once the app itself raised the sets that day,
    the heavier ones with them, as the workout's card counted them (judge.ts): left out, a lift that took the app's own
    raise on its last set would be asked for its first two sets alone, or for the target it had just beaten. Only the reps

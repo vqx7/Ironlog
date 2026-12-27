@@ -558,11 +558,13 @@ function markBuilding(xs: readonly Exposure[]): void {
    week. */
 /* A lift done at the load the app itself asked for, on a day with something to beat, is never one done lighter: the app
    brings a load down when it was too heavy, and read as lighter, the workout done as asked would set no target, so the
-   same load would be asked again and again (V, 2026-12-25). */
+   same load would be asked again and again (V, 2026-12-25). Nor is one whose sets were lowered once the load asked for was
+   missed, with no reps or with fewer than the plan's: that is the day which says it is too heavy. */
 /** Whether a lift's session was done at the load it was asked for, or heavier, or missed there and brought down (above). */
 const atAsked = (x: Exposure): boolean => {
-  const w = x.goal?.w;
-  return w != null && (x.topW >= w - EPS_SAME || (x.miss ?? []).some(p => p.w >= w - EPS_SAME));
+  const w = x.goal?.w,
+    there = (p: { w: number }): boolean => w != null && p.w >= w - EPS_SAME;
+  return there({ w: x.topW }) || (x.miss ?? []).some(there) || x.pts.some(p => there(p) && p.r < (x.rr?.[0] ?? 0));
 };
 
 /* Removes in place the items of a list that match (the lighter reading's lists are read by reference). */

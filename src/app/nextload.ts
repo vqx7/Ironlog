@@ -12,7 +12,7 @@ import type { ExPoint, Worked } from './model';
 
 import { daysBetween, EPS, EPS_SAME } from './util';
 import { CLEARLY_EASY, CLEARLY_OFF, e1At, fineAtFirst, floorOf, rtfAt } from './formulas';
-import { triedAt } from './usual';
+import { triedAt, wentLighter } from './usual';
 
 /** How far past the top of the plan the reps that bring the next load may be; further, it is a big jump and no number is given (a choice). */
 export const PAST = 5;
@@ -137,9 +137,10 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
     before = T.slice(0, -1),
     last = before[before.length - 1];
   const done = (t: Try): boolean => t.over == null && least(t.reps) >= lo;
+  // A day the load failed outright is one of the run, also where the sets left were lowered.
   const run = T.slice(-STUCK_RUN),
-    stuck = run.length === STUCK_RUN && run.every(t => t.over == null && same(t.w, w)),
-    missed = lo === hi && stuck && run.every(t => least(t.reps) < lo);
+    stuck = run.length === STUCK_RUN && run.every(t => same(t.over ?? t.w, w)),
+    missed = lo === hi && stuck && run.every(t => t.over != null || least(t.reps) < lo);
   // With every set in the plan then, any day under it is a bad one; with some, only one no set reached the floor on, and never the third miss in a row.
   if (
     last &&
@@ -168,7 +169,12 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
     const off = nearest(L, w, shareOf(w, L.body, BACK_OFF));
     if (off < w - EPS_SAME) return { k: 'stuck', w: off };
   }
-  const low = stuck && lo < hi && run.every(t => most(t.reps) < lo) && sum(a.reps) <= sum(run[0].reps);
+  // Nothing gained since the first of them, against as many of its sets as the last did there; the reps at a load that failed outright are not kept.
+  const low =
+    stuck &&
+    lo < hi &&
+    run.every((t, i) => (t.over != null ? i > 0 : most(t.reps) < lo)) &&
+    sum(a.reps) <= sum(run[0].reps.slice(0, a.reps.length));
   if (to != null && best < lo && (changed || low) && (lands(L, w, best, to) ?? 0) <= hi + PAST + EPS) return down(to);
   return null;
 }
@@ -278,7 +284,7 @@ export function setsLeft(
 
 /* ---------- a lift's workouts, as the rule reads them ---------- */
 
-/** A lift's workouts since `from`, oldest first; `loadOf` reads the load a workout is built on, `want` is the reserve its plan asks. One whose sets were left out is read only where every set reached the plan, since leaving early is not failing, or where the load asked for was too heavy before the sets left were lowered. */
+/** A lift's workouts since `from`, oldest first; `loadOf` reads the load a workout is built on, `want` is the reserve its plan asks. One short of its sets is read where every set reached the plan, or where the load was missed: by a lot, whatever came after, at what was asked or lighter; or by less, with the sets left done lighter. Leaving after a near miss is not one, nor is one heavy set beyond what was asked. */
 export function triesOf(
   xs: readonly Worked[],
   plan: Plan,
@@ -289,6 +295,8 @@ export function triesOf(
   const lo = +plan.repMin;
   const read = (x: Worked, w: number): (ExPoint & { missed?: true })[] =>
     triedAt(x, w).slice(0, Math.max(1, +plan.sets || Infinity));
+  const heavy = (ps: readonly ExPoint[]): boolean =>
+    ps.every(p => under(feltOf(p, want), lo) && !stoppedEarly(p, want, lo));
   return xs.flatMap(x => {
     if (x.date < from) return [];
     const w = loadOf(x),
@@ -296,10 +304,9 @@ export function triesOf(
       reps = sets.map(p => p.r);
     if (!sets.length) return [];
     const g = x.goal && x.goal.w > w + EPS_SAME ? read(x, x.goal.w) : [];
-    const over =
-      g.length && g.every(p => under(feltOf(p, want), lo) && !stoppedEarly(p, want, lo)) ? (x.goal?.w ?? null) : null;
-    // Fewer sets than planned with reps under it says nothing, unless the load asked for failed first: the sets left were then lowered.
-    if (over == null && x.short === 'sets' && least(reps) < lo) return [];
+    const over = g.length && heavy(g) ? (x.goal?.w ?? null) : null;
+    const missed = heavy(sets) ? x.goal && w < x.goal.w + EPS_SAME : wentLighter(x, w, lo);
+    if (over == null && x.short === 'sets' && least(reps) < lo && !missed) return [];
     return [
       { x, w, reps, felt: sets.map(p => feltOf(p, want)), over, early: sets.some(p => stoppedEarly(p, want, lo)) }
     ];
@@ -311,10 +318,12 @@ const stoppedEarly = (p: Pick<ExPoint, 'r' | 'rir'>, want: number, lo: number): 
 /** A set's reps, with the ones left beyond the reserve its plan asks where it was rated clearly easy (spareOver). */
 export const feltOf = (p: Pick<ExPoint, 'r' | 'rir'>, want: number): number => p.r + spareOver(p.rir, want);
 
-/** How many of a lift's last workouts in a row had every planned set at load `w` and at the top of the plan `hi` or past it. */
+/** How many of a lift's last workouts in a row at load `w` had every planned set there at the top of the plan `hi` or past it. A step up from it missed since doesn't start the count again: the step is asked once more. */
 export function rowAt(T: readonly Try[], w: number, hi: number): number {
+  // Workouts at a heavier load tried since say nothing of this one.
+  const at = T.filter(t => (t.over ?? t.w) < w + EPS_SAME);
   let n = 0;
-  for (let i = T.length - 1; i >= 0 && T[i].over == null && same(T[i].w, w) && least(T[i].felt) >= hi; i--) n++;
+  for (let i = at.length - 1; i >= 0 && same(at[i].w, w) && least(at[i].felt) >= hi; i--) n++;
   return n;
 }
 
@@ -326,7 +335,7 @@ export function buildingTo(T: readonly Try[]): number | null {
   }, null);
 }
 
-/** The last step up from load `w` that came back down with a set under the plan's bottom `lo`, within FAILED_DAYS of `now`; null when none did, or it is forgotten. */
+/** The last step up from load `w` that came back down with a set under the plan's bottom `lo`, within FAILED_DAYS of `now`; null when none did, it was made there since, or it is forgotten. */
 export function failedFrom(T: readonly Try[], w: number, lo: number, now: string): Failed | null {
   for (let i = T.length - 1; i > 0; i--) {
     const from = T[i - 1],
@@ -336,7 +345,11 @@ export function failedFrom(T: readonly Try[], w: number, lo: number, now: string
     while (j < T.length && T[j].over == null && T[j].w >= to - EPS_SAME) j++;
     const back = T[j],
       missed = T[i].over != null || least(T[j - 1].reps) < lo;
-    return back && missed && daysBetween(back.x.date, now) <= FAILED_DAYS ? { to, reps: least(from.felt) } : null;
+    // A set there in the plan since says the load can be done, also where the sets left were done lighter.
+    const made = T.slice(j).some(t => t.x.pts.some(p => p.w >= to - EPS_SAME && p.r >= lo));
+    return back && missed && !made && daysBetween(back.x.date, now) <= FAILED_DAYS
+      ? { to, reps: least(from.felt) }
+      : null;
   }
   return null;
 }

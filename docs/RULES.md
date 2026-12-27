@@ -303,7 +303,8 @@ app asked is saved with the exercise at Finish (`goal`), and the card, the recap
 answer. A target beaten is never asked again unchanged, nor followed by a lower one; one with fewer sets than it counts is
 not beaten, whether it asks reps in total or reps in every set, and stays for next time. Sets the app raised count toward
 it and toward the next total, never toward a step up, and the trend, PRs and volume keep the load really lifted; when the
-raise was too much, the next target is read at the goal's own load. A load the app itself asked for is never "done lighter".
+raise was too much, the next target is read at the goal's own load. A load the app itself asked for is never "done lighter", nor is a
+day it was missed and the sets left were lowered (NEW-530).
 A workout saved before 2.97 holds no goal and is read as it was. More load is said to be due only where the lift's target
 is at more load (`raisesLoad`, engine.ts): "Load Due", "Room to add load" and "due a step up" all read it, and Today,
 Stats, the coach and the workout ask a lift one way, on a deload day and easing back in too (`askForIn`; NEW-476).
@@ -327,11 +328,16 @@ weight. Then one question decides: what would last time's reps be at the next lo
 - **Two reps or more past the top in every set:** the heaviest load that fits the middle of the plan, a quarter more at most.
 - **Too heavy:** no set at the floor, down at once to the heaviest load that fits the plan's bottom, never under one done in the
   plan the workout before; one bad day at a load where a set was in the plan the time before leaves it there once more, unless it is the
-  third miss in a row of one number of reps. A day the app lowered the sets left counts as failed at the load it asked for, also
-  where one of the lighter sets fell short (NEW-529). Every set under a
-  rep range, by less, three workouts running with the total not rising: down the same way.
+  third miss in a row of one number of reps. It counts whatever came after it, lighter sets or leaving (NEW-529). Every set under a
+  rep range, by less, three workouts running with the reps not rising, against as many sets of the first: down the same way.
 - **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
-- **A step that came back down** is out for 28 days, unless one more rep a set is done than before it; a smaller step is taken.
+- **What counts as a miss** (2026-12-27, NEW-529, NEW-530; `triesOf`; `tests/nextload.js` 2). By a lot, no set at the floor:
+  always. By less: when the day was carried through, at the same load or with the sets left done lighter, by the app or the
+  lifter. Either is one of the three in a row. Not a miss: leaving after a near miss with nothing lighter done; lighter sets by
+  choice after sets that made the plan; one heavy set beyond what was asked. A missed day is never read as one done lighter on
+  purpose (`atAsked`, logindex.ts). A step up missed by less is asked once more, and
+  doesn't start the count of the workouts that earned it again.
+- **A step that came back down** is out for 28 days, unless one more rep a set is done than before it, or a set was in the plan there since; a smaller step is taken.
 - **Anything else:** the same load, last time's total and one more.
 - **The sets left** follow the same rule from the set just done: down after no reps, 2 under what the load is known to give,
   or under the floor the first time at a new one; up from 2 past the top. Never under a lighter load still good that day: the one asked for, or one a set reached the plan at.
