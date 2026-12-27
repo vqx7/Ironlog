@@ -3,7 +3,7 @@
    fewer sets than its plan gave it (short). Functions of a lift's exposures, which the analytics index builds. */
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
-import { EPS, EPS_SAME, lastThat, mean } from './util';
+import { EPS, EPS_SAME, lastThat, mean, removeWhere } from './util';
 import { LIGHTER_LOAD, floorOf, lighter, sameAsked, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
@@ -187,13 +187,14 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
       const normal: Exposure[] = [];
       for (const x of xs) {
         if (x.br) normal.length = 0;
+        else if (x.idle) removeWhere(normal, q => sameAsked(q, x));
         if (lighter(x)) continue;
         /* A load the app itself took down (too heavy, or stuck) starts the lift's usual again in its range, as a break
            does: read against the heavier workouts before it, one rep short at the new load would be a day below usual,
            which sets no target, and the same lighter load would be asked again. */
         const [was] = lastThat(normal, 1, q => sameAsked(q, x));
         if (was && x.goal && x.goal.w < was.topW - EPS_SAME && x.topW < was.topW - EPS_SAME)
-          for (let i = normal.length - 1; i >= 0; i--) if (sameAsked(normal[i], x)) normal.splice(i, 1);
+          removeWhere(normal, q => sameAsked(q, x));
         const before = lastThat(normal, USUAL_BEFORE, q => sameAsked(q, x));
         // A label cut the plan, so a labelled session is held to its own sets (above).
         const plan = before.length && !x.tag ? planSets(id, x) : null;

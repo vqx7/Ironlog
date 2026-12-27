@@ -252,6 +252,9 @@ const last = r => i => (i === 2 ? r : undefined);
   const L = squat(P531, { unit: 'kg', max: 120 }); is(L.loads(), [77.5, 90, 102.5], '7. 120 kg: 77.5, 90, 102.5');
   for (let i = 0; i < 3; i++) L.go(); is([L.max(), L.why(0)], [[122.5, 'up'], 'Plan max goes up 2.5 kg, to 122.5. You made every all-out set.'], '7. up 2.5 kg');
   // 180 lb of body and 60 added: 85% of 240 is 204, 24 added; 65% is 156, under the body alone.
+  // The reason never says a share the load isn't at: with nothing added there is nothing lighter, and from 25 lb dumbbells the next are 20.
+  const U = new Lifter({ ex: 'pullup', bw: 180, days: ['1x5, 3x8-10 -10%'] }); U.go(() => [0, 6]); is([U.loads(), U.why(1)], [[0, 0], 'Nothing lighter here, so the same as set 1.'], '7. pull-ups with nothing added: the lighter sets are the same load, and say so');
+  const D = new Lifter({ ex: 'dbCurl', days: ['1x8, 3x10 -10%'] }); D.go(i => [i ? 20 : 25, 8]); is([D.loads()[1], D.why(1)], [20, 'The nearest to 10% lighter than set 1.'], '7. curls at 25 lb: 20 lb is the nearest to a tenth lighter, never said to be a tenth lighter');
   const B = new Lifter({ ex: 'pullup', bw: 180, max: 60, days: [P531] }); is([B.loads(), B.ask().lines[0].sg.target], [[0, 0, 25], '5 reps at BW'], '7. a pull-up with 60 lb: shares of body and load together');
   // With no body weight given its reps say nothing of another load: a short set holds the ones after it to its own load at the most.
   const N = new Lifter({ ex: 'pullup', max: 30, days: ['1x5 60%, 3x5 80%'] }), n = N.loads(), d = N.go(i => (i ? undefined : 1)); is([n, d.loads], [[20, 25], [20, 20]], '7. a pull-up with no body weight given: 1 of 5 at 20 lb, and the rest are 20, not 25');

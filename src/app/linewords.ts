@@ -101,9 +101,11 @@ export function lineWhyIn(M: Model, ex: ExerciseLike, plan: Plan, y: LineWhy, w:
     these = +plan.sets === 1 ? 'this set is' : 'these sets are';
   switch (y.k) {
     case 'lighter':
-      return `${pctOf(y.by)}% lighter than ${setsAt(y.of)}${y.full == null ? '' : ` is ${loadIn(M, ex, y.full)}, too heavy for ${repSpan(plan.repMin, plan.repMax)}${ex.timed ? 's' : ' reps'}`}.`;
+      return `${y.near && y.full == null ? 'The nearest to ' : ''}${pctOf(y.by)}% lighter than ${setsAt(y.of)}${y.full == null ? '' : ` is ${loadIn(M, ex, y.full)}, too heavy for ${repSpan(plan.repMin, plan.repMax)}${ex.timed ? 's' : ' reps'}`}.`;
     case 'climb':
-      return w < y.to - EPS_SAME ? `On the way up to ${loadIn(M, ex, y.to)} on ${setsAt(y.of)}.` : '';
+      return `On the way up to ${loadIn(M, ex, y.to)} on ${setsAt(y.of)}.`;
+    case 'level':
+      return `Nothing lighter here, so the same as ${setsAt(y.of)}.`;
     case 'max':
       return maxWordsIn(M, ex, y.now);
     case 'week':
@@ -113,7 +115,7 @@ export function lineWhyIn(M: Model, ex: ExerciseLike, plan: Plan, y: LineWhy, w:
     case 'shared':
       return y.of
         ? `The same weight and reps as ${setsAt(y.of)}.`
-        : `When every set reaches ${plan.repMax}${ex.timed ? 's' : ''}, ${ex.assist ? 'take some help off' : 'add load'}.`;
+        : `When ${+plan.sets === 1 ? 'you reach' : 'every set reaches'} ${plan.repMax}${ex.timed ? 's' : ''}, ${ex.assist ? 'take some help off' : 'add load'}.`;
     case 'easy line':
       return `${y.name}: about ${at} for ${repSpan(plan.repMin, plan.repMax)}${ex.timed ? 's' : ''} with ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}. Nothing to beat.`;
     case 'too heavy':

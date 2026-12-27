@@ -204,7 +204,7 @@ await A.page.evaluate(()=>window.__ironlog.sync());await wait(500);
 let as=await A.page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id).sort());
 ok(as.join()==='sA,sB','device A receives B\'s session',as);
 // delete on A reaches B
-await A.page.evaluate(()=>{const L=window.__ironlog;L.state.sessions=L.state.sessions.filter(s=>s.id!=='sA');L.invalidate();});await A.page.evaluate(()=>window.__ironlog.flush());await wait(300);
+await A.page.evaluate(()=>{const L=window.__ironlog;L.ui.tab='history';L.ui.histOpen='sA';L.render();});await A.page.click('[data-act="histDel"]');await A.page.click('[data-act="mOk"]');await A.page.evaluate(()=>window.__ironlog.flush());await wait(300);
 await B.page.evaluate(()=>window.__ironlog.sync());await wait(500);
 bs=await B.page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id));
 ok(!bs.includes('sA')&&bs.includes('sB'),'a delete on A reaches B',bs);

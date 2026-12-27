@@ -408,7 +408,7 @@ for(const [file,label] of [['baselines/r156.html','r156'],['baselines/r155.html'
   const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-09-26T10:00:00'});
   const now=await N.page.evaluate(READ);
-  const mem=await N.page.evaluate(()=>{const S=window.__ironlog.state;return {sessions:S.sessions.filter(x=>/^k/.test(x.id)).map(x=>({id:x.id,u:x.ex.map(b=>b.sets.map(q=>q.u||null)),last:x.ex.map(b=>b.sets.map(q=>Object.keys(q).pop()))})),ex:['bench','dbCurl'].map(id=>{const e=S.exercises.find(x=>x.id===id);return {u:[e.incU||null,e.maxLoadU||null,e.goalU||null,e.barU||null],last:Object.keys(e).slice(-12).join()};}),bar:S.settings.barU||null};});
+  const mem=await N.page.evaluate(()=>{const S=window.__ironlog.state;return {sessions:S.sessions.filter(x=>/^k/.test(x.id)).map(x=>({id:x.id,u:x.ex.map(b=>b.sets.map(q=>q.u||null)),last:x.ex.map(b=>b.sets.map(q=>Object.keys(q).pop()))})),ex:['bench','dbCurl'].map(id=>{const e=S.exercises.find(x=>x.id===id);return {u:[e.incU||null,e.maxLoadU||null,e.goalU||null,e.barU||null],last:Object.keys(e).slice(-16).join()};}),bar:S.settings.barU||null};});
   const saved=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();return __stored();});
   const o=JSON.parse(raw);
   const k=id=>mem.sessions.find(x=>x.id===id);

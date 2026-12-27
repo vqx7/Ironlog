@@ -11,7 +11,7 @@ import type { Plan } from './types';
 import type { ExPoint, Worked } from './model';
 
 import { addDays, daysBetween, EPS, EPS_SAME } from './util';
-import { CLEARLY_EASY, CLEARLY_OFF, E1_MAX_REPS, e1At, fineAtFirst, floorOf, rtfAt } from './formulas';
+import { CLEARLY_EASY, CLEARLY_OFF, E1_MAX_REPS, e1At, fineAtFirst, floorOf, rtfAt, sameRR } from './formulas';
 import { triedAt } from './usual';
 
 /** How far past the top of the plan the reps that bring the next load may be; further, it is a big jump and no number is given (a choice). */
@@ -58,6 +58,8 @@ export interface Try {
   early: boolean;
   /** Every set there was in the plan, but the workout was under the lifter's usual or not all of it was there (triesOf). */
   part: boolean;
+  /** Done for other reps than the plan asks now: under them is no miss of this plan. */
+  other: boolean;
 }
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < EPS_SAME;
@@ -155,15 +157,18 @@ export interface Failed {
    where even the best set is. */
 type Ending = 'missed' | 'made' | 'top';
 /** How a workout ended at its load (the table). One the load failed outright on is missed. */
-function endingOf(L: Pick<Lift, 'lo' | 'hi'>, t: Try): Ending {
+export function endingOf(L: Pick<Lift, 'lo' | 'hi'>, t: Try): Ending {
   if (t.over == null && least(t.felt) >= L.hi) return 'top';
   return t.over != null || (L.lo === L.hi ? least(t.reps) : most(t.felt)) < L.lo ? 'missed' : 'made';
 }
-/** Whether a lift's last workout is the third in a row at load `w` to end as it did. */
+/** Whether a lift's last workout is the third in a row at load `w` to end as it did; one done for other reps is no miss. */
 function third(L: Pick<Lift, 'lo' | 'hi'>, T: readonly Try[], w: number): boolean {
   const run = T.slice(-STUCK_RUN),
     end = endingOf(L, run[run.length - 1]);
-  return run.length === STUCK_RUN && run.every(t => same(t.over ?? t.w, w) && endingOf(L, t) === end);
+  return (
+    run.length === STUCK_RUN &&
+    run.every(t => same(t.over ?? t.w, w) && endingOf(L, t) === end && !(end === 'missed' && t.other))
+  );
 }
 
 /* Missed. Lighter now is not for one bad day at a load that made the plan the time before, in one set at least, also
@@ -437,7 +442,18 @@ export function triesOf(
     if (part && few) return [];
     if (short && (heavy(sets) ? g == null || w > g + EPS_SAME : g != null && w < g - EPS_SAME)) return [];
     const felt = sets.map(p => feltOf(p, want));
-    return [{ x, w, reps, felt, over, early: sets.some(p => stoppedEarly(p, want, lo)), part }];
+    return [
+      {
+        x,
+        w,
+        reps,
+        felt,
+        over,
+        early: sets.some(p => stoppedEarly(p, want, lo)),
+        part,
+        other: !!x.rr && !sameRR(x.rr, [lo, +plan.repMax])
+      }
+    ];
   });
 }
 /** A lift's workouts without the last ones done in part: the ask before them stands, until the third in a row that ended the same (endedAlike), or a lifter always short of time would never move; `hi`, the top of the plan. */

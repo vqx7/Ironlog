@@ -211,7 +211,9 @@ docs/ARCHIVE.md, CL-2); with fewer sets or a
 clearly weaker reading the target repeats and the session
 still counts for the trend and PRs, a set left out read, for the trend, at what it usually is (V, 2026-11-15, NEW-165); done lighter it sets no target or trend, and done in full on a
 lighter or deload day it is a full session (a day's label never overrides what a lift did). A break of more than
-four weeks restarts a lift's readings, and the weeks counted (averages and adherence) start after it. More than
+four weeks restarts a lift's readings, and the weeks counted (averages and adherence) start after it. So does more than four
+weeks away from one of its rep ranges, for that range alone: 5s after six weeks of 8s are eased once, as after any break,
+and go on from there (`markIdle`, logindex.ts; NEW-548). More than
 six months off, a lift starts fresh: nothing from before the break is asked of it, while its records and PRs read
 every session and All-time bests shows the best since you came back beside an older best ever (V, 2026-11-10,
 NEW-110, `sinceLongBreak`). Up, down, no gain and a muscle's strength are said only of a lift being trained now, which one
@@ -339,8 +341,9 @@ weight. Then one question decides: what would last time's reps be at the next lo
 - **What counts as a miss** (V, 2026-12-27; NEW-529, NEW-530; `triesOf`; `tests/nextload.js` 2): a set under the plan at the
   load asked for, whatever came after it, the same load, lighter sets or leaving. 225 lb for 5, 4 and stop, three workouts in a
   row, goes to 200 (2.98; it narrows the ruling of 2026-12-16, which keeps the load once and twice). Not a miss: lighter sets
-  by choice after sets that made the plan; one heavy set beyond what was asked. A missed day is never read as one done lighter
-  on purpose (`atAsked`, logindex.ts).
+  by choice after sets that made the plan; one heavy set beyond what was asked; sets that made the reps the plan asked for
+  then, where it asks for more now: 365 x 5s and a plan made 6s asks 350, for what 365 was done for (NEW-549). A missed day is
+  never read as one done lighter on purpose (`atAsked`, logindex.ts).
 - **Leaving early with every rep made** (V, 2026-12-27; 2.98): once or twice asks the same again; three workouts in a row, with
   at least half the planned sets done, count like any other three. Fewer than half say nothing, however often (`endedAlike`).
 - **Lighter sets by choice after the ones asked for** (2.98; NEW-539; `triesOf` and `heard`, nextload.ts; `tests/nextload.js` 2 and 13): where every
@@ -410,6 +413,9 @@ NEW-544; `lines.ts`, the rules alone; `planmax.ts`, the week and the plan max; `
 - **A style fills in the lines and is no mode** (`fillStyle`): every line can be changed, and one added or taken out makes the plan "Custom".
   Picking one is one step for Undo, and over a plan built by hand it asks first. "Same Every Set" brings back the lift's own sets and reps.
 - **Held** ("Hold the Weight"), an injury, a deload, a lighter day and the way back after a break stand over all of it, as on any lift.
+- **The reason says what was done** (NEW-550): of a plan of one set, that set and never "every set"; a load that can't be the share named,
+  "The nearest to 10% lighter than set 1." or "Nothing lighter here, so the same as set 1."; reps missed, by their date once the lift was
+  done again since.
 - **An account asks for this build only once a plan needs it** (`levelNeeded`, rowsnotes.ts; `tests/mixed.js` 8): an older build would drop the
   lines of an open workout, so from the first such plan it stops saving, keeps its log and says to update. Never before.
 **The muscles that matter most are one list** (V's yes of 2026-12-25; 2.97, NEW-498; `priorityIn`, profile.ts;

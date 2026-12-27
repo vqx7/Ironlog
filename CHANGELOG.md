@@ -19,11 +19,15 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - **Nothing is asked a fourth time.** Three workouts in a row that end the same, and the next one asks for something else: the next weight
   where every set reached the top, one rep more on one set where the reps stayed the same, about 10% less where you kept missing.
   Light dumbbells and stacks no longer stay on one weight for good.
-- **Steps that fit the lift.** A leg press goes up 20 lb from 300 lb, not 5; a barbell 10 lb from 100 lb. A step you typed is used
-  exactly, and the target, "+" and "-" now move by the same amount.
+- **Steps that fit the lift.** A leg press goes up 20 lb from 300 lb, not 5; a barbell 10 lb from 100 lb. Where that is too far for your
+  reps, as on many 5s, the next smaller step is taken: 225 for 5 is followed by 230. A step you typed is used exactly, and the
+  target, "+" and "-" now move by the same amount.
 - Leaving early with every rep made keeps the weight once or twice; the third time in a row it moves you up.
 - Lighter sets by choice after your planned ones no longer bring the next weight down.
 - After a step up that failed and then missed reps at the old weight, the old weight is asked again, not more.
+- Back to 5s after weeks of 8s: the first workout is lighter, as after any break, and the next goes up from it. It said "Back after 6
+  weeks" and asked for the same lighter weight every time.
+- Change a plan from 5s to 6s and the weights you made for 5 are no longer called missed reps: 365 for 5s is followed by 350 for 6, not 330.
 - "Hold the Weight", "Reps to Spare", "Load Step" and "Load Jump %" are under "More" in "Plan".
 - Opening the app no longer slows down so much as your log grows: with five years of workouts it is about a fifth faster.
 - On an account, the first time you use one of the new kinds of plan, your other phones and tabs ask to be updated. Until then

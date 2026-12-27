@@ -1713,6 +1713,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (let i5 = a2.length - 1; i5 >= 0 && out.length < n3; i5--) if (ok(a2[i5])) out.push(a2[i5]);
     return out.reverse();
   }
+  function removeWhere(a2, f3) {
+    for (let i5 = a2.length - 1; i5 >= 0; i5--) if (f3(a2[i5])) a2.splice(i5, 1);
+  }
   var isNum = (v3) => typeof v3 === "number" && isFinite(v3);
   var numOr = (v3, d3) => {
     const n3 = typeof v3 === "string" ? parseFloat(v3) : v3;
@@ -8441,11 +8444,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const normal = [];
         for (const x2 of xs) {
           if (x2.br) normal.length = 0;
+          else if (x2.idle) removeWhere(normal, (q) => sameAsked(q, x2));
           if (lighter(x2)) continue;
           const [was] = lastThat(normal, 1, (q) => sameAsked(q, x2));
-          if (was && x2.goal && x2.goal.w < was.topW - EPS_SAME && x2.topW < was.topW - EPS_SAME) {
-            for (let i5 = normal.length - 1; i5 >= 0; i5--) if (sameAsked(normal[i5], x2)) normal.splice(i5, 1);
-          }
+          if (was && x2.goal && x2.goal.w < was.topW - EPS_SAME && x2.topW < was.topW - EPS_SAME)
+            removeWhere(normal, (q) => sameAsked(q, x2));
           const before2 = lastThat(normal, USUAL_BEFORE, (q) => sameAsked(q, x2));
           const plan = before2.length && !x2.tag ? planSets2(id, x2) : null;
           const saved = !x2.tag && x2.ps != null ? x2.ps : null;
@@ -8618,6 +8621,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       for (const x2 of byEx[id])
         for (const o3 of x2.others ?? [])
           Object.assign(o3, { mk: x2.mk, ...x2.br ? { br: true } : {}, ...x2.lbr ? { lbr: true } : {} });
+      markIdle(everyLine(byEx[id]));
       markBuilding(everyLine(byEx[id]));
     }
     for (const id of Object.keys(V2.missed)) {
@@ -8934,6 +8938,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       seen.add(x2.mk);
     });
   }
+  function markIdle(xs) {
+    xs.forEach((x2, i5) => {
+      let j3 = i5 - 1;
+      while (j3 >= 0 && xs[j3].mk === x2.mk && !sameAsked(xs[j3], x2)) j3--;
+      if (afterBreak(xs[j3], x2.date)) x2.idle = true;
+    });
+  }
   function markBuilding(xs) {
     for (const one of machinesOf(xs)) {
       let to = null;
@@ -8950,9 +8961,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const w2 = x2.goal?.w;
     return w2 != null && [...x2.pts, ...x2.miss ?? []].some((p3) => p3.w >= w2 - EPS_SAME);
   };
-  function removeWhere(a2, f3) {
-    for (let i5 = a2.length - 1; i5 >= 0; i5--) if (f3(a2[i5])) a2.splice(i5, 1);
-  }
   function idxAutoLighter(byEx, weekOf) {
     const wkAuto = {};
     for (const id of Object.keys(byEx))
@@ -8964,7 +8972,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           if (x2.br) {
             prev.length = 0;
             run2 = [];
-          }
+          } else if (x2.idle) removeWhere(prev, (q) => sameAsked(q, x2));
           const ref = lastThat(prev, LIGHTER_REF, (q) => sameAsked(q, x2));
           const k2 = weekOf(x2.date);
           if (x2.deload || x2.light) {
@@ -9014,6 +9022,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const prev = [];
         for (const x2 of exps) {
           if (x2.br) prev.length = 0;
+          else if (x2.idle) removeWhere(prev, (q) => sameAsked(q, x2));
           if (x2.deload || x2.light) continue;
           if (x2.auto || x2.keep) {
             if (x2.keep) prev.push(x2);
@@ -9511,7 +9520,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function third(L2, T2, w2) {
     const run2 = T2.slice(-STUCK_RUN), end = endingOf(L2, run2[run2.length - 1]);
-    return run2.length === STUCK_RUN && run2.every((t4) => same(t4.over ?? t4.w, w2) && endingOf(L2, t4) === end);
+    return run2.length === STUCK_RUN && run2.every((t4) => same(t4.over ?? t4.w, w2) && endingOf(L2, t4) === end && !(end === "missed" && t4.other));
   }
   function comeDown(L2, T2, changed2 = false) {
     const a2 = T2[T2.length - 1];
@@ -9647,7 +9656,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (part && few) return [];
       if (short && (heavy(sets) ? g2 == null || w2 > g2 + EPS_SAME : g2 != null && w2 < g2 - EPS_SAME)) return [];
       const felt = sets.map((p3) => feltOf(p3, want));
-      return [{ x: x2, w: w2, reps, felt, over: over2, early: sets.some((p3) => stoppedEarly(p3, want, lo)), part }];
+      return [
+        {
+          x: x2,
+          w: w2,
+          reps,
+          felt,
+          over: over2,
+          early: sets.some((p3) => stoppedEarly(p3, want, lo)),
+          part,
+          other: !!x2.rr && !sameRR(x2.rr, [lo, +plan.repMax])
+        }
+      ];
     });
   }
   function heard(T2, hi) {
@@ -9897,9 +9917,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const at2 = loadIn(M3, ex, w2), these = +plan.sets === 1 ? "this set is" : "these sets are";
     switch (y2.k) {
       case "lighter":
-        return `${pctOf(y2.by)}% lighter than ${setsAt2(y2.of)}${y2.full == null ? "" : ` is ${loadIn(M3, ex, y2.full)}, too heavy for ${repSpan(plan.repMin, plan.repMax)}${ex.timed ? "s" : " reps"}`}.`;
+        return `${y2.near && y2.full == null ? "The nearest to " : ""}${pctOf(y2.by)}% lighter than ${setsAt2(y2.of)}${y2.full == null ? "" : ` is ${loadIn(M3, ex, y2.full)}, too heavy for ${repSpan(plan.repMin, plan.repMax)}${ex.timed ? "s" : " reps"}`}.`;
       case "climb":
-        return w2 < y2.to - EPS_SAME ? `On the way up to ${loadIn(M3, ex, y2.to)} on ${setsAt2(y2.of)}.` : "";
+        return `On the way up to ${loadIn(M3, ex, y2.to)} on ${setsAt2(y2.of)}.`;
+      case "level":
+        return `Nothing lighter here, so the same as ${setsAt2(y2.of)}.`;
       case "max":
         return maxWordsIn(M3, ex, y2.now);
       case "week":
@@ -9907,7 +9929,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "under":
         return `Never heavier than ${setsAt2(y2.of)}.`;
       case "shared":
-        return y2.of ? `The same weight and reps as ${setsAt2(y2.of)}.` : `When every set reaches ${plan.repMax}${ex.timed ? "s" : ""}, ${ex.assist ? "take some help off" : "add load"}.`;
+        return y2.of ? `The same weight and reps as ${setsAt2(y2.of)}.` : `When ${+plan.sets === 1 ? "you reach" : "every set reaches"} ${plan.repMax}${ex.timed ? "s" : ""}, ${ex.assist ? "take some help off" : "add load"}.`;
       case "easy line":
         return `${y2.name}: about ${at2} for ${repSpan(plan.repMin, plan.repMax)}${ex.timed ? "s" : ""} with ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}. Nothing to beat.`;
       case "too heavy":
@@ -10295,7 +10317,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const sc = effScaleOf(M3.s.settings);
     const rr = +plan.rir || 0;
     const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? "" : "s"}, ${rr >= 1 ? `about ${rr} to spare` : "to the last good rep"}`;
-    const s3 = ex.timed ? "s" : "";
+    const s3 = ex.timed ? "s" : "", what = ex.timed ? "hold" : "set";
+    const one = +plan.sets === 1, all = one ? "You" : `Every ${what}`, did2 = (verb, reps) => one ? `You ${verb} ${reps} at ${was}` : `Every ${what} at ${was} ${verb} ${reps}`;
     const rpe = sc === "rpe" ? "RPE " : "";
     const light = (rir) => `${rpe || "RIR "}${effAt(sc, rir)} at ${was} against a target of ${rpe}${effAt(sc, rr)}, so that was light.`;
     const goal = () => `${at2} for ${span}${ex.timed ? "s" : " reps"}.${t4?.r != null ? ` ${fineAtFirst(+plan.repMin)} or more is fine at first.` : ""}`;
@@ -10335,24 +10358,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "easy":
         return `${light(y2.rir)} Try ${goal()}`;
       case "past":
-        return `${y2.out ? `Your all-out set at ${was} got ${y2.reps}` : `Every set at ${was} reached ${y2.reps}+`} reps, well past your ${rangeWords(plan)}. Try ${goal()}`;
+        return `${y2.out ? `Your all-out set at ${was} got ${y2.reps} reps` : one ? did2("reached", `${y2.reps} reps`) : `${did2("reached", `${y2.reps}+`)} reps`}, well past your ${rangeWords(plan)}. Try ${goal()}`;
       // Said under the target, which names the load and its reps already.
       case "heavy":
         return y2.at ? `Last time, ${was} was for ${repSpan(...y2.at)}${s3}.` : `${sentence(was)} was too heavy for ${span}${s3}.`;
       case "bad day":
-        return ex.timed ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at2} and get back to ${plan.repMin}s+ in every hold.` : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at2} and get back to ${plan.repMin}+ in every set.`;
+        return `${all} fell under ${plan.repMin}${s3} at ${was}, where you've done ${plan.repMin}${s3}+ before. Stay at ${at2} and get back to ${plan.repMin}${s3}+${one ? "" : ` in every ${what}`}.`;
       case "missed":
-        return `You missed ${ex.timed ? "seconds" : "reps"} at ${was} last time${again2 ? `, so ${at2} again` : `. You've done ${plan.repMin}${s3}+ at ${at2}, so back to it`}.`;
+        return `You missed ${ex.timed ? "seconds" : "reps"} at ${was} ${y2.on == null ? "last time" : `on ${fmtDateFrom(y2.on, M3.today())}`}${again2 ? `, so ${at2} again` : `. You've done ${plan.repMin}${s3}+ at ${at2}, so back to it`}.`;
       case "stuck":
         return `You missed ${ex.timed ? "seconds" : "reps"} at ${was} ${STUCK_RUN} workouts in a row. From here, back up to it.`;
       case "back off":
         return `Lighter than ${was}. From here, back up to it.`;
       case "more": {
-        const lead = y2.rir != null ? light(y2.rir) : `Every ${ex.timed ? "hold" : "set"} at ${was} hit ${plan.repMax}${s3}.`;
+        const lead = y2.rir != null ? light(y2.rir) : `${did2("hit", `${plan.repMax}${s3}`)}.`;
         if (y2.next == null) return `${lead} ${endWords(y2.end, plan, ex)}`;
         const next2 = sentence(lbl(y2.next));
         const when = [
-          y2.at != null && `once every ${ex.timed ? "hold" : "set"} reaches ${y2.at}${s3}`,
+          y2.at != null && `once ${one ? "you reach" : `every ${what} reaches`} ${y2.at}${s3}`,
           y2.left != null && `after ${y2.left} more ${y2.left === 1 ? "workout" : "workouts"} like this`,
           y2.until != null && `from ${fmtDateFrom(y2.until, M3.today())}`
         ].filter(Boolean);
@@ -10363,22 +10386,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const go = !ex.assist ? up : w2 === 0 ? "try it without help" : other ? up : `take ${fmtWIn(M3, w2 - top)} ${UIn(M3)} of help off`;
         const most2 = y2.cap != null && w2 >= y2.cap - EPS_SAME ? ", the heaviest available," : "";
         if (ex.timed)
-          return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? " (a plate or a vest)" : ""}${most2} and aim for ${plan.repMin}s+.`;
+          return `${did2("reached", `${plan.repMax}s`)}: ${go}${ex.bw ? " (a plate or a vest)" : ""}${most2} and aim for ${plan.repMin}s+.`;
         if (y2.run) {
-          const did2 = y2.rir != null ? light(y2.rir) : y2.run.length ? `You did ${y2.run.map((r4) => `${r4}${s3}`).join(", ")} at ${was} ${STUCK_RUN} workouts in a row.` : `Every ${ex.timed ? "hold" : "set"} reached ${plan.repMax}${s3} at ${was}, ${STUCK_RUN} workouts in a row.`;
-          return `${did2} If ${ex.timed ? "hold" : "set"} ${(a2.from ?? 0) + 1} is too ${ex.assist ? "hard" : "heavy"}, your next ${ex.timed ? "holds" : "sets"} go back to ${was}.`;
+          const three = y2.rir != null ? light(y2.rir) : y2.run.length ? `You did ${y2.run.map((r4) => `${r4}${s3}`).join(", ")} at ${was} ${STUCK_RUN} workouts in a row.` : `${all} reached ${plan.repMax}${s3} at ${was}, ${STUCK_RUN} workouts in a row.`;
+          return one ? three : `${three} If ${what} ${(a2.from ?? 0) + 1} is too ${ex.assist ? "hard" : "heavy"}, your next ${what}s go back to ${was}.`;
         }
-        return t4?.r != null ? `Every set at ${was} hit ${plan.repMax}: ${go}${most2} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.` : `Every set at ${was} hit ${plan.repMax}: ${go}${most2} and aim for ${leastReps(plan, t4?.repMin ?? +plan.repMin)} reps.`;
+        return t4?.r != null ? `${did2("hit", `${plan.repMax}`)}: ${go}${most2} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.` : `${did2("hit", `${plan.repMax}`)}: ${go}${most2} and aim for ${leastReps(plan, t4?.repMin ?? +plan.repMin)} reps.`;
       }
       case "beat": {
-        const what = ex.timed ? "hold" : "set";
         if (y2.one) {
-          const did2 = y2.one.reps.map((r4) => `${r4}${s3}`).join(", ");
-          return y2.one.run ? `${did2} for ${STUCK_RUN} workouts in a row.` : `You did ${did2} last time, ${ex.timed ? `${repStep(ex)}s` : "one rep"} more than before.`;
+          const reps = y2.one.reps.map((r4) => `${r4}${s3}`).join(", ");
+          return y2.one.run ? `${reps} for ${STUCK_RUN} workouts in a row.` : `You did ${reps} last time, ${ex.timed ? `${repStep(ex)}s` : "one rep"} more than before.`;
         }
         const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, what)} at ${at2}`;
         const over2 = y2.over ? ` (a ${what} past ${plan.repMax}${s3} counts as ${plan.repMax}${s3})` : "";
-        return y2.end ? [`${beat}${over2}.`, STAYS[y2.end] && `${STAYS[y2.end]}, so the ${ex.timed ? "seconds" : "reps"} go up.`].filter(Boolean).join(" ") : `${beat}${over2}. When every ${what} at that load reaches ${plan.repMax}${s3}, ${ex.assist ? "take some help off" : "add load"}.`;
+        return y2.end ? [`${beat}${over2}.`, STAYS[y2.end] && `${STAYS[y2.end]}, so the ${ex.timed ? "seconds" : "reps"} go up.`].filter(Boolean).join(" ") : `${beat}${over2}. When ${one ? "you reach" : `every ${what} at that load reaches`} ${plan.repMax}${s3}${one ? " at that load" : ""}, ${ex.assist ? "take some help off" : "add load"}.`;
       }
       case "line":
         return lineWhyIn(M3, ex, plan, y2.y, w2);
@@ -10807,7 +10829,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const a2 = tries[tries.length - 1];
     if (!a2) return null;
     const lo = +plan.repMin, top = a2.over ?? a2.w;
-    const at2 = a2.x.rr && !sameRR(a2.x.rr, [lo, +plan.repMax]) ? a2.x.rr : void 0;
+    const at2 = a2.other && a2.x.rr ? a2.x.rr : void 0;
     const down = comeDown(liftAtIn(M3, C2, top), tries, !a2.x.rr || !!at2);
     if (!down) return null;
     const { w: w2 } = down;
@@ -10837,9 +10859,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     );
     const down = sgDownIn(M3, C2, tries), repeats = down?.why.k === "bad day" && last !== a2?.x && s3.k !== "up" && Math.abs(at2 - (down.w ?? at2)) < EPS_SAME;
     if (down && !repeats) return down;
-    const missed = a2 && last !== a2.x && a2.over == null && !a2.early && Math.min(...a2.felt) < lo ? a2.w : null, again2 = missed == null ? null : Math.max(at2, missed);
-    if (missed != null && again2 != null && s3.k === "up" && s3.w > again2 + EPS_SAME)
-      return { ...was, top: missed, w: again2, why: { k: "missed" }, tgt: atLoadOf(plan, again2, lo, prevBest) };
+    const missed = a2 && a2.x.date > last.date && a2.over == null && !a2.early && !a2.other && endingOf(L2, a2) === "missed" ? a2 : null, again2 = missed == null ? null : Math.max(at2, missed.w);
+    if (missed && again2 != null && (s3.k === "more" || s3.k === "up" && s3.w > again2 + EPS_SAME)) {
+      const on = missed.x.date;
+      return {
+        ...was,
+        top: missed.w,
+        w: again2,
+        why: { k: "missed", on: daysBetween(on, T2) > daysOffIn(M3, ex.id, { before: T2 }) ? on : null },
+        tgt: atLoadOf(plan, again2, lo, prevBest)
+      };
+    }
     const rir = least2 < hi ? r1(planPts.reduce((t4, p3) => t4 + (p3.rir ?? 0), 0) / planPts.length) : null;
     if (s3.k === "more")
       return {
@@ -11278,13 +11308,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
             ...{ k: "max", pc: p3.pc, max: max.w },
             now: now3.begins && i5 === lines.findIndex((q) => q.pc != null) ? max : null
           };
-        if (from === "off")
+        if (from === "off") {
+          const top = heavy == null ? base[lead] ?? 0 : was, of = span(lead);
+          if (w2 > top - EPS_SAME) return { k: "level", of };
           return p3.off != null ? {
             k: "lighter",
             by: p3.off,
-            of: span(lead),
-            full: easedFrom(L2, lines, i5, heavy == null ? base[lead] ?? 0 : was)
-          } : { k: "climb", to: base[lead] ?? 0, of: span(lead) };
+            of,
+            full: easedFrom(L2, lines, i5, top),
+            near: Math.abs(1 - (w2 + L2.body) / (top + L2.body) - p3.off) > LINE_OFF / 2
+          } : { k: "climb", to: base[lead] ?? 0, of };
+        }
         if (lowered || !mine2) return { k: "under", of: span(lead) };
         return { k: "shared", of: alike2[0] === i5 ? null : span(alike2[0]) };
       })();
@@ -24637,7 +24671,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       return { text: heavyTxt ? `${base2}. ${heavyTxt}` : base2, beat: whole.reached || !fewer && heavyBeat };
     }
     const planned = Math.min(rows2, +b2.plan.sets || rows2), hit = v3.got ?? 0;
-    const base = `${hit} of ${planned} set${planned === 1 ? "" : "s"} hit ${leastReps(b2.plan, t4.repMin ?? 0, ex.timed)}${raised2 ? "" : " at that load"}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ""}`;
+    const least2 = `${leastReps(b2.plan, t4.repMin ?? 0, ex.timed)}${raised2 ? "" : " at that load"}`, count3 = planned === 1 ? hit ? `You hit ${least2}` : `Not ${least2} yet` : `${hit} of ${planned} sets hit ${least2}`;
+    const base = `${count3}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ""}`;
     return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || !fewer && heavyBeat };
   }
   function remainMin(d3) {

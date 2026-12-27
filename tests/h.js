@@ -86,8 +86,6 @@ async function open(file, opts = {}) {
      time a save as a phone makes it. */
   if (opts.check !== false) await ctx.addInitScript('window.IRONLOG_CHECK=true;');
   if (opts.clock) await ctx.addInitScript(`(()=>{const T=${JSON.stringify(opts.clock)};const R=Date;let off=new R(T).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);
-  // The line under the first set a lifter ever logs by a tap on its gray reps, said once on a phone, is said already; opts.firstTap leaves it to come.
-  if (!opts.firstTap) await ctx.addInitScript("try{localStorage.setItem('ironlog.v1.grayTip','1');}catch(e){}");
   if (opts.state && !opts.stateOnce) await ctx.addInitScript(`localStorage.setItem('ironlog.v1', ${JSON.stringify(JSON.stringify(opts.state))});`);
   const page = startsOn(await ctx.newPage());
   const errors = [];
@@ -99,6 +97,8 @@ async function open(file, opts = {}) {
   await page.goto('file://' + path.resolve(file));
   await page.waitForFunction(() => window.__libs && window.__libs.chart && window.__libs.sortable);
   await page.evaluate(() => document.fonts.ready);
+  // The line under the first set a lifter ever logs by a tap on its gray reps, said once on a phone, is said already; opts.firstTap leaves it to come.
+  if (!opts.firstTap) await page.evaluate(() => { try { localStorage.setItem('ironlog.v1.grayTip', '1'); } catch (e) { /* no storage */ } });
   /* Most suites were written with reps in reserve on, as every install began before 2.81 (NEW-275) and every phone
      already in use keeps it; they keep it, on the page as it opens with no log seeded (a log seeded says its own, and
      one with no setting reads it on). opts.realStarter runs a new install as shipped, with it off. opts.rir says it

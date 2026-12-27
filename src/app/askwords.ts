@@ -87,7 +87,13 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
   const rr = +plan.rir || 0;
   // A first session: the reps and the reps to spare, in one short line a new lifter can act on (V, 2026-11-14: no "a load you could lift about 14 times", which read as 14 reps, and no explaining).
   const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? '' : 's'}, ${rr >= 1 ? `about ${rr} to spare` : 'to the last good rep'}`;
-  const s = ex.timed ? 's' : '';
+  const s = ex.timed ? 's' : '',
+    what = ex.timed ? 'hold' : 'set';
+  // A plan of one set is told of that set: the others of the day may have been for other reps.
+  const one = +plan.sets === 1,
+    all = one ? 'You' : `Every ${what}`,
+    did = (verb: string, reps: string): string =>
+      one ? `You ${verb} ${reps} at ${was}` : `Every ${what} at ${was} ${verb} ${reps}`;
   // In the lifter's effort scale (RPE lifters are not told RIR).
   const rpe = sc === 'rpe' ? 'RPE ' : '';
   const light = (rir: number): string =>
@@ -144,30 +150,27 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     case 'easy':
       return `${light(y.rir)} Try ${goal()}`;
     case 'past':
-      return `${y.out ? `Your all-out set at ${was} got ${y.reps}` : `Every set at ${was} reached ${y.reps}+`} reps, well past your ${rangeWords(plan)}. Try ${goal()}`;
+      return `${y.out ? `Your all-out set at ${was} got ${y.reps} reps` : one ? did('reached', `${y.reps} reps`) : `${did('reached', `${y.reps}+`)} reps`}, well past your ${rangeWords(plan)}. Try ${goal()}`;
     // Said under the target, which names the load and its reps already.
     case 'heavy':
       return y.at
         ? `Last time, ${was} was for ${repSpan(...y.at)}${s}.`
         : `${sentence(was)} was too heavy for ${span}${s}.`;
     case 'bad day':
-      return ex.timed
-        ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at} and get back to ${plan.repMin}s+ in every hold.`
-        : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at} and get back to ${plan.repMin}+ in every set.`;
+      return `${all} fell under ${plan.repMin}${s} at ${was}, where you've done ${plan.repMin}${s}+ before. Stay at ${at} and get back to ${plan.repMin}${s}+${one ? '' : ` in every ${what}`}.`;
     case 'missed':
-      return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} last time${again ? `, so ${at} again` : `. You've done ${plan.repMin}${s}+ at ${at}, so back to it`}.`;
+      return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} ${y.on == null ? 'last time' : `on ${fmtDateFrom(y.on, M.today())}`}${again ? `, so ${at} again` : `. You've done ${plan.repMin}${s}+ at ${at}, so back to it`}.`;
     case 'stuck':
       return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} ${STUCK_RUN} workouts in a row. From here, back up to it.`;
     case 'back off':
       return `Lighter than ${was}. From here, back up to it.`;
     case 'more': {
-      const lead =
-        y.rir != null ? light(y.rir) : `Every ${ex.timed ? 'hold' : 'set'} at ${was} hit ${plan.repMax}${s}.`;
+      const lead = y.rir != null ? light(y.rir) : `${did('hit', `${plan.repMax}${s}`)}.`;
       if (y.next == null) return `${lead} ${endWords(y.end, plan, ex)}`;
       const next = sentence(lbl(y.next));
       // Each way the next load comes, the soonest first; one the reps alone can bring, and are nowhere near, is too far.
       const when = [
-        y.at != null && `once every ${ex.timed ? 'hold' : 'set'} reaches ${y.at}${s}`,
+        y.at != null && `once ${one ? 'you reach' : `every ${what} reaches`} ${y.at}${s}`,
         y.left != null && `after ${y.left} more ${y.left === 1 ? 'workout' : 'workouts'} like this`,
         y.until != null && `from ${fmtDateFrom(y.until, M.today())}`
       ].filter(Boolean);
@@ -186,28 +189,29 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
             : `take ${fmtWIn(M, w - top)} ${UIn(M)} of help off`;
       const most = y.cap != null && w >= y.cap - EPS_SAME ? ', the heaviest available,' : '';
       if (ex.timed)
-        return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
+        return `${did('reached', `${plan.repMax}s`)}: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
       if (y.run) {
-        const did =
+        const three =
           y.rir != null
             ? light(y.rir)
             : y.run.length
               ? `You did ${y.run.map(r => `${r}${s}`).join(', ')} at ${was} ${STUCK_RUN} workouts in a row.`
-              : `Every ${ex.timed ? 'hold' : 'set'} reached ${plan.repMax}${s} at ${was}, ${STUCK_RUN} workouts in a row.`;
-        return `${did} If ${ex.timed ? 'hold' : 'set'} ${(a.from ?? 0) + 1} is too ${ex.assist ? 'hard' : 'heavy'}, your next ${ex.timed ? 'holds' : 'sets'} go back to ${was}.`;
+              : `${all} reached ${plan.repMax}${s} at ${was}, ${STUCK_RUN} workouts in a row.`;
+        return one
+          ? three
+          : `${three} If ${what} ${(a.from ?? 0) + 1} is too ${ex.assist ? 'hard' : 'heavy'}, your next ${what}s go back to ${was}.`;
       }
       return t?.r != null
-        ? `Every set at ${was} hit ${plan.repMax}: ${go}${most} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.`
-        : `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${leastReps(plan, t?.repMin ?? +plan.repMin)} reps.`;
+        ? `${did('hit', `${plan.repMax}`)}: ${go}${most} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.`
+        : `${did('hit', `${plan.repMax}`)}: ${go}${most} and aim for ${leastReps(plan, t?.repMin ?? +plan.repMin)} reps.`;
     }
     case 'beat': {
-      const what = ex.timed ? 'hold' : 'set';
       if (y.one) {
         // At the weight the target names already.
-        const did = y.one.reps.map(r => `${r}${s}`).join(', ');
+        const reps = y.one.reps.map(r => `${r}${s}`).join(', ');
         return y.one.run
-          ? `${did} for ${STUCK_RUN} workouts in a row.`
-          : `You did ${did} last time, ${ex.timed ? `${repStep(ex)}s` : 'one rep'} more than before.`;
+          ? `${reps} for ${STUCK_RUN} workouts in a row.`
+          : `You did ${reps} last time, ${ex.timed ? `${repStep(ex)}s` : 'one rep'} more than before.`;
       }
       const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, what)} at ${at}`;
       const over = y.over ? ` (a ${what} past ${plan.repMax}${s} counts as ${plan.repMax}${s})` : '';
@@ -215,7 +219,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
         ? [`${beat}${over}.`, STAYS[y.end] && `${STAYS[y.end]}, so the ${ex.timed ? 'seconds' : 'reps'} go up.`]
             .filter(Boolean)
             .join(' ')
-        : `${beat}${over}. When every ${what} at that load reaches ${plan.repMax}${s}, ${ex.assist ? 'take some help off' : 'add load'}.`;
+        : `${beat}${over}. When ${one ? 'you reach' : `every ${what} at that load reaches`} ${plan.repMax}${s}${one ? ' at that load' : ''}, ${ex.assist ? 'take some help off' : 'add load'}.`;
     }
     case 'line':
       return lineWhyIn(M, ex, plan, y.y, w);

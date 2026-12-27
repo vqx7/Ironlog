@@ -63,6 +63,8 @@ async function table(P, list) {
 const same = (n, w, r) => Array.from({ length: n }, () => [w, r]);
 /** `n` workouts at the load asked, `w`, left before the last sets. */
 const EARLY = (n, w, rs) => same(n, w, rs).map(x => [...x, { goal: { w } }]);
+/** A lift done for 5s, 340 to 350 lb, then five weeks for 8s. */
+const IDLE = () => [...[340, 345, 350].map(w => [w, [5, 5, 5]]), ...[285, 290, 295, 300, 305].map(w => [w, [8, 8, 8], { rr: [8, 8] }])];
 const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
 
 (async () => {
@@ -177,6 +179,15 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. ... on 3 x 5 too: 470 x 5, 5, 5, 480 x 0, then 470 x 3, 3, 3', 'deadlift', [3, 5, 5], [[465, [5, 5, 5]], [470, [5, 5, 5]], [480, [0, 0, 0]], [470, [3, 3, 3]]], a => a.w === 470 && a.min === 5],
     ['2. ... and one set of 155 x 8 three times, then 7, then 6: 155, not 160', 'backSquat', [1, 8, 8], [...same(3, 155, [8]), [155, [7]], [155, [6]]], a => a.w === 155],
     ['2. ... and missed at a load under it, 315 x 5s, then 285 x 3s: back to 315, not 320', 'backSquat', [3, 5, 5], [[310, [5, 5, 5]], [315, [5, 5, 5]], [285, [3, 3, 3]]], a => a.w === 315 && /You missed reps at 285\slb last time\. You've done 5\+ at 315\slb, so back to it\.$/.test(a.text)],
+    ['2. ... at a load asked again, 45 x 5s, then 45 x 3s: told as missed, not as every set reached', 'bench', [5, 5, 5], [...T5(1), [45, [3, 3, 3, 3, 3]]], a => a.w === 45 && /^You missed reps at 45\slb last time, so 45\slb again\.$/.test(a.text)],
+    ['2. ... and by its date where the lift was done for other reps since', 'deadlift', [1, 5, 5], [[465, [5]], [470, [5]], [480, [0]], [470, [3]], [400, [8, 8, 8], { rr: [8, 8] }]], a => a.w === 470 && /^You missed reps at 470\slb on Nov 23, so 470\slb again\.$/.test(a.text)],
+    // Sets done for the reps the plan asked then are no miss of the reps it asks now.
+    ['2. 365 x 5s on 3 x 5, three workouts, and the plan made 6s: 350, for what 365 was done for, no reps missed', 'deadlift', [3, 6, 6], same(3, 365, [5, 5, 5]).map(x => [...x, { rr: [5, 5] }]), a => a.w === 350 && a.to == null && /365\slb was for 5/.test(a.text) && !/missed/.test(a.text)],
+    ['2. ... 225 x 5s made 8s: lighter, no reps missed', 'bench', [3, 8, 8], same(3, 225, [5, 5, 5]).map(x => [...x, { rr: [5, 5] }]), a => a.w < 225 && a.w >= 200 && /225\slb was for 5/.test(a.text) && !/missed/.test(a.text)],
+    // Back in one range of a lift trained for other reps meanwhile: eased once, as after any break, and on from there.
+    ['2. a guard: 350 x 5s, then five weeks of 8s, back at 5s: 315', 'bench', [3, 5, 5], IDLE(), a => a.w === 315 && /^Back after 6 weeks/.test(a.text)],
+    ['2. ... done as asked: 320, where it was back after 6 weeks again at every workout', 'bench', [3, 5, 5], [...IDLE(), [315, [5, 5, 5]]], a => a.w === 320 && !/Back after/.test(a.text)],
+    ['2. ... and up from there', 'bench', [3, 5, 5], [...IDLE(), [315, [5, 5, 5]], [325, [5, 5, 5]]], a => a.w === 335 && !/Back after/.test(a.text)],
     ['2. a guard: 470 x 5 made again after the 480: 475', 'deadlift', [1, 5, 5], [[465, [5]], [470, [5]], [480, [0]], [470, [5]]], a => a.w === 475],
     // The same where only some of that time's sets were in the plan: what was lifted last week says more than one bad day.
     ['2. one bad day, 185 x 4, 4, 3 after 185 x 8, 7, 7 on 8 to 12: 185 once more, for more than the 22 reps before it', 'bench', [3, 8, 12], [[185, [8, 7, 7]], [185, [4, 4, 3]]], a => a.w === 185 && a.k === 'beat' && a.total === 22],

@@ -472,7 +472,9 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
   }
   const planned = Math.min(rows, +b.plan.sets || rows),
     hit = v.got ?? 0;
-  const base = `${hit} of ${planned} set${planned === 1 ? '' : 's'} hit ${leastReps(b.plan, t.repMin ?? 0, ex.timed)}${raised ? '' : ' at that load'}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ''}`;
+  const least = `${leastReps(b.plan, t.repMin ?? 0, ex.timed)}${raised ? '' : ' at that load'}`,
+    count = planned === 1 ? (hit ? `You hit ${least}` : `Not ${least} yet`) : `${hit} of ${planned} sets hit ${least}`;
+  const base = `${count}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ''}`;
   return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || (!fewer && heavyBeat) };
 }
 

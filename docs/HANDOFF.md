@@ -24,7 +24,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   2026-12-27). Its first commit changes no plan and no screen: one list of the loads a lift has and one reading of a workout
   (`loadsteps.ts`, `nextload.ts`), the old way of saving taken out (NEW-540; V's yes) and each test run once, on the packaged app.
   The second is the new plans: NEW-544 says what they are and docs/RULES.md, "Plans with more than one kind of set", every
-  rule; NEW-545 is the opening made faster, NEW-546 and NEW-547 two wrong weights the review found by using the app.
+  rule; NEW-545 is the opening made faster, NEW-546 to NEW-550 the wrong weights
+  and untrue reasons found by using the app and by reading its reasons against made-up lifters' logs.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
   move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`).
 - **How a release goes** (V, 2026-12-27, tired of steps and small releases): one design he says yes to, contents closed when the

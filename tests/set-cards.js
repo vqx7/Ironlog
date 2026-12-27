@@ -58,6 +58,8 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
     let c = await card(P);
     is([(await ev(P, () => document.querySelectorAll('#view .block').length)), c.sub, c.open, c.shut], [1, 'Chest · 1 × 5, 3 × 8-10', 'Set 1', ['Sets 2-4 180×8-10']], '1. one card for the lift, its first part open and the other in one line');
     is([c.target, c.rows.map(r => [r.w, r.r, r.gray])], ['Today: 210 lb for 5 reps', [['210', '5', true]]], '1. the heavy set: its load and its reps in gray (180 for 10 is about 75% of a best single and 5 reps are done at about 87%: 209)');
+    const tip = Q => ev(Q, () => document.querySelector('#view .hint .tipi')?.dataset.tip.replace(/\s+/g, ' ') ?? '');
+    is(await tip(P), 'You reached 10 reps at 180 lb, well past your target of 5. Try 210 lb for 5 reps.', '1. why, after sets of 10, 9 and 9: the set of 10, never "every set reached 10"');
     await tick(P); c = await card(P);
     is([c.shut, c.open], [['Set 1 210×5'], 'Sets 2-4'], '1. done, it folds to a line and the lighter sets open');
     is(c.rows.map(r => [r.w, r.r, r.gray]), [['180', '9', true], ['180', '9', true], ['180', '9', true]].map((x, i) => i ? x : ['180', '10', true]), '1. three sets, each with a load and reps in gray');
@@ -79,6 +81,11 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
     await tick(F, 1); let m = await moved(F); ok(m.why === '' && /^Next sets: \d+\slb, down because /.test(m.next), '2. then one of five: only the line that says why the next sets are lighter', m); await shut(F);
     const O = await planPage(FILE, one('bench', null, null, { sessions: DAYS.map(d => [d, [['bench', [8, 10], at(180, 9, 9, 9), { ps: 3 }]]]) })); await start(O); m = await moved(O); const before = m.why;
     await tick(O, 2); m = await moved(O); ok(/9, 9, 9 for 3 workouts in a row/.test(before) && m.why === '' && /^Next sets: /.test(m.next), '2. the same on plain sets: the three workouts alike are no longer said once the first set moved the rest', { before, m }); await shut(O);
+    // A plan of one set is told of that set, in the reason and in the count under it.
+    for (const [r, said] of [[5, 'You hit 5 at that load'], [3, 'Not 5 at that load yet']]) {
+      const S = await planPage(FILE, { items: [['deadlift', 1, 5, 5, 180]], sessions: DAYS.map(d => [d, [['deadlift', [5, 5], at(470, 5), { ps: 1 }]]]) }); await start(S); const why = await tip(S); await tick(S, r);
+      const got = await ev(S, () => window.__ironlog.blockProgress(window.__ironlog.state.draft.ex[0])?.text.replace(/\s+/g, ' ')); is([/^You hit 5 at 470\slb: add \d+\slb and aim for 5 reps\./.test(why), got], [true, said], `2. one set of ${r} on a plan of one set of 5`); await shut(S);
+    }
     // Sets on their own reps are held only to what the heavy one showed: 180 for 8 to 10 is still under it.
     const Q = await planPage(FILE, one('bench', '1x5, 3x8-10', 'heavy', { sessions: BENCH })); await start(Q); await tick(Q, 4); c = await card(Q); is([c.rows[0].w, c.why], ['180', ''], '2. one rep short says little: they stay as planned'); await shut(Q);
   }

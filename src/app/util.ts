@@ -128,6 +128,11 @@ export function lastThat<T>(a: readonly T[], n: number, ok: (x: T) => boolean): 
   return out.reverse();
 }
 
+/** Takes out of a list, in place, the items that match. */
+export function removeWhere<T>(a: T[], f: (x: T) => boolean): void {
+  for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) a.splice(i, 1);
+}
+
 /* ---------- numbers ---------- */
 
 /** A finite number. Not a type guard: false also means NaN or Infinity, so a

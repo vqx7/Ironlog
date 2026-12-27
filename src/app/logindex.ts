@@ -21,7 +21,7 @@ import type {
   TrendWord
 } from './model';
 import { MK, SLOW_RECOVERY, onMachines } from './library';
-import { addDays, daysBetween, lastThat, r1, EPS, EPS_SAME, MILLIONTHS, mean } from './util';
+import { addDays, daysBetween, lastThat, r1, removeWhere, EPS, EPS_SAME, MILLIONTHS, mean } from './util';
 import {
   EXIn,
   breakOnIn,
@@ -127,6 +127,7 @@ export function IDXIn(M: Model): Idx {
     for (const x of byEx[id])
       for (const o of x.others ?? [])
         Object.assign(o, { mk: x.mk, ...(x.br ? { br: true } : {}), ...(x.lbr ? { lbr: true } : {}) });
+    markIdle(everyLine(byEx[id]));
     markBuilding(everyLine(byEx[id]));
   }
   // A workout with every set missed is on the machine it names, else on the one the lift was on by then.
@@ -641,6 +642,19 @@ function markBreaks(xs: readonly Exposure[]): void {
   });
 }
 
+/* A lift trained every week in 8s and back at its 5s after six weeks is eased back into them like one off for six weeks
+   (brokeAfterIn reads the 5s alone), so its usual at 5s starts again there too: read against the 5s from before, the
+   lighter workout it was asked for would be a day done lighter, and it would be back after a break again at the next. */
+/** Marks each of a lift's sessions (in date order) back at what it was asked after a break of its own from it (above). */
+function markIdle(xs: readonly Exposure[]): void {
+  xs.forEach((x, i) => {
+    let j = i - 1;
+    while (j >= 0 && xs[j].mk === x.mk && !sameAsked(xs[j], x)) j--;
+    // Another machine's session fills the time, as it does for a break (liftOffIn).
+    if (afterBreak(xs[j], x.date)) x.idle = true;
+  });
+}
+
 /* A lift taken down to build back up (V, 2026-12-25): its workouts from the one asked about 10% lighter until it is back
    at the load it came down from. Lighter on purpose, they are no fall. A break starts it over. */
 /** Marks each of a lift's sessions on one machine (in date order) on the way back to the load it came down from (building). */
@@ -670,11 +684,6 @@ const atAsked = (x: Exposure): boolean => {
   const w = x.goal?.w;
   return w != null && [...x.pts, ...(x.miss ?? [])].some(p => p.w >= w - EPS_SAME);
 };
-
-/* Removes in place the items of a list that match (the lighter reading's lists are read by reference). */
-function removeWhere<T>(a: T[], f: (x: T) => boolean): void {
-  for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) a.splice(i, 1);
-}
 
 function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) => string): Record<string, WeekCount> {
   /* Lighter sessions nobody tagged: an imported deload week, or one logged
@@ -717,7 +726,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
         if (x.br) {
           prev.length = 0;
           run = [];
-        }
+        } else if (x.idle) removeWhere(prev, q => sameAsked(q, x));
         const ref = lastThat(prev, LIGHTER_REF, q => sameAsked(q, x));
         const k = weekOf(x.date);
         if (x.deload || x.light) {
@@ -804,6 +813,7 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
       const prev: Exposure[] = [];
       for (const x of exps) {
         if (x.br) prev.length = 0;
+        else if (x.idle) removeWhere(prev, q => sameAsked(q, x));
         if (x.deload || x.light) continue;
         if (x.auto || x.keep) {
           if (x.keep) prev.push(x);

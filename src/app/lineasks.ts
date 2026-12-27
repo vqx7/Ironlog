@@ -11,7 +11,18 @@ import { EXIn, exInjuryIn, liftModelIn } from './model';
 import { easesBackIn, IN_USE_DAYS, lightWord, suggestIn } from './engine';
 import type { SuggestOpts } from './engine';
 import { wordedIn } from './askwords';
-import { easedFrom, FIND, firstGuess, followAt, heldTo, leadToday, loadsOf, maxStart, sameAsk } from './lines';
+import {
+  easedFrom,
+  FIND,
+  firstGuess,
+  followAt,
+  heldTo,
+  leadToday,
+  LINE_OFF,
+  loadsOf,
+  maxStart,
+  sameAsk
+} from './lines';
 import { LIGHT_SHARE, leadOf, lighterSets, sourceOf } from './formulas';
 import { lastOf, liftReadIn, sinceLongBreakOnIn } from './logindex';
 import { onMax, planNowIn } from './planmax';
@@ -235,15 +246,21 @@ export function askThemIn(
           ...{ k: 'max', pc: p.pc, max: max.w },
           now: now.begins && i === lines.findIndex(q => q.pc != null) ? max : null
         };
-      if (from === 'off')
+      if (from === 'off') {
+        const top = heavy == null ? (base[lead] ?? 0) : was,
+          of = span(lead);
+        // A lift with nothing lighter, as a pull-up with nothing added, is at the heaviest line's own load.
+        if (w > top - EPS_SAME) return { k: 'level', of };
         return p.off != null
           ? {
               k: 'lighter',
               by: p.off,
-              of: span(lead),
-              full: easedFrom(L, lines, i, heavy == null ? (base[lead] ?? 0) : was)
+              of,
+              full: easedFrom(L, lines, i, top),
+              near: Math.abs(1 - (w + L.body) / (top + L.body) - p.off) > LINE_OFF / 2
             }
-          : { k: 'climb', to: base[lead] ?? 0, of: span(lead) };
+          : { k: 'climb', to: base[lead] ?? 0, of };
+      }
       if (lowered || !mine) return { k: 'under', of: span(lead) };
       return { k: 'shared', of: alike[0] === i ? null : span(alike[0]) };
     })();

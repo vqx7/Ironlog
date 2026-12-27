@@ -159,7 +159,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     const one = await item(P, 'u1'); is([one.sp.weeks.length, one.sp.every, one.sp.weeks[0].lines.length], [1, undefined, 2], '4. with one week left, the sets of every week are its own');
     await shut(P);
     // Which week is next: read from the workouts done.
-    const at = (d, wk) => [d, [['backSquat', [5, 5], [[200, 5], [200, 5], [200, 5]], { ps: 3, ln: { wk: [wk, 3], all: [3] } }]]];
+    const at = (d, wk) => [d, [['backSquat', [5, 5], [[200, 5], [200, 5], [200, 5]], { ps: 3, ln: { wk: [wk, 3], all: [3, 0] } }]]];
     const Q = await planPage(FILE, { items: [['backSquat', 3, 5, 5, 180, { sp: setPlan('3x5 / 4x5 / 5x5') }]], sessions: [at(DAYS[0], 1), at(DAYS[1], 2)] }); await plan(Q, 'u0');
     is([await said(Q, 'u0'), (await weeks(Q)).map(x => /Next/.test(x[0]))], ['3 weeks, week 3 next', [false, false, true]], '4. two weeks done: week 3 is next'); is((await workout(Q, 'backSquat')).map(x => x[0]), [5], '4. and the workout has its five sets');
     await shut(Q);

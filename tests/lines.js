@@ -46,7 +46,7 @@ const WHAT = { lead: 'which line is the heaviest', from: 'where each line\'s loa
       next: (g, m, r, none) => { const q = Q.maxNext(lift(g), m, r.split(' '), unit(g), { none }); return [q.max, q.why]; },
       round: (s, all) => { const q = Q.roundOf(s.map(([lo, r]) => ({ lo, r })), all); return [q.end, q.none]; }, start: (g, est) => Q.maxStart(lift(g), est, unit(g)),
       over: d => Q.roundOver(d.map(([on, ago, last]) => ({ on: !!on, ago, last: !!last }))),
-      days: (d, lo) => { const all = d.split(' ').map((x, i) => ({ i, held: x[0] === 'h', reps: [+x.replace('h', '')] })); return Q.heldDays(all, lo).map(x => x.i); },
+      days: (d, lo) => { const all = d.split(' ').map((x, i) => ({ i, held: x[0] === 'h', reps: x.replace('h', '').split('/').map(Number) })); return Q.heldDays(all, lo).map(x => x.i); },
       same: (a, b) => Q.sameAsk(line(a), line(b)), out: (g, w, plan, o) => next(g, w, plan, [plan[1], plan[1], o]).w
     };
     window.__t = { Q, N, F, lists, lift, lines, next, unit };
@@ -64,9 +64,9 @@ const WHAT = { lead: 'which line is the heaviest', from: 'where each line\'s loa
   const hand = await P.page.evaluate(() => {
     const { F, Q, lift, next } = window.__t, by = { 1: 300, 2: 285, 3: 270, 5: 225, 8: 185, 10: 170, 12: 155 };
     /** The loads of lines whose own numbers are `by`. */
-    const at = (t, max = null, off = 0) => { const l = window.__t.lines(t); return Q.loadsOf(lift('bar_lb'), l, { own: i => by[l[i].lo], max, off }); };
+    const at = (t, max = null, off = 0) => { const l = window.__t.lines(t); return Q.loadsOf(lift('bar_lb'), l, { own: i => by[l[i].lo] ?? null, max, off }); };
     return {
-      heavy: at('1x5, 3x5 -10%'), three: at('1x5, 1x5, 1x5'), waves: at('1x3, 1x2, 1x1, 1x3, 1x2, 1x1'), back: at('1x5, 3x8, 1x5'), ramp: at('1x5, 1x5, 1x5, 1x5, 1x5 top'), updown: at('1x10, 1x8, 1x5, 1x8, 1x10'),
+      unsaid: [at('1x5, 3x15'), at('1x5, 3x15', null, 0.2)], heavy: at('1x5, 3x5 -10%'), three: at('1x5, 1x5, 1x5'), waves: at('1x3, 1x2, 1x1, 1x3, 1x2, 1x1'), back: at('1x5, 3x8, 1x5'), ramp: at('1x5, 1x5, 1x5, 1x5, 1x5 top'), updown: at('1x10, 1x8, 1x5, 1x8, 1x10'),
       first: at('3x5 -10%, 1x5'), alone: at('3x3 -10%'), week: [at('2x5', null, 0.2), at('1x5, 3x8', null, 0.2)],
       wendler: [at('1x5 65%, 1x5 75%, 1x5+ 85%', 270), at('1x3 70%, 1x3 80%, 1x3+ 90%', 270), at('1x5 75%, 1x3 85%, 1x1+ 95%', 270)], after: at('1x3 70%, 1x3 80%, 1x3+ 90%, 5x5 70%', 270), wait: at('1x5 65%, 1x5 75%, 1x5+ 85%'),
       fills: ['3x8-10', '3x3', '3x12-15'].map(t => [F.fill('heavy', t), F.fill('pyramid', t)]), f531: F.fill('531', '3x8-10'),
@@ -81,11 +81,12 @@ const WHAT = { lead: 'which line is the heaviest', from: 'where each line\'s loa
       assist: [F.find('assist_lb', [[-90, 5], [-70, 5], [-50, 5]]), Q.shareLoad(lift('assist_lb'), -50, 0.65), Q.shareLoad(lift('assist_lb'), -50, 0.95), F.next('assist_lb', -50, 'made', false)[0], F.next('assist_lb', -50, 'short short', false)[0]],
       pull: [F.next('pull_lb', 90, 'made', false)[0], F.next('pull_lb', 90, 'short short', false)[0], F.share, Q.shareLoad(lift('pull_lb'), 90, 0.65), Q.shareLoad(lift('pull_lb'), 90, 0.85)].filter(x => x != null),
       offer: [F.offer('bar_lb', 200, [[180, 11]]), F.offer('bar_lb', 200, [[180, 20]]), F.offer('bar_lb', 200, [[180, 7]])],
-      counts: [F.outreps('bar_lb', 235, 230, 8) >= 5, F.outreps('bar_lb', 245, 200, 3) < 3, F.outreps('bar_lb', 245, 200, 10) >= 3]
+      counts: [F.outreps('bar_lb', 235, 230, 8) >= 5, F.outreps('bar_lb', 245, 200, 3) < 3, F.outreps('bar_lb', 245, 200, 10) >= 3, F.outreps('bar_lb', 235, 235, 15) === 15, F.outreps('bar_lb', 235, 230, 0) === 0], quiet: [F.days('5 h5/5', 5), F.days('5 h5/3', 5)]
     };
   });
   const eq = (m, a, b) => ok(JSON.stringify(a) === JSON.stringify(b), `2. ${m}`, a);
   eq('a heavy 5 at 225 lb and the rest "Lighter by 10%": 200', hand.heavy, [225, 200]);
+  eq('15s nothing says a weight for are asked with none, never 0 lb, in a lighter week too', hand.unsaid, [[225, null], [180, null]]);
   eq('5, 5, 5 typed as three lines is one weight', hand.three, [225, 225, 225]);
   eq('waves of 3, 2, 1: the first one steps up to the single, the second goes by its own reps', hand.waves, [240, 270, 300, 270, 285, 300]);
   eq('5, then 3 x 8, then 5 ends on the weight it began with', hand.back, [225, 185, 225]);
@@ -107,7 +108,8 @@ const WHAT = { lead: 'which line is the heaviest', from: 'where each line\'s loa
   eq('an assisted lift, 180 lb of body and 50 lb of help for 5: the max is 50 lb of help, 65% of it 100 (95.5, by tens) and 95% of it 60 (56.5); a good round takes 5 lb of help off, two short ones add 15', hand.assist, [-50, -100, -60, -45, -65]);
   eq('90 lb added at 200 lb of body weight: up 5, or down 30 (10% of all that is moved); 65% of it is body weight alone, 85% 45 lb added', hand.pull, [95, 60, 0, 45]);
   eq('a higher max is offered at 10% over: 180 x 11 on 200, and 20 reps read as 12; not for 7', hand.offer, [220, 225, null]);
-  eq('230 x 8 where 235 x 5 was asked made it; 200 x 3 where 245 x 3 was asked did not; 200 x 10 did', hand.counts, [true, true, true]);
+  eq('230 x 8 where 235 x 5 was asked made it; 200 x 3 where 245 x 3 was asked did not; 200 x 10 did; 15 at the load asked are 15, and none is none', hand.counts, [true, true, true, true, true]);
+  eq('a day held lower with every rep made says nothing of the heavy set; one with a set short does', hand.quiet, [[0], [0, 1]]);
 
   // ---- 3. Limits.
   const broken = await P.page.evaluate(() => {

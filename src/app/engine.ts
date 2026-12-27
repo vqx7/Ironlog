@@ -55,6 +55,7 @@ import {
   BACK_OFF,
   buildingTo,
   comeDown,
+  endingOf,
   expected,
   failsOf,
   feltOf,
@@ -772,7 +773,7 @@ function sgDownIn(M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd' | 'prevBest
   if (!a) return null;
   const lo = +plan.repMin,
     top = a.over ?? a.w;
-  const at = a.x.rr && !sameRR(a.x.rr, [lo, +plan.repMax]) ? a.x.rr : undefined;
+  const at = a.other && a.x.rr ? a.x.rr : undefined;
   const down = comeDown(liftAtIn(M, C, top), tries, !a.x.rr || !!at);
   if (!down) return null;
   const { w } = down;
@@ -818,10 +819,19 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
   if (down && !repeats) return down;
   /* A day since that fell short of the plan sets no target either, but it takes back the step up: the load done before
      it is asked again, or the one it fell short at where that is more. */
-  const missed = a && last !== a.x && a.over == null && !a.early && Math.min(...a.felt) < lo ? a.w : null,
-    again = missed == null ? null : Math.max(at, missed);
-  if (missed != null && again != null && s.k === 'up' && s.w > again + EPS_SAME)
-    return { ...was, top: missed, w: again, why: { k: 'missed' }, tgt: atLoadOf(plan, again, lo, prevBest) };
+  const missed =
+      a && a.x.date > last.date && a.over == null && !a.early && !a.other && endingOf(L, a) === 'missed' ? a : null,
+    again = missed == null ? null : Math.max(at, missed.w);
+  if (missed && again != null && (s.k === 'more' || (s.k === 'up' && s.w > again + EPS_SAME))) {
+    const on = missed.x.date;
+    return {
+      ...was,
+      top: missed.w,
+      w: again,
+      why: { k: 'missed', on: daysBetween(on, T) > daysOffIn(M, ex.id, { before: T }) ? on : null },
+      tgt: atLoadOf(plan, again, lo, prevBest)
+    };
+  }
   // The reserve the sets were rated, where that and not their reps brought them to the top of the range.
   const rir = least < hi ? r1(planPts.reduce((t, p) => t + (p.rir ?? 0), 0) / planPts.length) : null;
   if (s.k === 'more')

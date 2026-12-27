@@ -96,6 +96,8 @@ export interface Exposure {
   /** Back from a break (BACK_DAYS) or a long one (LONG_BREAK_DAYS) since the lift's session before on its machine, read on every machine (markBreaks); absent when not. */
   br?: true;
   lbr?: true;
+  /** Back at what it was asked (Asked) after more than BACK_DAYS of the lift asked otherwise (markIdle); absent when not. */
+  idle?: true;
   /** What it was asked to beat, as saved with the workout, and the judge's answer (judge.ts): reached, and whether the app raised its sets above the goal's load. Absent when nothing was asked, and on workouts saved before it was kept, which are read by their sets alone. */
   goal?: Goal;
   reached?: true;
@@ -391,8 +393,8 @@ export type Why =
     }
   /** Every set under the range at a load done in it before. */
   | { k: 'bad day' }
-  /** Reps missed on a day under the lift's usual: the step up waits. */
-  | { k: 'missed' }
+  /** Reps missed on a day under the lift's usual: the step up waits; `on`, that day, where the lift was done since. */
+  | { k: 'missed'; on: string | null }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to
       go up to; `one`, one set asks for more (Target's `one`): the reps last time, and whether three workouts in a row were
       the same or the last one got its rep more. */
@@ -402,9 +404,10 @@ export type Why =
 
 /** Why one line of a lift's sets is at its load, where that isn't its own reps' doing (lineasks.ts). Sets are counted from 1 over the whole lift: `of`, the first and the last of the line it is taken from. */
 export type LineWhy =
-  /** Lighter than the heaviest line by its own share (`by`), and lighter still where that share's load (`full`) is too heavy for its reps; or on the way up to it, at `to`. */
-  | { k: 'lighter'; by: number; of: SetSpan; full: number | null }
+  /** Lighter than the heaviest line by its own share (`by`), or by the nearest to it there is, clearly more or less (`near`), and lighter still where that share's load (`full`) is too heavy for its reps; or on the way up to it, at `to`; or at its load, with nothing lighter there. */
+  | { k: 'lighter'; by: number; of: SetSpan; near: boolean; full: number | null }
   | { k: 'climb'; to: number; of: SetSpan }
+  | { k: 'level'; of: SetSpan }
   /** The plan's percent (`pc`) of the lift's plan max; `now`, how that came to be, on the first set of a round alone. */
   | { k: 'max'; pc: number; max: number; now: MaxNow | null }
   /** A lighter week, by this share. */
