@@ -182,9 +182,9 @@ export interface PlanItem {
   sp?: SetPlan | undefined;
 }
 
-/** The parts of a plan the engine reads (an item, or DEFAULT_PLAN with no ids): of one line of it, where it has more. `day`, the day of the routine it is planned on, absent off one: the same lift on another day may be another weight (formulas.ts sameAsked). `full`, its sets on an ordinary day, where `sets` are a deload's or a lighter day's fewer. */
+/** The parts of a plan the engine reads: of one line of it, where it has more. `day`, the day of the routine it is planned on, absent off one: the same lift on another day may be another weight (formulas.ts sameAsked). `full`, its sets on an ordinary day, where `sets` are a deload's or a lighter day's fewer. A day's item is not one (`uid`): routines.ts `planOn` makes it one, and says its day. */
 export type Plan = Omit<PlanItem, 'uid' | 'exId' | 'ss'> &
-  Partial<Pick<PlanItem, 'uid' | 'exId' | 'ss'>> & { day?: string | null | undefined; full?: number | undefined };
+  Partial<Pick<PlanItem, 'ss'>> & { uid?: undefined; day?: string | null | undefined; full?: number | undefined };
 
 /** A routine's day: the plan for each of its exercises, in order, and whether it is a rest day. */
 export interface Day {

@@ -424,21 +424,21 @@ const setPlan = (t, by) => {
 /** Wendler's three weeks, as his 5/3/1 has them. */
 const P531 = '1x5 65%, 1x5 75%, 1x5+ 85% / 1x3 70%, 1x3 80%, 1x3+ 90% / 1x5 75%, 1x3 85%, 1x1+ 95%';
 /** A page of a made-up lifter on one day: `items`, [lift, sets, lowest reps, highest, rest, what else its plan has]; `sessions`, [date, [[lift, range, [[load, reps], ...], what else]]]; `max`, {lift: [load, the day typed]}. */
-async function planPage(file, { items, sessions = [], max = {}, unit = 'lb', settings = {}, clock = '2026-12-23T18:32:00', bw = 180, ...o }) {
+async function planPage(file, { items, more = [], sessions = [], max = {}, unit = 'lb', settings = {}, clock = '2026-12-23T18:32:00', bw = 180, ...o }) {
   const P = await open(file, { w: 390, h: 844, clock, rir: 'shipped', ...o });
   P.page.setDefaultTimeout(6000);
   await P.page.evaluate(
-    ([items, sessions, max, unit, settings, bw]) => {
+    ([items, more, sessions, max, unit, settings, bw]) => {
       const L = window.__ironlog,
         S = L.state,
         K = unit === 'kg' ? 1 : 0.45359237;
       Object.assign(S.settings, { onboarded: true, unit, timerMode: 'off', rirMode: 'off' }, settings);
-      const item = ([exId, sets, repMin, repMax, rest, more], i) => ({ uid: 'u' + i, exId, sets, repMin, repMax, rir: 2, rest, ss: null, ...more });
-      S.routines = [{ id: 'R1', name: 'Made Up', schedule: 'cycle', days: [{ id: 'D1', name: 'Day One', items: items.map(item) }] }];
+      const item = ([exId, sets, repMin, repMax, rest, has], i) => ({ uid: 'u' + i, exId, sets, repMin, repMax, rir: 2, rest, ss: null, ...has });
+      S.routines = [{ id: 'R1', name: 'Made Up', schedule: 'cycle', days: [{ id: 'D1', name: 'Day One', items: items.map(item) }, ...more.map((its, k) => ({ id: 'D' + (k + 2), name: 'Day ' + (k + 2), items: its.map((x, i) => item(x, `${k + 2}-${i}`)) }))] }];
       S.activeRoutineId = 'R1';
       for (const [id, [w, on]] of Object.entries(max)) Object.assign(S.exercises.find(e => e.id === id), { pmax: w * K, pmaxU: unit, pmaxOn: on });
       const saved = ([exId, rr, sets, more]) => ({ exId, rr, ...more, sets: sets.map(([w, r]) => ({ w: w * K, r, u: unit })) });
-      S.sessions = sessions.map(([date, ex]) => ({ id: 's' + date, date, dayIdx: 0, dayId: 'D1', dayName: 'Day One', routineId: 'R1', notes: '', durMin: 55, pw: 3, ex: ex.map(saved) }));
+      S.sessions = sessions.map(([date, ex, di = 0]) => ({ id: 's' + date, date, dayIdx: di, dayId: 'D' + (di + 1), dayName: di ? 'Day ' + (di + 1) : 'Day One', routineId: 'R1', notes: '', durMin: 55, pw: 3, ex: ex.map(saved) }));
       if (bw) S.bodyweights = [{ id: 'b1', date: '2026-11-01', kg: bw * K }];
       for (const k of ['.installLater', '.tipWake', '.rirTip', '.iconSeen']) localStorage.setItem(L.KEY + k, '1');
       L.state = L.normalize(S);
@@ -447,7 +447,7 @@ async function planPage(file, { items, sessions = [], max = {}, unit = 'lb', set
       L.ui.tab = 'today';
       L.render();
     },
-    [items, sessions, max, unit, settings, bw]
+    [items, more, sessions, max, unit, settings, bw]
   );
   return P;
 }

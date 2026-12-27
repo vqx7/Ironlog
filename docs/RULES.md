@@ -394,7 +394,8 @@ NEW-544; `lines.ts`, the rules alone; `planmax.ts`, the week and the plan max; `
   on a tie. A line before it is on the way up: a tenth lighter for each line away, a step more where its reps would still be out of reach.
   A line after it goes by its own reps and is never heavier than it. "Lighter by %" is a share of it, typed.
 - **One number for one ask** (`sameAsked`, formulas.ts): lines of a day that ask the same reps share a load and its history. The same lift on
-  another day shares it only where that day asks the same number of sets too, so 5 x 5 and 1 x 5 each keep their own. A set on
+  another day shares it only where that day asks the same number of sets too, so 5 x 5 and 1 x 5 each keep their own, and each day its own
+  week. A day's exercise is asked for only as a plan that says its day (`planOn`, routines.ts), however the workout starts. A set on
   the way up, "Lighter by" or a percent, and every set of a lighter week, say nothing of the number, the lift's first workout
   included, when there was no load to take a share of yet.
 - **The sets left follow the sets done** (`leadToday`, `heldTo`): the heaviest set too heavy brings the sets that go by it down with it; a set

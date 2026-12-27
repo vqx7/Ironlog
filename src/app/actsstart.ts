@@ -7,7 +7,7 @@
 
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
-import { dayWorkout, sessDayIdx } from './routines';
+import { dayWorkout, planOn, sessDayIdx } from './routines';
 import { sessCmp } from './records';
 import type { DraftBlock, Plan, SessionEx } from './types';
 import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
@@ -103,7 +103,7 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: Draft
     editingId: null,
     ex: []
   };
-  return { d, cards: () => day.items.flatMap(it => newBlocks(it.exId, it, { before: date }, it.vr)) };
+  return { d, cards: () => day.items.flatMap(it => newBlocks(it.exId, planOn(day, it), { before: date }, it.vr)) };
 }
 
 /* A start with a workout already open opens that one instead: Today
@@ -164,7 +164,8 @@ function startSession(t: Tap): void {
       ex: []
     },
     true,
-    () => (d.rest ? [] : d.items.flatMap(it => newBlocks(it.exId, it, { deload, light, before: today() }, it.vr)))
+    () =>
+      d.rest ? [] : d.items.flatMap(it => newBlocks(it.exId, planOn(d, it), { deload, light, before: today() }, it.vr))
   );
 }
 
@@ -405,7 +406,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const plan = (card: readonly SessionEx[]): Plan => {
         const [b] = card,
           it = day && day.items.find(i => i.exId === b.exId);
-        if (it) return it;
+        if (day && it) return planOn(day, it);
         const { sp: _sp, out: _out, ...p } = planFor(b.exId);
         if (b.ln?.all) return { ...p, sp: { weeks: [{ lines: card.map(lineOfSaved), off: b.ln.less }] } };
         if (b.rr) {
@@ -536,9 +537,10 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       pl.flatMap(x => {
         if (!x.to) return [];
         const { from } = x,
-          opts = { deload, before: today() };
-        if (!from) return newBlocks(x.to, x.it, opts, x.it.vr);
-        const p = swapPlan(x.it, from, x.to, R, day.id);
+          opts = { deload, before: today() },
+          plan = planOn(day, x.it);
+        if (!from) return newBlocks(x.to, plan, opts, x.it.vr);
+        const p = swapPlan(plan, from, x.to, R, day.id);
         // A much harder swap gets a range it can be done in: 3 to 6 reps, 2 in reserve.
         if (x.hard) {
           delete p.sp;

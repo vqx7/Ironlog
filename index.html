@@ -4254,11 +4254,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const ex = EXIn(M3, exId);
     return ex.timed ? { ...DEFAULT_PLAN, ...TIMED_PLAN } : profPlanIn(M3, ex, plain);
   }
+  var planOn = (day, { uid: _u, exId: _e, ...it }) => ({ ...it, day: day.id });
   function routinePlanIn(M3, exId, R2, dayId, part) {
     const from = R2 || activeRoutineIn(M3), it = planItemOf(from, exId, dayId, part);
-    if (!it) return null;
-    const { uid: _u, ss: _s, ...p3 } = it;
-    return { ...DEFAULT_PLAN, ...p3, ss: null, day: from.days.find((d3) => d3.items.includes(it))?.id };
+    const day = it && from.days.find((d3) => d3.items.includes(it));
+    return day ? { ...DEFAULT_PLAN, ...planOn(day, it), ss: null } : null;
   }
   function planItemOf(R2, exId, dayId, part) {
     const days = dayId ? [...R2.days.filter((d3) => d3.id === dayId), ...R2.days.filter((d3) => d3.id !== dayId)] : R2.days;
@@ -11208,14 +11208,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function askThemIn(M3, exId, plan, now3, opts = {}, did2 = [], still = false) {
     const ex = EXIn(M3, exId), { lines, find, max } = now3, { sp: _sp, out: _out, full: _full, ...rest } = plan, ease = easesBackIn(M3, exId, opts), day = ease ? { ...opts, light: true, ease: true } : opts;
-    const planOf3 = (p3) => ({
+    const planOf2 = (p3) => ({
       ...rest,
       ...{ sets: p3.n, repMin: p3.lo, repMax: p3.hi, rest: p3.rest ?? plan.rest },
       ...p3.full != null ? { full: p3.full } : {},
       ...p3.out ? { out: true } : {}
     });
     if (plainDay(now3)) {
-      const p3 = planOf3(lines[0]);
+      const p3 = planOf2(lines[0]);
       return [{ plan: p3, sg: suggestIn(M3, exId, p3, day), ln: p3.out ? { out: true } : void 0 }];
     }
     M3 = liftModelIn(M3, ex);
@@ -11225,9 +11225,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const alike2 = lines.flatMap((q, j3) => sourceOf(lines, j3) === "own" && sameAsk(p3, q) ? [j3] : []);
       const sum2 = (of) => alike2.reduce((t4, j3) => t4 + of(lines[j3]), 0);
       const all = { ...p3, n: sum2((q) => q.n), full: p3.full == null ? void 0 : sum2((q) => q.full ?? q.n) };
-      return { sg: suggestIn(M3, exId, planOf3(all), day), alike: alike2 };
+      return { sg: suggestIn(M3, exId, planOf2(all), day), alike: alike2 };
     });
-    const lift = (p3, at2) => ruleLiftIn(M3, ex, planOf3(p3), at2), before2 = liftReadIn(M3, exId, T2).pop(), L2 = lift(lines[lead], own2[lead]?.sg.w ?? before2?.topW ?? null), body = L2.body;
+    const lift = (p3, at2) => ruleLiftIn(M3, ex, planOf2(p3), at2), before2 = liftReadIn(M3, exId, T2).pop(), L2 = lift(lines[lead], own2[lead]?.sg.w ?? before2?.topW ?? null), body = L2.body;
     const base = find ? lines.map(() => null) : loadsOf(L2, lines, {
       own: (i5) => own2[i5]?.sg.w ?? null,
       max: max && (easy ? shareOf(max.w, body, LIGHT_SHARE) : max.w),
@@ -11269,7 +11269,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return set(x2, why);
     });
     return lines.map((p3, i5) => {
-      const w2 = loads[i5], mine2 = own2[i5], ask2 = planOf3(p3), from = sourceOf(lines, i5), share = !find && !fresh3 && w2 != null && (from !== "own" || off > 0), lowered = !share && w2 != null && mine2?.sg.w != null && w2 < mine2.sg.w - EPS_SAME;
+      const w2 = loads[i5], mine2 = own2[i5], ask2 = planOf2(p3), from = sourceOf(lines, i5), share = !find && !fresh3 && w2 != null && (from !== "own" || off > 0), lowered = !share && w2 != null && mine2?.sg.w != null && w2 < mine2.sg.w - EPS_SAME;
       const ln = {
         ...i5 ? { i: i5 } : {},
         ...p3.top ? { top: true } : {},
@@ -19150,7 +19150,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return fill ? `Every percent is of this. About ${pctOf(MAX_START)}% of your best lately, ${fmtE(ex, fill.best)} ${liftU(ex)}.` : MAX_BLANK;
   }
   function newItem(exId) {
-    return { uid: uid(), exId, ...defPlan(exId), ss: null };
+    const { uid: _none, ...plan } = defPlan(exId);
+    return { uid: uid(), exId, ...plan, ss: null };
   }
   var nameTaken = (nm, exceptId) => state.routines.some((r4) => r4.id !== exceptId && r4.name.trim().toLowerCase() === nm.trim().toLowerCase());
   function routineClutter() {
@@ -27084,12 +27085,11 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   var FIRST_NOTE = "Weights show after your first workout.";
   var num2 = (v3) => +(v3 ?? NaN);
   var pcOf = (share) => String(r1(share * PERCENT));
-  var planOf2 = (d3, { uid: _u, exId: _e, ss: _s, ...it }) => ({ ...it, day: d3.id });
   var nextTime = () => ({ before: today(), deload: deloadToday() });
   var openOf = (uid2) => ui.setsOpen?.uid === uid2 ? ui.setsOpen : { uid: uid2 };
   var sameAt = (a2, b2) => !!a2 && a2.week === b2.week && a2.i === b2.i;
   function itemSaid(d3, it, ex) {
-    const weeks = weeksOf(it), now3 = weeks.length > 1 ? linesNow(it.exId, planOf2(d3, it), today(), false) : null;
+    const weeks = weeksOf(it), now3 = weeks.length > 1 ? linesNow(it.exId, planOn(d3, it), today(), false) : null;
     const said4 = planSaid(ex, it, weeks, now3);
     return now3 ? said4 : `${said4}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ""}rest ${it.rest}s`;
   }
@@ -27145,12 +27145,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     <div class="grid3"><label class="field">Lighter by %<input type="text" inputmode="decimal" data-wkoff=${it.uid} data-w=${String(k2)} .value=${fieldValue(off ? pcOf(off) : "")} placeholder="0"></label><p class="small muted two">The whole week.</p></div>
     <div class="tools">${addButton("lnAdd", it.uid, String(k2), roomForLine(it), "+ Different Sets")}<span class="sp"></span>${weeks.length > 1 ? b`<button type="button" class="linkbtn q" data-act="wkDel" data-uid=${it.uid} data-w=${String(k2)}>Remove Week</button>` : A}</div></div>` : A}</div>`;
   }
-  function alikeNote({ it, ex, weeks, asks }) {
+  function alikeNote({ d: d3, it, ex, weeks, asks }) {
     const lead = weeks.map(leadOf);
     const t4 = sameWeeksSaid(
       ex,
       weeks.map((w2, k2) => ({ lead: w2[lead[k2]], off: it.sp?.weeks[k2].off ?? 0, w: asks[k2][lead[k2]]?.sg.w ?? null })),
-      liftStep(ex, it)
+      liftStep(ex, planOn(d3, it))
     );
     return t4 ? b`<p class="small muted rwn">${t4}</p>` : A;
   }
@@ -27164,9 +27164,9 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     <div class="tools">${addButton("lnAdd", it.uid, "0", roomForLine(it), "+ Different Sets")}${addButton("wkAdd", it.uid, null, roomForWeek(it), "+ Week")}</div>${shut ? outsNote(weeks) : A}`;
   }
   function maxPart(d3, it, ex, now3) {
-    return b`<div class="grid3 u-mt8"><label class="field">Plan Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now3.max ? fmtWOf(ex, now3.max.w) : "")}></label><p class="small muted two">${maxFillSaid(ex, planOf2(d3, it))}</p></div>`;
+    return b`<div class="grid3 u-mt8"><label class="field">Plan Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now3.max ? fmtWOf(ex, now3.max.w) : "")}></label><p class="small muted two">${maxFillSaid(ex, planOn(d3, it))}</p></div>`;
   }
-  function moreSaid(it, ex) {
+  function moreSaid(d3, it, ex) {
     const max = onMax(it.sp), own2 = !max || weeksOf(it).some((w2) => w2.some((p3) => p3.pc == null));
     const inside = [
       own2 && (rirOff() ? "reps to spare" : `target ${effName()}`),
@@ -27177,7 +27177,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     ];
     const changed2 = [
       max && ex.pmaxBy != null && `plan max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
-      ex.inc != null && `load step ${fmtWOf(ex, liftStep(ex, it))} ${liftU(ex)}`,
+      ex.inc != null && `load step ${fmtWOf(ex, liftStep(ex, planOn(d3, it)))} ${liftU(ex)}`,
       it.jump != null && `load jump ${it.jump}%`,
       holds(it.exId) && "weight held",
       !it.sp && !!it.out && "all-out last set"
@@ -27185,35 +27185,35 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const said4 = (xs) => upFirst(xs.filter(Boolean).join(", "));
     return { inside: said4(inside), changed: said4(changed2) };
   }
-  function morePart(it, ex, on) {
-    const { inside, changed: changed2 } = moreSaid(it, ex), held6 = holds(it.exId), plain = !it.sp, pcOnly = onMax(it.sp) && weeksOf(it).every((w2) => w2.every((p3) => p3.pc != null));
+  function morePart(d3, it, ex, on) {
+    const { inside, changed: changed2 } = moreSaid(d3, it, ex), held6 = holds(it.exId), plain = !it.sp, pcOnly = onMax(it.sp) && weeksOf(it).every((w2) => w2.every((p3) => p3.pc != null));
     return b`<div class="rws mr"><div class=${on ? "rw open" : "rw"}>${opener("moreOpen", { uid: it.uid }, on, b`<span class="a">More${on ? A : b`<small class="in">${inside}${changed2 ? b`<i>${changed2}</i>` : A}</small>`}</span>`)}${on ? b`<div class="rwb"><div class="grid2">${pcOnly ? A : b`<label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? "Reps to Spare" : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>`}
     ${onMax(it.sp) ? b`<label class="field">Plan Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : "")} placeholder="auto"></label>` : A}
-    <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, liftStep(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
+    <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, liftStep(ex, planOn(d3, it))))} data-tip="Applies to this exercise on every day and routine"></label>
     ${ex.timed || pcOnly ? A : b`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : "")} placeholder="auto"></label>`}</div>
     <label class="check-inline"><input type="checkbox" data-holdit=${it.uid} .checked=${l3(held6)} ?disabled=${!pushes()}>Hold the Weight</label>${held6 ? b`<p class="small muted u-m0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : A}
     ${plain && !ex.timed ? b`<label class="check-inline"><input type="checkbox" data-outit=${it.uid} .checked=${l3(!!it.out)}>All-Out Last Set</label>${it.out ? outsNote(weeksOf(it)) : A}` : A}</div>` : A}</div></div>`;
   }
   function setsPart(d3, it, ex) {
-    const open = openOf(it.uid), { now: now3, weeks: asks } = weekAsks(it.exId, planOf2(d3, it), nextTime()), S4 = { it, ex, open, weeks: weeksOf(it), asks, now: now3 };
+    const open = openOf(it.uid), { now: now3, weeks: asks } = weekAsks(it.exId, planOn(d3, it), nextTime()), S4 = { d: d3, it, ex, open, weeks: weeksOf(it), asks, now: now3 };
     return b`<div class="grid3 hd"><div class="field two" id=${`ss-${it.uid}`}>Set Style<button type="button" class="selb" data-act="styleOpen" data-uid=${it.uid} aria-haspopup="dialog" aria-label=${`Set Style: ${STYLES2[styleOf(it)]}`}>${STYLES2[styleOf(it)]}<span class="chev" aria-hidden="true"></span></button></div>
     <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label></div>
     ${it.sp ? b`${onMax(it.sp) ? maxPart(d3, it, ex, now3) : A}${rowsPart(S4)}` : b`<div class="grid3 u-mt8"><label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
     <label class="field">${ex.timed ? "Min Seconds" : "Rep Min"}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
     <label class="field">${ex.timed ? "Max Seconds" : "Rep Max"}<input type="text" inputmode="numeric" data-it="repMax" data-uid=${it.uid} .value=${fieldValue(String(it.repMax))}></label></div>`}
-    ${morePart(it, ex, !!open.more)}`;
+    ${morePart(d3, it, ex, !!open.more)}`;
   }
   var maxInUse = (it) => [curRoutineB(), activeRoutine()].some(
     (R2) => R2.days.some((d3) => d3.items.some((x2) => x2.uid !== it.uid && x2.exId === it.exId && onMax(x2.sp)))
   );
   var maxFor = (d3, it) => {
-    const now3 = linesNow(it.exId, planOf2(d3, it), today(), false).max;
+    const now3 = linesNow(it.exId, planOn(d3, it), today(), false).max;
     if (onMax(it.sp) || maxInUse(it)) return now3?.w ?? EX(it.exId).pmax ?? null;
-    return maxFill(it.exId, planOf2(d3, it), today())?.max ?? EX(it.exId).pmax ?? null;
+    return maxFill(it.exId, planOn(d3, it), today())?.max ?? EX(it.exId).pmax ?? null;
   };
   function styleSaid(d3, it, ex, k2) {
     if (k2 === "custom") return "Your own sets, percentages and weeks";
-    const like = { ...it, sp: styled(it, k2) }, [lines] = weeksOf(like), { weeks } = weekAsks(it.exId, planOf2(d3, like), nextTime(), maxFor(d3, it)), ws = weeks[0].map((a2) => a2.sg.w);
+    const like = { ...it, sp: styled(it, k2) }, [lines] = weeksOf(like), { weeks } = weekAsks(it.exId, planOn(d3, like), nextTime(), maxFor(d3, it)), ws = weeks[0].map((a2) => a2.sg.w);
     const u4 = ex.bw ? "" : ` ${liftU(ex)}`, at2 = (w2, last) => w2 == null ? "" : `${loadLabel(ex, w2)}${last ? u4 : ""}`, known = ws.every((w2) => w2 != null);
     const reps = (p3) => setsSaid(ex, p3).replace(/^\d+ × /, "");
     switch (k2) {
@@ -27231,7 +27231,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const f3 = findItem(m3.uid), d3 = f3?.r.days[f3.di];
     if (!f3 || !d3) return null;
     const { it } = f3, ex = EX(it.exId), on = styleOf(it);
-    const [now3] = weekAsks(it.exId, planOf2(d3, it), nextTime()).weeks;
+    const [now3] = weekAsks(it.exId, planOn(d3, it), nextTime()).weeks;
     const none = now3.every((a2) => a2.sg.w == null);
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Set Style</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${itemName(it)}. Each one is filled in from your sets, and every set can be changed.${none ? ` ${FIRST_NOTE}` : ""}</p>
@@ -27390,7 +27390,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     return true;
   }
   function pcNow(d3, it, at2) {
-    const { weeks } = weekAsks(it.exId, planOf2(d3, it), { before: today() }), k2 = at2.week ?? 0, own2 = it.sp?.weeks[k2].lines.length ?? 0, w2 = weeks[k2][at2.week == null ? own2 + at2.i : at2.i]?.sg.w, max = maxFor(d3, it), pc = w2 != null && max ? Math.round(w2 / max / PC_STEP) * PC_STEP : FIRST_PC;
+    const { weeks } = weekAsks(it.exId, planOn(d3, it), { before: today() }), k2 = at2.week ?? 0, own2 = it.sp?.weeks[k2].lines.length ?? 0, w2 = weeks[k2][at2.week == null ? own2 + at2.i : at2.i]?.sg.w, max = maxFor(d3, it), pc = w2 != null && max ? Math.round(w2 / max / PC_STEP) * PC_STEP : FIRST_PC;
     return r3(pc >= LIMITS.share[0] && pc <= LIMITS.share[1] ? pc : FIRST_PC);
   }
   function linesChange(t4) {
@@ -27436,7 +27436,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   function maxTyped(t4) {
     const f3 = findItem(t4.dataset.pmax), d3 = f3?.r.days[f3.di];
     if (!f3 || !d3) return;
-    const ex = EX(f3.it.exId), { max } = linesNow(ex.id, planOf2(d3, f3.it), today(), false), typed = typedMax(ex, t4.value);
+    const ex = EX(f3.it.exId), { max } = linesNow(ex.id, planOn(d3, f3.it), today(), false), typed = typedMax(ex, t4.value);
     if (typed === void 0) {
       say("planMaxOver");
       return;
@@ -30579,7 +30579,7 @@ ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable
     let fresh3 = 0;
     const rows2 = day.items.map((planned, k2) => {
       const ex = shownEx(planned);
-      const { now: now3, lines } = askLines(planned.exId, planned, { deload, before: today() });
+      const { now: now3, lines } = askLines(planned.exId, planOn(day, planned), { deload, before: today() });
       const { plan: it, sg } = lines[leadOf(now3.lines)], many = lines.length > 1 || !!lines[0].ln?.wk;
       const none = !sg.last && !sg.inj && !sg.target && !sg.away;
       if (none) fresh3++;
@@ -34105,11 +34105,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const t4 = EQ_LB[e5.equip] || EQ_LB["other"] || [0, 0];
     return t4[c4 ? 0 : 1];
   };
-  function startOf(e5, it) {
-    const known = BASE_LB[it.exId];
+  function startOf(e5, plan) {
+    const known = BASE_LB[e5.id];
     const lb = known != null && known > 0 || e5.bw && known === 0 ? known || 0 : eqBase(e5);
     if (e5.assist) return { w: -LIFTER.help * LB, reps: null };
-    const step2 = usualStep(e5, it, lb * LB) || LIFTER.step * LB;
+    const step2 = usualStep(e5, plan, lb * LB) || LIFTER.step * LB;
     let w2 = lb > 0 ? Math.max(step2, Math.round(lb * LB * LIFTER.near / step2) * step2) : 0;
     if (w2 > 0 && platesMode(e5) === "bar" && loadMode(e5) === "total") {
       const bar2 = exBarKg(e5);
@@ -34134,18 +34134,18 @@ ${JSON.stringify(ctx3, null, 1)}`;
     }
     return slots;
   }
-  function deloadBlocks(items, prog) {
+  function deloadBlocks(day, prog) {
     const BW = LIFTER.bw;
-    return items.map((it) => {
-      const e5 = EX(it.exId);
+    return day.items.map((it) => {
+      const e5 = EX(it.exId), plan = planOn(day, it);
       const key = it.exId + "|" + it.repMin + "-" + it.repMax;
-      const g2 = prog[key] || (prog[key] = Object.assign(startOf(e5, it), {
+      const g2 = prog[key] || (prog[key] = Object.assign(startOf(e5, plan), {
         lv: Math.round(((+it.repMin || REPS_DEF) + Math.max(+it.repMin || REPS_DEF, +it.repMax || REPS_DEF)) / 2),
         n: 0
       }));
       const n3 = Math.max(1, Math.ceil(it.sets / 2));
       const lo = +it.repMin || REPS_DEF;
-      const w2 = e5.assist ? g2.w - (usualStep(e5, it, BW * LB) || LIFTER.step * LB) : g2.w > 0 ? lighterLoad(e5, it, g2.w, g2.w * LIFTER.near) : g2.w;
+      const w2 = e5.assist ? g2.w - (usualStep(e5, plan, BW * LB) || LIFTER.step * LB) : g2.w > 0 ? lighterLoad(e5, plan, g2.w, g2.w * LIFTER.near) : g2.w;
       return { exId: it.exId, sets: Array.from({ length: n3 }, () => ({ w: w2, r: lo, rir: DELOAD_RIR, warm: false })) };
     });
   }
@@ -34156,10 +34156,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
     if (p3 === "fall" && all.filter((g2) => g2.pace === "fall").length >= PACE.fallMax) return "slow";
     return p3;
   }
-  function demoBlocks(items, prog, rnd, date) {
+  function demoBlocks(day, prog, rnd, date) {
     const BW = LIFTER.bw;
-    return items.map((it) => {
-      const e5 = EX(it.exId);
+    return day.items.map((it) => {
+      const e5 = EX(it.exId), plan = planOn(day, it);
       const key = it.exId + "|" + it.repMin + "-" + it.repMax;
       let g2 = prog[key];
       const lo = +it.repMin || REPS_DEF, hi = Math.max(lo, +it.repMax || lo);
@@ -34169,7 +34169,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const pace2 = g2 ? g2.pace || "climb" : paceOf(prog);
       const back = daysBetween(date, today());
       if (!g2) {
-        g2 = prog[key] = Object.assign(startOf(e5, it), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace: pace2 });
+        g2 = prog[key] = Object.assign(startOf(e5, plan), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace: pace2 });
       } else if (pace2 === "hold" && back <= PACE.holdDays || pace2 === "fall" && back <= PACE.fallDays) {
         if (pace2 === "fall") g2.lv = Math.max(lo, g2.lv - 1);
       } else if (pace2 === "slow" && !pureBw && ++g2.n % PACE.slowEvery !== 0) {
@@ -34178,7 +34178,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         if (g2.n % 2 === 1) g2.lv = Math.min(hi, g2.lv + 1);
       } else if (repsAt2(g2.lv, it.sets).every((r4) => r4 >= hi) && (e5.assist || g2.w > 0 || !e5.bw)) {
         const was = (e5.bw ? BW * LB : 0) + g2.w;
-        const step2 = usualStep(e5, it, e5.assist ? BW * LB : was) || LIFTER.step * LB;
+        const step2 = usualStep(e5, plan, e5.assist ? BW * LB : was) || LIFTER.step * LB;
         if (e5.assist) g2.w = Math.min(0, g2.w + step2);
         else g2.w = g2.w + step2;
         g2.lv = Math.max(lo, hi - Math.max(1, Math.round(step2 / Math.max(was, step2) * PCT / LIFTER.repPct)));
@@ -34220,7 +34220,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         if (realDates.has(date)) continue;
         if (weekStart(date) === msw && msn++ === 1) continue;
         if (weekStart(date) === dlw) {
-          const ex2 = deloadBlocks(d3.items, prog);
+          const ex2 = deloadBlocks(d3, prog);
           state.sessions.push(
             cleanSess(
               {
@@ -34240,7 +34240,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           );
           continue;
         }
-        const ex = demoBlocks(d3.items, prog, rnd, date);
+        const ex = demoBlocks(d3, prog, rnd, date);
         state.sessions.push(
           cleanSess(
             { id: uid(), date, dayIdx: di, dayId: d3.id, dayName: d3.name, routineId: R2.id, ex, notes: "", demo: true },
@@ -35085,7 +35085,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     if (f3) {
       const day = f3.r.days[f3.di];
       const L2 = liftOf2(id);
-      const q = swapPlan(f3.it, f3.it.exId, L2.exId, f3.r, day ? day.id : void 0);
+      const q = swapPlan(planOn(day, f3.it), f3.it.exId, L2.exId, f3.r, day.id);
       act(
         () => {
           Object.assign(f3.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
@@ -35660,7 +35660,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       editingId: null,
       ex: []
     };
-    return { d: d3, cards: () => day.items.flatMap((it) => newBlocks(it.exId, it, { before: date }, it.vr)) };
+    return { d: d3, cards: () => day.items.flatMap((it) => newBlocks(it.exId, planOn(day, it), { before: date }, it.vr)) };
   }
   function resumeOpen() {
     if (!state.draft) return false;
@@ -35711,7 +35711,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         ex: []
       },
       true,
-      () => d3.rest ? [] : d3.items.flatMap((it) => newBlocks(it.exId, it, { deload, light, before: today() }, it.vr))
+      () => d3.rest ? [] : d3.items.flatMap((it) => newBlocks(it.exId, planOn(d3, it), { deload, light, before: today() }, it.vr))
     );
   }
   function wkGo(t4) {
@@ -35927,7 +35927,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         const deload = deloadToday();
         const plan = (card) => {
           const [b2] = card, it = day && day.items.find((i5) => i5.exId === b2.exId);
-          if (it) return it;
+          if (day && it) return planOn(day, it);
           const { sp: _sp, out: _out, ...p3 } = planFor(b2.exId);
           if (b2.ln?.all) return { ...p3, sp: { weeks: [{ lines: card.map(lineOfSaved), off: b2.ln.less }] } };
           if (b2.rr) {
@@ -36050,9 +36050,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const deload = deloadToday();
       const cards = () => pl.flatMap((x2) => {
         if (!x2.to) return [];
-        const { from } = x2, opts = { deload, before: today() };
-        if (!from) return newBlocks(x2.to, x2.it, opts, x2.it.vr);
-        const p3 = swapPlan(x2.it, from, x2.to, R2, day.id);
+        const { from } = x2, opts = { deload, before: today() }, plan = planOn(day, x2.it);
+        if (!from) return newBlocks(x2.to, plan, opts, x2.it.vr);
+        const p3 = swapPlan(plan, from, x2.to, R2, day.id);
         if (x2.hard) {
           delete p3.sp;
           Object.assign(p3, HARD_SWAP);

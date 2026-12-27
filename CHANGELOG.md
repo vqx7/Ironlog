@@ -23,6 +23,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   reps, as on many 5s, the next smaller step is taken: 225 for 5 is followed by 230. A step you typed is used exactly, and the
   target, "+" and "-" now move by the same amount.
 - Leaving early with every rep made keeps the weight once or twice; the third time in a row it moves you up.
+- An exercise on two days keeps a weight for each day, unless both days ask the same sets and reps: a 5 x 5 day and a 1 x 5 day no longer
+  move each other.
 - Lighter sets by choice after your planned ones no longer bring the next weight down.
 - After a step up that failed and then missed reps at the old weight, the old weight is asked again, not more.
 - Back to 5s after weeks of 8s: the first workout is lighter, as after any break, and the next goes up from it. It said "Back after 6

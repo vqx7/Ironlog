@@ -418,7 +418,8 @@ export function maxFillSaid(ex: ExerciseLike, plan: Plan): string {
 }
 /** A new plan item for an exercise, at its default plan, its fields in the order normalize() writes them (no superset). */
 export function newItem(exId: string): PlanItem {
-  return { uid: uid(), exId, ...defPlan(exId), ss: null };
+  const { uid: _none, ...plan } = defPlan(exId);
+  return { uid: uid(), exId, ...plan, ss: null };
 }
 /** Whether another routine already has this name, ignoring case and spaces at the ends. */
 export const nameTaken = (nm: string, exceptId?: string): boolean =>

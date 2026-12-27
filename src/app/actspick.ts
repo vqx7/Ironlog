@@ -6,7 +6,7 @@
 
 import { uid, numIn } from './util';
 import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode } from './library';
-import { dayLabel, partOf, stepOnPlans, trainOn } from './routines';
+import { dayLabel, partOf, planOn, stepOnPlans, trainOn } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
 import { cardOf, joinRows, joinable } from './session';
 import { lineOfBlock, linesElsewhere } from './lineasks';
@@ -149,7 +149,7 @@ function pickSwapItem(m: PickerModal, id: string): void {
     const day = f.r.days[f.di];
     // A variation that counts with another lift is planned as that lift, named by it (liftOf).
     const L = liftOf(id);
-    const q = swapPlan(f.it, f.it.exId, L.exId, f.r, day ? day.id : undefined);
+    const q = swapPlan(planOn(day, f.it), f.it.exId, L.exId, f.r, day.id);
     act(
       () => {
         Object.assign(f.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });

@@ -14,6 +14,7 @@
 //  10  Only gray tapped, workout after workout: the plan's reps, then one more, then the next weight; never left on one.
 //  11  A past workout edited or deleted: the week and the max are what the log now says.
 //  12  Seen at 390 and 320 px, light and dark: nothing wider than the screen, every control 44 px.
+//  13  A lift on two days: every way to a workout, Today and Plan ask each day its own weight and its own week.
 // CARDS_ONLY=1,4 runs some sections; SHOTS=dir keeps pictures.
 const { setPlan, P531, planPage } = require('./h');
 const fails = [];
@@ -163,6 +164,35 @@ const history = async id => { await ev(P, () => { const L = window.__ironlog; if
     const P = await planPage(FILE, { w, dark, items: [['backSquat', 3, 5, 5, 180, { sp: setPlan(P531, '531') }], ['bench', 3, 8, 10, 180, { sp: setPlan('1x12, 1x10, 1x8, 1x6', 'pyramid') }]], max: { backSquat: [270, '2026-12-01'] }, sessions: BENCH }); const bad = [];
     const look = async n => { const r = await ev(P, () => { const p = document.getElementById('page'); return { wide: [document.documentElement, p].filter(Boolean).some(e => e.scrollWidth > e.clientWidth + 1), small: [...document.querySelectorAll('.block .bfold, .block .sg input, .block .cbtn, .block .stepr-b')].map(e => [e.className, Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] && x[1] < 40), cut: [...document.querySelectorAll('.block .hint b, .block .bf-t span, .block .lnt')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.innerText) }; }); if (r.wide || r.small.length || r.cut.length) bad.push([n, r]); if (process.env.SHOTS) await P.page.screenshot({ path: `${process.env.SHOTS}/set-cards-${n}-${w}-${dark ? 'dark' : 'light'}.png` }); };
     await start(P); await look('531'); await tick(P); await tick(P); await look('all-out'); await tick(P, 7); await look('pyramid'); await tick(P, 6); await look('short'); ok(!bad.length, `12. ${w} px, ${dark ? 'dark' : 'light'}: nothing is wider than the screen, cut, or too small to tap`, bad); await shut(P);
+  }
+  if (run(13)) {
+    // Worked out by hand. Fives made at 210 are followed by 215, and one made at 230 by 235; the volume day missed three times comes down
+    // about 10%, whatever the heavy day does; and of two days on 5/3/1 at a max of 270, one through week 1 is on week 2 and the other on week 1.
+    const D = ['2026-12-01', '2026-12-04', '2026-12-08', '2026-12-11', '2026-12-15', '2026-12-18', '2026-12-20', '2026-12-21'], log = xs => xs.map(([di, ex], i) => [D[i], ex, di]);
+    const vol = (w, ...r) => [0, [['bench', [5, 5], at(w, ...r), { ps: 5 }]]], one5 = w => [1, [['bench', [5, 5], at(w, 5), { ps: 1 }]]], miss = [210, 5, 4, 3, 3, 2], texas = { items: [['bench', 5, 5, 5, 180]], more: [[['bench', 1, 5, 5, 180]]] };
+    const sq = () => [['backSquat', 3, 5, 5, 180, { sp: setPlan(P531, '531') }]];
+    for (const [name, o, want] of [
+      ['5 x 5 and one heavy five', { ...texas, sessions: log([vol(205, 5, 5, 5, 5, 5), one5(225), vol(210, 5, 5, 5, 5, 5), one5(230)]) }, [[215], [235]]],
+      ['5 x 5 missed three times beside a heavy five going up', { ...texas, sessions: log([vol(205, 5, 5, 5, 5, 5), one5(215), vol(...miss), one5(220), vol(...miss), one5(225), vol(...miss), one5(230)]) }, [[190], [235]]],
+      ['5/3/1 on both', { items: sq(), more: [sq()], max: { backSquat: [270, '2026-11-20'] }, sessions: log([[0, week('backSquat', 1, 270, [175, 200, 230], [5, 5, 7])]]) }, [[190, 215, 245], [175, 200, 230]]]
+    ]) {
+      const P = await planPage(FILE, o), act = (a, data) => ev(P, ([a, data]) => window.__ironlog.ACT[a]({ dataset: data }), [a, data]), bad = [];
+      const shown = async () => { const c = await card(P); return [c.rows[0].w, ...c.shut.map(t => t.match(/(\d+)×/)[1])].map(Number); };
+      const clear = () => ev(P, () => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.ui.tab = 'today'; L.invalidate(); L.render(); });
+      const last = [0, 1].map(d => o.sessions.filter(s => s[2] === d).slice(-1)[0]?.[0]);
+      for (const d of [0, 1]) {
+        const ways = {
+          'Start Workout': () => act('startSession', { day: String(d) }),
+          'Log a Past Workout': async () => { await act('pastOpen', { date: '2026-12-22' }); await tap(P, `#modal [data-act="pastGo"][data-day="${d}"]`); },
+          'Limited Equipment': async () => { await act('eqOpen', { day: String(d) }); await tap(P, '#modal [data-act="eqStart"]'); },
+          ...(last[d] ? { 'Do Again': () => act('histRepeat', { id: 's' + last[d] }) } : {})
+        };
+        for (const [way, go] of Object.entries(ways)) { await clear(); await go(); await wait(200); const got = await shown(); if (JSON.stringify(got) !== JSON.stringify(want[d])) bad.push([way, `day ${d + 1}`, got]); }
+        await clear(); const said = await ev(P, d => { const L = window.__ironlog; L.ui.todayDay = d; L.render(); for (const x of document.querySelectorAll('#view details')) x.open = true; return document.querySelector('#view .pvi').innerText.replace(/\s+/g, ' '); }, d); if (!want[d].every(w => said.includes(String(w)))) bad.push(['Today', `day ${d + 1}`, said]);
+        if (want[d].length === 1) { await act('styleOpen', { uid: d ? 'u2-0' : 'u0' }); await wait(150); const plan = await ev(P, () => document.getElementById('modal').innerText.replace(/\s+/g, ' ')); if (!new RegExp(`Same Every Set [^A-Z]* at ${want[d][0]}\\s`).test(plan)) bad.push(['Plan', `day ${d + 1}`, plan.slice(0, 120)]); }
+      }
+      ok(!bad.length, `13. ${name}: ${want.map(w => w.join(', ')).join(' and ')} lb, each by its own day, however it is started`, bad); await shut(P);
+    }
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

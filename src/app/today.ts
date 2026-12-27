@@ -43,6 +43,7 @@ import {
   dayWorkout,
   dropStarter,
   partOf,
+  planOn,
   sessDayIdx,
   ssLetters,
   tplCountLine
@@ -967,7 +968,7 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   const rows = day.items.map((planned, k) => {
     const ex = shownEx(planned);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
-    const { now, lines } = askLines(planned.exId, planned, { deload, before: today() });
+    const { now, lines } = askLines(planned.exId, planOn(day, planned), { deload, before: today() });
     const { plan: it, sg } = lines[leadOf(now.lines)],
       // One line of sets is said by its target; several, by each one's load.
       many = lines.length > 1 || !!lines[0].ln?.wk;

@@ -747,6 +747,9 @@ export function defPlanIn(M: Model, exId: string, plain?: boolean): Plan {
   return ex.timed ? { ...DEFAULT_PLAN, ...TIMED_PLAN } : profPlanIn(M, ex, plain);
 }
 
+/** A day's exercise as the engine reads its plan: with the day it is on, which says whose weight it is. */
+export const planOn = (day: Pick<Day, 'id'>, { uid: _u, exId: _e, ...it }: PlanItem): Plan => ({ ...it, day: day.id });
+
 /* Where a lift sits in a routine (the active one unless given): its plan
    there, the day being trained first, since the same lift can sit on two
    days with different ranges; null on no day of it. */
@@ -761,9 +764,8 @@ export function routinePlanIn(
   // The day's workout first when a session names it, for a lift in both workouts.
   const from = R || activeRoutineIn(M),
     it = planItemOf(from, exId, dayId, part);
-  if (!it) return null;
-  const { uid: _u, ss: _s, ...p } = it;
-  return { ...DEFAULT_PLAN, ...p, ss: null, day: from.days.find(d => d.items.includes(it))?.id };
+  const day = it && from.days.find(d => d.items.includes(it));
+  return day ? { ...DEFAULT_PLAN, ...planOn(day, it), ss: null } : null;
 }
 
 /* The item itself, so a change to it in Plan reaches the exercises of a

@@ -21,12 +21,13 @@ import { isCompound, loadMode } from './library';
 import { platesMode } from './library';
 import { DEMO_WEEKS } from './importing';
 import { deloadNote } from './session';
+import { planOn } from './routines';
 import { cleanSess } from './normalize';
 import { demoKeep } from './storage';
 import { cloudStop } from './sync';
 import { activeRoutine, EX, exBarKg, lighterLoad, usualStep, weekStart } from './live';
 import { acct, cloud, state, ui } from './store';
-import type { PlanItem, Routine } from './types';
+import type { Day, Plan, Routine } from './types';
 import { act } from './act';
 import { confirmBox, render } from './page';
 import { say } from './toast';
@@ -118,12 +119,12 @@ const eqBase = (e: Lift) => {
 };
 
 /** Where a lift's progression starts: its known load or its equipment's, about eight weeks of steps below the end, never under the bar; an assisted lift with 40 lb of help. */
-function startOf(e: Lift, it: PlanItem): { w: number; reps: null } {
-  const known = BASE_LB[it.exId];
+function startOf(e: Lift, plan: Plan): { w: number; reps: null } {
+  const known = BASE_LB[e.id];
   const lb = (known != null && known > 0) || (e.bw && known === 0) ? known || 0 : eqBase(e);
   // An assisted lift starts with 40 lb of help and earns its way down.
   if (e.assist) return { w: -LIFTER.help * LB, reps: null };
-  const step = usualStep(e, it, lb * LB) || LIFTER.step * LB;
+  const step = usualStep(e, plan, lb * LB) || LIFTER.step * LB;
   // About eight weeks of progress below the end load, in whole steps.
   let w = lb > 0 ? Math.max(step, Math.round((lb * LB * LIFTER.near) / step) * step) : 0;
   // Never under the bar on a lift loaded on one (a light wrist curl was).
@@ -156,23 +157,24 @@ function demoSlots(R: Routine, cur: string, t: string): { date: string; di: numb
 }
 
 /** A deload day's blocks: half the sets (rounded up) at about 90% loads in real steps, the bottom of the range, 3 RIR; the progression waits. */
-function deloadBlocks(items: readonly PlanItem[], prog: Record<string, Prog>): DemoBlock[] {
+function deloadBlocks(day: Day, prog: Record<string, Prog>): DemoBlock[] {
   const BW = LIFTER.bw;
-  return items.map(it => {
-    const e = EX(it.exId);
+  return day.items.map(it => {
+    const e = EX(it.exId),
+      plan = planOn(day, it);
     const key = it.exId + '|' + it.repMin + '-' + it.repMax;
     const g =
       prog[key] ||
-      (prog[key] = Object.assign(startOf(e, it), {
+      (prog[key] = Object.assign(startOf(e, plan), {
         lv: Math.round(((+it.repMin || REPS_DEF) + Math.max(+it.repMin || REPS_DEF, +it.repMax || REPS_DEF)) / 2),
         n: 0
       }));
     const n = Math.max(1, Math.ceil(it.sets / 2));
     const lo = +it.repMin || REPS_DEF;
     const w = e.assist
-      ? g.w - (usualStep(e, it, BW * LB) || LIFTER.step * LB)
+      ? g.w - (usualStep(e, plan, BW * LB) || LIFTER.step * LB)
       : g.w > 0
-        ? lighterLoad(e, it, g.w, g.w * LIFTER.near)
+        ? lighterLoad(e, plan, g.w, g.w * LIFTER.near)
         : g.w;
     return { exId: it.exId, sets: Array.from({ length: n }, () => ({ w, r: lo, rir: DELOAD_RIR, warm: false })) };
   });
@@ -188,15 +190,11 @@ function paceOf(prog: Record<string, Prog>): Pace {
 }
 
 /** A training day's blocks, each lift a step along its progression at its pace (below), on `date`. */
-function demoBlocks(
-  items: readonly PlanItem[],
-  prog: Record<string, Prog>,
-  rnd: () => number,
-  date: string
-): DemoBlock[] {
+function demoBlocks(day: Day, prog: Record<string, Prog>, rnd: () => number, date: string): DemoBlock[] {
   const BW = LIFTER.bw;
-  return items.map(it => {
-    const e = EX(it.exId);
+  return day.items.map(it => {
+    const e = EX(it.exId),
+      plan = planOn(day, it);
     const key = it.exId + '|' + it.repMin + '-' + it.repMax;
     let g = prog[key];
     const lo = +it.repMin || REPS_DEF,
@@ -218,7 +216,7 @@ function demoBlocks(
     const pace = g ? g.pace || 'climb' : paceOf(prog);
     const back = daysBetween(date, today());
     if (!g) {
-      g = prog[key] = Object.assign(startOf(e, it), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace });
+      g = prog[key] = Object.assign(startOf(e, plan), { lv: pureBw ? lo : Math.round((lo + hi) / 2), n: 0, pace });
     } else if ((pace === 'hold' && back <= PACE.holdDays) || (pace === 'fall' && back <= PACE.fallDays)) {
       // Holding: the same reps again; slipping: a rep fewer each session, never under the range.
       if (pace === 'fall') g.lv = Math.max(lo, g.lv - 1);
@@ -231,7 +229,7 @@ function demoBlocks(
       // Every set at the top: one real step more (less help on an assisted
       // lift). A pure bodyweight lift with no load to add stays at the top.
       const was = (e.bw ? BW * LB : 0) + g.w;
-      const step = usualStep(e, it, e.assist ? BW * LB : was) || LIFTER.step * LB;
+      const step = usualStep(e, plan, e.assist ? BW * LB : was) || LIFTER.step * LB;
       if (e.assist) g.w = Math.min(0, g.w + step);
       else g.w = g.w + step;
       // About a rep for each 2.5% added: 1 on a heavy compound, 2 on an
@@ -292,7 +290,7 @@ export function makeDemo(): void {
       if (weekStart(date) === msw && msn++ === 1) continue;
       if (weekStart(date) === dlw) {
         // Half the sets (rounded up) at about 90% loads in real steps, the bottom of the range, 3 RIR. The progression waits.
-        const ex = deloadBlocks(d.items, prog);
+        const ex = deloadBlocks(d, prog);
         state.sessions.push(
           cleanSess(
             {
@@ -312,7 +310,7 @@ export function makeDemo(): void {
         );
         continue;
       }
-      const ex = demoBlocks(d.items, prog, rnd, date);
+      const ex = demoBlocks(d, prog, rnd, date);
       state.sessions.push(
         cleanSess(
           { id: uid(), date, dayIdx: di, dayId: d.id, dayName: d.name, routineId: R.id, ex, notes: '', demo: true },
