@@ -11,7 +11,7 @@ import type { Plan } from './types';
 import type { ExPoint, Worked } from './model';
 
 import { addDays, daysBetween, EPS, EPS_SAME } from './util';
-import { CLEARLY_EASY, CLEARLY_OFF, e1At, fineAtFirst, floorOf, rtfAt } from './formulas';
+import { CLEARLY_EASY, CLEARLY_OFF, E1_MAX_REPS, e1At, fineAtFirst, floorOf, rtfAt } from './formulas';
 import { triedAt } from './usual';
 
 /** How far past the top of the plan the reps that bring the next load may be; further, it is a big jump and no number is given (a choice). */
@@ -64,7 +64,7 @@ const least = (a: readonly number[]): number => Math.min(...a);
 const sum = (a: readonly number[]): number => a.reduce((t, r) => t + r, 0);
 
 /** Whether `r` reps are too few for the plan: under the floor, or none. */
-const under = (r: number, lo: number): boolean => r < 1 || r < floorOf(lo);
+export const under = (r: number, lo: number): boolean => r < 1 || r < floorOf(lo);
 
 /** The reps the same effort gives at load `x` as `r` reps at `w`, or null with nothing to read them by. No reps read as one, since the most a lifter can lift once is under that load. */
 export function lands(L: Pick<Lift, 'body' | 'reads'>, w: number, r: number, x: number): number | null {
@@ -72,10 +72,10 @@ export function lands(L: Pick<Lift, 'body' | 'reads'>, w: number, r: number, x: 
   return rtfAt(e1At(w + L.body, Math.max(1, r)), x + L.body);
 }
 /** Whether reps read at a load come to `r`; with none to read, the plan is taken at its word. */
-const gives = (n: number | null, r: number): boolean => n == null || n >= r - EPS;
+export const gives = (n: number | null, r: number): boolean => n == null || n >= r - EPS;
 
 /** The heaviest load under `w` that `ok` allows, else the lightest there is; null with none. */
-function lighterThan(L: Lift, w: number, ok: (x: number) => boolean): number | null {
+export function lighterThan(L: Pick<Lift, 'below'>, w: number, ok: (x: number) => boolean): number | null {
   let last: number | null = null;
   for (let x = L.below(w); x != null; x = L.below(x)) {
     if (ok(x)) return x;
@@ -84,7 +84,7 @@ function lighterThan(L: Lift, w: number, ok: (x: number) => boolean): number | n
   return last;
 }
 /** The heaviest load over `w` and at or under `top` that `ok` allows, or null. */
-function heaviestTo(L: Lift, w: number, top: number, ok: (x: number) => boolean): number | null {
+function heaviestTo(L: Pick<Lift, 'above'>, w: number, top: number, ok: (x: number) => boolean): number | null {
   let best: number | null = null;
   for (let x = L.above(w); x != null && x <= top + EPS; x = L.above(x)) if (ok(x)) best = x;
   return best;
@@ -232,11 +232,16 @@ export function stepDown(L: Lift, w: number): number | null {
    workouts in a row, and the next load is asked for however few reps it may give, one set to find out and the rest back
    down if it is too heavy; but not one that just came back down, nor one far over a free weight (Lift's free) that the
    reps don't say can be done. */
-/** The ask of a lift whose last workout was `t`; `to`, the load a lift taken down goes back up to; `fails`, its steps up that came back down (failsOf); `row`, how many workouts in a row reached the top there (rowAt). */
+/** The ask of a lift whose last workout was `t`; `to`, the load a lift taken down goes back up to; `fails`, its steps up that came back down (failsOf); `row`, how many workouts in a row reached the top there (rowAt); `out`, where the reps are an all-out set's, the reserve its plan asks. */
 export function goOn(
   L: Lift,
   t: Pick<Try, 'w' | 'felt'>,
-  { to = null, fails = [], row = 1 }: { to?: number | null; fails?: readonly Failed[]; row?: number } = {}
+  {
+    to = null,
+    fails = [],
+    row = 1,
+    out = null
+  }: { to?: number | null; fails?: readonly Failed[]; row?: number; out?: number | null } = {}
 ): Step {
   const { lo, hi } = L,
     w = t.w,
@@ -263,9 +268,15 @@ export function goOn(
       until: again && !far ? addDays(again.date, FAILED_DAYS + 1) : null,
       far
     };
+  // An all-out set's reps are all there were: read at most to E1_MAX_REPS, less the plan's reserve and one for tiredness.
+  const all = out == null ? have : Math.min(have, Math.max(E1_MAX_REPS, hi)),
+    less = out == null ? 0 : out + TIRED;
   const past =
-    have >= hi + CLEARLY_OFF && L.reads
-      ? heaviestTo(L, w, w * MOST_UP, y => !isOut(y, w, fails) && gives(lands(L, w, have, y), (lo + hi) / 2))
+    L.reads && (out != null || have >= hi + CLEARLY_OFF)
+      ? heaviestTo(L, w, w * MOST_UP, y => {
+          const n = lands(L, w, all, y);
+          return !isOut(y, w, fails) && gives(n == null ? null : n - less, (lo + hi) / 2);
+        })
       : null;
   return { k: 'up', w: Math.max(x, past ?? x), past: past != null && past > x + EPS_SAME, run: !ready, big: !near };
 }

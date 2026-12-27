@@ -1602,6 +1602,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 <script>
 "use strict";
 (() => {
+  var __defProp = Object.defineProperty;
+  var __export = (target2, all) => {
+    for (var name in all)
+      __defProp(target2, name, { get: all[name], enumerable: true });
+  };
+
   // src/app/util.ts
   var EPS = 1e-9;
   var EPS_SAME = 1e-6;
@@ -7674,8 +7680,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const reads = workoutsRead(all, scored2);
     const worth = (p3) => scored2 ? scoreOf(p3.load, p3.r) : p3.r;
     const did2 = reads.map((x2) => atLoad(x2.pts, x2.topW).map(worth));
-    const sets = Math.min(Math.max(...did2.map((v3) => v3.length)), ...reads.map((x2) => x2.ps ?? x2.topN)), whole = did2.flatMap((v3) => v3.length >= sets ? [v3.slice(0, sets)] : []);
-    const ofWhole = (n3) => mean(whole.map((v3) => mean(v3) / mean(v3.slice(0, n3))));
+    const sets = Math.min(Math.max(...did2.map((v3) => v3.length)), ...reads.map((x2) => x2.ps ?? x2.topN)), whole2 = did2.flatMap((v3) => v3.length >= sets ? [v3.slice(0, sets)] : []);
+    const ofWhole = (n3) => mean(whole2.map((v3) => mean(v3) / mean(v3.slice(0, n3))));
     const dots = reads.flatMap((x2, i5) => {
       const own2 = did2[i5].slice(0, sets), v3 = own2.length ? mean(own2) * (own2.length < sets ? ofWhole(own2.length) : 1) : 0;
       return v3 > 0 ? [{ x: x2, d: daysBetween(reads[0].date, x2.date), v: v3, k: `${(x2.rr ?? []).join("-")} ${x2.mk}` }] : [];
@@ -8051,10 +8057,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const x2 of exps) {
       if (x2.dropOnly) continue;
       const read = prReadIn(M3, ex, x2.date);
-      const whole = prJudge(ex, h3, read, x2.pts);
+      const whole2 = prJudge(ex, h3, read, x2.pts);
       const counted2 = prCounted(ex, h3, read, x2.pts);
-      const pr = counted2 ?? (whole ? { ...whole, big: false } : null);
-      const heavy = counted2 && whole && whole.type === "Weight PR" && !(counted2.type === "Weight PR" && counted2.w >= whole.w - EPS_SAME) ? { w: whole.w, u: whole.u, r: whole.r } : null;
+      const pr = counted2 ?? (whole2 ? { ...whole2, big: false } : null);
+      const heavy = counted2 && whole2 && whole2.type === "Weight PR" && !(counted2.type === "Weight PR" && counted2.w >= whole2.w - EPS_SAME) ? { w: whole2.w, u: whole2.u, r: whole2.r } : null;
       if (pr) prs.push({ date: x2.date, sid: x2.sid, exId: id, ...pr, ...heavy ? { heavy } : {} });
       prAdd(h3, x2);
     }
@@ -8922,7 +8928,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return next2;
   }
-  function goOn(L2, t4, { to = null, fails = [], row = 1 } = {}) {
+  function goOn(L2, t4, {
+    to = null,
+    fails = [],
+    row = 1,
+    out = null
+  } = {}) {
     const { lo, hi } = L2, w2 = t4.w, have = least(t4.felt), fl = floorOf(lo);
     if (have < hi) return { k: "beat", w: w2 };
     const x2 = stepUp(L2, w2, fails);
@@ -8942,7 +8953,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         until: again2 && !far ? addDays(again2.date, FAILED_DAYS + 1) : null,
         far
       };
-    const past = have >= hi + CLEARLY_OFF && L2.reads ? heaviestTo(L2, w2, w2 * MOST_UP, (y2) => !isOut(y2, w2, fails) && gives(lands(L2, w2, have, y2), (lo + hi) / 2)) : null;
+    const all = out == null ? have : Math.min(have, Math.max(E1_MAX_REPS, hi)), less = out == null ? 0 : out + TIRED;
+    const past = L2.reads && (out != null || have >= hi + CLEARLY_OFF) ? heaviestTo(L2, w2, w2 * MOST_UP, (y2) => {
+      const n3 = lands(L2, w2, all, y2);
+      return !isOut(y2, w2, fails) && gives(n3 == null ? null : n3 - less, (lo + hi) / 2);
+    }) : null;
     return { k: "up", w: Math.max(x2, past ?? x2), past: past != null && past > x2 + EPS_SAME, run: !ready2, big: !near };
   }
   function oneMore(L2, T2) {
@@ -24457,10 +24472,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const bw = bwRefLoad(ex);
     const done = b2.sets.filter((s3) => s3.done && isMain(s3) && +(s3.r ?? 0) > 0);
     if (!done.length) return { text: "", beat: false };
-    const v3 = judged2(b2, t4), whole = judged2(b2);
-    if (!v3 || !whole) return null;
+    const v3 = judged2(b2, t4), whole2 = judged2(b2);
+    if (!v3 || !whole2) return null;
     const tw = t4.w ?? 0, raised2 = v3.raised, rows2 = b2.sets.filter(isMain).length;
-    const fewer = rows2 < (t0.n ?? 0) && !whole.reached;
+    const fewer = rows2 < (t0.n ?? 0) && !whole2.reached;
     const stays = "Fewer sets than usual: the target stays for next time";
     const heavier = done.filter((s3) => (+(s3.w ?? 0) || 0) > tw + EPS_SAME);
     let heavyBeat = false, heavyTxt = "";
@@ -24487,15 +24502,15 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (t4.kind === "reps") {
       const n3 = v3.got;
       if (n3 == null) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: !fewer && heavyBeat };
-      const tn = t4.n ?? 0, total = (whole.reached ? t0.total : t4.total) ?? 0;
+      const tn = t4.n ?? 0, total = (whole2.reached ? t0.total : t4.total) ?? 0;
       const where = raised2 ? "" : v3.heavier ? " at that load or heavier" : " at that load";
       const sx = ex.timed ? "s" : "", u4 = ex.timed ? "s" : " reps";
       const base2 = fewer && v3.reached ? `${n3}${u4} over ${tn} set${tn === 1 ? "" : "s"}, last time ${total}${sx} over those. ${stays}` : v3.reached ? `Beaten: ${n3}${u4}${where}, last time ${total}${sx}` : `${n3}${sx} of ${total + 1}${u4} so far${where}`;
-      return { text: heavyTxt ? `${base2}. ${heavyTxt}` : base2, beat: whole.reached || !fewer && heavyBeat };
+      return { text: heavyTxt ? `${base2}. ${heavyTxt}` : base2, beat: whole2.reached || !fewer && heavyBeat };
     }
     const planned = Math.min(rows2, +b2.plan.sets || rows2), hit = v3.got ?? 0;
     const base = `${hit} of ${planned} sets hit ${t4.repMin ?? 0}${ex.timed ? "s" : ""}+${raised2 ? "" : " at that load"}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ""}`;
-    return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || !fewer && heavyBeat };
+    return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole2.reached || !fewer && heavyBeat };
   }
   function remainMin(d3) {
     return sessLeftMin(d3);
@@ -39122,6 +39137,94 @@ Or skip the rest.${repeats}`,
     captchaMount();
   }
 
+  // src/app/lines.ts
+  var lines_exports = {};
+  __export(lines_exports, {
+    followAt: () => followAt,
+    heldDays: () => heldDays,
+    heldTo: () => heldTo,
+    leadOf: () => leadOf,
+    leadToday: () => leadToday,
+    lightWeek: () => lightWeek,
+    maxNext: () => maxNext,
+    maxStart: () => maxStart,
+    maxUp: () => maxUp,
+    outSays: () => outSays,
+    ownLine: () => ownLine,
+    roundOver: () => roundOver,
+    shareLoad: () => shareLoad
+  });
+  var LINE_OFF = 0.1;
+  var MAX_START = 0.9;
+  var MAX_UP = 0.025;
+  var MAX_BACK = 0.9;
+  var SHORT_SHARE = 0.75;
+  var LIGHT_UNDER = 0.15;
+  var LIGHT_SPARE = 5;
+  var ROUND_AWAY = 28;
+  var leadOf = (lines) => lines.reduce((b2, p3, i5) => p3.hi < lines[b2].hi ? i5 : b2, 0);
+  var ownLine = (lines, i5, lead = leadOf(lines)) => i5 === lead || i5 > lead && lines[i5].lo > lines[lead].lo;
+  function followAt(L2, lead, p3, away, off = null) {
+    const { w: w2, top } = lead;
+    const reps = (y2) => {
+      const n3 = lands(L2, w2, top, y2);
+      return n3 == null ? null : n3 - 1;
+    };
+    let x2 = nearest(L2, w2, shareOf(w2, L2.body, 1 - (off ?? LINE_OFF * away)));
+    for (let y2 = L2.below(x2); p3.hi > top && y2 != null && !gives(reps(x2), p3.lo - 1); y2 = L2.below(x2)) {
+      if ((reps(y2) ?? 0) > p3.hi + PAST + EPS) break;
+      x2 = y2;
+    }
+    return x2;
+  }
+  function leadToday(L2, w2, reps) {
+    const best = Math.max(...reps);
+    return under(best, L2.lo) ? lighterThan(L2, w2, (x2) => gives(lands(L2, w2, best, x2), L2.lo)) ?? w2 : w2;
+  }
+  function heldTo(L2, w2, reps, num3, then) {
+    if (reps > num3 * SHORT_SHARE + EPS) return null;
+    const fits = (x3) => gives(lands(L2, w2, reps, x3), then) && (reps > 0 || x3 < w2 - EPS_SAME);
+    if (!fits(w2)) return lighterThan(L2, w2, fits) ?? w2;
+    let x2 = w2;
+    for (let y2 = L2.above(x2); y2 != null && fits(y2); y2 = L2.above(x2)) x2 = y2;
+    return x2;
+  }
+  function heldDays(days, lo) {
+    let run2 = 0;
+    return days.filter((d3) => {
+      const quiet = d3.held && Math.min(...d3.reps) >= lo;
+      run2 = quiet ? run2 + 1 : 0;
+      return !quiet || run2 >= STUCK_RUN;
+    });
+  }
+  var outSays = (reps, hi) => {
+    const top = Math.min(...reps) >= hi;
+    return { reps: top ? reps.slice(-1) : reps, out: top };
+  };
+  var whole = (x2, unit) => Math.max(1, Math.floor(x2 / unit + EPS)) * unit;
+  var maxStart = (est, unit) => whole(est * MAX_START, unit);
+  function shareLoad(L2, max, p3) {
+    const want = max * p3, under2 = L2.below(want), over2 = L2.above(want);
+    const near = [under2, over2, under2 != null ? L2.above(under2) : null, over2 != null ? L2.below(over2) : null].filter(
+      (x2) => x2 != null
+    );
+    return near.reduce((b2, x2) => {
+      const d3 = Math.abs(x2 - want) - Math.abs(b2 - want);
+      return d3 < -EPS_SAME || d3 < EPS_SAME && x2 < b2 ? x2 : b2;
+    }, near[0] ?? want);
+  }
+  var maxUp = (max, unit) => Math.max(1, Math.round(max * MAX_UP / unit)) * unit;
+  function maxNext(max, made, unit, by = null) {
+    if (made[made.length - 1]) return max + (by ?? maxUp(max, unit));
+    return made.length > 1 && !made[made.length - 2] ? whole(max * MAX_BACK, unit) : max;
+  }
+  function lightWeek(round, i5) {
+    const top = (week) => Math.max(...week.map((s3) => s3.p)), mine2 = top(round[i5]), deep = Math.max(...round.map(top)) - LIGHT_UNDER + EPS;
+    const all = { body: 0, reads: true };
+    return round.length > 1 && mine2 <= deep && round.every((week, j3) => j3 === i5 || top(week) <= deep || mine2 <= top(week) - LIGHT_UNDER + EPS) && round[i5].every((s3) => gives(lands(all, 1, 1, s3.p), s3.reps + LIGHT_SPARE));
+  }
+  var roundOver = (days) => days.some((d3) => d3.last) && days.every((d3) => d3.last || !d3.on || d3.ago > ROUND_AWAY);
+
   // src/app/main.ts
   function framed() {
     try {
@@ -39322,6 +39425,7 @@ Or skip the rest.${repeats}`,
       loadNote,
       liftStep,
       nextLoad: { comeDown, expected, floorOf, goOn, lands, oneMore, setsLeft },
+      planLines: { ...lines_exports },
       setSecs,
       setupSecs,
       recovery,
