@@ -542,7 +542,7 @@ const run = n => !ONLY || ONLY.includes(n);
     });
     ok(!c.drop.some(p => p.sid === 'd2') && c.dropBoard && c.dropBoard.date === '2026-10-01', '15. a block of drop sets alone makes no PR in the list and no record on the board, as no drop set feeds one (r63: a Weight PR)', c);
     const b3 = c.blank.find(p => p.sid === 'b3');
-    ok(b3 && b3.type === 'e1RM' && Math.abs(b3.value - 130) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && /1RM 130 kg; was 124\b/.test(c.beat), '15. 97.5 x 10 with its effort blank is read by its weight and reps alike by the board, the list and the toast, one number (130)', c);
+    ok(b3 && b3.type === 'e1RM' && Math.abs(b3.value - 130) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && /1RM 130\skg; was 124\b/.test(c.beat), '15. 97.5 x 10 with its effort blank is read by its weight and reps alike by the board, the list and the toast, one number (130)', c);
   }
 
   // ---- 16. NEW-5: bench at 185 x 8 x 3 before a break; the first set back 165 x 8, the next sets moved up to 175 and 185.

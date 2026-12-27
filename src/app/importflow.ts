@@ -14,7 +14,7 @@
    the preview's sheet is sheetsimport.ts's. */
 
 import { addDays, andList, daysBetween, isDate, median, today, uid, WEEK_DAYS } from './util';
-import { KM_MI, LB, TYPED_STEP } from './units';
+import { KM_MI, LB, TYPED_STEP, onStep } from './units';
 import { LIB_NAMES_BEFORE, ML, equipAsSaved, onMachines } from './library';
 import { dropStarter, routineSig } from './routines';
 import { offTarget } from './formulas';
@@ -470,8 +470,9 @@ export function impBuild(m: ImpPreviewModal): ImpBuilt {
               rir: s.rir,
               warm: s.warm,
               drop: s.drop && !s.warm,
-              // The row's unit, else the file's: the unit the load was written in.
-              u: s.u ?? m.unit
+              // The row's unit, else the file's: the unit the load was written in. A number no lifter types there (60 kg
+              // written as 132.28 lb) was rounded from the other unit, so it is in neither (loadsteps.ts unitOfIn).
+              u: onStep(s.w, TYPED_STEP) ? (s.u ?? m.unit) : undefined
             }));
       if (!sets || !sets.length) {
         if (!bad.includes(it.name)) bad.push(it.name);

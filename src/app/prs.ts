@@ -20,7 +20,7 @@ export const PR_BEST = 'Best Estimate';
 /** How a lift's sets are judged on a day: whether a score compares its loads (setread.ts scoredIn), and the part of its
     lifter's bodyweight they move, as weighed by that day (0 on any other lift). The sets before are read at the same
     bodyweight, so a kilogram gained is no PR; and a weigh-in made since changes no record. */
-export interface PrRead {
+interface PrRead {
   scored: boolean;
   base: number;
 }

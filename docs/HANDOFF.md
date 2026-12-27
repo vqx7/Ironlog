@@ -24,8 +24,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   suites' stand-in cloud, which has no rows (`sync.ts`, `merge.ts`), and what reads an old account's documents stays until
   V says so (NEW-394). Its new suites are `tests/saving.js` and `tests/old-accounts.js`; the
   account suites now run on a stand-in server that has the rows' tables, as the live one does (`tests/fake-supabase.js`).
-- **The order from here** (V, 2026-12-24): one release for the training logic (2.97 to 3.0), then one for the screens (3.1 to
-  3.5), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
+- **The order from here** (V, 2026-12-24 and 2026-12-26): the training logic (2.97, then 2.98 for more kinds of plans), then the
+  screens (3.0), each from one page of rules an independent checker has attacked. No small release between. The whole app was read as
   one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
   every recommendation on 2026-12-25.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
@@ -35,8 +35,8 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
   2026-12-26 for the work in the cloud (NEW-395).
 - `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below).
 - V's plan, his 172 items and all his decisions are in `private/` (its README says what is what). The order of the releases
-  from 2.97 on is V's of 2026-12-26: 2.97, 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. 2.98, 2.99 and 3.1 to 3.6
-  are part of 2.97 and 3.0, and every open row names one of these.
+  from 2.97 on is V's of 2026-12-26: 2.97, 2.98, 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. The earlier plan's
+  2.99 and 3.1 to 3.6 are part of 2.97 and 3.0, and every open row names one of these.
 - `docs/OPERATIONS.md` was read through on 2026-12-23. Its gaps each have a row.
 
 ## First, on the laptop
@@ -87,23 +87,28 @@ the session started from an old copy.
      more load is said to be due only where the target is at more load, and Today, Stats, the coach and the workout ask a
      lift one way (`askForIn`, NEW-476). `tests/beaten.js`; `tests/coherence.js`, More load. A workout saved before it has no goal
      and is read as on 2.96. The targets it moves go on V's before and after list, with the next part's.
-   - **Built, part 4, the next load:** one function decides it (`nextload.ts`, NEW-477): half a step where a whole one is too
-     big, too heavy after two workouts, about 10% off after three with reps missed on one number of reps, and "Back Off" in
-     one tap on a stalled lift; a stack's own spacing is read from its log (NEW-422). `tests/nextload.js`, its 26 weeks
-     included. V hasn't seen the targets it moves yet: the list is in `private/2.97-rules.md`.
-   - **Next, in this order:** V's list of every target that moves; lines of sets,
-     percentages and holding the weight; what a set counts toward, in one table, and the smaller things; 26-week runs.
-     The page of rules each is built from is `private/2.97-rules.md`.
+   - **Built, part 4, the next load:** one function decides it (`nextload.ts`, NEW-477, NEW-500), from the page of the review of
+     every calculation (V, 2026-12-26): what would last time's reps be at the next load. docs/RULES.md, "The next load", is
+     the rule; `tests/nextload.js` holds it to answers worked out outside the app. "Hold the Weight" and "Push Me to
+     Progress" go with it (`tests/hold-weight.js`), and the one list of priority muscles (`tests/priority.js`).
+   - **Built, part 5, looking back** (NEW-501, the same review's second page): one score for a set, by weight and reps alone;
+     PRs, bests, goals and a lift's one word read it (`setread.ts`, `prs.ts`, `trend.ts`); weekly targets follow the plan
+     (`targets.ts`); the lighter week is a question (`coach.ts`). `tests/lookback.js`. The 295 older checks it changed are in
+     PENDING.md, "Checks changed or removed", each with its reason.
+   - **Next, in this order:** a ready-made routine asks one thing (NEW-419); the account's old copy (NEW-463, NEW-464); two
+     machines said to be one (NEW-402 to 406); weigh-ins brought in with a log (item 60); NEW-375, NEW-378; every changed
+     screen looked at in phone size; V's list of every target and screen that moves; the last checks on the final commit.
+   - **Not in it** (V, 2026-12-26, on a card): lines of sets, percentages and the all-out last set. They are 2.98, "More kinds
+     of plans", before 3.0.
    The review of 2.96 is in `docs/REVIEWS.md`.
 3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
    alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The updates left, each in the next planned release: NEW-375, and NEW-378 with the security check.
-5. The training logic is one release: 2.97 holds what was planned as 2.97, 2.98 with machines (NEW-402), 2.99 and 3.0. Then
+5. The training logic is 2.97, then 2.98 for more kinds of plans (V, 2026-12-26). Then
    the screens as one, 3.0: what was planned as 3.1 to 3.6. Each starts from one page of its rules, checked by someone who didn't write it, before any code.
-6. **Remind V before each of these starts** to copy one document from his project into `private/archive/` (his yes,
-   2026-12-23): 2.98, `ironlog-spec-units-gear-machines.md`; 2.99, `ironlog-387-audit-report.md`; 3.0,
-   `ironlog-research-note-2.92.md`. At 3.0, ask him item 112's question too.
+6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
+   2026-12-26, so he copies none by hand.
 
 ## Waiting on V
 
@@ -149,6 +154,10 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 - The update bot's changes are made again on the next release's branch, never merged alone. The account's library
   comes alone.
 - Never run Prettier on an old test file: it lays the whole file out again. `src/` is held to it.
+- In the cloud: 4 cores, so 3 suites at a time; a suite past ten minutes runs in the background. Its Chromium is not the one
+  Playwright downloads, so the tests are pointed at it (`executablePath`, by a file loaded before them). A new push to `r155` stops GitHub's run in progress.
+- A check that reads a property the app no longer has passes without checking anything (2026-12-27: six suites did). Before a
+  name is taken out of what `window.__ironlog` gives, search the tests for it.
 - `tests/engine.js` writes about 3.5 GB of made-up logs to the temporary folder. On this laptop `/tmp` is memory (7.7 GB):
   every run here is given `TMPDIR=~/.cache/ironlog-tests/tmp` (2026-12-25, when it filled up twice).
 - A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`. Merge with the tested commit named

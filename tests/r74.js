@@ -210,7 +210,7 @@ async function finish(D, date) {
         const plan = { sets: 3, repMin: 8, repMax: 15, rir: 1, rest: 90 };
         const read = id => {
           const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
-          const idx = (L.IDX().byEx[id] || []).map(x => ({ date: x.date, best: r1(x.best), bb: r1(x.bb), pb: r1(x.pb), pbb: r1(x.pbb), vol: r1(x.vol), topW: x.topW, pts: x.pts.length }));
+          const idx = (L.IDX().byEx[id] || []).map(x => ({ date: x.date, best: r1(x.best), bb: r1(x.bb), vol: r1(x.vol), topW: x.topW, pts: x.pts.length }));
           const prs = L.IDX().prs.filter(p => p.exId === id).map(p => p.date + ' ' + p.type + (p.big ? ' counted' : ''));
           const st = L.IDX().exStats[id] || null;
           const g = L.suggest(id, plan, {});

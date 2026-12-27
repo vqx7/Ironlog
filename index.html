@@ -4435,7 +4435,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const [lo, hi] = BANDS[m3];
     if (TRACK_ONLY.has(m3) || (s3.ownTargets || []).includes(m3)) return band;
     const focus = s3.profile?.focus || [];
-    const floor = fit && typeof fit === "object" ? Object.entries(fit).find(([k2]) => k2 === m3)?.[1] : void 0;
+    const floor = rec(fit)?.[m3];
     const app = focus.includes(m3) ? raised(m3) : [Math.min(usualLo(m3, focus), typeof floor === "number" ? floor : lo), hi];
     return sameBand(band, app) ? [lo, hi] : band;
   }
@@ -11483,7 +11483,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return d3;
   }
   var LIGHTER_WEEK_WORDS = "more than half its sessions done lighter, two or more deload sessions done lighter at its end, or one done lighter in a deload of 2 days or more you set";
-  var LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no deload suggested within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
+  var LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no lighter week offered within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
   var LIGHTER_LOOK = { weeks: 12, trained: 4 };
   function lastLighterWeekIn(M3) {
     const f3 = firstDate(M3.s.sessions);
@@ -32273,8 +32273,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
           rir: s3.rir,
           warm: s3.warm,
           drop: s3.drop && !s3.warm,
-          // The row's unit, else the file's: the unit the load was written in.
-          u: s3.u ?? m3.unit
+          // The row's unit, else the file's: the unit the load was written in. A number no lifter types there (60 kg
+          // written as 132.28 lb) was rounded from the other unit, so it is in neither (loadsteps.ts unitOfIn).
+          u: onStep(s3.w, TYPED_STEP) ? s3.u ?? m3.unit : void 0
         }));
         if (!sets || !sets.length) {
           if (!bad.includes(it.name)) bad.push(it.name);

@@ -480,7 +480,7 @@ export function freshCaches(): Caches {
     _units: null,
     _weeks: null,
     _keys: null,
-    _plans: new Map()
+    _plans: new Map<string, Readonly<Record<string, number>> | null>()
   };
 }
 

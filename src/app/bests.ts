@@ -16,7 +16,7 @@ export function statsUpToIn(M: Model, exId: string, exps: readonly Exposure[]): 
   return { ...bestsOf(exps, now.rr), rr: now.rr, easier: null };
 }
 /** The best estimate among a lift's sessions, in the rep range given and in any. */
-export function bestsOf(
+function bestsOf(
   exps: readonly Exposure[],
   rr: ExStat['rr'] | undefined
 ): { best: number | null; bestAll: number | null } {

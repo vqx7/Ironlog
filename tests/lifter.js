@@ -118,7 +118,7 @@ const weekDays = (mon, weeks) => Array.from({ length: weeks }, (_, w) => [0, 1, 
     ok(jumps.length === 0, 'steady: after the first three sessions no load is raised by more than about a tenth at once', jumps);
     ok(swings.length === 0, 'steady: no main lift\'s load goes up then down more than once in ten weeks', swings);
     ok(impossible.length === 0, 'steady: the app never suggests a load the lifter cannot do for the bottom of the range, give or take a rep', impossible.slice(0, 8));
-    const st = await P.ev(() => { const L = window.__ironlog; L.invalidate(); const I = L.IDX(); return { streak: L.weekStreak().weeks, falling: Object.entries(I.exStats).filter(([, s]) => s.falling).map(([k]) => k) }; });
+    const st = await P.ev(() => { const L = window.__ironlog; L.invalidate(); const I = L.IDX(); return { streak: L.weekStreak().weeks, falling: Object.entries(I.exStats).filter(([, s]) => s.trend.word === 'down').map(([k]) => k) }; });
     ok(st.streak >= 9, 'steady: four sessions every week reads as a streak of 9 weeks or more', st.streak);
     ok(st.falling.length === 0, 'steady: no lift of a lifter getting stronger reads as falling', st.falling);
     const lbSugg = log.filter(s => s.d >= '2026-07-06').flatMap(s => s.out.filter(x => MAIN.includes(x.id) && x.sugg > 0).map(x => Math.round(x.sugg / 0.45359237 * 100) / 100));
@@ -145,8 +145,8 @@ const weekDays = (mon, weeks) => Array.from({ length: weeks }, (_, w) => [0, 1, 
     }
     ok(over.length === 0, 'plateau: once the gains stop, the loads level off within a step of where they were', over);
     ok(impossible.length === 0, 'plateau: the app never suggests a load the lifter cannot do for the bottom of the range, give or take a rep', impossible.slice(0, 8));
-    const st = await P.ev(() => { const L = window.__ironlog; L.invalidate(); const I = L.IDX(); return { stalled: Object.entries(I.exStats).filter(([, s]) => s.stalled).map(([k]) => k), moving: Object.entries(I.exStats).filter(([, s]) => s.moving).map(([k]) => k) }; });
-    ok(st.moving.filter(k => MAIN.includes(k)).length < MAIN.length, 'plateau: after six weeks of no gains, not every main lift still reads as moving', st);
+    const st = await P.ev(() => { const L = window.__ironlog; L.invalidate(); const I = L.IDX(); return { words: Object.fromEntries(Object.entries(I.exStats).map(([k, s]) => [k, s.trend.word])) }; });
+    ok(MAIN.every(k => k in st.words) && !MAIN.every(k => st.words[k] === 'up'), 'plateau: after six weeks of no gains, not every main lift still reads as up', st);
     ok(!P.errors.length, 'plateau: no page errors', P.errors);
     await P.browser.close();
   }

@@ -61,6 +61,26 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
   open in two tabs, it no longer misses a change made in the other one.
 - A finished workout is sent to your account once, not again the next time you open the app.
+- A PR comes from the weight and the reps alone. Reps in reserve never make one or hide one, on the PR message, the recap,
+  "Records" and goals alike, so nothing depends on rating your sets.
+- An estimated max is stated only from sets of 12 reps or fewer. A set of 15 says how strong you are at 15, not what you
+  could do once. A new heaviest weight beats a higher estimate as the PR that's named first.
+- Every lift has one word for how it's going, the same on every screen: "Up", "Down", "No gain", "No clear change", or
+  "Too early to tell" until it has 6 workouts over 4 weeks. One good or bad day never makes it up or down, and "No gain" takes 8
+  weeks. A lighter day, a deload and the way back from a break don't count against a lift.
+- Weekly targets come from your own plan: a muscle is asked for the sets your plan gives it, never more. Added a ready-made
+  plan and did every workout? "Coach" now says "On track: every muscle at target", where it could say your calves were 11
+  sets short. A target you typed always wins, and "Raise Weekly Targets" still raises up to two muscles.
+- On a rotation, a week is asked for the sets that many workouts really hold, so your streak no longer breaks on a week when
+  the plan itself held fewer.
+- A set rated 4 in reserve counts as a hard set, and a set with no rating always does. "Count RIR 5 as Half a Set" is the
+  setting for the ones past that.
+- "Deload due" is now "A lighter week?", and it is a question, not a verdict. It comes when three main lifts or more are going down,
+  or after 6 full weeks in a row while most lifts aren't going up, and never within 4 weeks of a break or a lighter week.
+- "Stats" gives one thing to do, the same as "Coach". A muscle over its target is no longer listed as a problem unless it is
+  past a maximum you typed, or 30 sets a week.
+- Bodyweight's weekly rate needs weigh-ins from the last few weeks, and shows how sure it is.
+- Weights imported from pounds stay in pounds you can load: 140, not 142.3.
 
 ## 2.96
 

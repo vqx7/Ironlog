@@ -370,6 +370,16 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     const [next, light] = [await asks(P, list.map(([id, w, rs]) => [id, plan, [[w, [9, 9, 8], NONE], [w, rs, NONE]]])), await asks(P, list.map(([id, w, rs]) => [id, plan, [[w, [9, 9, 8], NONE], [w, rs, NONE]], { light: true }]))];
     const bad = list.flatMap(([id, w, rs], i) => [next[i], light[i]].filter(g => Math.abs(g.w / 5 - Math.round(g.w / 5)) > 1e-6 || (Math.min(...rs) >= 12 && g === next[i] && g.k !== 'more' && g.w < w * (id === 'bench' ? 1.025 : 1.05))).map(g => `${id} ${w} x ${rs}: ${g.target} ${g.text}`));
     ok(!bad.length, `9. a log of kilograms rounded to pounds, ${list.length * 2} asks: each a weight a gym in pounds has, and each step up a real one (${bad.length} aren't)`, bad.slice(0, 6));
+    // The same kilograms brought in from another app's file in pounds: 60 kg is 132.28 lb there, which no bar holds.
+    const Q = await open('index.html', { browser: P.browser, clock: '2026-10-10T10:00:00' });
+    const FILE = { bench: ['Bench Press (Barbell)', 132.28], latPulldown: ['Lat Pulldown (Cable)', 110.23], backSquat: ['Squat (Barbell)', 220.46] };
+    const csv = [['Date', 'Workout Name', 'Exercise Name', 'Set Order', 'Weight', 'Reps'], ...['2026-09-28', '2026-10-05'].flatMap(d => Object.values(FILE).flatMap(([n, w]) => [1, 2, 3].map(i => [d + ' 18:00:00', 'Full', n, i, w, 12])))].map(r => r.join(',')).join('\n');
+    await Q.page.evaluate(c => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'lb'; L.saveNow(); L.impStart({ text: c }); }, csv);
+    await Q.page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return m && m.step === 'preview'; });
+    await Q.page.evaluate(() => window.__ironlog.ACT.impGo());
+    const got = await Q.page.evaluate(ids => { const L = window.__ironlog; L.invalidate(); return ids.map(id => { const g = L.suggest(id, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120 }, {}); return [id, Math.round(g.w / 0.45359237 * 100) / 100, g.target]; }); }, Object.keys(FILE));
+    ok(got.every(([id, w]) => w > FILE[id][1] && Math.abs(w / 5 - Math.round(w / 5)) < 1e-6), `9. and from another app's file in pounds: ${got.map(x => x[2]).join('; ')}`, got);
+    await Q.ctx.close();
   }
 
   await P.ctx.close(); await P.browser.close();

@@ -86,8 +86,8 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     const wk = await ev(() => { const L = window.__ironlog; const s = L.muscleStatus({ chest: 4 }, true), a = L.muscleStatus({ chest: 4 }); return { wk: s.chest.st, avg: a.chest.st }; });
     ok(wk.wk === 'part' && wk.avg === 'under', 'the same 4 sets of chest: under way during the week, below target on an average', wk);
     // The radar against each region's minimum.
-    const rb = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; const reg = L.regionBalance({ chest: b.chest[0] }); const c = reg.find(x => x.label === 'Chest'); return { pct: Math.round(c.pct), low: c.low, high: c.high }; });
-    ok(rb.pct === 100 && !rb.low && !rb.high, 'a region at exactly its minimum is 100% of it, on target', rb);
+    const rb = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; const reg = L.regionBalance({ chest: b.chest[0] }); const c = reg.find(x => x.label === 'Chest'); return { pct: Math.round(c.pct), lo: c.lo, got: c.got }; });
+    ok(rb.pct === 100 && rb.lo > 0 && rb.got === rb.lo, 'a region at exactly its minimum is 100% of it, on target', rb);
     // A logged week: the radar headline counts regions on target; Muscles leads with the average.
     await ev(() => {
       const L = window.__ironlog; L.state.settings.onboarded = true;
@@ -145,7 +145,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       await page.click('[data-act="mOk"]'); await wait(200);
       const d = await ev(() => { const L = window.__ironlog; const I = L.IDX(); const reg = L.regionBalance(L.actualAvg4());
         const mus = L.muscleStatus(L.actualAvg4()); const t = new Date(2026, 9, 3).toISOString().slice(0, 10);
-        return { n: L.state.sessions.length, today: L.state.sessions.some(s => s.date === '2026-10-03'), lag: I.scores.filter(s => s.word === 'down').map(s => s.m), low: reg.filter(x => x.low).map(x => x.label), under: Object.entries(mus).filter(([m, x]) => x.st === 'under').map(([m]) => m), coach: L.coach().text, tone: L.coach().tone, prs: I.prs.length, moving: Object.values(I.exStats).filter(s => s.trend && s.trend.word === 'up').length, falling: Object.values(I.exStats).filter(s => s.trend && s.trend.word === 'down').length }; });
+        return { n: L.state.sessions.length, today: L.state.sessions.some(s => s.date === '2026-10-03'), lag: I.scores.filter(s => s.word === 'down').map(s => s.m), low: reg.filter(x => x.ms.length && x.ms.every(m => mus[m].by) && x.pct < 100).map(x => x.label), under: Object.entries(mus).filter(([m, x]) => x.st === 'under').map(([m]) => m), coach: L.coach().text, tone: L.coach().tone, prs: I.prs.length, moving: Object.values(I.exStats).filter(s => s.trend && s.trend.word === 'up').length, falling: Object.values(I.exStats).filter(s => s.trend && s.trend.word === 'down').length }; });
       // Since 2.90 (NEW-320, V 2026-12-13) the demo is an intermediate's log: most lifts hold between steps, so few read as up.
       ok(d.n > (k === 'full2' ? 12 : 20) && !d.today && !d.low.length && !d.under.length && d.prs > 5 && d.moving >= 1 && d.falling <= 1 && d.coach.length > 0, `${k}: the demo has every session done, today open, every muscle at its target, lifts moving and PRs set, as a lifter who follows the routine`, d);
       // Clearing it on a first run puts the default targets back.

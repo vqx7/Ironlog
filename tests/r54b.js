@@ -408,7 +408,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     const LBK = 0.45359237, lb = v => v * LBK;
     const prsOf = sid => ev(sid => window.__ironlog.IDX().prs.filter(p => p.sid === sid).map(p => ({ type: p.type, big: p.big, w: p.w, r: p.r, value: p.value, prev: p.prev })), sid);
-    const bestOf = exId => ev(exId => { const b = window.__ironlog.allTimeBests(exId); return { est: b.est.v, est_d: b.est.date, heavy_d: b.heaviest && b.heaviest.date }; }, exId);
+    const bestOf = exId => ev(exId => { const b = window.__ironlog.allTimeBests(exId); return { est: b.est.v, est_d: b.est.date }; }, exId);
     const kgBench = [ses('ua1', '2026-09-24', 'bench', [6, 10], x(70, [8, 8, 8])), ses('ua2', '2026-10-01', 'bench', [6, 10], x(70, [8, 8, 8]))];
     await log([...kgBench, ses('ua3', '2026-10-08', 'bench', [6, 10], x(lb(155), [8, 8, 8]))]);
     const same = await prsOf('ua3'), e3 = await bestOf('bench');

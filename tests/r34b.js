@@ -448,7 +448,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       const p = [...document.querySelectorAll('#view [data-mkey="body"] .sec-b p')].find(x => /a week|weekly change/.test(x.textContent)); return p ? { t: p.innerText.replace(/\s+/g, ' ').trim(), tip: (p.querySelector('[data-tip]') || { dataset: {} }).dataset.tip || '' } : { t: '', tip: '' };
     }, from);
     const a3 = await a3at('2026-09-01'), a3old = await a3at('2026-07-04');
-    ok(/^(Up|Down) about [\d.]+ (lb|kg) a week, give or take [\d.]+\./.test(a3.t) && /weigh-ins of the last 6 weeks/.test(a3.tip), 'A3: the bodyweight rate says its margin, and the weeks it covers behind its i', a3);
+    ok(/^(Up|Down) about [\d.]+\s(lb|kg) a week, give or take [\d.]+\./.test(a3.t) && /weigh-ins of the last 6 weeks/.test(a3.tip), 'A3: the bodyweight rate says its margin, and the weeks it covers behind its i', a3);
     ok(a3old.t === 'Weigh in to see your weekly change.', 'A3: with no weigh-in for two months it says no rate', a3old);
 
     // A9: Volume says one count this week, regions at their minimum, not a second "hard sets" total.

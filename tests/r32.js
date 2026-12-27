@@ -275,10 +275,10 @@ const seed = (L, unit, exId, list, rr) => {
       L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render();
       const sec = document.getElementById('sec-exercise'); const sum = sec ? sec.innerText : ''; const chest = L.IDX().scores.find(x => x.m === 'chest');
       const row = document.querySelector('#sec-exercise .lrow[data-ex="bbRow"] small');
-      return { sum, row: row ? row.textContent : null, chest: chest || null, moving: L.IDX().exStats.bbRow.moving };
+      return { sum, row: row ? row.textContent : null, chest: chest || null, word: L.IDX().exStats.bbRow.trend.word };
     }, [seed.toString()]);
-    ok(!/\b6 wk\b|over 6 weeks/.test(r.sum) && (!r.moving || /^[23] wk$/.test(r.row)), '198: no "6 wk" on a log 19 days old; a lift moving says the weeks it covers', { row: r.row, moving: r.moving });
-    ok(!r.chest || !r.chest.clear, '198: three sessions of incline DB are not a chest trend yet (no "Chest +4%, rising")', r.chest);
+    ok(!/\b6 wk\b|over 6 weeks/.test(r.sum) && r.word === 'early', '198: no "6 wk" on a log 19 days old, and three workouts are too few to say which way a lift is going', { row: r.row, word: r.word });
+    ok(r.chest && r.chest.word === 'early', '198: three sessions of incline DB are not a chest trend yet (no "Chest +4%, rising")', r.chest);
     await P.ctx.close();
   }
   {

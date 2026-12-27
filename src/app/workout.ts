@@ -272,9 +272,7 @@ function rirStrip(bi: number, si: number, cur: string): TemplateResult {
   return html`<div class=${'rirstrip' + (two ? ' two' : '')} role="group" aria-label=${effAria(si)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
 }
 
-/* The check-in: three taps; how they line up with the sessions is Stats'
-   Readiness and performance (stats.ts). It is behind the Check-in button beside
-   the date, not a fold at the top of the session (V, 2026-11-03: the top of
+/* The check-in: three taps, behind the Check-in button beside the date, not a fold at the top of the session (V, 2026-11-03: the top of
    the session was text before the first exercise), and saved on the session.
    What it offers stays at the top of the session, with the two changes
    that answer it: two or more low answers, a lighter session first; one, a

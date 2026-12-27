@@ -42,7 +42,7 @@ const T95: readonly number[] = [
 const T95_PAST = 1.7;
 
 /** One reading on a line: its day, its value, and the level it sits at (a rep range on a machine; one level where all compare). */
-export interface Dot {
+interface Dot {
   d: number;
   v: number;
   k?: string;
@@ -59,7 +59,7 @@ export interface Line {
    then 5s, or a new machine need no fresh start: only what changed within a level moves the line. A level read once says
    nothing of a change. */
 /** The line through readings in date order, or null when there are too few to have a margin. */
-export function lineOf(p: readonly Dot[]): Line | null {
+function lineOf(p: readonly Dot[]): Line | null {
   const levels = new Map<string, Dot[]>();
   for (const q of p) levels.set(q.k ?? '', [...(levels.get(q.k ?? '') ?? []), q]);
   const at = new Map(
@@ -97,7 +97,7 @@ function wordOf(use: readonly Dot[]): TrendWord {
   return f.days >= LINE.hold && f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? 'flat' : 'unclear';
 }
 /** The word for readings in date order. One workout never makes it up or down: the word has to hold without the latest one too. */
-export function trendWord(use: readonly Dot[]): TrendWord {
+function trendWord(use: readonly Dot[]): TrendWord {
   const w = wordOf(use);
   if (w !== 'up' && w !== 'down') return w;
   const before = wordOf(use.slice(0, -1));

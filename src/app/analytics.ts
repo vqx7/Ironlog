@@ -822,7 +822,7 @@ function idxLiftIn(M: Model, id: string, exps: Exposure[]): ExStat {
   const curKey = exps.length ? exps[exps.length - 1].mk : FIRST_MACHINE;
   const cur = onMachine(exps, curKey);
   const real = cur.filter(x => !lighter(x));
-  const lastReal = real[real.length - 1] as Exposure | undefined;
+  const lastReal: Exposure | undefined = real[real.length - 1];
   const rr = lastReal ? lastReal.rr : null;
   const exI = exOnIn(M, id, curKey);
   // The top of the rack in Your gym is a cap too: the heaviest dumbbell is the most a lift can be given there.

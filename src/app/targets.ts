@@ -12,6 +12,7 @@ import { BANDS, MK, TARGETED, TRACK_ONLY } from './library';
 import { plannedSetsIn } from './routines';
 import type { NewRoutine } from './routines';
 import { FOCUS_UP, MAINT_SHARE } from './profile';
+import { rec } from './records';
 import { EPS, r1 } from './util';
 
 /** Hard sets a week, per muscle. */
@@ -127,7 +128,7 @@ export function ownBand(
   const [lo, hi] = BANDS[m];
   if (TRACK_ONLY.has(m) || (s.ownTargets || []).includes(m)) return band;
   const focus = s.profile?.focus || [];
-  const floor = fit && typeof fit === 'object' ? Object.entries(fit).find(([k]) => k === m)?.[1] : undefined;
+  const floor = rec(fit)?.[m];
   const app = focus.includes(m) ? raised(m) : [Math.min(usualLo(m, focus), typeof floor === 'number' ? floor : lo), hi];
   return sameBand(band, app) ? [lo, hi] : band;
 }

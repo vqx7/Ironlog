@@ -1496,9 +1496,9 @@ async function finish() {
     const hero = () => ev(() => { const h = document.querySelector('#view .hero'); const q = s => h && h.querySelector(s); const st = q('[data-act="startSession"]'); return { pill: q('.kpill') ? q('.kpill').textContent.replace(/\s+/g, ' ').trim() : '', ban: q('.kban') ? q('.kban').innerText.replace(/\s+/g, ' ').trim() : '', start: st ? st.textContent.trim() : '', primary: !!(st && st.classList.contains('primary')), resting: !!(h && h.classList.contains('resting')), ring: !!q('.ring'), title: q('h2') ? q('h2').textContent.trim() : '' }; });
     // Every set of the workout done as typed (reps per lift, a load only where given), then Finish.
     const doAll = async reps => { const d = await H.draft(); for (let b = 0; b < d.ex.length; b++) for (let s = 0; s < d.ex[b].sets.length; s++) { await H.type('r', b, s, reps[s] != null ? reps[s] : reps[reps.length - 1]); await H.tick(b, s); } return H.finish(); };
-    // Monday after six straight weeks: the deload ask, its Plan, 1 Week, Start.
+    // Monday after six straight weeks at the same loads: the offer of a lighter week, its Plan, 1 Week, Start.
     let c = await hero();
-    ok(/Deload due/.test(c.ban) && /6 weeks without a lighter one/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks, Today asks: Deload due, 6 straight weeks of training', c);
+    ok(/A lighter week\?/.test(c.ban) && /6 full weeks without one\. Take one if you feel run down\./.test(c.ban) && c.title === 'Legs', '23. after six straight weeks with no lift up, Today offers a lighter week', c);
     await page.click('#view .hero .kban [data-act="brkOpen"]'); await wait(150);
     await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(80);
     const go = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());

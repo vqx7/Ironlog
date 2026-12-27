@@ -79,7 +79,7 @@ function strongCsv() {
       L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render(); const card = document.querySelector('#sec-exercise .sec-b > .card'); let up = false; const names = [];
       for (const e of card ? card.children : []) { if (e.classList.contains('sgrp')) up = /^Moving Up$/i.test(e.textContent.trim()); else if (up && e.classList.contains('lrow')) names.push(e.querySelector('.lrn').innerText); }
       const moveRow = (up || names.length ? 'Moving ' : '') + names.join(', ');
-      return { bench: pick('bench'), dl: pick('deadlift'), row: pick('bbRow'), squat: pick('backSquat'), press: pick('legPress'), ohp: pick('ohp'), auto, coach: L.coach().text, moveRow: moveRow.replace(/\s+/g, ' '), chest: (I.scores.find(s => s.m === 'chest') || {}), light: Object.keys(I.lightWk) };
+      return { bench: pick('bench'), dl: pick('deadlift'), row: pick('bbRow'), squat: pick('backSquat'), press: pick('legPress'), ohp: pick('ohp'), auto, coach: L.coach().text, offer: L.lighterOffer(), moveRow: moveRow.replace(/\s+/g, ' '), chest: (I.scores.find(s => s.m === 'chest') || {}), light: Object.keys(I.lightWk) };
     });
     ok(['bench', 'deadlift', 'bbRow', 'backSquat', 'legPress'].every(id => a.auto[id].length === 1 && a.auto[id][0].startsWith('2026-09-1')), 'the unmarked deload week is read as lighter on every lift that had it', a.auto);
     ok(a.light.includes('2026-09-14'), 'and the whole week is a lighter week', a.light);
@@ -88,7 +88,7 @@ function strongCsv() {
     ok(a.squat.word === 'up', 'squat 220 to 270 with RPE on a few sets only: read from loads and reps alone, up', a.squat);
     ok(a.press.word === 'up', 'leg press done for 15 reps, past where a 1RM is stated, has a trend', a.press);
     ok(a.ohp.word === 'flat', 'the press that really holds shows no gain', a.ohp);
-    ok(!/deload week may help/.test(a.coach), 'no deload suggested three weeks after one', a.coach);
+    ok(a.offer === null && !/lighter week is an option/i.test(a.coach), 'no lighter week offered three weeks after one', { offer: a.offer, coach: a.coach });
     // From the audit against an independent recomputation (r30).
     const au = await ev(() => { const L = window.__ironlog; const I = L.IDX(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
       return { push: I.byEx.pressdown.filter(x => x.auto).map(x => x.date), txt: document.getElementById('view').innerText, mv: (document.querySelector('#sec-exercise summary .sec-s') || {}).textContent || '', heads: Object.keys(I.exStats).map(id => L.exHeadline(id)).join(' ') }; });
