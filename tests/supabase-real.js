@@ -161,6 +161,8 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   const others = await under(B);
   await A.db.collection(`data/users/${A.id}`).remove();
   ok(oneGone === 'ci-doc' && others === 'ci-doc' && (await under(A)) === '', '7. an account deletes one of its old documents, then all of them, and never another account\'s', { oneGone, others, left: await under(A) });
+  // One document again, for the checks on every table below.
+  await ref(A, 'ci-doc').setIf({ ...doc(6), back: true }, null);
 
   /* ---------- 8. The error log ---------- */
   const add = (C, n) => C.db.errors.add({ version: '2.79', build: cfg.APP_VERSION, screen: 'today', area: 'ci', message: 'cap ' + n, stack: '', browser: 'node' }).then(() => 'taken', e => String(e.message));
