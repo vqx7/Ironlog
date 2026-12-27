@@ -212,7 +212,8 @@ const SPLIT = legPress(
     const stored = await ev(() => {
       const L = window.__ironlog;
       const e = L.state.exercises.find(x => x.id === 'legPress');
-      return { is: e.machineIs, last: Object.keys(e).pop() };
+      // As the log keeps it: a field with nothing in it is not in the log.
+      return { is: e.machineIs, last: Object.keys(JSON.parse(JSON.stringify(e))).pop() };
     });
     ok(
       JSON.stringify(stored.is) === '{"m2":"0"}' && stored.last === 'machineIs',

@@ -1238,6 +1238,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/unit-math.js | bench at 100 kg: one step, a barbell's default 10 lb (2.5% = 2.5 kg is under it) | V, 2026-12-27 (2.98's rules): the step is the table's by equipment and weight; the same bench is asserted at 225 and 95 lb | NEW-531 |
 | tests/unit-math.js | leg press at 250 kg: two steps (6.25 kg) | As the row above: a leg press at 90, 180, 550 and 1,000 lb, 5, 10, 20 and 40 lb | NEW-531 |
 | tests/unit-math.js | lateral raise: never below one step | As the row above: a dumbbell, 5 lb | NEW-531 |
+| tests/machine-join.js | 1: ran | Its reading of the exercise's last field counted fields with nothing in them, which the log never keeps, and 2.98 names four after it (the plan max); it reads the exercise as the log keeps it now, where the joined machines are still last. The app's record is as it was | NEW-544 |
 
 ## Closed in 2.92 or before, for V to see
 
