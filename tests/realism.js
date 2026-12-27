@@ -1,5 +1,5 @@
 // Realism: a simulated lifter follows the app for 16 weeks, through the
-// session screen, with grey loads and with filled-in loads (V, 2026-10-05:
+// session screen (V, 2026-10-05:
 // "suggested weights being a joke or not progressing realistically").
 //
 // The lifter has a true strength per lift that grows week by week (or stays
@@ -22,13 +22,13 @@
 // load the lifter cannot lift for the range, never a token weight); progressing
 // lifts gain load over the 16 weeks in line with their real gain; the flat
 // lift never climbs past what it can do; rep targets are reachable; Stats
-// reads the progressing lifts as rising or slowly rising and never stalled,
-// with PRs logged, and reads the flat lift as flat or stalled, never moving;
+// reads the progressing lifts as up or not yet clear and never no gain,
+// with PRs logged, and never reads the flat lift as up;
 // nothing reads NaN or undefined.
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const LB = 0.45359237;
-const adjSeen = {};
+let adjSeen = 0;
 // e1: true one-rep max in lb at week 0; g: weekly gain; per dumbbell for curls.
 const LIFTS = [
   { id: 'bench', sets: 3, min: 6, max: 10, rir: 1, e1: 225, g: 0.006 },
@@ -47,20 +47,18 @@ const r5 = v => Math.round(v / 5) * 5;
 
 (async () => {
   const { engine } = require('./h');
-  const report = {};
-  for (const mode of ['grey', 'fill']) {
+  {
     const browser = await engine.launch();
-    let state = null; const errors = []; const T = mode + ': ';
+    let state = null, report = null; const errors = []; const T = '';
     const rows = Object.fromEntries(LIFTS.map(L => [L.id, []]));
     for (let wk = 0; wk <= WEEKS; wk++) {
       const date = new Date(Date.UTC(2026, 5, 1 + 7 * wk)).toISOString().slice(0, 10);
       const P = await open('index.html', { browser, touch: true, w: 390, h: 844, clock: date + 'T10:00:00', state: state || undefined });
       const ev = (f, a) => P.page.evaluate(f, a);
       if (!state) {
-        await ev(([LIFTS, mode, LB]) => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb'; s.settings.autoDone = false;
-          if (mode === 'fill') s.settings.loadFill = 'fill';
+        await ev(([LIFTS, LB]) => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb'; s.settings.autoDone = false;
           const R = s.routines[0]; R.days[0].items = LIFTS.map((e, i) => ({ uid: 'u' + i, exId: e.id, sets: e.sets, repMin: e.min, repMax: e.max, rir: e.rir, rest: 0, inc: 5 * LB, ss: null }));
-          L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [LIFTS, mode, LB]);
+          L.invalidate(); L.saveNow(); localStorage.setItem('ironlog.v1.tipWake', '1'); }, [LIFTS, LB]);
         state = await ev(() => JSON.parse(__stored()));
         await P.ctx.close(); continue;
       }
@@ -90,7 +88,7 @@ const r5 = v => Math.round(v / 5) * 5;
           // r34: effort rated as each set is done, as a lifter does, so the next sets can adjust from it.
           await ev(([bi, si, rir]) => { window.__ironlog.state.draft.ex[bi].sets[si].rir = rir; }, [p.bi, si, rir]);
           await P.page.click(`[data-act="sDone"][data-b="${p.bi}"][data-s="${si}"]`);
-          if (await ev(bi => !!document.getElementById('adj-' + bi), p.bi)) adjSeen[mode] = (adjSeen[mode] || 0) + 1;
+          if (await ev(bi => !!document.getElementById('adj-' + bi), p.bi)) adjSeen++;
           sets.push({ si, w, reps, rir });
         }
         await ev(([bi, sets]) => { const b = window.__ironlog.state.draft.ex[bi]; for (const s of sets) b.sets[s.si].rir = s.rir; }, [p.bi, sets]);
@@ -106,27 +104,31 @@ const r5 = v => Math.round(v / 5) * 5;
       if (wk === WEEKS) {
         const st = await ev(([ids, LB]) => { const L = window.__ironlog; const I = L.IDX();
           L.ui.tab = 'dash'; L.render(); const dash = document.getElementById('view').innerText;
-          return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; return [id, { pct: s.pct, moving: s.moving, stalled: s.stalled, head: L.exHeadline(id), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
-        report[mode] = { rows, st };
+          return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; return [id, { word: s.trend && s.trend.word, head: L.exHeadline(id).replace(/<button[\s\S]*?<\/button>/g, ''), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
+        report = { rows, st };
       }
       errors.push(...P.errors);
       await P.ctx.close();
     }
     await browser.close();
-    const { rows: R, st } = report[mode];
+    const { rows: R, st } = report;
     for (const Lf of LIFTS) {
       const r = R[Lf.id]; const work = r.filter(x => !x.deload);
       const after = work.filter(x => x.wk >= 5);
       const ratios = after.map(x => x.w / x.ideal);
       const lo = Math.min(...ratios), hi = Math.max(...ratios);
-      console.log(`  ${mode} ${Lf.id.padEnd(12)} loads: ${r.map(x => (x.deload ? 'd' : '') + x.w).join(' ')}  ideal at end ${Math.round(r[r.length - 1].ideal)}  ratio ${lo.toFixed(2)}-${hi.toFixed(2)}`);
+      console.log(`  ${Lf.id.padEnd(12)} loads: ${r.map(x => (x.deload ? 'd' : '') + x.w).join(' ')}  ideal at end ${Math.round(r[r.length - 1].ideal)}  ratio ${lo.toFixed(2)}-${hi.toFixed(2)}`);
       ok(work.slice(3).every(x => x.w / x.ideal >= 0.85), T + Lf.id + ': from the 4th session the suggestion is 85% or more of what the lifter can use (the cautious first guess is caught up)', work.slice(0, 6).map(x => [x.w, Math.round(x.ideal)]));
       // A load step can be larger than 5% of the load (5 lb on a 35 lb dumbbell), so the bound is 5% or one step, whichever is more.
       ok(after.every(x => x.w <= Math.max(x.ideal * 1.05, x.ideal + 5 - 1e-9)), T + Lf.id + ': never more than 5% (or one 5 lb step) over what the lifter can use for the range', ratios.map(v => +v.toFixed(2)));
       ok(lo >= 0.85, T + Lf.id + ': never under 85% of it after the first month', ratios.map(v => +v.toFixed(2)));
       // Reps asked can be done: the lifter reached the bottom of the range on the first set.
       // Reps asked can be done: the first set reaches what the app asked (the bottom of the range, or the stated aim after a large step).
-      const missed = after.filter(x => x.reps[0] < (x.aim != null ? x.aim : Lf.min)).length;
+      const asks = x => { const t = /(\d+)\+ reps over (?:your first )?(\d+) sets/.exec(x.target); return x.aim != null ? x.aim : t ? Math.min(Lf.min, Math.floor(+t[1] / +t[2])) : Lf.min; };
+      const missed = after.filter(x => x.reps[0] < asks(x)).length;
+      // Every set at the top of the range brings more load the next time (a deload's and an eased day's aside).
+      const stuck = work.slice(0, -1).filter((x, k) => x.reps.every(r => r >= Lf.max) && !(work[k + 1].w > x.w));
+      ok(stuck.length === 0, T + Lf.id + ': every set at the top of the range is followed by more load', stuck.map(x => x.wk));
       ok(missed <= 1, T + Lf.id + ': the first set reaches what the app asked every session (at most one miss)', after.map(x => [x.aim, x.reps]));
       // No swinging between two loads: the load never goes back down outside a deload.
       const down = work.slice(1).filter((x, k) => x.w < work[k].w);
@@ -134,17 +136,22 @@ const r5 = v => Math.round(v / 5) * 5;
       const s = st.lifts[Lf.id];
       if (Lf.g > 0) {
         const gainTrue = Math.pow(1 + Lf.g, WEEKS - 1) - 1; const gainApp = work[work.length - 1].w / work[3].w - 1;
-        ok(gainApp > 0 && gainApp >= gainTrue * (WEEKS - 4) / (WEEKS - 1) - 0.06, T + Lf.id + ': the load grows with the lifter (' + (gainApp * 100).toFixed(1) + '% from week 4, true gain ' + (gainTrue * 100).toFixed(1) + '% over 16 weeks)', { gainApp, gainTrue });
-        ok(!s.stalled, T + Lf.id + ': not called stalled', s.head);
+        /* What the lifter was asked keeps up with them: the first set's load and reps together, by Epley, as a range of 10
+           to 15 holds 12% of strength before the load moves at all. Held to load alone, a lift that went from 340 x 12 to
+           345 x 15 read as standing still. */
+        const did = x => x.w * (1 + (x.reps[0] + Lf.rir) / 30);
+        const gainShown = did(work[work.length - 1]) / did(work[3]) - 1;
+        ok(gainApp > 0 && gainShown >= gainTrue * (WEEKS - 4) / (WEEKS - 1) - 0.06, T + Lf.id + ': the load grows with the lifter (' + (gainApp * 100).toFixed(1) + '% from week 4, true gain ' + (gainTrue * 100).toFixed(1) + '% over 16 weeks)', { gainApp, gainTrue });
+        ok(['up', 'unclear'].includes(s.word), T + Lf.id + ': never said to show no gain, or to be down', s.word);
         ok(/\b(up|no clear change)\b/i.test(s.head) && !/\bdown\b|Stalled/i.test(s.head), T + Lf.id + ': Stats reads it as rising (or not yet clear), never down', s.head);
         ok(s.prs >= 2, T + Lf.id + ': PRs are logged as it grows', s.prs);
       } else {
-        ok(!s.moving, T + Lf.id + ' (flat): never called moving', s.head);
+        ok(s.word && s.word !== 'up', T + Lf.id + ' (flat): never said to be going up', s.head);
       }
     }
     ok(!st.dashBad, T + 'Stats shows no NaN, undefined, or Infinity');
     ok(errors.length === 0, T + 'no page errors or NaN on Today', errors);
-    ok((adjSeen[mode] || 0) > 0, T + 'the next sets were adjusted during the 16 weeks (' + (adjSeen[mode] || 0) + ' times), and every check above still holds', adjSeen);
+    ok(adjSeen > 0, T + 'the next sets were adjusted during the 16 weeks (' + adjSeen + ' times), and every check above still holds', adjSeen);
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);

@@ -6,7 +6,7 @@
 
 import { html, nothing, render } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { DAYS, dayLabel, dayParts, weekFactor } from './routines';
+import { DAYS, dayLabel, dayParts } from './routines';
 import { NIL, WD2, fmtDate, fmtDateFrom } from './format';
 import { addDays, r1, today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
 import { firstDate } from './charts';
@@ -211,8 +211,9 @@ export function heroRing(w: WeekNow): TemplateResult | typeof nothing {
   const r = RING_R,
     c = 2 * Math.PI * r,
     p = Math.max(0, Math.min(1, w.doneDays / w.planDays));
-  const pd = `${w.weekly || weekFactor(w.R) === 1 ? '' : 'about '}${w.planDays}`;
-  const lbl = noLog() ? `No sessions logged yet; ${pd} planned this week` : `${w.doneDays} of ${pd} sessions this week`;
+  const lbl = noLog()
+    ? `No sessions logged yet; ${w.planDays} planned this week`
+    : `${w.doneDays} of ${w.planDays} sessions this week`;
   return html`<button type="button" class="ring" data-act="goWeek" aria-label=${`${lbl}. Open This week`} data-tip=${lbl}><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r=${r} class="rt"></circle><circle cx="32" cy="32" r=${r} class="rp" stroke-dasharray=${`${(c * p).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 32 32)"></circle></svg><span class="rv">${noLog() ? NIL : html`${w.doneDays}<small>/${w.planDays}</small>`}</span><span class="rl">week</span></button>`;
 }
 
@@ -361,10 +362,10 @@ function otherWeek(ws: string): TemplateResult {
 
 function weekBody(w: WeekNow): Part {
   /* The two numbers are counted differently on purpose and the label has to
-     say so: the denominator is every hard set the routine plans (RIR 3 or
+     say so: the denominator is every hard set the routine plans (HARD_RIR or
      less, halved in a deload week), the numerator is
      only the sets that counted as hard. You cannot reach 100% on a week where
-     you left RIR at 4 or above. The day-by-day week is the bar at the top. */
+     you left sets past it. The day-by-day week is the bar at the top. */
   const month = monthView();
   const tog = html`<div class="wkview" role="group" aria-label="Show"><button type="button" data-act="wkView" data-v="week" aria-pressed=${String(!month)} class=${month ? nothing : 'on'}>Week</button><button type="button" data-act="wkView" data-v="month" aria-pressed=${String(month)} class=${month ? 'on' : nothing}>Month</button></div>`;
   if (month) return html`${tog}<div class="cal-inline">${calBody(calNow(), true)}</div>`;
@@ -446,12 +447,11 @@ export function weekCard(): TemplateResult {
       sub: `Rest week${w.doneDays ? `, ${done}` : ''}`,
       body
     });
-  const about = w.weekly || weekFactor(w.R) === 1 ? '' : '~';
   return section({
     sk: 'today:week',
     key: 'week',
     title: 'This Week',
-    sub: noLog() ? `${about}${w.planDays} sessions planned` : `${w.doneDays} of ${about}${w.planDays} sessions`,
+    sub: noLog() ? `${w.planDays} sessions planned` : `${w.doneDays} of ${w.planDays} sessions`,
     body
   });
 }

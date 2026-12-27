@@ -8,35 +8,24 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { MEAS, ML, MUSCLES, injLabel, isCompound, loadMode, noE1 } from './library';
+import { MEAS, ML, MUSCLES, injLabel, noE1 } from './library';
 import { daysFrom } from './routines';
-import {
-  GROW_PCT,
-  TREND_MIN,
-  TREND_WEEKS,
-  FLAT_PCT_WEEK,
-  BEST_WEEKS,
-  STALL,
-  DAY_SWING_PCT,
-  TAPE_WEEKS,
-  RECENT_DAYS,
-  RECENT_WEEKS,
-  REP_PR_SHARE
-} from './formulas';
-import { fmtDate, repSpan } from './format';
+import { BEST_WEEKS, TAPE_WEEKS, RECENT_DAYS, RECENT_WEEKS, REP_PR_SHARE, lighterSets } from './formulas';
+import { fmtDate } from './format';
 import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS, HALF_YEAR_WEEKS } from './charts';
 import { goalGap, goalOk } from './goals';
-import { trendEnds, trendScope, trendW, ENDS_PAIRED_FROM } from './trend';
-import { estInLoad, loadNote } from './loads';
-import { prName } from './prs';
-import { sessionTag, sessionWord } from './analytics';
+import { BODY, LINE, TREND_SAID, behind, bodyGoal } from './trend';
+import { estInLoad, estSaid, loadNote } from './loads';
+import { PR_BEST } from './prs';
+import { sessionTag, sessionWord } from './logindex';
 import { AVG_WEEKS, LIGHTER_WEEK_TIP, ON_PLAN_TIP, avgWeeksTxt, leftOutTxt } from './weeks';
-import { FALL_WHY, STALL_WHY, musTrend } from './coach';
-import { whyTarget } from './session';
+import { NO_GAIN_WHY } from './coach';
+import { askLine, whyTarget } from './session';
 import { REGION_KEY, prefSet } from './storage';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, REGION_WKS, blockWeeksKept } from './layout';
 import { act } from './act';
 import {
+  count,
   addDays,
   andList,
   daysBetween,
@@ -54,23 +43,21 @@ import {
   allTimeBests,
   avgWeeks,
   appU,
-  atRangeTop,
   avgWait,
-  bandOf,
+  askFor,
   blocks,
   bodyU,
   breakOn,
   bwAt,
-  bwRef,
   coach,
   dateIndex,
   deloadToday,
   easierText,
+  exInjury,
   EX,
   exName,
   fmtBody,
   freeMode,
-  hasTarget,
   IDX,
   injuredSet,
   lastLighterWeek,
@@ -78,30 +65,38 @@ import {
   liftU,
   listLabel,
   logBack,
+  musTrend,
   muscleStatus,
+  behindNext,
+  scored,
   planFor,
   saidLoad,
   sinceBack,
   sortedSessions,
-  stallWords,
-  suggest,
   streakWhy,
   adherence,
   weekFrom,
   weekStart,
   weekStats,
   weekStreak,
-  withinReach
+  withinReach,
+  holds,
+  pushes,
+  setsAdvice,
+  shortMuscles,
+  targetNow
 } from './live';
+import { raisesLoad } from './engine';
+import type { Suggestion } from './model';
 import { state, ui } from './store';
 import {
   LU,
-  bestSet,
+  chartReads,
   liftsWithPR,
   liftWord,
   onTarget,
   bwRate,
-  bwWeekTxt,
+  bwRateSaid,
   fmtBig,
   fmtDateLong,
   fmtE,
@@ -112,7 +107,6 @@ import {
   loadColWord,
   measAt,
   noLog,
-  prSet,
   recent4w,
   regionSrc,
   regionWk,
@@ -120,34 +114,31 @@ import {
   setShort,
   sizeRows,
   sizeWhat,
-  topSetPt,
+  topSetOf,
+  trendLine,
   nextDueWith
 } from './display';
 import { volumeRows } from './plan';
 import { pageTitle, helpButton, howText, section, slotted, sparkPoints, subsection, tabFoot, tipButton } from './view';
 import type { Field } from './view';
 import type { Part } from './view';
-import type { ExPoint, Idx, Pr, Score } from './model';
-import type { Block } from './weeks';
+import type { Idx, Pr, Score } from './model';
+import type { Block, MuscleStatus } from './weeks';
 import { rangeKey } from './graphs';
 import { rerenderKeepScroll } from './page';
 import { rirOff } from './effort';
 
-/** The smallest change the percentages show (one decimal): a likely range narrower than it is not said. */
+/** The smallest change the percentages show, one decimal: a margin under it is said as it. */
 const PCT_SHOWN = 0.1;
-/** A change and a weekly rate pointing different ways are explained once the change is past DISAGREE_PCT percent and the rate past flat. */
-const DISAGREE_PCT = 0.5;
 /** The bests listed before All, and the sessions in a lift's table. */
 const BESTS_SHOWN = 6,
   EX_ROWS = 8;
 /** A tape change under this many centimetres is within what a tape repeats to (typical minimum detectable change 5 to 15 mm): about 1 cm on a limb or the neck, 1.5 on the chest. */
 const TAPE_NOISE_CM = { chest: 1.5, other: 1 } as const;
-/* How a bodyweight lift is counted, said once on Stats, under All-Time Bests when it lists one (V, 2026-12-15: the
-   workout shows the sets as done, and only Stats, where totals are, says a share was applied). */
+/* How a bodyweight lift is counted, said once on Stats, under Weight Lifted, the one total they are in (V, 2026-12-15:
+   the workout shows the sets as done, and only Stats, where totals are, says a share was applied). */
 const BW_SAID =
   'Totals on bodyweight lifts count all of your bodyweight on pull-ups, chin-ups, and dips, and a share of it on the others.';
-/** A bodyweight rate within this many points of its goal a week is on track. */
-const BW_GOAL_TOL = 0.15;
 /** Waist to height: under WHTR[0] healthy, under WHTR[1] increased risk, else high (NICE 2022). */
 const WHTR = [0.5, 0.6] as const;
 /** The waist to height bands as copy says them, each band's edge written by `f`, after `under` (its first word, as the sentence needs it); the top of the middle band is the last ratio shown under WHTR[1], at the two decimals shown. */
@@ -181,157 +172,66 @@ function rangeChips(id: string, n: number, base?: number, def?: string): Part {
   )}</div>`;
 }
 
-/* A lift's change said in what was lifted, from the two sessions its trend
-   compares (trendEnds). On an estInLoad lift whose two sessions both have a
-   1RM estimate it is the change in that estimate, the number its chart and
-   table show; otherwise the top set at each end. A number is shown only when
-   it points the same way as the word: the word follows the trend, which
-   averages every working set, while one top set or one best estimate can go
-   the other way (not "Up over 4 weeks: 35×13 to 35×12"). Sets past
-   12 reps to failure have no 1RM estimate (Epley reads them only for
-   direction), so such a lift shows its top sets (not a leg press at 16 reps
-   read "up about 47 lb" for 30 lb more on the sled). */
-function liftChange(exId: string, dir: string, ow: string): string {
-  const I = IDX();
-  const ex = EX(exId);
-  const w = trendW(trendScope(I.byEx[exId] || [], I.anchor));
-  if (w.length < TREND_MIN.sessions) return `${dir} ${ow}`;
-  const { first, last } = trendEnds(w);
-  const up = /up/i.test(dir);
-  const agrees = (d: number): boolean => (up ? d > 0 : d < 0);
-  if (estInLoad(ex) && first.best != null && last.best != null) {
-    const d = last.best - first.best;
-    const t = fmtE(ex, Math.abs(d));
-    return agrees(d) && +t > 0 ? `Est. 1RM ${dir.toLowerCase()} about ${t} ${liftU(ex)} ${ow}` : `${dir} ${ow}`;
-  }
-  const a = topSetPt(ex, first),
-    b = topSetPt(ex, last);
-  return agrees(b.v - a.v) && a.txt !== b.txt ? `${dir} ${ow}: ${a.txt} to ${b.txt}` : `${dir} ${ow}`;
-}
-
-/* One line with the verdict and what to do; the numbers behind it (rates,
-   ranges, sessions, how it was read) sit behind an i (V: no walls of
-   text). The tiles under it already show the best, the change and the rate. */
-/** A lift's headline on Stats: what its trend says and what to do, the numbers behind an i. */
+/* One line: the word its trend gives it, the sets that show it, and what to do; the rate behind it sits behind an i (V: no
+   walls of text, and a lifter acts on weight and reps). The coach, the workout and Pick for Me read the same word. */
+/** A lift's headline on Stats: which way it is going and what to do, the numbers behind an i. */
 export function exHeadline(exId: string): Part {
-  const I = IDX();
-  const st = I.exStats[exId];
+  const st = IDX().exStats[exId];
   if (!st) return '';
   const ex = EX(exId);
-  const be = (allTimeBests(exId) || { est: null }).est;
   const line = (t: string, tip?: string): TemplateResult =>
     html`<p class="headline">${t}${tip ? html` ${tipButton(tip, 'About this')}` : nothing}</p>`;
   // A lift weeks off says so instead of a trend from before the break.
-  if (!st.fresh && st.last && st.last.date) {
+  if (!st.fresh && st.last.date) {
     const wk = Math.max(1, Math.round(daysBetween(st.last.date, today()) / WEEK_DAYS));
     return line(
-      `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? '' : 's'} ago. Its trend picks up again after a few sessions.`
+      `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? '' : 's'} ago. Its trend picks up again after a few workouts.`
     );
   }
-  if (ex.timed) {
-    const best = bestSet(exId);
-    return line(
-      `${best ? `Best hold ${setShort(ex, best)}. ` : ''}${st.stalled ? `No longer hold or more load in ${STALL.noProgress} sessions: try a harder variation or add load.` : 'Progress is longer holds or more load.'}`
-    );
-  }
-  if (noE1(ex)) {
-    const best = bestSet(exId);
-    return line(
-      `${best ? `Best set ${setShort(ex, best)}. ` : ''}${st.stalled ? `No rep or load PR in the last ${STALL.noProgress} sessions.` : 'Progress is reps and added load.'}`,
-      'No 1RM is estimated for a lift that turns about a joint.'
-    );
-  }
+  const t = st.trend,
+    best = allTimeBests(exId);
+  const parts: string[] = [],
+    more: string[] = [];
+  // The tiles say the best set; a lift with no tiles says it here.
+  if (noE1(ex) && best?.top) parts.push(`Best ${ex.timed ? 'hold' : 'set'} ${setShort(ex, best.top.p)}.`);
+  const said = trendLine(exId);
+  if (t.word === 'early') {
+    parts.push(`${said}.`);
+    // A bodyweight lift before any weigh-in is read at one added weight at a time.
+    if (!noE1(ex) && !scored(ex)) parts.push('Weigh in to compare sets at different weights.');
+    more.push(`A trend needs ${LINE.workouts} workouts of the lift over ${LINE.from / WEEK_DAYS} weeks.`);
+  } else if (t.word) {
+    parts.push(`${said}.`);
+    const next = behind(t) ? behindNext(exId) : '';
+    if (next) parts.push(next);
+    if (t.word === 'flat') more.push(NO_GAIN_WHY);
+    if (t.word === 'unclear')
+      more.push("Any change is still smaller than one day's swing: the same strength reads a few percent up or down.");
+    const pct = (v: number): string => `${v > 0 ? '+' : ''}${r1(v)}%`;
+    if (t.week != null && t.margin != null)
+      more.push(
+        `About ${pct(t.week)} a week, give or take ${r1(Math.max(t.margin, PCT_SHOWN))}%, going by weight and reps over ${t.n} workouts.`
+      );
+  } else if (!st.current) {
+    const hurt = exInjury(ex);
+    parts.push(hurt ? `Not read for progress while ${injLabel(hurt)} is flagged.` : 'Not in your routine now.');
+  } else if (st.last.building) parts.push('On its way back up after a drop in weight.');
+  else if (holds(exId))
+    parts.push(`${pushes() ? 'Its weight is held' : 'Every weight is held'}, so it isn't read for progress.`);
+  else parts.push(st.capped ? 'At the heaviest load available: progress counts in reps.' : `${TREND_SAID.early}.`);
+  /* The estimate against bodyweight, for a lift whose estimate is a load on one bar. */
   const bw = state.bodyweights.length ? bwAt(today()) : null;
-  const parts: string[] = [];
-  const more: string[] = [];
-  const sg = (v: number): string => (v >= 0 ? '+' : '') + r1(v) + '%';
-  const ns = `${st.wN} session${st.wN === 1 ? '' : 's'}`;
-  // The range named when it trains in more than one.
-  const ow = `over ${st.spanW || TREND_WEEKS} weeks${st.rrIn ? ` in the ${repSpan(st.rrIn[0], st.rrIn[1])} range` : ''}`;
-  /* The percentages are behind the i (V asked whether they help: a lifter
-     acts on loads and reps, so the line says those and the i keeps the
-     change and the rate for anyone who wants them). A range only when it says
-     something: perfectly steady numbers give one of zero width. */
-  if (st.pct != null) more.push(`Change ${sg(st.pct)} ${ow}.`);
-  if (st.slope != null)
-    more.push(
-      st.pLo != null && st.pHi != null && st.pHi - st.pLo >= PCT_SHOWN
-        ? `About ${sg(st.slope)} a week (likely ${sg(st.pLo)} to ${sg(st.pHi)}), from ${ns}.`
-        : `About ${sg(st.slope)} a week, from ${ns}.`
-    );
-  if (!st.useAdj)
-    more.push(
-      rirOff()
-        ? 'Read from loads and reps.'
-        : 'Read from loads and reps; RIR is left out of the trend until it is rated on most sets.'
-    );
-  /* The change compares the ends; the rate fits every session. When they point
-     different ways the reason sits behind the i, not as a line on screen (V: the old note "Change and trend disagree" was confusing on its own). */
-  if (
-    st.pct != null &&
-    st.slope != null &&
-    st.pct > 0 !== st.slope > 0 &&
-    Math.abs(st.pct) > DISAGREE_PCT &&
-    Math.abs(st.slope) > FLAT_PCT_WEEK
-  )
-    more.push(
-      `The change (${sg(st.pct)}) compares ${st.wN >= ENDS_PAIRED_FROM ? 'the better of your first two sessions with the better of your last two' : 'your first and last sessions'}; the weekly rate fits a line through all of them. They point different ways when one unusual session sits at an end, so the rate is the better guide.`
-    );
-  const atTopR = atRangeTop(exId);
-  if (st.stalled) {
-    // At the top of the range, the advice is load, as on the Coach.
-    /* The span the stall test read, and its rule in the coach's words (not a fixed "Stalled for 3 weeks" said of a lift flat for ten). */
-    parts.push(
-      atTopR
-        ? "Stalled at the top of the range: due a step up. The session's target says how."
-        : `Stalled ${stallWords(exId)}. Try another rep range or a variation.`
-    );
-    more.push(STALL_WHY);
-  } else if (st.pct == null)
-    // (not said of pull-ups with 8 sessions and no weigh-in)
-    parts.push(
-      ex.bw && !((bwRef() ?? 0) > 0)
-        ? 'A trend needs a weigh-in: a bodyweight lift is read at your bodyweight.'
-        : `A trend needs ${TREND_MIN.sessions} sessions spread over ${TREND_MIN.days / WEEK_DAYS} weeks.`
-    );
-  else if (st.moving) parts.push(`${liftChange(exId, 'Up', ow)}.`);
-  else if (st.falling) parts.push(`${liftChange(exId, 'Down', ow)}. Look at recovery before adding work.`);
-  else if (st.holdRR.length || st.quietRR.length) {
-    // One range down, another not (V).
-    const rs = (a: readonly [number, number][]): string =>
-      `the ${andList(a.map(r => repSpan(r[0], r[1])))} range${a.length > 1 ? 's' : ''}`;
-    parts.push(
-      `${liftChange(exId, 'Down', ow)}${st.holdRR.length ? `; not in ${rs(st.holdRR)}` : ''}${st.quietRR.length ? `; too few sessions in ${rs(st.quietRR)} to tell` : ''}.`
-    );
-    more.push(FALL_WHY);
-  } else if (st.pLo != null && st.pHi != null && (st.pLo > 0 || st.pHi < 0)) {
-    /* A small change the interval still puts on one side of zero is said as
-       slow, not as "no clear change" next to a range that excludes 0. */
-    parts.push(
-      st.pct > 0 === st.pLo > 0
-        ? `${liftChange(exId, st.pLo > 0 ? 'Slowly up' : 'Slowly down', ow)}.`
-        : `Slowly ${st.pLo > 0 ? 'up' : 'down'} ${ow}.`
-    );
-    more.push(`Under the ${GROW_PCT}% that counts as ${st.pLo > 0 ? 'moving' : 'falling'}.`);
-  } else if (st.loadUp) {
-    parts.push('Heavier load, reps still in your range.');
-    more.push(
-      'At different reps the 1RM formulas disagree by more than this change, so a dip in the estimate is not read as a fall.'
-    );
-  } else {
-    parts.push('No clear change yet.');
-    more.push(`Day to day swings of ${DAY_SWING_PCT[0]} to ${DAY_SWING_PCT[1]}% hide small changes.`);
-  }
-  if (st.capped) parts.push('At the heaviest load available: progress counts in reps.');
-  /* A 1RM is stated for compound lifts only: a "42 lb 1RM" on a
-     lateral raise means nothing anyone would lift. */
-  if (be && isCompound(ex) && bw && !ex.bw && loadMode(ex) === 'total')
-    parts.push(`${(be.v / bw).toFixed(2)}× bodyweight.`);
-  if (!(be && isCompound(ex))) {
-    const bs = bestSet(exId);
-    if (bs) parts.unshift(`Best set ${setShort(ex, bs)}.`);
-  }
+  if (best?.est && bw && estInLoad(ex)) parts.push(`${(best.est.v / bw).toFixed(2)}× bodyweight.`);
   return line(parts.join(' '), more.join(' '));
+}
+
+/** How a muscle's weekly sets stand against its target, in words. */
+function standSaid(x: MuscleStatus): string {
+  const goal = `your ${r1(x.lo)} to ${x.hi} target`;
+  if (x.st === 'under' || x.st === 'plan')
+    return `${r1(x.lo - x.v)} below ${goal}${x.st === 'plan' ? ', on plan' : ''}`;
+  if (x.st === 'over') return x.by === 'own' ? `${r1(x.v - x.hi)} above ${goal}` : 'far above the usual range';
+  return `on ${goal}`;
 }
 
 /** A muscle's line in Muscles' Week by Week: its hard sets a week against its target, and its strength trend. */
@@ -339,34 +239,24 @@ function muscleHeadline(m: string): TemplateResult {
   const I = IDX();
   // The weeks Muscles reads, so this line and the muscle's bar above it agree.
   const avg = avgWeeks(regionWk());
-  const [lo, hi] = bandOf(m);
   const sc = I.scores.find(x => x.m === m);
   const parts: string[] = [];
-  // A muscle with no target has none to be above or below (the one rule, hasTargetIn).
-  const tr = !hasTarget(m);
   // The status every screen reads (muscleStatus): on plan is said, with why behind an i.
-  const st = avg ? (muscleStatus(avg)[m] || { st: null }).st : null;
-  if (avg) {
-    const v = avg[m] || 0;
-    parts.push(
-      tr
-        ? `${r1(v)} hard sets a week. Tracked only: no target.`
-        : `${r1(v)} hard sets a week, ${st === 'under' || st === 'plan' ? `${r1(lo - v)} below` : st === 'over' ? `${r1(v - hi)} above` : 'inside'} your ${lo} to ${hi} target${st === 'plan' ? ', on plan' : ''}.`
-    );
-  } else {
+  const x = avg ? muscleStatus(avg)[m] : undefined;
+  if (avg && x)
+    parts.push(`${r1(x.v)} hard sets a week${x.st === 'track' ? '. Tracked only: no target' : `, ${standSaid(x)}`}.`);
+  else {
     // With no average yet, what brings one, as the coach says it (avgWait).
     const w = avgWait();
+    const t = targetNow(m);
     parts.push(
-      tr
-        ? 'Tracked only: counted and shown, with no target.'
-        : `Target ${lo} to ${hi} hard sets a week. ${w.lead}Compare against it after ${w.after}.`
+      t
+        ? `Target ${t.lo} to ${t.hi} hard sets a week. ${w.lead}Compare against it after ${w.after}.`
+        : 'Tracked only: counted and shown, with no target.'
     );
   }
-  if (sc)
-    parts.push(
-      `${musTrend(sc)}${sc.indirect ? ', read from exercises that train it indirectly' : ''}${sc.label === 'lagging' ? ', one to watch' : ''}.`
-    );
-  return html`<p class="headline"><b>${ML[m]}.</b> ${parts.join(' ')}${st === 'plan' ? html` ${tipButton(ON_PLAN_TIP, 'On plan')}` : nothing}</p>`;
+  if (sc) parts.push(`${musTrend(sc)}${sc.indirect ? ', read from exercises that train it indirectly' : ''}.`);
+  return html`<p class="headline"><b>${ML[m]}.</b> ${parts.join(' ')}${x?.st === 'plan' ? html` ${tipButton(ON_PLAN_TIP, 'On plan')}` : nothing}</p>`;
 }
 
 /* ---------- Muscles: one muscle week by week ---------- */
@@ -381,20 +271,24 @@ function trendBody(): TemplateResult {
 
 /* ---------- Lifts ---------- */
 
-/* What to do next on this lift, the same target its next session shows
-   (V: guide how to progress rather than predict where it lands). */
-function nextLine(exId: string): Part {
+/** What a lift is asked next, as Today asks it, on the plan of the next day due that has it; none on an archived lift
+    (V: guide how to progress rather than predict where it lands). */
+function nextAsk(exId: string): Suggestion | null {
   // EX() reads a deleted exercise as archived, so this covers both.
-  if (EX(exId).archived) return '';
+  if (EX(exId).archived) return null;
   // The plan of the next day due that has this lift: one lift on a heavy and a light day has two targets.
   const R = activeRoutine();
   // The next training day due that has the lift, in the order Today offers the days (display.ts nextDueWith).
   const d = nextDueWith(R, exId);
-  const sg = suggest(exId, d ? planFor(exId, R, d.id) : planFor(exId, R), { deload: deloadToday() });
-  const why = whyTarget(sg);
-  return sg && sg.target
-    ? html`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${sg.target}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`
-    : '';
+  const plan = d ? planFor(exId, R, d.id) : planFor(exId, R);
+  const deload = deloadToday();
+  return askFor(exId, deload ? { ...plan, sets: lighterSets(+plan.sets) } : plan, { deload }).sg;
+}
+/** The line that says it. A lift that starts as a first session does (never done, or fresh after a long break) has none. */
+function nextLine(sg: Suggestion | null): Part {
+  if (!sg || !(sg.target || sg.last)) return '';
+  const why = sg.target ? whyTarget(sg) : '';
+  return html`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${askLine(sg)}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</p>`;
 }
 
 /** A lift's goal on Stats: where it stands and a way to change it, or a way to set one. */
@@ -415,7 +309,7 @@ export function goalLine(exId: string): Part {
         ? `no sets in the last ${BEST_WEEKS} weeks`
         : s.pct >= PERCENT
           ? 'within reach'
-          : `${Math.floor(s.pct)}% there${estInLoad(ex) && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
+          : `${Math.floor(s.pct)}% there${estInLoad(ex) && s.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
   const tip = s.hit
     ? 'Reached: a working set at that load or more, for those reps or more.'
     : s.pct != null && s.pct >= PERCENT
@@ -456,9 +350,6 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
   const oldBest = html`<p class="u-m8-0-0"><button class="linkbtn u-minh44" data-act="oldBestOpen">Add a Best from Before</button></p>`;
   if (!rows.length)
     return { n: 0, html: html`<p class="muted">Your bests appear here after your first session.</p>${oldBest}` };
-  // A bodyweight lift's estimate includes the body, so it says total; its sets read BW+x.
-  const u = (ex: { bw?: boolean | undefined; unit?: 'kg' | 'lb' | undefined }): string =>
-    ' ' + liftU(ex) + (ex.bw ? ' total' : '');
   // The newest BESTS_SHOWN first; the rest one tap away, so the list stays short on a phone.
   const shown = ui.bestsAll ? rows : rows.slice(0, BESTS_SHOWN);
   return {
@@ -466,38 +357,35 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
     html: html`<div class="bests">${shown.map(r => {
       const ex = r.ex;
       /* Each best carries its own date: one date at the end, the newest
-         record of any kind, read as the date of the heaviest set. A 1RM is shown
-         for compound lifts only. */
-      const est = r.est && isCompound(ex) ? r.est : null;
+         record of any kind, read as the date of the heaviest set. A lift no 1RM is said of (estSaid) says its best set, where
+         that isn't its heaviest. */
+      type Of = Pick<NonNullable<ReturnType<typeof sinceBack>>, 'est' | 'top' | 'heavy'>;
+      const said = estSaid(ex);
       // A record's date says its year when it is not this one (an old best from 2016 is not this March 1).
       const when = fmtDate;
-      const line = (
-        e: { v: number; date: string } | null,
-        h: { p: Pick<ExPoint, 'w' | 'r' | 'u'>; date: string } | null
-      ): string =>
+      const line = ({ est: e, top: t, heavy: h }: Of): string =>
         [
-          e ? `best est ${fmtE(ex, e.v)}${u(ex)}${loadNote(ex)}, ${when(e.date)}` : '',
+          said && e ? `best est ${fmtE(ex, e.v)} ${liftU(ex)}${loadNote(ex)}, ${when(e.date)}` : '',
+          t && h && t.p !== h.p && !(said && e) ? `best set ${setShort(ex, t.p)}${loadNote(ex)}, ${when(t.date)}` : '',
           h ? `heaviest ${setShort(ex, h.p)}${loadNote(ex)}, ${when(h.date)}` : ''
         ]
           .filter(Boolean)
           .join(' · ');
-      const top = line(est, r.heavy);
+      const top = line(r);
       /* Back after a long break with a best ever from before it, the best since you came back is shown
          beside it, so the old number stays on record and the new ones show as they come. */
       const b = sinceBack(ex.id);
-      const older = !!b && ((!!r.heavy && r.heavy.date < b.from) || (!!est && est.date < b.from));
-      const since = b && older ? line(b.est && isCompound(ex) ? b.est : null, b.heavy) : '';
+      const older = !!b && [r.heavy, said ? r.est : r.top].some(x => !!x && x.date < b.from);
+      const since = b && older ? line(b) : '';
       return html`<details class="bx" data-ex=${ex.id}><summary><span class="bn">${ex.name}</span><span class="bs">${since ? `All time: ${top}` : top}</span>${
         since && b ? html`<span class="bs">Since you came back on ${when(b.from)}: ${since}</span>` : nothing
       }</summary>
-    ${est ? html`<p class="small u-m0-0-6">Best estimate from ${setShort(ex, est.p)}.</p>` : nothing}
+    ${said && r.est ? html`<p class="small u-m0-0-6">Best estimate from ${setShort(ex, r.est.p)}.</p>` : nothing}
     <table class="t"><tr><th>${loadColWord(ex)}</th><th class="r">${ex.timed ? 'Seconds' : 'Reps'}</th><th class="r">First done</th></tr>${r.front.map(
       f =>
         html`<tr><td class="num">${listLabel(ex, f.p.w, f.p.u, true)}</td><td class="r num">${f.p.r}</td><td class="r">${when(f.date)}</td></tr>`
     )}</table></details>`;
-    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}${
-      rows.some(r => r.ex.bw) ? html`<p class="small muted u-m8-0-0">${BW_SAID}</p>` : nothing
-    }<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate (compound lifts): the highest one-rep max any set gives, in the terms you log it (total, per side or per dumbbell). Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
+    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate, on compound lifts with a load of their own: the highest one-rep max any set gives, loaded as you log it. Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
   };
 }
 function sizeBody(): TemplateResult {
@@ -541,30 +429,26 @@ function sizeBody(): TemplateResult {
 
 /* ---------- Body ---------- */
 
+/** How a rate of bodyweight stands against its goal, as said beside it. */
+const GOAL_SAID = {
+  on: 'on track',
+  above: 'above it',
+  below: 'below it',
+  early: 'too early to say'
+} as const;
+/** The bodyweight's rate with its margin and how it stands against the goal, or why there is none. */
 function bwRateText(): TemplateResult {
   const r = bwRate();
   const g = state.settings.bwGoalPct;
-  if (!r) return html`<p class="small muted u-mt6">Two weeks of weigh-ins show your weekly change.</p>`;
+  if (!r) return html`<p class="small muted u-mt6">Weigh in to see your weekly change.</p>`;
+  if (r === 'early') return html`<p class="small muted u-mt6">Too early for a rate. Keep weighing in.</p>`;
   const sign = (v: number): string => (v >= 0 ? '+' : '') + r1(v);
-  // The dates it covers, not "the last N days", which read as up to today (said 43 days after the last weigh-in).
-  const goal =
-    g != null
-      ? (() => {
-          const d = r.pct - g;
-          return (
-            ` Goal ${sign(g)}%: ` +
-            (Math.abs(d) <= BW_GOAL_TOL
-              ? 'on track.'
-              : d > 0
-                ? `running ${r1(d)} points above it.`
-                : `running ${r1(-d)} points below it.`)
-          );
-        })()
-      : '';
-  return html`<p class="small" style=${`margin-top:6px;${g != null && Math.abs(r.pct - g) > BW_GOAL_TOL ? 'color:var(--yellow)' : ''}`}><b>${bwWeekTxt(r)}</b>${g != null ? ` (${sign(r.pct)}%)` : ''}, ${fmtDate(r.from)} to ${fmtDate(r.to)}. ${tipButton(
-    `From 7-day averages, so a single heavy or light day does not swing it. ${sign(r.pct)}% of your bodyweight a week.`,
+  const { rate, margin } = bwRateSaid(r);
+  const at = g == null ? null : bodyGoal(r, g);
+  return html`<p class="small" style=${`margin-top:6px;${at === 'above' || at === 'below' ? 'color:var(--yellow)' : ''}`}><b>${rate}</b>, ${margin}. ${tipButton(
+    `One line through your weigh-ins of the last ${BODY.days / WEEK_DAYS} weeks, so a single heavy or light day doesn't swing it. ${sign(r.week)}% of your bodyweight a week.`,
     'How this is worked out'
-  )}${goal}</p>`;
+  )}${g != null && at ? ` Goal ${g > 0 ? '+' : ''}${+g.toFixed(2)}% a week: ${GOAL_SAID[at]}.` : ''}</p>`;
 }
 
 /* Waist to height: a waist under half your height is the usual cut-off for
@@ -610,7 +494,7 @@ function rirCoverLine(I: Idx): Part {
   // Only said when it matters: under RIR_COVER_PCT of recent sets carry an RIR.
   return covPct == null || covPct >= RIR_COVER_PCT
     ? ''
-    : html`<p class="small muted hastip u-m0-0n12" data-tip="A blank RIR is read as your usual RIR on that lift once you have rated 3 of its sets in 12 weeks, else the set counts as hard. The lighter shading shows those sets.">RIR on ${covPct}% of recent sets. The lighter part of each bar is assumed.</p>`;
+    : html`<p class="small muted hastip u-m0-0n12" data-tip="A set without RIR counts as hard. The lighter shading shows those sets.">RIR on ${covPct}% of recent sets. The lighter part of each bar is assumed.</p>`;
 }
 
 /* ---------- the opening: three tiles and the one change ---------- */
@@ -652,8 +536,10 @@ function dashTiles(): TemplateResult {
    only discourages; progress shows as wins in Strength and weak spots by muscle. */
 /** The coach's one change. */
 function dashSummary(): TemplateResult | typeof nothing {
+  // Nothing to change with Push Me to Progress off; Today's coach says so.
+  if (!pushes()) return nothing;
   const c = coach();
-  // A change about one lift (a stall, a lift falling) is said on its card and in its workout, not as Stats' headline.
+  // A change about one lift (no gain, a lift falling) is said on its card and in its workout, not as Stats' headline.
   if (c.act && c.act.sec === 'exercise') return nothing;
   const toCoach = (): Part => {
     if (!c.act)
@@ -682,7 +568,7 @@ function goalRow(exId: string): Part {
       ? 'Needs a weigh-in'
       : s.cur == null
         ? `Nothing in ${BEST_WEEKS} weeks`
-        : estInLoad(ex)
+        : estInLoad(ex) && s.stated
           ? `${fmtE(ex, s.cur)} ${liftU(ex)} now`
           : `${Math.floor(s.pct ?? 0)}% there`;
   const pct = s.hit ? PERCENT : (s.pct ?? 0);
@@ -704,7 +590,14 @@ function towardSec(): TemplateResult {
   const reach = withinReach().slice(0, REACH_SHOWN);
   const reachRows = reach.map(r => {
     const ex = EX(r.id);
-    const kind = r.type === 'e1RM' ? 'a new best estimate' : r.type === 'Weight PR' ? 'a weight PR' : 'a rep PR';
+    const kind =
+      r.type === 'e1RM'
+        ? estSaid(ex)
+          ? 'a new best estimate'
+          : 'a PR'
+        : r.type === 'Weight PR'
+          ? 'a weight PR'
+          : 'a rep PR';
     return html`<button type="button" class="tgrow" data-act="goDash" data-sec="lift" data-ex=${r.id}><span class="tgn"><b>${ex.name}</b><span class="tgk">+${r.k} rep${r.k === 1 ? '' : 's'}</span></span><span class="tgw">${setShort(ex, r.p)} last time. ${setShort(ex, { ...r.p, r: r.p.r + r.k })} is ${kind}.</span></button>`;
   });
   const body =
@@ -747,30 +640,15 @@ function spark(v: readonly number[], tone: string): Part {
   return html`<svg class=${`lspark ${tone}`} width=${LINE_BOX.w} height=${LINE_BOX.h} viewBox=${`0 0 ${LINE_BOX.w} ${LINE_BOX.h}`} aria-hidden="true"><polyline points=${sparkPoints(v, LINE_BOX.w, LINE_BOX.h, LINE_BOX.pad)}></polyline></svg>`;
 }
 
-/* A lift's change over its trend's weeks in what was lifted, as its row says it: the change in its best estimate where
-   its estimate is a load anyone lifts and both ends have one, else its latest top set, with where it came from. A
-   number is shown only when it points the way the lift's group does (liftChange, above). */
-/** A lift's change in a row: the number and what it is over. */
-function liftDelta(exId: string, up: boolean): { main: string; sub: string } {
-  const I = IDX();
-  const ex = EX(exId);
-  const st = I.exStats[exId];
-  const wk = `${(st && st.spanW) || TREND_WEEKS} wk`;
-  const w = trendW(trendScope(I.byEx[exId] || [], I.anchor));
-  if (w.length < TREND_MIN.sessions || !st) {
-    const last = st ? topSetPt(ex, st.last).txt : '';
-    return { main: last, sub: wk };
-  }
-  const { first, last } = trendEnds(w);
-  const agrees = (d: number): boolean => (up ? d > 0 : d < 0);
-  if (estInLoad(ex) && first.best != null && last.best != null) {
-    const d = last.best - first.best;
-    const t = fmtE(ex, Math.abs(d));
-    if (agrees(d) && +t > 0) return { main: `${d > 0 ? '+' : '−'}${t} ${liftU(ex)}`, sub: wk };
-  }
-  const a = topSetPt(ex, first),
-    b = topSetPt(ex, last);
-  return { main: b.txt, sub: agrees(b.v - a.v) && a.txt !== b.txt ? `from ${a.txt}` : wk };
+/** A lift's change in a row: its latest set where its trend shows one, with the set it came from, else its last workout's best set over the trend's weeks. */
+function liftDelta(exId: string): { main: string; sub: string } {
+  const st = IDX().exStats[exId];
+  if (!st) return { main: '', sub: '' };
+  const ex = EX(exId),
+    ends = st.trend.ends;
+  if (ends) return { main: setShort(ex, ends[1]), sub: `from ${setShort(ex, ends[0])}` };
+  const top = topSetOf(ex, st.last);
+  return { main: top ? setShort(ex, top) : '', sub: `${st.trend.weeks} wk` };
 }
 
 /** One lift's row in Strength, landing on its card. */
@@ -779,46 +657,39 @@ function liftRow(exId: string, line: readonly number[], tone: string, main: stri
 }
 
 /* Strength shows wins and weak spots, never a count of lifts stuck or down (V, 2026-12-13: a lifter is not expected
-   to beat every lift every month). Wins: the lifts clearly rising, each with its line and its change. Weak spots, by
-   muscle, in strength terms: a muscle whose lifts read a clear trend that is falling, or flat with one of its lifts
-   stalled; then the muscles rising and those holding, a line each. A muscle whose lifts read no clear trend yet is left
-   out. A stalled lift is said where it is trained: its own card and its workout. Then any lift's card. */
-/** A muscle's strength as Strength sorts it: a weak spot, rising, holding, or not read yet. */
-function muscleStrength(sc: { clear: boolean; score: number; stall: boolean }): 'weak' | 'rising' | 'holding' | null {
-  if (!sc.clear) return null;
-  if (sc.score >= GROW_PCT) return 'rising';
-  return sc.score <= -GROW_PCT || sc.stall ? 'weak' : 'holding';
-}
+   to beat every lift every month). Wins: the lifts moving up, each with its line and the sets that show it. Weak spots, by
+   muscle: one whose lifts are falling, or show no gain; then the muscles rising, those going both ways and those with no
+   clear change, a line each. A muscle it is too early to say of is left out. A lift with no gain is said where it is
+   trained: its own card and its workout. Then any lift's card. */
 /** Strength: the lifts moving up, the muscles by strength with weak spots first, and any lift's card. */
 function strengthSec(I: Idx): TemplateResult {
   const up = liftsMoving();
   const upAll = !!(ui.dashMore && ui.dashMore['up']);
   const upRows = (upAll ? up : up.slice(0, UP_SHOWN)).map(m => {
-    const d = liftDelta(m.id, true);
+    const d = liftDelta(m.id);
     return liftRow(m.id, m.line, 'green', d.main, d.sub);
   });
-  const by: Record<'weak' | 'rising' | 'holding', Score[]> = { weak: [], rising: [], holding: [] };
-  for (const sc of I.scores) {
-    const k = muscleStrength(sc);
-    if (k) by[k].push(sc);
-  }
-  // The weakest first: falling before flat.
-  by.weak.sort((x, y) => x.score - y.score);
-  const weakRows = by.weak.map(
+  const of = (word: Score['word']): Score[] => I.scores.filter(sc => sc.word === word);
+  // Falling before no gain, each the longest first.
+  const weak = [of('down'), of('flat')].flatMap(xs => xs.sort((x, y) => y.weeks - x.weeks)),
+    rising = of('up'),
+    mixed = of('mixed'),
+    same = of('unclear');
+  const weakRows = weak.map(
     sc =>
-      html`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.score <= -GROW_PCT ? 'red' : 'yellow'}`}>${sc.score <= -GROW_PCT ? 'falling' : 'flat'}<small>over ${sc.wk || TREND_WEEKS} wk</small></span></button>`
+      html`<button type="button" class="lrow" data-act="goDash" data-sec="volume" data-m=${sc.m}><span class="lrn">${ML[sc.m]}</span><span></span><span class=${`lrc ${sc.word === 'down' ? 'red' : 'yellow'}`}>${sc.word === 'down' ? 'falling' : 'no gain'}<small>over ${sc.weeks} wk</small></span></button>`
   );
   const names = (xs: readonly Score[]): string => andList(xs.map(x => ML[x.m] || x.m));
+  const group = (title: string, xs: readonly Score[]): Part =>
+    xs.length ? html`<p class="small u-mt8"><b>${title}:</b> ${names(xs)}.</p>` : nothing;
   const muscles =
-    weakRows.length || by.rising.length || by.holding.length
-      ? html`<p class="sgrp">By Muscle</p>${weakRows.length ? html`<p class="small muted u-m0-0-4">Weak spots</p>${weakRows}` : nothing}${
-          by.rising.length ? html`<p class="small u-mt8"><b>Rising:</b> ${names(by.rising)}.</p>` : nothing
-        }${by.holding.length ? html`<p class="small u-mt6"><b>Holding:</b> ${names(by.holding)}.</p>` : nothing}`
+    weak.length || rising.length || mixed.length || same.length
+      ? html`<p class="sgrp">By Muscle</p>${weakRows.length ? html`<p class="small muted u-m0-0-4">Weak spots</p>${weakRows}` : nothing}${group('Rising', rising)}${group('Some Lifts Up, Some Down', mixed)}${group('No Clear Change', same)}`
       : nothing;
   const groups =
     upRows.length || muscles !== nothing
       ? html`${upRows.length ? html`<p class="sgrp">Moving Up</p>${upRows}${!upAll && up.length > UP_SHOWN ? moreButton('up', `Show ${up.length - UP_SHOWN} More`) : nothing}` : nothing}${muscles}`
-      : html`<p class="muted u-m0">Fills in after a few workouts: a trend needs ${TREND_MIN.sessions} sessions of a lift over ${TREND_MIN.days / WEEK_DAYS} weeks.</p>`;
+      : html`<p class="muted u-m0">Fills in after a few weeks: a trend needs ${LINE.workouts} workouts of a lift over ${LINE.from / WEEK_DAYS} weeks.</p>`;
   const withData = Object.keys(I.byEx)
     .filter(id => (I.byEx[id] || []).length)
     .sort((a, b) => exName(a).localeCompare(exName(b)));
@@ -832,7 +703,7 @@ function strengthSec(I: Idx): TemplateResult {
   const card = html`<div class="card">${exId ? liftCard(exId, withData) : html`<p class="muted u-m0">Fills in after your first workout.</p>`}</div>`;
   const sub = [
     up.length ? `${up.length} moving up` : '',
-    by.weak.length ? `${by.weak.length} weak spot${by.weak.length === 1 ? '' : 's'}` : ''
+    weak.length ? `${weak.length} weak spot${weak.length === 1 ? '' : 's'}` : ''
   ]
     .filter(Boolean)
     .join(' · ');
@@ -841,9 +712,9 @@ function strengthSec(I: Idx): TemplateResult {
     key: 'exercise',
     id: 'sec-exercise',
     title: 'Strength',
-    sub: noLog() ? 'Nothing logged yet' : sub || (by.holding.length ? 'holding' : 'after a few workouts'),
+    sub: noLog() ? 'Nothing logged yet' : sub || (same.length ? 'no clear change' : 'after a few weeks'),
     help: 'sec-exercise',
-    helpBody: `Moving up means a lift's trend rose more than ${GROW_PCT}% over its weeks, past day-to-day swings. A weak spot is a muscle whose lifts are falling, or flat with one stalled. Tap a lift for its chart, next target, and bests. The **Guide** has how it's worked out.`,
+    helpBody: `Moving up means a lift's line through its last ${LINE.days / WEEK_DAYS} weeks rises by more than one day's swing. A weak spot is a muscle whose lifts are falling, or show no gain in ${LINE.hold / WEEK_DAYS} weeks or more. Tap a lift for its chart, next target, and bests. The **Guide** has how it's worked out.`,
     body: html`<div class="card">${groups}</div>${exId ? subsection('dash:sub:lift', 'Any Lift', card, exName(exId), 'sub-lift') : nothing}`
   });
 }
@@ -856,18 +727,10 @@ const PR_LIFTS_SHOWN = 8;
 /** A PR as its row says it: its kind and what was lifted. */
 function prWords(p: Pr): { tag: string; val: string } {
   const ex = EX(p.exId);
-  const iso = p.type === 'e1RM' && !isCompound(ex);
-  const ps = iso ? prSet(p.exId, p.sid) : null;
-  const tag = ex.timed && p.type === 'Rep PR' ? 'Time PR' : p.type === 'e1RM' ? (iso ? 'PR' : prName(p)) : p.type;
-  // A bodyweight lift's estimate includes the body, so it says total, as All-Time Bests says it.
-  const val =
-    p.type === 'e1RM'
-      ? iso
-        ? ps
-          ? setShort(ex, ps)
-          : ''
-        : `${fmtE(ex, p.value)} ${liftU(ex)}${ex.bw ? ' total' : ''}`
-      : setShort(ex, p);
+  // A best estimate is said as one only where a 1RM is said of the lift (estSaid); on any other it is a PR, said as its set.
+  const best = p.type === 'e1RM' && estSaid(ex);
+  const tag = ex.timed && p.type === 'Rep PR' ? 'Time PR' : p.type === 'e1RM' ? (best ? PR_BEST : 'PR') : p.type;
+  const val = best ? `${fmtE(ex, p.value)} ${liftU(ex)}` : setShort(ex, p);
   return { tag, val };
 }
 
@@ -878,7 +741,7 @@ function highlights(I: Idx): Part {
   const out: [string, string, string][] = [];
   const top = liftsMoving()[0];
   if (top) {
-    const d = liftDelta(top.id, true);
+    const d = liftDelta(top.id);
     out.push([
       'Biggest Gain',
       exName(top.id),
@@ -894,7 +757,11 @@ function highlights(I: Idx): Part {
     .filter(x => x.n > 1)
     .sort((a, b) => b.n - a.n || b.sets - a.sets || exName(a.id).localeCompare(exName(b.id)))[0];
   if (most)
-    out.push(['Most Trained', exName(most.id), `${most.n} workouts, ${most.sets} sets in ${RECENT_WEEKS} weeks`]);
+    out.push([
+      'Most Trained',
+      exName(most.id),
+      `${count(most.n, 'workout')}, ${count(most.sets, 'set')} in ${RECENT_WEEKS} weeks`
+    ]);
   const first = sortedSessions()[0];
   const total = I.sessVol.reduce((a, x) => a + x.vol, 0);
   if (first && total > 0) out.push(['Lifted in Total', `${fmtBig(total)} ${appU()}`, `since ${fmtDate(first.date)}`]);
@@ -942,7 +809,8 @@ function recordsSec(I: Idx): TemplateResult {
 /* ---------- Muscles: whether each gets enough ---------- */
 
 /* The radar by region and a bar a muscle, both the 4-week average of hard sets a week against the targets, then one
-   thing to do: the muscle furthest under its target. A muscle with no target and nothing logged is left out. One
+   thing to do: the muscle furthest under its target, a priority one first. A priority muscle's bar comes before the
+   others'. A muscle with no target and nothing logged is left out. One
    muscle week by week, and the tape, fold beneath. */
 /** Muscles: the radar, the bars, the one action and the folds, and the line beside its title. */
 function musclesSec(I: Idx): TemplateResult {
@@ -958,14 +826,8 @@ function musclesSec(I: Idx): TemplateResult {
   const radar = rs.empty
     ? html`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}`
     : html`<div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartFallback()}${rs.week ? html`<p class="small muted u-tc">This week so far.</p>` : rs.old ? html`<p class="small muted u-tc">Nothing logged in the last ${n} weeks: showing ${rs.label}.</p>` : nothing}`;
-  const st = avg ? muscleStatus(avg) : null;
-  const ms = Object.keys(st || {});
-  const short = st
-    ? ms
-        .filter(m => !inj.has(m) && st[m] && st[m].st === 'under')
-        .map(m => ({ m, gap: bandOf(m)[0] - (avg ? avg[m] || 0 : 0) }))
-        .sort((a, b) => b.gap - a.gap)[0]
-    : undefined;
+  // Of the muscles the coach reads as below target, a priority one first, then the furthest under.
+  const short = avg ? shortMuscles(avg).sort((a, b) => b.pri - a.pri || b.lo - b.got - (a.lo - a.got))[0] : undefined;
   const onT = avg ? onTarget(avg) : null;
   const w = avgWait();
   /* An average says its number and how many weeks it is of; which weeks, and any left out, are a tap away (V, 2026-12-19,
@@ -979,9 +841,12 @@ function musclesSec(I: Idx): TemplateResult {
         more: k => moreButton('tracked', `Show ${k} More`)
       })}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
-  const action = short
-    ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${r1(short.gap)} set${r1(short.gap) === 1 ? '' : 's'} a week short of ${bandOf(short.m)[0]}. Add ${Math.ceil(short.gap)} a week.</span></p>`
-    : nothing;
+  // The coach's own advice for it, so the two never ask for different things.
+  const gap = short ? r1(short.lo - short.got) : 0;
+  const action =
+    avg && short
+      ? html`<p class="sactp"><span class="sarr" aria-hidden="true">→</span><span><b>${ML[short.m]}</b> ${gap} set${gap === 1 ? '' : 's'} a week short of ${r1(short.lo)}. ${setsAdvice(avg, short).said}</span></p>`
+      : nothing;
   // An area flagged injured asks for no sets: said once here, so a bar under its target reads as paused, not missed.
   const hurt = [...inj].map(injLabel);
   const paused = hurt.length
@@ -995,7 +860,7 @@ function musclesSec(I: Idx): TemplateResult {
     title: 'Muscles',
     sub: noLog() ? 'Nothing logged yet' : onT ? `${onT.n} of ${onT.of} on target` : 'after your first full week',
     help: 'sec-volume',
-    helpBody: `Hard sets a week for each muscle, averaged over the last 2, 4 or 8 full weeks (${AVG_WEEKS} unless you pick another), against your targets in **Settings**. A set counts 1 for the muscle it trains most and less for helpers. Only what you log counts, never the plan.`,
+    helpBody: `Hard sets a week for each muscle, averaged over the last 2, 4 or 8 full weeks (${AVG_WEEKS} unless you pick another), against your weekly targets. A set counts 1 for the muscle it trains most and less for helpers. Only what you log counts, never the plan.`,
     // Nothing logged: the radar's own line says so once; the bars and Week by Week wait for a workout.
     body: html`<div class="card">${noLog() || rs.week ? nothing : chips}${rirCoverLine(I)}${radar}</div>${
       noLog()
@@ -1025,7 +890,9 @@ function loadBody(): TemplateResult {
   const head = html`<p class="headline">${tn.now ? `${fmtBig(tn.now)} ${u} this week so far.` : 'Nothing lifted yet this week.'} ${tipButton(
     "Load times reps, warm-ups left out. It drops when the load goes up and reps come down, so it isn't progress on its own.",
     'About weight lifted'
-  )}</p><p class="small muted u-m0-0-6">Same point last week: ${fmtBig(tn.prev)} ${u}. All of last week: ${fmtBig(tn.prevFull)} ${u}.</p>`;
+  )}</p><p class="small muted u-m0-0-6">Same point last week: ${fmtBig(tn.prev)} ${u}. All of last week: ${fmtBig(tn.prevFull)} ${u}.</p>${
+    Object.keys(IDX().byEx).some(id => EX(id).bw) ? html`<p class="small muted u-m0-0-6">${BW_SAID}</p>` : nothing
+  }`;
   return html`<div class="card">${head}${rangeChips('vol', weeksSpan(firstDate(state.sessions), weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartFallback()}</div>`;
 }
 
@@ -1187,7 +1054,7 @@ function bodySec(): TemplateResult {
     key: 'body',
     id: 'sec-body',
     title: 'Body',
-    sub: r ? bwWeekTxt(r) : nBw ? `${nBw} weigh-in${nBw === 1 ? '' : 's'}` : 'not logged yet',
+    sub: r && r !== 'early' ? bwRateSaid(r).rate : nBw ? `${nBw} weigh-in${nBw === 1 ? '' : 's'}` : 'not logged yet',
     help: 'sec-body',
     helpBody: 'Your daily bodyweight with a 7-day average, and your tape measurements.',
     body: html`<div class="card">${
@@ -1233,67 +1100,61 @@ export function viewDash(): TemplateResult {
 
 /* "e1RM" is a lifter's word few new lifters know, so Stats says "Best
    estimate" and the tip names it. */
-/** The best estimate's tip, its inputs as reps in reserve is set. */
-const bestEstTip = (): string =>
-  `Best estimated one-rep max (e1RM): the most your strongest set says you could lift once, from its weight${rirOff() ? ' and reps' : ', reps, and RIR'}. An estimate, not a tested max.`;
+/** The best estimate's tip. */
+const BEST_EST_TIP =
+  'Best estimated one-rep max (e1RM): the most you could lift once going by the weight and reps of your strongest set. An estimate, not a tested max.';
 
 /* The lift picked in Lifts: its headline, next target, goal, tiles, chart,
-   notes and its last sessions. 1RM figures only where a 1RM is stated:
-   a compound lift with sets of 12 reps to failure or fewer. Isolation lifts,
-   and compound lifts done only for higher reps (a leg press for 15), show
-   their best set and plot the top-set load, so the tiles, table and chart
+   notes and its last sessions. 1RM figures only where one is said (chartReads): any other lift
+   shows its best set, and its chart says each workout's, so the tiles, table and chart
    agree with the headline. */
 function liftCard(exId: string, withData: readonly string[]): TemplateResult {
   const I = IDX();
   const st = I.exStats[exId];
   const ex = EX(exId);
   const exps = I.byEx[exId] || [];
-  // One best estimate, All-time bests'.
-  const be = (allTimeBests(exId) || { est: null }).est;
-  const e1Mode = isCompound(ex) && exps.some(x => x.best != null);
-  const bs = e1Mode ? null : bestSet(exId);
+  const e1Mode = chartReads(exId).est;
   const n0 = noE1(ex);
   const f0 = exps[0];
+  const sg = nextAsk(exId);
   return html`<select data-bind="dashEx" aria-label="Exercise">${withData.map(id => html`<option value=${id} .selected=${live(id === exId)}>${exName(id)}</option>`)}</select>
-    <div class="u-mt8">${exHeadline(exId)}</div>${nextLine(exId)}${goalLine(exId)}${n0 ? nothing : liftTiles(exId, e1Mode, be, bs)}
+    <div class="u-mt8">${exHeadline(exId)}</div>${nextLine(sg)}${goalLine(exId)}${n0 ? nothing : liftTiles(exId, e1Mode)}
     ${
       n0 || !f0
         ? ''
         : html`${rangeChips('ex', weeksSpan(f0.date, weekStart), CHART_WEEKS, 'all')}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
-    <p class="small muted hastip u-m4-0-0" data-tip="Filled diamond: a new best estimate (a weight PR that also set one is filled too). Hollow diamond: a rep PR or a weight PR that did not raise the estimate, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the Chart</p>`
+    <p class="small muted hastip u-m4-0-0" data-tip="${e1Mode ? '' : "Each point is a workout's best set, higher for more weight or more reps. Tap one to see it. "}Filled diamond: your strongest set yet. Hollow diamond: a rep PR or a weight PR that isn't your strongest set, which can sit below an earlier best.${rirOff() ? '' : ' The thin dotted line is your RIR at the working weight.'}">Reading the Chart</p>`
     }
-    ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier)}</b></p>` : ''}
+    ${st && st.easier ? html`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier, !!sg && raisesLoad(sg))}</b></p>` : ''}
     ${
       st && st.fade
         ? html`<p class="small u-cyellow_mt6"><b>Drop-off growing at ${saidLoad(ex, st.fade.w, st.fade.u)}: ${st.fade.from} → ${st.fade.to} reps lost first set to last, last three sessions.</b> Likely fatigue or short rest, not lost strength.</p>`
         : ''
     }
-    ${ex.bw && !state.bodyweights.length ? html`<p class="small u-cyellow">Log your bodyweight to see a trend here.</p>` : bwBackfillNote(exId)}
+    ${ex.bw && !state.bodyweights.length ? html`<p class="small u-cyellow">Log your bodyweight to compare sets at different loads.</p>` : bwBackfillNote(exId)}
     <div class="scroll-x"><table class="t u-mt8"><tr><th>Date</th><th>Sets</th>${e1Mode ? html`<th class="r">Best Estimate</th>` : nothing}</tr>${exps
       .slice(-EX_ROWS)
       .reverse()
       .map(x => {
         const tag = sessionWord(x);
-        return html`<tr><td>${fmtDate(x.date)}${I.prs.some(p => p.big && p.sid === x.sid && p.exId === exId) ? html` <span class="tag gold">PR</span>` : nothing}${tag ? html` <span class="tag">${sessionTag(tag)}</span>` : nothing}</td><td>${x.pts.map(p => setShort(ex, p)).join(', ')}</td>${e1Mode ? html`<td class="r num">${x.best ? (ex.bw ? '≈' : '') + fmtE(ex, x.best) : ''}</td>` : nothing}</tr>`;
+        return html`<tr><td>${fmtDate(x.date)}${I.prs.some(p => p.big && p.sid === x.sid && p.exId === exId) ? html` <span class="tag gold">PR</span>` : nothing}${tag ? html` <span class="tag">${sessionTag(tag)}</span>` : nothing}</td><td>${x.pts.map(p => setShort(ex, p)).join(', ')}</td>${e1Mode ? html`<td class="r num">${x.best ? fmtE(ex, x.best) : ''}</td>` : nothing}</tr>`;
       })}</table></div>`;
 }
 /* A lift's two numbers, each by its own name (the change is its headline's, said once): its best estimate ever and its
    latest session's; on a lift with no estimate, its best set and its last top set. */
 /** A lift's tiles on its card. */
-function liftTiles(
-  exId: string,
-  e1Mode: boolean,
-  be: { v: number } | null,
-  bs: { w: number; r: number; u: ExPoint['u'] } | null
-): TemplateResult {
-  const ex = EX(exId);
-  const st = IDX().exStats[exId];
+function liftTiles(exId: string, e1Mode: boolean): TemplateResult {
+  const ex = EX(exId),
+    last = IDX().exStats[exId]?.last,
+    // One best, All-Time Bests'.
+    best = allTimeBests(exId);
   const tile = (v: Part, l: Part): TemplateResult =>
     html`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  if (!e1Mode)
-    return html`<div class="kpis u-mt8">${tile(bs ? setShort(ex, bs) : 'n/a', html`Best set${loadNote(ex)}`)}${tile((st && topSetPt(ex, st.last).txt) || 'n/a', 'Last time')}</div>`;
-  const latest = st && st.last.best != null ? (ex.bw ? '≈' : '') + fmtE(ex, st.last.best) : 'n/a';
-  return html`<div class="kpis u-mt8">${tile(be ? (ex.bw ? '≈' : '') + fmtE(ex, be.v) : 'n/a', html`Best estimate (${liftU(ex)}${loadNote(ex)}) ${tipButton(bestEstTip(), 'About the best estimate')}`)}${tile(latest, 'Latest')}</div>`;
+  if (!e1Mode) {
+    const top = last && topSetOf(ex, last);
+    return html`<div class="kpis u-mt8">${tile(best?.top ? setShort(ex, best.top.p) : 'n/a', html`Best set${loadNote(ex)}`)}${tile(top ? setShort(ex, top) : 'n/a', 'Last time')}</div>`;
+  }
+  return html`<div class="kpis u-mt8">${tile(best?.est ? fmtE(ex, best.est.v) : 'n/a', html`Best estimate (${liftU(ex)}${loadNote(ex)}) ${tipButton(BEST_EST_TIP, 'About the best estimate')}`)}${tile(last?.best != null ? fmtE(ex, last.best) : 'n/a', 'Latest')}</div>`;
 }
 
 /* ---------- what Stats does ---------- */

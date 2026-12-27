@@ -78,7 +78,6 @@ const SCREENS = [
   ['a plan day, RIR off', DEMO + "L.state.settings.rirMode='off';L.saveNow();" + START()],
   ['a plan day, effort as RPE', DEMO + "L.state.settings.rirScale='rpe';L.saveNow();" + START()],
   ['a plan day, half points of RIR', DEMO + "L.state.settings.rirScale='half';L.saveNow();" + START()],
-  ['a plan day, Fill in suggested loads', DEMO + "L.state.settings.loadFill='fill';L.saveNow();" + START()],
   ['a plan day, the first set typed and ticked', DEMO + START() + TICK(0, 0, null, 8, 2)],
   ['a plan day, two sets ticked, the third typed', DEMO + START() + TICK(0, 0, null, 8, 2) + TICK(0, 1, null, 7, 1) + "L.state.draft.ex[0].sets[2].r=6;L.saveNow();"],
   ['an exercise done and folded', DEMO + START() + TICKALL(0), null, /folded/],

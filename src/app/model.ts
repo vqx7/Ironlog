@@ -4,21 +4,32 @@
    else: a test hands it a log and a date, and the app hands it the one live
    model (live.ts). */
 
-import type { BreakSpan, DraftSet, EngineState, Exercise, Gym, Profile, Routine, Session, Target, Unit } from './types';
+import type {
+  BreakSpan,
+  DraftSet,
+  EngineState,
+  Exercise,
+  Goal,
+  Gym,
+  Profile,
+  Routine,
+  Session,
+  Target,
+  Unit
+} from './types';
 import { EPS_SAME, WEEK_DAYS, addDays, weekFromOf, weekStartOn } from './util';
 import { spanOn, spansOf } from './breaks';
-import { MK, exJoints, kindFields, kindOf, kindable, onMachines } from './library';
+import { exJoints, kindFields, kindOf, kindable, onMachines } from './library';
 
 import { sameExOnce } from './machines';
-import { sessCmp, isWork } from './records';
+import { sessCmp } from './records';
+import { isWork } from './setkinds';
 
 /** One working set as the analytics read it: the load as typed (`w`), the
-    total moved (`load`, a bodyweight share added on a bodyweight lift), the
-    load PRs are judged at (`pl`), the reps, and the RIR as read (`rir`) and
-    as estimated where it was left blank (`rq`). */
+    total moved (`load`, a bodyweight share at the latest weigh-in added on a bodyweight lift), the reps, and the RIR as
+    read (`rir`) and as estimated where it was left blank (`rq`). */
 export interface ExPoint {
   load: number;
-  pl: number;
   r: number;
   w: number;
   rir: number | null;
@@ -51,9 +62,6 @@ export interface Exposure {
   sid: string;
   pts: ExPoint[];
   best: number | null;
-  bb: number | null;
-  pb: number | null;
-  pbb: number | null;
   vol: number;
   n: number;
   topW: number;
@@ -67,18 +75,15 @@ export interface Exposure {
   /** The sets its routine's plan gave it when saved (SessionEx.ps); absent when none was recorded. */
   ps?: number;
   topN: number;
-  tAdj: number | null;
-  tRaw: number | null;
+  /** Its strength reading by weight and reps alone: the average score of its sets at the working load; null with none. */
+  read: number | null;
   topL: number;
-  rated: number;
   auto?: boolean;
   keep?: boolean;
   /** Read since as the lift's new level (`keep`), though its week was a lighter one: its week still counts it as done lighter. */
   wkLight?: true;
   short?: 'sets' | 'reading';
   tag?: 'deload' | 'light';
-  tv?: number | null;
-  progress?: boolean;
   miss?: MissedPoint[];
   /** Done at a new machine or gym (SessionEx.nw): a machine of its own starts here (machineKeys). */
   nw?: true;
@@ -89,32 +94,53 @@ export interface Exposure {
   /** Back from a break (BACK_DAYS) or a long one (LONG_BREAK_DAYS) since the lift's session before on its machine, read on every machine (markBreaks); absent when not. */
   br?: true;
   lbr?: true;
+  /** What it was asked to beat, as saved with the workout, and the judge's answer (judge.ts): reached, and whether the app raised its sets above the goal's load. Absent when nothing was asked, and on workouts saved before it was kept, which are read by their sets alone. */
+  goal?: Goal;
+  reached?: true;
+  raised?: true;
+  /** Lighter on the way back to a load the app took it down from (Goal's `to`), about 10% off to build back up (markBuilding). */
+  building?: true;
   /** Every working set a drop set, so its points are the drops: neither the PR list nor the bests board reads it. */
   dropOnly?: true;
 }
+
+/** A lift's workout as the next-load rule reads it: its sets, done and missed, and what it was asked. */
+export type Worked = Pick<
+  Exposure,
+  'date' | 'sid' | 'mk' | 'pts' | 'miss' | 'rr' | 'goal' | 'raised' | 'short' | 'nw' | 'named'
+>;
 
 /* A lift's machines (390 C, V 2026-11-14). Each session of a lift was done on one machine, named by a key: the one
    it was saved with (mc, read as `named`); else the machine its stretch
    began on, the session that added a machine or equipment (nw) at or before it, or the lift's first machine (FIRST_MACHINE).
    An unnamed session follows its stretch, never the session before it, so moving one session to another machine in
    its edit moves only that session. A lift never marked is one machine, as before. Its readings (target, PRs, bests,
-   the estimate, trend, stalls, its usual) read the sessions on one machine; what counts work (sets, volume, the plan,
-   weekly targets) reads every session. A free weight is never named a machine, so its stretches read as before:
-   another machine or gym starts it over. */
+   the estimate, its usual) read the sessions on one machine, its trend each machine at its own level; what counts work
+   (sets, volume, the plan, weekly targets) reads every session. A free weight is never named a machine, so its stretches read as before:
+   another machine or gym starts it over.
+   Two machines the lifter said are one (Exercise.machineIs) read as one here and wherever a key is read, so every reading
+   follows and no session is written: taken apart again, each reads as it did. */
 /** The key of a lift's first machine, the one its unmarked sessions before any mark were done on. */
 export const FIRST_MACHINE = '0';
 
 /** What machineInUseIn answers when the session in progress marks the lift done on a new machine. */
 export const NEW_MACHINE = 'new';
 
-/** Gives each of a lift's sessions (in date order) the key of the machine it was done on (above). */
+/** The key machine `key` of lift `e` counts as: the one the lifter joined it with, else its own (above). */
+export function machineOf(e: Pick<Exercise, 'machineIs'> | undefined, key: string): string {
+  const to = e?.machineIs?.[key];
+  return typeof to === 'string' ? to : key;
+}
+
+/** Gives each of a lift's sessions (in date order) the key of the machine it was done on (above): with the lift `e`, the one it counts as; without it, the one the session names or follows, whatever was joined. */
 export function machineKeys<X extends { sid: string; nw?: true | undefined; named?: string | undefined; mk: string }>(
-  xs: readonly X[]
+  xs: readonly X[],
+  e?: Pick<Exercise, 'machineIs'>
 ): void {
   let stretch = FIRST_MACHINE;
   for (const x of xs) {
     if (x.nw) stretch = x.sid;
-    x.mk = x.named || stretch;
+    x.mk = machineOf(e, x.named || stretch);
   }
 }
 
@@ -145,35 +171,13 @@ export interface Drift {
   to: number;
 }
 
-/** One lift's reading (idxLift): its trend, stall, signals and bests. `rrIn`
-    is the rep range its trend is read in when it is trained in more than
-    one, and `holdRR`, when it falls there, the other ranges in use where it
-    does not, and `quietRR` those with too few sessions to tell, so it is not
-    read as falling. */
+/** One lift's reading (idxLiftIn): its trend, signals and bests, in the rep range it is in now (`rr`). */
 export interface ExStat {
   n: number;
-  stalled: boolean;
-  /** Being trained now: in the trend's window, not on a break, kept, not held for an injury and not taken out of the routine. Stalled, rising and a muscle's trend read only such a lift. */
+  /** Being trained now: not on a break, kept, not held for an injury and not taken out of the routine. Only such a lift has a word. */
   current: boolean;
-  pct: number | null;
-  slope: number | null;
-  slopeSe: number | null;
-  moving: boolean;
-  /** The readings the trend is fitted to, oldest first: its sessions in the current range within the trend's weeks (trendW), each one's tv; Today's Lifts moving draws them. */
-  trendTv: number[];
-  falling: boolean;
-  rrIn: [number, number] | null;
-  holdRR: [number, number][];
-  quietRR: [number, number][];
-  pLo: number | null;
-  pHi: number | null;
-  spanW: number | null;
-  loadUp: boolean;
-  useAdj: boolean;
+  trend: Trend;
   fresh: boolean;
-  byBand: Record<number, number>;
-  wN: number;
-  wSpan: number;
   last: Exposure;
   best: number | null;
   bestAll: number | null;
@@ -181,6 +185,23 @@ export interface ExStat {
   easier: Drift | null;
   fade: Drift | null;
   capped: boolean;
+}
+
+/** Which way a lift is going, in one word (trend.ts): up, down, no gain in months (`flat`), no clear change, or too few workouts yet (`early`). */
+export type TrendWord = 'up' | 'down' | 'flat' | 'unclear' | 'early';
+/** A lift's trend (trend.ts liftTrendIn): its word, null where none is said of it, and what it was read from. */
+export interface Trend {
+  word: TrendWord | null;
+  /** The weeks and the workouts it covers. */
+  weeks: number;
+  n: number;
+  /** The change in percent a week and its 90% margin, null with no line yet. */
+  week: number | null;
+  margin: number | null;
+  /** Each workout's height on the line, oldest first, for a small chart. */
+  line: number[];
+  /** The sets a change is said in, the earlier and the later; null when they don't show it. */
+  ends: [ExPoint, ExPoint] | null;
 }
 
 /** What every PR keeps: its day and session, its lift, and whether it is
@@ -205,24 +226,22 @@ export type Pr =
       r: number;
       prevW: number;
       prevU: Unit | null;
+      /** The estimate it set, and the best before it, where it is the strongest set so far too. */
       value: number | null;
       prev: number | null;
-      prevAll: number | null;
-      bb: number | null;
     })
-  | (PrBase & { type: 'e1RM'; value: number | null; prev: number | null; prevAll: number | null; bb: number | null })
+  | (PrBase & { type: 'e1RM'; w: number; u: Unit | null; r: number; value: number; prev: number })
   | (PrBase & { type: 'Rep PR'; w: number; u: Unit | null; r: number; prevR: number });
 
-/** A muscle's strength reading from its lifts' trends (idxScores). */
+/** A muscle's strength from its lifts' words (idxScores): its word (`mixed` with lifts going both ways), the lifts up and down, how many were read, whether they train it only as a helper, and the weeks covered. */
 export interface Score {
   m: string;
-  score: number;
-  clear: boolean;
+  word: TrendWord | 'mixed';
+  up: string[];
+  down: string[];
   n: number;
   indirect: boolean;
-  stall: boolean;
-  wk: number | null;
-  label?: string;
+  weeks: number;
 }
 
 /** What changes a muscle's recovery on one day: sets to failure, sets left
@@ -235,7 +254,7 @@ export interface DayMeta {
   novel: boolean;
 }
 
-/** A lighter week (analytics.ts idxLightWeeks): its lighter sessions, whether one was in a deload of 2 days or more the lifter set, and the date of the last. */
+/** A lighter week (logindex.ts idxLightWeeks): its lighter sessions, whether one was in a deload of 2 days or more the lifter set, and the date of the last. */
 export interface LighterWeek {
   light: number;
   set: boolean;
@@ -248,10 +267,12 @@ export interface LighterWeek {
     sessions a week it planned then, where its sessions recorded it (`weekPw`). */
 export interface Idx {
   byEx: Partial<Record<string, Exposure[]>>;
+  /** Each lift's workouts with every set missed: no exposure, since no volume, PR, estimate or trend reads them; the load asked next does. */
+  missed: Partial<Record<string, Worked[]>>;
   exStats: Partial<Record<string, ExStat>>;
   scores: Score[];
   prs: Pr[];
-  sessVol: { date: string; vol: number; id: string; day: string }[];
+  sessVol: { date: string; vol: number; hard: number; id: string; day: string }[];
   weekSets: Partial<Record<string, Record<string, number>>>;
   weekConf: Partial<Record<string, Record<string, number>>>;
   weekHard: Partial<Record<string, number>>;
@@ -288,38 +309,93 @@ export interface CalStats extends CalSummary {
   cls: { c: CalSummary; i: CalSummary };
 }
 
-/** What the load engine prescribes for one lift (suggest): the load (null
-    with none to give), the sentence saying why, and its two lines for the
-    session screen (`last`, `target`), the reps to grey in (`lastR`) and the
-    target the session is scored against (`tgt`). The rest say how it came
+/** Why a lift is asked what it is: the engine's case, with the numbers its words need that the ask does not hold already
+    (askwords.ts writes them, once the load is settled on the lift's equipment). */
+export type Why =
+  /** An area flagged as injured. */
+  | { k: 'injury' }
+  /** Nothing to start from: a lift never done, on a machine new to it (`on`, its name or kind), or after a long break (Ask's away). */
+  | { k: 'first'; on?: string }
+  /** As a first session, its load a guess from a close variation (Ask's kin); `light`, on a lighter day or a return, what it is called. */
+  | { k: 'kin'; on?: string; light?: string }
+  /** Done already the same day: the sets it was done for, as typed, and whether that day is today. */
+  | { k: 'same'; sets: string; today: boolean }
+  /** Held at its weight (holdsIn): the lift alone, or every lift (`all`). */
+  | { k: 'held'; all: boolean }
+  /** A deload, a lighter day or a lift eased back into, by its name. */
+  | { k: 'light'; name: string }
+  /** The first session after a break of Ask's back weeks. */
+  | { k: 'back' }
+  /** Back at the load from before the break, at fewer sets than planned: the fewest reps done there. */
+  | { k: 'returned'; reps: number }
+  /** On the way back to the load from before the break (`to`), by what the last sets say fits `reps` reps. */
+  | { k: 'returning'; reps: number; to: number }
+  /** The next load, by sets rated easier than planned: the reps in reserve they were rated, on average. */
+  | { k: 'easy'; rir: number }
+  /** A load up by more than a step, from sets well past the range: the fewest reps of them. */
+  | { k: 'past'; reps: number }
+  /** Too heavy for the plan, so down. */
+  | { k: 'heavy' }
+  /** Stuck: reps missed at one load three workouts in a row on one number of reps, so about 10% off (the target's `to` is that load). */
+  | { k: 'stuck' }
+  /** About 10% off a lift showing no gain or a fall, taken by the lifter (the target's `to` is the load to build back to). */
+  | { k: 'back off' }
+  /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is. */
+  | { k: 'up'; cap: number | null }
+  /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`
+      or after `left` more workouts like the last (null: only by reps), or is too big a jump to say (`at` null), or there is none (`end`); `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | { k: 'more'; next: number | null; at: number | null; left: number | null; end: End | null; rir: number | null }
+  /** Every set under the range at a load done in it before. */
+  | { k: 'bad day' }
+  /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to go up to. */
+  | { k: 'beat'; over: boolean; end?: End | null };
+
+/** Why a lift has no load to go up to: at the heaviest there is, a load that never changes (load step 0), an assisted lift with no
+    help left, or bodyweight never loaded, where a load could be added (`bodyweight`) or not (`core`, ab work). */
+export type End = 'heaviest' | 'fixed' | 'unhelped' | 'bodyweight' | 'core';
+
+/** What the load engine asks of one lift, as data: the load (null with none to give), the reps to gray in (`lastR`), the
+    target the session is scored against (`tgt`) and why (`why`). Its words are made from it last (Suggestion). `last` is
+    the line of last time's sets. The rest say how it came
     about: last time's working load (`top`) and sets (`prev`, `prevOff` when
     some were left out of the column), the date of the full session it came
-    from when not the last (`basis`), a note on reps getting easier, an
+    from when not the last (`basis`), a note on reps getting easier (`drift`), an
     injury, a close variation started from (`kin`), a drop below the range
-    (`down`), the heaviest load available (`capped`), reps to build to before
-    a large step (`buildTo`), and the weeks off for a lift back after a break. */
-export interface Suggestion {
+    (`down`), the heaviest load available (`capped`), and the weeks off for a
+    lift back after a break. */
+export interface Ask {
   w: number | null;
-  text: string;
   lastR: number[];
+  /** The load `lastR` were done at, or are asked at: reps for that load alone (rowask.ts greyRIn). */
+  lastW?: number | null | undefined;
   last: string;
-  target: string;
   tgt: Target | null;
+  why: Why;
+  /** The load was moved off the one the case gave, to the nearest the lifter can make: on their plates, their rack, or in the unit on screen. */
+  near?: 'plates' | 'rack' | 'unit' | undefined;
   top?: number | undefined;
   prev?: string[] | undefined;
   prevOff?: true | undefined;
   basis?: string | null | undefined;
-  easier?: string | null | undefined;
+  /** The reps are getting easier at this load (setread.ts), for the note under the target. */
+  drift?: Drift | null | undefined;
   inj?: string | undefined;
   kin?: string | undefined;
   down?: boolean | undefined;
   capped?: boolean | undefined;
-  buildTo?: number | undefined;
   back?: number | undefined;
   /** The days a lift was away when it starts fresh after a long break: nothing from before it is asked. */
   away?: number | undefined;
   /** Asked as done earlier the same day: the load stays as logged, never moved onto a grid. */
   same?: true | undefined;
+}
+
+/** An ask with its words (askwords.ts wordedIn), as every screen reads it: the whole sentence, and the target alone. */
+export interface Suggestion extends Ask {
+  text: string;
+  target: string;
+  /** The note under the target: harder reps to try, or reps getting easier. */
+  easier?: string | null | undefined;
   /* The engine says its own short form rather than the screen reading its words for one: matched by a
      pattern, a reworded sentence, or a bodyweight or assisted lift's, would be said in full on every lift. */
   /** A first session's paragraph shortened, said on a later lift in the same session once one has said it in full. */
@@ -380,12 +456,14 @@ interface Caches {
   _pace: number | null;
   /** The loads Your gym's plates make on a bar (gym.ts, plateGridIn), by plates, unit and bar. */
   _plates: Map<string, readonly number[]> | null;
-  /** Each lift's logged loads and the unit each was entered in (analytics.ts loadUnitIn), by lift. */
+  /** Each lift's logged loads and the unit each was entered in (logindex.ts loadUnitIn), by lift. */
   _units: Map<string, Map<number, Unit | null>> | null;
   /** What each week read so far was (weeks.ts weekReadIn), on the date it was read, since the week under way is read as it stands. */
   _weeks: { on: string; at: Map<string, WeekRead> } | null;
   /** Each lift's sessions with working sets and the machine each is on (liftKeysIn), by lift. */
   _keys: Map<string, LiftKey[]> | null;
+  /** The hard sets a week per muscle of the plan in use (targets.ts planNowIn) and of each past week's (weeks.ts weekPlannedIn, by its first day), null for one in Freestyle. */
+  _plans: Map<string, Readonly<Record<string, number>> | null>;
 }
 
 /** The model: the log, the date the engine reads as today, the caches, and, for one lift's numbers, the unit they are worked out in. */
@@ -411,7 +489,8 @@ export function freshCaches(): Caches {
     _plates: null,
     _units: null,
     _weeks: null,
-    _keys: null
+    _keys: null,
+    _plans: new Map<string, Readonly<Record<string, number>> | null>()
   };
 }
 
@@ -574,7 +653,7 @@ interface LiftKey {
 }
 
 /* Which machine each session of a lift was on, read once for every reader: the index's sessions of a lift
-   (analytics.ts IDXIn takes each one's machine from here, its sessions being these in this order), the machine a lift
+   (logindex.ts IDXIn takes each one's machine from here, its sessions being these in this order), the machine a lift
    is on now and a machine's own unit. A lift's sessions with working sets, oldest first, one for each block of it as
    a session's numbers read it (sameExOnce), each keyed by machineKeys. */
 /** Each lift's sessions with working sets, oldest first, each with the machine it is on (above); built once per change. */
@@ -588,13 +667,13 @@ export function liftKeysIn(M: Model): Map<string, LiftKey[]> {
       out.set(b.exId, xs);
       xs.push({ sid: ss.id, date: ss.date, nw: b.nw, named: b.mc, mk: FIRST_MACHINE, sets: b.sets });
     }
-  for (const xs of out.values()) machineKeys(xs);
+  for (const [id, xs] of out) machineKeys(xs, exStoredIn(M, id));
   M.c._keys = out;
   return out;
 }
 
 /* The one rule for which machine a lift is on, read by everything that reads a lift by its machine: its settings
-   (EXIn), the sessions its target and readings come from (analytics.ts liftReadIn) and the machine a session is saved
+   (EXIn), the sessions its target and readings come from (logindex.ts liftReadIn) and the machine a session is saved
    on (machineToSaveIn). For a reading of the session in progress's day or later, that session decides: the machine
    picked for the lift in it (a block's mc); in an edit, the one the session was saved on; NEW_MACHINE where it marks the
    lift done on a new one (a block's nw); else the one the lift was last done on by its day. Any other reading, of a day
@@ -609,7 +688,7 @@ export function machineInUseIn(M: Model, exId: string, T?: string): string {
   if (d && (T === undefined || d.date <= T)) {
     const bs = d.ex.filter(b => b.exId === exId);
     const picked = bs.find(b => b.mc)?.mc;
-    if (picked) return picked;
+    if (picked) return machineOf(exStoredIn(M, exId), picked);
     const own = d.editingId ? keys.find(x => x.sid === d.editingId) : undefined;
     if (own) return own.mk;
     if (bs.some(b => b.nw)) return NEW_MACHINE;
@@ -711,6 +790,14 @@ export function exStoredIn(M: Model, id: string): ExerciseLike {
   );
 }
 
+/* The weight a lift stays at until the lifter changes it (V, 2026-12-26): one rule, set on a lift (Hold the Weight) or for
+   every lift at once (Push Me to Progress, off). A lift held is asked for last time's sets again, with nothing to beat;
+   its next sets are not moved, and nothing says it shows no gain, falls or is a weak spot. Records count as ever. */
+/** Whether the app asks for more at all: Push Me to Progress, on unless turned off in Settings. */
+export const pushesIn = (M: Model): boolean => M.s.settings.push !== false;
+/** Whether nothing asks lift `id` for more: held by the lifter, or every lift is. */
+export const holdsIn = (M: Model, id: string): boolean => !pushesIn(M) || !!exStoredIn(M, id).hold;
+
 /** An exercise's name by id. */
 export const exNameIn = (M: Model, id: string): string => exStoredIn(M, id).name;
 
@@ -743,7 +830,7 @@ export function invalidateIn(M: Model): void {
   Object.assign(M.c, freshCaches());
 }
 
-/** Whether sets at RIR 4 to 5 count as half a set: the setting, and RIR in use. */
+/** Whether sets past HARD_RIR count as half a set: the setting, and RIR in use. */
 export const rirHalfOnIn = (M: Model): boolean => M.s.settings.rirHalf === true && M.s.settings.rirMode !== 'off';
 
 /** The log's sessions in sessCmp order (date, start time, id), a new list each call. */
@@ -777,13 +864,4 @@ export function gymOfIn(M: Model): Gym | null {
 /** The profile set in Settings, or an empty one. */
 export function profIn(M: Model): Profile {
   return M.s.settings.profile || {};
-}
-
-/** A muscle with no band of its own (none the log can hold: every muscle key has one). */
-const NO_BAND: readonly [number, number] = [0, 0];
-
-/** A muscle's weekly band, found by its key among the muscles (an index's keys are typed as any string): one reading for Pick for me and Stats. */
-export function bandOfIn(M: Model, m: string): readonly [number, number] {
-  for (const k of MK) if (k === m) return M.s.settings.bands[k];
-  return NO_BAND;
 }

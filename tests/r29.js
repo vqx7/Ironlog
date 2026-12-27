@@ -40,7 +40,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(t.track && t.coreLo === t.want && t.coreGot === 6 && t.calvesLo === t.calvesWant && t.calvesGot === 8 && !t.flagged, 'neck and tibialis are tracked only: never flagged, and left out of their region on both sides (and obliques since r58, given no target)', t);
     await ev(() => { const L = window.__ironlog; L.ACT.guideOpen(); });
     const g = await ev(() => document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent);
-    ok(/Every other muscle \(traps[^)]*serratus, rotator cuff, neck, and tibialis\) is tracked only/.test(g) && /since the dose-response studies measure such muscles/.test(g), 'the Guide says which muscles are tracked only, and why', g.slice(g.indexOf('Every other muscle'), g.indexOf('Every other muscle') + 160));
+    ok(/Every other muscle \(traps[^)]*serratus, rotator cuff, neck, and tibialis\) is tracked only: counted and shown, with no target, until you give it one/.test(g) && /lifters train directly for size/.test(g), 'the Guide says which muscles are tracked only, and why', g.slice(g.indexOf('Every other muscle'), g.indexOf('Every other muscle') + 160));
     await ev(() => window.__ironlog.ACT.mClose());
     ok(!P.errors.length, 'no page errors (radar)', P.errors);
     await P.browser.close();
@@ -276,25 +276,27 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await P.browser.close();
   }
 
-  // ---- First run: picking a ready-made routine fits the weekly targets to it.
+  // ---- First run: with a ready-made routine picked, the weekly targets follow what it plans.
   {
     const P = await open('index.html', { w: 390, h: 844, clock: '2026-10-02T12:00:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     await ev(() => window.__ironlog.ACT.obSample()); await wait(150);
-    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await wait(200);
+    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const fit = await ev(() => {
       const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const plan = L.plannedSets(R); const b = L.state.settings.bands;
-      const bad = Object.keys(L.BANDS).filter(m => { const want = L.TRACK_ONLY.has(m) ? L.BANDS[m][0] : Math.min(L.BANDS[m][0], Math.floor(plan[m] || 0)); return b[m][0] !== want || b[m][1] !== L.BANDS[m][1]; });
-      const short = Object.keys(L.BANDS).filter(m => !L.TRACK_ONLY.has(m) && (plan[m] || 0) < b[m][0]);
-      return { bad, short, toast: document.getElementById('toast') ? document.getElementById('toast').textContent : '' };
+      const T = Object.fromEntries(Object.keys(L.BANDS).map(m => [m, L.targetNow(m)])); const at = m => Math.min(L.BANDS[m][0], Math.floor(plan[m] || 0));
+      const bad = Object.keys(L.BANDS).filter(m => T[m] && (T[m].lo !== at(m) || T[m].hi !== L.BANDS[m][1] || T[m].by !== 'plan'));
+      const short = Object.keys(L.BANDS).filter(m => T[m] && (plan[m] || 0) < T[m].lo);
+      const n = Object.values(T).filter(Boolean).length, wrote = Object.keys(L.BANDS).filter(m => b[m].join() !== L.BANDS[m].join());
+      return { bad, short, n, wrote, toast: document.getElementById('toast') ? document.getElementById('toast').textContent : '' };
     });
-    ok(!fit.bad.length && !fit.short.length, 'each weekly minimum comes down to what the routine plans, so following it is on target; maximums unchanged', fit);
+    ok(fit.n >= 8 && !fit.bad.length && !fit.short.length && !fit.wrote.length, 'each weekly target is what the routine plans, no more than the bottom of the usual range, so following it is on target; no number is written over the lifter\'s', fit);
     // The toast in the words V approved for 2.78.2 (2026-11-25): the routine's name and "is ready". It no longer says the
     // targets were matched (until 2.78.1: "Weekly set targets now match it"); Plan and Stats show them.
     ok(/^[^.]+ is ready\.$/.test(fit.toast.trim()), 'and the toast says only that the routine is ready (2.78.2: the targets matched no longer said in it)', fit.toast);
     // Targets someone already set are never touched.
-    const kept = await ev(() => { const L = window.__ironlog; const s = L.state.settings; s.bands = JSON.parse(JSON.stringify(L.BANDS)); s.bands.chest = [12, 22]; const before = JSON.stringify(s.bands); const R = L.routineFromTemplate('ppl6') || L.state.routines[0]; const ch = L.fitTargets(R); return { ch, same: JSON.stringify(s.bands) === before }; });
-    ok(kept.ch === false && kept.same, 'targets changed by the lifter are left as they are', kept);
+    const kept = await ev(() => { const L = window.__ironlog; const s = L.state.settings; s.bands = JSON.parse(JSON.stringify(L.BANDS)); s.bands.chest = [12, 22]; const before = JSON.stringify(s.bands); const R = L.routineFromTemplate('ppl6'); L.act(() => { L.state.routines.push(R); L.state.activeRoutineId = R.id; }); return { chest: L.targetNow('chest'), same: JSON.stringify(s.bands) === before }; });
+    ok(kept.chest.by === 'own' && kept.chest.lo === 12 && kept.chest.hi === 22 && kept.same, 'a target the lifter typed is theirs on any routine', kept);
     ok(!P.errors.length, 'no page errors (first-run targets)', P.errors);
     await P.browser.close();
   }

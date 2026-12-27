@@ -332,6 +332,12 @@ function start(root, { tables = true } = {}) {
             }
             return answer(200, changed);
           }
+          // A delete needs a filter, as PostgREST on this project refuses one without.
+          if (req.method === 'DELETE') {
+            const p0 = picked(); if (p0.bad || ![...u.searchParams.keys()].includes('path')) return send(res, 400, { code: p0.bad ? 'PGRST100' : '21000', message: p0.bad ? 'unsupported filter ' + p0.bad : 'DELETE requires a WHERE clause' });
+            for (const r of p0.list) rows.delete(`${r.user_id} ${r.path}`);
+            return answer(200, p0.list);
+          }
           return send(res, 405, { message: 'method' });
         };
         /* With the rows' SQL on, every document write goes through the documents guard first (SUPABASE.md Part 9): once

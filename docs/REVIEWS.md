@@ -1,6 +1,6 @@
 # What the outside reviews said, and what became of each point
 
-V relayed six critiques from other chats on 2026-12-20 and 21, and a check of the live app against a lifter's
+V relayed six critiques from other chats on 2026-12-20 and 21, one of 2.96 on 2026-12-25, three of 2.97 on 2026-12-26, and a check of the live app against a lifter's
 log on 2026-12-22. Each point was checked against the code, then done,
 placed in a release, given to V to decide, or not taken, with why. A new critique is added here the day it comes, one
 line a point. The work itself stays in PENDING.md; this says only where each point went.
@@ -103,3 +103,39 @@ two root causes, one fix each, the plan before any building.
 
 Our own check, on the live app's files (NEW-381). Ten findings that hurt and seven smaller, NEW-413 to NEW-429. A third
 root cause came out of it: what an exercise asks today is worked out twice, NEW-413.
+
+## The independent review of 2.96 (2026-12-25)
+
+Written in V's project from the code alone, without our own notes: 22 findings, none that loses or changes a log. Each
+was checked here.
+
+| Point | Where it stands |
+|---|---|
+| "Done" with sets left does nothing the first time (its own note, the same day) | True, and wider: five actions, one cause. NEW-467 |
+| 1 A suggestion's sentence with wrong reps | True, seen here. NEW-468, the training release's first step |
+| 2 Joints guessed from a lift's name | True, read here from the live build. NEW-469 |
+| 3 One set, two numbers | True, run here. NEW-470 |
+| 4 A start that fails leaves a blank page | True by reading; not made to happen. It goes with the new app's first run |
+| 5 Clashes counted twice on a workout open on two phones | True by reading; no lifter sees the count. Goes with the old saving's code |
+| 6 Eleven small ones | Two read and true: a second weigh-in on a day has no Undo, and one flag is set outside `act`. The rest not checked one by one; each is read when its file is next changed |
+| 7, 8 Every weigh-in, History edit and Finish redoes the whole log | True. Measured here in the browser slowed four times: 95 ms at one year, 308 ms at three years with a weigh-in every day, of which about 130 ms is one lookup made in the wrong order (`setread.ts`). That lookup is put right in the training release; the rest waits until a lifter's own phone shows it |
+| 9, 10 A save works out the whole log again, two to four times | True by reading; its times not run again. Taken in the training release, which also deletes the old saving's code |
+| 11 The draw on each keystroke is not timed | Not checked. Timed first, with the new workout screen |
+| 12 The page is not made smaller before it ships | True: 458 KB sent, 349 KB if it were. Not now: it is fetched once a release, and an error report would name no line |
+| 13 The old saving's code cannot run on the live site | Already planned, with the training release |
+| 14 The test hook ships, and hides unused code | True: 421 names. The hook stays, so that the files tested are the files published (CA-2 has the question). What only the hook uses can be listed by a check, and removed |
+| 15, 16, 18 Leftovers, and comments that no longer match | Four read and true. The wrong comments go with the next release that touches each file |
+| 17 "Problem reports you sent are kept" is not true | Not taken as put. The report V reads is kept, as the sentence says; the database's copy and its picture go with the account (NEW-451) |
+| 19 Bracketed asides in the app's text | Known, item 9 |
+| Five studies checked, five as our notes say | Good to have |
+
+## The reviews of 2.97 (2026-12-26)
+
+Three, by chats that changed no code. Their own pages stay in V's project.
+
+| Point | Where it stands |
+|---|---|
+| Were the agreed special cases kept while the rules were made simpler | One was lost, a stack's 10 lb step where a machine moves from plates to a pin, and came back. Its other points: a rep goal that moved after it was reached and "about 10% off" taking half (NEW-497, NEW-500), 0 lb on a stack (NEW-496), a page too wide on the smallest phone |
+| Every calculation: numbers asked for that no lifter would do, rules that could answer one question two ways | Two rules written and run outside the app, then built: the next load (NEW-500) and looking back (NEW-501). Later points from running them in the app: NEW-508, NEW-515, NEW-527, NEW-528 |
+| The independent review of 3401d8c, 796e9ebf and 8310e03 | Its thirteen faults are fixed and run again by it on 8310e03, but for the old saving's code, which goes right after 2.97. Five small things from its security check are placed in the plan for 2.98; docs/SECURITY.md's and docs/OPERATIONS.md's lines are corrected here |
+| Lifters who only log the reps shown stay at a load on light cables, raises and curls | Better than it was, still worse than 2.96 on the lightest stacks and on 3 x 5: a one-tap offer of the next weight is 2.98's. V is told before he merges |

@@ -41,11 +41,12 @@ export const effName = (): string => (rirScale() === 'rpe' ? 'RPE' : 'RIR');
 
 /* A set past HARD_RIR, up to RIR_CALL_TOP, as half a set (a setting): hardCredit in src/app/setread.ts counts it and
    says why. This names that range in the lifter's own effort scale, from the first effort the scale has past HARD_RIR
-   (a whole rep, or half of one on the half-rep scale and RPE): RIR 4 to 5, RIR 3.5 to 5, RPE 5 to 6.5. */
+   (a whole rep, or half of one on the half-rep scale and RPE): RIR 5, RIR 4.5 to 5, RPE 5 to 5.5. */
 /** The range the half-set setting names (above), in the scale in use. */
 export const halfLbl = () => {
   const k = rirScale();
   const from = HARD_RIR + (k === 'whole' || k === 'spare' ? 1 : HALF_REP);
+  if (from === RIR_CALL_TOP) return `RIR ${effAt(k, from)}`;
   return k === 'rpe'
     ? `RPE ${effAt(k, RIR_CALL_TOP)} to ${effAt(k, from)}`
     : `RIR ${effAt(k, from)} to ${effAt(k, RIR_CALL_TOP)}`;

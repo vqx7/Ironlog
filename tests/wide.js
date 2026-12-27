@@ -213,7 +213,7 @@ function digest(spec) {
   const ws0 = (() => { const t = new Date(today + 'T12:00:00'); const g = (t.getDay() + 6) % 7; return add(today, -g); })();
   const weeks = [...new Set([...Array.from({ length: 10 }, (_, i) => add(ws0, -7 * i)), ...((s.settings.restWeeks) || []), add(ws0, 7)])];
   // The accessors and readers with no arguments.
-  for (const n of ['appU', 'activeRoutine', 'freeMode', 'gymOf', 'injuredSet', 'deloadToday', 'prof', 'rirHalfOn', 'barKg', 'sortedSessions', 'bwRef', 'calStats', 'pace', 'paceRatios', 'dateIndex', 'IDX', 'firstFullWeek', 'weekStats', 'weekStreak', 'coach', 'movers', 'stalledIds']) call(n);
+  for (const n of ['appU', 'activeRoutine', 'freeMode', 'gymOf', 'injuredSet', 'deloadToday', 'prof', 'rirHalfOn', 'barKg', 'sortedSessions', 'bwRef', 'calStats', 'pace', 'paceRatios', 'dateIndex', 'IDX', 'firstFullWeek', 'weekStats', 'weekStreak', 'coach']) call(n);
   // Identity, which values cannot show.
   const idn = [];
   for (const id of ids) { const rec = s.exercises.find(e => e.id === id); if (rec) idn.push(['EX is the record', id, L.EX(id) === rec]); }
@@ -228,7 +228,7 @@ function digest(spec) {
   for (const v of [2.2679618, 2.5, 5, 1.25, 0, 10, 4.5359237]) call('stepRead', v);
   for (const d of [today, mid, dates[0] || today, '9999-12-31', '2000-01-01']) call('bwAt', d);
   // Calls on the id "constructor" are tagged, since they throw in both builds (byEx is a plain object).
-  for (const id of ids) { tag = id === 'constructor' ? '~' : ''; call('EX', id); call('exName', id); call('rirUsual', id, today); call('rirUsual', id, mid); call('dropOnlyLift', id); call('defPlan', id); call('defPlan', id, true); call('daysOff', id); call('daysOff', id, { before: mid }); call('daysOff', id, null); }
+  for (const id of ids) { tag = id === 'constructor' ? '~' : ''; call('EX', id); call('exName', id); call('rirUsual', id, today); call('rirUsual', id, mid); call('defPlan', id); call('defPlan', id, true); call('daysOff', id); call('daysOff', id, { before: mid }); call('daysOff', id, null); }
   tag = '';
   const R = s.routines.find(r => r.id === s.activeRoutineId) || s.routines[0];
   const profs = [undefined, null, { goal: 'strength' }, { goal: 'both', exp: 'new' }, { goal: 'size', exp: 'adv' }, { goal: 'strength', exp: 'mid', focus: ['chest'] }];
@@ -241,6 +241,7 @@ function digest(spec) {
     for (const p of profs) call('profRule', ex, p);
     call('profPlan', ex); call('profPlan', ex, true);
     call('easierText', ex, { w: 20, from: 1, to: 3 });
+    call('easierText', ex, { w: 20, from: 1, to: 3 }, true);
     call('rackStep', ex);
     const plans = [call('planFor', id), call('planFor', id, null, null, true)];
     for (const d of R.days) if (d.items.some(it => it.exId === id)) plans.push(call('planFor', id, R, d.id));
@@ -268,7 +269,7 @@ function digest(spec) {
     const ex = L.EX(b.exId);
     // As of the set's own day (RC-3), and as a row of its session opened again for an edit, which reads as saved.
     const open = { id: 'open', editingId: ss.id, date: ss.date, ex: ss.ex.map(y => ({ exId: y.exId, sets: y.sets.map(z => ({ ...z, done: true })) })) };
-    call('rirEff', x, ex, ss.date); call('rirEst', x, ex, ss.date); call('isHard', x, ex, ss.date); call('hardCredit', x, ex, ss.date); call('rirEst', x, ex, open); call('rirEff', x, ex, open); call('loadOf', ex, x, ss.date); call('prLoad', ex, x, ss.date); call('tonnage', ex, x, ss.date); call('tonnage', ex, x);
+    call('rirEff', x, ex, ss.date); call('rirEst', x, ex, ss.date); call('isHard', x, ex, ss.date); call('hardCredit', x, ex, ss.date); call('rirEst', x, ex, open); call('rirEff', x, ex, open); call('loadOf', ex, x, ss.date); call('tonnage', ex, x, ss.date); call('tonnage', ex, x);
   }
   for (const ws of weeks) { call('isRestWeek', ws); call('weekSessions', ws); call('weekNeed', ws); call('weekRoutine', ws); }
   for (const r2 of s.routines) { call('planSetsPerWeek', r2); call('planSetsPerWeek', r2, true); for (const d of r2.days) { call('dayMinutes', d); call('dayMinutes', d, true); call('dayMinutes', d, false, true); for (const it of d.items) call('planCredit', it); } }
@@ -284,7 +285,6 @@ function digest(spec) {
   // The words for an average's weeks, a function of the average alone (r53: tests/engine.js runs it in Node too).
   for (const v of [L.actualAvg4(), L.avgWeeks(2), L.avgWeeks(8, true)]) if (v) call('avgWeeksTxt', v);
   const avg = L.actualAvg4(); call('regionBalance', avg || {}); call('regionBalance', L.IDX().weekSets[ws0] || {}); call('regionBalance', {});
-  call('fatigueStalls', L.stalledIds()); call('fatigueStalls', ids);
   // invalidate clears every cache: the same answers again, newly built.
   call('invalidate');
   const I1 = L.IDX();
@@ -300,7 +300,7 @@ function digest(spec) {
 // A page left open past midnight (r52), run in one page P (tests/r64.js): midnightRun reads it from Sunday into Monday,
 // before, after with Sunday's caches, and after invalidate; `after(P, j)`, when given, is run in the same moment after
 // each read j (0, 1 and 2) and its answer kept beside it.
-const MIDNIGHT_KEYS = ['deloadToday', 'weekStats', 'weekStreak', 'coach', 'recentLighter', 'firstFullWeek', 'actualAvg4', 'paceRatios', 'pace', 'movers', 'stalledIds'];
+const MIDNIGHT_KEYS = ['deloadToday', 'weekStats', 'weekStreak', 'coach', 'recentLighter', 'firstFullWeek', 'actualAvg4', 'paceRatios', 'pace'];
 // Each read whole in the digest's encoding (the second r52 review hid a change in avgWeeks's notes from JSON), and the log after it; each lift's plan beside its suggestion.
 function midnightRead([ids, keys, S, E]) { const L = window.__ironlog; const ser = new Function(`return (${S})`)(), err = new Function(`return (${E})`)(); const o = {}; for (const k of keys) { try { o[k] = ser(k === 'recentLighter' ? L[k](28) : L[k]()); } catch (e) { o[k] = err(e); } } for (const id of ids) { try { o['p ' + id] = ser(L.planFor(id)); o['s ' + id] = ser(L.suggest(id, L.planFor(id), {})); o['d ' + id] = ser(L.daysOff(id)); } catch (e) { o['s ' + id] = err(e); } } o.idx = ser(L.IDX()); o.dix = ser(L.dateIndex()); o.log = ser(L.state); return JSON.stringify(o); }
 async function midnightRun(P, h, after) {

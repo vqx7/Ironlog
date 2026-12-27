@@ -9,6 +9,11 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 - The proper thing, the first time: no shortcuts or workarounds, no hardcoding, nothing watered down. Admitting a
   shortcut afterwards doesn't make it right.
 - Never damage what works for a lifter: a feature, the screens, the flows of a new or an existing lifter.
+- **Nothing a lifter can do or see today goes, or gets harder to reach, unless V has said yes to that very thing**
+  (2026-12-25). A redrawn screen comes with a list, read from the code, of everything on the old one and where it is on the
+  new one; what would go, or sit a tap further away, is named to him first. Naming it is not enough: he gets the case for
+  it, which is what he decided or asked about it before and when, why it should change now or which larger change brings
+  it, what a lifter loses, and what does the job instead in a real workout. No case, and it stays (V, 2026-12-25).
 - Think as the lifter does. Pressure-test real journeys, not only that the code still behaves as it did. Matching the
   previous release does not mean right: check a result against what is right.
 - Fix what is found, whatever its size. Name the class a bug belongs to and fix every instance, not only the one
@@ -24,6 +29,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
 - Improve and simplify. No over-engineering; remove contradictions rather than add to them.
 - The code is the source of what the app does. The Guide is checked against the code and V's rulings, not the other
   way round.
+- Ironlog serves all lifters, with a focus on intermediate and experienced ones. Every number and suggestion must hold up
+  against research, real training plans and real practice, and make sense to the lifter who sees it, at every weight and on
+  all equipment. Passing the app's own tests isn't enough (V, 2026-12-26).
 - Tests check real behaviour and how features work together, in suites named for features, never by comparing with an
   old build or naming a suite after a release.
 - Build feature rules and tests with a principal engineer's judgment. Bring V only real decisions.
@@ -40,6 +48,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   the gate, and nothing goes live with a failing test (V, 2026-12-23, replacing the full local run before every push). A
   change to the tracker or a document alone is not pushed if it would restart GitHub's run; it goes with the next change
   to the code.
+- One push, checked here first: every suite and record a change touches is gone through, not only the ones that failed
+  last time. A test earns its run by finding what no other does. Right after 2.97 the ones that don't are cut, each
+  named with what covers it, and V sees that list first (V, 2026-12-26).
 - Work with whatever model and effort setting V chose, at full quality either way.
 
 ## Real lifters' data

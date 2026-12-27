@@ -12,7 +12,7 @@
 
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
-import { chunksOf, stripDemo } from './chunks';
+import { PHOTO_DOC, chunksOf, stripDemo } from './chunks';
 import { Hx, canon, mergeSession, mergeWorkout, storedJson } from './merge';
 import type { Lost } from './merge';
 import { hashStr, today } from './util';
@@ -59,6 +59,7 @@ import {
   rowsDecideHere,
   rowsOnForget,
   sameHeld,
+  soon,
   sumOf
 } from './rowsnotes';
 import { gateHolds, gateMove, isMoved } from './gate';
@@ -693,6 +694,7 @@ async function passOnce(R: CloudRows, acct: string, ep: number, S: SyncCtx, sd: 
       return;
     }
     await levelRaised(R, got.top, N.rows[LAYOUT_ROW]);
+    await oldCopyOut(N, acct);
     writeAll(N, W);
     // The same just before a send: what is sent is worked out from the log, which must be the log as stored.
     if (!otherTab()) return;
@@ -820,6 +822,8 @@ function anotherAccount(N: Notes, W: Now, got: { top: number; layout: unknown })
 /** Lets go of the note of each deletion the account now holds, or never held the record of (edits.ts noteGone). */
 function deletionsSent(N: Notes, W: Now): void {
   for (const k in cloud.gone) {
+    // Let go once the documents are deleted (oldCopyOut), not here.
+    if (k === OLD_COPY) continue;
     const h = N.rows[k];
     const taken = k === DRAFT_KEY ? !(W.draft && W.draft.copy) : !h || placeOf(h) === 'good';
     if (!W.out[k] && taken) delete cloud.gone[k];
@@ -1019,7 +1023,7 @@ function goWay(A: DraftLike | null, T: DraftLike | null, W: Now, sd: Said): void
 function rowsToSend(N: Notes, W: Now): RowIn[] {
   const mine = mineNow();
   const keys = new Set<string>(mine.keys());
-  for (const k in N.rows) if (MIRRORED.has(k.slice(0, k.indexOf('/')))) keys.add(k);
+  for (const k in N.rows) if (MIRRORED.has(k.slice(0, k.indexOf('/'))) || oldCopyRow(k)) keys.add(k);
   // A write superseded is sent again even where neither the log nor the notes hold its record (one added, then taken back).
   for (const k in W.out) if (W.out[k]?.lost) keys.add(k);
   const out: RowIn[] = [];
@@ -1056,6 +1060,32 @@ function draftOut(N: Notes, W: Now): RowIn | null {
     a: 0,
     ...(h ? { over_t: h.t, over_dev: h.dev } : {})
   };
+}
+/* An account moved from its documents (rowsmove.ts) keeps them as they were at the move, so a move that was wrong could
+   be read again; nothing ever writes them. Two taps say that what they hold leaves the account, and take it: "Erase
+   Everything" every document with the copies kept of them (the rows of kind `frozen`), "Remove Photo" the photo's. The
+   first is noted with this phone's other deletions (`cloud.gone`), so it is kept until the account has answered, goes
+   when the phone signs out before that, and is one note for every tab; the second goes with the photo's own change,
+   which stays to be sent until this has gone through. The copies go after the documents: a phone that has not crossed
+   yet reads an account with no documents as one with nothing in them to look at (oneLook). */
+const OLD_COPY = keyOf('docs', 'all');
+/** Whether `k` is a copy kept of a document that "Erase Everything" took (above). */
+const oldCopyRow = (k: string): boolean => k.startsWith('frozen/') && deletedHere(k);
+/** Notes that the account's documents from before its move go too, with this phone's next sync (above). */
+export function oldCopyErased(): void {
+  cloud.gone[OLD_COPY] = laterThanSeen(Date.now());
+  saveMeta();
+}
+/** Deletes what "Erase Everything" or "Remove Photo" took from the account's documents (above). */
+async function oldCopyOut(N: Notes, acct: string): Promise<void> {
+  const at = cloud.gone[OLD_COPY];
+  if (at === undefined && !(photoPending() && !photoHeld())) return;
+  const gone = cloud.db?.collection(`data/users/${acct}`).remove?.(at === undefined ? PHOTO_DOC : undefined);
+  if (gone) await soon(gone);
+  if (at === undefined) return;
+  for (const k in N.rows) if (k.startsWith('frozen/')) cloud.gone[k] = at;
+  delete cloud.gone[OLD_COPY];
+  saveMeta();
 }
 /** Sends what is left, in writes of WRITE_ROWS and WRITE_BYTES at most, and takes each answer in; true when another
     round is needed: a copy the account kept against this phone's, or the workout written elsewhere first. */
@@ -1482,8 +1512,8 @@ async function oneLook(R: CloudRows, rows: ReadonlyMap<string, Got>, docs: Docs)
         frozen.set(g.id, null);
       }
     }
-  // An account that began on its rows holds neither, and there is nothing to look at.
-  if (!frozen.size && !docs.list.length) return false;
+  // An account that began on its rows holds no document, nor does one whose old copy was erased (oldCopyOut): there is nothing to look at.
+  if (!docs.list.length && !docs.unread.length) return false;
   const now = laterThanSeen(Date.now());
   const copy = docs.copies;
   const changed = new Set<string>();
@@ -1610,12 +1640,11 @@ function stampAll(): void {
 
 /* ---------- what else asks the rows' sync ---------- */
 
-/** Whether this phone holds something the account does not: a change not yet sent, a write with no answer, a workout kept here, or a photo to send. */
+/** Whether this phone's log and notes hold something the account does not (hasUnsent, sync.ts, asks): a change not yet
+    sent, a write with no answer, a workout kept here, or an account whose way of saving is not settled here yet. */
 export function rowsUnsent(): boolean {
-  if (!cloud.on || !cloud.uid) return false;
-  if (cloud.status !== 'synced' || photoPending()) return true;
   const C = ctxNow();
-  if (!C) return false;
+  if (!C || !cloud.uid || !rowsDecideHere()) return true;
   const { N } = notesFor(cloud.uid, C.ep());
   const W = nowFor(cloud.uid, C.ep());
   if (Object.keys(W.out).length || W.held) return true;

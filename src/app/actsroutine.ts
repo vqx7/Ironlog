@@ -9,10 +9,13 @@ import {
   DEFAULT_PLAN,
   dropStarter,
   fixSupersets,
+  onWeekdays,
   routineEmpty,
   routineFromTemplate,
   routineSig,
-  trainOn
+  trainOn,
+  weekLong,
+  workoutPlaces
 } from './routines';
 import type { Routine } from './types';
 import type { NewRoutine } from './routines';
@@ -22,9 +25,8 @@ import { state, ui } from './store';
 import { act } from './act';
 import { nameTaken } from './display';
 import { profApplyList } from './settings';
-import { closeModal, openModal, render, rerenderKeepScroll } from './page';
+import { closeModal, openModal, render, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
-import { fitTargets } from './targets';
 import type { Tap } from './workstate';
 import { pageTo } from './frame';
 
@@ -72,6 +74,58 @@ function rNewDo(nm: string): void {
   render();
 }
 
+/** Adds a ready-made routine: the active one on a first run, in the untouched starter's place, or one more on Plan. */
+function addReady(r0: NewRoutine, from: string | undefined): void {
+  const r = fullRoutine(r0);
+  closeModal();
+  // The same template added again, unchanged, is opened rather than duplicated.
+  const same = state.routines.find(x => routineSig(x) === routineSig(r));
+  if (from === 'welcome') {
+    let pa: ReturnType<typeof profApplyList> = [];
+    act(
+      () => {
+        // First run: the untouched starter routine is replaced by the pick, not
+        // kept beside it. A routine with sessions logged against it always stays.
+        if (same) state.activeRoutineId = same.id;
+        else {
+          state.routines = dropStarter(state.routines, state.sessions, starterSigs());
+          state.routines.push(r);
+          state.activeRoutineId = r.id;
+        }
+        // Your training, set in this sheet, applied as its Apply does (else Strength set here leaves the pick's plans as they were, and Settings then offers to apply it).
+        pa = profApplyList(activeRoutine());
+        for (const x of pa) Object.assign(x.it, x.ch);
+        state.settings.onboarded = true;
+      },
+      { core: true }
+    );
+    ui.todayDay = null;
+    ui.tab = 'today';
+    pageTo(0);
+    render();
+    /* The few words V approved (2026-11-25). What the pick set beside the routine is not said here: Your training's
+       reps, reps in reserve and rest are on each lift, and the weekly targets follow the plan. */
+    sayWith('routineReady', { name: r.name });
+    // No bodyweight note over this message: Today's bodyweight card asks just below it.
+    return;
+  }
+  if (same) {
+    ui.bRoutine = same.id;
+    render();
+    say('routineSame');
+    return;
+  }
+  act(
+    () => {
+      state.routines.push(r);
+    },
+    { core: true }
+  );
+  ui.bRoutine = r.id;
+  render();
+  sayWith('routineAdded', { name: r.name });
+}
+
 /** Routines' taps, by data-act. */
 export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   obSample() {
@@ -86,57 +140,27 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const m = ui.modal;
     const from = m && m.kind === 'templates' ? m.from : 'plan';
     const k = t.dataset.k || '';
-    const r0 = routineFromTemplate(k);
-    if (!r0) return;
-    const r = fullRoutine(r0);
-    closeModal();
-    // The same template added again, unchanged, is opened rather than duplicated.
-    const same = state.routines.find(x => routineSig(x) === routineSig(r));
-    if (from === 'welcome') {
-      let pa: ReturnType<typeof profApplyList> = [];
-      act(
-        () => {
-          // First run: the untouched starter routine is replaced by the pick, not
-          // kept beside it. A routine with sessions logged against it always stays.
-          if (same) state.activeRoutineId = same.id;
-          else {
-            state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-            state.routines.push(r);
-            state.activeRoutineId = r.id;
-          }
-          fitTargets(state.routines.find(x => x.id === state.activeRoutineId));
-          // Your training, set in this sheet, applied as its Apply does (else Strength set here leaves the pick's plans as they were, and Settings then offers to apply it).
-          pa = profApplyList(activeRoutine());
-          for (const x of pa) Object.assign(x.it, x.ch);
-          state.settings.onboarded = true;
-        },
-        { core: true }
-      );
-      ui.todayDay = null;
-      ui.tab = 'today';
-      pageTo(0);
-      render();
-      /* The few words V approved (2026-11-25). What the pick set beside the routine is not said here: the weekly targets
-         now its plan's show in Plan and Stats, and Your training's reps, reps in reserve and rest are on each lift. */
-      sayWith('routineReady', { name: r.name });
-      // No bodyweight note over this message: Today's bodyweight card asks just below it.
-      return;
-    }
-    if (same) {
-      ui.bRoutine = same.id;
-      render();
-      say('routineSame');
-      return;
-    }
-    act(
-      () => {
-        state.routines.push(r);
-      },
-      { core: true }
-    );
-    ui.bRoutine = r.id;
-    render();
-    sayWith('routineAdded', { name: r.name });
+    const r = routineFromTemplate(k);
+    if (!r) return;
+    if (weekLong(r)) openModal({ kind: 'whenTrain', k, from, on: workoutPlaces(r) });
+    else addReady(r, from);
+  },
+  whenDay(t) {
+    const m = ui.modal,
+      d = +(t.dataset.d || 0);
+    if (!m || m.kind !== 'whenTrain') return;
+    m.on = m.on.includes(d) ? m.on.filter(x => x !== d) : [...m.on, d];
+    renderModal();
+  },
+  whenSet() {
+    const m = ui.modal;
+    const r = m && m.kind === 'whenTrain' ? routineFromTemplate(m.k) : null;
+    if (m && m.kind === 'whenTrain' && r) addReady(onWeekdays(r, m.on), m.from);
+  },
+  whenAny() {
+    const m = ui.modal;
+    const r = m && m.kind === 'whenTrain' ? routineFromTemplate(m.k) : null;
+    if (m && m.kind === 'whenTrain' && r) addReady(r, m.from);
   },
   rNew() {
     openModal({ kind: 'routineNew' });

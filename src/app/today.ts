@@ -31,7 +31,8 @@ import {
   X_ICON
 } from './icons';
 import { spanDays } from './breaks';
-import { DUE_LOOK } from './weeks';
+import { FULL_LOOK } from './weeks';
+import { behind } from './trend';
 import { MEAS, injLabel } from './library';
 import {
   DAYS,
@@ -51,6 +52,7 @@ import { rirScale } from './effort';
 import { BW_MAX_KG, BW_MIN_KG, MEAS_MAX_CM, LIMITS } from './records';
 import {
   addDays,
+  count,
   daysBetween,
   numIn,
   r1,
@@ -73,7 +75,6 @@ import {
   coach,
   cycleState,
   dayMinutes,
-  deloadDue,
   deloadToday,
   EX,
   exName,
@@ -84,8 +85,10 @@ import {
   fromDBody,
   IDX,
   liftsMoving,
+  lighterOffer,
   restDay,
-  suggest,
+  askFor,
+  easesBack,
   weekStart,
   weekStats,
   weekStreak,
@@ -119,7 +122,7 @@ import { SAFETY_TXT, bwEvery } from './settings';
 import { whtrLine } from './stats';
 import {
   bwRate,
-  bwWeekTxt,
+  bwRateSaid,
   effTgt,
   heightTxt,
   lenD,
@@ -137,8 +140,7 @@ import {
   undoLabel,
   weekSlots,
   weekSkipped,
-  offeredDay,
-  easesBack
+  offeredDay
 } from './display';
 import {
   fieldValue,
@@ -159,6 +161,9 @@ import type { Part } from './view';
 import { heroRing, weekBounds, weekCard, weekShown } from './week';
 import { mapCard } from './map';
 import type { Day, Routine } from './types';
+import type { Suggestion } from './model';
+import { raisesLoad } from './engine';
+import { askLine } from './session';
 
 /** The first-run tour's sample numbers, chosen to follow the app's own
     rules: last time, this time and the next sets' loads per unit (65 for 10,
@@ -632,6 +637,13 @@ function banner(cls: string, icon: string, title: string, sub: string, go: Templ
     x ? html`<button type="button" class="kx" data-act=${x} aria-label="Not Now">${markup(X_ICON)}</button>` : nothing
   }</div>`;
 }
+/** The way to today's own workout when the card offers another: a button, or nothing when today has none still to do. */
+function ownInstead(R: Routine, wd: number): Part {
+  const own = weekSlots(R).find(x => x.di === wd && !x.doneOn);
+  return own
+    ? html`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own.part === 2 ? '2' : nothing}>Do ${own.day.name} Instead</button>`
+    : nothing;
+}
 /** The card's banner (above), or nothing. */
 function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; kind: string } | null): Part {
   const t = today();
@@ -647,26 +659,22 @@ function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; ki
       html`<button class="btn sm" data-act="injClear" data-id=${back.id}>Clear It</button>`
     );
   if (offer && offer.kind === 'behind') {
-    const own = weekSlots(R).find(x => x.di === wd && !x.doneOn);
-    return html`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? '2' : nothing}>Skip It</button>${
-      own
-        ? html`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own.part === 2 ? '2' : nothing}>Do ${own.day.name} Instead</button>`
-        : nothing
-    }</span></span></div>`;
+    return html`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? '2' : nothing}>Skip It</button>${ownInstead(R, wd)}</span></span></div>`;
   }
-  const due = deloadDue();
-  if (due && !askedOff(due.n))
+  // The lifts going down at once are the coach's to say, just below, with what they are.
+  const due = lighterOffer();
+  if (due?.k === 'weeks' && !askedOff(due.n))
     return banner(
       'k-deload',
       DELOAD_ICON,
-      'Deload due',
-      `${due.n >= DUE_LOOK ? `${DUE_LOOK}+` : due.n} weeks without a lighter one`,
+      'A lighter week?',
+      `${due.n >= FULL_LOOK ? `${FULL_LOOK}+` : due.n} full weeks without one. Take one if you feel run down.`,
       html`<button class="btn sm" data-act="brkOpen" data-k="deload">Plan</button>`,
       'deloadAskNo'
     );
   return nothing;
 }
-/** Whether the deload ask was put off on this device during the run of weeks it is about now. */
+/** Whether the lighter week offered after a run of weeks was put off on this device during it. */
 function askedOff(n: number): boolean {
   const d = prefGet(DELOAD_ASK_KEY);
   return !!d && d >= addDays(weekStart(today()), -WEEK_DAYS * n);
@@ -677,17 +685,10 @@ function doneWhen(d: string): string {
   return d === t ? 'today' : d === addDays(t, -1) ? 'yesterday' : DAYS[dayOfWeek(d)] || d;
 }
 /** The note under an offered workout from another day: still to do, or up next, with today's own a tap away. */
-function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2; kind: 'behind' | 'today' | 'ahead' }): Part {
+function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2 }): string {
   const slots = weekSlots(R);
   const own = slots.filter(x => x.di === wd);
-  const ownTodo = own.find(x => !x.doneOn);
   const name = (slots.find(x => x.di === o.di && x.part === o.part) || { day: { name: '' } }).day.name;
-  if (o.kind === 'behind')
-    return html`${name}, planned ${DAYS[o.di]}, is still to do this week.${
-      ownTodo
-        ? html` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? '2' : nothing}>Do Today's ${ownTodo.day.name} Instead</button>`
-        : nothing
-    }`;
   const last =
     own
       .filter(x => x.doneOn)
@@ -750,6 +751,8 @@ export function viewToday(): TemplateResult {
     at.d > addDays(weekStart(t), SUNDAY)
       ? at.d
       : null;
+  // A workout from earlier in the week still to do. With nothing logged yet it was never missed: it is simply the first.
+  const late = !!offer && offer.kind === 'behind' && !noLog();
   // Which of the day's workouts: the one offered, the one picked, else the first not done this week; on a
   // date past this week, its first (next Monday does not show this week's second workout, still to do).
   const parts = weekly ? dayParts(day0) : [];
@@ -766,16 +769,18 @@ export function viewToday(): TemplateResult {
       ? `Viewing ${DAYS[di]}, ${fmtDate(ahead)}`
       : `Viewing ${fmtDate(ahead)} · ${dayLabel(R, di)}`
     : weekly
-      ? offer && offer.kind === 'behind'
+      ? late
         ? `Planned ${DAYS[di]}`
         : offer && offer.kind === 'ahead'
           ? `Next up · ${DAYS[di]}`
-          : di === wd
+          : di === wd || offer
             ? 'Today'
             : `Viewing ${DAYS[di]}`
       : `${cs && cs.restToday && chosen == null ? 'Next: ' : ''}${dayLabel(R, di)}`;
   let note: Part = nothing;
-  if (offer && offer.kind !== 'today') note = offerNote(R, wd, offer);
+  if (offer && offer.kind === 'ahead') note = offerNote(R, wd, offer);
+  // The first workout, offered on a day with one of its own: that one stays a tap away (a late one's banner says it).
+  else if (offer && offer.kind === 'behind') note = ownInstead(R, wd);
   else if (offer && offer.part === 2) note = secondNote(R, wd);
   else if (cs && chosen == null) {
     if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} ${cs.skipped ? 'skipped' : 'done'} today.`;
@@ -801,7 +806,7 @@ export function viewToday(): TemplateResult {
      plan's day stays one tap away, and Change day shows it as before. */
   const free = state.settings.todayStart === 'free' && chosen == null;
   // Freestyle follows no routine, so nothing of the routine's is carried over on its card.
-  const banner0 = cardBanner(R, wd, free ? null : offer);
+  const banner0 = cardBanner(R, wd, free || !late ? null : offer);
   const welcome = welcomeCard();
   const above = welcome === nothing ? topLine() : welcome;
   // Stepped away from a workout with Save for later: its card takes the start card's place, so Today offers no second start.
@@ -831,7 +836,7 @@ ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, d
   }
   // The day as Start will begin it: a deload day's lifts, and any lift easing back after an injury, at their lighter sets.
   const started = asStarted(day, deload);
-  const sets = `${daySets(started)} sets`;
+  const sets = count(daySets(started), 'set');
   /* One way to start (V): Start, with two buttons under it so the card is not five buttons and a list deep. Change
      is another way to train today: short on time, limited equipment, Pick for me, a blank session, skipping the
      workout, cardio, another day of the plan. Take a Break is training less or not at all: a deload (a day of one is
@@ -843,7 +848,7 @@ ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, d
   }<h2>${day.name}</h2>
 <p class="muted small u-m0" data-tip=${'Routine: ' + R.name}>${
     playable
-      ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(started, false))}`
+      ? html`${count(day.items.length, 'exercise')} · ${sets} · ${minPart(dayMinutes(started, false))}`
       : day.rest
         ? 'Rest Day'
         : 'No exercises planned'
@@ -927,23 +932,24 @@ function injuryCard(): TemplateResult | null {
 }
 /* Quick answers before a session starts: is this lift moving, and what to
    do. A PR as Recent PRs counts it. */
-function liftTags(exId: string): Part {
+function liftTags(exId: string, sg: Suggestion): Part {
   const I = IDX();
   const st = I.exStats[exId];
   if (!st) return nothing;
   const t: TemplateResult[] = [];
   if (st.last && st.fresh && I.prs.some(p => p.big && p.sid === st.last.sid && p.exId === exId))
     t.push(html`<span class="tag gold">PR Last Time</span>`);
-  if (st.easier) t.push(html`<span class="tag blue">Load Due</span>`);
-  if (st.stalled) t.push(html`<span class="tag yellow">Stalled</span>`);
+  // Said only where the target beside it is at more load.
+  if (st.easier && raisesLoad(sg)) t.push(html`<span class="tag blue">Load Due</span>`);
+  if (behind(st.trend)) t.push(html`<span class="tag yellow">${st.trend.word === 'down' ? 'Down' : 'No Gain'}</span>`);
   if (st.capped) t.push(html`<span class="tag blue">At Max Load</span>`);
   return t.length ? html`<span class="chips">${t}</span>` : nothing;
 }
 /* The day's workout before it starts. The target alone; the full reasoning
    is a hold or hover away. A lift with no history says so once for the whole
    day, not on every row. Its trend lives on Stats (V: guidance before a
-   session, not history). Its title counts the exercises, never the lifts stalled (V, 2026-12-13: a count of stuck
-   lifts only discourages); a stall is a tag on its own row. */
+   session, not history). Its title counts the exercises, never the lifts with no gain (V, 2026-12-13: a count of stuck
+   lifts only discourages); it is a tag on its own row. */
 /** A day's lifts as Start begins them today: on a deload day, and for a lift easing back (easesBack), at its lighter sets. */
 function asStarted(day: Day, deload: boolean): Day {
   return {
@@ -957,28 +963,23 @@ function asStarted(day: Day, deload: boolean): Day {
 function previewCard(day: Day, deload: boolean): TemplateResult {
   const letters = ssLetters(day.items);
   let fresh = 0;
-  const rows = asStarted(day, deload).items.map((it, k) => {
-    const ex = shownEx(it);
+  const rows = day.items.map((planned, k) => {
+    const ex = shownEx(planned);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
-    const ease = easesBack(it.exId, { deload, before: today() });
-    const sg = suggest(it.exId, it, { deload, before: today(), ...(ease ? { light: true, ease: true } : {}) });
+    const { plan: it, sg } = askFor(planned.exId, deload ? { ...planned, sets: lighterSets(+planned.sets) } : planned, {
+      deload,
+      before: today()
+    });
     // A lift back after a long break starts as a first session does, but it is not new: its line says the time away.
     const none = !sg.last && !sg.inj && !sg.target && !sg.away;
     if (none) fresh++;
     const text = String(sg.text || '');
-    const short = none
-      ? ''
-      : sg.target
-        ? `Today: ${sg.target}`
-        : sg.inj
-          ? 'Injury flagged: start light, stop on pain.'
-          : sg.last && text.startsWith(sg.last)
-            ? text.slice(sg.last.length).trim()
-            : text;
+    const short = none ? '' : `${sg.target ? 'Today: ' : ''}${askLine(sg)}`;
     return html`<div class="pvi" style=${k ? 'border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px' : nothing}><div class="row spread"><span><b>${ex.name}</b> <span class="muted small">${it.sets} × ${repSpan(it.repMin, it.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? ' per side' : ''}${
       rirShow(ex) ? `, ${effTgt(it.rir)}` : ''
     }</span>${it.ss ? html` <span class="tag blue">Superset ${letters[it.ss]}</span>` : nothing}${sg.inj ? html` <span class="tag red">Injury: ${injLabel(sg.inj)}</span>` : nothing}</span>${liftTags(
-      it.exId
+      it.exId,
+      sg
     )}</div>${short ? html`<p class="small muted hastip u-mb0" data-tip=${text}>${short}</p>` : nothing}${(b =>
       b ? html`<p class="small muted u-mb0 pvbest">${b}</p>` : nothing)(bestSetLine(it.exId))}</div>`;
   });
@@ -1033,10 +1034,11 @@ function bodyCard(): TemplateResult {
   const ms = [...state.measurements].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, BODY_SHOWN.tape);
   const last = bws[0];
   const prev = bws[1];
-  const r = bwRate();
+  const bw = bwRate(),
+    rate = bw && bw !== 'early' ? bwRateSaid(bw) : null;
   const t = today();
   const loggedToday = !!last && last.date === t;
-  const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${r ? ` · ${bwWeekTxt(r)}` : ''}` : 'Not logged yet';
+  const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${rate ? ` · ${rate.rate}` : ''}` : 'Not logged yet';
   const chg = last && prev ? last.kg - prev.kg : null;
   const chgTxt =
     chg == null
@@ -1053,8 +1055,8 @@ function bodyCard(): TemplateResult {
     body: html`${
       last
         ? html`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${
-            r
-              ? html`<div><div class="v">${bwWeekTxt(r).replace(' a week', '')}</div><div class="l">weekly change, from 7-day averages</div></div>`
+            rate
+              ? html`<div><div class="v">${rate.rate.replace(' a week', '')}</div><div class="l">${rate.rate.endsWith(' a week') ? 'a week, ' : ''}${rate.margin}</div></div>`
               : nothing
           }</div>`
         : nothing
@@ -1110,10 +1112,9 @@ const TONE_WORDS: Readonly<Record<string, string>> = {
   green: 'On track',
   blue: 'Note'
 };
-/* Lifts moving: the lifts Stats and the coach call clearly
-   rising, each a row that opens it on Stats > Lifts, with its line (what
-   Stats > Lifts charts for it, the lighter sessions left out, liftsMovingIn)
-   and its latest heaviest set. Three at most, the count in the subtitle; none
+/* Lifts moving: the lifts whose word is up, on Stats and here,
+   each a row that opens it on Stats > Lifts, with the line its word was read from
+   (liftsMovingIn) and its latest heaviest set. Three at most, the count in the subtitle; none
    rising, no section (its chip at the tab's foot waits until one is). */
 const MOVING_ROWS = 3;
 /** The line's box, in px: wide enough to read a direction, short enough to sit in a row. */
@@ -1137,7 +1138,7 @@ function movingCard(): TemplateResult | null {
     title: 'Lifts Moving',
     sub: `${all.length} rising${one ? ` · ${all[0].wk} wks` : ''}`,
     help: 'moving',
-    helpBody: `Lifts clearly rising, strongest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
+    helpBody: `Lifts moving up, fastest first. Each line is the trend over ${one ? `the ${all[0].wk} weeks` : 'the weeks'} it covers, lighter and deload sessions left out; the set beside it is the heaviest of the latest session. Tap a lift to open it in **Stats**.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }

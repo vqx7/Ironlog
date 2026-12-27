@@ -18,7 +18,7 @@ import { ADD_ICON, SHARE_ICON } from './icons';
 import { activeRoutine, cycleState } from './live';
 import { sessionsOn } from './display';
 import { dayLabel, dayParts, dayWorkout } from './routines';
-import { parse, today, WEEK_DAYS } from './util';
+import { count, parse, today, WEEK_DAYS } from './util';
 import { acct, cloud, state } from './store';
 import { AUTH } from './providers';
 import { markup, tipButton } from './view';
@@ -153,6 +153,6 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Log a Past Workout</h3>${closeX()}</div>
   <label class="field">Date<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
   ${on.length ? html`<p class="small muted u-m6-0-0">Already logged that day: ${on.join(', ')}.</p>` : ''}
-  <div class="stack u-mt12">${opts.map(({ d, i, part }) => html`<button class=${'btn fullw' + (i === due && part === 1 ? ' primary' : '') + ' pastday'} data-act="pastGo" data-day=${String(i)} data-part=${part === 2 ? '2' : nothing}><span>${dayLabel(R, i)}: ${d.name}</span>${i === due && part === 1 ? html`<small>due then</small>` : html`<small>${d.items.length} exercises</small>`}</button>`)}<button class="btn fullw pastday" data-act="pastGo" data-day="free"><span>Freestyle</span><small>any exercises</small></button></div>
+  <div class="stack u-mt12">${opts.map(({ d, i, part }) => html`<button class=${'btn fullw' + (i === due && part === 1 ? ' primary' : '') + ' pastday'} data-act="pastGo" data-day=${String(i)} data-part=${part === 2 ? '2' : nothing}><span>${dayLabel(R, i)}: ${d.name}</span>${i === due && part === 1 ? html`<small>due then</small>` : html`<small>${count(d.items.length, 'exercise')}</small>`}</button>`)}<button class="btn fullw pastday" data-act="pastGo" data-day="free"><span>Freestyle</span><small>any exercises</small></button></div>
   <p class="small muted u-m10-0-0">Quick entry: type each set. ${tipButton('No rest timer or clock. A set counts as done once its reps are typed. Last time, targets, and PRs are read as of that date.', 'About quick entry')}</p></div>`;
 }

@@ -142,9 +142,8 @@ const LB = 0.45359237;
     ok(/Next sets: \d+\slb, down because set 3 stopped at 1, under your 6-10 range/.test(line), 'and says why: ' + line, line);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
   }
-  // The same with Fill in suggested loads on: the new row is filled with the lighter load, and Keep puts back the load above.
+  // Keep after it puts back the load above.
   {
-    await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; L.saveNow(); });
     await start('bbRow');
     await typ(W(0), 50); await typ(R(0), 6); await tick(0);
     await typ(R(1), 6); await tick(1);
@@ -152,11 +151,11 @@ const LB = 0.45359237;
     await wait(1500); if (await page.$('[data-act="bOpen"][data-b="0"]')) { await page.click('[data-act="bOpen"][data-b="0"]'); await wait(150); }
     await page.click('[data-act="sAdd"][data-b="0"]'); await wait(150);
     const r3 = await row(3);
-    ok(r3.adj && near(r3.w, r3.adj.w) && r3.w < 300 * LB, 'with loads filled in, + Set after 300 x 1 fills the new row with the lighter load (r54 filled 300)', r3);
+    ok(r3.adj && near(r3.greyW, r3.adj.w) && r3.greyW < 300 * LB, '+ Set after 300 x 1 shows the new row at the lighter load the next sets go to (r54 showed 300)', r3);
     if (await page.$('[data-act="adjKeep"][data-b="0"]')) { await page.click('[data-act="adjKeep"][data-b="0"]'); await wait(120); }
     const k3 = await row(3);
-    ok(near(k3.w, 300 * LB) && !k3.adj, 'Keep puts the row back on 300 lb (a guard: on r54 it was never moved)', k3);
-    await ev(() => { const L = window.__ironlog; delete L.state.settings.loadFill; L.state.draft = null; L.saveNow(); L.render(); });
+    ok(near(k3.greyW, 300 * LB) && !k3.adj, 'Keep puts the row back on 300 lb (a guard: on r54 it was never moved)', k3);
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
   }
   // A guard: + Set after sets in range copies the load above, as r54 did.
   {
@@ -227,7 +226,7 @@ const LB = 0.45359237;
     await ev(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); });
   }
 
-  // ---- (d) PENDING 319: a lift trained in two rep ranges reads falling only when it falls in each.
+  // ---- (d) PENDING 319: a lift trained in two rep ranges has one line and one word: down only when the whole of it is.
   {
     // Bench on a heavy day (3 to 5, 5 sets) and a light day (8 to 12, 4 sets), each session [days from today, load, reps].
     const hl = (heavy, light) => ev(([heavy, light]) => {
@@ -239,29 +238,25 @@ const LB = 0.45359237;
       s.sessions = [...heavy.map(one('hv', 0, [3, 5], 5)), ...light.map(one('lt', 3, [8, 12], 4))].sort((a, b) => (a.date < b.date ? -1 : 1));
       s.routines = [...s.routines.filter(r => r.id !== Rt.id), Rt]; s.activeRoutineId = Rt.id; s.draft = null; s.injuries = []; s.deloadWeek = null;
       L.state = L.normalize(s); L.invalidate(); L.saveNow();
-      const st = L.IDX().exStats.bench; const d = document.createElement('div'); d.innerHTML = L.exHeadline('bench'); const tr = document.createElement('div'); tr.innerHTML = L.liftTrend('bench');
-      const sc = L.IDX().scores.find(x => x.m === 'chest');
-      return { falling: st.falling, stalled: st.stalled, head: d.innerText.replace(/\s*i$/, ''), tip: (d.querySelector('[data-tip]') || { dataset: {} }).dataset.tip || '', trend: tr.innerText, coach: L.coach().text, chest: sc ? sc.label : null };
+      const st = L.IDX().exStats.bench; const d = document.createElement('div'); d.innerHTML = L.exHeadline('bench'); const sc = L.IDX().scores.find(x => x.m === 'chest');
+      return { word: st.trend.word, head: d.innerText.replace(/\s*i$/, ''), tip: (d.querySelector('[data-tip]') || { dataset: {} }).dataset.tip || '', coach: L.coach().text, chest: sc ? sc.word : null };
     }, [heavy, light]);
     const weeks = (f, g) => [0, 1, 2, 3, 4, 5].map(i => [-1 - 7 * (5 - i) - f, ...g(i)]);
+    const up = i => [100 + 2.5 * i, 5], fall = i => [70, [12, 11, 10, 9, 8, 8][i]], flat = () => [70, 10];
     // Six weeks: the heavy day a step heavier each week, the light day's reps falling, the light day last.
-    const a = await hl(weeks(3, i => [100 + 2.5 * i, 5]), weeks(0, i => [70, [12, 11, 10, 9, 8, 8][i]]));
-    ok(!a.falling && /^Down over 5 weeks in the 8 to 12 range: 70×12 to 70×8; not in the 3 to 5 range\.$/.test(a.head), 'bench up a step a week on its heavy day (3 to 5) and its light day\'s reps falling (8 to 12), the light day last: not read as falling, and the line says which range is down: ' + a.head + ' (r54: falling, "Look at recovery")', a);
-    ok(/falls in each/.test(a.tip) && !/falling/i.test(a.coach) && a.chest !== 'lagging', 'its tip says the rule, the coach does not call chest strength falling, and chest is not read as lagging', a);
-    ok(/^Est\. 1RM 93\.5 → 90 → 90\skg/.test(a.trend), 'the lift\'s history line shows the light day\'s last three estimates only, the range its word reads: ' + a.trend + ' (r54 mixed in the heavy day\'s)', a.trend);
-    const b = await hl(weeks(0, i => [100 + 2.5 * i, 5]), weeks(3, i => [70, [12, 11, 10, 9, 8, 8][i]]));
-    ok(!b.falling && /^Est\. 1RM up about [\d.]+\skg over 5 weeks in the 3 to 5 range\.$/.test(b.head), 'the heavy day last: up, the range named: ' + b.head, b);
-    // Both falling, the heavy day 2.5 kg a week lighter for four weeks (under the tenth that reads a session as done lighter)
-    // and the light day's reps over two (not yet a stall there, which needs 4 sessions over 3 weeks): falling, not stalled.
-    const c = await hl([[-25, 102.5, 5], [-18, 100, 5], [-11, 97.5, 5], [-4, 95, 5]], [[-15, 70, 12], [-8, 70, 10], [-1, 70, 8]]);
-    ok(c.falling && !c.stalled && /^Down over 2 weeks in the 8 to 12 range: 70×12 to 70×8\. Look at recovery before adding work\.$/.test(c.head), 'falling in both ranges: falling, with the advice: ' + c.head + ' (a guard but for the range named: r54 called this falling too)', c);
-    // The same with the heavy day rising: not falling.
-    const e = await hl([[-18, 90, 5], [-11, 95, 5], [-4, 100, 5]], [[-15, 70, 12], [-8, 70, 10], [-1, 70, 8]]);
-    ok(!e.falling && /; not in the 3 to 5 range\.$/.test(e.head) && !/falling/i.test(e.coach), 'and with the heavy day rising instead: not falling, the light day\'s range named as down: ' + e.head, e);
-    // The heavy day trained once in the window: its range is in use with too few sessions to read, so the lift is not read as falling,
-    // and the line says that range cannot tell yet (the review of r55: it said the lift was "not" down there, with no reading behind it).
+    const a = await hl(weeks(3, up), weeks(0, fall));
+    ok(a.word === 'unclear' && a.head === 'No clear change over 5 weeks.' && a.chest === 'unclear' && !/down|lighter week/i.test(a.coach), 'bench up a step a week on its heavy day (3 to 5) and its light day\'s reps falling (8 to 12), the light day last: no clear change, and the coach says nothing of it: ' + a.head + ' (r54: falling, "Look at recovery")', a);
+    ok(/going by weight and reps over 12 workouts/.test(a.tip), 'its tip says it read the twelve workouts of both days', a.tip);
+    const b = await hl(weeks(0, up), weeks(3, fall));
+    ok(b.word === a.word && b.head === a.head, 'the heavy day last instead: the same word, since no one day decides it: ' + b.head, b);
+    // Up on the heavy day with the light day steady is up; down in both is down, with the sets that show it.
+    const u = await hl(weeks(3, up), weeks(0, flat));
+    ok(u.word === 'up' && /^Up over 5 weeks/.test(u.head), 'the heavy day up and the light day steady: up: ' + u.head, u);
+    const c = await hl(weeks(3, i => [112.5 - 2.5 * i, 5]), weeks(0, fall));
+    ok(c.word === 'down' && c.chest === 'down' && /^Down over 5 weeks: .*Check sleep and recovery before adding sets\.$/.test(c.head), 'down in both: down, with the advice: ' + c.head, c);
+    // A few weeks of either say nothing yet.
     const q = await hl([[-11, 100, 5]], [[-15, 70, 12], [-8, 70, 10], [-1, 70, 8]]);
-    ok(!q.falling && /^Down over 2 weeks in the 8 to 12 range: 70×12 to 70×8; too few sessions in the 3 to 5 range to tell\.$/.test(q.head), 'the heavy day done once in the window: not read as falling, and the line says the 3 to 5 range has too few sessions to tell: ' + q.head, q);
+    ok(q.word === 'early' && q.head === 'Too early to tell.', 'four workouts over two weeks, the light day\'s reps falling: too early to tell, not down: ' + q.head, q);
   }
 
   // ---- (e) Logging, from the journey audit of r54 (each the same on r53 unless it says so).
@@ -523,7 +518,7 @@ const LB = 0.45359237;
     // An assisted lift at no help is not asked to take help off (r54: BW+2.5, "take 2.5 kg of help off").
     await log([sx('a1', '2026-10-01', 'assistPullup', [6, 10], xs(0, [10, 10, 10])), sx('a2', '2026-10-08', 'assistPullup', [6, 10], xs(0, [10, 10, 10]))]);
     const ap = await next('assistPullup', P3);
-    ok(ap.target === '31+ reps over 3 sets at BW' && /With no help left/.test(ap.text) && !/help off/.test(ap.text), 'an assisted pull-up at no help, 10 x 3: more reps at no help, and the lift without the machine after (r54 asked for BW+2.5): ' + ap.target, ap);
+    ok(ap.target === 'BW for 10 or more in every set' && /No help left to take off, so go for 10 or more\. The lift without the machine comes next\./.test(ap.text) && !/help off/.test(ap.text), 'an assisted pull-up at no help, 10 x 3: more reps at no help, and the lift without the machine after (r54 asked for BW+2.5): ' + ap.target, ap);
     // After a change of units, the bests board and the session's Heaviest line agree with the PR list: 155 lb is 70 kg again, not a record.
     await log([sx('u1', '2026-10-01', 'bench', [6, 10], xs(70, [8, 8, 8])), sx('u2', '2026-10-05', 'bench', [6, 10], xs(70, [8, 8, 8])), sx('u3', '2026-10-08', 'bench', [6, 10], xs(155 * LB, [8, 8, 8]))]);
     const ub = await ev(() => { const L = window.__ironlog; const r = L.allTimeBests('bench'); return { heavy: r.heavy.date, est: r.est.date, front: r.front.map(f => f.date), line: L.bestLine('bench'), prs: L.IDX().prs.filter(p => p.date === '2026-10-08').length }; });
@@ -533,7 +528,7 @@ const LB = 0.45359237;
       const raw = (id, date, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: sets.map(([w, r, rir]) => ({ w, r, rir, warm: false, drop: false })) }] });
       await log([raw('w1', '2026-10-01', [[80, 10, 2], [80, 10, 2], [80, 10, 2], [80, 10, 2]]), raw('w2', '2026-10-08', [[82.5, 6, null], [82.5, 10, null], [82.5, 11, null], [82.5, 9, null]])]);
       const wp = await ev(() => window.__ironlog.IDX().prs.filter(p => p.sid === 'w2').map(p => ({ type: p.type, w: p.w, r: p.r, value: p.value && Math.round(p.value * 10) / 10 })));
-      ok(wp.length === 1 && wp[0].type === 'Weight PR' && wp[0].r === 10 && wp[0].value === 115.5, 'after 80 x 10 x 4, a session of 82.5 x 6, 10, 11 and 9: the weight PR is 82.5 x 10, whose estimate is the 115.5 it shows (r54 named 82.5 x 11)', wp);
+      ok(wp.length === 1 && wp[0].type === 'Weight PR' && wp[0].r === 11 && wp[0].value === 112.8, 'after 80 x 10 x 4, a session of 82.5 x 6, 10, 11 and 9: the weight PR is its strongest set, 82.5 x 11, with that set\'s own estimate beside it, 82.5 x (1 + 11 / 30)', wp);
     }
     // A past workout's Heaviest line reads the log as of its day.
     await log([sx('v1', '2026-10-01', 'bench', [6, 10], xs(80, [8, 8, 8])), sx('v2', '2026-10-12', 'bench', [6, 10], xs(82.5, [8, 8, 8]))]);
@@ -545,7 +540,7 @@ const LB = 0.45359237;
     ok(/Back after 7 weeks/.test(pk.text) && !pk.target && JSON.stringify(pk.lastR) === '[50,50,50]', 'a plank last held 55 s x 3 seven weeks ago: back after 7 weeks, holds about 90% as long (50 s in grey), nothing to beat: ' + pk.text, pk);
     // The Guide's lines on a bad day and on missing the range say the one rule.
     const gd = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: { g: 'rules' } }); const t = document.getElementById('modal').innerText.replace(/\s+/g, ' '); L.ACT.mClose(); return t; });
-    ok(/A session clearly below your usual repeats the last target/.test(gd) && /A single session clearly below your usual is not read this way/.test(gd) && !/A bad day, every set under the range at a load you did in it the time before, asks/.test(gd), 'the Guide says a session clearly below the usual repeats the target, where r54 still said one bad day asked for the bottom of the range', gd.slice(0, 200));
+    ok(/A session clearly below your usual repeats the last target/.test(gd) && /One bad day at a load you did in the range the time before is asked for once more; a second in a row goes down\./.test(gd) && !/A bad day, every set under the range at a load you did in it the time before, asks/.test(gd), 'the Guide says a session clearly below the usual repeats the target, where r54 still said one bad day asked for the bottom of the range', gd.slice(0, 200));
   }
 
   // ---- (h) Plan, the weeks and the screens, from the journey audit of r54.
@@ -564,8 +559,9 @@ const LB = 0.45359237;
     await ev(() => { window.__ironlog.ui.tab = 'program'; }); await openAll();
     const c1 = await ev(() => { const L = window.__ironlog; const head = document.querySelector('#view .ph .meta').innerText; const hp = document.getElementById('help-pvol'); const help = hp ? hp.textContent : '';
       L.ui.tab = 'today'; L.render(); const wk = document.getElementById('wkSets'); return { head, help, today: wk ? wk.textContent : '' }; });
-    const c1n = (/(\d+) planned sets a week/.exec(c1.head) || [])[1], c1t = (/(\d+) hard sets planned|of (\d+) planned/.exec(c1.today) || []).slice(1).find(Boolean);
-    ok(c1n && c1n === c1t && /3 sessions a week from its 2 training days/.test(c1.help), 'Strength 5 x 5 made active: Plan\'s header plans ' + c1n + ' sets a week, as Today\'s This week does (' + c1t + '), and Weekly Volume says it counts 3 sessions a week from its 2 training days (r54: 46 beside 39, "scaled from a 4-day cycle to 7 days")', c1);
+    const c1n = (/(\d+) planned sets a week on average/.exec(c1.head) || [])[1], c1t = (/(\d+) hard sets planned|of (\d+) planned/.exec(c1.today) || []).slice(1).find(Boolean);
+    // Its two days hold 13 sets each on average, every other day: 3.5 workouts a week on average, and a week asks for the 3 any seven days hold at the least.
+    ok(+c1n === 46 && +c1t === 39 && /3\.5 workouts a week on average from its 2 training days/.test(c1.help), 'Strength 5 x 5 made active: Plan\'s header says its sets a week are an average (' + c1n + '), Today asks this week for its 3 workouts\' (' + c1t + '), and Weekly Volume says the average is of 3.5 workouts a week', c1);
     await back();
 
     // C2 and C4: a rest week set with Take a Break on Today (More options before 2.83).
@@ -594,10 +590,10 @@ const LB = 0.45359237;
     // C6: muscles at a minimum of 0 with nothing logged are on target on the map, as the coach says.
     const bands0 = await ev(() => JSON.stringify(window.__ironlog.state.settings.bands));
     await log([ses('m1', '2026-09-29', 'bench', [6, 10], [[100 * LB, 8], [100 * LB, 8], [100 * LB, 8]]), ses('m2', '2026-10-06', 'bench', [6, 10], [[100 * LB, 8], [100 * LB, 8], [100 * LB, 8]])]);
-    await ev(() => { const L = window.__ironlog; for (const m in L.state.settings.bands) L.state.settings.bands[m] = [0, 20]; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
+    await ev(() => { const L = window.__ironlog; for (const m in L.state.settings.bands) L.state.settings.bands[m] = [0, 40]; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     const c6 = await ev(() => { const L = window.__ironlog; const sub = document.querySelector('[data-mkey="map"] .sec-s'); return { map: sub ? sub.textContent : '', coach: L.coach().text }; });
     const c6m = /(\d+) of (\d+) on target/.exec(c6.map);
-    ok(c6m && c6m[1] === c6m[2] && /Every muscle at target/.test(c6.coach), 'every minimum set to 0 and only bench logged: the muscle map says ' + c6.map + ', as the coach says every muscle is at target (r54 counted only the three trained)', c6);
+    ok(c6m && c6m[1] === c6m[2] && /every muscle at target/i.test(c6.coach), 'every minimum set to 0 and only bench logged: the muscle map says ' + c6.map + ', as the coach says every muscle is at target (r54 counted only the three trained)', c6);
     await ev(b => { const L = window.__ironlog; L.state.settings.bands = JSON.parse(b); L.invalidate(); L.saveNow(); }, bands0);
 
     // C7 and C8: Finish records what the routine planned a week, and a past week is read by it after the routine changes or goes.
@@ -613,7 +609,7 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const di = R.days.findIndex(d => d.rest); L.ui.tab = 'program'; L.ui.bRoutine = R.id; L.ui.bTarget = di; L.render(); L.ACT.libAdd({ dataset: { ex: 'dbCurl' } }); });
     const k1 = await cons();
     ok(k0.streak === 4 && k0.adh === '100' && k1.streak === 4 && k1.adh === '100', 'four weeks of four sessions on the four-day starter, then a fifth day added in Plan: still a 4-week streak at 100% adherence (r54 rescored them against 5: ' + JSON.stringify(k1) + ')', { k0, k1 });
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); L.ACT.rTemplate(); document.querySelector('#modal [data-act="tplPick"][data-k="ppl6"]').click(); L.ACT.rActive();
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); L.ACT.rTemplate(); document.querySelector('#modal [data-act="tplPick"][data-k="ppl6"]').click(); L.ACT.whenAny(); L.ACT.rActive();
       const old = L.state.routines.find(r => r.id !== L.state.activeRoutineId); L.ui.bRoutine = old.id; L.render(); L.ACT.rDel(); const okb = document.querySelector('#modal [data-act="mOk"]'); if (okb) okb.click(); });
     const k2 = await cons();
     const gone = await ev(() => window.__ironlog.state.routines.length);
@@ -627,18 +623,19 @@ const LB = 0.45359237;
     ok(c9.adh === '100' && c9c.missed === 0 && !/trained in \d+ of the last/.test(c9c.coach), 'two past workouts from June, then eight sessions from Sep 28 on the starter: adherence 100% and no weeks counted as missed (r54: 50%, and "You trained in 2 of the last 4 weeks")', { c9, c9c });
     await back();
 
-    // C10: pull-ups with no weigh-in: the best set is the most reps, and the trend asks for a weigh-in.
-    await log([ses('pu1', '2026-09-17', 'pullup', [6, 10], [[0, 7], [0, 6], [0, 6]]), ses('pu2', '2026-09-24', 'pullup', [6, 10], [[0, 8], [0, 7], [0, 7]]), ses('pu3', '2026-10-01', 'pullup', [6, 10], [[0, 9], [0, 8], [0, 8]]), ses('pu4', '2026-10-08', 'pullup', [6, 10], [[0, 9], [0, 8], [0, 8]])]);
-    await ev(() => { const L = window.__ironlog; L.state.bodyweights = []; L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.ui.dashEx = 'pullup'; });
-    await openAll();
-    const c10 = await ev(() => (/Best set[^\n]*/.exec(document.getElementById('view').innerText) || [''])[0]);
-    ok(/Best set BW×9/.test(c10) && /A trend needs a weigh-in/.test(c10) && !/A trend needs 3 sessions/.test(c10), 'pull-ups at bodyweight 7, 8, 9 and 9 reps with no weigh-in: Stats says the best set is BW×9 and that a trend needs a weigh-in (r54: BW×7, the first, and "a trend needs 3 sessions" after 4)', c10);
+    // C10: pull-ups with no weigh-in: the best set is the most reps, and their reps are read as they are.
+    const pus = [[7, 6, 6], [8, 7, 7], [9, 8, 8], [9, 8, 8], [10, 9, 8], [10, 9, 9], [11, 10, 9], [12, 10, 10]];
+    await log(pus.map((p, i) => ses('pu' + i, new Date(Date.parse('2026-08-20T12:00:00Z') + i * 7 * 864e5).toISOString().slice(0, 10), 'pullup', [6, 10], p.map(r => [0, r]))));
+    const pullLine = async kg => { await ev(kg => { const L = window.__ironlog; L.state.bodyweights = kg ? [{ id: 'bw1', date: '2026-08-01', kg, demo: false }] : []; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.ui.dashEx = 'pullup'; }, kg); await openAll();
+      return ev(() => { const t = window.__ironlog.IDX().exStats.pullup.trend, h = document.querySelector('#view [data-mkey="exercise"] .headline'); return { word: t.word, week: t.week, head: h ? h.innerText.replace(/\s+/g, ' ').replace(/\s*i$/, '').trim() : '', best: (/Best set\s*(\S+)/.exec([...document.querySelectorAll('#view [data-mkey="exercise"] .kpi')].map(k => (k.querySelector('.l') || k).textContent + ' ' + (k.querySelector('.v') || k).textContent).join(' | ')) || [])[1] || '' }; }); };
+    const c10 = await pullLine(0);
+    ok(c10.word === 'up' && c10.best === 'BW×12' && /^Up over 7 weeks: BW×8 to BW×12\./.test(c10.head) && !/weigh/i.test(c10.head), 'pull-ups at bodyweight from 7 to 12 reps with no weigh-in: the best set is BW×12, and it reads up by its reps (r54: BW×7, the first)', c10);
 
-    // And weighted: with no weigh-in a bodyweight lift has no trend, since its readings would be the added load alone (found while fixing C10).
-    await log([['2026-09-17', 10], ['2026-09-24', 12.5], ['2026-10-01', 15], ['2026-10-08', 17.5]].map(([d, w], i) => ses('wp' + i, d, 'pullup', [6, 10], [[w, 8], [w, 8], [w, 8]])));
-    const wt = async kg => { await ev(kg => { const L = window.__ironlog; L.state.bodyweights = kg ? [{ id: 'bw1', date: '2026-09-01', kg, demo: false }] : []; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.ui.dashEx = 'pullup'; }, kg); await openAll(); return ev(() => { const st = window.__ironlog.IDX().exStats.pullup; return { pct: st.pct == null ? null : Math.round(st.pct * 10) / 10, moving: st.moving, line: (/A trend needs a weigh-in[^\n]*|Up[^\n]*over[^\n]*/.exec(document.getElementById('view').innerText) || [''])[0] }; }); };
-    const wp0 = await wt(0), wp80 = await wt(80);
-    ok(wp0.pct === null && !wp0.moving && /A trend needs a weigh-in/.test(wp0.line) && wp80.pct === 5.4 && wp80.moving, 'pull-ups from BW+10 to BW+17.5 over three weeks: with no weigh-in no trend, and a weigh-in asked for; at an 80 kg weigh-in, up 5.4% (r54 read the added load alone: up 40%)', { wp0, wp80 });
+    // And weighted: with no weigh-in its loads are the added weight alone, which no line compares, so one is asked for, not required (found while fixing C10).
+    await log([0, 1, 2, 3, 4, 5, 6, 7].map(i => ses('wp' + i, new Date(Date.parse('2026-08-20T12:00:00Z') + i * 7 * 864e5).toISOString().slice(0, 10), 'pullup', [6, 10], [0, 1, 2].map(() => [2.5 * i, 8]))));
+    const wp0 = await pullLine(0), wp80 = await pullLine(80);
+    // 2.5 kg a week on a mean of 88.75 moved is 2.8% a week; the added load alone would have read 29%.
+    ok(wp0.word === 'early' && /Too early to tell\. Weigh in to compare sets at different weights\./.test(wp0.head) && wp80.word === 'up' && Math.abs(wp80.week - 2.8) < 0.1 && /Up over 7 weeks: BW\+2\.5×8 to BW\+17\.5×8/.test(wp80.head), 'pull-ups from BW to BW+17.5 over seven weeks: with no weigh-in no trend, and one asked for; at an 80 kg weigh-in, up 2.8% a week (r54 read the added load alone: up 40%)', { wp0, wp80 });
 
     // C11: on the RPE scale, Plan's effort field is RPE.
     await log([]);
@@ -652,11 +649,11 @@ const LB = 0.45359237;
     await back();
 
     // C12: a muscle whose lifts are inside day-to-day noise says so, not "too early".
-    await log([[10, 10, 10], [11, 10, 10], [10, 10, 10], [10, 11, 10], [11, 10, 10]].map((p, i) => ses('cu' + i, ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'][i], 'dbCurl', [8, 12], p.map(r => [12, r]))));
+    await log([[10, 10, 10], [11, 10, 10], [10, 10, 10], [10, 11, 10], [11, 10, 10], [10, 10, 10]].map((p, i) => ses('cu' + i, ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12'][i], 'dbCurl', [8, 12], p.map(r => [12, r]))));
     // Since 2.90 a muscle's strength trend is said in its Week by Week headline (Strength Return on Volume was cut).
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashMuscle = 'biceps'; L.ui.folds['dash:sub:trend'] = true; }); await openAll();
-    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const h = [...document.querySelectorAll('#sub-trend p.headline')].find(e => /^Biceps\./.test(e.textContent.trim())); return { s: s && [s.clear, s.n, !!s.stall], text: h ? h.textContent.replace(/\s+/g, ' ') : '' }; });
-    ok(c12.s && !c12.s[0] && c12.s[1] === 1 && !c12.s[2] && /Strength trend unclear: 1 lift measured, changes within day-to-day noise/.test(c12.text) && !/Too early to tell/.test(c12.text), 'curls flat within day-to-day noise for five weeks: biceps\' Week by Week says its trend is unclear with 1 lift measured (r54: "Too early to tell: keep logging")', c12);
+    const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const h = [...document.querySelectorAll('#sub-trend p.headline')].find(e => /^Biceps\./.test(e.textContent.trim())); return { word: s && s.word, text: h ? h.textContent.replace(/\s+/g, ' ') : '' }; });
+    ok(c12.word === 'unclear' && /No clear change in strength over 5 weeks/.test(c12.text) && !/Too early/.test(c12.text), 'curls flat within day-to-day noise for five weeks: biceps\' Week by Week says no clear change, not "too early"', c12);
 
     // C13: a range changed in Plan reaches the same lift in a blank session.
     await log([]);
@@ -699,7 +696,7 @@ const LB = 0.45359237;
     await page.click('#obPage [data-act="obSample"]'); await wait(250);
     await page.click('#modal [data-act="obProfTog"]'); await wait(150);
     await page.click('#modal [data-act="profSet"][data-k="goal"][data-v="strength"]'); await wait(150);
-    await page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await wait(300);
+    await page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await page.click('#modal [data-act="whenAny"]'); await wait(300);
     const d12 = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const it = R.days.flatMap(d => d.items).find(i => i.exId === 'bench'); return { it: it && [it.repMin, it.repMax, it.rir, it.rest], toast: document.getElementById('toast').innerText }; });
     ok(d12.it && d12.it[0] === 3 && d12.it[1] === 6 && d12.it[3] >= 180 && /^[^.]+ is ready\./.test(d12.toast), 'Your Training set to Strength in the first-run picker, then a routine picked: its bench press is at 3 to 6 reps with 3 minutes\' rest, and the toast says only that the routine is ready (r54 kept 6 to 10, and Settings then offered to apply it; since 2.78.2 the toast no longer says Your Training was applied)', d12);
     await back();

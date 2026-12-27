@@ -7,9 +7,10 @@
    it was (nameAsIs), and is saved so unless a machine is picked in the edit (savedName). This module is the only code
    that makes, changes or takes off a name (tests/hygiene.js), so that holds wherever a name is written. */
 
-import { arr, fixId, rec, isWork } from './records';
+import { arr, fixId, rec } from './records';
 import type { Rec } from './records';
 import type { DraftSet, Session } from './types';
+import { isWork } from './setkinds';
 
 /** What an exercise holds of its machine's name: given by the lifter, or kept by the app (`kp`). */
 type Named = { mc?: string | undefined; kp?: true | undefined };
@@ -141,7 +142,7 @@ export type Joinable = {
 };
 
 /* For the numbers, every block of one lift in a session reads as one: one
-   exposure for targets, trends, stalls and PRs (not two sessions on one
+   exposure for targets, trends and PRs (not two sessions on one
    day, each able to set a PR). */
 export function sameExOnce<X extends Joinable>(ex: readonly X[]): X[] {
   const by = new Map<string, X>();

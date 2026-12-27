@@ -19,8 +19,8 @@ const DAY = '2026-11-10'; // a Tuesday
 const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 // The rules' numbers (docs/EVIDENCE.md and the Guide): a barbell's default load step in lb, the step up on a compound
-// lift, and the strength estimate the load rules read (Brzycki to 10 reps to failure, Epley past it).
-const BAR_STEP_LB = 10, JUMP_COMPOUND = 0.025;
+// lift, the most a load goes up at once, and the strength estimate the load rules read (Brzycki to 10 reps to failure, Epley past it).
+const BAR_STEP_LB = 10, PLATES_LB = 5, JUMP_COMPOUND = 0.025, MOST_UP = 1.25;
 const e1 = (load, rtf) => (rtf <= 10 ? (load * 36) / (37 - rtf) : load * (1 + rtf / 30));
 const loadFor = (est, rtf) => (rtf <= 10 ? (est * (37 - rtf)) / 36 : est / (1 + rtf / 30));
 const stepsDown = (w, step) => Math.floor(w / step + 1e-9) * step;
@@ -94,7 +94,7 @@ async function startLighter(P) {
 const shows = (P, exId) => P.page.evaluate(exId => {
   const L = window.__ironlog; const d = L.state.draft; const b = d.ex.findIndex(x => x.exId === exId); const blk = d.ex[b];
   const rows = blk.sets.map((s, si) => { const w = document.querySelector(`#view .sg input[data-f="w"][data-b="${b}"][data-s="${si}"]`), r = document.querySelector(`#view .sg input[data-f="r"][data-b="${b}"][data-s="${si}"]`); return { w: w ? Number(w.value || w.placeholder) : null, r: r ? Number(r.value || r.placeholder) : null }; });
-  return { rows, tgt: blk.tgt, hint: blk.hint || '' };
+  return { rows, tgt: blk.tgt, hint: blk.hint || '', easier: blk.easier || '' };
 }, exId);
 
 /* The target line ("Today: ...") as the block shows it after − Set takes its last row (empty, so at once): the target
@@ -149,7 +149,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const P = await lifter([{ id: 'A', name: 'Strength', items: [['bench', 5, 5, 5, 2]] }], weeks('A', [[200, 5, 2], [200, 5, 2], [200, 5, 2], [200, 5, 2], [200, 5, 2]]));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
-    ok(s.rows.length === 5 && s.rows.every(r => r.w === 200 + BAR_STEP_LB && r.r === 5), 'P-7 5 x 5 done at 200 lb: 210 lb for 5 in every set', s);
+    // 200 x 5 gives 3 at 210 and 4 at 205 (Brzycki), so the smaller step the plates make (2.97; the usual 10 lb step before).
+    ok(Math.floor(rtfFor(e1(200, 5), 210)) === 3 && Math.floor(rtfFor(e1(200, 5), 205)) === 4 && s.rows.length === 5 && s.rows.every(r => r.w === 205 && r.r === 5), 'P-7 5 x 5 done at 200 lb: 205 lb for 5 in every set', s);
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-8')) {
@@ -171,32 +172,32 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-10')) {
-    // Every set 2 or more reps short: down, in whole steps, to what the estimate says fits the bottom of the range.
-    const P = await lifter(DAY_BENCH, weeks('A', [[200, 4, 2], [200, 4, 2], [200, 4, 2]]));
+    // The first time in 6-10 at a load no set reaches 6 at: down, to the heaviest load the plates make that fits the bottom of the range.
+    const P = await lifter(DAY_BENCH, weeks('A', [[200, 3, 2], [200, 3, 2], [200, 3, 2]]));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
-    const want = stepsDown(loadFor(e1(200, 4 + 2), 6 + 2), BAR_STEP_LB);
-    ok(s.rows.every(r => r.w === want), `P-10 200 x 4 x 3 at 2 in reserve on 6-10: down to ${want} lb, the load its estimate gives for 6 at 2 in reserve, in whole 10 lb steps`, s);
+    const want = stepsDown(loadFor(e1(200, 3), 6), PLATES_LB);
+    ok(s.rows.every(r => r.w === want), `P-10 200 x 3 x 3 on 6-10, under two thirds of the 6: down to ${want} lb, the load its estimate gives for 6`, s);
     await P.ctx.close(); await P.browser.close();
-    /* Short by any amount two sessions running at one load: down, the same way. 200 x 5 x 3 at 2 in reserve, 1 short
-       of 6: an estimate of 200 x 36 / 30 = 240 lb, which gives 193 lb for 6 at 2 in reserve, so 190 in whole steps.
-       One such session alone holds (a guard): the reps to beat, 15. */
+    /* Short by less, every set, three sessions running at one load with the reps no better: down, the same way. 200 x 5
+       is 225 lb for one, which gives 194 lb for 6, so 190 on the bar's plates. One or two such sessions hold (a guard):
+       the reps to beat, 15. */
     const SHORT = [[200, 5, 2], [200, 5, 2], [200, 5, 2]];
-    const down = stepsDown(loadFor(e1(200, 5 + 2), 6 + 2), BAR_STEP_LB);
-    for (const [n, w, why] of [[1, 200, 'one session'], [2, down, 'two sessions running']]) {
+    const down = stepsDown(loadFor(e1(200, 5), 6), PLATES_LB);
+    for (const [n, w, why] of [[1, 200, 'one session'], [2, 200, 'two sessions running'], [3, down, 'three sessions running']]) {
       const Q = await lifter(DAY_BENCH, weeks('A', SHORT, n));
       await startOn(Q, 0);
       const t = await shows(Q, 'bench');
-      ok(t.rows.every(r => r.w === w) && (n === 2 || (t.tgt && t.tgt.kind === 'reps' && t.tgt.total === 15)), `P-10 ${why} of 200 x 5 x 3 on 6-10, one short: ${w} lb${n === 1 ? ' and 15 reps to beat (a guard)' : ', down in whole steps'}`, t);
+      ok(t.rows.every(r => r.w === w) && (n === 3 || (t.tgt && t.tgt.kind === 'reps' && t.tgt.total === 15)), `P-10 ${why} of 200 x 5 x 3 on 6-10, one short: ${w} lb${n < 3 ? ' and 15 reps to beat (a guard)' : ', what 200 x 5 gives for 6'}`, t);
       await Q.ctx.close(); await Q.browser.close();
     }
-    // With the reps creeping up, four sessions short at one load drop it, and three hold.
+    // With the reps creeping up, each workout more than the one before: the load holds, however many are short (2.97).
     const CREEP = [[4, 4, 4], [4, 4, 5], [4, 5, 5], [5, 5, 5]].map(rs => rs.map(r => [200, r, 2]));
-    for (const [from, w] of [[1, 200], [0, down]]) {
+    for (const [from, w] of [[1, 200], [0, 200]]) {
       const Q = await lifter(DAY_BENCH, CREEP.slice(from).map((sets, k, a) => [addD(DAY, -7 * (a.length - k)), 'A', [['bench', sets]]]));
       await startOn(Q, 0);
       const t = await shows(Q, 'bench');
-      ok(t.rows.every(r => r.w === w), `P-10 ${4 - from} sessions short at 200 lb with the reps creeping up to 5, 5, 5: ${w} lb${from ? ' (a guard: under four, the load holds)' : ''}`, t);
+      ok(t.rows.every(r => r.w === w), `P-10 ${4 - from} sessions short at 200 lb with the reps creeping up to 5, 5, 5: ${w} lb${from ? ' (a guard)' : ''}`, t);
       await Q.ctx.close(); await Q.browser.close();
     }
     // The first time in a range: 200 x 5 x 3 on a 3-5 day, then a 6-10 day never trained: down at once, to 190.
@@ -209,41 +210,45 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
 
 
   if (run('P-11')) {
-    /* Too easy, every top set 2 or more in reserve over the target: the estimate sets a heavier load, at most 10% more
-       once the lift's load is found (its fifth session here): 263 lb is past the cap, so 220. */
+    /* Too easy, every top set 3 or more in reserve over the target, or 5: the estimate sets a heavier load, a quarter more
+       at most: 263 lb is past it, so 250. One rule for a lift's first session and its fifth (P-12). */
     let P = await lifter(DAY_EASY, weeks('A', EASY, 4));
     await startOn(P, 0);
     let s = await shows(P, 'bench');
-    let want = stepsDown(Math.min(EASY_TO, 200 * 1.1), BAR_STEP_LB);
-    ok(want === 220 && s.rows.every(r => r.w === want), `P-11 the fifth session after 200 x 15 x 3 at 5 in reserve against 0: ${want} lb, the estimate's ${Math.round(EASY_TO)} lb capped at 10%`, s);
+    let want = stepsDown(Math.min(EASY_TO, 200 * MOST_UP), PLATES_LB);
+    ok(want === 250 && s.rows.every(r => r.w === want), `P-11 the fifth session after 200 x 15 x 3 at 5 in reserve against 0: ${want} lb, the estimate's ${Math.round(EASY_TO)} lb held to a quarter more`, s);
     await P.ctx.close(); await P.browser.close();
-    /* 15% on an isolation lift under 20 kg: curls of 40 lb (18 kg) x 8 x 3 at 4 in reserve against 0, the estimate
-       40 x (1 + 12/30) = 56 lb giving 45.1 lb for 8; under the 15% cap (46), so 45 on 5 lb dumbbells. At the 10% cap
-       (44) it is under a step and the curl stays at 40, beating 24 reps. On 5 lb steps at 40 lb, 45 is what any cap
-       from 12.5% to 24% gives, so this tells the light cap from the 10% one, not 15% from 20%. */
+    /* The same on a light lift: curls of 40 lb x 8 x 3 at 4 in reserve against 0, the estimate 40 x (1 + 12/30) = 56 lb
+       giving 45.1 lb for 8: 45 on 5 lb dumbbells. */
     P = await lifter([{ id: 'A', name: 'Arms', items: [['dbCurl', 3, 6, 10, 0]] }], weeks('A', [], 4).map(([d, k]) => [d, k, [['dbCurl', [[40, 8, 4], [40, 8, 4], [40, 8, 4]]]]]));
     await startOn(P, 0);
     s = await shows(P, 'dbCurl');
-    want = stepsDown(Math.min(loadFor(e1(40, 8 + 4), 8 + 0), 40 * 1.15), 5);
-    ok(want === 45 && stepsDown(Math.min(loadFor(e1(40, 8 + 4), 8 + 0), 40 * 1.1), 5) === 40 && s.rows.every(r => r.w === want), `P-11 40 lb curls x 8 x 3 at 4 in reserve against 0, four sessions: ${want} lb, past the 10% cap, as an isolation lift under 20 kg is capped at 15%`, s);
+    want = stepsDown(Math.min(loadFor(e1(40, 8 + 4), 8 + 0), 40 * MOST_UP), 5);
+    ok(want === 45 && s.rows.every(r => r.w === want), `P-11 40 lb curls x 8 x 3 at 4 in reserve against 0, four sessions: ${want} lb`, s);
     await P.ctx.close(); await P.browser.close();
-    /* Every set at 5 or more in reserve: at least one step, even where the estimate gives none. 200 x 6 x 3 at 5 against
-       2: 200 x 36 / 27 = 267 lb, which gives 200 for 8 at 2 in reserve, no step; still 210. */
+    /* A set rated 5 against 2 counts as its 6 reps and the 3 left over: 9, short of the top of 6-10, so the load stays (2.97;
+       a 5 forced a step before). A rating of 4 is within a rating's error of 2, and counts as nothing over. */
     P = await lifter(DAY_BENCH, weeks('A', [[200, 6, 5], [200, 6, 5], [200, 6, 5]], 4));
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(Math.round(loadFor(e1(200, 6 + 4), 8 + 2)) === 200 && s.rows.every(r => r.w === 200 + BAR_STEP_LB), 'P-11 200 x 6 x 3 at 5 in reserve against 2, where the estimate gives 200 lb: still one step, 210 lb', s);
+    ok(s.rows.every(r => r.w === 200), 'P-11 200 x 6 x 3 at 5 in reserve against 2, 9 with the reps left over: 200 lb', s);
     await P.ctx.close(); await P.browser.close();
+    for (const [rir, w] of [[5, 210], [4, 200]]) {
+      const Q = await lifter(DAY_BENCH, weeks('A', [[200, 8, rir], [200, 8, rir], [200, 8, rir]], 4));
+      await startOn(Q, 0);
+      const t = await shows(Q, 'bench');
+      ok(t.rows.every(r => r.w === w), `P-11 200 x 8 x 3 at ${rir} in reserve against 2: ${w} lb`, t);
+      await Q.ctx.close(); await Q.browser.close();
+    }
   }
   if (run('P-12')) {
-    /* The first 3 sessions find the load: the cap on a step up from the estimate is 25% there (250 lb here), 10% after
-       (220, P-11). They count again after a break and after a session marked New Machine or Gym. */
+    // The same in a lift's first sessions, after a break and after a session marked New Machine or Gym: a quarter more at most (P-11).
     const cases = [
       ['after three sessions', weeks('A', EASY, 3)],
       ['after a session back from eight weeks off, the fourth before it', [...weeks('A', EASY, 4).map(([d, k, e]) => [addD(d, -56), k, e]), [addD(DAY, -7), 'A', [['bench', EASY]]]]],
       ['after a session marked New Machine or Gym, the fourth before it', weeks('A', EASY, 5).map(([d, k, e], i) => (i === 4 ? [d, k, [['bench', EASY, { nw: true }]]] : [d, k, e]))]
     ];
-    const want = stepsDown(Math.min(EASY_TO, 200 * 1.25), BAR_STEP_LB);
+    const want = stepsDown(Math.min(EASY_TO, 200 * MOST_UP), PLATES_LB);
     for (const [why, hist] of cases) {
       const P = await lifter(DAY_EASY, hist);
       await startOn(P, 0);
@@ -253,25 +258,25 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     }
   }
   if (run('P-14')) {
-    // At the heaviest load available: more reps, not more load.
+    // At the heaviest load available: the top of the range or more, not more load.
     let P = await lifter(DAY_BENCH, weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]), { maxLoad: 200 });
     await startOn(P, 0);
     let s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 30, 'P-14 the heaviest available is 200 lb, 200 x 10 x 3 at the top: the same 200 lb, 30 reps to beat (the target is the total to beat, as in P-8)', s);
+    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /Nothing heavier here, so go for 10 or more\./.test(s.hint), 'P-14 the heaviest available is 200 lb, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set, and why', s);
     const t14 = await restated(P, 'bench');
-    ok(t14 === asDrawn('Today: 21+ reps over 2 sets at 200 lb, the heaviest available'), 'P-14 with a set removed, the target counts the 2 left and still says why the load holds: "Today: 21+ reps over 2 sets at 200 lb, the heaviest available" (NEW-122)', t14);
+    ok(t14 === asDrawn('Today: 200 lb for 10 or more in every set'), 'P-14 with a set removed, the target still holds for the 2 left: "Today: 200 lb for 10 or more in every set"', t14);
     await P.ctx.close(); await P.browser.close();
-    // Then harder reps: every set about 40% past the top (10 + 4 = 14), the next step is a harder rep, not load.
+    // Then harder reps: with every set past the top, how to make each one harder is said beside it.
     P = await lifter(DAY_BENCH, weeks('A', [[200, 14, 2], [200, 14, 2], [200, 14, 2]]), { maxLoad: 200 });
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && /make (each rep|reps) harder/.test(s.hint), 'P-14 at the heaviest, every set at 14 on 6-10: the same 200 lb, and each rep made harder', s);
+    ok(s.rows.every(r => r.w === 200) && /To make it harder: /.test(s.easier || ''), 'P-14 at the heaviest, every set at 14 on 6-10: the same 200 lb, and each rep made harder', s);
     await P.ctx.close(); await P.browser.close();
     // A load step of 0 (a fixed load): reps, the same way, and never "add 0 lb".
     P = await lifter([{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2, { inc: 0 }]] }], weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]));
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 30 && !/add 0/.test(s.hint), 'P-14 a load step of 0, 200 x 10 x 3 at the top: the same 200 lb, 30 reps to beat', s);
+    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /This load doesn't change, so go for 10 or more\./.test(s.hint) && !/add 0/.test(s.hint), 'P-14 a load step of 0, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set', s);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -280,7 +285,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let P = await lifter([{ id: 'A', name: 'Pull', items: [['pullup', 3, 6, 10, 2]] }], weeks('A', []).map(([d, k]) => [d, k, [['pullup', [[0, 10, 2], [0, 10, 2], [0, 10, 2]]]]]));
     await startOn(P, 0);
     let s = await shows(P, 'pullup');
-    ok(s.rows.every(r => !(r.w > 0)) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 30, 'P-15 pull-ups at bodyweight, 10 x 3 at the top: no added load, 30 reps to beat', s);
+    ok(s.rows.every(r => !(r.w > 0)) && s.tgt && s.tgt.repMin === 10 && /Go for 10 or more\./.test(s.hint), 'P-15 pull-ups at bodyweight, 10 x 3 at the top: no added load, 10 or more in every set', s);
     await P.ctx.close(); await P.browser.close();
     /* Assisted: less help is progress. 50 lb of help, 10 x 3 at the top: one step of help off, so 45 lb of help (a
        bodyweight lift's step is 5 lb, docs/EVIDENCE.md, load steps; 2.5% of the 130 lb lifted is under it). */
@@ -360,17 +365,17 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'bench');
     ok(loadFor(e1(180, 15 + 4), 8 + 2) > 210 && s.rows.every(r => r.w === 200), 'P-20 after a first session back of 180 x 15 x 3 at 4 in reserve, whose estimate gives 220 lb: 200 lb, the load from before the break, no more', s);
     await P.ctx.close(); await P.browser.close();
-    // The trend and the stall test restart from the first session back.
-    const read = async hist => { const Q = await lifter(DAY_BENCH, hist); const r = await Q.page.evaluate(() => { const x = window.__ironlog.IDX().exStats.bench || {}; return { pct: x.pct, stalled: !!x.stalled }; }); await Q.ctx.close(); await Q.browser.close(); return r; };
+    // The trend restarts from the first session back.
+    const read = async hist => { const Q = await lifter(DAY_BENCH, hist); const r = await Q.page.evaluate(() => { const x = window.__ironlog.IDX().exStats.bench || {}; return x.trend || {}; }); await Q.ctx.close(); await Q.browser.close(); return r; };
     const flat = (n, w, end) => Array.from({ length: n }, (_, k) => [addD(DAY, -end - 7 * (n - 1 - k)), 'A', [['bench', [[w, 8, 2], [w, 8, 2], [w, 8, 2]]]]]);
-    let r = await read([...flat(3, 200, 49), ...flat(2, 190, 7)]);
-    ok(r.pct == null, 'P-20 two sessions back after five weeks off, three before: no trend yet, as it restarts', r);
-    r = await read([...flat(3, 200, 21), ...flat(2, 190, 7)]);
-    ok(r.pct != null, 'P-20 a guard: the same five sessions with no break have a trend', r);
-    r = await read([...flat(6, 200, 56), ...flat(3, 180, 7)]);
-    ok(!r.stalled, 'P-20 six flat sessions, five weeks off, then three flat sessions back: not stalled, as the test restarts', r);
-    r = await read(flat(9, 200, 7));
-    ok(r.stalled, 'P-20 a guard: nine flat sessions with no break are stalled', r);
+    let r = await read([...flat(3, 200, 63), ...flat(4, 190, 7)]);
+    ok(r.n === 4 && r.word === 'early', 'P-20 four sessions back after five weeks off, three before: too early to tell, as it restarts', r);
+    r = await read([...flat(3, 200, 35), ...flat(4, 190, 7)]);
+    ok(r.n === 7 && r.word === 'down', 'P-20 a guard: the same seven sessions with no break have a trend, down', r);
+    r = await read([...flat(7, 200, 56), ...flat(3, 200, 7)]);
+    ok(r.n === 3 && r.word === 'early', 'P-20 seven flat sessions, five weeks off, then three flat sessions back: not "No gain", as it restarts', r);
+    r = await read(flat(10, 200, 7));
+    ok(r.word === 'flat', 'P-20 a guard: ten flat sessions with no break show no gain', r);
   }
 
   if (run('P-21')) {
@@ -387,14 +392,14 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await startOn(P, 0);
     await tick(P, 0, 0, 200, 13, 2);
     let s = await shows(P, 'bench');
-    ok(s.rows[1].w > 200 && s.rows[2].w > 200 && s.rows[1].w % BAR_STEP_LB === 0, 'P-23 200 x 13 at 2 in reserve on 6-10: the next sets are heavier, in whole steps', s);
+    ok(s.rows[1].w > 200 && s.rows[2].w > 200 && s.rows[1].w % PLATES_LB === 0, 'P-23 200 x 13 at 2 in reserve on 6-10: the next sets are heavier, a load the plates make', s);
     await P.ctx.close(); await P.browser.close();
     // 2 or more reps under the range and under what was asked: lighter. 200 x 4 at 2 when 8 was asked.
     P = await lifter(DAY_BENCH, weeks('A', [[200, 8, 2], [200, 8, 2], [200, 8, 2]]));
     await startOn(P, 0);
     await tick(P, 0, 0, 200, 4, 2);
     s = await shows(P, 'bench');
-    ok(s.rows[1].w < 200 && s.rows[2].w < 200 && s.rows[1].w >= 45 && s.rows[1].w % BAR_STEP_LB === 0, 'P-23 200 x 4 at 2 in reserve when 8 was asked on 6-10: the next sets are lighter, in whole steps', s);
+    ok(s.rows[1].w < 200 && s.rows[2].w < 200 && s.rows[1].w >= 45 && s.rows[1].w % PLATES_LB === 0, 'P-23 200 x 4 at 2 in reserve when 8 was asked on 6-10: the next sets are lighter, a load the plates make', s);
     await P.ctx.close(); await P.browser.close();
     // Guards: one rep under the range, or the top at the target's reserve, is not clearly off, so nothing moves.
     for (const r of [5, 10]) {
@@ -465,16 +470,17 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-6')) {
-    // A step that is large for the load (5 lb on 15 lb raises): reps past the top first, at the same load.
+    /* A step that is large for the load (5 lb on 15 lb raises) waits until last time's reps give two thirds of the bottom of
+       the range at it, 7 of 10: 15 x 17 gives 6.5 at 20 (Epley 23.5, back by Brzycki), 15 x 18 gives 7. */
     const days = [{ id: 'A', name: 'Arms', items: [['dbLateral', 3, 10, 15, 2]] }];
     const P = await lifter(days, weeks('A', []).map(([d, k]) => [d, k, [['dbLateral', [[15, 15, 2], [15, 15, 2], [15, 15, 2]]]]]));
     await startOn(P, 0);
     const s = await shows(P, 'dbLateral');
-    ok(s.rows.every(r => r.w === 15) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 45, 'P-6 15 lb raises at the top of 10-15, where a 5 lb step is a third of the load: the same 15 lb, reps past the top to build first (45 to beat)', s);
-    // The line before and after a set is removed: the sets counted change, the engine's words around them stay.
+    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18, or after one more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18 or, three workouts at the top so far, after a fourth', s);
+    // The line before and after a set is removed: it holds for every set, so it stays.
     const before = await P.page.evaluate(() => { const h = document.querySelector('#blk-0 .hint b'); return h ? h.textContent.trim() : null; });
     const t6 = await restated(P, 'dbLateral');
-    ok(/^Today: 46\+ reps over 3 sets at 15\slb per dumbbell, building to \d+ each$/.test(before || '') && t6 === before.replace('46+ reps over 3 sets', '31+ reps over 2 sets'), 'P-6 with a set removed, the target counts the 2 left and keeps what to build to: "Today: 31+ reps over 2 sets at 15 lb per dumbbell, building to ..." (NEW-122)', { before, t6 });
+    ok(/^Today: 15\slb per dumbbell for 15 or more in every set$/.test(before || '') && t6 === before, 'P-6 with a set removed, the target still holds for the 2 left: "Today: 15 lb per dumbbell for 15 or more in every set"', { before, t6 });
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-13')) {
@@ -583,8 +589,9 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-22')) {
-    // A lift on a break today shows no Load due (tests/longbreak.js section 10 in full).
-    const loadDue = async end => { const P = await lifter(DAY_BENCH, [0, 7, 14].map(k => [addD(DAY, -end - 14 + k), 'A', [['bench', [[225, 8, 1 + k / 7], [225, 8, 1 + k / 7], [225, 8, 1 + k / 7]]]]]));
+    // A lift on a break today shows no Load due (tests/longbreak.js section 10 in full). 3, 4, then 5 in reserve, 2 planned:
+    // the next target is at more load, without which nothing says it (tests/coherence.js, More load).
+    const loadDue = async end => { const P = await lifter(DAY_BENCH, [0, 7, 14].map(k => [addD(DAY, -end - 14 + k), 'A', [['bench', [[225, 8, 3 + k / 7], [225, 8, 3 + k / 7], [225, 8, 3 + k / 7]]]]]));
       const t = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); return document.getElementById('view').innerText; });
       await P.ctx.close(); await P.browser.close(); return t; };
     let t = await loadDue(50);
@@ -612,14 +619,13 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let s = await shows(P, 'bench');
     ok(s.rows.length > 0 && s.rows.every(r => r.w === 45), 'P-26 a Lighter Day after 45 x 10 x 3 on the empty bar: 45 lb, never under the bar', s);
     await P.ctx.close(); await P.browser.close();
-    /* Whole steps down from the load, to about 90%: 90% of 245 is 220.5, and three 10 lb steps down from 245 is the
-       first at or under it, 215. With Your Gym's 45 and 25 lb plates only, a lighter load they make. */
-    const lighter = (w, step) => w - Math.ceil((w - w * 0.9) / step - 1e-9) * step;
+    /* The load nearest 90% that the bar makes: 90% of 245 is 220.5, and the nearest with 2.5 lb plates is 220. With Your
+       Gym's 45 and 25 lb plates only, a lighter load they make. */
     const BENCH245 = weeks('A', [[245, 10, 2], [245, 10, 2], [245, 10, 2]]);
     P = await lifter(DAY_BENCH, BENCH245);
     await startLighter(P);
     s = await shows(P, 'bench');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === lighter(245, BAR_STEP_LB)), `P-26 a Lighter Day after 245 x 10 x 3: ${lighter(245, BAR_STEP_LB)} lb, whole 10 lb steps down to about 90%`, s);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 220), 'P-26 a Lighter Day after 245 x 10 x 3: 220 lb, the load nearest 90%', s);
     await P.ctx.close(); await P.browser.close();
     const made = barLoads([45, 25]);
     P = await lifter(DAY_BENCH, BENCH245, { gym: { u: 'lb', plates: [45, 25] } });
@@ -627,12 +633,12 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'bench');
     ok(s.rows.length > 0 && s.rows.every(r => r.w < 245 && r.w >= 45 && made.includes(r.w)), `P-26 with only 45 and 25 lb plates, a Lighter Day after 245 x 10 x 3: a lighter load the bar and those plates make (${made.filter(x => x < 245).slice(-4).join(', ')})`, s);
     await P.ctx.close(); await P.browser.close();
-    // Your gym's dumbbells in tens: curls of 40, a Lighter day at about 36 is 30, the heaviest of the rack under it.
+    // Your gym's dumbbells in tens: 90% of 40 is 36, and 40 is nearer it than 30, so curls of 40 stay, for half the sets.
     const CURLS = weeks('A', [], 3).map(([d, k]) => [d, k, [['dbCurl', [[40, 10, 2], [40, 10, 2], [40, 10, 2]]]]]);
     P = await lifter([{ id: 'A', name: 'Arms', items: [['dbCurl', 3, 6, 10, 2]] }], CURLS, { gym: { u: 'lb', db: { lo: 10, hi: 120, st: 10 } } });
     await startLighter(P);
     s = await shows(P, 'dbCurl');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === 30), 'P-26 dumbbells in tens, a Lighter Day after curls of 40 x 10 x 3: 30 lb, on the rack', s);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 40) && s.rows.length === 2, 'P-26 dumbbells in tens, a Lighter Day after curls of 40 x 10 x 3: two sets at 40 lb, as 30 is a quarter off', s);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -732,13 +738,13 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-31')) {
     /* Well past the range (every set 2 or more over the top, as after moving the range down): the load the estimate gives
-       for the middle of the range, capped as P-11, in whole steps. 200 x 14 x 3 at 2 on 6-10, the fifth session:
-       200 x (1 + 16/30) = 307 lb gives 230 for 8 at 2, capped at 10%: 220, where one step would be 210. */
+       for the middle of the range, held to a quarter more as in P-11. 200 x 14 x 3 on 6-10: 200 x (1 + 14/30) = 293 lb
+       gives 236 for 8: 235, where one step would be 210. */
     const P = await lifter(DAY_BENCH, weeks('A', [[200, 14, 2], [200, 14, 2], [200, 14, 2]], 4));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
-    const want = stepsDown(Math.min(loadFor(e1(200, 14 + 2), 8 + 2), 200 * 1.1), BAR_STEP_LB);
-    ok(want === 220 && s.rows.every(r => r.w === want) && /well past/.test(s.hint), `P-31 200 x 14 x 3 on 6-10: ${want} lb, from the estimate, not one step`, s);
+    const want = stepsDown(Math.min(loadFor(e1(200, 14), 8), 200 * MOST_UP), PLATES_LB);
+    ok(want === 235 && s.rows.every(r => r.w === want) && /well past/.test(s.hint), `P-31 200 x 14 x 3 on 6-10: ${want} lb, from the estimate, not one step`, s);
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-32')) {
@@ -763,16 +769,18 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-34')) {
-    /* No drop just after one step up while 3 or fewer reps short: a step that is large for the load starts below the
-       range on purpose. 210 x 4 x 3 just after 200 x 8 x 3 holds at 210; the same 210 x 4 x 3 twice drops, to what its
-       estimate gives for 6 at 2 in reserve: 210 x 36 / 31 = 244 lb, which gives 197, so 190 in whole steps from 210. */
+    /* No drop just after one step up while the sets make two thirds of the bottom of the range: a step that is large for
+       the load starts below it on purpose. 210 x 4 x 3 after 200 x 8 x 3 holds at 210, twice; a third time drops, and
+       210 x 3 x 3 drops at once: back to the 200 done for 8s, never to what 210 x 4 gives for 6: 229 lb, so 195 (2.97). */
     const SHORT = [[210, 4, 2], [210, 4, 2], [210, 4, 2]];
-    const down = 210 - Math.ceil((210 - loadFor(e1(210, 4 + 2), 6 + 2)) / BAR_STEP_LB) * BAR_STEP_LB;
-    for (const [why, hist, w] of [['just after the step up from 200', [...weeks('A', USUAL8, 2).map(([x, k, e]) => [addD(x, -7), k, e]), [addD(DAY, -7), 'A', [['bench', SHORT]]]], 210], ['a second time at 210', [...weeks('A', USUAL8, 2).map(([x, k, e]) => [addD(x, -14), k, e]), [addD(DAY, -14), 'A', [['bench', SHORT]]], [addD(DAY, -7), 'A', [['bench', SHORT]]]], down]]) {
+    const down = 200;
+    ok(loadFor(e1(210, 4), 6) < down, 'P-34 the estimate of 210 x 4 alone would go under the 200 done');
+    const after = (n, sets = SHORT) => [...weeks('A', USUAL8, 2).map(([x, k, e]) => [addD(x, -7 * n), k, e]), ...weeks('A', sets, n)];
+    for (const [why, hist, w] of [['210 x 4 x 3 on 6-10 just after the step up from 200', after(1), 210], ['210 x 4 x 3 on 6-10 a second time at 210', after(2), 210], ['210 x 4 x 3 on 6-10 a third time at 210', after(3), down], ['210 x 3 x 3 on 6-10 just after the step up from 200', after(1, SHORT.map(([x, , q]) => [x, 3, q])), down]]) {
       const P = await lifter(DAY_BENCH, hist);
       await startOn(P, 0);
       const s = await shows(P, 'bench');
-      ok(s.rows.every(r => r.w === w), `P-34 210 x 4 x 3 on 6-10 ${why}: ${w} lb`, s);
+      ok(s.rows.every(r => r.w === w), `P-34 ${why}: ${w} lb`, s);
       await P.ctx.close(); await P.browser.close();
     }
   }
@@ -867,11 +875,11 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       ok(t === asDrawn(`Today: ${E.rs[0] + E.rs[1] + 1}+ reps over 2 sets at 55 lb per dumbbell`), `P-40 ${kg} kg: with a set removed, the target counts the 2 left`, t);
       await P.ctx.close(); await P.browser.close();
     }
-    // A guard: 50 lb dumbbells seen in kg are 22.5 kg, 0.8% lighter, within a rep: beat 29 as before.
-    const P = await lifter(DAY_DB, db([[50, 10, 1], [50, 10, 1], [50, 9, 1]]), { unit: 'kg', logUnit: 'lb' });
+    // A guard: 40 lb dumbbells seen in kg are 18 kg, 0.8% lighter, within a rep: beat 29 as before.
+    const P = await lifter(DAY_DB, db([[40, 10, 1], [40, 10, 1], [40, 9, 1]]), { unit: 'kg', logUnit: 'lb' });
     await startOn(P, 0);
     const s = await shows(P, 'dbBench');
-    ok(equalEffort(50 * LBK, 22.5, [10, 10, 9], 1, 12).same && s.rows.every(r => r.w === 22.5) && s.tgt && s.tgt.total === 29, 'P-40 a guard: 50 lb x 10, 10, 9 seen in kg, 22.5 kg: within a rep, 29 to beat', s);
+    ok(equalEffort(40 * LBK, 18, [10, 10, 9], 1, 12).same && s.rows.every(r => r.w === 18) && s.tgt && s.tgt.total === 29, 'P-40 a guard: 40 lb x 10, 10, 9 seen in kg, 18 kg: within a rep, 29 to beat', s);
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-41')) {
@@ -904,16 +912,16 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        next weight is the rack's next, and under the range the load drops on the rack, as with the app in the rack's
        unit. Each case is run in both units and must agree: 45 kg on 1 kg steps goes to 46 (never 47), a lateral raise
        at 24 kg to 25 (never held for more reps), 110 lb on 2.5 lb steps to 112.5, 30 kg with the plan's 10% jump on
-       2 kg steps to 32, and a lateral raise 2 reps under its range at 25 kg drops to 23. */
+       2 kg steps to 32, and a lateral raise 3 reps under its range at 25 kg three times running goes back to the 22 done in it. */
     const KG = { u: 'kg', db: { lo: 1, hi: 50, st: 1 } };
     const top = (exId, w, r) => Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [[exId, [[w, r, 1], [w, r, 1], [w, r, 1]]]]]);
-    const under = [[20, 19], [22, 10], [22, 14], [25, 10]].map(([w, r], k) => [addD(DAY, -7 * (4 - k)), 'A', [['dbLateral', [[w, r, 1], [w, r, 1], [w, k === 2 ? 11 : r, 1]]]]]);
+    const under = [[20, 19], [22, 14], [25, 9], [25, 9], [25, 9]].map(([w, r], k) => [addD(DAY, -7 * (5 - k)), 'A', [['dbLateral', [[w, r, 1], [w, r, 1], [w, r, 1]]]]]);
     for (const [name, gym, item, log, want] of [
       ['DB bench 45 kg x 12 x 3, dumbbells in 1 kg steps', KG, ['dbBench', 3, 8, 12, 1], top('dbBench', 45, 12), 46],
       ['lateral raise 24 kg x 15 x 3 on 12-15', KG, ['dbLateral', 3, 12, 15, 1], top('dbLateral', 24, 15), 25],
       ['DB bench 110 lb x 12 x 3, dumbbells in 2.5 lb steps', { u: 'lb', db: { lo: 2.5, hi: 150, st: 2.5 } }, ['dbBench', 3, 8, 12, 1], top('dbBench', 110, 12), 112.5 * LBK],
       ['DB bench 30 kg x 12 x 3 with a 10% jump, dumbbells in 2 kg steps', { u: 'kg', db: { lo: 2, hi: 50, st: 2 } }, ['dbBench', 3, 8, 12, 1, { jump: 10 }], top('dbBench', 30, 12), 32],
-      ['lateral raise at 25 kg x 10 x 3 on 12-16, under the range', { u: 'kg', db: { lo: 1, hi: 40, st: 1 } }, ['dbLateral', 3, 12, 16, 1], under, 23]
+      ['lateral raise at 25 kg x 9 x 3 on 12-16, under the range', { u: 'kg', db: { lo: 1, hi: 40, st: 1 } }, ['dbLateral', 3, 12, 16, 1], under, 22]
     ]) {
       const got = {};
       for (const unit of ['kg', 'lb']) {
@@ -1239,7 +1247,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        load, about 90% of it, put on the lift's loads once: the heaviest at or under it. Whole steps counted from the
        converted load are no load of the unit, and rounded down again they landed well under 90%. 185 x 8 x 3 typed in
        lb, the app in kg: 90% of 83.9 kg is 75.5, so 75 kg on each (2.68: 72.5). 45 lb DB bench in kg, 90% of 20.4 is
-       18.4: 17.5 kg (2.68: 15). 100 kg typed on a bench, the app in lb: 90% of 220.5 lb is 198.4: 195 lb (2.68: 190). */
+       18.4: 18 kg, dumbbells in kilograms coming by 2 until a log says otherwise (2.68: 15). 100 kg typed on a bench, the app in lb: 90% of 220.5 lb is 198.4: 195 lb (2.68: 190). */
     const B185 = [[185, 8, 2], [185, 8, 2], [185, 8, 2]];
     for (const how of ['a Lighter Day', 'a deload week', 'back after 7 weeks']) {
       const log = how === 'back after 7 weeks' ? weeks('A', B185).map(([x, k, e]) => [addD(x, -42), k, e]) : weeks('A', B185);
@@ -1255,12 +1263,12 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let P = await lifter(DAY_DB, db([[45, 10, 1], [45, 10, 1], [45, 9, 1]]), { unit: 'kg', logUnit: 'lb' });
     await startLighter(P);
     let s = await shows(P, 'dbBench');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === 17.5), 'P-45 a Lighter Day after 45 lb dumbbells, the app in kg: 17.5 kg each (never 15)', s.rows);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 18), 'P-45 a Lighter Day after 45 lb dumbbells, the app in kg: 18 kg each (never 15)', s.rows);
     await P.ctx.close(); await P.browser.close();
     P = await lifter(DAY_BENCH, weeks('A', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]), { logUnit: 'kg' });
     await startLighter(P);
     s = await shows(P, 'bench');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === 195), 'P-45 a Lighter Day after 100 kg typed, the app in lb: 195 lb (never 190)', s.rows);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 200), 'P-45 a Lighter Day after 100 kg typed, the app in lb: 200 lb, the load nearest 90% of its 220 (never 190)', s.rows);
     await P.ctx.close(); await P.browser.close();
     // A guard: in its own unit a Lighter day is whole steps down, as P-36 says: 185 lb to 165.
     P = await lifter(DAY_BENCH, weeks('A', B185));

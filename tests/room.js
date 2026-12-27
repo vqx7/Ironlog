@@ -79,6 +79,9 @@ const held = () => Object.keys(localStorage).reduce((a, k) => a + k.length + (lo
   const r1 = await P.ev(() => { const L = window.__ironlog; const saved = JSON.parse(__stored() || '{}'); return { on: L.cloudState().acct, inUse: L.state.sessions.length, saved: (saved.sessions || []).length, aside: L.asideList() }; });
   ok(r1.on === 'acctB' && r1.inUse === nB && r1.aside.some(a => a.acct === 'acctA' && a.sessions === nA), 'Use this account\'s log: the phone is on B\'s log and A\'s is kept aside', r1);
   ok(r1.saved === nB, 'B\'s log is saved on the phone: the save does not fail for the log kept aside', r1);
+  // B's log passes through localStorage on its way into the database (logstore.ts, the write-ahead copy), and is let go once
+  // it is there: on a slow machine that is past the wait above, so it is waited for before what stays is measured.
+  for (let i = 0; i < 60 && (await P.ev(() => Object.keys(localStorage).some(k => /\.wal$/.test(k)))); i++) await wait(250);
   const h1 = await P.ev(held);
   ok(h1 < 0.75 * Q, 'localStorage holds the log in use and the notes, not the copy kept aside too', { held: h1, room: Q });
 

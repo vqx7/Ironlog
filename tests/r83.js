@@ -168,7 +168,8 @@ async function app(o = {}) {
       ok(+c.w === +a.w - 5, `5. (${w} px) minus twice: one step under where it started`, { a: a.w, c: c.w });
       await D.page.click('#blk-0 .stepr button[data-sf="r"][data-d="-1"]'); await wait(300);
       const r = await look();
-      ok(r.sr === +a.r - 1 && !r.done, `5. (${w} px) minus on reps: one fewer than shown (${a.r} to ${+a.r - 1}), not ticked`, { a: a.r, sr: r.sr });
+      // The reps shown are those of the load on the row (rowask.ts), so at a step lighter than last time's they are more than at the start.
+      ok(r.sr === +c.r - 1 && +c.r > +a.r && !r.done, `5. (${w} px) a step lighter, the row shows the reps that load allows, more than at last time's; minus on reps: one fewer than shown, not ticked`, { start: a.r, lighter: c.r, sr: r.sr });
       await D.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(400);
       const t = await look();
       ok(t.name === 'Set 2' && t.y === a.y, `5. (${w} px) after Set 1 is ticked the buttons act on Set 2, and the rows above them stay put`, { name: t.name, y: [a.y, t.y] });

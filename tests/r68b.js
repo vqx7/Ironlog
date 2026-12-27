@@ -288,17 +288,19 @@ async function finish(page) {
     ok(r.upKg.w === 107.5, '11. 225 lb x 10 shown in kg steps to 107.5, about one 5 kg step', r.upKg);
     ok(r.control.w === 225, '11. (a guard) 225 lb logged and shown in lb holds at 225', r.control);
     // One of the wide histories (tests/wide.js, seed 61034): shown in lb, with Your gym's plates in kg (1.25 kg the
-    // smallest), a first hip thrust starts from the sumo deadlift on those plates (r67: 220.5 lb, 100 kg).
+    // smallest), a first hip thrust starts from the glute bridge on those plates (from the sumo deadlift until 2.97).
     const { wide } = require('./wide');
     const LIB = await P.page.evaluate(() => window.__ironlog.libExercises());
     const h = wide(61034, LIB);
     await P.page.clock.setFixedTime(new Date(h.today + 'T12:00:00'));
     const k = await P.page.evaluate(raw => {
-      const L = window.__ironlog; L.state = L.normalize(raw); L.invalidate();
+      const L = window.__ironlog, last = raw.sessions.map(x => x.date).sort().pop(), set = { w: 120, r: 10, rir: 1, warm: false, drop: false };
+      raw.sessions.push({ id: 'gb', date: last, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'gluteBridge', rr: [8, 12], sets: [set, set, set] }] });
+      L.state = L.normalize(raw); L.invalidate();
       const g = L.suggest('hipThrust', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * 0.45359237 }, {});
       return { unit: L.U(), gym: L.state.settings.gym && L.state.settings.gym.u, kg: Math.round(g.w * 1000) / 1000, kin: g.kin || null, text: g.text };
     }, h.raw);
-    ok(k.unit === 'lb' && k.gym === 'kg' && k.kin && k.kg === 100, `11. a first hip thrust in a gym of kg plates, shown in lb, starts at 100 kg on those plates, as r67 (the first fix: 97.5, rounded down on 5 lb)`, k);
+    ok(k.unit === 'lb' && k.gym === 'kg' && k.kin === 'gluteBridge' && k.kg === 92.5 && k.text.includes('203.9 lb'), '11. a first hip thrust in a gym of kg plates, shown in lb, after 120 kg x 10 on the glute bridge, starts at 92.5 kg on those plates, 203.9 lb, not on a 5 lb step', k);
     await P.ctx.close();
   }
 

@@ -9,8 +9,8 @@
 //      the load goes to its nearest load, the reps aimed there (U-3, U-5), where r72 kept the load done: 37.5 kg
 //      dumbbells read 80 lb, 41+ reps, and the 65 lb curl 30 kg, 31+. The unit's own step still takes the nearest
 //      load in the unit on screen (NEW-46, a guard).
-//   3  387-B2: every set under the range by 2 or more drops the load whatever the RIR rated: leg press 15-20,
-//      100 x 12 x 3 at RIR 2 (14 reps to failure) drops, as at RIR 0 (r71: held at 100).
+//   3  387-B2: a load too heavy for the range comes down whatever the RIR rated: leg press 15-20, 100 x 9 x 3, under
+//      two thirds of the 15, drops at RIR 2 as at RIR 0 (r71: held at 100), and 100 x 12 x 3 holds at both (2.97).
 //   4  387-B3: a missed set counts as 0 reps in the session's reading (V, 2026-11-04): after 185 x 10 x 3,
 //      185 x 10, 10 and a missed set repeats the target, 31+ reps, as a near miss does (r71: 21+); never a step up.
 //   5  387-B4: one more rep at the same load and effort is a PR: lateral raise 20 lb x 10, then 11, then 12 at
@@ -70,7 +70,7 @@ async function page() {
     S.sessions = o.sessions; L.state = L.normalize(S); L.invalidate(); L.saveNow();
   }, o);
   const unit = u => ev(u => { const L = window.__ironlog; L.state.settings.unit = u; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); }, u);
-  const sug = (exId, plan, opts) => ev(([exId, plan, opts]) => { const g = window.__ironlog.suggest(exId, plan, opts || {}); return { w: g.w, text: g.text, target: g.target, lastR: g.lastR }; }, [exId, plan, opts || null]);
+  const sug = (exId, plan, opts) => ev(([exId, plan, opts]) => { const g = window.__ironlog.suggest(exId, plan, opts || {}); return { w: g.w, text: g.text, target: g.target, lastR: g.lastR, easier: g.easier }; }, [exId, plan, opts || null]);
   return { P, ev, seed, unit, sug, close: () => P.browser.close() };
 }
 
@@ -163,11 +163,12 @@ async function page() {
     const K = set('kg');
     const p = { sets: 3, repMin: 15, repMax: 20, rir: 1, rest: 120, inc: 2.5 };
     const out = {};
-    for (const rir of [0, 2]) {
-      await seed({ unit: 'kg', exId: 'legPress', plan: p, sessions: [ses('a', add(T, -7), 'legPress', [15, 20], [[100, 12, rir], [100, 12, rir], [100, 12, rir]].map(K))] });
-      out[rir] = await sug('legPress', p);
+    for (const [k, r] of [['held', 12], ['', 9]]) for (const rir of [0, 2]) {
+      await seed({ unit: 'kg', exId: 'legPress', plan: p, sessions: [ses('a', add(T, -7), 'legPress', [15, 20], [[100, r, rir], [100, r, rir], [100, r, rir]].map(K))] });
+      out[k + rir] = await sug('legPress', p);
     }
-    ok(out[0].w < 100 && out[2].w < 100 && /below your 15-20 range\. Drop to/.test(out[2].text), '3. 387-B2: leg press 15-20, 100 x 12 x 3 at RIR 2 drops the load as at RIR 0 (r71: held at 100, "Beat 36 reps")', { rir0: out[0].w, rir2: out[2].w, text: out[2].text });
+    ok(out[0].w < 100 && out[2].w < 100 && /100\skg was too heavy for 15-20\./.test(out[2].text), '3. 387-B2: leg press 15-20, 100 x 9 x 3 at RIR 2 drops the load as at RIR 0', { rir0: out[0].w, rir2: out[2].w, text: out[2].text });
+    ok(out.held0.w === 100 && out.held2.w === 100, '3. and 100 x 12 x 3, over two thirds of the 15, holds at both', { rir0: out.held0.w, rir2: out.held2.w, text: out.held2.text });
     ok(out[2].w >= out[0].w, '3. rated with more in reserve, the drop is no larger', { rir0: out[0].w, rir2: out[2].w });
   }
 
@@ -204,7 +205,7 @@ async function page() {
     const b = await sug('bench', p812);
     ok(/Beat 25 reps over 3 sets at 185\slb\./.test(a.text) && a.target === '26+ reps over 3 sets at 185 lb' && !/counts as/.test(a.text), '6. 387-B5: after 185 x 10, 10, 5 the total to beat is the 25 done, "26+" (r71: 29+, "a set under 8 counts as 8")', a);
     ok(b.target === '28+ reps over 3 sets at 185 lb', '6. 387-B5: after 185 x 10, 9, 8 (27 done) it asks more than after 25, 28+', b);
-    // The grey reps are shaped apart from the total (analytics.ts): the short set still shows the bottom of the range.
+    // The grey reps are shaped apart from the total (logindex.ts): the short set still shows the bottom of the range.
     ok(Array.isArray(a.lastR) && a.lastR.join() === '10,10,8', '6. the grey reps still read 10, 10 and 8, the short set at the bottom of the range (a guard)', { lastR: a.lastR });
   }
 
@@ -214,10 +215,10 @@ async function page() {
     const hold = (id, k, s) => ses(id, add(T, -7 * k), 'plank', [30, 60], [[0, s, null], [0, s, null], [0, s, null]].map(L));
     await seed({ unit: 'lb', exId: 'plank', plan, bw: 80, sessions: [hold('a', 2, 60), hold('b', 1, 60)] });
     const g = await sug('plank', plan);
-    ok(g.w === 0 && !/add 5\slb|a plate or a vest\) and aim/.test(g.text) && /181s\+/.test(g.target) && /keep adding time past 60s/.test(g.text), '7. 387-B6: a plank held at bodyweight for 60 s x 3 twice keeps building time, "181s+" at BW (r71: "add 5 lb (a plate or a vest)")', g);
+    ok(g.w === 0 && !/add 5\slb|a plate or a vest\) and aim/.test(g.text) && /^BW for 60s or more in every hold$/.test(g.target) && /Go for 60s or more\./.test(g.text), '7. 387-B6: a plank held at bodyweight for 60 s x 3 twice keeps building time, 60s or more at BW (r71: "add 5 lb (a plate or a vest)")', g);
     await seed({ unit: 'lb', exId: 'plank', plan, bw: 80, sessions: [hold('a', 2, 85), hold('b', 1, 85)] });
     const h = await sug('plank', plan);
-    ok(h.w === 0 && /harder/.test(h.text), '7. 387-B6: every hold 40% past the top on bodyweight alone asks for a harder hold, as push-ups ask for harder reps', h);
+    ok(h.w === 0 && /harder version/.test(h.easier || ''), '7. 387-B6: every hold 40% past the top on bodyweight alone asks for a harder hold, as push-ups ask for harder reps', h);
   }
 
   if (run(8)) {
@@ -328,12 +329,17 @@ async function page() {
     const K = set('kg');
     const plan = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 };
     const first = ses('a', add(T, -14), 'bench', [8, 12], [[60, 12, 3], [60, 12, 3], [60, 12, 3]].map(K));
-    // As it is ticked: against the log before that day, as in a workout.
+    // As it is ticked: against the log before that day, as in a workout. 65 x 10 is stronger by weight and reps, 65 x 9 isn't (60 x 12
+    // is as strong), whatever they were rated: a rating never makes a record or hides one (V, 2026-12-26).
     await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first] });
-    const live = await ev(d => window.__ironlog.livePR('bench', { w: 65, r: 9, rir: 1, done: true, warm: false, drop: false }, d), add(T, -7));
-    await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first, ses('b', add(T, -7), 'bench', [8, 12], [[65, 9, 1], [65, 9, 1], [65, 9, 1]].map(K))] });
-    const r = { live, list: await ev(d => window.__ironlog.IDX().prs.filter(p => p.exId === 'bench' && p.date === d).map(p => p.type + (p.big ? ' counted' : '')), add(T, -7)) };
-    ok(r.live === 'Weight PR' && r.list.join() === 'Weight PR counted', '17. R72-4: 65 x 9 at 1 after 60 x 12 at 3 in reserve is a Weight PR as it is ticked and in the counted list (d230f03: Heaviest yet, no PR)', r);
+    const r = {};
+    for (const [reps, rir] of [[9, 1], [9, null], [10, 1], [10, null]]) {
+      await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first] });
+      const live = await ev(([d, n, e]) => window.__ironlog.livePR('bench', { w: 65, r: n, rir: e, done: true, warm: false, drop: false }, d), [add(T, -7), reps, rir]);
+      await seed({ unit: 'kg', exId: 'bench', plan, sessions: [first, ses('b', add(T, -7), 'bench', [8, 12], [[65, reps, rir], [65, reps, rir], [65, reps, rir]].map(K))] });
+      r[`${reps}@${rir}`] = `${live} / ${await ev(d => window.__ironlog.IDX().prs.filter(p => p.exId === 'bench' && p.date === d).map(p => p.type + (p.big ? ' counted' : '')).join(), add(T, -7))}`;
+    }
+    ok(r['10@1'] === 'Weight PR / Weight PR counted' && r['10@null'] === r['10@1'] && r['9@1'] === 'null / Weight PR' && r['9@null'] === r['9@1'], '17. 65 x 10 after 60 x 12 is a Weight PR as it is ticked and in the counted list, 65 x 9 is Heaviest yet in both, rated or not', r);
     // A rep more at a load past 12 to failure is still a PR: section 5 holds the raises; here the leg press read at its ceiling.
     await seed({ unit: 'kg', exId: 'legPress', plan: { sets: 3, repMin: 10, repMax: 20, rir: 1, rest: 120, inc: 5 }, sessions: [12, 13, 14].map((n, i) => ses('l' + i, add(T, -7 * (3 - i)), 'legPress', [10, 20], [[100, n, 3], [100, n, 3], [100, n, 3]].map(K))) });
     const lp = await ev(() => window.__ironlog.IDX().prs.filter(p => p.exId === 'legPress' && p.big).map(p => p.date));

@@ -69,7 +69,7 @@ const WORDS = { block: 22, who: 5, toast: 15, help: 60 };
 const MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet', 'as', 'at', 'by', 'in', 'of', 'off', 'on', 'per', 'to', 'up', 'via', 'vs', 'with', 'from', 'into', 'onto', 'over', 'than']);
 /** Inside a hyphenated word, the words kept lower case: articles, conjunctions and true prepositions, not a particle. */
 const HYPHEN_MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'to', 'of', 'as', 'at', 'by', 'vs', 'per', 'via']);
-const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'start over', 'check in', 'switch off', 'switch on', 'pick up']);
+const PARTICLE = new Set(['turn on', 'turn off', 'fill in', 'sign in', 'sign up', 'sign out', 'log in', 'log out', 'set up', 'move up', 'move down', 'warm up', 'look around', 'back up', 'back off', 'start over', 'check in', 'switch off', 'switch on', 'pick up']);
 function titleStyle(s) {
   const words = s.split(' ');
   return words.map((w, i) => {
@@ -132,7 +132,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
       ok(who.length > 0 && !longWho.length, `2. each routine says who it is for in ${WORDS.who} words at most`, longWho);
       ok(intro.split(/\s+/).length <= 8, '2. the picker\'s line above the routines is one short sentence', intro);
     }
-    await N.page.click('[data-act="tplPick"]').catch(() => {}); await wait(500);
+    await N.page.click('[data-act="tplPick"]').catch(() => {}); await N.page.click('[data-act="whenAny"]').catch(() => {}); await wait(500);
     await N.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(200);
     await look(N, 'first Today');
     await N.browser.close();
@@ -313,7 +313,7 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     await said(N, 'Set up');
     await N.page.click('[data-act="obSample"]').catch(() => {}); await wait(400);
     await said(N, 'Pick a Routine');
-    await N.page.click('[data-act="tplPick"]').catch(() => {}); await wait(500);
+    await N.page.click('[data-act="tplPick"]').catch(() => {}); await N.page.click('[data-act="whenAny"]').catch(() => {}); await wait(500);
     await tabs(N, 'new install');
     await N.browser.close();
     // A lifter with a log who keeps it off: every tab, the sheets, a workout, a low check-in and its recap.
@@ -577,6 +577,28 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     const opts = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.rirMode = 'on'; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       return [...document.querySelectorAll('#view select[data-bind="rirScale"] option')].map(o => o.textContent.trim()); });
     ok(opts.join(' | ') === 'RIR: whole reps, 0 to 5 | RIR: half reps, 0 to 5 | RPE: 5 to 10 in halves' && !opts.some(o => /[()]/.test(o)), '12. the effort scale\'s choices say the scale and its range, with no brackets', opts);
+    await P.browser.close();
+  }
+  if (run(13)) {
+    // 13. One of a thing is said as one: a day of one exercise with one set, done once, on every tab and in the sheets
+    // that list days ("1 exercises", "1 sets" on 2.96).
+    const P = await phone(demo);
+    const hits = await P.page.evaluate(async () => {
+      const L = window.__ironlog, s = L.normalize(null);
+      s.settings.onboarded = true;
+      s.routines = [{ id: 'R', name: 'One', schedule: 'cycle', days: [{ id: 'D', name: 'Press', items: [{ uid: 'u', exId: 'bench', sets: 1, repMin: 5, repMax: 8, rir: 1, rest: 120 }] }] }];
+      s.activeRoutineId = 'R';
+      const d = new Date(Date.now() - 864e5), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      s.sessions = [{ id: 's1', date: day, dayIdx: 0, dayId: 'D', dayName: 'Press', routineId: 'R', notes: '', ex: [{ exId: 'bench', rr: [5, 8], ps: 1, sets: [{ w: 60, r: 6, rir: null }] }] }];
+      L.state = L.normalize(s); L.saveNow(); L.invalidate();
+      const out = [], look = where => { const t = document.getElementById(/^sheet/.test(where) ? 'modal' : 'view').innerText.replace(/\s+/g, ' ');
+        for (const m of t.matchAll(/(?<![\d.,/×+–-])\b1 (sets|exercises|workouts|sessions|reps|lifts|days|weeks|PRs|muscles)\b/g)) out.push(`${where}: ${t.slice(Math.max(0, m.index - 30), m.index + 20)}`); };
+      for (const tab of ['today', 'program', 'history', 'dash', 'settings']) { L.ui.tab = tab; L.ui.todayDay = null; L.render(); document.querySelectorAll('#view details').forEach(x => { x.open = true; }); await new Promise(r => setTimeout(r, 40)); look(tab); }
+      L.ui.tab = 'today'; L.render();
+      for (const m of [{ kind: 'past', date: day }, { kind: 'pickToday' }, { kind: 'wkmenu' }, { kind: 'exhist', exId: 'bench' }]) { L.ui.modal = m; L.render(); await new Promise(r => setTimeout(r, 40)); look(`sheet ${m.kind}`); L.ui.modal = null; L.render(); }
+      return out;
+    });
+    ok(!hits.length, '13. one set, one exercise and one workout are said as one, on every tab and in the sheets that list days', hits);
     await P.browser.close();
   }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');

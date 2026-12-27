@@ -29,18 +29,19 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | weight lifted | tonnage, volume load | Load times reps, week by week; a bodyweight lift counts its share of the weigh-in of its day | `tonnageIn`, `bwAtIn` |
 | streak | | Weeks in a row that met the plan's week | `weekStreakIn`, `weekNeedIn` |
 | week | | Seven days from the day the lifter's week starts | `weekStartIn` |
-| deload | | A planned lighter week; Lighter Day is its one-day form | `DELOAD_ASK_WEEKS` |
+| deload | | A planned lighter week; Lighter Day is its one-day form | `lighterOfferIn` |
 | break | time off | Days set with **Take a Break**: a deload, rest or an injury | `cleanBreaks` |
 | routine | program, plan (for the routine itself) | The plan of workouts a lifter follows; Plan is its tab | `activeRoutineIn` |
 | Freestyle | blank session | A workout not tied to a day of the routine | `liftReadIn` |
 | load step | increment | How far a lift's load moves at a time | `tapStepIn` |
 | Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
 | machine | | A machine, cable or Smith station, by the name the lifter gives it | `machineInUseIn` |
+| join, separate | merge, combine, link, split | Two of a lift's machines the lifter says are one, and one taken apart again | `machineOf`, `machinesJoined` |
 | equipment | | What a lift that is not a machine lift is done on (a bench, a station, a set of dumbbells, a gym), by the name the lifter gives it | `gearWord`, `machineInUseIn` |
 | variation | copy, alias | A lift made from another with **Make a Variation**: Separate, or counting with it | `liftOfIn`, `itemNameIn` |
 | effort | intensity, RPE (with RIR off) | How hard a set was, said as reps to spare, shown only with Reps in Reserve on | `effScaleOf` |
 | Reps in Reserve | RIR (outside its own setting) | Reps left in the tank at the end of a set | `rirEffIn` |
-| stalled | stuck, plateaued | A lift being trained whose reading has not moved for weeks | `stalledIdsIn`, `stallLeftOut` |
+| no gain | stalled, stuck, plateaued | A lift being trained whose line over its last weeks rules out a gain of 3% | `TREND_SAID`, `LINE` |
 | your account | cloud, sync | Where a signed-in lifter's log is saved beside the phone | `acct`, `acctSheet` |
 | Recently Deleted | trash, bin | Deletions kept 30 days to restore | `TRASH_DAYS` |
 | ~N min | about N minutes | A workout's time estimate | `estMin` |

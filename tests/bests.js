@@ -4,7 +4,7 @@
 // and where neither does, what a lifter expects). A feature suite: each section is one rule, a lifter's log seeded, the
 // workout started from Today's card and driven by taps and typing as a lifter drives it, and what the toast, the rows,
 // the recap and Stats then say compared with what the rule gives, the numbers worked out here from the rule (Brzycki
-// to 10 reps to failure, Epley at 11 and 12; docs/EVIDENCE.md), never read from the app. A failure names its rule.
+// to 10 reps, Epley at 11 and 12, whatever a set was rated; docs/EVIDENCE.md), never read from the app. A failure names its rule.
 // Each rule was changed in a copy of the page to show its check fails there (PENDING, CA-1). The one count on every
 // screen is tests/coherence.js's too; targets are tests/progression.js's. BESTS_ONLY=B-1,B-4 runs some rules.
 //
@@ -23,8 +23,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const DAY = '2026-11-11';
 const LB = 0.45359237;
 
-// The estimate a PR is judged by (B-2), in the unit typed: reps to failure is the reps plus the RIR.
-const e1 = (load, rtf) => (rtf <= 10 ? (load * 36) / (37 - rtf) : load * (1 + rtf / 30));
+// The estimate a PR is judged by (B-2), in the unit typed: the load and the reps done, never the RIR (V, 2026-12-26).
+const e1 = (load, reps) => (reps <= 10 ? (load * 36) / (37 - reps) : load * (1 + reps / 30));
 const lbE = v => String(Math.round(v)); // an estimate as the screens show it in lb: whole pounds (fmtE)
 
 // What the screen holds, read as a lifter reads it.
@@ -152,40 +152,52 @@ async function stats(P) {
     await P.close();
   }
 
+  /* ---------- B-21: the first ratings on a lift logged without any (REV15-4) ---------- */
+  if (run('B-21')) {
+    // Five weeks of the bench with no rating, then a day that does the same sets and rates them for the first time. Read
+    // by their ratings, the sets ticked were announced as a best estimate that the recap and Records then didn't count.
+    const weeks = ['2026-10-07', '2026-10-14', '2026-10-21', '2026-10-28', '2026-11-04'];
+    const P = await lifter({ log: weeks.map(d => [d, [['bench', [[185, 8, null], [185, 8, null], [185, 8, null]]]]]) });
+    await start(P);
+    for (const [s, rir] of [[0, 4], [1, 3], [2, 2]]) await logSet(P, 0, s, 185, 8, rir);
+    const said = await P.prToasts(), gold = [await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)];
+    const rc = await finish(P), st = await stats(P);
+    ok(said.length === 0 && !gold.some(Boolean) && /No PRs this time\./.test(rc || '') && !st.prs.length, 'B-21: the same 185 x 8, rated for the first time: no PR as it is ticked, in the recap or in Records (REV15-4)', { said, gold, rc, prs: st.prs });
+    await P.close();
+  }
+
   /* ---------- B-2 and B-3: only a set stronger than every earlier one is a PR ---------- */
   if (run('B-2') || run('B-3')) {
     const P = await lifter({ items: [['bench', 4, 6, 10], ['dbLateral', 2, 10, 15]] });
     await start(P);
-    // Last week's strongest bench set: 185 x 8 at 2 in reserve, 10 reps to failure. A blank effort reads as the
-    // lift's usual (2, from its 3 rated sets), so 175 x 10 is 12 to failure and 185 x 9 is 11.
-    const best = e1(185, 10), more = e1(175, 12), nine = e1(185, 11);
-    ok(more < best && nine > best, 'B-2: worked out from the rule: 175 x 10 scores under 185 x 8, 185 x 9 over it', { best, more, nine });
-    await logSet(P, 0, 0, 175, 10);
-    ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)), 'B-3: 175 x 10, more reps than ever at 175 but weaker than 185 x 8: no PR, no gold', await P.toasts());
-    // Under 10 reps to failure the score is Brzycki's: 210 x 4 at 2 in reserve (6 to failure) scores 243.9, under
-    // 185 x 8's 246.7, where Epley's formula would read it 252.
-    ok(e1(210, 6) < best && 210 * (1 + 6 / 30) > best, 'B-2: worked out from the rule: 210 x 4 at 2 in reserve scores under 185 x 8 by Brzycki, over it by Epley', [e1(210, 6), best]);
+    // Last week's strongest bench set: 185 x 8, whatever its sets were rated.
+    const best = e1(185, 8), more = e1(175, 9), nine = e1(185, 9);
+    ok(more < best && nine > best, 'B-2: worked out from the rule: 175 x 9 scores under 185 x 8, 185 x 9 over it', { best, more, nine });
+    await logSet(P, 0, 0, 175, 9);
+    ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)), 'B-3: 175 x 9, more reps than ever at 175 but weaker than 185 x 8: no PR, no gold', await P.toasts());
+    // Under 10 reps the score is Brzycki's: 210 x 4 scores 229.1, under 185 x 8's 229.7, where Epley's formula would
+    // read it 238.
+    ok(e1(210, 4) < best && 210 * (1 + 4 / 30) > 185 * (1 + 8 / 30), 'B-2: worked out from the rule: 210 x 4 scores under 185 x 8 by Brzycki, over it by Epley', [e1(210, 4), best]);
     await logSet(P, 0, 1, 210, 4);
-    ok((await P.prToasts()).length === 0 && !(await P.gold(0, 1)), 'B-2: 210 x 4, heavier but weaker by Brzycki\'s formula under 10 reps to failure: no PR', await P.toasts());
-    // And at 9 to failure, next to where the formulas meet: 190 x 7 at 2 scores 244.3 by Brzycki, 247.0 by Epley.
-    ok(e1(190, 9) < best && 190 * (1 + 9 / 30) > best, 'B-2: worked out from the rule: 190 x 7 at 2 in reserve scores under 185 x 8 by Brzycki, over it by Epley', [e1(190, 9), best]);
-    await logSet(P, 0, 2, 190, 7);
-    ok((await P.prToasts()).length === 0 && !(await P.gold(0, 2)), 'B-2: 190 x 7, heavier but weaker by Brzycki\'s formula at 9 reps to failure: no PR', await P.toasts());
+    ok((await P.prToasts()).length === 0 && !(await P.gold(0, 1)), 'B-2: 210 x 4, heavier but weaker by Brzycki\'s formula under 10 reps: no PR', await P.toasts());
+    // And at 7, nearer where the formulas meet: 190 x 7 rated 4 in reserve scores 228, as it would rated 0.
+    ok(e1(190, 7) < best && e1(190, 11) > best, 'B-2: worked out from the rule: 190 x 7 scores under 185 x 8, and with 4 in reserve added would score over it', [e1(190, 7), best]);
+    await logSet(P, 0, 2, 190, 7, 4);
+    ok((await P.prToasts()).length === 0 && !(await P.gold(0, 2)), 'B-2: 190 x 7 rated 4 in reserve, heavier but weaker: no PR, whatever the rating', await P.toasts());
     await logSet(P, 0, 3, 185, 9);
     ok((await P.prToasts()).length === 1 && (await P.gold(0, 3)), 'B-3: 185 x 9, stronger than every earlier set: a PR, with a toast and a gold row', await P.toasts());
-    // Raises at 20 x 12 at 2 in reserve are 14 to failure, past the 12 where the score stops (B-2): one more rep at
-    // the same load and effort scores the same, and with more reps than any set at 20 or heavier is stronger (R72-4).
+    // Raises at 20 x 13 are past the 12 where a set beside a shorter one stops counting (B-2): one more rep than 20 x 12
+    // at the same load scores the same, and with more reps than any set at 20 or heavier is stronger (R72-4).
     await P.clearToasts();
     await logSet(P, 1, 0, 20, 13, 2);
-    ok((await P.prToasts()).length === 1 && (await P.gold(1, 0)), 'B-2: raises 20 x 13 at 2 in reserve after 20 x 12: the same score past 12 reps to failure, more reps, so stronger: a PR', await P.toasts());
+    ok((await P.prToasts()).length === 1 && (await P.gold(1, 0)), 'B-2: raises 20 x 13 at 2 in reserve after 20 x 12: the same score past 12 reps, more reps, so stronger: a PR', await P.toasts());
     await P.close();
   }
   if (run('B-3')) {
     /* A lift with no estimate counts every kind. Leg raises (a lift about one joint) at a weigh-in of 80 kg move 35% of
-       it, 28 kg: bodyweight x 12 at 2 in reserve scores 28 x 1.4 (14 to failure, read to 12), and +10 lb x 5 at 2 scores
-       32.5 x 36 / 30, under it. On a lift with an estimate that would be Heaviest yet (B-6); here it is a Weight PR. */
+       it, 28 kg: bodyweight x 12 scores 28 x 1.4, and +10 lb x 5 scores 32.5 x 36 / 32, under it. On a lift with an estimate that would be Heaviest yet (B-6); here it is a Weight PR. */
     const KG = 80 * 0.35, plus = KG + 10 * LB;
-    ok(e1(plus, 7) < e1(KG, 12), 'B-3: worked out from the rule: +10 lb x 5 on leg raises scores under bodyweight x 12', [e1(plus, 7), e1(KG, 12)]);
+    ok(e1(plus, 5) < e1(KG, 12), 'B-3: worked out from the rule: +10 lb x 5 on leg raises scores under bodyweight x 12', [e1(plus, 5), e1(KG, 12)]);
     let P = await lifter({ items: [['hangingLegRaise', 2, 10, 15]], bw: [['2026-11-01', 80]],
       log: [['2026-11-07', [['hangingLegRaise', [[0, 12, 2], [0, 12, 2]]]]]] });
     await start(P);
@@ -208,17 +220,17 @@ async function stats(P) {
     await start(P);
     await logSet(P, 0, 0, 185, 9);
     let t = await P.prToasts();
-    ok(t[0] === `New best estimate: Barbell Bench Press, 185×9 (estimated 1RM ${lbE(e1(185, 11))} lb; was ${lbE(e1(185, 10))})`, 'B-4, B-5: 185 x 9 beats every earlier estimate: "New best estimate", with the 1RM it gives and the one before', t);
+    ok(t[0] === `New best estimate: Barbell Bench Press, 185×9 (estimated 1RM ${lbE(e1(185, 9))} lb; was ${lbE(e1(185, 8))})`, 'B-4, B-5: 185 x 9 beats every earlier estimate: "New best estimate", with the 1RM it gives and the one before', t);
     await P.clearToasts();
     await logSet(P, 0, 1, 195, 8);
     t = await P.prToasts();
-    ok(t[0] === `Weight PR: Barbell Bench Press, 195×8 (heaviest before 185 lb; best estimate for 6 to 10 reps to failure now ${lbE(e1(195, 10))})`, 'B-4, B-5: 195 x 8, heavier and stronger still: "Weight PR", the heaviest it beat, and the best estimate it set for its reps', t);
+    ok(t[0] === `Weight PR: Barbell Bench Press, 195×8 (heaviest before 185 lb; best estimate now ${lbE(e1(195, 8))})`, 'B-4, B-5: 195 x 8, heavier and stronger still: "Weight PR", the heaviest it beat, and the best estimate it set', t);
     await P.clearToasts();
     await logSet(P, 1, 0, 20, 13, 2);
     t = await P.prToasts();
     ok(t[0] === 'Rep PR: DB Lateral Raise, 20×13 (was 12 reps)', 'B-4, B-5: raises 20 x 13 after 20 x 12: "Rep PR", the reps it beat', t);
     let rc = await finish(P);
-    ok(new RegExp(`Barbell Bench Press: Weight PR, 195×8, best estimate ${lbE(e1(195, 10))}\\slb \\(heaviest before 185\\slb\\)`).test(rc || '') && !/Best Estimate/.test(rc || ''), 'B-4: one PR for the bench in the recap, the biggest news: the Weight PR, not the best estimate before it', rc);
+    ok(new RegExp(`Barbell Bench Press: Weight PR, 195×8, best estimate ${lbE(e1(195, 8))}\\slb \\(heaviest before 185\\slb\\)`).test(rc || '') && !/Best Estimate/.test(rc || ''), 'B-4: one PR for the bench in the recap, the biggest news: the Weight PR, not the best estimate before it', rc);
     ok(/DB Lateral Raise: Rep PR, 20×13 \(was 12 reps at this load or heavier\)/.test(rc || ''), 'B-5: the recap says what the raises beat: "was 12 reps at this load or heavier"', rc);
     let st = await stats(P);
     ok(st.prs.length === 2 && /^Barbell Bench Press Weight PR 195×8 Nov 11/.test(st.prs.find(x => /Bench/.test(x)) || '') && /^DB Lateral Raise Rep PR 20×13 Nov 11/.test(st.prs.find(x => /Lateral/.test(x)) || ''), 'B-4, B-15: Recent PRs: one line a lift, Weight PR 195×8 and Rep PR 20×13, dated Nov 11', st.prs);
@@ -230,13 +242,13 @@ async function stats(P) {
     await start(P);
     await logSet(P, 0, 0, 20, 9, 2);
     t = await P.prToasts();
-    ok(t[0] === 'PR: DB Lateral Raise, 20×9 (your best for 11 to 12 reps to failure)', 'B-4, B-5: raises 20 x 9 after 20 x 8, a higher estimate on an isolation lift: "PR" with the set, the band of reps it is best for', t);
+    ok(t[0] === 'PR: DB Lateral Raise, 20×9 (your strongest set yet)', 'B-4, B-5: raises 20 x 9 after 20 x 8, a stronger set on an isolation lift: "PR" with the set, no 1RM', t);
     await P.clearToasts();
     await logSet(P, 1, 0, null, 60);
     t = await P.prToasts();
     ok(t[0] === 'Time PR: Plank, BW for 60s (was 45 s)', 'B-4, B-5: a plank held 60 s after 45: "Time PR", in seconds', t);
     rc = await finish(P);
-    ok(/DB Lateral Raise: PR, 20×9 \(your best for that number of reps\)/.test(rc || '') && !/1RM|estimate/.test((rc || '').replace(/Plank.*/, '')), 'B-4, B-5: the recap names the raises\' PR as the set, "your best for that number of reps", no 1RM', rc);
+    ok(/DB Lateral Raise: PR, 20×9 \(your strongest set yet\)/.test(rc || '') && !/1RM|estimate/.test((rc || '').replace(/Plank.*/, '')), 'B-4, B-5: the recap names the raises\' PR as the set, "your strongest set yet", no 1RM', rc);
     ok(/Plank: Time PR, BW for 60s \(was 45 s at this load or heavier\)/.test(rc || ''), 'B-5: and the plank\'s Time PR with the seconds it beat', rc);
     st = await stats(P);
     ok(st.prs.some(x => /^DB Lateral Raise PR 20×9 Nov 11/.test(x)) && st.prs.some(x => /^Plank Time PR BW for 60s Nov 11/.test(x)), 'B-4, B-15: Recent PRs tags them "PR" and "Time PR"', st.prs);
@@ -254,7 +266,7 @@ async function stats(P) {
 
   if (run('B-4') || run('B-5')) {
     /* Heavier than every session before, a set lighter than one lifted minutes earlier in the session is no Weight PR:
-       155 x 7, then 145 x 10 at 2 in reserve, a higher estimate (REV16-C3). Saved, the recap's Weight PR line says no
+       155 x 7, then 145 x 10, a higher estimate (REV16-C3). Saved, the recap's Weight PR line says no
        estimate of its own when another set of the session set a higher one, the one Stats names (REV16-C4). */
     const P = await lifter({ log: [['2026-11-07', [['bench', [[135, 8, 2], [135, 8, 2], [135, 7, 2]]]]]] });
     await start(P);
@@ -263,11 +275,11 @@ async function stats(P) {
     await P.clearToasts();
     await logSet(P, 0, 1, 145, 10, 2);
     const b = await P.prToasts();
-    ok(a[0] === `Weight PR: Barbell Bench Press, 155×7 (heaviest before 135 lb; best estimate for 6 to 10 reps to failure now ${lbE(e1(155, 9))})` && b[0] === `New best estimate: Barbell Bench Press, 145×10 (estimated 1RM ${lbE(e1(145, 12))} lb; was ${lbE(e1(135, 10))})` && (await P.gold(0, 1)), 'B-4, B-5: 145 x 10 after 155 x 7 in the session, heavier than every session before: a best estimate, never a Weight PR "heaviest before 135" (REV16-C3)', { a, b });
+    ok(a[0] === `Weight PR: Barbell Bench Press, 155×7 (heaviest before 135 lb; best estimate now ${lbE(e1(155, 7))})` && b[0] === `New best estimate: Barbell Bench Press, 145×10 (estimated 1RM ${lbE(e1(145, 10))} lb; was ${lbE(e1(135, 8))})` && (await P.gold(0, 1)), 'B-4, B-5: 145 x 10 after 155 x 7 in the session, heavier than every session before: a best estimate, never a Weight PR "heaviest before 135" (REV16-C3)', { a, b });
     const rc = await finish(P);
     const st = await stats(P);
     const bb = st.board.find(x => x.ex === 'bench');
-    ok(/Barbell Bench Press: Weight PR, 155×7 \(heaviest before 135\slb\)/.test(rc || '') && !/best estimate \d/i.test(rc || '') && bb && bb.lines[0].startsWith(`best est ${lbE(e1(145, 12))} lb`), 'B-4: the recap\'s Weight PR line names no estimate of its own when the session set a higher one, so it never says 199 where Stats says 203 (REV16-C4)', { rc, board: bb && bb.lines });
+    ok(/Barbell Bench Press: Weight PR, 155×7 \(heaviest before 135\slb\)/.test(rc || '') && !/best estimate \d/i.test(rc || '') && bb && bb.lines[0].startsWith(`best est ${lbE(e1(145, 10))} lb`), 'B-4: the recap\'s Weight PR line names no estimate of its own when the session set a higher one, so it never says 186 where Stats says 193 (REV16-C4)', { rc, board: bb && bb.lines });
     await P.close();
   }
 
@@ -283,7 +295,7 @@ async function stats(P) {
     let rc = await finish(P);
     let st = await stats(P);
     const benchPr = st.prs.find(x => /Bench/.test(x)) || '';
-    ok(/^New best estimate: Barbell Bench Press, 195×8/.test(said[0] || '') && !/Barbell Bench Press: Weight PR/.test(rc || '') && new RegExp(`Barbell Bench Press: [^\\n]*${lbE(e1(195, 10))}\\slb`).test(rc || '') && !/Weight PR/.test(benchPr), 'B-4: 195 x 8 after 205 x 2 in the session is a best estimate in its message, the recap and Recent PRs alike, never a Weight PR (REV25-7)', { said, rc, benchPr });
+    ok(/^New best estimate: Barbell Bench Press, 195×8/.test(said[0] || '') && !/Barbell Bench Press: Weight PR/.test(rc || '') && new RegExp(`Barbell Bench Press: [^\\n]*${lbE(e1(195, 8))}\\slb`).test(rc || '') && !/Weight PR/.test(benchPr), 'B-4: 195 x 8 after 205 x 2 in the session is a best estimate in its message, the recap and Recent PRs alike, never a Weight PR (REV25-7)', { said, rc, benchPr });
     await P.close();
     /* The day's second workout of a lift: the recap reads the PR's own session, never the morning's (REV25-6). Bench at
        135 this morning; tonight 155 x 7, then 145 x 10 sets the higher estimate, so the Weight PR line says none of its
@@ -294,7 +306,7 @@ async function stats(P) {
     await logSet(P, 0, 1, 145, 10, 2);
     await logSet(P, 1, 0, 20, 9, 2);
     rc = await finish(P);
-    ok(/Barbell Bench Press: Weight PR, 155×7 \(heaviest before 135\slb\)/.test(rc || '') && !/best estimate \d/i.test(rc || '') && /DB Lateral Raise: PR, 20×9 \(your best for that number of reps\)/.test(rc || ''), 'B-4: in the day\'s second workout the recap reads its own session: no estimate of the Weight PR\'s own when 145 x 10 set a higher one, and the raises\' PR named as 20 x 9, not the morning\'s 20 x 8 (REV25-6)', rc);
+    ok(/Barbell Bench Press: Weight PR, 155×7 \(heaviest before 135\slb\)/.test(rc || '') && !/best estimate \d/i.test(rc || '') && /DB Lateral Raise: PR, 20×9 \(your strongest set yet\)/.test(rc || ''), 'B-4: in the day\'s second workout the recap reads its own session: no estimate of the Weight PR\'s own when 145 x 10 set a higher one, and the raises\' PR named as 20 x 9, not the morning\'s 20 x 8 (REV25-6)', rc);
     await P.close();
   }
 
@@ -302,9 +314,8 @@ async function stats(P) {
   if (run('B-6')) {
     const P = await lifter();
     await start(P);
-    // 195 x 6 at 2 in reserve is 8 to failure, under 185 x 8's 10; raises 25 x 4 at 0, 4 to failure, under 20 x 12's
-    // score, which stops at 12 (B-2).
-    ok(e1(195, 8) < e1(185, 10) && e1(25, 4) < e1(20, 12), 'B-6: worked out from the rule: both heavier sets score under the strongest before', [e1(195, 8), e1(185, 10), e1(25, 4), e1(20, 12)]);
+    // 195 x 6 scores under 185 x 8, and raises 25 x 4 under 20 x 12.
+    ok(e1(195, 6) < e1(185, 8) && e1(25, 4) < e1(20, 12), 'B-6: worked out from the rule: both heavier sets score under the strongest before', [e1(195, 6), e1(185, 8), e1(25, 4), e1(20, 12)]);
     await logSet(P, 0, 0, 195, 6);
     await logSet(P, 1, 0, 25, 4, 0);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(1, 0)), 'B-6: 195 x 6 and raises 25 x 4, heavier than ever but weaker: no toast, no gold', await P.toasts());
@@ -335,7 +346,7 @@ async function stats(P) {
     ok((await P.prToasts()).length === 1 && !(await P.gold(0, 1)), 'B-7: a second 185 x 9, no stronger than the PR set before it: no second toast, no gold', await P.toasts());
     await logSet(P, 0, 2, 185, 10);
     let t = await P.prToasts();
-    ok(t.length === 2 && t[1] === `New best estimate: Barbell Bench Press, 185×10 (estimated 1RM ${lbE(e1(185, 12))} lb; was ${lbE(e1(185, 10))})` && (await P.gold(0, 2)), 'B-7: 185 x 10, stronger than that: its own toast, against the best before the session, and gold', t);
+    ok(t.length === 2 && t[1] === `New best estimate: Barbell Bench Press, 185×10 (estimated 1RM ${lbE(e1(185, 10))} lb; was ${lbE(e1(185, 8))})` && (await P.gold(0, 2)), 'B-7: 185 x 10, stronger than that: its own toast, against the best before the session, and gold', t);
     // Unticked, the first loses its mark, and the second 185 x 9 is now the first of its kind this session.
     await P.tap(tickSel(0, 0), 250);
     ok(!(await P.gold(0, 0)) && (await P.gold(0, 1)) && (await P.gold(0, 2)), 'B-7: the first set unticked: its mark goes, and the second 185 x 9 is now the session\'s first such PR', [await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)]);
@@ -347,9 +358,9 @@ async function stats(P) {
     if (folded !== null) await P.tap('#view [data-act="bOpen"][data-b="0"]', 250);
     ok(folded === true && (await P.gold(0, 0)) && !(await P.gold(0, 1)) && (await P.gold(0, 2)), 'B-7: drawn again, folded once done it says PR, and opened the marks are where they were: the first 185 x 9 and 185 x 10', [folded, await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)]);
     const rc = await finish(P);
-    ok(new RegExp(`Barbell Bench Press: Best Estimate ${lbE(e1(185, 12))}\\slb \\(was ${lbE(e1(185, 10))}\\)`).test(rc || ''), 'B-7: saved, the list counts one PR for the bench, the strongest set announced: Best estimate 259', rc);
+    ok(new RegExp(`Barbell Bench Press: Best Estimate ${lbE(e1(185, 10))}\\slb, 185×10 \\(was ${lbE(e1(185, 8))}\\)`).test(rc || ''), 'B-7: saved, the list counts one PR for the bench, the strongest set announced: Best estimate 247', rc);
     const st = await stats(P);
-    ok(st.prs.length === 1 && new RegExp(`^Barbell Bench Press Best Estimate ${lbE(e1(185, 12))}\\slb Nov 11`).test(st.prs[0] || ''), 'B-7: Recent PRs holds that same one', st.prs);
+    ok(st.prs.length === 1 && new RegExp(`^Barbell Bench Press Best Estimate ${lbE(e1(185, 10))}\\slb Nov 11`).test(st.prs[0] || ''), 'B-7: Recent PRs holds that same one', st.prs);
     await P.close();
   }
 
@@ -361,7 +372,7 @@ async function stats(P) {
        name 195 x 10, the set said at the gym. */
     const P = await lifter();
     await start(P);
-    ok(e1(200, 10) < e1(195, 12) && e1(195, 12) > e1(185, 10), 'B-7: worked out from the rule: 200 x 8 at 2 scores under 195 x 10 at 2, which scores over the strongest before', [e1(200, 10), e1(195, 12), e1(185, 10)]);
+    ok(e1(200, 8) < e1(195, 10) && e1(195, 10) > e1(185, 8), 'B-7: worked out from the rule: 200 x 8 scores under 195 x 10, which scores over the strongest before', [e1(200, 8), e1(195, 10), e1(185, 8)]);
     await logSet(P, 0, 0, 195, 10, 2);
     await logSet(P, 0, 1, 200, 8, 2);
     const t = await P.prToasts();
@@ -405,9 +416,10 @@ async function stats(P) {
   }
 
   if (run('B-7')) {
-    /* The effort rated after the tick (auto-mark ticks a set as the keyboard closes, the blank read as the lift's
-       usual): the PR message follows it, said again with its new number while it is one, taken back when it is no
-       longer one, so no message keeps a number no screen shows (REV16-C2). */
+    /* The effort rated after the tick (auto-mark ticks a set as the keyboard closes) changes nothing of a PR, which
+       reads weight and reps alone (V, 2026-12-26). The reps typed again do: the message is said again with its new
+       number while it is a PR, and taken back when it is no longer one, so no message keeps a number no screen shows
+       (REV16-C2). */
     const P = await lifter({ settings: { autoDone: true }, log: [['2026-11-07', [['bench', [[135, 8, 2], [135, 8, 2], [135, 7, 2]]]]]] });
     await start(P);
     const rate = async (si, v) => { await P.tap(`#view [data-act="rirOpen"][data-b="0"][data-s="${si}"]`, 120); await P.tap(`#view [data-act="rirPick"][data-b="0"][data-s="${si}"][data-v="${v}"]`, 250); };
@@ -416,12 +428,11 @@ async function stats(P) {
     const first = await showing();
     await rate(0, 0);
     const rated = await showing();
-    ok(first === `Weight PR: Barbell Bench Press, 155×7 (heaviest before 135 lb; best estimate for 6 to 10 reps to failure now ${lbE(e1(155, 9))})` && rated === `Weight PR: Barbell Bench Press, 155×7 (heaviest before 135 lb; best estimate for 6 to 10 reps to failure now ${lbE(e1(155, 7))})` && (await P.gold(0, 0)), 'B-7: 155 x 7 ticked as typed says its estimate at the usual effort (199); rated 0 in reserve, the message says the estimate every screen then shows (186) (REV16-C2)', { first, rated });
-    // Its reps typed again (6, at 0 in reserve): the message follows, as it does the effort. 155 x 6 to failure is
-    // 180, no higher than 135 x 8 at 2 in reserve, so it is a Weight PR with no new best estimate.
+    ok(first === `Weight PR: Barbell Bench Press, 155×7 (heaviest before 135 lb; best estimate now ${lbE(e1(155, 7))})` && rated === first && (await P.gold(0, 0)), 'B-7: 155 x 7 ticked as typed says the estimate every screen shows (186), and says the same rated 0 in reserve', { first, rated });
+    // Its reps typed again (6): the message follows, 155 x 6 being 180.
     await P.page.fill(field('r', 0, 0), '6'); await P.page.press(field('r', 0, 0), 'Tab'); await wait(300);
     const retyped = await showing();
-    ok(Math.round(e1(155, 6)) === Math.round(e1(135, 10)) && retyped === 'Weight PR: Barbell Bench Press, 155×6 (heaviest before 135 lb)', 'B-7: the ticked set\'s reps typed again (6), the message says the set it now is, a Weight PR with no new best estimate (REV16-C2)', retyped);
+    ok(retyped === `Weight PR: Barbell Bench Press, 155×6 (heaviest before 135 lb; best estimate now ${lbE(e1(155, 6))})`, 'B-7: the ticked set\'s reps typed again (6), the message says the set it now is (REV16-C2)', retyped);
     await P.close();
     const Q = await lifter({ settings: { autoDone: true }, log: [['2026-11-07', [['bench', [[135, 8, 2], [135, 8, 2], [135, 7, 2]]]]]] });
     await start(Q);
@@ -430,7 +441,12 @@ async function stats(P) {
     const said = await showQ();
     await Q.tap('#view [data-act="rirOpen"][data-b="0"][data-s="0"]', 120); await Q.tap('#view [data-act="rirPick"][data-b="0"][data-s="0"][data-v="0"]', 250);
     const after = await showQ();
-    ok(said === `New best estimate: Barbell Bench Press, 135×9 (estimated 1RM ${lbE(e1(135, 11))} lb; was ${lbE(e1(135, 10))})` && !(after && /best estimate/i.test(after)) && !(await Q.gold(0, 0)), 'B-7: 135 x 9 said a new best estimate at the usual effort; rated 0 in reserve it is none (174 under 180): the message is taken back and the row is not gold (REV16-C2)', { said, after });
+    const goldRated = await Q.gold(0, 0);
+    // One rep fewer is what last week did: no PR, so the message goes and the row is not gold.
+    await Q.page.fill(field('r', 0, 0), '8'); await Q.page.press(field('r', 0, 0), 'Tab'); await wait(300);
+    const eight = await showQ();
+    ok(said === `New best estimate: Barbell Bench Press, 135×9 (estimated 1RM ${lbE(e1(135, 9))} lb; was ${lbE(e1(135, 8))})` && after === said && goldRated, 'B-7: 135 x 9 said a new best estimate stays one when rated 0 in reserve', { said, after, goldRated });
+    ok(!(eight && /best estimate/i.test(eight)) && !(await Q.gold(0, 0)), 'B-7: its reps typed again as last week\'s 8, it is none: the message is taken back and the row is not gold (REV16-C2)', { said, eight });
     await Q.close();
   }
 
@@ -464,8 +480,8 @@ async function stats(P) {
     // Last week in kg, 70 kg x 8 (154.3 lb); now in lb: 155 lb is the nearest load over it on 5 lb steps.
     let P = await lifter({ kg: true, items: [['bench', 2, 6, 10]], log: [['2026-11-07', [['bench', [[70, 8, 2], [70, 8, 2]]]]]] });
     await start(P);
-    // Rated 2, as the kg sets were: read as its own 155 lb it would be heavier and stronger (8 at 2 in reserve, 10 to failure).
-    ok(e1(155, 10) > e1(70 / LB, 10), 'B-9: worked out from the rule: read as 155 lb, it would beat 70 kg x 8', [e1(155, 10), e1(70 / LB, 10)]);
+    // Read as its own 155 lb it would be heavier and stronger.
+    ok(e1(155, 8) > e1(70 / LB, 8), 'B-9: worked out from the rule: read as 155 lb, it would beat 70 kg x 8', [e1(155, 8), e1(70 / LB, 8)]);
     await logSet(P, 0, 0, 155, 8, 2);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)), 'B-9: 155 lb x 8 after 70 kg x 8: the same load in the other unit, no PR', await P.toasts());
     let rc = await finish(P);
@@ -561,8 +577,8 @@ async function stats(P) {
     ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-11: the recap names no PR and no Heaviest yet', rc);
     const st = await stats(P);
     const bench = st.board.find(b => b.ex === 'bench');
-    ok(bench && new RegExp(`^best est ${lbE(e1(210, 10))}\\slb, Nov 11 · heaviest 210×8, Nov 11$`).test(bench.lines[0] || '') && JSON.stringify(bench.table) === JSON.stringify([['210 lb', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
-    ok(st.prs.length === 1 && /^Barbell Bench Press Best Estimate 247\slb Nov 7/.test(st.prs[0] || ''), 'B-11: the PR from before (Nov 7) stays in Recent PRs', st.prs);
+    ok(bench && new RegExp(`^best est ${lbE(e1(210, 8))}\\slb, Nov 11 · heaviest 210×8, Nov 11$`).test(bench.lines[0] || '') && JSON.stringify(bench.table) === JSON.stringify([['210 lb', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
+    ok(st.prs.length === 1 && /^Barbell Bench Press Best Estimate 230\slb Nov 7/.test(st.prs[0] || ''), 'B-11: the PR from before (Nov 7) stays in Recent PRs', st.prs);
     await P.close();
   }
 
@@ -571,15 +587,15 @@ async function stats(P) {
     const log = [['2025-03-01', [['bench', [[255, 3, 0], [255, 3, 0]]]]], ['2026-10-01', [['bench', [[185, 5, 2], [185, 5, 2]]]]], ['2026-11-07', [['bench', [[195, 5, 2], [195, 5, 2]]]]]];
     let P = await lifter({ items: [['bench', 2, 3, 6]], log });
     await start(P);
-    // 205 x 5 at 2 in reserve (7 to failure): stronger than every set since the lift came back, under 255 x 3.
-    ok(e1(205, 7) > e1(195, 7) && e1(205, 7) < e1(255, 3), 'B-12: worked out from the rule: 205 x 5 is above every set since the return, under 255 x 3', [e1(205, 7), e1(255, 3)]);
+    // 205 x 5: stronger than every set since the lift came back, under 255 x 3.
+    ok(e1(205, 5) > e1(195, 5) && e1(205, 5) < e1(255, 3), 'B-12: worked out from the rule: 205 x 5 is above every set since the return, under 255 x 3', [e1(205, 5), e1(255, 3)]);
     await logSet(P, 0, 0, 205, 5);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)), 'B-12: 205 x 5 beats every set since the return but not 255 x 3 from before the break: no PR', await P.toasts());
     let rc = await finish(P);
     ok(/Best since you came back: Barbell Bench Press 205×5/.test(rc || '') && /No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-12: the recap says "Best since you came back: Barbell Bench Press 205×5", not a PR', rc);
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'bench');
-    ok(b && b.lines[0] === `All time: best est ${lbE(e1(255, 3))} lb, Mar 1, 2025 · heaviest 255×3, Mar 1, 2025` && b.lines[1] === `Since you came back on Oct 1: best est ${lbE(e1(205, 7))} lb, Nov 11 · heaviest 205×5, Nov 11`, 'B-12: All-Time Bests keeps the best ever, and beside it the best since you came back on Oct 1', b && b.lines);
+    ok(b && b.lines[0] === `All time: best est ${lbE(e1(255, 3))} lb, Mar 1, 2025 · heaviest 255×3, Mar 1, 2025` && b.lines[1] === `Since you came back on Oct 1: best est ${lbE(e1(205, 5))} lb, Nov 11 · heaviest 205×5, Nov 11`, 'B-12: All-Time Bests keeps the best ever, and beside it the best since you came back on Oct 1', b && b.lines);
     await P.close();
     // The first session back says nothing of a best since: there is nothing since to beat.
     P = await lifter({ items: [['bench', 2, 3, 6]], log: log.slice(0, 1) });
@@ -635,7 +651,7 @@ async function stats(P) {
       // A loaded lift is judged as before.
       L.state.sessions = [mk('b1', '2026-09-30', 'bench', [[100, 8, 1], [100, 8, 1]], [6, 10]), mk('b2', '2026-10-07', 'bench', [[100, 9, 1], [100, 8, 1]], [6, 10])]; L.invalidate();
       out.bench = L.IDX().prs.map(p => [p.date, p.type, p.big]);
-      out.guide = (() => { L.ACT.guideOpen({ dataset: {} }); L.state.modal = null; return /On a bodyweight lift, PRs, estimates, trends, and charts are all read at your latest weigh-in/.test(document.documentElement.innerHTML); })();
+      out.guide = (() => { L.ACT.guideOpen({ dataset: {} }); L.state.modal = null; const t = document.querySelector('#modal').textContent.replace(/\s+/g, ' '); return /On a bodyweight lift a record is the set you did, judged at what you weighed that day, so a weigh-in never makes one or changes one\./.test(t) && /A bodyweight lift is read at your latest weigh-in for every workout, so the scale alone never moves it\./.test(t); })();
       return out;
     }, [DATES, BW, seedBW.toString(), mk.toString()]);
     okR(r.prs.length === 0 && r.n30 === 0, 'eight identical weeks with weigh-ins going up: no PRs listed or counted (r32 had 10)', r);
@@ -650,7 +666,7 @@ async function stats(P) {
     okR(g.filter(p => p[1] === 'pullup').length === 2 && g.filter(p => p[1] === 'hangingLegRaise').length === 1, 'and nothing else: one PR per real change, none from the scale', g);
     okR(JSON.stringify(r.fall) === JSON.stringify(g), 'with weigh-ins going down instead, the same PRs, no more and none lost', { fall: r.fall, grow: g });
     okR(r.bench.length === 1 && r.bench[0][0] === '2026-10-07' && r.bench[0][2], 'a loaded lift is judged as before: bench 100 x 9 after 100 x 8 is a counted PR', r.bench);
-    okR(r.guide, 'the Guide says bodyweight PRs (and, since r34, estimates, trends, and charts) are read at the latest weigh-in');
+    okR(r.guide, 'the Guide says a bodyweight record is the set done, judged at that day\'s weight, and that the trend is read at the latest weigh-in');
 
     // Through the screen: a session on the heavier day, tick 8 then 9 pull-ups.
     const ui = await P.page.evaluate(([D, B, seedS]) => {
@@ -723,7 +739,7 @@ async function stats(P) {
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'bench');
     ok(b && JSON.stringify(b.table) === JSON.stringify([['205 lb', '5', 'Oct 8'], ['185 lb', '8', 'Oct 1'], ['175 lb', '10', 'Oct 1']]), 'B-16: the rep records, heaviest first: 205 x 5, 185 x 8 and 175 x 10, each dated first done; 195 x 5 matched by a heavier set, the warm-up and the drop set left out', b && b.table);
-    ok(b && b.lines[0] === `best est ${lbE(e1(185, 10))} lb, Oct 1 · heaviest 205×5, Oct 8` && b.est === 'Best estimate from 185×8.', 'B-16: its best estimate (185 x 8, 247) and its heaviest (205 x 5), each with its date, and the set the estimate is from', b);
+    ok(b && b.lines[0] === `best est ${lbE(e1(175, 10))} lb, Oct 1 · heaviest 205×5, Oct 8` && b.est === 'Best estimate from 175×10.' && e1(175, 10) > e1(185, 8), 'B-16: its best estimate (175 x 10, 233) and its heaviest (205 x 5), each with its date, and the set the estimate is from', b);
     await P.close();
   }
   if (run('B-16')) {
@@ -764,99 +780,63 @@ async function stats(P) {
   }
 
   if (run('B-16')) {
-    /* A set at the estimate's load or heavier for more reps is the best, though past the reps an estimate reads: five
-       weeks of lat pulldown at 120 x 12 at 1 in reserve and one 120 x 11 to failure, the estimate's own set: Today's
-       preview names 120 x 12 Best, never the weaker 120 x 11 (REV16-C6). */
+    /* The best set is the one with more reps at the load, whatever they were rated: five weeks of lat pulldown at 120 x 12
+       at 1 in reserve and one 120 x 11 to failure: Today's preview and the board both name 120 x 12, never the weaker
+       120 x 11 (REV16-C6; by the ratings the two named different sets). */
     const log = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29'].map(d => [d, [['latPulldown', [[120, 12, 1], [120, 12, 1]]]]]).concat([['2026-11-05', [['latPulldown', [[120, 11, 0]]]]]]);
     const P = await lifter({ items: [['latPulldown', 2, 8, 12]], log });
     await P.ev(() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })); await wait(300);
     const best = await P.ev(() => (document.querySelector('#view').innerText.replace(/\s+/g, ' ').match(/(Best|Heaviest) \d[^,]*, [A-Z][a-z]{2} \d+/) || [''])[0]);
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'latPulldown');
-    ok(best === 'Best 120×12, Oct 1' && b && b.est === 'Best estimate from 120×11.', 'B-16: Today\'s preview names 120 x 12 at 1 in reserve Best, the stronger set, and the board still says where its estimate comes from (120 x 11) (REV16-C6)', { best, est: b && b.est });
+    ok(best === 'Best 120×12, Oct 1' && b && b.est === 'Best estimate from 120×12.', 'B-16: Today\'s preview names 120 x 12 Best, and the board says its estimate comes from that same set', { best, est: b && b.est });
     await P.close();
   }
 
   /* ---------- B-20: a workout's effort is read as of its day ---------- */
   if (run('B-20')) {
-    /* RC-3 (387-C6, NEW-71, R75-5; V's go 2026-11-12): a blank effort reads the lift's usual effort, and a rated one,
-       with Corrected RIR on, its correction, each from the 12 weeks before the workout's own day, never as of today:
-       nothing logged that day or after moves a workout's numbers, so a set reads the same as it is ticked, in the
-       recap and on every list (R75-1). Until a lift has a usual effort, its blanks read its first one once it forms,
-       so a lifter who starts rating sees no step in the lift's history. Estimates in kg here: Brzycki to 10 reps to
-       failure, Epley at 11 and 12, shown to the half kilo. */
+    /* A rating never moves a record (V, 2026-12-26: PRs and bests read weight and reps alone). Until 2.97 a blank effort
+       read the lift's usual one, as of its day, and Corrected RIR corrected it; three logs that once read differently by
+       their ratings now read by the set done. Estimates in kg here, shown to the half kilo. The usual effort itself, which
+       the next load's reading still knows, is read as of the workout's own day (R75-3, below). */
     const kgE = v => String(Math.round(v * 2) / 2);
     const bench = st => st.board.find(b => b.ex === 'bench');
-    {
-      // 387-C6: Sep 15's 102.5 x 8, blank, read with Sep 1 and 8's effort (2 in reserve on six sets): 10 to failure.
-      // October's sets at 0 and today's change the usual of today's weeks, never Sep 15's.
-      const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 3, 6, 10]], log: [
+    const chk = { cal: { at: 8, pred: 2 } };
+    for (const [what, log, load, day] of [
+      ['rated 2, then a heavier day left blank, then lighter days rated 0', [
         ['2026-09-01', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]], ['2026-09-08', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]],
         ['2026-09-15', [['bench', [[102.5, 8, null], [102.5, 8, null], [102.5, 8, null]]]]],
-        ['2026-10-06', [['bench', [[90, 8, 0], [90, 8, 0], [90, 8, 0]]]]], ['2026-10-13', [['bench', [[90, 8, 0], [90, 8, 0], [90, 8, 0]]]]]] });
-      const want = `best est ${kgE(e1(102.5, 10))} kg, Sep 15`;
-      let st = await stats(P);
-      const before = bench(st) && bench(st).lines[0];
+        ['2026-10-06', [['bench', [[90, 8, 0], [90, 8, 0], [90, 8, 0]]]]], ['2026-10-13', [['bench', [[90, 8, 0], [90, 8, 0], [90, 8, 0]]]]]], 102.5, 'Sep 15'],
+      ['with Corrected RIR on and two RIR checks after it', [
+        ['2026-09-15', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]],
+        ['2026-10-06', [['bench', [[70, 11, 0, chk]]]]], ['2026-10-13', [['bench', [[70, 11, 0, chk]]]]]], 100, 'Sep 15'],
+      ['never rated until Oct 6', [
+        ['2026-09-01', [['bench', [[100, 8, null], [100, 8, null], [100, 8, null]]]]], ['2026-09-08', [['bench', [[100, 8, null], [100, 8, null], [100, 8, null]]]]],
+        ['2026-10-06', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]], 100, 'Sep 1']
+    ]) {
+      const P = await lifter({ kg: true, settings: { unit: 'kg', ...(/Corrected/.test(what) ? { rirMode: 'cal' } : {}) }, items: [['bench', 3, 6, 10]], log });
+      const want = `best est ${kgE(e1(load, 8))} kg, ${day}`;
+      const before = (b => b && b.lines[0])(bench(await stats(P)));
       await start(P);
       for (let k = 0; k < 3; k++) await logSet(P, 0, k, 90, 8, 0);
       await finish(P);
-      st = await stats(P);
-      const after = bench(st) && bench(st).lines[0];
-      ok(before && before.startsWith(want) && after && after.startsWith(want), `B-20: Sep 15's 102.5 x 8, blank, reads the effort of the weeks before it (2 in reserve): "${want}", before and after October's and today's sets at 0 (387-C6)`, { before, after });
-      await P.close();
-    }
-    {
-      // NEW-71: with Corrected RIR on, Sep 15's 100 x 8 rated 2 is corrected only by RIR checks up to Sep 15: none, so
-      // read as rated (10 to failure). October's two checks, each a rep under-called, correct later workouts' ratings.
-      const chk = { cal: { at: 8, pred: 2 } };
-      const P = await lifter({ kg: true, settings: { unit: 'kg', rirMode: 'cal' }, items: [['bench', 3, 6, 10]], log: [
-        ['2026-09-15', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]],
-        ['2026-10-06', [['bench', [[70, 11, 0, chk]]]]], ['2026-10-13', [['bench', [[70, 11, 0, chk]]]]]] });
-      const st = await stats(P);
-      const line = bench(st) && bench(st).lines[0];
-      ok(line && line.startsWith(`best est ${kgE(e1(100, 10))} kg, Sep 15`), `B-20: with Corrected RIR on, Sep 15's 100 x 8 rated 2 is read as rated, no RIR check being in by its day: "best est ${kgE(e1(100, 10))} kg, Sep 15" (NEW-71: October's checks moved it)`, line);
-      await P.close();
-    }
-    {
-      /* R75-5: four sets rated 0 today, then 105 x 8 left blank. It reads the usual of the weeks before today (100 x 8 at
-         2, three sets), 10 to failure, past 100 x 8 at 2: a PR, said alike by its row, its toast and the recap. Read
-         with today's ratings once saved and without them while open, the row announced a PR the recap did not count. */
-      ok(e1(105, 10) > e1(100, 10), 'B-20: worked out from the rule: 105 x 8 read at 2 in reserve is stronger than 100 x 8 at 2', [e1(105, 10), e1(100, 10)]);
-      const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 5, 6, 10]], log: [['2026-11-04', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]] });
-      await start(P);
-      for (let k = 0; k < 4; k++) await logSet(P, 0, k, 100, 8, 0);
-      await P.clearToasts();
-      await logSet(P, 0, 4, 105, 8);
-      const t = await P.prToasts(), gold = await P.gold(0, 4);
-      const rc = await finish(P);
-      ok(t.length === 1 && /Barbell Bench Press, 105×8/.test(t[0]) && gold && /NEW PR/.test(rc || '') && /Barbell Bench Press/.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-20: 105 x 8 left blank after four sets rated 0 today: read at the usual of the weeks before (2), a PR on its row, in its toast and in the recap alike (R75-5)', { t, gold, rc });
-      await P.close();
-    }
-    {
-      // A lifter who starts rating: Sep 1 and 8 blank, Oct 6 rated 2 (the lift's first usual). The earlier blanks read
-      // it too, so the lift's estimate is the same 100 x 8 throughout and its best was first reached Sep 1.
-      const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 3, 6, 10]], log: [
-        ['2026-09-01', [['bench', [[100, 8, null], [100, 8, null], [100, 8, null]]]]], ['2026-09-08', [['bench', [[100, 8, null], [100, 8, null], [100, 8, null]]]]],
-        ['2026-10-06', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]] });
-      const st = await stats(P);
-      const line = bench(st) && bench(st).lines[0];
-      ok(line && line.startsWith(`best est ${kgE(e1(100, 10))} kg, Sep 1`), `B-20: a lift first rated Oct 6 reads its earlier blanks at that first usual effort: "best est ${kgE(e1(100, 10))} kg, Sep 1", no step when rating starts`, line);
-      await P.close();
-      {
-      /* R75-4, a guard (the review of 2.29's first try): a lift's first rated day, Oct 6, three sets at 2 and 102.5 x 8
-         left blank. The blank reads the usual first formed that day (2), and a later, lighter workout at 0 leaves it. */
-      const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 4, 6, 10]], log: [
-        ['2026-10-06', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2], [102.5, 8, null]]]]]] });
-      const want = `best est ${kgE(e1(102.5, 10))} kg, Oct 6`;
-      const before = (b => b && b.lines[0])(bench(await stats(P)));
-      await P.ev(() => {
-        const L = window.__ironlog; const s0 = L.state.sessions[0];
-        L.state.sessions.push({ ...JSON.parse(JSON.stringify(s0)), id: 'later', date: '2026-10-13', ex: [{ ...JSON.parse(JSON.stringify(s0.ex[0])), sets: [0, 1, 2].map(() => ({ w: 80, r: 8, rir: 0, warm: false, drop: false })) }] });
-        L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.render();
-      });
       const after = (b => b && b.lines[0])(bench(await stats(P)));
-      ok(before && before.startsWith(want) && after && after.startsWith(want), `B-20: a lift's first rated day reads its blank at the usual first formed that day: "${want}", before and after a later, lighter workout (R75-4)`, { before, after });
+      ok(before && before.startsWith(want) && after === before, `B-20: ${what}: "${want}", by the weight and the reps alone, before and after today's sets at 0`, { before, after });
       await P.close();
+    }
+    {
+      // A blank set after rated ones, and the same set rated 4: a PR alike on its row, in its toast and in the recap.
+      for (const rir of [null, 4]) {
+        const P = await lifter({ kg: true, settings: { unit: 'kg' }, items: [['bench', 5, 6, 10]], log: [['2026-11-04', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]] });
+        await start(P);
+        for (let k = 0; k < 4; k++) await logSet(P, 0, k, 100, 8, 0);
+        await P.clearToasts();
+        await logSet(P, 0, 4, 105, 8, rir);
+        const t = await P.prToasts(), gold = await P.gold(0, 4);
+        const rc = await finish(P);
+        ok(t.length === 1 && t[0] === `Weight PR: Barbell Bench Press, 105×8 (heaviest before 100 kg; best estimate now ${kgE(e1(105, 8))})` && gold && /NEW PR/.test(rc || '') && /Barbell Bench Press/.test(rc || '') && !/Heaviest yet/.test(rc || ''), `B-20: 105 x 8 ${rir == null ? 'left blank' : 'rated 4 in reserve'} after four sets rated 0 today: the same PR on its row, in its toast and in the recap`, { t, gold, rc });
+        await P.close();
+      }
     }
     {
       /* R75-3, a guard (the review of 2.29's first try): History's Edit moving Sep 8's workout, its three sets rated 0, to
@@ -873,7 +853,6 @@ async function stats(P) {
       ok(r.open === 2 && r.saved === 2, 'B-20: an edit moved to a later day reads its effort without its own saved copy, as once saved there (R75-3)', r);
       await P.close();
     }
-  }
   }
 
   /* ---------- B-17, B-18 and B-19: while training, before the app, and the Guide (moved from this suite's r47 checks) ---------- */
@@ -964,7 +943,7 @@ async function stats(P) {
     /* NEW-135 (found building 2.54): the Guide said only a PR with a new best estimate is counted, and that more reps
        without one are named in the recap as heaviest yet. A set stronger than every earlier one is counted, a rep more
        past 12 reps to failure included (R72-4, V 2026-11-04: B-2, B-3), and only a heavier set is named heaviest yet (B-6). */
-    ok(/Only a set stronger than every earlier one \(this workout's sets included\) is announced and counted/.test(g) && !/Only a PR with a new best estimate is announced and counted/.test(g), 'B-19: the Guide says only a set stronger than every earlier one, this workout\'s sets included, is announced and counted (NEW-135: "Only a PR with a new best estimate"; V\'s decision 1 of 2026-11-17)', (g.match(/Only a[^.]*\./) || [])[0]);
+    ok(/Only a set stronger than every earlier one, this workout's sets included, is announced\./.test(g) && !/Only a PR with a new best estimate is announced and counted/.test(g), 'B-19: the Guide says only a set stronger than every earlier one, this workout\'s sets included, is announced (NEW-135: "Only a PR with a new best estimate"; V\'s decision 1 of 2026-11-17)', (g.match(/Only a[^.]*\./) || [])[0]);
     ok(/A heavier set that is not stronger is named in the recap as heaviest yet/.test(g) && !/a heavier set or more reps without one/.test(g), 'B-19: and that a heavier set that is not stronger is named heaviest yet, never more reps (NEW-135)', (g.match(/[^.]*heaviest yet[^.]*\./) || [])[0]);
     ok(!P.errors.length, 'B-19: no page errors (guide)', P.errors);
     await P.ctx.close();

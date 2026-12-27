@@ -6,29 +6,16 @@
    the page (03-body.html); without it nothing is drawn and every number on
    the page still reads, as Stats says. */
 
-import { MK, isCompound, noE1 } from './library';
+import { MK, noE1 } from './library';
 import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
 import { fmtDate } from './format';
 import { loadNote } from './loads';
 import { addDays, daysBetween, r1, today, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
-import {
-  appU,
-  bodyU,
-  weekWord,
-  EX,
-  hasTarget,
-  IDX,
-  liftU,
-  regionBalance,
-  toDApp,
-  toDBody,
-  toDOf,
-  weekStart
-} from './live';
+import { appU, bodyU, weekWord, EX, IDX, liftU, regionBalance, toDApp, targetNow, toDBody, weekStart } from './live';
 import type { Idx } from './model';
 import { state, ui } from './store';
-import { fmtDateLong, fmtE, regionSrc } from './display';
+import { chartReads, fmtDateLong, fmtE, regionSrc, setShort } from './display';
 
 /** How Stats' charts are drawn (Chart.js settings, set by eye): the legend's
     boxes and gap, the most ticks on each axis, about how many ticks a day
@@ -142,6 +129,7 @@ interface TickCtx {
 }
 /** An axis's ticks. */
 interface Ticks {
+  display?: boolean | undefined;
   color?: string | ((c: TickCtx) => string) | undefined;
   maxRotation?: number | undefined;
   autoSkip?: boolean | undefined;
@@ -630,13 +618,14 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
       confV.push(r1(c));
       assumV.push(r1(tot - c));
     }
-    const [lo, hi] = state.settings.bands[m];
+    const goal = targetNow(m);
     // The band lines sit on a second, hidden axis so that turning on stacking
     // for the bars cannot stack them on top of each other. Both axes are pinned
     // to the same explicit range so the lines land where they should.
     const yMax =
-      Math.ceil((Math.max(hi + 2, ...confV.map((v, i) => (v || 0) + (assumV[i] || 0))) * CS.yHead) / CS.yRound) *
-      CS.yRound;
+      Math.ceil(
+        (Math.max((goal?.hi ?? 0) + 2, ...confV.map((v, i) => (v || 0) + (assumV[i] || 0))) * CS.yHead) / CS.yRound
+      ) * CS.yRound;
     const mOpts = baseOpts();
     mOpts.scales.x.stacked = true;
     mOpts.scales.y.stacked = true;
@@ -679,14 +668,14 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
             backgroundColor: ax.off.map(o => (o ? stripes(blue, '55') : blue + '55')),
             yAxisID: 'y'
           },
-          // No target lines for a muscle with no target (hasTargetIn).
-          ...(!hasTarget(m)
+          // No target lines for a muscle with no target.
+          ...(!goal
             ? []
             : [
                 {
                   type: 'line',
                   label: '_bandLo',
-                  data: labels.map(() => lo),
+                  data: labels.map(() => goal.lo),
                   borderColor: green + 'aa',
                   borderWidth: 1,
                   borderDash: CS.bandDash,
@@ -696,8 +685,8 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
                 },
                 {
                   type: 'line',
-                  label: `Target ${lo} to ${hi}`,
-                  data: labels.map(() => hi),
+                  label: `Target ${goal.lo} to ${goal.hi}`,
+                  data: labels.map(() => goal.hi),
                   borderColor: green + 'aa',
                   borderWidth: 1,
                   borderDash: CS.bandDash,
@@ -754,15 +743,15 @@ function radarChart({ blue, green }: Pal): void {
   });
 }
 
-/** The lift picked on Stats: its best estimate or top-set load, its PRs marked, and its RIR at the top load. */
+/** The lift picked on Stats: its best set each workout (display.ts chartReads), its PRs marked, and its RIR at the top load. */
 function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
   const exId = typeof ui.dashEx === 'string' ? ui.dashEx : null;
   const all = exId ? I.byEx[exId] : undefined;
   if (exId && all && !noE1(EX(exId)) && all.length) {
-    // The same choice as the section above: the 1RM estimate, or the top-set load.
+    // The same choice as the section above: the 1RM estimate, or the best set itself.
     const exE = EX(exId);
-    const e1Mode = isCompound(exE) && all.some(x => x.best != null);
-    const exps = all.filter(x => (e1Mode ? x.best != null : x.topW != null));
+    const { est: e1Mode, reads } = chartReads(exId);
+    const exps = reads.map(q => q.x);
     const e0 = exps[0];
     if (e0) {
       // Real dates on the x axis, counted in days from the first session.
@@ -770,9 +759,10 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
       const xs = exps.map(x => daysBetween(base, x.date));
       const lastX = xs[xs.length - 1] ?? 0;
       /* The line plots the same estimate as the tile, the table and All-time
-         bests, so their numbers agree; the headline says when the trend itself
-         is read from loads and reps alone. */
-      const vals = exps.map(x => (e1Mode ? +fmtE(exE, x.best) : r1(toDOf(exE, x.topW ?? 0) ?? 0)));
+         bests, so their numbers agree. With no estimate said, its height has no unit a lifter knows, so the axis
+         shows no numbers and a point says its set. */
+      const vals = reads.map(q => (e1Mode ? +fmtE(exE, q.v) : q.v)),
+        setAt = reads.map(q => setShort(exE, q.set));
       // A PR as Recent PRs counts it: a session with a set stronger than every earlier one.
       const prOf = exps.map(x => I.prs.find(q => q.big && q.exId === exId && q.sid === x.sid) || null);
       const isPR = prOf.map(p => !!p);
@@ -795,7 +785,7 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
       // below what was actually logged between two sessions.
       const ds: unknown[] = [
         {
-          label: e1Mode ? `Best estimate (${liftU(exE)})` : `Top set load (${liftU(exE)}${loadNote(exE)})`,
+          label: e1Mode ? `Best estimate (${liftU(exE)}${loadNote(exE)})` : `Best set (${liftU(exE)}${loadNote(exE)})`,
           data: pts.filter(kept),
           borderColor: blue,
           backgroundColor: blue + '1f',
@@ -829,20 +819,31 @@ function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
             ]
           : [])
       ];
-      const outWord = outOf.filter(left);
+      const outWord = outOf.filter(left),
+        said = [setAt.filter(kept), setAt.filter(left)];
       const eo = baseOpts();
+      if (!e1Mode) eo.scales.y = { ...eo.scales.y, ticks: { ...eo.scales.y.ticks, display: false } };
       const win = dayWindow(base, lastX, 'ex', CS.exDays, 'all');
       const ax = dayAxis(base, win);
       eo.scales.x = { ...eo.scales.x, ...ax, ticks: { ...eo.scales.x.ticks, ...ax.ticks } };
       eo.interaction = { mode: 'nearest', axis: 'x', intersect: false };
       const prWords: Record<string, string> = {
-        e1RM: e1Mode ? 'New best estimate' : 'PR',
+        e1RM: e1Mode ? 'New best estimate' : 'PR: your strongest set yet',
         WeightE1: e1Mode ? 'Weight PR and a new best estimate' : 'Weight PR: more weight than ever before',
         'Weight PR': 'Weight PR: more weight than ever before'
       };
       eo.plugins.tooltip = {
         callbacks: {
           title: its => (its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : ''),
+          // The set itself; the estimate it gives beside it, where one is said.
+          label: it => {
+            const set = said[it.datasetIndex]?.[it.dataIndex];
+            return set == null
+              ? `${it.dataset.label ?? ''}: ${it.formattedValue}`
+              : e1Mode
+                ? `${set}, est. 1RM ${it.formattedValue}`
+                : set;
+          },
           afterLabel: it => {
             if (it.datasetIndex === 1 && outKinds.length) return `${outWord[it.dataIndex] || ''}: not in the trend`;
             if (it.datasetIndex === 0 && held[it.dataIndex]) return "Injury: held at last time's load";

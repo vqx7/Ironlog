@@ -4,7 +4,6 @@
 
 import { act } from './act';
 import { CARDIOL, CWHENL } from './library';
-import { isMissed } from './formulas';
 import { today, numIn, isDate, EPS } from './util';
 
 import { log } from './storage';
@@ -18,9 +17,7 @@ import { W, blkIdx, blkRef, setRef, draftSet, greyIn, needHere, onRedraw, redraw
 import {
   acceptGrey,
   autoPending,
-  refill,
   distIn,
-  fillLoads,
   mixCheck,
   moveBlock,
   refreshBlock,
@@ -40,6 +37,7 @@ import { rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
+import { isMissed } from './setkinds';
 /** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
 const TOUCH_MS = 700;
 /** With the effort strip about to open, an auto-mark waits this long for it before it marks the set. */
@@ -229,7 +227,7 @@ export function workoutChange(t: Field): boolean {
        noLoadYet says. */
     const lift = EX(d.ex[bi] ? d.ex[bi].exId : '');
     if (s.done && s.w == null && !lift.bw && !lift.timed) {
-      setDone(bi, si, false);
+      setDone(bi, si, false, true);
       unloaded.add(s);
       W.needAt = { b: blkRef(bi), s: si };
       redraw();
@@ -254,7 +252,6 @@ export function workoutChange(t: Field): boolean {
       setDone(bi, si, true);
     }
     mixCheck(bi, si);
-    if (fillLoads()) act(() => refill(d.ex[bi]), { inProgress: true });
     redraw();
     return true;
   }

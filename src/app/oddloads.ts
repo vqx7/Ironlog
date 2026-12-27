@@ -1,26 +1,26 @@
-/* Loads far off: a set ticked at a load far from the lift's own, under the bar, or at 0
+/* Loads and reps far off: a set ticked at a load far from the lift's own, under the bar, or at 0
    where the lift is loaded, asked about before it is logged; and the load a row of a workout shows in grey, which
    passes over a load far off. Each function that reads the log takes the model first. */
 
-import type { DraftBlock, Unit } from './types';
+import type { DraftBlock, DraftSet, Unit } from './types';
 import type { Model } from './model';
 
 import { EXIn, UIn, liftModelIn } from './model';
-import { liftReadIn } from './analytics';
+import { IDXIn, liftReadIn } from './logindex';
 import { liftMaxIn, loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';
-import { isWork } from './records';
-import { LIGHTER_LOAD, isMissed, sinceLongBreak } from './formulas';
+import { LIGHTER_LOAD, sinceLongBreak } from './formulas';
 import { unitOnGrid } from './units';
 import { bwAtIn, bwLoadIn } from './setread';
+import { isMain, isMissed, isWork } from './setkinds';
 
 /* ---------- a row's grey load ---------- */
 
 /* The load a row shows in grey while its load field is empty, and the load settleLoad writes in when the set is
    ticked or saved at Finish: the load of the nearest working set above that has one, else the block's suggestion;
    none on a warm-up or a drop set. A missed set's load (a lift tried and not made) is passed over, so the row under it
-   shows the last load done. So is a load typed and not yet ticked that the app would ask about (oddLoadIn): a slipped
+   shows the last load done, unless the app moved the sets under it from there, or was told to keep them. So is a load typed and not yet ticked that the app would ask about (oddLoadIn): a slipped
    digit stays in its own row, and the rows under it, the step strip on them and a set added keep what they showed
    until it is fixed, or logged as typed, when it is the session's own. After a set the app adjusted from (b.adj),
    the rows under it carry the adjusted load; after one the lifter tapped Keep under (nx), the load Keep named. */
@@ -28,10 +28,11 @@ import { bwAtIn, bwLoadIn } from './setread';
     none (a warm-up or a drop set). */
 export function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): number | null {
   const s = b.sets[si];
-  if (!s || s.warm || s.drop) return null;
+  if (!s || !isMain(s)) return null;
   for (let i = si - 1; i >= 0; i--) {
     const x = b.sets[i];
-    if (!x || x.warm || x.drop || x.w == null || isMissed(x)) continue;
+    if (!x || !isMain(x) || x.w == null) continue;
+    if (isMissed(x) && b.adj?.at !== i && x.nx == null) continue;
     if (!x.done && oddLoadIn(M, b, i, date) != null) continue;
     return i;
   }
@@ -121,21 +122,21 @@ export const ODD_ADDED_BEST = 2;
 export function lightZeroIn(M: Model, b: DraftBlock, si: number, date: string): boolean {
   M = liftModelIn(M, EXIn(M, b.exId));
   const s = b.sets[si];
-  if (!s || s.warm || s.drop || !isMissed(s)) return false;
+  if (!s || !isMain(s) || !isMissed(s)) return false;
   const ex = EXIn(M, b.exId);
   const w = effWIn(M, b, si, date);
   if (ex.assist || ex.timed || w == null) return false;
   const bw = bwLoadIn(M, ex, date);
   let work = b.sw != null && b.sw > 0 ? bw + b.sw : 0;
   b.sets.forEach((x, i) => {
-    if (i !== si && x.done && !x.warm && !x.drop && isWork(x) && x.w != null) work = Math.max(work, bw + x.w);
+    if (i !== si && x.done && isMain(x) && isWork(x) && x.w != null) work = Math.max(work, bw + x.w);
   });
   const light = (at: number): boolean => work > 0 && bw + at >= 0 && bw + at < work * LIGHTER_LOAD - EPS;
   if (!light(w)) return false;
   // Asked once: another set of this exercise already logged as missed at a light weight in this workout, it is not
   // asked again (V, 2026-12-20).
   return !b.sets.some((x, i) => {
-    if (i === si || !x.done || x.warm || x.drop || !isMissed(x)) return false;
+    if (i === si || !x.done || !isMain(x) || !isMissed(x)) return false;
     const at = effWIn(M, b, i, date);
     return at != null && light(at);
   });
@@ -181,7 +182,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
   M = liftModelIn(M, EXIn(M, b.exId));
   const s = b.sets[si];
   const under = underBarIn(M, b, si, date);
-  if (!s || s.warm || s.drop) return under;
+  if (!s || !isMain(s)) return under;
   const ex = EXIn(M, b.exId);
   const w = effWIn(M, b, si, date);
   if (ex.assist || ex.timed || w == null) return null;
@@ -245,4 +246,18 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
       return `${say(w)} is more than ${timesWord(ODD_ADDED_BEST)} the most added on this exercise, ${say(most)}.`;
   }
   return under;
+}
+
+/** Reps past ODD_REPS, and more than ODD_REPS_TIMES the top of the range and anything logged on the lift, are asked about first: a slipped digit (a convention). */
+export const ODD_REPS = 30,
+  ODD_REPS_TIMES = 2;
+/** Whether reps are far past anything logged on the lift and its range (a typo: 105 for 10), asked about before they count (not 100 x 105 saved with a gold "Rep PR" and next time asked to beat 124 reps). */
+export function oddRepsIn(M: Model, b: DraftBlock, s: DraftSet): boolean {
+  const r = +(s.r ?? 0);
+  if (!(r > ODD_REPS)) return false;
+  // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
+  if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
+  let best = 0;
+  for (const x of IDXIn(M).byEx[b.exId] || []) for (const p of x.pts) best = Math.max(best, p.r);
+  return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);
 }

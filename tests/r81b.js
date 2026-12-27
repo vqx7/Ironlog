@@ -35,13 +35,15 @@ const ev = (P, fn, arg) => P.page.evaluate(fn, arg);
       { name: 'Lower', items: [['rdl', 2, 6, 10], ['backSquat', 2, 5, 8], ['standCalf', 4, 10, 15], ['hipThrust', 4, 8, 12]] }, { name: 'Rest', rest: true },
       { name: 'Upper 2', items: [['incDb', 4, 8, 12], ['latPulldown', 4, 8, 12], ['dbLateral', 4, 12, 15], ['hammer', 3, 10, 12], ['ohCableExt', 3, 10, 15], ['cableFly', 3, 10, 15]] }, { name: 'Rest', rest: true }];
     const read = () => ev(P, () => { const L = window.__ironlog; const c = L.coach(); const m = c.text.match(/a week to (.+?)\./); const e = m && L.state.exercises.find(x => x.name === m[1]); return { text: c.text, named: e ? e.id : null, inj: e ? L.exInjury(L.EX(e.id)) : null }; });
-    await load(P, lifter({ today: T, injuries: [], dates: datesBack(add(T, -1), 21, 2), days }));
+    // The lifter's own target for quads, past what the plan holds (targets follow the plan otherwise, 2.97).
+    const settings = { bands: { quads: [12, 20] }, ownTargets: ['quads'] };
+    await load(P, lifter({ today: T, settings, injuries: [], dates: datesBack(add(T, -1), 21, 2), days }));
     const a = await read();
     ok(a.named === 'backSquat', '1. (setting up) with nothing flagged, the coach asks for quads sets on back squat', a);
-    await load(P, lifter({ today: T, injuries: ['j_knee'], dates: datesBack(add(T, -1), 21, 2), days }));
+    await load(P, lifter({ today: T, settings, injuries: ['j_knee'], dates: datesBack(add(T, -1), 21, 2), days }));
     const b = await read();
     ok(!(b.named && b.inj) && !/^Quads/.test(b.text), '1. knee flagged, every quads lift loading it: the coach does not push quads', b);
-    await load(P, lifter({ today: T, injuries: ['lowerBack'], dates: datesBack(add(T, -1), 21, 2), days }));
+    await load(P, lifter({ today: T, settings, injuries: ['lowerBack'], dates: datesBack(add(T, -1), 21, 2), days }));
     const c = await read();
     // The lifter's only quads lift loads the lower back, so quads are not pushed (one rule: a muscle whose every lift the lifter has loads an injury), and whatever lift is named loads nothing flagged.
     ok(!c.inj && !/Back Squat/.test(c.text), '1. lower back flagged: the coach names no lift that loads it, back squat included', c);
@@ -109,7 +111,7 @@ const ev = (P, fn, arg) => P.page.evaluate(fn, arg);
   }
 
   if (run(7)) {
-    await load(P, lifter({ today: T, restAfter: 1, dates: datesBack(add(T, -1), 16, 2), days: [
+    await load(P, lifter({ today: T, restAfter: 1, settings: { bands: { chest: [12, 20] }, ownTargets: ['chest'] }, dates: datesBack(add(T, -1), 16, 2), days: [
       { name: 'Upper', items: [['dbBench', 2, 8, 12], ['latPulldown', 4, 8, 12], ['cableRow', 4, 8, 12], ['cableLateral', 4, 12, 15], ['inclineCurl', 4, 10, 12], ['pressdown', 4, 10, 15], ['facePull', 4, 12, 15], ['plank', 4, 30, 60]] },
       { name: 'Lower', items: [['backSquat', 4, 5, 8], ['rdl', 4, 6, 10], ['legExt', 4, 10, 15], ['lyingCurl', 4, 10, 15], ['standCalf', 4, 10, 15], ['hipThrust', 4, 8, 12], ['plank', 4, 30, 60]] }] }));
     const o = await P.page.evaluate(async () => {

@@ -97,7 +97,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const P = (a, b, inc) => ({ sets: 3, repMin: a, repMax: b, rir: 1, rest: 60, inc: inc == null ? 5 * LB : inc });
     out.cable = dl('lb', 'cableLateral', 15 * LB, [12, 12, 12], { cableLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
     out.stack = dl('lb', 'legExt', 150 * LB, [12, 12, 12], { legExt: { inc: 10 * LB } }, P(10, 15)) / LB;
-    out.db10 = dl('lb', 'dbLateral', 10 * LB, [15, 15, 15], { dbLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
+    out.db20 = dl('lb', 'dbLateral', 20 * LB, [15, 15, 15], { dbLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
     out.db5 = dl('lb', 'dbLateral', 5 * LB, [15, 15, 15], { dbLateral: { inc: 2.5 * LB } }, P(10, 20)) / LB;
     out.kg = dl('kg', 'legExt', 21, [12, 12, 12], { legExt: { inc: 1 } }, P(10, 15, 1));
     out.bar = dl('lb', 'bench', 45 * LB, [10, 10, 10], null, P(6, 10)) / LB;
@@ -121,8 +121,8 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   }, [LB]);
   ok(near(r3.cable, 12.5), '3. deload, cable with a 2.5 lb step at 15 lb: 12.5 lb (was 10)', r3.cable);
   ok(near(r3.stack, 130), '3. deload, stack with 10 lb pins at 150: 130 lb, a real pin (was 135)', r3.stack);
-  ok(near(r3.db10, 7.5) && near(r3.db5, 2.5), '3. deload, 2.5 lb dumbbell steps: 10 lb to 7.5, and 5 lb to 2.5 (was 5, no change)', [r3.db10, r3.db5]);
-  ok(near(r3.kg, 18), '3. deload in kg with a 1 kg step at 21 kg: 18 kg (was 17.5)', r3.kg);
+  ok(near(r3.db20, 17.5) && near(r3.db5, 5), '3. deload, 2.5 lb dumbbell steps: 20 lb to 17.5, and 5 lb stays, as 2.5 is half of it', [r3.db20, r3.db5]);
+  ok(near(r3.kg, 19), '3. deload in kg with a 1 kg step at 21 kg: 19 kg, the nearest to 18.9', r3.kg);
   ok(near(r3.bar, 45) && near(r3.bench, 200), '3. deload never goes under the empty bar (45 stays 45); 225 lb bench still goes to 200', [r3.bar, r3.bench]);
   ok(r3.wBench.every(w => w >= 45 - 1e-6) && r3.wBenchKg.every(w => w >= 20 - 1e-6), '3. warm-ups are never under the bar (95 lb bench, 40 kg bench)', [r3.wBench, r3.wBenchKg]);
   ok(JSON.stringify(r3.wStack.map(w => Math.round(w * 100) / 100)) === '[60,90,110]' && JSON.stringify(r3.dStack.map(w => Math.round(w * 100) / 100)) === '[110]', '3. a 10 lb pin stack at 150: warm-ups 60, 90, 110 and a drop at 110, all on pins', [r3.wStack, r3.dStack]);
@@ -198,20 +198,20 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   ok(r6.toTimed.repMin === 30 && r6.toTimed.repMax === 60, '6. bench swapped for a plank holds 30-60 s, not 6-10 s', r6.toTimed);
   ok(r6.sameKind.repMin === 6 && r6.sameKind.repMax === 10 && r6.sameKind.rest === 150, '6. bench swapped for DB bench (not in the routine) fills the same slot: 6-10, 150 s', r6.sameKind);
 
-  // ---- 7. Stalls expire.
+  // ---- 7. A word expires with the training behind it.
   const r7 = await ev(([LB]) => {
     const A = window.__ironlog; const ss = [];
-    const flat = (exId, start) => { for (let k = 0; k < 6; k++) ss.push(window.__sess(new Date(Date.UTC(2025, 0, 6 + 7 * k)).toISOString().slice(0, 10), exId, 100 * LB, [8, 8, 8], { rr: [6, 10] })); };
-    flat('smithInc'); flat('frontSquat');
-    for (let k = 0; k < 6; k++) ss.push(window.__sess(new Date(Date.UTC(2026, 7, 17 + 7 * k)).toISOString().slice(0, 10), 'bench', (150 + 5 * k) * LB, [8, 8, 8], { rr: [6, 10] }));
-    for (let k = 0; k < 6; k++) ss.push(window.__sess(new Date(Date.UTC(2026, 7, 18 + 7 * k)).toISOString().slice(0, 10), 'rdl', 135 * LB, [8, 8, 8], { rr: [6, 10] }));
-    window.__reset('lb', ss);
-    return A.stalledIds();
+    const wk = (exId, from, n, w) => { for (let k = 0; k < n; k++) ss.push(window.__sess(new Date(Date.parse(from + 'T00:00:00Z') + 7 * k * 864e5).toISOString().slice(0, 10), exId, w(k) * LB, [8, 8, 8], { rr: [6, 10] })); };
+    window.__words = () => Object.fromEntries(Object.entries(A.IDX().exStats).map(([id, x]) => [id, x.trend.word]));
+    wk('smithInc', '2025-01-06', 9, () => 100); wk('frontSquat', '2025-01-06', 9, () => 100);
+    wk('bench', '2026-07-27', 9, k => 150 + 5 * k); wk('rdl', '2026-07-28', 9, () => 135);
+    window.__reset('lb', ss); const now = window.__words();
+    const old = []; ss.length = 0; wk('rdl', '2026-04-13', 9, () => 135); window.__reset('lb', ss); old.push(window.__words().rdl);
+    return { now, old: old[0] };
   }, [LB]);
-  ok(!r7.includes('smithInc') && !r7.includes('frontSquat') && !r7.includes('bench'), '7. lifts last done in 2025 are not called stalled, and a rising one is not', r7);
-  ok(r7.includes('rdl'), '7. a lift trained flat for the last 6 weeks still is', r7);
-  const r7b = await ev(([LB]) => { const A = window.__ironlog; const ss = []; for (let k = 0; k < 6; k++) ss.push(window.__sess(new Date(Date.UTC(2026, 4, 4 + 7 * k)).toISOString().slice(0, 10), 'rdl', 135 * LB, [8, 8, 8], { rr: [6, 10] })); window.__reset('lb', ss); return A.stalledIds(); }, [LB]);
-  ok(!r7b.length, '7. after a three-month break nothing is called stalled', r7b);
+  ok(r7.now.smithInc === null && r7.now.frontSquat === null && r7.now.bench === 'up', '7. lifts last done in 2025 have no word now, and a rising one is up', r7);
+  ok(r7.now.rdl === 'flat', '7. a lift trained flat for the last 8 weeks has gained nothing', r7);
+  ok(r7.old === null, '7. after a three-month break nothing is said of it', r7);
 
   // ---- 8. Compound or isolation for a custom exercise.
   const r8 = await ev(([LB]) => {
@@ -242,16 +242,15 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     window.__reset('lb', [window.__sess('2026-09-28', 'bench', 135 * LB, [12, 12, 12], { rr: [10, 12], rir: 0 })]);
     const plan = { sets: 3, repMin: 4, repMax: 6, rir: 1, rest: 180, inc: 5 * LB };
     const early = A.suggest('bench', plan);
-    // Past a lift's first 3 sessions the 10% cap applies (r31: up to 25% while its load is being found).
+    // One rule for a lift's first session and any later one (2.97).
     window.__reset('lb', ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'].map(d => window.__sess(d, 'bench', 135 * LB, [12, 12, 12], { rr: [10, 12], rir: 0 })));
     const sg = A.suggest('bench', plan);
-    return { w: sg.w / LB, ew: early.w / LB, kind: sg.tgt && sg.tgt.kind, text: sg.text, e1: A.e1(135 * LB, 12, 0) / LB, inv: A.e1inv(A.e1(135 * LB, 12, 0), 6) / LB };
+    return { w: sg.w / LB, ew: early.w / LB, kind: sg.tgt && sg.tgt.kind, text: sg.text, e1: A.scoreOf(135, 12) };
   }, [LB]);
-  ok(near(r9.ew, 160), '9. the same after one session only: 160 lb, the estimate in whole steps (inside the 25% cap of a first session)', r9);
-  // Independent: Epley at 12 reps to failure, 135 x (1 + 12/30) = 189; for 6 reps
-  // to failure (middle of 4-6 is 5, plus 1 RIR) Brzycki gives 189 x 31/36 = 162.75;
-  // capped at 10% over 135 = 148.5; whole 5 lb steps from 135: 145.
-  ok(near(r9.e1, 189, 0.01) && near(r9.w, 145) && r9.kind === 'load', '9. 3 x 12 at 135 to failure for 4 sessions, then a 4-6 plan: 145 lb (10% cap, whole steps), not one step to 140', r9);
+  // Independent: Epley at 12 reps, 135 x (1 + 12/30) = 189; for 5, the middle of 4-6, Brzycki gives 189 x 32/36 = 168;
+  // whole 5 lb steps from 135: 165, under a quarter more (168.75).
+  ok(near(r9.e1, 189, 0.01) && near(r9.w, 165) && r9.kind === 'load', '9. 3 x 12 at 135 for 4 sessions, then a 4-6 plan: 165 lb, what those reps give for 5, not one step to 140', r9);
+  ok(near(r9.ew, 165), '9. the same after one session only', r9);
 
   // ---- 10. A target that starts at 0.
   const r10 = await ev(([LB]) => {
@@ -259,15 +258,15 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     window.__reset('lb', [window.__sess('2026-10-01', 'bench', 135 * LB, [8, 8, 8], { rr: [6, 10] })], null, s => { for (const k in s.settings.bands) s.settings.bands[k] = [0, 20]; });
     const st = A.muscleStatus({ chest: 3 });
     A.ui.tab = 'today'; A.render();
-    return { lats: st.lats.st, chest: st.chest.st, serratus: st.serratus.st, latsLow: A.belowMin(0, st.lats.lo) };
+    return { lats: st.lats.st, chest: st.chest.st, serratus: st.serratus.st, coach: A.coach().text };
   }, [LB]);
   // Since r29 no sets reads as none (grey), never green before a set (V); still never below.
-  ok(r10.lats === 'none' && !r10.latsLow && r10.chest === 'in', '10. with every target at 0-20, a muscle with no sets is not below (none, not green); one with sets is on target', r10);
+  ok(r10.lats === 'none' && !/Lats|below target/.test(r10.coach) && r10.chest === 'in', '10. with every target at 0-20, a muscle with no sets is not below (none, not green); one with sets is on target', r10);
 
   // ---- 11. Planned hard sets.
   const r11 = await ev(([LB]) => {
     const A = window.__ironlog;
-    window.__reset('lb', [], null, s => { const R = s.routines[0]; R.schedule = 'weekly'; R.days = R.days.slice(0, 7); R.days.forEach((d, i) => { d.rest = i > 1; d.items = i === 0 ? [{ uid: 'a', exId: 'bench', sets: 4, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB, ss: null }, { uid: 'b', exId: 'cableLateral', sets: 3, repMin: 10, repMax: 20, rir: 4, rest: 0, inc: 5 * LB, ss: null }] : i === 1 ? [{ uid: 'c', exId: 'rdl', sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 0, inc: 5 * LB, ss: null }] : []; }); });
+    window.__reset('lb', [], null, s => { const R = s.routines[0]; R.schedule = 'weekly'; R.days = R.days.slice(0, 7); R.days.forEach((d, i) => { d.rest = i > 1; d.items = i === 0 ? [{ uid: 'a', exId: 'bench', sets: 4, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB, ss: null }, { uid: 'b', exId: 'cableLateral', sets: 3, repMin: 10, repMax: 20, rir: 5, rest: 0, inc: 5 * LB, ss: null }] : i === 1 ? [{ uid: 'c', exId: 'rdl', sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 0, inc: 5 * LB, ss: null }] : []; }); });
     const R = A.state.routines[0];
     const normal = A.planSetsPerWeek(R), deload = A.planSetsPerWeek(R, true);
     A.state.settings.rirMode = 'off'; const off = A.planSetsPerWeek(R); A.state.settings.rirMode = 'on';
@@ -277,10 +276,10 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const day = A.sessionMuscleSets(R.days[0]);
     return { normal, deload, off, ws, sideDelts: ps.sideDelts || 0, daySide: day.sideDelts || 0 };
   }, [LB]);
-  // Bench 4 (RIR 1) + RDL 3 (RIR 2) = 7; the RIR 4 lateral raises are not hard. Deload: 2 + 2 = 4. RIR off: 10.
-  ok(r11.normal === 7 && r11.off === 10 && r11.sideDelts === 0, '11. sets planned at RIR 4 are not counted as planned hard sets (7, or 10 with RIR off)', r11);
+  // Bench 4 (RIR 1) + RDL 3 (RIR 2) = 7; the RIR 5 lateral raises are not hard (past RIR 4, the easiest a hard set is, 2.97). Deload: 2 + 2 = 4. RIR off: 10.
+  ok(r11.normal === 7 && r11.off === 10 && r11.sideDelts === 0, '11. sets planned at RIR 5 are not counted as planned hard sets (7, or 10 with RIR off)', r11);
   ok(r11.deload === 4 && r11.ws === 4, '11. in a deload week the target is half the sets per exercise, rounded up (4)', r11);
-  ok(r11.daySide === 0, '11. the day\'s planned sets per muscle (Plan, Pick for Me) count the RIR 4 raises as the week does: none (the full review\'s L2-10)', r11);
+  ok(r11.daySide === 0, '11. the day\'s planned sets per muscle (Plan, Pick for Me) count the RIR 5 raises as the week does: none (the full review\'s L2-10)', r11);
 
   // ---- 12. Past weeks against the routine they were logged on.
   const r12 = await ev(([LB]) => {
@@ -305,10 +304,10 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const sg = A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 });
     return { w: sg.w / LB, kind: sg.tgt && sg.tgt.kind, total: sg.tgt && sg.tgt.total, text: sg.text, target: sg.target };
   }, [LB]);
-  ok(near(r13.w, 25) && r13.kind === 'reps' && r13.total === 36 && !/add 0/.test(r13.text) && /fixed load/.test(r13.text) && !/heaviest/.test(r13.target), '13. step 0: same 25 lb, beat 36 reps, "a fixed load", never "add 0 lb"', r13);
+  ok(near(r13.w, 25) && !/add 0/.test(r13.text) && /This load doesn't change, so go for 12 or more\./.test(r13.text) && /for 12 or more/.test(r13.target) && !/heavier/i.test(r13.text + r13.target), '13. step 0: same 25 lb, 12 or more in every set, never "add 0 lb"', r13);
 
   const r13b = await ev(([LB]) => { const A = window.__ironlog; window.__reset('lb', [window.__sess('2026-09-28', 'dbCurl', 25 * LB, [5, 5, 5], { rr: [8, 12] })]); return A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 }).text; }, [LB]);
-  ok(/build the reps up to 8/.test(r13b) && !/past 12/.test(r13b), '13. step 0 below the range says to build the reps up to 8, not past 12', r13b);
+  ok(/This load doesn't change, so the reps go up\./.test(r13b) && !/12/.test(r13b), '13. step 0 below the range: more reps than last time, nothing about 12', r13b);
 
   // ---- 14. Pick for me in a deload session.
   const r14 = await ev(([LB]) => {
@@ -372,7 +371,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const its = [{ uid: 'p1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }, { uid: 'p2', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }];
     const setUp = () => window.__reset('lb', [window.__sess('2026-09-28', 'bench', 135 * LB, [10, 10, 10], { rr: [6, 10], rid: 'R9', did: 'A' })], null,
       s => { s.routines = [{ id: 'R9', name: 'Two days', schedule: 'cycle', days: [{ id: 'A', name: 'A', rest: false, items: [{ ...its[0] }] }, { id: 'B', name: 'B', rest: false, items: [{ ...its[1] }] }] }]; s.activeRoutineId = 'R9'; }, true);
-    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { kind: g.tgt && g.tgt.kind, w: Math.round(g.w / LB * 100) / 100, fixed: /fixed load/.test(g.text) }; }); };
+    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This load doesn't change/.test(g.text) }; }); };
     const out = {};
     // Plan: day A's step typed 0.
     setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.render(); await wait(150);
@@ -393,11 +392,11 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     A.state.draft = null; A.saveNow();
     return out;
   }, [LB]);
-  const fixed = d => d.length === 2 && d.every(x => x.kind === 'reps' && near(x.w, 135, 1e-6) && x.fixed);
+  const fixed = d => d.length === 2 && d.every(x => near(x.w, 135, 1e-6) && x.fixed);
   ok(r18.plan.field && r18.plan.inc === 0 && fixed(r18.plan.days), '18. 0 typed as day A\'s step in Plan is the lift\'s: a fixed load at 135 lb on both days (L4-9)', r18.plan);
   ok(r18.editor.inc === 0 && fixed(r18.editor.days), '18. 0 saved in the exercise editor: the same on both days (L4-9)', r18.editor);
   ok(r18.session.inc === 0 && fixed(r18.session.days), '18. 0 saved in a session\'s Load Step: taken, the same on both days (L4-9)', r18.session);
-  ok(near(r18.after.inc, 5, 1e-6) && r18.after.days.every(x => x.kind !== 'reps' || !x.fixed) && r18.after.days.every(x => !x.fixed), '18. a 5 lb step typed after it: neither day is a fixed load any more', r18.after);
+  ok(near(r18.after.inc, 5, 1e-6) && r18.after.days.every(x => !x.fixed), '18. a 5 lb step typed after it: neither day is a fixed load any more', r18.after);
 
   ok(!errors.length, 'no page errors (' + errors.join(' | ') + ')');
   await browser.close();

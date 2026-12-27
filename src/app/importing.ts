@@ -63,9 +63,12 @@ interface ImpReadSession {
   note?: string | undefined;
   durMin?: number | undefined;
 }
-/** What a file or pasted text was read as, before the preview: the sessions, the unit when it says one, what was skipped or not understood, cardio from a table, and whether it came from notes or still needs its columns named. */
+/** A weigh-in as the reader found it, in the order it was written: its date (none when the notes gave none), the number, and its unit where the line, the row or its column says one. */
+type ImpWeighIn = { date: string | null; v: number; u: Unit | null };
+/** What a file or pasted text was read as, before the preview: the sessions, the weigh-ins, the unit when it says one, what was skipped or not understood, cardio from a table, and whether it came from notes or still needs its columns named. */
 export interface ImpRead {
   sessions: ImpReadSession[];
+  weighIns?: ImpWeighIn[] | undefined;
   unit?: 'kg' | 'lb' | null | undefined;
   /** Notes that name both kg and lb: no unit is read as theirs, and the preview says so. */
   mixed?: true | undefined;
@@ -583,6 +586,8 @@ function impSpan(dur: string, start: string, end: string, order?: 'dm'): number 
    takes Date, and a total-load column never passes for the weight. */
 const IMP_COLS: Readonly<Record<string, readonly RegExp[]>> = {
   date: [/^date$/, /^(workout date|start_?time|date ?time|when)$/, /^day$/],
+  // The lifter's own weight, before the lift's: "Body Weight" is no load.
+  bw: [/^(body[ _]?(weight|mass)|bw|weigh[ -]?ins?)[ _]?\(?(kgs?|lbs?|pounds?|kilos?)?\)?$/],
   name: [/^(workout name|workout|title|session|routine)$/],
   ex: [/^(exercise( name)?|exercise_title|movement|lift)$/, /^name$/],
   w: [
@@ -610,6 +615,10 @@ const IMP_COLS: Readonly<Record<string, readonly RegExp[]>> = {
   ss: [/^superset(_id)?$/]
 };
 
+/** A weight column's plain names, with or without its unit: in a table of dates and weights alone, the lifter's own. */
+const PLAIN_WEIGHT = /^weight[ _]?\(?(kgs?|lbs?|pounds?|kilos?)?\)?$/;
+/** Whether a table's columns are a list of weigh-ins: dates and bodyweights, and no exercise. */
+export const isWeighIns = (map: ImpMap): boolean => map.date != null && map.bw != null && map.ex == null;
 /* The column each field is in, read from the header row: for each field in
    turn, the first of its patterns that matches a column no earlier field
    took. A field with no column is left out. */
@@ -642,14 +651,20 @@ export function impHeader(row: readonly unknown[]): Record<string, number> {
     if (map.name == null && d >= 0 && d !== map.date) map.name = d;
     if (map.unit != null && k[map.unit] === 'unit') delete map.unit;
   }
+  // Dates and a plain Weight column, with no exercise, reps, sets or time: a scale's list, its weight the lifter's own.
+  const lifts = [map.ex, map.r, map.sets, map.secs].some(i => i != null);
+  if (map.bw == null && map.w != null && !lifts && PLAIN_WEIGHT.test(k[map.w] || '')) {
+    map.bw = map.w;
+    delete map.w;
+  }
   return map;
 }
 
-/** The unit the weight column's header names ("Weight (kg)", "lbs"), or null when it names none. */
-function impUnitOf(headers: readonly unknown[], map: Record<string, number>): 'kg' | 'lb' | null {
-  const h = map.w != null ? String(headers[map.w]).toLowerCase() : '';
-  return /kg|kilo/.test(h) ? 'kg' : /lb|pound/.test(h) ? 'lb' : null;
-}
+/** The unit a text names ("Weight (kg)", "lbs", "82.5 kg"), or null when it names none. */
+const unitNamed = (v: unknown): Unit | null => {
+  const s = String(v ?? '').toLowerCase();
+  return /kg|kilo/.test(s) ? 'kg' : /lb|pound/.test(s) ? 'lb' : null;
+};
 
 /* Cardio by name, or null: an imported row with a distance, or with a
    cardio name and no reps, is cardio, so a treadmill row is not dropped. Carries and lunges that say "walk" are lifting. */
@@ -762,14 +777,12 @@ function rowSet(
    counted; cardio rows become cardio entries. */
 export function impFromTable(rows: readonly (readonly unknown[])[], map: Record<string, number>): ImpRead {
   const head = rows[0];
-  let unit = impUnitOf(head, map);
+  // The unit of the loads, or in a list of weigh-ins theirs: as its column's name says it, or a column of units.
+  const main = map.w ?? map.bw;
+  let unit = main == null ? null : unitNamed(head[main]);
   // Strong's Set Order is the set's number (W, D and F mark types); only Hevy's set_type uses numbers as types.
   const numTypes = map.type != null && /set_type/i.test(String(head[map.type]));
-  const rowUnit = (r: readonly unknown[]): 'kg' | 'lb' | null => {
-    if (map.unit == null) return null;
-    const v = String(r[map.unit] || '').toLowerCase();
-    return /kg|kilo/.test(v) ? 'kg' : /lb|pound/.test(v) ? 'lb' : null;
-  };
+  const rowUnit = (r: readonly unknown[]): Unit | null => (map.unit == null ? null : unitNamed(r[map.unit]));
   if (!unit && map.unit != null) for (let i = 1; i < rows.length && !unit; i++) unit = rowUnit(rows[i]);
   const S = new Map<string, ImpSession>();
   /* The app's own file, read back with its cardio, session notes, the
@@ -801,6 +814,7 @@ export function impFromTable(rows: readonly (readonly unknown[])[], map: Record<
   let skipped = 0,
     cardio = 0;
   const bad: string[] = [];
+  const weighIns: ImpWeighIn[] = [];
   const C = new Map<string, ImpCardio>();
   // The file's way of writing dates, from its date column.
   const dc = map.date;
@@ -812,6 +826,15 @@ export function impFromTable(rows: readonly (readonly unknown[])[], map: Record<
     const cell = (f: string) => (ours ? csvUnguard(raw(f)) : raw(f));
     let date: string | null = cell('date');
     date = date ? impDate(date, undefined, order) || impSerial(num(date)) : lastDate;
+    // A bodyweight beside the sets, or on a row of its own.
+    const bw = num(cell('bw'));
+    if (date && bw != null && bw > 0) {
+      weighIns.push({ date, v: bw, u: unitNamed(cell('bw')) ?? unitNamed(head[map.bw]) ?? rowUnit(r) });
+      if (!cell('ex') && !cell('r') && !cell('secs')) {
+        lastDate = date;
+        continue;
+      }
+    }
     const ex: string | null = cell('ex') || lastEx;
     if (!date || !ex) {
       skipped++;
@@ -905,7 +928,9 @@ export function impFromTable(rows: readonly (readonly unknown[])[], map: Record<
       note: x.note || undefined,
       durMin: x.durMin
     })),
-    unit,
+    weighIns,
+    // A list of weigh-ins with its unit in every cell ("182 lb").
+    unit: unit ?? (S.size ? null : (weighIns[0]?.u ?? null)),
     skipped,
     cardio,
     cardioRows: [...C.values()],
@@ -1113,6 +1138,28 @@ function dateLineRest(L: string): string {
     .replace(/[,:;\-–|]+/g, ' ')
     .trim();
 }
+/* A line of notes that says a bodyweight: "Bodyweight 182", "BW: 82.5 kg", "weighed in at 181.6 lb". Under a lift "BW 12"
+   means its reps and "Weight 185" the lift's load, so there the words have to be a weigh-in's own ("weighed", "weigh-in"),
+   or bodyweight's with a number no set of reps would be: one with a unit, a colon or a decimal, or in the hundreds. A name
+   still waiting for its sets may be the workout's, so "Bodyweight 82" under it, written out, is a weigh-in too. */
+const WEIGH_LINE =
+  /(?<![a-z])(weighed(?:[ -]?in)?|weigh[ -]?in|body ?weight|bw|weight)(?: (?:is|was|at|today))*\s*([:=]?)\s*(\d{2,3}(?:[.,]\d+)?)\s*(kgs?|kilos?|lbs?|pounds?|#)?$/i;
+/** The least number read as a bodyweight: fewer reads as reps; and the least that reads as one under a lift with nothing else to say so. */
+const NOT_REPS = 40,
+  NEVER_REPS = 100;
+/** The weigh-in a line of notes ends with, and where in the line it starts; null when it says none. `under`: the line follows a lift's sets, or a name with none yet. */
+function weighInAt(L: string, under: 'lift' | 'name' | null): { at: number; w: Omit<ImpWeighIn, 'date'> } | null {
+  const g = WEIGH_LINE.exec(L);
+  if (!g) return null;
+  const [, word, sign, n, unit] = g;
+  const v = num(n) || 0;
+  // After a name or under a lift the word "weight" is the lift's, and a small number its reps.
+  const said = !!sign || !!unit || !Number.isInteger(v) || v >= NEVER_REPS;
+  const own =
+    /^(body|bw)/i.test(word) && v >= NOT_REPS && (!under || said || (under === 'name' && /^body/i.test(word)));
+  if ((under || g.index > 0) && !own && !/^weigh(ed|[ -]?in)/i.test(word)) return null;
+  return { at: g.index, w: { v, u: unit === '#' ? 'lb' : unitNamed(unit) } };
+}
 /** A line read as an exercise's name then its sets: the shortest name whose remainder reads as sets, so no set is read as part of the name; null when none does. */
 function nameThenSets(words: readonly string[]): { name: string; rest: string } | null {
   for (let i = 1; i < words.length; i++) {
@@ -1142,14 +1189,22 @@ interface TextItem {
   sets: ImpSet[];
   setsText: string[];
 }
+/** A day of notes: its date and the line that said it, the workout's name, its exercises, and the weigh-in it says. */
+interface TextDay {
+  date: string | null;
+  name: string;
+  items: TextItem[];
+  line?: string;
+  bw?: Omit<ImpWeighIn, 'date'>;
+}
 /* Free text: a date line starts a day; each other line is an exercise name
    followed by its sets, or sets alone continuing the exercise above, or a
    name alone with its sets on the next lines (impSetsText reads the sets). */
 /** Notes read as sessions: a date line starts a day, an exercise's sets kept as text until its exercise is known. */
 export function impFromText(text: unknown): ImpRead {
   const lines = String(text).split(/\r?\n/);
-  const S: { date: string | null; name: string; items: TextItem[]; line?: string }[] = [];
-  let cur: (typeof S)[number] | null = null,
+  const S: TextDay[] = [];
+  let cur: TextDay | null = null,
     ex: TextItem | null = null,
     pend: { name: string; raw: string } | null = null,
     hint: 'kg' | 'lb' | null = null;
@@ -1160,17 +1215,17 @@ export function impFromText(text: unknown): ImpRead {
      asks. */
   const named = { kg: false, lb: false };
   const unread: string[] = [];
-  const day = (
-    date: string | null,
-    name: string,
-    line?: string
-  ): { date: string | null; name: string; items: TextItem[]; line?: string } => {
+  // A name whose sets never came is listed with the lines not understood, whatever comes after it.
+  const noSets = () => {
     if (pend) unread.push(pend.raw);
-    const d = { date, name: name || '', items: [], ...(line ? { line } : {}) };
+    pend = null;
+  };
+  const day = (date: string | null, name: string, line?: string): TextDay => {
+    noSets();
+    const d: TextDay = { date, name: name || '', items: [], ...(line ? { line } : {}) };
     cur = d;
     S.push(d);
     ex = null;
-    pend = null;
     return d;
   };
   const nextIsName = (i: number) => {
@@ -1209,10 +1264,20 @@ export function impFromText(text: unknown): ImpRead {
     if (dt && pend && under && REPS.test(L)) dt = null;
     if (dt) {
       const rest = dateLineRest(L);
-      if (!/\d/.test(rest)) {
-        day(dt, rest, L);
+      // "Oct 3, Push, bodyweight 182": the date's line may say the weigh-in too, after the workout's name.
+      const bw = weighInAt(rest, null);
+      const name = bw ? rest.slice(0, bw.at).trim() : rest;
+      if (!/\d/.test(name)) {
+        const d = day(dt, name, L);
+        if (bw) d.bw = bw.w;
         continue;
       }
+    }
+    // A line that says a bodyweight, before or after the day's lifts.
+    const bw = weighInAt(L, ex ? 'lift' : pend ? 'name' : null);
+    if (bw && bw.at === 0) {
+      (cur || day(null, '')).bw = bw.w;
+      continue;
     }
     // Sets alone continue the exercise above, or the name waiting on the line before.
     const target: TextItem | { name: string; raw: string } | null = ex || pend;
@@ -1224,7 +1289,7 @@ export function impFromText(text: unknown): ImpRead {
     ) {
       const p: { name: string; raw: string } | null = pend;
       // A first day made here takes no waiting name to the lines not understood: the name is the lift these sets are for.
-      let into: (typeof S)[number] | null = cur;
+      let into: TextDay | null = cur;
       if (!into) {
         pend = null;
         into = day(null, '');
@@ -1246,7 +1311,7 @@ export function impFromText(text: unknown): ImpRead {
       const e: TextItem = { name: ns.name, sets: [], setsText: [ns.rest] };
       into.items.push(e);
       ex = e;
-      pend = null;
+      noSets();
       continue;
     }
     // A name then a load, with the reps on the line right under it: "Bench press 185" then "10/10/10".
@@ -1254,9 +1319,7 @@ export function impFromText(text: unknown): ImpRead {
       const nl = nameLoadThenReps(L, (lines[li + 1] || '').replace(/^[\s\-•*–]+/, '').trim());
       if (nl) {
         const into = cur || day(null, '');
-        const pw: { name: string; raw: string } | null = pend;
-        if (pw) unread.push(pw.raw);
-        pend = null;
+        noSets();
         const e: TextItem = { name: nl.name, sets: [], setsText: [nl.setsText] };
         into.items.push(e);
         ex = e;
@@ -1266,21 +1329,20 @@ export function impFromText(text: unknown): ImpRead {
     }
     // A name alone: its sets may follow on the next lines.
     if (/[a-z]{3,}/i.test(L) && !/\d{2,}\s*[x×*]/.test(L)) {
-      const pw: { name: string; raw: string } | null = pend;
-      if (pw) unread.push(pw.raw);
+      noSets();
       pend = { name: L.replace(/[:\-–]+$/, '').trim(), raw: L0.trim() };
       ex = null;
       continue;
     }
     unread.push(L0.trim());
   }
-  const last: { name: string; raw: string } | null = pend;
-  if (last) unread.push(last.raw);
+  noSets();
   // The notes' way of writing dates, from the lines read as dates: a day-first file is read again day first.
   const order = impDateOrder(S.flatMap(x => (x.line ? [x.line] : [])));
   if (order) for (const x of S) if (x.line) x.date = impDate(x.line, undefined, order) || x.date;
   return {
     sessions: S.filter(x => x.items.length).map(x => ({ date: x.date, name: x.name, items: x.items })),
+    weighIns: S.flatMap(x => (x.bw ? [{ date: x.date, ...x.bw }] : [])),
     unit: named.kg && named.lb ? null : hint,
     ...(named.kg && named.lb ? { mixed: true as const } : {}),
     skipped: 0,

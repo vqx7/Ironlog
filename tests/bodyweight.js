@@ -63,7 +63,7 @@ async function pickPullups(P, mode) {
     const P = await phone();
     // The first page's Pick a ready-made routine, then Full body, 3 days, trained (its day B has pull-ups).
     await P.page.evaluate(() => window.__ironlog.ACT.obSample({ dataset: {} })); await wait(250);
-    await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await wait(300);
+    await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await P.page.click('#modal [data-act="whenAny"]'); await wait(300);
     const t = await toastNow(P);
     const card = await P.page.evaluate(() => !!document.getElementById('bwDue'));
     ok(/is ready/.test(t) && !NOTE.test(t), '1. the routine\'s own message stays, with no bodyweight note over it (2.46: "Pull-up counts your bodyweight ..." in its place)', t);
@@ -86,7 +86,7 @@ async function pickPullups(P, mode) {
     const P = await phone({ onboarded: true });
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); L.openModal({ kind: 'templates', from: 'plan' }); });
     await wait(250);
-    await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await wait(300);
+    await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await P.page.click('#modal [data-act="whenAny"]'); await wait(300);
     const t = await toastNow(P);
     ok(/Tap Make Active/.test(t) && !NOTE.test(t), '3. adding a ready-made routine on Plan keeps "Tap Make Active", nothing over it (2.46: the note alone)', t);
     await P.ctx.close(); await P.browser.close();

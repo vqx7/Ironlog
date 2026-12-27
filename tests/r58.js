@@ -63,7 +63,7 @@ const SCREENS = [
   ['program', 'Plan, a timed exercise open', DEMO + ALL + ACTIVE + "const ex=L.state.exercises.find(e=>e.timed);R.days[0].items.unshift({...R.days[0].items[0],uid:'tt',exId:ex.id,ss:null});L.state=L.normalize(L.state);", "L.ui.openItem='tt';L.render();"],
   ['program', 'Plan, routines to tidy, another shown', DEMO + ALL + "L.state.routines.push({id:'e1',name:'Blank',schedule:'cycle',days:[{id:'d1',name:'Day',rest:false,items:[]}]});const a=L.state.routines.find(r=>r.id===L.state.activeRoutineId);L.state.routines.push({...JSON.parse(JSON.stringify(a)),id:'dup',name:'Copy'});L.state=L.normalize(L.state);", "L.ui.bRoutine=L.state.routines.find(r=>r.name==='Copy').id;L.render();"],
   // full3 as r57 to r63 made it, in both builds: r64 rests its isolation lifts 90 s (302, held by tests/r64.js section 11).
-  ['program', 'Plan, targets fitted (the usual-range note)', ALL + "L.state.settings.onboarded=true;const R=(L.templateBefore||L.routineFromTemplate)('full3');L.state.routines.push(R);L.state.activeRoutineId=R.id;L.fitTargets(R);"],
+  ['program', 'Plan, targets fitted (the usual-range note)', ALL + "L.state.settings.onboarded=true;const R=L.routineFromTemplate('full3');L.state.routines.push(R);L.state.activeRoutineId=R.id;"],
   ['program', 'Plan, sections hidden and moved, a search', DEMO + "L.state.settings.hidden=['program:schedule'];L.state.settings.secOrder.program=['days','pvol','routine','library'];L.ui.bLibQ='press';L.ui.bLibM='chest';"],
   ['program', 'Plan, every day closed, + adds to day 2', DEMO + ALL, "L.ui.dayFocus='';L.ui.bTarget=1;L.render();"],
   ['program', 'the library', DEMO + ALL, "L.ui.planView='library';L.render();"],
@@ -370,7 +370,7 @@ const SCREENS = [
       L.state = L.normalize(s); L.invalidate(); L.saveNow();
       const I = L.IDX(); const xs = I.byEx[exId] || [];
       const g = L.suggest(exId, { sets: 4, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 2.5 }, {});
-      return { short: xs.map(x => x.short || null), basis: g.basis || null, target: g.target, text: g.text, n: (I.exStats[exId] || {}).wN, prs: I.prs.filter(p => p.exId === exId && p.big).map(p => p.sid) };
+      return { short: xs.map(x => x.short || null), basis: g.basis || null, target: g.target, text: g.text, n: ((I.exStats[exId] || {}).trend || {}).n, prs: I.prs.filter(p => p.exId === exId && p.big).map(p => p.sid) };
     }, [planned, sets]);
     const S = [['h1', '2026-10-01', 100, [8, 8, 8, 8]], ['h2', '2026-10-08', 100, [9, 9, 9]], ['h3', '2026-10-12', 100, [9, 9, 9]]];
     const pl = await log(true, S);
@@ -514,7 +514,7 @@ const SCREENS = [
     await q(() => { const L = window.__ironlog; delete L.state.settings.ownTargets; L.saveNow(); L.invalidate(); });
     // Settings: a muscle with no target offers Set a target; with it set, the boxes and Track only.
     const ui1 = await q(async () => {
-      const L = window.__ironlog; L.state.settings.bands.traps = L.appBand('traps'); L.state.settings.bands.serratus = L.appBand('serratus'); L.saveNow(); L.invalidate();
+      const L = window.__ironlog; L.state.settings.bands.traps = [...L.BANDS.traps]; L.state.settings.bands.serratus = [...L.BANDS.serratus]; delete L.state.settings.ownTargets; L.saveNow(); L.invalidate();
       L.ui.tab = 'settings'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const rowOf = m => [...document.querySelectorAll('#view [data-sk="settings:bands"] tr')].find(tr => tr.firstElementChild && tr.firstElementChild.textContent.startsWith(L.ML[m]));
       const r0 = rowOf('forearms'), c0 = rowOf('chest');
@@ -528,7 +528,7 @@ const SCREENS = [
       out.typed = L.state.settings.bands.forearms.slice();
       const u0 = L.undoStack.length;
       rowOf('forearms').querySelector('[data-act="tgtOff"]').click(); await new Promise(r => setTimeout(r, 300));
-      out.off = { own: L.state.settings.ownTargets || null, band: L.state.settings.bands.forearms.slice(), app: L.appBand('forearms'), undo: L.undoStack.length - u0, offer: !!rowOf('forearms').querySelector('[data-act="tgtSet"]') };
+      out.off = { own: L.state.settings.ownTargets || null, band: L.state.settings.bands.forearms.slice(), app: [...L.BANDS.forearms], undo: L.undoStack.length - u0, offer: !!rowOf('forearms').querySelector('[data-act="tgtSet"]') };
       return out;
     });
     ok(ui1.offer && !ui1.boxes && !ui1.chestOffer && ui1.chestBoxes, '9. Weekly Set Targets: forearms, with no target, offers Set a Target and no boxes; chest has its boxes and no such choice', ui1);

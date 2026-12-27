@@ -161,7 +161,7 @@ const T = '2026-11-06';
       return out;
     });
     // V's rule: the next real weight from what was lifted, a sliver (under the lift's 5% jump on a curl) skipped.
-    const want = { 3.5: [10, 5], 4: [10, 5], 5.5: [15, 10], 6: [15, 10], 8: [20, 15], 9: [25, 15], 11: [30, 20], 22.5: [55, 40] };
+    const want = { 3.5: [10, 5], 4: [10, 5], 5.5: [15, 10], 6: [15, 10], 8: [20, 15], 9: [25, 15], 11: [30, 20], 22.5: [55, 45] };
     for (const kg of Object.keys(want)) {
       const g = got[kg], [up, light] = want[kg];
       ok(g.up === up && g.five === up, `4. ${kg} kg dumbbells (${g.lb} lb): the step up and the step mid-workout at 5 in reserve are ${up} lb`, g);

@@ -9,7 +9,7 @@ import type { Model } from './model';
 import { EXIn, freeModeIn, itemNameIn } from './model';
 import { andList, isDate } from './util';
 import { offTarget } from './formulas';
-import { IDXIn } from './analytics';
+import { IDXIn } from './logindex';
 import { dayWorkout, defPlanIn, profRuleIn, routinePlanIn, DEFAULT_PLAN } from './routines';
 
 /* An exercise added mid-session borrows its settings from wherever it

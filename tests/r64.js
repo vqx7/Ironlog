@@ -67,7 +67,7 @@ const run = n => !ONLY || ONLY.includes(n);
       for (const [k, w, r0] of [['same', 3, 7], ['more', 3, 8]]) {
         s.draft = null; s.sessions = [sess('p1', '2026-10-08', w, r0)];
         L.state = L.normalize(s); L.invalidate(); L.saveNow();
-        const set = { w, r: r0 + 1, rir: 0, warm: false, drop: false, done: true }; const kind = L.livePR('dbBench', set, '2026-10-15'); const live = kind ? kind + L.prBeat('dbBench', set, '2026-10-15', kind) : '';
+        const set = { w, r: r0 + 1, rir: 0, warm: false, drop: false, done: true }; const kind = L.livePR('dbBench', set, '2026-10-15'); const live = kind ? kind + L.prBeat('dbBench', set, '2026-10-15') : '';
         L.ACT.startFree(); await new Promise(q => setTimeout(q, 120));
         const f = L.state.draft; f.ex = [L.newBlock('dbBench', L.planFor('dbBench', null, null, false, f.date), {})];
         f.ex[0].sets.length = 1; Object.assign(f.ex[0].sets[0], { w, r: r0 + 1, rir: 0, done: true });
@@ -182,13 +182,15 @@ const run = n => !ONLY || ONLY.includes(n);
         return { h2: h && h.querySelector('h2') && h.querySelector('h2').textContent.trim(), note: n ? n.textContent.trim() : '' };
       };
       const cycle = await note(false, { di: 0, date: '2026-10-27' }); // first: the weekly cases turn the routine weekly
-      return { cycle, done: await note(true, [{ di: 0, date: '2026-10-26' }, { di: 1, date: '2026-10-27' }]), monday: await note(true, { di: 0, date: '2026-10-26' }), none: await note(true, {}) };
+      return { cycle, done: await note(true, [{ di: 0, date: '2026-10-26' }, { di: 1, date: '2026-10-27' }]), monday: await note(true, { di: 0, date: '2026-10-26' }), none: await note(true, {}), late: await note(true, [{ di: 0, date: '2026-10-19' }, { di: 1, date: '2026-10-20' }]) };
     });
     ok(r.done.h2 === 'Pull' && r.done.note === 'Pull done today.', '5. a weekly routine\'s Tuesday done on Tuesday, Monday done too: Today says "Pull done today." (r63: nothing)', r.done);
     ok(r.monday.h2 === 'Pull' && r.monday.note === '', '5. (a guard) yesterday\'s Monday done: Today offers Tuesday\'s Pull and says nothing', r.monday);
     // Since r68 (NEW-31, V's ruling of 2026-11-02) a fixed-weekday day not done is offered first, with a note; before, nothing logged said nothing.
     // Since 2.83 (NEW-283) the note is the card's banner, Carried over from Mon.
-    ok(r.none.h2 !== 'Pull' && /Carried over from Mon/.test(r.none.note), '5. nothing logged on Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.none);
+    ok(r.late.h2 !== 'Pull' && /Carried over from Mon/.test(r.late.note), '5. nothing logged this week by Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.late);
+    // A lifter who has logged nothing yet missed nothing: the routine's first workout is offered as the first, with no such note.
+    ok(r.none.h2 === r.late.h2 && r.none.note === 'Do Pull Instead', '5. nothing logged ever: the same workout is offered first, as the first, nothing is said to be carried over, and the day\'s own is a tap away', r.none);
     ok(r.cycle.note === 'Day 1 done today.', '5. (a guard) a cycle still says its day is done today', r.cycle);
   }
 
@@ -329,7 +331,7 @@ const run = n => !ONLY || ONLY.includes(n);
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.render();
       return true;
     });
-    const read = () => P.page.evaluate(() => { const L = window.__ironlog; L.render(); return JSON.stringify([L.daysOff('bench'), L.coach(), L.stalledIds(), L.weekStats(), L.liftRead('bench'), document.getElementById('view').innerText]); });
+    const read = () => P.page.evaluate(() => { const L = window.__ironlog; L.render(); return JSON.stringify([L.daysOff('bench'), L.coach(), L.IDX().exStats, L.weekStats(), L.liftRead('bench'), document.getElementById('view').innerText]); });
     await P.page.clock.setFixedTime(new Date('2026-10-20T23:59:00'));
     await P.page.evaluate(() => window.__ironlog.invalidate());
     await read();
@@ -530,19 +532,19 @@ const run = n => !ONLY || ONLY.includes(n);
       const drop = read([mk('d1', '2026-10-01', [set(80, 8, 2), set(80, 8, 2)]), mk('d2', '2026-10-05', [set(90, 8, 2, true)])]);
       const board = () => { const e = (L.allTimeBests('bench') || {}).est; return e ? { v: Math.round(e.v * 10) / 10, date: e.date } : null; };
       const dropBoard = board();
-      // Rated sessions give bench a usual of 2 in reserve (100 x 8 at 2: 133.3); then 97.5 x 10 with the effort left blank,
-      // read at 2: 12 to failure, Epley 97.5 x 1.4 = 136.5, a best estimate past every earlier one, not a heavier load.
+      // Rated sets of 100 x 8 (124.1 by weight and reps), then 97.5 x 10 with the effort left blank: 130 by weight and reps, a
+      // best estimate past every earlier one, not a heavier load. No rating is read for a record (V, 2026-12-26).
       const base = [mk('b1', '2026-09-20', [set(100, 8, 2), set(100, 8, 2)]), mk('b2', '2026-09-27', [set(100, 8, 2), set(100, 8, 2)])];
       const blank = read([...base, mk('b3', '2026-10-04', [set(97.5, 10, null)])]);
       const blankBoard = board();
       s.sessions = base; L.state = L.normalize(s); L.invalidate();
       const toast = L.livePR('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04');
-      const beat = L.prBeat('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04', toast || '');
-      return { drop, dropBoard, blank, blankBoard, toast, beat, usual: L.rirUsual('bench', L.today()) };
+      const beat = L.prBeat('bench', { w: 97.5, r: 10, rir: null, warm: false, drop: false, done: true }, '2026-10-04');
+      return { drop, dropBoard, blank, blankBoard, toast, beat };
     });
     ok(!c.drop.some(p => p.sid === 'd2') && c.dropBoard && c.dropBoard.date === '2026-10-01', '15. a block of drop sets alone makes no PR in the list and no record on the board, as no drop set feeds one (r63: a Weight PR)', c);
     const b3 = c.blank.find(p => p.sid === 'b3');
-    ok(c.usual === 2 && b3 && b3.type === 'e1RM' && Math.abs(b3.value - 136.5) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && c.beat.includes(b3.value.toFixed(1)), '15. 97.5 x 10 with its effort blank is read at the usual 2 in reserve alike by the board, the list and the toast, one number (136.5)', c);
+    ok(b3 && b3.type === 'e1RM' && Math.abs(b3.value - 130) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && /1RM 130\skg; was 124\b/.test(c.beat), '15. 97.5 x 10 with its effort blank is read by its weight and reps alike by the board, the list and the toast, one number (130)', c);
   }
 
   // ---- 16. NEW-5: bench at 185 x 8 x 3 before a break; the first set back 165 x 8, the next sets moved up to 175 and 185.
@@ -563,8 +565,8 @@ const run = n => !ONLY || ONLY.includes(n);
   }
 
   // ---- 17. NEW-6: meadows row kept in kg, 22.45 kg (49.5 lb), shown in lb on a 10 lb step, every set past the top of
-  // 10-15: one whole step (59.5, 60 on the grid) passes the 10% cap (54.5), and r64's R-2 fix cut it to 50, "add 0.5 lb".
-  // A guard on r64's own change: r63 already said 50, the nearest load in lb; it fails on the build before NEW-6.
+  // 10-15: one whole step is 60, about 7 reps at first, which two thirds of the 10 allows, and the target says so (2.97).
+  // r64's R-2 fix cut it to 50, "add 0.5 lb".
   if (run(17)) {
     const P = await open(FILE, { browser, clock: '2026-10-26T10:00:00' }); pages.push(P);
     const r = await P.page.evaluate(() => {
@@ -575,7 +577,7 @@ const run = n => !ONLY || ONLY.includes(n);
       const g = L.suggest('meadowsRow', plan);
       return { lb: Math.round(g.w / LB * 10) / 10, text: g.text, target: g.target };
     });
-    ok(r.lb === 50 && !/add 0\.5\slb/.test(r.text) && /nearest load in lb/.test(r.text), '17. 49.5 lb at the top of the range on a 10 lb step: 50, the nearest load in lb to what was done, never "add 0.5 lb" (r64\'s R-2 fix before NEW-6 said so; r63 said 50 too)', r);
+    ok(r.lb === 60 && !/add 0\.5\slb/.test(r.text) && /^60\slb for 10-15 reps, 7 or more at first$/.test(r.target), '17. 49.5 lb at the top of the range on a 10 lb step: 60, one whole step, 7 or more at first, never "add 0.5 lb" (r64\'s R-2 fix before NEW-6 said so)', r);
   }
 
   const errors = pages.flatMap(P => P.errors);

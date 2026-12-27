@@ -11,6 +11,7 @@ import { PACE_DAYS, PACE_HI, PACE_LO, PACE_MIN, PACE_N, setSecs, setupSecs } fro
 import { isCompound } from './library';
 import { basePlanIn } from './routines';
 import { addDays, MINUTE_S } from './util';
+import { isMain } from './setkinds';
 
 /** A planned exercise as the time model reads it: its sets, range, rest and superset link. */
 type TimedItem = Pick<PlanItem, 'exId' | 'sets' | 'repMin' | 'repMax' | 'rest'> & { ss?: string | null | undefined };
@@ -71,7 +72,7 @@ export function sessModelMinIn(M: Model, ss: Session): number {
         repMin: rr[0],
         repMax: rr[1],
         rest: +p.rest || 0,
-        sets: b.sets.filter(x => !x.warm && !x.drop).length
+        sets: b.sets.filter(isMain).length
       };
     })
     .filter(it => it.sets > 0);

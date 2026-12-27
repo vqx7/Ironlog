@@ -18,6 +18,7 @@ import type {
   DraftSet,
   Ease,
   Exercise,
+  Goal,
   Injury,
   LoggedSet,
   MachineKind,
@@ -60,8 +61,6 @@ import {
   MEAS,
   MK,
   NEW_MUSCLES_V5,
-  TARGETED,
-  TRACK_ONLY,
   LIB_EQUIP_BEFORE,
   LIB_NAMES_BEFORE,
   LIB_NOTES_BEFORE,
@@ -112,13 +111,13 @@ import {
   EFFORT_TOP,
   V_PER_SIDE,
   V_NEW_MUSCLES,
-  sessCmp,
-  isWork
+  sessCmp
 } from './records';
 import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
 import { skipOf, sortedBreaks, spanOf, withGaps, withSpan } from './breaks';
 import { profClean } from './profile';
+import { ownBand } from './targets';
 import { canon, oneSession, sameRecord } from './merge';
 import { cleanName, keptName, sameExOnce } from './machines';
 import {
@@ -130,8 +129,9 @@ import {
   defaultOrder,
   bwEveryKept,
   blockWeeksKept,
-  STYLES
+  styleKept
 } from './layout';
+import { isMain, isWork } from './setkinds';
 
 declare global {
   interface Window {
@@ -366,7 +366,7 @@ export function cleanSess(raw: unknown, si: number): Session {
                 cut: b.cut === true ? true : undefined,
                 // One exercise made lighter mid-session (Make it lighter): out of trends and targets, the rest of the session counts.
                 light: b.light === true ? true : undefined,
-                // Held for a flagged injury, its key: left out of the stall test. Absent unless held, so earlier records keep their hash.
+                // Held for a flagged injury, its key: left out of its trend. Absent unless held, so earlier records keep their hash.
                 ...(typeof b.inj === 'string' && isMuscleOrJoint(b.inj) ? { inj: b.inj } : {}),
                 sets: (arr(b.sets) || []).flatMap((x0): LoggedSet[] => {
                   const x = rec(x0);
@@ -405,7 +405,9 @@ export function cleanSess(raw: unknown, si: number): Session {
                 // The pictures on its note, by id, last; absent unless there are any, so older records keep their hash.
                 ...picsField(b.pics),
                 // The variation that counts with it, done as, last: absent unless done as one, so older records keep their hash.
-                ...vrField(b.vr, fixId(b.exId))
+                ...vrField(b.vr, fixId(b.exId)),
+                // What it was asked to beat, last, where a build before it keeps the unknown field; absent when nothing was.
+                ...goalField(rec(b.goal))
               },
               KNOWN_SEX
             )
@@ -490,7 +492,8 @@ export function plainTemplate(r: unknown): boolean {
    a past workout dated before it) names that session where it was, as part of the change (act.ts): a session moves to
    another machine only by a pick. The name is one the app kept (machines.ts), no one's edit: a merge or an Undo reads it
    as absent and never takes it off, so it never beats a lifter's edit made elsewhere and stays as long as the session
-   reads there. Read as the index reads (sameExOnce, working sets only). */
+   reads there. Read as the index reads (sameExOnce, working sets only), but by the machine each names or follows, not the
+   one that was joined with it: joining two writes no session. */
 /** Where each machine lift's sessions that name no machine read, in log `st`: by session, lift and kind (light or not), the machine's key and the exercises it names. */
 export function machineReadings(st: State): Map<string, { key: string; ss: Session; at: number[] }> {
   const onM = new Set(st.exercises.filter(onMachines).map(e => e.id));
@@ -673,10 +676,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   // The settings as they came, read beside the merged ones for the two fields whose absence means something (the folds, the removed built-ins).
   const sIn = rec(s.settings) || {};
   const accent = pick(st.accent, ['blue', 'volt', 'ember', 'pink', 'violet', 'cyan', 'red'] as const);
-  const style = pick(
-    st.style,
-    STYLES.map(([k]) => k)
-  );
+  const style = styleKept(st.style);
   const bwEvery = bwEveryKept(st.bwEvery);
   const blockWeeks = blockWeeksKept(st.blockWeeks);
   const wf = st.weekFrom;
@@ -696,23 +696,9 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   })();
   const gym = gymClean(rec(st.gym));
   const profile = profClean(rec(st.profile));
-  // The floors a first-run routine pick set: whole sets 0 to 100, in muscle order.
-  const bandsFit = (() => {
-    const F = rec(st.bandsFit);
-    const o: Partial<Record<MuscleKey, number>> = {};
-    if (F && !Array.isArray(F))
-      for (const m of MK) {
-        const v = F[m];
-        if (!TRACK_ONLY.has(m) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= LIMITS.weeklySets)
-          o[m] = v;
-      }
-    return o;
-  })();
-  // The muscles the lifter gave a target with Set a target: in muscle order, never one with a target by default.
-  const ownTargets = (() => {
-    const o = arr(st.ownTargets);
-    return o ? MK.filter(m => !TARGETED.has(m) && o.includes(m)) : [];
-  })();
+  // The muscles the lifter gave a target of their own, in muscle order.
+  const own = arr(st.ownTargets);
+  const ownTargets = own ? MK.filter(m => own.includes(m)) : [];
   const hf = arr(st.homeFolded),
     fl = arr(st.folds),
     h = arr(st.hidden),
@@ -731,7 +717,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     const b = arr(inBands[m]);
     const lo = b ? clampN(b[0], 0, LIMITS.weeklySets, BANDS[m][0]) : BANDS[m][0];
     const hi = b ? clampN(b[1], 0, LIMITS.weeklySets, BANDS[m][1]) : BANDS[m][1];
-    return lo > hi ? [hi, lo] : [lo, hi];
+    // A number the app itself wrote there, on a build that stored them, is no number of the lifter's (targets.ts).
+    return ownBand(m, lo > hi ? [hi, lo] : [lo, hi], { profile: profile ?? undefined, ownTargets }, st.bandsFit);
   };
   /* Every muscle's band, in muscle order. Built over an empty record of the
      bands' type and filled for every muscle key just after, which is what the
@@ -754,10 +741,12 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.rirAsk === true ? { rirAsk: true } : {}),
     // History lists what the app asked of each set; absent unless on.
     ...(st.askedShow === true ? { askedShow: true } : {}),
-    // Count RIR 4 to 5 as half a set: absent unless on.
+    // Sets past HARD_RIR counted as half a set: absent unless on.
     ...(st.rirHalf === true ? { rirHalf: true } : {}),
     // Adjusting the next sets is on unless turned off; only false is stored, so older saves hash as before.
     ...(st.autoAdj === false ? { autoAdj: false } : {}),
+    // Push Me to Progress is on unless turned off, stored as the one above.
+    ...(st.push === false ? { push: false } : {}),
     // The weigh-in reminder in days (0 off); absent is every BW_EVERY_DEFAULT days.
     ...(bwEvery !== undefined ? { bwEvery } : {}),
     // This block vs last's length; absent is BLOCK_WEEKS_DEFAULT, so saves without it hash as before.
@@ -768,7 +757,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(weekFrom !== undefined ? { weekFrom } : {}),
     // Effort in half points or RPE; absent is whole RIR, so older saves hash as before.
     ...(rirScale ? { rirScale } : {}),
-    // Suggested loads show grey until typed; 'fill' puts them in the rows. Unset means grey (V's choice).
+    // Fill In Suggested Loads, a switch now gone: kept, as smallPlates below is, for the older builds that read it.
     ...(st.loadFill === 'fill' ? { loadFill: 'fill' } : {}),
     ...(userName ? { userName } : {}),
     homeFolded: hf ? strings(hf, k => oneOf(k, ['map', 'body', 'week', 'tiles', 'coach', 'injuries'])) : [],
@@ -782,7 +771,6 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     // Your gym and the profile: absent unless set, rebuilt in one key order.
     ...(gym ? { gym } : {}),
     ...(profile ? { profile } : {}),
-    ...(Object.keys(bandsFit).length ? { bandsFit } : {}),
     ...(ownTargets.length ? { ownTargets } : {}),
     // The scale's unit: absent unless set apart from the app's, so saves without it hash as before.
     ...(st.bwUnit === 'kg' || st.bwUnit === 'lb' ? { bwUnit: st.bwUnit } : {}),
@@ -811,8 +799,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
   for (const k of READ_ELSEWHERE) delete st[k];
   return Object.assign(st, vals);
 }
-/** The settings older builds kept that this one reads into records of the log's own (normalize): kept nowhere else. */
-const READ_ELSEWHERE = ['restWeeks'] as const;
+/** The settings older builds kept that this one reads elsewhere (normalize), kept no longer: the rest weeks, now records of the log's own, and the least numbers the app wrote over the weekly targets (ownBand). */
+const READ_ELSEWHERE = ['restWeeks', 'bandsFit'] as const;
 /** The settings absent unless set: each is taken out of the merged copy when it is not (cleanSettings), and one set on
     one side alone is kept when two logs are joined (firstjoin.ts). */
 export const OPTIONAL_SETTINGS = [
@@ -822,6 +810,7 @@ export const OPTIONAL_SETTINGS = [
   'askedShow',
   'rirHalf',
   'autoAdj',
+  'push',
   'bwEvery',
   'blockWeeks',
   'todayStart',
@@ -832,7 +821,6 @@ export const OPTIONAL_SETTINGS = [
   'smallPlates',
   'gym',
   'profile',
-  'bandsFit',
   'ownTargets',
   'bwUnit',
   'barU'
@@ -913,7 +901,11 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     machineKind: machineKinds(e.machineKind),
     // A variation's lift (Make a Variation): the one it counts with, or the one it was made from; never itself; last.
     of: liftField(e.of, e.id),
-    from: liftField(e.from, e.id)
+    from: liftField(e.from, e.id),
+    // Hold the Weight: absent unless set, last.
+    hold: e.hold === true ? true : undefined,
+    // The machines said to be one: absent until two are, last.
+    machineIs: machineJoins(e.machineIs)
   });
 }
 
@@ -923,7 +915,7 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
    the other side's own kg or lb, step, heaviest load, goal and bar. Set means other than what the field holds on a lift
    nobody has changed: the library's record for a built-in; for a lift of the lifter's own, the empty record, except
    the name, main muscle and equipment it is made with (CUSTOM_MADE_WITH), where `base`'s stands. Set on both sides,
-   `base`'s stands, as the whole record did. Machine names, units, setups and kinds join machine by machine, `base`'s first.
+   `base`'s stands, as the whole record did. Machine names, units, setups, kinds and joins join machine by machine, `base`'s first.
    Since the library became its own module (library.ts) it has changed only names, notes and one lift's equipment,
    each rewritten where a log holds the old one (cleanExercises: LIB_NAMES_BEFORE, LIB_NOTES_BEFORE, LIB_EQUIP_BEFORE),
    so both logs hold the library's values as this build has them. A library change to any other field needs the same
@@ -936,7 +928,7 @@ const CUSTOM_MADE_WITH: ReadonlySet<string> = new Set(['name', 'primary', 'equip
 const UNIT_OF: Readonly<Record<string, string>> = { inc: 'incU', maxLoad: 'maxLoadU', barKg: 'barU', goal: 'goalU' };
 const UNIT_FIELDS: ReadonlySet<string> = new Set(Object.values(UNIT_OF));
 /** The fields a lift keeps machine by machine, joined machine by machine. */
-const MACHINE_FIELDS: ReadonlySet<string> = new Set(['machines', 'machineU', 'machineSet', 'machineKind']);
+const MACHINE_FIELDS: ReadonlySet<string> = new Set(['machines', 'machineU', 'machineSet', 'machineKind', 'machineIs']);
 /** Two logs' exercises joined field by field (above): every one of both, by id. */
 export function joinExercises(base: readonly Exercise[], other: readonly Exercise[]): Exercise[] {
   const lib = new Map(libExercises().map(e => [e.id, e]));
@@ -959,8 +951,8 @@ export function joinExercises(base: readonly Exercise[], other: readonly Exercis
         if (u) joined[u] = oR[u];
       }
     }
-    // A machine's name, its unit, how it is set and whether it is a stack or plates join machine by machine, `base`'s first.
-    for (const f of ['machines', 'machineU', 'machineSet', 'machineKind'] as const) {
+    // A machine's name, its unit, how it is set, whether it is a stack or plates and what it was joined with join machine by machine, `base`'s first.
+    for (const f of ['machines', 'machineU', 'machineSet', 'machineKind', 'machineIs'] as const) {
       const theirs = o[f];
       if (!theirs) continue;
       const mine: Rec = { ...(b[f] || {}) };
@@ -1005,6 +997,29 @@ function liftField(v: unknown, self: unknown): string | undefined {
 /** A lift's machines' units as stored: kg or lb (machineField). */
 function machineUnits(v: unknown): Record<string, Unit> | undefined {
   return machineField<Unit>(v, x => (x === 'kg' || x === 'lb' ? x : undefined));
+}
+/** Which of a lift's machines are one, as stored: each key with the one it counts as in the end, so one look says it.
+    Two phones can each join the same two the other way about: the first of a circle's keys is then the one all count as. */
+function machineJoins(v: unknown): Record<string, string> | undefined {
+  const to = machineField(v, x => (typeof x === 'string' && MACHINE_KEY.test(x) ? x : undefined));
+  if (!to) return undefined;
+  const next = new Map(Object.entries(to)),
+    out: [string, string][] = [];
+  for (const k of next.keys()) {
+    const path = [k];
+    let end = k;
+    for (let n = next.get(k); n !== undefined; n = next.get(end)) {
+      const at = path.indexOf(n);
+      if (at >= 0) {
+        end = path.slice(at).sort()[0];
+        break;
+      }
+      path.push(n);
+      end = n;
+    }
+    if (end !== k) out.push([k, end]);
+  }
+  return out.length ? Object.fromEntries(out) : undefined;
 }
 /** A lift's machines' kinds as stored: a stack or plates (machineField). */
 function machineKinds(v: unknown): Record<string, MachineKind> | undefined {
@@ -1090,13 +1105,22 @@ function cleanRoutine(r0: unknown, ri: number): Routine {
    drop set or a RIR check, which are asked nothing. */
 /** A set's asked load and reps as kept, or null. */
 function askedOf(x: Rec): Asked | null {
-  if (x.warm || x.drop || x.cal) return null;
+  if (!isMain(x) || x.cal) return null;
   const a = arr(x.sg);
   if (!a || a.length !== 2) return null;
   const [w0, r0] = a;
   const w = w0 == null ? null : isNum(w0) ? clampN(w0, LOAD_MIN, LOAD_MAX, 0) : undefined;
   const r = r0 == null ? null : isNum(r0) ? Math.round(clampN(r0, 0, LIMITS.reps, 0)) : undefined;
   return w === undefined || r === undefined || (w == null && r == null) ? null : [w, r];
+}
+/** What a lift was asked to beat that day, as saved ({ goal }), or nothing when it is not one a workout can ask. */
+function goalField(g: Rec | null): { goal?: Goal } {
+  if (!g || (g.kind !== 'load' && g.kind !== 'reps') || ![g.w, g.r, g.n].every(isNum)) return {};
+  const w = clampN(g.w, LOAD_MIN, LOAD_MAX, 0),
+    r = Math.round(clampN(g.r, 0, LIMITS.reps * LIMITS.sets, 0)),
+    n = Math.round(clampN(g.n, 0, LIMITS.sets, 0));
+  const to = isNum(g.to) ? { to: clampN(g.to, LOAD_MIN, LOAD_MAX, 0) } : {};
+  return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n, ...to } } : {};
 }
 /** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
 const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u']);
@@ -1162,7 +1186,8 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
   const adj = rec(b.adj);
   const adjW = adj ? Number(adj.w) : NaN,
     adjFrom = adj ? Number(adj.from) : NaN,
-    sw = Number(b.sw);
+    sw = Number(b.sw),
+    lastW = Number(b.lastW);
   const prev = arr(b.prev),
     lastR = arr(b.lastR),
     keepRR = arr(b.keepRR),
@@ -1196,6 +1221,8 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
               return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
             })
           : [],
+        // The load they are for; absent in older drafts.
+        lastW: b.lastW == null || !isNum(lastW) ? undefined : clampN(b.lastW, LOAD_MIN, LOAD_MAX, 0),
         swappedFrom: typeof b.swappedFrom === 'string' ? fixId(b.swappedFrom) : null,
         cut: b.cut === true ? true : undefined,
         // Added on a lighter day or in a deload, the sets before they were halved, for Finish's offer to the routine; absent otherwise.
@@ -1260,14 +1287,13 @@ function equipList(v: unknown): string[] | undefined {
 const DRAFT_KNOWN: ReadonlySet<string> = new Set(['pics', 'equip', 'begunAt', 'follows']);
 
 /* The workout in progress, cleaned: called only on one whose exercises are a
-   list and whose date is a date (normalize), rebuilt field by field in place,
-   as every build since r56 has rebuilt it. The logger reads plan, lastR and
+   list and whose date is a date (normalize), rebuilt field by field. The logger reads plan, lastR and
    every set field directly, and a check that only confirmed that ex was a
    list let an imported backup carrying a half-written draft throw on first
-   paint with no way back. The fields are written in the order the in-place rebuild
-   wrote them, so a field the draft lacks is added where it always was, and
-   one it has (a field a newer build saved among them) stays where it
-   stands: the draft keeps the key order and the very object it came as. */
+   paint with no way back. What it is given is read, never written: a save reads the workout on screen this way, and
+   one cleaned in place gave that workout other exercises and sets, so a question still open answered to the old
+   ones. The fields keep the order the draft had them in, and one it lacks goes after them, as every build since r56 has
+   written it. */
 /** A workout in progress, cleaned field by field (above). */
 function cleanDraft(d: Rec, date: string): DraftLike {
   const startedAt = Number(d.startedAt),
@@ -1276,8 +1302,7 @@ function cleanDraft(d: Rec, date: string): DraftLike {
   // The workout's pictures: kept when valid, else the field goes, so a draft without any keeps its shape.
   const pics = picIds(d.pics);
   const equip = equipList(d.equip);
-  /* The fields this build knows, worked out first; then the draft is cleaned in place (its own fields keep
-     their order and the object stays the one given), but a field it does not know is kept only within a
+  /* The fields this build knows. A field it does not know is kept only within a
      record's limits (kept at any size, a damaged backup's could fill the draft past what a sync document holds). An invalid pictures field goes, not kept as unknown. */
   const out = {
     date,
@@ -1317,10 +1342,11 @@ function cleanDraft(d: Rec, date: string): DraftLike {
       .map((c, ci) => cleanDraftCardio(c, date, ci)),
     ex: (arr(d.ex) || []).flatMap(cleanDraftBlock)
   };
-  // The unknown fields kept: copied into the known ones, then every field of the draft not among them taken off it.
   extraInto(d, out, DRAFT_KNOWN);
-  for (const k of Object.keys(d)) if (!(k in out)) Reflect.deleteProperty(d, k);
-  return Object.assign(d, out);
+  // Each field in the place the draft had it, those it lacked after.
+  const places: Rec = {};
+  for (const k of Object.keys(d)) if (k in out) places[k] = undefined;
+  return Object.assign(places, out);
 }
 
 /** The lifter's exercises and the library's beside them, cleaned, renamed and migrated as normalize reads a save. */

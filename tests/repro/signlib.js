@@ -78,7 +78,7 @@ function wire(T, C, gone = new Set()) {
     },
     collection: p => {
       const c = raw.collection(p);
-      return { async get() { const s = await who(); if (!mine(p, s)) { await T.net('list', 'before'); await T.net('list', 'after'); return { docs: [] }; } return c.get(); } };
+      return { async get() { const s = await who(); if (!mine(p, s)) { await T.net('list', 'before'); await T.net('list', 'after'); return { docs: [] }; } return c.get(); }, async remove(only) { const s = await who(); if (mine(p, s)) await c.remove(only); } };
     }
   };
   T.window.ironlogCloud = async () => { const s = sessionIn(T.ls); return s && !gone.has(s) ? { db, userId: s } : null; };

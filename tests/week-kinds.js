@@ -78,7 +78,7 @@ async function said(P) {
     const pick = a => a && { weeks: a._weeks, light: a._light, rest: a._rest, brk: a._brk, missed: a._missed };
     return { streak: sk.weeks, best: sk.best, sstreak: t('.sstreak .skn'), why: t('#skWhy'), whyAct: (document.querySelector('#skWhy button') || { dataset: {} }).dataset.act || '', adh: t('#adhLine'),
       lighter: lines.find(x => /lighter week/i.test(x) && !/left out/.test(x)) || '', block: t('#sub-block'), a8: pick(a8), a4: pick(a4), a4txt: a4 ? L.avgWeeksTxt(a4) : '', a8txt: a8 ? L.avgWeeksTxt(a8) : '',
-      due: L.deloadDue(), recent: L.recentLighter(28) };
+      due: L.lighterOffer(), recent: L.recentLighter(28) };
   });
   // The word under each week of the weekly chart, by the week's label.
   const words = await ev(P, () => { const ch = window.Chart && ['chMuscle', 'chVol', 'chLoad'].map(id => window.Chart.getChart(id)).find(Boolean); if (!ch) return null; return ch.data.labels.map(l => Array.isArray(l) ? l[1] : ''); });
@@ -116,7 +116,7 @@ const BREAKS = [
     ok(r.streak === 8 && r.sstreak === '8', '1. the streak is 8 weeks: the open workout neither adds its week nor breaks it', { streak: r.streak, best: r.best });
     ok(/Lower B from Fri is still open/.test(r.why) && r.whyAct === 'wkResume', '1. and the open workout is named under it, a tap away', { why: r.why, act: r.whyAct });
     ok(/2 weeks: 8 of 8/.test(r.adh), '1. adherence leaves the rest week and the waiting week out', r.adh);
-    ok(!r.due && !r.ask, '1. no deload is asked for', { due: r.due, ask: r.ask });
+    ok(!r.due && !r.ask, '1. no lighter week is offered', { due: r.due, ask: r.ask });
     ok(/lighter week/.test(r.block) && /left out/.test(r.block), '1. This Block vs Last says what it left out', r.block);
     ok(!P.errors.length, '1. no page error', P.errors);
     await P.ctx.close();
@@ -132,7 +132,7 @@ const BREAKS = [
     await P.ctx.close();
     // One Lighter Day by itself (a deload of one day) leaves its week a week of training: the ask comes, as it did.
     const Q = await lifter(late(0.6, 2, 'deload', '2026-12-04', '2026-12-04')); const q = await said(Q);
-    ok(q.due && q.due.n === 9 && q.recent === null && /9 weeks without a lighter one/.test(q.ask), '2. one Lighter Day by itself leaves the week as it is: nine weeks without a lighter one', { due: q.due, recent: q.recent, ask: q.ask });
+    ok(q.due && q.due.n === 9 && q.recent === null && /9 full weeks without one\./.test(q.ask), '2. one Lighter Day by itself leaves the week as it is: nine weeks without a lighter one', { due: q.due, recent: q.recent, ask: q.ask });
     ok((q.words || ['none']).every(x => x === ''), '2. and no word stands under it on the charts', q.words);
     await Q.ctx.close();
     // A deload set and trained at full is no deload.
@@ -191,7 +191,7 @@ const BREAKS = [
     const P = await lifter({ clock: '2026-12-21', sessions: missed }); const r = await said(P);
     ok(r.streak === 0 && /^Lower B was missed last week\./.test(r.why) && r.whyAct === 'brkOpen', '5. a streak of 0 says Lower B was missed last week', { streak: r.streak, why: r.why, act: r.whyAct });
     ok(/Lower B was missed last week/.test(r.tile), "5. and so does Today's streak", r.tile);
-    ok(/9 weeks without a lighter one/.test(r.ask), '5. the deload ask beside it says what it counts', r.ask);
+    ok(/9 full weeks without one\./.test(r.ask), '5. the lighter week offered beside it says what it counts', r.ask);
     await ev(P, () => { const b = document.querySelector('#skWhy button'); if (b) b.click(); }); await wait(200);
     const m = await ev(P, () => { const m = window.__ironlog.ui.modal; return m && { kind: m.kind, k: m.k, from: m.from, to: m.to }; });
     ok(m && m.kind === 'brk' && m.k === 'rest' && m.from === '2026-12-18' && m.to === '2026-12-18', '5. its tap opens Take a Break on that Friday alone, as rest', m);
@@ -232,7 +232,7 @@ const BREAKS = [
   if (run(7) && FILE === 'index.html') {
     const dir = path.join(__dirname, '..', 'src/app');
     const at = fs.readdirSync(dir).filter(f => f.endsWith('.ts') && /\blightWk\b/.test(fs.readFileSync(path.join(dir, f), 'utf8'))).sort();
-    ok(JSON.stringify(at) === JSON.stringify(['analytics.ts', 'model.ts', 'weeks.ts']), '7. the lighter weeks are read in one place, and no screen tests for one itself', at);
+    ok(JSON.stringify(at) === JSON.stringify(['logindex.ts', 'model.ts', 'weeks.ts']), '7. the lighter weeks are read in one place, and no screen tests for one itself', at);
     const n = (fs.readFileSync(path.join(dir, 'weeks.ts'), 'utf8').match(/\.lightWk\b/g) || []).length;
     ok(n === 1, '7. once, where a week is given its kind', n);
   }

@@ -3,8 +3,8 @@
    the rules read from an exercise alone (its movement pattern, whether it is a
    compound lift, its load meaning, its share of bodyweight). Nothing here reads the log or the settings. */
 
-import type { Exercise, LibRow, LoadMode, MachineKind, MuscleKey } from './types';
-import { pctOf } from './util';
+import type { Exercise, LibRow, LoadMode, MachineKind, Movement, MuscleKey } from './types';
+import { PERCENT } from './util';
 
 /* ---------- muscles ---------- */
 
@@ -152,25 +152,38 @@ export const JL = Object.fromEntries(JOINTS);
 /** The name of an injury flag: a muscle's or a joint's, else the key itself. */
 export const injLabel = (k: string): string => ML[k] || JL[k] || k;
 
-/** The joints an exercise loads, by its movement pattern, main muscle and
-    name. p is null for a name with no pattern, which no list holds. */
-export function exJoints(e: Pick<Exercise, 'name' | 'primary' | 'equip'>): string[] {
+/* Which joints a flag holds a lift back for: the ones most likely to be hurt by it, a judgment, not every joint that
+   moves. A library lift states its own (LIB). A lifter's own exercise is read by its movement, its main muscle and the
+   words of its name. */
+/** The joints an exercise loads (above), as JOINTS' keys. */
+export function exJoints(e: Moved & Pick<Exercise, 'primary' | 'equip'>): string[] {
+  const row = statedRow(e);
+  if (row) {
+    const [, , , , , , , , joints] = row;
+    return joints ? joints.split(' ').map(j => 'j_' + j) : [];
+  }
   const p = patternOf(e),
     n = String(e.name || '').toLowerCase(),
     m = e.primary,
+    upper = !['quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves', 'tibialis', 'neck'].includes(m),
     out: string[] = [];
-  if (p === 'squat' || m === 'quads' || /leg curl|nordic|lunge|step-up|split squat/.test(n)) out.push('j_knee');
-  if (p === 'hinge' || p === 'squat' || ['glutes', 'adductors', 'abductors'].includes(m) || /thrust|bridge/.test(n))
+  if (p === 'squat' || m === 'quads' || /leg curl|nordic|glute.ham|lunge|step-up|split squat/.test(n))
+    out.push('j_knee');
+  if (
+    m !== 'neck' &&
+    (p === 'hinge' || p === 'squat' || ['glutes', 'adductors', 'abductors'].includes(m) || /thrust|bridge/.test(n))
+  )
     out.push('j_hip');
   if (
     (['press', 'fly', 'raise', 'vpull', 'pullover', 'rearfly'].some(x => x === p) &&
-      !['quads', 'hamstrings', 'glutes', 'calves', 'abs', 'obliques'].includes(m)) ||
+      upper &&
+      !['abs', 'obliques'].includes(m)) ||
     ['chest', 'frontDelts', 'sideDelts', 'rearDelts', 'rotatorCuff'].includes(m) ||
     /\bdips?\b|face pull|upright/.test(n)
   )
     out.push('j_shoulder');
   if (
-    ((['ext', 'vpull', 'row'].some(x => x === p) || (p === 'curl' && m !== 'hamstrings')) && m !== 'quads') ||
+    (upper && (p === 'vpull' || p === 'row')) ||
     ['biceps', 'triceps', 'forearms'].includes(m) ||
     /\bdips?\b|close.grip|skull/.test(n)
   )
@@ -301,189 +314,190 @@ export const BWF: Readonly<Record<string, number>> = {
 
 // id, name, primary, secondary, equipment, flags (b = bodyweight plus added load, r = less common), note
 // (also s = one side at a time, t = timed, a = assisted; the type checks that each row's main muscle
-// is a muscle key, not the helper muscles, which are one string)
+// is a muscle key, not the helper muscles, which are one string), its movement, and the joints a flag on which holds it
+// back (Movement, exJoints)
 // A table, one exercise a line, so a row can be read and checked whole; the formatter would spread each over eight lines.
 // prettier-ignore
 export const LIB: readonly LibRow[] = [
-['bench','Barbell Bench Press','chest','frontDelts triceps','barbell','',''],
-['pauseBench','Paused Bench Press','chest','frontDelts triceps','barbell','r','A full stop on the chest, as in a meet, then press.'],
-['floorPress','Floor Press','chest','triceps frontDelts','barbell','r','Lying on the floor: the upper arms stop on it, so the range is shorter.'],
-['incBench','Incline Barbell Bench Press','chest','frontDelts triceps','barbell','','Low incline (about 30°) keeps the chest as the prime mover.'],
-['dbBench','DB Bench Press','chest','frontDelts triceps','dumbbell','',''],
-['incDb','Incline DB Press','chest','frontDelts triceps','dumbbell','',''],
-['smithInc','Smith Incline Press','chest','frontDelts triceps','smith','',''],
-['machPress','Machine Chest Press','chest','frontDelts triceps','machine','',''],
-['dips','Dips (Chest Lean)','chest','triceps frontDelts','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.'],
-['pecDeck','Pec Deck Fly','chest','frontDelts','machine','',''],
-['cableFly','Cable Fly','chest','frontDelts','cable','',''],
-['lowHighFly','Low-to-High Cable Fly','chest','frontDelts','cable','r','Arcs upward from hip height. Biases the upper (clavicular) chest.'],
-['highLowFly','High-to-Low Cable Fly','chest','','cable','r','Arcs downward. Biases the lower (sternal) chest.'],
-['dbFly','DB Fly','chest','frontDelts','dumbbell','',''],
-['pushup','Push-Up','chest','triceps frontDelts serratus','bodyweight','b',''],
-['deficitPushup','Deficit Push-Up','chest','triceps frontDelts serratus','bodyweight','br','Hands on handles or plates so the chest drops below hand level.'],
-['declinePushup','Decline Push-Up (Feet Raised)','chest','frontDelts triceps serratus','bodyweight','b',`Feet on a bench: about ${pctOf(BWF.declinePushup)}% of bodyweight, against ${pctOf(BWF.pushup)}% for a floor push-up.`],
-['pullup','Pull-Up','lats','biceps upperBack','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.'],
-['chinup','Chin-Up','lats','biceps upperBack','bodyweight','b',''],
-['assistPullup','Assisted Pull-Up (Machine)','lats','biceps upperBack','machine','ba','Type the help the machine gives. Less help is progress.'],
-['assistDip','Assisted Dip (Machine)','chest','triceps frontDelts','machine','ba','Type the help the machine gives. Less help is progress.'],
-['latPulldown','Lat Pulldown','lats','biceps upperBack','cable','',''],
-['singlePulldown','Single-Arm Cable Pulldown','lats','biceps','cable','rs','Kneeling. Drive the elbow toward the hip with a long stretch at the top.'],
-['straightArm','Straight-Arm Cable Pulldown','lats','','cable','',''],
-['dbPullover','DB Pullover','lats','chest serratus','dumbbell','',''],
-['landmineRow','Landmine T-Bar Row','upperBack','lats biceps rearDelts','landmine','',''],
-['meadowsRow','Meadows Row','lats','upperBack biceps rearDelts','landmine','rs','Single-arm landmine row from a staggered stance. Big stretch.'],
-['cableRow','Seated Cable Row','upperBack','lats biceps rearDelts','cable','',''],
-['bbRow','Barbell Row','upperBack','lats biceps rearDelts lowerBack','barbell','',''],
-['dbRow','One-Arm DB Row','lats','upperBack biceps','dumbbell','s',''],
-['krocRow','Kroc Row','lats','upperBack biceps forearms','dumbbell','rs','Heavy, high-rep one-arm DB row with controlled body english. Trains grip hard.'],
-['sealRow','Seal Row','upperBack','lats rearDelts biceps','barbell','r','Face down on a raised bench. Takes the lower back out of rowing.'],
-['machRow','Chest-Supported Machine Row','upperBack','lats biceps rearDelts','machine','',''],
-['invertedRow','Inverted Row','upperBack','lats biceps','bodyweight','b',''],
-['rackPull','Rack Pull','upperBack','traps lowerBack glutes forearms','barbell','',''],
-['kelsoShrug','Kelso Shrug','upperBack','traps','other','r','Chest-supported. Pinch the shoulder blades together without bending the arms. Mid traps and rhomboids.'],
-['bbShrug','Barbell Shrug','traps','forearms','barbell','',''],
-['dbShrug','DB Shrug','traps','forearms','dumbbell','',''],
-['hyperext','45° Hyperextension','lowerBack','glutes hamstrings','bodyweight','b','Rounding the upper back slightly shifts work toward the glutes.'],
-['reverseHyper','Reverse Hyperextension','glutes','lowerBack hamstrings','machine','r','Torso fixed, legs swing up. Hip extension with low spinal compression.'],
-['goodMorning','Good Morning','hamstrings','lowerBack glutes','barbell','',''],
-['seatedDbPress','Seated DB Shoulder Press','frontDelts','sideDelts triceps serratus','dumbbell','',''],
-['ohp','Standing Overhead Press','frontDelts','sideDelts triceps serratus','barbell','',''],
-['machShoulder','Machine Shoulder Press','frontDelts','sideDelts triceps serratus','machine','',''],
-['landminePress','Half-Kneeling Landmine Press','frontDelts','chest triceps serratus','landmine','rs','Arced pressing path that many cranky shoulders tolerate well.'],
-['zPress','Z Press','frontDelts','sideDelts triceps abs serratus','barbell','r','Seated on the floor, legs straight, no back support. Exposes core and upper-back weak links.'],
-['dbLateral','DB Lateral Raise','sideDelts','','dumbbell','',''],
-['cableLateral','Cable Lateral Raise','sideDelts','','cable','',''],
-['leanAwayLat','Lean-Away Lateral Raise','sideDelts','','dumbbell','rs','Hold a post and lean away. Loads the bottom range that standard raises miss.'],
-['machLateral','Machine Lateral Raise','sideDelts','','machine','',''],
-['cableY','Cable Y-Raise','sideDelts','traps','cable','r','Arms travel up and out in a Y. Side delts plus lower traps.'],
-['luRaise','Lu Raise','sideDelts','frontDelts traps serratus','dumbbell','r','Light plates or DBs raised to overhead with straight arms.'],
-['uprightRow','Wide-Grip Cable Upright Row','sideDelts','traps','cable','',''],
-['reversePecDeck','Reverse Pec Deck (Rear Delt Fly)','rearDelts','upperBack rotatorCuff','machine','',''],
-['facePull','Face Pull','rearDelts','upperBack traps rotatorCuff','cable','',''],
-['cableRearFly','Cross-Body Cable Rear Delt Fly','rearDelts','upperBack rotatorCuff','cable','s',''],
-['ohCableExt','Overhead Cable Triceps Extension','triceps','','cable','','Long head at long length. In a trial it grew the triceps more than pushdowns.'],
-['pressdown','Triceps Pressdown','triceps','','cable','',''],
-['skull','EZ-Bar Skull Crusher','triceps','','barbell','',''],
-['jmPress','JM Press','triceps','chest','barbell','r','Hybrid of close-grip bench and skull crusher. The Smith version is easier to learn.'],
-['cgBench','Close-Grip Bench Press','triceps','chest frontDelts','barbell','',''],
-['katana','Katana Triceps Extension','triceps','','cable','rs','Single arm from a low cable, extending overhead across the body.'],
-['tatePress','Tate Press','triceps','','dumbbell','r','Elbows flare out as the DBs lower toward the chest.'],
-['triDips','Dips (Upright, Triceps Focus)','triceps','chest frontDelts','bodyweight','b',''],
-['inclineCurl','Incline DB Curl','biceps','','dumbbell','','Shoulder extended, so the long head works at long length.'],
-['bayesianCurl','Bayesian Cable Curl','biceps','','cable','r','Face away from a low cable with the arm behind the torso. Tension at long length.'],
-['preacher','Preacher Curl','biceps','','barbell','',''],
-['spiderCurl','Spider Curl','biceps','','dumbbell','r','Chest on an incline bench, arms hanging. Tension at short length.'],
-['bbCurl','Barbell Curl','biceps','forearms','barbell','',''],
-['cableCurl','Cable Curl','biceps','','cable','',''],
-['hammer','Hammer Curl','biceps','forearms','dumbbell','',''],
-['dragCurl','Drag Curl','biceps','','barbell','r','The bar stays against the torso while the elbows travel back.'],
-['zottman','Zottman Curl','biceps','forearms','dumbbell','r','Palms up on the way up, palms down on the way down.'],
-['reverseCurl','Reverse EZ Curl','forearms','biceps','barbell','',''],
-['wristCurl','Wrist Curl','forearms','','barbell','',''],
-['revWristCurl','Reverse Wrist Curl','forearms','','barbell','',''],
-['wristRoller','Wrist Roller','forearms','','other','r','Log one full roll up and down as one rep.'],
-['cableCrunch','Cable Crunch','abs','','cable','',''],
-['hangingLegRaise','Hanging Leg Raise','abs','','bodyweight','b','Curl the pelvis up. Swinging the legs only trains the hip flexors.'],
-['abWheel','Ab Wheel Rollout','abs','lats','bodyweight','b',''],
-['dragonFlag','Dragon Flag','abs','','bodyweight','br','Lower slowly as one rigid unit. Use negatives until full reps are possible.'],
-['declineCrunch','Weighted Decline Crunch','abs','','other','',''],
-['woodchop','Cable Woodchop','obliques','abs','cable','s','Log reps per side.'],
-['pallof','Pallof Press','obliques','abs','cable','rs','Anti-rotation press. Log reps per side.'],
-['sideBend','DB Side Bend','obliques','','dumbbell','s',''],
-['neckCurl','Neck Flexion (Plate or Harness)','neck','','other','r','Start light and progress slowly.'],
-['neckExt','Neck Extension (Harness)','neck','traps','other','r','Start light and progress slowly.'],
-['neckBridge','Neck Bridge','neck','','bodyweight','br','Controlled range. Build tolerance gradually.'],
-['hackSquat','Hack Squat','quads','glutes adductors','machine','',''],
-['pendulum','Pendulum Squat','quads','glutes adductors','machine','',''],
-['legPress','Leg Press','quads','glutes adductors','machine','',''],
-['beltSquat','Belt Squat','quads','glutes adductors','machine','r','Loads the legs with no spinal compression.'],
-['backSquat','Barbell Back Squat','quads','glutes adductors lowerBack','barbell','',''],
-['pauseSquat','Pause Squat','quads','glutes adductors lowerBack','barbell','r','A full stop of about 2 seconds at the bottom, then up.'],
-['frontSquat','Front Squat','quads','glutes adductors','barbell','',''],
-['smithSquat','Smith Squat','quads','glutes adductors','smith','',''],
-['bss','Bulgarian Split Squat','quads','glutes adductors','dumbbell','s',''],
-['walkingLunge','Walking Lunge','quads','glutes adductors','dumbbell','',''],
-['legExt','Leg Extension','quads','','machine','',''],
-['sissy','Sissy Squat','quads','','bodyweight','br','Knees travel forward while the hips stay extended. Rectus femoris at long length.'],
-['revNordic','Reverse Nordic','quads','','bodyweight','br','Kneeling lean-back. Start with a short range.'],
-['cossack','Cossack Squat','adductors','quads glutes','other','rs','Deep side-to-side squat. Adductors at long length.'],
-['adductor','Hip Adductor Machine','adductors','','machine','',''],
-['abductor','Hip Abductor Machine','abductors','glutes','machine','',''],
-['sldl','Stiff-Leg Deadlift','hamstrings','glutes lowerBack','barbell','',''],
-['rdl','Romanian Deadlift','hamstrings','glutes lowerBack','barbell','',''],
-['dbRdl','DB Romanian Deadlift','hamstrings','glutes lowerBack','dumbbell','',''],
-['deadlift','Conventional Deadlift','glutes','hamstrings lowerBack quads traps forearms','barbell','',''],
-['sumoDl','Sumo Deadlift','glutes','quads adductors hamstrings lowerBack traps forearms','barbell','','Wide stance, hands inside the knees.'],
-['powerClean','Power Clean','glutes','hamstrings quads traps upperBack','barbell','r','The bar from the floor to the shoulders in one fast pull. Add load only while the bar stays fast.'],
-['kbSwing','Kettlebell Swing','glutes','hamstrings lowerBack','other','','A hip snap, not a squat: the arms only guide the bell. Enter the bell\'s weight.'],
-['seatedCurl','Seated Leg Curl','hamstrings','','machine','','In a trial it grew the hamstrings more than lying curls.'],
-['lyingCurl','Lying Leg Curl','hamstrings','','machine','',''],
-['nordic','Nordic Hamstring Curl','hamstrings','','bodyweight','br','Very demanding eccentric. Use a band or partial range until full reps are possible.'],
-['ghr','Glute-Ham Raise','hamstrings','glutes','bodyweight','br',''],
-['hipThrust','Barbell Hip Thrust','glutes','hamstrings','barbell','',''],
-['pullThrough','Cable Pull-Through','glutes','hamstrings','cable','r','Hip hinge facing away from a low cable.'],
-['kickback','Cable Glute Kickback','glutes','','cable','s',''],
-['standCalf','Standing Calf Raise','calves','','machine','','Full stretch at the bottom with a pause.'],
-['seatedCalf','Seated Calf Raise','calves','','machine','','Bent knee shifts the work to the soleus.'],
-['legPressCalf','Leg Press Calf Raise','calves','','machine','',''],
-['tibRaise','Tibialis Raise','tibialis','','other','r','Back against a wall, heels down, raise the toes. The shin muscle is rarely trained.'],
+['bench','Barbell Bench Press','chest','frontDelts triceps','barbell','','','press','shoulder wrist'],
+['pauseBench','Paused Bench Press','chest','frontDelts triceps','barbell','r','A full stop on the chest, as in a meet, then press.','press','shoulder wrist'],
+['floorPress','Floor Press','chest','triceps frontDelts','barbell','r','Lying on the floor: the upper arms stop on it, so the range is shorter.','press','shoulder wrist'],
+['incBench','Incline Barbell Bench Press','chest','frontDelts triceps','barbell','','Low incline (about 30°) keeps the chest as the prime mover.','press','shoulder wrist'],
+['dbBench','DB Bench Press','chest','frontDelts triceps','dumbbell','','','press','shoulder wrist'],
+['incDb','Incline DB Press','chest','frontDelts triceps','dumbbell','','','press','shoulder wrist'],
+['smithInc','Smith Incline Press','chest','frontDelts triceps','smith','','','press','shoulder'],
+['machPress','Machine Chest Press','chest','frontDelts triceps','machine','','','press','shoulder'],
+['dips','Dips (Chest Lean)','chest','triceps frontDelts','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.','press','shoulder elbow wrist'],
+['pecDeck','Pec Deck Fly','chest','frontDelts','machine','','','fly','shoulder'],
+['cableFly','Cable Fly','chest','frontDelts','cable','','','fly','shoulder'],
+['lowHighFly','Low-to-High Cable Fly','chest','frontDelts','cable','r','Arcs upward from hip height. Biases the upper (clavicular) chest.','fly','shoulder'],
+['highLowFly','High-to-Low Cable Fly','chest','','cable','r','Arcs downward. Biases the lower (sternal) chest.','fly','shoulder'],
+['dbFly','DB Fly','chest','frontDelts','dumbbell','','','fly','shoulder'],
+['pushup','Push-Up','chest','triceps frontDelts serratus','bodyweight','b','','press','shoulder wrist'],
+['deficitPushup','Deficit Push-Up','chest','triceps frontDelts serratus','bodyweight','br','Hands on handles or plates so the chest drops below hand level.','press','shoulder wrist'],
+['declinePushup','Decline Push-Up (Feet Raised)','chest','frontDelts triceps serratus','bodyweight','b',`Feet on a bench: about ${BWF.declinePushup * PERCENT}% of bodyweight, against ${BWF.pushup * PERCENT}% for a floor push-up.`,'press','shoulder wrist'],
+['pullup','Pull-Up','lats','biceps upperBack','bodyweight','b','Log added load only. Bodyweight is added automatically for trends.','vpull','shoulder elbow'],
+['chinup','Chin-Up','lats','biceps upperBack','bodyweight','b','','vpull','shoulder elbow'],
+['assistPullup','Assisted Pull-Up (Machine)','lats','biceps upperBack','machine','ba','Type the help the machine gives. Less help is progress.','vpull','shoulder elbow'],
+['assistDip','Assisted Dip (Machine)','chest','triceps frontDelts','machine','ba','Type the help the machine gives. Less help is progress.','press','shoulder elbow wrist'],
+['latPulldown','Lat Pulldown','lats','biceps upperBack','cable','','','vpull','shoulder elbow'],
+['singlePulldown','Single-Arm Cable Pulldown','lats','biceps','cable','rs','Kneeling. Drive the elbow toward the hip with a long stretch at the top.','vpull','shoulder elbow'],
+['straightArm','Straight-Arm Cable Pulldown','lats','','cable','','','pullover','shoulder'],
+['dbPullover','DB Pullover','lats','chest serratus','dumbbell','','','pullover','shoulder'],
+['landmineRow','Landmine T-Bar Row','upperBack','lats biceps rearDelts','landmine','','','row','elbow'],
+['meadowsRow','Meadows Row','lats','upperBack biceps rearDelts','landmine','rs','Single-arm landmine row from a staggered stance. Big stretch.','row','elbow'],
+['cableRow','Seated Cable Row','upperBack','lats biceps rearDelts','cable','','','row','elbow'],
+['bbRow','Barbell Row','upperBack','lats biceps rearDelts lowerBack','barbell','','','row','elbow'],
+['dbRow','One-Arm DB Row','lats','upperBack biceps','dumbbell','s','','row','elbow'],
+['krocRow','Kroc Row','lats','upperBack biceps forearms','dumbbell','rs','Heavy, high-rep one-arm DB row with controlled body english. Trains grip hard.','row','elbow'],
+['sealRow','Seal Row','upperBack','lats rearDelts biceps','barbell','r','Face down on a raised bench. Takes the lower back out of rowing.','row','elbow'],
+['machRow','Chest-Supported Machine Row','upperBack','lats biceps rearDelts','machine','','','row','elbow'],
+['invertedRow','Inverted Row','upperBack','lats biceps','bodyweight','b','','row','elbow'],
+['rackPull','Rack Pull','upperBack','traps lowerBack glutes forearms','barbell','','','hinge','hip'],
+['kelsoShrug','Kelso Shrug','upperBack','traps','other','r','Chest-supported. Pinch the shoulder blades together without bending the arms. Mid traps and rhomboids.','shrug',''],
+['bbShrug','Barbell Shrug','traps','forearms','barbell','','','shrug',''],
+['dbShrug','DB Shrug','traps','forearms','dumbbell','','','shrug',''],
+['hyperext','45° Hyperextension','lowerBack','glutes hamstrings','bodyweight','b','Rounding the upper back slightly shifts work toward the glutes.','hinge','hip'],
+['reverseHyper','Reverse Hyperextension','glutes','lowerBack hamstrings','machine','r','Torso fixed, legs swing up. Hip extension with low spinal compression.','hinge','hip'],
+['goodMorning','Good Morning','hamstrings','lowerBack glutes','barbell','','','hinge','hip'],
+['seatedDbPress','Seated DB Shoulder Press','frontDelts','sideDelts triceps serratus','dumbbell','','','press','shoulder wrist'],
+['ohp','Standing Overhead Press','frontDelts','sideDelts triceps serratus','barbell','','','press','shoulder wrist'],
+['machShoulder','Machine Shoulder Press','frontDelts','sideDelts triceps serratus','machine','','','press','shoulder'],
+['landminePress','Half-Kneeling Landmine Press','frontDelts','chest triceps serratus','landmine','rs','Arced pressing path that many cranky shoulders tolerate well.','press','shoulder'],
+['zPress','Z Press','frontDelts','sideDelts triceps abs serratus','barbell','r','Seated on the floor, legs straight, no back support. Exposes core and upper-back weak links.','press','shoulder wrist'],
+['dbLateral','DB Lateral Raise','sideDelts','','dumbbell','','','raise','shoulder'],
+['cableLateral','Cable Lateral Raise','sideDelts','','cable','','','raise','shoulder'],
+['leanAwayLat','Lean-Away Lateral Raise','sideDelts','','dumbbell','rs','Hold a post and lean away. Loads the bottom range that standard raises miss.','raise','shoulder'],
+['machLateral','Machine Lateral Raise','sideDelts','','machine','','','raise','shoulder'],
+['cableY','Cable Y-Raise','sideDelts','traps','cable','r','Arms travel up and out in a Y. Side delts plus lower traps.','raise','shoulder'],
+['luRaise','Lu Raise','sideDelts','frontDelts traps serratus','dumbbell','r','Light plates or DBs raised to overhead with straight arms.','raise','shoulder'],
+['uprightRow','Wide-Grip Cable Upright Row','sideDelts','traps','cable','','','row','shoulder elbow'],
+['reversePecDeck','Reverse Pec Deck (Rear Delt Fly)','rearDelts','upperBack rotatorCuff','machine','','','rearfly','shoulder'],
+['facePull','Face Pull','rearDelts','upperBack traps rotatorCuff','cable','','','rearfly','shoulder'],
+['cableRearFly','Cross-Body Cable Rear Delt Fly','rearDelts','upperBack rotatorCuff','cable','s','','rearfly','shoulder'],
+['ohCableExt','Overhead Cable Triceps Extension','triceps','','cable','','Long head at long length. In a trial it grew the triceps more than pushdowns.','ext','elbow'],
+['pressdown','Triceps Pressdown','triceps','','cable','','','ext','elbow'],
+['skull','EZ-Bar Skull Crusher','triceps','','barbell','','','ext','elbow'],
+['jmPress','JM Press','triceps','chest','barbell','r','Hybrid of close-grip bench and skull crusher. The Smith version is easier to learn.','ext','elbow'],
+['cgBench','Close-Grip Bench Press','triceps','chest frontDelts','barbell','','','press','shoulder elbow wrist'],
+['katana','Katana Triceps Extension','triceps','','cable','rs','Single arm from a low cable, extending overhead across the body.','ext','elbow'],
+['tatePress','Tate Press','triceps','','dumbbell','r','Elbows flare out as the DBs lower toward the chest.','ext','elbow'],
+['triDips','Dips (Upright, Triceps Focus)','triceps','chest frontDelts','bodyweight','b','','press','shoulder elbow wrist'],
+['inclineCurl','Incline DB Curl','biceps','','dumbbell','','Shoulder extended, so the long head works at long length.','curl','elbow wrist'],
+['bayesianCurl','Bayesian Cable Curl','biceps','','cable','r','Face away from a low cable with the arm behind the torso. Tension at long length.','curl','elbow wrist'],
+['preacher','Preacher Curl','biceps','','barbell','','','curl','elbow wrist'],
+['spiderCurl','Spider Curl','biceps','','dumbbell','r','Chest on an incline bench, arms hanging. Tension at short length.','curl','elbow wrist'],
+['bbCurl','Barbell Curl','biceps','forearms','barbell','','','curl','elbow wrist'],
+['cableCurl','Cable Curl','biceps','','cable','','','curl','elbow wrist'],
+['hammer','Hammer Curl','biceps','forearms','dumbbell','','','curl','elbow wrist'],
+['dragCurl','Drag Curl','biceps','','barbell','r','The bar stays against the torso while the elbows travel back.','curl','elbow wrist'],
+['zottman','Zottman Curl','biceps','forearms','dumbbell','r','Palms up on the way up, palms down on the way down.','curl','elbow wrist'],
+['reverseCurl','Reverse EZ Curl','forearms','biceps','barbell','','','curl','elbow wrist'],
+['wristCurl','Wrist Curl','forearms','','barbell','','','grip','elbow wrist'],
+['revWristCurl','Reverse Wrist Curl','forearms','','barbell','','','grip','elbow wrist'],
+['wristRoller','Wrist Roller','forearms','','other','r','Log one full roll up and down as one rep.','grip','elbow wrist'],
+['cableCrunch','Cable Crunch','abs','','cable','','','core',''],
+['hangingLegRaise','Hanging Leg Raise','abs','','bodyweight','b','Curl the pelvis up. Swinging the legs only trains the hip flexors.','core','shoulder hip'],
+['abWheel','Ab Wheel Rollout','abs','lats','bodyweight','b','','core','shoulder'],
+['dragonFlag','Dragon Flag','abs','','bodyweight','br','Lower slowly as one rigid unit. Use negatives until full reps are possible.','core',''],
+['declineCrunch','Weighted Decline Crunch','abs','','other','','','core',''],
+['woodchop','Cable Woodchop','obliques','abs','cable','s','Log reps per side.','core',''],
+['pallof','Pallof Press','obliques','abs','cable','rs','Anti-rotation press. Log reps per side.','core',''],
+['sideBend','DB Side Bend','obliques','','dumbbell','s','','core',''],
+['neckCurl','Neck Flexion (Plate or Harness)','neck','','other','r','Start light and progress slowly.','neck',''],
+['neckExt','Neck Extension (Harness)','neck','traps','other','r','Start light and progress slowly.','neck',''],
+['neckBridge','Neck Bridge','neck','','bodyweight','br','Controlled range. Build tolerance gradually.','neck',''],
+['hackSquat','Hack Squat','quads','glutes adductors','machine','','','squat','knee hip'],
+['pendulum','Pendulum Squat','quads','glutes adductors','machine','','','squat','knee hip'],
+['legPress','Leg Press','quads','glutes adductors','machine','','','squat','knee hip'],
+['beltSquat','Belt Squat','quads','glutes adductors','machine','r','Loads the legs with no spinal compression.','squat','knee hip'],
+['backSquat','Barbell Back Squat','quads','glutes adductors lowerBack','barbell','','','squat','knee hip'],
+['pauseSquat','Pause Squat','quads','glutes adductors lowerBack','barbell','r','A full stop of about 2 seconds at the bottom, then up.','squat','knee hip'],
+['frontSquat','Front Squat','quads','glutes adductors','barbell','','','squat','knee hip wrist'],
+['smithSquat','Smith Squat','quads','glutes adductors','smith','','','squat','knee hip'],
+['bss','Bulgarian Split Squat','quads','glutes adductors','dumbbell','s','','squat','knee hip'],
+['walkingLunge','Walking Lunge','quads','glutes adductors','dumbbell','','','squat','knee hip'],
+['legExt','Leg Extension','quads','','machine','','','ext','knee'],
+['sissy','Sissy Squat','quads','','bodyweight','br','Knees travel forward while the hips stay extended. Rectus femoris at long length.','squat','knee'],
+['revNordic','Reverse Nordic','quads','','bodyweight','br','Kneeling lean-back. Start with a short range.','ext','knee'],
+['cossack','Cossack Squat','adductors','quads glutes','other','rs','Deep side-to-side squat. Adductors at long length.','squat','knee hip'],
+['adductor','Hip Adductor Machine','adductors','','machine','','','hip','hip'],
+['abductor','Hip Abductor Machine','abductors','glutes','machine','','','hip','hip'],
+['sldl','Stiff-Leg Deadlift','hamstrings','glutes lowerBack','barbell','','','hinge','hip'],
+['rdl','Romanian Deadlift','hamstrings','glutes lowerBack','barbell','','','hinge','hip'],
+['dbRdl','DB Romanian Deadlift','hamstrings','glutes lowerBack','dumbbell','','','hinge','hip'],
+['deadlift','Conventional Deadlift','glutes','hamstrings lowerBack quads traps forearms','barbell','','','hinge','hip'],
+['sumoDl','Sumo Deadlift','glutes','quads adductors hamstrings lowerBack traps forearms','barbell','','Wide stance, hands inside the knees.','hinge','hip'],
+['powerClean','Power Clean','glutes','hamstrings quads traps upperBack','barbell','r','The bar from the floor to the shoulders in one fast pull. Add load only while the bar stays fast.','hinge','knee hip wrist'],
+['kbSwing','Kettlebell Swing','glutes','hamstrings lowerBack','other','','A hip snap, not a squat: the arms only guide the bell. Enter the bell\'s weight.','hinge','hip'],
+['seatedCurl','Seated Leg Curl','hamstrings','','machine','','In a trial it grew the hamstrings more than lying curls.','curl','knee'],
+['lyingCurl','Lying Leg Curl','hamstrings','','machine','','','curl','knee'],
+['nordic','Nordic Hamstring Curl','hamstrings','','bodyweight','br','Very demanding eccentric. Use a band or partial range until full reps are possible.','curl','knee'],
+['ghr','Glute-Ham Raise','hamstrings','glutes','bodyweight','br','','curl','knee'],
+['hipThrust','Barbell Hip Thrust','glutes','hamstrings','barbell','','','hinge','hip'],
+['pullThrough','Cable Pull-Through','glutes','hamstrings','cable','r','Hip hinge facing away from a low cable.','hinge','hip'],
+['kickback','Cable Glute Kickback','glutes','','cable','s','','hip','hip'],
+['standCalf','Standing Calf Raise','calves','','machine','','Full stretch at the bottom with a pause.','calf',''],
+['seatedCalf','Seated Calf Raise','calves','','machine','','Bent knee shifts the work to the soleus.','calf',''],
+['legPressCalf','Leg Press Calf Raise','calves','','machine','','','calf',''],
+['tibRaise','Tibialis Raise','tibialis','','other','r','Back against a wall, heels down, raise the toes. The shin muscle is rarely trained.','calf',''],
 // v5 additions. The first library leaned on less common, evidence-flagged
 // variations and left out staples, the plain dumbbell curl among them. These
 // fill every muscle's everyday options, plus direct work for the two new
 // muscles.
-['dbCurl','DB Curl','biceps','forearms','dumbbell','','Standing or seated, both arms or alternating.'],
-['ezCurl','EZ-Bar Curl','biceps','forearms','barbell','','The angled grip is easier on the wrists than a straight bar.'],
-['concCurl','Concentration Curl','biceps','','dumbbell','s',''],
-['machCurl','Machine Biceps Curl','biceps','','machine','',''],
-['declineBench','Decline Barbell Bench Press','chest','triceps frontDelts','barbell','','Biases the lower (sternal) chest.'],
-['smithBench','Smith Machine Bench Press','chest','frontDelts triceps','smith','',''],
-['incMachPress','Incline Machine Press','chest','frontDelts triceps','machine','',''],
-['incDbFly','Incline DB Fly','chest','frontDelts','dumbbell','','Upper chest at a long length.'],
-['ngPulldown','Close-Grip Neutral Pulldown','lats','biceps upperBack','cable','',''],
-['machHighRow','Machine High Row','lats','upperBack biceps','machine','',''],
-['machPullover','Machine Pullover','lats','','machine','r','Lats through a full arc with no biceps limit.'],
-['csDbRow','Chest-Supported DB Row','upperBack','lats rearDelts biceps','dumbbell','','Face down on an incline bench, so the lower back stays out of it.'],
-['pendlayRow','Pendlay Row','upperBack','lats biceps rearDelts lowerBack','barbell','r','Each rep starts dead on the floor.'],
-['trapBarDl','Trap Bar Deadlift','glutes','quads hamstrings lowerBack traps forearms','barbell','','More upright and easier on the lower back than a straight bar.'],
-['arnold','Arnold Press','frontDelts','sideDelts triceps serratus','dumbbell','',''],
-['smithOhp','Smith Machine Shoulder Press','frontDelts','sideDelts triceps serratus','smith','',''],
-['dbFrontRaise','DB Front Raise','frontDelts','','dumbbell','',''],
-['cableFrontRaise','Cable Front Raise','frontDelts','','cable','',''],
-['dbRearFly','Bent-Over DB Rear Delt Fly','rearDelts','upperBack rotatorCuff','dumbbell','',''],
-['ohDbExt','Overhead DB Triceps Extension','triceps','','dumbbell','','One dumbbell, both hands. Long head at a long length.'],
-['ropePressdown','Rope Triceps Pressdown','triceps','','cable','',''],
-['triKickback','Triceps Kickback','triceps','','cable','s','Cable keeps tension at lockout; a dumbbell works too.'],
-['machDip','Seated Dip Machine','triceps','chest frontDelts','machine','',''],
-['machCrunch','Machine Crunch','abs','','machine','',''],
-['kneeRaise',"Captain's Chair Knee Raise",'abs','','bodyweight','b','Curl the pelvis up at the top, not just the knees.'],
-['reverseCrunch','Reverse Crunch','abs','','bodyweight','b',''],
-['crunch','Crunch','abs','','bodyweight','b',''],
-['russianTwist','Russian Twist','obliques','abs','bodyweight','b','Log reps per side or total, the same way each time.'],
-['neckLat','Neck Lateral Flexion (Plate or Band)','neck','','other','rs','Start light and progress slowly.'],
-['neckMachine','4-Way Neck Machine','neck','traps','machine','r','Start light. Note which direction in the exercise note.'],
-['goblet','Goblet Squat','quads','glutes adductors','dumbbell','',''],
-['revLunge','Reverse Lunge','quads','glutes adductors','dumbbell','s','Stepping back is easier on the knees than a forward lunge.'],
-['stepUp','Step-Up','quads','glutes','dumbbell','s',''],
-['standCurl','Standing Single-Leg Curl','hamstrings','','machine','s',''],
-['slRdl','Single-Leg RDL','hamstrings','glutes','dumbbell','rs',''],
-['gluteBridge','Barbell Glute Bridge','glutes','hamstrings','barbell','',''],
-['machHipThrust','Machine Hip Thrust','glutes','hamstrings','machine','',''],
-['cableAbduction','Cable Hip Abduction','abductors','glutes','cable','s',''],
-['slCalf','Single-Leg DB Calf Raise','calves','','dumbbell','s','Full stretch at the bottom with a pause.'],
-['donkeyCalf','Donkey Calf Raise','calves','','machine','r','Hips bent, so the calves work at a longer length.'],
-['pushupPlus','Push-Up Plus','serratus','chest triceps','bodyweight','b','At the top, keep pushing the floor away so the shoulder blades wrap forward.'],
-['serratusPunch','Cable Serratus Punch','serratus','','cable','rs','Arm straight. Reach forward past lockout by moving only the shoulder blade.'],
-['cableER','Cable External Rotation','rotatorCuff','','cable','s','Elbow at your side, forearm rotates out. Light and slow.'],
-['sideLyingER','Side-Lying DB External Rotation','rotatorCuff','rearDelts','dumbbell','s','Light and slow; stop well short of any pinch.'],
-['platePinch','Plate Pinch Hold','forearms','','other','rt','Timed: pinch plates smooth side out. Log seconds and the total plate weight.'],
-['copenhagen','Copenhagen Plank','adductors','obliques','bodyweight','brts','Timed side plank with the top leg on a bench, per side. Start with the knee on the bench.'],
+['dbCurl','DB Curl','biceps','forearms','dumbbell','','Standing or seated, both arms or alternating.','curl','elbow wrist'],
+['ezCurl','EZ-Bar Curl','biceps','forearms','barbell','','The angled grip is easier on the wrists than a straight bar.','curl','elbow wrist'],
+['concCurl','Concentration Curl','biceps','','dumbbell','s','','curl','elbow wrist'],
+['machCurl','Machine Biceps Curl','biceps','','machine','','','curl','elbow wrist'],
+['declineBench','Decline Barbell Bench Press','chest','triceps frontDelts','barbell','','Biases the lower (sternal) chest.','press','shoulder wrist'],
+['smithBench','Smith Machine Bench Press','chest','frontDelts triceps','smith','','','press','shoulder'],
+['incMachPress','Incline Machine Press','chest','frontDelts triceps','machine','','','press','shoulder'],
+['incDbFly','Incline DB Fly','chest','frontDelts','dumbbell','','Upper chest at a long length.','fly','shoulder'],
+['ngPulldown','Close-Grip Neutral Pulldown','lats','biceps upperBack','cable','','','vpull','shoulder elbow'],
+['machHighRow','Machine High Row','lats','upperBack biceps','machine','','','vpull','shoulder elbow'],
+['machPullover','Machine Pullover','lats','','machine','r','Lats through a full arc with no biceps limit.','pullover','shoulder'],
+['csDbRow','Chest-Supported DB Row','upperBack','lats rearDelts biceps','dumbbell','','Face down on an incline bench, so the lower back stays out of it.','row','elbow'],
+['pendlayRow','Pendlay Row','upperBack','lats biceps rearDelts lowerBack','barbell','r','Each rep starts dead on the floor.','row','elbow'],
+['trapBarDl','Trap Bar Deadlift','glutes','quads hamstrings lowerBack traps forearms','barbell','','More upright and easier on the lower back than a straight bar.','hinge','hip'],
+['arnold','Arnold Press','frontDelts','sideDelts triceps serratus','dumbbell','','','press','shoulder wrist'],
+['smithOhp','Smith Machine Shoulder Press','frontDelts','sideDelts triceps serratus','smith','','','press','shoulder'],
+['dbFrontRaise','DB Front Raise','frontDelts','','dumbbell','','','raise','shoulder'],
+['cableFrontRaise','Cable Front Raise','frontDelts','','cable','','','raise','shoulder'],
+['dbRearFly','Bent-Over DB Rear Delt Fly','rearDelts','upperBack rotatorCuff','dumbbell','','','rearfly','shoulder'],
+['ohDbExt','Overhead DB Triceps Extension','triceps','','dumbbell','','One dumbbell, both hands. Long head at a long length.','ext','elbow'],
+['ropePressdown','Rope Triceps Pressdown','triceps','','cable','','','ext','elbow'],
+['triKickback','Triceps Kickback','triceps','','cable','s','Cable keeps tension at lockout; a dumbbell works too.','ext','elbow'],
+['machDip','Seated Dip Machine','triceps','chest frontDelts','machine','','','press','shoulder elbow wrist'],
+['machCrunch','Machine Crunch','abs','','machine','','','core',''],
+['kneeRaise',"Captain's Chair Knee Raise",'abs','','bodyweight','b','Curl the pelvis up at the top, not just the knees.','core','hip'],
+['reverseCrunch','Reverse Crunch','abs','','bodyweight','b','','core',''],
+['crunch','Crunch','abs','','bodyweight','b','','core',''],
+['russianTwist','Russian Twist','obliques','abs','bodyweight','b','Log reps per side or total, the same way each time.','core',''],
+['neckLat','Neck Lateral Flexion (Plate or Band)','neck','','other','rs','Start light and progress slowly.','neck',''],
+['neckMachine','4-Way Neck Machine','neck','traps','machine','r','Start light. Note which direction in the exercise note.','neck',''],
+['goblet','Goblet Squat','quads','glutes adductors','dumbbell','','','squat','knee hip'],
+['revLunge','Reverse Lunge','quads','glutes adductors','dumbbell','s','Stepping back is easier on the knees than a forward lunge.','squat','knee hip'],
+['stepUp','Step-Up','quads','glutes','dumbbell','s','','squat','knee hip'],
+['standCurl','Standing Single-Leg Curl','hamstrings','','machine','s','','curl','knee'],
+['slRdl','Single-Leg RDL','hamstrings','glutes','dumbbell','rs','','hinge','hip'],
+['gluteBridge','Barbell Glute Bridge','glutes','hamstrings','barbell','','','hinge','hip'],
+['machHipThrust','Machine Hip Thrust','glutes','hamstrings','machine','','','hinge','hip'],
+['cableAbduction','Cable Hip Abduction','abductors','glutes','cable','s','','hip','hip'],
+['slCalf','Single-Leg DB Calf Raise','calves','','dumbbell','s','Full stretch at the bottom with a pause.','calf',''],
+['donkeyCalf','Donkey Calf Raise','calves','','machine','r','Hips bent, so the calves work at a longer length.','calf',''],
+['pushupPlus','Push-Up Plus','serratus','chest triceps','bodyweight','b','At the top, keep pushing the floor away so the shoulder blades wrap forward.','press','shoulder wrist'],
+['serratusPunch','Cable Serratus Punch','serratus','','cable','rs','Arm straight. Reach forward past lockout by moving only the shoulder blade.','press','shoulder'],
+['cableER','Cable External Rotation','rotatorCuff','','cable','s','Elbow at your side, forearm rotates out. Light and slow.','rotation','shoulder'],
+['sideLyingER','Side-Lying DB External Rotation','rotatorCuff','rearDelts','dumbbell','s','Light and slow; stop well short of any pinch.','rotation','shoulder'],
+['platePinch','Plate Pinch Hold','forearms','','other','rt','Timed: pinch plates smooth side out. Log seconds and the total plate weight.','grip','elbow wrist'],
+['copenhagen','Copenhagen Plank','adductors','obliques','bodyweight','brts','Timed side plank with the top leg on a bench, per side. Start with the knee on the bench.','hip','hip'],
 // Timed holds (flag t): the reps column holds seconds. No e1RM is estimated from them.
-['plank','Plank','abs','obliques','bodyweight','bt','Timed hold: log seconds. Add a plate on your back once the top of the range is easy.'],
-['sidePlank','Side Plank','obliques','abs','bodyweight','bts','Timed hold, per side: log seconds.'],
-['deadHang','Dead Hang','forearms','lats','bodyweight','bt','Timed hang from a bar: log seconds. Builds grip endurance.'],
-['neckBridgeHold','Neck Bridge Hold','neck','','bodyweight','brt','Timed isometric: log seconds. Build tolerance gradually.'],
-['wallSit','Wall Sit','quads','','bodyweight','brt','Timed hold with thighs parallel: log seconds.'],
-['farmerHold','Farmer Carry or Hold','forearms','traps upperBack','dumbbell','rt','Timed: log seconds and the load in each hand.'],
+['plank','Plank','abs','obliques','bodyweight','bt','Timed hold: log seconds. Add a plate on your back once the top of the range is easy.','core',''],
+['sidePlank','Side Plank','obliques','abs','bodyweight','bts','Timed hold, per side: log seconds.','core',''],
+['deadHang','Dead Hang','forearms','lats','bodyweight','bt','Timed hang from a bar: log seconds. Builds grip endurance.','grip','shoulder elbow wrist'],
+['neckBridgeHold','Neck Bridge Hold','neck','','bodyweight','brt','Timed isometric: log seconds. Build tolerance gradually.','neck',''],
+['wallSit','Wall Sit','quads','','bodyweight','brt','Timed hold with thighs parallel: log seconds.','squat','knee'],
+['farmerHold','Farmer Carry or Hold','forearms','traps upperBack','dumbbell','rt','Timed: log seconds and the load in each hand.','grip','elbow wrist'],
 ];
 
 /* Most common (V: 53 marked Common was too many to help). The lifts
@@ -635,30 +649,51 @@ export function libExercises(): Exercise[] {
 
 /* ---------- what an exercise is ---------- */
 
-/* Movement pattern from the name, so a fly is replaced by a fly rather than a
-   press that happens to share helper muscles. Checked in order. */
-const PATTERNS: readonly (readonly [string, RegExp])[] = [
+/* A lift's movement, so a fly is replaced by a fly rather than a press that happens to share helper muscles. A library
+   lift states its own (LIB), whatever the lifter calls it. A lifter's own exercise is read from its name, checked in
+   order. */
+const PATTERNS: readonly (readonly [Movement, RegExp])[] = [
   ['calf', /calf raise/],
   ['hinge', /hyperextension/],
   ['squat', /leg press|hack squat|pendulum/],
-  ['rearfly', /rear delt|reverse pec/],
-  ['pullover', /pullover/],
+  ['rearfly', /rear delt|reverse pec|face pull/],
+  ['pullover', /pullover|straight.arm/],
   ['fly', /\bfly|flye|pec deck/],
   ['ext', /pressdown|extension|kickback|skull|tate press|jm press/],
   ['vpull', /pulldown|pull-up|chin-up|high row/],
   ['row', /\brow\b/],
-  ['curl', /curl/],
+  ['curl', /curl|glute.ham/],
   ['press', /press|push-up|\bdips?\b|bench/],
   ['squat', /squat|lunge|step-up/],
   ['hinge', /deadlift|rdl|rack pull|good morning|pull-through|hip thrust|bridge|hyperextension|power clean|swing/],
+  ['core', /leg raise|knee raise|crunch|rollout|dragon|plank|twist/],
   ['raise', /raise/],
-  ['core', /crunch|rollout|dragon|plank|twist/],
   ['shrug', /shrug/]
 ];
 
-/** An exercise's movement pattern: the first of PATTERNS its name matches, or null. */
-export function patternOf(e: { name?: string } | null | undefined): string | null {
-  const n = String((e && e.name) || '').toLowerCase();
+/** What an exercise's movement and joints are read from: its id, else, for a lifter's own, its name. */
+type Moved = { id?: string | undefined; name?: string | undefined; primary?: string | undefined } & Pick<
+  Partial<Exercise>,
+  'of' | 'from'
+>;
+const LIB_ROW = new Map(LIB.map(r => [r[0], r]));
+/** The library's row for an exercise, or for the library lift a variation was made from and still trains the same muscle as; none for a lifter's own. */
+function statedRow(e: Moved): LibRow | undefined {
+  const own = LIB_ROW.get(e.id ?? '');
+  if (own) return own;
+  const base = LIB_ROW.get(e.of ?? e.from ?? '');
+  return base && base[2] === e.primary ? base : undefined;
+}
+
+/** An exercise's movement: the library's own word for a lift of its, else the first of PATTERNS its name matches, or null. */
+export function patternOf(e: Moved | null | undefined): Movement | null {
+  if (!e) return null;
+  const row = statedRow(e);
+  if (row) {
+    const [, , , , , , , movement] = row;
+    return movement;
+  }
+  const n = String(e.name || '').toLowerCase();
   for (const [k, re] of PATTERNS) if (re.test(n)) return k;
   return null;
 }
@@ -676,7 +711,7 @@ const NON_COMPOUND_PRIMARY: ReadonlySet<string> = new Set([
   'tibialis'
 ]);
 
-type Kinded = Pick<Exercise, 'name' | 'primary' | 'timed' | 'kind'>;
+type Kinded = Moved & Pick<Exercise, 'name' | 'primary' | 'timed' | 'kind'>;
 
 /* A custom exercise's name may not say what it is ("Hammer Strength Chest"),
    so the editor can set it (ex.kind): compound or isolation; absent
@@ -806,10 +841,6 @@ export function kindFields(
     plates: platesMode({ ...ex, plates: null }) === plates ? null : plates
   };
 }
-
-// One leg or arm at a time, by name: a lunge is not a squat at 90% of its load.
-// (Read by the engine's kinOf: a close variation's first session.)
-export const KIN_UNI = /lunge|split squat|step-up|single[- ]|one[- ]arm|1-arm|pistol|bulgarian|cossack|unilateral/i;
 
 /** The spacings loads come in, per unit, largest first: plates in pairs
     (2.5 kg and 5 lb, and with the small plates 1 kg and 2.5 lb) and dumbbell

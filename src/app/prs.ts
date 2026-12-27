@@ -1,70 +1,42 @@
-/* What a PR is called and the rep bands estimates are judged in, and the PR scorer. */
+/* What a PR is called, and the PR scorer. A record is what was lifted (V, 2026-12-26): weight and reps make a PR, and a
+   rating never makes one nor takes one away. */
 
-import { EPS_SAME, EPS } from './util';
-import { PR_BANDS, REP_PR_SHARE, prSameLoad, e1, rtfBand, rtfOf, prScoreOf, seeLoads } from './formulas';
+import { E1_MAX_REPS, REP_PR_SHARE, prSameLoad, scoreOf, seeLoads } from './formulas';
 import type { ExPoint, Exposure, ExerciseLike, Model, Pr } from './model';
 import type { Unit } from './types';
-import { noE1 } from './library';
 import { EXIn } from './model';
+import { EPS_SAME, EPS } from './util';
+import { bwLoadIn, scoredIn } from './setread';
 
-import { noBodyIn } from './setread';
-
-// The bands in words, counted as reps to failure (reps plus RIR).
-/* Bands count reps to failure (reps plus reps in reserve), so they say so (not "sets of 11
-   to 12 reps" for the band of a set of 8 at 3 in reserve). */
-/** Each band's reps to failure as a range, "1 to 5", in band order. */
-export const BAND_RANGES: readonly string[] = PR_BANDS.map((b, i) => `${i ? PR_BANDS[i - 1].top + 1 : 1} to ${b.top}`);
-/** Each band in words, by band. */
-export const BAND_WORDS: Readonly<Record<number, string>> = Object.fromEntries(
-  PR_BANDS.map((b, i) => [b.band, `${BAND_RANGES[i]} reps to failure`])
-);
-/** Each band as a PR's name says it, in title style (Best for 6 to 8 Reps to Failure), by band. */
-const BAND_NAMES: Readonly<Record<number, string>> = Object.fromEntries(
-  PR_BANDS.map((b, i) => [b.band, `${BAND_RANGES[i]} Reps to Failure`])
-);
-
-/** An estimate PR (type e1RM, the only kind these are given): its value, the
-    best before it of any band, and its band. The analytics record a band with
-    every estimate (the PR's type says it may be null, so one without reads as
-    "its reps"). */
-type PrMark = { value?: number | null; prevAll?: number | null; bb: number | null };
-
-/** Whether an estimate PR beats every earlier estimate, not only its band's. */
-export function prOverall(p: Pick<PrMark, 'value' | 'prevAll'>): boolean {
-  return p.prevAll == null || (p.value != null && p.value > p.prevAll + EPS_SAME);
-}
-
-/* What an estimate PR is called (not "Best estimate 30 kg (was 29)" for a
-   best for 6 to 8 reps beside an all-time best estimate of 30 kg from a set
-   of 11): Best estimate only when it beats every
-   earlier set's estimate, else the best for its band of reps, in the words
-   the toast uses, from this one table. */
-/** An estimate PR's name: Best Estimate, or the best for its band of reps. */
-export function prName(p: PrMark): string {
-  return prOverall(p) ? 'Best Estimate' : `Best for ${(p.bb != null && BAND_NAMES[p.bb]) || 'Its Reps'}`;
-}
+/** What a best estimate is called, in the list and in the recap. */
+export const PR_BEST = 'Best Estimate';
 
 /* ---------- the PR scorer ----------
    One rule for the PR list (idxPRsIn, a session at a time over a lift's
    stretch) and the toast as a set is ticked (livePR in worksets.ts, the set
-   alone against the lift's sessions before), so the two read the same bands
-   from the same sessions and a drop set or a band's first set the same way.
-   A blank effort is read once, as
-   every estimate reads it (rirEst: the lift's usual). */
+   alone against the lift's sessions before), so the two read the same
+   sessions and a drop set the same way. Sets are compared by their score, weight and reps alone (formulas.ts scoreOf). */
+
+/** How a lift's sets are judged on a day: whether a score compares its loads (setread.ts scoredIn), and the part of its
+    lifter's bodyweight they move, as weighed by that day (0 on any other lift). The sets before are read at the same
+    bodyweight, so a kilogram gained is no PR; and a weigh-in made since changes no record. */
+interface PrRead {
+  scored: boolean;
+  base: number;
+}
+/** How lift `ex`'s sets of `date` are judged (above). */
+export const prReadIn = (M: Model, ex: ExerciseLike, date: string): PrRead => ({
+  scored: scoredIn(M, ex),
+  base: bwLoadIn(M, ex, date)
+});
 
 /** What a lift's sessions so far are, as the next session's sets are judged against them. */
 interface PrSoFar {
-  /** The sets no other set matched on both load and reps (the rep PR frontier). */
-  front: ExPoint[];
-  /** The strongest set so far by the rep PR score. */
-  topSc: number;
+  /** The sets no other set matched on both load and reps (the rep PR frontier): the strongest is always one of them. */
+  front: Pick<ExPoint, 'w' | 'r'>[];
   /** The heaviest load done so far, as logged, and the unit it was entered in. */
   prevMaxW: number;
   prevMaxU: Unit | null;
-  /** The best estimate so far in each band of reps to failure. */
-  byBand: Record<number, number>;
-  /** The best estimate so far in any band. */
-  maxPb: number | null;
   /** Every load logged so far, with the unit it was entered in, for prSameLoad. */
   seen: Map<number, Unit | null>;
   /** Whether no session has been added yet: a lift's first session makes no PR. */
@@ -73,71 +45,28 @@ interface PrSoFar {
 
 /** A lift with nothing logged yet, to judge sets against. */
 export function prSoFar(): PrSoFar {
-  return {
-    front: [],
-    topSc: 0,
-    prevMaxW: -Infinity,
-    prevMaxU: null,
-    byBand: {},
-    maxPb: null,
-    seen: new Map<number, Unit | null>(),
-    none: true
-  };
+  return { front: [], prevMaxW: -Infinity, prevMaxU: null, seen: new Map<number, Unit | null>(), none: true };
 }
 
-/* The rep PR score: the estimate, or Epley where the estimate gives none
-   (past 12 reps to failure). */
-const prScore = (q: ExPoint): number => prScoreOf(q.pl, q.r, q.rq);
-const prDominated = (h: PrSoFar, p: ExPoint): boolean => h.front.some(q => q.pl >= p.pl - EPS_SAME && q.r >= p.r);
+const dominated = (h: PrSoFar, p: Pick<ExPoint, 'w' | 'r'>): boolean =>
+  h.front.some(q => q.w >= p.w - EPS_SAME && q.r >= p.r);
 
 /** Adds a session's sets to what later sets are judged against. */
-export function prAdd(h: PrSoFar, x: Pick<Exposure, 'pts' | 'pb' | 'pbb'>): void {
-  if (x.pb != null) h.maxPb = h.maxPb == null ? x.pb : Math.max(h.maxPb, x.pb);
-  // A session with an estimate at the PR load has its band.
-  if (x.pb != null && x.pbb != null) h.byBand[x.pbb] = Math.max(h.byBand[x.pbb] ?? -Infinity, x.pb);
-  for (const p of x.pts)
+export function prAdd(h: PrSoFar, x: Pick<Exposure, 'pts'>): void {
+  for (const p of x.pts) {
     if (p.r > 0 && p.w > h.prevMaxW) {
       h.prevMaxW = p.w;
       h.prevMaxU = p.u ?? null;
     }
-  for (const p of x.pts) h.topSc = Math.max(h.topSc, prScore(p));
-  /* A rep PR is a set no earlier set matched on both load and reps. Keeping
-     every earlier set to test that was O(exposures^2 x sets^2) and became
-     seconds of work after a couple of years of logs. Only the non-dominated
-     points can ever dominate anything, so keep just those. Same answers,
-     and the frontier stays small. */
-  for (const p of x.pts) {
-    if (prDominated(h, p)) continue;
+    /* A rep PR is a set no earlier set matched on both load and reps. Only the sets no other matched can ever match a
+       later one, so only those are kept: the same answers, and the list stays small over years of logs. */
+    if (dominated(h, p)) continue;
     for (let k = h.front.length - 1; k >= 0; k--)
-      if (p.pl >= h.front[k].pl - EPS_SAME && p.r >= h.front[k].r) h.front.splice(k, 1);
+      if (p.w >= h.front[k].w - EPS_SAME && p.r >= h.front[k].r) h.front.splice(k, 1);
     h.front.push(p);
   }
   seeLoads(h.seen, x.pts);
   h.none = false;
-}
-
-/** A session's best estimate at the PR load and its band of reps to failure (an exposure's pb and pbb), none on a lift with no estimate. */
-export function prBestOf(
-  ex: ExerciseLike,
-  pts: readonly ExPoint[],
-  // Required, so no caller can leave a lift with no weigh-in its estimate by forgetting it (noBodyIn).
-  noBody: boolean
-): { pb: number | null; pbb: number | null } {
-  let pb: number | null = null,
-    pbb: number | null = null;
-  // No estimate without one, nor on a bodyweight lift with no weigh-in (noBodyIn).
-  if (noE1(ex) || noBody) return { pb, pbb };
-  // At the PR load: the load itself, but on a bodyweight lift its share of bodyweight at the latest weigh-in.
-  for (const p of pts) {
-    const v = e1(ex.bw ? p.pl : p.load, p.r, p.rq),
-      rt = rtfOf(p.r, p.rq);
-    // A set with an estimate has reps to failure (e1 gives none without them).
-    if (v != null && rt != null && (pb == null || v > pb)) {
-      pb = v;
-      pbb = rtfBand(rt);
-    }
-  }
-  return { pb, pbb };
 }
 
 /** A PR as the scorer makes it, before the list gives it its date, session and lift: each kind of Pr without those three. */
@@ -145,171 +74,118 @@ export type PrMade = Each<Pr>;
 /** Each member of a union of PRs without its date, session and lift (distributed, so each kind keeps its own fields). */
 type Each<P> = P extends Pr ? Omit<P, 'date' | 'sid' | 'exId'> : never;
 
-/** Judges a session's sets against what came before (h): the PR it makes, one a session, and whether the lift moved. */
+/* A longer set beside one of few enough reps to state a 1RM from is read as if it had stopped there (E1_MAX_REPS): past
+   it the formulas spread too far to say which of the two is the stronger. So 80 x 10 after 75 x 15 is a PR, as All-Time
+   Bests shows its estimate as the best, and 100 x 18 after 120 x 8 is not (V, 2026-11-04). Two longer sets are compared
+   rep for rep. */
+/** How strong set `p` is against set `q`, 1 being as strong. Against a set of no load (reps alone, or help on a lift not scored), any load is stronger and none is as strong. */
+const besideIn = (read: PrRead, p: Pick<ExPoint, 'w' | 'r'>, q: Pick<ExPoint, 'w' | 'r'>): number => {
+  const upTo = Math.min(p.r, q.r) > E1_MAX_REPS ? Infinity : E1_MAX_REPS,
+    of = (x: Pick<ExPoint, 'w' | 'r'>): number => scoreOf(read.base + x.w, Math.min(x.r, upTo));
+  return of(q) > 0 ? of(p) / of(q) : 1 + Math.sign(of(p));
+};
+
+/** Judges a session's sets against what came before (h): the PR it makes, one a session, the biggest news first; null with none. */
 function prJudge(
   ex: ExerciseLike,
   h: PrSoFar,
-  x: Pick<Exposure, 'pts' | 'pb' | 'pbb'>,
+  read: PrRead,
+  sets: readonly ExPoint[],
   heaviestHere = -Infinity
-): { pr: PrMade | null; progress: boolean } {
-  if (h.none) return { pr: null, progress: false };
-  let repPR: ExPoint | null = null;
+): PrMade | null {
+  if (h.none) return null;
+  const score = (q: Pick<ExPoint, 'w' | 'r'>): number => scoreOf(read.base + q.w, q.r);
   /* Each set at the load its PRs judge it at (prSameLoad: changing
      units or gyms is not a PR), and as logged (at), which the PR list
      shows. The earlier sets stay as logged: a set is only ever judged
      lighter, so this can take a PR away and never make one. */
-  const judged = x.pts.map(p => {
-    const w = prSameLoad(p.w, p.u ?? null, h.seen);
-    return { p: w === p.w ? p : { ...p, w, pl: p.pl + (w - p.w) }, at: p };
-  });
-  const pts = judged.map(j => j.p);
-  const asLogged = (q: ExPoint): ExPoint => (judged.find(j => j.p === q) || { at: q }).at;
-  /* A rep PR counts only when the set is at least 90% of the strongest
-     set logged before (by the same estimate), a convention. Were any new
-     load and rep pairing to count, 40 kg x 10 after 95 kg x 5 would be a PR
-     and the demo would show 54 PRs in 14 days. Every set in
-     the session is judged against the frontier as it stood before the
-     session, so sets within one session cannot cancel each other. */
-  const floor = h.front.reduce((a, q) => Math.max(a, prScore(q)), 0) * REP_PR_SHARE;
-  for (const p of pts) {
-    if (!prDominated(h, p) && prScore(p) >= floor - EPS && (!repPR || prScore(p) > prScore(repPR))) repPR = p;
-  }
-  /* Its best estimate and the band it is in, at the loads it is judged at,
-     and that set's own estimate (shown), which the list shows: the
-     session's own (pb, pbb) unless a load was read as another. */
-  let pbJ = x.pb,
-    bandJ = x.pbb,
-    shown = x.pb;
-  if (x.pb != null && judged.some(j => j.p !== j.at)) {
-    pbJ = null;
-    for (const j of judged) {
-      const v = e1(j.p.pl, j.p.r, j.p.rq),
-        rt = rtfOf(j.p.r, j.p.rq);
-      if (v != null && rt != null && (pbJ == null || v > pbJ)) {
-        pbJ = v;
-        bandJ = rtfBand(rt);
-        shown = e1(j.at.pl, j.at.r, j.at.rq);
-      }
-    }
-  }
-  /* Estimates drift with reps, so the same strength reads differently from a
-     triple and from a set of 12. An e1RM PR is judged against earlier bests
-     from the same band of reps to failure (1-5, 6-10, 11-12), taken from the
-     set itself, so a set that overshoots its planned range is judged where it
-     landed; a band's first set against every earlier estimate (185 x 8
-     after 200 x 3 is the board's best estimate, not a Rep PR in the list). Rep PRs compare actual load and reps, which mean the
-     same in any range, so they stay global. */
-  const pb = (bandJ != null ? h.byBand[bandJ] : undefined) ?? h.maxPb;
-  const e1PR = pbJ != null && pb != null && pbJ > pb + EPS_SAME;
-  /* A weight PR: more weight than any earlier working set of the
-     lift, as logged (added load on a bodyweight lift, less help on an
-     assisted one). It is also a rep PR by definition, but shows as a weight
-     PR (V: "a new weight and rep PR in the same set marks it as a rep
-     PR"). One label per lift and session, the biggest news first:
-     weight PR, then best estimate, then rep PR. Of the sets at the new
-     weight, the strongest by the same score (as the live toast
-     names it, so the recap does not name 82.5 x 11 beside the estimate of
-     82.5 x 10). */
-  /* `heaviestHere`: the heaviest set of the session before the one judged alone (prOfSet). A set lighter than it is no
-     Weight PR however heavy against the sessions before, and is named by its next kind (145 x 10 after 155 x 7: a best
-     estimate); one as heavy is, so the session's weight PR is its strongest set at its new heaviest weight. What it
-     beat is still the heaviest before the session. */
-  const wJ = !ex.timed
-    ? pts
-        .filter(p => p.r > 0 && p.w > h.prevMaxW + EPS_SAME && p.w + EPS_SAME >= heaviestHere)
-        .sort((a, b) => b.w - a.w || prScore(b) - prScore(a) || b.r - a.r)[0]
-    : null;
-  const wPR = wJ ? asLogged(wJ) : null;
-  // Any record at all (heavier, a best for its reps, more reps at a load): the stall test's sign the lift moved. No screen calls it a PR; a PR is `big`.
-  const progress = !!repPR || e1PR || !!wPR;
-  /* big: a PR that is counted and announced (not "8 new PRs" in a fifth
-     session, 34 in 30 days after an import, every load step a weight PR and
-     every added rep a rep PR). On a
-     lift with a strength estimate it is a set stronger than every earlier
-     one (below); a heavier set or more reps that is not stays in the list,
-     the heavier set named in the recap as Heaviest yet. Lifts with no
-     estimate (timed, joint rotation) keep every kind, and so does a
-     session with no load known (a bodyweight lift before any weigh-in,
-     the score being 0 on every set). Stronger than ever is judged against every
-     earlier set by the same score as the rep PR floor, so 100 x 9 after
-     100 x 8 counts though it moved into a new band of reps. A new best in a
-     band alone does not make it big (triceps 80 x 10 after 75 x 15 is no PR,
-     the set being weaker; sets past 12 reps have no estimate, so it was the
-     band's first). Only stronger than ever. A PR is a PR whatever the
-     day is called (V 2026-10-18); a heavier set without one is said
-     once, quietly (Heaviest yet), so the day's label decides nothing here. */
-  /* Stronger than ever: a higher score, or the same score with more reps than any earlier set at its load or
-     heavier, a rep more past 12 to failure where the score reads no further (V 2026-11-04). */
-  const big =
-    noE1(ex) ||
-    !!ex.timed ||
-    (!!ex.bw && !pts.some(q => q.pl > 0)) ||
-    pts.some(q => prScore(q) > h.topSc + EPS || (prScore(q) >= h.topSc - EPS && !prDominated(h, q)));
-  // What it beat: the old heaviest, the old best (in its band, else in any), or the most reps at this load or heavier.
-  if (wPR)
+  const judged = sets.map(at => ({ at, w: prSameLoad(at.w, at.u ?? null, h.seen), r: at.r }));
+  type Judged = (typeof judged)[number];
+  // How strong a set is against the strongest before it, as the two are measured beside each other.
+  const against = (p: Pick<ExPoint, 'w' | 'r'>): number => Math.min(...h.front.map(q => besideIn(read, p, q)));
+  const strongest = (a: readonly Judged[]): Judged | undefined =>
+    [...a].sort((p, q) => score(q) - score(p) || q.w - p.w || q.r - p.r)[0];
+  /* A weight PR: more weight than any earlier working set of the lift, as logged (added load on a bodyweight lift, less
+     help on an assisted one). It is a rep PR by definition too, but shows as a weight PR (V: "a new weight and rep PR in
+     the same set marks it as a rep PR"). `heaviestHere`: the heaviest set of the session before the one judged alone
+     (prOfSet). A set lighter than it is no Weight PR however heavy against the sessions before, and is named by its next
+     kind (145 x 10 after 155 x 7: a best estimate); one as heavy is, so the session's weight PR is its strongest set at
+     its new heaviest weight. */
+  const heavy = ex.timed
+    ? []
+    : judged.filter(p => p.r > 0 && p.w > h.prevMaxW + EPS_SAME && p.w + EPS_SAME >= heaviestHere);
+  const wTop = Math.max(...heavy.map(p => p.w));
+  const wPR = strongest(heavy.filter(p => p.w >= wTop - EPS_SAME));
+  // A best estimate: a set stronger than every one before it, of the reps a 1RM is stated from.
+  const top = read.scored ? strongest(judged.filter(p => p.r > 0 && p.r <= E1_MAX_REPS)) : undefined;
+  const est = top && against(top) > 1 + EPS_SAME ? top : undefined;
+  const bestStated = Math.max(0, ...h.front.map(q => scoreOf(read.base + q.w, Math.min(q.r, E1_MAX_REPS))));
+  /* A rep PR: more reps at its load than any earlier set as heavy did, counted only when the set is at least 90% as
+     strong as the strongest before it, a convention. Were any new load and rep pairing to count, 40 kg x 10 after
+     95 kg x 5 would be a PR and the demo would show 54 PRs in 14 days. */
+  const repPR = strongest(judged.filter(p => p.r > 0 && !dominated(h, p) && against(p) >= REP_PR_SHARE - EPS));
+  /* big: a PR that is counted and announced (not "8 new PRs" in a fifth session, every load step a weight PR and every
+     added rep a rep PR): on a lift a score compares, a set stronger than every earlier one, or as strong with more reps
+     than any set as heavy. A heavier set or more reps that is not stays in the list, the heavier set named in the recap
+     as Heaviest yet. A lift with no score (a hold, a lift that turns about a joint, a bodyweight lift before any
+     weigh-in) keeps every kind. A PR is a PR whatever the day is called (V 2026-10-18). */
+  const big = !read.scored || judged.some(q => against(q) > 1 + EPS || (against(q) >= 1 - EPS && !dominated(h, q)));
+  // What the estimate of a set shows, as logged, and what it beat.
+  const shown = (p: Judged): number => score(p.at);
+  if (wPR) {
+    const own = est && est === wPR;
     return {
-      pr: {
-        type: 'Weight PR',
-        w: wPR.w,
-        u: wPR.u ?? null,
-        r: wPR.r,
-        prevW: h.prevMaxW,
-        prevU: h.prevMaxU,
-        value: e1PR ? shown : null,
-        prev: e1PR ? pb : null,
-        prevAll: h.maxPb,
-        bb: bandJ,
-        big
-      },
-      progress
-    };
-  if (e1PR) return { pr: { type: 'e1RM', value: shown, prev: pb, prevAll: h.maxPb, bb: bandJ, big }, progress };
-  if (repPR) {
-    const rp = repPR;
-    return {
-      pr: {
-        type: 'Rep PR',
-        w: asLogged(rp).w,
-        u: asLogged(rp).u ?? null,
-        r: rp.r,
-        prevR: h.front.filter(q => q.pl >= rp.pl - EPS_SAME).reduce((a, q) => Math.max(a, q.r), 0),
-        big
-      },
-      progress
+      type: 'Weight PR',
+      w: wPR.at.w,
+      u: wPR.at.u ?? null,
+      r: wPR.r,
+      prevW: h.prevMaxW,
+      prevU: h.prevMaxU,
+      value: own ? shown(wPR) : null,
+      prev: own ? bestStated : null,
+      big
     };
   }
-  return { pr: null, progress };
+  if (est)
+    return { type: 'e1RM', w: est.at.w, u: est.at.u ?? null, r: est.r, value: shown(est), prev: bestStated, big };
+  if (repPR)
+    return {
+      type: 'Rep PR',
+      w: repPR.at.w,
+      u: repPR.at.u ?? null,
+      r: repPR.r,
+      prevR: Math.max(0, ...h.front.filter(q => q.w >= repPR.w - EPS_SAME).map(q => q.r)),
+      big
+    };
+  return null;
 }
 
 /* A set's PR, as the gym says it and the list counts it: one rule for both (ruling 17 with the session's earlier sets,
    V 2026-11-17). Judged against the sessions before (prJudge), its kind named by the heaviest set done before it in
    the session (a set lighter than one before it is no Weight PR), and none where a set done before it in the session,
    itself a PR, is as strong: a higher score, or the same score with as many reps at as much load. So 100 x 9 after
-   100 x 10 is no new best, and 102.5 x 8 after 100 x 10 at the same effort is Heaviest yet, not a PR. Only counted
-   news (big). */
+   100 x 10 is no new best, and 102.5 x 8 after 100 x 10 is Heaviest yet, not a PR. Only counted news (big). */
 /** The PR set `p` makes after the session's working sets `before` (in order), as said and counted (above), or null. */
 export function prOfSet(
   ex: ExerciseLike,
   h: PrSoFar,
+  read: PrRead,
   before: readonly ExPoint[],
-  p: ExPoint,
-  noBody: boolean
+  p: ExPoint
 ): PrMade | null {
   if (!(p.r > 0)) return null;
   // A set judged alone against the sessions before, after a session's sets as heavy as `heaviest`: counted news, or null.
   const alone = (q: ExPoint, heaviest: number): PrMade | null => {
-    const { pr } = prJudge(ex, h, { pts: [q], ...prBestOf(ex, [q], noBody) }, heaviest);
+    const pr = prJudge(ex, h, read, [q], heaviest);
     return pr && pr.big ? pr : null;
   };
   const done = before.filter(q => q.r > 0);
-  const pr = alone(
-    p,
-    done.reduce((a, q) => Math.max(a, q.w), -Infinity)
-  );
+  const pr = alone(p, Math.max(-Infinity, ...done.map(q => q.w)));
   if (!pr) return null;
-  const me = prScore(p);
-  const asStrong = (q: ExPoint): boolean =>
-    prScore(q) > me + EPS || (prScore(q) >= me - EPS && q.pl >= p.pl - EPS && q.r >= p.r);
+  const asStrong = (q: ExPoint): boolean => {
+    const was = besideIn(read, q, p);
+    return was > 1 + EPS || (was >= 1 - EPS && q.w >= p.w - EPS && q.r >= p.r);
+  };
   return done.some(q => asStrong(q) && alone(q, -Infinity)) ? null : pr;
 }
 
@@ -318,54 +194,48 @@ export function prOfSet(
    would name a best estimate from one set and count it by another set's strength, and the recap say Best estimate
    where the toast had said Rep PR. Null when no set counts one: the session's own judgement then names what it did
    (Heaviest yet), not counted. */
-function prCounted(ex: ExerciseLike, h: PrSoFar, x: Pick<Exposure, 'pts'>, noBody: boolean): PrMade | null {
+function prCounted(ex: ExerciseLike, h: PrSoFar, read: PrRead, sets: readonly ExPoint[]): PrMade | null {
   // The kinds, the smallest news first.
   const ORDER: readonly PrMade['type'][] = ['Rep PR', 'e1RM', 'Weight PR'];
   const rank = (t: PrMade['type']): number => ORDER.indexOf(t);
-  let top: { pr: PrMade; key: number } | null = null;
-  const before: ExPoint[] = [];
-  for (const p of x.pts) {
-    const pr = prOfSet(ex, h, before, p, noBody);
-    before.push(p);
+  let top: { pr: PrMade; key: readonly [number, number] } | null = null;
+  for (const [i, p] of sets.entries()) {
+    const pr = prOfSet(ex, h, read, sets.slice(0, i), p);
     if (!pr) continue;
-    // Within a kind: the heaviest weight PR, the highest estimate, the strongest rep PR.
-    const key = pr.type === 'Weight PR' ? pr.w : pr.type === 'e1RM' ? (pr.value ?? 0) : prScore(p);
-    if (!top || rank(pr.type) > rank(top.pr.type) || (rank(pr.type) === rank(top.pr.type) && key > top.key + EPS_SAME))
-      top = { pr, key };
+    // Within a kind: the heaviest weight PR, then the strongest set.
+    const key = [pr.type === 'Weight PR' ? pr.w : 0, scoreOf(read.base + p.w, p.r)] as const;
+    const more = top ? rank(pr.type) - rank(top.pr.type) || key[0] - top.key[0] : 1;
+    if (!top || more > EPS_SAME || (more >= -EPS_SAME && key[1] > top.key[1] + EPS_SAME)) top = { pr, key };
   }
   return top && top.pr;
 }
 
-/* Step 4: one lift's PRs, in order, into prs (and each exposure's progress
-   mark, which the stall test reads), each session judged against those
+/* Step 4: one lift's PRs, in order, into prs, each session judged against those
    before it in its stretch by the PR scorer above. Each PR keeps its session
-   (sid), so two sessions on one day never share one. Returns the
-   lift's best estimate ever. */
-export function idxPRsIn(M: Model, id: string, exps: Exposure[], prs: Pr[]): number | null {
+   (sid), so two sessions on one day never share one. */
+/** Adds one lift's PRs over its sessions on one machine to `prs`. */
+export function idxPRsIn(M: Model, id: string, exps: readonly Exposure[], prs: Pr[]): void {
   const ex = EXIn(M, id);
   const h = prSoFar();
-  let maxBest: number | null = null;
   for (const x of exps) {
     // Drop sets never feed a PR or a best (a block of drop sets alone is no Weight PR, in the list or the toast).
     if (x.dropOnly) continue;
-    const j = prJudge(ex, h, x);
-    x.progress = j.progress;
-    /* Its date, session and lift first, as every PR has kept them in that order. With no set counting one, the
-       session's own judgement names what it did and is not counted: judged as a whole it would be
-       counted when any set was stronger than ever, so 100 x 7 at 2 in reserve would be a counted best estimate
-       because 100 x 12 at 4 in the same session scored more, a set no toast announces, being no
-       heavier and no more reps than one before. A PR is a set stronger than every earlier one (CLAUDE.md). */
-    const counted = prCounted(ex, h, x, noBodyIn(M, ex));
-    const pr = counted ?? (j.pr ? { ...j.pr, big: false } : null);
+    const read = prReadIn(M, ex, x.date);
+    const whole = prJudge(ex, h, read, x.pts);
+    /* With no set counting one, the session's own judgement names what it did and is not counted: judged as a whole it
+       would be counted when any set was stronger than ever, a set no toast announces. */
+    const counted = prCounted(ex, h, read, x.pts);
+    const pr = counted ?? (whole ? { ...whole, big: false } : null);
     /* A set heavier than any before that is not the PR counted, after a stronger one (102.5 x 8 after 100 x 10): said
        once, quietly, as Heaviest yet, beside the PR (ruling 17). */
     const heavy =
-      counted && j.pr && j.pr.type === 'Weight PR' && !(counted.type === 'Weight PR' && counted.w >= j.pr.w - EPS_SAME)
-        ? { w: j.pr.w, u: j.pr.u, r: j.pr.r }
+      counted &&
+      whole &&
+      whole.type === 'Weight PR' &&
+      !(counted.type === 'Weight PR' && counted.w >= whole.w - EPS_SAME)
+        ? { w: whole.w, u: whole.u, r: whole.r }
         : null;
     if (pr) prs.push({ date: x.date, sid: x.sid, exId: id, ...pr, ...(heavy ? { heavy } : {}) });
     prAdd(h, x);
-    if (x.best != null) maxBest = maxBest == null ? x.best : Math.max(maxBest, x.best);
   }
-  return maxBest;
 }

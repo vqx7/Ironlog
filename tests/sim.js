@@ -23,7 +23,7 @@ function bundleOf(dir) {
       stdin: {
         contents: [
           "export { cloudPull, cloudFlush, cq, saveNow, syncStart, cloudStop, hasUnsent, photoFlush } from './sync';",
-          "export { photoPending } from './photo';",
+          "export { photoPending, photoRemove } from './photo';",
           "export { state, setState, cloud, setFx } from './store';",
           "export { device, load, logBuf, KEY } from './storage';",
           // A build that keeps the log in the database starts as main.ts starts it.
@@ -56,7 +56,8 @@ function bundleOf(dir) {
           fs.readFileSync(path.join(app, 'storage.ts'), 'utf8').includes('export const LOST_LINE') ? "export { LOST_LINE } from './storage';" : '',
           // A build whose sign-in asks first whether the sync may start this visit (2.85): the phones' sign-in asks it too.
           fs.readFileSync(path.join(app, 'sync.ts'), 'utf8').includes('export const syncMayStart') ? "export { syncMayStart } from './sync';" : '',
-          has('rowsync') && fs.readFileSync(path.join(app, 'rowsync.ts'), 'utf8').includes('export function rowsNumbers') ? "export { rowsNumbers } from './rowsync';" : ''
+          has('rowsync') && fs.readFileSync(path.join(app, 'rowsync.ts'), 'utf8').includes('export function rowsNumbers') ? "export { rowsNumbers } from './rowsync';" : '',
+          has('rowsync') && fs.readFileSync(path.join(app, 'rowsync.ts'), 'utf8').includes('export function oldCopyErased') ? "export { oldCopyErased } from './rowsync';" : ''
         ].join('\n'),
         resolveDir: app, loader: 'ts', sourcefile: 'sim-entry.ts'
       },
@@ -105,7 +106,7 @@ function accountOf(o = {}) {
         return still;
       }
     }),
-    collection: p => ({ async get() { await net('list', 'before'); reads.push({ who, p }); const docs = [...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => ({ id: k.slice(p.length + 1), exists: true, data: () => JSON.parse(v) })); await net('list', 'after'); return { docs }; } })
+    collection: p => ({ async get() { await net('list', 'before'); reads.push({ who, p }); const docs = [...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => ({ id: k.slice(p.length + 1), exists: true, data: () => JSON.parse(v) })); await net('list', 'after'); return { docs }; }, async remove(only) { await net('remove', 'before'); for (const k of [...store.keys()]) if (only ? k === p + '/' + only : k.startsWith(p + '/')) store.delete(k); await net('remove', 'after'); } })
   });
   /** The account's documents of user `uid` as the logs they hold, by document id. */
   const all = uid => Object.fromEntries([...store.entries()].filter(([k]) => k.startsWith(`data/users/${uid}/`)).map(([k, v]) => { const d = JSON.parse(v); return [k.slice(`data/users/${uid}/`.length), typeof d.json === 'string' ? JSON.parse(d.json) : d]; }));

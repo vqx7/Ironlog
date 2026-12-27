@@ -19,13 +19,28 @@ import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
-import { isMissed, DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
+import { DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { today, EPS, EPS_SAME, pctOf, shareWords, iso, addDays } from './util';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
-import { bodyU, draftMachine, effW, EX, fmtWOf, greyW, liftU, saidLoad, tapStep, itemName, shownEx } from './live';
+import {
+  bodyU,
+  draftMachine,
+  effW,
+  EX,
+  fmtWOf,
+  greyR,
+  greyW,
+  IDX,
+  itemName,
+  lastRFor,
+  liftU,
+  saidLoad,
+  shownEx,
+  tapStep
+} from './live';
 import { sessionShown, state } from './store';
 import {
   RIR_OPTS,
@@ -64,11 +79,11 @@ import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
   loadAhead,
+  backOffAsk,
+  loweredTo,
   raisedByApp,
   blockProgress,
   calDueIdx,
-  greyR,
-  lastRFor,
   leftMin,
   loadIn,
   remainMin,
@@ -82,9 +97,11 @@ import {
   repStep
 } from './worksets';
 import { LIMITS } from './records';
-import { PICK_DAYS } from './analytics';
+import { PICK_DAYS } from './logindex';
+import { TREND_SAID } from './trend';
 import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
+import { isMain, isMissed } from './setkinds';
 
 /* A lift's own line of what it is done on (2026-11-25: gyms have several machines for one lift, and a
    lifter writes the machine into each session's note to tell them apart; item 171: every lift, a machine
@@ -167,10 +184,10 @@ function sideTip(ex: ExerciseLike): string | null {
 
 /* A load the next sets were moved to or from, as entered, in the unit stored with the rows that hold it: the set ticked
    holds the one it came from, the sets ahead the one they were given. The adjustment's line and the target's both say it. */
-const rowLoad = (b: DraftBlock, w: number): string => {
-  const ex = EX(b.exId);
-  return `${saidLoad(ex, w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u)}${loadNote(ex)}`;
-};
+const rowLoadBare = (b: DraftBlock, w: number): string =>
+  saidLoad(EX(b.exId), w, b.sets.find(x => x.w != null && Math.abs(x.w - w) < EPS && x.u)?.u);
+/** The same with what the number covers, "50 lb per dumbbell". */
+const rowLoad = (b: DraftBlock, w: number): string => `${rowLoadBare(b, w)}${loadNote(EX(b.exId))}`;
 
 /** Where the reps of a target count once the app has raised its sets: the load the next one is at while that is over the
     target's, else the target's own load or heavier. Null when it raised none. */
@@ -181,6 +198,21 @@ const raisedAt = (b: DraftBlock): string | null => {
   return next != null && next > w + EPS_SAME ? `, now ${rowLoad(b, next)}` : ` at ${rowLoad(b, w)} or heavier`;
 };
 
+/** What a lift is asked today: its target, or, once the app has brought its sets down, the load they are at. */
+function askedNow(b: DraftBlock): string {
+  const low = loweredTo(b);
+  return low != null ? `down to ${rowLoad(b, low)}` : targetText(b, raisedAt(b)) || '';
+}
+
+/** On a lift with no gain or a fall, not started yet, its word and about 10% off in one tap (worksets.ts backOffAsk). The target beside it says what
+    the number covers ("per dumbbell"), so the button gives the load alone. */
+function backOffOffer(d: Draft, b: DraftBlock, bi: number): Part {
+  const sg = backOffAsk(d, b);
+  if (sg?.w == null) return '';
+  const word = IDX().exStats[b.exId]?.trend.word;
+  return html`${word ? `${TREND_SAID[word]}. ` : ''}<button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, sg.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
+}
+
 // Effort as the lifter reads it: RIR, or RPE when effort is entered as RPE. Same load, more reps: said as reps.
 /** Whether row i is at a load, typed or in gray. */
 const showsLoad = (b: DraftBlock, i: number, w: number): boolean =>
@@ -188,10 +220,10 @@ const showsLoad = (b: DraftBlock, i: number, w: number): boolean =>
 function adjLine(b: DraftBlock, bi: number): Part {
   const a = b.adj;
   // Only while a set to come is at it: a load typed over it is the lifter's answer, and the sets under it follow that.
-  if (!a || !b.sets.some((x, i) => i > a.at && !x.done && !x.warm && !x.drop && showsLoad(b, i, a.w))) return '';
+  if (!a || !b.sets.some((x, i) => i > a.at && !x.done && isMain(x) && showsLoad(b, i, a.w))) return '';
   const lb = (w: number): string => rowLoad(b, w);
   if (Math.abs(a.w - a.from) < EPS)
-    return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
+    return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps or more at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
   return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${lb(a.w)}</b>, ${a.up ? 'up' : 'down'} because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep ${lb(a.from)}</button></p>`;
 }
 
@@ -241,9 +273,7 @@ function rirStrip(bi: number, si: number, cur: string): TemplateResult {
   return html`<div class=${'rirstrip' + (two ? ' two' : '')} role="group" aria-label=${effAria(si)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
 }
 
-/* The check-in: three taps; how they line up with the sessions is Stats'
-   Readiness and performance (stats.ts). It is behind the Check-in button beside
-   the date, not a fold at the top of the session (V, 2026-11-03: the top of
+/* The check-in: three taps, behind the Check-in button beside the date, not a fold at the top of the session (V, 2026-11-03: the top of
    the session was text before the first exercise), and saved on the session.
    What it offers stays at the top of the session, with the two changes
    that answer it: two or more low answers, a lighter session first; one, a
@@ -379,9 +409,9 @@ function setRow(
   const g = greyR(b, si);
   const ph = g == null ? '' : String(g);
   const pr = rowPR(b, si, d);
-  const wn = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
+  const wn = b.sets.slice(0, si + 1).filter(isMain).length;
   // Last time's set for this row, beside this time's (V): working sets only, by their order.
-  const lt = s.warm || s.drop ? '' : lastCell(b, wn - 1, dupB);
+  const lt = !isMain(s) ? '' : lastCell(b, wn - 1, dupB);
   const gw = s.w == null ? greyW(b, si, d.date) : null;
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
@@ -403,7 +433,7 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
   const si = stepAt(b, bi);
   const s = b.sets[si];
   if (!s || d.editingId || !liftsOn(d).has(b)) return '';
-  const wn = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
+  const wn = b.sets.slice(0, si + 1).filter(isMain).length;
   const name = s.warm ? 'Warm-up' : s.drop ? 'Drop set' : `Set ${wn}`;
   /* The set's name only: its row's tick already says it is done (V, 2026-11-09 21:41: no ", done"). It is the
      one mark of the set minus and plus change; its number is not also drawn in the accent (V, 22:32). */
@@ -448,12 +478,15 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
 }
 
 /* Before the first tick the line keeps its space, blank (picture A of 2026-11-06): it appeared on that tick and
-   pushed the sets 23 px down under the finger, so the next tap could land on the row above the one meant. */
-function progressLine(b: DraftBlock, bi: number): Part {
+   pushed the sets 23 px down under the finger, so the next tap could land on the row above the one meant. What is
+   offered only until then is said in it, so the sets stay put as it goes too. */
+/** The reps done toward a block's target, or, before its first set, what it is offered. */
+function progressLine(d: Draft, b: DraftBlock, bi: number): Part {
   const p = blockProgress(b);
-  return p
-    ? html`<span class=${'tp' + (p.beat ? ' beat' : '')} id=${`tp-${bi}`} aria-hidden=${p.text ? nothing : 'true'}>${p.text || '\u00a0'}</span>`
-    : '';
+  if (!p) return '';
+  const offer = p.text ? '' : backOffOffer(d, b, bi),
+    said = p.text || offer;
+  return html`<span class=${'tp' + (p.beat ? ' beat' : '') + (offer ? ' offer' : '')} id=${`tp-${bi}`} aria-hidden=${said ? nothing : 'true'}>${said || '\u00a0'}</span>`;
 }
 
 /* Facts joined on one line (last time and the heaviest set, V 2026-12-02): each kept whole while it fits, a dot between
@@ -498,7 +531,7 @@ function blockPart(
     const prs = b.sets.filter((x, si) => !x.warm && rowPR(b, si, d)).length;
     const done = blockDone(b);
     // Not done (folded by hand): the sets it has done of its sets, and an empty ring where the tick goes.
-    const work = b.sets.filter(x => !x.warm && !x.drop);
+    const work = b.sets.filter(isMain);
     const line = done
       ? ws.map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x)).join(', ')
       : `${work.filter(x => x.done).length} of ${work.length} sets`;
@@ -511,15 +544,14 @@ function blockPart(
         .join(' + ')
     : '';
   const why = whyTarget(b);
-  const at = raisedAt(b);
   const extra = extraRepAt(d, b);
   const colWord = loadColWord(ex);
   const bl = b.target ? bestLine(b.exId, d.past ? d.date : '') : '';
-  const work = b.sets.filter(x => !x.warm && !x.drop).length;
+  const work = b.sets.filter(isMain).length;
   const canFill =
     !!b.lastR &&
     b.lastR.some(r => r != null) &&
-    b.sets.some((s, i) => !s.done && !s.warm && !s.drop && s.r == null && lastRFor(b, i) != null);
+    b.sets.some((s, i) => !s.done && isMain(s) && s.r == null && lastRFor(b, i) != null);
   /* The line under the name says what the plan asks of the lift: its muscle, sets and range, and effort, each kept
      whole, with a pill for an injury or a new machine standing on its own, no dot before it, so one that wraps leaves
      nothing behind. The rest is not on it: the rest timer says it as it starts, and the plan is where it is set. */
@@ -528,7 +560,7 @@ function blockPart(
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${
         b.target
-          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${targetText(b, at)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(b, bi)}</p>`
+          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${askedNow(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(d, b, bi)}</p>`
           : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
       }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}
@@ -539,7 +571,7 @@ function blockPart(
         x => x.rid,
         (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra)
       )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
-        !ex.timed && b.sets.some(x => x.done && !x.warm && !x.drop)
+        !ex.timed && b.sets.some(x => x.done && isMain(x))
           ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
           : ''
       }${
@@ -553,8 +585,7 @@ function blockPart(
       }</div></section>`;
 }
 
-const LOG_HELP_ON =
-  "RIR is reps left in the tank. At 3 or less a set counts as hard; at 4 or more it's kept but not counted. Rating is optional: a blank reads as your usual RIR on that lift, or as hard until you've rated a few sets. ";
+const LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;
 
 const LOG_HELP =
   'W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.';

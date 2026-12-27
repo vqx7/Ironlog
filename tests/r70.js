@@ -172,7 +172,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       if (!sec) return { sec: false };
       sec.open = true; L.render();
       const rows = [...document.querySelectorAll('#view [data-sk="today:moving"] .mvrow')].map(b => ({ id: b.dataset.ex, name: b.querySelector('.mvname').textContent, set: b.querySelector('.mvset').textContent, pts: b.querySelector('polyline') ? b.querySelector('polyline').getAttribute('points').split(' ').map(p => +p.split(',')[1]) : [] }));
-      const mv = L.movers().map(x => x.id);
+      const mv = L.liftsMoving().map(x => x.id);
       // Each lift's latest heaviest set, read from the log itself.
       const latest = id => { const ss = L.state.sessions.filter(s => s.ex.some(e => e.exId === id)).sort((a, b) => (a.date < b.date ? -1 : 1)); const last = ss[ss.length - 1]; const sets = last.ex.filter(e => e.exId === id).flatMap(e => e.sets).filter(z => !z.warm && +z.r > 0); const t = sets.reduce((a, z) => (!a || z.w > a.w || (z.w === a.w && +z.r > +a.r) ? z : a), null); return t; };
       const want = rows.map(x => { const t = latest(x.id); return t ? { w: t.w, r: +t.r } : null; });
@@ -202,7 +202,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       ok(w320 <= 320, '4. no sideways scroll at 320 px', w320);
     }
     // R70-3, the review of r70: a lift on a heavy day (3-5) and a light day (8-12), both rising. Its line is the trend's own
-    // readings (one range, the trend's weeks), so it rises and has as many points as the trend reads; r70 first drew every
+    // readings, the two ranges brought to one level, so it rises and has as many points as the trend reads; r70 first drew every
     // session in the weeks, both ranges, a zigzag ending lower than it began.
     const two = await open(FILE, { clock: TODAY + 'T18:00:00' });
     const tw = await two.page.evaluate(([T]) => {
@@ -214,9 +214,9 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       L.ui.tab = 'today'; L.ui.folds['today:moving'] = true; L.render();
       const row = document.querySelector('#view .mvrow[data-ex="backSquat"]');
       const ys = row && row.querySelector('polyline') ? row.querySelector('polyline').getAttribute('points').split(' ').map(q => +q.split(',')[1]) : null;
-      return { moving: L.movers().some(m => m.id === 'backSquat'), ys, wN: L.IDX().exStats.backSquat.wN };
+      return { moving: L.liftsMoving().some(m => m.id === 'backSquat'), ys, n: L.IDX().exStats.backSquat.trend.n };
     }, [TODAY]);
-    ok(tw.moving && tw.ys && tw.ys.length === tw.wN && tw.ys.every((y, k) => k === 0 || y <= tw.ys[k - 1] + 0.01) && tw.ys[tw.ys.length - 1] < tw.ys[0], '4. R70-3: a lift rising on a heavy and a light day draws its trend\'s own sessions, one range, rising, as many points as the trend reads', tw);
+    ok(tw.moving && tw.ys && tw.ys.length === tw.n && tw.ys.every((y, k) => k < 2 || y < tw.ys[k - 2]) && tw.ys[tw.ys.length - 1] < tw.ys[0], '4. R70-3: a lift rising on a heavy and a light day draws its trend\'s own workouts, both ranges on one line, each range higher than its own last, as many points as the trend reads', tw);
     await two.page.close();
     // A new log: nothing rising, so no section and no chip.
     const N = await open(FILE, { clock: TODAY + 'T18:00:00' });
@@ -273,11 +273,13 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const wr = t => { const q = /([\d.,]+)×(\d+)/.exec(t || ''); return q ? [+q[1].replace(/,/g, ''), +q[2]] : null; };
       const est = wr(fmt(b.from).replace(/^Best estimate from /, '')), me = wr(m[2]);
       const stronger = !!est && !!me && me[0] >= est[0] && me[1] >= est[1] && (me[0] > est[0] || me[1] > est[1]) && b.recs.some(c => c[0].replace(/\s(lb|kg)$/, '') === String(me[0]) && c[1] === String(me[1]) && c[2] === m[3]);
-      const okBest = m[1] === 'Best' ? (fmt(b.from) === `Best estimate from ${m[2]}.` && new RegExp(`best est [^·]*, ${m[3]}`).test(b.s)) || stronger : b.s.includes(`heaviest ${m[2]}, ${m[3]}`);
+      // A lift with no estimate of a load names its best set, which the board lists with its records.
+      const listed = !est && b.recs.some(c => c[0].replace(/\s(lb|kg)$/, '') === m[2].split('×')[0] && c[1] === m[2].split('×')[1] && c[2] === m[3]);
+      const okBest = m[1] === 'Best' && ((fmt(b.from) === `Best estimate from ${m[2]}.` && new RegExp(`best est [^·]*, ${m[3]}`).test(b.s)) || stronger || listed);
       return { ...x, board: b, ok: okBest };
     });
     ok(r.rows.length > 0 && agree.every(x => x.ok), '6. 379: each lift on the Workout Preview names its best set and date, the same as Stats\' All-Time Bests (r69: none)', agree.filter(x => !x.ok).slice(0, 3));
-    ok(agree.some(x => /^Best /.test(x.best)) && agree.some(x => /^Heaviest /.test(x.best)), '6. compound lifts name the set behind the best estimate, other lifts their heaviest set', agree.map(x => x.best));
+    ok(agree.every(x => /^Best /.test(x.best)), '6. every lift names its best set by weight and reps, in one word (2.97; a lift with no estimate said its heaviest)', agree.map(x => x.best));
     await pg.close();
   }
 

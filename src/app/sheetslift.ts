@@ -9,6 +9,8 @@ import { picStrip } from './notepics';
 import { html, nothing } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
+import { ALL_HELD, HOLD_TELLS } from './askwords';
+import { marked } from './marks';
 import { gearWord, onMachines, rackKind } from './library';
 import { kindOf, kindable } from './library';
 import {
@@ -23,9 +25,12 @@ import {
   listLabel,
   loadReadOf,
   itemName,
-  shownEx
+  shownEx,
+  holds,
+  pushes
 } from './live';
 import { NEW_MACHINE } from './model';
+import type { Modal } from './modals';
 import { fmtDate } from './format';
 import {
   canAddMachine,
@@ -33,6 +38,7 @@ import {
   machineName,
   machineNameChoices,
   machineSetup,
+  machinesJoined,
   pendingMachine,
   rirShow
 } from './display';
@@ -74,7 +80,7 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
   const op = (o: string, l: string, dis?: boolean, cls?: string): TemplateResult =>
     html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b)}</h3>${closeX()}</div>
-    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${itemName(nx)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
+    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, incOf(e, b.plan))} ${liftU(e)}${holds(e.id) ? ', Weight Held' : ''}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${itemName(nx)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */
@@ -90,10 +96,13 @@ export function goalSheet(m: { exId: string }): TemplateResult {
 /** A lift's load step: the smallest jump it can be loaded by (unset, Your gym's or its equipment's usual step, 367). */
 export function incSheet(m: { exId: string; plan?: DraftBlock['plan'] | undefined }): TemplateResult {
   const e = EX(m.exId);
+  const all = !pushes();
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Load Step: ${e.name}</h3>${closeX()}</div>
     <label class="field">Step (${liftU(e)})<input type="text" inputmode="decimal" id="incVal" value=${fmtWOf(e, incOf(e, m.plan))}></label>
     <p class="small muted">The smallest jump the equipment allows.</p>
     ${e.inc == null && gymRack(e, m.plan) ? html`<p class="small u-m0">Following the ${rackKind(e) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in <b>Settings</b>, <b>Your Gym</b>. A step saved here replaces them for this lift.</p>` : ''}
+    <label class="check-inline u-mt8"><input type="checkbox" id="incHold" .checked=${holds(e.id)} ?disabled=${all}>Hold the Weight</label>
+    <p class="small muted u-m0">${marked(all ? ALL_HELD : HOLD_TELLS)}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="incSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
@@ -143,13 +152,23 @@ export function unitSheet(m: { b: number }): TemplateResult | null {
    one used most lately first, each by its name with its last session beside it, or by that session alone until it is
    named; the one it is on today marked; and Add a machine, which names a new one. A machine marked new and not yet
    saved is listed too, by its name or as New machine. Each row's pencil names its machine. */
-/** The Machine sheet of a lift in a session: its machines, or, `naming` a machine's key (NEW_MACHINE: one to add), its name to type. */
-export function machineSheet(m: { b: number; naming?: string | undefined }): TemplateResult | null {
+/** The Machine sheet of a lift in a session: its machines, or, `naming` a machine's key (NEW_MACHINE: one to add), its name to type, or, to `join` it, the one it is the same as. */
+export function machineSheet(m: Extract<Modal, { kind: 'machine' }>): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
   const ex = shownEx(b);
   const ms = liftMachines(b.exId);
-  if (m.naming != null) return machineNameSheet(m.b, b.exId, m.naming);
+  const lastOf = (x: (typeof ms)[number]): string => `${fmtDate(x.date)} · ${listLabel(ex, x.w, x.u, true)} × ${x.r}`;
+  if (m.naming != null) {
+    if (!m.join) return machineNameSheet(m, b.exId, m.naming);
+    const same = (x: (typeof ms)[number]): TemplateResult => {
+      const name = machineName(b.exId, x.key);
+      return html`<div class="mcitem"><button class="mcrow" data-act="machineSame" data-k=${x.key}><span class="mcl">${name ? html`<b>${name}</b><span class="mcsub">${lastOf(x)}</span>` : lastOf(x)}</span></button></div>`;
+    };
+    return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Which One Is It?</h3>${closeX()}</div>
+    <p class="small muted">Tap the one that is really the same as ${machineName(b.exId, m.naming) ?? 'this one'}. Their workouts then count as one history. No workout changes.</p>
+    <div class="mclist">${ms.filter(x => x.key !== m.naming).map(same)}</div></div>`;
+  }
   // The machine in use: one added and not saved is listed as New machine (by its name once given) until it is saved.
   const k0 = draftMachine(b.exId);
   const now = pendingMachine(b.exId) ? NEW_MACHINE : k0;
@@ -164,7 +183,6 @@ export function machineSheet(m: { b: number; naming?: string | undefined }): Tem
         : html`${last ?? unnamed}${setup ? html`<span class="mcsub">${setup}</span>` : nothing}`
     }</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m.b} data-k=${k} aria-label=${`Name ${name || last || unnamed}`}>✎</button></div>`;
   };
-  const lastOf = (x: (typeof ms)[number]): string => `${fmtDate(x.date)} · ${listLabel(ex, x.w, x.u, true)} × ${x.r}`;
   // A lift never done is on its first machine, listed so its pencil can name it.
   const unlisted = now && !ms.some(x => x.key === now) ? row(now, machineName(b.exId, now), null) : nothing;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
@@ -180,17 +198,27 @@ const addWord = (e: { equip: string }): string => (onMachines(e) ? 'Add a Machin
 
 /* A machine's name typed (V, 2026-11-15: "I go ahead and select that machine or add in a new one"): the names given on
    other lifts offered as one tap each, so a brand is typed once. Adding with no name adds a new machine unnamed, said
-   by its last session once it has one; a name cleared takes the name away. */
+   by its last session once it has one; a name cleared takes the name away. The name of another machine of the lift is
+   asked about, never taken twice and never joined unasked. Below, the ones it was joined with, to take apart, and, on a
+   lift with others, "Join with Another Machine". */
 /** The name of one of a lift's machines to type, or of a machine to add (NEW_MACHINE). */
-function machineNameSheet(b: number, exId: string, key: string): TemplateResult {
-  const adding = key === NEW_MACHINE && !pendingMachine(exId);
-  const picks = machineNameChoices(exId);
+function machineNameSheet(m: Extract<Modal, { kind: 'machine' }>, exId: string, key: string): TemplateResult {
+  const b = m.b,
+    fresh = key === NEW_MACHINE,
+    adding = fresh && !pendingMachine(exId);
+  const picks = m.taken ? [] : machineNameChoices(exId);
   const ex = EX(exId);
+  const joined = machinesJoined(exId, key),
+    others = !fresh && !m.taken && liftMachines(exId).some(x => x.key !== key);
+  const word = gearWord(ex).toLowerCase();
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? addWord(ex) : `This ${gearWord(ex)}`}</h3>${closeX()}</div>
-    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? 'Hammer Strength' : 'Home Gym'} .value=${machineName(exId, key) || ''} enterkeyhint="next"></label>
+    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? 'Hammer Strength' : 'Home Gym'} .value=${m.name ?? (machineName(exId, key) || '')} enterkeyhint="next"></label>
+    ${m.taken ? html`<p class="small" role="alert">You already have one named ${m.name}. ${fresh ? 'Use it, or give this one a name of its own.' : `If both are the same ${word}, join them. If not, give this one a name of its own.`}</p>` : nothing}
     ${picks.length ? html`<div class="chips u-mt8">${picks.map(n => html`<button type="button" class="chip" data-act="machineChip" data-v=${n}>${n}</button>`)}</div>` : nothing}
-    <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ''} enterkeyhint="done"></label>
-    <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b} data-k=${key}>${adding ? 'Add' : 'Save'}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+    <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${m.setup ?? (machineSetup(exId, key) || '')} enterkeyhint="done"></label>
+    ${joined.map(x => html`<div class="row spread u-mt10"><span class="small">Joined with ${x.said}</span><button type="button" class="btn sm" data-act="machineApart" data-k=${x.key}>Separate</button></div>`)}
+    ${others ? html`<button type="button" class="btn fullw u-mt10" data-act="machineJoin">${onMachines(ex) ? 'Join with Another Machine' : 'Join with Other Equipment'}</button>` : nothing}
+    <div class="row u-mt10">${m.taken ? html`<button class="btn primary" data-act="machineTaken">${fresh ? 'Use It' : 'Join Them'}</button>` : nothing}<button class=${m.taken ? 'btn' : 'btn primary'} data-act="machineNameSave" data-b=${b} data-k=${key}>${adding ? 'Add' : 'Save'}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** A note on a lift in a session, saved with it and shown next time, with its pictures. */

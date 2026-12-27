@@ -68,9 +68,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   x = await look();
   ok(x.style === null && !x.has && x.accent === 'blue' && x.volt === '#2a63f5' && x.bg === '#08090b' && x.swatches === 7, 'Standard again stores nothing and brings the Blue accent back as it was, swatches and all', x);
   ok(await ev(() => document.querySelector('#view [data-act="accent"][data-v="blue"]').classList.contains('on')), 'with Blue still the one selected');
-  // A style only this build knows is read; one no build knows is dropped as the log is read, and none stays absent.
-  const nst = await ev(() => { const L = window.__ironlog; const base = JSON.parse(JSON.stringify(L.state)); const n = v => { const o = JSON.parse(JSON.stringify(base)); if (v === undefined) delete o.settings.style; else o.settings.style = v; return L.normalize(o).settings; }; return { sunset: n('sunset').style, odd: 'style' in n('neon'), none: 'style' in n(undefined) }; });
-  ok(nst.sunset === 'sunset' && !nst.odd && !nst.none, 'a log with Sunset Coast reads it, an unknown style is dropped, and a log without one stays without', nst);
+  // A style this build has is read; one a newer build added is kept as it is, so a phone not yet updated never takes it off
+  // the others, with Standard drawn and picked here; what no build writes is dropped, and none stays absent.
+  const nst = await ev(() => { const L = window.__ironlog; const base = JSON.parse(JSON.stringify(L.state)); const n = v => { const o = JSON.parse(JSON.stringify(base)); if (v === undefined) delete o.settings.style; else o.settings.style = v; return L.normalize(o).settings; }; return { sunset: n('sunset').style, newer: n('neon').style, bad: ['Neon <b>', 7, 'x'.repeat(60)].some(v => 'style' in n(v)), none: 'style' in n(undefined) }; });
+  ok(nst.sunset === 'sunset' && nst.newer === 'neon' && !nst.bad && !nst.none, 'a log with Sunset Coast reads it, a newer build\'s style is kept, what is no style\'s name is dropped, and a log without one stays without', nst);
+  await ev(() => { const L = window.__ironlog; L.state.settings.style = 'neon'; L.saveNow(); L.render(); });
+  x = await look();
+  ok(x.style === null && x.stored === 'neon' && x.sel === '' && x.bg === '#08090b' && x.swatches === 7, 'a newer build\'s style: Standard is drawn and shown as picked, and the name stays stored', x);
+  await A.page.selectOption('#view select[data-bind="style"]', 'sunset'); await A.page.selectOption('#view select[data-bind="style"]', ''); await A.page.waitForTimeout(150);
 
   // ---- Name. Since r69 (V, 2026-11-03) no name is asked and Today has no greeting; a name an earlier build stored stays in the log.
   ok(await ev(() => !document.querySelector('#view [data-bind="userName"]')), 'Settings, General asks no name');
@@ -201,16 +206,16 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await F.page.click('.welcome [data-act="obSample"]'); await F.page.waitForTimeout(200);
   const list = await ev(() => [...document.querySelectorAll('#modal .tpl')].map(b => b.innerText.replace(/\s+/g, ' ')));
   ok(list.length === 9 && /Full body, 3 days/.test(list[0]) && list.some(t => /Full body, 3 days, trained/.test(t)) && list.some(t => /Full body, 2 days/.test(t)) && list.some(t => /Strength, 5 x 5/.test(t)) && list.every(t => /(~\d+\smin|\d+ to \d+\smin)/.test(t)), 'first run: nine ready-made routines (r30 adds 2 days and 5 x 5, r45 the trained 3 days), each with days and minutes (a range since r28)', list.map(t => t.slice(0, 60)));
-  await F.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await F.page.waitForTimeout(250);
+  await F.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await F.page.click('#modal [data-act="whenAny"]'); await F.page.waitForTimeout(250);
   const r = await ev(() => { const s = window.__ironlog.state; const R = s.routines.find(x => x.id === s.activeRoutineId); return { name: R.name, n: s.routines.length, days: R.days.map(d => d.name), onb: s.settings.onboarded, tab: window.__ironlog.ui.tab, hero: (document.querySelector('.hero h2') || {}).textContent }; });
   ok(r.name === 'Upper / lower, 4 days' && r.n === 1 && r.onb && r.tab === 'today' && /UPPER A/i.test(r.hero), 'picking one makes it the only, active routine and Today is ready', r);
   // In Plan: add another; the same one twice is not duplicated.
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.folds['program:routine'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
   await ev(() => document.querySelector('[data-act="rTemplate"]').click()); await F.page.waitForTimeout(150);
-  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.waitForTimeout(200);
+  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.click('#modal [data-act="whenAny"]'); await F.page.waitForTimeout(200);
   ok(await ev(() => { const s = window.__ironlog.state; return s.routines.length === 2 && s.routines[s.routines.length - 1].name === 'Push / pull / legs, 6 days' && s.routines.find(x => x.id === s.activeRoutineId).name === 'Upper / lower, 4 days'; }), 'Plan: a template is added without replacing the active routine');
   await ev(() => document.querySelector('[data-act="rTemplate"]').click()); await F.page.waitForTimeout(150);
-  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.waitForTimeout(200);
+  await F.page.click('#modal [data-act="tplPick"][data-k="ppl6"]'); await F.page.click('#modal [data-act="whenAny"]'); await F.page.waitForTimeout(200);
   ok(await ev(() => window.__ironlog.state.routines.length === 2) && /already have this routine/.test(await ev(() => document.getElementById('toast').innerText)), 'the same template twice opens the existing one instead');
   // Every template uses only library exercises and, apart from the two lighter ones, meets the default weekly targets.
   const chk = await ev(() => { const L = window.__ironlog; const ids = new Set(L.state.exercises.map(e => e.id)); const b = L.state.settings.bands; const minor = ['serratus', 'rotatorCuff', 'neck', 'tibialis', 'forearms', 'abductors', 'adductors', 'obliques', 'lowerBack', 'traps'];
@@ -223,17 +228,17 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // r28: said in plain words instead of the 11-set figure.
   // 2.78.2 (V: "trim the paragraphs"): the name says the volume and the line under it who it suits and how often it trains.
   ok(await ev(() => { const t = window.__ironlog.TEMPLATES.find(t => t.key === 'onemuscle'); return /high volume/.test(t.name) && /Experienced/.test(t.who) && /6 days a week/.test(t.who); }), 'the high-volume template says it is for experienced lifters, 6 days a week, its name saying the volume');
-  // A new routine has no history: with "Fill in suggested loads" on, the load typed on set 1 fills the empty rows below.
-  await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
+  // A new routine has no history: the load typed on set 1 shows in grey on the empty rows below.
+  await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
   await F.page.click('.hero [data-act="startSession"]:not([data-light])'); await F.page.waitForTimeout(200);
   const W = (s) => `.sg input[data-f="w"][data-b="0"][data-s="${s}"]`;
-  const loads = () => ev(() => [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => i.value));
+  const loads = () => ev(() => [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => i.value || i.placeholder));
   ok((await loads()).every(v => v === ''), 'no history: the load fields start empty');
   await F.page.fill(W(0), '10'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
   // 10 on a barbell lift is under its 45 lb bar, a load the tick asks about, so it stays in its own row until fixed or logged (NEW-263).
   ok((await loads()).join() === '10,,,', 'a load under the bar typed on set 1 stays in its own row: the tick would ask about it', await loads());
   await F.page.fill(W(0), '100'); await F.page.dispatchEvent(W(0), 'change'); await F.page.waitForTimeout(80);
-  ok((await loads()).every(v => v === '100'), 'corrected to 100, set 1 fills the empty rows below', await loads());
+  ok((await loads()).every(v => v === '100'), 'corrected to 100, set 1 shows on the empty rows below', await loads());
   await F.page.fill(W(2), '95'); await F.page.dispatchEvent(W(2), 'change'); await F.page.waitForTimeout(80);
   await F.page.fill(W(1), '8'); await F.page.dispatchEvent(W(1), 'change'); await F.page.fill(W(1), '8'); await F.page.waitForTimeout(40);
   await F.page.fill(`.sg input[data-f="r"][data-b="0"][data-s="1"]`, '8'); await F.page.dispatchEvent(`.sg input[data-f="r"][data-b="0"][data-s="1"]`, 'change');

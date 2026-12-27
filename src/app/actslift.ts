@@ -30,12 +30,20 @@ import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
 import { state, ui } from './store';
 import { act } from './act';
-import { goalWords, machineName, machineSetup, newMachineKey, pendingMachine } from './display';
+import {
+  goalWords,
+  machineName,
+  machineNamed,
+  machineSetup,
+  machineWorkouts,
+  newMachineKey,
+  pendingMachine
+} from './display';
 import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import type { Tap } from './workstate';
 import {
-  refill,
+  backOffAsk,
   blockWords,
   distIn,
   fillSets,
@@ -44,7 +52,8 @@ import {
   newSetLoad,
   parseSets,
   refreshBlock,
-  refreshEx
+  refreshEx,
+  holdLift
 } from './worksets';
 import { kindOf, kindable } from './library';
 import { pickName, unname } from './machines';
@@ -75,7 +84,7 @@ const kg = (ex: Pick<Exercise, 'unit'> | null | undefined, n: number): number =>
    History the pick names this session's machine and nothing else, never the sessions after it or the lift's unit: a
    machine done on before by its key, a new one by the session's own; its mark, which later sessions may follow, and
    the lift's unit stay as they are, and the readings follow once it is saved. One Undo step. */
-/** Puts block `bi`'s lift on machine `k` (NEW_MACHINE: a new one, named `name` when given), as above. */
+/** Puts block `bi`'s lift on machine `k` (NEW_MACHINE: a new one, named `name` when given), as above; how it is set goes with it where that was typed. */
 function pickMachine(bi: number, k: string | undefined, name: string, setup = ''): void {
   const d = state.draft;
   const b0 = d && d.ex[bi];
@@ -110,7 +119,7 @@ function pickMachine(bi: number, k: string | undefined, name: string, setup = ''
         nameMachine(e, key, name);
         setMachine(e, key, setup);
         if (here && here !== liftU(e)) e.machineU = { ...(e.machineU || {}), [key]: here };
-      }
+      } else if (setup) setMachine(e, k, setup);
       if (!ed) for (const b of d.ex) if (b.exId === b0.exId) refreshBlock(b);
     },
     { core: true, undo: true }
@@ -147,6 +156,39 @@ function setMachine(e: Exercise, key: string, setup: string): void {
   if (Object.keys(next).length) e.machineSet = next;
   else delete e.machineSet;
 }
+/* Two of a lift's machines the lifter says are one (V, 2026-11-14: never guessed; 2026-12-22). The lift keeps which
+   machine counts as which, and every reading follows (model.ts machineOf): one history, one target, one set of bests, and
+   PRs worked out again as if it had always been one. No workout is written, so taken apart again each reads its own as
+   before. The one kept has its own name, setup and stack or plates, or the other's where it was told none; its kg or lb,
+   where none was picked, is its last workout's as ever (model.ts machineUnitIn). */
+/** Joins machine `other` of lift `e` into `key`, as above, in one Undo step. */
+function joinMachine(e: Exercise, key: string, other: string, setup = ''): void {
+  if (key === other) return;
+  const d = state.draft;
+  act(
+    () => {
+      const is: Record<string, string> = { ...(e.machineIs || {}) };
+      for (const k of Object.keys(is)) if (is[k] === other) is[k] = key;
+      is[other] = key;
+      delete is[key];
+      e.machineIs = is;
+      const name = e.machines?.[key] ?? e.machines?.[other],
+        set = setup || (e.machineSet?.[key] ?? e.machineSet?.[other]),
+        kind = e.machineKind?.[key] ?? e.machineKind?.[other];
+      if (name) nameMachine(e, key, name);
+      if (set) setMachine(e, key, set);
+      if (kind) e.machineKind = { ...(e.machineKind || {}), [key]: kind };
+      if (d && !d.editingId) for (const b of d.ex) if (b.exId === e.id) refreshBlock(b);
+    },
+    { core: true, undo: true }
+  );
+  rerenderKeepScroll();
+  sayWith('machinesJoined', {
+    name: machineName(e.id, key),
+    gear: onMachines(e) ? 'machine' : 'equipment',
+    n: machineWorkouts(e.id, key)
+  });
+}
 /** A field's text in one line within `max` characters ('' when the field is not there). */
 function lineOf(id: string, max: number): string {
   const f = document.getElementById(id);
@@ -155,23 +197,6 @@ function lineOf(id: string, max: number): string {
 
 /** A lift's sheets and the log's smaller entries, by data-act. */
 export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
-  /* The choice applies to the session in progress too: rows still on the
-     suggestion switch between grey and filled, typed loads stay as typed. */
-  loadAsk(t) {
-    const fill = t.dataset.v === 'fill';
-    act(
-      () => {
-        if (fill) state.settings.loadFill = 'fill';
-        else delete state.settings.loadFill;
-        const d = state.draft;
-        // Filled in, each row takes what it shows in gray; in gray, a load the app filled in goes back to gray (refill).
-        for (const b of d ? d.ex : []) refill(b);
-      },
-      { core: true }
-    );
-    rerenderKeepScroll();
-    say(fill ? 'loadsFilled' : 'loadsGray');
-  },
   // A machine lift's Machine sheet, from its card or its ⋯ menu.
   machineOpen(t) {
     const b = Number(t.dataset.b);
@@ -198,6 +223,59 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       f.focus();
     }
   },
+  // "Join with Another Machine": the lift's others, to tap the one it is.
+  machineJoin() {
+    const m = ui.modal;
+    if (m && m.kind === 'machine' && m.naming)
+      openModal({ kind: 'machine', b: m.b, naming: m.naming, join: true, back: m });
+  },
+  // The one it is, tapped: joined into the machine the sheet is of, the list shown again.
+  machineSame(t) {
+    const m = ui.modal;
+    const b0 = m && m.kind === 'machine' && state.draft ? state.draft.ex[m.b] : undefined;
+    const e = b0 && state.exercises.find(x => x.id === b0.exId);
+    if (!m || m.kind !== 'machine' || !m.naming || !e || !t.dataset.k) return;
+    openModal({ kind: 'machine', b: m.b });
+    joinMachine(e, m.naming, t.dataset.k);
+  },
+  // A machine joined with this one, taken apart again: each reads its own workouts as before.
+  machineApart(t) {
+    const m = ui.modal;
+    const b0 = m && m.kind === 'machine' && state.draft ? state.draft.ex[m.b] : undefined;
+    const e = b0 && state.exercises.find(x => x.id === b0.exId);
+    const k = t.dataset.k;
+    if (!m || m.kind !== 'machine' || !e?.machineIs || !k) return;
+    const d = state.draft;
+    act(
+      () => {
+        const is = Object.fromEntries(Object.entries(e.machineIs || {}).filter(([x]) => x !== k));
+        if (Object.keys(is).length) e.machineIs = is;
+        else delete e.machineIs;
+        if (d && !d.editingId) for (const b of d.ex) if (b.exId === e.id) refreshBlock(b);
+      },
+      { core: true, undo: true }
+    );
+    openModal({ kind: 'machine', b: m.b });
+    rerenderKeepScroll();
+    say('machinesApart');
+  },
+  /* The name typed is another machine's (machineNamed), and the lifter says it is that one: a machine being added is not
+     added, the lift is put on that one; one with a name of its own is joined into it. */
+  machineTaken() {
+    const m = ui.modal;
+    const b0 = m && m.kind === 'machine' && state.draft ? state.draft.ex[m.b] : undefined;
+    const e = b0 && state.exercises.find(x => x.id === b0.exId);
+    if (!m || m.kind !== 'machine' || !m.naming || !m.taken || !b0 || !e) return;
+    const { b, naming, taken } = m,
+      setup = lineOf('mcSet', LIMITS.machineSet);
+    if (naming === NEW_MACHINE || pendingMachine(b0.exId)) {
+      closeModal();
+      pickMachine(b, taken, '', setup);
+      return;
+    }
+    openModal({ kind: 'machine', b });
+    joinMachine(e, taken, naming, setup);
+  },
   /* A machine's name saved. Adding, a new machine is picked under it, as Add a machine's sheet says, in one Undo step;
      a machine already listed, or the new one already picked, is named and the list shown again. */
   machineNameSave(t) {
@@ -209,6 +287,12 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!d || !b0 || !e || !k) return;
     const name = lineOf('mcName', LIMITS.name);
     const setup = lineOf('mcSet', LIMITS.machineSet);
+    const had = machineName(e.id, k) || '';
+    const taken = name.toLowerCase() === had.toLowerCase() ? null : machineNamed(e.id, name, k);
+    if (taken) {
+      openModal({ kind: 'machine', b, naming: k, taken, name, setup, back: ui.modal?.back });
+      return;
+    }
     if (k === NEW_MACHINE && !pendingMachine(b0.exId)) {
       closeModal();
       pickMachine(b, k, name, setup);
@@ -317,6 +401,14 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     rerenderKeepScroll();
     sayWith('liftLoading', { lift: itemName(b), plates: to === 'plates' });
+  },
+  bBackOff(t) {
+    const d = state.draft,
+      b = d?.ex[Number(t.dataset.b)];
+    if (!d || !b || !backOffAsk(d, b)) return;
+    act(() => refreshBlock(b, true), { inProgress: true, undo: true });
+    rerenderKeepScroll();
+    sayWith('backedOff', { lift: itemName(b) });
   },
   bCal(t) {
     const bi = Number(t.dataset.b);
@@ -501,17 +593,24 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       return;
     }
+    const box = document.getElementById('incHold');
+    const hold = box instanceof HTMLInputElement && !box.disabled ? box.checked : !!e.hold;
     // Saved without typing, nothing changes: a lift with no step of its own keeps following its default (Your gym's rack,
     // say), and its own step stays as set, one set in the other unit too, shown as its match (stepReadIn). A number typed
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
     // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
     const sh = EX(e.id);
-    if (!sheet.typed && String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) === String(n)) {
-      closeModal();
+    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) !== String(n);
+    closeModal();
+    const holdSet = holdLift(e.id, hold);
+    if (!stepSet) {
+      if (holdSet) {
+        rerenderKeepScroll();
+        sayWith('weightHeld', { lift: e.name, on: hold });
+      }
       return;
     }
     const inc = typedBoundOf(sh, n, LIMITS.step);
-    closeModal();
     // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
     act(
       () => {
@@ -629,7 +728,15 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const e = b && state.exercises.find(x => x.id === b.exId);
     const k = b && named != null ? draftMachine(b.exId) : null;
     const key = k === NEW_MACHINE ? newMachineKey() : k;
-    if (e && key && named != null) {
+    if (e && b && k && key && named != null) {
+      // Another machine's name: asked in the machine's own sheet, the note saved.
+      const taken =
+        named.toLowerCase() === (machineName(e.id, k) || '').toLowerCase() ? null : machineNamed(e.id, named, k);
+      if (taken) {
+        rerenderKeepScroll();
+        openModal({ kind: 'machine', b: m.bi, naming: k, taken, name: named, setup });
+        return;
+      }
       const renamed = ((e.machines && e.machines[key]) || '') !== named,
         reset = ((e.machineSet && e.machineSet[key]) || '') !== setup;
       if (renamed || reset) {

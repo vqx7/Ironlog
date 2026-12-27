@@ -40,11 +40,11 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     const P = await open('index.html', { touch: true, clock: '2026-10-03T11:30:00', realStarter: true });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     await ev(() => { const L = window.__ironlog; L.ACT.obSample(); });
-    await page.click('[data-act="tplPick"][data-k="full3"]'); await wait(200);
+    await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const a = await ev(() => window.__ironlog.state.routines.map(r => r.name));
     ok(a.length === 1 && a[0] === 'Full body, 3 days', 'picking Full body replaces the untouched starter', a);
     await ev(() => { const L = window.__ironlog; const old = L.routineFromTemplate('legacy'); L.state.routines = [old]; L.state.activeRoutineId = old.id; L.state.settings.onboarded = false; L.render(); L.ACT.obSample(); });
-    await page.click('[data-act="tplPick"][data-k="ppl6"]'); await wait(200);
+    await page.click('[data-act="tplPick"][data-k="ppl6"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const b = await ev(() => window.__ironlog.state.routines.map(r => r.name));
     ok(b.length === 1 && b[0] === 'Push / pull / legs, 6 days', 'the pre-r29 six-day starter, untouched, is replaced as well', b);
     ok(!P.errors.length, 'no page errors (pick)', P.errors);
@@ -58,7 +58,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     for (const k of ['ul4', 'full3', 'db3']) {
       const r = await ev(async (k) => {
         const L = window.__ironlog; L.state.settings.onboarded = false; L.state.sessions = []; L.state.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); L.ui.tab = 'today'; L.render(); L.ACT.obSample();
-        await new Promise(r => setTimeout(r, 50)); document.querySelector(`[data-act="tplPick"][data-k="${k}"]`).click(); await new Promise(r => setTimeout(r, 50));
+        await new Promise(r => setTimeout(r, 50)); document.querySelector(`[data-act="tplPick"][data-k="${k}"]`).click(); document.querySelector('[data-act="whenAny"]').click(); await new Promise(r => setTimeout(r, 50));
         L.ui.folds['today:map'] = true; L.render();
         const card = document.querySelector('#view > [data-mkey="map"]');
         const cls = [...card.querySelectorAll('.mm')].map(g => [...g.classList].find(c => c.startsWith('st-')));
@@ -78,14 +78,16 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
   {
     const P = await open('index.html', { touch: true, clock: '2026-10-03T11:30:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
-    const pr = await ev(() => { const L = window.__ironlog; return { a: L.belowMin(9.96, 10), b: L.belowMin(9.94, 10), c: L.belowMin(0, 0), d: L.aboveMax(20.04, 20), e: L.aboveMax(20.06, 20) }; });
-    ok(!pr.a && pr.b && !pr.c && !pr.d && pr.e, 'below and above are judged at the one decimal shown: 9.96 is not under 10, 20.04 not over 20', pr);
+    const pr = await ev(() => { const L = window.__ironlog; const s = L.state.settings; s.ownTargets = ['chest']; L.invalidate(); const st = v => L.muscleStatus({ chest: v }).chest.st;
+      const own = [9.06, 9.04, 20.04, 20.06].map(st); delete s.ownTargets; L.invalidate(); return { own, app: [20.06, 30.04, 30.06].map(st) }; });
+    ok(pr.own.join() === 'in,under,in,over', 'below is a whole set short or more, and both are judged at the one decimal shown: on a target of 10 to 20 typed, 9.06 is not under, 9.04 is, 20.04 is not over, 20.06 is', pr);
+    ok(pr.app.join() === 'in,in,over', 'on a target that follows the plan, over is past 30 a week, not the top of the usual range', pr);
     // The week in progress: short of the minimum is under way, not below.
     const wk = await ev(() => { const L = window.__ironlog; const s = L.muscleStatus({ chest: 4 }, true), a = L.muscleStatus({ chest: 4 }); return { wk: s.chest.st, avg: a.chest.st }; });
     ok(wk.wk === 'part' && wk.avg === 'under', 'the same 4 sets of chest: under way during the week, below target on an average', wk);
     // The radar against each region's minimum.
-    const rb = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; const reg = L.regionBalance({ chest: b.chest[0] }); const c = reg.find(x => x.label === 'Chest'); return { pct: Math.round(c.pct), low: c.low, high: c.high }; });
-    ok(rb.pct === 100 && !rb.low && !rb.high, 'a region at exactly its minimum is 100% of it, on target', rb);
+    const rb = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; const reg = L.regionBalance({ chest: b.chest[0] }); const c = reg.find(x => x.label === 'Chest'); return { pct: Math.round(c.pct), lo: c.lo, got: c.got }; });
+    ok(rb.pct === 100 && rb.lo > 0 && rb.got === rb.lo, 'a region at exactly its minimum is 100% of it, on target', rb);
     // A logged week: the radar headline counts regions on target; Muscles leads with the average.
     await ev(() => {
       const L = window.__ironlog; L.state.settings.onboarded = true;
@@ -99,9 +101,10 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     // Muscles (2.90): the radar, a bar a muscle over the same weeks, and one thing to do, the muscle furthest under its target.
     const v = await ev(() => { const L = window.__ironlog; const vol = document.querySelector('#view > [data-mkey="volume"]'); const ch = window.Chart.getChart(document.getElementById('chRadar'));
       const row = [...vol.querySelectorAll('.mrow')].find(d => /^Chest/.test(d.children[1] ? d.children[1].innerText : ''));
-      const a = L.actualAvg4(), st = L.muscleStatus(a); const gaps = Object.keys(st).filter(m => st[m].st === 'under').map(m => [m, L.bandOf(m)[0] - (a[m] || 0)]).sort((x, y) => y[1] - x[1]);
-      return { act: (vol.querySelector('.sactp') || {}).innerText || '', furthest: gaps[0] ? [L.ML ? L.ML[gaps[0][0]] : gaps[0][0], gaps[0][1]] : null, chips: vol.querySelectorAll('.chips').length, weeks: [...vol.querySelectorAll('[data-act="regionWk"]')].map(b => b.textContent).join(), planned: /Planned/.test(vol.textContent), ring: ch.data.datasets[1].label, chestRow: row ? row.innerText.replace(/\s+/g, ' ') : null, chestUnder: !!(row && row.querySelector('.fill.under')), tags: [...vol.querySelectorAll('.tag')].map(t => t.innerText) }; });
-    ok(v.furthest && new RegExp(`${v.furthest[0]} ${Math.round(v.furthest[1] * 10) / 10} sets? a week short of \\d+\\. Add ${Math.ceil(v.furthest[1])} a week\\.`).test(v.act.replace(/\s+/g, ' ')), 'Muscles names one thing to do: the muscle furthest short, in sets', v);
+      const a = L.actualAvg4(), st = L.muscleStatus(a); const gaps = Object.keys(st).filter(m => st[m].st === 'under').map(m => [m, L.targetNow(m).lo - (a[m] || 0)]).sort((x, y) => y[1] - x[1]);
+      return { said: gaps[0] ? L.setsAdvice(a, { m: gaps[0][0], got: a[gaps[0][0]] || 0 }).said : null, act: (vol.querySelector('.sactp') || {}).innerText || '', furthest: gaps[0] ? [L.ML ? L.ML[gaps[0][0]] : gaps[0][0], gaps[0][1]] : null, chips: vol.querySelectorAll('.chips').length, weeks: [...vol.querySelectorAll('[data-act="regionWk"]')].map(b => b.textContent).join(), planned: /Planned/.test(vol.textContent), ring: ch.data.datasets[1].label, chestRow: row ? row.innerText.replace(/\s+/g, ' ') : null, chestUnder: !!(row && row.querySelector('.fill.under')), tags: [...vol.querySelectorAll('.tag')].map(t => t.innerText) }; });
+    ok(v.furthest && new RegExp(`${v.furthest[0]} ${Math.round(v.furthest[1] * 10) / 10} sets? a week short of \\d+\\. `).test(v.act.replace(/\s+/g, ' ')), 'Muscles names one thing to do: the muscle furthest short, in sets', v);
+    ok(v.act.includes(v.said), 'and what to do is the coach\'s own advice for it', v);
     ok(v.ring === 'Minimum (100%)' && v.chips === 1 && v.weeks === '2 wk,4 wk,8 wk' && !v.planned, 'the ring is the minimum, and Muscles\' one switch is its weeks (no Planned chip: the plan is on Plan)', v);
     ok(v.chestUnder && /^Chest 8 ?\/10-20/.test(v.chestRow), 'chest\'s bar is its average, under its 10 to 20 target', v.chestRow);
     ok(!v.tags.some(t => /logged and planned|Below target, logged/i.test(t)), 'no tag of logged or planned', v.tags);
@@ -115,23 +118,21 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     await P.browser.close();
   }
 
-  // ---- Lagging strength: only falling, or flat with a stall.
+  // ---- A muscle's strength in a word: rising, no gain, or down, from its lifts' own words.
   {
     const P = await open('index.html', { clock: '2026-10-03T11:30:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     const r = await ev(() => {
       const L = window.__ironlog; const S = (id, d, ex, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: ex, sets: [{ w, r, rir: 1, warm: false }, { w, r, rir: 1, warm: false }] }] });
-      const days = [-41, -35, -28, -21, -14, -7, -1].map(k => { const d = new Date(2026, 9, 3 + k); return d.toISOString().slice(0, 10); });
-      // Chest and lats rising, quads and biceps flat with a stall, calves flat
-      // on high reps with no estimate (no stall can be read).
-      L.state.sessions = days.flatMap((d, i) => [S('c' + i, d, 'bench', 80 + i * 2.5, 8), S('l' + i, d, 'latPulldown', 60 + i * 2.5, 10), S('q' + i, d, 'hackSquat', 100, 8), S('b' + i, d, 'preacher', 30, 10), S('k' + i, d, 'standCalf', 100, 16)]);
+      const days = [-63, -56, -49, -42, -35, -28, -21, -14, -7].map(k => { const d = new Date(2026, 9, 3 + k); return d.toISOString().slice(0, 10); });
+      // Chest and lats rising, quads and biceps the same week after week, and so are calves, on 16 reps, where no 1RM is stated.
+      L.state.sessions = days.flatMap((d, i) => [S('c' + i, d, 'bench', 80 + i * 1.5, 8), S('l' + i, d, 'latPulldown', 60 + i * 1.5, 10), S('q' + i, d, 'hackSquat', 100, 8), S('b' + i, d, 'preacher', 30, 10), S('k' + i, d, 'standCalf', 100, 16)]);
       L.invalidate(); const I = L.IDX();
-      return { scores: Object.fromEntries(I.scores.map(s => [s.m, s.label])), stalled: L.stalledIds() };
+      return { scores: Object.fromEntries(I.scores.map(s => [s.m, s.word])), lift: Object.fromEntries(Object.entries(I.exStats).map(([k, s]) => [k, s.trend && s.trend.word])) };
     });
-    ok(r.stalled.includes('hackSquat') && r.scores.quads === 'lagging', 'flat with a stalled lift: lagging', r);
-    ok(r.scores.chest !== 'lagging' && r.scores.lats !== 'lagging', 'rising is never lagging, whatever its rank', r.scores);
-    // r30: a trend is read up to 20 reps, so calves at 100 x 16 unchanged for six weeks is a stall, and lagging.
-    ok(r.stalled.includes('standCalf') && r.scores.calves === 'lagging', 'high-rep work unchanged for six weeks now reads as stalled (trend up to 20 reps)', r);
+    ok(r.lift.hackSquat === 'flat' && r.scores.quads === 'flat', 'the same for eight weeks: the lift shows no gain, and so does its muscle', r);
+    ok(r.scores.chest === 'up' && r.scores.lats === 'up', 'lifts going up: their muscles are rising', r.scores);
+    ok(r.lift.standCalf === 'flat' && r.scores.calves === 'flat', 'high-rep work is read the same way, at any number of reps', r);
     await P.browser.close();
   }
 
@@ -144,8 +145,8 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       await page.click('[data-act="mOk"]'); await wait(200);
       const d = await ev(() => { const L = window.__ironlog; const I = L.IDX(); const reg = L.regionBalance(L.actualAvg4());
         const mus = L.muscleStatus(L.actualAvg4()); const t = new Date(2026, 9, 3).toISOString().slice(0, 10);
-        return { n: L.state.sessions.length, today: L.state.sessions.some(s => s.date === '2026-10-03'), stalled: L.stalledIds(), lag: I.scores.filter(s => s.label === 'lagging').map(s => s.m), low: reg.filter(x => x.low).map(x => x.label), under: Object.entries(mus).filter(([m, x]) => x.st === 'under').map(([m]) => m), coach: L.coach().text, tone: L.coach().tone, prs: I.prs.length, moving: Object.values(I.exStats).filter(s => s.moving).length, falling: Object.values(I.exStats).filter(s => s.falling).length }; });
-      // Since 2.90 (NEW-320, V 2026-12-13) the demo is an intermediate's log: most lifts hold between steps, so some read stalled.
+        return { n: L.state.sessions.length, today: L.state.sessions.some(s => s.date === '2026-10-03'), lag: I.scores.filter(s => s.word === 'down').map(s => s.m), low: reg.filter(x => x.ms.length && x.ms.every(m => mus[m].by) && x.pct < 100).map(x => x.label), under: Object.entries(mus).filter(([m, x]) => x.st === 'under').map(([m]) => m), coach: L.coach().text, tone: L.coach().tone, prs: I.prs.length, moving: Object.values(I.exStats).filter(s => s.trend && s.trend.word === 'up').length, falling: Object.values(I.exStats).filter(s => s.trend && s.trend.word === 'down').length }; });
+      // Since 2.90 (NEW-320, V 2026-12-13) the demo is an intermediate's log: most lifts hold between steps, so few read as up.
       ok(d.n > (k === 'full2' ? 12 : 20) && !d.today && !d.low.length && !d.under.length && d.prs > 5 && d.moving >= 1 && d.falling <= 1 && d.coach.length > 0, `${k}: the demo has every session done, today open, every muscle at its target, lifts moving and PRs set, as a lifter who follows the routine`, d);
       // Clearing it on a first run puts the default targets back.
       const back = await ev(() => { const L = window.__ironlog; L.ACT.demoClear(); return JSON.stringify(L.state.settings.bands) === JSON.stringify(L.BANDS); });
@@ -182,7 +183,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = 105; b.sets[0].r = 8; b.sets[0].rir = 2; L.render(); });
       await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
       const t = await ev(() => document.getElementById('toast').innerText);
-      ok(/^Weight PR: Barbell Bench Press, .*heaviest before .*best estimate for \d+ to \d+ reps to failure now/.test(t), 'the toast says Weight PR, what it beat, and the new best estimate with its rep band (r30)', t);
+      ok(/^Weight PR: Barbell Bench Press, .*heaviest before .*best estimate now \d+\)$/.test(t), 'the toast says Weight PR, what it beat, and the new best estimate', t);
     } else ok(false, 'could not build a session block for the toast check');
     ok(!P.errors.length, 'no page errors (PRs)', P.errors);
     await P.browser.close();
@@ -377,14 +378,14 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       return { before, after, gone: !document.querySelector('[data-ebind="barRaw"]'), plates: L.ui.modal.e.plates }; });
     ok(!ed.before && ed.after && ed.gone && ed.plates === undefined, '11. the editor shows Bar for This Lift as soon as Barbell is chosen, and hides it again on Automatic', ed);
     await ev(() => window.__ironlog.ACT.mClose());
-    // 7. A stall on a lift with no estimate (high reps) can make its muscle lagging.
+    // 7. A lift where no 1RM is stated counts toward its muscle's word like any other.
     const lg = await ev(() => { const L = window.__ironlog;
-      const days = [-41, -35, -28, -21, -14, -7, -1].map(k => new Date(2026, 9, 3 + k).toISOString().slice(0, 10));
+      const days = [-63, -56, -49, -42, -35, -28, -21, -14, -7].map(k => new Date(2026, 9, 3 + k).toISOString().slice(0, 10));
       const S = (id, d, ex, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: ex, sets: [{ w, r, rir: 1, warm: false }] }] });
-      // Abs: cable crunch creeping up (not stalled, not moving), hanging leg raise (no estimate) stuck at 12.
-      L.state.sessions = days.flatMap((d, i) => [S('c' + i, d, 'bench', 80 + i * 2.5, 8), S('l' + i, d, 'latPulldown', 60 + i * 2.5, 10), S('q' + i, d, 'hackSquat', 100 + i * 2.5, 8), S('k' + i, d, 'cableCrunch', 50 + i * 0.2, 10), S('h' + i, d, 'hangingLegRaise', 0, 12)]);
-      L.invalidate(); const I = L.IDX(); return { hlr: I.exStats.hangingLegRaise.stalled, crunch: I.exStats.cableCrunch.stalled, abs: (I.scores.find(s => s.m === 'abs') || {}).label }; });
-    ok(lg.hlr && !lg.crunch && lg.abs === 'lagging', '7. a stall on a lift with no estimate (hanging leg raise) counts toward its muscle', lg);
+      // Abs: hanging leg raise, the same 12 for nine workouts.
+      L.state.sessions = days.flatMap((d, i) => [S('c' + i, d, 'bench', 80 + i * 2.5, 8), S('l' + i, d, 'latPulldown', 60 + i * 2.5, 10), S('q' + i, d, 'hackSquat', 100 + i * 2.5, 8), S('h' + i, d, 'hangingLegRaise', 0, 12)]);
+      L.invalidate(); const I = L.IDX(); return { hlr: I.exStats.hangingLegRaise.trend.word, abs: (I.scores.find(s => s.m === 'abs') || {}).word }; });
+    ok(lg.hlr === 'flat' && lg.abs === 'flat', '7. a lift with no 1RM stated (hanging leg raise) counts toward its muscle', lg);
     // 14. Log a workout now on the starter says the targets changed.
     ok(!P.errors.length, 'no page errors (review fixes)', P.errors);
     await P.browser.close();

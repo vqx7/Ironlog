@@ -28,6 +28,8 @@ export const timer: {
   next?: string;
   /** The lift it was started on (its bid), so the words for what comes next follow the workout. */
   of?: string;
+  /** The set it was started by (its rid), so taking that set back ends it; none for a rest started by hand. */
+  row?: string;
 } = {
   end: 0,
   iv: null,
@@ -127,7 +129,8 @@ function timerSave(): void {
       !prefSet(TIMER_KEY, String(timer.end)) ||
       !prefSet(TIMER_KEY + 'Len', String(timer.total || 0)) ||
       !prefSet(TIMER_KEY + 'Next', timer.next || '') ||
-      !prefSet(TIMER_KEY + 'Of', timer.of || '')
+      !prefSet(TIMER_KEY + 'Of', timer.of || '') ||
+      !prefSet(TIMER_KEY + 'Row', timer.row || '')
     )
       log('timer', new Error('Storage refused the rest timer'));
   } else {
@@ -135,15 +138,17 @@ function timerSave(): void {
     prefDel(TIMER_KEY + 'Len');
     prefDel(TIMER_KEY + 'Next');
     prefDel(TIMER_KEY + 'Of');
+    prefDel(TIMER_KEY + 'Row');
   }
 }
-/** Starts the rest timer for so many seconds, on the lift whose bid is given, naming what comes after it (restNext's words). */
-export function startTimer(sec: number, next?: string, of?: string): void {
+/** Starts the rest timer for so many seconds, on the lift whose bid is given, naming what comes after it (restNext's words), and by the set whose rid is given. */
+export function startTimer(sec: number, next?: string, of?: string, row?: string): void {
   wakeTip();
   timer.end = Date.now() + sec * TIMER_MS.second;
   timer.total = sec;
   timer.next = next || '';
   timer.of = of || '';
+  timer.row = row || '';
   timer.fired = false;
   primeAudio();
   const el = bar();
@@ -172,6 +177,7 @@ export function timerResume(): void {
   timer.total = len > 0 ? len : Math.round((end - Date.now()) / TIMER_MS.second);
   timer.next = prefGet(TIMER_KEY + 'Next') || '';
   timer.of = prefGet(TIMER_KEY + 'Of') || '';
+  timer.row = prefGet(TIMER_KEY + 'Row') || '';
   timer.fired = false;
   const el = bar();
   if (el) el.hidden = false;

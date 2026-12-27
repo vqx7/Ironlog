@@ -7,13 +7,13 @@ import { unpark } from './park';
 import { isCompound, noE1 } from './library';
 import { withPlanSets, pwOf } from './routines';
 import { estMin } from './format';
-import { rtfAt, isMissed, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
+import { rtfAt, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
 import { putById, andList, today, iso, r1, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
 import { cleanCardio, keepExtra } from './normalize';
-import { KNOWN_BLOCK, KNOWN_SESS, cleanChk, isWork } from './records';
+import { KNOWN_BLOCK, KNOWN_SESS, cleanChk } from './records';
 import type { Rec } from './records';
-import { loadNote } from './loads';
-import { prName, prOverall } from './prs';
+import { estSaid, loadNote } from './loads';
+import { PR_BEST } from './prs';
 import { stripDemo } from './chunks';
 import { demoRestore, device, prefGet, prefSet, RIRBLANK_KEY, RIRTIP_KEY } from './storage';
 import {
@@ -37,21 +37,23 @@ import {
   sinceBack,
   listLabel,
   itemName,
-  shownEx
+  shownEx,
+  oddReps
 } from './live';
 import { state, ui } from './store';
-import { joinAdjacent, savedEx, draftCardio, effTarget, withNew, lastFields, setLoad, typedMin } from './session';
+import { joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
-import { setShort, fmtDateLong, fmtE, itemOfSet, prMade, prSet, wasE } from './display';
+import { setShort, fmtDateLong, fmtE, itemOfSet, wasE } from './display';
 import { W, blkOpen, blkRef, redraw } from './workstate';
 import type { Draft } from './workstate';
 import type { Pr } from './model';
-import { blockProgress, calDueIdx, draftPlanMin, noteAsked, oddReps, rowBlank, setDone, settleLoad } from './worksets';
+import { blockProgress, calDueIdx, draftPlanMin, noteAsked, rowBlank, setDone, settleLoad } from './worksets';
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
+import { isMain, isMissed, isWork } from './setkinds';
 
 /** An unmarked set lighter than a session's first top set reads as a warm-up at Finish under this share of the top load, when neither its RIR nor the best estimate says (a convention). */
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
@@ -210,17 +212,15 @@ function askSetsLeft(d: Draft): boolean {
 
 /** Asks about done sets that look like ramp-ups (finish says which); true when it asked. */
 function askRamps(d: Draft): boolean {
-  const ramps: { bi: number; si: number; name: string; txt: string }[] = [];
+  const ramps: { bi: number; x: DraftSet; name: string; txt: string }[] = [];
   for (const b of d.ex) {
     const e = shownEx(b);
-    const wk = b.sets.filter(x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0);
+    const wk = b.sets.filter(x => x.done && isMain(x) && +(x.r ?? 0) > 0);
     if (wk.length < 2) continue;
     const L = (x: DraftSet): number => bwLoad(e, d.date) + (+(x.w ?? 0) || 0);
     const top = Math.max(...wk.map(L));
     if (!(top > 0)) continue;
-    const firstTop = b.sets.findIndex(
-      x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0 && Math.abs(L(x) - top) < EPS_SAME
-    );
+    const firstTop = b.sets.findIndex(x => x.done && isMain(x) && +(x.r ?? 0) > 0 && Math.abs(L(x) - top) < EPS_SAME);
     const bi = d.ex.indexOf(b);
     const st = IDX().exStats[b.exId];
     /* The lift's strength as its targets read it: after a long break it starts fresh, so its best from before
@@ -258,7 +258,7 @@ function askRamps(d: Draft): boolean {
         !appSet(x) &&
         easy(x)
       )
-        ramps.push({ bi, si, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
+        ramps.push({ bi, x, name: e.name, txt: setShort(e, { w: +(x.w ?? 0) || 0, r: x.r, u: x.u }) });
     });
   }
   if (ramps.length) {
@@ -289,13 +289,11 @@ function askRamps(d: Draft): boolean {
         if (!dd) return;
         act(
           () => {
-            for (const r of ramps) {
-              const x = dd.ex[r.bi] && dd.ex[r.bi].sets[r.si];
-              if (x) {
+            for (const { x } of ramps)
+              if (dd.ex.some(b => b.sets.includes(x))) {
                 x.warm = true;
                 x.drop = false;
               }
-            }
           },
           { inProgress: true }
         );
@@ -363,7 +361,7 @@ export function finish(): void {
 
 /* Nothing is marked trimmed (V's one rule): an
    exercise with fewer sets than usual, stopped early, Short on time, typed
-   in afterwards or edited, is read so from the log (analytics.ts, idxShort),
+   in afterwards or edited, is read so from the log (logindex.ts, idxShort),
    so it sets no target and still counts toward its trend. savedEx
    (session.ts) is one source with a first link keeping another device's
    workout; side by side, the same lift is saved as one exercise
@@ -465,7 +463,7 @@ export function finishNow(): void {
 /** The recap's counts: working sets, missed sets and hard sets as the week counts them. */
 function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: number; miss: number; hard: number } {
   const work = ex.reduce((a, b) => a + b.sets.filter(isWork).length, 0),
-    miss = ex.reduce((a, b) => a + b.sets.filter(q => !q.warm && !q.drop && isMissed(q)).length, 0),
+    miss = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isMissed(q)).length, 0),
     hard = r1(
       ex.reduce((a, b) => {
         const e = EX(b.exId);
@@ -479,10 +477,10 @@ function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: numb
 function recapPr(pr: Pr, name: string): { name: string; what: string; was: string } {
   const e = EX(pr.exId);
   if (pr.type === 'Weight PR') {
-    /* The weight PR set's own estimate is said only when it is the session's best for the lift: after 155 x 7, 145 x 10
-       set a higher one, and Stats names that (203), so 199 here would be a second best estimate. */
-    const top = prSet(pr.exId, pr.sid);
-    const own = pr.value != null && isCompound(e) && !(top && top.v > pr.value + EPS_SAME);
+    /* The set's own estimate is said only when it is the workout's best for the lift: after 155 x 7 (186), 145 x 10 set a
+       higher one (193), and Stats names that. */
+    const best = IDX().byEx[pr.exId]?.find(x => x.sid === pr.sid)?.best;
+    const own = pr.value != null && estSaid(e) && !(best != null && best > pr.value + EPS_SAME);
     return {
       name,
       what: `Weight PR, ${setShort(e, pr)}${own && pr.value != null ? `, best estimate ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}` : ''}`,
@@ -493,19 +491,12 @@ function recapPr(pr: Pr, name: string): { name: string; what: string; was: strin
           : ''
     };
   }
-  const ps = pr.type === 'e1RM' && !isCompound(e) ? prSet(pr.exId, pr.sid) : null;
-  if (ps) return { name, what: `PR, ${setShort(e, ps)}`, was: 'your best for that number of reps' };
+  if (pr.type === 'e1RM' && !estSaid(e)) return { name, what: `PR, ${setShort(e, pr)}`, was: 'your strongest set yet' };
   return pr.type === 'e1RM'
     ? {
         name,
-        what: `${prName(pr)} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}`,
-        was: prOverall(pr)
-          ? wasE(e, pr.value, pr.prevAll)
-            ? `was ${wasE(e, pr.value, pr.prevAll)}`
-            : ''
-          : wasE(e, pr.value, pr.prev)
-            ? `was ${wasE(e, pr.value, pr.prev)} at those reps`
-            : ''
+        what: `${PR_BEST} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}, ${setShort(e, pr)}`,
+        was: wasE(e, pr.value, pr.prev) ? `was ${wasE(e, pr.value, pr.prev)}` : ''
       }
     : {
         name,
@@ -586,6 +577,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     ex: exR,
     notes: d.notes || '',
     durMin,
+    /* Written on every session, as normalize writes it: left out, the next open added it, so every workout finished read
+       as changed since it was saved, was sent to the account again, and counted as not sent with no signal. */
+    demo: false,
     deload: !!d.deload,
     light: !!d.light,
     free: d.free ? true : undefined,
@@ -630,8 +624,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       const i = state.sessions.findIndex(s => s.id === d.editingId);
       if (i >= 0) {
         const o = state.sessions[i];
-        // demo is written by an edit from the session it replaces, and absent on a new one, as Finish always wrote it.
-        if (o.demo !== undefined) sess.demo = o.demo;
+        sess.demo = !!o.demo;
         // Its pictures are the edit's to keep or take off, so they are not carried from the copy saved before.
         keepExtra(o, sess, KNOWN_SESS);
         const used = new Set<object>();
@@ -655,13 +648,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       invalidate();
     }
     state.trash = state.trash.filter(t => !(t.kind === 'session' && t.id === sess.id));
-    const tried = d.ex.filter(b => b.tgt && b.sets.some(x => x.done && !x.warm) && effTarget(b) === b.tgt);
-    beaten = tried
-      .filter(b => {
-        const pr = blockProgress(b);
-        return pr && pr.beat;
-      })
-      .map(b => itemName(b));
+    beaten = d.ex.filter(b => blockProgress(b)?.beat).map(b => itemName(b));
     pmDraft = draftPlanMin(d);
     state.draft = null;
   });
@@ -705,7 +692,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   if (beaten.length) lines.push(`Target${beaten.length === 1 ? '' : 's'} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
   if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
   if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId, prMade(p))));
+  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId, p)));
   if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a, c) => a + c.min, 0)} min`);
   if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
   // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.

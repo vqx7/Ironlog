@@ -326,11 +326,7 @@ function onChange(e: Event): void {
   // The moved screens' fields (History and Settings; Plan and Stats; Today): each change through act.
   const own =
     HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || TODAY_BINDS[b] || BREAK_BINDS[b];
-  if (own) {
-    own(t);
-    return;
-  }
-  if (b === 'loadFill') run('loadAsk', { v: t instanceof HTMLInputElement && t.checked ? 'fill' : 'grey' });
+  if (own) own(t);
 }
 
 /** A section or a sheet's More opened or folded: remembered for this visit, and a chart inside given its size. */

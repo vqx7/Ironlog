@@ -7,16 +7,17 @@ that changes any of it; brought current in 2.92 (2026-12-20), whose additions ar
 
 ## Where the data lives
 
-- **The log** is on the phone (the browser's storage for the site). Signed in, a copy syncs to the Supabase project,
-  one row per document, readable only by its own account (row level security) and by V as the project's owner
-  (Table Editor).
-- **One row per record** (2.78): from 2.78 the same project also holds each record of the log as a row of its own
-  (`records`), beside the documents, under the same row level security and
-  visible to V in the Table Editor. A phone can add and change its account's rows and never delete one; the
-  database works out each row's checksum itself. Deleting an account deletes them.
+- **The log** is on the phone (the browser's storage for the site). Signed in, a copy syncs to the Supabase project, one
+  row per record (`records`; the one way since 2.96), readable only by its own account (row level security) and by V as
+  the project's owner (Table Editor). A phone can add and change its account's rows and never delete one: a record deleted
+  for good keeps its row with no copy in it. The database works out each row's checksum itself. Deleting an account
+  deletes them.
+- **An older account's documents** (`docs`), the way before, stay as they were when it was moved to its rows, under the same
+  row level security. Nothing writes them. The app deletes them, its own account's alone, on two taps: "Erase Everything" all
+  of them, "Remove Photo" the photo (2.97, NEW-463).
 - **Problem reports** go to the `feedback` table: anyone signed in can add one, only accounts in `feedback_readers`
   (V) can read them. A server function turns each into an issue in V's private `ironlog-feedback` repository.
-- **The profile photo** (2.33; the account's since 2.34, R79-1) is one small JPEG, synced as a document of its own
+- **The profile photo** (2.33; the account's since 2.34, R79-1) is one small JPEG, synced as a row of its own
   beside the log's, under the same row level security and visible to V in the Table Editor as the log is. It leaves a
   phone that signs out and is deleted with the account. Signed out there is none.
 - **Pictures on notes** (r66, PENDING 373) stay on the phone. They are never sent anywhere, and are not in backups
@@ -154,18 +155,19 @@ a site); the page's own tag keeps it out of search.
 
 Now:
 - `main` is protected: a pull request and the `test` check, all suites in Chromium and WebKit, before anything
-  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, NEW-360). Claude merges
-  through GitHub's API once every job is green.
+  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, and again 2026-12-26 but for
+  the bypass list, NEW-360). V merges each release himself; Claude merges nothing (V, 2026-12-23).
 - The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
   environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
   check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or
   another environment appears (`scripts/operations.js`); it can't see the bypass list of `main`'s ruleset. V's
   steps were done on 2026-12-22: a push to `gh-pages` the same day changed nothing on the live site.
-- **Closed on 2026-12-23 (NEW-395):** a workflow changed on a branch published by naming another environment, one with no
+- **Open again since 2026-12-26 (NEW-395):** V turned the Claude app back on so that the work can go on in the cloud, and a
+  workflow change pushed from there is accepted (tried that day, taken back at once). The cloud changes no workflow file;
+  the daily check names any other environment. Until then it was closed, from 2026-12-23: a workflow changed on a branch published by naming another environment, one with no
   rule (tried 2026-12-22 with the files already live). That takes a token that may change workflows. The laptop's can't:
   its push of a workflow change was refused. The Claude app could, so V suspended it on GitHub, and the build chat's
-  push was then refused with a 403 (11:09). Only V's own GitHub sign-in can now, and the daily check still names any
-  other environment.
+  push was then refused with a 403 (11:09).
 - What `scripts/build.js` adds to the shipped page is pinned by hash (`tests/dist-page.json`, checked by
   `tests/hygiene.js`), so an edit to the build shows in review. Every published build is kept with its hash
   (`baselines/SHA256SUMS`).

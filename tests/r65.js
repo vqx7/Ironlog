@@ -85,9 +85,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   if (run(2)) {
     const SRCDIR = process.argv[4] || path.join(__dirname, '..', 'src', 'app');
     const files = fs.readdirSync(SRCDIR).filter(f => f.endsWith('.ts'));
-    const copies = files.filter(f => /function bandOf\s*\(/.test(fs.readFileSync(path.join(SRCDIR, f), 'utf8')));
-    const one = /export function bandOfIn\(M: Model, m: string\)/.test(fs.readFileSync(path.join(SRCDIR, 'model.ts'), 'utf8'));
-    ok(one && !copies.length, '2. a muscle\'s band by any key is one function of the model, bandOfIn, with no copy in a screen or the engine (r64: one in pick.ts, one in stats.ts)', { one, copies });
+    // A muscle's number is read through targets.ts alone; the log's stored bands by it, by the start, which puts back what an older build wrote, and by Settings, where they are typed.
+    const reads = files.filter(f => /settings\.bands\b/.test(fs.readFileSync(path.join(SRCDIR, f), 'utf8'))).sort();
+    const one = /export function targetOnIn\(M: Model, m: MuscleKey, planned/.test(fs.readFileSync(path.join(SRCDIR, 'targets.ts'), 'utf8'));
+    ok(one && reads.every(f => ['main.ts', 'settings.ts', 'targets.ts'].includes(f)), '2. a muscle\'s weekly number is one function of the model, targetOnIn, with no screen or engine reading the stored ones past it (r64: one copy in pick.ts, one in stats.ts)', { one, reads });
   }
 
   // ---- 3. A-9: one source for each value the audit found typed in twice.
@@ -120,7 +121,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       L.ACT.guideOpen();
       const t = document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent.replace(/\s+/g, ' ');
       const low = m => String(L.ML[m]).toLowerCase();
-      const lists = [/train directly for size \(([^)]*)\)/, /Every other muscle \(([^)]*)\)/, /name it a focus \(any but ([^)]*)\)/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /));
+      const lists = [/train directly for size \(([^)]*)\)/, /Every other muscle \(([^)]*)\)/, /takes it off again\. ([^.]*) can't be raised there/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /).map(x => x.toLowerCase()));
       // The muscles in their order (ML is built from the muscle table, as MK is).
       const MK = Object.keys(L.ML);
       return { lists, targeted: MK.filter(m => L.hasTarget(m)).map(low), rest: MK.filter(m => !L.hasTarget(m) && !L.TRACK_ONLY.has(m)).concat([...L.TRACK_ONLY]).map(low), never: [...L.TRACK_ONLY].map(low) };
@@ -128,7 +129,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     ok(same(g.lists[0], g.targeted), '3. the Guide\'s muscles with a target to start are those with one on a new log', g);
     ok(JSON.stringify(g.lists[1]) === JSON.stringify(g.rest), '3. the Guide\'s tracked-only muscles are the rest, in the muscles\' order, those never a focus last (r64: typed, in another order)', { guide: g.lists[1], tables: g.rest });
-    ok(JSON.stringify(g.lists[2]) === JSON.stringify(g.never), '3. the muscles the Guide says cannot be a focus are TRACK_ONLY', { guide: g.lists[2], table: g.never });
+    ok(JSON.stringify(g.lists[2]) === JSON.stringify(g.never), '3. the muscles the Guide says cannot be raised in Your Training are TRACK_ONLY', { guide: g.lists[2], table: g.never });
     await ctx.close();
   }
 

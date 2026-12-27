@@ -422,21 +422,24 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // code and do not count. The layers are written once, in ARCHITECTURE.md
   // ("Layer N, what: module, module"), and read from there.
   {
-    const LAYER = {}, twice = [];
-    for (const m of fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8').matchAll(/^Layer (\d+), [^:]+: (.+)$/gm)) for (const name of m[2].split(',').map(x => x.trim())) { if (name in LAYER) twice.push(name); LAYER[name] = +m[1]; }
+    const LAYER = {}, PART = {}, twice = [];
+    for (const m of fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8').matchAll(/^Layer (\d+)([a-z]?), [^:]+: (.+)$/gm)) for (const name of m[3].split(',').map(x => x.trim())) { if (name in LAYER) twice.push(name); LAYER[name] = +m[1]; PART[name] = m[2]; }
     ok(twice.length === 0, 'ARCHITECTURE.md gives each module one layer', twice);
     const mods = MODS;
     ok(Object.keys(LAYER).length > 20 && mods.every(m => m in LAYER), 'every module in src/app/ has its layer in ARCHITECTURE.md', mods.filter(m => !(m in LAYER)));
     ok(Object.keys(LAYER).every(m => mods.includes(m)), 'every module ARCHITECTURE.md gives a layer exists', Object.keys(LAYER).filter(m => !mods.includes(m)));
     // Every import at any depth and in any form counts (edgesOf), the ones
     // that leave no code too, since a layer is about what a module may know.
-    const deps = new Map(), up = [];
+    const deps = new Map(), up = [], across = [];
     for (const m of mods) {
       // outside.ts's address is no module of the app (above): no layer to be under.
       const to = EDGES.get(m).filter(e => !e.pkg && !runtime(m, e)).map(e => e.to);
       deps.set(m, to);
       for (const t of to) if (!(LAYER[t] <= LAYER[m])) up.push(`${m} (layer ${LAYER[m]}) imports ${t} (layer ${LAYER[t]})`);
+      // Within layer 2: the core (a) reads neither the engine (b) nor the analytics (c), they never read one another, and nothing below reads the advice (d) made of both.
+      for (const t of to) if (LAYER[t] === LAYER[m] && (PART[t] > PART[m] || (PART[m] === 'c' && PART[t] === 'b'))) across.push(`${m} (layer ${LAYER[m]}${PART[m]}) imports ${t} (layer ${LAYER[t]}${PART[t]})`);
     }
+    ok(['a', 'b', 'c', 'd'].every(p => mods.some(m => LAYER[m] === 2 && PART[m] === p)) && across.length === 0, 'the engine and the analytics each read the core and never one another (item 54)', across);
     ok(up.length === 0, 'each module imports only from its own layer or below', up);
     const cycles = [], state = new Map();
     const visit = (m, trail) => {
@@ -1306,7 +1309,6 @@ const MSGS = (() => {
     ['demoNeverSaved', 'Demo data cleared. It never goes into an account.'],
     ['parkedRemoved', 'The workout set aside was removed'],
     ['discardedEmpty', 'Workout discarded'],
-    ['loadsFilled', 'Loads filled in'],
     ['editsDiscarded', 'Edits discarded']
   ];
   const missing = [], used = new Set();

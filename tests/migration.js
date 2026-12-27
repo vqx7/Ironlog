@@ -8,22 +8,41 @@ const LBK=0.45359237,onStep=(v,s)=>Math.abs(v/s-Math.round(v/s))<1e-6;
 const gridU=w=>{const a=Math.abs(w);if(!(a>0))return null;const k=onStep(a,0.05),l=onStep(a/LBK,0.05);return k===l?null:k?'kg':'lb';};
 const noU=ss=>JSON.stringify(ss.map(x=>({...x,ex:x.ex.map(b=>({...b,sets:b.sets.map(q=>{const {u,...rest}=q;return rest;})}))})));
 const unitsRight=ss=>ss.every(x=>x.ex.every(b=>b.sets.every(q=>(q.u===undefined?gridU(+q.w)===null:q.u===gridU(+q.w)&&Object.keys(q).pop()==='u'))));
-// Every number a lifter reads from a log, as one build reads it (2.73): each load, the PR list, All-time bests, the
-// weekly sets of six muscles, every routine lift's next target (load and words) and every number History shows, set for
-// set. History's words are held to the rules of the build under test (tests/wording.js), not to an older build's, so a
-// deliberate change of wording needs no exclusion here (CL-3).
+// What a lifter reads from a log that no rule has changed since 2.74, as one build reads it: each load, which workouts hold
+// a PR on which lift, every heaviest set and rep record, the weekly sets of six muscles and every number History shows,
+// set for set. What a rule of a later build decides (the estimate, the next target) is checked by that rule, below.
+// History's words are held to the rules of the build under test (tests/wording.js), not to an older build's.
 const READ=()=>{const L=window.__ironlog;const S=L.state;const r6=v=>v==null?null:Math.round(v*1e6)/1e6;
     const ids=[...new Set(S.sessions.flatMap(x=>x.ex.map(b=>b.exId)))].sort();
-    const bests={};for(const id of ids){const b=L.allTimeBests(id);bests[id]=b?{heavy:b.heavy?[r6(b.heavy.p.w),b.heavy.p.r,b.heavy.date]:null,est:b.est?r6(b.est.v):null,front:b.front.map(f=>[r6(f.p.w),f.p.r])}:null;}
-    // A next target's load and every number its line says: the line's words are each build's own, its numbers the log's.
-    const next={};const R=L.activeRoutine();for(const d of R.days)for(const it of d.items){const g=L.suggest(it.exId,it);next[it.exId+'|'+it.uid]=g?[r6(g.w),(g.text||'').match(/\d+(?:[.,]\d+)*/g),g.target]:null;}
+    const bests={};for(const id of ids){const b=L.allTimeBests(id);bests[id]=b?{heavy:b.heavy?[r6(b.heavy.p.w),b.heavy.p.r,b.heavy.date]:null,front:b.front.map(f=>[r6(f.p.w),f.p.r])}:null;}
     L.ui.tab='history';L.render();document.querySelectorAll('#view details').forEach(d=>d.open=true);L.render();
     return {w:S.sessions.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(x=>[x.id,x.ex.map(b=>b.sets.map(q=>r6(q.w)))]),
-      prs:L.IDX().prs.map(p=>[p.exId,p.sid,p.type,r6(p.w),p.r,!!p.big,r6(p.value)]),bests,
+      prs:[...new Set(L.IDX().prs.map(p=>p.exId+' '+p.sid))].sort(),bests,
       rolling:Object.fromEntries(['chest','triceps','biceps','quads','upperBack','lats'].map(m=>[m,L.rolling7(m)])),
-      next,history:document.getElementById('view').innerText.match(/\d+(?:[.,]\d+)*/g)};};
+      history:document.getElementById('view').innerText.match(/\d+(?:[.,]\d+)*/g)};};
+// The 1RM estimate and the next target of a log, held to their rules, worked out here from the saved sets alone. The estimate is
+// the best of the sets of 12 reps or fewer, load x 36/(37 - reps) to 10 reps and load x (1 + reps/30) past it. A next target
+// goes up only from a load where every set reached the top of the plan's range, and comes down only from one where a set fell
+// two reps or more under the bottom. Bodyweight and assisted lifts, whose load is more than the number typed, are left to
+// tests/lookback.js and tests/nextload.js.
+const RULES=()=>{const L=window.__ironlog,S=L.state;const EX=id=>S.exercises.find(e=>e.id===id);const bad=[];let est=0,next=0;
+    const plain=e=>e&&!e.bw&&!e.assist&&!e.timed;const did=b=>b.sets.filter(q=>!q.warm&&!q.drop&&+q.r>0&&+q.w>0);
+    const days=S.sessions.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+    for(const id of new Set(days.flatMap(x=>x.ex.map(b=>b.exId)))){if(!plain(EX(id))||L.noE1(EX(id)))continue;
+      const vs=days.flatMap(x=>x.ex.filter(b=>b.exId===id).flatMap(b=>b.sets.filter(q=>!q.warm&&+q.r>0&&+q.r<=12&&+q.w>0))).map(q=>+q.r<=10?q.w*36/(37-q.r):q.w*(1+q.r/30));
+      const b=L.allTimeBests(id),v=b&&b.est?b.est.v:null,want=vs.length?Math.max(...vs):null;est++;
+      if((v==null)!==(want==null)||v!=null&&Math.abs(v-want)>1e-6)bad.push(['est',id,v,want]);}
+    for(const d of L.activeRoutine().days)for(const it of d.items){if(!plain(EX(it.exId)))continue;const g=L.suggest(it.exId,it);
+      // A workout with a single set at any load is one cut short: the target builds on the last whole one.
+      const last=days.filter(x=>!x.deload&&!x.light&&x.ex.some(b=>b.exId===it.exId&&did(b).some((q,i,a)=>a.findIndex(z=>z.w===q.w)<i))).pop();if(!g||!last)continue;
+      const sets=last.ex.filter(b=>b.exId===it.exId).flatMap(did),n=w=>sets.filter(q=>q.w===w).length;
+      const at=sets.map(q=>q.w).reduce((a,w)=>n(w)>n(a)||(n(w)===n(a)&&w>a)?w:a),rs=sets.filter(q=>q.w===at).map(q=>+q.r);next++;
+      const all=rs.length>=+it.sets&&rs.every(r=>r>=+it.repMax),off=rs.some(r=>r<=+it.repMin-2);
+      // A hundredth of the load is no step: 220 lb asked on a lift now in kg is 100 kg.
+      if((g.w>at*1.01&&!all)||(g.w<at*0.99&&!off))bad.push(['next',it.exId,g.w,at,rs,[+it.sets,+it.repMin,+it.repMax]]);}
+    return {bad,est,next};};
 (async()=>{const browser=await engine.launch();
-for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html','r152'],['baselines/r151.html','r151'],['baselines/r150.html','r150'],['baselines/r149.html','r149'],['baselines/r148.html','r148'],['baselines/r147.html','r147'],['baselines/r146.html','r146'],['baselines/r145.html','r145'],['baselines/r144.html','r144'],['baselines/r143.html','r143'],['baselines/r142.html','r142'],['baselines/r141.html','r141'],['baselines/r140.html','r140'],['baselines/r139.html','r139'],['baselines/r138.html','r138'],['baselines/r137.html','r137'],['baselines/r136.html','r136'],['baselines/r135.html','r135'],['baselines/r134.html','r134'],['baselines/r133.html','r133'],['baselines/r132.html','r132'],['baselines/r131.html','r131'],['baselines/r130.html','r130'],['baselines/r129.html','r129'],['baselines/r128.html','r128'],['baselines/r127.html','r127'],['baselines/r126.html','r126'],['baselines/r125.html','r125'],['baselines/r124.html','r124'],['baselines/r123.html','r123'],['baselines/r122.html','r122'],['baselines/r121.html','r121'],['baselines/r120.html','r120'],['baselines/r119.html','r119'],['baselines/r118.html','r118'],['baselines/r117.html','r117'],['baselines/r116.html','r116'],['baselines/r115.html','r115'],['baselines/r114.html','r114'],['baselines/r113.html','r113'],['baselines/r112.html','r112'],['baselines/r111.html','r111'],['baselines/r110.html','r110'],['baselines/r109.html','r109'],['baselines/r108.html','r108'],['baselines/r107.html','r107'],['baselines/r106.html','r106'],['baselines/r105.html','r105'],['baselines/r104.html','r104'],['baselines/r103.html','r103'],['baselines/r102.html','r102'],['baselines/r101.html','r101'],['baselines/r100.html','r100'],['baselines/r99.html','r99'],['baselines/r98.html','r98'],['baselines/r97.html','r97'],['baselines/r96.html','r96'],['baselines/r95.html','r95'],['baselines/r94.html','r94'],['baselines/r93.html','r93'],['baselines/r92.html','r92'],['baselines/r91.html','r91'],['baselines/r90.html','r90'],['baselines/r89.html','r89'],['baselines/r88.html','r88'],['baselines/r87.html','r87'],['baselines/r86.html','r86'],['baselines/r85.html','r85'],['baselines/r84.html','r84'],['baselines/r83.html','r83'],['baselines/r82.html','r82'],['baselines/r81.html','r81'],['baselines/r80.html','r80'],['baselines/r79.html','r79'],['baselines/r78.html','r78'],['baselines/r77.html','r77'],['baselines/r76.html','r76'],['baselines/r75.html','r75'],['baselines/r74.html','r74'],['baselines/r73.html','r73'],['baselines/r72.html','r72'],['baselines/r71.html','r71'],['baselines/r70.html','r70'],['baselines/r69.html','r69'],['baselines/r68.html','r68'],['baselines/r67.html','r67'],['baselines/r66.html','r66'],['baselines/r65-2.html','r65.2'],['baselines/r65.html','r65'],['baselines/r64.html','r64'],['baselines/r63.html','r63'],['baselines/r62.html','r62'],['baselines/r61.html','r61'],['baselines/r60.html','r60'],['baselines/r59.html','r59'],['baselines/r58.html','r58'],['baselines/r57.html','r57'],['baselines/r56-2.html','r56.2'],['baselines/r56-1.html','r56.1'],['baselines/r56.html','r56'],['baselines/r55.html','r55'],['baselines/r54.html','r54'],['baselines/r53.html','r53'],['baselines/r52.html','r52'],['baselines/r51.html','r51'],['baselines/r50.html','r50'],['baselines/r49.html','r49'],['baselines/r48.html','r48'],['baselines/r47.html','r47'],['baselines/r46.html','r46'],['baselines/r45.html','r45'],['baselines/r44.html','r44'],['baselines/r43.html','r43'],['baselines/r42.html','r42'],['baselines/r41.html','r41'],['baselines/r40.html','r40'],['baselines/r39.html','r39'],['baselines/r38.html','r38'],['baselines/r37.html','r37'],['baselines/r36.html','r36'],['baselines/r35.html','r35'],['baselines/r34-2.html','r34.2'],['baselines/r34-1.html','r34.1'],['baselines/r34.html','r34'],['baselines/r32-1.html','r32.1'],['baselines/r32.html','r32'],['baselines/r31-3.html','r31.3'],['baselines/r31-2.html','r31.2'],['baselines/r31-1.html','r31.1'],['baselines/r31.html','r31'],['baselines/r30-2.html','r30.2'],['baselines/r30.html','r30'],['baselines/r29-5.html','r29.5'],['baselines/r29.html','r29.4'],['baselines/r28.html','r28'],['baselines/r27.html','r27'],['baselines/r26.html','r26'],['baselines/r25.html','r25'],['baselines/r24.html','r24'],['baselines/r23.html','r23'],['baselines/r22.html','r22'],['baselines/r21.html','r21'],['baselines/r20.html','r20'],['baselines/r19.html','r19'],['baselines/r18.html','r18'],['baselines/r17.html','r17'],['baselines/r16.html','r16'],['baselines/r15.html','r15'],['baselines/r14.html','r14'],['baselines/r13.html','r13'],['baselines/r12.html','r12'],['baselines/r11.html','r11']]){
+for(const [file,label] of [['baselines/r154.html','r154'],['baselines/r153.html','r153'],['baselines/r152.html','r152'],['baselines/r151.html','r151'],['baselines/r150.html','r150'],['baselines/r149.html','r149'],['baselines/r148.html','r148'],['baselines/r147.html','r147'],['baselines/r146.html','r146'],['baselines/r145.html','r145'],['baselines/r144.html','r144'],['baselines/r143.html','r143'],['baselines/r142.html','r142'],['baselines/r141.html','r141'],['baselines/r140.html','r140'],['baselines/r139.html','r139'],['baselines/r138.html','r138'],['baselines/r137.html','r137'],['baselines/r136.html','r136'],['baselines/r135.html','r135'],['baselines/r134.html','r134'],['baselines/r133.html','r133'],['baselines/r132.html','r132'],['baselines/r131.html','r131'],['baselines/r130.html','r130'],['baselines/r129.html','r129'],['baselines/r128.html','r128'],['baselines/r127.html','r127'],['baselines/r126.html','r126'],['baselines/r125.html','r125'],['baselines/r124.html','r124'],['baselines/r123.html','r123'],['baselines/r122.html','r122'],['baselines/r121.html','r121'],['baselines/r120.html','r120'],['baselines/r119.html','r119'],['baselines/r118.html','r118'],['baselines/r117.html','r117'],['baselines/r116.html','r116'],['baselines/r115.html','r115'],['baselines/r114.html','r114'],['baselines/r113.html','r113'],['baselines/r112.html','r112'],['baselines/r111.html','r111'],['baselines/r110.html','r110'],['baselines/r109.html','r109'],['baselines/r108.html','r108'],['baselines/r107.html','r107'],['baselines/r106.html','r106'],['baselines/r105.html','r105'],['baselines/r104.html','r104'],['baselines/r103.html','r103'],['baselines/r102.html','r102'],['baselines/r101.html','r101'],['baselines/r100.html','r100'],['baselines/r99.html','r99'],['baselines/r98.html','r98'],['baselines/r97.html','r97'],['baselines/r96.html','r96'],['baselines/r95.html','r95'],['baselines/r94.html','r94'],['baselines/r93.html','r93'],['baselines/r92.html','r92'],['baselines/r91.html','r91'],['baselines/r90.html','r90'],['baselines/r89.html','r89'],['baselines/r88.html','r88'],['baselines/r87.html','r87'],['baselines/r86.html','r86'],['baselines/r85.html','r85'],['baselines/r84.html','r84'],['baselines/r83.html','r83'],['baselines/r82.html','r82'],['baselines/r81.html','r81'],['baselines/r80.html','r80'],['baselines/r79.html','r79'],['baselines/r78.html','r78'],['baselines/r77.html','r77'],['baselines/r76.html','r76'],['baselines/r75.html','r75'],['baselines/r74.html','r74'],['baselines/r73.html','r73'],['baselines/r72.html','r72'],['baselines/r71.html','r71'],['baselines/r70.html','r70'],['baselines/r69.html','r69'],['baselines/r68.html','r68'],['baselines/r67.html','r67'],['baselines/r66.html','r66'],['baselines/r65-2.html','r65.2'],['baselines/r65.html','r65'],['baselines/r64.html','r64'],['baselines/r63.html','r63'],['baselines/r62.html','r62'],['baselines/r61.html','r61'],['baselines/r60.html','r60'],['baselines/r59.html','r59'],['baselines/r58.html','r58'],['baselines/r57.html','r57'],['baselines/r56-2.html','r56.2'],['baselines/r56-1.html','r56.1'],['baselines/r56.html','r56'],['baselines/r55.html','r55'],['baselines/r54.html','r54'],['baselines/r53.html','r53'],['baselines/r52.html','r52'],['baselines/r51.html','r51'],['baselines/r50.html','r50'],['baselines/r49.html','r49'],['baselines/r48.html','r48'],['baselines/r47.html','r47'],['baselines/r46.html','r46'],['baselines/r45.html','r45'],['baselines/r44.html','r44'],['baselines/r43.html','r43'],['baselines/r42.html','r42'],['baselines/r41.html','r41'],['baselines/r40.html','r40'],['baselines/r39.html','r39'],['baselines/r38.html','r38'],['baselines/r37.html','r37'],['baselines/r36.html','r36'],['baselines/r35.html','r35'],['baselines/r34-2.html','r34.2'],['baselines/r34-1.html','r34.1'],['baselines/r34.html','r34'],['baselines/r32-1.html','r32.1'],['baselines/r32.html','r32'],['baselines/r31-3.html','r31.3'],['baselines/r31-2.html','r31.2'],['baselines/r31-1.html','r31.1'],['baselines/r31.html','r31'],['baselines/r30-2.html','r30.2'],['baselines/r30.html','r30'],['baselines/r29-5.html','r29.5'],['baselines/r29.html','r29.4'],['baselines/r28.html','r28'],['baselines/r27.html','r27'],['baselines/r26.html','r26'],['baselines/r25.html','r25'],['baselines/r24.html','r24'],['baselines/r23.html','r23'],['baselines/r22.html','r22'],['baselines/r21.html','r21'],['baselines/r20.html','r20'],['baselines/r19.html','r19'],['baselines/r18.html','r18'],['baselines/r17.html','r17'],['baselines/r16.html','r16'],['baselines/r15.html','r15'],['baselines/r14.html','r14'],['baselines/r13.html','r13'],['baselines/r12.html','r12'],['baselines/r11.html','r11']]){
   const P=await open(file,{browser,clock:'2026-09-26T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;const s=L.state;s.settings.onboarded=true;s.settings.priorities=['chest','biceps'];s.settings.heightCm=178;s.settings.bands.biceps=[12,22];
     s.exercises.push({id:'c_x',name:'My Curl',primary:'biceps',secondary:['forearms'],equip:'dumbbell',bw:false,custom:true,archived:false,note:'x'});
@@ -50,19 +69,20 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
   for(const t of ['today','program','dash','history','settings']){const c=await N.page.evaluate(t=>{const L=window.__ironlog;L.ui.tab=t;L.render();document.querySelectorAll('details').forEach(d=>d.open=true);return document.body.innerText.includes('Something broke');},t);if(c)ok(false,`${label}: ${t} crashed`);}
   ok(!N.errors.length,`${label}: no console errors`,N.errors);
   // Read here as 2.74 reads the same save (which read it as 2.72 did: the units 2.73 gives a log change no number in it).
-  const here=await N.page.evaluate(READ);
+  const here=await N.page.evaluate(READ),rules=await N.page.evaluate(RULES);
   await N.ctx.close();
   const W=await open('baselines/r120.html',{browser,state:old,clock:'2026-09-26T10:00:00'});
   const was=await W.page.evaluate(READ);await W.ctx.close();
   const diff=Object.keys(here).filter(k=>JSON.stringify(here[k])!==JSON.stringify(was[k]));
-  ok(!diff.length,`${label}: every load, PR, All-time best, weekly number, next target and number on History as 2.74 reads them`,diff.map(k=>[k,JSON.stringify(here[k]).slice(0,200),JSON.stringify(was[k]).slice(0,200)]));
+  ok(!diff.length,`${label}: every load, PR, All-time best, weekly number and number on History as 2.74 reads them`,diff.map(k=>[k,JSON.stringify(here[k]).slice(0,200),JSON.stringify(was[k]).slice(0,200)]));
+  ok(!rules.bad.length&&rules.est>10&&rules.next>10,`${label}: every estimate and next target follows from the sets as saved (${rules.est} lifts, ${rules.next} targets)`,rules.bad.slice(0,4));
 }
-// Targets a first-run pick of Strength 5 x 5 fitted by the plan's reading before r54 (three and a half sessions a week) follow r54's
-// (three), once, at start: picked on r53 with its floors recorded, the same with chest typed to 9 since, and picked on r43, before
-// floors were recorded. Five weeks of Monday, Wednesday and Friday, every set as planned, are logged with each.
+// Weekly targets a first-run pick of Strength 5 x 5 wrote on an older build (each minimum brought down to its plan): picked on r53
+// with the floors recorded, the same with chest typed to 9 since, and picked on r43, before floors were recorded. A number the app
+// wrote goes back to the usual range once, at start, so a muscle's target follows the plan in use; a number the lifter typed stays,
+// as theirs. Five weeks of Monday, Wednesday and Friday, every set as planned, are logged with each.
 {
-  const WANT={chest:[7,20],triceps:[7,20],upperBack:[7,20],lats:[3,20],biceps:[3,20],rearDelts:[3,16],sideDelts:[3,20],hamstrings:[0,20],traps:[0,16],forearms:[0,12]};
-  const FLOORS={chest:7,triceps:7,upperBack:7,lats:3,biceps:3,rearDelts:3,sideDelts:3,hamstrings:0,traps:0,forearms:0,abs:0,obliques:0,abductors:0,calves:0};
+  // The plan holds bench for 5 sets every other workout, a workout every other day: 8.75 sets a week for the chest.
   for(const [file,label,typed] of [['baselines/r53.html','r53',false],['baselines/r53.html','r53, chest typed to 9',true],['baselines/r43.html','r43',false]]){
     const P=await open(file,{browser,clock:'2026-10-15T10:00:00',realStarter:true});
     const before=await P.page.evaluate((typed)=>{const L=window.__ironlog;const S=L.state;S.settings.onboarded=true;
@@ -74,17 +94,18 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
       S.draft=null;L.saveNow();return {chest:S.settings.bands.chest.slice(),fit:S.settings.bandsFit||null};},typed);
     const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
     const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-10-15T10:00:00',realStarter:true});
-    const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const saved=JSON.parse(__stored());return {bands:S.settings.bands,fit:S.settings.bandsFit||null,saved:saved.settings.bands.chest,coach:L.coach().text};});
-    const want={...WANT,...(typed?{chest:[9,20]}:{})};
+    const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const saved=JSON.parse(__stored());
+      return {bands:S.settings.bands,moved:Object.keys(L.BANDS).filter(m=>S.settings.bands[m].join()!==L.BANDS[m].join()),saved:saved.settings.bands.chest.join(),fit:'bandsFit' in saved.settings,chest:L.targetNow('chest'),coach:L.coach().text};});
     ok(before.chest[0]===(typed?9:8)&&(label==='r43'?before.fit===null:before.fit&&before.fit.chest===8),`${label}: the pick fitted chest to 8 with that reading${label==='r43'?', and recorded no floors':', and recorded the floors'}`,before);
-    ok(Object.entries(want).every(([m,b])=>r.bands[m][0]===b[0]&&r.bands[m][1]===b[1])&&r.bands.quads.join()==='10,20'&&r.fit&&Object.keys(r.fit).length===Object.keys(FLOORS).length&&Object.entries(FLOORS).every(([m,v])=>r.fit[m]===v)&&r.saved.join()===want.chest.join(),`${label}: on this build the app's own targets follow r54's plan (chest, triceps and upper back 7, four muscles 3)${typed?', chest as typed stays at 9':''}, r54's floors are recorded, and it is saved`,r);
-    // The three weeks averaged hold four A days, so chest is on plan; a target typed above the plan is the lifter's, and the plan is short of it.
-    ok(typed?/^Chest: 6\.7 hard sets a week, target 9-20\. Add /.test(r.coach):/^Every muscle (at target|on plan), nothing stalled\./.test(r.coach),typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target or on plan, not "add a set"`,r.coach);
+    ok(r.moved.join()===(typed?'chest':'')&&r.saved===(typed?'9,20':'10,20')&&!r.fit,`${label}: on this build every number the app wrote is the usual range again${typed?', chest as typed stays at 9':''}, and it is saved`,r);
+    ok(r.chest.by===(typed?'own':'plan')&&r.chest.lo===(typed?9:8),`${label}: chest's target is ${typed?'the 9 typed':'the plan\'s 8'}`,r.chest);
+    // The three weeks averaged hold four A days, so chest is 6.7 of the 7 they ask, within a set of it; a target typed above what three workouts a week of the plan hold (7.5) is short.
+    ok(typed?/^Chest: 6\.7 hard sets a week, target 9-20\. Add 2 sets a week to Barbell Bench Press\./.test(r.coach):r.coach==='On track: every muscle at target.',typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target, not "add a set"`,r.coach);
     const raw2=await N.page.evaluate(()=>__stored());await N.ctx.close();
     const N2=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-15T10:00:00',realStarter:true});
-    const again=await N2.page.evaluate(()=>{const S=window.__ironlog.state;return {bands:S.settings.bands,fit:S.settings.bandsFit||null};});
-    ok(JSON.stringify(again)===JSON.stringify({bands:r.bands,fit:r.fit}),`${label}: opened again, nothing moves: the refit is once`,again);
-    ok(!N.errors.length&&!N2.errors.length,`${label}: no console errors after the refit`,[...N.errors,...N2.errors]);
+    const again=await N2.page.evaluate(()=>window.__ironlog.state.settings.bands);
+    ok(JSON.stringify(again)===JSON.stringify(r.bands),`${label}: opened again, nothing moves`,again);
+    ok(!N.errors.length&&!N2.errors.length,`${label}: no console errors after it`,[...N.errors,...N2.errors]);
     await N2.ctx.close();
   }
 }
@@ -226,7 +247,7 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
   await M.ctx.close();
 }
 // The style (2.77.1, Sunset Coast): a save from 2.77 has none, and loads here with its settings byte for byte (so its sync
-// hash is unchanged); one with Sunset Coast keeps it, saved again, and a style no build writes is dropped.
+// hash is unchanged); one with Sunset Coast keeps it, saved again, and so is a style a newer build added, with Standard drawn (2.97).
 {
   const P=await open('baselines/r123.html',{browser,clock:'2026-11-21T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.accent='blue';L.makeDemo();L.state.draft=null;L.saveNow();});
@@ -241,7 +262,7 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
     const S=JSON.parse(raw);S.settings.style=v;
     const M=await open('index.html',{browser,state:S,clock:'2026-11-21T10:00:00'});
     const k=await M.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();const saved=JSON.parse(__stored());return {style:saved.settings.style||null,accent:saved.settings.accent||null,page:document.documentElement.dataset.style||null};});
-    ok(k.style===want&&k.page===want&&k.accent==='blue',want?'Sunset Coast is kept, saved again, and drawn; the accent stays stored under it':'a style no build writes is dropped, Standard drawn, the accent kept',k);
+    ok(k.style===v&&k.page===want&&k.accent==='blue',want?'Sunset Coast is kept, saved again, and drawn; the accent stays stored under it':'a style a newer build added is kept, saved again, Standard drawn, the accent kept',k);
     ok(!M.errors.length,`no console errors with the style ${v}`,M.errors);
     await M.ctx.close();
   }
@@ -367,8 +388,8 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
 // settings has the unit its number lies on the 0.05 steps of, last among its fields; saved, a unit its number gives is
 // left out (merge.ts storedJson), so the save is the one 2.72 made, byte for byte, and nothing is sent again. A unit
 // its number does not give (a load typed as 61.37 kg, on neither unit's steps) is saved, and 2.72 keeps it in its
-// place. Every load stays as it was, and so does every number read from the log: the PR list, All-time bests, the
-// weekly sets, each lift's next target and History's sets.
+// place. Every load stays as it was, and so does every number read from the log: the PRs, All-time bests, the weekly
+// sets and History's sets.
 {
   const SEED=LB=>{const L=window.__ironlog;const S=L.state;S.settings.onboarded=true;S.settings.unit='lb';L.makeDemo();S.draft=null;
     // A bench marked kg in the lb app, with sets typed in kg and one in lb, one on neither unit's steps with its unit, and a dumbbell lift with its own numbers.
@@ -387,21 +408,22 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
   const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-09-26T10:00:00'});
   const now=await N.page.evaluate(READ);
-  const mem=await N.page.evaluate(()=>{const S=window.__ironlog.state;return {sessions:S.sessions.filter(x=>/^k/.test(x.id)).map(x=>({id:x.id,u:x.ex.map(b=>b.sets.map(q=>q.u||null)),last:x.ex.map(b=>b.sets.map(q=>Object.keys(q).pop()))})),ex:['bench','dbCurl'].map(id=>{const e=S.exercises.find(x=>x.id===id);return {u:[e.incU||null,e.maxLoadU||null,e.goalU||null,e.barU||null],last:Object.keys(e).slice(-10).join()};}),bar:S.settings.barU||null};});
+  const mem=await N.page.evaluate(()=>{const S=window.__ironlog.state;return {sessions:S.sessions.filter(x=>/^k/.test(x.id)).map(x=>({id:x.id,u:x.ex.map(b=>b.sets.map(q=>q.u||null)),last:x.ex.map(b=>b.sets.map(q=>Object.keys(q).pop()))})),ex:['bench','dbCurl'].map(id=>{const e=S.exercises.find(x=>x.id===id);return {u:[e.incU||null,e.maxLoadU||null,e.goalU||null,e.barU||null],last:Object.keys(e).slice(-12).join()};}),bar:S.settings.barU||null};});
   const saved=await N.page.evaluate(()=>{const L=window.__ironlog;L.saveNow();return __stored();});
   const o=JSON.parse(raw);
   const k=id=>mem.sessions.find(x=>x.id===id);
   ok(JSON.stringify(k('k1').u)==='[["kg","kg","kg"],["lb","lb"]]'&&JSON.stringify(k('k2').u)==='[["kg","lb","kg"],["lb"]]'&&k('k2').last.flat().every(x=>x==='u'),'r118: opened here, each set has the unit its load lies on (100 and 102.5 in kg, 225 lb in lb on the same bench, the curls in lb) and 61.37 its own kg, last among its fields',mem.sessions);
-  ok(JSON.stringify(mem.ex[0].u)==='["kg","kg","kg","kg"]'&&JSON.stringify(mem.ex[1].u)==='["lb","lb","lb",null]'&&mem.ex[0].last==='incU,maxLoadU,barU,goalU,machineU,equipOwn,machineSet,machineKind,of,from'&&mem.bar==='lb','r118: a lift\'s step, heaviest load, goal and bar each have the unit its number lies on, last among the lift\'s fields but its machines\' units (2.74), the lifter\'s pick of a refiled lift\'s equipment (2.75), its machines\' setups (2.78.2), their stack or plates (2.80) and a variation\'s lift (2.95); the bar in settings too',mem);
+  ok(JSON.stringify(mem.ex[0].u)==='["kg","kg","kg","kg"]'&&JSON.stringify(mem.ex[1].u)==='["lb","lb","lb",null]'&&mem.ex[0].last==='incU,maxLoadU,barU,goalU,machineU,equipOwn,machineSet,machineKind,of,from,hold,machineIs'&&mem.bar==='lb','r118: a lift\'s step, heaviest load, goal and bar each have the unit its number lies on, last among the lift\'s fields but its machines\' units (2.74), the lifter\'s pick of a refiled lift\'s equipment (2.75), its machines\' setups (2.78.2), their stack or plates (2.80) and a variation\'s lift (2.95); the bar in settings too',mem);
   // From 2.85 the phone keeps the log as its documents (logstore.ts), each the text the account's document is: compared document by document.
   const docs=await N.page.evaluate(([raw,saved])=>{const L=window.__ironlog;const of=t=>{const c=L.chunksOf(JSON.parse(t));return Object.fromEntries(Object.keys(c).sort().map(id=>[id,L.storedJson(c[id])]));};const a=of(raw),b=of(saved);return {same:JSON.stringify(a)===JSON.stringify(b),ids:Object.keys(a).filter(id=>a[id]!==b[id])};},[raw,saved]);
   ok(docs.same,'r118: saved again here, every document of the log is 2.72\'s save byte for byte: each unit its number gives left out, the one it does not give (61.37 kg) kept, nothing to send again',docs);
   ok(JSON.parse(saved).sessions.find(x=>x.id==='k2').ex[0].sets[2].u==='kg','r118: the unit a number does not give is in the save',{});
   ok(JSON.stringify(now.w)===JSON.stringify(was.w),'r118: every load read here is the load 2.72 read',{});
-  ok(JSON.stringify(now.prs)===JSON.stringify(was.prs),'r118: the PR list is the one 2.72 read, set for set',{now:now.prs.length,was:was.prs.length});
-  ok(JSON.stringify(now.bests)===JSON.stringify(was.bests),'r118: All-Time Bests are 2.72\'s, every heaviest set, estimate and rep record',{now:now.bests.bench,was:was.bests.bench});
+  ok(JSON.stringify(now.prs)===JSON.stringify(was.prs),'r118: the PRs are on the lifts and workouts 2.72 read them on',{now:now.prs.length,was:was.prs.length});
+  ok(JSON.stringify(now.bests)===JSON.stringify(was.bests),'r118: All-Time Bests are 2.72\'s, every heaviest set and rep record',{now:now.bests.bench,was:was.bests.bench});
   ok(JSON.stringify(now.rolling)===JSON.stringify(was.rolling),'r118: the weekly sets are 2.72\'s',{now:now.rolling,was:was.rolling});
-  ok(JSON.stringify(now.next)===JSON.stringify(was.next),'r118: every lift\'s next target is 2.72\'s, load and words',Object.keys(now.next).filter(k=>JSON.stringify(now.next[k])!==JSON.stringify(was.next[k])).map(k=>[k,now.next[k],was.next[k]]));
+  const rules=await N.page.evaluate(RULES);
+  ok(!rules.bad.length&&rules.next>10,'r118: every estimate and next target follows from the sets as saved',rules);
   ok(JSON.stringify(now.history)===JSON.stringify(was.history),'r118: History shows every number 2.72 showed, set for set',{now:now.history.slice(0,60),was:was.history.slice(0,60)});
   await N.ctx.close();
   // A log made here with a set typed off every unit's steps (61.37 kg on a bench in lb), opened on 2.72 and saved
@@ -421,27 +443,24 @@ for(const [file,label] of [['baselines/r153.html','r153'],['baselines/r152.html'
   ok(!N.errors.length&&!M.errors.length&&!O.errors.length&&!B.errors.length,'no console errors reading a save from 2.72 with its units',[...N.errors,...M.errors,...O.errors,...B.errors]);
   await B.ctx.close();
 }
-// A weekly target typed before r58 (2.73, the full review's L01-5): stored as its numbers alone, it is the lifter's when
-// it differs from the app's own on a muscle outside the ones with a target by default, as every build read it, at every
-// read. Opened here it is recorded as the lifter's once, at start, beside the targets Set a target records: so a later
-// change of the app's own number (a focus set in Your training brings forearms' own from 4 to 12 down to 2 to 12) leaves
-// it the lifter's. Read from its number, the 2 to 12 typed became the app's and stopped counting. Opened again, nothing
-// moves; a target typed on one of the four tracked since r29, which never counted, is not recorded.
+// A weekly target typed before r58 (2.73, the full review's L01-5): stored as its numbers alone, it is the lifter's when it
+// differs from the usual range, as every build read it, at every read, whatever muscles are made a priority since. Nothing is
+// written for it. A number typed on one of the four muscles counted only, which never was a target, still is not one.
 {
   const P=await open('baselines/r57.html',{browser,clock:'2026-10-24T10:00:00'});
   await P.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;S.settings.onboarded=true;S.settings.bands.forearms=[2,12];S.settings.bands.serratus=[3,6];L.saveNow();});
   const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
   const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-10-24T10:00:00'});
-  const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const own=(S.settings.ownTargets||[]).slice(),before={forearms:L.hasTarget('forearms'),serratus:L.hasTarget('serratus')};
+  const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const before={forearms:L.ownTarget('forearms'),serratus:L.ownTarget('serratus')};
     S.settings.profile={...(S.settings.profile||{}),focus:['traps']};L.invalidate();
-    return {own,before,app:L.appBand('forearms').join('-'),after:L.hasTarget('forearms'),band:S.settings.bands.forearms.join('-'),saved:(JSON.parse(__stored()).settings.ownTargets||[]).slice()};});
-  ok(r.own.join()==='forearms'&&r.saved.join()==='forearms'&&r.before.forearms&&!r.before.serratus,'r57: forearms typed as 2 to 12 is recorded as the lifter\'s target at start, and saved; serratus typed as 3 to 6, which never counted, is not',r);
-  ok(r.app==='2-12'&&r.band==='2-12'&&r.after,'r57: with a focus set, the app\'s own forearms target is 2 to 12 too, and the one typed still counts as the lifter\'s',r);
+    return {before,after:L.targetNow('forearms'),band:S.settings.bands.forearms.join('-')};});
+  ok(r.before.forearms&&!r.before.serratus,'r57: forearms typed as 2 to 12 is the lifter\'s target; serratus typed as 3 to 6, which never counted, is not',r);
+  ok(r.band==='2-12'&&r.after&&r.after.by==='own'&&r.after.lo===2,'r57: with a priority muscle set, the one typed still counts as the lifter\'s',r);
   const raw2=await N.page.evaluate(()=>{const L=window.__ironlog;delete L.state.settings.profile;L.invalidate();L.saveNow();return __stored();});await N.ctx.close();
   const B=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-24T10:00:00'});
-  const b=await B.page.evaluate(()=>{const L=window.__ironlog;return {own:(L.state.settings.ownTargets||[]).join(),saved:__stored()};});
-  ok(b.own==='forearms'&&b.saved===raw2,'opened again, nothing moves: the target is recorded once',{own:b.own,same:b.saved===raw2});
-  ok(!N.errors.length&&!B.errors.length,'no console errors recording a target typed before r58',[...N.errors,...B.errors]);
+  const b=await B.page.evaluate(()=>{const L=window.__ironlog;return {own:L.ownTarget('forearms'),saved:__stored()};});
+  ok(b.own&&b.saved===raw2,'opened again, nothing moves, and the target is still theirs',{own:b.own,same:b.saved===raw2});
+  ok(!N.errors.length&&!B.errors.length,'no console errors reading a target typed before r58',[...N.errors,...B.errors]);
   await B.ctx.close();
 }
 // The Preacher Curl refiled with the barbells (2.75, V's decision 4 of 2026-11-17, the full review's L01-6): done on an

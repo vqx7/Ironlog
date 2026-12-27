@@ -43,7 +43,7 @@ class World {
     const db = {
       rows: Object.fromEntries(['push', 'pull', 'digest', 'list', 'guarded'].map(k => [k, async (...a) => (k === 'guarded' && T.unguarded ? false : T.blank && T.blank.kind === k && T.blank.n-- > 0 ? T.blank.as : raws[who()].rows[k](...a))])),
       doc: p => ({ get: async () => raws[who()].doc(p).get(), setIf: async (d, s) => raws[who()].doc(p).setIf(d, s) }),
-      collection: p => ({ get: async () => raws[who()].collection(p).get() })
+      collection: p => ({ get: async () => raws[who()].collection(p).get(), remove: async only => raws[who()].collection(p).remove(only) })
     };
     T.window.ironlogCloud = async () => { const s = T.ls.get(L.AUTHK); return s ? { db, userId: s } : null; };
     return T;
@@ -52,12 +52,13 @@ class World {
   async signOut(P, remove) { await this.until(P, L.signOut(P, remove)); }
   /** `n` syncs of each phone, a minute apart. */
   async round(...a) { const n = typeof a[a.length - 1] === 'number' ? a.pop() : 2; for (let i = 0; i < n; i++) for (const P of a) { this.clock.t += 61000; await this.until(P, P.tick()); await this.until(P, P.sync()); } }
-  /** The phone's page closed and opened again on what its storage holds, by the build at `dir`. */
-  async reopen(P, dir = P.dir) { await this.until(P, P.settle()); return this.opened(P, dir); }
+  /** The phone's page closed and opened again on what its storage holds, by the build at `dir`; `off`: with no signal. */
+  async reopen(P, dir = P.dir, off = false) { await this.until(P, P.settle()); return this.opened(P, dir, off); }
   /** The phone's page killed as it stands, and opened again. */
-  async opened(P, dir = P.dir) {
+  async opened(P, dir = P.dir, off = false) {
     P.frozen = new Promise(() => {}); // the page that was: it does nothing more
     const Q = await this.phone(P.name, P.accts, { ls: P.ls, dir });
+    Q.off = off;
     if (Q.ls.get(L.AUTHK)) { Q.starting = Q.E.cloudInit(); await this.until(Q, Q.starting); }
     return Q;
   }
@@ -708,6 +709,76 @@ const CASES = {
     await W.signOut(P, true); await W.signIn(P); await W.round(P, Q, 3);
     for (const X of [P, Q]) W.bad(sess(X) === 's1,s3,s4', X.name + ' shows', sess(X));
   },
+  /* ----- the copy kept from before the move ----- */
+  async '"Erase Everything" takes the old copy the account kept too, and nothing else ever does'(W) {
+    // As the tap does it (settings.ts resetAll).
+    const erase = P => { P.E.act(() => P.E.setState(P.E.normalize(null)), { undo: true, whole: true }); P.E.photoRemove(); P.E.oldCopyErased(); };
+    const kept = async C => ({ docs: JSON.parse(docsText(C)).length, rows: (await C.rows()).filter(r => r.kind === 'frozen' && r.body != null).length });
+    for (const how of ['online', 'offline, the app closed before it is back', 'its answer lost', 'the account not moved yet']) {
+      const { C, P } = await inDocs(W);
+      const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O); O.off = true;
+      const all = docsText(C);
+      let N = await W.reopen(P, HERE, how === 'the account not moved yet');
+      if (how === 'the account not moved yet') W.bad((await layoutOf(C))?.decides !== 'rows', 'moved already (the case tests nothing)');
+      else {
+        await W.round(N);
+        // A workout deleted, an edit, a workout begun and dropped, a sign-out and back: the copy stays.
+        N.edit(S => { S.sessions.find(s => s.id === 's1').notes = 'typed'; S.bodyweights = []; S.draft = null; }); await W.round(N);
+        await W.signOut(N, true); await W.signIn(N); await W.round(N);
+        W.bad(docsText(C) === all && (await kept(C)).rows > 0, `${how}: the old copy went before the tap`, await kept(C));
+      }
+      const log = sess(N);
+      if (how.startsWith('offline')) N.off = true;
+      if (how === 'its answer lost') N.drop = { kind: 'remove', when: 'after', n: 1 };
+      erase(N);
+      if (N.off) { await W.until(N, N.settle()); W.bad(docsText(C) === all, `${how}: gone with no signal`); W.bad(N.E.hasUnsent(), `${how}: "Sign Out" would not say that something has not reached the account`); N = await W.reopen(N); N.off = false; }
+      await W.round(N);
+      const left = await kept(C);
+      W.bad(left.docs === 0 && left.rows === 0 && (await acctSess(C)) === '', `${how}: still in the account`, [left, await acctSess(C)]);
+      W.bad(!N.E.hasUnsent(), `${how}: the phone says it still has something to send`);
+      // Undo brings the log back, to the phone, the account and the phone that was away on the old build.
+      if (how === 'online') {
+        N.E.undoStep(); await W.round(N);
+        O.off = false; const O2 = await W.reopen(O, HERE); await W.round(O2, N, 3);
+        for (const X of [N, O2]) W.bad(sess(X) === log, `Undo: ${X.name} shows`, [sess(X), trash(X), log]);
+        W.bad((await kept(C)).docs === 0, 'Undo: documents written again', await kept(C));
+      }
+      if (W.out.length) return;
+    }
+  },
+  async 'the old copy gone and the rest of the erase cut off: a phone that comes back deletes nothing, and Undo has the whole log'(W) {
+    const { C, P } = await inDocs(W);
+    const O = await W.phone('O', { u: C }, { dir: srcOf(DOCS_ONLY) }); await W.signIn(O); O.off = true;
+    const N = await W.reopen(P, HERE); await W.round(N);
+    const log = sess(N);
+    // The signal goes as the documents have been deleted, before a row is sent.
+    N.hook = async (kind, when) => { if (kind === 'remove' && when === 'after') { N.hook = null; N.off = true; } };
+    N.E.act(() => N.E.setState(N.E.normalize(null)), { undo: true, whole: true }); N.E.photoRemove(); N.E.oldCopyErased();
+    await W.round(N, 1);
+    W.bad(docsText(C) === '[]' && (await acctSess(C)) === log, 'cut off elsewhere (the case tests nothing)', await acctSess(C));
+    O.off = false; const O2 = await W.reopen(O, HERE); await W.round(O2);
+    W.bad((await acctSess(C)) === log && sess(O2) === log, 'the phone that came back shows', [await acctSess(C), sess(O2), trash(O2)]);
+    N.E.undoStep(); N.off = false; await W.round(N, O2, 3);
+    for (const X of [N, O2]) W.bad(sess(X) === log, `after Undo ${X.name} shows`, [sess(X), trash(X)]);
+  },
+  async '"Remove Photo" takes the photo the account kept from before its move, and leaves the old copy of the log'(W) {
+    for (const off of [false, true]) {
+      const { C, P } = await inDocs(W);
+      P.localStorage.setItem(P.E.KEY + '.photo', PHOTO);
+      P.localStorage.setItem(P.E.KEY + '.photoSync', JSON.stringify({ uid: 'u', et: W.clock.t, up: true }));
+      await W.until(P, P.E.photoFlush()); await W.round(P);
+      const rest = () => JSON.stringify(JSON.parse(docsText(C)).filter(([k]) => !/photo$/.test(k))), was = rest();
+      let N = await W.reopen(P, HERE); await W.round(N);
+      W.bad([...C.store.keys()].some(k => /photo$/.test(k)) && N.localStorage.getItem(N.E.KEY + '.photo') === PHOTO, 'no photo in the old copy (the case tests nothing)');
+      N.off = off; W.clock.t += 5000;
+      N.E.photoRemove(); await W.until(N, N.E.cq(N.E.photoFlush));
+      if (off) { N = await W.reopen(N); N.off = false; await W.round(N); }
+      W.bad(![...C.store.keys()].some(k => /photo$/.test(k)), `${off ? 'offline, then back' : 'online'}: the photo is still in the account's documents`);
+      W.bad(JSON.parse((await C.rows()).find(r => r.kind === 'photo').body) === null, 'the photo is still in its row');
+      W.bad(rest() === was, 'the old copy of the log was touched');
+      if (W.out.length) return;
+    }
+  },
   async 'a photo not yet sent never reaches another account'(W) {
     const C1 = W.account(), C2 = W.account();
     const P = await W.phone('P', { u: C1, v: C2 }, { seed: seedOf(DAYS) }); await W.signIn(P); await W.onRows(P);
@@ -723,6 +794,10 @@ const CASES = {
 /* Each rule taken out in a copy of the source ([module, text, in its place]), and the case that must then fail: a rule no
    case holds is a rule the next change can break unseen. */
 const BROKEN = [
+  ['the old copy of the log erased with it', [['rowsync', '    await oldCopyOut(N, acct);\n', '']], '"Erase Everything" takes the old copy'],
+  ['the copies kept of its documents erased too', [['rowsync', " || oldCopyRow(k)) keys.add(k);", ') keys.add(k);']], '"Erase Everything" takes the old copy'],
+  ['an account with no documents having nothing to look at', [['rowsync', 'if (!docs.list.length && !docs.unread.length) return false;', 'if (!frozen.size && !docs.list.length) return false;']], 'the old copy gone and the rest'],
+  ['the photo in the old copy taken by its tap', [['rowsync', 'if (at === undefined && !(photoPending() && !photoHeld())) return;', 'if (at === undefined) return;']], '"Remove Photo" takes the photo'],
   ['a cardio word the build before does not know', [['library', "export const CARDIO: readonly (readonly [string, string])[] = [\n", "export const CARDIO: readonly (readonly [string, string])[] = [\n  ['hike', 'Hike'],\n"]], 'the build before keeps every word'],
   ['a look the build before does not know', [['layout', "[['sunset', 'Sunset Coast']]", "[['sunset', 'Sunset Coast'], ['event', 'Main Event']]"]], 'the build before keeps every word'],
   ['an empty account taking the phone\'s log as it is', [['rowsync', 'if (!takes.length && !order && !T) {', 'if (!takes.length && !order && T) {']], 'a new account takes the phone\'s log as it is'],

@@ -41,13 +41,12 @@ an older build reads it.
 | `settings:layout` | Keep | Show, hide and reorder sections; Default Layout |
 | `settings:look` | Fix | Main Event added as a style beside Sunset Coast, every style in light and dark (item 122), 3.5 |
 | `settings:more` | Fix | The version alone; the rows check and the error log behind **Diagnostics**, still copyable for a report (item 4), 2.93 |
-| `settings:prio` | Keep | Priority Muscles feed weekly targets and Pick for Me; effect proven with 3.4's setting tests |
-| `settings:profile` | Fix | Your Training laid out cleanly; goal, experience, days and focus each proven to change something, or cut (items 65, 76), 3.4 |
+| `settings:profile` | Fix | Your Training laid out cleanly; goal, experience and days each proven to change something, or cut (items 65, 76), 3.4; **Priority Muscles** is here since 2.97, one list for it and Focus Muscles |
 | `settings:rir` | Fix | Labels with no brackets ("RPE (5 to 10, in halves)" today, item 96), 2.94 |
-| `settings:timer` | Fix | Rest Timer and Logging loses **Fill In Suggested Loads** with 3.1 (item 87) |
+| `settings:timer` | Keep | Rest Timer and Logging; **Fill In Suggested Loads** went in 2.97 (item 87) |
 | `today:body` | Keep | Hidden by default; weigh-ins any day (item 19) |
 | `today:coach` | Keep | Hidden by default; Stats carries the coach's one change (decision 10: keep it off) |
-| `today:injuries` | Keep | An injury's ask and its areas (item 48 tests in 2.98) |
+| `today:injuries` | Keep | An injury's ask and its areas (item 48 tests in 2.97) |
 | `today:map` | Keep | The muscle map, Flat and 3D; the female body in 4.0 (item 62) |
 | `today:moving` | Keep | Lifts Moving: per-lift lines, a tap to the lift on Stats |
 | `today:session` | Keep | Workout Preview: the day's lifts and each one's best |
@@ -66,13 +65,13 @@ an older build reads it.
 | `sheet:eq` | Keep | Limited Equipment |
 | `sheet:exEdit` | Fix | The exercise editor gains **Make a Variation**: counts with the original or separate (item 147), 2.95 |
 | `sheet:exMus` | Keep | Muscles Worked, from a lift's muscle line |
-| `sheet:exhist` | Fix | A lift's history shows a missed attempt ("Missed 315"), never as a PR (item 36), 2.98 |
+| `sheet:exhist` | Fix | A lift's history shows a missed attempt ("Missed 315"), never as a PR (item 36), 3.0 |
 | `sheet:fbInbox` | Keep | V's inbox of reports; the owner console replaces it in 4.5 (item 149) |
 | `sheet:feedback` | Fix | Reports from the preview marked as the preview's (item 23), 2.95 |
 | `sheet:goal` | Keep | A lift's goal |
 | `sheet:guide` | Fix | Rewritten short once the rules settle, the sources kept (item 110), 3.5 |
 | `sheet:icon` | Keep | The one-time note on an iPhone that the icon changed |
-| `sheet:imp` | Fix | Imports followed through every screen; a later import joins the routine's days; weigh-ins importable (items 8, 60), 2.98 |
+| `sheet:imp` | Fix | Imports followed through every screen; a later import joins the routine's days; weigh-ins importable (items 8, 60), 2.97 |
 | `sheet:inc` | Keep | A lift's load step |
 | `sheet:injback` | Keep | Back from an injury: **Ease Back In** or **Pick Up Where I Left Off** |
 | `sheet:install` | Keep | Get the app on the phone |
@@ -91,6 +90,7 @@ an older build reads it.
 | `sheet:routineNew` | Keep | A new routine |
 | `sheet:short` | Keep | Short on Time |
 | `sheet:startAlt` | Keep | Change: another way to train today, **Skip It** among them |
+| `sheet:whenTrain` | Keep | When a ready-made routine is trained: its weekdays, or no set days (2.97, NEW-419) |
 | `sheet:templates` | Fix | Ready-made routines checked against established sources, and routines for the new methods (items 112, 114), 3.0 |
 | `sheet:text` | Keep | A text to read or copy (a backup's text, diagnostics) |
 | `sheet:unit` | Keep | lb or kg for a lift or a machine |
@@ -101,7 +101,6 @@ an older build reads it.
 | `setting:autoAdj` | Keep | The sets after one clearly off plan adjust by themselves, on by default (item 165); rows it adjusted marked quietly in 3.1 (item 74) |
 | `setting:autoDone` | Keep | Auto-mark: **Next** on grey reps logs them |
 | `setting:bands` | Keep | The weekly set targets |
-| `setting:bandsFit` | Keep | Bookkeeping: whether the targets were fitted to the routine |
 | `setting:barKg` | Keep | The bar's weight |
 | `setting:barU` | Keep | The unit the bar's weight was typed in |
 | `setting:blockWeeks` | Keep | This Block vs Last's length |
@@ -116,11 +115,12 @@ an older build reads it.
 | `setting:hidden` | Keep | Bookkeeping: sections hidden |
 | `setting:homeFolded` | Cut | Nothing reads it (old row 382). Taken out in 2.96 |
 | `setting:lastExport` | Keep | Bookkeeping: the last backup, for the backup nudge (item 154) |
-| `setting:loadFill` | Cut | **Fill In Suggested Loads** blurs the app's suggestion with what was typed and caused two bugs (REV43 F1, F2); the one-tap complete covers its purpose (item 87). Cut in 3.1, after checking who uses it |
+| `setting:loadFill` | Cut | **Fill In Suggested Loads** blurred the app's suggestion with what was typed and caused two bugs (REV43 F1, F2); a tap on the checkmark logs the load in gray (item 87). Gone in 2.97: nothing reads it, and a log that has it keeps it for the builds before, which do |
 | `setting:onboarded` | Keep | Bookkeeping: first run finished |
 | `setting:ownTargets` | Keep | The lifter set their own weekly targets, so the app does not refit them |
-| `setting:priorities` | Keep | Priority Muscles |
-| `setting:profile` | Fix | Your Training's goal, experience, days and focus: each proven to change something or cut (items 65, 76), 3.4 |
+| `setting:priorities` | Keep | Priority Muscles, one list with the profile's focus since 2.97 (`priorityIn`) |
+| `setting:profile` | Fix | Your Training's goal, experience and days: each proven to change something or cut (items 65, 76), 3.4; its focus is the priority muscles whose weekly target is raised |
+| `setting:push` | Keep | Push Me to Progress, on unless turned off: every lift held at its weight (item 148), new in 2.97 |
 | `setting:removedLib` | Keep | Library lifts the lifter hid |
 | `setting:rirAsk` | Keep | Ask the effort after each set, with RIR on |
 | `setting:rirHalf` | Keep | Effort in half steps |
@@ -145,7 +145,7 @@ an older build reads it.
 
 <!-- generated by scripts/inventory.js: do not edit by hand -->
 
-35 sections, 43 sheets and 44 settings.
+34 sections, 44 sheets and 44 settings.
 
 ### Sections, by tab
 
@@ -174,7 +174,6 @@ an older build reads it.
 | `settings:layout` | Layout | `settings.ts` |
 | `settings:look` | Appearance | `settings.ts` |
 | `settings:more` | More | `settings.ts` |
-| `settings:prio` | Priority Muscles | `settings.ts` |
 | `settings:profile` | Your Training | `settings.ts` |
 | `settings:rir` | Effort (RIR) | `settings.ts` |
 | `settings:timer` | Rest Timer and Logging | `settings.ts` |
@@ -189,7 +188,7 @@ an older build reads it.
 
 ### Sheets
 
-`sheet:account`, `sheet:bmenu`, `sheet:brk`, `sheet:bw`, `sheet:cal`, `sheet:calendar`, `sheet:cardio`, `sheet:checkin`, `sheet:confirm`, `sheet:daypick`, `sheet:eq`, `sheet:exEdit`, `sheet:exMus`, `sheet:exhist`, `sheet:fbInbox`, `sheet:feedback`, `sheet:goal`, `sheet:guide`, `sheet:icon`, `sheet:imp`, `sheet:inc`, `sheet:injback`, `sheet:install`, `sheet:machine`, `sheet:max`, `sheet:menu`, `sheet:note`, `sheet:past`, `sheet:photo`, `sheet:pic`, `sheet:pickEx`, `sheet:pickToday`, `sheet:picker`, `sheet:quick`, `sheet:recap`, `sheet:routineNew`, `sheet:short`, `sheet:startAlt`, `sheet:templates`, `sheet:text`, `sheet:unit`, `sheet:variation`, `sheet:wkmenu`
+`sheet:account`, `sheet:bmenu`, `sheet:brk`, `sheet:bw`, `sheet:cal`, `sheet:calendar`, `sheet:cardio`, `sheet:checkin`, `sheet:confirm`, `sheet:daypick`, `sheet:eq`, `sheet:exEdit`, `sheet:exMus`, `sheet:exhist`, `sheet:fbInbox`, `sheet:feedback`, `sheet:goal`, `sheet:guide`, `sheet:icon`, `sheet:imp`, `sheet:inc`, `sheet:injback`, `sheet:install`, `sheet:machine`, `sheet:max`, `sheet:menu`, `sheet:note`, `sheet:past`, `sheet:photo`, `sheet:pic`, `sheet:pickEx`, `sheet:pickToday`, `sheet:picker`, `sheet:quick`, `sheet:recap`, `sheet:routineNew`, `sheet:short`, `sheet:startAlt`, `sheet:templates`, `sheet:text`, `sheet:unit`, `sheet:variation`, `sheet:whenTrain`, `sheet:wkmenu`
 
 ### Settings
 
@@ -200,7 +199,6 @@ an older build reads it.
 | `setting:autoAdj` |  |
 | `setting:autoDone` |  |
 | `setting:bands` |  |
-| `setting:bandsFit` |  |
 | `setting:barKg` |  |
 | `setting:barU` | The unit the bar's weight was entered in, absent with it. |
 | `setting:blockWeeks` | Weeks a block runs on Stats' This block vs last: 'auto' ends one at a lighter, rest or missed week; absent is BLOCK_WEEKS_DEFAULT. |
@@ -215,11 +213,12 @@ an older build reads it.
 | `setting:hidden` |  |
 | `setting:homeFolded` |  |
 | `setting:lastExport` |  |
-| `setting:loadFill` |  |
+| `setting:loadFill` | Fill In Suggested Loads, a switch now gone: nothing reads it, and a log that has it keeps it for the older builds that do. |
 | `setting:onboarded` |  |
 | `setting:ownTargets` |  |
 | `setting:priorities` |  |
 | `setting:profile` |  |
+| `setting:push` | Push Me to Progress turned off: every lift is held (model.ts holdsIn), and the coach asks for nothing. |
 | `setting:removedLib` |  |
 | `setting:rirAsk` |  |
 | `setting:rirHalf` |  |

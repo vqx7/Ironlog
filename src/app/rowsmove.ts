@@ -10,7 +10,7 @@
    (`only_if_top`), say that the rows decide. An account with no layout is given one that says its documents decide before
    the first row is written, so a move cut short is told apart from rows whose layout was lost. Anything unread,
    different or refused leaves the account as it was, and the next sync goes on from the rows already written. The
-   documents are never written or deleted: what they hold stays. */
+   documents are never written, and what they hold stays until the lifter erases it (rowsync.ts oldCopyOut). */
 
 import { canon } from './merge';
 import { uid } from './util';

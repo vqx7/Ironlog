@@ -34,6 +34,7 @@ import {
   TRACK_ONLY
 } from './library';
 import {
+  defaultRoutine,
   dayLabel,
   daySets,
   dropStarter,
@@ -46,20 +47,21 @@ import {
   routineFromTemplate,
   routineSig,
   ssLetters,
-  templateBefore,
   templateRest,
   templateSigsBefore,
   TEMPLATES,
   tplCountLine,
   trainOn,
+  weekLong,
+  workoutPlaces,
+  onWeekdays,
   withPlanSets
 } from './routines';
 import {
   BACK_DAYS,
-  e1,
   e1inv,
   fitE,
-  jumpCap,
+  floorOf,
   lighter,
   offTarget,
   PACE_DAYS,
@@ -67,28 +69,26 @@ import {
   PACE_N,
   repFloor,
   rtfAt,
-  rtfBand,
-  rtfOf,
   sameRR,
-  setCredit,
+  scoreOf,
   setSecs,
   setupSecs,
+  statedE1,
   workLoad
 } from './formulas';
+import { comeDown, expected, goOn, lands, setsLeft } from './nextload';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
+import { goalOf } from './judge';
 import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { editFp, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
 import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
-import { prName } from './prs';
-import { aboveMax, belowMin } from './volume';
 import { impDate, impFromTable, impFromText, impHeader, impNorm, impRows, impTextSets, impXlsx } from './importing';
 import { fmtDate, rangeWords, repSpan, sessTm } from './format';
-import { sessionWord } from './analytics';
+import { sessionWord } from './logindex';
 import { avgWeeksTxt } from './weeks';
-import { musTrend } from './coach';
 import { chunksOf } from './chunks';
 import { Hx, storedJson } from './merge';
 import { acct, cloud, setFx, setState, state, ui } from './store';
@@ -96,13 +96,10 @@ import {
   activeRoutine,
   actualAvg4,
   allTimeBests,
-  appBand,
   appU,
-  atRangeTop,
   avgFirstWeek,
   avgWait,
   avgWeeks,
-  bandOf,
   barKg,
   barReadOf,
   blocks,
@@ -121,14 +118,12 @@ import {
   dayMinutes,
   dayReasons,
   daysOff,
-  defBand,
   defPlan,
-  deloadDue,
   deloadToday,
   draftMachine,
-  dropOnlyLift,
   easierText,
   easing,
+  easesBack,
   effU,
   effW,
   eqPlan,
@@ -139,10 +134,7 @@ import {
   itemName,
   liftOf,
   exReasons,
-  fatigueCall,
-  fatigueStalls,
   firstFullWeek,
-  fitFloors,
   fmtBody,
   fmtWApp,
   fmtWOf,
@@ -157,6 +149,21 @@ import {
   gymRack,
   hardCredit,
   hasTarget,
+  holds,
+  measure,
+  ownTarget,
+  prBefore,
+  prRead,
+  pushes,
+  readLoad,
+  scored,
+  shortMuscles,
+  setsAdvice,
+  targetNow,
+  targetOn,
+  underUsual,
+  unrecordedFit,
+  priority,
   heavierLoad,
   IDX,
   incOf,
@@ -170,6 +177,9 @@ import {
   liftRead,
   withinReach,
   liftsMoving,
+  lighterOffer,
+  musTrend,
+  behindNext,
   liftU,
   lighterLoad,
   lightZero,
@@ -180,20 +190,17 @@ import {
   logBack,
   logStart,
   machineToSave,
-  movers,
   muscleStatus,
   nextSets,
   noBody,
   oddLoad,
-  oldOwnTargets,
+  oddReps,
   pace,
   paceRatios,
   planCredit,
   planFor,
   plannedSets,
   planSetsPerWeek,
-  prFrame,
-  prLoad,
   prof,
   profPlan,
   profRule,
@@ -205,7 +212,6 @@ import {
   recentExIds,
   recentLighter,
   recovery,
-  refit,
   regionBalance,
   restDay,
   rirEff,
@@ -223,15 +229,13 @@ import {
   sinceBack,
   sortedSessions,
   spans,
-  stalledIds,
-  stallWeeks,
-  stallWords,
   statsUpTo,
   stepLoad,
   stepRead,
   stepReadOf,
   strengthPick,
   suggest,
+  askFor,
   suggestCore,
   swapCands,
   tapStep,
@@ -243,7 +247,6 @@ import {
   typedBoundApp,
   typedBoundOf,
   typedLabel,
-  verdict,
   weekNeed,
   weekKind,
   weekWord,
@@ -256,8 +259,13 @@ import {
   weekFrom,
   weekStart,
   weekStats,
-  weekStreak
+  weekStreak,
+  greyR,
+  asked,
+  lastRFor
 } from './live';
+import { bodyGoal, bodyRate } from './trend';
+import { ownBand } from './targets';
 import { joinExercises, keepExtra, normalize, plainTemplate, starterRoutine, starterSigs } from './normalize';
 import {
   APP_INSTALLED,
@@ -285,6 +293,7 @@ import {
   cloudPull,
   cloudStop,
   cq,
+  hasUnsent,
   mergeChunk,
   saveNow,
   syncStart,
@@ -294,7 +303,6 @@ import {
 import { LOG_DB, kept, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
 import { writeLocal } from './save';
 import { act, undoNext } from './act';
-import { fitTargets, oldFloors } from './targets';
 import { FB_CTX_MAX } from './feedback';
 import { effShow, rirScale } from './effort';
 import { noteOnce, say, sayWith, toast, toastHide, toastPending, undoToastHide } from './toast';
@@ -325,8 +333,7 @@ import {
   weekPlan,
   weekSlots,
   weekSkipped,
-  planAhead,
-  bestSet
+  planAhead
 } from './display';
 import { markupOf, viewStart } from './view';
 import {
@@ -341,7 +348,7 @@ import {
   setSheets
 } from './page';
 import { updateStart } from './update';
-import { bwEvery, profApplyList, profMoveBands, SAFETY_TXT } from './settings';
+import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './plan';
 import { bestsBoard, exHeadline, goalLine, whtrLine } from './stats';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
@@ -353,15 +360,12 @@ import {
   draftBack,
   draftPlanMin,
   fillSets,
-  greyR,
   lastNoteOf,
-  lastRFor,
   livePR,
   loadIn,
   mixCheck,
   moveBlock,
   newBlock,
-  oldFilled,
   orderAt,
   orderRun,
   parseSets,
@@ -401,6 +405,7 @@ import {
   withoutDays
 } from './breaks';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
+import { setCredit } from './setkinds';
 
 declare global {
   interface Window {
@@ -415,19 +420,6 @@ declare global {
   }
 }
 
-/** Records the floors of a fit made before r44 that are not recorded yet, inside `act`; whether it did (the suites' fitRecordOld). */
-function recordOldFloors(): boolean {
-  const fit = oldFloors();
-  // The app's own fix, no edit (act's `app`).
-  if (fit)
-    act(
-      () => {
-        state.settings.bandsFit = fit;
-      },
-      { core: true, app: true }
-    );
-  return !!fit;
-}
 /** Whether this page is inside another page's frame; a frame whose top cannot be read is read as framed. */
 function framed(): boolean {
   try {
@@ -463,62 +455,17 @@ function oldLogFixes(): void {
      made only when it changes something (a save is also a sync, so one at
      every start would send the log each time), and inside `act`, as every
      change to the log is, never written and saved by hand. */
-  // Floors from a first-run pick made before r44 recorded them (oldFloors).
+  // Targets a first pick of a routine wrote on a build that kept no record of it (targets.ts): the app's, so the plan's now.
   try {
-    recordOldFloors();
+    if (unrecordedFit([starterRoutine(), defaultRoutine()]))
+      act(
+        () => {
+          for (const m of MK) state.settings.bands[m] = [BANDS[m][0], BANDS[m][1]];
+        },
+        { core: true, app: true }
+      );
   } catch (e) {
     log('fitRecordOld', e);
-  }
-  // Targets fitted to a cycle by the reading of its plan builds before r54 made follow the current one (refit, src/app/profile.ts).
-  try {
-    const rf = refit();
-    // The app's own fix, no edit (act's `app`).
-    if (rf)
-      act(
-        () => {
-          const b = state.settings.bands;
-          // In the muscles' order, the order refit gives them in.
-          for (const m of MK) {
-            const v = rf.bands[m];
-            if (v) b[m] = [v[0], v[1]];
-          }
-          if (Object.keys(rf.fit).length) state.settings.bandsFit = rf.fit;
-          else delete state.settings.bandsFit;
-        },
-        { core: true, app: true }
-      );
-  } catch (e) {
-    log('refit', e);
-  }
-  // Targets typed on a build that recorded none as the lifter's, recorded so (oldOwnTargets, src/app/profile.ts).
-  try {
-    const add = oldOwnTargets();
-    // The app's own fix, no edit (act's `app`).
-    if (add)
-      act(
-        () => {
-          const o = state.settings.ownTargets || [];
-          // In the muscles' order, as Set a target keeps them.
-          state.settings.ownTargets = MK.filter(x => o.includes(x) || add.includes(x));
-        },
-        { core: true, app: true }
-      );
-  } catch (e) {
-    log('ownTargets', e);
-  }
-  // The loads an older build filled in the workout in progress, marked as its own or the lifter's (oldFilled, src/app/worksets.ts).
-  try {
-    const rows = oldFilled();
-    // The app's own fix, no edit (act's `app`).
-    if (rows)
-      act(
-        () => {
-          for (const [x, app] of rows) x.ap = app ? x.w : null;
-        },
-        { inProgress: true, app: true }
-      );
-  } catch (e) {
-    log('oldFilled', e);
   }
 }
 
@@ -546,6 +493,7 @@ function exposeForTests(): void {
     B3_PARTS,
     THREE_URLS,
     platesPerSide,
+    goalOf,
     kindable,
     kindOf,
     kindFields,
@@ -571,17 +519,12 @@ function exposeForTests(): void {
     fbShrink,
     orderAt,
     orderRun,
-    dropOnlyLift,
     profHeavy,
-    appBand,
-    fitRecordOld: recordOldFloors,
     prof,
     profClean,
     profRule,
     profPlan,
     defPlan,
-    defBand,
-    profMoveBands,
     profApplyList,
     strengthPick,
     PROF_DAYS,
@@ -640,8 +583,6 @@ function exposeForTests(): void {
     obGate,
     obTour,
     andList,
-    belowMin,
-    aboveMax,
     starterRoutine,
     starterSigs,
     exBarKg,
@@ -651,7 +592,6 @@ function exposeForTests(): void {
     typedBoundOf,
     typedBoundApp,
     regionSrc,
-    fitTargets,
     firstFullWeek,
     moveBlock,
     BANDS,
@@ -664,6 +604,7 @@ function exposeForTests(): void {
     greyU: (b: DraftBlock, si: number, date?: string) => greyU(b, si, date ?? onDate()),
     effU: (b: DraftBlock, si: number, date?: string) => effU(b, si, date ?? onDate()),
     greyR,
+    asked,
     lighterLoad,
     heavierLoad,
     incOf,
@@ -677,16 +618,14 @@ function exposeForTests(): void {
     restDay,
     breakOn,
     spans,
-    deloadDue,
     easing,
+    easesBack,
     weekSlots,
     weekSkipped,
     planAhead,
     stepRead,
     e1inv,
     rtfAt,
-    rtfOf,
-    rtfBand,
     calStats,
     rirEff,
     isHard,
@@ -696,7 +635,7 @@ function exposeForTests(): void {
     loadWords,
     loadNote,
     progStep,
-    jumpCap,
+    nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
     setSecs,
     setupSecs,
     recovery,
@@ -718,10 +657,7 @@ function exposeForTests(): void {
     lastLighterWeek,
     avgFirstWeek,
     avgWait,
-    stallWeeks,
     weeksAvg,
-    fitFloors,
-    refit,
     regionBalance,
     parseHeight,
     mixCheck,
@@ -734,6 +670,24 @@ function exposeForTests(): void {
     sessionMuscles,
     TRACK_ONLY,
     hasTarget,
+    holds,
+    measure,
+    ownTarget,
+    ownBand,
+    bodyRate,
+    bodyGoal,
+    prBefore,
+    prRead,
+    pushes,
+    readLoad,
+    scored,
+    shortMuscles,
+    setsAdvice,
+    targetNow,
+    targetOn,
+    underUsual,
+    unrecordedFit,
+    priority,
     cloud,
     Hx,
     mergeChunk,
@@ -782,6 +736,7 @@ function exposeForTests(): void {
       pick: (x: number, y: number) => map3dPick(x, y),
       want: map3dColors()
     }),
+    hasUnsent,
     cloudState: () => ({ on: cloud.on, status: cloud.status, err: cloud.err, uid: cloud.uid, acct: cloud.acct }),
     acctUser: () => acct.user,
     acctWaiting: waiting,
@@ -795,14 +750,13 @@ function exposeForTests(): void {
     platesMode,
     IDX,
     suggest,
-    e1,
+    askFor,
     render,
     ACT,
     ui,
     makeDemo,
     invalidate,
     normalize,
-    bestSet,
     // The log as it is saved and sent (units its numbers give left out), for checks that read the save back.
     storedJson,
     snapshot,
@@ -817,10 +771,6 @@ function exposeForTests(): void {
     dayMinutes,
     tonnageNow,
     livePR,
-    movers,
-    stalledIds,
-    verdict,
-    fatigueCall,
     muscleStatus,
     actualAvg4,
     plannedPerWeek,
@@ -861,6 +811,8 @@ function exposeForTests(): void {
     nameMatch,
     workLoad,
     fitE,
+    scoreOf,
+    statedE1,
     lighter,
     offTarget,
     sessionWord,
@@ -875,10 +827,12 @@ function exposeForTests(): void {
     withPlanSets,
     dropStarter,
     trainOn,
+    weekLong,
+    workoutPlaces,
+    onWeekdays,
     planItemOf,
     nextTrainIdx,
     pmNameOf,
-    fatigueStalls,
     avgWeeksTxt,
     routineFromLog,
     repSpan,
@@ -891,7 +845,6 @@ function exposeForTests(): void {
     rackTol,
     daysOff,
     BACK_DAYS,
-    prName,
     sessTm,
     effTgt,
     bwDueCard: () => markupOf(bwDueCard()),
@@ -923,7 +876,6 @@ function exposeForTests(): void {
     // A load already lifted in a sentence, the targets an older build typed to record, and a load put on a unit's 0.05 steps,
     // so tests/engine.js compares the page's answers with Node's.
     saidLoad,
-    oldOwnTargets,
     onUnitSteps,
     stepReadOf,
     loadLabel,
@@ -947,7 +899,6 @@ function exposeForTests(): void {
     skipsIn,
     freeMode,
     injuredSet,
-    prLoad,
     statsUpTo,
     bwRef,
     weekRoutine,
@@ -960,22 +911,20 @@ function exposeForTests(): void {
     bwLoad,
     hardCredit,
     rirHalfOn,
-    prFrame,
-    stallWords,
-    atRangeTop,
     oddLoad,
+    oddReps,
     lightZero,
     // Names added since r63 go last, so the earlier builds' suites find theirs in their order (tests/r63.js section 4).
-    templateBefore,
     templateRest,
     templateSigsBefore,
-    bandOf,
     picsTidy,
     // A set as the app writes it, by the lift's id: Today's Lifts moving is checked against it.
     // A suite gives a number alone: read in the unit its 0.05 steps say, as a load the app made is.
     setShortOf: (id: string, w: number, r: number): string => setShort(EX(id), { w, r, u: unitOnGrid(w) }),
     // Today's Lifts moving, so tests/engine.js compares the page's answer with the engine's in Node.
     liftsMoving,
+    lighterOffer,
+    behindNext,
     // Stats' Within Reach, the same way.
     withinReach,
     // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.

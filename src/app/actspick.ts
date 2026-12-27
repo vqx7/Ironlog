@@ -35,6 +35,7 @@ import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
 import { keepLiftMachine, newBlock, refreshEx, repairSupersets, rowBlank, takeBackMachine } from './worksets';
+import { isMain } from './setkinds';
 
 /** The most sets an exercise added by Pick for me may take. */
 const MAX_SETS = 30;
@@ -261,7 +262,7 @@ function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
       added = joinRows(y, nb);
       if (done.length) {
         b.sets = done;
-        b.plan = { ...b.plan, sets: done.filter(x => !x.warm && !x.drop).length || 1 };
+        b.plan = { ...b.plan, sets: done.filter(isMain).length || 1 };
       } else {
         handed = keepLiftMachine(d, [b]);
         keepOpen(() => d.ex.splice(bi, 1));
@@ -302,7 +303,7 @@ function swapInPlace(sw: SwapCtx): void {
     () => {
       if (done.length) {
         b.sets = done;
-        b.plan = { ...b.plan, sets: done.filter(x => !x.warm && !x.drop).length || 1 };
+        b.plan = { ...b.plan, sets: done.filter(isMain).length || 1 };
         keepOpen(() => d.ex.splice(bi + 1, 0, nb));
       } else {
         handed = keepLiftMachine(d, [b]);
@@ -376,18 +377,20 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
   const orig: DraftBlock = structuredClone(b);
   // Sets ticked or typed stay with the exercise they were done on, typed and not ticked too.
   const done = b.sets.filter(x => !rowBlank(x));
-  const left = b.sets.filter(x => !x.warm && !x.drop && rowBlank(x)).length;
-  const rows = b.sets.filter(x => !x.warm && !x.drop).length;
+  const left = b.sets.filter(x => isMain(x) && rowBlank(x)).length;
+  const rows = b.sets.filter(isMain).length;
   // Not the new lift with one set "for the sets left", none being left.
   if (done.length && !left && !m.all) {
     const nn = EX(id).name;
+    // Where the exercise is as the question is answered: another phone can move it, or take it off, meanwhile.
+    const placeNow = (): number => (state.draft ? state.draft.ex.indexOf(b) : -1);
     confirmBox(
       `Every set of ${itemName(b)} is logged.`,
       `Logged on the wrong exercise? Move the sets to ${nn}. Or add ${nn} after it.`,
       'Move the Sets',
-      () => applyPick({ ...m, all: 'move' }, id),
+      () => applyPick({ ...m, b: placeNow(), all: 'move' }, id),
       false,
-      { label: `Add ${nn}`, fn: () => applyPick({ ...m, all: 'add' }, id) }
+      { label: `Add ${nn}`, fn: () => applyPick({ ...m, b: placeNow(), all: 'add' }, id) }
     );
     return;
   }
@@ -488,6 +491,7 @@ function variationOf(o: Exercise, name: string, counts: boolean): Exercise {
     machineU: _mu,
     machineSet: _ms,
     machineKind: _mk,
+    machineIs: _mi,
     equipOwn: _eo,
     of: _of,
     from: _fr,
@@ -502,6 +506,12 @@ function variationOf(o: Exercise, name: string, counts: boolean): Exercise {
     ...(counts ? { of: o.id } : { from: o.id })
   };
 }
+/* One name, one exercise, however it is made or renamed: a lifter who sees two of one name can't tell which holds their
+   history. A deleted exercise is on no list, so its name is free. */
+/** Whether an exercise other than `id` has this name. */
+const nameInUse = (name: string, id?: string): boolean =>
+  state.exercises.some(x => x.id !== id && !x.archived && x.name.trim().toLowerCase() === name.trim().toLowerCase());
+
 /** The variation sheet open, or null. */
 const variationOpen = (): Extract<Modal, { kind: 'variation' }> | null => {
   const m = ui.modal;
@@ -645,13 +655,11 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       say('nameTheExercise');
       return;
     }
-    const taken = (id?: string): boolean =>
-      state.exercises.some(x => x.id !== id && x.name.trim().toLowerCase() === name.toLowerCase());
     // Renaming a variation that counts with a lift: its name, nothing else.
     if (m.edit) {
       const v = state.exercises.find(x => x.id === m.edit);
       if (!v) return closeModal();
-      if (taken(v.id)) {
+      if (nameInUse(name, v.id)) {
         say('exerciseNameTaken');
         return;
       }
@@ -668,7 +676,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     const o = state.exercises.find(x => x.id === m.exId);
     if (!o) return closeModal();
-    if (taken()) {
+    if (nameInUse(name)) {
       say('exerciseNameTaken');
       return;
     }
@@ -705,6 +713,12 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     e.name = (e.name || '').trim();
     if (!e.name) {
       say('nameTheExercise');
+      return;
+    }
+    // Left as it was, a name two exercises already share is not asked about.
+    const named = m.isNew ? '' : (state.exercises.find(x => x.id === e.id)?.name ?? '');
+    if (e.name.toLowerCase() !== named.trim().toLowerCase() && nameInUse(e.name, e.id)) {
+      say('exerciseNameTaken');
       return;
     }
     // A quick create from search does not default to Chest, which would count a curl made in a hurry as chest work from then on.

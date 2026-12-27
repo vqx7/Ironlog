@@ -210,7 +210,7 @@ async function finish(D, date) {
         const plan = { sets: 3, repMin: 8, repMax: 15, rir: 1, rest: 90 };
         const read = id => {
           const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
-          const idx = (L.IDX().byEx[id] || []).map(x => ({ date: x.date, best: r1(x.best), bb: r1(x.bb), pb: r1(x.pb), pbb: r1(x.pbb), vol: r1(x.vol), topW: x.topW, pts: x.pts.length }));
+          const idx = (L.IDX().byEx[id] || []).map(x => ({ date: x.date, best: r1(x.best), bb: r1(x.bb), vol: r1(x.vol), topW: x.topW, pts: x.pts.length }));
           const prs = L.IDX().prs.filter(p => p.exId === id).map(p => p.date + ' ' + p.type + (p.big ? ' counted' : ''));
           const st = L.IDX().exStats[id] || null;
           const g = L.suggest(id, plan, {});
@@ -266,11 +266,11 @@ async function finish(D, date) {
     }, LB);
     const { benchKg, pressKg, dbLb, dbLbRack, incDb } = r;
     ok(benchKg.kind === 'reps' && Math.abs(benchKg.kg - 185 * LB) <= 2.5 && /is the nearest load in kg to what you did: aim for 25\+ reps over 3 sets at 85\skg\./.test(benchKg.text), '2a. NEW-69: 185 lb for 8, 8, 8 on 6 to 10, now in kg: the nearest load the plates make, beating 24 reps there, not reps back to 6 (2.28: 85 kg for 6+)', benchKg);
-    ok(pressKg.kind === 'reps' && Math.abs(pressKg.kg - 60 * LB) <= 1.25 && !/at 27\.5\skg hit/.test(pressKg.text), '2a. NEW-69: a 60 lb pressdown done for 15, 15, 15 on 10 to 15, now in kg: still building reps at that weight, not 10+ (2.28: 27.5 kg for 10+)', pressKg);
+    ok(pressKg.kind === 'load' && pressKg.kg === 30 && !/at 27\.5\skg hit/.test(pressKg.text), '2a. NEW-69: a 60 lb pressdown done for 15, 15, 15 on 10 to 15, now in kg: a whole step up from the 27.2 kg done, 30 kg, not the 0.3 kg to the nearest load for 10+ (2.28: 27.5 kg)', pressKg);
     ok((dbLb.lb >= 54.6 - 0.05 || (dbLb.kind === 'reps' && /build every set to \d+ here first/.test(dbLb.text))) && !/add 0\.\d\slb/.test(dbLb.text), '2b. NEW-70: 22.5 kg dumbbells for 12, 12, 12 on 8 to 12, now in lb: a whole step up, 55 lb (or more reps first), never "add 0.4 lb" (2.28: 50 lb for 8+)', dbLb);
     ok((dbLbRack.lb >= 54.6 - 0.05 || (dbLbRack.kind === 'reps' && /build every set to \d+ here first/.test(dbLbRack.text))) && !/add 0\.\d\slb/.test(dbLbRack.text), '2b. NEW-70: the same on Your Gym\'s dumbbells in lb, 5 to 120 by 5', dbLbRack);
     ok(incDb.lb === 30 && incDb.kind === 'load' && incDb.repMin === 8, '2c. guard (r54): 12.5 kg dumbbells for 10s read in lb go to 30 lb, 9% heavier, for 8+ reps', incDb);
-    ok(JSON.stringify(r.same) === JSON.stringify(['195 lb for 6+ reps in every set', '25+ reps over 3 sets at 185 lb', '55 lb per dumbbell for 8+ reps in every set', '46+ reps over 3 sets at 60 lb, building to 17 each', '105 kg for 5+ reps in every set', '25 kg per dumbbell for 8+ reps in every set', '226 lb for 5+ reps in every set']), '2c. guard: lifts in one unit throughout, and a kg gym\'s plates shown in lb, answer as on 2.28', r.same);
+    ok(JSON.stringify(r.same) === JSON.stringify(['195 lb for 6+ reps in every set', '25+ reps over 3 sets at 185 lb', '55 lb per dumbbell for 8+ reps in every set', '70 lb for 10+ reps in every set', '105 kg for 5+ reps in every set', '25 kg per dumbbell for 8+ reps in every set', '226 lb for 5+ reps in every set']), '2c. guard: lifts in one unit throughout, and a kg gym\'s plates shown in lb, answer as on 2.28', r.same);
     ok(!D.errors.length, '2. no page errors', D.errors);
     await D.browser.close();
   }
@@ -291,8 +291,8 @@ async function finish(D, date) {
     ok(r.none.bests.every(v => v == null) && r.none.atb == null && !r.none.prs.some(p => /e1RM/.test(p)), '6. NEW-72: no weigh-in, weighted pull-ups get no best estimate and no estimate PR (2.28: 26 to 29 kg, the added load alone)', r.none);
     ok(r.none.prs.includes('2026-10-29 Weight PR') && /BW\+22\.5/.test(r.none.next), '6. guard: their weight PR and next target are as before', r.none);
     ok(r.weighed.bests.filter((v, i) => i !== 2).every(v => v != null && v > 100) && r.weighed.atb > 100, '6. guard: once a weigh-in is logged, estimates read the body and the load (over 100 kg at 80 kg; the session of 12 with none added is past the estimate\'s reps either way)', r.weighed);
-    const guide = await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); return document.documentElement.innerHTML; });
-    ok(/With no weigh-in they count only the weight you add\. Estimates and trends wait for one\./.test(guide), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
+    const guide = await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); return document.querySelector('#modal').textContent.replace(/\s+/g, ' '); });
+    ok(guide.split('With no weigh-in they count only the weight you add.').length === 2 && guide.includes('a bodyweight lift with no weigh-in yet by its reps, at the load you use now'), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
     ok(!D.errors.length, '6. no page errors', D.errors);
     await D.browser.close();
   }

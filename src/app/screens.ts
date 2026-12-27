@@ -38,7 +38,7 @@ import { breakSheet, injBackSheet } from './sheetsbreak';
 import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsexercise';
 import { iconSheet, installSheet, pastSheet } from './sheetsapp';
 import { eqSheet, pickExSheet, pickTodaySheet, pickerSheet, shortSheet } from './sheetspicker';
-import { recapSheet, routineNewSheet, startAltSheet, templatesSheet } from './sheetsplan';
+import { recapSheet, routineNewSheet, startAltSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
 import {
   bmenuSheet,
   calibrationSheet,
@@ -341,6 +341,7 @@ export const SHEETS: Sheets = {
   recap: { draw: recapSheet, typed: false },
   imp: { draw: impSheet, typed: true },
   templates: { draw: templatesSheet, typed: false },
+  whenTrain: { draw: whenTrainSheet, typed: false },
   routineNew: { draw: routineNewSheet, typed: true },
   // The 3D body goes back to Today's map, coloured by the week again, facing the way it was, a turn still running stopped first, not going on, on Today's body.
   exMus: {

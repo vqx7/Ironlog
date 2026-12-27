@@ -44,6 +44,8 @@ const SHEETS = [
   ['the routine templates', DEMO, OPEN({ kind: 'templates', from: 'plan' }), /Pick a Routine/],
   ['the routine templates on a first run', 'L.saveNow();', OPEN({ kind: 'templates', from: 'welcome' }), /Your Training/],
   ['the routine templates after an import', 'L.saveNow();', OPEN({ kind: 'templates', from: 'welcome', imported: true }), /Your workouts are in/],
+  ['when a ready-made routine is trained', DEMO, OPEN({ kind: 'whenTrain', k: 'ul4', from: 'plan', on: [0, 1, 3, 4] }), /Mon: Upper A, Tue: Lower A/],
+  ['when a ready-made routine is trained, too few days on', DEMO, OPEN({ kind: 'whenTrain', k: 'ul4', from: 'plan', on: [0] }), /Pick 4 days/],
   ['a new routine', DEMO, OPEN({ kind: 'routineNew' }), /New Routine/],
   ['the muscles of a lift, flat', DEMO, OPEN({ kind: 'exMus', exId: 'bench' }), /Muscles: /],
   ['a lift goal, none set', DEMO, OPEN({ kind: 'goal', exId: 'bench' }), /Goal: /],

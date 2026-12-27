@@ -3,8 +3,8 @@
    fewer sets than its plan gave it (short). Functions of a lift's exposures, which the analytics index builds. */
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
-import { EPS, EPS_SAME } from './util';
-import { LIGHTER_LOAD, lighter, sameRR, trendE, USUAL_BEFORE } from './formulas';
+import { EPS, EPS_SAME, mean } from './util';
+import { LIGHTER_LOAD, floorOf, lighter, sameRR, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
     usual level: 97% of the best strength reading of the sessions it is
@@ -55,8 +55,43 @@ function setsAt(q: Exposure, usualW: number): number {
    as three sets of 5, every set made, and step up, and a 4-set plan would
    read "over your first 2 sets". */
 /** A session's sets at load w as tried, in order, a missed one with its 0 reps and `missed` set. */
-export function triedAt(x: Exposure, w: number): (ExPoint & { missed?: true })[] {
-  const at = (p: ExPoint): boolean => Math.abs(p.w - w) < EPS_SAME;
+export function triedAt(x: Pick<Exposure, 'pts' | 'miss'>, w: number): (ExPoint & { missed?: true })[] {
+  return tried(x, p => Math.abs(p.w - w) < EPS_SAME);
+}
+/* The load the next target starts from: the session's working load, but where the sets left the load asked for. Moved up
+   from it, the heavier load is the one only once a set there reached the floor of the plan (floorOf): 190 x 20, then 6 at
+   the raised 200, is a day at 190, not a sign that 200 is too heavy and the next workout belongs at 160. Moved down from
+   it after a set that reached the floor and missed the plan, the load asked for is still the one: 225 x 5, then 225 x 3
+   and 205 for the rest, repeats 225. A heavy top set before back-off sets is neither, and never the one. */
+/** The load of a session its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
+export function builtOn(x: Pick<Exposure, 'pts' | 'miss' | 'goal' | 'raised'>, repMin: number): number {
+  if (!x.pts.length) return Math.min(...(x.miss ?? []).map(p => p.w));
+  const w = workLoad(x.pts),
+    g = x.goal?.w ?? w,
+    floor = floorOf(repMin),
+    there = triedAt(x, g);
+  if (!there.length) return w;
+  if (w > g + EPS_SAME) return x.raised && triedAt(x, w).every(p => p.r < floor) ? g : w;
+  return w < g - EPS_SAME && there.some(p => p.r >= floor) && there.some(p => p.r < repMin) ? g : w;
+}
+
+/** Whether a session's sets left were done lighter once one at load `w` fell short of the plan's bottom `repMin`: it was missed there, not left early. */
+export function wentLighter(x: Pick<Exposure, 'pts' | 'miss'>, w: number, repMin: number): boolean {
+  const all = tried(x, () => true),
+    short = all.findIndex(p => Math.abs(p.w - w) < EPS_SAME && p.r < repMin);
+  return short >= 0 && all.slice(short).some(p => p.w < w - EPS_SAME);
+}
+
+/* The sets a target of reps is set from: those at the working load, and once the app itself raised the sets that day,
+   the heavier ones with them, as the workout's card counted them (judge.ts): left out, a lift that took the app's own
+   raise on its last set would be asked for its first two sets alone, or for the target it had just beaten. Only the reps
+   to beat are read so: a step up reads the sets at the working load (triedAt), so a set done at the raised load never
+   holds one back. */
+/** A session's sets the reps to beat at load w are counted from, as tried. */
+export const countedAt = (x: Exposure, w: number): (ExPoint & { missed?: true })[] =>
+  x.raised ? tried(x, p => p.w > w - EPS_SAME) : triedAt(x, w);
+/** A session's sets that `at` picks, as tried, in the order done. */
+function tried(x: Pick<Exposure, 'pts' | 'miss'>, at: (p: ExPoint) => boolean): (ExPoint & { missed?: true })[] {
   const miss = (x.miss || []).filter(at);
   const out: (ExPoint & { missed?: true })[] = [];
   let k = 0;
@@ -75,35 +110,16 @@ const usualSets = (ref: readonly Exposure[]): number => {
   return mid(ref.map(q => setsAt(q, w)));
 };
 
-/* A session's strength reading, reps alone, over its first k sets at its
-   working load, as its target reads the first sets there (the engine's
-   tp), or null where it has none (tRaw, the same over every set there, is
-   null); and its reps a set over the same sets. So a set beyond the usual
-   never counts against a session (a fourth set of 5 after 11, 10 and 10
-   would bring the average under the usual and hold back a target the three
-   planned sets beat). */
-/* A set missed at the working load is one of those sets, read as 0 (V 2026-11-04: "count as 0 reps"): left out, 185
-   x 10, 10 and a missed set would read as full and ask 21+ reps, where 185 x 10, 10, 2 reads below its usual and
-   repeats 31+, so failing a set outright would set an easier target than two reps of it. Read as 0,
-   it is below its usual too and the target repeats; the load still never steps up on it (setsAt). */
+/* A session's strength reading over its first k sets at its working load, as its target reads the first sets there
+   (`read`, the same over every set there, null on a lift with no score); and its reps a set over the same sets. So a set
+   beyond the usual never counts against a session (a fourth set of 5 after 11, 10 and 10 would bring the average under
+   the usual and hold back a target the three planned sets beat). A set missed there is one of them and scores 0 (V
+   2026-11-04: "count as 0 reps"): left out, 185 x 10, 10 and a missed set would read as full and ask 21+ reps, where
+   185 x 10, 10, 2 reads below its usual and repeats 31+, so failing a set outright would set an easier target than two
+   reps of it. */
 function readingOf(q: Exposure, k: number): number | null {
-  if (q.tRaw == null) return null;
-  let sum = 0,
-    n = 0,
-    missed = 0;
-  for (const p of triedAt(q, q.topW).slice(0, k)) {
-    if (p.missed) {
-      missed++;
-      continue;
-    }
-    const t = trendE(p.load, p.r, 0);
-    if (t != null) {
-      sum += t;
-      n++;
-    }
-  }
-  // Every one of them missed reads 0 (on a one-set plan, falling back to the session's other sets, it would read as full).
-  return n + missed ? sum / (n + missed) : q.tRaw;
+  const at = triedAt(q, q.topW).slice(0, k);
+  return q.read != null && at.length ? mean(at.map(p => (p.missed ? 0 : scoreOf(p.load, p.r)))) : q.read;
 }
 function repsOf(q: Exposure, k: number): number {
   const at = triedAt(q, q.topW).slice(0, k);
@@ -113,7 +129,7 @@ function repsOf(q: Exposure, k: number): number {
 /** Whether a lift's session was at its usual load (a lift done at its
     usual load in a lighter week is not lighter): its working
     load not under the heaviest working load of its previous sessions in the
-    range (`ref`, up to three), and its strength reading, reps alone, no
+    range (`ref`, up to three), and its strength reading no
     further under theirs than USUAL_SHARE allows, each read over as many
     sets at the working load as theirs usually were (readingOf). The
     working load, not the heaviest set: by that, a lifter who opens with a
@@ -134,7 +150,7 @@ export function atUsualLoad(x: Exposure, ref: readonly Exposure[]): boolean {
     reads next, as on any day (idxShort). With a strength reading on
     it and on one of them, the usual-load test above. Without one (a timed
     hold, a lift with no estimate such as a hanging leg raise, a bodyweight
-    lift before any weigh-in, sets past 20 reps), the load says nothing on
+    lift before any weigh-in), the load says nothing on
     its own: a bodyweight leg raise is at its usual load on every day, and
     8 leg raises on a lighter day are no full session after 12s. So the
     working load must be no lighter than any of
@@ -144,7 +160,7 @@ export function atUsualLoad(x: Exposure, ref: readonly Exposure[]): boolean {
     not: the day's label stands. */
 export function atUsualWork(x: Exposure, ref: readonly Exposure[]): boolean {
   if (!ref.length) return false;
-  if (x.tRaw != null && ref.some(q => q.tRaw != null)) return atUsualLoad(x, ref);
+  if (x.read != null && ref.some(q => q.read != null)) return atUsualLoad(x, ref);
   const k = usualSets(ref);
   return ref.every(q => x.topW >= q.topW - EPS_SAME && repsOf(x, k) >= repsOf(q, k) * USUAL_SHARE);
 }
@@ -161,13 +177,14 @@ function setsHeldTo(usualSets: number, plan: number | null, saved: number | null
 
 /* V's one rule for every session: a lift's session sets its next target only when it did its usual load and
    reps for the sets it is held to (setsHeldTo); a session short of either still counts for the trend and PRs, and the
-   target repeats, and one short by its reading counts for stalls too (one with its sets skipped is left out, stallLeftOut). Short by its sets: fewer near its working load (setsAt) than it is held to. Short by its
+   target repeats. Short by its sets: fewer near its working load (setsAt) than it is held to. Short by its
    reading: at a working load no heavier than the sessions before it, its strength reading (else its reps a set) over
    those sets is more than USUAL_SHARE under the usual (readingOf), so a set beyond them never counts against it. The
    usual is the middle of it and the two sessions before it in the range not done lighter, so one session under it
    repeats the target and a second in a row becomes the usual. A heavier working load than both before it is a step
    up, never short by its reading. A session labelled lighter or a deload but done at its usual load and reps (`tag`)
-   is read against the sessions before it alone, and if short is not one later sessions are read against. The first
+   is read against the sessions before it alone, and if short is not one later sessions are read against. A session that
+   reached what it was asked (judge.ts) is never short, or the target it beat would be asked again. The first
    session in a range, or back after a break or on a new machine, is its own usual. Each case, with the release and
    the bug that made it, is a row of tests/usual.js; the history is in docs/ARCHIVE.md. */
 /** Marks each of a lift's sessions short of its usual by its sets or its reading, by V's one rule (above). */
@@ -179,13 +196,19 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
       for (const x of xs) {
         if (x.br) normal.length = 0;
         if (lighter(x)) continue;
+        /* A load the app itself took down (too heavy, or stuck) starts the lift's usual again in its range, as a break
+           does: read against the heavier workouts before it, one rep short at the new load would be a day below usual,
+           which sets no target, and the same lighter load would be asked again. */
+        const was = normal.filter(q => sameRR(q.rr, x.rr)).pop();
+        if (was && x.goal && x.goal.w < was.topW - EPS_SAME && x.topW < was.topW - EPS_SAME)
+          for (let i = normal.length - 1; i >= 0; i--) if (sameRR(normal[i].rr, x.rr)) normal.splice(i, 1);
         const prior = normal.filter(q => sameRR(q.rr, x.rr));
         const before = prior.slice(-USUAL_BEFORE);
         // A label cut the plan, so a labelled session is held to its own sets (above).
         const plan = before.length && !x.tag ? planSets(id, x) : null;
         const saved = !x.tag && x.ps != null ? x.ps : null;
         const reached = saved != null && prior.some(q => setsAt(q, q.topW) >= saved);
-        const sh = before.length ? shortOf(x, before, plan, saved, reached) : undefined;
+        const sh = before.length && !x.reached ? shortOf(x, before, plan, saved, reached) : undefined;
         if (sh) x.short = sh;
         if (!(x.tag && x.short)) normal.push(x);
       }
@@ -224,7 +247,7 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
        them has one, so the 0 is never read. */
     const k = Math.min(usualN, want);
     const tr = (q: Exposure): number => readingOf(q, k) ?? 0;
-    if (x.tRaw != null && before.every(q => q.tRaw != null))
+    if (x.read != null && before.every(q => q.read != null))
       return tr(x) < usual(before.map(tr), tr(x)) * USUAL_SHARE - EPS ? 'reading' : undefined;
     // Reps a set over those sets (seconds on a hold).
     const per = (q: Exposure): number => repsOf(q, k);

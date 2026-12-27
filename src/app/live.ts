@@ -9,7 +9,7 @@
    given LIVE. */
 
 import type { ExerciseLike, Model } from './model';
-import { freshCaches } from './model';
+import { freshCaches, pushesIn, holdsIn } from './model';
 import { state } from './store';
 import { today } from './util';
 import {
@@ -18,7 +18,6 @@ import {
   bodyUIn,
   liftUIn,
   activeRoutineIn,
-  bandOfIn,
   exInjuryIn,
   exNameIn,
   itemNameIn,
@@ -54,7 +53,8 @@ import {
 } from './units';
 import { defPlanIn, planCreditIn, planSetsPerWeekIn, plannedSetsIn, profPlanIn, profRuleIn } from './routines';
 import { planForIn, routineUpdatesIn } from './plans';
-import { appBandIn, defBandIn, fitFloorsIn, hasTargetIn, oldOwnTargetsIn, refitIn } from './profile';
+import { priorityIn } from './profile';
+import { hasTargetIn, measureIn, ownTargetIn, targetOnIn, targetNowIn, underUsualIn, unrecordedFitIn } from './targets';
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
 import { fmtBodyIn, fmtWAppIn, fmtWOfIn, listLabelIn, loadLabelIn, saidLoadIn, typedLabelIn } from './loads';
 import {
@@ -81,12 +81,9 @@ import {
   liftMachinesIn,
   liftReadIn,
   machineToSaveIn,
-  withinReachIn,
   sessionWordsIn,
-  stallWeeksIn,
-  stallWordsIn,
   weekSessionsIn
-} from './analytics';
+} from './logindex';
 import { dayMinutesIn, paceIn, paceRatiosIn, sessModelMinIn } from './time';
 import {
   actualAvg4In,
@@ -106,7 +103,6 @@ import {
   weekWordIn,
   adherenceIn,
   streakWhyIn,
-  deloadDueIn,
   weekRecordedIn,
   weekRoutineIn,
   weekStatsIn,
@@ -114,19 +110,19 @@ import {
   weeksAvgIn
 } from './weeks';
 import {
-  atRangeTopIn,
   coachIn,
-  dropOnlyLiftIn,
-  fatigueCallIn,
-  fatigueStallsIn,
   liftsMovingIn,
-  moversIn,
-  stalledIdsIn,
-  verdictIn
+  lighterOfferIn,
+  musTrendIn,
+  behindNextIn,
+  setsAdviceIn,
+  shortMusclesIn
 } from './coach';
-import { daysOffIn, easierTextIn, suggestCoreIn, suggestIn } from './engine';
+import { easierTextIn } from './askwords';
+import { askForIn, daysOffIn, easesBackIn, suggestCoreIn, suggestIn } from './engine';
 import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
-import { oddLoadIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
+import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
 import {
   bwAtIn,
@@ -138,13 +134,15 @@ import {
   hardCreditIn,
   isHardIn,
   loadOfIn,
-  prLoadIn,
+  readLoadIn,
+  scoredIn,
   rirEffIn,
   rirEstIn,
   rirUsualIn,
   tonnageIn
 } from './setread';
-import { allTimeBestsIn, prFrameIn, sinceBackIn, statsUpToIn } from './bests';
+import { allTimeBestsIn, prBeforeIn, sinceBackIn, statsUpToIn, withinReachIn } from './bests';
+import { prReadIn } from './prs';
 
 /** The one model the app runs on: the store's log, the phone's date, and the caches. */
 export const LIVE: Model = {
@@ -195,8 +193,11 @@ export const fromDBody = live(fromDBodyIn);
 /** The unit a lift's loads are marked in: its own, else the app's. */
 export const liftU = live(liftUIn);
 export const activeRoutine = live(activeRoutineIn);
-export const bandOf = live(bandOfIn);
 export const exInjury = live(exInjuryIn);
+/** Whether the app asks for more at all: Push Me to Progress (pushesIn). */
+export const pushes = live(pushesIn);
+/** Whether a lift stays at its weight (holdsIn). */
+export const holds = live(holdsIn);
 export const exName = live(exNameIn);
 export const liftOf = live(liftOfIn);
 export const itemName = live(itemNameIn);
@@ -242,12 +243,16 @@ export const plannedSets = live(plannedSetsIn);
 export const profPlan = live(profPlanIn);
 export const profRule = live(profRuleIn);
 export const routineUpdates = live(routineUpdatesIn);
-export const appBand = live(appBandIn);
 export const hasTarget = live(hasTargetIn);
-export const defBand = live(defBandIn);
-export const fitFloors = live(fitFloorsIn);
-export const refit = live(refitIn);
-export const oldOwnTargets = live(oldOwnTargetsIn);
+/** What a muscle with no target is weighed by too: its target, else its usual range (measureIn). */
+export const measure = live(measureIn);
+export const ownTarget = live(ownTargetIn);
+/** A muscle's weekly target on a plan's sets. */
+export const targetOn = live(targetOnIn);
+export const targetNow = live(targetNowIn);
+export const underUsual = live(underUsualIn);
+export const unrecordedFit = live(unrecordedFitIn);
+export const priority = live(priorityIn);
 export const barKg = live(barKgIn);
 export const capOf = live(capOfIn);
 export const exBarKg = live(exBarKgIn);
@@ -302,14 +307,14 @@ export const recentExIds = live(recentExIdsIn);
 export const trimPlan = live(trimPlanIn);
 export const sessLeftMin = live(sessLeftMinIn);
 export const loadOf = live(loadOfIn);
-export const prFrame = live(prFrameIn);
-export const prLoad = live(prLoadIn);
+export const prBefore = live(prBeforeIn);
+export const prRead = live(prReadIn);
+export const readLoad = live(readLoadIn);
+export const scored = live(scoredIn);
 export const rirEff = live(rirEffIn);
 export const rirEst = live(rirEstIn);
 export const rirUsual = live(rirUsualIn);
 export const sessionWords = live(sessionWordsIn);
-export const stallWeeks = live(stallWeeksIn);
-export const stallWords = live(stallWordsIn);
 export const statsUpTo = live(statsUpToIn);
 export const tonnage = live(tonnageIn);
 export const weekSessions = live(weekSessionsIn);
@@ -339,23 +344,22 @@ export const weekWord = live(weekWordIn);
 export const adherence = live(adherenceIn);
 /** Why the streak stands at 0, or the workout it waits on, or null (streakWhyIn). */
 export const streakWhy = live(streakWhyIn);
-/** The run of straight weeks of training when Today asks about a deload, else null (deloadDueIn). */
-export const deloadDue = live(deloadDueIn);
 /** The sessions a week planned as its own sessions recorded it, or null (weekRecordedIn). */
 export const weekRecorded = live(weekRecordedIn);
 export const weekRoutine = live(weekRoutineIn);
 export const weekStats = live(weekStatsIn);
 export const weekStreak = live(weekStreakIn);
 export const weeksAvg = live(weeksAvgIn);
-export const atRangeTop = live(atRangeTopIn);
 export const coach = live(coachIn);
-export const dropOnlyLift = live(dropOnlyLiftIn);
-export const fatigueStalls = live(fatigueStallsIn);
-export const fatigueCall = live(fatigueCallIn);
-export const movers = live(moversIn);
+export const setsAdvice = live(setsAdviceIn);
+export const shortMuscles = live(shortMusclesIn);
 export const liftsMoving = live(liftsMovingIn);
-export const stalledIds = live(stalledIdsIn);
-export const verdict = live(verdictIn);
+/** The lighter week worth offering today, and why, or null (lighterOfferIn). */
+export const lighterOffer = live(lighterOfferIn);
+/** A muscle's strength in words (musTrendIn). */
+export const musTrend = live(musTrendIn);
+/** What to do next for a lift with no gain or going down (behindNextIn). */
+export const behindNext = live(behindNextIn);
 export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
 export const incOf = live(incOfIn);
@@ -365,6 +369,10 @@ export const stepLoad = live(stepLoadIn);
 /** What one tap of minus or plus moves a load by, as the step strip's pill says it. */
 export const tapStep = live(tapStepIn);
 export const oddLoad = live(oddLoadIn);
+export const oddReps = live(oddRepsIn);
+export const greyR = live(greyRIn);
+export const asked = live(askedIn);
+export const lastRFor = live(lastRForIn);
 export const lightZero = live(lightZeroIn);
 /** A row's grey load, and what its load is or will be, with their units, on the workout's date. */
 export const greyFrom = live(greyFromIn);
@@ -379,3 +387,5 @@ export const progStep = live(progStepIn);
 export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
 export const suggest = live(suggestIn);
+export const easesBack = live(easesBackIn);
+export const askFor = live(askForIn);

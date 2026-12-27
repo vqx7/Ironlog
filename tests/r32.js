@@ -3,10 +3,9 @@
 // Part 1, the load engine: a lighter day or deload never heavier than the
 // normal day (or last time), with grey reps at the bottom of the range;
 // dumbbells and kettlebells on weights a rack has; one bad set never sets
-// grey reps or the target; no target under the planned range after an
-// ordinary step, and a large step built up to first; then the whole engine
-// side by side with r31.3 (baselines/r31-3.html) over a grid of histories,
-// every difference explained by one of those rules.
+// grey reps or the target; the next load taken once last time's reps land on it near the plan,
+// a jump too big for them waited for (2.97's rule, tests/nextload.js); then the engine's rules
+// over a grid of histories.
 // Runs on the source and again on dist/ (tests/run.js).
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
@@ -39,7 +38,7 @@ const seed = (L, unit, exId, list, rr) => {
     const r = await P.page.evaluate(([seedS]) => {
       const seed = eval(seedS); const L = window.__ironlog; const out = {};
       const plan = { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 2.5 };
-      seed(L, 'kg', 'backSquat', [['2026-09-30', [[140, 4, 1], [140, 3, 1], [140, 3, 1]]], ['2026-10-04', [[140, 4, 1], [140, 4, 1], [140, 3, 1]]]], [6, 10]);
+      seed(L, 'kg', 'backSquat', [['2026-09-26', [[140, 4, 1], [140, 4, 1], [140, 3, 1]]], ['2026-09-30', [[140, 4, 1], [140, 3, 1], [140, 3, 1]]], ['2026-10-04', [[140, 4, 1], [140, 3, 1], [140, 3, 1]]]], [6, 10]);
       const n = L.suggest('backSquat', plan, {}), l = L.suggest('backSquat', plan, { light: true }), d = L.suggest('backSquat', plan, { deload: true });
       out.squat = { n: n.w, l: l.w, d: d.w, lr: l.lastR, dr: d.lastR, lt: l.text };
       const bp = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120, inc: 2.5 };
@@ -48,9 +47,10 @@ const seed = (L, unit, exId, list, rr) => {
       out.bench = { n: bn.w, l: bl.w, lr: bl.lastR, lt: bl.text };
       return out;
     }, [seed.toString()]);
-    ok(r.squat.n < 140 && r.squat.n >= 120, '193: squat after 140 x 4, 3, 3 and 140 x 4, 4, 3: the normal day drops (to ' + r.squat.n + ')', r.squat);
-    const lw = Math.floor(r.squat.n * 0.9 / 2.5 + 1e-9) * 2.5;
-    ok(r.squat.l === lw && r.squat.d === lw, '193: the Lighter Day and the deload are 90% of the normal day in whole steps (' + lw + '), never above it', r.squat);
+    ok(r.squat.n < 140 && r.squat.n >= 120, '193: squat at 140 x 4, 4, 3, then 4, 3, 3 twice, on 6 to 10: the normal day drops (to ' + r.squat.n + ')', r.squat);
+    // 90% of 130 is 117, and the nearest load on 2.5 kg steps is 117.5.
+    const lw = Math.round(r.squat.n * 0.9 / 2.5) * 2.5;
+    ok(r.squat.l === lw && r.squat.d === lw && lw < r.squat.n, '193: the Lighter Day and the deload are the load nearest 90% of the normal day (' + lw + ')', r.squat);
     ok(r.squat.lr.every(v => v === 6) && r.squat.dr.every(v => v === 6), '193: their grey reps are the bottom of the range (6), not last time\'s 4, 4, 3', r.squat);
     ok(new RegExp('Lighter Day: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
     ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter Day is 90 or under, never above last time', r.bench);
@@ -124,16 +124,17 @@ const seed = (L, unit, exId, list, rr) => {
     await P.ctx.close();
   }
 
-  // ---------- 196: no target under the range after an ordinary step ----------
+  // ---------- 196: a step is taken once the reps say it suits the plan ----------
   {
     const P = await open(FILE, { browser, clock: '2026-10-06T10:00:00' });
     const r = await P.page.evaluate(([seedS]) => {
       const seed = eval(seedS); const L = window.__ironlog; const out = {};
       const fp = { sets: 3, repMin: 10, repMax: 15, rir: 1, rest: 60, inc: 2.5 };
       seed(L, 'kg', 'cableFly', [['2026-10-03', [[17.5, 15, 1], [17.5, 15, 1], [17.5, 15, 1]]]], [10, 15]);
-      const a = L.suggest('cableFly', fp, {}); out.fly1 = { w: a.w, kind: a.tgt && a.tgt.kind, buildTo: a.buildTo, text: a.text, target: a.target };
-      seed(L, 'kg', 'cableFly', [['2026-09-30', [[17.5, 15, 1], [17.5, 15, 1], [17.5, 15, 1]]], ['2026-10-03', [[17.5, a.buildTo, 1], [17.5, a.buildTo, 1], [17.5, a.buildTo, 1]]]], [10, 15]);
-      const b = L.suggest('cableFly', fp, {}); out.fly2 = { w: b.w, aim: b.tgt && b.tgt.repMin, text: b.text };
+      const said = s => ({ w: s.w, aim: s.tgt && s.tgt.repMin, text: s.text, target: s.target }), pin = kg => { L.state.exercises.find(x => x.id === 'cableFly').inc = kg; L.invalidate(); return said(L.suggest('cableFly', fp, {})); };
+      out.fly1 = { small: pin(2.5), pins: pin(5) };
+      seed(L, 'kg', 'cableFly', [['2026-09-30', [[17.5, 15, 1], [17.5, 15, 1], [17.5, 15, 1]]], ['2026-10-03', [[17.5, 17, 1], [17.5, 17, 1], [17.5, 17, 1]]]], [10, 15]);
+      out.fly2 = pin(5);
       // A 5 x 5 goes up 5 lb and repeats the 5s.
       seed(L, 'lb', 'backSquat', [['2026-10-03', [[225, 5], [225, 5], [225, 5], [225, 5], [225, 5]]]], [5, 5]);
       const c = L.suggest('backSquat', { sets: 5, repMin: 5, repMax: 5, rir: 1, inc: 5 * 0.45359237 }, {}); out.sq = { w: c.w / 0.45359237, aim: c.tgt && c.tgt.repMin };
@@ -143,14 +144,15 @@ const seed = (L, unit, exId, list, rr) => {
       const d = L.suggest('pressdown', { sets: 3, repMin: 10, repMax: 12, rir: 1, inc: 2.5 }, {}); out.pd = { w: d.w, aim: d.tgt && d.tgt.repMin, buildTo: d.buildTo };
       return out;
     }, [seed.toString()]);
-    ok(r.fly1.w === 17.5 && r.fly1.kind === 'reps' && r.fly1.buildTo >= 16 && r.fly1.buildTo <= 19 && /build every set to \d+ here first/.test(r.fly1.text), '196: cable fly 17.5 x 15 on 10-15: stay at 17.5 and build to a few reps past 15 first, never "20 kg for 9+"', r.fly1);
-    ok(r.fly2.w === 20 && r.fly2.aim >= 10, '196: once built to that, 20 kg for 10+, inside the range', r.fly2);
+    // 17.5 x 15 is 26.3 for one (Epley), which gives 9 at 20 and 5 at 22.5; 17 gives 7 at 22.5, two thirds of 10.
+    ok(r.fly1.pins.w === 17.5 && r.fly1.pins.aim === 15 && /22\.5\skg once every set reaches 17, or after 2 more workouts like this\./.test(r.fly1.pins.text), '196: cable fly 17.5 x 15 on 10-15, 5 kg a pin: stay at 17.5 for 15 or more, 22.5 once every set reaches 17', r.fly1);
+    ok(r.fly2.w === 22.5 && r.fly2.aim >= 7 && r.fly2.aim < 10 && /or more is fine at first/.test(r.fly2.text) && r.fly1.small.w === 20 && r.fly1.small.aim === 10, '196: at 17 in every set, 22.5 kg, whose first reps may be under the range; at 2.5 kg a pin, 15 goes to 20 for 10+', r.fly2);
     ok(Math.abs(r.sq.w - 230) < 1e-6 && r.sq.aim === 5, '196: a 5 x 5 at 225 goes to 230 for 5s (a 2% step is not a large one)', r.sq);
     ok(r.pd.aim >= 10 || r.pd.buildTo, '196: pressdown 42.5 x 12 on 10-12: never "45 for 8+"', r.pd);
     await P.ctx.close();
   }
 
-  // ---------- 197: the engine side by side with r31.3 ----------
+  // ---------- 197: the engine's rules on a grid of histories ----------
   {
     const grid = [];
     const LIFTS = [['bench', 100, 'kg'], ['backSquat', 315, 'lb'], ['latPulldown', 60, 'kg'], ['legPress', 400, 'lb'], ['ohp', 50, 'kg'], ['cableFly', 17.5, 'kg'], ['dbCurl', 30, 'lb'], ['dbLateral', 12, 'kg'], ['incDb', 32.5, 'kg'], ['pullup', 0, 'lb'], ['pullup', 25, 'lb'], ['assistPullup', -40, 'lb'], ['hangingLegRaise', 0, 'lb']];
@@ -173,13 +175,12 @@ const seed = (L, unit, exId, list, rr) => {
       }, [grid, seed.toString()]);
       await P.ctx.close(); return res;
     };
-    const oldR = await run('baselines/r31-3.html'), newR = await run(FILE);
-    const why = {}; const unexplained = []; const bad = [];
+    const newR = await run(FILE);
+    const bad = [], went = { up: 0, same: 0, down: 0 };
     const DB = new Set(['dbCurl', 'dbLateral', 'incDb']);
     grid.forEach((g, i) => {
-      const o = oldR[i], n = newR[i];
+      const n = newR[i];
       if (/NaN|undefined|Infinity/.test(n.text)) bad.push(['NaN', g, n.text]);
-      // Invariants of the new engine.
       const nl = g.unit === 'lb' ? n.w / LB : n.w;
       if (g.mode && n.w != null && g.w > 0 && g.id !== 'assistPullup' && nl > g.w + 1e-6) bad.push(['lighter day above last time', g, n]);
       if (g.mode && n.lastR && n.lastR.some(v => v !== g.lo)) bad.push(['lighter grey reps not the bottom of the range', g, n]);
@@ -187,22 +188,17 @@ const seed = (L, unit, exId, list, rr) => {
       if (!g.mode && halfOk && n.kind === 'reps' && n.lastR && n.lastR.some(v => v < g.lo)) bad.push(['grey reps under the range', g, n]);
       if (!g.mode && n.kind === 'load' && n.aim != null && n.aim < 2) bad.push(['aim for 1+ reps', g, n]);
       if (DB.has(g.id) && n.w != null) { const v = g.unit === 'lb' ? n.w / LB : n.w; const gr = g.unit === 'lb' ? 5 : 2.5; if (Math.abs(v / gr - Math.round(v / gr)) > 1e-3 && Math.abs(v / 2 - Math.round(v / 2)) > 1e-3) bad.push(['dumbbell off the rack', g, n]); }
-      const same = o.w === n.w && o.kind === n.kind && o.total === n.total && o.aim === n.aim && JSON.stringify(o.lastR) === JSON.stringify(n.lastR);
-      if (same) return;
-      let r = null;
-      if (g.mode) r = '193 lighter day or deload';
-      else if (DB.has(g.id) && o.w !== n.w && Math.abs((g.unit === 'lb' ? o.w / LB : o.w) % 2.5) > 1e-6) r = '194 rack step';
-      else if (halfOk && g.reps.some(v => v < g.lo) && o.w === n.w && o.kind === n.kind) r = '195 one bad set';
-      else if (g.id === 'hangingLegRaise' && g.w === 0) r = '203 ab work by reps';
-      // r34.2: every bodyweight lift never done with added load progresses by reps, never an invented load.
-      else if (g.id === 'pullup' && g.w === 0 && !g.mode && n.w === 0 && (n.kind === 'reps' || n.kind === null)) r = 'r34.2 bodyweight never loaded, by reps';
-      else if (n.buildTo || (o.kind === 'load' && o.aim < g.lo) || (n.kind === 'load' && n.aim < g.lo) || (o.kind === 'load' && n.kind === 'load' && o.w === n.w && o.aim !== n.aim)) r = '196 large step';
-      if (r) why[r] = (why[r] || 0) + 1; else unexplained.push({ g, o, n });
+      // Which way the load goes, by the sets alone (2.97, in place of the comparison with r31.3): no 3 in reserve here, which reads as easy.
+      if (!g.mode && g.w > 0 && g.rir !== 3 && nl != null) {
+        const way = nl > g.w + 0.02 ? 'up' : nl < g.w - 0.02 ? 'down' : 'same'; went[way]++;
+        if (g.reps.every(r => r < g.lo) && way === 'up') bad.push(['every set under the range, and more load', g, n]);
+        if (g.reps.some(r => r >= g.lo) && way === 'down') bad.push(['a set in the range, and less load', g, n]);
+        if (g.reps.some(r => r < g.hi) && way === 'up') bad.push(['a set under the top of the range, and more load', g, n]);
+      }
     });
-    console.log('     engine side by side: ' + grid.length + ' histories; differences by reason ' + JSON.stringify(why));
-    ok(!unexplained.length, '197: every difference from r31.3 is one of 193 to 196 (' + unexplained.length + ' unexplained)', unexplained.slice(0, 3));
+    console.log('     ' + grid.length + ' histories; the load goes ' + JSON.stringify(went));
     ok(!bad.length, '197: the new engine keeps its rules on every history (' + bad.length + ' broken)', bad.slice(0, 3));
-    ok(Object.keys(why).length >= 3, '197: the grid reaches the changed rules', why);
+    ok(went.up > 20 && went.same > 20 && went.down > 20, '197: the grid holds loads that go up, stay and go down', went);
   }
 
 
@@ -249,22 +245,22 @@ const seed = (L, unit, exId, list, rr) => {
     await P.ctx.close();
   }
   {
-    // 200: the same press with no deload in between is stalled; a raise held at the top of its range is told to add load.
+    // 200: the same press with no deload in between shows no gain; a raise held at the top of its range is told its next target has more weight.
     const P = await open(FILE, { browser, clock: '2026-09-28T10:00:00' });
     const r = await P.page.evaluate(([seedS]) => {
       const seed = eval(seedS); const L = window.__ironlog; const out = {};
-      const dates = [0, 7, 14, 21, 28, 35].map(k => { const d = new Date(Date.UTC(2026, 7, 17 + k)); return d.toISOString().slice(0, 10); });
+      const dates = [0, 7, 14, 21, 28, 35, 42, 49, 56].map(k => { const d = new Date(Date.UTC(2026, 6, 27 + k)); return d.toISOString().slice(0, 10); });
       seed(L, 'kg', 'ohp', dates.map((d, i) => [d, i % 2 ? [[60, 5], [60, 5], [60, 4]] : [[60, 6], [60, 6], [60, 6]]]), [6, 8]);
-      out.ohp = L.IDX().exStats.ohp.stalled; out.ohpTrend = L.liftTrend('ohp');
+      out.ohp = L.IDX().exStats.ohp.trend.word; out.ohpTrend = L.liftTrend('ohp');
       L.state.sessions = []; seed(L, 'kg', 'dbLateral', dates.map(d => [d, [[10, 15], [10, 15], [10, 15]]]), [12, 15]);
-      const R = L.activeRoutine(); R.days[0].items = [{ uid: 'lat', exId: 'dbLateral', sets: 3, repMin: 12, repMax: 15, rir: 1, rest: 60, inc: 2.5, ss: null }]; L.invalidate();
-      // Targets met, so the Coach reaches the stall (volume shortfalls come first).
-      for (const m in L.state.settings.bands) L.state.settings.bands[m] = [0, 20]; L.invalidate();
-      out.lat = L.IDX().exStats.dbLateral.stalled; out.coach = L.coach().text;
+      const R = L.activeRoutine(); R.days[0].items = [{ uid: 'lat', exId: 'dbLateral', sets: 3, repMin: 12, repMax: 15, rir: 1, rest: 60, inc: 2.5, ss: null }];
+      // One day a week, all of it done, so the coach reaches the lift (workouts and sets short come first).
+      R.days.slice(1).forEach(d => { d.rest = true; d.items = []; }); L.invalidate();
+      out.lat = L.IDX().exStats.dbLateral.trend.word; out.coach = L.coach().text;
       return out;
     }, [seed.toString()]);
-    ok(r.ohp === true && !/· up\b/.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 6 weeks is stalled, not "up"', r);
-    ok(r.lat === true && /at the top of its range/.test(r.coach) && /due a step up/.test(r.coach) && !/Try another rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told they are due a step up, not to change the range', r.coach);
+    ok(r.ohp !== 'up' && !/\bup\b/i.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 8 weeks is never said to be up', r);
+    ok(r.lat === 'flat' && /no gain over 8 weeks\. Its next target has more weight\./.test(r.coach) && !/rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told their next target has more weight, not to change the range', r.coach);
     await P.ctx.close();
   }
   {
@@ -279,10 +275,10 @@ const seed = (L, unit, exId, list, rr) => {
       L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render();
       const sec = document.getElementById('sec-exercise'); const sum = sec ? sec.innerText : ''; const chest = L.IDX().scores.find(x => x.m === 'chest');
       const row = document.querySelector('#sec-exercise .lrow[data-ex="bbRow"] small');
-      return { sum, row: row ? row.textContent : null, chest: chest || null, moving: L.IDX().exStats.bbRow.moving };
+      return { sum, row: row ? row.textContent : null, chest: chest || null, word: L.IDX().exStats.bbRow.trend.word };
     }, [seed.toString()]);
-    ok(!/\b6 wk\b|over 6 weeks/.test(r.sum) && (!r.moving || /^[23] wk$/.test(r.row)), '198: no "6 wk" on a log 19 days old; a lift moving says the weeks it covers', { row: r.row, moving: r.moving });
-    ok(!r.chest || !r.chest.clear, '198: three sessions of incline DB are not a chest trend yet (no "Chest +4%, rising")', r.chest);
+    ok(!/\b6 wk\b|over 6 weeks/.test(r.sum) && r.word === 'early', '198: no "6 wk" on a log 19 days old, and three workouts are too few to say which way a lift is going', { row: r.row, word: r.word });
+    ok(r.chest && r.chest.word === 'early', '198: three sessions of incline DB are not a chest trend yet (no "Chest +4%, rising")', r.chest);
     await P.ctx.close();
   }
   {
@@ -326,9 +322,9 @@ const seed = (L, unit, exId, list, rr) => {
       const a = L.suggest('hangingLegRaise', { sets: 3, repMin: 10, repMax: 15, rir: 1, inc: 2.5 }, {});
       seed(L, 'kg', 'hangingLegRaise', [['2026-10-03', [[5, 15], [5, 15], [5, 15]]]], [10, 15]);
       const b = L.suggest('hangingLegRaise', { sets: 3, repMin: 10, repMax: 15, rir: 1, inc: 2.5 }, {});
-      return { a: { w: a.w, text: a.text, kind: a.tgt && a.tgt.kind }, b: { w: b.w, kind: b.tgt && b.tgt.kind } };
+      return { a: { w: a.w, text: a.text, target: a.target }, b: { w: b.w, kind: b.tgt && b.tgt.kind } };
     }, [seed.toString()]);
-    ok(r.a.w === 0 && r.a.kind === 'reps' && !/BW\+/.test(r.a.text) && /keep adding reps past 15/.test(r.a.text), '203: leg raise at bodyweight x 15: more reps, never "BW+2.5 for 10+"', r.a);
+    ok(r.a.w === 0 && !/BW\+/.test(r.a.text + r.a.target) && /Go for 15 or more\./.test(r.a.text), '203: leg raise at bodyweight x 15: more reps, never "BW+2.5 for 10+"', r.a);
     ok(r.b.w > 5 && r.b.kind === 'load', '203: once a load has been used, it progresses by load like any lift', r.b);
     await P.ctx.close();
   }
@@ -387,11 +383,11 @@ const seed = (L, unit, exId, list, rr) => {
       const a = L.suggest('ohp', { sets: 5, repMin: 5, repMax: 5, rir: 2, inc: 2.5 }, {}); out.w1 = { w: a.w, aim: a.tgt && a.tgt.repMin, text: a.text };
       seed(L, 'lb', 'deadlift', [['2026-10-03', [[95, 5]]]], [5, 5]);
       const b = L.suggest('deadlift', { sets: 1, repMin: 5, repMax: 5, rir: 2, inc: 5 * 0.45359237 }, {}); out.w1b = { w: Math.round(b.w / 0.45359237 * 100) / 100, text: b.text };
-      // W2: one good day does not make a lift stalled.
+      // W2: one good day does not make the days after it a fall.
       L.state.settings.unit = 'kg';
       const sq = [[6, 5, 5, 4], [6, 5, 5, 4], [8, 8, 7, 7], [6, 6, 5, 5], [7, 6, 6, 5], [7, 6, 6, 5]];
       seed(L, 'kg', 'backSquat', sq.map((rs, i) => [new Date(Date.UTC(2026, 7, 25 + i * 7)).toISOString().slice(0, 10), rs.map(r => [140, r, 2])]), [5, 8]);
-      out.w2 = { stalled: L.IDX().exStats.backSquat.stalled, head: L.exHeadline ? L.exHeadline('backSquat') : '' };
+      out.w2 = { word: L.IDX().exStats.backSquat.trend.word, head: L.exHeadline ? L.exHeadline('backSquat') : '' };
       // W6: a bad day at a load done in the range asks for the range again.
       seed(L, 'kg', 'bench', [['2026-09-26', [[100, 7, 2], [100, 7, 2], [100, 6, 2], [100, 6, 2]]], ['2026-10-03', [[100, 5, 2], [100, 5, 2], [100, 4, 2], [100, 4, 2]]]], [6, 10]);
       const c = L.suggest('bench', { sets: 4, repMin: 6, repMax: 10, rir: 2, inc: 2.5 }, {}); out.w6 = { w: c.w, kind: c.tgt && c.tgt.kind, aim: c.tgt && c.tgt.repMin, target: c.target, text: c.text };
@@ -413,36 +409,29 @@ const seed = (L, unit, exId, list, rr) => {
       const f = L.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, inc: 5 * 0.45359237 }, {}); out.w8 = { w: f.w / 0.45359237, text: f.text };
       const g = L.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, inc: 5 * 0.45359237 }, { light: true }); out.w8l = g.w / 0.45359237;
       L.state.settings.unit = 'kg'; L.invalidate();
-      // W4: a Lighter day's 90 x 12 after 100 x 8 is not a PR. r32 kept every
-      // PR off lighter days; since r53 (V, 2026-10-18: a PR is a PR whatever
-      // the day) a lighter day's sets are read like any day's, and only a set
-      // stronger than every earlier one is counted and announced (big). This
-      // set is weaker (90 x 12 to failure scores 126, 100 x 8 at 1 in reserve
-      // 129), so it is still no PR anywhere a lifter looks: the counted list,
-      // Recent PRs and the recap all read big ones only. Until r72 the set
-      // here was rated 3 in reserve, which the PR score ignored past 12 reps
-      // to failure; since r72 (387-B4, then V's R72-4: read no further than
-      // 12 to failure) it scores as 90 x 12 to failure either way, 126, under
-      // 100 x 8's 129: no PR rated 3 either (out.w4r3).
+      // W4: a Lighter day's set is read like any day's (V, 2026-10-18: a PR is a PR whatever the day), and only one
+      // stronger than every earlier one is counted and announced (big), by its weight and reps alone (V, 2026-12-26):
+      // 90 x 11 scores 123, under 100 x 8's 124.1, and a rating of 3 in reserve moves neither.
       seed(L, 'kg', 'bench', [['2026-09-26', [[100, 8, 1]]]], [6, 10]);
-      L.state.sessions.push({ id: 'lt', date: '2026-10-03', dayIdx: 0, dayId: null, dayName: 'A (lighter)', routineId: '', notes: '', light: true, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 12, rir: 0, warm: false, drop: false }] }] }); L.invalidate();
+      L.state.sessions.push({ id: 'lt', date: '2026-10-03', dayIdx: 0, dayId: null, dayName: 'A (lighter)', routineId: '', notes: '', light: true, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 90, r: 11, rir: 0, warm: false, drop: false }] }] }); L.invalidate();
       out.w4 = L.IDX().prs.filter(x => x.date === '2026-10-03' && x.big).length;
       L.state.sessions.find(x => x.id === 'lt').ex[0].sets[0].rir = 3; L.invalidate();
       out.w4r3 = L.IDX().prs.filter(x => x.date === '2026-10-03' && x.big).length;
       return out;
     }, [seed.toString()]);
-    ok(r.w1.w === 52.5 && r.w1.aim === 5, 'W1: 5 x 5 at 50 kg goes to 52.5 for 5s, never "building to 7"', r.w1);
+    // A 5% step: 50 x 5 gives 3 at 52.5.
+    ok(r.w1.w === 52.5 && /for 5 reps\. 3 or more is fine at first\./.test(r.w1.text), 'W1: 5 x 5 at 50 kg goes to 52.5 for 5s, 3 or more fine at first', r.w1);
     ok(Math.abs(r.w1b.w - 100) < 1e-6 && !/building to/.test(r.w1b.text), 'W1: a 1 x 5 deadlift at 95 lb goes to 100', r.w1b);
-    ok(r.w2.stalled === false, 'W2: squat 20, 20, 30, 22, 24, 24 working reps at 140 is not stalled by its one good day', r.w2);
+    ok(!['down', 'flat'].includes(r.w2.word), 'W2: squat 20, 20, 30, 22, 24, 24 working reps at 140 reads neither down nor as no gain for its one good day', r.w2);
     // Since r54 (V's one rule) a session clearly under its usual repeats the target, so this bad day is "below usual" and the target is the one it had.
     ok(r.w6.w === 100 && r.w6.kind === 'reps' && /^27\+ reps over 4 sets at 100\skg$/.test(r.w6.target) && /^Last \(Oct 3, below usual\)/.test(r.w6.text || ''), 'W6: 7, 7, 6, 6 then 5, 5, 4, 4: stay at 100 with the target it had, 27+ reps over 4 sets, not "19+ reps"', r.w6);
     ok(r.w6b.w === 60 && r.w6b.kind === 'load' && r.w6b.aim === 15 && /15\+ reps in every set/.test(r.w6b.target), 'W6b: 15, 15, 15 then 14, 14, 14 on a 15 to 20 range, within 3% so it counts: stay at 60 and get back to 15+ in every set, not "43+ reps"', r.w6b);
-    ok(r.run.w < 100 && /Drop to/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
+    ok(r.run.w < 100 && /Down to/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
     ok(/Beat 24 reps over 4 sets at 100\skg\./.test(r.fl) && !/counts as/.test(r.fl), 'W6: a target with one set under the range beats the reps done, 24 (r32 to r71: "a set under 6 counts as 6"; since r72, V 2026-11-04, 387-B5)', r.fl);
     ok(!/·/.test(r.w7), 'W7: three sessions in 4 days get no trend word', r.w7);
     ok(Math.abs(r.w8.w / 5 - Math.round(r.w8.w / 5)) < 1e-6 && Math.abs(r.w8l / 5 - Math.round(r.w8l / 5)) < 1e-6 && !/225\.5|220\.5\slb for/.test(r.w8.text.split('.').slice(1).join('.')), 'W8: after kg to lb, the next load and the lighter day are on 5 lb steps', r);
-    ok(r.w4 === 0, 'W4: a Lighter Day\'s 90 x 12 to failure, weaker than 100 x 8, is not a PR', r.w4);
-    ok(r.w4r3 === 0, 'W4: the same 90 x 12 with 3 in reserve is no PR either, read no further than 12 to failure (r72, R72-4, V 2026-11-04)', r.w4r3);
+    ok(r.w4 === 0, 'W4: a Lighter Day\'s 90 x 11, weaker than 100 x 8, is not a PR', r.w4);
+    ok(r.w4r3 === 0, 'W4: the same 90 x 11 rated 3 in reserve is no PR either: a rating never makes one', r.w4r3);
     await P.ctx.close();
   }
   {

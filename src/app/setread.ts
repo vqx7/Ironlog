@@ -1,14 +1,15 @@
 /* Reading a set: its effort as RIR (typed, a RIR check, or the lift's usual), the
-   RIR checks' calibration, whether it was hard, the bodyweight it is read with, and its load, PR load and weight
+   RIR checks' calibration, whether it was hard, the bodyweight it is read with, its load and the weight
    lifted. Each function that reads the log, the date or a cache takes the model first (model.ts). */
 import type { Bodyweight, OpenSet, OpenWorkout, Rir } from './types';
 import type { CalStats, CalSummary, CheckSet, Efforts, ExerciseLike, Model, RatedSet } from './model';
-import { bwShare, isCompound, loadMode } from './library';
+import { bwShare, isCompound, loadMode, noE1 } from './library';
 import { addDays, median, WEEK_DAYS } from './util';
 import { EXIn, rirHalfOnIn } from './model';
-import { setCredit, E1_MAX_RIR, HARD_RIR, HALF_SET } from './formulas';
+import { E1_MAX_RIR, HARD_RIR, HALF_SET } from './formulas';
 
-import { EFFORT_TOP, isWork } from './records';
+import { EFFORT_TOP } from './records';
+import { isWork, setCredit } from './setkinds';
 /** A set's effort as these read it: its RIR as typed, and whether it was a RIR check. */
 type Effort = { rir?: Rir; cal?: unknown };
 
@@ -16,7 +17,7 @@ type Effort = { rir?: Rir; cal?: unknown };
 type CountedSet = Effort & { r: number | string | null; warm?: boolean | undefined; drop?: boolean | undefined };
 
 /** A set's load and reps as typed, as the load and tonnage read them. */
-export type LoadedSet = {
+type LoadedSet = {
   w?: number | string | null | undefined;
   r?: number | string | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u). */
@@ -285,19 +286,19 @@ function firstOf(M: Model, ex: ExerciseLike, v: View): { date: string; v: number
   return null;
 }
 
-/* A blank RIR, for estimates and the hard-set count. RIR is optional and
+/* A blank RIR, where a load or reps are worked out from effort: the gray reps at a new
+   weight, the way back from a break. Whether a set was hard never reads it (isHardIn). RIR is optional and
    opened with a tap, so most logs mix rated and blank sets. Reading every
    blank as 0 would make the same 100 x 8 estimate lower when left blank than
-   when rated 2, so trends would dip, stalls be flagged and PRs appear just
+   when rated 2, so a target would move just
    from whether RIR was tapped. A blank is instead read as your usual RIR on that
    lift as of its workout's day: the median of your rated working sets of it
    (not warm-ups, drop sets or RIR checks) in the 12 weeks before that day,
    once there are at least 3. That is a convention, not a study figure. Before
    a lift's first usual RIR forms, its blanks read that first one, which never
    moves once formed, so a lifter who starts rating sees no step in the lift's
-   history. After it, in weeks with fewer than 3, a blank counts as
-   hard and as 0 for estimates, which errs low and never inflates a PR.
-   Recovery and the "that load was light" step read only the RIR you entered,
+   history. After it, in weeks with fewer than 3, a blank counts as 0, which errs low.
+   Recovery and the next load read only the RIR you entered,
    since both act on what you said about effort. RIR off: no ratings are read
    at all. */
 /** A lift's usual RIR as of a day (above), or null. */
@@ -334,18 +335,18 @@ export const rirEstIn = (M: Model, s: Effort, ex: ExerciseLike | null | undefine
 };
 
 /* Hard set: RIR HARD_RIR or less (Robinson 2024, Refalo 2023: growth rises as sets
-   end closer to failure; the exact cut-off is a convention). A blank RIR is
-   read as above and shown as assumed. A drop set is half a set: one heavy
-   set with three drops is not four sets of work. */
+   end closer to failure; the exact cut-off is a convention). A set with no
+   RIR is hard: rating is optional, and only a rating can say a set was easy.
+   A drop set is half a set: one heavy set with three drops is not four sets of work. */
 /** Whether a working set was hard, read as of its workout's day. */
 export const isHardIn = (M: Model, s: CountedSet, ex: ExerciseLike | null | undefined, at: ReadDay): boolean => {
   if (!isWork(s)) return false;
-  const q = rirEstIn(M, s, ex, at);
+  const q = rirEffIn(M, s, ex, at);
   return q == null || q <= HARD_RIR;
 };
 
-/* Count RIR 4 to 5 as half a set (a setting, off by default).
-   Any working set past RIR 3 counts half: calls top out at 5, but Corrected
+/* Sets past HARD_RIR as half a set (a setting, off by default).
+   Any working set past it counts half: calls top out at 5, but Corrected
    RIR can read a call of 4 as 5.5 or 6, and that set is no less hard than a
    call of 5.
    Growth rises as sets end closer to failure (Robinson 2024), so sets a long
@@ -354,11 +355,11 @@ export const isHardIn = (M: Model, s: CountedSet, ex: ExerciseLike | null | unde
    plan's weekly sets, and nothing else: estimates, PRs, recovery and the
    per-session flag keep counting hard sets only. With RIR off every working
    set is hard already, so the setting has nothing to do. */
-/** A set's weekly credit: a hard set's (a drop set half), or with RIR 4 to 5 as half a set on, half of it; read as of its workout's day. */
+/** A set's weekly credit: a hard set's (a drop set half), or with sets past HARD_RIR as half a set on, half of it; read as of its workout's day. */
 export function hardCreditIn(M: Model, s: CountedSet, ex: ExerciseLike | null | undefined, at: ReadDay): number {
   if (isHardIn(M, s, ex, at)) return setCredit(s);
   if (!rirHalfOnIn(M) || !isWork(s)) return 0;
-  const q = rirEstIn(M, s, ex, at);
+  const q = rirEffIn(M, s, ex, at);
   return q != null && q > HARD_RIR ? setCredit(s) * HALF_SET : 0;
 }
 
@@ -373,15 +374,9 @@ export function loadOfIn(M: Model, ex: ExerciseLike | null | undefined, s: Loade
   return bwLoadIn(M, ex, date) + (Number(s.w) || 0);
 }
 
-/* PRs on a bodyweight lift are judged at one bodyweight: the latest
-   weigh-in, the same for every session. Were each set's load to include the
-   bodyweight of its day, a weigh-in 0.4 kg up would make the same 8 pull-ups
-   or 12 leg raises a new PR every week (8 identical weeks, 10 PRs counted),
-   and the bests board would date a record to the heaviest day, not the
-   first. A PR on these lifts is more reps or more added load than before, as
-   lifters count them. Estimates, trends, charts and the load engine are read
-   at the latest weigh-in too (see IDX's pts); weight lifted keeps each
-   day's. */
+/* A bodyweight lift's sets are read at one bodyweight, the latest weigh-in, on every workout: its trend, its chart, its
+   estimates and the next load, so a change on the scale alone never reads as strength lost or gained. A record is judged
+   and dated at the bodyweight of its own day (prs.ts prReadIn), and weight lifted keeps each day's. */
 export const bwRefIn = (M: Model): number =>
   M.c._bwRef !== undefined ? M.c._bwRef : (M.c._bwRef = bwAtIn(M, '9999-12-31') || 0);
 
@@ -395,11 +390,14 @@ export const bwRefLoadIn = (M: Model, ex: ExerciseLike | null | undefined): numb
 export const noBodyIn = (M: Model, ex: ExerciseLike | null | undefined): boolean =>
   !!ex && !!ex.bw && !(bwRefIn(M) > 0);
 
-/** The load a set's PRs are judged at: on a bodyweight lift at the latest weigh-in, else loadOf. */
-export function prLoadIn(M: Model, ex: ExerciseLike | null | undefined, s: LoadedSet, date: string): number {
+/** Whether a score compares lift `ex`'s sets across loads (formulas.ts scoreOf): not on a hold, on a lift that turns about a
+    joint, nor on a bodyweight lift before any weigh-in, whose loads are the added weight alone. */
+export const scoredIn = (M: Model, ex: ExerciseLike): boolean => !noE1(ex) && !noBodyIn(M, ex);
+
+/** A set's load as every reading takes it: as typed, with the bodyweight share at the latest weigh-in on a bodyweight lift. */
+export const readLoadIn = (M: Model, ex: ExerciseLike | null | undefined, s: LoadedSet): number =>
   // A row with no load reads as 0, as in loadOfIn.
-  return ex && ex.bw ? bwRefIn(M) * bwShare(ex) + (Number(s.w) || 0) : loadOfIn(M, ex, s, date);
-}
+  bwRefLoadIn(M, ex) + (Number(s.w) || 0);
 
 /* Weight actually moved by one set, for weekly totals. */
 export function tonnageIn(M: Model, ex: ExerciseLike, s: LoadedSet, date?: string): number {

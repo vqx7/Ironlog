@@ -24,7 +24,7 @@ const sources = new Map(mods.map(f => [f, read(path.join(APP, f))]));
 /** The layers as ARCHITECTURE.md writes them (the one place they are written; tests/hygiene.js reads the same lines). */
 function layers() {
   const out = {};
-  for (const m of read(ARCH).matchAll(/^Layer (\d+), ([^:]+): (.+)$/gm)) for (const n of m[3].split(',').map(x => x.trim())) out[n] = { n: +m[1], name: m[2] };
+  for (const m of read(ARCH).matchAll(/^Layer (\d+[a-z]?), ([^:]+): (.+)$/gm)) for (const n of m[3].split(',').map(x => x.trim())) out[n] = { n: m[1], name: m[2] };
   return out;
 }
 

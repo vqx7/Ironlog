@@ -21,7 +21,7 @@ const LB = 0.45359237;
     const setup = (o) => ev(o => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state;
       s.settings.onboarded = true; s.settings.unit = o.kg ? 'kg' : 'lb'; s.settings.autoDone = false; delete s.settings.autoAdj; delete s.settings.gym; s.injuries = [];
-      if (o.gym) s.settings.gym = o.gym; if (o.off) s.settings.autoAdj = false; if (o.fill) s.settings.loadFill = 'fill'; else delete s.settings.loadFill;
+      if (o.gym) s.settings.gym = o.gym; if (o.off) s.settings.autoAdj = false;
       const u = v => o.kg ? v : v * LB;
       s.sessions = [{ id: 'h1', date: '2026-10-03', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: o.ex, rr: [o.lo, o.hi], sets: [0, 1, 2].map(i => ({ w: u(o.w), r: o.reps ? o.reps[i] : o.r0 || o.lo + 1, rir: 1, done: true })) }] }];
       s.draft = null; L.state = L.normalize(s);
@@ -106,15 +106,6 @@ const LB = 0.45359237;
     r = await read();
     ok(!r.adj, 'after Keep, that exercise is not adjusted again this session', r.adj);
 
-    // With "Fill in suggested loads" on, the rows hold the numbers: they change, and Keep puts them back.
-    await setup({ ex: 'bench', w: 185, lo: 6, hi: 10, r0: 8, fill: true });
-    const filled = await ev(() => window.__ironlog.state.draft.ex[0].sets.map(x => x.w == null ? null : Math.round(x.w / 0.45359237)));
-    await tick(0, 10, 4);
-    r = await read();
-    ok(filled.join() === '185,185,185' && r.w.join() === '185,200,200' && r.ph[1] === '200', 'with suggested loads filled in, the rows still on 185 become 200', { filled, w: r.w });
-    await ev(() => document.querySelector('#adj-0 [data-act="adjKeep"]').click()); await wait(80);
-    r = await read();
-    ok(r.w.join() === '185,185,185' && r.ph[2] === '185', 'and Keep puts them back on 185', r.w);
     // Down: 185 x 4 on 6 to 10 (2 short), effort not rated.
     await setup({ ex: 'bench', w: 185, lo: 6, hi: 10, r0: 8 });
     await tick(0, 4, null);
@@ -303,9 +294,9 @@ const LB = 0.45359237;
       const L = window.__ironlog; const s = L.state; s.settings.unit = 'kg';
       s.bodyweights = [{ id: 'q1', date: '2026-08-20', kg: 88 }, { id: 'q2', date: '2026-09-10', kg: 84 }, { id: 'q3', date: '2026-09-30', kg: 80 }];
       const d0 = Date.parse('2026-08-24T12:00:00'); s.sessions = Array.from({ length: 14 }, (_, i) => ({ id: 'pu' + i, date: new Date(d0 + i * 3.5 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'pushup', rr: [15, 20], sets: [0, 1, 2].map(() => ({ w: 0, r: 18, rir: 2, done: true })) }] }));
-      L.invalidate(); const st = L.IDX().exStats.pushup; return { falling: st.falling, moving: st.moving, pct: st.pct, stalled: st.stalled, coach: L.coach().text };
+      L.invalidate(); const st = L.IDX().exStats.pushup; return { word: st.trend.word, week: st.trend.week, coach: L.coach().text };
     });
-    ok(!pu.falling && !/recovery/i.test(pu.coach), 'unchanged push-ups while the scale goes down 8 kg are not read as strength falling, and the coach does not blame recovery', pu);
+    ok(pu.word && pu.word !== 'down' && Math.abs(pu.week) < 1e-6 && !/recovery|sleep/i.test(pu.coach), 'unchanged push-ups while the scale goes down 8 kg are not read as strength falling, and the coach does not blame recovery', pu);
     ok(bwl.pr === 0, 'the same 8 pull-ups after a heavier weigh-in are not a PR (judged at the latest weigh-in; the first session is the baseline)', bwl.pr);
     ok(bwl.sg.every(([, w, bad]) => w != null && !bad) && bwl.lifted, 'pull-ups, chin-ups, dips, and push-ups all get a suggestion with no gaps, and count in weight lifted', bwl.sg);
     ok(!P.errors.length, 'weigh-ins: no page errors', P.errors);
@@ -525,7 +516,7 @@ const LB = 0.45359237;
     ok(t.radar && /^\d wk$/.test(t.radar.chip || '') && /^Hard sets a week, \d+-week average\. (Your last \d+ full weeks|The )/.test(t.radar.line || '') && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (its chip, in full on the line under it); its legend says how to read the ring', t.radar);
     ok(t.head.length < 140 && t.headTip && !/likely/.test(t.head), 'a lift\'s headline is one short line, with the rate and ranges behind an i', t.head);
     ok(t.e1.length > 0 && t.e1.every(x => /^\d+$/.test(x)), 'estimates show whole pounds (no "293.8" next to "294")', t.e1.slice(0, 8));
-    ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 3 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
+    ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 4 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
     ok(t.co.text.length <= 120 && !/ against a target of /.test(t.co.text), 'the coach is one short line with its reason behind Why', t.co.text);
     ok(!P.errors.length, 'less text: no page errors', P.errors);
     await P.ctx.close();

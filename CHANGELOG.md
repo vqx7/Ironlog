@@ -4,6 +4,112 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.97
+
+- "Done" works the first time. If the app saved while its question was open, "Skip the Rest" and "Log" could say they
+  were done and change nothing, so you had to answer again. The same went for "Remove Exercise", removing a cardio entry,
+  and "Undo" after "Short on Time". Now the answer always lands on the workout you see.
+- If another phone or tab changed that exercise while the question was open, the app says so and changes nothing, where
+  it used to say it was done.
+- The gray load and the gray reps of a set always belong together. After 205 x 5 and 175 x 10, the second set could show
+  205 x 10, which you never did, and one tap saved it. Type another weight and the gray reps now show what you can expect
+  at that weight.
+- A 5 x 5 plan shows 5 on every set, at a new weight too. A plank or another hold on a deload or lighter day shows about two thirds of last
+  time, as its sentence always said.
+- With "Your Gym" set up, a suggestion's sentence no longer shows wrong numbers, like "below your 52-20 range" on a
+  12-20 plan.
+- In "History", "Asked" names the weight the app really asked for on that set.
+- A target you beat is never asked again unchanged. When the app raised your last sets, the workout could say "Beaten" and
+  the next one still ask the same. The card, the recap and the next target now give one answer, and the next target is
+  never lower than one you just beat.
+- When the app brings a load down because it was too heavy, and you do what it asks, the next target builds from there.
+  It could ask the same light load again every time.
+- Take a set off, and a target for every set no longer says it was beaten: it stays for next time, as a target for total
+  reps always did.
+- "Load Due" on "Today", and "due a step up" in "Coach" and on "Stats", show only when your target really goes up in
+  weight. When more reps come first, they say "Next: more reps."
+- "Next Session" on "Stats" is always the target "Today" shows, also on a deload, after a break and with "Ease Back In".
+- The next weight is one your reps say you can lift for your plan. 65 lb x 5 on an overhead press stays at 65 until every
+  set reaches 6, then goes to 70, not 75. Light dumbbells build a few reps first, never more than five past your range,
+  and never ask for "15 lb for 1+ reps". Only ever do the reps shown? Each workout in a row at the top counts toward the next
+  weight too, and the target says how many are left: 5 x 5 with the empty bar goes to 50 lb after three workouts of 5s.
+- A weight that is too heavy comes down at once when no set reaches two thirds of the bottom of your range, or after three
+  workouts under it with no progress, and never below one you've already done in that range. One bad day right after a
+  good one doesn't bring it down, and leaving after a set only a little short doesn't count as failing. Missing a weight and
+  then taking the lighter sets the app offers does count, by a rep or by a lot: it could ask for the same weight every time.
+- On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
+  build back up. Before, the same weight could be asked for months.
+- A lift that reads "No Gain" or "Down" on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo"
+  takes it back. The workouts building back up don't count toward either word.
+- "About 10% off" means the weight you have nearest it, on a lighter day, a deload, a first workout back and "Back Off"
+  alike: 225 goes to 200, not 195. Where the next one down is too far, as from 20 lb dumbbells to 15, the weight stays, and
+  the line says "same weight, half the sets". Before, a lighter day could halve a light lift.
+- A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
+- "Hold the Weight" keeps a lift at last time's weight until you say otherwise: in a workout under "Load Step", or in "Plan"
+  under "Load". Nothing asks for more, the next sets don't move, and it's never called a weak spot. PRs still count.
+- "Push Me to Progress", in "Settings" under "Your Training", does that for every lift at once when you turn it off. "Coach"
+  then stops asking for more and "Today" stops asking about a deload.
+- "Fill In Suggested Loads" is gone from "Settings". Every weight the app suggests shows in gray, and checking the set off logs
+  it, so what you typed is never mixed up with what it suggested. A workout already open keeps its weights.
+- "Focus Muscles" and "Priority Muscles" are one list, "Priority Muscles", in "Settings" under "Your Training". Your picks from
+  both are kept. "Short on Time" keeps their sets longest, "Pick for Me" favors them, and "Coach" and "Stats" name them first.
+  No weekly target changes: "Raise Weekly Targets" is its own tap, for up to two of them.
+- One is said as one: "1 exercise" and "1 set" on "Today", in "Plan" and in "History". The fields of an open exercise in
+  "Plan" line up.
+- Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
+  checkmark does.
+- When a first set was too heavy and the app brings the next ones down, the target says so ("Today: down to 180 lb"). It
+  used to go on asking for the day's reps at the old weight.
+- A stack that moves 5 lb is read from your log, so a light cable raise isn't held at the same weight for 25 reps.
+- With no signal, "Sign Out" no longer says some changes haven't reached your account when they all have. With the app
+  open in two tabs, it no longer misses a change made in the other one.
+- A finished workout is sent to your account once, not again the next time you open the app.
+- A PR comes from the weight and the reps alone. Reps in reserve never make one or hide one, on the PR message, the recap,
+  "Records" and goals alike, so nothing depends on rating your sets.
+- An estimated max is stated only from sets of 12 reps or fewer. A set of 15 says how strong you are at 15, not what you
+  could do once, so a goal then says how close you are in percent alone. A new heaviest weight beats a higher estimate as
+  the PR that's named first.
+- Every lift has one word for how it's going, the same on every screen: "Up", "Down", "No gain", "No clear change", or
+  "Too early to tell" until it has 6 workouts over 4 weeks. One good or bad day never makes it up or down, and "No gain" takes 8
+  weeks. A lighter day, a deload and the way back from a break don't count against a lift.
+- Weekly targets come from your own plan: a muscle is asked for the sets your plan gives it, never more. Added a ready-made
+  plan and did every workout? "Coach" now says "On track: every muscle at target", where it could say your calves were 11
+  sets short. A target you typed always wins, and "Raise Weekly Targets" still raises up to two muscles.
+- On a rotation, a week is asked for the sets that many workouts really hold, so your streak no longer breaks on a week when
+  the plan itself held fewer.
+- With Reps in Reserve off, your saved sets no longer show the ratings you gave while it was on. They come back when you
+  turn it on again.
+- A set rated 4 in reserve counts as a hard set, and a set with no rating always does. "Count RIR 5 as Half a Set" is the
+  setting for the ones past that.
+- "Deload due" is now "A lighter week?", and it is a question, not a verdict. It comes when three main lifts or more are going down,
+  or after 6 full weeks in a row while most lifts aren't going up, and never within 4 weeks of a break or a lighter week.
+- "Stats" gives one thing to do, the same as "Coach". A muscle over its target is no longer listed as a problem unless it is
+  past a maximum you typed, or 30 sets a week.
+- Bodyweight's weekly rate needs weigh-ins from the last few weeks, and shows how sure it is.
+- Weights imported from pounds stay in pounds you can load: 140, not 142.3. A weight you logged in the other unit is asked
+  for as one your gym has: 270 lb, not 270.1, and a kettlebell you logged in pounds goes up by 4 kg, not 2.5.
+- Pick a ready-made routine and it asks "When Do You Train?". Choose your weekdays and each workout keeps its day, however late
+  you did last week's, or "No Set Days" and the next workout waits for you. Before, one late workout moved every week after it.
+- "Erase Everything" and "Remove Photo" also clear the older copy some accounts still held from before 2.96. Before, it stayed
+  in the account. "Undo" still brings your log back.
+- A problem report and "Copy Diagnostics" never quote anything you typed. An error about a damaged entry could carry a few
+  characters of it.
+- A new lifter who starts in the middle of a week is no longer told that the first workout was "carried over" from Monday.
+- Two machines that are really one can be joined: ✎ on the machine, then "Join with Another Machine". Their workouts count as
+  one history, with one target and one set of bests. No workout changes, and "Separate" or "Undo" gives every number back.
+- Type a machine's name a second time and the app asks: use that one, join them, or give this one a name of its own. It used
+  to start a second machine with the same name and an empty history.
+- "New Exercise" can't take the name of an exercise you already have.
+- A sore joint holds back the lifts that load it, and no others. A flagged elbow no longer holds glute kickbacks or neck
+  extensions, and a flagged knee now holds glute-ham raises. Rename one of the app's exercises and it's still read as what it is.
+- "History" counts a week's sets the way "This Week" does, and calls them hard sets: a drop set is half a set. The two could
+  say 48 and 42 for the same week. The Guide has a small table of what each kind of set counts toward.
+- "Import Workouts" brings in weigh-ins too: a scale's list of dates and weights, a "Bodyweight" column beside your sets, or
+  "bodyweight 182" in your notes. One a day, and never over one you already have. A line of notes with no sets under it is
+  always listed as not understood; one right before another exercise used to be dropped without a word.
+- A log you import later can join your routine. Workouts that match one of its days, by name or by their lifts, are added to
+  that day, or kept as "Freestyle" if you'd rather. Before, they were always "Freestyle".
+
 ## 2.96
 
 - One way of saving. A new account starts on it, and an older one is moved to it once, the first time it opens the app:
