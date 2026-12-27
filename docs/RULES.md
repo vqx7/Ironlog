@@ -401,6 +401,7 @@ answers worked out outside the app). Every rule here works for a lifter who neve
   up, down (3% or more), no gain (8 weeks or more, and the line rules out a gain of 3%), no clear change, or too early to tell (under 6
   workouts or 4 weeks). One good or bad day never makes a word. What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
+  Down says the same, but sleep and recovery first where no more lifts go up than down: tiredness shows in every lift, not in one (`behindNextIn`).
 - **A muscle's strength** counts its lifts' words: any up and none down, rising; any down and none up, falling; both, named; else no gain.
 - **Weekly sets follow the plan** (`targetOnIn`, targets.ts): the number to reach is what the plan holds for the muscle, the bottom of its usual
   range at most, worked out live, each past week against the plan it had, and on a cycle at the pace trained. A number the lifter typed

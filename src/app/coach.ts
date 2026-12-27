@@ -124,11 +124,17 @@ const ON_PLAN_SHOWN = 4;
 /** Weeks of the last AVG_WEEKS with no training at which the Coach says so first, before any set count (a convention). */
 export const MISSED_WEEKS_SAID = 2;
 
-/* What comes after "no gain", one reading for the coach and the lift's card on Stats: what the lift's next workout asks
-   where that is more load, else Back Off where that workout offers it, else its own target, which stands beside it. Never
-   another rep range or another lift: nothing shows that either brings the gain (docs/EVIDENCE.md, "Looking back"). */
-/** What to do next for a lift with no gain, on the plan of the day it was last done on; empty where its target says it all. */
-export function noGainNextIn(M: Model, id: string): string {
+/** Whether more lifts are going up than down. Tiredness shows in every lift, so then one going down has a cause of its own. */
+const mostlyUpIn = (M: Model): boolean => liftsAtIn(M, 'up').length > liftsAtIn(M, 'down').length;
+
+/* What comes after "no gain" or "down", one reading for the coach and the lift's card on Stats. A lift down while no more
+   go up than down: sleep and recovery, which would slow them all. Else what the lift's next workout asks where that is
+   more load, else Back Off where that workout offers it, else its own target, which stands beside it. Never another rep
+   range or another lift: nothing shows that either brings the gain (docs/EVIDENCE.md, "Looking back"). */
+/** What to do next for a lift with no gain or going down, on the plan of the day it was last done on; empty where its target says it all. */
+export function behindNextIn(M: Model, id: string): string {
+  if (IDXIn(M).exStats[id]?.trend.word === 'down' && !mostlyUpIn(M))
+    return 'Check sleep and recovery before adding sets.';
   const x = IDXIn(M).exStats[id]?.last,
     rr = x?.rr,
     R = activeRoutineIn(M);
@@ -313,23 +319,23 @@ function lastWordIn(
 ): CoachLine {
   // Missing RIR is not coached: it is optional by design, and a set without it counts as hard.
   const fell = I.scores.filter(x => x.word === 'down').sort((a, b) => b.down.length - a.down.length);
-  if (fell.length) {
+  if (fell.length && !mostlyUpIn(M)) {
     const { m, weeks } = fell[0];
     return {
       tone: 'yellow',
-      text: `${ML[m]} strength is falling over ${weeks} weeks. Check sleep and recovery before adding sets.`,
+      text: `${ML[m]} strength is down over ${weeks} weeks. Check sleep and recovery before adding sets.`,
       act: { label: `See ${ML[m]}`, sec: 'rank', m }
     };
   }
-  /* A lift falling while no muscle reads so (another of its muscle's lifts up, say) is said by the lift, the steepest
-     first; then one with no gain, the longest first, with what comes next. */
+  /* A lift going down where no muscle is said (another of its muscle's lifts up, or most lifts up) is said by the lift, the
+     steepest first; then one with no gain, the longest first; each with what comes next. */
   const see = (id: string): CoachLine['act'] => ({ label: 'See the Lift', sec: 'exercise', ex: id });
   const down = liftsAtIn(M, 'down').sort((a, b) => (a.st.trend.week ?? 0) - (b.st.trend.week ?? 0));
   if (down.length) {
     const { id, st } = down[0];
     return {
       tone: 'yellow',
-      text: `${exNameIn(M, id)} is down over ${st.trend.weeks} weeks. Check sleep and recovery before adding sets.`,
+      text: `${exNameIn(M, id)} is down over ${st.trend.weeks} weeks. ${behindNextIn(M, id)}`.trim(),
       act: see(id)
     };
   }
@@ -338,7 +344,7 @@ function lastWordIn(
     const { id, st } = flat[0];
     return {
       tone: 'yellow',
-      text: `${exNameIn(M, id)}: no gain over ${st.trend.weeks} weeks. ${noGainNextIn(M, id)}`.trim(),
+      text: `${exNameIn(M, id)}: no gain over ${st.trend.weeks} weeks. ${behindNextIn(M, id)}`.trim(),
       why: NO_GAIN_WHY,
       act: see(id)
     };

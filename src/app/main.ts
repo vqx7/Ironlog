@@ -47,7 +47,6 @@ import {
   routineFromTemplate,
   routineSig,
   ssLetters,
-  templateBefore,
   templateRest,
   templateSigsBefore,
   TEMPLATES,
@@ -178,7 +177,7 @@ import {
   liftsMoving,
   lighterOffer,
   musTrend,
-  noGainNext,
+  behindNext,
   liftU,
   lighterLoad,
   lightZero,
@@ -910,7 +909,6 @@ function exposeForTests(): void {
     oddReps,
     lightZero,
     // Names added since r63 go last, so the earlier builds' suites find theirs in their order (tests/r63.js section 4).
-    templateBefore,
     templateRest,
     templateSigsBefore,
     picsTidy,
@@ -920,7 +918,7 @@ function exposeForTests(): void {
     // Today's Lifts moving, so tests/engine.js compares the page's answer with the engine's in Node.
     liftsMoving,
     lighterOffer,
-    noGainNext,
+    behindNext,
     // Stats' Within Reach, the same way.
     withinReach,
     // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.

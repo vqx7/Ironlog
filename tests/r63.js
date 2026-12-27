@@ -200,7 +200,7 @@ const CASES = [
       /* Each routine by its key (until r64 this read the list's indexes, which name no routine, so no demo was made:
          found in r64, PENDING.md's tracker row NEW-1), as r62 and r63 made it in both builds (r64's rests, 302, are
          held by tests/r64.js section 11). */
-      for (const k of L.TEMPLATES.map(t => t.key)) { fresh(); const r = (L.templateBefore || L.routineFromTemplate)(k); if (!r) continue; L.state.routines = [r]; L.state.activeRoutineId = r.id; L.invalidate(); L.makeDemo(); out.push('demo ' + k + '\t' + ser(L.normalize(JSON.parse(JSON.stringify(L.state))))); }
+      for (const k of L.TEMPLATES.map(t => t.key)) { fresh(); const r = L.routineFromTemplate(k); if (!r) continue; L.state.routines = [r]; L.state.activeRoutineId = r.id; L.invalidate(); L.makeDemo(); out.push('demo ' + k + '\t' + ser(L.normalize(JSON.parse(JSON.stringify(L.state))))); }
       return out;
     }, { seed, texts: G.texts, tables: G.tables, typed: TYPED, names: NAMES });
     const r = rng(63000);

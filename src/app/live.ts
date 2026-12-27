@@ -115,7 +115,7 @@ import {
   liftsMovingIn,
   lighterOfferIn,
   musTrendIn,
-  noGainNextIn,
+  behindNextIn,
   setsAdviceIn,
   shortMusclesIn
 } from './coach';
@@ -359,8 +359,8 @@ export const liftsMoving = live(liftsMovingIn);
 export const lighterOffer = live(lighterOfferIn);
 /** A muscle's strength in words (musTrendIn). */
 export const musTrend = live(musTrendIn);
-/** What to do next for a lift with no gain (noGainNextIn). */
-export const noGainNext = live(noGainNextIn);
+/** What to do next for a lift with no gain or going down (behindNextIn). */
+export const behindNext = live(behindNextIn);
 export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
 export const incOf = live(incOfIn);

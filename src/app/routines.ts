@@ -128,7 +128,7 @@ const LEGACY: Template = {
    theirs. */
 /** The routine installs started with before r29. */
 export function defaultRoutine(): NewRoutine {
-  return routineOf(LEGACY, true);
+  return routineOf(LEGACY);
 }
 
 /* An isolation lift's rest in the ready-made routines (V,
@@ -248,12 +248,6 @@ export function routineFromTemplate(key: string): NewRoutine | null {
   return t ? routineOf(t) : null;
 }
 
-/** A ready-made routine as it was made before r64 (the rests as the table writes them), with ids of its own, as routineFromTemplate makes one: the suites compare earlier builds' screens with it. */
-export function templateBefore(key: string): NewRoutine | null {
-  const t = TEMPLATES.find(x => x.key === key);
-  return t ? routineOf(t, true) : null;
-}
-
 /** The signature of each ready-made routine as made up to r63, in the table's order: a copy made then, untouched, is still ready-made. Read from the table, so no ids are made and no random number is drawn. */
 export function templateSigsBefore(): string[] {
   return TEMPLATES.map(t =>
@@ -265,9 +259,8 @@ export function templateSigsBefore(): string[] {
   );
 }
 
-/** A template's routine, with ids of its own: as shipped up to r63 (shipped, and the hidden one always), or with an isolation lift's rest at ISO_REST at least. */
-function routineOf(t: Template, shipped?: boolean): NewRoutine {
-  const asShipped = shipped || !!t.hidden;
+/** A template's routine, with ids of its own, an isolation lift's rest at ISO_REST at least; the hidden one as it shipped. */
+function routineOf(t: Template): NewRoutine {
   return {
     id: uid(),
     name: t.name,
@@ -279,7 +272,7 @@ function routineOf(t: Template, shipped?: boolean): NewRoutine {
       items: d.items.map(it => ({
         uid: uid(),
         ...it,
-        ...(asShipped ? {} : { rest: templateRest(it.exId, it.rest) }),
+        ...(t.hidden ? {} : { rest: templateRest(it.exId, it.rest) }),
         inc: STEP_LB
       }))
     }))

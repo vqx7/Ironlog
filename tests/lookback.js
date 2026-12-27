@@ -610,7 +610,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
           L.ui.tab = 'today';
           L.render();
           const page = document.querySelector('#view').innerText;
-          return { offer: f && (f.k || 'due'), n: f && (f.n || (f.ids || []).length), words: ids.map(id => Q.word(id)), says: /lighter week|deload due/i.test(page), due: /deload due/i.test(page), coach: Q.text(L.coach().text) };
+          return { offer: f && (f.k || 'due'), n: f && (f.n || (f.ids || []).length), words: ids.map(id => Q.word(id)), says: /lighter week|deload due/i.test(page), due: /deload due/i.test(page), coach: Q.text(L.coach().text), cards: ids.map(id => Q.text(L.exHeadline(id))) };
         },
         [o, T]
       );
@@ -631,6 +631,11 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     ok(!cut.offer, '8. not for lifts down in a lifter losing weight on purpose', cut);
     const fresh = await run({ plan: three, did: 3, weeks: 6, change: [2, 2, 2, 2, 2] });
     ok(!fresh.offer && !fresh.says, '8. nor a beginner six weeks in with every lift going up', fresh);
+    // Tiredness shows in every lift. One down while four go up is not sleep, and is told what its own next workout does.
+    const one = await run({ plan: three, did: 3, weeks: 10, change: [1.2, 1.2, 1.2, -1.2, 1.2] });
+    ok(one.words[3] === 'down' && /Overhead Press is down/.test(one.coach) && ![one.coach, one.cards[3]].some(x => /sleep/i.test(x)), '8. one lift down while the rest go up is named, on Today and its card, and never put down to sleep', one);
+    const both = await run({ plan: three, did: 3, weeks: 10, change: [-1.2, -1.2, 1.2, 0, 0] });
+    ok(/sleep/i.test(both.coach) && /sleep/i.test(both.cards[0]) && !/sleep/i.test(both.cards[2]), '8. as many down as up or more: sleep and recovery first', both);
   });
 
   // ---- 9. One day never decides.

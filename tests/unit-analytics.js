@@ -199,7 +199,7 @@ const res=await page.evaluate(()=>{
    ok(v.words.join()==='up,down'&&v.chest==='mixed','a chest lift up and one down: the muscle says both, not no gain',v);
    ok(/^DB Bench Press/.test(v.coach)&&/fall|down/i.test(v.coach)&&v.act&&v.act.ex==='dbBench','REV20-4: one lift up and one down: the coach names the one that is down',v);
    v=log([['rdl',i=>110-2*i]]);
-   ok(v.words[0]==='down'&&/^Hamstrings strength is falling/.test(v.coach),'a lift falling has one word, down, and the coach says its muscle falls',v);
+   ok(v.words[0]==='down'&&/^Hamstrings strength is down over/.test(v.coach),'a lift falling has one word, down, and the coach says its muscle falls',v);
    v=log([['bench',()=>100],['bbRow',()=>80],['backSquat',()=>120],['ohp',i=>40+0.6*i]]);
    ok(v.words.join()==='flat,flat,flat,up'&&!v.offer&&!/deload|lighter week/i.test(v.coach),'three main lifts holding still at once a week, one up: no lighter week offered for it',v);
    log([['bench',()=>100],['bbRow',()=>80]]);

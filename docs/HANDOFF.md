@@ -93,7 +93,7 @@ the session started from an old copy.
      Progress" go with it (`tests/hold-weight.js`), and the one list of priority muscles (`tests/priority.js`).
    - **Built, part 5, looking back** (NEW-501, the same review's second page): one score for a set, by weight and reps alone;
      PRs, bests, goals and a lift's one word read it (`setread.ts`, `prs.ts`, `trend.ts`); weekly targets follow the plan
-     (`targets.ts`); the lighter week is a question (`coach.ts`). `tests/lookback.js`. The 295 older checks it changed are in
+     (`targets.ts`); the lighter week is a question (`coach.ts`). `tests/lookback.js`. The 296 older checks it changed are in
      PENDING.md, "Checks changed or removed", each with its reason.
    - **Next, in this order:** a ready-made routine asks one thing (NEW-419); the account's old copy (NEW-463, NEW-464); two
      machines said to be one (NEW-402 to 406); weigh-ins brought in with a log (item 60); NEW-375, NEW-378; every changed

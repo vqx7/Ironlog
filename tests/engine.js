@@ -37,7 +37,7 @@ const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // (dropStarter), a day given an exercise (trainOn) and the item a lift's plan comes from (planItemOf).
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateBefore', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
+const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
@@ -112,7 +112,6 @@ const EXTRA = {
   targetOn: (s) => { const L = window.__ironlog; return Object.keys(L.BANDS).flatMap(m => [[m, null], [m, { [m]: 7.5 }], [m, { [m]: 0.5 }], ...s.routines.slice(0, 1).map(r => [m, L.plannedSets(r)])]); },
   underUsual: (s) => [[{}], ...s.routines.map(r => [window.__ironlog.plannedSets(r)])],
   // A ready-made plan as it stood before 2.85, and a key no plan has.
-  templateBefore: () => [['str5'], ['ul4'], ['none']],
   unrecordedFit: () => [[[]], [[window.__ironlog.routineFromTemplate('str5')]]],
   priority: () => [[]], pushes: () => [[]], holds: (s, ids) => ids.map(id => [id]),
   // 2.97: what advice a muscle short of its target gets, and which are short, on the log's weekly average.
@@ -124,7 +123,7 @@ const EXTRA = {
   bodyGoal: () => [[0.3, 0.1, 0.25], [0.9, 0.1, 0.25], [-0.5, 0.1, 0.25], [0.1, 0.2, 0.25], [0, 0.2, 0]].map(([week, margin, goal]) => [{ week, margin, days: 42, n: 7 }, goal]),
   ownBand: () => { const B = window.__ironlog.BANDS, b = B.chest.slice(); return [['chest', b, {}, undefined], ['chest', [4, b[1]], {}, { chest: 4 }], ['chest', [4, b[1]], {}, { quads: 4 }], ['chest', [4, b[1]], { ownTargets: ['chest'] }, { chest: 4 }], ['chest', b.map(x => Math.round(x * 1.25)), { profile: { focus: ['chest'] } }, undefined], ['quads', [Math.ceil(B.quads[0] * 0.67), B.quads[1]], { profile: { focus: ['chest'] } }, 'x'], ['neck', [2, 9], {}, undefined]]; },
   // 2.97: whether Today offers a lighter week and why, and what a lift with no gain does next.
-  lighterOffer: () => [[]], noGainNext: (s, ids) => ids.map(id => [id]),
+  lighterOffer: () => [[]], behindNext: (s, ids) => ids.map(id => [id]),
   // 2.97: whether a lift's sets compare at different loads, and a set's load as every reader of the log reads it.
   scored: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat(s.exercises.slice(0, 8)).map(e => [e]),
   readLoad: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat([null]).flatMap(e => [[e, { w: 40, r: 5 }], [e, { w: null, r: 5 }]]),
@@ -320,7 +319,7 @@ const SCENARIOS = [
     sessions: [[-30, 70, 8], [-23, 70, 8], [-16, 155, 8], [-9, 155, 9], [-2, 157.5, 8]].map(([n, w, r], i) => ({ id: 'unit' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: i < 2 ? w : w * 0.45359237, r, rir: 1, done: true }, { w: i < 2 ? w : w * 0.45359237, r: 8, rir: 1, done: true }] }] })) } }),
   // 2.97: what the coach says of the lifts, on ten weeks of them, no muscle short of sets. The chest's one lift down: the muscle's strength.
-  says(/Chest strength is falling over \d+ weeks/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [100 - 2.5 * i, 8] }])),
+  says(/Chest strength is down over \d+ weeks/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [100 - 2.5 * i, 8] }])),
   // A bench press going up beside a DB bench going down: no muscle falls, so the lift is said.
   says(/"DB Bench Press is down over \d+ weeks\. Check sleep and recovery before adding sets\."/, (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [80 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], day: 3, at: i => [40 - i, 8] }])),
   // Three of four main lifts down: a lighter week, before any one lift.

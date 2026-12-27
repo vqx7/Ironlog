@@ -1046,6 +1046,7 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/unit-math.js | hard set: RIR ≤3 or blank; warm-ups and zero reps never | A set rated 4 left counts in full, and one at 5 is what the half-set setting is about | NEW-501 |
 | tests/week-kinds.js | 2. one Lighter Day by itself leaves the week as it is: nine weeks without a lighter one | Unchanged in what it holds; it reads the count of full weeks | NEW-501 |
 | tests/week-kinds.js | 5. the deload ask beside it says what it counts | Lifts that hold still are no reason for a lighter week; three main lifts going down are, and it is offered, not due | NEW-501 |
+| tests/session.js | "L-37: in kg after 97.5 x 9 x 3, ${w} x ${r} at 2 in reserve reads "${says}"" | Unchanged in what it holds. A PR is weight and reps alone (V, 2026-12-26), so its two sets are chosen anew: 100 x 10 before, 107.5 x 8, whose estimate shows as the same number, and 110 x 8, past it | NEW-501 |
 
 ## Closed in 2.92 or before, for V to see
 

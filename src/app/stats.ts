@@ -14,7 +14,7 @@ import { BEST_WEEKS, TAPE_WEEKS, RECENT_DAYS, RECENT_WEEKS, REP_PR_SHARE, lighte
 import { fmtDate } from './format';
 import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS, HALF_YEAR_WEEKS } from './charts';
 import { goalGap, goalOk } from './goals';
-import { BODY, LINE, TREND_SAID, bodyGoal } from './trend';
+import { BODY, LINE, TREND_SAID, behind, bodyGoal } from './trend';
 import { estInLoad, estSaid, loadNote } from './loads';
 import { PR_BEST } from './prs';
 import { sessionTag, sessionWord } from './analytics';
@@ -66,7 +66,7 @@ import {
   logBack,
   musTrend,
   muscleStatus,
-  noGainNext,
+  behindNext,
   scored,
   planFor,
   saidLoad,
@@ -201,12 +201,9 @@ export function exHeadline(exId: string): Part {
     more.push(`A trend needs ${LINE.workouts} workouts of the lift over ${LINE.from / WEEK_DAYS} weeks.`);
   } else if (t.word) {
     parts.push(`${said}.`);
-    if (t.word === 'down') parts.push('Check sleep and recovery before adding sets.');
-    if (t.word === 'flat') {
-      const next = noGainNext(exId);
-      if (next) parts.push(next);
-      more.push(NO_GAIN_WHY);
-    }
+    const next = behind(t) ? behindNext(exId) : '';
+    if (next) parts.push(next);
+    if (t.word === 'flat') more.push(NO_GAIN_WHY);
     if (t.word === 'unclear')
       more.push("Any change is still smaller than one day's swing: the same strength reads a few percent up or down.");
     const pct = (v: number): string => `${v > 0 ? '+' : ''}${r1(v)}%`;
@@ -387,7 +384,7 @@ export function bestsBoard(): { n: number; html: TemplateResult } {
       f =>
         html`<tr><td class="num">${listLabel(ex, f.p.w, f.p.u, true)}</td><td class="r num">${f.p.r}</td><td class="r">${when(f.date)}</td></tr>`
     )}</table></details>`;
-    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate, on compound lifts with a load of their own: the highest one-rep max any set gives, as you log it, in total, per side, or per dumbbell. Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
+    })}</div>${rows.length > shown.length ? html`<button class="btn sm u-mt8" data-act="bestsAll">Show All ${rows.length} Lifts</button>` : nothing}<p class="small muted hastip u-m8-0-0" data-tip="Most reps at each weight, unless a heavier set matched it. Beat a line with a set at least ${pctOf(REP_PR_SHARE)}% as strong as your best: a rep PR. Best estimate, on compound lifts with a load of their own: the highest one-rep max any set gives, loaded as you log it. Warm-ups and drop sets left out.">How to Read This</p>${oldBest}`
   };
 }
 function sizeBody(): TemplateResult {

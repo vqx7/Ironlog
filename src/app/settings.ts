@@ -920,7 +920,7 @@ function targetRow(m: MuscleKey, name: string): TemplateResult {
 function bandsBody(): TemplateResult {
   return html`${howText(
     'bands',
-    `Hard sets a week: direct work 1, helpers 0.5. Each target follows your plan: what it holds for the muscle, up to the usual range. Type a number to aim for your own. ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} fits the studies for major muscles; glutes, rear delts, calves, and abs start lower (a rule of thumb: compounds work them too). A muscle with no target is counted all the same. **Default Targets** takes every number of yours off.`
+    `Hard sets a week: direct work 1, helpers 0.5. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`
   )}
 <div class="card">
 <table class="t">
