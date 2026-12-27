@@ -48,6 +48,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   the gate, and nothing goes live with a failing test (V, 2026-12-23, replacing the full local run before every push). A
   change to the tracker or a document alone is not pushed if it would restart GitHub's run; it goes with the next change
   to the code.
+- One push, checked here first: every suite and record a change touches is gone through, not only the ones that failed
+  last time. A test earns its run by finding what no other does. Right after 2.97 the ones that don't are cut, each
+  named with what covers it, and V sees that list first (V, 2026-12-26).
 - Work with whatever model and effort setting V chose, at full quality either way.
 
 ## Real lifters' data

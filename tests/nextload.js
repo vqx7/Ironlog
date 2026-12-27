@@ -95,6 +95,12 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. a second in a row: down to 205, where a best single of 231 gives 5', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [2, 2, 2]], [225, [2, 2, 2]]], a => a.w === 205 && a.min === 5],
     ['2. one where the app lowered the sets left, 225 x 0, then 195 x 8, 8: 225 once more', 'bench', [3, 5, 8], [[225, [5, 5, 5]], [195, [[225, 0], 8, 8], { goal: { w: 225 } }]], a => a.w === 225],
     ['2. the same again: 195, where the sets left were done', 'bench', [3, 5, 8], [[225, [5, 5, 5]], [195, [[225, 0], 6, 6], { goal: { w: 225 } }], [195, [[225, 0], 6, 6], { goal: { w: 225 } }]], a => a.w === 195],
+    // The same where only some of that time's sets were in the plan: what was lifted last week says more than one bad day.
+    ['2. one bad day, 185 x 4, 4, 3 after 185 x 8, 7, 7 on 8 to 12: 185 once more, for more than the 22 reps before it', 'bench', [3, 8, 12], [[185, [8, 7, 7]], [185, [4, 4, 3]]], a => a.w === 185 && a.k === 'beat' && a.total === 22],
+    ['2. ... and 225 x 2s on 5 x 5 after 5, 5, 5, 5, 4: 225 once more, for more than 24', 'bench', [5, 5, 5], [[225, [5, 5, 5, 5, 4]], [225, [2, 2, 2, 2, 2]]], a => a.w === 225 && a.total === 24],
+    ['2. ... a second in a row: down', 'bench', [3, 8, 12], [[185, [8, 7, 7]], [185, [4, 4, 3]], [185, [4, 4, 3]]], a => a.w < 185 && /too heavy/.test(a.text)],
+    ['2. ... and a third miss in a row is no bad day: 135 x 5, 4, 4, then 5, 3, 4, then 2, 2, 1: down', 'ohp', [3, 5, 5], [[135, [5, 4, 4]], [135, [5, 3, 4]], [135, [2, 2, 1]]], a => a.w < 135],
+    ['2. a guard: 30 lb x 6, 6, 6 on 8 to 12, then 4s: no set was ever in the plan there, so it comes down', 'dbCurl', [3, 8, 12], [[30, [6, 6, 6]], [30, [4, 4, 4]]], a => a.w === 25],
     // Too heavy, and a load done in the plan says more than an estimate.
     ['2. 230 x 2, 2, 2 after 225 x 5, 5, 5: back to 225, not to the 210 of an estimate', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [230, [2, 2, 2]]], a => a.w === 225 && a.min === 5],
     ['2. but where 225 was missed since, the estimate decides: 210', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [5, 4, 4]], [230, [2, 2, 2]]], a => a.w === 210],

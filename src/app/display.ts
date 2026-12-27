@@ -3,7 +3,7 @@
 
 import { IN, KM_MI, FT_IN } from './units';
 import { NIL, fmtDate, fmtWith, missedTag, hardSets } from './format';
-import { bestFit, fitE, scoreOf, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
+import { bestFit, fitE, scoreOf, E1_MAX_REPS, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
 import { MK, ML, isCommon, loadMode, nameMatch } from './library';
@@ -502,6 +502,8 @@ export function goalState(exId: string): {
   pct: number | null;
   cur: number | null;
   need: number | null;
+  /** Whether `cur` comes from a set of few enough reps to state a 1RM from (E1_MAX_REPS). */
+  stated: boolean;
   noBw: boolean;
 } | null {
   const ex = EX(exId);
@@ -527,13 +529,13 @@ export function goalState(exId: string): {
   const need = fitE(g.w + bw, g.r, 0);
   const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
   // Every set of the last BEST_WEEKS weeks, a lighter day's and a deload's too, by weight and reps alone as the bests read them.
-  const cur =
-    bestFit(
-      exps.filter(x => x.date >= from).flatMap(x => x.pts),
-      () => 0
-    )?.est ?? null;
+  const best = bestFit(
+    exps.filter(x => x.date >= from).flatMap(x => x.pts),
+    () => 0
+  );
+  const cur = best?.est ?? null;
   const pct = !noBw && need && cur ? Math.min(PERCENT, (cur / need) * PERCENT) : null;
-  return { g, hit, pct, cur, need, noBw };
+  return { g, hit, pct, cur, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };
 }
 /** A goal in words: "225 lb × 5", in the lift's own frame (its load entered in `u`, the lift's goal's unit unless given). */
 export function goalWords(

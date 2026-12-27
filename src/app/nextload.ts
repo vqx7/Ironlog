@@ -122,9 +122,10 @@ interface Failed {
 }
 
 /* Whether the load has to come down. `T` is the lift's workouts since its last break, oldest first; `changed`, that the
-   last of them was done under another plan. Too heavy is not one set reaching the floor. One bad day at a load every set
-   made the plan at the time before is asked once more, also where the sets left that day were lowered; and a load too
-   heavy never goes under one done in the plan the last time it was used, since what was lifted says more than an estimate.
+   last of them was done under another plan. Too heavy is not one set reaching the floor. One bad day at a load that made
+   the plan the time before, in one set at least, is asked once more, also where the sets left that day were lowered; and
+   a load too heavy never goes under one done in the plan the last time it was used, since what was lifted says more than
+   an estimate.
    A set the lifter stopped early, by its own rating, says nothing of the load being too heavy. */
 /** The ask when a lift's load is too heavy for its plan or stuck there, or null when it is neither. */
 export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | null {
@@ -136,7 +137,17 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
     before = T.slice(0, -1),
     last = before[before.length - 1];
   const done = (t: Try): boolean => t.over == null && least(t.reps) >= lo;
-  if (best < lo && last && same(last.w, w) && done(last)) return { k: 'back', w };
+  const run = T.slice(-STUCK_RUN),
+    stuck = run.length === STUCK_RUN && run.every(t => t.over == null && same(t.w, w)),
+    missed = lo === hi && stuck && run.every(t => least(t.reps) < lo);
+  // With every set in the plan then, any day under it is a bad one; with some, only one no set reached the floor on, and never the third miss in a row.
+  if (
+    last &&
+    last.over == null &&
+    same(last.w, w) &&
+    (done(last) ? best < lo : !missed && most(last.reps) >= lo && under(best, lo))
+  )
+    return { k: 'back', w };
   // Where the sets left came down that day and suited the plan, the lift goes on from them, short of the load that was too heavy.
   const from = a.over != null ? a.w : w,
     on = a.over != null && !under(most(a.felt), lo) ? goOn(L, a).w : null,
@@ -153,9 +164,7 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
     r: suits != null || x > (fits ?? x) ? lo : expected(L, from, most(a.felt), x)
   });
   if (under(best, lo)) return to == null ? null : down(to);
-  const run = T.slice(-STUCK_RUN),
-    stuck = run.length === STUCK_RUN && run.every(t => t.over == null && same(t.w, w));
-  if (lo === hi && stuck && run.every(t => least(t.reps) < lo)) {
+  if (missed) {
     const off = nearest(L, w, shareOf(w, L.body, BACK_OFF));
     if (off < w - EPS_SAME) return { k: 'stuck', w: off };
   }

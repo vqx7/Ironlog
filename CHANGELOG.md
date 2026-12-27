@@ -34,14 +34,14 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   and never ask for "15 lb for 1+ reps". Only ever do the reps shown? Each workout in a row at the top counts toward the next
   weight too, and the target says how many are left: 5 x 5 with the empty bar goes to 50 lb after three workouts of 5s.
 - A weight that is too heavy comes down at once when no set reaches two thirds of the bottom of your range, or after three
-  workouts under it with no progress, and never below one you've already done in that range. One bad day at a weight you've
-  done before never brings it down, and leaving early doesn't count as failing.
+  workouts under it with no progress, and never below one you've already done in that range. One bad day right after a
+  good one doesn't bring it down, and leaving early doesn't count as failing.
 - On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
   build back up. Before, the same weight could be asked for months.
 - A lift that reads "No Gain" or "Down" on a rep range shows "Back Off" on its card: one tap takes about 10% off, and "Undo"
   takes it back. The workouts building back up don't count toward either word.
 - "About 10% off" means the weight you have nearest it, on a lighter day, a deload, a first workout back and "Back Off"
-  alike: 225 goes to 205, not 195. Where the next one down is too far, as from 20 lb dumbbells to 15, the weight stays, and
+  alike: 225 goes to 200, not 195. Where the next one down is too far, as from 20 lb dumbbells to 15, the weight stays, and
   the line says "same weight, half the sets". Before, a lighter day could halve a light lift.
 - A cable or machine at its lightest is never asked for 0 lb. A lighter day, a deload, or a first set of one rep could do it.
 - "Hold the Weight" keeps a lift at last time's weight until you say otherwise: in a workout under "Load Step", or in "Plan"
@@ -66,10 +66,11 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - A PR comes from the weight and the reps alone. Reps in reserve never make one or hide one, on the PR message, the recap,
   "Records" and goals alike, so nothing depends on rating your sets.
 - An estimated max is stated only from sets of 12 reps or fewer. A set of 15 says how strong you are at 15, not what you
-  could do once. A new heaviest weight beats a higher estimate as the PR that's named first.
+  could do once, so a goal then says how close you are in percent alone. A new heaviest weight beats a higher estimate as
+  the PR that's named first.
 - Every lift has one word for how it's going, the same on every screen: "Up", "Down", "No gain", "No clear change", or
-  "Too early to tell" until it has 6 workouts over 4 weeks. One good or bad day never makes it up or down, and "No gain" takes 8
-  weeks. A lighter day, a deload and the way back from a break don't count against a lift.
+  "Too early to tell" until it has 6 workouts over 4 weeks. One good or bad day never makes it up or down, nor hides
+  that it is, and "No gain" takes 8 weeks. A lighter day, a deload and the way back from a break don't count against a lift.
 - Weekly targets come from your own plan: a muscle is asked for the sets your plan gives it, never more. Added a ready-made
   plan and did every workout? "Coach" now says "On track: every muscle at target", where it could say your calves were 11
   sets short. A target you typed always wins, and "Raise Weekly Targets" still raises up to two muscles.

@@ -152,6 +152,20 @@ async function stats(P) {
     await P.close();
   }
 
+  /* ---------- B-21: the first ratings on a lift logged without any (REV15-4) ---------- */
+  if (run('B-21')) {
+    // Five weeks of the bench with no rating, then a day that does the same sets and rates them for the first time. Read
+    // by their ratings, the sets ticked were announced as a best estimate that the recap and Records then didn't count.
+    const weeks = ['2026-10-07', '2026-10-14', '2026-10-21', '2026-10-28', '2026-11-04'];
+    const P = await lifter({ log: weeks.map(d => [d, [['bench', [[185, 8, null], [185, 8, null], [185, 8, null]]]]]) });
+    await start(P);
+    for (const [s, rir] of [[0, 4], [1, 3], [2, 2]]) await logSet(P, 0, s, 185, 8, rir);
+    const said = await P.prToasts(), gold = [await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)];
+    const rc = await finish(P), st = await stats(P);
+    ok(said.length === 0 && !gold.some(Boolean) && /No PRs this time\./.test(rc || '') && !st.prs.length, 'B-21: the same 185 x 8, rated for the first time: no PR as it is ticked, in the recap or in Records (REV15-4)', { said, gold, rc, prs: st.prs });
+    await P.close();
+  }
+
   /* ---------- B-2 and B-3: only a set stronger than every earlier one is a PR ---------- */
   if (run('B-2') || run('B-3')) {
     const P = await lifter({ items: [['bench', 4, 6, 10], ['dbLateral', 2, 10, 15]] });

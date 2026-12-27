@@ -155,8 +155,8 @@ a site); the page's own tag keeps it out of search.
 
 Now:
 - `main` is protected: a pull request and the `test` check, all suites in Chromium and WebKit, before anything
-  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, NEW-360). Claude merges
-  through GitHub's API once every job is green.
+  merges; the ruleset's bypass list is empty; no force pushes or deletion (checked 2026-12-21, and again 2026-12-26 but for
+  the bypass list, NEW-360). V merges each release himself; Claude merges nothing (V, 2026-12-23).
 - The live site is published by GitHub Pages from one job, and no branch holds it (2.95.4, NEW-389): the `github-pages`
   environment lets only `main` in and waits for V's approval (NEW-390), which the laptop's token can't give. The daily
   check compares the live site with `main`'s build file for file, and fails when a setting of the lock is changed or

@@ -15,6 +15,9 @@ export const LINE = { days: 84, workouts: 6, from: 28, hold: 56, pace: 0.5 } as 
 /** The least change over a lift's line that is said to be one, in percent (a choice): a tested 1RM repeats to about 4% from one test to the next (Grgic 2020, the median of 32 studies), one worked out from reps to 2 to 3% (Sigvaldsen 2023), and a line through many workouts is steadier than either. */
 export const REAL_PCT = 3;
 
+/** How far a workout reads from the ones beside it to be an odd one (a choice): past a day's swing, the share under its usual at which a workout is read as a lighter one. */
+export const ODD = 0.07;
+
 /* Student's t at 0.95 by degrees of freedom, for a two-sided 90% range (a choice), so a line through few workouts is
    read with the width few workouts deserve; past the table, near enough its limit. */
 const T95: readonly number[] = [
@@ -116,6 +119,26 @@ function readingsSay<D extends Dot>(use: readonly D[]): Said<D> {
   const late = n < use.length ? stretchSays(use.slice(-n)) : all;
   return late.f && late.f.week / all.f.week < LINE.pace ? late : all;
 }
+/* One bad day, or one lucky one, is no trend, and one far point widens a line's range for weeks: a lift gaining since
+   summer stopped reading up for seven workouts after a single bad one. So a workout ODD or more off the one before it and
+   the one after, the same way, isn't on the line. The latest has none after it: a bad one waits for the next, a good one
+   counts at once, since a lift that made a PR today isn't going down. Two in a row count. */
+/** Readings in date order without the odd ones, each beside its neighbors at its own level. */
+function steady<D extends Dot>(p: readonly D[]): D[] {
+  const off = (a: Dot, b: Dot): number => (Math.abs(a.v / b.v - 1) >= ODD - EPS_SAME ? Math.sign(a.v - b.v) : 0);
+  const odd = new Set<D>();
+  for (const k of new Set(p.map(q => q.k))) {
+    let last: D | null = null;
+    const level = p.filter(q => q.k === k);
+    for (const [i, q] of level.entries()) {
+      const by = last ? off(q, last) : 0,
+        next = level[i + 1];
+      if (by && (next ? off(q, next) === by : by < 0)) odd.add(q);
+      else last = q;
+    }
+  }
+  return p.filter(q => !odd.has(q));
+}
 /** A lift's readings as said. One workout never makes it up or down: the word has to hold without the latest one too. */
 function trendSays<D extends Dot>(use: readonly D[]): Said<D> {
   const now = readingsSay(use);
@@ -161,7 +184,8 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
     return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: `${(x.rr ?? []).join('-')} ${x.mk}` }] : [];
   });
   if (!dots.length) return NO_TREND;
-  const { word, f, use } = trendSays(dots);
+  // A reading by reps alone, or by seconds, swings by more than that from one day to the next: every workout stays.
+  const { word, f, use } = trendSays(scored ? steady(dots) : dots);
   /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated
      1RM, and only where the second is the better one of a rise, the lesser one of a fall, on one machine. */
   const best = (two: readonly (typeof use)[number][]): { p: ExPoint; mk: string } =>

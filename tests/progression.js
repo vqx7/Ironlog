@@ -1247,7 +1247,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        load, about 90% of it, put on the lift's loads once: the heaviest at or under it. Whole steps counted from the
        converted load are no load of the unit, and rounded down again they landed well under 90%. 185 x 8 x 3 typed in
        lb, the app in kg: 90% of 83.9 kg is 75.5, so 75 kg on each (2.68: 72.5). 45 lb DB bench in kg, 90% of 20.4 is
-       18.4: 17.5 kg (2.68: 15). 100 kg typed on a bench, the app in lb: 90% of 220.5 lb is 198.4: 195 lb (2.68: 190). */
+       18.4: 18 kg, dumbbells in kilograms coming by 2 until a log says otherwise (2.68: 15). 100 kg typed on a bench, the app in lb: 90% of 220.5 lb is 198.4: 195 lb (2.68: 190). */
     const B185 = [[185, 8, 2], [185, 8, 2], [185, 8, 2]];
     for (const how of ['a Lighter Day', 'a deload week', 'back after 7 weeks']) {
       const log = how === 'back after 7 weeks' ? weeks('A', B185).map(([x, k, e]) => [addD(x, -42), k, e]) : weeks('A', B185);
@@ -1263,7 +1263,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let P = await lifter(DAY_DB, db([[45, 10, 1], [45, 10, 1], [45, 9, 1]]), { unit: 'kg', logUnit: 'lb' });
     await startLighter(P);
     let s = await shows(P, 'dbBench');
-    ok(s.rows.length > 0 && s.rows.every(r => r.w === 17.5), 'P-45 a Lighter Day after 45 lb dumbbells, the app in kg: 17.5 kg each (never 15)', s.rows);
+    ok(s.rows.length > 0 && s.rows.every(r => r.w === 18), 'P-45 a Lighter Day after 45 lb dumbbells, the app in kg: 18 kg each (never 15)', s.rows);
     await P.ctx.close(); await P.browser.close();
     P = await lifter(DAY_BENCH, weeks('A', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]), { logUnit: 'kg' });
     await startLighter(P);

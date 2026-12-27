@@ -8,7 +8,7 @@ ruling that made it); `docs/EVIDENCE.md` the sources behind every number.
 How to read an entry: the rule as it stands, then **Sources**, the rulings, releases and tracker rows its own text names
 (a rule with none of V's rulings named is a convention or a fix of a bug, said in docs/ARCHIVE.md), then **Tests**, the
 suites that hold it. `tests/hygiene.js` reads every Tests line: each suite named exists, and each check named in quotes
-is in that suite. An entry still holds several rules in one paragraph as CLAUDE.md wrote them; 2.97 splits each into one
+is in that suite. An entry still holds several rules in one paragraph as CLAUDE.md wrote them; the step right after 2.97 splits each into one
 rule a line with the check that proves it (the register filled, item 73), and a rule no check holds then gets one.
 
 The process rules (how a release is built, checked and merged) stay in CLAUDE.md.
@@ -326,7 +326,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
   as beaten (V, 2026-12-25): the floor says only what is fine, never what a 5 x 5 asks (NEW-508).
 - **Two reps or more past the top in every set:** the heaviest load that fits the middle of the plan, a quarter more at most.
 - **Too heavy:** no set at the floor, down at once to the heaviest load that fits the plan's bottom, never under one done in the
-  plan the workout before; one bad day at a load done in the plan the time before is asked for once more. Every set under a
+  plan the workout before; one bad day at a load where a set was in the plan the time before leaves it there once more, unless it is the
+  third miss in a row of one number of reps. Every set under a
   rep range, by less, three workouts running with the total not rising: down the same way.
 - **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
 - **A step that came back down** is out for 28 days, unless one more rep a set is done than before it; a smaller step is taken.
@@ -345,7 +346,7 @@ the loads logged on it where they are closer than the usual step (NEW-422), once
 (NEW-480).
 **A tenth off is one rule** (NEW-481, NEW-497; `nearestTo`): for a lighter day, a deload, a first session back and "Back Off",
 the load the lift has nearest nine tenths, the lighter of two as near, and the same load where nothing lighter is as near.
-225 goes to 205 and 25 lb dumbbells to 20, but 20 lb ones, whose next pair down is a quarter lighter, stay 20, and the day is
+225 goes to 200 and 25 lb dumbbells to 20, but 20 lb ones, whose next pair down is a quarter lighter, stay 20, and the day is
 lighter by half the sets and 3 or more reps in reserve; the line then says "same weight, half the sets", and never a
 percentage beside a weight. A first session back never goes past the load from before the break in its next sets either.
 **The muscles that matter most are one list** (V's yes of 2026-12-25; 2.97, NEW-498; `priorityIn`, profile.ts;
@@ -428,7 +429,9 @@ answers worked out outside the app). Every rule here works for a lifter who neve
   restarted only by a break; then one word that Stats, the muscle, the coach, the workout, "Pick for Me" and "Swap" all read:
   up, down (3% or more), no gain (8 weeks or more, and the line rules out a gain of 3%), no clear change, or too early to tell (under 6
   workouts or 4 weeks). Up and down last only while the last 8 weeks go on at half the line's pace or more, else those weeks are read
-  alone: a lift that climbed and has stood still since is not still up. One good or bad day never makes a word. What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
+  alone: a lift that climbed and has stood still since is not still up. One good or bad day never makes a word, nor takes one away: a
+  workout 7% or more off the one before it and the one after, the same way, isn't on the line (`steady`; a bad latest one waits for the
+  next, a good one counts at once, so a lift never reads down on the day of its PR; two in a row count; not where a lift is read by its reps or seconds alone). What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
   Down says the same, but sleep and recovery first where no more lifts go up than down: tiredness shows in every lift, not in one (`behindNextIn`).
 - **A muscle's strength** counts its lifts' words: any up and none down, rising; any down and none up, falling; both, named; else no gain.

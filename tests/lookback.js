@@ -137,12 +137,31 @@ function wordOnce(p) {
   const edge = a.edge || b.edge || Math.abs(share - 0.5) < 0.02;
   return share < 0.5 ? { ...b, edge } : { ...a, edge };
 }
+/* One odd workout isn't on the line: 7% or more over both the one before it and the one after, or 7% or more under both,
+   at its own rep range and machine. The latest is odd by the one before it alone, and only where
+   it is under it: a good day counts at once. After an odd one the next is held to the
+   workout before it, not to the odd one. */
+function withoutOdd(p) {
+  const left = new Set(p);
+  for (const k of new Set(p.map(q => q.k))) {
+    const a = p.filter(q => q.k === k);
+    for (let i = 1; i < a.length; i++) {
+      const before = a.slice(0, i).reverse().find(q => left.has(q)),
+        after = a[i + 1],
+        beside = [before, after].filter(Boolean).map(q => a[i].v / q.v);
+      if ((after && beside.every(x => x >= 1.07)) || beside.every(x => x <= 0.93)) left.delete(a[i]);
+    }
+  }
+  return p.filter(q => left.has(q));
+}
 /** The word a lift's log gives: [{d, w, reps, k}], oldest first. */
 function wordOf(log) {
   const last = log[log.length - 1].d,
-    use = log
-      .filter(q => q.d >= last - 84)
-      .map(q => ({ d: q.d, k: q.k || '', v: q.reps.reduce((s, r) => s + oneRm(q.w, r), 0) / q.reps.length }));
+    use = withoutOdd(
+      log
+        .filter(q => q.d >= last - 84)
+        .map(q => ({ d: q.d, k: q.k || '', v: q.reps.reduce((s, r) => s + oneRm(q.w, r), 0) / q.reps.length }))
+    );
   const a = wordOnce(use);
   if (a.w !== 'up' && a.w !== 'down') return a;
   const b = wordOnce(use.slice(0, -1));
@@ -661,6 +680,16 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
       if (b.word !== a.word && (b.word === 'up' || b.word === 'down')) bad.push([k, a, b]);
     }
     ok(!bad.length, '9. one very good or very bad workout never turns a word to Up or Down', bad.slice(0, 3));
+    // Nor takes one away: ten weeks of getting stronger, one bad day or a lighter single set, and the workouts after it.
+    const up10 = [[195, [9, 9, 8]], [195, [10, 9, 9]], [195, [10, 10, 10]], [195, [11, 11, 10]], [195, [12, 12, 12]], [205, [9, 8, 8]], [205, [10, 9, 9]], [205, [10, 10, 9]], [205, [11, 10, 10]], [205, [11, 11, 10]]];
+    const after = [[205, [11, 11, 11]], [205, [12, 11, 11]]],
+      week = rows => rows.map(([w, reps], i) => ({ d: i * 7, w: w * LB, reps }));
+    for (const [what, day] of [['205 x 7, 7, 6', [205, [7, 7, 6]]], ['one set of 185 x 9', [185, [9]]]]) {
+      const said = await read('bench', week([...up10, day, ...after]), [10, 11, 12, 13]);
+      ok(said.every(x => x.word === 'up'), `9. a lift going up, then one day of ${what}: "Up" before it, on that day and after it`, said.map(x => x.said));
+    }
+    const twice = await read('bench', week([...up10, [205, [7, 7, 6]], [205, [7, 7, 6]]]), [12]);
+    ok(twice[0].word === 'unclear', '9. a guard: two such days in a row do count', twice[0].said);
     // A lift that climbed for 8 weeks, then stood still; and one that fell, then held.
     const climb = [[185, 6], [185, 7], [185, 8], [190, 7], [190, 7], [190, 8], [195, 7], [195, 8]].map(([w, r]) => [w, [r, r, r]]);
     const stuck = n => Array.from({ length: n }, (_, i) => [195, [[8, 7, 7], [7, 7, 7], [8, 7, 6]][i % 3]]);

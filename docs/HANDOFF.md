@@ -103,17 +103,23 @@ the session started from an old copy.
      brought in with a log, and its workouts joining the routine's days (item 60; `tests/importing.js`).
    - **Built, part 9, proof on whole logs and real days:** the same log says the same however it was made (`tests/whole-log.js`),
      in pounds and kilograms (`tests/units.js`), and on days that go wrong (`tests/real-days.js`). What they found is fixed
-     (NEW-512 to NEW-514), with the lifter who only logs the reps shown (NEW-515) and a weigh-in in notes (NEW-524).
+     (NEW-512 to NEW-514), with the lifter who only logs the reps shown (NEW-515) and a weigh-in in notes (NEW-524). Last, from
+     the checks of the list for V: one bad day no longer brings a weight down or hides "Up" (NEW-527, NEW-528), and "Work Toward"
+     states no estimate from sets of 15 (NEW-526).
    - **Built, part 10:** the index of the log and the readings both sides use are a layer of their own, read by the engine and the
      analytics, which never read one another (item 54); `README.md` is an engineer's first page (NEW-352).
+   - **Frozen since 2026-12-26, 23:05 in V's time:** a new finding goes to the plan, unless it loses a log or gives advice worse
+     than the live app's.
    - **Next, in this order:** the preview looked at in phone size; the independent review's recheck on the final commit, with the
      security check; the calculation review's made-up lifters run on it; V's list of every target and screen that moves; then
      V merges, when he chooses.
    - **Not in it** (V, 2026-12-26, on a card): lines of sets, percentages and the all-out last set. They are 2.98, "More kinds
      of plans", before 3.0.
    The review of 2.96 is in `docs/REVIEWS.md`.
-3. The old saving's code that only the stand-in cloud runs, deleted with the training release, with the checks that hold it
-   alone; each is named with what covers it, and V sees the list first (his question, 2026-12-24). `logJoinedDraft`,
+3. Right after 2.97, a step of its own (V, 2026-12-26): fewer tests that find nothing of their own. The second pass over the
+   packaged copy, the suites named after releases joined by subject (`tests/SUITES.md`), the rules no check holds (item 172),
+   docs/RULES.md at one rule a line (item 73), and the old saving's code that only the stand-in cloud runs, deleted with
+   the checks that hold it alone. Each check that goes is named with what covers it, and V sees the list first. `logJoinedDraft`,
    `photoReconcile` and the photo's document go with it (NEW-461, NEW-462).
 4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
 5. The training logic is 2.97, then 2.98 for more kinds of plans (V, 2026-12-26). Then

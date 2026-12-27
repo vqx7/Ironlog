@@ -9,7 +9,7 @@ const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1200) : ''); } else console.log('ok  ', m); return !!c; };
 const APP = path.resolve(process.argv[2] ? path.join(process.argv[2], 'src', 'app') : path.join(__dirname, '..', 'src', 'app'));
 const built = require('esbuild').buildSync({
-  stdin: { contents: "export { normalize } from './normalize'; export { modelOf } from './model'; export { IDXIn } from './analytics'; export { withPlanSets } from './routines';", resolveDir: APP, loader: 'ts', sourcefile: 'usual-entry.ts' },
+  stdin: { contents: "export { normalize } from './normalize'; export { modelOf } from './model'; export { IDXIn } from './logindex'; export { withPlanSets } from './routines';", resolveDir: APP, loader: 'ts', sourcefile: 'usual-entry.ts' },
   bundle: true, format: 'cjs', platform: 'node', write: false, logLevel: 'silent', banner: { js: '"use strict";' }
 });
 const mod = { exports: {} };

@@ -7516,6 +7516,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/trend.ts
   var LINE = { days: 84, workouts: 6, from: 28, hold: 56, pace: 0.5 };
   var REAL_PCT = 3;
+  var ODD = 0.07;
   var T95 = [
     NaN,
     6.31,
@@ -7581,6 +7582,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const late = n3 < use.length ? stretchSays(use.slice(-n3)) : all;
     return late.f && late.f.week / all.f.week < LINE.pace ? late : all;
   }
+  function steady(p3) {
+    const off = (a2, b2) => Math.abs(a2.v / b2.v - 1) >= ODD - EPS_SAME ? Math.sign(a2.v - b2.v) : 0;
+    const odd = /* @__PURE__ */ new Set();
+    for (const k2 of new Set(p3.map((q) => q.k))) {
+      let last = null;
+      const level = p3.filter((q) => q.k === k2);
+      for (const [i5, q] of level.entries()) {
+        const by = last ? off(q, last) : 0, next2 = level[i5 + 1];
+        if (by && (next2 ? off(q, next2) === by : by < 0)) odd.add(q);
+        else last = q;
+      }
+    }
+    return p3.filter((q) => !odd.has(q));
+  }
   function trendSays(use) {
     const now3 = readingsSay(use);
     if (now3.word !== "up" && now3.word !== "down") return now3;
@@ -7609,7 +7624,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return v3 > 0 ? [{ x: x2, d: daysBetween(reads[0].date, x2.date), v: v3, k: `${(x2.rr ?? []).join("-")} ${x2.mk}` }] : [];
     });
     if (!dots.length) return NO_TREND;
-    const { word: word2, f: f3, use } = trendSays(dots);
+    const { word: word2, f: f3, use } = trendSays(scored2 ? steady(dots) : dots);
     const best = (two) => two.flatMap((q) => q.x.pts.map((p3) => ({ p: p3, mk: q.x.mk }))).reduce((a3, b2) => worth(b2.p) > worth(a3.p) ? b2 : a3);
     const a2 = best(use.slice(0, 2)), z2 = best(use.slice(-2));
     const d3 = worth(z2.p) - worth(a2.p);
@@ -8814,7 +8829,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!a2 || a2.early && a2.over == null) return null;
     const { lo, hi } = L2, w2 = a2.over ?? a2.w, best = a2.over != null ? 0 : most(a2.felt), before2 = T2.slice(0, -1), last = before2[before2.length - 1];
     const done = (t4) => t4.over == null && least(t4.reps) >= lo;
-    if (best < lo && last && same(last.w, w2) && done(last)) return { k: "back", w: w2 };
+    const run2 = T2.slice(-STUCK_RUN), stuck = run2.length === STUCK_RUN && run2.every((t4) => t4.over == null && same(t4.w, w2)), missed = lo === hi && stuck && run2.every((t4) => least(t4.reps) < lo);
+    if (last && last.over == null && same(last.w, w2) && (done(last) ? best < lo : !missed && most(last.reps) >= lo && under(best, lo)))
+      return { k: "back", w: w2 };
     const from = a2.over != null ? a2.w : w2, on = a2.over != null && !under(most(a2.felt), lo) ? goOn(L2, a2).w : null, suits = on != null && on > w2 - EPS_SAME ? a2.w : on;
     const fits = suits ?? lighterThan(L2, from, (x2) => gives(lands(L2, from, most(a2.felt), x2), lo)), held6 = before2.slice(-HELD_RUN).filter((t4, i5, all) => t4.w < w2 - EPS_SAME && done(t4) && !all.slice(i5 + 1).some((u4) => same(u4.w, t4.w))).map((t4) => t4.w), to = fits == null ? null : Math.max(fits, ...held6);
     const down = (x2) => ({
@@ -8823,8 +8840,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       r: suits != null || x2 > (fits ?? x2) ? lo : expected(L2, from, most(a2.felt), x2)
     });
     if (under(best, lo)) return to == null ? null : down(to);
-    const run2 = T2.slice(-STUCK_RUN), stuck = run2.length === STUCK_RUN && run2.every((t4) => t4.over == null && same(t4.w, w2));
-    if (lo === hi && stuck && run2.every((t4) => least(t4.reps) < lo)) {
+    if (missed) {
       const off = nearest(L2, w2, shareOf(w2, L2.body, BACK_OFF));
       if (off < w2 - EPS_SAME) return { k: "stuck", w: off };
     }
@@ -18896,12 +18912,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const need = fitE(g2.w + bw, g2.r, 0);
     const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
-    const cur2 = bestFit(
+    const best = bestFit(
       exps.filter((x2) => x2.date >= from).flatMap((x2) => x2.pts),
       () => 0
-    )?.est ?? null;
+    );
+    const cur2 = best?.est ?? null;
     const pct = !noBw && need && cur2 ? Math.min(PERCENT, cur2 / need * PERCENT) : null;
-    return { g: g2, hit, pct, cur: cur2, need, noBw };
+    return { g: g2, hit, pct, cur: cur2, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };
   }
   function goalWords(ex, g2, u4 = ex.goalU) {
     return `${loadLabel(ex, loadReadOf(ex, g2.w, u4))}${ex.bw ? "" : " " + liftU(ex)}${loadNote(ex)} × ${g2.r}`;
@@ -27464,7 +27481,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     if (!s3) return "";
     const gw = goalWords(ex, ex.goal);
     const gap = s3.cur != null ? fmtE(ex, goalGap({ g: s3.g, cur: s3.cur })) : "";
-    const what = s3.hit ? `reached ${fmtDate(s3.hit)}` : s3.noBw ? "add a weigh-in to see how close" : s3.pct == null ? `no sets in the last ${BEST_WEEKS} weeks` : s3.pct >= PERCENT ? "within reach" : `${Math.floor(s3.pct)}% there${estInLoad(ex) && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ""}`;
+    const what = s3.hit ? `reached ${fmtDate(s3.hit)}` : s3.noBw ? "add a weigh-in to see how close" : s3.pct == null ? `no sets in the last ${BEST_WEEKS} weeks` : s3.pct >= PERCENT ? "within reach" : `${Math.floor(s3.pct)}% there${estInLoad(ex) && s3.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ""}`;
     const tip = s3.hit ? "Reached: a working set at that load or more, for those reps or more." : s3.pct != null && s3.pct >= PERCENT ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${gw} done to failure is in you now. It counts as reached once a working set matches it.` : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${gw} takes done to failure. Your session targets are the steps toward it.`;
     return b`<p class="small u-m6-0-0" id="goalLine"><b>Goal ${gw}</b>: ${what} ${tipButton(tip, "About this goal")} <button class="linkbtn tall" data-act="goalOpen" data-ex=${exId}>Change</button></p>`;
   }
@@ -27628,7 +27645,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const ex = EX(exId);
     const s3 = goalState(exId);
     if (!s3 || !ex.goal) return A;
-    const now3 = s3.hit ? `Reached ${fmtDate(s3.hit)}` : s3.noBw ? "Needs a weigh-in" : s3.cur == null ? `Nothing in ${BEST_WEEKS} weeks` : estInLoad(ex) ? `${fmtE(ex, s3.cur)} ${liftU(ex)} now` : `${Math.floor(s3.pct ?? 0)}% there`;
+    const now3 = s3.hit ? `Reached ${fmtDate(s3.hit)}` : s3.noBw ? "Needs a weigh-in" : s3.cur == null ? `Nothing in ${BEST_WEEKS} weeks` : estInLoad(ex) && s3.stated ? `${fmtE(ex, s3.cur)} ${liftU(ex)} now` : `${Math.floor(s3.pct ?? 0)}% there`;
     const pct = s3.hit ? PERCENT : s3.pct ?? 0;
     return b`<button type="button" class="tgrow" data-act="goDash" data-sec="lift" data-ex=${exId}><span class="tgn"><b>${ex.name}</b><span>${now3}</span></span><span class="tgw">Goal ${goalWords(ex, ex.goal)}</span><span class="tgbar" aria-hidden="true"><span class=${s3.hit ? "tgfill tgdone" : "tgfill"} style=${`width:${Math.max(2, Math.min(PERCENT, pct))}%`}></span></span></button>`;
   }
@@ -32160,7 +32177,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
   // src/app/importflow.ts
   var MATCH = { pickAt: 0.6, eqOff: 0.5, modOff: 0.7, shown: 8 };
   var NAME_CHARS = 60;
-  var ODD = { kg: 2.3, reps: 30 };
+  var ODD2 = { kg: 2.3, reps: 30 };
   var SAID_DAYS = 4;
   var EQW = {
     db: "dumbbell",
@@ -32479,7 +32496,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         }
         if (!exo.bw && !exo.timed) {
           for (const q of sets)
-            if (q.w > 0 && q.w < ODD.kg || q.r > ODD.reps) {
+            if (q.w > 0 && q.w < ODD2.kg || q.r > ODD2.reps) {
               odd.push(`${exo.name} ${saidLoad(exo, q.w, q.u)} x ${q.r}${x2.date ? `, ${fmtDate(x2.date)}` : ""}`);
               break;
             }
@@ -37857,7 +37874,7 @@ Or skip the rest.${repeats}`,
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: past about that, an analysis of many studies could no longer detect extra growth (rule of thumb).</p>
    <p><b>Three different numbers.</b> The <strong>target</strong> at the top of a lift is what to beat today, from your last full session by the rules above; the load it asks for is grey in each row. The <b>Estimated 1RM</b> (best estimate) is what one all-out rep would be. It comes from a set's weight and reps: Brzycki up to ${BRZYCKI_TOP} reps, Epley at ${BRZYCKI_TOP + 1} to ${E1_MAX_REPS}, and none above. It is a gauge of strength that moves a few percent from one test to the next, never a load to try. It is shown for compound lifts with a weight of their own; isolation and bodyweight lifts show their best set. A rating never changes it, a PR, or a trend.</p>
-   <p><b>Which Way a Lift Is Going</b> is one word, the same on <b>Stats</b>, on Today, in the workout, and from the Coach. A straight line is drawn through the lift's last ${LINE.days / WEEK_DAYS} weeks, each workout read as the average of its planned sets at its working weight. Only weight and reps count: you never have to rate a set. Each rep range and each machine is read at its own level: a heavy day and a light day, or a month of 10s then 5s, is not a change. <b>Up</b>: the line rises by more than its margin. <b>Down</b>: it falls by more than its margin, and by ${REAL_PCT}% or more. <b>No Gain</b>: ${LINE.hold / WEEK_DAYS} weeks or more that rule out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS} weeks, about the least that isn't one day to the next. <b>No Clear Change</b>: none of these. <b>Too Early to Tell</b>: under ${LINE.workouts} workouts, or under ${LINE.from / WEEK_DAYS} weeks. Up and Down last only while the last ${LINE.hold / WEEK_DAYS} weeks go on at half that pace or more. When they don't, those weeks are read alone: a lift that climbed, then stood still, isn't still up. The word also has to hold without the latest workout, so one good or bad day never decides it. No gain is a fact, not a fault: the longer you train, the slower gains come. The margin is a 90% range; the weeks and percentages are rules of thumb.</p>
+   <p><b>Which Way a Lift Is Going</b> is one word, the same on <b>Stats</b>, on Today, in the workout, and from the Coach. A straight line is drawn through the lift's last ${LINE.days / WEEK_DAYS} weeks, each workout read as the average of its planned sets at its working weight. Only weight and reps count: you never have to rate a set. Each rep range and each machine is read at its own level: a heavy day and a light day, or a month of 10s then 5s, is not a change. <b>Up</b>: the line rises by more than its margin. <b>Down</b>: it falls by more than its margin, and by ${REAL_PCT}% or more. <b>No Gain</b>: ${LINE.hold / WEEK_DAYS} weeks or more that rule out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS} weeks, about the least that isn't one day to the next. <b>No Clear Change</b>: none of these. <b>Too Early to Tell</b>: under ${LINE.workouts} workouts, or under ${LINE.from / WEEK_DAYS} weeks. Up and Down last only while the last ${LINE.hold / WEEK_DAYS} weeks go on at half that pace or more. When they don't, those weeks are read alone: a lift that climbed, then stood still, isn't still up. One odd day isn't on the line: a workout ${pctOf(ODD)}% or more off the one before it and the one after. The word also has to hold without the latest workout, so one good or bad day never decides it. No gain is a fact, not a fault: the longer you train, the slower gains come. The margin is a 90% range; the weeks and percentages are rules of thumb.</p>
    <p><b>What the Line Reads</b>: every workout since the last break of more than ${BACK_DAYS / WEEK_DAYS} weeks, one with fewer sets included. Left out are lighter days, deloads, a workout held for an injury, the way back up after <b>Back Off</b>, and drop sets. A bodyweight lift is read at your latest weigh-in for every workout, so the scale alone never moves it. A timed hold is read by its seconds, and a bodyweight lift with no weigh-in yet by its reps, at the load you use now. Nothing is said of a lift out of your routine, one with its weight held unless it is up, or one at its heaviest load with every set at the top of the range. <b>Weight Lifted</b> is load times reps; it falls when the load goes up and reps come down, so it is shown as a number, not as progress.</p>
    <p><b>A Lift on Stats</b> says its word, the weeks it covers, and the sets that show it: the better set of its first two workouts and of its last two. When the later one isn't stronger, only the word is said. The percentages are behind its i. After no gain, or down, comes what to do next: more weight where the next target has it, else <b>Back Off</b> where it is offered. When no more lifts are up than down, a lift that is down says to check sleep and recovery instead: tiredness shows in every lift, not in one. <b>Next Session</b> is the target its next workout will show; there are no predictions of where a lift will be.</p>
    <p><b>Goals</b>: on <b>Stats</b>, a lift's card under <b>Strength</b>, <b>Set a Goal</b> for a lift as a load for a number of reps (100 x 5). It is reached when a working set matches it, that load or more for those reps or more. Until then it shows how close your best estimate from the last ${BEST_WEEKS} weeks is to what the goal takes done to failure, and, on a compound lift you load as a total, about how much load is left for those reps. It gives no date: your session targets are the steps toward it. On a bodyweight lift the load is the added load.</p>

@@ -309,7 +309,7 @@ export function goalLine(exId: string): Part {
         ? `no sets in the last ${BEST_WEEKS} weeks`
         : s.pct >= PERCENT
           ? 'within reach'
-          : `${Math.floor(s.pct)}% there${estInLoad(ex) && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
+          : `${Math.floor(s.pct)}% there${estInLoad(ex) && s.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
   const tip = s.hit
     ? 'Reached: a working set at that load or more, for those reps or more.'
     : s.pct != null && s.pct >= PERCENT
@@ -568,7 +568,7 @@ function goalRow(exId: string): Part {
       ? 'Needs a weigh-in'
       : s.cur == null
         ? `Nothing in ${BEST_WEEKS} weeks`
-        : estInLoad(ex)
+        : estInLoad(ex) && s.stated
           ? `${fmtE(ex, s.cur)} ${liftU(ex)} now`
           : `${Math.floor(s.pct ?? 0)}% there`;
   const pct = s.hit ? PERCENT : (s.pct ?? 0);

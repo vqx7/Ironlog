@@ -8,7 +8,7 @@
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const FILE = 'index.html';
+const FILE = process.argv[2] || 'index.html';
 const LB = 0.45359237;
 // Brzycki on reps to failure (reps plus RIR), as the targets read sets up to 10.
 const brz = (load, rtf) => load * 36 / (37 - rtf);
@@ -68,6 +68,15 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     ok(st.word === 'up' && st.gs.weeks === undefined, 'a rising lift still gets no weeks to its goal' + T, st.gs);
     ok(!/disagree/.test(await ev(() => document.querySelector('#view [data-mkey="exercise"]').textContent)), 'no "Change and trend disagree" note under the tiles (one change number since r35)' + T);
     ok(v.line === `Goal 245 lb × 5: ${pct}% there, about ${left} lb to go i Change`, 'the line: Goal 245 lb × 5: ' + pct + '% there, about ' + left + ' lb to go' + T, v.line);
+
+    // Work Toward's row for it: the estimate, from sets of 8; from sets of 15 no estimated max is stated (NEW-526).
+    const row = reps => ev(reps => { const L = window.__ironlog; const s = L.state; s.sessions.forEach(x => x.ex[0].sets.forEach(q => { if (reps) q.r = reps; })); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const r = document.querySelector('.tgrow[data-ex="bench"] .tgn span'); return r ? r.innerText.replace(/\u00a0/g, ' ') : null; }, reps);
+    const at8 = await row(0), at15 = await row(15);
+    ok(/^\d+\slb now$/.test(at8 || '') && /^\d+% there$/.test(at15 || ''), 'Work Toward says the estimate from sets of 8, and from sets of 15 only how close, never a max' + T, [at8, at15]);
+    await ev(() => { const L = window.__ironlog; L.EX('bench').goal = { w: 315 * 0.45359237, r: 5 }; L.invalidate(); });
+    const line15 = (await lifts('bench')).line;
+    ok(/% there/.test(line15 || '') && !/to go/.test(line15 || ''), 'the lift\'s goal line from sets of 15 says how close too, and no pounds to go, which only an estimate gives' + T, line15);
+    await seed(); await ev(() => { const L = window.__ironlog; L.state.exercises.find(e => e.id === 'bench').goal = { w: 245 * 0.45359237, r: 5 }; L.invalidate(); });
 
     // A lift not clearly rising gets no weeks: the same load every week.
     const flat = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.sessions.forEach(x => x.ex[0].sets.forEach(q => { q.w = 200 * LB; })); L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const g = document.getElementById('goalLine'); return { line: g.innerText.replace(/\s+/g, ' ').trim(), weeks: L.goalState('bench').weeks, word: L.IDX().exStats.bench.trend.word }; });
