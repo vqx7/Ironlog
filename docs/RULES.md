@@ -345,8 +345,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
   all (`CLEARLY_EASY`): less is within the error of a rating.
 A load under the first pin, or under one step of anything that takes a load, is never asked for, 0 among them (NEW-496). A load
 the app asks for is always one the lift has: on its rack, plates, stack or step in the unit on screen, counted from the load
-done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). Leaving early is not
-failing: a workout with sets left out counts only where every set reached the plan. A lift on its way back to a load it was
+done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). Leaving after a near
+miss is not failing; "What counts as a miss", above, says which workouts with sets left out are read. A lift on its way back to a load it was
 taken down from has its workouts on the way left out of its trend (`to`), and a lift with no gain or going down, on a rep range, is offered
 the 10% on its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same rule in seconds. The spacing of a stack's plates is read from
 the loads logged on it where they are closer than the usual step (NEW-422), once two workouts stand on a place between them

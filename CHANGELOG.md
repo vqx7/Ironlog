@@ -34,8 +34,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   and never ask for "15 lb for 1+ reps". Only ever do the reps shown? Each workout in a row at the top counts toward the next
   weight too, and the target says how many are left: 5 x 5 with the empty bar goes to 50 lb after three workouts of 5s.
 - A weight that is too heavy comes down at once when no set reaches two thirds of the bottom of your range, or after three
-  workouts under it with no progress, and never below one you've already done in that range. One bad day right after a
-  good one doesn't bring it down, and leaving after a set only a little short doesn't count as failing. Missing a weight and
+  workouts under it with no progress, and never below a lighter one you've recently done in that range. One bad day right
+  after a good one doesn't bring it down, and leaving after a set only a little short doesn't count as failing. Missing a weight and
   then taking the lighter sets the app offers does count, by a rep or by a lot: it could ask for the same weight every time.
 - On 5 x 5 and other plans with one number of reps, missing reps three workouts in a row takes about 10% off, then you
   build back up. Before, the same weight could be asked for months.
