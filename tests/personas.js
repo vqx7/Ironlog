@@ -1438,9 +1438,9 @@ async function finish() {
     const typed = () => ev(() => window.__ironlog.state.sessions.filter(x => x.ex.some(b => b.exId === 'c_ssq')).map(x => x.date + ':' + x.ex[0].sets.map(s => Math.round(s.w / 0.45359237) + 'x' + s.r).join(',')));
     await H.start();
     const before = { card: await card(), row: await H.row(0, 0) };
-    // Every set at the top of the range, but a stack steps 10 lb (docs/EVIDENCE.md, Load steps by equipment), 14% of 70:
-    // more than an earned increase, so the load holds and he is asked for the reps again.
-    ok(before.card.head === 'STACK' && Number(before.row.w) === 70 && before.card.machine === 'Atlantis PW335', '22. on Atlantis, as a stack: the column says Stack, and with a stack\'s 10 lb step too big a jump from 70 the load holds at 70', before);
+    // Every set at the top of the range, and a stack steps 10 lb (docs/EVIDENCE.md, Load steps by equipment): 12 at 70 with
+    // one left is about 7 at 80, over two thirds of the range's bottom, so 80 is next.
+    ok(before.card.head === 'STACK' && Number(before.row.w) === 80 && before.card.machine === 'Atlantis PW335', '22. on Atlantis, as a stack: the column says Stack, and 12 and 12 at 70 bring 80, the next pin, about 7 reps', before);
     const log0 = await typed();
     await kind('plates');
     const after = { card: await card(), row: await H.row(0, 0), toast: await H.toast() };

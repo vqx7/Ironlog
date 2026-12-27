@@ -263,7 +263,7 @@ async function logSet(page, b, s, w, r) {
     // REV10-5: three sessions of 225 x 8 getting easier (2, 3, then 4 in reserve, 2 planned, so the next target is at more
     // load), then a break: no Load due on Today, nor its line on Stats.
     const easy = async (start, more = []) => {
-      const Q = await lifter([...[0, 7, 14].map(k => [addD(start, k), 'bench', [[225, 8, 2 + k / 7], [225, 8, 2 + k / 7], [225, 8, 2 + k / 7]]]), ...more]);
+      const Q = await lifter(/* The last one rated clearly easy: 5, or 3 more than planned. */ [...[2, 3, 5].map((q, i) => [addD(start, 7 * i), 'bench', [[225, 8, q], [225, 8, q], [225, 8, q]]]), ...more]);
       const r = await Q.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render();
         const t = document.getElementById('view').innerText;
         return { today: /Load Due/.test(t), easier: !!(L.IDX().exStats.bench || {}).easier }; });

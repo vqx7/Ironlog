@@ -741,6 +741,9 @@ lowered to a smaller ceiling or raised to a higher floor needs no row).
 | tests/session.js | L-48: the workout's date set back to Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 60 | As the row above | NEW-500 |
 | tests/session.js | L-48: Cybex set to plates and the workout discarded, a past workout for Oct 30 is on Hammer, a stack, asking 60 | As the row above | NEW-500 |
 | tests/unit-math.js | jump caps 15% light isolation, else 10% | The caps of 10 and 15% are gone (NEW-500): one cap, a quarter more, held by `tests/nextload.js` 6 on every load and rep count of six kinds of equipment | NEW-500 |
+| tests/personas.js | 22. on Atlantis, as a stack: the column says Stack, and with a stack's 10 lb step too big a jump from 70 the load holds at 70 | A 10 lb pin from 70 is asked once it lands at two thirds of the range or more (NEW-500); the old 10% cap held it back | NEW-500 |
+| tests/rulings.js | r54 and NEW-6: 12 lb dumbbells at the top of the range build reps toward 15 (the step of 3 lb is large, so reps first) | Unchanged in what it holds, the load stays and the next pair on the rack is named; the line names it by its load, "15 lb per dumbbell once every set reaches 13", not by the step | NEW-500 |
+| tests/rulings.js | r54 and NEW-6: 8 lb dumbbells at the top of the range build reps toward 10 (2.29 named 15, NEW-75) | As the row above, with 10 lb, and never 15 | NEW-500 |
 
 ## Closed in 2.92 or before, for V to see
 

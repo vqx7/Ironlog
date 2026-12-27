@@ -86,7 +86,7 @@ const RIRS = [null, 0, 1, 2, 3, 4, 5];
       const a = x.adj, tol = 1e-6, mine = v => (unit === 'kg' ? v : v / LB);
       // The set read on its own: the reps left, and what counts past the plan's reserve.
       const spare = rir != null ? rir : back ? 2 : tgt, extra = rir != null && rir > tgt && rir >= Math.min(5, tgt + 3) ? rir - tgt : 0;
-      const up = r + extra >= hi + 2 || (extra > 0 && r + extra >= hi), down = r < 1 || (!extra && r <= lo - 2);
+      const up = r + extra >= hi + 2 || (extra > 0 && r + extra >= hi), down = r < 1 || (!extra && r + Math.max(0, (rir ?? tgt) - tgt) <= lo - 2);
       const est = fitE(x.w0 + x.bw, Math.max(1, r) + (r < 1 ? 0 : spare)), landsAt = (w, want = tgt + 1) => rtfAt(est, w + x.bw) - want;
       const by = gym && gym.db ? gym.db.st : id === 'cableFly' ? 5 : unit === 'kg' ? 2.5 : 5 /* a stack's pins, a pair of plates or a dumbbell */, floor = Math.max(1, Math.min(lo - 1, Math.max(3, Math.round(lo * 2 / 3))));
       if (back && r >= lo) ok(!a || a.up, `${name}: a set in the range on a first session back never brings the load down`, a);
@@ -107,7 +107,9 @@ const RIRS = [null, 0, 1, 2, 3, 4, 5];
       // The reserve its stated reps leave, by the set's own estimate.
       const want = back && a.up ? Math.max(2, tgt) : tgt + 1, lands = landsAt(a.w, want);
       ok(lands >= a.r - 1e-6, `${name}: ${a.r} reps at the new load leave ${want}+ in reserve`, { lands, a });
-      ok(lands >= (a.up && !back ? floor : lo) - 1e-6, `${name}: the new load suits the plan`, { lands, a });
+      // A set that made the floor stays near its load where the lighter one that fits would give over five reps past the plan's top.
+      const near = !a.up && r >= floor && landsAt(a.w - by * (unit === 'kg' ? 1 : LB), want) > hi + 5;
+      ok(lands >= ((a.up && !back) || near ? floor : lo) - 1e-6, `${name}: the new load suits the plan`, { lands, a });
       if (back) ok(a.w <= x.preKg + tol, `${name}: a first session back never asks past the load before the break`, { a, pre: x.preKg });
       else if (a.up) ok(a.w <= x.w0 * 1.25 + tol || Math.abs(a.w - x.next) < tol, `${name}: at most a quarter up, or the next load there is`, { a, next: x.next });
     }

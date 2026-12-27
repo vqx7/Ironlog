@@ -22,8 +22,8 @@ const PLAN = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 120 };
 const A = [
   // r54 (V's call, 2026-10-18): lb dumbbells read on a 5 lb rack; 12 steps to 15, 8 to 10, a Lighter day from 12 is 10.
   // The next weight is the rack's (r54); a step large for the load builds reps to it first (NEW-6, V 2026-10-27).
-  { rule: 'r54 and NEW-6: 12 lb dumbbells at the top of the range build reps toward 15 (the step of 3 lb is large, so reps first)', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], text: /next step, 3\slb\b|add 3\slb\b/, want: 'the next step named is 3 lb, to 15' },
-  { rule: 'r54 and NEW-6: 8 lb dumbbells at the top of the range build reps toward 10 (2.29 named 15, NEW-75)', ex: 'dbCurl', u: 'lb', w: 8, r: [12, 12, 12], text: /next step, 2\slb\b|add 2\slb\b/, notText: /next step, 7\slb|add 7\slb/, want: 'the next step named is 2 lb, to 10' },
+  { rule: 'r54 and NEW-6: 12 lb dumbbells at the top of the range build reps toward 15 (the step of 3 lb is large, so reps first)', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], text: /\b15\slb per dumbbell once every set reaches \d+/, want: 'the next pair named is 15 lb' },
+  { rule: 'r54 and NEW-6: 8 lb dumbbells at the top of the range build reps toward 10 (2.29 named 15, NEW-75)', ex: 'dbCurl', u: 'lb', w: 8, r: [12, 12, 12], text: /\b10\slb per dumbbell once every set reaches \d+/, notText: /\b15\slb per dumbbell once/, want: 'the next pair named is 10 lb' },
   { rule: 'r54 (V, 2026-10-18): a Lighter Day from 12 lb dumbbells is 10', ex: 'dbCurl', u: 'lb', w: 12, r: [12, 12, 12], opt: { light: true }, want: 10 },
   // 367 (V's pick, 2026-11-02): the step by how a lift is loaded: 10 lb or 5 kg on a bar or a stack, 5 lb or 2 kg each dumbbell.
   { rule: '367 (V, 2026-11-02): a barbell lift steps 10 lb', ex: 'bench', u: 'lb', w: 135, r: [12, 12, 12], want: 145 },

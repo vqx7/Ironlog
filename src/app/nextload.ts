@@ -223,7 +223,8 @@ export function setsLeft(
   const extra = spareOver(spare, want),
     felt = r + extra;
   const up = felt >= hi + CLEARLY_OFF || (extra > 0 && felt >= hi),
-    down = r < 1 || (!extra && r <= Math.min(lo, s.aimed) - CLEARLY_OFF);
+    // A set stopped early with the plan's reps still in it, as it was rated, is not one too heavy.
+    down = r < 1 || (!extra && r + Math.max(0, (spare ?? want) - want) <= Math.min(lo, s.aimed) - CLEARLY_OFF);
   if (!up && !down) return null;
   const all = r < 1 ? 1 : r + (spare ?? want);
   const left = (x: number): number | null => {
