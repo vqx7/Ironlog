@@ -7,7 +7,7 @@ import { NET_MS } from './config';
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
 import { md5 } from './md5';
-import { cloud } from './store';
+import { cloud, state } from './store';
 import type { CloudRows, RowIn } from './store';
 import { NOTES_BEFORE, NOTES_NOW, log, prefDel, prefGet, prefSet } from './storage';
 import { logOnPhone } from './save';
@@ -29,9 +29,17 @@ export const nowStored = (): string | null => prefGet(NOW_KEY);
 /** The level of sync a build has: 1 writes the rows beside the documents, which decide; 2 lets the rows decide once
     an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
     which a build before it drops from the documents it writes; 4 keeps a week's plan by the first day of the lifter's
-    week, any weekday, which a build before it drops. An account whose layout asks for more is one this
-    build cannot sync, and an account this build syncs asks for its level (raiseLevel). */
-export const LEVEL = 4;
+    week, any weekday, which a build before it drops; 5 keeps the sets of a lift planned as more than one kind, or
+    all-out, which a build before it drops from a workout in progress and never asks for. An account whose layout asks
+    for more is one this build cannot sync; one it syncs asks for the level its log needs (levelNeeded). */
+export const LEVEL = 5;
+/** The level that keeps every log with no such plan in it. */
+const LEVEL_PLAIN = 4;
+/** The level the log here needs of every phone on its account: this build's from the first plan of its new kinds, so a phone on the build before is asked to update only once there is something it would lose. */
+export const levelNeeded = (): number =>
+  state.routines.some(r => r.days.some(d => d.items.some(it => it.sp || it.out))) || state.draft?.ex.some(b => b.ln)
+    ? LEVEL
+    : LEVEL_PLAIN;
 /** The characters of the account's checksum the notes keep of each copy. */
 const SUM_LEN = 12;
 /** The findings kept for Diagnostics. */
@@ -521,15 +529,16 @@ export async function layoutPut(R: CloudRows, rows: RowIn[], top: number): Promi
 }
 /** Whether how the account is saved is being asked. */
 export const askBusy = (): boolean => asking > 0;
-/* An account this build syncs asks for this build's level: a phone on an older build then stops and says to update (heed)
-   rather than write the log in a way that drops what this build keeps as records (LEVEL), and syncs again, its log kept,
-   once updated. Every field of the layout is kept but its level. */
-/** Has the account ask for this build's level where it asks for less, from the change number `top` it was read at; a write another phone's came before is made again at the next sync. */
+/* An account this build syncs asks for the level its log needs: a phone on an older build then stops and says to update
+   (heed) rather than write the log in a way that drops what this build keeps (LEVEL), and syncs again, its log kept,
+   once updated. It is never asked to take less again. Every field of the layout is kept but its level. */
+/** Has the account ask for the level the log needs where it asks for less, from the change number `top` it was read at; a write another phone's came before is made again at the next sync. */
 export async function levelRaised(R: CloudRows, top: number, held: Held | undefined): Promise<void> {
   const L = layoutNow();
-  if (!L || !decide || ansNum(L['level']) >= LEVEL) return;
+  const level = levelNeeded();
+  if (!L || !decide || ansNum(L['level']) >= level) return;
   const t = Math.max(Date.now(), held ? held.t + 1 : 0);
-  const body = JSON.stringify({ ...L, level: LEVEL });
+  const body = JSON.stringify({ ...L, level });
   await layoutPut(R, [{ kind: 'meta', id: 'layout', body, t, dev: cloud.devId || '', a: 0 }], top);
 }
 /** Whether the account's layout asks for a build newer than this one, as last read: this visit, or by an earlier one (kept on the phone for the account). */

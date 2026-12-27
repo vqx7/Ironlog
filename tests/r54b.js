@@ -162,7 +162,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([ses('ua1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8])), ses('ua2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8])), ses('ua3', '2026-10-05', 'floorPress', [6, 10], x(100, [5, 5, 5])), ses('ua3b', '2026-10-08', 'floorPress', [6, 10], x(100, [5, 5, 5])), ses('ua4', '2026-10-12', 'floorPress', [6, 10], x(100, [5, 5, 5]))]);
     const nx = await next('floorPress', P3);
-    ok(nx.w < 100 && /Down to /.test(nx.text), 'floor press under its range three times running at 100 kg, the first a bad day: the load drops', nx);
+    ok(nx.w < 100 && /100\skg was too heavy for 6-10\./.test(nx.text), 'floor press under its range three times running at 100 kg, the first a bad day: the load drops', nx);
   }
   {
     const base = [ses('ha1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('ha2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8, 8]))];

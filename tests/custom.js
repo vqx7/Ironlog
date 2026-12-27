@@ -374,7 +374,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This load doesn't change/.test(g.text) }; }); };
     const out = {};
     // Plan: day A's step typed 0.
-    setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.render(); await wait(150);
+    setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.ui.setsOpen = { uid: 'p1', more: true }; A.render(); await wait(150);
     const f = document.querySelector('input[data-it="inc"][data-uid="p1"]');
     if (f) { f.value = '0'; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); await wait(1200); }
     out.plan = { field: !!f, inc: A.EX('bench').inc, days: both() };

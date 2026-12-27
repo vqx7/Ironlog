@@ -684,6 +684,43 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 .imain span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ied{padding:8px 2px 12px 36px}
 .ied .grid3{align-items:end}
+/* A lift's sets, opened (planlines.ts): a row that opens for each line of sets, each week and "More", one thin line
+   between. A week's own rows stand in from the week's edge. */
+.ied .two{grid-column:span 2}.ied .three{grid-column:span 3}
+.ied .grid3>p.two{align-self:center;margin:14px 0 0}
+.ied div.field{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.01em;min-width:0}
+.selb{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-height:44px;margin-top:4px;padding:6px 6px 6px 11px;border:1px solid var(--field-b);border-radius:var(--r-sm);background:var(--field);color:var(--ink);font:400 16px/1.2 var(--font);letter-spacing:0;text-align:left;cursor:pointer}
+.rwh{display:flex;justify-content:space-between;margin-top:14px;padding-right:30px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650}
+.rws{margin-top:6px;border-top:1px solid var(--line)}
+.rw{border-bottom:1px solid var(--line)}
+.rw>button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:4px 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.rw>button>.chev::before{transition:none}
+.rw>button[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
+.rw .a{flex:1;min-width:0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.rw .a small{margin-left:4px;font-size:13px;font-weight:450;color:var(--muted)}
+.rw .a small.in,.rw .a small i{display:block;margin-left:0;font-style:normal}
+.rw .a small i{color:var(--ink)}
+.rw .a .tag{margin-left:4px}
+.rw .w{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rw .w.sum{font-size:13px;font-weight:500;color:var(--muted)}
+.rww>button{flex-wrap:wrap;gap:0 8px}
+.rww>button>.a{flex:none}
+.rww>button>.w.sum{flex:1;min-width:0;text-align:right;white-space:normal}
+.rwb{padding:0 0 12px}
+.rwb .grid3+.grid3,.rwb .small+.grid3{margin-top:8px}
+.rwb .small{margin:6px 0 0}
+.rwb .check-inline.two{align-self:end}
+.rwb .grid2{align-items:end}
+.rww.open>.rwb{margin:0 0 12px 2px;padding:0 0 0 12px;border-left:2px solid var(--line)}
+.rww.open .rws{margin-top:0;border-top:0}.rww.open .rws+.grid3{margin-top:10px}
+.rwx,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.rwx .sp,.tools .sp{flex:1}
+.rwx .btn.sm{min-width:44px;padding:0}
+.rwn{margin:8px 0 0}.rwn b{color:var(--ink)}
+.mr{margin:12px 0 10px}
+.linkbtn.q{position:relative;min-height:32px;font-size:14px;font-weight:600;color:var(--muted);text-decoration-color:var(--line)}
+.linkbtn.q::before{content:"";position:absolute;inset:-6px}
+@media (max-width:360px){.ied .grid3.hd{grid-template-columns:minmax(0,1fr) 60px}.ied .grid3.hd .two{grid-column:auto}.selb{padding-left:8px;letter-spacing:-.02em}}
 .sortable-ghost{opacity:.35}
 .sortable-chosen{background:var(--surface-3)}
 .lib-panel{max-height:340px;overflow:auto;border-radius:var(--r-md);margin-top:10px;background:var(--surface)}
@@ -731,7 +768,7 @@ body.blkdrag .block .bh h3{font-size:17px;white-space:nowrap;overflow:hidden;tex
 .linkbtn.bmus{position:relative;padding:0;color:inherit;font-weight:inherit;text-decoration-style:dotted}
 .linkbtn.alt-quiet{display:block;margin:12px auto 0;min-height:44px;padding:0 12px;color:var(--muted);font-weight:600;text-decoration-color:var(--line)}
 .flag{color:var(--yellow);font-weight:650}
-.tp{display:block;margin-top:3px;color:var(--muted)}
+.tp,.hint .why{display:block;margin-top:3px;color:var(--muted)}
 .tp:empty{display:none}
 /* What is offered in the line kept for the reps done: exactly its height, so the sets under it stay put as it goes. */
 .tp.offer{height:1.45em;white-space:nowrap}
@@ -940,6 +977,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .ob-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:60px;padding:12px 16px;border-radius:var(--r-md);border:1px solid var(--btn-b);background:var(--btn);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
 .ob-opt b{font-size:16px;font-weight:700}
 .ob-opt span{font-size:13.5px;color:var(--muted)}
+.ob-opt.on{box-shadow:inset 0 0 0 2px var(--ink)}
 .ob-opt.primary{background:var(--volt);border-color:var(--volt);color:var(--on-volt)}
 .ob-opt.primary span{color:var(--on-volt);opacity:.8}
 .ob-opt input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -1074,6 +1112,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .rirb.unset{color:var(--muted);font-weight:600}
 .rirb[aria-expanded="true"]{border-color:var(--volt-line);box-shadow:0 0 0 1px var(--volt-line)}
 .sg.done .rirb{border-color:color-mix(in srgb,var(--volt-line) 55%,transparent);background:var(--volt-soft)}
+.sgsaid{margin:2px 0 8px 40px}
 .rirstrip{display:flex;align-items:center;gap:6px;margin:6px 0 2px;padding:6px;border-radius:999px;background:var(--surface-2);border:0;animation:rsIn .14s ease-out}
 @keyframes rsIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .rirstrip .rs-l{font:700 11px var(--font);letter-spacing:.1em;color:var(--muted);padding:0 4px 0 2px}
@@ -1118,6 +1157,18 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .bf-t span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bf-pr{flex:none;background:var(--gold);color:var(--on-gold);font:800 11px/1 var(--font);letter-spacing:.08em;padding:4px 7px;border-radius:6px}
 .bfold .chev{flex:none}
+/* A lift of more than one kind of set, in its one card: each kind has its name over its target and its sets, or is a
+   folded row, done or still to come, with a thin line between two. */
+.lnb{margin-top:12px}
+.lnt{margin:0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.lnt+.hint{margin-top:8px}
+.hint .why{color:var(--ink)}
+/* The i takes no height of its own, so the sets under a target stay put where a new one has none. */
+.hint .tipi{margin-block:-4px}
+.lnf{border-top:1px solid var(--line)}
+:not(.lnf)+.lnf{margin-top:12px}
+.lnf .bfold{min-height:52px;padding:6px 0 6px 2px}
+.lnf .bf-t b{font:650 15px/1.2 var(--font);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
 .hero-top{display:flex;align-items:flex-start;gap:12px}
 .hero-t{min-width:0;flex:1 1 auto}
 .ring{flex:none;position:relative;width:78px;height:78px;margin:2px -2px 0 0;padding:0;border:0;background:none;color:var(--on-hero);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}

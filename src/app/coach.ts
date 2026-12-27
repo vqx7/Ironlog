@@ -14,7 +14,8 @@ import {
   isRestWeekIn,
   spansIn,
   weekStartIn,
-  pushesIn
+  pushesIn,
+  everySet
 } from './model';
 import { IDXIn } from './logindex';
 import { LINE, REAL_PCT, behind } from './trend';
@@ -39,7 +40,8 @@ import { FAR_ABOVE, targetNowIn } from './targets';
 import { dayParts, dayWorkout, itemsCreditIn } from './routines';
 import { planForIn } from './plans';
 import { priorityIn } from './profile';
-import { askForIn, raisesLoad } from './engine';
+import { raisesLoad } from './engine';
+import { leadAskIn } from './lineasks';
 
 /** The coach's one line: its colour, the advice, the reason behind an i, the action it offers, and whether it says why no weekly average shows yet (`wait`, which Stats' summary shows once, as its Volume line). */
 interface CoachLine {
@@ -80,7 +82,7 @@ export function liftsMovingIn(M: Model): Mover[] {
     .sort((a, b) => (b.st.trend.week ?? 0) - (a.st.trend.week ?? 0))
     .map(({ id, st }) => {
       let top: Mover['top'] = null;
-      for (const p of st.last.pts)
+      for (const p of everySet(st.last))
         if (!top || p.w > top.w || (p.w === top.w && p.r > top.r)) top = { w: p.w, r: p.r, u: p.u };
       return { id, wk: st.trend.weeks, line: st.trend.line, top };
     });
@@ -146,8 +148,8 @@ export function behindNextIn(M: Model, id: string): string {
       : undefined);
   const plan = planForIn(M, id, R, day ? day.id : null),
     deload = deloadTodayIn(M);
-  if (raisesLoad(askForIn(M, id, plan, { deload }).sg)) return 'Its next target has more weight.';
-  return askForIn(M, id, plan, { deload, backOff: true }).sg.why.k === 'back off'
+  if (raisesLoad(leadAskIn(M, id, plan, { deload }))) return 'Its next target has more weight.';
+  return leadAskIn(M, id, plan, { deload, backOff: true }).why.k === 'back off'
     ? 'Back Off, in its next workout, takes about 10% off to build back up.'
     : '';
 }

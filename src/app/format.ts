@@ -4,6 +4,7 @@
    enforces. Layer 2, beside the engine whose sentences use it; a few words here read the clock (fmtDateRow and
    todayEye) and so may never be reached from the engine (tests/hygiene.js). */
 
+import type { Plan } from './types';
 import { parse, today, yearOf, r1, r3 } from './util';
 import { EFFORT_TOP } from './records';
 import { isMissed } from './setkinds';
@@ -120,6 +121,21 @@ export const fmtG = (v: number): string => String(r3(v));
 // A rep range in words and labels: "5" when both ends are the same (not "5-5", "5×5-5").
 export const repSpan = (lo: number | string, hi: number | string, sep = ' to '): string =>
   +lo === +hi ? `${+lo}` : `${+lo}${sep}${+hi}`;
+
+/** A plan's reps as an ask names them: how many sets, how many reps, and whether the last set is an all-out one. */
+type RepsAsked = Pick<Plan, 'sets' | 'repMin' | 'repMax'> & Partial<Pick<Plan, 'out'>>;
+/** The least reps an ask takes: "8+", and "5" where the plan is that one number, since "5+" says an all-out set. */
+export const leastReps = (p: RepsAsked, n: number, timed = false): string =>
+  `${n}${timed ? 's' : ''}${+p.repMin === +p.repMax && n === +p.repMin ? '' : '+'}`;
+/** At least `n` reps asked of each set of a plan: "8+ reps in every set", "5 reps in every set", "5 reps a set, 5+ on the last". */
+export function repsEach(p: RepsAsked, n: number, timed = false): string {
+  const least = leastReps(p, n, timed),
+    reps = timed ? '' : ' reps',
+    each = timed ? 'hold' : 'set';
+  if (p.out && !least.endsWith('+'))
+    return +p.sets === 1 ? `${least}+${reps}` : `${least}${reps} a ${each}, ${least}+ on the last`;
+  return `${least}${reps}${+p.sets === 1 ? '' : ` in every ${each}`}`;
+}
 
 /** The days in a year, on average over the leap years. */
 const YEAR_DAYS = 365.25;

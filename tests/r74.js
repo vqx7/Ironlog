@@ -246,7 +246,7 @@ async function finish(D, date) {
       const go = (id, unit, kgLoad, reps, lo, hi, gym) => {
         const S = L.state; S.settings.onboarded = true; S.settings.unit = unit;
         if (gym) S.settings.gym = gym; else delete S.settings.gym;
-        S.sessions = [0, 1, 2].map(i => ({ id: 'u' + i, date: ['2026-10-15', '2026-10-22', '2026-10-29'][i], dayIdx: 0, dayName: 'A', notes: '', ex: [{ exId: id, rr: [lo, hi], sets: [0, 1, 2].map(() => ({ w: kgLoad, r: reps, rir: 1, warm: false, drop: false })) }] }));
+        S.sessions = [0, 1].map(i => ({ id: 'u' + i, date: ['2026-10-22', '2026-10-29'][i], dayIdx: 0, dayName: 'A', notes: '', ex: [{ exId: id, rr: [lo, hi], sets: [0, 1, 2].map(() => ({ w: kgLoad, r: reps, rir: 1, warm: false, drop: false })) }] }));
         L.state = L.normalize(S); L.invalidate();
         const g = L.suggest(id, { sets: 3, repMin: lo, repMax: hi, rir: 1, rest: 120 }, {});
         return { lb: g.w == null ? null : Math.round((g.w / LB) * 1000) / 1000, kg: g.w == null ? null : Math.round(g.w * 1000) / 1000, kind: g.tgt && g.tgt.kind, repMin: g.tgt && g.tgt.repMin, target: g.target, text: g.text };

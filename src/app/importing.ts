@@ -1046,6 +1046,8 @@ export interface TypedSet {
   rir: number | null;
   /** The unit the load was typed in, when the caller says which unit an unmarked number is in (readSets' convU). */
   u?: Unit | undefined;
+  /** Reps typed alone, with no load before them: at the load the row they go in shows (parseSets). */
+  alone?: true;
 }
 /* Typed or dictated sets. Examples it reads:
    "235x5, 5, 4 rir 1"   three sets at 235, RIR 1 on each
@@ -1102,6 +1104,7 @@ export function readSets(
   const unitOf = (u: string | undefined): Unit | null => (u === 'k' ? 'kg' : u === 'p' ? 'lb' : (convU ?? null));
   let w = defW == null ? null : defW,
     wu: Unit | null = defW == null ? null : (defU ?? null);
+  let alone = !!units && defW != null;
   const out: TypedSet[] = [];
   for (const t of toks) {
     const g = t.match(re);
@@ -1119,7 +1122,8 @@ export function readSets(
     const rir = at != null ? (rpe ? fromRpe(+at) : +at) : allRir;
     if (rir != null && !(rir >= 0 && rir <= EFFORT_TOP)) return null;
     if (w == null && !ex.bw) return null;
-    out.push({ w: w == null ? 0 : w, r, rir, ...(w && wu ? { u: wu } : {}) });
+    if (bw || load != null) alone = false;
+    out.push({ w: w == null ? 0 : w, r, rir, ...(w && wu ? { u: wu } : {}), ...(alone ? { alone } : {}) });
   }
   return out.length && out.length <= TYPED.sets ? out : null;
 }

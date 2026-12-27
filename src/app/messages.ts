@@ -319,6 +319,21 @@ const TABLE = {
     { lift: 'Leg Press' },
     'Heaviest Available cleared'
   ),
+  planMaxOver: fixed('tap', 'Enter a plan max over 0, or leave it blank', 'a plan max typed that is no load'),
+  planMaxSet: valued(
+    'tap',
+    (v: { lift: string; load: string }) => `Plan max for ${v.lift}: ${v.load}`,
+    { lift: 'Back Squat', load: '305 lb' },
+    'a plan max typed, or a higher one taken',
+    { undo: true }
+  ),
+  planMaxNone: valued(
+    'tap',
+    (v: { lift: string }) => `No plan max for ${v.lift}: your next workout finds it`,
+    { lift: 'Back Squat' },
+    'a plan max cleared',
+    { undo: true }
+  ),
   goalRepsRange: valued(
     'tap',
     (v: { most: number }) => `Reps from 1 to ${v.most}`,
@@ -410,6 +425,13 @@ const TABLE = {
     (v: { lift: string }) => `Swapped to ${v.lift}`,
     { lift: 'Incline Press' },
     'a swap with nothing done',
+    { undo: true }
+  ),
+  swapOwnLoads: valued(
+    'tap',
+    (v: { max: string; lift: string }) => `Your ${v.max} max is for ${v.lift}, so this lift uses its own weights.`,
+    { max: '270 lb', lift: 'Bench Press' },
+    'a swap of a lift done at percentages of its plan max',
     { undo: true }
   ),
   addedWithSets: valued(
@@ -636,6 +658,27 @@ const TABLE = {
   ),
 
   // ---- Plan.
+  styleSet: valued(
+    'tap',
+    (v: { lift: string; style: string }) => `${v.lift}: ${v.style}`,
+    { lift: 'Back Squat', style: 'Heavy, Then Lighter' },
+    "a planned exercise's sets filled in as another style",
+    { undo: true }
+  ),
+  setsRemoved: valued(
+    'tap',
+    (v: { sets: string }) => `${v.sets} removed`,
+    { sets: '3 sets' },
+    "a line of sets taken out of an exercise's plan",
+    { undo: true }
+  ),
+  weekRemoved: valued(
+    'tap',
+    (v: { week: number }) => `Week ${v.week} removed`,
+    { week: 4 },
+    "a week taken out of an exercise's plan",
+    { undo: true }
+  ),
   exRemovedFrom: valued(
     'tap',
     (v: { lift: string }) => `${v.lift} removed`,

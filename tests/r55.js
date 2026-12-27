@@ -639,7 +639,7 @@ const LB = 0.45359237;
 
     // C11: on the RPE scale, Plan's effort field is RPE.
     await log([]);
-    await ev(() => { const L = window.__ironlog; L.state.settings.rirScale = 'rpe'; L.saveNow(); const R = L.activeRoutine(); const it = R.days[0].items[0]; it.rir = 2; L.ui.tab = 'program'; L.ui.bRoutine = R.id; L.ui.dayFocus = R.days[0].id; L.ui.openItem = it.uid; });
+    await ev(() => { const L = window.__ironlog; L.state.settings.rirScale = 'rpe'; L.saveNow(); const R = L.activeRoutine(); const it = R.days[0].items[0]; it.rir = 2; L.ui.tab = 'program'; L.ui.bRoutine = R.id; L.ui.dayFocus = R.days[0].id; L.ui.openItem = it.uid; L.ui.setsOpen = { uid: it.uid, more: true }; });
     await openAll();
     const uidc = await ev(() => window.__ironlog.activeRoutine().days[0].items[0].uid);
     const f0 = await ev(u => { const f = document.querySelector(`input[data-it="rir"][data-uid="${u}"]`); return f ? { label: f.closest('label').innerText.trim(), value: f.value } : null; }, uidc);

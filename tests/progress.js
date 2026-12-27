@@ -7,7 +7,7 @@
 //   - every top set at the top of the rep range: load goes up one step
 //     (5 lb here; on assisted lifts, 5 lb less help) once those reps say it lands on two thirds of the
 //     bottom of the range or better: then more reps at the same load first (2.97);
-//   - otherwise: same load, beat the rep total;
+//   - otherwise: same load, beat the rep total; the same reps three times in a row ask one rep more on one set;
 //   - V's one rule (r54): a session with fewer sets than usual (Short on time)
 //     or a reading clearly under its usual at no heavier load (a bad day), and
 //     a deload week done lighter, never set the next target, but "Last" shows
@@ -158,8 +158,11 @@ const PLAN = [
           // r32: one set under the range among the others reads as the bottom of the range.
           const okN = repsFrom.reps.length >= 2 && repsFrom.reps.filter(r => r < e.min).length === 1;
           const want = repsFrom.reps.map(r => okN ? Math.max(r, e.min) : r);
+          // The same reps at one load three full workouts in a row: one rep more on the first set of the fewest.
+          const three = h.filter(x => x.kind === 'full').slice(-3), alike = three.length === 3 && recent.kind === 'full' && three.every(x => x.load === three[0].load && x.reps.join() === three[0].reps.join());
+          const least = Math.min(...want); if (alike && least >= e.min && least < e.max) want[want.indexOf(least)]++;
           const rph = s.rows.slice(0, want.length).map(r => +r.rph);
-          ok(JSON.stringify(rph) === JSON.stringify(want.slice(0, s.rows.length)), T + W + e.id + ' grey reps are ' + want.join(',') + ' (' + (repsFrom !== recent ? 'last full session' : 'Last') + ')', rph);
+          ok(JSON.stringify(rph) === JSON.stringify(want.slice(0, s.rows.length)), T + W + e.id + ' grey reps are ' + want.join(',') + ' (' + (alike ? 'three alike, one more' : repsFrom !== recent ? 'last full session' : 'Last') + ')', rph);
         }
       }
       // Short on time this week: trim first, then log what is left. 9 minutes keeps bench whole and the curl at 2 sets
@@ -208,7 +211,7 @@ const PLAN = [
     const P = await open('index.html', { browser, touch: true, clock: '2026-11-23T10:00:00', state });
     const drop = await P.page.evaluate(([LB]) => { const L = window.__ironlog; const b = L.newBlock('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB }, {}); return { w: Math.round(b.sw / LB * 100) / 100, text: b.hint, target: b.target }; }, [LB]);
     const lastBench = hist.bench.filter(h => h.kind === 'full').slice(-1)[0].load;
-    ok(drop.w < lastBench && drop.w > 0 && Math.abs(drop.w / 5 - Math.round(drop.w / 5)) < 1e-9 && /Down to/.test(drop.text || ''), T + 'three sessions under the range at the same load: bench drops from ' + lastBench + ' to ' + drop.w + ', on a 5 lb step', drop);
+    ok(drop.w < lastBench && drop.w > 0 && Math.abs(drop.w / 5 - Math.round(drop.w / 5)) < 1e-9 && /\slb was too heavy for 6-10\./.test(drop.text || ''), T + 'three sessions under the range at the same load: bench drops from ' + lastBench + ' to ' + drop.w + ', on a 5 lb step', drop);
     allErrors.push(...P.errors);
     await P.ctx.close();
     ok(!allErrors.length, T + 'no page errors in ten weeks (' + allErrors.join(' | ') + ')');

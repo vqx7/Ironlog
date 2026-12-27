@@ -10,7 +10,7 @@ import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { MEAS, ML, MUSCLES, injLabel, noE1 } from './library';
 import { daysFrom } from './routines';
-import { BEST_WEEKS, TAPE_WEEKS, RECENT_DAYS, RECENT_WEEKS, REP_PR_SHARE, lighterSets } from './formulas';
+import { BEST_WEEKS, TAPE_WEEKS, RECENT_DAYS, RECENT_WEEKS, REP_PR_SHARE } from './formulas';
 import { fmtDate } from './format';
 import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS, HALF_YEAR_WEEKS } from './charts';
 import { goalGap, goalOk } from './goals';
@@ -44,7 +44,7 @@ import {
   avgWeeks,
   appU,
   avgWait,
-  askFor,
+  leadAsk,
   blocks,
   bodyU,
   breakOn,
@@ -127,6 +127,7 @@ import type { Block, MuscleStatus } from './weeks';
 import { rangeKey } from './graphs';
 import { rerenderKeepScroll } from './page';
 import { rirOff } from './effort';
+import { everySet } from './model';
 
 /** The smallest change the percentages show, one decimal: a margin under it is said as it. */
 const PCT_SHOWN = 0.1;
@@ -212,7 +213,8 @@ export function exHeadline(exId: string): Part {
       more.push(
         `About ${pct(t.week)} a week, give or take ${r1(Math.max(t.margin, PCT_SHOWN))}%, going by weight and reps over ${t.n} workouts.`
       );
-  } else if (!st.current) {
+  } else if (said) parts.push(`${said}.`);
+  else if (!st.current) {
     const hurt = exInjury(ex);
     parts.push(hurt ? `Not read for progress while ${injLabel(hurt)} is flagged.` : 'Not in your routine now.');
   } else if (st.last.building) parts.push('On its way back up after a drop in weight.');
@@ -282,7 +284,7 @@ function nextAsk(exId: string): Suggestion | null {
   const d = nextDueWith(R, exId);
   const plan = d ? planFor(exId, R, d.id) : planFor(exId, R);
   const deload = deloadToday();
-  return askFor(exId, deload ? { ...plan, sets: lighterSets(+plan.sets) } : plan, { deload }).sg;
+  return leadAsk(exId, plan, { deload });
 }
 /** The line that says it. A lift that starts as a first session does (never done, or fresh after a long break) has none. */
 function nextLine(sg: Suggestion | null): Part {
@@ -752,7 +754,7 @@ function highlights(I: Idx): Part {
   const most = Object.entries(I.byEx)
     .map(([id, xs]) => {
       const inW = (xs || []).filter(x => x.date >= from);
-      return { id, n: inW.length, sets: inW.reduce((a, x) => a + x.pts.length, 0) };
+      return { id, n: inW.length, sets: inW.reduce((a, x) => a + everySet(x).length, 0) };
     })
     .filter(x => x.n > 1)
     .sort((a, b) => b.n - a.n || b.sets - a.sets || exName(a.id).localeCompare(exName(b.id)))[0];
@@ -1137,7 +1139,11 @@ function liftCard(exId: string, withData: readonly string[]): TemplateResult {
       .reverse()
       .map(x => {
         const tag = sessionWord(x);
-        return html`<tr><td>${fmtDate(x.date)}${I.prs.some(p => p.big && p.sid === x.sid && p.exId === exId) ? html` <span class="tag gold">PR</span>` : nothing}${tag ? html` <span class="tag">${sessionTag(tag)}</span>` : nothing}</td><td>${x.pts.map(p => setShort(ex, p)).join(', ')}</td>${e1Mode ? html`<td class="r num">${x.best ? fmtE(ex, x.best) : ''}</td>` : nothing}</tr>`;
+        return html`<tr><td>${fmtDate(x.date)}${I.prs.some(p => p.big && p.sid === x.sid && p.exId === exId) ? html` <span class="tag gold">PR</span>` : nothing}${tag ? html` <span class="tag">${sessionTag(tag)}</span>` : nothing}</td><td>${everySet(
+          x
+        )
+          .map(p => setShort(ex, p))
+          .join(', ')}</td>${e1Mode ? html`<td class="r num">${x.best ? fmtE(ex, x.best) : ''}</td>` : nothing}</tr>`;
       })}</table></div>`;
 }
 /* A lift's two numbers, each by its own name (the change is its headline's, said once): its best estimate ever and its

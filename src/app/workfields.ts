@@ -19,7 +19,8 @@ import {
   autoPending,
   distIn,
   mixCheck,
-  moveBlock,
+  cardIndex,
+  stepCard,
   refreshBlock,
   rirClose,
   setDone,
@@ -333,14 +334,12 @@ export function workoutKey(e: KeyboardEvent): boolean {
   const d = state.draft;
   if (bg instanceof HTMLElement && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && d) {
     e.preventDefault();
-    const i = Number(bg.dataset.b);
-    const j = i + (e.key === 'ArrowUp' ? -1 : 1);
-    if (j < 0 || j >= d.ex.length) return true;
-    moveBlock(i, j);
+    const b = d.ex[Number(bg.dataset.b)];
+    if (!stepCard(d.ex.indexOf(b), e.key === 'ArrowUp' ? -1 : 1)) return true;
     rerenderKeepScroll();
-    const n = document.querySelector<HTMLElement>(`.bgrip[data-b="${j}"]`);
+    const n = document.querySelector<HTMLElement>(`.bgrip[data-b="${d.ex.indexOf(b)}"]`);
     if (n) n.focus();
-    sayWith('movedTo', { pos: j + 1 });
+    sayWith('movedTo', { pos: cardIndex(d, b) + 1 });
     return true;
   }
   return false;

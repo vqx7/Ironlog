@@ -1,0 +1,12 @@
+{
+  "bar_lb": { "loads": [45, 700, 5], "sizes": [[500, 20], [100, 10], [0, 5]] },
+  "bar_kg": { "loads": [20, 300, 2.5], "sizes": [[230, 10], [50, 5], [0, 2.5]] },
+  "db_lb": { "loads": [5, 150, 5], "sizes": [[0, 5]] },
+  "db_kg": { "loads": [2, 60, 2], "sizes": [[0, 2]] },
+  "stack_lb": { "loads": [10, 400, 10], "sizes": [[0, 10]] },
+  "stack20_lb": { "loads": [20, 300, 20], "sizes": [[0, 20]] },
+  "stack_kg": { "loads": [5, 200, 5], "sizes": [[0, 5]] },
+  "pull_lb": { "loads": [0, 200, 5], "sizes": [[0, 5]], "body": 200 },
+  "assist_lb": { "loads": [-150, 0, 10], "sizes": [[0, 10]], "body": 180 },
+  "assist_kg": { "loads": [-70, 0, 5], "sizes": [[0, 5]], "body": 80 }
+}

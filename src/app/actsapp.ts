@@ -5,6 +5,7 @@
 
 import { APP_VERSION, FILE_PREFIX, STORAGE_ID } from './config';
 import { today } from './util';
+import { cardsOf } from './session';
 import { CARDIOL, CWHENL, MK, ML, noE1 } from './library';
 import { DSEC_ALIAS, HIDEABLE, HIDEABLE_KEYS } from './layout';
 import { loadWords } from './loads';
@@ -226,7 +227,11 @@ export function exportCSV(): Promise<void> | undefined {
     return [Math.round((u === 'lb' ? s.w / LB : s.w) * TYPED_CENTS) / TYPED_CENTS, u];
   };
   for (const ss of sortedSessions()) {
-    for (const b of ss.ex) {
+    // A lift's sets are numbered through all the lines of its plan.
+    const numbered = cardsOf(ss.ex).flatMap(c =>
+      c.map((b, k) => ({ b, above: c.slice(0, k).reduce((n, x) => n + x.sets.length, 0) }))
+    );
+    for (const { b, above } of numbered) {
       // A lift done as a variation that counts with it is named by the variation, so a file read back keeps it (importflow.ts).
       const ex = shownEx(b);
       b.sets.forEach((s, i) => {
@@ -238,7 +243,7 @@ export function exportCSV(): Promise<void> | undefined {
           ss.deload ? 'yes' : 'no',
           ex.name,
           ML[ex.primary] || ex.primary,
-          i + 1,
+          above + i + 1,
           s.warm ? 'yes' : 'no',
           s.drop ? 'yes' : 'no',
           ex.perSide ? 'yes' : 'no',

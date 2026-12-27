@@ -6,7 +6,8 @@
 import { html } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { today } from './util';
+import { count, today } from './util';
+import { cardsOf } from './session';
 import { fmtDate, sessTm } from './format';
 import { CARDIO } from './library';
 import { distU, sessionsOn } from './display';
@@ -38,7 +39,7 @@ export function dayPickSheet(m: { date: string }): TemplateResult {
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="sheet-h"><h3 id="dpH">${fmtDate(m.date)}: ${ss.length} Sessions</h3>${closeX()}</div>
     <div class="stack">${ss.map(
       x =>
-        html`<button class="btn fullw pastday" data-act="wkOpen" data-id=${x.id}><span>${x.dayName}</span><small>${[sessTm(x), `${x.ex.length} exercise${x.ex.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}</small></button>`
+        html`<button class="btn fullw pastday" data-act="wkOpen" data-id=${x.id}><span>${x.dayName}</span><small>${[sessTm(x), count(cardsOf(x.ex).length, 'exercise')].filter(Boolean).join(', ')}</small></button>`
     )}</div></div>`;
 }
 

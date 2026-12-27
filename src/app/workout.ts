@@ -19,8 +19,9 @@ import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
-import { DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
+import { DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE, repStep } from './formulas';
 import { today, EPS, EPS_SAME, pctOf, shareWords, iso, addDays } from './util';
+import { allOutWords, linesSaid } from './linewords';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
@@ -38,6 +39,7 @@ import {
   itemName,
   lastRFor,
   liftU,
+  planFor,
   saidLoad,
   shownEx,
   usualStep
@@ -55,7 +57,10 @@ import {
   hintOnce,
   sessProgress,
   begunIn,
-  effLeastShort
+  effLeastShort,
+  cardsOf,
+  lineNow,
+  setsAbove
 } from './session';
 import type { DraftBlock, DraftSet } from './types';
 import type { ExerciseLike } from './model';
@@ -80,6 +85,7 @@ import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
 import type { Draft } from './workstate';
 import {
   loadAhead,
+  maxOffer,
   backOffAsk,
   loweredTo,
   raisedByApp,
@@ -94,8 +100,7 @@ import {
   stepAt,
   stepTo,
   restFollow,
-  extraRepAt,
-  repStep
+  extraRepAt
 } from './worksets';
 import { LIMITS } from './records';
 import { PICK_DAYS } from './logindex';
@@ -395,6 +400,8 @@ function lastText(lt: string): Part {
   return k < 0 ? lt : html`${lt.slice(0, k)}<wbr>${lt.slice(k)}`;
 }
 
+/** Whether set `si` of block `bi` is the first ever logged by a tap on its gray reps, just now. */
+const grayAt = (bi: number, si: number): boolean => !!W.grayAt && W.grayAt.s === si && blkIdx(W.grayAt.b) === bi;
 function setRow(
   d: Draft,
   b: DraftBlock,
@@ -403,9 +410,11 @@ function setRow(
   ex: ExerciseLike,
   nr: boolean,
   dupB: boolean,
-  extra: boolean
+  extra: boolean,
+  above: number
 ): TemplateResult {
-  const s = b.sets[si];
+  const s = b.sets[si],
+    no = above + si + 1;
   const p = b.plan;
   const g = greyR(b, si);
   const ph = g == null ? '' : String(g);
@@ -416,11 +425,11 @@ function setRow(
   const gw = s.w == null ? greyW(b, si, d.date) : null;
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
-  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`Set ${si + 1} type: ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s.drop ? '↳' : s.warm ? 'W' : wn}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
-        <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
-        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
+  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`Set ${no} type: ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s.drop ? '↳' : s.warm ? 'W' : above + wn}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
+        <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${no} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
+        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${no} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
         ${nr ? '' : rirButton(s.rir, bi, si, p.rir)}
-        <button class=${'cbtn ' + (s.done ? 'on' : '')} aria-label=${`Set ${si + 1} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir)) : nothing}`;
+        <button class=${'cbtn ' + (s.done ? 'on' : '')} aria-label=${`Set ${no} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir)) : nothing}${grayAt(bi, si) && s.done ? html`<p class="small muted sgsaid">Saved as ${s.r}${ex.timed ? 's. Held less' : ' reps. Did fewer'}? Tap the number.</p>` : nothing}`;
 }
 
 /* Minus and plus (V, 2026-11-08: "stepping by the lift's load step and one rep"). The set row has no room
@@ -430,11 +439,11 @@ function setRow(
    it changes (V, 2026-11-09, after the Stitch drafts' steppers: the whole pill in the one accent, ends included),
    compact beside the set's name. An assisted lift's field takes the help, so only its reps step. Not in an
    edit, where every set is done. */
-function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part {
+function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike, above: number): Part {
   const si = stepAt(b, bi);
   const s = b.sets[si];
   if (!s || d.editingId || !liftsOn(d).has(b)) return '';
-  const wn = b.sets.slice(0, si + 1).filter(isMain).length;
+  const wn = above + b.sets.slice(0, si + 1).filter(isMain).length;
   const name = s.warm ? 'Warm-up' : s.drop ? 'Drop set' : `Set ${wn}`;
   /* The set's name only: its row's tick already says it is done (V, 2026-11-09 21:41: no ", done"). It is the
      one mark of the set minus and plus change; its number is not also drawn in the accent (V, 22:32). */
@@ -507,89 +516,160 @@ function factsLine(cls: string, parts: readonly string[]): Part {
     : '';
 }
 
-/** Whether an exercise is drawn folded: folded by hand, or, in a session, done and not opened again with no fold waiting for its moment. */
-const isFolded = (d: Draft, b: DraftBlock, bi: number): boolean =>
-  blkIsShut(bi, b) || (!d.editingId && blockDone(b) && !blkIsOpen(bi, b) && !W.foldWait.has(b));
+/** Whether a card is drawn folded to one row: by hand, or, in a session, done and none of it opened again, with no fold waiting for its moment. */
+const isFolded = (d: Draft, card: readonly DraftBlock[], a: number): boolean =>
+  blkIsShut(a, card[0]) ||
+  (!d.editingId && card.every((b, i) => blockDone(b) && !blkIsOpen(a + i, b) && !W.foldWait.has(b)));
+/* A lift with several kinds of sets shows the one to do now: those done and those to come are a row each, opened by a
+   tap (V, 2026-12-27). In an edit all are open, being what the lifter came to change. */
+/** Whether line `b` of an open card is drawn as a row of its own (above). */
+const lineFolded = (d: Draft, card: readonly DraftBlock[], b: DraftBlock, bi: number): boolean =>
+  !d.editingId &&
+  !blkIsOpen(bi, b) &&
+  !W.foldWait.has(b) &&
+  (blockDone(b) || (b !== lineNow(card) && b.sets.every(x => !x.done && rowBlank(x))));
 
-function blockPart(
+/** A block's sets as done, in a line: "200×5, 200×5". */
+const setsDone = (ex: ExerciseLike, b: DraftBlock): string =>
+  b.sets
+    .filter(x => !x.warm)
+    .map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x))
+    .join(', ');
+/** The PRs among a block's sets. */
+const prsIn = (d: Draft, b: DraftBlock): number => b.sets.filter((x, si) => !x.warm && rowPR(b, si, d)).length;
+/** The reps a block's plan asks of a set: "8-10", "5+" on an all-out one, "30s", "10/side". */
+const repsAsked = (ex: ExerciseLike, { plan: p, ln }: DraftBlock): string =>
+  `${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ln?.out ? '+' : ''}${ex.perSide ? '/side' : ''}`;
+
+/** The row a line done or still to come folds to, under its lift's name. */
+function lineRow(d: Draft, ex: ExerciseLike, b: DraftBlock, bi: number, i: number, name: string): TemplateResult {
+  const done = blockDone(b),
+    w = effW(b, 0, d.date);
+  const find = b.ln?.find ? (b.target || '').replace(/ than .*/, '') : '';
+  const line = done
+    ? setsDone(ex, b)
+    : find || (w == null ? `${repsAsked(ex, b)}${ex.timed ? '' : ' reps'}` : `${loadIn(ex, w)}×${repsAsked(ex, b)}`);
+  return html`<div class="lnf" id=${i ? `blk-${bi}` : nothing} data-bi=${bi}><button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, ${name.toLowerCase()}, ${done ? 'done. Open to edit' : `${line}. Open`}`}><span class=${done ? 'bf-ck' : 'bf-ck bf-todo'} aria-hidden="true">${done ? '✓' : ''}</span><span class="bf-t"><b>${name}</b><span>${line}</span></span>${prsIn(d, b) ? html`<span class="bf-pr">PR</span>` : ''}<span class="chev" aria-hidden="true"></span></button></div>`;
+}
+
+/** What the plan asks of a card's lift, under its name: "3×8-10", "1 × 5, 3 × 5", "Week 1 of 3", or that it is the first time of a plan with no max yet. */
+function planWords(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): string {
+  const [b] = card,
+    n = (x: DraftBlock): number => x.sets.filter(isMain).length || x.plan.sets;
+  if (!b.ln?.all) return `${n(b)}×${repsAsked(ex, b)}`;
+  const lines = card.map(x => ({ plan: { ...x.plan, sets: n(x) }, ln: x.ln }));
+  return linesSaid(ex, lines, planFor(b.exId, null, d.dayId).sp?.by, false);
+}
+
+/** A block's target, why where the card says it, and last time under it. */
+function hintPart(d: Draft, b: DraftBlock, bi: number, hintSeen: Set<string>): TemplateResult {
+  const ex = shownEx(b);
+  if (!b.target)
+    return html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`;
+  const why = whyTarget(b),
+    lines = !!b.ln?.all,
+    bl = lines ? '' : bestLine(b.exId, d.past ? d.date : ''),
+    word = b.ln?.find && !b.ln.i ? 'First time' : d.date === today() ? 'Today' : 'Target';
+  const offer = lines && !b.sets.some(x => x.done) ? maxOffer(d, b) : null,
+    // Said where the all-out set is the one to do, not three sets before it.
+    how =
+      b.ln?.out && b.sets.filter(s => isMain(s) && !s.done).length === 1
+        ? allOutWords(ex, { ...b.plan, out: true, sets: 1 })
+        : [];
+  // Once a set moved the ones after it, the line under them says why; the reason for the load it left is gone.
+  const reason = b.reason && !b.adj ? [b.reason] : [];
+  return html`<p class="hint"><b>${word}: ${askedNow(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${[...reason, ...how].map(t => html`<span class="why">${t}</span>`)}${factsLine('tp muted', [lastHead(b, lastDup(d, bi)), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(d, b, bi)}</p>${offer != null ? html`<div class="row u-mt8"><button class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b, offer)}</button></div>` : ''}`;
+}
+
+/** A block's sets, a row each, and what can be done with them. */
+function setsPart(d: Draft, b: DraftBlock, bi: number, above: number): TemplateResult {
+  const ex = shownEx(b),
+    p = b.plan,
+    nr = !rirShow(ex),
+    side = sideTip(ex),
+    dupB = lastDup(d, bi),
+    extra = extraRepAt(d, b),
+    colWord = loadColWord(ex);
+  const canFill =
+    !b.ln?.all &&
+    !!b.lastR &&
+    b.lastR.some(r => r != null) &&
+    b.sets.some((s, i) => !s.done && isMain(s) && s.r == null && lastRFor(b, i) != null);
+  return html`<div class=${'sg head' + (nr ? ' norir' : '')}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === 'Per side' ? html`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? 'hastip' : nothing} data-tip=${side ?? nothing}>${ex.timed ? (ex.perSide ? 'Sec/side' : 'Sec') : ex.perSide ? 'Reps/side' : 'Reps'}</span>${nr ? '' : html`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
+    b.sets,
+    x => x.rid,
+    (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra, above)
+  )}${stepStrip(d, b, bi, ex, above)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
+    !ex.timed && b.sets.some(x => x.done && isMain(x))
+      ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
+      : ''
+  }${
+    !d.editingId && b.sets.some(x => x.done && !x.warm) && b.sets.some(x => !x.done)
+      ? html`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>`
+      : ''
+  }${
+    state.settings.timerMode !== 'off' && +p.rest > 0 && !d.past
+      ? html`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p.rest} second rest`} data-tip="Start the rest timer">⏱</button>`
+      : ''
+  }</div>`;
+}
+
+/** An exercise of the workout: its name, what is asked and its sets, or, on a lift of several kinds of sets, each kind under its own title. */
+function cardPart(
   d: Draft,
-  b: DraftBlock,
-  bi: number,
+  card: DraftBlock[],
   letters: Readonly<Record<string, string>>,
   hintSeen: Set<string>,
   calIdx: number,
   bwAt: number
 ): TemplateResult {
-  const ex = shownEx(b);
-  const p = b.plan;
-  const ss = p.ss ? letters[p.ss] : null;
-  const nr = !rirShow(ex);
-  const side = sideTip(ex);
-  const dupB = lastDup(d, bi);
+  const [b] = card,
+    bi = d.ex.indexOf(b),
+    ex = shownEx(b),
+    p = b.plan,
+    ss = p.ss ? letters[p.ss] : null,
+    nr = !rirShow(ex);
   /* A superset is drawn as one group (V picked "Grouped and
      attached"): its exercises side by side in one box, A1 and A2 on their
      names, the group's letter and its rest said once at the top. */
-  const grp = ss ? d.ex.filter(x => x.plan.ss === p.ss) : [];
-  const gk = grp.indexOf(b);
+  const grp = ss ? cardsOf(d.ex).filter(c => c[0].plan.ss === p.ss) : [];
+  const gk = grp.findIndex(c => c[0] === b);
   const ssCls = ss ? ` ss${gk === 0 ? ' ss-first' : ''}${gk === grp.length - 1 ? ' ss-last' : ''}` : '';
   const ssLbl = ss ? html`<span class="sslbl">${ss}${gk + 1}</span> ` : '';
-  if (isFolded(d, b, bi)) {
-    const ws = b.sets.filter(x => !x.warm);
-    const prs = b.sets.filter((x, si) => !x.warm && rowPR(b, si, d)).length;
-    const done = blockDone(b);
+  if (isFolded(d, card, bi)) {
+    const prs = card.reduce((t, x) => t + prsIn(d, x), 0);
+    const done = card.every(blockDone);
     // Not done (folded by hand): the sets it has done of its sets, and an empty ring where the tick goes.
-    const work = b.sets.filter(isMain);
+    const work = card.flatMap(x => x.sets.filter(isMain));
     const line = done
-      ? ws.map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x)).join(', ')
+      ? card.map(x => setsDone(ex, x)).join(', ')
       : `${work.filter(x => x.done).length} of ${work.length} sets`;
     return html`<section class=${'block folded' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${bgrip(bi, ex.name)}<button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${done ? `${ex.name}, done. Open to edit` : `${ex.name}, ${line} done. Open`}><span class=${done ? 'bf-ck' : 'bf-ck bf-todo'} aria-hidden="true">${done ? '✓' : ''}</span><span class="bf-t"><b>${ssLbl}${ex.name}</b><span>${line}</span></span>${prs ? html`<span class="bf-pr">PR</span>` : ''}<span class="chev" aria-hidden="true"></span></button></section>`;
   }
-  const partner = ss
-    ? d.ex
-        .filter(x => x !== b && x.plan.ss === p.ss)
-        .map(x => itemName(x))
-        .join(' + ')
-    : '';
-  const why = whyTarget(b);
-  const extra = extraRepAt(d, b);
-  const colWord = loadColWord(ex);
-  const bl = b.target ? bestLine(b.exId, d.past ? d.date : '') : '';
-  const work = b.sets.filter(isMain).length;
-  const canFill =
-    !!b.lastR &&
-    b.lastR.some(r => r != null) &&
-    b.sets.some((s, i) => !s.done && isMain(s) && s.r == null && lastRFor(b, i) != null);
+  const partner = grp
+    .filter(c => c[0] !== b)
+    .map(c => itemName(c[0]))
+    .join(' + ');
+  /** A line of the lift: its row, or its title over its target and its sets. */
+  const line = (x: DraftBlock, i: number): TemplateResult => {
+    const above = setsAbove(card, x),
+      n = x.sets.filter(isMain).length,
+      name = n > 1 ? `Sets ${above + 1}-${above + n}` : n ? `Set ${above + 1}` : 'Warm-Up';
+    return lineFolded(d, card, x, bi + i)
+      ? lineRow(d, ex, x, bi + i, i, name)
+      : html`<div class="lnb" id=${i ? `blk-${bi + i}` : nothing} data-bi=${bi + i}><p class="lnt">${name}</p>${i && !x.target && x.hint === b.hint ? '' : hintPart(d, x, bi + i, hintSeen)}${setsPart(d, x, bi + i, above)}</div>`;
+  };
   /* The line under the name says what the plan asks of the lift: its muscle, sets and range, and effort, each kept
      whole, with a pill for an injury or a new machine standing on its own, no dot before it, so one that wraps leaves
      nothing behind. The rest is not on it: the rest timer says it as it starts, and the plan is where it is set. */
   return html`<section class=${'block' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? html`<p class="ssh">Superset ${ss}</p>` : ''}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : nothing}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${'ib' + (b.note || (b.pics && b.pics.length) ? ' noted' : '')} aria-label=${b.note || (b.pics && b.pics.length) ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
-      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p.sets}×${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? '/side' : ''}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b.exId, bi)}${
-        b.target
-          ? html`<p class="hint"><b>${d.date === today() ? 'Today' : 'Target'}: ${askedNow(b)}</b>${why ? html` ${tipButton(why, 'Why this target')}` : ''}${factsLine('tp muted', [lastHead(b, dupB), bl])}${b.easier ? html`<span class="tp ez">${b.easier}</span>` : ''}${progressLine(d, b, bi)}</p>`
-          : html`<p class="hint">${hintOnce(b.hint || '', b.hintAgain, ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded', hintSeen)}</p>`
-      }${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
+      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords(d, card, ex)}</span>${nr ? '' : html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p.rir)}</span>`}${b.inj ? html` <span class="tag red">Injury: ${injLabel(b.inj)}</span>` : ''}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
+      ${machineLine(b.exId, bi)}${card.length === 1 ? hintPart(d, b, bi, hintSeen) : ''}${bi === bwAt ? bwWarn(b.exId, d.date) : ''}${bi === calIdx ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}
       ${b.lastNote && !b.note ? html`<p class="small lnote">Your note from ${fmtDate(b.lastNote.date)}: ${b.lastNote.text}</p>` : ''}
       ${b.note ? html`<p class="small bnote" id=${`bn-${bi}`}>${b.note}</p>` : html`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
-      <div class=${'sg head' + (nr ? ' norir' : '')}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === 'Per side' ? html`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? 'hastip' : nothing} data-tip=${side ?? nothing}>${ex.timed ? (ex.perSide ? 'Sec/side' : 'Sec') : ex.perSide ? 'Reps/side' : 'Reps'}</span>${nr ? '' : html`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
-        b.sets,
-        x => x.rid,
-        (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra)
-      )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
-        !ex.timed && b.sets.some(x => x.done && isMain(x))
-          ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
-          : ''
-      }${
-        !d.editingId && b.sets.some(x => x.done && !x.warm) && b.sets.some(x => !x.done)
-          ? html`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>`
-          : ''
-      }${
-        state.settings.timerMode !== 'off' && +p.rest > 0 && !d.past
-          ? html`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p.rest} second rest`} data-tip="Start the rest timer">⏱</button>`
-          : ''
-      }</div></section>`;
+      ${card.length === 1 ? setsPart(d, b, bi, 0) : repeatKeyed(card, x => x.bid, line)}</section>`;
 }
 
 const LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;
@@ -640,7 +720,9 @@ export function viewWorkout(d: Draft): TemplateResult {
   /* The bodyweight line, once a session: on the first bodyweight lift still open (V: on every one it read as a
      wall of text). In a saved session being edited too: there it was the only place that said it, the note in a
      message having gone. */
-  const bwAt = d.ex.findIndex((b, bi) => !!EX(b.exId).bw && !isFolded(d, b, bi));
+  const cards = cardsOf(d.ex);
+  const bwOn = cards.find(c => !!EX(c[0].exId).bw && !isFolded(d, c, d.ex.indexOf(c[0]))),
+    bwAt = bwOn ? d.ex.indexOf(bwOn[0]) : -1;
   const letters = ssLetters(d.ex.map(b => b.plan));
   /* A workout in progress not begun yet: set up ahead, nothing ticked or entered. Begun, it began at begunAt,
      or, begun on a build that keeps no begunAt, when it was opened, as that build reads it. */
@@ -681,9 +763,9 @@ export function viewWorkout(d: Draft): TemplateResult {
       ? html`<div class="card"><p class="small u-m0">No exercises yet. Tap + Add exercise below${d.editingId ? '' : `, or Pick for me for a suggestion based on your last ${PICK_DAYS} days,`} and log as you go.</p></div>`
       : ''
   }${repeatKeyed(
-    d.ex,
-    b => b.bid,
-    (b, bi) => blockPart(d, b, bi, letters, hintSeen, calIdx, bwAt)
+    cards,
+    c => c[0].bid,
+    c => cardPart(d, c, letters, hintSeen, calIdx, bwAt)
   )}<div class="row"><button class="btn u-f1" data-act="pickSession">+ Add Exercise</button>${d.editingId ? '' : html`<button class="btn" data-act="pickEx">Pick for Me</button>`}</div>${d.editingId ? '' : cardioDraftCard(d)}<label class="field u-mt12">Notes<textarea data-bind="draftNotes" maxlength=${LIMITS.note} .defaultValue=${d.notes || ''} .value=${fieldValue(d.notes || '')}></textarea></label>${picStrip(null)}
   <div class="row fin-row u-mt12"><button class="btn danger" data-act="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button><button class="btn primary u-f1" data-act="finish" data-tip="Only sets marked done are saved; **Finish** asks about any with reps but no checkmark.">${d.editingId ? 'Save Changes' : 'Finish and Save'}</button></div>`;
 }

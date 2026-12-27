@@ -38,6 +38,7 @@ import { breakSheet, injBackSheet } from './sheetsbreak';
 import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsexercise';
 import { iconSheet, installSheet, pastSheet } from './sheetsapp';
 import { eqSheet, pickExSheet, pickTodaySheet, pickerSheet, shortSheet } from './sheetspicker';
+import { styleSheet } from './planlines';
 import { recapSheet, routineNewSheet, startAltSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
 import {
   bmenuSheet,
@@ -45,6 +46,7 @@ import {
   goalSheet,
   incSheet,
   maxSheet,
+  planMaxSheet,
   machineSheet,
   unitSheet,
   noteSheet,
@@ -362,6 +364,8 @@ export const SHEETS: Sheets = {
   cardio: { draw: cardioSheet, typed: true },
   quick: { draw: quickSheet, typed: true },
   max: { draw: maxSheet, typed: true },
+  setStyle: { draw: styleSheet, typed: false },
+  planMax: { draw: planMaxSheet, typed: true },
   unit: { draw: unitSheet, typed: false },
   machine: { draw: machineSheet, typed: true },
   variation: { draw: variationSheet, typed: true },

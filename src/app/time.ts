@@ -4,17 +4,21 @@
    call each other (a day's minutes scale by the pace, which reads past
    sessions' minutes), so they share one module. */
 
-import type { PlanItem, Session } from './types';
+import type { Plan, Session } from './types';
 import type { Model } from './model';
 import { EXIn, activeRoutineIn, sortedSessionsIn } from './model';
-import { PACE_DAYS, PACE_HI, PACE_LO, PACE_MIN, PACE_N, setSecs, setupSecs } from './formulas';
+import { lighterSets, PACE_DAYS, PACE_HI, PACE_LO, PACE_MIN, PACE_N, setSecs, setupSecs } from './formulas';
 import { isCompound } from './library';
-import { basePlanIn } from './routines';
+import { basePlanIn, weeksOf } from './routines';
 import { addDays, MINUTE_S } from './util';
 import { isMain } from './setkinds';
 
-/** A planned exercise as the time model reads it: its sets, range, rest and superset link. */
-type TimedItem = Pick<PlanItem, 'exId' | 'sets' | 'repMin' | 'repMax' | 'rest'> & { ss?: string | null | undefined };
+/** A planned exercise as the time model reads it: its sets, range, rest and superset link; `on`, the next line of the exercise above it, which needs no setting up again. */
+type TimedItem = Pick<Plan, 'sets' | 'repMin' | 'repMax' | 'rest' | 'sp'> & {
+  exId: string;
+  ss?: string | null | undefined;
+  on?: boolean | undefined;
+};
 
 /* half: a lighter or deload session, which runs half the sets (rounded up).
    raw: the model alone, without your pace (pace() compares with it). */
@@ -27,8 +31,14 @@ export function dayMinutesIn(M: Model, day: { items: readonly TimedItem[] }, hal
     const ex = EXIn(M, it.exId);
     const nx = day.items[i + 1];
     const rest = it.ss && nx && nx.ss === it.ss ? 0 : +it.rest;
-    const n = half ? Math.max(1, Math.ceil(it.sets / 2)) : +it.sets;
-    s += n * (setSecs(ex, it) + rest) + setupSecs(ex, cN);
+    // Weeks that differ take their average.
+    const weeks = weeksOf(it);
+    for (const p of weeks.flat()) {
+      const n = half ? lighterSets(p.n) : p.n;
+      s += (n * (setSecs(ex, { repMin: p.lo, repMax: p.hi }) + (rest && (p.rest ?? rest)))) / weeks.length;
+    }
+    if (it.on) return;
+    s += setupSecs(ex, cN);
     if (isCompound(ex)) cN++;
   });
   const lastRest = +day.items[day.items.length - 1].rest || 0;
@@ -72,7 +82,9 @@ export function sessModelMinIn(M: Model, ss: Session): number {
         repMin: rr[0],
         repMax: rr[1],
         rest: +p.rest || 0,
-        sets: b.sets.filter(isMain).length
+        sets: b.sets.filter(isMain).length,
+        sp: undefined,
+        on: b.ln?.i != null
       };
     })
     .filter(it => it.sets > 0);

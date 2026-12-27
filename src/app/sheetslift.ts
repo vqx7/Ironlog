@@ -14,6 +14,7 @@ import { marked } from './marks';
 import { gearWord, onMachines, rackKind } from './library';
 import { kindOf, kindable } from './library';
 import {
+  cardMax,
   draftMachine,
   EX,
   fmtWOf,
@@ -38,13 +39,17 @@ import {
   machineName,
   machineNameChoices,
   machineSetup,
+  maxFillSaid,
   machinesJoined,
   pendingMachine,
   rirShow
 } from './display';
 import type { DraftBlock } from './types';
+import { cardOf } from './session';
+import { isMain } from './setkinds';
 import { loadNote } from './loads';
 import { effName, rirScale } from './effort';
+import { onPlanMax } from './worksets';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { HOWTO_SEARCH } from './config';
@@ -74,13 +79,19 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
   const d = state.draft;
   const b = blockAt(m.b);
   if (!d || !b) return null;
-  const nx = blockAt(m.b + 1);
+  // The exercise after it, all the lines of its plan being one.
+  const card = cardOf(d.ex, b),
+    first = d.ex.indexOf(card[0]),
+    nx = blockAt(first + card.length);
   const linked = !!(nx && b.plan.ss && nx.plan.ss === b.plan.ss);
-  const e = EX(b.exId);
-  const op = (o: string, l: string, dis?: boolean, cls?: string): TemplateResult =>
-    html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(m.b)} ?disabled=${!!dis}>${l}</button>`;
+  const e = EX(b.exId),
+    maxNow = planMaxShown(m.b),
+    // Where a drop set or a test set goes: after the last set done, whichever line of the plan it was in.
+    after = d.ex.indexOf(card.filter(x => x.sets.some(y => y.done && isMain(y))).pop() ?? b);
+  const op = (o: string, l: string, dis?: boolean, cls?: string, at = m.b): TemplateResult =>
+    html`<button class=${'btn fullw u-mt6 ' + (cls || '')} data-act="bMenuDo" data-op=${o} data-b=${String(at)} ?disabled=${!!dis}>${l}</button>`;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${itemName(b)}</h3>${closeX()}</div>
-    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)')}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, liftStep(e, b.plan))} ${liftU(e)}${holds(e.id) ? ', Weight Held' : ''}`)}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)') : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${itemName(nx)}`) : ''}${op('bUp', 'Move Up', m.b === 0)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
+    ${op('bHist', 'History and Chart')}${op('bMus', 'Muscles Worked')}${op('wAdd', 'Add a Warm-Up Set')}${op('dropAdd', 'Add a Drop Set (About 75% Load)', false, '', after)}${op('bQuick', 'Type or Dictate Sets')}${op('bNote', b.note ? 'Edit Note' : 'Add Note')}${op('bSwap', 'Swap Exercise')}${op('varOpen', 'Make a Variation')}${op('machineOpen', gearWord(e))}${howToLink(e)}${op('bInc', `Load Step: ${fmtWOf(e, liftStep(e, b.plan))} ${liftU(e)}${holds(e.id) ? ', Weight Held' : ''}`)}${onPlanMax(card) ? op('bPlanMax', `Plan Max: ${maxNow == null ? 'Not Set' : `${maxNow} ${liftU(e)}`}`) : ''}${op('bMax', `Heaviest Available: ${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) + ' ' + liftU(e) : 'No Limit'}`)}${rirShow(e) ? op('bCal', 'Calibration Set (RIR Check)', false, '', after) : ''}${nx ? op('bSs', linked ? 'Unlink Superset' : `Superset with ${itemName(nx)}`) : ''}${op('bUp', 'Move Up', !first)}${op('bDown', 'Move Down', !nx)}${op('fbOpen', 'Report a Problem')}${op('bDel', 'Remove from Session', false, 'danger')}</div>`;
 }
 
 /** A lift's goal: a load and reps, set or removed. */
@@ -113,6 +124,24 @@ export function maxSheet(m: { exId: string }): TemplateResult {
     <label class="field">Load (${liftU(e)}${e.bw ? ', Added to Bodyweight' : ''})<input type="text" inputmode="decimal" id="maxVal" value=${e.maxLoad != null ? fmtWOf(e, liftMax(e) ?? 0) : ''} placeholder="No limit"></label>
     <p class="small muted">Top of the stack or biggest dumbbell. Blank for no limit.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="maxSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+}
+
+/** The plan max the card of block `bi` goes by, as its sheet shows it, or null with none yet. */
+export function planMaxShown(bi: number): string | null {
+  const d = state.draft,
+    b = blockAt(bi),
+    w = d && b ? cardMax(cardOf(d.ex, b), d.date)?.max?.w : null;
+  return b && w != null ? fmtWOf(EX(b.exId), w) : null;
+}
+/** The plan max of a lift whose plan takes percents of one. */
+export function planMaxSheet(m: { exId: string; b: number }): TemplateResult | null {
+  const b = blockAt(m.b);
+  if (!b) return null;
+  const e = EX(m.exId);
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Plan Max: ${e.name}</h3>${closeX()}</div>
+    <label class="field">Plan Max (${liftU(e)}${e.bw ? ', Added to Bodyweight' : ''})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m.b) ?? ''}></label>
+    <p class="small muted">${maxFillSaid(e, b.plan)}</p>
+    <div class="row u-mt10"><button class="btn primary" data-act="planMaxSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** The units a lift's weights can be in, as its sheet offers them. */

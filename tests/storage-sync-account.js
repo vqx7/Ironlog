@@ -1337,8 +1337,9 @@ async function one_way() {
   const rowsOf = async (u = U) => R.rows(u.id, 'records');
   await A.reload();
   let rows = await rowsOf(), more = await A.more();
+  // The highest level this build syncs at; an account none of whose lifts is planned as more than one kind of set is asked for the one before.
   const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
-  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:typed meanwhile:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === LEVEL, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
+  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:typed meanwhile:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === LEVEL - 1, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
   ok(docsOf(fake, U) === docs, 'and its documents stay as they were');
   ok((await A.log()) === 'r1:edited before the tables,r2:typed meanwhile', 'the phone shows the same log', await A.log());
   ok(CLEAN.test(more.line) && more.copy && !/Switch Back|Forget It|clean days/i.test(more.text), 'Settings > "More" says "Saving by rows since ..., 0 differences", with "Copy Diagnostics" and no "Switch Back" or "Forget It"', more.text);

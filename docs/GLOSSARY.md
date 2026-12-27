@@ -33,6 +33,11 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | break | time off | Days set with **Take a Break**: a deload, rest or an injury | `cleanBreaks` |
 | routine | program, plan (for the routine itself) | The plan of workouts a lifter follows; Plan is its tab | `activeRoutineIn` |
 | Freestyle | blank session | A workout not tied to a day of the routine | `liftReadIn` |
+| Set Style | method, scheme, progression type | What a lift's sets are filled in as: **Same Every Set**, **Heavy, Then Lighter**, **Pyramid**, **5/3/1** or **Custom**; a start, never a mode | `fillStyle`, `styleOf` |
+| different sets | set group, block, row (on screen) | A line of a lift's plan that asks other reps or another load than the rest: "Set 1", "Sets 2-4" | `leadOf`, `sourceOf` |
+| All-Out Last Set | AMRAP, top set, plus set | A last set for as many good reps as there are, written "5+" | `outSays`, `allOutWords` |
+| Plan Max | training max, TM, 1RM (for this) | What a lift's percentages are of: about 90% of its best, moved by the app once a round | `planNowIn`, `maxStart` |
+| week (of a plan) | cycle, phase, microcycle | One of the weeks a lift's plan has, done in turn: "Week 2 of 3" | `weeksOf` |
 | load step | increment | How far a lift's load moves at a time | `stepLoadIn` |
 | Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
 | machine | | A machine, cable or Smith station, by the name the lifter gives it | `machineInUseIn` |

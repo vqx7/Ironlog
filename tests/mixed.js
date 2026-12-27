@@ -12,6 +12,8 @@
 //       both, that set in it;
 //   (6) a lift's unit and the scale's (2.66), and the style (2.77.1), reach the older phone, are kept there through its
 //       own edits and come back, with nothing more written; Standard picked again reaches it too.
+//   (8) a lift planned as more than one kind of set (2.98), or with an all-out last set: from then on, and not before, the
+//       account asks for this build, so a phone on 2.97.1 stops, says to update, writes nothing and keeps its log.
 // And on one phone with no account:
 //   (7) the update from 2.69: a tab that takes it reads the log as it is and writes nothing it did not change, so a
 //       delete or an Undo made on 2.69 stands, in two tabs.
@@ -162,6 +164,24 @@ async function beside(browser, OLD) {
   ok(!back7.o && !back7.n, 'Standard picked here reaches the older phone: neither keeps the style', back7);
   const w7 = cloud.writes.length; await N.settle(); await O.settle(); await N.settle();
   ok(cloud.writes.length === w7, 'and the two phones then write nothing more', cloud.writes.slice(w7));
+
+  // ---- (8) The first plan with more than one kind of set, picked by taps on this phone: the account asks for this build.
+  const asks = () => { const r = cloud.rows('u1').find(x => x.kind === 'meta' && x.id === 'layout'); return r ? JSON.parse(r.body).level : null; };
+  const said8 = P => P.ev(() => { const c = window.__ironlog.cloudState(); return [c.status, c.err || '']; });
+  const was8 = asks(), now8 = [await said8(N), await said8(O)];
+  ok(was8 === 4 && now8.every(x => x[0] === 'synced'), 'while every lift has plain sets, the account asks for no newer build and both phones are saved', { was8, now8 });
+  const uid = await N.ev(() => { const L = window.__ironlog; const u = L.state.routines.find(r => r.id === L.state.activeRoutineId).days.flatMap(d => d.items)[0].uid; L.ui.tab = 'program'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; return u; });
+  await N.page.locator(`#view [data-act="toggleItem"][data-uid="${uid}"]`).first().click(); await wait(200);
+  await N.page.locator(`#view [data-act="styleOpen"][data-uid="${uid}"]`).click(); await wait(250);
+  await N.page.locator('#modal [data-act="stylePick"][data-k="heavy"]').click(); await wait(250);
+  await N.settle();
+  const w8 = cloud.writes.length, log8 = await O.ev(() => window.__ironlog.state.sessions.length);
+  await O.settle(); await O.ev(() => { const L = window.__ironlog; L.state.settings.userName = 'typed after'; L.saveNow(); }); await O.settle();
+  const o8 = { said: await said8(O), log: await O.ev(() => [window.__ironlog.state.sessions.length, window.__ironlog.state.settings.userName]) };
+  ok(asks() === 5 && o8.said[0] === 'offline' && /^Update the app to keep saving to your account\. Your log stays on this phone\.$/.test(o8.said[1]) && cloud.writes.length === w8 && o8.log.join() === `${log8},typed after`, 'one lift set to "Heavy, Then Lighter" here: the older phone stops, says to update, writes nothing, and keeps its log and what is typed on it', { level: asks(), o8, wrote: cloud.writes.slice(w8) });
+  // Back to plain sets, the account goes on asking: a workout done on the plan is in the log.
+  await N.ev(uid => { const L = window.__ironlog; L.act(() => { const it = L.state.routines.flatMap(r => r.days).flatMap(d => d.items).find(i => i.uid === uid); delete it.sp; }); }, uid); await N.settle();
+  ok(asks() === 5 && (await said8(N))[0] === 'synced', 'and it is never asked to take less again', { level: asks(), said: await said8(N) });
   return pages;
 }
 

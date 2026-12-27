@@ -155,7 +155,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-8')) {
     // Otherwise the same load, and beat last time's total reps over the same sets.
-    const P = await lifter(DAY_BENCH, weeks('A', [[200, 8, 2], [200, 8, 2], [200, 8, 2]]));
+    // Two workouts of it: a third the same asks for one rep more on one set (tests/nextload.js).
+    const P = await lifter(DAY_BENCH, weeks('A', [[200, 8, 2], [200, 8, 2], [200, 8, 2]]).slice(-2));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
     ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 24, 'P-8 200 x 8 x 3 in 6-10: the same 200 lb, 24 reps over 3 sets to beat', s);
@@ -165,7 +166,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-9')) {
     // One set under the range among the others shows the bottom of the range as its grey reps.
-    const P = await lifter(DAY_BENCH, weeks('A', [[200, 9, 2], [200, 9, 2], [200, 4, 2]]));
+    const P = await lifter(DAY_BENCH, weeks('A', [[200, 9, 2], [200, 9, 2], [200, 4, 2]]).slice(-2));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
     ok(s.rows.every(r => r.w === 200) && s.rows[2].r === 6 && s.rows[0].r === 9 && s.rows[1].r === 9, 'P-9 200 x 9, 9, 4: the same load, grey reps 9, 9 and the bottom of the range, 6, for the set that fell short', s);
@@ -297,7 +298,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     ok(/Machine stack, cable, or assisted machine\s*10\slb/.test(g15), 'P-15 the Guide says the help on an assisted machine moves 10 lb at a time, as a stack does', g15.slice(g15.indexOf('Load Steps'), g15.indexOf('Load Steps') + 300));
     await P.ctx.close(); await P.browser.close();
     // Timed holds: add seconds, then load. A plank held 45 s x 3 on 30-60 s: beat 135 s, no load.
-    P = await lifter([{ id: 'A', name: 'Core', items: [['plank', 3, 30, 60, 0]] }], weeks('A', []).map(([d, k]) => [d, k, [['plank', [[0, 45, null], [0, 45, null], [0, 45, null]]]]]));
+    P = await lifter([{ id: 'A', name: 'Core', items: [['plank', 3, 30, 60, 0]] }], weeks('A', []).map(([d, k]) => [d, k, [['plank', [[0, 45, null], [0, 45, null], [0, 45, null]]]]]).slice(-2));
     await startOn(P, 0);
     s = await shows(P, 'plank');
     ok(s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 135 && !(s.tgt.w > 0), 'P-15 a plank of 45 s x 3 on 30-60 s: 135 s to beat at bodyweight', s);
@@ -1020,7 +1021,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        lb, 107.5 kg (P-38's), last time quoted as typed. The raises beside it stay in lb. */
     const DAY2 = [{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2], ['dbLateral', 3, 12, 15, 2]] }];
     const two = (bench, raise) => Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [['bench', bench], ['dbLateral', raise]]]);
-    let P = await lifter(DAY2, two([[100 / LBK, 8, 2], [100 / LBK, 8, 2], [100 / LBK, 8, 2]], [[20, 13, 2], [20, 13, 2], [20, 13, 2]]), { exUnit: { bench: 'kg' } });
+    let P = await lifter(DAY2, two([[100 / LBK, 8, 2], [100 / LBK, 8, 2], [100 / LBK, 8, 2]], [[20, 13, 2], [20, 13, 2], [20, 13, 2]]).slice(-2), { exUnit: { bench: 'kg' } });
     await startOn(P, 0);
     let s = await shows(P, 'bench');
     const r = await shows(P, 'dbLateral');
@@ -1111,7 +1112,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     /* A timed hold with weight is put on its unit's equipment too: farmer holds at 50 lb a hand, marked kg (or every
        lift in kg), hold 22.5 kg, never 22.7 (50 lb read as a mass), with last time's seconds to beat; quoted as typed. */
     const HOLD = [{ id: 'A', name: 'Hold', items: [['farmerHold', 3, 30, 60, 2]] }];
-    const holds = Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [['farmerHold', [[50, 45, 2], [50, 45, 2], [50, 40, 2]]]]]);
+    const holds = Array.from({ length: 2 }, (_, k) => [addD(DAY, -7 * (2 - k)), 'A', [['farmerHold', [[50, 45, 2], [50, 45, 2], [50, 40, 2]]]]]);
     const hl = [];
     for (const o of [{ exUnit: { farmerHold: 'kg' } }, { unit: 'kg' }]) {
       P = await lifter(HOLD, holds, { logUnit: 'lb', ...o });
@@ -1147,7 +1148,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const at = (w, rs) => rs.map(r => [w, r, 2]);
     for (const other of [140, 260]) {
       const log = [
-        [addD(DAY, -28), 'A', [['machPress', at(200, [11, 11, 10])]]],
+        [addD(DAY, -28), 'A', [['machPress', at(200, [11, 10, 10])]]],
         [addD(DAY, -21), 'A', [['machPress', at(200, [11, 11, 10])]]],
         [addD(DAY, -14), 'A', [['machPress', at(other, [12, 12, 12]), { nw: true }]]],
         [addD(DAY, -7), 'A', [['machPress', at(200, [11, 11, 10]), { mc: '0' }]]]

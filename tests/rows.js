@@ -44,8 +44,9 @@ const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAI
 const OLD = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
 // The source of 2.78.2 (build r127), the last build on which the documents decide every account.
 const DOCS_DECIDE = '4094416377777222f458ddd4524b55980232eb19';
-// The level this build asks an account for (rowsnotes.ts LEVEL): a build below it stops and says to update.
-const LEVEL = 4;
+// The highest level this build syncs at (rowsnotes.ts LEVEL), and the one it asks an account for while no lift is planned as
+// more than one kind of set, or all-out (levelNeeded): a build below what is asked stops and says to update.
+const LEVEL = 5, PLAIN = 4;
 // The source of 2.95.9 (build r153), the build before 2.96: an account of it may still be in its documents, its rows copied beside them.
 const LAST = 'b30f55c4b23d8f5197dc610dbe8836ced615b4d4';
 /** A history whose account starts on the build before, still in its documents, and is moved to its rows by the action 'switch' (simlib.js o.from). */
@@ -172,7 +173,7 @@ const CASES = {
       if (d.findings.length) out.push(`${P.name} recorded ${d.findings.length} findings: ${d.findings[0].why}`);
     }
     const rows = await r.C.rows();
-    if (!rows.some(x => x.kind === 'meta' && x.id === 'layout' && /"decides":"rows"/.test(x.body) && x.body.includes('"level":' + LEVEL))) out.push('the account has no layout row that says its rows decide');
+    if (!rows.some(x => x.kind === 'meta' && x.id === 'layout' && /"decides":"rows"/.test(x.body) && x.body.includes('"level":' + PLAIN))) out.push('the account has no layout row that says its rows decide');
     for (const P of r.phones) if (!P.state().sessions.some(x => x.id === 'k1' && x.ex[0].sets.filter(q => q.done !== false).length === 2)) out.push(`${P.name} does not hold both phones' sets of the workout`);
     if (rows.some(x => x.kind === 'device')) out.push('a phone wrote a row about itself: nothing reads one since 2.96');
     return out;
@@ -407,10 +408,10 @@ const CASES = {
     await r.check(); out.push(...said(r));
     return out;
   },
-  /* A build writes an account's first layout at its own level, as it raises any layout below it (raiseLevel): a phone
-     on a build that would drop what this one keeps as records stops before it writes the account. */
+  /* A build writes an account's first layout at the level its log needs, as it raises any layout below it (levelRaised): a
+     phone on a build that would drop what this one keeps stops before it writes the account. */
   async 'the first layout says the level of the build that writes it'(dir, R) {
-    const lv7 = copyWith(dir, [[/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
+    const lv7 = copyWith(dir, [[/const LEVEL_PLAIN = \d+;/, 'const LEVEL_PLAIN = 7;'], [/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
     try {
       const name = acct(), r = await history({ dirs: [lv7, lv7], rows: R, name, script: [{ p: 0, op: 'check' }] });
       const L = JSON.parse(((await r.C.rows()).find(x => x.kind === 'meta' && x.id === 'layout') || { body: 'null' }).body);
@@ -1880,7 +1881,7 @@ async function everyPart() {
       ['a mark read by its time alone, not its device', `  if (h.saw === null || h.saw !== h.t || h.sawDev !== h.dev) return 'log';`, `  if (h.saw === null || h.saw !== h.t) return 'log';`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['the app\'s own write sent with its count unmoved', `  return { t: h.t, dev: h.dev, a: h.a + 1 };`, `  return { t: h.t, dev: h.dev, a: h.a };`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['the photo has no row', `  if (ph !== null || photoPending())`, `  if (false)`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
-      ['the first layout written at level 1', [[`    level: LEVEL,\n`, `    level: 1,\n`], [`{ ...L, level: LEVEL }`, `{ ...L, level: 1 }`]], null, ['the first layout says the level of the build that writes it']],
+      ['the first layout written at level 1', [[`    level: levelNeeded(),\n`, `    level: 1,\n`], [`  const level = levelNeeded();\n`, `  const level = 1;\n`]], null, ['the first layout says the level of the build that writes it']],
       ['the rows\' notes are kept at "Sign out"', `  // Notes storage would not forget name the log they were for, and are not read for another.
   prefDel(ROWS_KEY);`, ``, ['"Sign out" then signed in again changes nothing in the account']]
     ];

@@ -83,7 +83,10 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   const t0 = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { n: b.sets.length, tgt: b.tgt, text: document.querySelector('#blk-0 .hint b').textContent }; });
   await ev(() => document.querySelector('[data-act="sDel"][data-b="0"]').click()); await page.waitForTimeout(80);
   const t1 = await ev(() => ({ head: document.querySelector('#blk-0 .bh .muted').textContent, text: document.querySelector('#blk-0 .hint b').textContent }));
-  if (t0.tgt && t0.tgt.kind === 'reps' && t0.tgt.n === t0.n) {
+  if (t0.tgt?.one && t0.tgt.one[0] < t0.n - 1) {
+    // One rep more is asked of one set, which is still there: the target names it as before.
+    ok(t1.head.includes(`${t0.n - 1}×`) && t1.text === t0.text && t1.text.includes(`reps on set ${t0.tgt.one[0] + 1} at `), 'after − Set the header shows the sets left, and the target the set still asked for one more (' + t1.text + ')');
+  } else if (t0.tgt && t0.tgt.kind === 'reps' && t0.tgt.n === t0.n) {
     const want = t0.tgt.rs.slice(0, t0.n - 1).reduce((a, v) => a + v, 0) + 1;
     /* With the set taken off, the plan is the sets left (the header says so), so the target is over all of them:
        "over 3 sets" (overSets, session.ts). Until r68 the demo's first lift never had a target of reps here, so this

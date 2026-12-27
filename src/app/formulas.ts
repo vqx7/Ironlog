@@ -3,7 +3,7 @@
    the thresholds behind trends, breaks and the per-session cap. Each is a pure function of its arguments. Where a number comes from
    is said beside it; CLAUDE.md's Evidence base has the sources. */
 
-import type { Exercise, Point, Rir } from './types';
+import type { Exercise, Plan, Point, Rir, SetLine } from './types';
 import { daysBetween, isNum, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { LB, TYPED_STEP, onStep } from './units';
 import { LOAD_STEPS, isCompound } from './library';
@@ -171,6 +171,55 @@ export function sameRR(
   return !a || !b || (a[0] === b[0] && a[1] === b[1]);
 }
 
+/* What a lift is asked, and so whose weight it is (V, 2026-12-27): the reps, and whether the last set is all-out. A lift
+   on two days of a routine goes by one weight where both ask the same sets, as 3 x 5 on three days does; 5 x 5 on Monday
+   and 1 x 5 on Friday are two, as the Texas Method keeps them: read as one, Friday's good set broke Monday's run of
+   misses and Monday never came down. On one day the sets may change by the week or by an edit, and it is one weight
+   still; so is a workout with no plan on record. A set asked at a share of another load says nothing of its own reps. */
+/** What a lift's sets were asked, or are (above). */
+export interface Asked {
+  rr: readonly [number, number] | null;
+  out?: true | undefined;
+  share?: true | undefined;
+  day?: string | null | undefined;
+  ps?: number | undefined;
+}
+/** Whether two workouts of a lift, or a workout and a plan, go by one weight (above). */
+export const sameAsked = (a: Asked, b: Asked): boolean =>
+  sameRR(a.rr, b.rr) &&
+  !a.out === !b.out &&
+  !a.share === !b.share &&
+  ((a.day != null && a.day === b.day) || a.ps == null || b.ps == null || a.ps === b.ps);
+
+/** What a plan asks, for whose weight it goes by (above): its sets only on a day of the routine. */
+export const askedOf = (p: Pick<Plan, 'sets' | 'repMin' | 'repMax' | 'out' | 'day' | 'full'>): Asked => ({
+  rr: [+p.repMin, +p.repMax],
+  out: p.out,
+  day: p.day,
+  ps: p.day != null ? (p.full ?? +p.sets) : undefined
+});
+
+/** The heaviest line: the one marked; else, among percentages, the highest; else the fewest reps, the first on a tie. One written "Lighter by" is never it while another isn't. */
+export function leadOf(lines: readonly SetLine[]): number {
+  const marked = lines.findIndex(p => p.top);
+  if (marked >= 0) return marked;
+  const weight = (p: SetLine): number => p.pc ?? -Infinity,
+    shares = lines.some(p => p.pc != null),
+    ok = (p: SetLine): boolean => p.off == null || lines.every(q => q.off != null);
+  const heavier = (p: SetLine, q: SetLine): boolean => (shares ? weight(p) > weight(q) : ok(p) && p.hi < q.hi);
+  const first = shares ? 0 : lines.findIndex(ok);
+  return lines.reduce((b, p, i) => (heavier(p, lines[b]) ? i : b), first);
+}
+
+/* A line before the heaviest can't move alone: each light set would climb until it was hard, and tire the heavy one. One
+   after it goes by its own reps: a fixed 10% leaves many plans out of their reps. */
+/** Where the load of line `i` comes from: its own reps, a share under the heaviest line's (typed, or because it is on the way up to it), or a share of the plan max. */
+export function sourceOf(lines: readonly SetLine[], i: number): 'own' | 'off' | 'pc' {
+  const lead = leadOf(lines);
+  if (lines[i].pc != null) return 'pc';
+  return i !== lead && (lines[i].off != null || i < lead) ? 'off' : 'own';
+}
+
 /** The share of a session's heaviest load a set's must reach to count toward its working load (a convention): unmarked warm-ups sit lower. */
 export const WORK_FLOOR = 0.6;
 /** Loads compared as whole thousandths, so loads typed in either unit and kept in kilograms group by the gram. */
@@ -197,23 +246,15 @@ export function workLoad(pts: readonly Point[]): number {
   const floor = top > 0 ? top * WORK_FLOOR : -Infinity;
   const ok = (p: Point): boolean => T(p) >= floor - EPS;
   const k = (v: number): number => Math.round(v * LOAD_KEY);
-  const n = new Map<number, number>();
-  for (const p of pts) if (ok(p)) n.set(k(p.w), (n.get(k(p.w)) || 0) + 1);
-  let w: number | null = null,
-    best = -1;
-  /* w is null only until the first set at or over the floor, which always
-     sets it (its count beats -1), so the comparison never meets a null. The
-     ! says so to TypeScript and is not code, as is the one on the count, which
-     the loop above set for every load at or over the floor. */
-  for (const p of pts) {
-    if (!ok(p)) continue;
-    const c = n.get(k(p.w))!;
-    if (c > best || (c === best && p.w > w!)) {
-      best = c;
-      w = p.w;
-    }
-  }
-  return w == null ? Math.max(...pts.map(p => p.w)) : w;
+  const n = new Map<number, number>(),
+    at = pts.filter(ok);
+  for (const p of at) n.set(k(p.w), (n.get(k(p.w)) ?? 0) + 1);
+  const sets = (p: Point): number => n.get(k(p.w)) ?? 0;
+  const most = at.reduce<Point | null>(
+    (b, p) => (!b || sets(p) > sets(b) || (sets(p) === sets(b) && p.w > b.w) ? p : b),
+    null
+  );
+  return most ? most.w : Math.max(...pts.map(p => p.w));
 }
 
 /** The sets at a load (within a millionth, as loads are stored in kg). */
@@ -233,6 +274,11 @@ export function repFloor(
   const ok = m > 0 && pts.length >= 2 && pts.filter(p => p.r < m).length === 1;
   return r => (ok ? Math.max(r, m) : r);
 }
+
+/** Seconds one more is on a timed hold: one second is too fine a step toward a 30 to 60 s hold. */
+const HOLD_STEP = 5;
+/** What one more is on a lift: a rep, or a hold's seconds; one tap on plus adds it, and a set asked for more asks for it. */
+export const repStep = (ex: { timed?: boolean | undefined }): number => (ex.timed ? HOLD_STEP : 1);
 
 /** The share of a lift's sets a lighter day, a deload or Make it lighter keeps, rounded up (a convention). */
 export const LIGHTER_SET_SHARE = 1 / 2;

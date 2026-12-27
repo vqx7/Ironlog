@@ -39,6 +39,7 @@ import {
   dayLabel,
   dayParts,
   daySets,
+  lighterItem,
   dayWorkout,
   dropStarter,
   partOf,
@@ -47,7 +48,7 @@ import {
   tplCountLine
 } from './routines';
 import { starterSigs } from './normalize';
-import { effLeast, fmtDate, repSpan, todayEye, LIGHT_RIR } from './format';
+import { effLeast, fmtDate, todayEye, LIGHT_RIR } from './format';
 import { rirScale } from './effort';
 import { BW_MAX_KG, BW_MIN_KG, MEAS_MAX_CM, LIMITS } from './records';
 import {
@@ -87,7 +88,8 @@ import {
   liftsMoving,
   lighterOffer,
   restDay,
-  askFor,
+  askLines,
+  linesAsk,
   easesBack,
   weekStart,
   weekStats,
@@ -188,7 +190,8 @@ const HEIGHT_READ = { feet: 8, metres: 3 } as const;
 const CM_M = 100;
 /** The body card lists the newest BODY_SHOWN.weights weigh-ins and BODY_SHOWN.tape tape entries. */
 const BODY_SHOWN = { weights: 5, tape: 3 } as const;
-import { LIGHTER_SET_SHARE, LIGHT_SHARE, RECENT_WEEKS, lighterSets } from './formulas';
+import { leadOf, LIGHTER_SET_SHARE, LIGHT_SHARE, RECENT_WEEKS } from './formulas';
+import { linesSaid } from './linewords';
 import { DEMO_WEEKS } from './importing';
 import { closeModal, confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
@@ -954,9 +957,7 @@ function liftTags(exId: string, sg: Suggestion): Part {
 function asStarted(day: Day, deload: boolean): Day {
   return {
     ...day,
-    items: day.items.map(it =>
-      deload || easesBack(it.exId, { before: today() }) ? { ...it, sets: lighterSets(+it.sets) } : it
-    )
+    items: day.items.map(it => (deload || easesBack(it.exId, { before: today() }) ? lighterItem(it) : it))
   };
 }
 
@@ -966,22 +967,23 @@ function previewCard(day: Day, deload: boolean): TemplateResult {
   const rows = day.items.map((planned, k) => {
     const ex = shownEx(planned);
     // Asked for today, the day Start would log it on, so a lift already done today shows what the session will.
-    const { plan: it, sg } = askFor(planned.exId, deload ? { ...planned, sets: lighterSets(+planned.sets) } : planned, {
-      deload,
-      before: today()
-    });
+    const { now, lines } = askLines(planned.exId, planned, { deload, before: today() });
+    const { plan: it, sg } = lines[leadOf(now.lines)],
+      // One line of sets is said by its target; several, by each one's load.
+      many = lines.length > 1 || !!lines[0].ln?.wk;
     // A lift back after a long break starts as a first session does, but it is not new: its line says the time away.
     const none = !sg.last && !sg.inj && !sg.target && !sg.away;
     if (none) fresh++;
     const text = String(sg.text || '');
-    const short = none ? '' : `${sg.target ? 'Today: ' : ''}${askLine(sg)}`;
-    return html`<div class="pvi" style=${k ? 'border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px' : nothing}><div class="row spread"><span><b>${ex.name}</b> <span class="muted small">${it.sets} × ${repSpan(it.repMin, it.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? ' per side' : ''}${
-      rirShow(ex) ? `, ${effTgt(it.rir)}` : ''
-    }</span>${it.ss ? html` <span class="tag blue">Superset ${letters[it.ss]}</span>` : nothing}${sg.inj ? html` <span class="tag red">Injury: ${injLabel(sg.inj)}</span>` : nothing}</span>${liftTags(
-      it.exId,
+    const asked = (many && linesAsk(ex, lines)) || askLine(sg);
+    const short = none ? '' : `${sg.target || many ? 'Today: ' : ''}${asked}`;
+    return html`<div class="pvi" style=${k ? 'border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px' : nothing}><div class="row spread"><span><b>${ex.name}</b> <span class="muted small">${linesSaid(ex, lines, planned.sp?.by, true)}${ex.perSide ? ' per side' : ''}${
+      rirShow(ex) && !many ? `, ${effTgt(it.rir)}` : ''
+    }</span>${planned.ss ? html` <span class="tag blue">Superset ${letters[planned.ss]}</span>` : nothing}${sg.inj ? html` <span class="tag red">Injury: ${injLabel(sg.inj)}</span>` : nothing}</span>${liftTags(
+      planned.exId,
       sg
     )}</div>${short ? html`<p class="small muted hastip u-mb0" data-tip=${text}>${short}</p>` : nothing}${(b =>
-      b ? html`<p class="small muted u-mb0 pvbest">${b}</p>` : nothing)(bestSetLine(it.exId))}</div>`;
+      b ? html`<p class="small muted u-mb0 pvbest">${b}</p>` : nothing)(bestSetLine(planned.exId))}</div>`;
   });
   const first = fresh
     ? html`<p class="small muted u-m0-0n10">${fresh === day.items.length ? 'First time' : `${fresh} new`}: start lighter than you think and stop while the reps still move well. Warm up on the first big lift. ${tipButton(

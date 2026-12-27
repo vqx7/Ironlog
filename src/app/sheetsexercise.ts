@@ -26,6 +26,7 @@ import { holoLine, labelTip, tipButton } from './view';
 import { closeX } from './sheetsmisc';
 import { howToLink } from './sheetslift';
 import type { ExEditSheet, Modal } from './modals';
+import { everySet } from './model';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
 const SAVE_INTO: Readonly<Record<string, string>> = {
@@ -171,8 +172,12 @@ export function exHistSheet(m: { exId: string }): TemplateResult {
         : '';
   const setsOf = (x: (typeof all)[number]): string => {
     const ss = state.sessions.find(q => q.id === x.sid);
-    const bl = ss && ss.ex.find(q => q.exId === exId);
-    return bl ? bl.sets.map(q => setStr(ex, q)).join(', ') : x.pts.map(q => setShort(ex, q)).join(', ');
+    const sets = ss?.ex.filter(q => q.exId === exId).flatMap(q => q.sets);
+    return sets?.length
+      ? sets.map(q => setStr(ex, q)).join(', ')
+      : everySet(x)
+          .map(q => setShort(ex, q))
+          .join(', ');
   };
   const rows = all
     .slice(-HIST_ROWS)

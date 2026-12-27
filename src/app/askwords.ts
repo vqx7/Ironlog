@@ -7,11 +7,24 @@ import type { Plan } from './types';
 import type { Ask, Drift, End, ExerciseLike, Model, Suggestion } from './model';
 
 import { EXIn, UIn, holdsIn, liftModelIn } from './model';
-import { BACK_RIR, LIGHT_SHARE, fineAtFirst } from './formulas';
-import { LIGHT_RIR, awayWords, effAt, effLeast, effScaleOf, fmtDateFrom, rangeWords, repSpan } from './format';
+import { BACK_RIR, LIGHT_SHARE, fineAtFirst, repStep } from './formulas';
+import {
+  LIGHT_RIR,
+  awayWords,
+  effAt,
+  effLeast,
+  effScaleOf,
+  fmtDateFrom,
+  leastReps,
+  rangeWords,
+  repSpan,
+  repsEach
+} from './format';
 import { injLabel } from './library';
+import { allOutWords, lineRuleIn, lineTarget, lineWhyIn } from './linewords';
 import { fmtWIn, loadLabelIn, loadNote, saidLoadIn, typedLabelIn } from './loads';
 import { unitOfIn } from './loadsteps';
+import { STUCK_RUN } from './nextload';
 import { overSets } from './session';
 import { otherUnitIn } from './units';
 import { rackTolIn } from './gym';
@@ -29,13 +42,16 @@ function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): s
   if (!t) return '';
   const s = ex.timed ? 's' : '',
     reps = ex.timed ? '' : ' reps';
-  if (a.why.k === 'up' && a.why.run)
-    return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, only a few at first`;
+  if (a.why.k === 'up' && a.why.run) return `${at} for ${repsEach(plan, t.repMin ?? 0, ex.timed)}`;
+  // One set asked for more than last time, the others for last time's.
+  if (t.one)
+    return `${t.one[1]}${s}${reps} on ${ex.timed ? 'hold' : 'set'} ${(a.from ?? 0) + t.one[0] + 1} at ${at}, ${ex.timed ? `${repStep(ex)}s` : 'one'} more`;
   // Fewer reps than the plan's are fine at first, or the plan's top or more: said as such, since neither is a number to hit exactly.
   if (t.r != null)
     return `${at} for ${repSpan(plan.repMin, plan.repMax, '-')}${reps}, ${fineAtFirst(+plan.repMin)} or more at first`;
-  if (a.why.k === 'more') return `${at} for ${t.repMin}${s} or more in every ${ex.timed ? 'hold' : 'set'}`;
-  if (t.kind === 'load') return `${at} for ${t.repMin}${s}+${reps} in every set`;
+  if (a.why.k === 'more')
+    return `${at} for ${t.repMin}${s} or more${+plan.sets === 1 ? '' : ` in every ${ex.timed ? 'hold' : 'set'}`}`;
+  if (t.kind === 'load') return `${at} for ${repsEach(plan, t.repMin ?? 0, ex.timed)}`;
   const top = a.why.k === 'beat' && a.why.end === 'heaviest' ? ', the heaviest available' : '';
   return `${Number(t.total) + 1}${s}+${reps} ${overSets(Number(t.n), plan, ex.timed ? 'hold' : 'set')} at ${at}${top}`;
 }
@@ -55,7 +71,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       rack: 'the nearest weight on your rack',
       unit: `the nearest load in ${UIn(M)}`
     }[a.near];
-    return `${at} is ${near} to what you did: aim for ${t.kind === 'load' ? `${t.repMin}+ reps in every set` : target}.`;
+    return `${at} is ${near} to what you did: aim for ${t.kind === 'load' ? repsEach(plan, t.repMin ?? 0) : target}.`;
   }
   /* Last time's load is quoted as it was typed (typedLabelIn): "Every set at 225 lb", never the 102.1 kg it converts to.
      The way up from it is the step added when it was typed in the unit on screen; from a load typed in the other unit it
@@ -122,23 +138,28 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
         : `Back after ${a.back} weeks: ${again ? 'the same' : 'about'} ${at} for ${span} with ${effLeast(sc, BACK_RIR)}. ${next}`;
     }
     case 'returned':
-      return `Back at your load from before the break: ${at} for ${y.reps}+ reps in every set next.`;
+      return `Back at your load from before the break: ${at} for ${repsEach(plan, y.reps)} next.`;
     case 'returning':
-      return `Back from the break: those sets say ${at} fits your usual ${y.reps} reps, so ${at} next${w < y.to - EPS_SAME && at !== lbl(y.to) ? `, on the way back to ${lbl(y.to)}` : ''}. Aim for ${t?.repMin}+ reps in every set.`;
+      return `Back from the break: those sets say ${at} fits your usual ${y.reps} reps, so ${at} next${w < y.to - EPS_SAME && at !== lbl(y.to) ? `, on the way back to ${lbl(y.to)}` : ''}. Aim for ${repsEach(plan, t?.repMin ?? +plan.repMin)}.`;
     case 'easy':
       return `${light(y.rir)} Try ${goal()}`;
     case 'past':
-      return `Every set at ${was} reached ${y.reps}+ reps, well past your ${rangeWords(plan)}. Try ${goal()}`;
+      return `${y.out ? `Your all-out set at ${was} got ${y.reps}` : `Every set at ${was} reached ${y.reps}+`} reps, well past your ${rangeWords(plan)}. Try ${goal()}`;
+    // Said under the target, which names the load and its reps already.
     case 'heavy':
-      return `Down to ${goal()} ${sentence(was)} was too heavy for ${span}${ex.timed ? 's' : ''}.`;
+      return y.at
+        ? `Last time, ${was} was for ${repSpan(...y.at)}${s}.`
+        : `${sentence(was)} was too heavy for ${span}${s}.`;
     case 'bad day':
       return ex.timed
         ? `Every hold fell under ${plan.repMin}s at ${was}, where you've done ${plan.repMin}s+ before. Stay at ${at} and get back to ${plan.repMin}s+ in every hold.`
         : `Every set fell under ${plan.repMin} at ${was}, where you've done ${plan.repMin}+ before. Stay at ${at} and get back to ${plan.repMin}+ in every set.`;
+    case 'missed':
+      return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} last time${again ? `, so ${at} again` : `. You've done ${plan.repMin}${s}+ at ${at}, so back to it`}.`;
     case 'stuck':
-      return `Down to ${at}, then back up to ${was}. ${ex.timed ? 'Holds' : 'Reps'} missed three workouts in a row.`;
+      return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} ${STUCK_RUN} workouts in a row. From here, back up to it.`;
     case 'back off':
-      return `Down to ${at} for ${plan.repMin}${ex.timed ? 's' : ''}+ in every ${ex.timed ? 'hold' : 'set'}, then back up to ${was}.`;
+      return `Lighter than ${was}. From here, back up to it.`;
     case 'more': {
       const lead =
         y.rir != null ? light(y.rir) : `Every ${ex.timed ? 'hold' : 'set'} at ${was} hit ${plan.repMax}${s}.`;
@@ -166,14 +187,28 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
       const most = y.cap != null && w >= y.cap - EPS_SAME ? ', the heaviest available,' : '';
       if (ex.timed)
         return `Every hold at ${was} reached ${plan.repMax}s: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
-      if (y.run)
-        return `${sentence(at)} next${most ? ', the heaviest available' : ''}. ${y.rir != null ? light(y.rir) : `Every set at ${was} hit ${plan.repMax}, 3 workouts in a row.`} Expect only a few reps. If it's too heavy, your next sets go back to ${was}.${y.big ? ` ${BETWEEN}` : ''}`;
+      if (y.run) {
+        const did =
+          y.rir != null
+            ? light(y.rir)
+            : y.run.length
+              ? `You did ${y.run.map(r => `${r}${s}`).join(', ')} at ${was} ${STUCK_RUN} workouts in a row.`
+              : `Every ${ex.timed ? 'hold' : 'set'} reached ${plan.repMax}${s} at ${was}, ${STUCK_RUN} workouts in a row.`;
+        return `${did} If ${ex.timed ? 'hold' : 'set'} ${(a.from ?? 0) + 1} is too ${ex.assist ? 'hard' : 'heavy'}, your next ${ex.timed ? 'holds' : 'sets'} go back to ${was}.`;
+      }
       return t?.r != null
         ? `Every set at ${was} hit ${plan.repMax}: ${go}${most} for ${span} reps. ${fineAtFirst(+plan.repMin)} or more is fine at first.`
-        : `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${t?.repMin}+ reps.`;
+        : `Every set at ${was} hit ${plan.repMax}: ${go}${most} and aim for ${leastReps(plan, t?.repMin ?? +plan.repMin)} reps.`;
     }
     case 'beat': {
       const what = ex.timed ? 'hold' : 'set';
+      if (y.one) {
+        // At the weight the target names already.
+        const did = y.one.reps.map(r => `${r}${s}`).join(', ');
+        return y.one.run
+          ? `${did} for ${STUCK_RUN} workouts in a row.`
+          : `You did ${did} last time, ${ex.timed ? `${repStep(ex)}s` : 'one rep'} more than before.`;
+      }
       const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, what)} at ${at}`;
       const over = y.over ? ` (a ${what} past ${plan.repMax}${s} counts as ${plan.repMax}${s})` : '';
       return y.end
@@ -182,8 +217,25 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
             .join(' ')
         : `${beat}${over}. When every ${what} at that load reaches ${plan.repMax}${s}, ${ex.assist ? 'take some help off' : 'add load'}.`;
     }
+    case 'line':
+      return lineWhyIn(M, ex, plan, y.y, w);
   }
 }
+
+/** The rule behind a reason said openly, for the target's i, or nothing where the reason says it all. */
+function ruleOfIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): string {
+  const y = a.why,
+    [what, whats] = ex.timed ? ['hold', 'holds'] : ['set', 'sets'];
+  if (y.k === 'line') return lineRuleIn(M, ex, plan, y.y);
+  return y.k === 'beat'
+    ? `When your ${whats} come out the same ${STUCK_RUN} workouts in a row, one ${what} asks for a little more, so you keep moving up.`
+    : y.k === 'up'
+      ? `When every ${what} reaches the top ${STUCK_RUN} workouts in a row, the next weight comes, even where it is a big step.${y.big ? ` ${BETWEEN}` : ''}`
+      : '';
+}
+
+/** The asks that take a lift's weight down. */
+const DOWN: ReadonlySet<Ask['why']['k']> = new Set(['heavy', 'stuck', 'back off']);
 
 /** What a lifter can do where the next load is a big jump. */
 const BETWEEN = 'If your gym has a weight in between, type it.';
@@ -238,15 +290,20 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
   M = liftModelIn(M, ex);
   const y = a.why;
   const at = a.w == null ? '' : `${loadLabelIn(M, ex, a.w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
-  const target = targetIn(M, plan, ex, a, at);
-  const why = whyIn(M, ex, plan, a, target);
+  const target = y.k === 'line' ? lineTarget(plan, ex, y.y, at) : targetIn(M, plan, ex, a, at);
+  const why = whyIn(M, ex, plan, a, target),
+    said = (...x: (string | false)[]): string => x.filter(Boolean).join(' ');
+  // What the lifter wouldn't expect from the workouts before is said openly; the rest waits behind the target's i.
+  const open = DOWN.has(y.k) || y.k === 'line' || (y.k === 'beat' && !!y.one) || (y.k === 'up' && !!y.run),
+    reason = open ? why : '';
   // What was done earlier the same day is said in place of last time.
-  const text = a.last && y.k !== 'same' ? `${a.last} ${why}` : why;
+  const text = said(y.k !== 'same' && a.last, why, ...allOutWords(ex, plan), open && ruleOfIn(M, ex, plan, a));
   const harder = y.k !== 'more' || y.end == null ? null : !ex.timed ? HARDER : y.end === 'core' ? HARDER_HOLD : null;
   return {
     ...a,
     text,
     target,
+    ...(reason ? { reason } : {}),
     easier: harder ?? (a.drift ? easierTextIn(M, ex, a.drift) : null),
     // The line is short enough to say on every exercise; a later one says it again (hintOnce).
     ...(y.k === 'first' && !ex.timed ? { again: text } : {})

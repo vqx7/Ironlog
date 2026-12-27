@@ -5,7 +5,7 @@
    newest lighter session, and this week's numbers on Today. */
 
 import type { MuscleKey, PlanItem, Routine, Session, WeekPlan } from './types';
-import type { Model, WeekRead } from './model';
+import type { Exposure, Model, WeekRead } from './model';
 import {
   activeRoutineIn,
   deloadDayIn,
@@ -18,7 +18,7 @@ import {
 } from './model';
 import { skipsIn } from './breaks';
 import { addDays, andList, dayOfWeek, daysBetween, EPS, WEEK_DAYS, SUNDAY, PERCENT } from './util';
-import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE, lighterSets } from './formulas';
+import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE } from './formulas';
 import { sessCmp } from './records';
 import { firstDate } from './charts';
 import { fmtDateFrom } from './format';
@@ -32,8 +32,10 @@ import {
   dayCreditIn,
   dayParts,
   dayWorkout,
+  lighterItem,
   nextTrainIdx,
   planCreditIn,
+  planSets,
   planSetsPerWeekIn,
   planOf,
   plannedPerWeek,
@@ -331,16 +333,26 @@ function weekPlannedIn(M: Model, ws: string): MuscleSets | null {
     const { byEx } = IDXIn(M);
     const end = addDays(ws, SUNDAY);
     const dayOf = new Map(M.s.sessions.map(x => [x.id, x.dayId]));
+    // Of a lift of several lines, the sets of them all: each line keeps its own, and the first of them says how many there were.
+    const exOf = new Map(M.s.sessions.map(x => [x.id, x.ex]));
+    const planned = (x: Exposure, exId: string): number | undefined => {
+      const parts = (exOf.get(x.sid) ?? []).filter(y => y.exId === exId && y.ln?.all);
+      if (!parts.length) return x.ps;
+      return Math.max(
+        parts[0].ln?.all?.[0] ?? 0,
+        parts.reduce((t, y) => t + (y.ps ?? 0), 0)
+      );
+    };
     const setsThen = (day: string, it: PlanItem): number => {
       const all = byEx[it.exId] || [];
       const by = all.filter(x => x.date <= end);
-      if (!by.length) return all.length ? 0 : +it.sets;
+      if (!by.length) return all.length ? 0 : planSets(it);
       const on = by.filter(x => dayOf.get(x.sid) === day);
-      return (on.length ? on : by).reduce((a, x) => x.ps ?? a, +it.sets);
+      return (on.length ? on : by).reduce((a, x) => planned(x, it.exId) ?? a, planSets(it));
     };
     const all = plannedSetsIn(M, {
       ...R,
-      days: R.days.map(d => ({ ...d, items: d.items.map(it => ({ ...it, sets: setsThen(d.id, it) })) }))
+      days: R.days.map(d => ({ ...d, items: d.items.map(it => ({ ...it, sp: undefined, sets: setsThen(d.id, it) })) }))
     });
     const held = paceShare(R, weekSessionsIn(M, ws));
     was = Object.fromEntries(Object.entries(all).map(([m, n]) => [m, n * held]));
@@ -628,8 +640,7 @@ function weekPlanSetsIn(M: Model, R: Routine, ws: string, planDays: number): num
       const light = deloadDayIn(M, date);
       for (const part of dayParts(d))
         if (!skipped.has(`${wd}:${part}`))
-          for (const it of dayWorkout(d, part).items)
-            n += planCreditIn(M, it) * (light ? lighterSets(+it.sets) : +it.sets);
+          for (const it of dayWorkout(d, part).items) n += planCreditIn(M, it) * planSets(light ? lighterItem(it) : it);
     }
     return Math.round(n);
   }

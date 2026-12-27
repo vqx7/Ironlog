@@ -12,6 +12,7 @@ import type { DbRack, EngineState, Measurement, Settings } from './types';
 import type { BlkRef, DraftLike } from './session';
 import type { Trashed } from './records';
 import type { Modal } from './modals';
+import type { SetsOpen } from './setplan';
 
 /** The whole log as normalize() returns it: the fields the engine and the
     analytics read, typed field by field since 3b (EngineState), the settings
@@ -173,6 +174,8 @@ interface Ui {
   bLibM: string;
   bTarget: number;
   openItem: unknown;
+  /** What of the exercise open in Plan is open (setplan.ts). */
+  setsOpen: SetsOpen | null;
   dashEx: unknown;
   dashMuscle: string;
   histOpen: unknown;
@@ -238,6 +241,7 @@ export const ui: Ui = {
   bLibM: '',
   bTarget: 0,
   openItem: null,
+  setsOpen: null,
   dashEx: null,
   dashMuscle: 'chest',
   histOpen: null,

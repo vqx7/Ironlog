@@ -3,7 +3,7 @@
    the model first (model.ts) and reads the index of the log. */
 import type { ExPoint, ExStat, Exposure, ExerciseLike, Model, Pr } from './model';
 import { EPS_SAME } from './util';
-import { EXIn } from './model';
+import { EXIn, everySet } from './model';
 import { REACH_REPS, prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
 import { prAdd, prOfSet, prReadIn, prSoFar } from './prs';
@@ -109,7 +109,7 @@ function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Rec
     const { scored, base } = prReadIn(M, ex, x.date);
     const at = { date: x.date, sid: x.sid };
     // Judged at the load it stands for (`j`): the same weight in the other unit is no heavier.
-    const sets = x.pts.map(p => ({ p, j: prSameLoad(p.w, p.u ?? null, seen), ...at }));
+    const sets = everySet(x).map(p => ({ p, j: prSameLoad(p.w, p.u ?? null, seen), ...at }));
     // The stronger of two sets, both at this day's bodyweight; with no score to compare loads by, the heavier, then the one of more reps.
     const beats = (a: Kept, b: Kept | null): boolean => {
       if (!b) return true;
@@ -130,7 +130,7 @@ function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Rec
         if (k.j >= front[i].j - EPS_SAME && k.p.r >= front[i].p.r) front.splice(i, 1);
       front.push(k);
     }
-    seeLoads(seen, x.pts);
+    seeLoads(seen, everySet(x));
   }
   front.sort((a, b) => b.j - a.j);
   const dates = [...front, top, est, heavy].flatMap(k => (k ? [k.date] : [])).sort();
@@ -163,7 +163,7 @@ export function withinReachIn(M: Model): Reach[] {
     const last = xs[xs.length - 1];
     if (!last || last.light || last.deload) continue;
     // The top set: the heaviest, then the most reps at it.
-    const p = last.pts
+    const p = everySet(last)
       .filter(q => q.r > 0)
       .reduce<ExPoint | null>(
         (a, q) => (!a || q.w > a.w + EPS_SAME || (Math.abs(q.w - a.w) <= EPS_SAME && q.r > a.r) ? q : a),

@@ -26,12 +26,14 @@ import {
   bestFit,
   fineAtFirst,
   lighter,
+  repStep,
+  askedOf,
   offTarget,
+  sameAsked,
   sameRR,
   workLoad,
   BACK_RIR,
-  FATIGUE_RIR,
-  lighterSets
+  FATIGUE_RIR
 } from './formulas';
 import { isCompound, loadMode, noE1, onMachines, rackKind } from './library';
 import { wordedIn } from './askwords';
@@ -58,11 +60,14 @@ import {
   feltOf,
   goOn,
   heard,
+  oneMore,
   rowAt,
+  sameThree,
   shareOf,
   triesOf
 } from './nextload';
 import type { Failed, Lift, Try } from './nextload';
+import { heldDays, outSays } from './lines';
 
 /* ---------- the engine's conventions ----------
    Each is a convention (docs/EVIDENCE.md), named once here and read by the
@@ -87,7 +92,7 @@ export const KIN = { days: 120, compound: 0.8, isolation: 0.9 } as const;
    log 90 x 15 on a "3 or more in reserve" day. Injury, a first session and timed holds keep their own lines. */
 /** How a suggestion is asked for: for a past session's date (`before`), as a deload, or as a lighter day, one eased
     back into after an injury (Ease Back In) among them; `backOff`, about 10% lighter where the lift shows no gain or a fall. */
-type SuggestOpts = {
+export type SuggestOpts = {
   before?: string | null | undefined;
   deload?: boolean | undefined;
   light?: boolean | undefined;
@@ -95,7 +100,7 @@ type SuggestOpts = {
   backOff?: boolean | undefined;
 };
 /** A lighter session's name in the engine's lines: a deload, a lift easing back after an injury, else a lighter day. */
-const lightWord = (o: SuggestOpts): string => (o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Day');
+export const lightWord = (o: SuggestOpts): string => (o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Day');
 
 /** What coreAskIn works out once for a lift and hands to each of its cases in turn. */
 interface SuggestCtx extends NextCtx {
@@ -125,20 +130,18 @@ export function daysOffIn(M: Model, exId: string, opts?: SuggestOpts | null): nu
 export function backDaysIn(M: Model, exId: string, plan: Plan, opts: SuggestOpts): number {
   const T = opts.before && isDate(opts.before) ? opts.before : M.today();
   // After a long break the lift starts fresh, so only its sessions since are a way back from anything.
-  const all = sinceLongBreakOnIn(M, exId, liftReadIn(M, exId, T), T);
+  const all = sinceLongBreakOnIn(M, exId, liftReadIn(M, exId, T), T).map(x => lineFor(x, plan));
   /* A lift trained in two rep ranges restarts each on its own first session
      back (else a light day eased after a break ends the heavy day's return
      too, and the heavy day's first session back asks for the load from
      before the break). The break is read from the sessions
      in the plan's range when that range is in use, as the target is
      (suggestCoreIn), and from all of them otherwise. */
-  const want: [number, number] = [+plan.repMin, +plan.repMax];
-  const xs = rangeInUse(
+  const own = ownOf(
     all.filter(x => !offTarget(x)),
-    want
-  )
-    ? all.filter(x => sameRR(x.rr, want))
-    : all;
+    plan
+  );
+  const xs = own ? all.filter(own) : all;
   if (!xs.length) return 0;
   // The break's length is the time the lift was off, another machine's sessions filling the rest (liftOffIn).
   const last = xs[xs.length - 1];
@@ -167,19 +170,6 @@ export function suggestIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts
 /** Whether lift `exId` starts lighter as it eases back after an injury, on the session's date or today. */
 export function easesBackIn(M: Model, exId: string, opts?: SuggestOpts | null): boolean {
   return !(opts?.deload || opts?.light) && !!easingIn(M, EXIn(M, exId), opts?.before || M.today());
-}
-
-/** A lift as a session begins it: whether it eases back (above), its plan, at its lighter sets then, and what it is asked.
-    The workout, Today, Stats and the coach all ask here, so they say one target. A deload's fewer sets are the caller's. */
-export function askForIn<P extends Plan>(
-  M: Model,
-  exId: string,
-  plan: P,
-  opts?: SuggestOpts | null
-): { ease: boolean; plan: P; sg: Suggestion } {
-  const ease = easesBackIn(M, exId, opts);
-  const p = ease ? { ...plan, sets: lighterSets(+plan.sets) } : { ...plan };
-  return { ease, plan: p, sg: suggestIn(M, exId, p, ease ? { ...opts, light: true, ease: true } : opts) };
 }
 
 /** Whether an ask is at more load than the lift's last working load, less help on an assisted lift: what a screen reads
@@ -287,8 +277,8 @@ export const IN_USE_DAYS = 42;
    own after it (counting the break, a heavy day six weeks off would read
    the light day's eased session as its start). The target
    (suggestCoreIn) and the return after a break (backDaysIn) read it alike. */
-function rangeInUse(full: readonly Exposure[], want: readonly [number, number]): boolean {
-  const last = full.filter(x => !!x.rr && x.rr[0] === want[0] && x.rr[1] === want[1]).pop();
+function inUse(full: readonly Exposure[], own: (x: Worked) => boolean): boolean {
+  const last = full.filter(x => !!x.rr && own(x)).pop();
   if (!last) return false;
   let prev: Exposure = last,
     span = 0;
@@ -298,6 +288,23 @@ function rangeInUse(full: readonly Exposure[], want: readonly [number, number]):
     prev = x;
   }
   return span <= IN_USE_DAYS;
+}
+/* Whose weight a plan goes by (formulas.ts sameAsked): the workouts asked the same thing, where that is in use; one asked
+   for the first time (another set count on another day, an all-out last set) starts from the lift's own at those reps;
+   and with neither, from all of them. */
+/** Which of a lift's full workouts a plan's target is read from, or null for all of them (above). */
+function ownOf(full: readonly Exposure[], plan: Plan): ((x: Worked) => boolean) | null {
+  const asked = askedOf(plan);
+  const own = (x: Worked): boolean => sameAsked(x, asked),
+    reps = (x: Worked): boolean => !x.share && sameRR(x.rr, asked.rr);
+  return inUse(full, own) ? own : inUse(full, reps) ? reps : null;
+}
+/** A lift's workout as a plan reads it: where it was done in more than one line of sets, the line the plan's weight comes from. */
+function lineFor(x: Exposure, plan: Plan): Exposure {
+  if (!x.others?.length) return x;
+  const asked = askedOf(plan),
+    lines = [x, ...x.others];
+  return lines.find(o => sameAsked(o, asked)) ?? lines.find(o => !o.share && sameRR(o.rr, asked.rr)) ?? x;
 }
 
 /* Two sessions of a lift on one day (V's ruling of 2026-11-02, "match the morning"). A
@@ -347,7 +354,8 @@ function sgSameDayIn(M: Model, C: SuggestCtx): Ask | null {
 function repeatsIn(M: Model, ex: ExerciseLike, plan: Plan, all: Exposure[]): Exposure[] {
   const want: [number, number] = [+plan.repMin, +plan.repMax];
   const own = all.filter(x => !x.deload && !x.light && !x.held);
-  const inRange = rangeInUse(own, want) ? own.filter(x => sameRR(x.rr, want)) : own;
+  const mine = ownOf(own, plan);
+  const inRange = mine ? own.filter(mine) : own;
   const xs = oneADay(inRange, want[0]) ?? [];
   const back = xs[xs.length - 1],
     before = xs[xs.length - 2];
@@ -407,7 +415,7 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
   const read = every ? liftReadIn(M, exId, T) : every;
   /* And since the lift's last long break: with none since, it starts fresh, as a first session, saying the
      time away (away, in days, from its last session before). */
-  const all = read ? sinceLongBreakOnIn(M, exId, read, T) : read;
+  const all = read ? sinceLongBreakOnIn(M, exId, read, T).map(x => lineFor(x, plan)) : read;
   // The time away is the lift's, another machine's sessions filling it (liftOffIn).
   const lastRead = read && read.length ? read[read.length - 1] : null;
   const away = lastRead && all && !all.length ? liftOffIn(M, exId, lastRead.mk, lastRead.date, T) : 0;
@@ -424,8 +432,8 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
      Sessions with no range on record (saved before r13, imported or demo) go
      along with the range when it is in use. */
   const want: [number, number] = [+plan.repMin, +plan.repMax];
-  const inRR = rangeInUse(full, want);
-  const fullRR = inRR ? full.filter(x => sameRR(x.rr, want)) : [];
+  const own = ownOf(full, plan);
+  const fullRR = own ? full.filter(own) : [];
   const held = !injM && holdsIn(M, exId);
   let exps =
     all && all.length && held
@@ -438,15 +446,15 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
   const done =
     oneADay(
       all && all.length
-        ? fullRR.length
-          ? all.filter(x => !lighter(x) && sameRR(x.rr, want))
+        ? own
+          ? all.filter(x => !lighter(x) && own(x))
           : full.length
             ? all.filter(x => !lighter(x))
             : all
         : [],
       want[0]
     ) ?? [];
-  const seen = oneADay(inRR && all ? all.filter(x => sameRR(x.rr, want)) : all, want[0]);
+  const seen = oneADay(own && all ? all.filter(own) : all, want[0]);
   /* Ab work on bodyweight with no load ever added (a hanging leg raise, a
      crunch) progresses by reps, then harder reps (from the third
      review: a leg raise at 15 reps was told "BW+2.5 for 10+"). Once a load
@@ -466,14 +474,16 @@ function readLiftIn(M: Model, exId: string, plan: Plan, T: string): LiftRead {
   // A hold's effort is its seconds: a rating beside it is not reps left.
   const spare = ex.timed ? Infinity : +plan.rir || 0;
   // Those with every set missed are among them, on a day the lift was not done again.
-  const none = missedReadIn(M, exId, T).filter(
-    x => (!fullRR.length || sameRR(x.rr, want)) && !done.some(d => d.date === x.date)
-  );
+  const none = missedReadIn(M, exId, T).filter(x => (!own || own(x)) && !done.some(d => d.date === x.date));
   const worked: Worked[] = [...done, ...none].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   // With none done since a long break, those missed since then alone.
   const from = all?.[since]?.date ?? addDays(lastRead?.date ?? addDays(T, -LONG_BREAK_DAYS), 1);
-  const said = triesOf(worked, plan, spare, from, x =>
+  const read1 = triesOf(worked, plan, spare, from, x =>
     ex.timed && x.pts.length ? Math.max(...x.pts.map(p => p.w)) : builtOn(x, want[0])
+  );
+  const said = heldDays(
+    read1.map(t => ({ ...t, held: !!t.x.ln?.held })),
+    want[0]
   );
   /* A workout done in part, or too little of it to say anything, sets no target: the ask before it stands. The third in a
      row done in part that ended the same sets it (nextload.ts heard). */
@@ -743,11 +753,11 @@ const liftAtIn = (M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd'>, w: number
   ...(C.noAdd ? { below: () => null, above: () => null } : {})
 });
 
-/** The target of every set at load `w`: the bottom of the plan. Where only `r` reps are expected there at first, a range asks for the floor; a plan of one number still asks for that number. */
-const atLoadOf = (plan: Plan, w: number, r: number, prevBest: number | null): Target => ({
+/** The target of every set at load `w`: the bottom of the plan. Where only `r` reps are expected there at first, a range asks for the floor; a plan of one number still asks for that number, but after a jump taken for want of any other way up (`run`). */
+const atLoadOf = (plan: Plan, w: number, r: number, prevBest: number | null, run = false): Target => ({
   kind: 'load',
   w,
-  repMin: r < +plan.repMin && +plan.repMin < +plan.repMax ? fineAtFirst(+plan.repMin) : +plan.repMin,
+  repMin: r < +plan.repMin && (run || +plan.repMin < +plan.repMax) ? fineAtFirst(+plan.repMin) : +plan.repMin,
   ...(r < +plan.repMin ? { r } : {}),
   prevBest
 });
@@ -762,7 +772,8 @@ function sgDownIn(M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd' | 'prevBest
   if (!a) return null;
   const lo = +plan.repMin,
     top = a.over ?? a.w;
-  const down = comeDown(liftAtIn(M, C, top), tries, !(a.x.rr && sameRR(a.x.rr, [lo, +plan.repMax])));
+  const at = a.x.rr && !sameRR(a.x.rr, [lo, +plan.repMax]) ? a.x.rr : undefined;
+  const down = comeDown(liftAtIn(M, C, top), tries, !a.x.rr || !!at);
   if (!down) return null;
   const { w } = down;
   if (down.k === 'back') return { ...was, top, w, why: { k: 'bad day' }, tgt: atLoadOf(plan, w, lo, prevBest) };
@@ -771,7 +782,7 @@ function sgDownIn(M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd' | 'prevBest
     ...was,
     top,
     w,
-    why: { k: stuck ? 'stuck' : 'heavy' },
+    why: stuck ? { k: 'stuck' } : { k: 'heavy', at },
     tgt: { ...atLoadOf(plan, w, down.k === 'heavy' ? down.r : lo, prevBest), ...(stuck ? { to: top } : {}) },
     down: true
   };
@@ -784,15 +795,33 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
   const lo = +plan.repMin,
     hi = +plan.repMax,
     a = tries[tries.length - 1];
+  // An all-out last set, once done, says how far to go, where every set made the plan; its reps are all there were.
+  const all = last.out && (last.share || planPts.length >= (last.ps ?? +plan.sets)),
+    says = all
+      ? outSays(
+          planPts.map(p => p.r),
+          hi
+        )
+      : null;
   const L = liftAtIn(M, C, at),
-    felt = planPts.map(p => feltOf(p, spare)),
-    least = Math.min(...planPts.map(p => p.r));
+    felt = says?.out ? says.reps : planPts.map(p => feltOf(p, spare)),
+    least = Math.min(...(says?.out ? says.reps : planPts.map(p => p.r)));
   const to = buildingTo(tries),
-    s = goOn(L, { w: at, felt }, { to, fails: failsOf(L, tries, T), row: rowAt(tries, at, hi) });
+    s = goOn(
+      L,
+      { w: at, felt: [...felt] },
+      { to, fails: failsOf(L, tries, T), row: rowAt(tries, at, hi), out: says?.out ? spare : null }
+    );
   // A bad day that sets no target leaves the one before it to repeat, where that is at this load too.
   const down = sgDownIn(M, C, tries),
     repeats = down?.why.k === 'bad day' && last !== a?.x && s.k !== 'up' && Math.abs(at - (down.w ?? at)) < EPS_SAME;
   if (down && !repeats) return down;
+  /* A day since that fell short of the plan sets no target either, but it takes back the step up: the load done before
+     it is asked again, or the one it fell short at where that is more. */
+  const missed = a && last !== a.x && a.over == null && !a.early && Math.min(...a.felt) < lo ? a.w : null,
+    again = missed == null ? null : Math.max(at, missed);
+  if (missed != null && again != null && s.k === 'up' && s.w > again + EPS_SAME)
+    return { ...was, top: missed, w: again, why: { k: 'missed' }, tgt: atLoadOf(plan, again, lo, prevBest) };
   // The reserve the sets were rated, where that and not their reps brought them to the top of the range.
   const rir = least < hi ? r1(planPts.reduce((t, p) => t + (p.rir ?? 0), 0) / planPts.length) : null;
   if (s.k === 'more')
@@ -820,15 +849,21 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
         rir != null && !s.run
           ? { k: 'easy', rir }
           : s.past && rir == null
-            ? { k: 'past', reps: least }
-            : { k: 'up', cap: capOfIn(M, ex, plan, at), run: s.run, big: s.big, rir },
-      tgt: atLoadOf(plan, s.w, to != null ? lo : expected(L, at, Math.min(...felt), s.w), prevBest)
+            ? { k: 'past', reps: least, ...(says?.out ? { out: true as const } : {}) }
+            : { k: 'up', cap: capOfIn(M, ex, plan, at), run: s.run ? (sameThree(tries) ?? []) : null, big: s.big, rir },
+      tgt: atLoadOf(plan, s.w, to != null ? lo : expected(L, at, Math.min(...felt), s.w), prevBest, s.run)
     };
+  const beat = beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
+    capped = L.above(at) == null && !noAdd,
+    set = oneMore(L, tries);
+  if (set == null || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, capped };
   return {
     ...was,
     w: at,
-    ...beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
-    capped: L.above(at) == null && !noAdd
+    ...beat,
+    why: { ...beat.why, one: { reps: a.reps, run: !!sameThree(tries) } },
+    tgt: beat.tgt && { ...beat.tgt, one: [set, Math.min(a.reps[set] + repStep(ex), hi)] },
+    capped
   };
 }
 

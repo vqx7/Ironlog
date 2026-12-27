@@ -4,7 +4,7 @@
    app's state, and what reads the analytics, a lift's plan from its own
    sessions and Finish's offer to change the routine, is in plans.ts. */
 
-import type { Day, Plan, PlanItem, Profile, Routine, WeekPlan } from './types';
+import type { Day, Plan, PlanItem, Profile, Routine, SetLine, SetPlan, WeekPlan } from './types';
 import type { ExerciseLike, Model } from './model';
 import { uid, WEEK_DAYS, LETTERS, numWord, upFirst } from './util';
 import { STEP_LB } from './units';
@@ -461,13 +461,15 @@ function nearestPlanSets(
 /* The sets each lift of a workout is held to, recorded once at Finish (`ps`), so a plan or the mode changed later
    never rereads the sessions before it: on a day of a routine, the sets that day plans (planSetsOf); in a blank
    session while the routine is followed, the sets of the day it most resembles (nearestPlanSets); none in Freestyle,
-   where the lifter's own sets lead, and none on an edit, which keeps the sets saved with the session (keepExtra).
+   where the lifter's own sets lead, and none on an edit, which keeps the sets saved with the session (keepExtra). A
+   line of a lift's plan holds the sets it was planned at already (savedEx), as the plan's count is the whole lift's.
    What the analytics do with them is setsHeldTo's (usual.ts). Cases: tests/usual.js; history: docs/ARCHIVE.md. */
 /** The exercises given, each with the sets its plan gives it (a day's, or for a blank session while the routine is followed the nearest day's), as new records (the ones given are not changed). */
 export function withPlanSets<
   B extends {
     exId: string;
     ps?: number | undefined;
+    ln?: object | undefined;
     rr?: readonly [number, number] | null | undefined;
     sets: readonly { warm?: boolean | undefined; drop?: boolean | undefined }[];
   }
@@ -487,6 +489,7 @@ export function withPlanSets<
   if (d.free || !d.dayId) {
     if (blank.freestyle) return [...ex];
     return ex.map(b => {
+      if (b.ln) return b;
       // Working sets: warm-ups aside, and a drop counted with the set it drops from.
       const done = b.sets.filter(isMain).length;
       const n = nearestPlanSets(routines, blank.routineId, b.exId, done, b.rr);
@@ -494,7 +497,7 @@ export function withPlanSets<
     });
   }
   return ex.map(b => {
-    const n = planSetsOf(routines, d.routineId, d.dayId, b.exId, partOf(d));
+    const n = b.ln ? undefined : planSetsOf(routines, d.routineId, d.dayId, b.exId, partOf(d));
     return n ? { ...b, ps: n } : b;
   });
 }
@@ -511,9 +514,36 @@ export function sessDayIdx(R: RoutineLike, s: { dayId?: string | null; dayIdx: n
   return s.dayIdx >= 0 && s.dayIdx < R.days.length ? s.dayIdx : -1;
 }
 
+/** What a planned exercise's sets are read from. */
+type SetsPlanned = { sets: number | string; sp?: SetPlan | undefined };
+/** The lines of sets of each week of a planned exercise, those of every week last; a plan of sets all the same is one line of one week. */
+export function weeksOf(it: Pick<Plan, 'sets' | 'repMin' | 'repMax' | 'out' | 'sp'>): SetLine[][] {
+  const { sp } = it;
+  if (sp) return sp.weeks.map(w => [...w.lines, ...(sp.every ?? [])]);
+  return [[{ n: +it.sets, lo: +it.repMin, hi: +it.repMax, ...(it.out ? { out: true } : {}) }]];
+}
+/** The sets a planned exercise has a workout: the average of its weeks where they differ. */
+export function planSets(it: SetsPlanned): number {
+  const { sp } = it;
+  if (!sp) return +it.sets || 0;
+  const sum = (lines: readonly SetLine[]): number => lines.reduce((a, p) => a + p.n, 0);
+  return sp.weeks.reduce((a, w) => a + sum(w.lines), 0) / sp.weeks.length + sum(sp.every ?? []);
+}
+
+/** A planned exercise at the fewer sets of a deload, a lighter day or a lift eased back into, on every line of its plan. */
+export function lighterItem<P extends SetsPlanned>(it: P): P {
+  const few = (lines: readonly SetLine[]): SetLine[] => lines.map(p => ({ ...p, n: lighterSets(p.n) }));
+  const { sp } = it;
+  return {
+    ...it,
+    sets: lighterSets(+it.sets),
+    ...(sp ? { sp: { weeks: sp.weeks.map(w => ({ ...w, lines: few(w.lines) })), every: few(sp.every ?? []) } } : {})
+  };
+}
+
 /** The sets a day plans. */
-export function daySets(day: { items: { sets: number | string }[] }): number {
-  return day.items.reduce((a, it) => a + +it.sets, 0);
+export function daySets(day: { items: readonly SetsPlanned[] }): number {
+  return Math.round(day.items.reduce((a, it) => a + planSets(it), 0));
 }
 
 /* A rest day an exercise is added to becomes a training day, and its name
@@ -609,6 +639,8 @@ export const routineSig = (
         repMax: number | string;
         rir: number | string;
         rest: number | string;
+        sp?: SetPlan | undefined;
+        out?: true | undefined;
       }[];
     }[];
   }
@@ -616,7 +648,19 @@ export const routineSig = (
   JSON.stringify([
     r.name.trim().toLowerCase(),
     r.schedule,
-    r.days.map(d => [d.name, !!d.rest, d.items.map(i => [i.exId, +i.sets, +i.repMin, +i.repMax, +i.rir, +i.rest])])
+    r.days.map(d => [
+      d.name,
+      !!d.rest,
+      d.items.map(i => [
+        i.exId,
+        +i.sets,
+        +i.repMin,
+        +i.repMax,
+        +i.rir,
+        +i.rest,
+        ...(i.sp || i.out ? [i.sp ?? null, !!i.out] : [])
+      ])
+    ])
   ]);
 
 /* A first-run choice (a ready-made routine, a routine from an import, or
@@ -715,10 +759,11 @@ export function routinePlanIn(
   part?: 1 | 2
 ): Plan | null {
   // The day's workout first when a session names it, for a lift in both workouts.
-  const it = planItemOf(R || activeRoutineIn(M), exId, dayId, part);
+  const from = R || activeRoutineIn(M),
+    it = planItemOf(from, exId, dayId, part);
   if (!it) return null;
   const { uid: _u, ss: _s, ...p } = it;
-  return { ...DEFAULT_PLAN, ...p, ss: null };
+  return { ...DEFAULT_PLAN, ...p, ss: null, day: from.days.find(d => d.items.includes(it))?.id };
 }
 
 /* The item itself, so a change to it in Plan reaches the exercises of a
@@ -776,7 +821,7 @@ function addDayCredit(M: Model, d: Day | NewRoutine['days'][number], f: number, 
 /** Adds planned items' hard sets per muscle into `out`, each counted f times: a lift's main muscle in full, each helper at HELPER_CREDIT unless `direct`. */
 function addItemsCredit(
   M: Model,
-  items: readonly { exId: string; sets: number | string; rir: number | string }[],
+  items: readonly (SetsPlanned & { exId: string; rir: number | string })[],
   f: number,
   direct: boolean,
   out: Record<string, number>
@@ -785,7 +830,7 @@ function addItemsCredit(
     const pc = planCreditIn(M, it);
     if (!pc) continue;
     const ex = EXIn(M, it.exId);
-    const n = (+it.sets || 0) * f * pc;
+    const n = planSets(it) * f * pc;
     out[ex.primary] = (out[ex.primary] || 0) + n;
     if (!direct) for (const m of ex.secondary) out[m] = (out[m] || 0) + HELPER_CREDIT * n;
   }
@@ -795,7 +840,7 @@ function addItemsCredit(
 /** The hard sets planned items give each muscle (above): helpers at HELPER_CREDIT, or the main muscles alone (`direct`). */
 export function itemsCreditIn(
   M: Model,
-  items: readonly { exId: string; sets: number | string; rir: number | string }[],
+  items: readonly (SetsPlanned & { exId: string; rir: number | string })[],
   direct = false
 ): Record<string, number> {
   const out: Record<string, number> = {};
@@ -823,6 +868,6 @@ export function plannedSetsIn(M: Model, routine: Routine | NewRoutine): Record<s
 /** A routine's planned hard sets a week, on average (a deload week's halved per exercise). */
 export function planSetsPerWeekIn(M: Model, R: Routine, deload?: boolean): number {
   const items = R.days.flatMap(d => (d.rest ? [] : d.items));
-  const sets = (it: PlanItem): number => (deload ? lighterSets(+it.sets) : +it.sets);
+  const sets = (it: PlanItem): number => planSets(deload ? lighterItem(it) : it);
   return items.reduce((a, it) => a + planCreditIn(M, it) * sets(it), 0) * weekFactor(R);
 }

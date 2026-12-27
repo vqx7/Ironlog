@@ -119,7 +119,9 @@ import {
   shortMusclesIn
 } from './coach';
 import { easierTextIn } from './askwords';
-import { askForIn, daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
+import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
+import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
+import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
 import { hasLoadIn, heavierLoadIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
@@ -397,4 +399,21 @@ export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
 export const suggest = live(suggestIn);
 export const easesBack = live(easesBackIn);
-export const askFor = live(askForIn);
+/** What every line of a lift's plan is asked next, with where the plan stands (lineasks.ts); its next lines alone; and those lines asked again after the sets done today. */
+export const askLines = live(askLinesIn);
+export const linesNow = live(linesNowIn);
+export const askThem = live(askThemIn);
+/** What a card of the workout open is asked now, from the sets done on it. */
+export const askCard = live(askCardIn);
+/** What a lift of several lines is asked, in one line (linesAskIn). */
+export const linesAsk = live(linesAskIn);
+/** What every week of a lift's plan asks (weekAsksIn); a week in one line; and weeks that come out at one weight. */
+export const weekAsks = live(weekAsksIn);
+export const weekSaid = live(weekSaidIn);
+export const sameWeeksSaid = live(sameWeeksSaidIn);
+/** What a lift is asked by its leading line (leadAskIn). */
+export const leadAsk = live(leadAskIn);
+/** Where the plan of a card on percentages stands, or null on any other. */
+export const cardMax = live(cardMaxIn);
+/** The plan max a lift's own best of late fills in (lineasks.ts maxFillIn). */
+export const maxFill = live(maxFillIn);

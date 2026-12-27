@@ -132,7 +132,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       await typeIn(barQ, unit === 'lb' ? 120 : 60);
       const bar = { field: await fieldOf(barQ), kg: await ev(() => window.__ironlog.state.settings.barKg) };
       // The first lift's load step on Plan: 1200 lb or 600 kg typed; a step is kept up to 500 kg.
-      await ev(uid => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.openItem = uid; L.render(); }, R.uid);
+      await ev(uid => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.openItem = uid; L.ui.setsOpen = { uid, more: true }; L.render(); }, R.uid);
       await wait(150);
       const stepQ = `#view input[data-it="inc"][data-uid="${R.uid}"]`;
       await typeIn(stepQ, unit === 'lb' ? 1200 : 600);

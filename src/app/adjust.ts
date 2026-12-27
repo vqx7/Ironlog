@@ -4,7 +4,7 @@
 import type { DraftBlock, NextSetsAdj } from './types';
 import type { ExerciseLike, Model } from './model';
 
-import { EXIn, exInjuryIn, liftModelIn } from './model';
+import { EXIn, exInjuryIn, liftModelIn, everySet } from './model';
 import { IDXIn } from './logindex';
 import { EPS, EPS_SAME } from './util';
 import { BACK_DAYS, sinceLongBreak, BACK_RIR, CLEARLY_OFF } from './formulas';
@@ -44,7 +44,7 @@ export function bwNoLoadIn(M: Model, ex: ExerciseLike | null | undefined, b?: Dr
   if (!ex || !ex.bw || ex.assist) return false;
   if (b && b.sets.some(x => +(x.w ?? 0) > EPS_SAME)) return false;
   // Since a long break, as the engine starts it: loads from years ago make no loaded lift today.
-  return !sinceLongBreak(IDXIn(M).byEx[ex.id] || [], M.today()).some(x => x.pts.some(p => p.w > EPS_SAME));
+  return !sinceLongBreak(IDXIn(M).byEx[ex.id] || [], M.today()).some(x => everySet(x).some(p => p.w > EPS_SAME));
 }
 
 /** The next sets after ticked set `si` of a block, or null when it was not clearly off or the lift does not take an adjustment (above); `lastR` is last time's reps for that row (the Last column's), or null. */

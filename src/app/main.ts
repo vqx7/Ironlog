@@ -55,13 +55,15 @@ import {
   weekLong,
   workoutPlaces,
   onWeekdays,
-  withPlanSets
+  withPlanSets,
+  lighterItem
 } from './routines';
 import {
   BACK_DAYS,
   e1inv,
   fitE,
   floorOf,
+  leadOf,
   lighter,
   offTarget,
   PACE_DAYS,
@@ -73,6 +75,7 @@ import {
   scoreOf,
   setSecs,
   setupSecs,
+  sourceOf,
   statedE1,
   workLoad
 } from './formulas';
@@ -236,7 +239,17 @@ import {
   stepReadOf,
   strengthPick,
   suggest,
-  askFor,
+  askLines,
+  askThem,
+  linesNow,
+  askCard,
+  linesAsk,
+  leadAsk,
+  cardMax,
+  maxFill,
+  weekAsks,
+  weekSaid,
+  sameWeeksSaid,
   suggestCore,
   swapCands,
   usualStep,
@@ -365,7 +378,7 @@ import {
   loadIn,
   mixCheck,
   moveBlock,
-  newBlock,
+  newBlocks,
   orderAt,
   orderRun,
   parseSets,
@@ -391,6 +404,9 @@ import type { State } from './store';
 import type { DraftBlock } from './types';
 import { workoutStart } from './workfields';
 import { onUnitSteps, unitOnGrid } from './units';
+import { fillStyle } from './lines';
+import { linesElsewhere } from './lineasks';
+import { linesSaid, outsSaid, planSaid } from './linewords';
 import {
   skipOf,
   skipsIn,
@@ -566,7 +582,9 @@ function exposeForTests(): void {
     noLog,
     adjOn,
     bwAt,
-    newBlock,
+    // The first block of a lift's card: the suites ask for lifts of plain sets, which have one.
+    newBlock: (...a: Parameters<typeof newBlocks>) => newBlocks(...a)[0],
+    newBlocks,
     cycleState,
     sortedSessions,
     addDays,
@@ -635,7 +653,7 @@ function exposeForTests(): void {
     loadNote,
     liftStep,
     nextLoad: { comeDown, expected, floorOf, goOn, lands, oneMore, setsLeft },
-    planLines: { ...lines },
+    planLines: { ...lines, leadOf, sourceOf },
     setSecs,
     setupSecs,
     recovery,
@@ -751,7 +769,24 @@ function exposeForTests(): void {
     platesMode,
     IDX,
     suggest,
-    askFor,
+    askLines,
+    askThem,
+    linesNow,
+    // Lines and their words, which the screens call themselves.
+    lighterItem,
+    fillStyle,
+    linesElsewhere,
+    linesSaid,
+    planSaid,
+    outsSaid,
+    askCard,
+    linesAsk,
+    leadAsk,
+    cardMax,
+    maxFill,
+    weekAsks,
+    weekSaid,
+    sameWeeksSaid,
     render,
     ACT,
     ui,

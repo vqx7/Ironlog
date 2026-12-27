@@ -5,7 +5,7 @@
 import type { DraftBlock, DraftSet, Unit } from './types';
 import type { Model } from './model';
 
-import { EXIn, UIn, liftModelIn } from './model';
+import { EXIn, UIn, liftModelIn, everySet } from './model';
 import { IDXIn, liftReadIn } from './logindex';
 import { liftMaxIn, loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
@@ -210,7 +210,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
   let best = 0,
     bestW = 0;
   for (const x of read)
-    for (const p of x.pts)
+    for (const p of everySet(x))
       if (bw + p.w > best) {
         best = bw + p.w;
         bestW = p.w;
@@ -238,7 +238,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
     if (kg != null && kg > 0 && w >= kg * ODD_ADDED_BW - EPS)
       return `${say(w)} adds ${pctOf(ODD_ADDED_BW)}% or more of your bodyweight, ${fmtWIn(M, kg)} ${UIn(M)}.`;
     let most = 0;
-    for (const x of read) for (const p of x.pts) most = Math.max(most, p.w);
+    for (const x of read) for (const p of everySet(x)) most = Math.max(most, p.w);
     b.sets.forEach((x, i) => {
       if (i !== si && x.done && isWork(x) && !x.drop && x.w != null) most = Math.max(most, x.w);
     });
@@ -258,6 +258,6 @@ export function oddRepsIn(M: Model, b: DraftBlock, s: DraftSet): boolean {
   // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
   if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
   let best = 0;
-  for (const x of IDXIn(M).byEx[b.exId] || []) for (const p of x.pts) best = Math.max(best, p.r);
+  for (const x of IDXIn(M).byEx[b.exId] || []) for (const p of everySet(x)) best = Math.max(best, p.r);
   return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);
 }

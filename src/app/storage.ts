@@ -101,6 +101,8 @@ export const BWSNOOZE_KEY = KEY + '.bwSnooze',
   BWASK_KEY = KEY + '.bwAsk';
 /** The deload ask on Today put off (Not Now) on this device: the date, so it asks again only after the next break. */
 export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
+/** The line under the first set logged by a tap on its gray reps, said once on this device. */
+export const GRAYTIP_KEY = KEY + '.grayTip';
 /** The recap's line that reps in reserve can be turned on, said once on this device while it is off. */
 export const RIRTIP_KEY = KEY + '.rirTip';
 /** The recap's line that reps in reserve, on and left blank on nearly every set, can be turned off: said once on this device. */

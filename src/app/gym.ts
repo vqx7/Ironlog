@@ -254,25 +254,6 @@ export function rackTolIn(M: Model, L?: readonly number[] | null, at?: number | 
   return Math.abs(L[i] - at) <= Math.max(base, BELL_TOL * gap) ? Math.max(base, Math.abs(L[i] - at) + EPS_SAME) : base;
 }
 
-// The step up from `at` on the rack; with no load to step from, its most common spacing.
-export function rackGapIn(M: Model, L: readonly number[], at?: number | null): number {
-  if (L.length < 2) return L[0] || 0;
-  if (at != null) {
-    const t = rackTolIn(M, L, at);
-    const nx = L.find(x => x > at + t);
-    if (nx != null) return nx - at;
-    return L[L.length - 1] - L[L.length - 2];
-  }
-  const gs = L.slice(1).map((x, i) => r3(x - L[i]));
-  const c: Record<number, number> = {};
-  let best = gs[0];
-  for (const v of gs) {
-    c[v] = (c[v] || 0) + 1;
-    if (c[v] > c[best]) best = v;
-  }
-  return best;
-}
-
 /* Gym-wide steps for other lifts: two of the smallest plate on hand for a
    bar or a two-sleeve machine logged as the total (leg press, hack squat),
    one for a landmine's single sleeve or a lift logged per side, a stack its

@@ -5,9 +5,9 @@
 import type { Plan } from './types';
 import type { Ask, ExerciseLike, Model } from './model';
 
-import { UIn, liftModelIn } from './model';
+import { UIn, liftModelIn, everySet } from './model';
 import { IDXIn, liftReadIn, loadUnitIn } from './logindex';
-import { capOfIn, gymRackIn, gymStepIn, loadFloorIn, loadsFloorAt, plateGridIn, rackGapIn, rackTolIn } from './gym';
+import { capOfIn, gymRackIn, gymStepIn, loadFloorIn, loadsFloorAt, plateGridIn, rackTolIn } from './gym';
 import {
   FREE_JUMP,
   LB,
@@ -102,7 +102,10 @@ export function rackStepIn(M: Model, ex: ExerciseLike, at?: number | null): numb
       g: number | null = null;
     for (const x of xs.slice(-RACK_READ_N).reverse()) {
       const own: number[] = [];
-      for (const p of x.pts) if (p.w > 0 && !otherUnitIn(M, p.u)) own.push(toDIn(M, p.w)!);
+      for (const p of everySet(x)) {
+        const w = p.w > 0 && !otherUnitIn(M, p.u) ? toDIn(M, p.w) : null;
+        if (w != null) own.push(w);
+      }
       if (!own.length) continue;
       const f = fitD([...ws, ...own]);
       if (ws.length && f !== g) {
@@ -114,7 +117,7 @@ export function rackStepIn(M: Model, ex: ExerciseLike, at?: number | null): numb
     }
     I._rack[key] = ws.length ? fit(ws) : null;
   }
-  const logged = xs.some(x => x.pts.some(p => p.w > 0 && !otherUnitIn(M, p.u)));
+  const logged = xs.some(x => everySet(x).some(p => p.w > 0 && !otherUnitIn(M, p.u)));
   const d = logged || at == null || !(at > 0) || !hereIn(M, ex, at) ? null : toDIn(M, at);
   if (d != null) return fit([d]);
   /* Nothing logged and no load to read: the spacing any load would first be read on, the equipment's default where it
@@ -166,7 +169,11 @@ function stackStepIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null 
   if (!(usual > 0)) return null;
   const done = liftReadIn(M, ex.id)
     .slice(-RACK_READ_N)
-    .map(x => x.pts.map(p => Math.abs(toDIn(M, p.w) ?? 0)).filter(w => w > 0 && onStep(w, TYPED_STEP)));
+    .map(x =>
+      everySet(x)
+        .map(p => Math.abs(toDIn(M, p.w) ?? 0))
+        .filter(w => w > 0 && onStep(w, TYPED_STEP))
+    );
   const apart = (a: number, b: number, g: number): boolean =>
     Math.abs((a - b) / g - Math.round((a - b) / g)) < RACK_FIT;
   const at = done.flat().filter(w => done.filter(ws => ws.some(v => apart(v, w, usual))).length > 1);
@@ -291,14 +298,15 @@ function loadsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number | null, step
     rack = gymRackIn(M, ex, plan),
     plates = plateGridIn(M, ex, plan)?.loads,
     bar = loadFloorIn(M, ex),
-    // Done under its bar's weight, a lift is on a lighter bar than the one set: its loads are its steps, with no bar under them.
-    lightBar = at != null && at > 0 && at < bar - rackTolIn(M, plates, at),
+    // Done under its bar's weight, a lift is on a lighter bar than the one set: its loads are its steps, with no bar under
+    // them. A 20 kg bar read in lb is the 45 lb one.
+    lightBar = at != null && at > 0 && at < bar - rackTolIn(M, plates ?? [bar, bar + spacingIn(M, ex, plan).small], at),
     list = rack ?? (lightBar ? null : plates);
   if (list) {
     const P = list.filter(x => x <= cap + t);
     // A lift done past the top of the rack is on weights the rack doesn't list: they go on by its last gap.
-    const top = P[P.length - 1] ?? 0,
-      gap = rack && at != null && at > top + rackTolIn(M, rack, at) ? rackGapIn(M, rack, at) : 0;
+    const [top = 0, before = 0] = (rack ?? []).slice(-2).reverse(),
+      gap = rack && at != null && at > top + rackTolIn(M, rack, at) ? top - before : 0;
     if (gap > 0 && at != null) {
       for (let x = at; x > top + t; x -= gap) P.push(x);
       for (let x = at + gap; x <= Math.min(cap, at * MOST_UP + gap) + t; x += gap) P.push(x);
@@ -334,13 +342,13 @@ function loadsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number | null, step
 /* A load typed for one of a list, as shown or nearer to it than to its neighbours (a 16 kg dumbbell typed as 35 lb, 250 lb
    on kilogram plates), is that one. Going up from a load typed in the other unit, one that is only a sliver over it, less
    than the lift's own jump, is skipped (22.5 kg is 49.6 lb, so 55, not 50), but on plates, where any load made is one. */
-/** The loads a lift has under and over a load, one at a time, around the load `at` it was done at (kg). */
-function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Pick<Lift, 'below' | 'above'> {
+/** The loads a lift has under and over a load, one at a time, around the load `at` it was done at (kg; null: none yet). */
+function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number | null): Pick<Lift, 'below' | 'above'> {
   M = liftModelIn(M, ex);
   const L = loadsIn(M, ex, plan, at),
     t = rackTolIn(M),
-    other = !hereIn(M, ex, at) && Math.abs((L.under(at + t) ?? Infinity) - at) > t;
-  const near = (w: number): number => (Math.abs(w - at) > EPS_SAME ? EPS_SAME : other ? t : L.tol);
+    other = at != null && !hereIn(M, ex, at) && Math.abs((L.under(at + t) ?? Infinity) - at) > t;
+  const near = (w: number): number => (at == null || Math.abs(w - at) > EPS_SAME ? EPS_SAME : other ? t : L.tol);
   return {
     below: w => L.under(w - near(w) - EPS),
     above: w => {
@@ -369,8 +377,8 @@ export function startLoadIn(M: Model, ex: ExerciseLike, plan: Plan, most: number
   return loadsIn(M, ex, plan, null, step).under(most + EPS_SAME) ?? (loadFloorIn(M, ex) || null);
 }
 
-/** A lift as the next-load rule reads it (nextload.ts), its loads counted from the one it was done at (`at`, kg). */
-export function ruleLiftIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Lift {
+/** A lift as the next-load rule reads it (nextload.ts), its loads counted from the one it was done at (`at`, kg; null: none yet). */
+export function ruleLiftIn(M: Model, ex: ExerciseLike, plan: Plan, at: number | null): Lift {
   const body = bwRefLoadIn(M, ex);
   return {
     lo: +plan.repMin,
@@ -435,8 +443,8 @@ const onLoad = (res: Ask, w: number): Ask => ({
    so 26 or more, not 30. Where no set changes by a whole rep, last time's reps stand. */
 function moveIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, nw: number): Ask {
   const out = onLoad(res, nw),
-    t = res.tgt;
-  if (res.w == null || !t || t.kind !== 'reps') return out;
+    { one: _one, ...t } = res.tgt ?? { kind: 'load' as const };
+  if (res.w == null || t.kind !== 'reps') return out;
   const at = t.w ?? res.w,
     rs = t.rs || [],
     top = +plan.repMax,

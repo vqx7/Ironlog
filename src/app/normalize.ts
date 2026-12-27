@@ -20,6 +20,7 @@ import type {
   Exercise,
   Goal,
   Injury,
+  LineMark,
   LoggedSet,
   MachineKind,
   Measurement,
@@ -29,6 +30,8 @@ import type {
   Routine,
   Session,
   SessionEx,
+  SetLine,
+  SetPlan,
   Settings,
   Unit,
   WeekPlan
@@ -195,6 +198,94 @@ function planNums(p: Rec): Pick<Plan, 'sets' | 'repMin' | 'repMax' | 'rir' | 're
 function jumpOf(p: Rec): { jump?: number } {
   const jump = Number(p.jump);
   return p.jump != null && p.jump !== '' && isNum(jump) ? { jump: Math.min(Math.max(jump, 0), LIMITS.jumpPct) } : {};
+}
+
+/* ---------- a lift's lines of sets ---------- */
+
+/** A share of a load within `[lo, hi]`, to a tenth of a percent, or undefined where it is none. */
+const shareIn = (v: unknown, [lo, hi]: readonly number[]): number | undefined => {
+  const n = numOr(v, NaN);
+  return isNum(n) && n >= lo && n <= hi ? r3(n) : undefined;
+};
+
+/** The marks of a line, on a plan or on a workout: all-out, the heaviest, lighter by a share, or a percent of the plan max. */
+function lineMarks(l: Rec): Pick<SetLine, 'out' | 'top' | 'off' | 'pc'> {
+  const off = shareIn(l.off, LIMITS.lighter),
+    pc = shareIn(l.pc, LIMITS.share);
+  return {
+    ...(l.out === true ? { out: true as const } : {}),
+    ...(l.top === true ? { top: true as const } : {}),
+    // A line's load comes from one place.
+    ...(pc !== undefined ? { pc } : off !== undefined ? { off } : {})
+  };
+}
+const LINE_MARKS = ['out', 'top', 'off', 'pc'] as const,
+  KNOWN_LINE: ReadonlySet<string> = new Set([...LINE_MARKS, 'rest']),
+  KNOWN_MARK: ReadonlySet<string> = new Set([...LINE_MARKS, 'i', 'wk', 'all', 'max', 'at', 'held', 'find', 'less']);
+
+/** A list of a plan's lines as kept, those it can read. */
+const setLines = (v: unknown): SetLine[] =>
+  (arr(v) || []).slice(0, LIMITS.lines).flatMap(l0 => {
+    const l = rec(l0);
+    if (!l) return [];
+    const { sets: n, repMin: lo, repMax: hi, rest } = planNums({ sets: l.n, repMin: l.lo, repMax: l.hi, rest: l.rest });
+    return [
+      keepExtra(l0, { n, lo, hi: Math.max(lo, hi), ...lineMarks(l), ...(isNum(l.rest) ? { rest } : {}) }, KNOWN_LINE)
+    ];
+  });
+
+/** A lift's lines and weeks ({ sp }), or nothing where a week of them has no line. */
+function setPlanField(v: unknown): { sp?: SetPlan } {
+  const p = rec(v),
+    weeks = (arr(p?.weeks) || []).slice(0, LIMITS.weeks).map(w0 => {
+      const w = rec(w0) || {},
+        off = shareIn(w.off, LIMITS.lighter);
+      return keepExtra(w0, { lines: setLines(w.lines), ...(off !== undefined ? { off } : {}) }, new Set(['off']));
+    }),
+    every = setLines(p?.every),
+    by = pick(p?.by, ['heavy', 'pyramid', '531'] as const);
+  if (!p || !weeks.length || weeks.some(w => !w.lines.length)) return {};
+  return {
+    sp: keepExtra(v, { weeks, ...(every.length ? { every } : {}), ...(by ? { by } : {}) }, new Set(['every', 'by']))
+  };
+}
+
+/** Which line of its plan a workout's exercise is ({ ln }), or nothing on a lift of plain sets. */
+function lineField(v: unknown): { ln?: LineMark } {
+  const l = rec(v);
+  if (!l || Array.isArray(v)) return {};
+  const whole = (x: unknown, lo: number, hi: number): number | undefined =>
+    typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : undefined;
+  const load = (x: unknown): number | undefined => {
+    const n = numOr(x, NaN);
+    return isNum(n) && n >= LOAD_MIN && n <= LOAD_MAX ? n : undefined;
+  };
+  const i = whole(l.i, 1, LIMITS.lines * 2),
+    wk = arr(l.wk),
+    of = whole(wk?.[1], 1, LIMITS.weeks),
+    week = of && whole(wk?.[0], 1, of),
+    al = arr(l.all),
+    sets = whole(al?.[0], 1, LIMITS.sets * LIMITS.lines * 2),
+    outs = sets && whole(al?.[1], 0, sets),
+    max = load(l.max),
+    at = load(l.at),
+    less = shareIn(l.less, LIMITS.lighter);
+  const ln = keepExtra(
+    v,
+    {
+      ...(i ? { i } : {}),
+      ...lineMarks(l),
+      ...(week && of ? { wk: pair(week, of) } : {}),
+      ...(sets && outs !== undefined ? { all: pair(sets, outs) } : {}),
+      ...(max !== undefined ? { max } : {}),
+      ...(at !== undefined ? { at } : {}),
+      ...(l.held === true ? { held: true as const } : {}),
+      ...(l.find === true ? { find: true as const } : {}),
+      ...(less !== undefined ? { less } : {})
+    },
+    KNOWN_MARK
+  );
+  return Object.keys(ln).length ? { ln } : {};
 }
 
 /* ---------- fields a newer build added ---------- */
@@ -407,7 +498,9 @@ export function cleanSess(raw: unknown, si: number): Session {
                 // The variation that counts with it, done as, last: absent unless done as one, so older records keep their hash.
                 ...vrField(b.vr, fixId(b.exId)),
                 // What it was asked to beat, last, where a build before it keeps the unknown field; absent when nothing was.
-                ...goalField(rec(b.goal))
+                ...goalField(rec(b.goal)),
+                // Which line of its lift's plan it was, last; absent on a lift of plain sets, so older records keep their hash.
+                ...lineField(b.ln)
               },
               KNOWN_SEX
             )
@@ -844,6 +937,11 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
   const incK = isNum(inc) && inc >= 0 ? Math.min(inc, LIMITS.step) : null,
     maxK = isNum(ml) && ml > 0 ? Math.min(ml, LOAD_MAX) : undefined,
     barK = isNum(bar) && bar > 0 ? Math.min(bar, LIMITS.barKg) : undefined;
+  // On an assisted lift a plan max may be help, under 0.
+  const pm = numOr(e.pmax, NaN),
+    pmBy = numOr(e.pmaxBy, NaN),
+    maxP = isNum(pm) ? clampN(pm, LOAD_MIN, LOAD_MAX, 0) : undefined,
+    upP = isNum(pmBy) && pmBy > 0 ? Math.min(pmBy, LIMITS.step) : undefined;
   const goal =
     g && isNum(gw) && gw >= 0 && gw <= LOAD_MAX && gr >= 1 && gr <= LIMITS.goalReps && !e.timed && !e.assist
       ? { w: gw, r: gr }
@@ -905,7 +1003,12 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     // Hold the Weight: absent unless set, last.
     hold: e.hold === true ? true : undefined,
     // The machines said to be one: absent until two are, last.
-    machineIs: machineJoins(e.machineIs)
+    machineIs: machineJoins(e.machineIs),
+    // The plan max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
+    pmax: maxP,
+    pmaxU: unitField(maxP ?? null, e.pmaxU).u,
+    pmaxOn: typeof e.pmaxOn === 'string' && isDate(e.pmaxOn) ? e.pmaxOn : undefined,
+    pmaxBy: upP
   });
 }
 
@@ -1071,7 +1174,10 @@ function cleanRoutine(r0: unknown, ri: number): Routine {
             // In the day's second workout: true or absent, last, so older items keep their hash.
             ...(it.pm === true && schedule === 'weekly' ? { pm: true as const } : {}),
             // Planned as a variation that counts with it, after it; absent unless planned as one.
-            ...vrField(it.vr, fixId(it.exId))
+            ...vrField(it.vr, fixId(it.exId)),
+            // An all-out last set, or lines of sets and weeks of its own, last: absent on a lift of plain sets, so its hash is as before.
+            ...(it.out === true ? { out: true as const } : {}),
+            ...setPlanField(it.sp)
           },
           KNOWN_ITEM
         );
@@ -1180,7 +1286,9 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
   const plan: DraftBlock['plan'] = {
     ...planNums(pl),
     ss: typeof pl.ss === 'string' && pl.ss ? fixId(pl.ss) : null,
-    ...jumpOf(pl)
+    ...jumpOf(pl),
+    // The routine's day it was planned on; absent in older drafts and off a routine.
+    ...(typeof pl.day === 'string' && pl.day ? { day: fixId(pl.day) } : {})
   };
   if (plan.repMax < plan.repMin) plan.repMax = plan.repMin;
   const adj = rec(b.adj);
@@ -1203,6 +1311,8 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
         inj: typeof b.inj === 'string' && isMuscleOrJoint(b.inj) ? b.inj : null,
         hint: typeof b.hint === 'string' ? b.hint : '',
         ...(typeof b.hintAgain === 'string' && b.hintAgain ? { hintAgain: b.hintAgain } : {}),
+        // Why its target is what it is, where the card says it openly.
+        ...(typeof b.reason === 'string' && b.reason ? { reason: b.reason } : {}),
         last: typeof b.last === 'string' ? b.last : '',
         // Last time's sets as shown in the Last column: short strings, absent in older drafts.
         prev: prev
@@ -1269,7 +1379,9 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
         // The pictures on its note, by id, last; absent unless there are any.
         ...picsField(b.pics),
         // The variation that counts with it, done as, last; absent unless done as one.
-        ...vrField(b.vr, fixId(b.exId))
+        ...vrField(b.vr, fixId(b.exId)),
+        // Which line of its lift's plan it is, last; absent on a lift of plain sets.
+        ...lineField(b.ln)
       } satisfies DraftBlock,
       KNOWN_BLOCK
     )

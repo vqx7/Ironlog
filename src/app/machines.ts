@@ -9,7 +9,7 @@
 
 import { arr, fixId, rec } from './records';
 import type { Rec } from './records';
-import type { DraftSet, Session } from './types';
+import type { DraftSet, LineMark, Session } from './types';
 import { isWork } from './setkinds';
 
 /** What an exercise holds of its machine's name: given by the lifter, or kept by the app (`kp`). */
@@ -46,6 +46,12 @@ export function copyName(to: Named, from: Named): void {
   if (from.kp) to.kp = true;
   else delete to.kp;
 }
+/** The other sets `y` of a lift done as `b`, on the machine that is marked on its first ones. */
+export const onSameOne = <X extends Named & { nw?: true | undefined }>(y: X, b: X): X => ({
+  ...y,
+  ...(b.nw ? { nw: b.nw } : {}),
+  ...(b.mc ? { mc: b.mc } : {})
+});
 /** A stored exercise's name as every build reads it: an id, marked kept only beside one. */
 export function cleanName(b: Rec): Named {
   return typeof b.mc === 'string' && b.mc ? { mc: fixId(b.mc), ...(b.kp === true ? { kp: true } : {}) } : {};
@@ -135,6 +141,7 @@ export type Joinable = {
   light?: boolean | undefined;
   nw?: true | undefined;
   mc?: string | undefined;
+  ln?: LineMark | undefined;
   sets: DraftSet[];
   note?: string | undefined;
   rr?: [number, number] | null | undefined;

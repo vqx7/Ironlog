@@ -170,11 +170,11 @@ const SCREENS = [
     const s1 = JSON.stringify(L.state);
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, undo, prep || '']);
-  const ITEM = OPEN + 'L.ui.openItem=d.items[0].uid;';
+  const ITEM = OPEN + 'L.ui.openItem=d.items[0].uid;', MORE = ITEM + 'L.ui.setsOpen={uid:d.items[0].uid,more:true};';
   for (const [name, sel, value, undo, prep] of [
     ['sets', '#view [data-it="sets"]', '5', 0, ITEM], ['rep min', '#view [data-it="repMin"]', '4', 0, ITEM], ['rep max', '#view [data-it="repMax"]', '15', 0, ITEM],
-    ['target RIR', '#view [data-it="rir"]', '3', 0, ITEM], ['rest', '#view [data-it="rest"]', '137', 0, ITEM], ['load step', '#view [data-it="inc"]', '2.5', 0, ITEM],
-    ['load jump', '#view [data-it="jump"]', '4', 0, ITEM], ['Move to', '#view [data-moveto]', '0', 0, OPEN.replace('R.days.find(d=>d.items.length>2)', 'R.days.filter(d=>d.items.length>2)[1]') + 'L.ui.openItem=d.items[0].uid;'],
+    ['target RIR', '#view [data-it="rir"]', '3', 0, MORE], ['rest', '#view [data-it="rest"]', '137', 0, ITEM], ['load step', '#view [data-it="inc"]', '2.5', 0, MORE],
+    ['load jump', '#view [data-it="jump"]', '4', 0, MORE], ['Move to', '#view [data-moveto]', '0', 0, OPEN.replace('R.days.find(d=>d.items.length>2)', 'R.days.filter(d=>d.items.length>2)[1]') + 'L.ui.openItem=d.items[0].uid;'],
     ['a day\'s name', '#view .dbody:not([hidden])', null, 0, null], ['the routine\'s name', '#view [data-bind="routineName"]', 'R58 plan', 0], ['Schedule', '#view [data-bind="rSchedule"]', 'weekly', 1, "L.state.settings.hidden=L.state.settings.hidden.filter(k=>k!=='program:schedule');const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);R.schedule='cycle';R.days=R.days.slice(0,6);"]
   ]) {
     // A day's name is the input in the open day's header.

@@ -8,8 +8,8 @@
 
 import { act } from './act';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
-import { min5, rangeWords } from './format';
-import { statedE1, prSameLoad, BACK_DAYS, longBreak, seeLoads } from './formulas';
+import { leastReps, min5, rangeWords } from './format';
+import { statedE1, prSameLoad, BACK_DAYS, longBreak, repStep, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
 import { KM_MI, unitOnGrid } from './units';
@@ -23,6 +23,7 @@ import {
   appU,
   bwRefLoad,
   calStats,
+  cardMax,
   dayMinutes,
   daysOff,
   EX,
@@ -46,13 +47,15 @@ import {
   oddReps,
   prBefore,
   prRead,
+  typedBoundOf,
   readLoad,
   rirEff,
   rirEst,
   sessLeftMin,
   tapLoad,
   IDX,
-  askFor,
+  askCard,
+  askLines,
   suggest,
   suggestCore,
   trimPlan,
@@ -60,17 +63,33 @@ import {
   listLabel,
   itemName,
   holds,
-  greyFrom
+  greyFrom,
+  planFor
 } from './live';
 import { sessionShown, state, ui } from './store';
 import { goalOf, judge } from './judge';
 import type { Verdict } from './judge';
-import { effTarget, newRow, newSetAt, rowForNew, blockDone, nextSet, notWarm, setLoad } from './session';
+import {
+  blockDone,
+  cardAt,
+  cardOf,
+  cardsOf,
+  effTarget,
+  lineNow,
+  newRow,
+  newSetAt,
+  nextSet,
+  notWarm,
+  rowForNew,
+  setLoad,
+  setsAbove
+} from './session';
+import type { LinesNow } from './lineasks';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
-import type { DraftBlock, DraftSet, Routine, PlanItem, Target, Unit } from './types';
-import type { ExPoint, ExerciseLike, Suggestion } from './model';
-import { unitAt } from './model';
+import type { DraftBlock, DraftSet, Plan, PlanItem, Routine, Target, Unit } from './types';
+import type { ExPoint, ExerciseLike, LineAsk, Suggestion } from './model';
+import { unitAt, everySet } from './model';
 import { fmtE, setShort, rirShow, wasE } from './display';
 import { drawing } from './view';
 import {
@@ -282,9 +301,6 @@ export function loadOut(ex: { assist?: boolean | undefined }, given: number | nu
   return w === 0 ? 0 : w;
 }
 
-/** Seconds a timed hold's minus and plus step by: one second is too fine a step to tap toward a 30 to 60 s hold. */
-const STEP_SECONDS = 5;
-
 /** Where minus (`dir` -1) or plus (1) takes row si's load: the lift's next load that way from what the row holds or
     shows in grey, on the workout's date, by the step its target goes up by (V, 2026-12-27: one step a lift); null where
     there is none (the lightest, or the heaviest the lift has). The one place the step strip's buttons, what they say and what a tap does, read it. */
@@ -330,9 +346,6 @@ export function loweredTo(b: DraftBlock): number | null {
   const [to, by] = i < 0 ? [last.w, last.sg?.[0]] : [loadAhead(b), asked(b, i)[0]];
   return to != null && by != null && Math.max(to, by) < g.w - EPS_SAME ? to : null;
 }
-
-/** How much one tap on plus adds to a set's reps, or to a hold's seconds. */
-export const repStep = (ex: { timed?: boolean | undefined }): number => (ex.timed ? STEP_SECONDS : 1);
 
 /* The rep a target asks past last time's (V, 2026-12-23). The gray reps are last time's, which is what the checkmark
    saves, so they add up to one short of the target and nothing said where the other rep goes. It is marked beside the
@@ -409,7 +422,7 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
     let best: number | null = null,
       bs: DraftSet | null = null;
     const seen = new Map<number, Unit | null>();
-    for (const x of liftRead(b.exId)) seeLoads(seen, x.pts);
+    for (const x of liftRead(b.exId)) seeLoads(seen, everySet(x));
     for (const s of heavier) {
       const v = statedE1(bw + prSameLoad(+(s.w ?? 0) || 0, s.u ?? null, seen), +(s.r ?? 0));
       if (v != null && (best == null || v > best)) {
@@ -459,7 +472,7 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
   }
   const planned = Math.min(rows, +b.plan.sets || rows),
     hit = v.got ?? 0;
-  const base = `${hit} of ${planned} sets hit ${t.repMin ?? 0}${ex.timed ? 's' : ''}+${raised ? '' : ' at that load'}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ''}`;
+  const base = `${hit} of ${planned} set${planned === 1 ? '' : 's'} hit ${leastReps(b.plan, t.repMin ?? 0, ex.timed)}${raised ? '' : ' at that load'}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ''}`;
   return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || (!fewer && heavyBeat) };
 }
 
@@ -488,7 +501,8 @@ export function draftPlanMin(d: Draft | null | undefined): number {
         ...b.plan,
         exId: b.exId,
         sets: b.sets.filter(x => !x.warm).length,
-        rest: +b.plan.rest || 0
+        rest: +b.plan.rest || 0,
+        on: cardOf(d.ex, b)[0] !== b
       }))
     },
     false
@@ -526,6 +540,7 @@ export function calDueIdx(d: Draft): number {
       ['machine', 'cable', 'smith'].includes(ex.equip) &&
       !b.inj &&
       !b.light &&
+      !b.ln &&
       !holds(b.exId) &&
       daysOff(b.exId) <= BACK_DAYS
     );
@@ -547,44 +562,56 @@ export function lastNoteOf(exId: string, before?: string | null): { date: string
   return best;
 }
 
-/* sw is the load the app suggested, kept so a later refresh can tell a row
-   still on the suggestion from one the lifter typed (refreshBlock). */
+/** What an ask gives the block it is for. sw is the load the app suggested, kept so a later refresh can tell a row still on it from one the lifter typed (refreshBlock). */
+const askedOf = (sg: Suggestion): Partial<DraftBlock> => ({
+  inj: sg.inj || null,
+  hint: sg.text,
+  hintAgain: sg.again || undefined,
+  reason: sg.reason,
+  last: sg.last,
+  prev: sg.prev || undefined,
+  prevOff: sg.prevOff || undefined,
+  target: sg.target,
+  tgt: sg.tgt,
+  easier: sg.easier || null,
+  lastR: sg.lastR,
+  lastW: sg.lastW ?? undefined,
+  basis: sg.basis || undefined,
+  sw: sg.w == null ? null : sg.w
+});
+
 /* A variation that counts with another lift is that lift in the block, named by the variation (model.ts liftOfIn): picked
    by its own id, or planned as the lift with the variation it is done as (`vr`), kept only while it still counts with it. */
-/** A new block for a lift in a session, its rows and its suggestion. */
-export function newBlock(
+/** A lift's card in a session: a block for each line of its plan (one, on a plan of sets all the same), with its rows and
+    what it is asked. The plan's own sets are given, whatever the day: a deload, a lighter day and a lift eased back into
+    do fewer, their full count kept. `given`, the lines left of the lift it is done in place of, as they are. */
+export function newBlocks(
   pick: string,
-  plan: DraftBlock['plan'],
+  plan: Plan & { ss?: string | null | undefined },
   opts?: { deload?: boolean; light?: boolean; before?: string | null } | null,
-  vr?: string
-): DraftBlock {
+  vr?: string,
+  given?: LinesNow
+): DraftBlock[] {
   const L = vr ? (liftOf(vr).exId === pick ? { exId: pick, vr } : { exId: pick }) : liftOf(pick);
   const exId = L.exId;
-  const { ease, plan: p, sg } = askFor(exId, plan, opts);
-  return {
-    bid: uid(),
-    exId,
-    // Easing back: lighter, its full count kept, so a lift added this way goes into the routine at its own sets.
-    ...(ease ? { light: true, full: +plan.sets } : {}),
-    plan: p,
+  const { ease, lines } = askLines(exId, plan, opts ?? {}, given);
+  return lines.map(({ plan: p, ln, sg }, i) => ({
+    ...{ bid: uid(), exId },
+    ...(ease ? { light: true } : {}),
+    ...(p.full != null ? { full: Math.min(p.full, LIMITS.sets) } : {}),
+    plan: {
+      ...{ sets: p.sets, rest: p.rest, ss: plan.ss ?? null },
+      ...{ repMin: p.repMin, repMax: p.repMax, rir: p.rir, inc: p.inc },
+      ...(p.jump != null ? { jump: p.jump } : {}),
+      ...(p.day ? { day: p.day } : {})
+    },
     note: '',
-    lastNote: lastNoteOf(exId, opts && opts.before),
-    inj: sg.inj || null,
-    hint: sg.text,
-    hintAgain: sg.again || undefined,
-    last: sg.last,
-    prev: sg.prev || undefined,
-    prevOff: sg.prevOff || undefined,
-    target: sg.target,
-    tgt: sg.tgt,
-    easier: sg.easier || null,
-    lastR: sg.lastR,
-    lastW: sg.lastW ?? undefined,
-    basis: sg.basis || undefined,
-    sw: sg.w == null ? null : sg.w,
+    lastNote: i ? null : lastNoteOf(exId, opts && opts.before),
+    ...askedOf(sg),
     sets: Array.from({ length: +p.sets || DEFAULT_PLAN.sets }, () => newRow()),
-    ...(L.vr ? { vr: L.vr } : {})
-  };
+    ...(L.vr ? { vr: L.vr } : {}),
+    ...(ln ? { ln } : {})
+  }));
 }
 
 /* A lift is on one machine in a workout, whichever of its cards holds the mark (a machine picked, mc, or added, nw):
@@ -620,13 +647,65 @@ export function takeBackMachine(d: { ex: DraftBlock[] }, cards: readonly DraftBl
 /** Whether a block's target is a load taken down about 10%, to build back up from. */
 const backedOff = (b: DraftBlock): boolean => b.tgt?.to != null;
 
+/** The higher plan max a lift's all-out sets were strong enough for, on the first set of a new round, or null. */
+export function maxOffer(d: Draft, b: DraftBlock): number | null {
+  const card = cardOf(d.ex, b);
+  if (d.past || d.editingId || b !== card[0]) return null;
+  const now = cardMax(card, d.date);
+  return now?.begins ? (now.max?.offer ?? null) : null;
+}
+
 /** What "Back Off" would ask of a block instead, about 10% lighter: on a lift with no gain or a fall, asked for more reps at its load,
     before its first set, in today's workout; null otherwise. */
 export function backOffAsk(d: Draft, b: DraftBlock): Suggestion | null {
-  if (d.past || d.editingId || d.deload || d.light || b.light || b.inj || b.tgt?.kind !== 'reps') return null;
+  if (d.past || d.editingId || d.deload || d.light || b.light || b.inj || b.tgt?.kind !== 'reps' || ofLines(b))
+    return null;
   if (!behind(IDX().exStats[b.exId]?.trend) || b.sets.some(x => x.done && !x.warm)) return null;
-  const sg = suggest(b.exId, b.plan, { before: d.date, backOff: true });
+  const sg = suggest(b.exId, planOfBlock(b), { before: d.date, backOff: true });
   return sg.why.k === 'back off' ? sg : null;
+}
+
+/** The day a block of workout `d` is asked for. */
+const dayFor = (d: Draft, b: DraftBlock): { deload: boolean; light: boolean; before: string } => ({
+  ...{ deload: !!d.deload, light: !!d.light || !!b.light, before: d.date }
+});
+/* Whether today's sets change what the ones left are asked: not when Settings turns it off, after Keep, on a lift held at
+   its weight, on an easy day, or in a workout typed in afterwards. */
+/** Whether the sets of block `b` move the ones after them (above). */
+const setsMove = (d: Draft, b: DraftBlock): boolean =>
+  adjOn() && !b.adjOff && !d.past && !d.editingId && !d.deload && !d.light && !b.light && !holds(b.exId);
+
+/** The plan the engine asks block `b` by: its own, with its all-out last set and, on an easy day, its ordinary count. */
+const planOfBlock = (b: DraftBlock): Plan => ({
+  ...b.plan,
+  ...(b.ln?.out ? { out: true } : {}),
+  ...(b.full != null ? { full: b.full } : {})
+});
+/** Whether a block is a line of a plan of several, of weeks or of percentages, not a lift of plain sets. */
+const ofLines = (b: DraftBlock): boolean => !!b.ln?.all;
+/* Such a lift is asked all at once, from the plan its blocks hold and the sets done today (lineasks.ts), so nothing here
+   counts or remembers: a set ticked, unticked, typed over, added or taken off ends in the same asks. */
+/** Block `x` as `asks`, those of its card, have it. With the heaviest line of the card taken out there are none: a line keeps its load, and the reason it had is gone. */
+function putAsk(x: DraftBlock, asks: LineAsk[] | null, i: number): void {
+  if (!asks) delete x.reason;
+  else {
+    Object.assign(x, askedOf(asks[i].sg));
+    x.ln = asks[i].ln;
+  }
+  toGray(x);
+}
+const cardAsks = (d: Draft, card: readonly DraftBlock[]): LineAsk[] | null =>
+  askCard(card, dayFor(d, card[0]), !card.every(x => setsMove(d, x)));
+/** After a set of block `b` changes: the other lines of its card with no set done are asked again, and `b` itself with `all`. Called inside a change given to act. */
+function followLines(b: DraftBlock, all = false): void {
+  const d = state.draft;
+  if (!d || d.editingId || !ofLines(b)) return;
+  const card = cardOf(d.ex, b);
+  if (card.length < 2 && !all) return;
+  const asks = cardAsks(d, card);
+  card.forEach((x, i) => {
+    if ((all || x !== b) && !x.sets.some(s => s.done && isMain(s))) putAsk(x, asks, i);
+  });
 }
 
 /* Re-run the suggestion for one block, for example after its heaviest
@@ -638,23 +717,14 @@ export function backOffAsk(d: Draft, b: DraftBlock): Suggestion | null {
 export function refreshBlock(b: DraftBlock, backOff = backedOff(b)): void {
   const d = state.draft;
   if (!d || !b) return;
-  const sg = suggest(b.exId, b.plan, { deload: !!d.deload, light: !!d.light || !!b.light, before: d.date, backOff });
-  Object.assign(b, {
-    inj: sg.inj || null,
-    hint: sg.text,
-    hintAgain: sg.again || undefined,
-    last: sg.last,
-    prev: sg.prev || undefined,
-    prevOff: sg.prevOff || undefined,
-    target: sg.target,
-    tgt: sg.tgt,
-    easier: sg.easier || null,
-    lastR: sg.lastR,
-    lastW: sg.lastW ?? undefined,
-    basis: sg.basis || undefined,
-    lastNote: lastNoteOf(b.exId, d.date),
-    sw: sg.w == null ? null : sg.w
-  });
+  const card = cardOf(d.ex, b),
+    i = card.indexOf(b);
+  if (!i) b.lastNote = lastNoteOf(b.exId, d.date);
+  if (ofLines(b)) {
+    putAsk(b, cardAsks(d, card), i);
+    return;
+  }
+  Object.assign(b, askedOf(suggest(b.exId, planOfBlock(b), { ...dayFor(d, b), backOff })));
   toGray(b);
 }
 
@@ -685,6 +755,37 @@ export function refreshEx(exId: string): void {
   if (todo.length) act(() => todo.forEach(b => refreshBlock(b)), { inProgress: true });
 }
 
+/** Whether a card's sets are percents of the lift's plan max, or the ones that find it. */
+export const onPlanMax = (card: readonly DraftBlock[]): boolean => card.some(b => b.ln?.pc != null || !!b.ln?.find);
+/** A plan max typed for a lift, in kg: null where blank, and undefined where it is none. Added to body weight it may be 0, and on an assisted lift help; on any other it is a load. */
+export function typedMax(ex: ExerciseLike, typed: string): number | null | undefined {
+  if (!typed.trim()) return null;
+  const n = numIn(typed);
+  return n == null || (ex.bw ? n < 0 && !ex.assist : n <= 0) ? undefined : typedBoundOf(ex, n, LOAD_MAX);
+}
+/** A lift's plan max set to `w` (kg), typed or taken in the unit `u`, from today on, or none with null, which the next workout then finds; the workout open follows it, its sets done kept as they are. */
+export function putPlanMax(exId: string, w: number | null, u: Unit): void {
+  const e = state.exercises.find(x => x.id === exId);
+  if (!e) return;
+  act(
+    () => {
+      if (w == null) {
+        delete e.pmax;
+        delete e.pmaxU;
+      } else Object.assign(e, { pmax: w, pmaxU: u });
+      e.pmaxOn = today();
+      invalidate();
+      relayLift(exId);
+      refreshEx(exId);
+    },
+    { core: true, undo: true }
+  );
+  rerenderKeepScroll();
+  const ex = EX(exId);
+  if (w == null) sayWith('planMaxNone', { lift: ex.name });
+  else sayWith('planMaxSet', { lift: ex.name, load: `${fmtWOf(ex, w)} ${u}` });
+}
+
 /** A lift held at its weight or let go, or every lift is: the session's blocks it changes read again, and the sets to come of one started go back to the load they had before a set moved them. */
 export function holdsChanged(exId?: string): void {
   invalidate();
@@ -710,6 +811,34 @@ export function holdLift(exId: string, on: boolean): boolean {
   return true;
 }
 
+/* A plan of several lines, weeks or percentages, or one with an all-out set, is laid out again where the lift has nothing
+   typed or ticked: a line, a week or a plan max added changes which sets there are, not only what each is asked. */
+/** The session's cards of a lift with nothing in them, made again from its plan as it is now, their note, pictures, place and machine kept. */
+function relayLift(exId: string): void {
+  const d = state.draft;
+  if (!d || d.editingId) return;
+  const cards = cardsOf(d.ex),
+    todo = cards.filter(c => c[0].exId === exId && c.every(b => b.sets.every(rowBlank)));
+  if (!todo.length) return;
+  const made = (card: DraftBlock[]): DraftBlock[] => {
+    const [b] = card,
+      p = planFor(exId, null, d.dayId, false, d.date, partOf(d)),
+      light = !!d.light || !!b.light;
+    const nb = newBlocks(exId, { ...p, ss: b.plan.ss }, { deload: !!d.deload, light, before: d.date }, b.vr);
+    const { bid, note, lastNote, pics, swappedFrom, nw } = b;
+    Object.assign(nb[0], { bid, note, lastNote, pics, swappedFrom, nw });
+    copyName(nb[0], b);
+    if (b.light) for (const x of nb) x.light = true;
+    return nb;
+  };
+  act(
+    () => {
+      keepOpen(() => d.ex.splice(0, d.ex.length, ...cards.flatMap(c => (todo.includes(c) ? made(c) : c))));
+    },
+    { inProgress: true }
+  );
+}
+
 /** A plan item's change carried into the session in progress: the blocks of its lift not started yet take its range, effort, rest and step, when the item is the one the session's lift took its plan from (planFor's order, so a blank session's follows it too). */
 export function syncDraftPlan(f: { r: Routine; di: number; it: PlanItem }): void {
   const d = state.draft;
@@ -722,6 +851,10 @@ export function syncDraftPlan(f: { r: Routine; di: number; it: PlanItem }): void
   const it = f.it;
   const todo = d.ex.filter(b => b.exId === it.exId && !b.sets.some(x => x.done));
   if (!todo.length) return;
+  if (it.sp || it.out || todo.some(b => b.ln)) {
+    relayLift(it.exId);
+    return;
+  }
   act(
     () => {
       for (const b of todo) {
@@ -761,7 +894,12 @@ export function unitWords(): void {
 export function blockWords(b: DraftBlock): void {
   const d = state.draft;
   if (!d || d.deload || d.light || b.light || b.inj) return;
-  const sg = suggestCore(b.exId, b.plan, { before: d.date, backOff: backedOff(b) });
+  if (ofLines(b)) {
+    // Its loads are shares of others, so a line not started goes to those the unit has.
+    if (!b.sets.some(x => x.done)) refreshBlock(b);
+    return;
+  }
+  const sg = suggestCore(b.exId, planOfBlock(b), { before: d.date, backOff: backedOff(b) });
   if (b.sw != null && sg.w != null && Math.abs(sg.w - b.sw) > EPS_SAME) return;
   Object.assign(b, {
     hint: sg.text,
@@ -770,6 +908,7 @@ export function blockWords(b: DraftBlock): void {
     prev: sg.prev || undefined,
     prevOff: sg.prevOff || undefined,
     target: sg.target,
+    reason: sg.reason,
     easier: sg.easier || null
   });
 }
@@ -792,6 +931,7 @@ export function adjSync(b: DraftBlock | null | undefined): void {
     }
   }
   toGray(b);
+  followLines(b);
 }
 
 /* A working set still to come holds no load of the app's: it shows it in gray (greyWIn), so whatever changes what it
@@ -819,8 +959,13 @@ export function keepNext(b: DraftBlock): void {
   toGray(b);
 }
 
-/** Judges a set again once it is ticked, unticked or changed, and moves the sets still to come from it. Called inside a change given to act. */
+/** Judges a set again once it is ticked, unticked or changed, and moves the sets still to come from it: its own line's, then the lift's others. Called inside a change given to act. */
 export function assessSet(bi: number, si: number): void {
+  judgeSet(bi, si);
+  const b = state.draft?.ex[bi];
+  if (b) followLines(b);
+}
+function judgeSet(bi: number, si: number): void {
   const d = state.draft;
   const b = d && d.ex[bi];
   const s = b && b.sets[si];
@@ -835,20 +980,7 @@ export function assessSet(bi: number, si: number): void {
     delete b.adj;
     adjSrc.delete(b);
   }
-  const off =
-    !adjOn() ||
-    b.adjOff ||
-    !s.done ||
-    s.warm ||
-    s.drop ||
-    !rest ||
-    d.past ||
-    d.editingId ||
-    d.deload ||
-    d.light ||
-    b.light ||
-    holds(b.exId);
-  if (!off) {
+  if (setsMove(d, b) && s.done && isMain(s) && rest) {
     const a = nextSets(b, si, lastRFor(b, si));
     if (a) {
       b.adj = a;
@@ -1035,8 +1167,11 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     const rf = blkRef(bi);
     W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
   }
-  if (val && b.sets.filter(x => x.done).length === 1 && orderAt(b) >= 0) orderSoon(b);
+  if (val && cardOf(d.ex, b).flatMap(x => x.sets.filter(y => y.done)).length === 1 && orderAt(b) >= 0) orderSoon(b);
 }
+
+/** The cards of the superset block `b` is in, in order. */
+const pairOf = (d: Draft, b: DraftBlock): DraftBlock[][] => cardsOf(d.ex).filter(c => c[0].plan.ss === b.plan.ss);
 
 /* The rest a set starts, one rule for every way a set is logged in a workout in progress: the checkmark, reps typed,
    Type Sets. None after a warm-up, with the timer not on Auto, before a drop set waiting under it, or in a superset while
@@ -1049,8 +1184,8 @@ function restAfter(bi: number, si: number): void {
   if (!d || !b || !s || s.warm || d.editingId || d.past || !(+b.plan.rest > 0) || state.settings.timerMode !== 'auto')
     return;
   if (b.plan.ss) {
-    const grp = d.ex.filter(x => x.plan && x.plan.ss === b.plan.ss);
-    if (grp.slice(grp.indexOf(b) + 1).some(x => x.sets.some(y => !y.done && isMain(y)))) return;
+    const grp = pairOf(d, b);
+    if (grp.slice(grp.findIndex(c => c.includes(b)) + 1).some(c => c.some(x => nextSet(x, isMain) >= 0))) return;
   }
   // A drop set waiting under this set is done straight after it, with no rest between.
   const nx = b.sets[si + 1];
@@ -1093,9 +1228,9 @@ export function prOfBatch(bi: number, done: readonly DraftSet[]): void {
   const b = d && d.ex[bi];
   if (!d || !b) return;
   for (let k = done.length - 1; k >= 0; k--) {
-    const si = b.sets.indexOf(done[k]);
-    if (si >= 0 && rowPR(b, si, d)) {
-      prMoment(bi, si);
+    const x = cardOf(d.ex, b).find(y => y.sets.includes(done[k]));
+    if (x && rowPR(x, x.sets.indexOf(done[k]), d)) {
+      prMoment(d.ex.indexOf(x), x.sets.indexOf(done[k]));
       return;
     }
   }
@@ -1175,12 +1310,33 @@ export function prRetell(said: string | null, bi: number, si: number): void {
 /* The lift the screen brings up after lift i: the next one below it not done, else the first not yet started (a lift
    skipped above is gone back to only when nothing below is left). One answer for the fold's glide (autoFold), the rest
    card's "next:" (restNext) and the pills (liftsOn), so the three never point at different lifts. */
-/** The place of the lift that comes up after lift i, or -1 when none does. */
+/** The place of the lift that comes up after lift i, or -1 when none does: with sets of its own left in another line, that one, or its superset's turn. */
 function nextLift(d: Draft, i: number): number {
+  const cards = cardsOf(d.ex),
+    at = d.ex[i],
+    c = at ? cards.findIndex(x => x.includes(at)) : -1,
+    line = c >= 0 ? lineNow(cards[c]) : null;
+  if (at && line && line !== at) return d.ex.indexOf((at.plan.ss && turnOf(d, at)) || line);
   // A lift folded by hand is put away, so none of the three names it.
-  const open = (x: DraftBlock, j: number): boolean => !blkIsShut(j, x);
-  const nx = d.ex.findIndex((x, j) => j > i && !blockDone(x) && open(x, j));
-  return nx >= 0 ? nx : d.ex.findIndex((x, j) => blockUntouched(x) && open(x, j));
+  const open = (x: DraftBlock[]): boolean => !cardShut(d, x[0]);
+  const nx =
+    cards.find((x, j) => j > c && lineNow(x) && open(x)) ?? cards.find(x => x.every(blockUntouched) && open(x));
+  return nx ? d.ex.indexOf(lineNow(nx) ?? nx[0]) : -1;
+}
+/** Whether the card block `b` is on is folded by hand: its first line holds that for all of them. */
+function cardShut(d: Draft, b: DraftBlock): boolean {
+  const [a] = cardAt(d.ex, d.ex.indexOf(b));
+  return blkIsShut(a, d.ex[a]);
+}
+/** The block whose turn it is after a set of `b` in a superset: the next card of the group with a set left, its own the last. */
+function turnOf(d: Draft, b: DraftBlock): DraftBlock | null {
+  const grp = pairOf(d, b),
+    k = grp.findIndex(c => c.includes(b));
+  for (const c of [...grp.slice(k + 1), ...grp.slice(0, k + 1)]) {
+    const to = c.includes(b) ? lineNow(c) : (lineNow(c) ?? c.find(x => nextSet(x, notWarm) >= 0));
+    if (to && nextSet(to, notWarm) >= 0) return to;
+  }
+  return null;
 }
 
 /* The lift you are on (V 2026-11-09: "It will help reduce and avoid the overwhelm"), where minus and plus
@@ -1199,7 +1355,7 @@ export function liftsOn(d: Draft): Set<DraftBlock> {
   /* Or while it holds the set you are on and is drawn open, done or not: reps typed in its last set tick it
      and finish it, and a minus or plus straight after is for that set, until the lift folds. */
   // A lift folded by hand is put away: the pills go on to the next one.
-  const left = (x: DraftBlock): boolean => (!blockDone(x) || held(x)) && !blkIsShut(d.ex.indexOf(x), x);
+  const left = (x: DraftBlock): boolean => (!blockDone(x) || held(x)) && !cardShut(d, x);
   const i = blkIdx(W.onLift);
   const at = i >= 0 ? d.ex[i] : undefined;
   // Once it is done, the lift the screen brings up after it (nextLift, as the fold glides to it and the rest card
@@ -1207,8 +1363,14 @@ export function liftsOn(d: Draft): Set<DraftBlock> {
   const nx = at && !left(at) ? nextLift(d, i) : -1;
   const b = at && left(at) ? at : nx >= 0 && left(d.ex[nx]) ? d.ex[nx] : d.ex.find(left);
   if (!b) return new Set();
-  const ss = b.plan && b.plan.ss;
-  return new Set(ss ? d.ex.filter(x => x.plan && x.plan.ss === ss && left(x)) : [b]);
+  // Of each lift of its superset, the line to do next.
+  return new Set(
+    b.plan.ss
+      ? pairOf(d, b)
+          .flatMap(c => (c.includes(b) ? b : (lineNow(c) ?? c.find(left))) ?? [])
+          .filter(left)
+      : [b]
+  );
 }
 
 /* The set minus and plus change (V, 2026-11-09: a minus or plus meant for the set just done must not change
@@ -1253,11 +1415,15 @@ export function restNext(bi: number): string {
   const d = state.draft;
   const b = d && d.ex[bi];
   if (!d || !b) return '';
-  const to = b.plan.ss ? d.ex.find(x => x.plan && x.plan.ss === b.plan.ss && nextSet(x, isMain) >= 0) || b : b;
+  const card = cardOf(d.ex, b),
+    left = (x: DraftBlock): boolean => nextSet(x, isMain) >= 0;
+  const to = (b.plan.ss ? d.ex.find(x => x.plan.ss === b.plan.ss && left(x)) : left(b) ? b : card.find(left)) || b;
   const si = nextSet(to, isMain);
   // No-break spaces keep "next set 2" on one line when the card's line wraps on a narrow phone.
   if (si >= 0)
-    return to === b ? `next\u00a0set\u00a0${to.sets.slice(0, si + 1).filter(isMain).length}` : `next: ${itemName(to)}`;
+    return card.includes(to)
+      ? `next\u00a0set\u00a0${setsAbove(card, to) + to.sets.slice(0, si + 1).filter(isMain).length}`
+      : `next: ${itemName(to)}`;
   const i = d.ex.indexOf(to);
   const nx = nextLift(d, i);
   return nx >= 0 && nx !== i ? `next: ${itemName(d.ex[nx])}` : '';
@@ -1282,10 +1448,7 @@ export function restFollow(): void {
 function ssNext(b: DraftBlock): void {
   const d = state.draft;
   if (!d || !b.plan.ss) return;
-  const grp = d.ex.filter(x => x.plan && x.plan.ss === b.plan.ss);
-  const k = grp.indexOf(b);
-  const order = [...grp.slice(k + 1), ...grp.slice(0, k + 1)];
-  const to = order.find(x => nextSet(x, notWarm) >= 0);
+  const to = turnOf(d, b);
   if (!to) return;
   const bi = d.ex.indexOf(to);
   const si = nextSet(to, notWarm);
@@ -1387,7 +1550,7 @@ export function mixCheck(bi: number, si: number): void {
   // Each load as entered, in its unit: one entered in the other unit from the lift's says its own (typedLabel).
   const said = (w: number, u: Unit | null | undefined): string =>
     u && u !== liftU(ex) ? typedLabel(ex, w, u) : fmtWOf(ex, w);
-  const lu = unitAt(lastX.pts, last);
+  const lu = unitAt(everySet(lastX), last);
   sayWith('mixedLoad', {
     load: s.u && s.u !== liftU(ex) ? said(+(s.w ?? 0), s.u) : `${fmtWOf(ex, +(s.w ?? 0))} ${liftU(ex)}`,
     above: r > 1,
@@ -1419,7 +1582,9 @@ export function autoFold(ref: BlkRef | null): void {
     W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.strip);
     return;
   }
-  const nx = nextLift(d, bi);
+  const nx = nextLift(d, bi),
+    // The next line of the same lift comes up with the lift's name still above it, where both fit.
+    head = nx >= 0 && cardOf(d.ex, b).includes(d.ex[nx]) ? 'blk-' + cardAt(d.ex, bi)[0] : null;
   const a0 = nx >= 0 ? document.getElementById('blk-' + nx) : null;
   const top0 = a0 ? a0.getBoundingClientRect().top : null;
   rerenderKeepScroll();
@@ -1428,7 +1593,7 @@ export function autoFold(ref: BlkRef | null): void {
   const ae = document.activeElement;
   // The thumb in it already (a field focused): it stays where it is.
   if (ae && a1.contains(ae)) pageBy(a1.getBoundingClientRect().top - top0);
-  else foldGlide(a1, top0);
+  else foldGlide(a1, top0, head ? document.getElementById(head) : null);
 }
 
 /* The next exercise comes up in one glide from where it was to the top of the screen under the bar (V
@@ -1442,12 +1607,15 @@ export function autoFold(ref: BlkRef | null): void {
 /** The glide's ease out: the share of the way left falls as the cube of the time left (a curve's shape, not a measure). */
 const GLIDE_EASE = 3;
 
-function foldGlide(a1: HTMLElement, top0: number): void {
+function foldGlide(a1: HTMLElement, top0: number, head: HTMLElement | null): void {
   const y0 = pageY(),
-    a = a1.getBoundingClientRect().top;
+    r1 = a1.getBoundingClientRect(),
+    a = r1.top,
+    top = head?.getBoundingClientRect().top ?? a,
+    above = r1.bottom - top <= bottomBarsTop() - frameTop() ? a - top : 0;
   const cs = getComputedStyle(a1);
   const m0 = parseFloat(cs.marginTop) || 0,
-    sm = parseFloat(cs.scrollMarginTop) || 0;
+    sm = (parseFloat(cs.scrollMarginTop) || 0) + above;
   // Where scrolling it into view puts it: its own scroll margin under the frame's top (the status bar's bottom), the
   // frame's own scroll padding too if it has one. a is on the screen, so the frame's top is taken off.
   const most = pageMost();
@@ -1513,10 +1681,34 @@ function foldGlide(a1: HTMLElement, top0: number): void {
   frame(t0);
 }
 
+/** Keeps each superset of a session whole (routines.ts fixSupersets), a lift of several lines counting once. Called inside a change given to act. */
+export function pairCards(d: Draft): void {
+  const cards = cardsOf(d.ex);
+  fixSupersets(cards.map(c => c[0].plan));
+  for (const c of cards) for (const b of c) b.plan.ss = c[0].plan.ss;
+}
+
+/** Takes a line of a lift's plan, `b`, out of the session, its other lines staying: its note and pictures go to the first of them, and their targets are read again. Called inside a change given to act. */
+export function lineOut(b: DraftBlock): void {
+  const d = state.draft;
+  if (!d) return;
+  const card = cardOf(d.ex, b),
+    next = card.find(x => x !== b);
+  if (!next) return;
+  if (b === card[0]) {
+    next.note = b.note;
+    next.lastNote = b.lastNote;
+    if (b.pics) next.pics = b.pics;
+  }
+  keepLiftMachine(d, [b]);
+  keepOpen(() => d.ex.splice(d.ex.indexOf(b), 1));
+  followLines(next, true);
+}
+
 /** Repairs the supersets of a session whose lifts changed (one left with no partner is a lift on its own), and gives what Undo calls to put them back as they were. */
 export function repairSupersets(d: Draft): () => void {
   const was = d.ex.map(b => ({ b, ss: b.plan.ss }));
-  fixSupersets(d.ex.map(b => b.plan));
+  pairCards(d);
   return () => {
     for (const { b, ss } of was) b.plan.ss = ss;
   };
@@ -1528,21 +1720,42 @@ export function repairSupersets(d: Draft): () => void {
    other, so the rest timer would never start), and a pending fold is dropped
    because the lifter is rearranging and should not have an exercise fold
    under them. */
-/** Moves an exercise of the session from place a to place b; false when nothing moved. */
-export function moveBlock(a: number, b: number): boolean {
+/** The place among a session's exercises of the one block `b` is of, all its lines being one. */
+export const cardIndex = (d: Draft, b: DraftBlock | undefined): number =>
+  b ? cardsOf(d.ex).findIndex(c => c.includes(b)) : -1;
+/** Moves the exercise block `b` is of, with all its lines, to be the `to`-th of the session (the last at most); false when nothing moved. */
+export function moveCard(b: DraftBlock, to: number): boolean {
   const d = state.draft;
-  if (!d || b < 0 || b >= d.ex.length || a === b) return false;
+  if (!d) return false;
+  const cards = cardsOf(d.ex),
+    from = cardIndex(d, b),
+    end = Math.min(to, cards.length - 1);
+  if (from < 0 || end < 0 || from === end) return false;
   if (W.foldT) clearTimeout(W.foldT);
   W.foldT = null;
   act(
     () =>
       keepOpen(() => {
-        move(d.ex, a, b);
-        fixSupersets(d.ex.map(x => x.plan));
+        move(cards, from, end);
+        d.ex.splice(0, d.ex.length, ...cards.flat());
+        pairCards(d);
       }),
     { inProgress: true }
   );
   return true;
+}
+
+/** Moves the exercise block a is of to where the one block b is of stands; false when nothing moved. */
+export function moveBlock(a: number, b: number): boolean {
+  const d = state.draft;
+  return !!d?.ex[a] && !!d.ex[b] && moveCard(d.ex[a], cardIndex(d, d.ex[b]));
+}
+/** Moves the exercise block i is of up or down by one exercise; false when nothing moved. */
+export function stepCard(i: number, dir: 1 | -1): boolean {
+  const d = state.draft,
+    b = d?.ex[i];
+  if (!d || !b) return false;
+  return moveCard(b, cardIndex(d, b) + dir);
 }
 
 /* Starting an exercise ahead of ones not yet touched moves it up, to just
@@ -1561,20 +1774,14 @@ const blockUntouched = (b: DraftBlock | undefined): boolean =>
 export function orderAt(b: DraftBlock): number {
   const d = state.draft;
   if (!d || d.editingId || d.past || !b || (b.plan && b.plan.ss)) return -1;
-  const bi = d.ex.indexOf(b);
-  if (bi < 1 || !b.sets.some(x => x.done)) return -1;
-  let j = bi;
-  while (j > 0 && blockUntouched(d.ex[j - 1]) && d.ex[j - 1].exId !== b.exId) j--;
-  while (
-    j < bi &&
-    j > 0 &&
-    d.ex[j].plan &&
-    d.ex[j].plan.ss &&
-    d.ex[j - 1].plan &&
-    d.ex[j - 1].plan.ss === d.ex[j].plan.ss
-  )
-    j++;
-  return j < bi ? j : -1;
+  const cards = cardsOf(d.ex),
+    c = cards.findIndex(x => x.includes(b));
+  if (c < 1 || !b.sets.some(x => x.done)) return -1;
+  let j = c;
+  while (j > 0 && cards[j - 1].every(blockUntouched) && cards[j - 1][0].exId !== b.exId) j--;
+  const ss = (k: number): string | null => cards[k][0].plan.ss;
+  while (j < c && j > 0 && ss(j) && ss(j - 1) === ss(j)) j++;
+  return j < c ? d.ex.indexOf(cards[j][0]) : -1;
 }
 
 function orderSoon(b: DraftBlock): void {
@@ -1612,11 +1819,13 @@ export function orderRun(): void {
       j = orderAt(b);
     if (j < 0) continue;
     // Only the focused field still carries a number, since it is markup; the set waiting to be confirmed, the pending auto-mark and the fold timer all hold the exercise itself.
-    const mi = (i: number): number => (i === bi ? j : i >= j && i < bi ? i + 1 : i);
-    if (ae instanceof HTMLElement && /^\d+$/.test(ae.dataset.b || '')) ae.dataset.b = String(mi(Number(ae.dataset.b)));
+    const field = ae instanceof HTMLElement && /^\d+$/.test(ae.dataset.b || '') ? ae : null,
+      of = field && d.ex[Number(field.dataset.b)];
+    const was = cardIndex(d, b);
     if (!moveBlock(bi, j)) continue;
+    if (field && of) field.dataset.b = String(d.ex.indexOf(of));
     moved = true;
-    ordBack.set(b, { i: bi, t: Date.now() });
+    ordBack.set(b, { i: was, t: Date.now() });
   }
   if (!moved || !sessionShown()) return;
   rerenderKeepScroll();
@@ -1704,28 +1913,36 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
   const d = state.draft;
   const b = d && d.ex[bi];
   if (!d || !b) return { n: 0, added: 0 };
-  const ex = EX(b.exId);
-  let far = -1,
+  const ex = EX(b.exId),
+    card = cardOf(d.ex, b);
+  // What each line of the lift's plan showed as the sets were typed, before one of them moves it.
+  const shown = new Map(card.map(x => [x, newSetLoad(x, d.date)]));
+  let far: [DraftBlock, number] | null = null,
     added = 0;
   const ticked: DraftSet[] = [];
   act(
     () => {
       for (const p of list) {
-        const { at: si, row: x, added: isNew } = rowForNew(b);
+        // The next line with a row free, else one more set of the last.
+        const y = card.find(c => newSetAt(c) < c.sets.length) ?? card[card.length - 1],
+          bi = d.ex.indexOf(y),
+          own = p.alone && card.length > 1 ? shown.get(y) : null;
+        const { at: si, row: x, added: isNew } = rowForNew(y);
         if (isNew) added++;
         // With the unit it was typed in (parseSets), else the one the app made it in.
-        setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null), 'me');
+        if (own) setLoad(x, own.w, own.u, 'me');
+        else setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null), 'me');
         x.r = p.r;
         x.rir = p.rir;
-        x.done = !oddLoad(b, si, d.date) && !oddReps(b, x);
+        x.done = !oddLoad(y, si, d.date) && !oddReps(y, x);
         // Ticked here by the app, it keeps what was asked of it, and is scored, as a set ticked by its button is; one
         // far off is ticked, and keeps it, when its question is answered (setDone).
         if (x.done) {
-          noteAsked(d, b, si);
+          noteAsked(d, y, si);
           assessSet(bi, si);
           ticked.push(x);
         }
-        if (!x.done && far < 0) far = si;
+        if (!x.done) far ??= [y, si];
       }
     },
     // Many rows filled and ticked at once: Undo takes them all back (docs/RULES.md U).
@@ -1733,11 +1950,14 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
   );
   // Its PR said as a tick says it (prOfBatch).
   prOfBatch(bi, ticked);
-  const last = ticked[ticked.length - 1];
-  if (last) restAfter(bi, b.sets.indexOf(last));
-  if (far >= 0) {
+  const last = ticked[ticked.length - 1],
+    on = card.find(x => x.sets.includes(last));
+  if (on) restAfter(d.ex.indexOf(on), on.sets.indexOf(last));
+  // Read through a function, since what the change above set is not seen here otherwise.
+  const ask = ((): [DraftBlock, number] | null => far)();
+  if (ask) {
     rerenderKeepScroll();
-    setDone(bi, far, true);
+    setDone(d.ex.indexOf(ask[0]), ask[1], true);
   }
   return { n: list.length, added };
 }

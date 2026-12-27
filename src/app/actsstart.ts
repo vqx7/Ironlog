@@ -8,13 +8,13 @@
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
 import { dayWorkout, sessDayIdx } from './routines';
-import { lighterSets } from './formulas';
 import { sessCmp } from './records';
-import type { DraftBlock, Plan } from './types';
-import { deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
+import type { DraftBlock, Plan, SessionEx } from './types';
+import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
+import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
 import { estMin, min5 } from './format';
-import { activeRoutine, eqPlan, exName, deloadToday, itemName, planFor } from './live';
+import { activeRoutine, eqPlan, exName, deloadToday, itemName, linesNow, planFor } from './live';
 import { HIST_PAGE, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
@@ -25,32 +25,19 @@ import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
 import type { Tap } from './workstate';
-import {
-  draftEntered,
-  keepLiftMachine,
-  newBlock,
-  repairSupersets,
-  rowBlank,
-  shortPlan,
-  takeBackMachine
-} from './worksets';
+import { draftEntered, keepLiftMachine, newBlocks, repairSupersets, shortPlan, takeBackMachine } from './worksets';
 import { swapPlan } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
 import { isWork } from './setkinds';
 
-/** The most sets a lift done again in a deload records as its full count. */
-const MAX_FULL = 30;
 /** A swap in Limited equipment much harder than the lift it replaces is done for these. */
 const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
 /** The longest name Do again gives a blank session. */
 const AGAIN_CHARS = 40;
 /** A month as the calendar keys it (YYYY-MM). */
 const MONTH_RE = /^\d{4}-\d{2}$/;
-
-/** A plan as a session's block holds it: its superset null unless a routine item gave one. */
-const blockPlan = (p: Plan): DraftBlock['plan'] => ({ ...p, ss: p.ss ?? null });
 
 /* The session in progress replaced by another. One started now notes the
    notes the app wrote, so Discard can tell them from the lifter's, and keeps
@@ -116,7 +103,7 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: Draft
     editingId: null,
     ex: []
   };
-  return { d, cards: () => day.items.map(it => newBlock(it.exId, it, { before: date }, it.vr)) };
+  return { d, cards: () => day.items.flatMap(it => newBlocks(it.exId, it, { before: date }, it.vr)) };
 }
 
 /* A start with a workout already open opens that one instead: Today
@@ -159,7 +146,6 @@ function startSession(t: Tap): void {
   const d = R.schedule === 'weekly' ? dayWorkout(d0, part) : d0;
   const light = t.dataset.light === '1';
   const deload = !light && deloadToday();
-  const items = d.rest ? [] : d.items.map(it => (light || deload ? { ...it, sets: lighterSets(it.sets) } : it));
   begin(
     {
       id: uid(),
@@ -178,7 +164,7 @@ function startSession(t: Tap): void {
       ex: []
     },
     true,
-    () => items.map(it => newBlock(it.exId, it, { deload, light, before: today() }, it.vr))
+    () => (d.rest ? [] : d.items.flatMap(it => newBlocks(it.exId, it, { deload, light, before: today() }, it.vr)))
   );
 }
 
@@ -336,7 +322,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       return;
     }
-    const drop = new Set<number>();
+    const drop = new Set<DraftBlock>();
     const removed = new Map<DraftBlock, DraftBlock['sets']>(),
       order = d.ex.slice(),
       did = d.id;
@@ -346,29 +332,25 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         for (const x of pl.bl) {
           if (x.keep === x.undone) continue;
-          const b = d.ex[x.bi];
-          if (!b) continue;
           if (x.keep === 0 && !x.started) {
-            drop.add(x.bi);
+            for (const b of x.card) drop.add(b);
             continue;
           }
-          // Only blank rows go, from the end; typed and ticked sets always stay.
-          let n = x.undone - x.keep;
-          const gone: DraftBlock['sets'] = [];
-          for (let i = b.sets.length - 1; i >= 0 && n > 0; i--) {
-            const s = b.sets[i];
-            if (s && !s.warm && rowBlank(s)) {
-              gone.unshift(...b.sets.splice(i, 1));
-              n--;
+          // Only blank rows go; typed and ticked sets always stay. A line of the plan left with none goes too.
+          const cut = new Set(x.cuts.slice(0, x.undone - x.keep).map(([bi, si]) => d.ex[bi].sets[si]));
+          for (const b of x.card) {
+            const gone = b.sets.filter(s => cut.has(s));
+            if (!gone.length) continue;
+            if (gone.length === b.sets.length) {
+              drop.add(b);
+              continue;
             }
+            b.sets = b.sets.filter(s => !cut.has(s));
+            removed.set(b, gone);
           }
-          removed.set(b, gone);
         }
-        handed = keepLiftMachine(
-          d,
-          d.ex.filter((_b, bi) => drop.has(bi))
-        );
-        d.ex = d.ex.filter((_b, bi) => !drop.has(bi));
+        handed = keepLiftMachine(d, [...drop]);
+        d.ex = d.ex.filter(b => !drop.has(b));
         paired = repairSupersets(d);
       },
       {
@@ -382,7 +364,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           if (!dd || dd.id !== did) return false;
           for (const [b, rows] of removed) if (dd.ex.includes(b)) b.sets.push(...rows);
           order.forEach((b, i) => {
-            if (drop.has(i) && !dd.ex.includes(b)) dd.ex.splice(Math.min(i, dd.ex.length), 0, b);
+            if (drop.has(b) && !dd.ex.includes(b)) dd.ex.splice(Math.min(i, dd.ex.length), 0, b);
           });
           takeBackMachine(dd, handed);
           paired();
@@ -419,25 +401,22 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       const part = R.schedule === 'weekly' && s.part === 2 && day0 && day0.items.some(i => i.pm) ? 2 : 1;
       const day = day0 && R.schedule === 'weekly' ? dayWorkout(day0, part) : day0;
       const deload = deloadToday();
-      const plan = (b: (typeof s.ex)[number]): DraftBlock['plan'] => {
-        const it = day && day.items.find(i => i.exId === b.exId);
-        if (it) return deload ? { ...it, sets: lighterSets(it.sets) } : { ...it };
-        const p = planFor(b.exId);
+      // A lift the day no longer plans is asked for the sets it had, line by line.
+      const plan = (card: readonly SessionEx[]): Plan => {
+        const [b] = card,
+          it = day && day.items.find(i => i.exId === b.exId);
+        if (it) return it;
+        const { sp: _sp, out: _out, ...p } = planFor(b.exId);
+        if (b.ln?.all) return { ...p, sp: { weeks: [{ lines: card.map(lineOfSaved), off: b.ln.less }] } };
         if (b.rr) {
           p.repMin = b.rr[0];
           p.repMax = Math.max(b.rr[0], b.rr[1]);
         }
         const n = b.sets.filter(isWork).length;
-        if (n) p.sets = deload ? lighterSets(n) : n;
-        return blockPlan(p);
+        return { ...p, ...(n ? { sets: n } : {}), ...(b.ln?.out ? { out: true } : {}) };
       };
       const cards = (): DraftBlock[] =>
-        s.ex.map(b => {
-          const nb = newBlock(b.exId, plan(b), { deload, before: today() }, b.vr);
-          const n = b.sets.filter(isWork).length;
-          if (deload && n && !(day && day.items.some(i => i.exId === b.exId))) nb.full = Math.min(n, MAX_FULL);
-          return nb;
-        });
+        cardsOf(s.ex).flatMap(c => newBlocks(c[0].exId, plan(c), { deload, before: today() }, c[0].vr));
       ui.tab = 'today';
       begin(
         day
@@ -556,13 +535,19 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const cards = (): DraftBlock[] =>
       pl.flatMap(x => {
         if (!x.to) return [];
-        const it = deload ? { ...x.it, sets: lighterSets(x.it.sets) } : x.it;
+        const { from } = x,
+          opts = { deload, before: today() };
+        if (!from) return newBlocks(x.to, x.it, opts, x.it.vr);
+        const p = swapPlan(x.it, from, x.to, R, day.id);
         // A much harder swap gets a range it can be done in: 3 to 6 reps, 2 in reserve.
-        const sp = x.from ? swapPlan(it, x.from, x.to, R, day.id) : { ...it };
-        if (x.hard) Object.assign(sp, HARD_SWAP);
-        const b = newBlock(x.to, sp, { deload, before: today() }, x.to === x.it.exId ? x.it.vr : undefined);
-        if (x.from) b.swappedFrom = x.from;
-        return [b];
+        if (x.hard) {
+          delete p.sp;
+          Object.assign(p, HARD_SWAP);
+        }
+        const now = p.sp ? linesNow(from, p, today(), deload) : null;
+        const nb = newBlocks(x.to, p, opts, undefined, now ? linesElsewhere(now.lines, now.off) : undefined);
+        for (const b of nb) b.swappedFrom = from;
+        return nb;
       });
     const sw = eqPlan(day, eq).filter(x => x.from);
     const note = sw.length
@@ -657,12 +642,21 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         // An edit of a day's second workout stays one.
         ...(s.part === 2 ? { part: 2 as const } : {}),
         ex: s.ex.map(b => {
-          const it = dayItems.find(i => i.exId === b.exId);
-          const plan = it ? { ...it } : blockPlan(planFor(b.exId, null, null, false, s.date));
+          const {
+            sp: _sp,
+            out: _out,
+            ...plan
+          } = dayItems.find(i => i.exId === b.exId) ?? planFor(b.exId, null, null, false, s.date);
           return {
             bid: uid(),
             exId: b.exId,
-            plan,
+            // A line of a lift's plan was planned at its own sets and reps.
+            plan: {
+              ...{ ...plan, ss: plan.ss ?? null, day: undefined },
+              ...(b.ln ? { sets: b.ps ?? plan.sets } : {}),
+              ...(b.ln && b.rr ? { repMin: b.rr[0], repMax: b.rr[1] } : {})
+            },
+            ...(b.ln ? { ln: b.ln } : {}),
             note: b.note || '',
             keepRR: b.rr || null,
             light: b.light ? true : undefined,

@@ -85,7 +85,9 @@ async function open(file, opts = {}) {
      is checked against all of them, a miss said as a page error (logstore.ts CHECK); opts.check false leaves it off, to
      time a save as a phone makes it. */
   if (opts.check !== false) await ctx.addInitScript('window.IRONLOG_CHECK=true;');
-  if (opts.clock) await ctx.addInitScript(`(()=>{const T=${JSON.stringify(opts.clock)};const R=Date;const off=new R(T).getTime()-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);
+  if (opts.clock) await ctx.addInitScript(`(()=>{const T=${JSON.stringify(opts.clock)};const R=Date;let off=new R(T).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);
+  // The line under the first set a lifter ever logs by a tap on its gray reps, said once on a phone, is said already; opts.firstTap leaves it to come.
+  if (!opts.firstTap) await ctx.addInitScript("try{localStorage.setItem('ironlog.v1.grayTip','1');}catch(e){}");
   if (opts.state && !opts.stateOnce) await ctx.addInitScript(`localStorage.setItem('ironlog.v1', ${JSON.stringify(JSON.stringify(opts.state))});`);
   const page = startsOn(await ctx.newPage());
   const errors = [];
@@ -369,7 +371,7 @@ async function everyScreen(page) {
       L.ui.modal = null;
       L.render();
       // What it asks next, with its reason: numbers, so rounded past where kilograms and pounds differ by the last bit.
-      out[`${id}'s next target`] = JSON.stringify(L.askFor(id, L.planFor(id)), (k, v) =>
+      out[`${id}'s next target`] = JSON.stringify(L.askLines(id, L.planFor(id)).lines.map(a => a.sg), (k, v) =>
         typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v
       ).replace(/[,{}"]+/g, ' ').trim();
     }
@@ -399,4 +401,54 @@ async function savedCsv(page) {
   await page.evaluate(() => window.__ironlog.ACT.mClose());
   return text;
 }
-module.exports = { SOURCE, savedCsv, open, everyScreen, screensApart, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };
+/** A line of a plan as written: "3x8-10", "1x5+" all-out, "1x5 top" marked the heaviest, "3x5 -10%" lighter, "1x5 85%" of the max. */
+const setLine = t => {
+  const m = t.trim().match(/^(\d+)x(\d+)(?:-(\d+))?(\+)?(?: (top)| -([\d.]+)%| ([\d.]+)%)?$/),
+    o = { n: +m[1], lo: +m[2], hi: +(m[3] || m[2]) };
+  if (m[4]) o.out = true;
+  if (m[5]) o.top = true;
+  if (m[6]) o.off = +m[6] / 100;
+  if (m[7]) o.pc = +m[7] / 100;
+  return o;
+};
+/** A plan as written: weeks between slashes, "~20%" a week that much lighter, and after "//" the sets of every week; `by`, the style that filled it in. */
+const setPlan = (t, by) => {
+  const lines = x => x.split(',').map(setLine),
+    [w, every] = t.split(' // ');
+  const weeks = w.split(' / ').map(x => {
+    const m = x.match(/^(.*?)(?: ~(\d+)%)?$/);
+    return { lines: lines(m[1]), ...(m[2] ? { off: +m[2] / 100 } : {}) };
+  });
+  return { weeks, ...(every ? { every: lines(every) } : {}), ...(by ? { by } : {}) };
+};
+/** Wendler's three weeks, as his 5/3/1 has them. */
+const P531 = '1x5 65%, 1x5 75%, 1x5+ 85% / 1x3 70%, 1x3 80%, 1x3+ 90% / 1x5 75%, 1x3 85%, 1x1+ 95%';
+/** A page of a made-up lifter on one day: `items`, [lift, sets, lowest reps, highest, rest, what else its plan has]; `sessions`, [date, [[lift, range, [[load, reps], ...], what else]]]; `max`, {lift: [load, the day typed]}. */
+async function planPage(file, { items, sessions = [], max = {}, unit = 'lb', settings = {}, clock = '2026-12-23T18:32:00', bw = 180, ...o }) {
+  const P = await open(file, { w: 390, h: 844, clock, rir: 'shipped', ...o });
+  P.page.setDefaultTimeout(6000);
+  await P.page.evaluate(
+    ([items, sessions, max, unit, settings, bw]) => {
+      const L = window.__ironlog,
+        S = L.state,
+        K = unit === 'kg' ? 1 : 0.45359237;
+      Object.assign(S.settings, { onboarded: true, unit, timerMode: 'off', rirMode: 'off' }, settings);
+      const item = ([exId, sets, repMin, repMax, rest, more], i) => ({ uid: 'u' + i, exId, sets, repMin, repMax, rir: 2, rest, ss: null, ...more });
+      S.routines = [{ id: 'R1', name: 'Made Up', schedule: 'cycle', days: [{ id: 'D1', name: 'Day One', items: items.map(item) }] }];
+      S.activeRoutineId = 'R1';
+      for (const [id, [w, on]] of Object.entries(max)) Object.assign(S.exercises.find(e => e.id === id), { pmax: w * K, pmaxU: unit, pmaxOn: on });
+      const saved = ([exId, rr, sets, more]) => ({ exId, rr, ...more, sets: sets.map(([w, r]) => ({ w: w * K, r, u: unit })) });
+      S.sessions = sessions.map(([date, ex]) => ({ id: 's' + date, date, dayIdx: 0, dayId: 'D1', dayName: 'Day One', routineId: 'R1', notes: '', durMin: 55, pw: 3, ex: ex.map(saved) }));
+      if (bw) S.bodyweights = [{ id: 'b1', date: '2026-11-01', kg: bw * K }];
+      for (const k of ['.installLater', '.tipWake', '.rirTip', '.iconSeen']) localStorage.setItem(L.KEY + k, '1');
+      L.state = L.normalize(S);
+      L.invalidate();
+      L.saveNow();
+      L.ui.tab = 'today';
+      L.render();
+    },
+    [items, sessions, max, unit, settings, bw]
+  );
+  return P;
+}
+module.exports = { SOURCE, setLine, setPlan, P531, planPage, savedCsv, open, everyScreen, screensApart, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };

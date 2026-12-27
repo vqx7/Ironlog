@@ -53,9 +53,13 @@ import {
   parseSets,
   refreshBlock,
   refreshEx,
-  holdLift
+  holdLift,
+  maxOffer,
+  putPlanMax,
+  typedMax
 } from './worksets';
 import { kindOf, kindable } from './library';
+import { planMaxShown } from './sheetslift';
 import { pickName, unname } from './machines';
 import { stepOnPlans } from './routines';
 
@@ -512,6 +516,35 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (now.maxLoad != null)
       sayWith('heaviestSet', { lift: now.name, load: `${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}` });
     else sayWith('heaviestNone', { lift: now.name });
+  },
+  bPlanMax(t) {
+    const b = Number(t.dataset.b),
+      x = state.draft?.ex[b];
+    if (x) openModal({ kind: 'planMax', exId: x.exId, b });
+  },
+  planMaxSave() {
+    const m = ui.modal;
+    if (m?.kind !== 'planMax') return;
+    const e = EX(m.exId),
+      u = liftU(e),
+      typed = fieldText('pmVal').trim(),
+      w = typedMax(e, typed);
+    if (w === undefined) {
+      say('planMaxOver');
+      return;
+    }
+    closeModal();
+    // Saved as it was shown, it is not typed again: the max goes on from the rounds done at it.
+    if (typed !== (planMaxShown(m.b) ?? '')) putPlanMax(e.id, w, u);
+  },
+  maxUse(t) {
+    const d = state.draft,
+      b = d?.ex[Number(t.dataset.b)],
+      w = d && b ? maxOffer(d, b) : null;
+    if (!b || w == null) return;
+    const e = EX(b.exId),
+      u = liftU(e);
+    putPlanMax(e.id, w, u);
   },
   goalOpen(t) {
     openModal({ kind: 'goal', exId: t.dataset.ex || '' });

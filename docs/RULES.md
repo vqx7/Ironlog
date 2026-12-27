@@ -334,6 +334,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
   third miss in a row of one number of reps. It counts whatever came after it, lighter sets or leaving (NEW-529). Every set under a
   rep range, by less, three workouts running with the reps not rising, against as many sets of the first: down the same way.
 - **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
+- **A day under the lift's usual that missed the plan** sets no target, but takes back the step up the day before it brought: that day's
+  load is asked again, or the one missed where it is heavier, never more (2.98, NEW-546; `sgNextIn`; `tests/nextload.js` 2).
 - **What counts as a miss** (V, 2026-12-27; NEW-529, NEW-530; `triesOf`; `tests/nextload.js` 2): a set under the plan at the
   load asked for, whatever came after it, the same load, lighter sets or leaving. 225 lb for 5, 4 and stop, three workouts in a
   row, goes to 200 (2.98; it narrows the ruling of 2026-12-16, which keeps the load once and twice). Not a miss: lighter sets
@@ -377,6 +379,39 @@ the load the lift has nearest nine tenths, the lighter of two as near, and the s
 225 goes to 200 and 25 lb dumbbells to 20, but 20 lb ones, whose next pair down is a quarter lighter, stay 20, and the day is
 lighter by half the sets and 3 or more reps in reserve; the line then says "same weight, half the sets", and never a
 percentage beside a weight. A first session back never goes past the load from before the break in its next sets either.
+**Plans with more than one kind of set** (V, 2026-12-27: "Yes, all of it" to the training rules, "Good" to the one design; 2.98;
+NEW-544; `lines.ts`, the rules alone; `planmax.ts`, the week and the plan max; `lineasks.ts`, what each set is asked;
+`setplan.ts` and `planlines.ts`, Plan's part of the screen; `tests/lines.js`, its answers worked out outside the app;
+`tests/setplans.js`, `tests/set-style.js` and `tests/set-cards.js`). One model for every plan; nothing in it knows the name of a style.
+- **A plan is lines of sets**: how many, the reps, whether the last is all-out, and where its load comes from. A plain exercise is
+  one line and is stored as it always was (`SetPlan`, types.ts, is there only where there is more).
+- **A load comes from one of three places** (`sourceOf`): the line's own reps, by the next-load rule above; a share of the heaviest
+  line's load; or a share of the lift's plan max. Only a line on its own reps, and the plan max, have a number that moves.
+- **The heaviest line** (`leadOf`, formulas.ts) is the one marked "Heaviest Set"; else the highest percent; else the fewest reps, the first
+  on a tie. A line before it is on the way up: a tenth lighter for each line away, a step more where its reps would still be out of reach.
+  A line after it goes by its own reps and is never heavier than it. "Lighter by %" is a share of it, typed.
+- **One number for one ask** (`sameAsked`, formulas.ts): lines of a day that ask the same reps share a load and its history. The same lift on
+  another day shares it only where that day asks the same number of sets too, so 5 x 5 and 1 x 5 each keep their own. A set on
+  the way up, "Lighter by" or a percent, and every set of a lighter week, say nothing of the number, the lift's first workout
+  included, when there was no load to take a share of yet.
+- **The sets left follow the sets done** (`leadToday`, `heldTo`): the heaviest set too heavy brings the sets that go by it down with it; a set
+  short on the way up is never followed by one its reps say can't be done. The card says why, in the lifter's numbers, once.
+- **An all-out last set** speaks for its line once every set before it made the plan: 225 x 5, 5, 10 asks 240. It counts for records,
+  estimates and weekly sets like any set. Where it is on percentages, a lift's trend reads its all-out sets alone.
+- **The plan max** is 90% of the estimate, typed over freely, on every day the lift has a percent, body weight counted in its share. It is
+  read once a round, when each of those days has done its last week. Beaten or made: up about 2.5% in whole steps. Short: the same
+  again; the second short round at one max, or one where no all-out set reached its floor, 10% off. One all-out set a round just
+  made: the same, and up after the third in a row. Its all-out sets far over it (10%) offer the higher one in one tap, never by itself.
+- **The week and the max are read from the log** (`planNowIn`), counted nowhere else, so a workout edited, deleted or logged on another
+  phone is right by itself. A workout does its week with half its sets or more; a missed week is still the next one; after 28 days away the
+  plan starts at week 1 with 10% off the max.
+- **Nothing logged yet:** the first set's load is the lifter's; the others are guessed from it, on the light side (`firstGuess`). Percentages with
+  no max: three heavier sets of five find it (`findMax`), and nothing is found unless all three are done.
+- **A style fills in the lines and is no mode** (`fillStyle`): every line can be changed, and one added or taken out makes the plan "Custom".
+  Picking one is one step for Undo, and over a plan built by hand it asks first. "Same Every Set" brings back the lift's own sets and reps.
+- **Held** ("Hold the Weight"), an injury, a deload, a lighter day and the way back after a break stand over all of it, as on any lift.
+- **An account asks for this build only once a plan needs it** (`levelNeeded`, rowsnotes.ts; `tests/mixed.js` 8): an older build would drop the
+  lines of an open workout, so from the first such plan it stops saving, keeps its log and says to update. Never before.
 **The muscles that matter most are one list** (V's yes of 2026-12-25; 2.97, NEW-498; `priorityIn`, profile.ts;
 `tests/priority.js`). "Priority Muscles", in Settings under Your Training: every muscle, any number. It decides what is kept
 and said first: "Short on Time" cuts their sets last, "Pick for Me" ranks their days and lifts higher, the coach and the one

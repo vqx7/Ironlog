@@ -3,8 +3,8 @@
    fewer sets than its plan gave it (short). Functions of a lift's exposures, which the analytics index builds. */
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
-import { EPS, EPS_SAME, mean } from './util';
-import { LIGHTER_LOAD, floorOf, lighter, sameRR, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
+import { EPS, EPS_SAME, lastThat, mean } from './util';
+import { LIGHTER_LOAD, floorOf, lighter, sameAsked, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
     usual level: 97% of the best strength reading of the sessions it is
@@ -191,15 +191,14 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
         /* A load the app itself took down (too heavy, or stuck) starts the lift's usual again in its range, as a break
            does: read against the heavier workouts before it, one rep short at the new load would be a day below usual,
            which sets no target, and the same lighter load would be asked again. */
-        const was = normal.filter(q => sameRR(q.rr, x.rr)).pop();
+        const [was] = lastThat(normal, 1, q => sameAsked(q, x));
         if (was && x.goal && x.goal.w < was.topW - EPS_SAME && x.topW < was.topW - EPS_SAME)
-          for (let i = normal.length - 1; i >= 0; i--) if (sameRR(normal[i].rr, x.rr)) normal.splice(i, 1);
-        const prior = normal.filter(q => sameRR(q.rr, x.rr));
-        const before = prior.slice(-USUAL_BEFORE);
+          for (let i = normal.length - 1; i >= 0; i--) if (sameAsked(normal[i], x)) normal.splice(i, 1);
+        const before = lastThat(normal, USUAL_BEFORE, q => sameAsked(q, x));
         // A label cut the plan, so a labelled session is held to its own sets (above).
         const plan = before.length && !x.tag ? planSets(id, x) : null;
         const saved = !x.tag && x.ps != null ? x.ps : null;
-        const reached = saved != null && prior.some(q => setsAt(q, q.topW) >= saved);
+        const reached = saved != null && normal.some(q => sameAsked(q, x) && setsAt(q, q.topW) >= saved);
         const sh = before.length && !x.reached ? shortOf(x, before, plan, saved, reached) : undefined;
         if (sh) x.short = sh;
         if (!(x.tag && x.short)) normal.push(x);

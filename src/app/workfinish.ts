@@ -41,8 +41,8 @@ import {
   oddReps
 } from './live';
 import { state, ui } from './store';
-import { joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
-import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
+import { cardsOf, joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
+import type { DraftSet, CardioEntry, LineMark, SessionEx, Session, Unit } from './types';
 import { setShort, fmtDateLong, fmtE, itemOfSet, wasE } from './display';
 import { W, blkOpen, blkRef, redraw } from './workstate';
 import type { Draft } from './workstate';
@@ -97,15 +97,22 @@ const RIR_BLANK = { workouts: 3, share: 0.9 } as const;
 /** A set with reps and no tick (a typed 0, a missed set, among them): kept only when marked done. */
 const typedNotDone = (s: DraftSet): boolean => !s.done && (+(s.r ?? 0) > 0 || isMissed(s));
 
-/** The sets with reps and no tick, by exercise, as Finish names them. */
-function uncheckedIn(d: Draft): { n: number; name: string }[] {
-  const out: { n: number; name: string }[] = [];
-  for (const b of d.ex) {
-    const n = b.sets.filter(typedNotDone).length;
-    if (n) out.push({ n, name: itemName(b) });
-  }
-  return out;
+/** Sets counted by lift, those of all its lines together, leaving out a lift with none: how Finish names them. */
+function setsBy<B extends { exId: string; ln?: LineMark | undefined }>(
+  ex: readonly B[],
+  name: (b: B) => string,
+  count: (b: B) => number
+): { n: number; name: string }[] {
+  return cardsOf(ex)
+    .map(c => ({ n: c.reduce((a, b) => a + count(b), 0), name: name(c[0]) }))
+    .filter(x => x.n > 0);
 }
+/** Lifts with their sets counted, in words: "Bench Press (2 sets)". */
+const setsNamed = (list: readonly { n: number; name: string }[]): string[] =>
+  list.map(({ n, name }) => `${name} (${n} set${n > 1 ? 's' : ''})`);
+/** The sets with reps and no tick, by exercise, as Finish names them. */
+const uncheckedIn = (d: Draft): { n: number; name: string }[] =>
+  setsBy(d.ex, itemName, b => b.sets.filter(typedNotDone).length);
 
 /* Each set with reps and no tick is ticked in turn; one far off asks first, and once it is logged the rest are ticked
    and the session saved, with no second tap on Finish. Fix it leaves the workout open there. */
@@ -179,7 +186,7 @@ function askSetsLeft(d: Draft): boolean {
     const total = typed.reduce((a, u) => a + u.n, 0);
     confirmBox(
       `${left + typedWork} of ${n} sets not done`,
-      `${andList(typed.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'}${fewer}`,
+      `${andList(setsNamed(typed))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'}${fewer}`,
       `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
       () => {
         asked();
@@ -311,11 +318,10 @@ function askRamps(d: Draft): boolean {
 function askUnchecked(d: Draft): boolean {
   const unchecked = uncheckedIn(d);
   if (!unchecked.length) return false;
-  const list = unchecked.map(u => `${u.name} (${u.n} set${u.n > 1 ? 's' : ''})`).join(', ');
   const total = unchecked.reduce((a, u) => a + u.n, 0);
   confirmBox(
     'Some sets are not marked done.',
-    `${total} set${total > 1 ? 's have' : ' has'} reps entered but no checkmark, so ${total > 1 ? 'they' : 'it'} will not be saved: ${list}.`,
+    `${total} set${total > 1 ? 's have' : ' has'} reps entered but no checkmark, so ${total > 1 ? 'they' : 'it'} will not be saved: ${setsNamed(unchecked).join(', ')}.`,
     `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
     () => markAll(),
     false,
@@ -404,20 +410,13 @@ export function finishNow(): void {
     say('markOneSet');
     return;
   }
-  const blanks: string[] = [];
-  for (const b of ex) {
-    const e = shownEx(b);
-    if (e.bw) continue;
-    const n = b.sets.filter(s => !(+s.w > 0) && isWork(s)).length;
-    if (n) blanks.push(`${e.name} (${n} set${n > 1 ? 's' : ''})`);
-  }
-  const help: string[] = [];
-  for (const b of d.ex) {
-    const e = shownEx(b);
-    if (!e.assist) continue;
-    const n = b.sets.filter(s => s.done && !s.warm && s.w == null).length;
-    if (n) help.push(`${e.name} (${n} set${n > 1 ? 's' : ''})`);
-  }
+  const nameOf = (b: { exId: string }): string => shownEx(b).name;
+  const blanks = setsNamed(
+    setsBy(ex, nameOf, b => (shownEx(b).bw ? 0 : b.sets.filter(s => !(+s.w > 0) && isWork(s)).length))
+  );
+  const help = setsNamed(
+    setsBy(d.ex, nameOf, b => (shownEx(b).assist ? b.sets.filter(s => s.done && !s.warm && s.w == null).length : 0))
+  );
   const save = (): void => saveSession(d, ex, cardio);
   if (blanks.length || help.length)
     confirmBox(
@@ -648,7 +647,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
       invalidate();
     }
     state.trash = state.trash.filter(t => !(t.kind === 'session' && t.id === sess.id));
-    beaten = d.ex.filter(b => blockProgress(b)?.beat).map(b => itemName(b));
+    beaten = cardsOf(d.ex)
+      .filter(c => c.some(b => blockProgress(b)?.beat))
+      .map(c => itemName(c[0]));
     pmDraft = draftPlanMin(d);
     state.draft = null;
   });

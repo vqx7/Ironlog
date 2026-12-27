@@ -152,6 +152,8 @@ interface ProfApply {
    raises reps in reserve and keeps the routine's ranges: a ready-made
    routine's 5 x 5 or 10 to 15 was chosen on purpose, and 8 to 12 is where new
    exercises start. */
+/** Whether a lift's reps are the lifter's own whatever their training: planned set by set, or with an all-out last set. */
+const ownReps = (it: PlanItem): boolean => !!(it.sp || it.out);
 /** What Apply would change in a routine, item by item. */
 export function profApplyList(R: Routine | null | undefined): ProfApply[] {
   const out: ProfApply[] = [];
@@ -166,8 +168,9 @@ export function profApplyList(R: Routine | null | undefined): ProfApply[] {
       if (nw) {
         if (!(+it.rir >= r.rir)) ch.rir = r.rir;
       } else {
-        if (it.repMin !== r.repMin) ch.repMin = r.repMin;
-        if (it.repMax !== r.repMax) ch.repMax = r.repMax;
+        const own = ownReps(it);
+        if (!own && it.repMin !== r.repMin) ch.repMin = r.repMin;
+        if (!own && it.repMax !== r.repMax) ch.repMax = r.repMax;
         if (it.rir !== r.rir) ch.rir = r.rir;
       }
       if (Object.keys(ch).length) out.push({ di, it, ch });
@@ -176,13 +179,13 @@ export function profApplyList(R: Routine | null | undefined): ProfApply[] {
   return out;
 }
 /** What Apply changes, said in its question. */
-function profApplyWhat(): string {
+function profApplyWhat(list: readonly ProfApply[]): string {
   const p = prof();
   const P = PROFILE_PLAN;
   const heavy = p.goal === 'both' ? P.both : P.strength;
   return p.exp === 'new'
     ? `${rirOff() ? 'Reps to spare' : 'Reps in Reserve'} go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
-    : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.`;
+    : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.${list.some(({ it }) => ownReps(it)) ? ' Different sets and all-out sets keep their reps.' : ''}`;
 }
 function profChips(
   k: string,
@@ -1337,7 +1340,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!list.length) return;
     confirmBox(
       `Apply to ${R.name}?`,
-      `${list.length} exercise${list.length === 1 ? '' : 's'}. ${profApplyWhat()} Sets and exercises stay as they are.`,
+      `${list.length} exercise${list.length === 1 ? '' : 's'}. ${profApplyWhat(list)} Sets and exercises stay as they are.`,
       'Apply',
       () => {
         const now = activeRoutine();

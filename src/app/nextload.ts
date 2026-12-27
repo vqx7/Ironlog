@@ -317,6 +317,11 @@ export function oneMore(L: Lift, T: readonly Try[]): number | null {
   return b && was != null && (a.reps[was] ?? 0) > b.reps[was] ? a.reps.indexOf(low) : null;
 }
 
+/** The reps of each of a lift's last STUCK_RUN workouts where they were the same in all of them, or null. */
+export function sameThree(T: readonly Try[]): readonly number[] | null {
+  const run = T.slice(-STUCK_RUN);
+  return run.length === STUCK_RUN && alike(run) ? run[0].reps : null;
+}
 /** Whether workouts are the same: one load, none of them failed outright, and the same reps set by set. */
 const alike = (run: readonly Try[]): boolean =>
   run.every(t => t.over == null && same(t.w, run[0].w) && t.reps.join() === run[0].reps.join());

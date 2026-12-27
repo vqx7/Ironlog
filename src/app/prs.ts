@@ -4,7 +4,7 @@
 import { E1_MAX_REPS, REP_PR_SHARE, prSameLoad, scoreOf, seeLoads } from './formulas';
 import type { ExPoint, Exposure, ExerciseLike, Model, Pr } from './model';
 import type { Unit } from './types';
-import { EXIn } from './model';
+import { EXIn, everySet } from './model';
 import { EPS_SAME, EPS } from './util';
 import { bwLoadIn, scoredIn } from './setread';
 
@@ -52,8 +52,8 @@ const dominated = (h: PrSoFar, p: Pick<ExPoint, 'w' | 'r'>): boolean =>
   h.front.some(q => q.w >= p.w - EPS_SAME && q.r >= p.r);
 
 /** Adds a session's sets to what later sets are judged against. */
-export function prAdd(h: PrSoFar, x: Pick<Exposure, 'pts'>): void {
-  for (const p of x.pts) {
+export function prAdd(h: PrSoFar, x: Pick<Exposure, 'pts' | 'all'>): void {
+  for (const p of everySet(x)) {
     if (p.r > 0 && p.w > h.prevMaxW) {
       h.prevMaxW = p.w;
       h.prevMaxU = p.u ?? null;
@@ -65,7 +65,7 @@ export function prAdd(h: PrSoFar, x: Pick<Exposure, 'pts'>): void {
       if (p.w >= h.front[k].w - EPS_SAME && p.r >= h.front[k].r) h.front.splice(k, 1);
     h.front.push(p);
   }
-  seeLoads(h.seen, x.pts);
+  seeLoads(h.seen, everySet(x));
   h.none = false;
 }
 
@@ -221,10 +221,10 @@ export function idxPRsIn(M: Model, id: string, exps: readonly Exposure[], prs: P
     // Drop sets never feed a PR or a best (a block of drop sets alone is no Weight PR, in the list or the toast).
     if (x.dropOnly) continue;
     const read = prReadIn(M, ex, x.date);
-    const whole = prJudge(ex, h, read, x.pts);
+    const whole = prJudge(ex, h, read, everySet(x));
     /* With no set counting one, the session's own judgement names what it did and is not counted: judged as a whole it
        would be counted when any set was stronger than ever, a set no toast announces. */
-    const counted = prCounted(ex, h, read, x.pts);
+    const counted = prCounted(ex, h, read, everySet(x));
     const pr = counted ?? (whole ? { ...whole, big: false } : null);
     /* A set heavier than any before that is not the PR counted, after a stronger one (102.5 x 8 after 100 x 10): said
        once, quietly, as Heaviest yet, beside the PR (ruling 17). */

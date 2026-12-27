@@ -46,7 +46,7 @@ const readRows = raw => {
       const grays = b.sets.map((_, i) => L.greyR(b, i));
       // At last time's load, reps past the plan's one number show as they were; at a new one, that number.
       const stays = t && (t.kind === 'reps' || same(t.w, b.lastW));
-      if (p.repMin === p.repMax && !ex.timed) { see('one number in the plan', stays ? grays.every(r => r >= p.repMin) : grays.every(r => r === p.repMin), { grays, r: t?.r }); continue; }
+      if (p.repMin === p.repMax && !ex.timed) { see('one number in the plan', stays ? grays.every(r => r >= p.repMin) : grays.every(r => r === (t?.r != null && L.suggest(id, p, o).why.run ? t.r : p.repMin)), { grays, r: t?.r }); continue; }
       if (ex.timed) continue;
       if (t && t.kind === 'load' && !stays) see('a new load: the target\'s own reps', grays.every(r => r === (t.r ?? t.repMin)), { grays, want: t.r ?? t.repMin });
       if (t && t.kind === 'load' && stays) see('the same load, for the top of the plan or more: that or last time\'s more', grays.every((r, i) => r >= t.repMin && (r === t.repMin || !!b.basis || !!b.prevOff || (last[i] && last[i].r === r))), { grays, last, want: t.repMin });

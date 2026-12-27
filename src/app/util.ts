@@ -88,8 +88,8 @@ export const dayOfMonth = (s: string): number => +s.slice(ISO_DAY_AT, ISO_END);
 
 /** A date in the log's form as a Date at midnight in the phone's time zone. */
 export const parse = (s: string): Date => {
-  const [a, b, c] = s.split('-').map(Number);
-  return new Date(a, b - 1, c);
+  const [a, b, c] = s.split('-');
+  return new Date(+a, +b - 1, +c);
 };
 
 /** The date n days after s (before it, when n is negative), by the calendar. */
@@ -120,6 +120,13 @@ export const daysBetween = (a: string, b: string): number =>
 
 /** Today's date on the phone's clock, in the log's form. */
 export const today = (): string => iso(new Date());
+
+/** The last `n` of a list that pass, in their order: read from its end, so a long log costs no more than a short one. */
+export function lastThat<T>(a: readonly T[], n: number, ok: (x: T) => boolean): T[] {
+  const out: T[] = [];
+  for (let i = a.length - 1; i >= 0 && out.length < n; i--) if (ok(a[i])) out.push(a[i]);
+  return out.reverse();
+}
 
 /* ---------- numbers ---------- */
 
