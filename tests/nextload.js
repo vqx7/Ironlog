@@ -97,6 +97,10 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ['2. 15 lb dumbbells x 12 on 8 to 12, three workouts: 20 lb, and what to expect of it', 'dbCurl', [3, 8, 12], T3(15, [12, 12, 12]), a => a.w === 20 && a.k === 'up' && a.min === 5 && /3 workouts in a row\. Expect only a few reps\. If it's too heavy, your next sets go back to 15/.test(a.text) && !/in between/.test(a.text)],
     ['2. ... and after the fourth, 20 lb', 'dbCurl', [3, 8, 12], same(4, 15, [12, 12, 12]), a => a.w === 20],
     ['2. 10 lb dumbbells x 12, three workouts: 15 lb, a big jump that a weight in between would ease', 'dbCurl', [3, 8, 12], T3(10, [12, 12, 12]), a => a.w === 15 && a.k === 'up' && /If your gym has a weight in between, type it\./.test(a.text)],
+    // A heavier load tried without being asked for, and not to be had, as the reps said: it came back down too.
+    ["2. 10 lb raises x 15 on 12 to 15, and two weeks ago a set of 15 lb of the lifter's own gave 5: 10 lb again, not 15", 'dbLateral', [3, 12, 15], [...T3(10, [15, 15, 15]), [10, [[15, 5], [10, 15], [10, 15]]], [10, [15, 15, 15]]], a => a.w === 10 && a.next === 15 && a.left == null],
+    ['2. ... and once 15 lb gave 12 that day, it is asked for', 'dbLateral', [3, 12, 15], [...T3(10, [15, 15, 15]), [10, [[15, 12], [10, 15], [10, 15]]], [10, [15, 15, 15]]], a => a.w === 15],
+    ['2. a guard: a top set of 3 at 195 before 185 x 12s, which say 195 can be done, holds nothing back', 'bench', [4, 8, 12], [[185, [12, 12, 11]], [185, [[195, 3], [185, 12], [185, 12], [185, 12]]]], a => a.w === 195],
     // One bad day at a load every set was in the plan at the time before.
     ['2. one bad day, 225 x 2, 2, 2 after 225 x 5, 5, 5: 225 once more', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [2, 2, 2]]], a => a.w === 225 && a.min === 5],
     ['2. a second in a row: down to 205, where a best single of 231 gives 5', 'bench', [3, 5, 5], [[225, [5, 5, 5]], [225, [2, 2, 2]], [225, [2, 2, 2]]], a => a.w === 205 && a.min === 5],

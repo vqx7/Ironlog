@@ -344,7 +344,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
 - **Leaving early with every rep made** (V, 2026-12-27; 2.98): once or twice asks the same again; three workouts in a row, with
   at least half the planned sets done, count like any other three. Fewer than half say nothing, however often (`endedAlike`).
 - **A step that came back down** is out for 28 days, and anything heavier with it from any load under it, unless one more rep a
-  set is done than before it, or a set was in the plan there since; a smaller step is taken.
+  set is done than before it, or a set was in the plan there since; a smaller step is taken. So is a heavier load the lifter
+  tried without being asked for, where it gave under the floor and the reps at the usual load said it would (`failsOf`, 2.98).
 - **Anything else:** the same load, last time's total and one more.
 - **The sets left** follow the same rule from the set just done: down after no reps, 2 under what the load is known to give,
   or under the floor the first time at a new one; up from 2 past the top. Never under a lighter load still good that day: the one asked for, or one a set reached the plan at.

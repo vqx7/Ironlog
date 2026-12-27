@@ -9025,10 +9025,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function failsOf(L2, T2, now3) {
     const out = [], seen = [];
     for (let i5 = T2.length - 1; i5 > 0; i5--) {
-      const from = T2[i5 - 1], done = T2[i5], asked2 = done.x.goal?.w ?? null;
+      const from = T2[i5 - 1], done = T2[i5], goal = done.x.goal?.w ?? null;
       if (seen.some((w2) => same(w2, from.w))) continue;
-      const stayed = done.over == null && same(done.w, from.w) && asked2 != null && asked2 > from.w + EPS_SAME && !gives(lands(L2, from.w, least(from.felt), asked2), floorOf(L2.lo));
-      const to = stayed ? asked2 : done.over ?? done.w;
+      const over2 = [...goal != null ? [goal] : [], ...done.x.pts.filter((p3) => under(p3.r, L2.lo)).map((p3) => p3.w)].filter(
+        (w2) => w2 > from.w + EPS_SAME
+      );
+      const next2 = over2.length ? least(over2) : null;
+      const stayed = done.over == null && same(done.w, from.w) && next2 != null && !gives(lands(L2, from.w, least(from.felt), next2), floorOf(L2.lo));
+      const to = stayed ? next2 : done.over ?? done.w;
       if (!(to > from.w + EPS_SAME)) continue;
       seen.push(from.w);
       let j3 = i5;
@@ -38007,7 +38011,7 @@ Or skip the rest.${repeats}`,
    <p><b>Working Weight</b>: the weight you did the most sets with (the heavier on a tie), ignoring anything under ${pctOf(WORK_FLOOR)}% of your heaviest. One or two heavy top sets before back-off sets count for bests and PRs; targets, grey reps, and trends follow the back-off sets.</p>
    <p><b>Every Set at the Top of the Range</b>: the next weight, one load step up (below). Where that would leave you more than a rep under the range, the next smaller step is taken instead (5 lb where a bar goes up 10). A new load often gives fewer reps than the range at first: two thirds of the bottom of the range is enough (5 of 8, 3 of 5), and the target says so.</p>
    <p><b>When the Next Weight Is a Big Jump</b>: 25 lb after 20 lb is a quarter more. The load stays, for the top of the range or more, and the target says how many reps in every set bring the next one, never more than ${PAST} past the top. Every set at the top ${numWord(STUCK_RUN)} workouts in a row brings it too, so you never wait for good: the first set finds out, and if it's too heavy the sets left go back to the weight before. On a bar, plates, or dumbbells, a jump of more than ${stepWords(FREE_JUMP, kg2)} is asked for only when your own reps say you can do it.</p>
-   <p><b>A Step That Came Back Down</b>: for ${FAILED_DAYS} days that load, and any heavier one, is not asked for again until you do one more rep a set than you did before it, and a smaller step is taken where you have one.</p>
+   <p><b>A Step That Came Back Down</b>: for ${FAILED_DAYS} days that load, and any heavier one, is not asked for again until you do one more rep a set than you did before it, and a smaller step is taken where you have one. A big jump you tried yourself and couldn't do counts the same.</p>
    <p><b>Load Steps</b>: the target and the plus and minus buttons move a lift by the same step. With none set on the exercise and no rack in <b>Your Gym</b>, it depends on how the lift is loaded and how heavy it is now:</p>
    <table class="t u-mb10">${STEP_ROWS.map(([name, k2]) => `<tr><td>${name}</td><td>${stepTable(k2, kg2)}</td></tr>`).join("")}</table>
    <p>These follow common practice, not a study. A step you set on a lift is used exactly. <b>Plan</b>, <b>Load Jump %</b> makes it a share of the load instead, in whole steps.</p>

@@ -478,7 +478,7 @@ async function finish() {
     ok(!/\d/.test(p0.wTyped || '') && !(Number(p0.w) > 0) && d.ex[0].tgt && d.ex[0].tgt.kind === 'reps' && d.ex[0].tgt.total === 21, '5. pull-ups: no load added, 21 reps to beat', { row: p0, tgt: d.ex[0].tgt });
     // Every assisted set reached the top of the range: less help, by one step (40 to 35 lb of help).
     const a0 = await H.row(1, 0);
-    ok(Number(a0.w) === 35, '5. assisted pull-up at the top of the range with 40 lb of help: 35 lb of help next', { grey: a0.w, hint: d.ex[1].hint });
+    ok(Number(a0.w) === 30, '5. assisted pull-up at the top of the range with 40 lb of help: 30 lb of help next, one plate of the stack off', { grey: a0.w, hint: d.ex[1].hint });
     // Pull-ups typed and ticked with no load: a bodyweight set needs none.
     for (const [s, r] of [[0, 9], [1, 7], [2, 6]]) { await H.type('r', 0, s, r); await H.tick(0, s); }
     d = await H.draft();

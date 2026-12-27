@@ -425,8 +425,9 @@ export function buildingTo(T: readonly Try[]): number | null {
 
 /* The steps up that came back down, each from its own load: the last one taken from it. It came back down where a set there
    fell under the plan's bottom and the lift was done lighter after; or where the lifter stayed at the load though the
-   reps didn't say the next could be done (goOn's run): left alone on purpose, it isn't asked for at every workout. One
-   made since, in one set at least, is done with, also where the sets left were done lighter. */
+   reps didn't say the next could be done (goOn's run): left alone on purpose, or tried without being asked for and under
+   the floor as those reps said, it isn't asked for at every workout. One made since, in one set at least, is done with,
+   also where the sets left were done lighter. */
 /** A lift's steps up that came back down within FAILED_DAYS of `now`, by the load each was from. */
 export function failsOf(L: Pick<Lift, 'lo' | 'body' | 'reads'>, T: readonly Try[], now: string): Failed[] {
   const out: Failed[] = [],
@@ -434,15 +435,19 @@ export function failsOf(L: Pick<Lift, 'lo' | 'body' | 'reads'>, T: readonly Try[
   for (let i = T.length - 1; i > 0; i--) {
     const from = T[i - 1],
       done = T[i],
-      asked = done.x.goal?.w ?? null;
+      goal = done.x.goal?.w ?? null;
     if (seen.some(w => same(w, from.w))) continue;
+    // The next load it was asked for, or the lightest it tried by itself, that was not to be had.
+    const over = [...(goal != null ? [goal] : []), ...done.x.pts.filter(p => under(p.r, L.lo)).map(p => p.w)].filter(
+      w => w > from.w + EPS_SAME
+    );
+    const next = over.length ? least(over) : null;
     const stayed =
       done.over == null &&
       same(done.w, from.w) &&
-      asked != null &&
-      asked > from.w + EPS_SAME &&
-      !gives(lands(L, from.w, least(from.felt), asked), floorOf(L.lo));
-    const to = stayed ? asked : (done.over ?? done.w);
+      next != null &&
+      !gives(lands(L, from.w, least(from.felt), next), floorOf(L.lo));
+    const to = stayed ? next : (done.over ?? done.w);
     if (!(to > from.w + EPS_SAME)) continue;
     seen.push(from.w);
     let j = i;
