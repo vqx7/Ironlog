@@ -177,7 +177,8 @@ export interface ImpPreviewModal extends SheetBase {
   unit: 'kg' | 'lb';
   unitKnown: boolean;
   date: string;
-  showAll: boolean;
+  /** The sessions that match a day of the routine in use join it; false keeps them as freestyle. */
+  join: boolean;
 }
 
 /** Take a Break's sheet: the kind picked; for a deload or rest its days, the calendar's first Monday and whether the
@@ -228,8 +229,18 @@ export type Modal =
   | (SheetBase & { kind: 'max'; exId: string; b?: number | undefined })
   // What a session's exercise holds in its load column, and the unit its weights are marked in: the block it is on.
   | (SheetBase & { kind: 'unit'; b: number })
-  // The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.
-  | (SheetBase & { kind: 'machine'; b: number; naming?: string | undefined })
+  /* The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.
+     While it is: whether the one it is the same as is being picked (`join`), and where the name typed is another machine's
+     (`taken`, its key), what was typed. */
+  | (SheetBase & {
+      kind: 'machine';
+      b: number;
+      naming?: string | undefined;
+      join?: true | undefined;
+      taken?: string | undefined;
+      name?: string | undefined;
+      setup?: string | undefined;
+    })
   /* Make a Variation of lift `exId`: from a workout's card `b` (made and swapped in) or from Edit Exercise (`back`, made
      and saved); `edit` the id of a variation that counts with it, opened to rename. The name as typed and whether it
      counts with the lift are kept while the sheet is open. */

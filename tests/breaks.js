@@ -24,6 +24,8 @@
 //      tabs each adding a break, a first sign-in of a phone that set some, and two phones on the account's rows keep
 //      every one, and a phone still on 2.82 is stopped and asked to update before it can write the account. Its checkout
 //      is BREAKS_SRC (this repo by default): run on the build before's source, it fails there.
+//  15  Which lifts a sore joint holds back (2.97, NEW-469): every library lift against what each joint is part of, one the
+//      lifter renamed, and one of their own; an elbow flagged leaves a glute kickback's target alone.
 // BREAKS_ONLY=1,4 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -443,7 +445,7 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     r = await ev(P, () => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const nb = L.newBlock('legExt', { sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 90, inc: null, ss: null }, { before: L.today() });
       const d = { ...L.state.draft, ex: [...L.state.draft.ex, { ...nb, sets: nb.sets.map(x => ({ ...x, w: 40, r: 10, done: true })) }] };
       const u = L.routineUpdates(d); return { sets: b.sets.length, light: !!b.light, hint: b.hint || '', nb: { light: !!nb.light, full: nb.full, rows: nb.sets.length }, add: u && u.add.map(a => [a.exId, a.plan.sets]) }; });
-    ok(/^1 exercises · 2 sets/.test(c12.sub) && /2 × /.test(pv) && r.sets === 2 && r.light && /Ease Back In/.test(r.hint), "13. REV44-12: easing back, the card, its preview and the session each hold the squat's 2 sets, its line saying Ease Back In", { card: c12.sub, pv, r });
+    ok(/^1 exercise · 2 sets/.test(c12.sub) && /2 × /.test(pv) && r.sets === 2 && r.light && /Ease Back In/.test(r.hint), "13. REV44-12: easing back, the card, its preview and the session each hold the squat's 2 sets, its line saying Ease Back In", { card: c12.sub, pv, r });
     ok(r.nb.light && r.nb.full === 3 && r.nb.rows === 2 && JSON.stringify(r.add) === '[["legExt",3]]', '13. REV44-9: a lift added while easing back goes into the routine with its full 3 sets', r);
     await P.ctx.close();
     // REV44-2 and REV44-18: Friday, a rest week an older build marked this week, the lifter's own deload Dec 8 and 9 inside
@@ -643,6 +645,73 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
       ok(JSON.stringify(spans(B2.E)) === '["rest 2026-12-21 2026-12-27"]' && A.E.state.routines[0].name === 'Renamed While Stopped' && B2.E.cloud.status === 'synced', '14. updated, that phone syncs again: it holds the break, and the change it made while stopped reaches the other phone', { B: spans(B2.E), name: A.E.state.routines[0].name, status: B2.E.cloud.status });
       ok(![...A.errors(), ...B2.errors()].length, '14. no errors logged on this build', [...A.errors(), ...B2.errors()]);
     }
+  }
+
+  if (run(15)) {
+    const { page, browser } = await lifter({});
+    const r = await page.evaluate(() => {
+      const L = window.__ironlog,
+        LEG = ['quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves', 'tibialis'],
+        ARM = ['biceps', 'triceps', 'forearms'],
+        TOP = ['chest', 'lats', 'upperBack', 'traps', 'frontDelts', 'sideDelts', 'rearDelts', 'rotatorCuff', 'serratus', ...ARM];
+      const lib = L.libExercises(),
+        has = (e, j) => L.exJoints(e).includes('j_' + j),
+        names = f => lib.filter(f).map(e => e.name);
+      return {
+        n: lib.length,
+        // Held for a joint that has no part in it.
+        wrong: {
+          elbow: names(e => has(e, 'elbow') && !TOP.includes(e.primary)),
+          shoulder: names(e => has(e, 'shoulder') && [...LEG, 'neck'].includes(e.primary)),
+          hip: names(e => has(e, 'hip') && ([...TOP, 'neck', 'calves', 'tibialis'].includes(e.primary) && !/rack pull/i.test(e.name))),
+          knee: names(e => has(e, 'knee') && !LEG.includes(e.primary)),
+          neck: names(e => e.primary === 'neck' && L.exJoints(e).length)
+        },
+        // Not held for a joint it plainly loads.
+        missed: {
+          knee: names(e => (e.primary === 'quads' || /leg curl|nordic|glute-ham|squat|lunge|power clean/i.test(e.name)) && !has(e, 'knee')),
+          hip: names(e => /deadlift|\brdl\b|squat|lunge|thrust|kickback|abduct|adduct|leg raise|knee raise/i.test(e.name) && !/sissy|triceps/i.test(e.name) && !has(e, 'hip')),
+          shoulder: names(e => /bench press|shoulder press|pull-up|chin-up|\bdips?\b|lateral raise|\bhang(ing)?\b|push-up|\bfly\b/i.test(e.name) && !has(e, 'shoulder')),
+          elbow: names(e => ARM.includes(e.primary) && !has(e, 'elbow')),
+          wrist: names(e => /curl/i.test(e.name) && ['biceps', 'forearms'].includes(e.primary) && !has(e, 'wrist'))
+        },
+        compound: names(e => L.isCompound(e) && /kickback|straight-arm|neck|\braise\b|curl|\bextension/i.test(e.name))
+      };
+    });
+    ok(r.n > 150 && Object.values(r.wrong).every(x => !x.length), '15. no lift is held back for a joint that has no part in it, over the whole library', r.wrong);
+    ok(Object.values(r.missed).every(x => !x.length), '15. and each is held for the joints it plainly loads', r.missed);
+    ok(!r.compound.length, '15. no lift that moves one joint counts as a compound', r.compound);
+    const own = await page.evaluate(() => {
+      const L = window.__ironlog,
+        S = L.state,
+        by = id => S.exercises.find(e => e.id === id),
+        j = e => L.exJoints(e).join(' ');
+      const was = { bench: j(by('bench')), squat: L.isCompound(by('backSquat')) };
+      by('bench').name = 'Flat';
+      by('backSquat').name = 'Leg Day Main';
+      const base = by('kickback');
+      return {
+        same: was.bench === j(by('bench')) && was.squat === L.isCompound(by('backSquat')),
+        made: j({ ...base, id: 'v1', name: 'Slow Ones', from: 'kickback' }),
+        mine: j({ ...base, id: 'x1', name: 'Band Kickback' }),
+        neck: j({ ...base, id: 'x2', name: 'Band Neck Extension', primary: 'neck' }),
+        shin: j({ ...base, id: 'x3', name: 'Band Shin Raise', primary: 'tibialis' }),
+        curl: j({ ...base, id: 'x4', name: 'Band Curl', primary: 'biceps', equip: 'other' })
+      };
+    });
+    ok(own.same, '15. a library lift the lifter renamed loads what it did', own);
+    ok(own.made === 'j_hip' && own.mine === 'j_hip' && own.neck === '' && own.shin === '' && own.curl === 'j_elbow j_wrist', "15. a variation reads as the lift it was made from, and a lifter's own by its muscle and name", own);
+    // By the workout: an elbow flagged, a glute kickback and a curl both due more.
+    const held = await page.evaluate(() => {
+      const L = window.__ironlog,
+        S = L.state;
+      S.injuries = [{ id: 'e1', m: 'j_elbow', note: '', date: '2026-12-08', ask: '2026-12-15' }];
+      L.invalidate();
+      const of = id => L.exInjury(S.exercises.find(e => e.id === id));
+      return [of('kickback'), of('neckExt'), of('dbCurl')];
+    });
+    ok(held[0] === null && held[1] === null && held[2] === 'j_elbow', '15. an elbow flagged holds a curl, not a glute kickback or a neck extension', held);
+    await browser.close();
   }
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

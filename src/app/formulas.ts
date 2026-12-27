@@ -151,12 +151,6 @@ export function prSameLoad(w: number, u: 'kg' | 'lb' | null, earlier: ReadonlyMa
 
 /* ---------- sets and sessions ---------- */
 
-/** A missed set (V 2026-10-19): reps typed as 0, a lift tried and not
-    made. Ticked, it is kept and shown as missed, and counts toward no volume,
-    PR, estimate or target, which isWork already gives, since it reads reps
-    above 0. A row with no reps typed (null, or '' in a field) is not one. */
-export const isMissed = (s: { r: number | string | null }): boolean => s.r !== null && s.r !== '' && +s.r === 0;
-
 /** A hard set is one called at HARD_RIR or less, so only a set rated as far from failure as the strip goes doesn't count: growth rises as sets end closer to failure (Robinson 2024, Refalo 2023) with no point where it stops, and a set must never count for less because it was rated. The cut-off is a convention. */
 export const HARD_RIR = 4;
 /** With the setting that counts sets past HARD_RIR as half a set on (a convention), such a working set counts this share of one. */
@@ -167,10 +161,6 @@ export const HELPER_CREDIT = 0.5;
 export const DROP_START = 0.75;
 /** + Warm-up's loads, as shares of the working load: the first warm-up, the second, the third and any after (a convention). */
 export const WARM_RAMP: readonly number[] = [0.4, 0.6, 0.75, 0.85];
-/** A drop set's weight in a weekly count, against 1 for a straight set (a convention: no study measures it). */
-export const DROP_CREDIT = 0.5;
-/** A set's weight in a weekly count: a drop set counts DROP_CREDIT. */
-export const setCredit = (s: { drop?: boolean | undefined }): number => (s.drop ? DROP_CREDIT : 1);
 
 /* Two planned rep ranges match when equal, or when either is unknown (sessions
    logged before rep ranges were recorded). */

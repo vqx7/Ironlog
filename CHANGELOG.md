@@ -52,7 +52,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - "Focus Muscles" and "Priority Muscles" are one list, "Priority Muscles", in "Settings" under "Your Training". Your picks from
   both are kept. "Short on Time" keeps their sets longest, "Pick for Me" favors them, and "Coach" and "Stats" name them first.
   No weekly target changes: "Raise Weekly Targets" is its own tap, for up to two of them.
-- In "Plan", a day with one exercise says "1 exercise", and the fields of an open exercise line up.
+- One is said as one: "1 exercise" and "1 set" on "Today", in "Plan" and in "History". The fields of an open exercise in
+  "Plan" line up.
 - Uncheck a set and the rest it started stops with it. "Type Sets" starts the rest after the last set you type, as the
   checkmark does.
 - When a first set was too heavy and the app brings the next ones down, the target says so ("Today: down to 180 lb"). It
@@ -88,6 +89,19 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 - A problem report and "Copy Diagnostics" never quote anything you typed. An error about a damaged entry could carry a few
   characters of it.
 - A new lifter who starts in the middle of a week is no longer told that the first workout was "carried over" from Monday.
+- Two machines that are really one can be joined: ✎ on the machine, then "Join with Another Machine". Their workouts count as
+  one history, with one target and one set of bests. No workout changes, and "Separate" or "Undo" gives every number back.
+- Type a machine's name a second time and the app asks: use that one, join them, or give this one a name of its own. It used
+  to start a second machine with the same name and an empty history.
+- "New Exercise" can't take the name of an exercise you already have.
+- A sore joint holds back the lifts that load it, and no others. A flagged elbow no longer holds glute kickbacks or neck
+  extensions, and a flagged knee now holds glute-ham raises. Rename one of the app's exercises and it's still read as what it is.
+- "History" counts a week's sets the way "This Week" does, and calls them hard sets: a drop set is half a set. The two could
+  say 48 and 42 for the same week. The Guide has a small table of what each kind of set counts toward.
+- "Import Workouts" brings in weigh-ins too: a scale's list of dates and weights, a "Bodyweight" column beside your sets, or
+  "bodyweight 182" in your notes. One a day, and never over one you already have.
+- A log you import later can join your routine. Workouts that match one of its days, by name or by their lifts, are added to
+  that day, or kept as "Freestyle" if you'd rather. Before, they were always "Freestyle".
 
 ## 2.96
 

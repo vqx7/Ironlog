@@ -111,8 +111,7 @@ import {
   EFFORT_TOP,
   V_PER_SIDE,
   V_NEW_MUSCLES,
-  sessCmp,
-  isWork
+  sessCmp
 } from './records';
 import type { Rec, Trashed } from './records';
 import { gymClean } from './gym';
@@ -132,6 +131,7 @@ import {
   blockWeeksKept,
   styleKept
 } from './layout';
+import { isMain, isWork } from './setkinds';
 
 declare global {
   interface Window {
@@ -492,7 +492,8 @@ export function plainTemplate(r: unknown): boolean {
    a past workout dated before it) names that session where it was, as part of the change (act.ts): a session moves to
    another machine only by a pick. The name is one the app kept (machines.ts), no one's edit: a merge or an Undo reads it
    as absent and never takes it off, so it never beats a lifter's edit made elsewhere and stays as long as the session
-   reads there. Read as the index reads (sameExOnce, working sets only). */
+   reads there. Read as the index reads (sameExOnce, working sets only), but by the machine each names or follows, not the
+   one that was joined with it: joining two writes no session. */
 /** Where each machine lift's sessions that name no machine read, in log `st`: by session, lift and kind (light or not), the machine's key and the exercises it names. */
 export function machineReadings(st: State): Map<string, { key: string; ss: Session; at: number[] }> {
   const onM = new Set(st.exercises.filter(onMachines).map(e => e.id));
@@ -902,7 +903,9 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     of: liftField(e.of, e.id),
     from: liftField(e.from, e.id),
     // Hold the Weight: absent unless set, last.
-    hold: e.hold === true ? true : undefined
+    hold: e.hold === true ? true : undefined,
+    // The machines said to be one: absent until two are, last.
+    machineIs: machineJoins(e.machineIs)
   });
 }
 
@@ -912,7 +915,7 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
    the other side's own kg or lb, step, heaviest load, goal and bar. Set means other than what the field holds on a lift
    nobody has changed: the library's record for a built-in; for a lift of the lifter's own, the empty record, except
    the name, main muscle and equipment it is made with (CUSTOM_MADE_WITH), where `base`'s stands. Set on both sides,
-   `base`'s stands, as the whole record did. Machine names, units, setups and kinds join machine by machine, `base`'s first.
+   `base`'s stands, as the whole record did. Machine names, units, setups, kinds and joins join machine by machine, `base`'s first.
    Since the library became its own module (library.ts) it has changed only names, notes and one lift's equipment,
    each rewritten where a log holds the old one (cleanExercises: LIB_NAMES_BEFORE, LIB_NOTES_BEFORE, LIB_EQUIP_BEFORE),
    so both logs hold the library's values as this build has them. A library change to any other field needs the same
@@ -925,7 +928,7 @@ const CUSTOM_MADE_WITH: ReadonlySet<string> = new Set(['name', 'primary', 'equip
 const UNIT_OF: Readonly<Record<string, string>> = { inc: 'incU', maxLoad: 'maxLoadU', barKg: 'barU', goal: 'goalU' };
 const UNIT_FIELDS: ReadonlySet<string> = new Set(Object.values(UNIT_OF));
 /** The fields a lift keeps machine by machine, joined machine by machine. */
-const MACHINE_FIELDS: ReadonlySet<string> = new Set(['machines', 'machineU', 'machineSet', 'machineKind']);
+const MACHINE_FIELDS: ReadonlySet<string> = new Set(['machines', 'machineU', 'machineSet', 'machineKind', 'machineIs']);
 /** Two logs' exercises joined field by field (above): every one of both, by id. */
 export function joinExercises(base: readonly Exercise[], other: readonly Exercise[]): Exercise[] {
   const lib = new Map(libExercises().map(e => [e.id, e]));
@@ -948,8 +951,8 @@ export function joinExercises(base: readonly Exercise[], other: readonly Exercis
         if (u) joined[u] = oR[u];
       }
     }
-    // A machine's name, its unit, how it is set and whether it is a stack or plates join machine by machine, `base`'s first.
-    for (const f of ['machines', 'machineU', 'machineSet', 'machineKind'] as const) {
+    // A machine's name, its unit, how it is set, whether it is a stack or plates and what it was joined with join machine by machine, `base`'s first.
+    for (const f of ['machines', 'machineU', 'machineSet', 'machineKind', 'machineIs'] as const) {
       const theirs = o[f];
       if (!theirs) continue;
       const mine: Rec = { ...(b[f] || {}) };
@@ -994,6 +997,29 @@ function liftField(v: unknown, self: unknown): string | undefined {
 /** A lift's machines' units as stored: kg or lb (machineField). */
 function machineUnits(v: unknown): Record<string, Unit> | undefined {
   return machineField<Unit>(v, x => (x === 'kg' || x === 'lb' ? x : undefined));
+}
+/** Which of a lift's machines are one, as stored: each key with the one it counts as in the end, so one look says it.
+    Two phones can each join the same two the other way about: the first of a circle's keys is then the one all count as. */
+function machineJoins(v: unknown): Record<string, string> | undefined {
+  const to = machineField(v, x => (typeof x === 'string' && MACHINE_KEY.test(x) ? x : undefined));
+  if (!to) return undefined;
+  const next = new Map(Object.entries(to)),
+    out: [string, string][] = [];
+  for (const k of next.keys()) {
+    const path = [k];
+    let end = k;
+    for (let n = next.get(k); n !== undefined; n = next.get(end)) {
+      const at = path.indexOf(n);
+      if (at >= 0) {
+        end = path.slice(at).sort()[0];
+        break;
+      }
+      path.push(n);
+      end = n;
+    }
+    if (end !== k) out.push([k, end]);
+  }
+  return out.length ? Object.fromEntries(out) : undefined;
 }
 /** A lift's machines' kinds as stored: a stack or plates (machineField). */
 function machineKinds(v: unknown): Record<string, MachineKind> | undefined {
@@ -1079,7 +1105,7 @@ function cleanRoutine(r0: unknown, ri: number): Routine {
    drop set or a RIR check, which are asked nothing. */
 /** A set's asked load and reps as kept, or null. */
 function askedOf(x: Rec): Asked | null {
-  if (x.warm || x.drop || x.cal) return null;
+  if (!isMain(x) || x.cal) return null;
   const a = arr(x.sg);
   if (!a || a.length !== 2) return null;
   const [w0, r0] = a;

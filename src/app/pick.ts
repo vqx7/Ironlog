@@ -41,21 +41,14 @@ import { paceIn } from './time';
 import { priorityIn, STR_NEAR, STR_REST } from './profile';
 import { measureIn, targetNowIn } from './targets';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
-import {
-  HELPER_CREDIT,
-  LIGHTER_SET_SHARE,
-  SESSION_CAP,
-  SHORT_MIN_SETS,
-  setCredit,
-  setSecs,
-  setupSecs
-} from './formulas';
+import { HELPER_CREDIT, LIGHTER_SET_SHARE, SESSION_CAP, SHORT_MIN_SETS, setSecs, setupSecs } from './formulas';
 import { dayParts, dayWorkout, itemsCreditIn, nextTrainIdx, partOf, sessDayIdx } from './routines';
 import { sessCmp } from './records';
 import { addDays, andList, dayOfWeek, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
 import { agoTxt, min5 } from './format';
 import type { ReadDay } from './setread';
 import { isHardIn } from './setread';
+import { setCredit } from './setkinds';
 
 /** Recovery after a dose (Recovery tiers, docs/EVIDENCE.md): the hard sets a
     dose needs, the days each tier needs, what adds to them, and how far back

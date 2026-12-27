@@ -9,13 +9,14 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 import { APP_NAME } from './config';
-import { andList, today } from './util';
+import { andList, count, today } from './util';
 import { CARDIOL, MUSCLES } from './library';
 import { IMP_MAX_ROWS } from './importing';
 import { fmtDate } from './format';
-import { EX, exName } from './live';
+import { activeRoutine, bodyU, EX, exName, fmtBody } from './live';
 import { state } from './store';
 import type { ImpInputModal, ImpPreviewModal } from './modals';
+import type { Bodyweight } from './types';
 import { distShow, distU, setShort } from './display';
 import { closeX } from './sheetsmisc';
 import { impBuild, impMatch } from './importflow';
@@ -34,7 +35,7 @@ const frame = (t: string, body: TemplateResult) =>
   html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
 
 /** What the first step's tip says can be imported. */
-const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
+const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps, or a scale's dates and weights. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
 
 function inputStep(m: ImpInputModal): TemplateResult {
   return frame(
@@ -60,7 +61,7 @@ function mapStep(m: ImpPreviewModal): TemplateResult {
     )}</select></label>`;
   return frame(
     'Which column is which?',
-    html`<p class="small muted u-m0-0-8">The first row is read as column names.</p>${opt('date', 'Date', true)}${opt('ex', 'Exercise', true)}${opt('w', 'Weight, none if bodyweight only')}${opt('r', 'Reps', true)}${opt('sets', 'Sets')}${opt('rir', 'RIR')}${opt('name', 'Workout name')}
+    html`<p class="small muted u-m0-0-8">The first row is read as column names.</p>${opt('date', 'Date', true)}${opt('ex', 'Exercise', true)}${opt('w', 'Weight, none if bodyweight only')}${opt('r', 'Reps', true)}${opt('sets', 'Sets')}${opt('rir', 'RIR')}${opt('name', 'Workout name')}${opt('bw', 'Bodyweight')}
       <button class="btn primary fullw u-mt10" data-act="impMapDone">Continue</button>
       <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
   );
@@ -90,13 +91,21 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
     return m.pick[n] === 'new' || !c0 || c0.id !== m.pick[n] || c0.sc < SURE_AT;
   });
   const sure = names.filter(n => !unsure.includes(n));
-  const noDate = r.sessions.some(x => !x.date);
+  const noDate = [...r.sessions, ...(r.weighIns || [])].some(x => !x.date);
+  const w0 = b.weighIns[0],
+    wN = b.weighIns[b.weighIns.length - 1];
+  const weighed = (x: Bodyweight) => `${fmtDate(x.date)} at ${fmtBody(x.kg)} ${bodyU()}`;
+  const dayName = (id: string) => b.days.get(id)?.name;
   const nUnread = r.unreadN || (r.unread && r.unread.length) || 0;
   const date0 = dates[0],
     dateN = dates[dates.length - 1];
   return frame(
     'Check the import',
-    html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">sessions</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">sets</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">exercises</div></div></div>
+    html`${
+      r.sessions.length || !r.weighIns?.length
+        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">sessions</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">sets</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">exercises</div></div></div>`
+        : nothing
+    }
   ${date0 ? html`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? ' to ' + fmtDate(dateN) : ''}</p>` : nothing}
   ${b.dup ? html`<p class="small u-m6-0-0">${b.dup} already in your log, skipped.</p>` : nothing}
   <div class="u-mt10"><p class="small muted u-m0-0-6_fw600">Weights in the File</p><div class="ob-units">${(
@@ -109,6 +118,19 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
       ? nothing
       : html`<p class="small muted u-m4-0-0">${r.mixed ? 'It names both kg and lb. A line with neither is read in the unit picked here; check this.' : 'It does not say which; check this.'}</p>`
   }</div>
+  ${
+    b.days.size
+      ? html`<div class="u-mt10" id="impDays"><p class="small muted u-m0-0-6_fw600">Days of Your Routine</p><p class="small u-m0-0-8">${b.days.size} of ${count(b.sessions.length, 'workout')} match${b.days.size === 1 ? 'es' : ''} a day of ${activeRoutine().name}.</p><div class="ob-units">${(
+          [
+            ['1', 'Add to Those Days'],
+            ['0', 'Keep as Freestyle']
+          ] as const
+        ).map(
+          ([v, l]) =>
+            html`<button class=${'chip ' + (m.join === (v === '1') ? 'on' : '')} data-act="impJoin" data-v=${v} aria-pressed=${String(m.join === (v === '1'))}>${l}</button>`
+        )}</div></div>`
+      : nothing
+  }
   ${noDate ? html`<label class="field u-mt10">No date found. Log it on<input type="date" data-impdate value=${m.date} max=${today()}></label>` : nothing}
   ${unsure.length ? html`<p class="small u-m12-0-4_fw650">Check these exercises</p>${unsure.map(row)}` : nothing}
   ${sure.length ? html`<details class="subsec u-mt8"><summary>${sure.length} matched</summary>${sure.map(row)}</details>` : nothing}
@@ -126,6 +148,9 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
         )}${b.cardio.length > SHOWN.cardio ? ', and more' : ''}). Distances are read in ${m.unit === 'kg' ? 'km' : 'miles'}, with the unit above.</p>`
       : nothing
   }${b.cardioNoTime ? html`<p class="small muted u-m6-0-0">${b.cardioNoTime} cardio entr${b.cardioNoTime === 1 ? 'y' : 'ies'} without a time left out: minutes are needed.</p>` : nothing}
+  ${w0 && wN ? html`<p class="small u-m6-0-0" id="impWeighIns">${count(b.weighIns.length, 'weigh-in')}: ${weighed(w0)}${wN === w0 ? '' : ` to ${weighed(wN)}`}.</p>` : nothing}
+  ${b.weighInsHad ? html`<p class="small muted u-m6-0-0">${count(b.weighInsHad, 'weigh-in')} skipped: your log has one ${b.weighInsHad === 1 ? 'that day' : 'on those days'}.</p>` : nothing}
+  ${b.weighInsOff ? html`<p class="small u-m6-0-0_cyellow">${count(b.weighInsOff, 'weigh-in')} left out: the weight or the date can't be right. Check the unit.</p>` : nothing}
   ${b.bad.length ? html`<p class="small u-m6-0-0_cyellow">Not imported, no weight given: ${andList(b.bad, SHOWN.bad)}. Write the load in, like 3x10 @ 60, and read it again.</p>` : nothing}
   ${b.odd.length ? html`<p class="small u-m6-0-0_cyellow" id="impOdd">Check these, they look misread: ${andList(b.odd, SHOWN.odd)}. Fix the line and read it again if they are wrong.</p>` : nothing}
   ${b.timedOff ? html`<p class="small u-m6-0-0_cyellow">${b.timedOff} timed set${b.timedOff === 1 ? ' was' : 's were'} left out: the exercise chosen counts reps. Pick a timed one to keep them.</p>` : nothing}
@@ -136,7 +161,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
           .slice(0, SHOWN.sessions)
           .map(
             x =>
-              html`<p class="small u-m8-0n2_fw650">${fmtDate(x.date)}${x.dayName && x.dayName !== 'Imported' ? ' · ' + x.dayName : ''}</p>${x.ex.map(
+              html`<p class="small u-m8-0n2_fw650">${fmtDate(x.date)}${x.dayName && x.dayName !== 'Imported' ? ' · ' + x.dayName : ''}${m.join && dayName(x.id) && dayName(x.id) !== x.dayName ? `, on ${dayName(x.id)}` : ''}</p>${x.ex.map(
                 e => {
                   const known = EX(e.exId);
                   const exo =
@@ -147,7 +172,13 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
           )}${b.sessions.length > SHOWN.sessions ? html`<p class="small muted">and ${b.sessions.length - SHOWN.sessions} more</p>` : nothing}</details>`
       : nothing
   }
-  <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length)}>Import ${b.sessions.length} ${b.sessions.length === 1 ? 'Session' : 'Sessions'}${b.cardio.length ? ` and ${b.cardio.length} Cardio` : ''}</button>
+  <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length || b.weighIns.length)}>Import ${andList(
+    [
+      b.sessions.length || !(b.cardio.length || b.weighIns.length) ? count(b.sessions.length, 'Session') : '',
+      b.cardio.length ? `${b.cardio.length} Cardio` : '',
+      b.weighIns.length ? count(b.weighIns.length, 'Weigh-In') : ''
+    ]
+  )}</button>
   <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
   );
 }

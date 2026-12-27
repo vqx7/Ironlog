@@ -9,8 +9,9 @@ import { scoredIn } from './setread';
 
 /** A lift's line, in days and workouts (tried on lifters of known change; the exact numbers are choices): its last `days`
     (12 weeks; at 8 a lifter who gains reads up far less often, at 16 a turn shows later), a word from `workouts` over
-    `from` days, no gain only from `hold` days, and up or down only where the last `late` days lean the same way. */
-export const LINE = { days: 84, workouts: 6, from: 28, hold: 56, late: 42 } as const;
+    `from` days, no gain only from `hold` days, and up or down only while the last `hold` days go on at `pace` of the
+    line's own or more (a third keeps a lift that has stopped at up longer, two thirds takes it from more who still gain). */
+export const LINE = { days: 84, workouts: 6, from: 28, hold: 56, pace: 0.5 } as const;
 /** The least change over a lift's line that is said to be one, in percent (a choice): a tested 1RM repeats to about 4% from one test to the next (Grgic 2020, the median of 32 studies), one worked out from reps to 2 to 3% (Sigvaldsen 2023), and a line through many workouts is steadier than either. */
 export const REAL_PCT = 3;
 
@@ -86,22 +87,41 @@ function lineOf(p: readonly Dot[]): Line | null {
   };
 }
 
-/** The word a stretch of readings gives (TrendWord). */
-function wordOf(use: readonly Dot[]): TrendWord {
-  const f = use.length >= LINE.workouts ? lineOf(use) : null;
-  if (!f || f.days < LINE.from) return 'early';
-  const late = lineOf(use.filter(x => x.d >= use[use.length - 1].d - LINE.late));
-  const leans = (s: 1 | -1): boolean => !late || late.week * s >= 0;
-  if (f.week - f.margin > 0 && leans(1)) return 'up';
-  if (f.week + f.margin < 0 && (-f.week * f.days) / WEEK_DAYS >= REAL_PCT && leans(-1)) return 'down';
-  return f.days >= LINE.hold && f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? 'flat' : 'unclear';
+/** What readings in date order say: their word (TrendWord), the line through them, and the readings themselves. */
+interface Said<D extends Dot> {
+  word: TrendWord;
+  f: Line | null;
+  use: readonly D[];
 }
-/** The word for readings in date order. One workout never makes it up or down: the word has to hold without the latest one too. */
-function trendWord(use: readonly Dot[]): TrendWord {
-  const w = wordOf(use);
-  if (w !== 'up' && w !== 'down') return w;
-  const before = wordOf(use.slice(0, -1));
-  return before === w ? w : before === 'early' ? 'early' : 'unclear';
+/** What a stretch of readings says on its own. */
+function stretchSays<D extends Dot>(use: readonly D[]): Said<D> {
+  const f = use.length >= LINE.workouts ? lineOf(use) : null;
+  const word = ((): TrendWord => {
+    if (!f || f.days < LINE.from) return 'early';
+    if (f.week - f.margin > 0) return 'up';
+    if (f.week + f.margin < 0 && (-f.week * f.days) / WEEK_DAYS >= REAL_PCT) return 'down';
+    return f.days >= LINE.hold && f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? 'flat' : 'unclear';
+  })();
+  return { word, f, use };
+}
+/** The same for a lift's readings as they stand now. Where the last `hold` days went on at under `pace` of a rise or a
+    fall, it is over: those days are read alone, and the word and the weeks said are theirs, so a lift that climbed and
+    has stood still since is not still up. */
+function readingsSay<D extends Dot>(use: readonly D[]): Said<D> {
+  const all = stretchSays(use);
+  if (!all.f || (all.word !== 'up' && all.word !== 'down')) return all;
+  // From the last reading as old as that, and never fewer than a word needs.
+  const since = use[use.length - 1].d - LINE.hold,
+    n = Math.max(use.filter(x => x.d > since).length + 1, LINE.workouts);
+  const late = n < use.length ? stretchSays(use.slice(-n)) : all;
+  return late.f && late.f.week / all.f.week < LINE.pace ? late : all;
+}
+/** A lift's readings as said. One workout never makes it up or down: the word has to hold without the latest one too. */
+function trendSays<D extends Dot>(use: readonly D[]): Said<D> {
+  const now = readingsSay(use);
+  if (now.word !== 'up' && now.word !== 'down') return now;
+  const before = readingsSay(use.slice(0, -1)).word;
+  return before === now.word ? now : { ...now, word: before === 'early' ? 'early' : 'unclear' };
 }
 
 /** A lift's trend with nothing to read. */
@@ -141,22 +161,21 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
     return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: `${(x.rr ?? []).join('-')} ${x.mk}` }] : [];
   });
   if (!dots.length) return NO_TREND;
-  const word = trendWord(dots),
-    f = lineOf(dots);
+  const { word, f, use } = trendSays(dots);
   /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated
      1RM, and only where the second is the better one of a rise, the lesser one of a fall, on one machine. */
-  const best = (two: readonly (typeof dots)[number][]): { p: ExPoint; mk: string } =>
+  const best = (two: readonly (typeof use)[number][]): { p: ExPoint; mk: string } =>
     two.flatMap(q => q.x.pts.map(p => ({ p, mk: q.x.mk }))).reduce((a, b) => (worth(b.p) > worth(a.p) ? b : a));
-  const a = best(dots.slice(0, 2)),
-    z = best(dots.slice(-2));
+  const a = best(use.slice(0, 2)),
+    z = best(use.slice(-2));
   const d = worth(z.p) - worth(a.p);
   const agrees = a.mk === z.mk && (word === 'up' ? d > EPS_SAME : word === 'down' ? d < -EPS_SAME : false);
   return {
     word,
-    weeks: Math.round(dots[dots.length - 1].d / WEEK_DAYS),
+    weeks: Math.round((use[use.length - 1].d - use[0].d) / WEEK_DAYS),
     week: f && f.week,
     margin: f && f.margin,
-    n: dots.length,
+    n: use.length,
     line: f ? f.heights : [],
     ends: agrees ? [a.p, z.p] : null
   };

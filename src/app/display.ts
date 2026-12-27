@@ -2,7 +2,7 @@
    that shows them, so each is said one way. */
 
 import { IN, KM_MI, FT_IN } from './units';
-import { NIL, fmtDate, fmtWith, missedTag } from './format';
+import { NIL, fmtDate, fmtWith, missedTag, hardSets } from './format';
 import { bestFit, fitE, scoreOf, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
@@ -71,9 +71,10 @@ import {
 import { state, ui } from './store';
 import { skipsIn } from './breaks';
 import { metSt } from './targets';
-import { NEW_MACHINE } from './model';
+import { NEW_MACHINE, machineOf } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session, Unit } from './types';
+import { isMain } from './setkinds';
 
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
 export function undoLabel(): string {
@@ -276,9 +277,7 @@ export function itemOfSet<
 >(ex: readonly X[], id: string, set: { w: number; r: number } | null): X | undefined {
   const of = ex.filter(x => x.exId === id);
   const did = set
-    ? of.find(x =>
-        x.sets.some(s => !s.warm && !s.drop && Math.abs((+(s.w ?? 0) || 0) - set.w) < EPS && +(s.r ?? 0) === set.r)
-      )
+    ? of.find(x => x.sets.some(s => isMain(s) && Math.abs((+(s.w ?? 0) || 0) - set.w) < EPS && +(s.r ?? 0) === set.r))
     : undefined;
   return did || of[0];
 }
@@ -678,7 +677,7 @@ export function sizeRows(): SizeRow[] {
 /** The hard sets a week a tape row's muscles got, with the weeks trained of the weeks between when any went untrained. */
 export function sizeWhat(r: Pick<SizeRow, 'weeks' | 'span' | 'sets' | 'mus'>): string {
   if (!r.weeks) return 'no logged training in between';
-  const base = `${r1(r.sets)} hard sets a week for ${andList(r.mus.map(m => ML[m] || m))}`;
+  const base = `${hardSets(r.sets)} a week for ${andList(r.mus.map(m => ML[m] || m))}`;
   return r.weeks < r.span
     ? `${base}, in the ${r.weeks} week${r.weeks === 1 ? '' : 's'} you trained of ${r.span}`
     : base;
@@ -947,7 +946,8 @@ export function canAddMachine(exId: string): boolean {
   if (!d || pendingMachine(exId)) return false;
   const ed = d.editingId;
   if (!(IDX().byEx[exId] || []).some(x => x.sid !== ed)) return false;
-  return !ed || !liftMachines(exId).some(x => x.key === ed);
+  // Nor where that key's machine was joined with another: one added under it would count as that one.
+  return !ed || (!liftMachines(exId).some(x => x.key === ed) && machineOf(storedEx(exId), ed) === ed);
 }
 
 /** The names of a lift's machines it has: those it was done on, and the one the session in progress marks new (a name
@@ -962,12 +962,38 @@ function machineNamesOf(e: Exercise): Record<string, string> {
   return out;
 }
 
+/** A lift's record as stored, or undefined where the log has none. */
+const storedEx = (exId: string): Exercise | undefined => state.exercises.find(x => x.id === exId);
 /** The name the lifter gave one of a lift's machines (NEW_MACHINE: the one the session in progress marks new), or null. */
 export function machineName(exId: string, key: string): string | null {
   const e = state.exercises.find(x => x.id === exId);
   const k = key === NEW_MACHINE ? newMachineKey() : key;
   return (k && e && e.machines && e.machines[k]) || null;
 }
+
+/* A name is one machine's of a lift: typed again it is either that machine or one that needs a name of its own, and the
+   lifter says which (V, 2026-12-22). The app only ever matches the whole name, and never joins two by itself. */
+/** The key of lift `exId`'s machine named `name`, other than `but`, or null. */
+export function machineNamed(exId: string, name: string, but: string): string | null {
+  const n = name.toLowerCase();
+  const own = but === NEW_MACHINE ? newMachineKey() : but;
+  return (
+    (n && liftMachines(exId).find(x => x.key !== own && machineName(exId, x.key)?.toLowerCase() === n)?.key) || null
+  );
+}
+/** The machines the lifter joined with machine `key` of lift `exId`: each one's key and what it is called, its name or the day it was begun. */
+export function machinesJoined(exId: string, key: string): { key: string; said: string }[] {
+  return Object.entries(storedEx(exId)?.machineIs ?? {})
+    .filter(([, to]) => to === key)
+    .map(([k]) => {
+      const from = state.sessions.find(q => q.id === k);
+      return { key: k, said: machineName(exId, k) ?? (from ? `One begun ${fmtDate(from.date)}` : 'The first one') };
+    });
+}
+
+/** The workouts machine `key` of lift `exId` has, with those of the ones joined with it. */
+export const machineWorkouts = (exId: string, key: string): number =>
+  (IDX().byEx[exId] || []).filter(x => x.mk === key).length;
 
 /** How the lifter set one of a lift's machines (seat 4, wide handle; NEW_MACHINE: the one the session in progress marks
     new), or null. */

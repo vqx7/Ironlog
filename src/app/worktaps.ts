@@ -9,7 +9,7 @@ import { act } from './act';
 import { parkedHere, unpark } from './park';
 import { CARDIOL } from './library';
 import { linkToggle } from './routines';
-import { isMissed, DROP_START, WARM_RAMP, LIGHT_SHARE } from './formulas';
+import { DROP_START, WARM_RAMP, LIGHT_SHARE } from './formulas';
 import { today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
 
@@ -89,7 +89,7 @@ import {
   toGray
 } from './worksets';
 import { finish, finishNow } from './workfinish';
-import { LIMITS, EFFORT_TOP, isWork } from './records';
+import { LIMITS, EFFORT_TOP } from './records';
 
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
 
@@ -97,6 +97,7 @@ import { say, sayWith } from './toast';
 import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
 import { pageTo } from './frame';
+import { isMain, isMissed, isWork } from './setkinds';
 /** After an auto-mark, a tap on that set's checkmark within this many milliseconds confirms it rather than undoing it. */
 const AUTO_CONFIRM_MS = 15000;
 /** An exercise a tick moved up goes back when its sets are all unticked within this many milliseconds. */
@@ -151,7 +152,7 @@ function setRemove(t: Tap): void {
     ex = EX(b.exId),
     did = d.id,
     exId = b.exId,
-    n = b.sets.slice(0, i + 1).filter(y => !y.warm && !y.drop).length;
+    n = b.sets.slice(0, i + 1).filter(isMain).length;
   const what = `${x.warm ? 'Warm-up' : x.drop ? 'Drop set' : 'Set ' + n}`;
   // The load as the row shows it: typed, else the grey load the set would take, never 0.
   const shown = x.w ?? effW(b, i, d.date),
@@ -168,7 +169,7 @@ function setRemove(t: Tap): void {
   // What the question names, so a set another phone changed while it is open is left as it is now.
   const asked = [x.done, x.r, x.w];
   // A warm-up's or a drop set's load is typed only when the lifter put it there, not when the app gave it as it was added.
-  const typed = +(x.r ?? 0) > 0 || x.rir != null || (x.w != null && !appMade(x)) || !(x.warm || x.drop);
+  const typed = +(x.r ?? 0) > 0 || x.rir != null || (x.w != null && !appMade(x)) || isMain(x);
   confirmBox(
     `Remove ${what.toLowerCase()}?`,
     `${itemName(b)}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
@@ -392,7 +393,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!s || !b) return;
     act(
       () => {
-        if (!s.warm && !s.drop) s.warm = true;
+        if (isMain(s)) s.warm = true;
         else if (s.warm) {
           s.warm = false;
           s.drop = true;
@@ -408,7 +409,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!b) return;
     const todo = b.sets
       .map((s, i) => [s, lastRFor(b, i)] as const)
-      .filter(([s, lr]) => !s.done && !s.warm && !s.drop && s.r == null && lr != null);
+      .filter(([s, lr]) => !s.done && isMain(s) && s.r == null && lr != null);
     if (!todo.length) {
       say('nothingToFill');
       return;
@@ -511,7 +512,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     let base = 0;
     for (let i = 0; i < b.sets.length; i++) {
       const s = b.sets[i];
-      if (s.warm || s.drop) continue;
+      if (!isMain(s)) continue;
       const w = +(effW(b, i, d.date) ?? 0) || 0;
       if (w > 0) {
         base = w;
@@ -572,15 +573,15 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const setsOf = (k: number): string => `${k} set${k === 1 ? '' : 's'}`;
     const sets = setsOf(n);
     // Only a working set skipped leaves the lift short of its usual sets; a warm-up or a drop set is not one.
-    const repeats = left.some(x => !x.s.warm && !x.s.drop)
+    const repeats = left.some(x => isMain(x.s))
       ? ' Skipped sets are fewer than usual, so the target repeats next time.'
       : '';
     const blocked = left.find(
       ({ s, si }) =>
         (!ex.bw && !ex.timed && s.w == null && greyW(b, si, d.date) == null) ||
         (!(+(s.r ?? 0) > 0) && !isMissed(s) && !((greyR(b, si) ?? 0) > 0)) ||
-        (isMissed(s) && !s.warm && !s.drop && lightZero(b, si, d.date)) ||
-        (s.w != null && !s.warm && !s.drop && oddLoad(b, si, d.date)) ||
+        (isMissed(s) && isMain(s) && lightZero(b, si, d.date)) ||
+        (s.w != null && isMain(s) && oddLoad(b, si, d.date)) ||
         oddReps(b, s)
     );
     // What each set left shows, as the question names it: one load and reps for all of them, or each in turn.
@@ -689,7 +690,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     let base = 0;
     for (let i = b.sets.length - 1; i >= 0; i--) {
       const s = b.sets[i];
-      if (s.warm || s.drop || isMissed(s)) continue;
+      if (!isMain(s) || isMissed(s)) continue;
       const w = +(effW(b, i, d.date) ?? 0) || 0;
       if (w > 0) {
         base = w;
@@ -700,7 +701,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // Attached to the last working set ticked: after it and any drops already under it, not at the end of the exercise.
     let at = -1;
     b.sets.forEach((x, i) => {
-      if (x.done && !x.warm && !x.drop) at = i;
+      if (x.done && isMain(x)) at = i;
     });
     if (at < 0) at = b.sets.length - 1;
     while (at + 1 < b.sets.length && b.sets[at + 1].drop) at++;

@@ -579,6 +579,28 @@ const demo = () => { const L = window.__ironlog; L.state.settings.onboarded = tr
     ok(opts.join(' | ') === 'RIR: whole reps, 0 to 5 | RIR: half reps, 0 to 5 | RPE: 5 to 10 in halves' && !opts.some(o => /[()]/.test(o)), '12. the effort scale\'s choices say the scale and its range, with no brackets', opts);
     await P.browser.close();
   }
+  if (run(13)) {
+    // 13. One of a thing is said as one: a day of one exercise with one set, done once, on every tab and in the sheets
+    // that list days ("1 exercises", "1 sets" on 2.96).
+    const P = await phone(demo);
+    const hits = await P.page.evaluate(async () => {
+      const L = window.__ironlog, s = L.normalize(null);
+      s.settings.onboarded = true;
+      s.routines = [{ id: 'R', name: 'One', schedule: 'cycle', days: [{ id: 'D', name: 'Press', items: [{ uid: 'u', exId: 'bench', sets: 1, repMin: 5, repMax: 8, rir: 1, rest: 120 }] }] }];
+      s.activeRoutineId = 'R';
+      const d = new Date(Date.now() - 864e5), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      s.sessions = [{ id: 's1', date: day, dayIdx: 0, dayId: 'D', dayName: 'Press', routineId: 'R', notes: '', ex: [{ exId: 'bench', rr: [5, 8], ps: 1, sets: [{ w: 60, r: 6, rir: null }] }] }];
+      L.state = L.normalize(s); L.saveNow(); L.invalidate();
+      const out = [], look = where => { const t = document.getElementById(/^sheet/.test(where) ? 'modal' : 'view').innerText.replace(/\s+/g, ' ');
+        for (const m of t.matchAll(/(?<![\d.,/×+–-])\b1 (sets|exercises|workouts|sessions|reps|lifts|days|weeks|PRs|muscles)\b/g)) out.push(`${where}: ${t.slice(Math.max(0, m.index - 30), m.index + 20)}`); };
+      for (const tab of ['today', 'program', 'history', 'dash', 'settings']) { L.ui.tab = tab; L.ui.todayDay = null; L.render(); document.querySelectorAll('#view details').forEach(x => { x.open = true; }); await new Promise(r => setTimeout(r, 40)); look(tab); }
+      L.ui.tab = 'today'; L.render();
+      for (const m of [{ kind: 'past', date: day }, { kind: 'pickToday' }, { kind: 'wkmenu' }, { kind: 'exhist', exId: 'bench' }]) { L.ui.modal = m; L.render(); await new Promise(r => setTimeout(r, 40)); look(`sheet ${m.kind}`); L.ui.modal = null; L.render(); }
+      return out;
+    });
+    ok(!hits.length, '13. one set, one exercise and one workout are said as one, on every tab and in the sheets that list days', hits);
+    await P.browser.close();
+  }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

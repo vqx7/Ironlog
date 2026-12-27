@@ -33,7 +33,7 @@ import {
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, DELOAD_GAP_DAYS, HARD_RIR, SESSION_CAP } from './formulas';
 import { MK, ML, USUAL_RANGE, isCompound, noE1 } from './library';
 import { andList, r1, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
-import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR } from './format';
+import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR, hardSets } from './format';
 import { EFFORT_TOP } from './records';
 import { FAR_ABOVE, targetNowIn } from './targets';
 import { dayParts, dayWorkout, itemsCreditIn } from './routines';
@@ -118,7 +118,7 @@ export function lighterOfferIn(M: Model): LighterOffer | null {
   return n >= LIGHTER_ASK.weeks && up * 2 < main.length ? { k: 'weeks', n } : null;
 }
 /** What "no gain" means, behind the word. */
-export const NO_GAIN_WHY = `A line through its last ${LINE.days / WEEK_DAYS} weeks rules out a gain of ${REAL_PCT}% in that time, the least that isn't one day to the next. Steady is normal the longer you train.`;
+export const NO_GAIN_WHY = `A line through those weeks rules out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS}, the least that isn't one day to the next. Steady is normal the longer you train.`;
 /** The muscles the on-plan line names before "and N more". */
 const ON_PLAN_SHOWN = 4;
 /** Weeks of the last AVG_WEEKS with no training at which the Coach says so first, before any set count (a convention). */
@@ -291,7 +291,7 @@ function shortfallLineIn(
       why: `The plan's sets count on every planned workout. Lately you've made ${made} of ${need} a week. A routine with fewer days may fit better.`,
       act: null
     };
-  const got = `${ML[u.m]}: ${r1(u.got)} hard set${r1(u.got) === 1 ? '' : 's'} a week`;
+  const got = `${ML[u.m]}: ${hardSets(u.got)} a week`;
   const more = under.length > 1 ? ` ${under.length - 1} more below target.` : '';
   // Hard and not, in the lifter's effort scale, as the engine's sentences say effort (format.ts, effScaleOf).
   const rpe = effScaleOf(M.s.settings) === 'rpe';
@@ -366,7 +366,7 @@ function lastWordIn(
   const over = mst ? MK.filter(m => mst[m].st === 'over').sort((a, b) => mst[b].v - mst[a].v)[0] : undefined;
   if (over && mst) {
     const x = mst[over];
-    const got = `${ML[over]}: ${r1(x.v)} hard sets a week`;
+    const got = `${ML[over]}: ${hardSets(x.v)} a week`;
     return {
       tone: 'blue',
       text:

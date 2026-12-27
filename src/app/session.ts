@@ -14,6 +14,7 @@ import { goalOf } from './judge';
 import type { Suggestion } from './model';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
+import { isMain } from './setkinds';
 
 /* ---------- loads and targets ---------- */
 
@@ -26,7 +27,7 @@ import type { Joinable } from './machines';
 export function effTarget(b: DraftBlock): Target | null | undefined {
   const t = b.tgt;
   if (!t || t.kind !== 'reps') return t;
-  const nw = b.sets.filter(x => !x.warm && !x.drop).length;
+  const nw = b.sets.filter(isMain).length;
   if (!Array.isArray(t.rs) || !(nw > 0) || nw >= Number(t.n)) return t;
   return { ...t, n: nw, total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0) };
 }
@@ -124,7 +125,7 @@ export function nextSet(b: Pick<DraftBlock, 'sets'>, want: (s: DraftSet) => bool
   return below >= 0 ? below : b.sets.findIndex(x => !x.done && want(x));
 }
 /** Whether a row can take a new set: one of the lift's own sets, not done, with no reps typed. A drop set waiting is not. */
-const freeRow = (s: DraftSet): boolean => !s.warm && !s.drop && !s.done && s.r == null;
+const freeRow = (s: DraftSet): boolean => isMain(s) && !s.done && s.r == null;
 /** The place a new set of a lift goes: the next free row, else one past the last, where a row is added. Everything that
     puts a set in for the lifter asks this for each set, so nothing done, typed or planned is written over. */
 export function newSetAt(b: Pick<DraftBlock, 'sets'>): number {
@@ -205,9 +206,9 @@ export function joinable(a: Joinable | null | undefined, b: Joinable | null | un
 /* Rows of a block made for the same exercise, appended to the one already
    there: the working rows still to do, and the plan's count with them. */
 export function joinRows(into: DraftBlock, from: DraftBlock): DraftSet[] {
-  const rows = from.sets.filter(x => !x.warm && !x.drop && !x.done);
+  const rows = from.sets.filter(x => isMain(x) && !x.done);
   into.sets.push(...rows);
-  into.plan = { ...into.plan, sets: into.sets.filter(x => !x.warm && !x.drop).length };
+  into.plan = { ...into.plan, sets: into.sets.filter(isMain).length };
   return rows;
 }
 
@@ -242,7 +243,7 @@ export function savedEx(b: DraftBlock): SessionEx {
         // The row's own id, last, where a build before it keeps the unknown field.
         ...(typeof s.rid === 'string' ? { rid: s.rid } : {}),
         // What the app asked of it as it was ticked (391), after the id, as normalize writes it.
-        ...(s.sg && !s.warm && !s.drop && !s.cal ? { sg: [...s.sg] } : {}),
+        ...(s.sg && isMain(s) && !s.cal ? { sg: [...s.sg] } : {}),
         // The unit its load was entered in, last, as normalize writes it.
         ...(s.u && s.w ? { u: s.u } : {})
       })),

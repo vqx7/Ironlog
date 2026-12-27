@@ -345,7 +345,7 @@ export function viewProgram(): TemplateResult {
   // The weekly count is in the header; a cycle of other than a week's days says its own count here.
   const dnd = !!(window.__libs && window.__libs.sortable);
   const focus = dayFocusId(R);
-  const daysBody = html`${!weekly && R.days.length !== WEEK_DAYS ? html`<p class="muted small u-m0-0-4">${totSets} sets a ${R.days.length}-day cycle ${tipButton('Drag the ⠿ beside a day number to reorder days; they renumber from their new position.', 'About days')}</p>` : nothing}<div id="dayList">${R.days.map((d, di) => dayPart(R, d, di, weekly, dnd, focus))}</div>${weekly ? nothing : html`<div class="row u-mt10"><button class="btn sm" data-act="dAdd" ?disabled=${R.days.length >= MAX_DAYS}>+ Training Day</button><button class="btn sm" data-act="dAddRest" ?disabled=${R.days.length >= MAX_DAYS}>+ Rest Day</button></div>`}`;
+  const daysBody = html`${!weekly && R.days.length !== WEEK_DAYS ? html`<p class="muted small u-m0-0-4">${count(totSets, 'set')} a ${R.days.length}-day cycle ${tipButton('Drag the ⠿ beside a day number to reorder days; they renumber from their new position.', 'About days')}</p>` : nothing}<div id="dayList">${R.days.map((d, di) => dayPart(R, d, di, weekly, dnd, focus))}</div>${weekly ? nothing : html`<div class="row u-mt10"><button class="btn sm" data-act="dAdd" ?disabled=${R.days.length >= MAX_DAYS}>+ Training Day</button><button class="btn sm" data-act="dAddRest" ?disabled=${R.days.length >= MAX_DAYS}>+ Rest Day</button></div>`}`;
   const daysSec = section({
     sk: 'program:days',
     key: 'days',

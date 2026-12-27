@@ -4,7 +4,6 @@
 
 import { act } from './act';
 import { CARDIOL, CWHENL } from './library';
-import { isMissed } from './formulas';
 import { today, numIn, isDate, EPS } from './util';
 
 import { log } from './storage';
@@ -38,6 +37,7 @@ import { rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
+import { isMissed } from './setkinds';
 /** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
 const TOUCH_MS = 700;
 /** With the effort strip about to open, an auto-mark waits this long for it before it marks the set. */

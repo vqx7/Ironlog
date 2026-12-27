@@ -264,6 +264,17 @@ const TABLE = {
     'a machine named from the workout',
     { undo: true }
   ),
+  machinesJoined: valued(
+    'tap',
+    (v: { name: string | null; gear: 'machine' | 'equipment'; n: number }) =>
+      `Joined: ${v.name ?? `this ${v.gear}`} has ${v.n} workout${v.n === 1 ? '' : 's'}`,
+    { name: 'Hammer Strength', gear: 'machine', n: 12 },
+    "two of a lift's machines said to be one",
+    { undo: true }
+  ),
+  machinesApart: fixed('tap', 'Separated: each has its own history again', 'machines joined before, taken apart', {
+    undo: true
+  }),
   machineNameOff: fixed('tap', 'Machine name taken off', "a machine's name cleared", { undo: true }),
   setupSaved: fixed('tap', 'Setup saved', "a machine's setup saved", { undo: true }),
   setupOff: fixed('tap', 'Setup taken off', "a machine's setup cleared", { undo: true }),
@@ -446,7 +457,7 @@ const TABLE = {
   exerciseNameTaken: fixed(
     'tap',
     'An exercise already has that name. Pick another.',
-    'Make a Variation with the name of an exercise there is already, a library one included'
+    'an exercise made, or renamed, to the name of one there is already, a library one included'
   ),
   variationMade: valued(
     'tap',
@@ -551,7 +562,11 @@ const TABLE = {
   backupUnreadable: fixed('tap', 'That backup could not be read', 'Restore from a damaged backup'),
   backupEmpty: fixed('tap', 'No workouts found in that backup', 'Restore from a backup with no workouts'),
   backupImported: fixed('tap', 'Backup imported', 'Restore done', { undo: true }),
-  chooseColumns: fixed('tap', 'Choose the date, exercise, and reps columns', 'an import with its columns not chosen'),
+  chooseColumns: fixed(
+    'tap',
+    'Choose the date, exercise, and reps columns, or the date and bodyweight',
+    'an import with its columns not chosen'
+  ),
   imported: valued(
     'tap',
     (v: { said: string }) => v.said,

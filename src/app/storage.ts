@@ -245,7 +245,9 @@ export function logClean(t: unknown): string {
   // A mark with no other after it opens words that were cut short: they go to the end.
   const said =
     first === undefined || last === undefined ? s : `${s.slice(0, first)}"..."${last > first ? s.slice(last + 1) : ''}`;
-  return said.replace(/[^\s@"]+@[^\s@"]+\.[^\s@"]+/g, '(email)');
+  // It ends in letters and holds no slash or colon: a library's version ("three@0.159.0/build") and Safari's way of
+  // writing a frame ("start@https://ironapp.org/index.html") are none.
+  return said.replace(/[^\s@"/:]+@[^\s@"/:]+\.\p{L}{2,}/gu, '(email)');
 }
 /** The places in the code of an error's stack, a line each, the first few. The rest of a stack is the message over again
     (Chrome and Android begin it so), and that can quote what the lifter typed over several lines. */

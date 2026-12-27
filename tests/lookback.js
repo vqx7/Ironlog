@@ -105,27 +105,37 @@ function fit(p) {
     days: p[p.length - 1].d - p[0].d
   };
 }
-/* The word, sentence by sentence: up or down when the whole 90% range is on one side of zero, down only for 3% or more,
-   both only when the last 6 weeks lean the same way; no gain from 8 weeks when the range rules out 3% in 12; nothing
-   under 6 workouts or 4 weeks. `edge`: too near a limit to hold the app to, since the two formulas' published
-   coefficients differ in the third digit. */
-function wordOnce(p) {
+/* The word, sentence by sentence: up or down when the whole 90% range is on one side of zero, down only for 3% or more;
+   no gain from 8 weeks when the range rules out 3% in 12; nothing under 6 workouts or 4 weeks. `edge`: too near a limit
+   to hold the app to, since the two formulas' published coefficients differ in the third digit. */
+function wordAlone(p) {
   const f = p.length >= 6 ? fit(p) : null;
-  if (!f || f.days < 28) return { w: 'early' };
-  const last = p[p.length - 1].d,
-    late = fit(p.filter(q => q.d >= last - 42)),
-    lean = late ? late.week : 0;
+  if (!f || f.days < 28) return { w: 'early', f };
   const near = v => Math.abs(v) < 0.02;
   const fell = (-f.week * f.days) / 7;
   const edge =
     near(f.week - f.margin) ||
     near(f.week + f.margin) ||
     near(f.week + f.margin - 0.25) ||
-    Math.abs(fell - 3) < 0.05 ||
-    Math.abs(lean) < 0.005;
-  if (f.week > f.margin && (!late || lean >= 0)) return { w: 'up', edge };
-  if (f.week < -f.margin && fell >= 3 && (!late || lean <= 0)) return { w: 'down', edge };
-  return { w: f.days >= 56 && f.week + f.margin < 0.25 ? 'flat' : 'unclear', edge };
+    Math.abs(fell - 3) < 0.05;
+  if (f.week > f.margin) return { w: 'up', edge, f };
+  if (f.week < -f.margin && fell >= 3) return { w: 'down', edge, f };
+  return { w: f.days >= 56 && f.week + f.margin < 0.25 ? 'flat' : 'unclear', edge, f };
+}
+/* A rise or a fall is over once the last 8 weeks, 6 workouts at least, went on at under half its pace: those weeks are
+   then read alone. The last 8 weeks begin with the last workout done 8 weeks ago or more. */
+function wordOnce(p) {
+  const a = wordAlone(p);
+  if (a.w !== 'up' && a.w !== 'down') return a;
+  const back = p[p.length - 1].d - 56,
+    old = p.filter(q => q.d <= back).length;
+  const from = Math.min(old - 1, p.length - 6);
+  if (from <= 0) return a;
+  const b = wordAlone(p.slice(from));
+  if (!b.f) return a;
+  const share = b.f.week / a.f.week;
+  const edge = a.edge || b.edge || Math.abs(share - 0.5) < 0.02;
+  return share < 0.5 ? { ...b, edge } : { ...a, edge };
 }
 /** The word a lift's log gives: [{d, w, reps, k}], oldest first. */
 function wordOf(log) {
@@ -651,6 +661,18 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
       if (b.word !== a.word && (b.word === 'up' || b.word === 'down')) bad.push([k, a, b]);
     }
     ok(!bad.length, '9. one very good or very bad workout never turns a word to Up or Down', bad.slice(0, 3));
+    // A lift that climbed for 8 weeks, then stood still; and one that fell, then held.
+    const climb = [[185, 6], [185, 7], [185, 8], [190, 7], [190, 7], [190, 8], [195, 7], [195, 8]].map(([w, r]) => [w, [r, r, r]]);
+    const stuck = n => Array.from({ length: n }, (_, i) => [195, [[8, 7, 7], [7, 7, 7], [8, 7, 6]][i % 3]]);
+    const fall = [[195, 8], [195, 7], [190, 8], [190, 7], [190, 7], [185, 8], [185, 7], [185, 6]].map(([w, r]) => [w, [r, r, r]]);
+    const held = n => Array.from({ length: n }, (_, i) => [185, [[6, 6, 6], [6, 6, 5], [6, 5, 6]][i % 3]]);
+    const weekly = rows => rows.map(([w, reps], i) => ({ d: i * 7, w: w * LB, reps }));
+    const steps = Array.from({ length: 12 }, (_, i) => i + 8);
+    const rose = await read('bench', weekly([...climb, ...stuck(12)]), steps),
+      fell = await read('bench', weekly([...fall, ...held(12)]), steps);
+    const words = x => x.map(y => y.word).join(' ');
+    ok(rose[0].word === 'up' && rose[7].word === 'flat' && rose.slice(5).every(x => x.word !== 'up') && rose.slice(9).every(x => x.word === 'flat') && /over 8 weeks/.test(rose[7].said), '9. a lift that climbed for 8 weeks and then stood still says "No gain over 8 weeks" at the seventh week and never "Up" again after the fifth', { words: words(rose), at7: rose[7] });
+    ok(fell[0].word === 'down' && fell.slice(7).every(x => x.word !== 'down'), '9. one that fell and then held is not said to be going down from the seventh week on', words(fell));
     const bw = await ev(T => {
       const L = window.__ironlog;
       const day = n => {

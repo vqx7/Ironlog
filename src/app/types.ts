@@ -99,6 +99,9 @@ export interface Exercise {
   /** Hold the Weight: the lift is asked for last time's sets again and nothing asks it for more (model.ts holdsIn), on every
       day and routine; absent unless set. Last, where a build before it keeps the fields it does not know. */
   hold?: true | undefined;
+  /** The lift's machines the lifter said are one (Join): each joined machine's key, with the key of the one it counts as
+      (model.ts machineOf). No workout changes. Last, where a build before it keeps the fields it does not know. */
+  machineIs?: Record<string, string> | undefined;
 }
 
 /** A routine day's exercise: the plan for it. */
@@ -489,6 +492,30 @@ export interface Point {
   load?: number | null | undefined;
 }
 
+/** What kind of movement a lift is: `ext` straightens the elbow or the knee, `hip` moves the hip alone, `grip` is wrist
+    and grip work, `calf` moves the ankle. */
+export type Movement =
+  | 'press'
+  | 'fly'
+  | 'raise'
+  | 'rearfly'
+  | 'pullover'
+  | 'vpull'
+  | 'row'
+  | 'shrug'
+  | 'ext'
+  | 'curl'
+  | 'squat'
+  | 'hinge'
+  | 'hip'
+  | 'calf'
+  | 'core'
+  | 'neck'
+  | 'rotation'
+  | 'grip';
+/** A joint a lifter can flag as sore. */
+type Joint = 'knee' | 'hip' | 'shoulder' | 'elbow' | 'wrist';
+
 /** The library's row for one exercise: id, name, primary muscle, helper muscles
     (space separated), equipment, flags (b bodyweight, r less common, s per side,
     t timed, a assisted) and a note. */
@@ -499,7 +526,9 @@ export type LibRow = readonly [
   secondary: string,
   equip: string,
   flags: string,
-  note: string
+  note: string,
+  movement: Movement,
+  joints: '' | Joint | `${Joint} ${Joint}` | `${Joint} ${Joint} ${Joint}`
 ];
 
 /** A set in the session in progress: the load as typed (null until typed or

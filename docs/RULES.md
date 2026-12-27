@@ -262,7 +262,20 @@ by a pick, never by another deleted, moved, restored or logged before it. A name
 the app keeps is marked kept and is no one's edit: every comparison of two copies (sync, Undo, a first sign-in,
 Recently deleted, duplicates) reads it as absent and keeps it where the copy kept names none, so it never beats a
 lifter's correction or pick; an edit in which no machine is picked keeps it one the app kept (L4-12); and only
-`machines.ts` writes a machine's name (V, 2026-11-16, REV26; `tests/hygiene.js`). A ticked set
+`machines.ts` writes a machine's name (V, 2026-11-16, REV26; `tests/hygiene.js`). A name is one machine's of a lift:
+typed again, whatever its capitals, for one being added, renamed or named in a note's sheet, it is asked about, "Use It"
+or "Join Them", or one with a name of its own. Two the lifter says are one ("Join with Another Machine"; V, 2026-12-22)
+count as one everywhere: the lift keeps which counts as which (`machineIs`), every reading asks `machineOf` (model.ts),
+and no saved workout changes, so "Separate" and Undo give every number back. The app never joins two by itself (V,
+2026-11-14). An exercise's name is one exercise's in the same way: a new one, or one renamed, can't take the name of
+another in use (NEW-402, NEW-403, NEW-406; `tests/machine-join.js`). A log brought in reads on every screen as the same
+log written here (V's items 8 and 60; `tests/importing.js`): a workout that matches a day of the routine in use, by its
+name, else by at least half its lifts, joins that day as one logged on it does, unless the lifter keeps them as
+Freestyle on the check screen, and weigh-ins come in with it, one a day, never over one the lifter has. What each
+kind of set counts toward is one table (`SET_COUNTS`, setkinds.ts; item 24): a working set, a whole one in a week's sets,
+the weight lifted, PRs, the trend and the next target; a drop set, half of one and the weight lifted; a missed set, the
+next target alone; a warm-up, nothing. Every reading asks it, the Guide's table is written from it, and a week's sets are
+one count under one name, "hard sets", on Today, Plan, Stats and "History" (`tests/coherence.js`). A ticked set
 of 0 reps is a missed set: kept and shown, counted toward no volume, PR, estimate or trend, read by the next target
 as a set short of the range and as 0 reps, so its session reads below its usual and the target repeats (V, 2026-11-04,
 387-B3), and sets missed never earn a step up (r56.2), and asked about first when its load is well
@@ -375,7 +388,9 @@ such patterns must be rectified properly"): a rest day asks for nothing and its
 week that much less (`weekNeedIn`), so a week all rest neither joins nor breaks the streak, and adherence and the
 averages pass it; a session on a deload day is a deload, marked before or after it was saved; a workout let go with
 **Skip It** is not owed that week; a lift's chart draws its deload and lighter sessions off the line and one held for
-an injury on it, ringed in red.
+an injury on it, ringed in red. Which lifts a sore joint holds, and what kind of movement a lift is, each library lift
+states for itself (`LIB`, library.ts); a name is read only for a lifter's own exercise, and a variation reads as the
+lift it was made from (NEW-469; `tests/breaks.js` 15).
 One reading says what kind of week it was (V, 2026-12-22, NEW-396; `weekReadIn`, weeks.ts), in this order: **rest**, all
 seven days marked as rest; **lighter**, more than half its sessions done lighter, two or more deload sessions done lighter
 at its end, or one done lighter in a deload of 2 days or more the lifter set (NEW-400; one Lighter Day by itself leaves
@@ -408,7 +423,8 @@ answers worked out outside the app). Every rule here works for a lifter who neve
 - **One line, one word** (trend.ts): one straight line through a lift's last 12 weeks, each rep range and machine at its own level,
   restarted only by a break; then one word that Stats, the muscle, the coach, the workout, "Pick for Me" and "Swap" all read:
   up, down (3% or more), no gain (8 weeks or more, and the line rules out a gain of 3%), no clear change, or too early to tell (under 6
-  workouts or 4 weeks). One good or bad day never makes a word. What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
+  workouts or 4 weeks). Up and down last only while the last 8 weeks go on at half the line's pace or more, else those weeks are read
+  alone: a lift that climbed and has stood still since is not still up. One good or bad day never makes a word. What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
   Down says the same, but sleep and recovery first where no more lifts go up than down: tiredness shows in every lift, not in one (`behindNextIn`).
 - **A muscle's strength** counts its lifts' words: any up and none down, rising; any down and none up, falling; both, named; else no gain.

@@ -5,8 +5,8 @@
    todayEye) and so may never be reached from the engine (tests/hygiene.js). */
 
 import { parse, today, yearOf, r1, r3 } from './util';
-import { isMissed } from './formulas';
 import { EFFORT_TOP } from './records';
+import { isMissed } from './setkinds';
 
 /* ---------- dates and times ---------- */
 
@@ -106,6 +106,9 @@ export const stampShort = (t: string): string => t.slice(STAMP_FROM, STAMP_TO).r
 /* Nothing logged yet (V): a dash, not a row of zeros. A count of 0
    once there is a log is real and stays a number. */
 export const NIL = '–';
+
+/** A count of hard sets in words: "3.5 hard sets". */
+export const hardSets = (n: number): string => `${r1(n)} hard set${r1(n) === 1 ? '' : 's'}`;
 
 /** A missed set's mark after the set (V: "300 × 0, missed"), in
     History, the Last line and wherever a saved set is listed. */

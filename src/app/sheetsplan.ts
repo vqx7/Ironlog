@@ -19,7 +19,7 @@ import {
 } from './routines';
 import { activeRoutine, dayMinutes, prof, cycleState } from './live';
 import { estMin, min5 } from './format';
-import { WEEK_DAYS } from './util';
+import { count, WEEK_DAYS } from './util';
 import { ui } from './store';
 import { profFields } from './settings';
 import { closeX } from './sheetsmisc';
@@ -128,7 +128,9 @@ export function startAltSheet(m: {
     html`<button class="ob-opt" data-act="altGo" data-go=${go} data-day=${d ? String(d.day) : nothing} data-part=${d && part === 2 ? '2' : nothing} data-light=${d && d.light ? '1' : nothing}><b>${title}</b><span>${what}</span></button>`;
   const opts: TemplateResult[] = [];
   if (day && m.free && playable)
-    opts.push(opt('startSession', `Plan: ${day.name}`, `${day.items.length} exercises from your plan`, { day: di }));
+    opts.push(
+      opt('startSession', `Plan: ${day.name}`, `${count(day.items.length, 'exercise')} from your plan`, { day: di })
+    );
   if (!m.free && playable)
     opts.push(opt('startShort', 'Short on Time', 'Your minutes; the main work stays at full effort', { day: di }));
   if (!m.free && playable) opts.push(opt('eqOpen', 'Limited Equipment', 'Swaps what your gym lacks', { day: di }));

@@ -19,7 +19,7 @@ import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { kindOf, kindable } from './library';
 import { ssLetters } from './routines';
 import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
-import { isMissed, DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
+import { DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { today, EPS, EPS_SAME, pctOf, shareWords, iso, addDays } from './util';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q, chkWord } from './coach';
@@ -101,6 +101,7 @@ import { PICK_DAYS } from './analytics';
 import { TREND_SAID } from './trend';
 import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
+import { isMain, isMissed } from './setkinds';
 
 /* A lift's own line of what it is done on (2026-11-25: gyms have several machines for one lift, and a
    lifter writes the machine into each session's note to tell them apart; item 171: every lift, a machine
@@ -219,7 +220,7 @@ const showsLoad = (b: DraftBlock, i: number, w: number): boolean =>
 function adjLine(b: DraftBlock, bi: number): Part {
   const a = b.adj;
   // Only while a set to come is at it: a load typed over it is the lifter's answer, and the sets under it follow that.
-  if (!a || !b.sets.some((x, i) => i > a.at && !x.done && !x.warm && !x.drop && showsLoad(b, i, a.w))) return '';
+  if (!a || !b.sets.some((x, i) => i > a.at && !x.done && isMain(x) && showsLoad(b, i, a.w))) return '';
   const lb = (w: number): string => rowLoad(b, w);
   if (Math.abs(a.w - a.from) < EPS)
     return html`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a.r} reps or more at ${lb(a.w)}</b>, because ${a.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
@@ -408,9 +409,9 @@ function setRow(
   const g = greyR(b, si);
   const ph = g == null ? '' : String(g);
   const pr = rowPR(b, si, d);
-  const wn = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
+  const wn = b.sets.slice(0, si + 1).filter(isMain).length;
   // Last time's set for this row, beside this time's (V): working sets only, by their order.
-  const lt = s.warm || s.drop ? '' : lastCell(b, wn - 1, dupB);
+  const lt = !isMain(s) ? '' : lastCell(b, wn - 1, dupB);
   const gw = s.w == null ? greyW(b, si, d.date) : null;
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
@@ -432,7 +433,7 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part 
   const si = stepAt(b, bi);
   const s = b.sets[si];
   if (!s || d.editingId || !liftsOn(d).has(b)) return '';
-  const wn = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length;
+  const wn = b.sets.slice(0, si + 1).filter(isMain).length;
   const name = s.warm ? 'Warm-up' : s.drop ? 'Drop set' : `Set ${wn}`;
   /* The set's name only: its row's tick already says it is done (V, 2026-11-09 21:41: no ", done"). It is the
      one mark of the set minus and plus change; its number is not also drawn in the accent (V, 22:32). */
@@ -530,7 +531,7 @@ function blockPart(
     const prs = b.sets.filter((x, si) => !x.warm && rowPR(b, si, d)).length;
     const done = blockDone(b);
     // Not done (folded by hand): the sets it has done of its sets, and an empty ring where the tick goes.
-    const work = b.sets.filter(x => !x.warm && !x.drop);
+    const work = b.sets.filter(isMain);
     const line = done
       ? ws.map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x)).join(', ')
       : `${work.filter(x => x.done).length} of ${work.length} sets`;
@@ -546,11 +547,11 @@ function blockPart(
   const extra = extraRepAt(d, b);
   const colWord = loadColWord(ex);
   const bl = b.target ? bestLine(b.exId, d.past ? d.date : '') : '';
-  const work = b.sets.filter(x => !x.warm && !x.drop).length;
+  const work = b.sets.filter(isMain).length;
   const canFill =
     !!b.lastR &&
     b.lastR.some(r => r != null) &&
-    b.sets.some((s, i) => !s.done && !s.warm && !s.drop && s.r == null && lastRFor(b, i) != null);
+    b.sets.some((s, i) => !s.done && isMain(s) && s.r == null && lastRFor(b, i) != null);
   /* The line under the name says what the plan asks of the lift: its muscle, sets and range, and effort, each kept
      whole, with a pill for an injury or a new machine standing on its own, no dot before it, so one that wraps leaves
      nothing behind. The rest is not on it: the rest timer says it as it starts, and the plan is where it is set. */
@@ -570,7 +571,7 @@ function blockPart(
         x => x.rid,
         (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra)
       )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
-        !ex.timed && b.sets.some(x => x.done && !x.warm && !x.drop)
+        !ex.timed && b.sets.some(x => x.done && isMain(x))
           ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
           : ''
       }${

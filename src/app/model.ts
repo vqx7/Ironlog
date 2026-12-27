@@ -22,7 +22,8 @@ import { spanOn, spansOf } from './breaks';
 import { exJoints, kindFields, kindOf, kindable, onMachines } from './library';
 
 import { sameExOnce } from './machines';
-import { sessCmp, isWork } from './records';
+import { sessCmp } from './records';
+import { isWork } from './setkinds';
 
 /** One working set as the analytics read it: the load as typed (`w`), the
     total moved (`load`, a bodyweight share at the latest weigh-in added on a bodyweight lift), the reps, and the RIR as
@@ -116,21 +117,30 @@ export type Worked = Pick<
    its edit moves only that session. A lift never marked is one machine, as before. Its readings (target, PRs, bests,
    the estimate, its usual) read the sessions on one machine, its trend each machine at its own level; what counts work
    (sets, volume, the plan, weekly targets) reads every session. A free weight is never named a machine, so its stretches read as before:
-   another machine or gym starts it over. */
+   another machine or gym starts it over.
+   Two machines the lifter said are one (Exercise.machineIs) read as one here and wherever a key is read, so every reading
+   follows and no session is written: taken apart again, each reads as it did. */
 /** The key of a lift's first machine, the one its unmarked sessions before any mark were done on. */
 export const FIRST_MACHINE = '0';
 
 /** What machineInUseIn answers when the session in progress marks the lift done on a new machine. */
 export const NEW_MACHINE = 'new';
 
-/** Gives each of a lift's sessions (in date order) the key of the machine it was done on (above). */
+/** The key machine `key` of lift `e` counts as: the one the lifter joined it with, else its own (above). */
+export function machineOf(e: Pick<Exercise, 'machineIs'> | undefined, key: string): string {
+  const to = e?.machineIs?.[key];
+  return typeof to === 'string' ? to : key;
+}
+
+/** Gives each of a lift's sessions (in date order) the key of the machine it was done on (above): with the lift `e`, the one it counts as; without it, the one the session names or follows, whatever was joined. */
 export function machineKeys<X extends { sid: string; nw?: true | undefined; named?: string | undefined; mk: string }>(
-  xs: readonly X[]
+  xs: readonly X[],
+  e?: Pick<Exercise, 'machineIs'>
 ): void {
   let stretch = FIRST_MACHINE;
   for (const x of xs) {
     if (x.nw) stretch = x.sid;
-    x.mk = x.named || stretch;
+    x.mk = machineOf(e, x.named || stretch);
   }
 }
 
@@ -262,7 +272,7 @@ export interface Idx {
   exStats: Partial<Record<string, ExStat>>;
   scores: Score[];
   prs: Pr[];
-  sessVol: { date: string; vol: number; id: string; day: string }[];
+  sessVol: { date: string; vol: number; hard: number; id: string; day: string }[];
   weekSets: Partial<Record<string, Record<string, number>>>;
   weekConf: Partial<Record<string, Record<string, number>>>;
   weekHard: Partial<Record<string, number>>;
@@ -657,7 +667,7 @@ export function liftKeysIn(M: Model): Map<string, LiftKey[]> {
       out.set(b.exId, xs);
       xs.push({ sid: ss.id, date: ss.date, nw: b.nw, named: b.mc, mk: FIRST_MACHINE, sets: b.sets });
     }
-  for (const xs of out.values()) machineKeys(xs);
+  for (const [id, xs] of out) machineKeys(xs, exStoredIn(M, id));
   M.c._keys = out;
   return out;
 }
@@ -678,7 +688,7 @@ export function machineInUseIn(M: Model, exId: string, T?: string): string {
   if (d && (T === undefined || d.date <= T)) {
     const bs = d.ex.filter(b => b.exId === exId);
     const picked = bs.find(b => b.mc)?.mc;
-    if (picked) return picked;
+    if (picked) return machineOf(exStoredIn(M, exId), picked);
     const own = d.editingId ? keys.find(x => x.sid === d.editingId) : undefined;
     if (own) return own.mk;
     if (bs.some(b => b.nw)) return NEW_MACHINE;

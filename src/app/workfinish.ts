@@ -7,10 +7,10 @@ import { unpark } from './park';
 import { isCompound, noE1 } from './library';
 import { withPlanSets, pwOf } from './routines';
 import { estMin } from './format';
-import { rtfAt, isMissed, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
+import { rtfAt, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
 import { putById, andList, today, iso, r1, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
 import { cleanCardio, keepExtra } from './normalize';
-import { KNOWN_BLOCK, KNOWN_SESS, cleanChk, isWork } from './records';
+import { KNOWN_BLOCK, KNOWN_SESS, cleanChk } from './records';
 import type { Rec } from './records';
 import { estSaid, loadNote } from './loads';
 import { PR_BEST } from './prs';
@@ -53,6 +53,7 @@ import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
+import { isMain, isMissed, isWork } from './setkinds';
 
 /** An unmarked set lighter than a session's first top set reads as a warm-up at Finish under this share of the top load, when neither its RIR nor the best estimate says (a convention). */
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
@@ -214,14 +215,12 @@ function askRamps(d: Draft): boolean {
   const ramps: { bi: number; x: DraftSet; name: string; txt: string }[] = [];
   for (const b of d.ex) {
     const e = shownEx(b);
-    const wk = b.sets.filter(x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0);
+    const wk = b.sets.filter(x => x.done && isMain(x) && +(x.r ?? 0) > 0);
     if (wk.length < 2) continue;
     const L = (x: DraftSet): number => bwLoad(e, d.date) + (+(x.w ?? 0) || 0);
     const top = Math.max(...wk.map(L));
     if (!(top > 0)) continue;
-    const firstTop = b.sets.findIndex(
-      x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0 && Math.abs(L(x) - top) < EPS_SAME
-    );
+    const firstTop = b.sets.findIndex(x => x.done && isMain(x) && +(x.r ?? 0) > 0 && Math.abs(L(x) - top) < EPS_SAME);
     const bi = d.ex.indexOf(b);
     const st = IDX().exStats[b.exId];
     /* The lift's strength as its targets read it: after a long break it starts fresh, so its best from before
@@ -464,7 +463,7 @@ export function finishNow(): void {
 /** The recap's counts: working sets, missed sets and hard sets as the week counts them. */
 function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: number; miss: number; hard: number } {
   const work = ex.reduce((a, b) => a + b.sets.filter(isWork).length, 0),
-    miss = ex.reduce((a, b) => a + b.sets.filter(q => !q.warm && !q.drop && isMissed(q)).length, 0),
+    miss = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isMissed(q)).length, 0),
     hard = r1(
       ex.reduce((a, b) => {
         const e = EX(b.exId);

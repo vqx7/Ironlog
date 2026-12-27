@@ -15,8 +15,8 @@ import { noE1 } from './library';
 import { sessCmp } from './records';
 import { lastDup } from './session';
 import { EPS_SAME } from './util';
+import { isMain } from './setkinds';
 
-const working = (x: Pick<DraftSet, 'warm' | 'drop'>): boolean => !x.warm && !x.drop;
 const sameLoad = (a: number, b: number): boolean => Math.abs(a - b) < EPS_SAME;
 
 /* Last time's reps for row si. lastR lists last session's working sets in
@@ -29,11 +29,11 @@ const sameLoad = (a: number, b: number): boolean => Math.abs(a - b) < EPS_SAME;
 /** Last time's reps for working row si of a block, whatever the load, or null. */
 export function lastRForIn(M: Model, b: DraftBlock, si: number): number | null {
   const s = b.sets[si];
-  if (!s || !working(s) || !Array.isArray(b.lastR)) return null;
+  if (!s || !isMain(s) || !Array.isArray(b.lastR)) return null;
   const d = M.s.draft;
   const bi = d && d.ex ? d.ex.indexOf(b) : -1;
   if (d && bi > 0 && lastDup(d, bi)) return null;
-  const v = b.lastR[b.sets.slice(0, si).filter(working).length];
+  const v = b.lastR[b.sets.slice(0, si).filter(isMain).length];
   return v != null && v > 0 ? v : null;
 }
 
@@ -61,7 +61,7 @@ const lastLoadOf = (b: DraftBlock): number | null =>
 export function greyRIn(M: Model, b: DraftBlock | null | undefined, si: number): number | null {
   const s = b && b.sets[si];
   if (!b || !s) return null;
-  return s.warm || s.drop ? warmDropRIn(M, b, si) : repsAtIn(M, b, si, effWIn(M, b, si, dateOf(M)));
+  return !isMain(s) ? warmDropRIn(M, b, si) : repsAtIn(M, b, si, effWIn(M, b, si, dateOf(M)));
 }
 
 /** The reps asked of working row `si` at load `w` (above), whatever load the row holds. */
@@ -105,7 +105,7 @@ function repsAtIn(M: Model, b: DraftBlock, si: number, w: number | null): number
 const dateOf = (M: Model): string => M.s.draft?.date ?? M.today();
 /** Whether a row above is a working set with reps the rows under it may repeat: done, or typed and not far off. */
 const hasReps = (M: Model, b: DraftBlock, x: DraftSet): boolean =>
-  working(x) && +(x.r ?? 0) > 0 && (!!x.done || !oddRepsIn(M, b, x));
+  isMain(x) && +(x.r ?? 0) > 0 && (!!x.done || !oddRepsIn(M, b, x));
 
 /* What a load allows by the set nearest to it in time, the last one done above it, else last time's set for this row:
    the reps that load leaves at that set's own effort, by the estimate every load is found with (fitE), to the nearest
@@ -192,7 +192,7 @@ function lastRowRIn(
 function askedLoad(b: DraftBlock, si: number): number | null {
   for (let i = si - 1; i >= 0; i--) {
     const x = b.sets[i];
-    if (!x || !working(x)) continue;
+    if (!x || !isMain(x)) continue;
     if (b.adj && b.adj.at === i) return b.adj.w;
     if (x.sg?.[0] != null) return x.sg[0];
   }

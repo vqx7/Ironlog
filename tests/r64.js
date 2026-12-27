@@ -190,7 +190,7 @@ const run = n => !ONLY || ONLY.includes(n);
     // Since 2.83 (NEW-283) the note is the card's banner, Carried over from Mon.
     ok(r.late.h2 !== 'Pull' && /Carried over from Mon/.test(r.late.note), '5. nothing logged this week by Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.late);
     // A lifter who has logged nothing yet missed nothing: the routine's first workout is offered as the first, with no such note.
-    ok(r.none.h2 === r.late.h2 && r.none.note === '', '5. nothing logged ever: the same workout is offered first, as the first, and nothing is said to be carried over', r.none);
+    ok(r.none.h2 === r.late.h2 && r.none.note === 'Do Pull Instead', '5. nothing logged ever: the same workout is offered first, as the first, nothing is said to be carried over, and the day\'s own is a tap away', r.none);
     ok(r.cycle.note === 'Day 1 done today.', '5. (a guard) a cycle still says its day is done today', r.cycle);
   }
 

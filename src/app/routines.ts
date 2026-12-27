@@ -11,6 +11,7 @@ import { STEP_LB } from './units';
 import { EXIn, activeOf, activeRoutineIn, profIn, rirHalfOnIn } from './model';
 import { isCompound, libExercises, profHeavy } from './library';
 import { HARD_RIR, RIR_CALL_TOP, HALF_SET, HELPER_CREDIT, lighterSets } from './formulas';
+import { isMain } from './setkinds';
 
 /** A plan item as a routine is first made: normalize() adds its superset
     link (null) when the routine is saved. */
@@ -487,7 +488,7 @@ export function withPlanSets<
     if (blank.freestyle) return [...ex];
     return ex.map(b => {
       // Working sets: warm-ups aside, and a drop counted with the set it drops from.
-      const done = b.sets.filter(x => !x.warm && !x.drop).length;
+      const done = b.sets.filter(isMain).length;
       const n = nearestPlanSets(routines, blank.routineId, b.exId, done, b.rr);
       return n ? { ...b, ps: n } : b;
     });

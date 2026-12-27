@@ -10,10 +10,10 @@ import { IDXIn, liftReadIn } from './analytics';
 import { liftMaxIn, loadFloorIn, rackTolIn } from './gym';
 import { fmtWIn, loadLabelIn } from './loads';
 import { EPS, pctOf, timesWord } from './util';
-import { isWork } from './records';
-import { LIGHTER_LOAD, isMissed, sinceLongBreak } from './formulas';
+import { LIGHTER_LOAD, sinceLongBreak } from './formulas';
 import { unitOnGrid } from './units';
 import { bwAtIn, bwLoadIn } from './setread';
+import { isMain, isMissed, isWork } from './setkinds';
 
 /* ---------- a row's grey load ---------- */
 
@@ -28,10 +28,10 @@ import { bwAtIn, bwLoadIn } from './setread';
     none (a warm-up or a drop set). */
 export function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): number | null {
   const s = b.sets[si];
-  if (!s || s.warm || s.drop) return null;
+  if (!s || !isMain(s)) return null;
   for (let i = si - 1; i >= 0; i--) {
     const x = b.sets[i];
-    if (!x || x.warm || x.drop || x.w == null) continue;
+    if (!x || !isMain(x) || x.w == null) continue;
     if (isMissed(x) && b.adj?.at !== i && x.nx == null) continue;
     if (!x.done && oddLoadIn(M, b, i, date) != null) continue;
     return i;
@@ -122,21 +122,21 @@ export const ODD_ADDED_BEST = 2;
 export function lightZeroIn(M: Model, b: DraftBlock, si: number, date: string): boolean {
   M = liftModelIn(M, EXIn(M, b.exId));
   const s = b.sets[si];
-  if (!s || s.warm || s.drop || !isMissed(s)) return false;
+  if (!s || !isMain(s) || !isMissed(s)) return false;
   const ex = EXIn(M, b.exId);
   const w = effWIn(M, b, si, date);
   if (ex.assist || ex.timed || w == null) return false;
   const bw = bwLoadIn(M, ex, date);
   let work = b.sw != null && b.sw > 0 ? bw + b.sw : 0;
   b.sets.forEach((x, i) => {
-    if (i !== si && x.done && !x.warm && !x.drop && isWork(x) && x.w != null) work = Math.max(work, bw + x.w);
+    if (i !== si && x.done && isMain(x) && isWork(x) && x.w != null) work = Math.max(work, bw + x.w);
   });
   const light = (at: number): boolean => work > 0 && bw + at >= 0 && bw + at < work * LIGHTER_LOAD - EPS;
   if (!light(w)) return false;
   // Asked once: another set of this exercise already logged as missed at a light weight in this workout, it is not
   // asked again (V, 2026-12-20).
   return !b.sets.some((x, i) => {
-    if (i === si || !x.done || x.warm || x.drop || !isMissed(x)) return false;
+    if (i === si || !x.done || !isMain(x) || !isMissed(x)) return false;
     const at = effWIn(M, b, i, date);
     return at != null && light(at);
   });
@@ -182,7 +182,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
   M = liftModelIn(M, EXIn(M, b.exId));
   const s = b.sets[si];
   const under = underBarIn(M, b, si, date);
-  if (!s || s.warm || s.drop) return under;
+  if (!s || !isMain(s)) return under;
   const ex = EXIn(M, b.exId);
   const w = effWIn(M, b, si, date);
   if (ex.assist || ex.timed || w == null) return null;

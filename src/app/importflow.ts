@@ -7,13 +7,27 @@
    confirmed: it shows what was understood, the unit, which library exercise
    each name was matched to (changeable, or a new custom exercise), lines that
    were not understood, and sessions already in the log, which are skipped so
-   importing the same file twice adds nothing. Imported sessions are
-   freestyle sessions, so they never move a routine's "next up". Undo
+   importing the same file twice adds nothing. A session that matches a day of
+   the routine in use, by its name or its lifts, joins that day as one logged
+   here does, unless the lifter keeps them as freestyle; the rest are
+   freestyle. Weigh-ins come in for the days the log has none. Undo
    reverses the whole import. Numbers stay in the file's unit until the
    preview. The readers (rows, dates, names, sets, notes) are importing.ts's;
    the preview's sheet is sheetsimport.ts's. */
 
-import { addDays, andList, daysBetween, isDate, median, today, uid, WEEK_DAYS } from './util';
+import {
+  addDays,
+  andList,
+  count,
+  dayOfWeek,
+  daysBetween,
+  isDate,
+  median,
+  MINUTE_S,
+  today,
+  uid,
+  WEEK_DAYS
+} from './util';
 import { KM_MI, LB, TYPED_STEP, onStep } from './units';
 import { LIB_NAMES_BEFORE, ML, equipAsSaved, onMachines } from './library';
 import { dropStarter, routineSig } from './routines';
@@ -31,18 +45,19 @@ import {
   impNorm,
   impRows,
   impTextSets,
-  impXlsx
+  impXlsx,
+  isWeighIns
 } from './importing';
 import type { ImpRead } from './importing';
 import { cleanCardio, normalize, starterSigs } from './normalize';
 import { log, unreadableForget, unreadableRaw } from './storage';
-import { arr, parseJson } from './records';
+import { arr, BW_MAX_KG, BW_MIN_KG, parseJson } from './records';
 import { cloudStop } from './sync';
 import { realCount } from './chunks';
-import { activeRoutine, appU, EX, IDX, invalidate, saidLoad } from './live';
+import { activeRoutine, appU, bodyU, EX, freeMode, IDX, invalidate, saidLoad } from './live';
 import { cloud, setState, state, ui } from './store';
 import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
-import type { CardioEntry, Exercise, Unit } from './types';
+import type { Bodyweight, CardioEntry, Exercise, Unit } from './types';
 import type { State } from './store';
 import { act } from './act';
 import { isDayLabel, machineLabels, newItem } from './display';
@@ -52,12 +67,7 @@ import { parkSettle } from './park';
 import type { Tap } from './workstate';
 import { pickName } from './machines';
 import { pageTo } from './frame';
-
-declare global {
-  interface Window {
-    /** The preview only: the live app's documents of this account, read-only (scripts/cloud-supabase.js). */
-  }
-}
+import { isMain } from './setkinds';
 
 /** A name's match to the library: the share of words in common it needs to be picked, and what a word of equipment or of a variant that differs costs. */
 const MATCH = { pickAt: 0.6, eqOff: 0.5, modOff: 0.7, shown: 8 } as const;
@@ -65,8 +75,6 @@ const MATCH = { pickAt: 0.6, eqOff: 0.5, modOff: 0.7, shown: 8 } as const;
 const NAME_CHARS = 60;
 /** Loads and reps that read as misread: a weighted lift under 5 lb (2.3 kg), or a set past 30 reps. */
 const ODD = { kg: 2.3, reps: 30 } as const;
-/** The seconds in a minute. */
-const MINUTE_S = 60;
 /** The days of a routine made from an import that its message names. */
 const SAID_DAYS = 4;
 
@@ -221,7 +229,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
       const head = rows && rows[0];
       if (
         head &&
-        Object.keys(impHeader(head)).filter(k => ['date', 'ex', 'r', 'w'].includes(k)).length < 2 &&
+        Object.keys(impHeader(head)).filter(k => ['date', 'ex', 'r', 'w', 'bw'].includes(k)).length < 2 &&
         !/\t/.test(t.split(/\r?\n/)[0] || '')
       )
         rows = null;
@@ -237,7 +245,8 @@ export async function impStart(input: { file?: File | undefined; text?: string |
     const map = impHeader(rows[0]);
     // Without a weight column every load would read 0, so that also asks which column is which.
     openPreview(
-      map['ex'] != null && (map['r'] != null || map['secs'] != null) && map['w'] != null && map['date'] != null
+      isWeighIns(map) ||
+        (map['ex'] != null && (map['r'] != null || map['secs'] != null) && map['w'] != null && map['date'] != null)
         ? impFromTable(rows, map)
         : { sessions: [], needMap: true },
       { rows, map }
@@ -288,10 +297,11 @@ function openPreview(res: ImpRead, tab: ImpTable | null): void {
     tab,
     pick,
     guess,
-    unit: res.unit || appU(),
+    // A scale's list with no unit is read in the lifter's own for bodyweight, anything else in the app's.
+    unit: res.unit || (res.sessions.length ? appU() : bodyU()),
     unitKnown: !!res.unit,
     date: today(),
-    showAll: false
+    join: true
   });
 }
 
@@ -315,16 +325,17 @@ interface BuiltSession {
   dayId: string | null;
   dayName: string;
   routineId: string;
-  free: true;
+  free: true | undefined;
   ex: { exId: string; note: string; rr: null; sets: BuiltSet[]; mc?: string; vr?: string }[];
   notes: string;
   durMin: number | null;
   deload: boolean;
   light: false;
 }
-/** What the preview would save: the sessions not in the log yet, each session's supersets from the file, the cardio, and what was left out and why. */
-interface ImpBuilt {
+/** What the preview would save: the sessions not in the log yet, the routine's day each matches (ownDays), each session's supersets from the file, the cardio, the weigh-ins, and what was left out and why. */
+interface ImpBuilt extends FileWeighIns {
   sessions: BuiltSession[];
+  days: ReadonlyMap<string, RoutineOut['days'][number]>;
   ssOf: Record<string, Record<string, string>>;
   cardio: CardioEntry[];
   cardioNoTime: number;
@@ -437,6 +448,34 @@ function fileCardio(m: ImpPreviewModal): { cardio: CardioEntry[]; cardioNoTime: 
   return { cardio, cardioNoTime, dup };
 }
 
+/** The weigh-ins an import would save, oldest first, and how many it leaves out: on a day the log has one, and with a number or a date no weigh-in has. */
+interface FileWeighIns {
+  weighIns: Bodyweight[];
+  weighInsHad: number;
+  weighInsOff: number;
+}
+function fileWeighIns(m: ImpPreviewModal): FileWeighIns {
+  const read = (m.res.weighIns || []).map(x => ({
+    date: x.date || m.date,
+    kg: (x.u || m.unit) === 'kg' ? x.v : x.v * LB
+  }));
+  /* One a day, as the app keeps: the day's last. A file lists its days oldest or newest first, and the weigh-ins of a
+     day with them. A day the lifter has weighed in on keeps the weigh-in the log has. */
+  const first = read[0],
+    last = read[read.length - 1];
+  if (first && last && first.date > last.date) read.reverse();
+  const had = new Set(state.bodyweights.filter(b => !b.demo).map(b => b.date));
+  const inLog = new Set<string>();
+  const byDay = new Map<string, Bodyweight>();
+  let weighInsOff = 0;
+  for (const { date, kg } of read)
+    if (!(kg >= BW_MIN_KG && kg <= BW_MAX_KG) || date > today()) weighInsOff++;
+    else if (had.has(date)) inLog.add(date);
+    else byDay.set(date, { id: uid(), date, kg, demo: false });
+  const weighIns = [...byDay.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  return { weighIns, weighInsHad: inLog.size, weighInsOff };
+}
+
 /** Sessions as they would be saved, and which are already in the log. */
 export function impBuild(m: ImpPreviewModal): ImpBuilt {
   const conv = m.unit === 'kg' ? (v: number) => v : (v: number) => v * LB;
@@ -525,11 +564,19 @@ export function impBuild(m: ImpPreviewModal): ImpBuilt {
       });
   }
   const { fresh, dup: dupSessions } = notInLog(out);
+  const own = ownDays();
   const machineNames = fileMachines(fresh, labelled);
   const { cardio, cardioNoTime, dup: dupCardio } = fileCardio(m);
   const dup = dupSessions + dupCardio;
   return {
     sessions: fresh,
+    days: new Map(
+      fresh.flatMap(x => {
+        const d = dayOf(own, x);
+        return d ? [[x.id, d]] : [];
+      })
+    ),
+    ...fileWeighIns(m),
     ssOf,
     cardio,
     cardioNoTime,
@@ -605,21 +652,24 @@ type Sess = State['sessions'][number];
 type RoutineOut = State['routines'][number];
 /** Sessions read as one day of a routine made from a log: its name, its sessions in date order, and the lifts of the latest one. */
 type Group = { name: string; list: Sess[]; ids: Set<string> };
-/** A day made from a log: its group, the day, and the lifts of its latest session. */
-type LogDay = { g: Group; day: RoutineOut['days'][number]; ids: Set<string> };
+/** A day a session can be matched to: the day, its name, the lifts done on it, and its weekday (Monday 0) on a routine of fixed weekdays. */
+type KnownDay = { day: RoutineOut['days'][number]; name: string; ids: ReadonlySet<string>; on?: number };
 /** Sessions in date order. */
 const byDate = (a: Sess, b: Sess) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 /** The lifts a session did a working set of. */
-const liftsOf = (x: Sess) => new Set(x.ex.filter(b => b.sets.some(q => !q.warm)).map(b => b.exId));
+const liftsOf = (x: { ex: readonly { exId: string; sets: readonly { warm?: boolean | undefined }[] }[] }) =>
+  new Set(x.ex.filter(b => b.sets.some(q => !q.warm)).map(b => b.exId));
 /** How alike two sets of lifts are: those in both over those in either (Jaccard), 0 when both are empty. */
-const jac = (a: Set<string>, b: Set<string>) => {
+const jac = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
   let n = 0;
   for (const v of a) if (b.has(v)) n++;
   const u = a.size + b.size - n;
   return u ? n / u : 0;
 };
 /** A session's workout name as the file gave it. */
-const nameOf = (x: Sess) => String(x.dayName || '').trim();
+const nameOf = (x: { dayName: string }) => String(x.dayName || '').trim();
+/** A workout's name as days are told apart by it. */
+const nameKey = (s: string) => s.trim().slice(0, FROM_LOG.name).toLowerCase();
 /** The median of the numbers given, the blanks and non-numbers left out. */
 const medianOf = (a: number[]) => median(a.filter(v => v != null && isFinite(v)));
 /** The common rep range a lift's median reps fall in. */
@@ -628,7 +678,7 @@ const usualRange = (r: number): readonly [number, number] => {
   return HIGH_RANGE;
 };
 /** A block's working sets: no warm-ups or drops. */
-const workSets = (b: Sess['ex'][number]) => b.sets.filter(q => !q.warm && !q.drop);
+const workSets = (b: Sess['ex'][number]) => b.sets.filter(isMain);
 
 /** Which sessions are off (a deload, a lighter day): tagged so, or most of their lifts read lighter or short of their usual (the one rule). */
 function offSessions(): (x: Sess) => boolean {
@@ -651,7 +701,7 @@ function groupSessions(rec: Sess[], named: boolean, offS: (x: Sess) => boolean):
     pop = rec;
     const by = new Map<string, Group>();
     for (const x of rec) {
-      const k = nameOf(x).slice(0, FROM_LOG.name).toLowerCase();
+      const k = nameKey(nameOf(x));
       let g = by.get(k);
       if (!g) {
         g = { name: nameOf(x).slice(0, FROM_LOG.name), list: [], ids: new Set() };
@@ -690,7 +740,7 @@ function logDay(
   offS: (x: Sess) => boolean,
   ssOf: Readonly<Record<string, Readonly<Record<string, string>>>>,
   first: Sess
-): LogDay {
+): KnownDay {
   const full = g.list.filter(x => !offS(x));
   const recent = (full.length ? full : g.list).slice(-FROM_LOG.latest);
   const latest = recent[recent.length - 1] || first;
@@ -737,11 +787,11 @@ function logDay(
       if (k && items.filter(o => sg[o.exId] === k).length > 1) it.ss = gid[k] || (gid[k] = uid());
     }
   }
-  return { g, day: { id: uid(), name: g.name, rest: false, items }, ids: liftsOf(latest) };
+  return { day: { id: uid(), name: g.name, rest: false, items }, name: g.name, ids: liftsOf(latest) };
 }
 
 /** The days in a cycle with rest days, so it runs about as many days a week as they trained (below). */
-function cycleOf(days: LogDay[], perWeek: number): RoutineOut['days'] {
+function cycleOf(days: KnownDay[], perWeek: number): RoutineOut['days'] {
   /* Workouts that come round more than once a week repeat in the cycle (not "3 training days in a 4-day cycle", about 5 a week, for push, pull,
      legs twice a week). The second
      round is a copy of the same days, under the same names. */
@@ -776,29 +826,52 @@ function cycleOf(days: LogDay[], perWeek: number): RoutineOut['days'] {
   return cyc;
 }
 
-/** Which day of the routine a session was (below). */
-function dayFinder(named: boolean, days: LogDay[]): (x: Sess) => RoutineOut['days'][number] | null {
-  /* Which day a session was: by name, or by the lifts in it (most in
-     common, at least half), for sessions older than the 8 weeks too. */
-  return (x: Sess): RoutineOut['days'][number] | null => {
-    if (named) {
-      const k = nameOf(x).slice(0, FROM_LOG.name).toLowerCase();
-      const d = days.find(q => q.g.name.toLowerCase() === k);
-      return d ? d.day : null;
-    }
-    const L2 = liftsOf(x);
-    let best: RoutineOut['days'][number] | null = null,
-      bj = 0;
-    for (const d of days) {
-      const j = jac(L2, d.ids);
-      if (j >= FROM_LOG.sameAt && j > bj) {
-        best = d.day;
-        bj = j;
-      }
-    }
-    return best;
-  };
+/** The day a session was: one of its name, else one with at least half of its lifts. Of several, the one most like it, then the one on its weekday, then the first. */
+function dayOf(
+  days: readonly KnownDay[],
+  x: Pick<BuiltSession, 'date' | 'dayName'> & Parameters<typeof liftsOf>[0]
+): KnownDay['day'] | null {
+  const lifts = liftsOf(x),
+    on = dayOfWeek(x.date);
+  const all = days.map(d => ({ d, same: jac(lifts, d.ids), here: d.on === on ? 1 : 0 }));
+  const named = all.filter(q => nameKey(q.d.name) === nameKey(nameOf(x)));
+  const [best] = (named.length ? named : all.filter(q => q.same >= FROM_LOG.sameAt)).sort(
+    (a, b) => b.same - a.same || b.here - a.here
+  );
+  return best ? best.d.day : null;
 }
+
+/** A first run: no log of the lifter's own yet, and the starter routine untouched. The import makes the routine itself, or the picker opens. */
+function firstRun(): boolean {
+  const R = activeRoutine();
+  return !realCount(state) && starterSigs().includes(routineSig(R)) && !state.sessions.some(q => q.routineId === R.id);
+}
+
+/** The days of the routine in use that an imported session can join: none on a first run, or in Freestyle. */
+function ownDays(): KnownDay[] {
+  if (firstRun() || freeMode()) return [];
+  const R = activeRoutine();
+  return R.days.flatMap((day, i) =>
+    day.rest || !day.items.length
+      ? []
+      : [
+          {
+            day,
+            name: day.name,
+            ids: new Set(day.items.map(it => it.exId)),
+            ...(R.schedule === 'weekly' ? { on: i } : {})
+          }
+        ]
+  );
+}
+
+/** What a session is saved with to be day `d` of routine `R`, as one logged there is: the cycle, the streak and adherence read it. */
+const onDay = (R: RoutineOut, d: KnownDay['day']) => ({
+  routineId: R.id,
+  dayId: d.id,
+  dayIdx: R.days.indexOf(d),
+  free: undefined
+});
 
 /* A routine from an import, on a first run. Someone who brings their
    Strong or Hevy history has a routine already; measuring them against the
@@ -816,11 +889,11 @@ function dayFinder(named: boolean, days: LogDay[]): (x: Sess) => RoutineOut['day
    (the nearest common range, a convention) and its RIR from its latest full
    session there. Deload and lighter sessions are left out of that. Returns
    null when nothing repeats; the routine picker opens instead. */
-/** A routine made from an imported log, how many days a week it runs, and which day a session was; null when nothing repeats. */
+/** A routine made from an imported log, how many days a week it runs, and its days as a session is matched to them; null when nothing repeats. */
 export function routineFromLog(
   sessions: readonly Sess[],
   ssOf: Readonly<Record<string, Readonly<Record<string, string>>>>
-): { routine: RoutineOut; perWeek: number; dayFor: (x: Sess) => RoutineOut['days'][number] | null } | null {
+): { routine: RoutineOut; perWeek: number; days: KnownDay[] } | null {
   const all = sessions.filter(x => !x.demo && x.ex && x.ex.length);
   const first = all[0];
   if (!first) return null;
@@ -853,7 +926,7 @@ export function routineFromLog(
   return {
     routine: { id: uid(), name: 'From your log', schedule: 'cycle', days: cyc },
     perWeek,
-    dayFor: dayFinder(named, days)
+    days
   };
 }
 
@@ -922,6 +995,18 @@ export function importData(text: string, after?: () => void): void {
   );
 }
 
+/** What an import brings in, counted, in the order the preview lists it: "12 workouts", "3 cardio entries", "40 weigh-ins", "2 new exercises". */
+const importedWords = (b: ImpBuilt): string =>
+  'Imported ' +
+  [
+    b.sessions.length || !(b.cardio.length || b.weighIns.length) ? count(b.sessions.length, 'workout') : '',
+    b.cardio.length ? count(b.cardio.length, 'cardio entry', 'cardio entries') : '',
+    b.weighIns.length ? count(b.weighIns.length, 'weigh-in') : '',
+    b.newEx.length ? count(b.newEx.length, 'new exercise') : ''
+  ]
+    .filter(Boolean)
+    .join(', ');
+
 /** The import sheet open in its preview, or null. */
 const preview = (): ImpPreviewModal | null => {
   const m = ui.modal;
@@ -943,11 +1028,17 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     m.unit = v;
     renderModal();
   },
+  impJoin(t) {
+    const m = preview();
+    if (!m) return;
+    m.join = t.dataset.v === '1';
+    renderModal();
+  },
   impMapDone() {
     const m = preview();
     if (!m || !m.tab) return;
     const mp = m.tab.map;
-    if (mp['date'] == null || mp['ex'] == null || mp['r'] == null) {
+    if (mp['date'] == null || !(isWeighIns(mp) || (mp['ex'] != null && mp['r'] != null))) {
       say('chooseColumns');
       return;
     }
@@ -963,16 +1054,10 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const m = preview();
     if (!m) return;
     const b = impBuild(m);
-    if (!b.sessions.length && !b.cardio.length) return;
-    /* A first run (no log of their own yet, the starter routine untouched):
-       the routine comes from the import, or the picker opens. */
-    const AR = activeRoutine();
-    const first =
-      !realCount(state) &&
-      !!AR &&
-      starterSigs().includes(routineSig(AR)) &&
-      !state.sessions.some(q => q.routineId === AR.id);
-    const msg = `Imported ${b.sessions.length} workout${b.sessions.length === 1 ? '' : 's'}${b.cardio.length ? `, ${b.cardio.length} cardio entr${b.cardio.length === 1 ? 'y' : 'ies'}` : ''}${b.newEx.length ? `, ${b.newEx.length} new exercise${b.newEx.length === 1 ? '' : 's'}` : ''}`;
+    if (!b.sessions.length && !b.cardio.length && !b.weighIns.length) return;
+    const first = firstRun();
+    const R = activeRoutine();
+    const msg = importedWords(b);
     const made: { v: ReturnType<typeof routineFromLog> } = { v: null };
     act(
       () => {
@@ -983,8 +1068,16 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             exercises: [...state.exercises, ...b.newEx].map(e =>
               b.machineNames[e.id] ? { ...e, machines: { ...(e.machines || {}), ...b.machineNames[e.id] } } : e
             ),
-            sessions: [...state.sessions, ...b.sessions],
+            sessions: [
+              ...state.sessions,
+              ...b.sessions.map(x => {
+                const d = m.join ? b.days.get(x.id) : undefined;
+                return d ? { ...x, ...onDay(R, d) } : x;
+              })
+            ],
             cardio: [...state.cardio, ...b.cardio],
+            // A weigh-in of the sample data gives way to the lifter's own on its day.
+            bodyweights: [...state.bodyweights.filter(q => !b.weighIns.some(w => w.date === q.date)), ...b.weighIns],
             settings: { ...state.settings, onboarded: true }
           })
         );
@@ -992,19 +1085,12 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const inf = first && b.sessions.length ? routineFromLog(state.sessions, b.ssOf) : null;
         made.v = inf;
         if (inf) {
-          const R = inf.routine;
           state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-          state.routines.push(R);
-          state.activeRoutineId = R.id;
-          // Imported sessions join their day (by name, or by their lifts), so the cycle, the streak and adherence read them.
+          state.routines.push(inf.routine);
+          state.activeRoutineId = inf.routine.id;
           for (const x of state.sessions) {
-            if (x.demo) continue;
-            const d = inf.dayFor(x);
-            if (!d) continue;
-            x.routineId = R.id;
-            x.dayId = d.id;
-            x.dayIdx = R.days.indexOf(d);
-            x.free = undefined;
+            const d = x.demo ? null : dayOf(inf.days, x);
+            if (d) Object.assign(x, onDay(inf.routine, d));
           }
         }
       },
@@ -1012,7 +1098,6 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     const inf = made.v;
     if (inf) {
-      const R = inf.routine;
       closeModal();
       ui.tab = 'today';
       ui.todayDay = null;
@@ -1021,7 +1106,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       sayWith('importedRoutine', {
         said: msg,
         days: andList(
-          R.days.filter(d => !d.rest).map(d => d.name),
+          inf.routine.days.filter(d => !d.rest).map(d => d.name),
           SAID_DAYS
         ),
         perWeek: inf.perWeek
@@ -1029,7 +1114,8 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     closeModal();
-    ui.tab = 'history';
+    // Where what came in is shown: History, or for weigh-ins alone Stats, which charts them.
+    ui.tab = b.sessions.length || b.cardio.length ? 'history' : 'dash';
     pageTo(0);
     render();
     if (first && b.sessions.length) {

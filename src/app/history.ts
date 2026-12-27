@@ -12,11 +12,11 @@ import type { TemplateResult } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { act, toTrash, trashShown } from './act';
 import { CARDIOL, CWHENL } from './library';
-import { fmtDate, fmtDateRow, sessTm } from './format';
+import { fmtDate, fmtDateRow, sessTm, hardSets } from './format';
 
-import { TRASH_DAYS, TRASH_MAX, sessCmp, isWork } from './records';
+import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
 import { CHK_Q, chkWord } from './coach';
-import { addDays, today, WEEK_DAYS } from './util';
+import { addDays, count, today, WEEK_DAYS } from './util';
 import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart, shownEx } from './live';
 import { loadNote } from './loads';
 import { normalize } from './normalize';
@@ -31,6 +31,7 @@ import { UNDO_DAYS } from './storage';
 import { confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { unitOnGrid } from './units';
+import { isWork } from './setkinds';
 
 /** The cardio entries History lists; older ones are in the CSV export. */
 const CARDIO_SHOWN = 40;
@@ -166,21 +167,21 @@ function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): Te
       ? html` <span class="tag">${w}</span>`
       : nothing;
   };
-  const vol = new Map(I.sessVol.map(v => [v.id, v.vol]));
+  const did = new Map(I.sessVol.map(v => [v.id, v]));
   // A session's counted PRs: the same PRs, counted the same way, as Today's and Stats' "PRs, last 4 weeks".
   const prs = new Map<string, Pr[]>();
   for (const p of I.prs) if (p.big) prs.set(p.sid, [...(prs.get(p.sid) || []), p]);
   const nWork = (s: Session): number => s.ex.reduce((a, b) => a + b.sets.filter(isWork).length, 0);
   /* Sessions sit under their week (Monday start), with the week's totals on
-     the header; the totals cover every session of that week in the filter,
-     not only the rows drawn so far. */
+     the header, its sets counted as This Week counts them (setkinds.ts); the totals cover every session of that week in
+     the filter, not only the rows drawn so far. */
   const wkTot: Record<string, { n: number; sets: number; vol: number }> = {};
   for (const s of shown) {
     const w = weekStart(s.date);
     const o = wkTot[w] || (wkTot[w] = { n: 0, sets: 0, vol: 0 });
     o.n++;
-    o.sets += nWork(s);
-    o.vol += vol.get(s.id) || 0;
+    o.sets += did.get(s.id)?.hard ?? 0;
+    o.vol += did.get(s.id)?.vol ?? 0;
   }
   const thisWk = weekStart(today());
   const rows: TemplateResult[] = [];
@@ -193,11 +194,11 @@ function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): Te
       const lbl =
         wk === thisWk ? 'This Week' : wk === addDays(thisWk, -WEEK_DAYS) ? 'Last Week' : `Week of ${fmtDate(wk)}`;
       rows.push(
-        html`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o.n} session${o.n === 1 ? '' : 's'}, ${o.sets} working sets, ${Math.round(toDApp(o.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${o.sets} sets · ${fmtK(o.vol)} ${appU()}</span></div>
+        html`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o.n} session${o.n === 1 ? '' : 's'}, ${hardSets(o.sets)}, ${Math.round(toDApp(o.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${hardSets(o.sets)} · ${fmtK(o.vol)} ${appU()}</span></div>
 `
       );
     }
-    rows.push(sessionRow(s, perDay, nWork(s), vol.get(s.id) || 0, wd, wTag, prs.get(s.id) || []));
+    rows.push(sessionRow(s, perDay, nWork(s), did.get(s.id)?.vol ?? 0, wd, wTag, prs.get(s.id) || []));
   }
   const more =
     shown.length > page.length
@@ -258,7 +259,7 @@ function sessionRow(
     Object.values(wd[s.id] || {}).includes('fewer sets') ? html` <span class="tag">Fewer Sets</span>` : nothing
   }${s.demo ? html` <span class="tag">Demo</span>` : nothing}${
     prs.length ? prBadge(prs.length) : nothing
-  }<br /><span class="small muted">${fmtDateRow(s.date)}${tm}</span></span><span class="num small u-taright_fnone">${nSets} sets<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s.durMin ? ` · ${s.durMin} min` : ''}</span></span></button>${
+  }<br /><span class="small muted">${fmtDateRow(s.date)}${tm}</span></span><span class="num small u-taright_fnone">${count(nSets, 'set')}<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s.durMin ? ` · ${s.durMin} min` : ''}</span></span></button>${
     filtered && fex
       ? html`<p class="small u-m6-0-0">${filtered.sets.map(x => setStr(fex, x)).join(', ')}${histUnits(fex)}</p>
 `

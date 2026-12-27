@@ -4,6 +4,7 @@
 
 import type { Asked, DraftBlock, Goal } from './types';
 import { EPS_SAME } from './util';
+import { isMain } from './setkinds';
 
 /** A set as judged: its load and reps, what the app asked of it, and whether it is a warm-up or a drop set, which count toward no goal. */
 interface Did {
@@ -28,13 +29,12 @@ export interface Verdict {
 
 const loadOf = (x: Did): number => Number(x.w ?? 0) || 0;
 const repsOf = (x: Did): number => Number(x.r ?? 0) || 0;
-const working = (x: Pick<Did, 'warm' | 'drop'>): boolean => !x.warm && !x.drop;
 
 /** What the target of a block asks, as a goal, or null when it has nothing to beat. */
 export function goalOf(b: Pick<DraftBlock, 'tgt' | 'sets' | 'plan'>): Goal | null {
   const t = b.tgt;
   if (!t) return null;
-  const rows = b.sets.filter(working).length,
+  const rows = b.sets.filter(isMain).length,
     w = Number(t.w ?? 0) || 0,
     n = Number(t.n ?? 0) || 0;
   const g: Goal =
@@ -66,7 +66,7 @@ export function goalOf(b: Pick<DraftBlock, 'tgt' | 'sets' | 'plan'>): Goal | nul
 /** How the sets done stand against a goal; `hi` is the top of the lift's rep range, 0 for none. */
 export function judge(g: Goal, sets: readonly Did[], hi: number, ahead?: number | null): Verdict {
   const over = (w: number | null | undefined): boolean => w != null && w > g.w + EPS_SAME;
-  const work = sets.filter(working);
+  const work = sets.filter(isMain);
   const raised = over(ahead) || work.some(x => over(x.sg?.[0]) && over(x.w));
   if (g.kind === 'load') {
     const hit = work.slice(0, g.n).filter(x => repsOf(x) >= g.r && repsOf(x) > 0 && loadOf(x) >= g.w - EPS_SAME);

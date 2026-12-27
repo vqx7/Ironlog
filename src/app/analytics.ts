@@ -50,13 +50,11 @@ import {
   LIGHTER_READING,
   afterBreak,
   atLoad,
-  isMissed,
   lighter,
   longBreak,
   LONG_BREAK_DAYS,
   repFloor,
   sameRR,
-  setCredit,
   workLoad,
   HELPER_CREDIT,
   RECENT_DAYS,
@@ -74,11 +72,12 @@ import { basePlanIn, routinePlanIn } from './routines';
 import { atCapOfIn, capOfIn } from './gym';
 import { fmtDateFrom, missedTag } from './format';
 import { spanDays } from './breaks';
-import { LIMITS, isWork } from './records';
+import { LIMITS } from './records';
 import { hardCreditIn, isHardIn, rirEffIn, rirEstIn, tonnageIn, scoredIn, readLoadIn } from './setread';
 import { atUsualLoad, atUsualWork, builtOn, idxShort } from './usual';
 import { judge } from './judge';
 import { idxPRsIn, prAdd, prOfSet, prReadIn, prSoFar } from './prs';
+import { countsOf, isWork, setCredit } from './setkinds';
 
 /** The lifts done in a week with no label, those of them read lighter, and those of these read since as a new level (idxAutoLighter). */
 type WeekCount = { n: number; l: number; up: number };
@@ -126,7 +125,10 @@ export function IDXIn(M: Model): Idx {
   // A workout with every set missed is on the machine it names, else on the one the lift was on by then.
   for (const id of Object.keys(V.missed)) {
     const at = [...(byEx[id] || []), ...V.missed[id]].map(x => ({ ...x, x }));
-    machineKeys(at.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)));
+    machineKeys(
+      at.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+      exStoredIn(M, id)
+    );
     for (const k of at) if (!k.x.pts.length) k.x.mk = k.mk;
   }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
@@ -220,7 +222,8 @@ export function machineToSaveIn(M: Model, exId: string): string | null {
     !(d && d.ex.some(b => b.exId === exId && (!!b.mc || !!b.nw)))
   )
     return null;
-  return M.s.draft ? machineKeyIn(M, exId) : null;
+  // A machine named in the session is saved as named there, whatever it was joined with since (model.ts machineOf).
+  return d ? (d.ex.find(b => b.exId === exId && b.mc)?.mc ?? machineKeyIn(M, exId)) : null;
 }
 
 /** One machine a lift was done on, for the Machine sheet: its key, the day it was last done on it, and that day's heaviest set (load and reps). */
@@ -318,11 +321,12 @@ function tallyIn(
   ex: ReturnType<typeof EXIn>,
   novel: boolean,
   T: Tally
-): { logged: number; total: number } {
+): { logged: number; total: number; hard: number } {
   const { ws, wc, dm, dx, weekHard, wk, recentFrom } = T;
   const mus: [string, number][] = [[ex.primary, 1], ...ex.secondary.map((m): [string, number] => [m, HELPER_CREDIT])];
   let n = 0,
-    total = 0;
+    total = 0,
+    sum = 0;
   for (const s of b.sets) {
     if (!isWork(s)) continue;
     // A saved set's RIR is a number or null, never '' (normalize), so the
@@ -338,6 +342,7 @@ function tallyIn(
     if (!cr) continue;
     const q = rirEffIn(M, s, ex, ss.date);
     weekHard[wk] = (weekHard[wk] || 0) + cr;
+    sum += cr;
     for (const [m, f] of mus) {
       ws[m] = (ws[m] || 0) + f * cr;
       if (logged) wc[m] = (wc[m] || 0) + f * cr;
@@ -353,7 +358,7 @@ function tallyIn(
     }
   }
 
-  return { logged: n, total };
+  return { logged: n, total, hard: sum };
 }
 
 /* What a lift was asked in a workout and the judge's answer, for its reading. A lift done twice in it was asked on each of
@@ -399,7 +404,8 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
   let rirLogged = 0,
     rirTotal = 0;
   for (const ss of sessions) {
-    let vol = 0;
+    let vol = 0,
+      hard = 0;
     const wk = weekStartIn(M, ss.date);
     const ws = weekSets[wk] || (weekSets[wk] = {});
     const wc = weekConf[wk] || (weekConf[wk] = {});
@@ -412,13 +418,14 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
       const rc = tallyIn(M, ss, b, ex, novel, { ws, wc, dm, dx, weekHard, wk, recentFrom });
       rirLogged += rc.logged;
       rirTotal += rc.total;
+      hard += rc.hard;
       seenEx.add(b.exId);
       const work = b.sets.filter(isWork);
       /* Drop sets are real work (they count toward hard sets and tonnage) but
          they are done fatigued at a reduced load, so they never feed e1RM,
          PRs, or next session's target. If a block is nothing but drop sets,
          use them rather than have no exposure at all. */
-      const main = work.filter(s => !s.drop);
+      const main = work.filter(s => countsOf(s)?.best);
       const ptsSrc = main.length ? main : work;
       /* On a bodyweight lift every reading is at the latest weigh-in (V: the right bodyweight pulled through everywhere): estimates, trends,
          charts, the lighter-week check and the load engine (readLoadIn; a record is judged at its own day's, prs.ts). Read at each day's weigh-in, 8 kg lost
@@ -446,7 +453,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
       let seen = 0;
       for (const s of b.sets)
         if (ptsSrc.includes(s)) seen++;
-        else if (!s.warm && !s.drop && isMissed(s)) miss.push({ ...point(s), at: seen });
+        else if (countsOf(s)?.target) miss.push({ ...point(s), at: seen });
       if (!pts.length) {
         const eased = ss.deload || deloadDayIn(M, ss.date) || ss.light || b.light || b.inj;
         if (miss.length && !eased)
@@ -508,7 +515,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
         ...judged(ss.ex, b)
       });
     }
-    sessVol.push({ date: ss.date, vol, id: ss.id, day: ss.dayName });
+    sessVol.push({ date: ss.date, vol, hard, id: ss.id, day: ss.dayName });
   }
   return { byEx, missed, sessVol, weekSets, weekConf, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
 }

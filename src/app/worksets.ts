@@ -9,7 +9,7 @@
 import { act } from './act';
 import { planItemOf, move, fixSupersets, partOf, DEFAULT_PLAN } from './routines';
 import { min5, rangeWords } from './format';
-import { statedE1, prSameLoad, BACK_DAYS, isMissed, longBreak, seeLoads } from './formulas';
+import { statedE1, prSameLoad, BACK_DAYS, longBreak, seeLoads } from './formulas';
 import type { ReadDay } from './setread';
 import { dayOf } from './setread';
 import { KM_MI, unitOnGrid } from './units';
@@ -112,6 +112,7 @@ import { copyName, unname } from './machines';
 import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
 import { wordsOf } from './messages';
 import type { MsgVals } from './messages';
+import { isMain, isMissed } from './setkinds';
 
 /* ---------- rows and blocks ---------- */
 
@@ -187,7 +188,7 @@ function liveMade(
   at: ReadDay,
   before: readonly DraftSet[] = []
 ): { ex: ExerciseLike; pr: PrMade | null } | null {
-  if (!s || s.warm || s.drop || !(+(s.r ?? 0) > 0)) return null;
+  if (!s || !isMain(s) || !(+(s.r ?? 0) > 0)) return null;
   const date = dayOf(at),
     ex = EX(exId);
   const exps = prBefore(exId, date);
@@ -240,9 +241,7 @@ const earlierSets = (b: DraftBlock, si: number): DraftSet[] => {
   const ex = state.draft ? state.draft.ex : [];
   const at = ex.indexOf(b);
   const cards = at > 0 ? ex.slice(0, at).filter(x => x.exId === b.exId && !!x.light === !!b.light) : [];
-  return [...cards.flatMap(x => x.sets), ...b.sets.slice(0, si)].filter(
-    x => x.done && !x.warm && !x.drop && +(x.r ?? 0) > 0
-  );
+  return [...cards.flatMap(x => x.sets), ...b.sets.slice(0, si)].filter(x => x.done && isMain(x) && +(x.r ?? 0) > 0);
 };
 
 /* What a live PR beat, as a short tail for the toast: the best estimate before it, or the most reps done at this load or
@@ -301,7 +300,7 @@ export function stepTo(b: DraftBlock, si: number, dir: 1 | -1, date: string): nu
    types another load over it. */
 /** The load the next set to come is at, typed or gray, or null with none left. */
 export function loadAhead(b: DraftBlock): number | null {
-  const i = nextSet(b, x => !x.warm && !x.drop && !x.done);
+  const i = nextSet(b, x => isMain(x) && !x.done);
   return i < 0 ? null : effW(b, i, state.draft?.date ?? today());
 }
 /** How a block's sets stand against its target `t` (judge.ts), or null with none: its sets done, or rows given as they would be logged. */
@@ -324,10 +323,10 @@ export const raisedByApp = (b: DraftBlock): boolean => !!judged(b)?.raised;
 export function loweredTo(b: DraftBlock): number | null {
   const v = judged(b),
     g = goalOf(b);
-  const did = b.sets.filter(x => x.done && !x.warm && !x.drop),
+  const did = b.sets.filter(x => x.done && isMain(x)),
     last = did[did.length - 1];
   if (!v || !g || !last || v.reached) return null;
-  const i = nextSet(b, x => !x.warm && !x.drop && !x.done);
+  const i = nextSet(b, x => isMain(x) && !x.done);
   const [to, by] = i < 0 ? [last.w, last.sg?.[0]] : [loadAhead(b), asked(b, i)[0]];
   return to != null && by != null && Math.max(to, by) < g.w - EPS_SAME ? to : null;
 }
@@ -349,7 +348,7 @@ export function extraRepAt(d: Pick<Draft, 'date' | 'editingId' | 'past'>, b: Dra
   const step = repStep(EX(b.exId)),
     hi = +b.plan.repMax;
   const rows = b.sets.flatMap((x, i) =>
-    x.warm || x.drop
+    !isMain(x)
       ? []
       : [{ i, open: !x.done && x.r == null, done: x.done, sg: x.sg, w: effW(b, i, d.date), r: x.r ?? greyR(b, i) }]
   );
@@ -392,14 +391,14 @@ export function blockProgress(b: DraftBlock): { text: string; beat: boolean } | 
   if (!t0 || !t) return null;
   const ex = EX(b.exId);
   const bw = bwRefLoad(ex);
-  const done = b.sets.filter(s => s.done && !s.warm && !s.drop && +(s.r ?? 0) > 0);
+  const done = b.sets.filter(s => s.done && isMain(s) && +(s.r ?? 0) > 0);
   if (!done.length) return { text: '', beat: false };
   const v = judged(b, t),
     whole = judged(b);
   if (!v || !whole) return null;
   const tw = t.w ?? 0,
     raised = v.raised,
-    rows = b.sets.filter(s => !s.warm && !s.drop).length;
+    rows = b.sets.filter(isMain).length;
   // Fewer sets than the target counts: it stays for next time, however good the ones done, unless they reached all of it.
   const fewer = rows < (t0.n ?? 0) && !whole.reached;
   const stays = 'Fewer sets than usual: the target stays for next time';
@@ -784,7 +783,7 @@ export function adjSync(b: DraftBlock | null | undefined): void {
   const src = adj && (adjSrc.get(b) || (typeof adj.rid === 'string' ? b.sets.find(x => x.rid === adj.rid) : undefined));
   if (adj && src) {
     const i = b.sets.indexOf(src);
-    if (i < 0 || src.warm || src.drop || !src.done) {
+    if (i < 0 || !isMain(src) || !src.done) {
       delete b.adj;
       adjSrc.delete(b);
     } else {
@@ -800,7 +799,7 @@ export function adjSync(b: DraftBlock | null | undefined): void {
    a warm-up made a working set, a set unticked or a row an older build filled in goes back to gray. The lifter's never does. */
 /** Puts each load of the app's on a working set still to come back to gray. Called inside a change given to act. */
 export function toGray(b: DraftBlock): void {
-  for (const x of b.sets) if (!x.done && !x.warm && !x.drop && appMade(x)) setLoad(x, null, null, 'app');
+  for (const x of b.sets) if (!x.done && isMain(x) && appMade(x)) setLoad(x, null, null, 'app');
 }
 
 /** The sets still to come go back to the load they had before the last set moved them; inside a change given to act. */
@@ -814,7 +813,7 @@ export function keepNext(b: DraftBlock): void {
     missed = b.sets[prev.at];
   if (missed && isMissed(missed)) missed.nx = prev.from;
   b.sets.forEach((x, i) => {
-    const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
+    const k = x.done || !isMain(x) ? null : greyFrom(b, i, date);
     if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;
   });
   toGray(b);
@@ -831,7 +830,7 @@ export function assessSet(bi: number, si: number): void {
     toGray(b);
     return;
   }
-  const rest = b.sets.some((x, i) => i > si && !x.done && !x.warm && !x.drop && (x.w == null || appMade(x)));
+  const rest = b.sets.some((x, i) => i > si && !x.done && isMain(x) && (x.w == null || appMade(x)));
   if (b.adj && b.adj.at === si) {
     delete b.adj;
     adjSrc.delete(b);
@@ -883,8 +882,8 @@ function noLoadYet(b: DraftBlock, si: number, date: string): boolean {
 export function noteAsked(d: Pick<Draft, 'editingId' | 'past'>, b: DraftBlock, si: number): void {
   const s = b.sets[si];
   if (!s || d.editingId || d.past) return;
-  if (s.sg?.[0] != null && s.w != null && Math.abs(s.w - s.sg[0]) < EPS && !(s.warm || s.drop || s.cal)) return;
-  const [w, r] = s.warm || s.drop || s.cal ? [null, null] : asked(b, si);
+  if (s.sg?.[0] != null && s.w != null && Math.abs(s.w - s.sg[0]) < EPS && isMain(s) && !s.cal) return;
+  const [w, r] = !isMain(s) || s.cal ? [null, null] : asked(b, si);
   if (w == null && r == null) delete s.sg;
   else s.sg = [w, r];
 }
@@ -1012,7 +1011,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     },
     { inProgress: true }
   );
-  if (val && isMissed(s) && !s.warm && !s.drop) say('loggedMissed');
+  if (val && isMissed(s) && isMain(s)) say('loggedMissed');
   if (val && !d.editingId && blockDone(b) && !blkIsOpen(bi, b)) W.foldWait.add(b);
   onLiftDraw(bi, redraw);
   if (!wasPR) prMoment(bi, si);
@@ -1051,7 +1050,7 @@ function restAfter(bi: number, si: number): void {
     return;
   if (b.plan.ss) {
     const grp = d.ex.filter(x => x.plan && x.plan.ss === b.plan.ss);
-    if (grp.slice(grp.indexOf(b) + 1).some(x => x.sets.some(y => !y.done && !y.warm && !y.drop))) return;
+    if (grp.slice(grp.indexOf(b) + 1).some(x => x.sets.some(y => !y.done && isMain(y)))) return;
   }
   // A drop set waiting under this set is done straight after it, with no rest between.
   const nx = b.sets[si + 1];
@@ -1254,12 +1253,11 @@ export function restNext(bi: number): string {
   const d = state.draft;
   const b = d && d.ex[bi];
   if (!d || !b) return '';
-  const work = (y: DraftSet): boolean => !y.warm && !y.drop;
-  const to = b.plan.ss ? d.ex.find(x => x.plan && x.plan.ss === b.plan.ss && nextSet(x, work) >= 0) || b : b;
-  const si = nextSet(to, work);
+  const to = b.plan.ss ? d.ex.find(x => x.plan && x.plan.ss === b.plan.ss && nextSet(x, isMain) >= 0) || b : b;
+  const si = nextSet(to, isMain);
   // No-break spaces keep "next set 2" on one line when the card's line wraps on a narrow phone.
   if (si >= 0)
-    return to === b ? `next\u00a0set\u00a0${to.sets.slice(0, si + 1).filter(work).length}` : `next: ${itemName(to)}`;
+    return to === b ? `next\u00a0set\u00a0${to.sets.slice(0, si + 1).filter(isMain).length}` : `next: ${itemName(to)}`;
   const i = d.ex.indexOf(to);
   const nx = nextLift(d, i);
   return nx >= 0 && nx !== i ? `next: ${itemName(d.ex[nx])}` : '';
@@ -1371,7 +1369,7 @@ export function mixCheck(bi: number, si: number): void {
   const d = state.draft;
   const b = d && d.ex[bi];
   const s = b && b.sets[si];
-  if (!d || !b || !s || s.warm || s.drop || !(+(s.w ?? 0) > 0)) return;
+  if (!d || !b || !s || !isMain(s) || !(+(s.w ?? 0) > 0)) return;
   const ex = EX(b.exId);
   // Last time on the machine (or gym) in use, as the target reads it: one just added has none, so nothing is far off.
   const prev = liftRead(b.exId, d.date).filter(x => x.sid !== d.editingId && x.date <= d.date);

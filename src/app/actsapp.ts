@@ -39,6 +39,7 @@ import { csvGuard } from './importing';
 import { pageTo } from './frame';
 import { rirOff } from './effort';
 import type { FixedId } from './messages';
+import { isMain } from './setkinds';
 
 /** Clears what earlier builds put in Recently deleted: a ready-made routine removed unchanged is not kept. Once, at start. */
 export function trashTidy(): void {
@@ -255,7 +256,7 @@ export function exportCSV(): Promise<void> | undefined {
       const ex = shownEx(b);
       b.sets.forEach((s, i) => {
         const total = loadOf(ex, s, ss.date);
-        const est = s.warm || s.drop || noE1(ex) || noBody(ex) ? null : statedE1(total, +s.r);
+        const est = !isMain(s) || noE1(ex) || noBody(ex) ? null : statedE1(total, +s.r);
         rows.push([
           ss.date,
           ss.dayName,

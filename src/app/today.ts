@@ -52,6 +52,7 @@ import { rirScale } from './effort';
 import { BW_MAX_KG, BW_MIN_KG, MEAS_MAX_CM, LIMITS } from './records';
 import {
   addDays,
+  count,
   daysBetween,
   numIn,
   r1,
@@ -636,6 +637,13 @@ function banner(cls: string, icon: string, title: string, sub: string, go: Templ
     x ? html`<button type="button" class="kx" data-act=${x} aria-label="Not Now">${markup(X_ICON)}</button>` : nothing
   }</div>`;
 }
+/** The way to today's own workout when the card offers another: a button, or nothing when today has none still to do. */
+function ownInstead(R: Routine, wd: number): Part {
+  const own = weekSlots(R).find(x => x.di === wd && !x.doneOn);
+  return own
+    ? html`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own.part === 2 ? '2' : nothing}>Do ${own.day.name} Instead</button>`
+    : nothing;
+}
 /** The card's banner (above), or nothing. */
 function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; kind: string } | null): Part {
   const t = today();
@@ -651,12 +659,7 @@ function cardBanner(R: Routine, wd: number, offer: { di: number; part: 1 | 2; ki
       html`<button class="btn sm" data-act="injClear" data-id=${back.id}>Clear It</button>`
     );
   if (offer && offer.kind === 'behind') {
-    const own = weekSlots(R).find(x => x.di === wd && !x.doneOn);
-    return html`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? '2' : nothing}>Skip It</button>${
-      own
-        ? html`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own.part === 2 ? '2' : nothing}>Do ${own.day.name} Instead</button>`
-        : nothing
-    }</span></span></div>`;
+    return html`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? '2' : nothing}>Skip It</button>${ownInstead(R, wd)}</span></span></div>`;
   }
   // The lifts going down at once are the coach's to say, just below, with what they are.
   const due = lighterOffer();
@@ -682,17 +685,10 @@ function doneWhen(d: string): string {
   return d === t ? 'today' : d === addDays(t, -1) ? 'yesterday' : DAYS[dayOfWeek(d)] || d;
 }
 /** The note under an offered workout from another day: still to do, or up next, with today's own a tap away. */
-function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2; kind: 'behind' | 'today' | 'ahead' }): Part {
+function offerNote(R: Routine, wd: number, o: { di: number; part: 1 | 2 }): string {
   const slots = weekSlots(R);
   const own = slots.filter(x => x.di === wd);
-  const ownTodo = own.find(x => !x.doneOn);
   const name = (slots.find(x => x.di === o.di && x.part === o.part) || { day: { name: '' } }).day.name;
-  if (o.kind === 'behind')
-    return html`${name}, planned ${DAYS[o.di]}, is still to do this week.${
-      ownTodo
-        ? html` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? '2' : nothing}>Do Today's ${ownTodo.day.name} Instead</button>`
-        : nothing
-    }`;
   const last =
     own
       .filter(x => x.doneOn)
@@ -782,7 +778,9 @@ export function viewToday(): TemplateResult {
             : `Viewing ${DAYS[di]}`
       : `${cs && cs.restToday && chosen == null ? 'Next: ' : ''}${dayLabel(R, di)}`;
   let note: Part = nothing;
-  if (offer && (late || offer.kind === 'ahead')) note = offerNote(R, wd, offer);
+  if (offer && offer.kind === 'ahead') note = offerNote(R, wd, offer);
+  // The first workout, offered on a day with one of its own: that one stays a tap away (a late one's banner says it).
+  else if (offer && offer.kind === 'behind') note = ownInstead(R, wd);
   else if (offer && offer.part === 2) note = secondNote(R, wd);
   else if (cs && chosen == null) {
     if (cs.lastDate === t) note = `${dayLabel(R, cs.last)} ${cs.skipped ? 'skipped' : 'done'} today.`;
@@ -838,7 +836,7 @@ ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, d
   }
   // The day as Start will begin it: a deload day's lifts, and any lift easing back after an injury, at their lighter sets.
   const started = asStarted(day, deload);
-  const sets = `${daySets(started)} sets`;
+  const sets = count(daySets(started), 'set');
   /* One way to start (V): Start, with two buttons under it so the card is not five buttons and a list deep. Change
      is another way to train today: short on time, limited equipment, Pick for me, a blank session, skipping the
      workout, cardio, another day of the plan. Take a Break is training less or not at all: a deload (a day of one is
@@ -850,7 +848,7 @@ ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, d
   }<h2>${day.name}</h2>
 <p class="muted small u-m0" data-tip=${'Routine: ' + R.name}>${
     playable
-      ? html`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(started, false))}`
+      ? html`${count(day.items.length, 'exercise')} · ${sets} · ${minPart(dayMinutes(started, false))}`
       : day.rest
         ? 'Rest Day'
         : 'No exercises planned'

@@ -149,7 +149,8 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   await A.ev(() => { const L = window.__ironlog; const e = (() => { try { JSON.parse('my secret\nat squat 300'); } catch (x) { return x; } })(); L.log('import', e);
     L.log('note', new Error("The log's copy couldn't be read, and isn't replaced")); L.log('sync-flush', { code: 'raced', ids: ['u1'] });
     const said = new Error('Something went wrong with your account.'); said.serverSaid = 'invalid input: "secret"'; L.log('account', said);
-    localStorage.setItem('ironlog.v1.log', JSON.stringify([...L.logBuf, { t: new Date().toISOString(), a: 'load', v: 'r154', m: 'Unexpected token \'m\', "my secret plan b" is not valid JSON', s: 'SyntaxError: Unexpected token \'m\', "my secret\nplan b" is not valid JSON\n    at f (https://ironapp.org/index.html:12:3)' }])); });
+    // In the page's own copy too, so an error it records as it goes (WebKit's cancelled requests) writes this one with it.
+    L.logBuf.push({ t: new Date().toISOString(), a: 'load', v: 'r154', m: 'Unexpected token \'m\', "my secret plan b" is not valid JSON', s: 'SyntaxError: Unexpected token \'m\', "my secret\nplan b" is not valid JSON\n    at f (https://ironapp.org/index.html:12:3)' }); localStorage.setItem('ironlog.v1.log', JSON.stringify(L.logBuf)); });
   await A.reload();
   const s2 = await said();
   const line = a => JSON.parse(s2.kept).filter(x => x.a === a).slice(-1)[0] || {};

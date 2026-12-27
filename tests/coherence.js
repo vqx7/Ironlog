@@ -306,7 +306,7 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
     const P = await open(FILE, { browser, clock: '2026-10-14T10:00:00' });
     const bad = await P.page.evaluate(() => { const L = window.__ironlog; const s0 = L.state; s0.settings.onboarded = true;
       let seed = 7; const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
-      const ids = s0.exercises.slice(0, 12).map(e => e.id); const out = []; let checked = 0;
+      const ids = s0.exercises.slice(0, 12).map(e => e.id); const out = [], hist = []; let checked = 0;
       for (let t = 0; t < 40; t++) {
         const s = L.state; const ss = []; const n = 4 + Math.floor(rnd() * 10);
         for (let i = 0; i < n; i++) { const ex = []; const k = 1 + Math.floor(rnd() * 4);
@@ -324,10 +324,52 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
         for (const x of L.state.sessions) if (x.date >= cur && x.date <= L.addDays(cur, 6)) for (const b of x.ex) { const e = L.EX(b.exId); for (const q of b.sets) want += credit(q, e, x.date); }
         const got = L.weekStats().got; checked++;
         if (Math.abs(got - want) > 1e-9) out.push({ t, got, want });
+        // History's own line for that week (2.97, item 24): the same count, under the same name.
+        L.ui.tab = 'history'; L.render();
+        const r1 = v => String(Math.round(v * 10) / 10), line = [...document.querySelectorAll('.hweek')].find(h => /^This Week/.test(h.textContent));
+        const said = line ? (/([\d.]+) hard sets?\b/.exec(line.querySelector('.hw-s').textContent) || [])[1] : null, tip = line ? (/([\d.]+) hard sets?,/.exec(line.querySelector('.hw-s').dataset.tip) || [])[1] : null;
+        if (L.state.sessions.some(x => x.date >= cur) ? said !== r1(got) || tip !== r1(got) : line) hist.push({ t, got, said, tip });
       }
-      return { out, checked }; });
+      L.ui.tab = 'today'; L.render();
+      return { out, hist, checked }; });
     ok(bad.checked === 40 && bad.out.length === 0, 'This week\'s hard sets equal the rule written out, on 40 random logs with the half-set setting off and on and with RIR off', bad);
+    ok(bad.checked === 40 && bad.hist && bad.hist.length === 0, "History's count for the week is This Week's, on the same 40 logs", bad.hist);
     ok(!P.errors.length, 'no page errors (hard sets)', P.errors);
+    await P.ctx.close();
+  }
+
+  // ---- What each kind of set counts toward (2.97, item 24): the Guide's table against what happens. A lifter's last workout with
+  // two more sets of a kind, against the same workout without them: which of the app's readings move.
+  {
+    const P = await open(FILE, { browser, clock: '2026-12-18T10:00:00' });
+    const r = await P.page.evaluate(() => {
+      const L = window.__ironlog, LB = 0.45359237, KIND = { Working: {}, Drop: { drop: true }, Missed: { miss: true }, 'Warm-up': { warm: true } };
+      const read = last => {
+        const s = L.normalize(null); Object.assign(s.settings, { onboarded: true, unit: 'lb' });
+        const set = ([w, r, m = {}]) => ({ w: w * LB, r: m.miss ? 0 : r, rir: null, u: 'lb', ...(m.drop ? { drop: true } : {}), ...(m.warm ? { warm: true } : {}) });
+        const days = [[-51, 175], [-44, 175], [-37, 175], [-30, 185], [-23, 185], [-16, 185], [-9, 185]].map(([n, w]) => [n, [[w, 10], [w, 10], [w, 10]]]);
+        days.push([-2, last]);
+        s.sessions = days.map(([n, sets], i) => ({ id: 's' + i, date: L.addDays(L.today(), n), dayIdx: 0, dayId: 'D', dayName: 'A', routineId: 'R', notes: '', ex: [{ exId: 'bench', rr: [8, 12], ps: 3, sets: sets.map(set) }] }));
+        L.state = L.normalize(s); L.invalidate();
+        const I = L.IDX(), st = I.exStats.bench, g = L.suggest('bench', { sets: 3, repMin: 8, repMax: 12, rir: 1 }, {});
+        return { sets: L.weekStats().got, weight: I.sessVol[I.sessVol.length - 1].vol, best: JSON.stringify(I.prs.filter(p => p.date === L.addDays(L.today(), -2)).map(p => [p.w, p.r])), trend: JSON.stringify(st.trend.line), target: JSON.stringify([g.w, g.goal || g.tgt]) };
+      };
+      // Two sets short of the plan at its weight move the week, the weight lifted and the target; two better ones, the PRs; one shorter, the line.
+      const short = read([[205, 8]]), top = read([[185, 10]]), two = read([[185, 12], [185, 12]]), did = {};
+      for (const k in KIND) {
+        const a = read([[205, 8], [205, 5, KIND[k]], [205, 5, KIND[k]]]), b = read([[185, 10], [225, 10, KIND[k]], [225, 10, KIND[k]]]), c = read([[185, 12], [185, 12], [185, 8, KIND[k]]]);
+        did[k] = [(a.sets - short.sets) / 2, a.weight !== short.weight, b.best !== top.best, c.trend !== two.trend, a.target !== short.target];
+      }
+      L.ui.modal = { kind: 'guide', open: 'log' }; L.render();
+      const t = [...document.querySelectorAll('#modal table')].find(x => /Next target/i.test(x.innerText || x.textContent));
+      const guide = t ? Object.fromEntries([...t.querySelectorAll('tr')].slice(1).map(tr => { const c = [...tr.children].map(x => x.textContent.trim()); return [c[0], c.slice(1)]; })) : null;
+      return { did, guide };
+    });
+    const want = { Working: [1, true, true, true, true], Drop: [0.5, true, false, false, false], Missed: [0, false, false, false, true], 'Warm-up': [0, false, false, false, false] };
+    ok(JSON.stringify(r.did) === JSON.stringify(want), 'a set counts toward a week\'s sets, the weight lifted, PRs, the trend and the next target by its kind, and nothing else', r.did);
+    const yes = b => (b ? 'Yes' : '–'), said = Object.fromEntries(Object.entries(want).map(([k, [n, w, b, , g]]) => [k, [n === 0.5 ? 'Half' : n ? String(n) : '–', yes(w), yes(b), yes(g)]]));
+    ok(JSON.stringify(r.guide) === JSON.stringify(said), "the Guide's table says the same", r.guide);
+    ok(!P.errors.length, 'no page errors (what a set counts toward)', P.errors);
     await P.ctx.close();
   }
 

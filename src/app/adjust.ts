@@ -13,6 +13,7 @@ import { ruleLiftIn } from './loadsteps';
 import { lands, setsLeft, spareOver } from './nextload';
 import type { Lift } from './nextload';
 import { backDaysIn, suggestCoreIn } from './engine';
+import { isMain } from './setkinds';
 /* ---------- Adjusting the next sets (V) ----------
    Coaches who program by effort move the next set from how the last one
    went. After a ticked working set, when it was clearly off, the rows below
@@ -71,7 +72,7 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
     why,
     ...(typeof s.rid === 'string' ? { rid: s.rid } : {})
   });
-  const n = b.sets.slice(0, si + 1).filter(x => !x.warm && !x.drop).length,
+  const n = b.sets.slice(0, si + 1).filter(isMain).length,
     sc = effScaleOf(M.s.settings);
   const why = (up: boolean): string =>
     !up
@@ -95,7 +96,7 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
   // The lighter loads still good today, with the reps to expect: the one asked for, and any a set reached the plan at.
   const good = b.sw != null ? [{ w: b.sw, r: aimed ?? t?.r ?? lo }] : [];
   for (const q of b.sets.slice(0, si))
-    if (q.done && !q.warm && !q.drop && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
+    if (q.done && isMain(q) && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
   const back = good.reduce<{ w: number; r: number } | null>(
     (m, q) => (q.w < w - EPS_SAME && q.w >= (m?.w ?? 0) ? q : m),
     null

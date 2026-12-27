@@ -9,7 +9,7 @@ import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
 import { dayWorkout, sessDayIdx } from './routines';
 import { lighterSets } from './formulas';
-import { sessCmp, isWork } from './records';
+import { sessCmp } from './records';
 import type { DraftBlock, Plan } from './types';
 import { deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import type { DraftLike } from './session';
@@ -38,6 +38,7 @@ import { swapPlan } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
+import { isWork } from './setkinds';
 
 /** The most sets a lift done again in a deload records as its full count. */
 const MAX_FULL = 30;

@@ -1826,13 +1826,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var JL = Object.fromEntries(JOINTS);
   var injLabel = (k2) => ML[k2] || JL[k2] || k2;
   function exJoints(e5) {
-    const p3 = patternOf(e5), n3 = String(e5.name || "").toLowerCase(), m3 = e5.primary, out = [];
-    if (p3 === "squat" || m3 === "quads" || /leg curl|nordic|lunge|step-up|split squat/.test(n3)) out.push("j_knee");
-    if (p3 === "hinge" || p3 === "squat" || ["glutes", "adductors", "abductors"].includes(m3) || /thrust|bridge/.test(n3))
+    const row = statedRow(e5);
+    if (row) {
+      const [, , , , , , , , joints] = row;
+      return joints ? joints.split(" ").map((j3) => "j_" + j3) : [];
+    }
+    const p3 = patternOf(e5), n3 = String(e5.name || "").toLowerCase(), m3 = e5.primary, upper = !["quads", "hamstrings", "glutes", "adductors", "abductors", "calves", "tibialis", "neck"].includes(m3), out = [];
+    if (p3 === "squat" || m3 === "quads" || /leg curl|nordic|glute.ham|lunge|step-up|split squat/.test(n3))
+      out.push("j_knee");
+    if (m3 !== "neck" && (p3 === "hinge" || p3 === "squat" || ["glutes", "adductors", "abductors"].includes(m3) || /thrust|bridge/.test(n3)))
       out.push("j_hip");
-    if (["press", "fly", "raise", "vpull", "pullover", "rearfly"].some((x2) => x2 === p3) && !["quads", "hamstrings", "glutes", "calves", "abs", "obliques"].includes(m3) || ["chest", "frontDelts", "sideDelts", "rearDelts", "rotatorCuff"].includes(m3) || /\bdips?\b|face pull|upright/.test(n3))
+    if (["press", "fly", "raise", "vpull", "pullover", "rearfly"].some((x2) => x2 === p3) && upper && !["abs", "obliques"].includes(m3) || ["chest", "frontDelts", "sideDelts", "rearDelts", "rotatorCuff"].includes(m3) || /\bdips?\b|face pull|upright/.test(n3))
       out.push("j_shoulder");
-    if ((["ext", "vpull", "row"].some((x2) => x2 === p3) || p3 === "curl" && m3 !== "hamstrings") && m3 !== "quads" || ["biceps", "triceps", "forearms"].includes(m3) || /\bdips?\b|close.grip|skull/.test(n3))
+    if (upper && (p3 === "vpull" || p3 === "row") || ["biceps", "triceps", "forearms"].includes(m3) || /\bdips?\b|close.grip|skull/.test(n3))
       out.push("j_elbow");
     if (m3 === "forearms" || p3 === "curl" && m3 === "biceps" || /push-up|front squat|\bdips?\b|wrist/.test(n3) || p3 === "press" && ["barbell", "dumbbell"].includes(e5.equip))
       out.push("j_wrist");
@@ -1920,185 +1926,185 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     copenhagen: 0.5
   };
   var LIB = [
-    ["bench", "Barbell Bench Press", "chest", "frontDelts triceps", "barbell", "", ""],
-    ["pauseBench", "Paused Bench Press", "chest", "frontDelts triceps", "barbell", "r", "A full stop on the chest, as in a meet, then press."],
-    ["floorPress", "Floor Press", "chest", "triceps frontDelts", "barbell", "r", "Lying on the floor: the upper arms stop on it, so the range is shorter."],
-    ["incBench", "Incline Barbell Bench Press", "chest", "frontDelts triceps", "barbell", "", "Low incline (about 30°) keeps the chest as the prime mover."],
-    ["dbBench", "DB Bench Press", "chest", "frontDelts triceps", "dumbbell", "", ""],
-    ["incDb", "Incline DB Press", "chest", "frontDelts triceps", "dumbbell", "", ""],
-    ["smithInc", "Smith Incline Press", "chest", "frontDelts triceps", "smith", "", ""],
-    ["machPress", "Machine Chest Press", "chest", "frontDelts triceps", "machine", "", ""],
-    ["dips", "Dips (Chest Lean)", "chest", "triceps frontDelts", "bodyweight", "b", "Log added load only. Bodyweight is added automatically for trends."],
-    ["pecDeck", "Pec Deck Fly", "chest", "frontDelts", "machine", "", ""],
-    ["cableFly", "Cable Fly", "chest", "frontDelts", "cable", "", ""],
-    ["lowHighFly", "Low-to-High Cable Fly", "chest", "frontDelts", "cable", "r", "Arcs upward from hip height. Biases the upper (clavicular) chest."],
-    ["highLowFly", "High-to-Low Cable Fly", "chest", "", "cable", "r", "Arcs downward. Biases the lower (sternal) chest."],
-    ["dbFly", "DB Fly", "chest", "frontDelts", "dumbbell", "", ""],
-    ["pushup", "Push-Up", "chest", "triceps frontDelts serratus", "bodyweight", "b", ""],
-    ["deficitPushup", "Deficit Push-Up", "chest", "triceps frontDelts serratus", "bodyweight", "br", "Hands on handles or plates so the chest drops below hand level."],
-    ["declinePushup", "Decline Push-Up (Feet Raised)", "chest", "frontDelts triceps serratus", "bodyweight", "b", `Feet on a bench: about ${pctOf(BWF.declinePushup)}% of bodyweight, against ${pctOf(BWF.pushup)}% for a floor push-up.`],
-    ["pullup", "Pull-Up", "lats", "biceps upperBack", "bodyweight", "b", "Log added load only. Bodyweight is added automatically for trends."],
-    ["chinup", "Chin-Up", "lats", "biceps upperBack", "bodyweight", "b", ""],
-    ["assistPullup", "Assisted Pull-Up (Machine)", "lats", "biceps upperBack", "machine", "ba", "Type the help the machine gives. Less help is progress."],
-    ["assistDip", "Assisted Dip (Machine)", "chest", "triceps frontDelts", "machine", "ba", "Type the help the machine gives. Less help is progress."],
-    ["latPulldown", "Lat Pulldown", "lats", "biceps upperBack", "cable", "", ""],
-    ["singlePulldown", "Single-Arm Cable Pulldown", "lats", "biceps", "cable", "rs", "Kneeling. Drive the elbow toward the hip with a long stretch at the top."],
-    ["straightArm", "Straight-Arm Cable Pulldown", "lats", "", "cable", "", ""],
-    ["dbPullover", "DB Pullover", "lats", "chest serratus", "dumbbell", "", ""],
-    ["landmineRow", "Landmine T-Bar Row", "upperBack", "lats biceps rearDelts", "landmine", "", ""],
-    ["meadowsRow", "Meadows Row", "lats", "upperBack biceps rearDelts", "landmine", "rs", "Single-arm landmine row from a staggered stance. Big stretch."],
-    ["cableRow", "Seated Cable Row", "upperBack", "lats biceps rearDelts", "cable", "", ""],
-    ["bbRow", "Barbell Row", "upperBack", "lats biceps rearDelts lowerBack", "barbell", "", ""],
-    ["dbRow", "One-Arm DB Row", "lats", "upperBack biceps", "dumbbell", "s", ""],
-    ["krocRow", "Kroc Row", "lats", "upperBack biceps forearms", "dumbbell", "rs", "Heavy, high-rep one-arm DB row with controlled body english. Trains grip hard."],
-    ["sealRow", "Seal Row", "upperBack", "lats rearDelts biceps", "barbell", "r", "Face down on a raised bench. Takes the lower back out of rowing."],
-    ["machRow", "Chest-Supported Machine Row", "upperBack", "lats biceps rearDelts", "machine", "", ""],
-    ["invertedRow", "Inverted Row", "upperBack", "lats biceps", "bodyweight", "b", ""],
-    ["rackPull", "Rack Pull", "upperBack", "traps lowerBack glutes forearms", "barbell", "", ""],
-    ["kelsoShrug", "Kelso Shrug", "upperBack", "traps", "other", "r", "Chest-supported. Pinch the shoulder blades together without bending the arms. Mid traps and rhomboids."],
-    ["bbShrug", "Barbell Shrug", "traps", "forearms", "barbell", "", ""],
-    ["dbShrug", "DB Shrug", "traps", "forearms", "dumbbell", "", ""],
-    ["hyperext", "45° Hyperextension", "lowerBack", "glutes hamstrings", "bodyweight", "b", "Rounding the upper back slightly shifts work toward the glutes."],
-    ["reverseHyper", "Reverse Hyperextension", "glutes", "lowerBack hamstrings", "machine", "r", "Torso fixed, legs swing up. Hip extension with low spinal compression."],
-    ["goodMorning", "Good Morning", "hamstrings", "lowerBack glutes", "barbell", "", ""],
-    ["seatedDbPress", "Seated DB Shoulder Press", "frontDelts", "sideDelts triceps serratus", "dumbbell", "", ""],
-    ["ohp", "Standing Overhead Press", "frontDelts", "sideDelts triceps serratus", "barbell", "", ""],
-    ["machShoulder", "Machine Shoulder Press", "frontDelts", "sideDelts triceps serratus", "machine", "", ""],
-    ["landminePress", "Half-Kneeling Landmine Press", "frontDelts", "chest triceps serratus", "landmine", "rs", "Arced pressing path that many cranky shoulders tolerate well."],
-    ["zPress", "Z Press", "frontDelts", "sideDelts triceps abs serratus", "barbell", "r", "Seated on the floor, legs straight, no back support. Exposes core and upper-back weak links."],
-    ["dbLateral", "DB Lateral Raise", "sideDelts", "", "dumbbell", "", ""],
-    ["cableLateral", "Cable Lateral Raise", "sideDelts", "", "cable", "", ""],
-    ["leanAwayLat", "Lean-Away Lateral Raise", "sideDelts", "", "dumbbell", "rs", "Hold a post and lean away. Loads the bottom range that standard raises miss."],
-    ["machLateral", "Machine Lateral Raise", "sideDelts", "", "machine", "", ""],
-    ["cableY", "Cable Y-Raise", "sideDelts", "traps", "cable", "r", "Arms travel up and out in a Y. Side delts plus lower traps."],
-    ["luRaise", "Lu Raise", "sideDelts", "frontDelts traps serratus", "dumbbell", "r", "Light plates or DBs raised to overhead with straight arms."],
-    ["uprightRow", "Wide-Grip Cable Upright Row", "sideDelts", "traps", "cable", "", ""],
-    ["reversePecDeck", "Reverse Pec Deck (Rear Delt Fly)", "rearDelts", "upperBack rotatorCuff", "machine", "", ""],
-    ["facePull", "Face Pull", "rearDelts", "upperBack traps rotatorCuff", "cable", "", ""],
-    ["cableRearFly", "Cross-Body Cable Rear Delt Fly", "rearDelts", "upperBack rotatorCuff", "cable", "s", ""],
-    ["ohCableExt", "Overhead Cable Triceps Extension", "triceps", "", "cable", "", "Long head at long length. In a trial it grew the triceps more than pushdowns."],
-    ["pressdown", "Triceps Pressdown", "triceps", "", "cable", "", ""],
-    ["skull", "EZ-Bar Skull Crusher", "triceps", "", "barbell", "", ""],
-    ["jmPress", "JM Press", "triceps", "chest", "barbell", "r", "Hybrid of close-grip bench and skull crusher. The Smith version is easier to learn."],
-    ["cgBench", "Close-Grip Bench Press", "triceps", "chest frontDelts", "barbell", "", ""],
-    ["katana", "Katana Triceps Extension", "triceps", "", "cable", "rs", "Single arm from a low cable, extending overhead across the body."],
-    ["tatePress", "Tate Press", "triceps", "", "dumbbell", "r", "Elbows flare out as the DBs lower toward the chest."],
-    ["triDips", "Dips (Upright, Triceps Focus)", "triceps", "chest frontDelts", "bodyweight", "b", ""],
-    ["inclineCurl", "Incline DB Curl", "biceps", "", "dumbbell", "", "Shoulder extended, so the long head works at long length."],
-    ["bayesianCurl", "Bayesian Cable Curl", "biceps", "", "cable", "r", "Face away from a low cable with the arm behind the torso. Tension at long length."],
-    ["preacher", "Preacher Curl", "biceps", "", "barbell", "", ""],
-    ["spiderCurl", "Spider Curl", "biceps", "", "dumbbell", "r", "Chest on an incline bench, arms hanging. Tension at short length."],
-    ["bbCurl", "Barbell Curl", "biceps", "forearms", "barbell", "", ""],
-    ["cableCurl", "Cable Curl", "biceps", "", "cable", "", ""],
-    ["hammer", "Hammer Curl", "biceps", "forearms", "dumbbell", "", ""],
-    ["dragCurl", "Drag Curl", "biceps", "", "barbell", "r", "The bar stays against the torso while the elbows travel back."],
-    ["zottman", "Zottman Curl", "biceps", "forearms", "dumbbell", "r", "Palms up on the way up, palms down on the way down."],
-    ["reverseCurl", "Reverse EZ Curl", "forearms", "biceps", "barbell", "", ""],
-    ["wristCurl", "Wrist Curl", "forearms", "", "barbell", "", ""],
-    ["revWristCurl", "Reverse Wrist Curl", "forearms", "", "barbell", "", ""],
-    ["wristRoller", "Wrist Roller", "forearms", "", "other", "r", "Log one full roll up and down as one rep."],
-    ["cableCrunch", "Cable Crunch", "abs", "", "cable", "", ""],
-    ["hangingLegRaise", "Hanging Leg Raise", "abs", "", "bodyweight", "b", "Curl the pelvis up. Swinging the legs only trains the hip flexors."],
-    ["abWheel", "Ab Wheel Rollout", "abs", "lats", "bodyweight", "b", ""],
-    ["dragonFlag", "Dragon Flag", "abs", "", "bodyweight", "br", "Lower slowly as one rigid unit. Use negatives until full reps are possible."],
-    ["declineCrunch", "Weighted Decline Crunch", "abs", "", "other", "", ""],
-    ["woodchop", "Cable Woodchop", "obliques", "abs", "cable", "s", "Log reps per side."],
-    ["pallof", "Pallof Press", "obliques", "abs", "cable", "rs", "Anti-rotation press. Log reps per side."],
-    ["sideBend", "DB Side Bend", "obliques", "", "dumbbell", "s", ""],
-    ["neckCurl", "Neck Flexion (Plate or Harness)", "neck", "", "other", "r", "Start light and progress slowly."],
-    ["neckExt", "Neck Extension (Harness)", "neck", "traps", "other", "r", "Start light and progress slowly."],
-    ["neckBridge", "Neck Bridge", "neck", "", "bodyweight", "br", "Controlled range. Build tolerance gradually."],
-    ["hackSquat", "Hack Squat", "quads", "glutes adductors", "machine", "", ""],
-    ["pendulum", "Pendulum Squat", "quads", "glutes adductors", "machine", "", ""],
-    ["legPress", "Leg Press", "quads", "glutes adductors", "machine", "", ""],
-    ["beltSquat", "Belt Squat", "quads", "glutes adductors", "machine", "r", "Loads the legs with no spinal compression."],
-    ["backSquat", "Barbell Back Squat", "quads", "glutes adductors lowerBack", "barbell", "", ""],
-    ["pauseSquat", "Pause Squat", "quads", "glutes adductors lowerBack", "barbell", "r", "A full stop of about 2 seconds at the bottom, then up."],
-    ["frontSquat", "Front Squat", "quads", "glutes adductors", "barbell", "", ""],
-    ["smithSquat", "Smith Squat", "quads", "glutes adductors", "smith", "", ""],
-    ["bss", "Bulgarian Split Squat", "quads", "glutes adductors", "dumbbell", "s", ""],
-    ["walkingLunge", "Walking Lunge", "quads", "glutes adductors", "dumbbell", "", ""],
-    ["legExt", "Leg Extension", "quads", "", "machine", "", ""],
-    ["sissy", "Sissy Squat", "quads", "", "bodyweight", "br", "Knees travel forward while the hips stay extended. Rectus femoris at long length."],
-    ["revNordic", "Reverse Nordic", "quads", "", "bodyweight", "br", "Kneeling lean-back. Start with a short range."],
-    ["cossack", "Cossack Squat", "adductors", "quads glutes", "other", "rs", "Deep side-to-side squat. Adductors at long length."],
-    ["adductor", "Hip Adductor Machine", "adductors", "", "machine", "", ""],
-    ["abductor", "Hip Abductor Machine", "abductors", "glutes", "machine", "", ""],
-    ["sldl", "Stiff-Leg Deadlift", "hamstrings", "glutes lowerBack", "barbell", "", ""],
-    ["rdl", "Romanian Deadlift", "hamstrings", "glutes lowerBack", "barbell", "", ""],
-    ["dbRdl", "DB Romanian Deadlift", "hamstrings", "glutes lowerBack", "dumbbell", "", ""],
-    ["deadlift", "Conventional Deadlift", "glutes", "hamstrings lowerBack quads traps forearms", "barbell", "", ""],
-    ["sumoDl", "Sumo Deadlift", "glutes", "quads adductors hamstrings lowerBack traps forearms", "barbell", "", "Wide stance, hands inside the knees."],
-    ["powerClean", "Power Clean", "glutes", "hamstrings quads traps upperBack", "barbell", "r", "The bar from the floor to the shoulders in one fast pull. Add load only while the bar stays fast."],
-    ["kbSwing", "Kettlebell Swing", "glutes", "hamstrings lowerBack", "other", "", "A hip snap, not a squat: the arms only guide the bell. Enter the bell's weight."],
-    ["seatedCurl", "Seated Leg Curl", "hamstrings", "", "machine", "", "In a trial it grew the hamstrings more than lying curls."],
-    ["lyingCurl", "Lying Leg Curl", "hamstrings", "", "machine", "", ""],
-    ["nordic", "Nordic Hamstring Curl", "hamstrings", "", "bodyweight", "br", "Very demanding eccentric. Use a band or partial range until full reps are possible."],
-    ["ghr", "Glute-Ham Raise", "hamstrings", "glutes", "bodyweight", "br", ""],
-    ["hipThrust", "Barbell Hip Thrust", "glutes", "hamstrings", "barbell", "", ""],
-    ["pullThrough", "Cable Pull-Through", "glutes", "hamstrings", "cable", "r", "Hip hinge facing away from a low cable."],
-    ["kickback", "Cable Glute Kickback", "glutes", "", "cable", "s", ""],
-    ["standCalf", "Standing Calf Raise", "calves", "", "machine", "", "Full stretch at the bottom with a pause."],
-    ["seatedCalf", "Seated Calf Raise", "calves", "", "machine", "", "Bent knee shifts the work to the soleus."],
-    ["legPressCalf", "Leg Press Calf Raise", "calves", "", "machine", "", ""],
-    ["tibRaise", "Tibialis Raise", "tibialis", "", "other", "r", "Back against a wall, heels down, raise the toes. The shin muscle is rarely trained."],
+    ["bench", "Barbell Bench Press", "chest", "frontDelts triceps", "barbell", "", "", "press", "shoulder wrist"],
+    ["pauseBench", "Paused Bench Press", "chest", "frontDelts triceps", "barbell", "r", "A full stop on the chest, as in a meet, then press.", "press", "shoulder wrist"],
+    ["floorPress", "Floor Press", "chest", "triceps frontDelts", "barbell", "r", "Lying on the floor: the upper arms stop on it, so the range is shorter.", "press", "shoulder wrist"],
+    ["incBench", "Incline Barbell Bench Press", "chest", "frontDelts triceps", "barbell", "", "Low incline (about 30°) keeps the chest as the prime mover.", "press", "shoulder wrist"],
+    ["dbBench", "DB Bench Press", "chest", "frontDelts triceps", "dumbbell", "", "", "press", "shoulder wrist"],
+    ["incDb", "Incline DB Press", "chest", "frontDelts triceps", "dumbbell", "", "", "press", "shoulder wrist"],
+    ["smithInc", "Smith Incline Press", "chest", "frontDelts triceps", "smith", "", "", "press", "shoulder"],
+    ["machPress", "Machine Chest Press", "chest", "frontDelts triceps", "machine", "", "", "press", "shoulder"],
+    ["dips", "Dips (Chest Lean)", "chest", "triceps frontDelts", "bodyweight", "b", "Log added load only. Bodyweight is added automatically for trends.", "press", "shoulder elbow wrist"],
+    ["pecDeck", "Pec Deck Fly", "chest", "frontDelts", "machine", "", "", "fly", "shoulder"],
+    ["cableFly", "Cable Fly", "chest", "frontDelts", "cable", "", "", "fly", "shoulder"],
+    ["lowHighFly", "Low-to-High Cable Fly", "chest", "frontDelts", "cable", "r", "Arcs upward from hip height. Biases the upper (clavicular) chest.", "fly", "shoulder"],
+    ["highLowFly", "High-to-Low Cable Fly", "chest", "", "cable", "r", "Arcs downward. Biases the lower (sternal) chest.", "fly", "shoulder"],
+    ["dbFly", "DB Fly", "chest", "frontDelts", "dumbbell", "", "", "fly", "shoulder"],
+    ["pushup", "Push-Up", "chest", "triceps frontDelts serratus", "bodyweight", "b", "", "press", "shoulder wrist"],
+    ["deficitPushup", "Deficit Push-Up", "chest", "triceps frontDelts serratus", "bodyweight", "br", "Hands on handles or plates so the chest drops below hand level.", "press", "shoulder wrist"],
+    ["declinePushup", "Decline Push-Up (Feet Raised)", "chest", "frontDelts triceps serratus", "bodyweight", "b", `Feet on a bench: about ${BWF.declinePushup * PERCENT}% of bodyweight, against ${BWF.pushup * PERCENT}% for a floor push-up.`, "press", "shoulder wrist"],
+    ["pullup", "Pull-Up", "lats", "biceps upperBack", "bodyweight", "b", "Log added load only. Bodyweight is added automatically for trends.", "vpull", "shoulder elbow"],
+    ["chinup", "Chin-Up", "lats", "biceps upperBack", "bodyweight", "b", "", "vpull", "shoulder elbow"],
+    ["assistPullup", "Assisted Pull-Up (Machine)", "lats", "biceps upperBack", "machine", "ba", "Type the help the machine gives. Less help is progress.", "vpull", "shoulder elbow"],
+    ["assistDip", "Assisted Dip (Machine)", "chest", "triceps frontDelts", "machine", "ba", "Type the help the machine gives. Less help is progress.", "press", "shoulder elbow wrist"],
+    ["latPulldown", "Lat Pulldown", "lats", "biceps upperBack", "cable", "", "", "vpull", "shoulder elbow"],
+    ["singlePulldown", "Single-Arm Cable Pulldown", "lats", "biceps", "cable", "rs", "Kneeling. Drive the elbow toward the hip with a long stretch at the top.", "vpull", "shoulder elbow"],
+    ["straightArm", "Straight-Arm Cable Pulldown", "lats", "", "cable", "", "", "pullover", "shoulder"],
+    ["dbPullover", "DB Pullover", "lats", "chest serratus", "dumbbell", "", "", "pullover", "shoulder"],
+    ["landmineRow", "Landmine T-Bar Row", "upperBack", "lats biceps rearDelts", "landmine", "", "", "row", "elbow"],
+    ["meadowsRow", "Meadows Row", "lats", "upperBack biceps rearDelts", "landmine", "rs", "Single-arm landmine row from a staggered stance. Big stretch.", "row", "elbow"],
+    ["cableRow", "Seated Cable Row", "upperBack", "lats biceps rearDelts", "cable", "", "", "row", "elbow"],
+    ["bbRow", "Barbell Row", "upperBack", "lats biceps rearDelts lowerBack", "barbell", "", "", "row", "elbow"],
+    ["dbRow", "One-Arm DB Row", "lats", "upperBack biceps", "dumbbell", "s", "", "row", "elbow"],
+    ["krocRow", "Kroc Row", "lats", "upperBack biceps forearms", "dumbbell", "rs", "Heavy, high-rep one-arm DB row with controlled body english. Trains grip hard.", "row", "elbow"],
+    ["sealRow", "Seal Row", "upperBack", "lats rearDelts biceps", "barbell", "r", "Face down on a raised bench. Takes the lower back out of rowing.", "row", "elbow"],
+    ["machRow", "Chest-Supported Machine Row", "upperBack", "lats biceps rearDelts", "machine", "", "", "row", "elbow"],
+    ["invertedRow", "Inverted Row", "upperBack", "lats biceps", "bodyweight", "b", "", "row", "elbow"],
+    ["rackPull", "Rack Pull", "upperBack", "traps lowerBack glutes forearms", "barbell", "", "", "hinge", "hip"],
+    ["kelsoShrug", "Kelso Shrug", "upperBack", "traps", "other", "r", "Chest-supported. Pinch the shoulder blades together without bending the arms. Mid traps and rhomboids.", "shrug", ""],
+    ["bbShrug", "Barbell Shrug", "traps", "forearms", "barbell", "", "", "shrug", ""],
+    ["dbShrug", "DB Shrug", "traps", "forearms", "dumbbell", "", "", "shrug", ""],
+    ["hyperext", "45° Hyperextension", "lowerBack", "glutes hamstrings", "bodyweight", "b", "Rounding the upper back slightly shifts work toward the glutes.", "hinge", "hip"],
+    ["reverseHyper", "Reverse Hyperextension", "glutes", "lowerBack hamstrings", "machine", "r", "Torso fixed, legs swing up. Hip extension with low spinal compression.", "hinge", "hip"],
+    ["goodMorning", "Good Morning", "hamstrings", "lowerBack glutes", "barbell", "", "", "hinge", "hip"],
+    ["seatedDbPress", "Seated DB Shoulder Press", "frontDelts", "sideDelts triceps serratus", "dumbbell", "", "", "press", "shoulder wrist"],
+    ["ohp", "Standing Overhead Press", "frontDelts", "sideDelts triceps serratus", "barbell", "", "", "press", "shoulder wrist"],
+    ["machShoulder", "Machine Shoulder Press", "frontDelts", "sideDelts triceps serratus", "machine", "", "", "press", "shoulder"],
+    ["landminePress", "Half-Kneeling Landmine Press", "frontDelts", "chest triceps serratus", "landmine", "rs", "Arced pressing path that many cranky shoulders tolerate well.", "press", "shoulder"],
+    ["zPress", "Z Press", "frontDelts", "sideDelts triceps abs serratus", "barbell", "r", "Seated on the floor, legs straight, no back support. Exposes core and upper-back weak links.", "press", "shoulder wrist"],
+    ["dbLateral", "DB Lateral Raise", "sideDelts", "", "dumbbell", "", "", "raise", "shoulder"],
+    ["cableLateral", "Cable Lateral Raise", "sideDelts", "", "cable", "", "", "raise", "shoulder"],
+    ["leanAwayLat", "Lean-Away Lateral Raise", "sideDelts", "", "dumbbell", "rs", "Hold a post and lean away. Loads the bottom range that standard raises miss.", "raise", "shoulder"],
+    ["machLateral", "Machine Lateral Raise", "sideDelts", "", "machine", "", "", "raise", "shoulder"],
+    ["cableY", "Cable Y-Raise", "sideDelts", "traps", "cable", "r", "Arms travel up and out in a Y. Side delts plus lower traps.", "raise", "shoulder"],
+    ["luRaise", "Lu Raise", "sideDelts", "frontDelts traps serratus", "dumbbell", "r", "Light plates or DBs raised to overhead with straight arms.", "raise", "shoulder"],
+    ["uprightRow", "Wide-Grip Cable Upright Row", "sideDelts", "traps", "cable", "", "", "row", "shoulder elbow"],
+    ["reversePecDeck", "Reverse Pec Deck (Rear Delt Fly)", "rearDelts", "upperBack rotatorCuff", "machine", "", "", "rearfly", "shoulder"],
+    ["facePull", "Face Pull", "rearDelts", "upperBack traps rotatorCuff", "cable", "", "", "rearfly", "shoulder"],
+    ["cableRearFly", "Cross-Body Cable Rear Delt Fly", "rearDelts", "upperBack rotatorCuff", "cable", "s", "", "rearfly", "shoulder"],
+    ["ohCableExt", "Overhead Cable Triceps Extension", "triceps", "", "cable", "", "Long head at long length. In a trial it grew the triceps more than pushdowns.", "ext", "elbow"],
+    ["pressdown", "Triceps Pressdown", "triceps", "", "cable", "", "", "ext", "elbow"],
+    ["skull", "EZ-Bar Skull Crusher", "triceps", "", "barbell", "", "", "ext", "elbow"],
+    ["jmPress", "JM Press", "triceps", "chest", "barbell", "r", "Hybrid of close-grip bench and skull crusher. The Smith version is easier to learn.", "ext", "elbow"],
+    ["cgBench", "Close-Grip Bench Press", "triceps", "chest frontDelts", "barbell", "", "", "press", "shoulder elbow wrist"],
+    ["katana", "Katana Triceps Extension", "triceps", "", "cable", "rs", "Single arm from a low cable, extending overhead across the body.", "ext", "elbow"],
+    ["tatePress", "Tate Press", "triceps", "", "dumbbell", "r", "Elbows flare out as the DBs lower toward the chest.", "ext", "elbow"],
+    ["triDips", "Dips (Upright, Triceps Focus)", "triceps", "chest frontDelts", "bodyweight", "b", "", "press", "shoulder elbow wrist"],
+    ["inclineCurl", "Incline DB Curl", "biceps", "", "dumbbell", "", "Shoulder extended, so the long head works at long length.", "curl", "elbow wrist"],
+    ["bayesianCurl", "Bayesian Cable Curl", "biceps", "", "cable", "r", "Face away from a low cable with the arm behind the torso. Tension at long length.", "curl", "elbow wrist"],
+    ["preacher", "Preacher Curl", "biceps", "", "barbell", "", "", "curl", "elbow wrist"],
+    ["spiderCurl", "Spider Curl", "biceps", "", "dumbbell", "r", "Chest on an incline bench, arms hanging. Tension at short length.", "curl", "elbow wrist"],
+    ["bbCurl", "Barbell Curl", "biceps", "forearms", "barbell", "", "", "curl", "elbow wrist"],
+    ["cableCurl", "Cable Curl", "biceps", "", "cable", "", "", "curl", "elbow wrist"],
+    ["hammer", "Hammer Curl", "biceps", "forearms", "dumbbell", "", "", "curl", "elbow wrist"],
+    ["dragCurl", "Drag Curl", "biceps", "", "barbell", "r", "The bar stays against the torso while the elbows travel back.", "curl", "elbow wrist"],
+    ["zottman", "Zottman Curl", "biceps", "forearms", "dumbbell", "r", "Palms up on the way up, palms down on the way down.", "curl", "elbow wrist"],
+    ["reverseCurl", "Reverse EZ Curl", "forearms", "biceps", "barbell", "", "", "curl", "elbow wrist"],
+    ["wristCurl", "Wrist Curl", "forearms", "", "barbell", "", "", "grip", "elbow wrist"],
+    ["revWristCurl", "Reverse Wrist Curl", "forearms", "", "barbell", "", "", "grip", "elbow wrist"],
+    ["wristRoller", "Wrist Roller", "forearms", "", "other", "r", "Log one full roll up and down as one rep.", "grip", "elbow wrist"],
+    ["cableCrunch", "Cable Crunch", "abs", "", "cable", "", "", "core", ""],
+    ["hangingLegRaise", "Hanging Leg Raise", "abs", "", "bodyweight", "b", "Curl the pelvis up. Swinging the legs only trains the hip flexors.", "core", "shoulder hip"],
+    ["abWheel", "Ab Wheel Rollout", "abs", "lats", "bodyweight", "b", "", "core", "shoulder"],
+    ["dragonFlag", "Dragon Flag", "abs", "", "bodyweight", "br", "Lower slowly as one rigid unit. Use negatives until full reps are possible.", "core", ""],
+    ["declineCrunch", "Weighted Decline Crunch", "abs", "", "other", "", "", "core", ""],
+    ["woodchop", "Cable Woodchop", "obliques", "abs", "cable", "s", "Log reps per side.", "core", ""],
+    ["pallof", "Pallof Press", "obliques", "abs", "cable", "rs", "Anti-rotation press. Log reps per side.", "core", ""],
+    ["sideBend", "DB Side Bend", "obliques", "", "dumbbell", "s", "", "core", ""],
+    ["neckCurl", "Neck Flexion (Plate or Harness)", "neck", "", "other", "r", "Start light and progress slowly.", "neck", ""],
+    ["neckExt", "Neck Extension (Harness)", "neck", "traps", "other", "r", "Start light and progress slowly.", "neck", ""],
+    ["neckBridge", "Neck Bridge", "neck", "", "bodyweight", "br", "Controlled range. Build tolerance gradually.", "neck", ""],
+    ["hackSquat", "Hack Squat", "quads", "glutes adductors", "machine", "", "", "squat", "knee hip"],
+    ["pendulum", "Pendulum Squat", "quads", "glutes adductors", "machine", "", "", "squat", "knee hip"],
+    ["legPress", "Leg Press", "quads", "glutes adductors", "machine", "", "", "squat", "knee hip"],
+    ["beltSquat", "Belt Squat", "quads", "glutes adductors", "machine", "r", "Loads the legs with no spinal compression.", "squat", "knee hip"],
+    ["backSquat", "Barbell Back Squat", "quads", "glutes adductors lowerBack", "barbell", "", "", "squat", "knee hip"],
+    ["pauseSquat", "Pause Squat", "quads", "glutes adductors lowerBack", "barbell", "r", "A full stop of about 2 seconds at the bottom, then up.", "squat", "knee hip"],
+    ["frontSquat", "Front Squat", "quads", "glutes adductors", "barbell", "", "", "squat", "knee hip wrist"],
+    ["smithSquat", "Smith Squat", "quads", "glutes adductors", "smith", "", "", "squat", "knee hip"],
+    ["bss", "Bulgarian Split Squat", "quads", "glutes adductors", "dumbbell", "s", "", "squat", "knee hip"],
+    ["walkingLunge", "Walking Lunge", "quads", "glutes adductors", "dumbbell", "", "", "squat", "knee hip"],
+    ["legExt", "Leg Extension", "quads", "", "machine", "", "", "ext", "knee"],
+    ["sissy", "Sissy Squat", "quads", "", "bodyweight", "br", "Knees travel forward while the hips stay extended. Rectus femoris at long length.", "squat", "knee"],
+    ["revNordic", "Reverse Nordic", "quads", "", "bodyweight", "br", "Kneeling lean-back. Start with a short range.", "ext", "knee"],
+    ["cossack", "Cossack Squat", "adductors", "quads glutes", "other", "rs", "Deep side-to-side squat. Adductors at long length.", "squat", "knee hip"],
+    ["adductor", "Hip Adductor Machine", "adductors", "", "machine", "", "", "hip", "hip"],
+    ["abductor", "Hip Abductor Machine", "abductors", "glutes", "machine", "", "", "hip", "hip"],
+    ["sldl", "Stiff-Leg Deadlift", "hamstrings", "glutes lowerBack", "barbell", "", "", "hinge", "hip"],
+    ["rdl", "Romanian Deadlift", "hamstrings", "glutes lowerBack", "barbell", "", "", "hinge", "hip"],
+    ["dbRdl", "DB Romanian Deadlift", "hamstrings", "glutes lowerBack", "dumbbell", "", "", "hinge", "hip"],
+    ["deadlift", "Conventional Deadlift", "glutes", "hamstrings lowerBack quads traps forearms", "barbell", "", "", "hinge", "hip"],
+    ["sumoDl", "Sumo Deadlift", "glutes", "quads adductors hamstrings lowerBack traps forearms", "barbell", "", "Wide stance, hands inside the knees.", "hinge", "hip"],
+    ["powerClean", "Power Clean", "glutes", "hamstrings quads traps upperBack", "barbell", "r", "The bar from the floor to the shoulders in one fast pull. Add load only while the bar stays fast.", "hinge", "knee hip wrist"],
+    ["kbSwing", "Kettlebell Swing", "glutes", "hamstrings lowerBack", "other", "", "A hip snap, not a squat: the arms only guide the bell. Enter the bell's weight.", "hinge", "hip"],
+    ["seatedCurl", "Seated Leg Curl", "hamstrings", "", "machine", "", "In a trial it grew the hamstrings more than lying curls.", "curl", "knee"],
+    ["lyingCurl", "Lying Leg Curl", "hamstrings", "", "machine", "", "", "curl", "knee"],
+    ["nordic", "Nordic Hamstring Curl", "hamstrings", "", "bodyweight", "br", "Very demanding eccentric. Use a band or partial range until full reps are possible.", "curl", "knee"],
+    ["ghr", "Glute-Ham Raise", "hamstrings", "glutes", "bodyweight", "br", "", "curl", "knee"],
+    ["hipThrust", "Barbell Hip Thrust", "glutes", "hamstrings", "barbell", "", "", "hinge", "hip"],
+    ["pullThrough", "Cable Pull-Through", "glutes", "hamstrings", "cable", "r", "Hip hinge facing away from a low cable.", "hinge", "hip"],
+    ["kickback", "Cable Glute Kickback", "glutes", "", "cable", "s", "", "hip", "hip"],
+    ["standCalf", "Standing Calf Raise", "calves", "", "machine", "", "Full stretch at the bottom with a pause.", "calf", ""],
+    ["seatedCalf", "Seated Calf Raise", "calves", "", "machine", "", "Bent knee shifts the work to the soleus.", "calf", ""],
+    ["legPressCalf", "Leg Press Calf Raise", "calves", "", "machine", "", "", "calf", ""],
+    ["tibRaise", "Tibialis Raise", "tibialis", "", "other", "r", "Back against a wall, heels down, raise the toes. The shin muscle is rarely trained.", "calf", ""],
     // v5 additions. The first library leaned on less common, evidence-flagged
     // variations and left out staples, the plain dumbbell curl among them. These
     // fill every muscle's everyday options, plus direct work for the two new
     // muscles.
-    ["dbCurl", "DB Curl", "biceps", "forearms", "dumbbell", "", "Standing or seated, both arms or alternating."],
-    ["ezCurl", "EZ-Bar Curl", "biceps", "forearms", "barbell", "", "The angled grip is easier on the wrists than a straight bar."],
-    ["concCurl", "Concentration Curl", "biceps", "", "dumbbell", "s", ""],
-    ["machCurl", "Machine Biceps Curl", "biceps", "", "machine", "", ""],
-    ["declineBench", "Decline Barbell Bench Press", "chest", "triceps frontDelts", "barbell", "", "Biases the lower (sternal) chest."],
-    ["smithBench", "Smith Machine Bench Press", "chest", "frontDelts triceps", "smith", "", ""],
-    ["incMachPress", "Incline Machine Press", "chest", "frontDelts triceps", "machine", "", ""],
-    ["incDbFly", "Incline DB Fly", "chest", "frontDelts", "dumbbell", "", "Upper chest at a long length."],
-    ["ngPulldown", "Close-Grip Neutral Pulldown", "lats", "biceps upperBack", "cable", "", ""],
-    ["machHighRow", "Machine High Row", "lats", "upperBack biceps", "machine", "", ""],
-    ["machPullover", "Machine Pullover", "lats", "", "machine", "r", "Lats through a full arc with no biceps limit."],
-    ["csDbRow", "Chest-Supported DB Row", "upperBack", "lats rearDelts biceps", "dumbbell", "", "Face down on an incline bench, so the lower back stays out of it."],
-    ["pendlayRow", "Pendlay Row", "upperBack", "lats biceps rearDelts lowerBack", "barbell", "r", "Each rep starts dead on the floor."],
-    ["trapBarDl", "Trap Bar Deadlift", "glutes", "quads hamstrings lowerBack traps forearms", "barbell", "", "More upright and easier on the lower back than a straight bar."],
-    ["arnold", "Arnold Press", "frontDelts", "sideDelts triceps serratus", "dumbbell", "", ""],
-    ["smithOhp", "Smith Machine Shoulder Press", "frontDelts", "sideDelts triceps serratus", "smith", "", ""],
-    ["dbFrontRaise", "DB Front Raise", "frontDelts", "", "dumbbell", "", ""],
-    ["cableFrontRaise", "Cable Front Raise", "frontDelts", "", "cable", "", ""],
-    ["dbRearFly", "Bent-Over DB Rear Delt Fly", "rearDelts", "upperBack rotatorCuff", "dumbbell", "", ""],
-    ["ohDbExt", "Overhead DB Triceps Extension", "triceps", "", "dumbbell", "", "One dumbbell, both hands. Long head at a long length."],
-    ["ropePressdown", "Rope Triceps Pressdown", "triceps", "", "cable", "", ""],
-    ["triKickback", "Triceps Kickback", "triceps", "", "cable", "s", "Cable keeps tension at lockout; a dumbbell works too."],
-    ["machDip", "Seated Dip Machine", "triceps", "chest frontDelts", "machine", "", ""],
-    ["machCrunch", "Machine Crunch", "abs", "", "machine", "", ""],
-    ["kneeRaise", "Captain's Chair Knee Raise", "abs", "", "bodyweight", "b", "Curl the pelvis up at the top, not just the knees."],
-    ["reverseCrunch", "Reverse Crunch", "abs", "", "bodyweight", "b", ""],
-    ["crunch", "Crunch", "abs", "", "bodyweight", "b", ""],
-    ["russianTwist", "Russian Twist", "obliques", "abs", "bodyweight", "b", "Log reps per side or total, the same way each time."],
-    ["neckLat", "Neck Lateral Flexion (Plate or Band)", "neck", "", "other", "rs", "Start light and progress slowly."],
-    ["neckMachine", "4-Way Neck Machine", "neck", "traps", "machine", "r", "Start light. Note which direction in the exercise note."],
-    ["goblet", "Goblet Squat", "quads", "glutes adductors", "dumbbell", "", ""],
-    ["revLunge", "Reverse Lunge", "quads", "glutes adductors", "dumbbell", "s", "Stepping back is easier on the knees than a forward lunge."],
-    ["stepUp", "Step-Up", "quads", "glutes", "dumbbell", "s", ""],
-    ["standCurl", "Standing Single-Leg Curl", "hamstrings", "", "machine", "s", ""],
-    ["slRdl", "Single-Leg RDL", "hamstrings", "glutes", "dumbbell", "rs", ""],
-    ["gluteBridge", "Barbell Glute Bridge", "glutes", "hamstrings", "barbell", "", ""],
-    ["machHipThrust", "Machine Hip Thrust", "glutes", "hamstrings", "machine", "", ""],
-    ["cableAbduction", "Cable Hip Abduction", "abductors", "glutes", "cable", "s", ""],
-    ["slCalf", "Single-Leg DB Calf Raise", "calves", "", "dumbbell", "s", "Full stretch at the bottom with a pause."],
-    ["donkeyCalf", "Donkey Calf Raise", "calves", "", "machine", "r", "Hips bent, so the calves work at a longer length."],
-    ["pushupPlus", "Push-Up Plus", "serratus", "chest triceps", "bodyweight", "b", "At the top, keep pushing the floor away so the shoulder blades wrap forward."],
-    ["serratusPunch", "Cable Serratus Punch", "serratus", "", "cable", "rs", "Arm straight. Reach forward past lockout by moving only the shoulder blade."],
-    ["cableER", "Cable External Rotation", "rotatorCuff", "", "cable", "s", "Elbow at your side, forearm rotates out. Light and slow."],
-    ["sideLyingER", "Side-Lying DB External Rotation", "rotatorCuff", "rearDelts", "dumbbell", "s", "Light and slow; stop well short of any pinch."],
-    ["platePinch", "Plate Pinch Hold", "forearms", "", "other", "rt", "Timed: pinch plates smooth side out. Log seconds and the total plate weight."],
-    ["copenhagen", "Copenhagen Plank", "adductors", "obliques", "bodyweight", "brts", "Timed side plank with the top leg on a bench, per side. Start with the knee on the bench."],
+    ["dbCurl", "DB Curl", "biceps", "forearms", "dumbbell", "", "Standing or seated, both arms or alternating.", "curl", "elbow wrist"],
+    ["ezCurl", "EZ-Bar Curl", "biceps", "forearms", "barbell", "", "The angled grip is easier on the wrists than a straight bar.", "curl", "elbow wrist"],
+    ["concCurl", "Concentration Curl", "biceps", "", "dumbbell", "s", "", "curl", "elbow wrist"],
+    ["machCurl", "Machine Biceps Curl", "biceps", "", "machine", "", "", "curl", "elbow wrist"],
+    ["declineBench", "Decline Barbell Bench Press", "chest", "triceps frontDelts", "barbell", "", "Biases the lower (sternal) chest.", "press", "shoulder wrist"],
+    ["smithBench", "Smith Machine Bench Press", "chest", "frontDelts triceps", "smith", "", "", "press", "shoulder"],
+    ["incMachPress", "Incline Machine Press", "chest", "frontDelts triceps", "machine", "", "", "press", "shoulder"],
+    ["incDbFly", "Incline DB Fly", "chest", "frontDelts", "dumbbell", "", "Upper chest at a long length.", "fly", "shoulder"],
+    ["ngPulldown", "Close-Grip Neutral Pulldown", "lats", "biceps upperBack", "cable", "", "", "vpull", "shoulder elbow"],
+    ["machHighRow", "Machine High Row", "lats", "upperBack biceps", "machine", "", "", "vpull", "shoulder elbow"],
+    ["machPullover", "Machine Pullover", "lats", "", "machine", "r", "Lats through a full arc with no biceps limit.", "pullover", "shoulder"],
+    ["csDbRow", "Chest-Supported DB Row", "upperBack", "lats rearDelts biceps", "dumbbell", "", "Face down on an incline bench, so the lower back stays out of it.", "row", "elbow"],
+    ["pendlayRow", "Pendlay Row", "upperBack", "lats biceps rearDelts lowerBack", "barbell", "r", "Each rep starts dead on the floor.", "row", "elbow"],
+    ["trapBarDl", "Trap Bar Deadlift", "glutes", "quads hamstrings lowerBack traps forearms", "barbell", "", "More upright and easier on the lower back than a straight bar.", "hinge", "hip"],
+    ["arnold", "Arnold Press", "frontDelts", "sideDelts triceps serratus", "dumbbell", "", "", "press", "shoulder wrist"],
+    ["smithOhp", "Smith Machine Shoulder Press", "frontDelts", "sideDelts triceps serratus", "smith", "", "", "press", "shoulder"],
+    ["dbFrontRaise", "DB Front Raise", "frontDelts", "", "dumbbell", "", "", "raise", "shoulder"],
+    ["cableFrontRaise", "Cable Front Raise", "frontDelts", "", "cable", "", "", "raise", "shoulder"],
+    ["dbRearFly", "Bent-Over DB Rear Delt Fly", "rearDelts", "upperBack rotatorCuff", "dumbbell", "", "", "rearfly", "shoulder"],
+    ["ohDbExt", "Overhead DB Triceps Extension", "triceps", "", "dumbbell", "", "One dumbbell, both hands. Long head at a long length.", "ext", "elbow"],
+    ["ropePressdown", "Rope Triceps Pressdown", "triceps", "", "cable", "", "", "ext", "elbow"],
+    ["triKickback", "Triceps Kickback", "triceps", "", "cable", "s", "Cable keeps tension at lockout; a dumbbell works too.", "ext", "elbow"],
+    ["machDip", "Seated Dip Machine", "triceps", "chest frontDelts", "machine", "", "", "press", "shoulder elbow wrist"],
+    ["machCrunch", "Machine Crunch", "abs", "", "machine", "", "", "core", ""],
+    ["kneeRaise", "Captain's Chair Knee Raise", "abs", "", "bodyweight", "b", "Curl the pelvis up at the top, not just the knees.", "core", "hip"],
+    ["reverseCrunch", "Reverse Crunch", "abs", "", "bodyweight", "b", "", "core", ""],
+    ["crunch", "Crunch", "abs", "", "bodyweight", "b", "", "core", ""],
+    ["russianTwist", "Russian Twist", "obliques", "abs", "bodyweight", "b", "Log reps per side or total, the same way each time.", "core", ""],
+    ["neckLat", "Neck Lateral Flexion (Plate or Band)", "neck", "", "other", "rs", "Start light and progress slowly.", "neck", ""],
+    ["neckMachine", "4-Way Neck Machine", "neck", "traps", "machine", "r", "Start light. Note which direction in the exercise note.", "neck", ""],
+    ["goblet", "Goblet Squat", "quads", "glutes adductors", "dumbbell", "", "", "squat", "knee hip"],
+    ["revLunge", "Reverse Lunge", "quads", "glutes adductors", "dumbbell", "s", "Stepping back is easier on the knees than a forward lunge.", "squat", "knee hip"],
+    ["stepUp", "Step-Up", "quads", "glutes", "dumbbell", "s", "", "squat", "knee hip"],
+    ["standCurl", "Standing Single-Leg Curl", "hamstrings", "", "machine", "s", "", "curl", "knee"],
+    ["slRdl", "Single-Leg RDL", "hamstrings", "glutes", "dumbbell", "rs", "", "hinge", "hip"],
+    ["gluteBridge", "Barbell Glute Bridge", "glutes", "hamstrings", "barbell", "", "", "hinge", "hip"],
+    ["machHipThrust", "Machine Hip Thrust", "glutes", "hamstrings", "machine", "", "", "hinge", "hip"],
+    ["cableAbduction", "Cable Hip Abduction", "abductors", "glutes", "cable", "s", "", "hip", "hip"],
+    ["slCalf", "Single-Leg DB Calf Raise", "calves", "", "dumbbell", "s", "Full stretch at the bottom with a pause.", "calf", ""],
+    ["donkeyCalf", "Donkey Calf Raise", "calves", "", "machine", "r", "Hips bent, so the calves work at a longer length.", "calf", ""],
+    ["pushupPlus", "Push-Up Plus", "serratus", "chest triceps", "bodyweight", "b", "At the top, keep pushing the floor away so the shoulder blades wrap forward.", "press", "shoulder wrist"],
+    ["serratusPunch", "Cable Serratus Punch", "serratus", "", "cable", "rs", "Arm straight. Reach forward past lockout by moving only the shoulder blade.", "press", "shoulder"],
+    ["cableER", "Cable External Rotation", "rotatorCuff", "", "cable", "s", "Elbow at your side, forearm rotates out. Light and slow.", "rotation", "shoulder"],
+    ["sideLyingER", "Side-Lying DB External Rotation", "rotatorCuff", "rearDelts", "dumbbell", "s", "Light and slow; stop well short of any pinch.", "rotation", "shoulder"],
+    ["platePinch", "Plate Pinch Hold", "forearms", "", "other", "rt", "Timed: pinch plates smooth side out. Log seconds and the total plate weight.", "grip", "elbow wrist"],
+    ["copenhagen", "Copenhagen Plank", "adductors", "obliques", "bodyweight", "brts", "Timed side plank with the top leg on a bench, per side. Start with the knee on the bench.", "hip", "hip"],
     // Timed holds (flag t): the reps column holds seconds. No e1RM is estimated from them.
-    ["plank", "Plank", "abs", "obliques", "bodyweight", "bt", "Timed hold: log seconds. Add a plate on your back once the top of the range is easy."],
-    ["sidePlank", "Side Plank", "obliques", "abs", "bodyweight", "bts", "Timed hold, per side: log seconds."],
-    ["deadHang", "Dead Hang", "forearms", "lats", "bodyweight", "bt", "Timed hang from a bar: log seconds. Builds grip endurance."],
-    ["neckBridgeHold", "Neck Bridge Hold", "neck", "", "bodyweight", "brt", "Timed isometric: log seconds. Build tolerance gradually."],
-    ["wallSit", "Wall Sit", "quads", "", "bodyweight", "brt", "Timed hold with thighs parallel: log seconds."],
-    ["farmerHold", "Farmer Carry or Hold", "forearms", "traps upperBack", "dumbbell", "rt", "Timed: log seconds and the load in each hand."]
+    ["plank", "Plank", "abs", "obliques", "bodyweight", "bt", "Timed hold: log seconds. Add a plate on your back once the top of the range is easy.", "core", ""],
+    ["sidePlank", "Side Plank", "obliques", "abs", "bodyweight", "bts", "Timed hold, per side: log seconds.", "core", ""],
+    ["deadHang", "Dead Hang", "forearms", "lats", "bodyweight", "bt", "Timed hang from a bar: log seconds. Builds grip endurance.", "grip", "shoulder elbow wrist"],
+    ["neckBridgeHold", "Neck Bridge Hold", "neck", "", "bodyweight", "brt", "Timed isometric: log seconds. Build tolerance gradually.", "neck", ""],
+    ["wallSit", "Wall Sit", "quads", "", "bodyweight", "brt", "Timed hold with thighs parallel: log seconds.", "squat", "knee"],
+    ["farmerHold", "Farmer Carry or Hold", "forearms", "traps upperBack", "dumbbell", "rt", "Timed: log seconds and the load in each hand.", "grip", "elbow wrist"]
   ];
   var COMMON = /* @__PURE__ */ new Set([
     "bench",
@@ -2197,22 +2203,35 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     ["calf", /calf raise/],
     ["hinge", /hyperextension/],
     ["squat", /leg press|hack squat|pendulum/],
-    ["rearfly", /rear delt|reverse pec/],
-    ["pullover", /pullover/],
+    ["rearfly", /rear delt|reverse pec|face pull/],
+    ["pullover", /pullover|straight.arm/],
     ["fly", /\bfly|flye|pec deck/],
     ["ext", /pressdown|extension|kickback|skull|tate press|jm press/],
     ["vpull", /pulldown|pull-up|chin-up|high row/],
     ["row", /\brow\b/],
-    ["curl", /curl/],
+    ["curl", /curl|glute.ham/],
     ["press", /press|push-up|\bdips?\b|bench/],
     ["squat", /squat|lunge|step-up/],
     ["hinge", /deadlift|rdl|rack pull|good morning|pull-through|hip thrust|bridge|hyperextension|power clean|swing/],
+    ["core", /leg raise|knee raise|crunch|rollout|dragon|plank|twist/],
     ["raise", /raise/],
-    ["core", /crunch|rollout|dragon|plank|twist/],
     ["shrug", /shrug/]
   ];
+  var LIB_ROW = new Map(LIB.map((r4) => [r4[0], r4]));
+  function statedRow(e5) {
+    const own2 = LIB_ROW.get(e5.id ?? "");
+    if (own2) return own2;
+    const base = LIB_ROW.get(e5.of ?? e5.from ?? "");
+    return base && base[2] === e5.primary ? base : void 0;
+  }
   function patternOf(e5) {
-    const n3 = String(e5 && e5.name || "").toLowerCase();
+    if (!e5) return null;
+    const row = statedRow(e5);
+    if (row) {
+      const [, , , , , , , movement] = row;
+      return movement;
+    }
+    const n3 = String(e5.name || "").toLowerCase();
     for (const [k2, re] of PATTERNS) if (re.test(n3)) return k2;
     return null;
   }
@@ -2522,7 +2541,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (typeof x2 === "string" && isPicId(x2) && !out.includes(x2) && out.length < PIC_KEEP) out.push(x2);
     return out.length ? out : void 0;
   }
-  var isWork = (s3) => !s3.warm && Number(s3.r) > 0;
 
   // src/app/config.ts
   var STORAGE_ID = "ironlog";
@@ -2703,6 +2721,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return skipsOf(list || []).filter((s3) => s3.r === r4 && s3.on >= from && s3.on <= to);
   }
 
+  // src/app/setkinds.ts
+  var DROP_CREDIT = 0.5;
+  var SET_COUNTS = {
+    work: { sets: 1, weight: true, best: true, target: true },
+    drop: { sets: DROP_CREDIT, weight: true, best: false, target: false },
+    missed: { sets: 0, weight: false, best: false, target: true },
+    warm: { sets: 0, weight: false, best: false, target: false }
+  };
+  var isMissed = (s3) => s3.r !== null && s3.r !== "" && +s3.r === 0;
+  var isMain = (s3) => !s3.warm && !s3.drop;
+  function kindOfSet(s3) {
+    if (s3.warm) return "warm";
+    if (Number(s3.r) > 0) return s3.drop ? "drop" : "work";
+    return !s3.drop && isMissed(s3) ? "missed" : null;
+  }
+  var countsOf = (s3) => {
+    const k2 = kindOfSet(s3);
+    return k2 && SET_COUNTS[k2];
+  };
+  var isWork = (s3) => !!countsOf(s3)?.weight;
+  var setCredit = (s3) => SET_COUNTS[s3.drop ? "drop" : "work"].sets;
+
   // src/app/machines.ts
   function keptName(key) {
     return { mc: key, kp: true };
@@ -2823,11 +2863,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var FIRST_MACHINE = "0";
   var NEW_MACHINE = "new";
-  function machineKeys(xs) {
+  function machineOf(e5, key) {
+    const to = e5?.machineIs?.[key];
+    return typeof to === "string" ? to : key;
+  }
+  function machineKeys(xs, e5) {
     let stretch = FIRST_MACHINE;
     for (const x2 of xs) {
       if (x2.nw) stretch = x2.sid;
-      x2.mk = x2.named || stretch;
+      x2.mk = machineOf(e5, x2.named || stretch);
     }
   }
   function onMachine(xs, key) {
@@ -2942,7 +2986,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         out.set(b2.exId, xs);
         xs.push({ sid: ss.id, date: ss.date, nw: b2.nw, named: b2.mc, mk: FIRST_MACHINE, sets: b2.sets });
       }
-    for (const xs of out.values()) machineKeys(xs);
+    for (const [id, xs] of out) machineKeys(xs, exStoredIn(M3, id));
     M3.c._keys = out;
     return out;
   }
@@ -2954,7 +2998,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (d3 && (T2 === void 0 || d3.date <= T2)) {
       const bs = d3.ex.filter((b2) => b2.exId === exId);
       const picked = bs.find((b2) => b2.mc)?.mc;
-      if (picked) return picked;
+      if (picked) return machineOf(exStoredIn(M3, exId), picked);
       const own2 = d3.editingId ? keys.find((x2) => x2.sid === d3.editingId) : void 0;
       if (own2) return own2.mk;
       if (bs.some((b2) => b2.nw)) return NEW_MACHINE;
@@ -3521,14 +3565,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (e5 < w2 - EPS && e5 >= lo && (best === w2 || e5 > best) && eu === (u4 === "kg" ? "lb" : "kg")) best = e5;
     return best;
   }
-  var isMissed = (s3) => s3.r !== null && s3.r !== "" && +s3.r === 0;
   var HARD_RIR = 4;
   var HALF_SET = 0.5;
   var HELPER_CREDIT = 0.5;
   var DROP_START = 0.75;
   var WARM_RAMP = [0.4, 0.6, 0.75, 0.85];
-  var DROP_CREDIT = 0.5;
-  var setCredit = (s3) => s3.drop ? DROP_CREDIT : 1;
   function sameRR(a2, b2) {
     return !a2 || !b2 || a2[0] === b2[0] && a2[1] === b2[1];
   }
@@ -3910,7 +3951,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (d3.free || !d3.dayId) {
       if (blank.freestyle) return [...ex];
       return ex.map((b2) => {
-        const done = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
+        const done = b2.sets.filter(isMain).length;
         const n3 = nearestPlanSets(routines, blank.routineId, b2.exId, done, b2.rr);
         return n3 ? { ...b2, ps: n3 } : b2;
       });
@@ -5102,13 +5143,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       of: liftField(e5.of, e5.id),
       from: liftField(e5.from, e5.id),
       // Hold the Weight: absent unless set, last.
-      hold: e5.hold === true ? true : void 0
+      hold: e5.hold === true ? true : void 0,
+      // The machines said to be one: absent until two are, last.
+      machineIs: machineJoins(e5.machineIs)
     });
   }
   var CUSTOM_MADE_WITH = /* @__PURE__ */ new Set(["name", "primary", "equip"]);
   var UNIT_OF = { inc: "incU", maxLoad: "maxLoadU", barKg: "barU", goal: "goalU" };
   var UNIT_FIELDS = new Set(Object.values(UNIT_OF));
-  var MACHINE_FIELDS = /* @__PURE__ */ new Set(["machines", "machineU", "machineSet", "machineKind"]);
+  var MACHINE_FIELDS = /* @__PURE__ */ new Set(["machines", "machineU", "machineSet", "machineKind", "machineIs"]);
   function joinExercises(base, other) {
     const lib = new Map(libExercises().map((e5) => [e5.id, e5]));
     const theirs = new Map(other.map((e5) => [e5.id, e5]));
@@ -5129,7 +5172,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           if (u4) joined2[u4] = oR[u4];
         }
       }
-      for (const f3 of ["machines", "machineU", "machineSet", "machineKind"]) {
+      for (const f3 of ["machines", "machineU", "machineSet", "machineKind", "machineIs"]) {
         const theirs2 = o3[f3];
         if (!theirs2) continue;
         const mine2 = { ...b2[f3] || {} };
@@ -5163,6 +5206,26 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function machineUnits(v3) {
     return machineField(v3, (x2) => x2 === "kg" || x2 === "lb" ? x2 : void 0);
+  }
+  function machineJoins(v3) {
+    const to = machineField(v3, (x2) => typeof x2 === "string" && MACHINE_KEY.test(x2) ? x2 : void 0);
+    if (!to) return void 0;
+    const next2 = new Map(Object.entries(to)), out = [];
+    for (const k2 of next2.keys()) {
+      const path = [k2];
+      let end = k2;
+      for (let n3 = next2.get(k2); n3 !== void 0; n3 = next2.get(end)) {
+        const at2 = path.indexOf(n3);
+        if (at2 >= 0) {
+          end = path.slice(at2).sort()[0];
+          break;
+        }
+        path.push(n3);
+        end = n3;
+      }
+      if (end !== k2) out.push([k2, end]);
+    }
+    return out.length ? Object.fromEntries(out) : void 0;
   }
   function machineKinds(v3) {
     return machineField(v3, (x2) => x2 === "stack" || x2 === "plates" ? x2 : void 0);
@@ -5229,7 +5292,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return keepExtra(r0, { id: rid, name: typeof r4.name === "string" ? r4.name : "Routine", schedule, days });
   }
   function askedOf(x2) {
-    if (x2.warm || x2.drop || x2.cal) return null;
+    if (!isMain(x2) || x2.cal) return null;
     const a2 = arr(x2.sg);
     if (!a2 || a2.length !== 2) return null;
     const [w0, r0] = a2;
@@ -5992,7 +6055,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const marks = [...s3.matchAll(MARKS)].filter((m3) => m3[1]).map((m3) => m3.index);
     const [first, last] = [marks[0], marks[marks.length - 1]];
     const said4 = first === void 0 || last === void 0 ? s3 : `${s3.slice(0, first)}"..."${last > first ? s3.slice(last + 1) : ""}`;
-    return said4.replace(/[^\s@"]+@[^\s@"]+\.[^\s@"]+/g, "(email)");
+    return said4.replace(/[^\s@"/:]+@[^\s@"/:]+\.\p{L}{2,}/gu, "(email)");
   }
   var framesOf = (stack) => stack.split("\n").filter((l4) => /^\s*at \S|:\d+\)?$/.test(l4)).slice(0, LOG_LIMITS.stackLines).map((l4) => logClean(l4.trim())).join("\n").slice(0, LOG_LIMITS.stackChars);
   var logRead = false;
@@ -7451,7 +7514,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/trend.ts
-  var LINE = { days: 84, workouts: 6, from: 28, hold: 56, late: 42 };
+  var LINE = { days: 84, workouts: 6, from: 28, hold: 56, pace: 0.5 };
   var REAL_PCT = 3;
   var T95 = [
     NaN,
@@ -7501,20 +7564,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       })
     };
   }
-  function wordOf(use) {
+  function stretchSays(use) {
     const f3 = use.length >= LINE.workouts ? lineOf(use) : null;
-    if (!f3 || f3.days < LINE.from) return "early";
-    const late = lineOf(use.filter((x2) => x2.d >= use[use.length - 1].d - LINE.late));
-    const leans = (s3) => !late || late.week * s3 >= 0;
-    if (f3.week - f3.margin > 0 && leans(1)) return "up";
-    if (f3.week + f3.margin < 0 && -f3.week * f3.days / WEEK_DAYS >= REAL_PCT && leans(-1)) return "down";
-    return f3.days >= LINE.hold && f3.week + f3.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? "flat" : "unclear";
+    const word2 = (() => {
+      if (!f3 || f3.days < LINE.from) return "early";
+      if (f3.week - f3.margin > 0) return "up";
+      if (f3.week + f3.margin < 0 && -f3.week * f3.days / WEEK_DAYS >= REAL_PCT) return "down";
+      return f3.days >= LINE.hold && f3.week + f3.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? "flat" : "unclear";
+    })();
+    return { word: word2, f: f3, use };
   }
-  function trendWord(use) {
-    const w2 = wordOf(use);
-    if (w2 !== "up" && w2 !== "down") return w2;
-    const before2 = wordOf(use.slice(0, -1));
-    return before2 === w2 ? w2 : before2 === "early" ? "early" : "unclear";
+  function readingsSay(use) {
+    const all = stretchSays(use);
+    if (!all.f || all.word !== "up" && all.word !== "down") return all;
+    const since = use[use.length - 1].d - LINE.hold, n3 = Math.max(use.filter((x2) => x2.d > since).length + 1, LINE.workouts);
+    const late = n3 < use.length ? stretchSays(use.slice(-n3)) : all;
+    return late.f && late.f.week / all.f.week < LINE.pace ? late : all;
+  }
+  function trendSays(use) {
+    const now3 = readingsSay(use);
+    if (now3.word !== "up" && now3.word !== "down") return now3;
+    const before2 = readingsSay(use.slice(0, -1)).word;
+    return before2 === now3.word ? now3 : { ...now3, word: before2 === "early" ? "early" : "unclear" };
   }
   var NO_TREND = { word: null, weeks: 0, week: null, margin: null, n: 0, line: [], ends: null };
   function workoutsRead(all, scored2) {
@@ -7538,17 +7609,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return v3 > 0 ? [{ x: x2, d: daysBetween(reads[0].date, x2.date), v: v3, k: `${(x2.rr ?? []).join("-")} ${x2.mk}` }] : [];
     });
     if (!dots.length) return NO_TREND;
-    const word2 = trendWord(dots), f3 = lineOf(dots);
+    const { word: word2, f: f3, use } = trendSays(dots);
     const best = (two) => two.flatMap((q) => q.x.pts.map((p3) => ({ p: p3, mk: q.x.mk }))).reduce((a3, b2) => worth(b2.p) > worth(a3.p) ? b2 : a3);
-    const a2 = best(dots.slice(0, 2)), z2 = best(dots.slice(-2));
+    const a2 = best(use.slice(0, 2)), z2 = best(use.slice(-2));
     const d3 = worth(z2.p) - worth(a2.p);
     const agrees = a2.mk === z2.mk && (word2 === "up" ? d3 > EPS_SAME : word2 === "down" ? d3 < -EPS_SAME : false);
     return {
       word: word2,
-      weeks: Math.round(dots[dots.length - 1].d / WEEK_DAYS),
+      weeks: Math.round((use[use.length - 1].d - use[0].d) / WEEK_DAYS),
       week: f3 && f3.week,
       margin: f3 && f3.margin,
-      n: dots.length,
+      n: use.length,
       line: f3 ? f3.heights : [],
       ends: agrees ? [a2.p, z2.p] : null
     };
@@ -7629,6 +7700,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var STAMP_FROM = 5, STAMP_TO = 16;
   var stampShort = (t4) => t4.slice(STAMP_FROM, STAMP_TO).replace("T", " ");
   var NIL = "–";
+  var hardSets = (n3) => `${r1(n3)} hard set${r1(n3) === 1 ? "" : "s"}`;
   var missedTag = (s3) => isMissed(s3) ? " missed" : "";
   var fmtG = (v3) => String(r3(v3));
   var repSpan = (lo, hi, sep = " to ") => +lo === +hi ? `${+lo}` : `${+lo}${sep}${+hi}`;
@@ -7770,11 +7842,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/judge.ts
   var loadOf = (x2) => Number(x2.w ?? 0) || 0;
   var repsOf2 = (x2) => Number(x2.r ?? 0) || 0;
-  var working = (x2) => !x2.warm && !x2.drop;
   function goalOf(b2) {
     const t4 = b2.tgt;
     if (!t4) return null;
-    const rows2 = b2.sets.filter(working).length, w2 = Number(t4.w ?? 0) || 0, n3 = Number(t4.n ?? 0) || 0;
+    const rows2 = b2.sets.filter(isMain).length, w2 = Number(t4.w ?? 0) || 0, n3 = Number(t4.n ?? 0) || 0;
     const g2 = t4.kind === "reps" ? { kind: "reps", w: w2, r: (Number(t4.total ?? 0) || 0) + 1, n: n3 > 0 ? n3 : rows2 } : (
       // Every set the workout has, up to its plan's, and no fewer than last time.
       {
@@ -7789,7 +7860,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function judge(g2, sets, hi, ahead) {
     const over2 = (w2) => w2 != null && w2 > g2.w + EPS_SAME;
-    const work = sets.filter(working);
+    const work = sets.filter(isMain);
     const raised2 = over2(ahead) || work.some((x2) => over2(x2.sg?.[0]) && over2(x2.w));
     if (g2.kind === "load") {
       const hit = work.slice(0, g2.n).filter((x2) => repsOf2(x2) >= g2.r && repsOf2(x2) > 0 && loadOf(x2) >= g2.w - EPS_SAME);
@@ -7944,15 +8015,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     for (const id of Object.keys(V2.missed)) {
       const at2 = [...byEx[id] || [], ...V2.missed[id]].map((x2) => ({ ...x2, x: x2 }));
-      machineKeys(at2.sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : 0));
+      machineKeys(
+        at2.sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : 0),
+        exStoredIn(M3, id)
+      );
       for (const k2 of at2) if (!k2.x.pts.length) k2.x.mk = k2.mk;
     }
     const anchor = sessions.length ? sessions[sessions.length - 1].date : M3.today();
     idxAutoLighter(byEx, (d3) => weekStartIn(M3, d3));
-    const dayOf2 = {};
-    for (const x2 of sessions) dayOf2[x2.id] = x2.dayId;
+    const dayOf3 = {};
+    for (const x2 of sessions) dayOf3[x2.id] = x2.dayId;
     idxShort(byEx, (id, x2) => {
-      const p3 = routinePlanIn(M3, id, null, dayOf2[x2.sid]);
+      const p3 = routinePlanIn(M3, id, null, dayOf3[x2.sid]);
       return p3 ? +p3.sets : null;
     });
     const lightWk = idxLightWeeks(
@@ -8009,7 +8083,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const d3 = M3.s.draft;
     if (!onMachines(EXIn(M3, exId)) && !M3.s.sessions.some((s3) => s3.ex.some((b2) => b2.exId === exId && !!b2.mc)) && !(d3 && d3.ex.some((b2) => b2.exId === exId && (!!b2.mc || !!b2.nw))))
       return null;
-    return M3.s.draft ? machineKeyIn(M3, exId) : null;
+    return d3 ? d3.ex.find((b2) => b2.exId === exId && b2.mc)?.mc ?? machineKeyIn(M3, exId) : null;
   }
   var loadKey = (w2) => Math.round(w2 * MILLIONTHS);
   function loadUnitIn(M3, exId, w2) {
@@ -8054,7 +8128,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function tallyIn(M3, ss, b2, ex, novel, T2) {
     const { ws, wc, dm, dx, weekHard, wk, recentFrom } = T2;
     const mus = [[ex.primary, 1], ...ex.secondary.map((m3) => [m3, HELPER_CREDIT])];
-    let n3 = 0, total = 0;
+    let n3 = 0, total = 0, sum2 = 0;
     for (const s3 of b2.sets) {
       if (!isWork(s3)) continue;
       const logged2 = M3.s.settings.rirMode === "off" || !(s3.rir == null || String(s3.rir) === "");
@@ -8067,6 +8141,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (!cr) continue;
       const q = rirEffIn(M3, s3, ex, ss.date);
       weekHard[wk] = (weekHard[wk] || 0) + cr;
+      sum2 += cr;
       for (const [m3, f3] of mus) {
         ws[m3] = (ws[m3] || 0) + f3 * cr;
         if (logged2) wc[m3] = (wc[m3] || 0) + f3 * cr;
@@ -8080,7 +8155,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         if (novel) o3.novel = true;
       }
     }
-    return { logged: n3, total };
+    return { logged: n3, total, hard: sum2 };
   }
   function judged(all, b2) {
     const goal = b2.goal;
@@ -8098,7 +8173,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const seenEx = /* @__PURE__ */ new Set();
     let rirLogged = 0, rirTotal = 0;
     for (const ss of sessions) {
-      let vol = 0;
+      let vol = 0, hard = 0;
       const wk = weekStartIn(M3, ss.date);
       const ws = weekSets[wk] || (weekSets[wk] = {});
       const wc = weekConf[wk] || (weekConf[wk] = {});
@@ -8110,9 +8185,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const rc = tallyIn(M3, ss, b2, ex, novel, { ws, wc, dm, dx, weekHard, wk, recentFrom });
         rirLogged += rc.logged;
         rirTotal += rc.total;
+        hard += rc.hard;
         seenEx.add(b2.exId);
         const work = b2.sets.filter(isWork);
-        const main = work.filter((s3) => !s3.drop);
+        const main = work.filter((s3) => countsOf(s3)?.best);
         const ptsSrc = main.length ? main : work;
         const point = (s3) => ({
           load: readLoadIn(M3, ex, s3),
@@ -8129,7 +8205,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         let seen = 0;
         for (const s3 of b2.sets)
           if (ptsSrc.includes(s3)) seen++;
-          else if (!s3.warm && !s3.drop && isMissed(s3)) miss.push({ ...point(s3), at: seen });
+          else if (countsOf(s3)?.target) miss.push({ ...point(s3), at: seen });
         if (!pts.length) {
           const eased = ss.deload || deloadDayIn(M3, ss.date) || ss.light || b2.light || b2.inj;
           if (miss.length && !eased)
@@ -8180,7 +8256,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           ...judged(ss.ex, b2)
         });
       }
-      sessVol.push({ date: ss.date, vol, id: ss.id, day: ss.dayName });
+      sessVol.push({ date: ss.date, vol, hard, id: ss.id, day: ss.dayName });
     }
     return { byEx, missed, sessVol, weekSets, weekConf, dayMus, dayMeta: dayMeta2, weekHard, rirLogged, rirTotal };
   }
@@ -9341,7 +9417,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function effTarget(b2) {
     const t4 = b2.tgt;
     if (!t4 || t4.kind !== "reps") return t4;
-    const nw = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
+    const nw = b2.sets.filter(isMain).length;
     if (!Array.isArray(t4.rs) || !(nw > 0) || nw >= Number(t4.n)) return t4;
     return { ...t4, n: nw, total: t4.rs.slice(0, nw).reduce((a2, v3) => a2 + v3, 0) };
   }
@@ -9386,7 +9462,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const below = b2.sets.findIndex((x2, i5) => i5 > last && want(x2));
     return below >= 0 ? below : b2.sets.findIndex((x2) => !x2.done && want(x2));
   }
-  var freeRow = (s3) => !s3.warm && !s3.drop && !s3.done && s3.r == null;
+  var freeRow = (s3) => isMain(s3) && !s3.done && s3.r == null;
   function newSetAt(b2) {
     const i5 = nextSet(b2, freeRow);
     return i5 >= 0 ? i5 : b2.sets.length;
@@ -9425,9 +9501,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return !!a2 && !!b2 && a2.exId === b2.exId && (a2.vr || "") === (b2.vr || "") && !a2.light === !b2.light;
   }
   function joinRows(into, from) {
-    const rows2 = from.sets.filter((x2) => !x2.warm && !x2.drop && !x2.done);
+    const rows2 = from.sets.filter((x2) => isMain(x2) && !x2.done);
     into.sets.push(...rows2);
-    into.plan = { ...into.plan, sets: into.sets.filter((x2) => !x2.warm && !x2.drop).length };
+    into.plan = { ...into.plan, sets: into.sets.filter(isMain).length };
     return rows2;
   }
   function savedEx(b2) {
@@ -9449,7 +9525,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         // The row's own id, last, where a build before it keeps the unknown field.
         ...typeof s3.rid === "string" ? { rid: s3.rid } : {},
         // What the app asked of it as it was ticked (391), after the id, as normalize writes it.
-        ...s3.sg && !s3.warm && !s3.drop && !s3.cal ? { sg: [...s3.sg] } : {},
+        ...s3.sg && isMain(s3) && !s3.cal ? { sg: [...s3.sg] } : {},
         // The unit its load was entered in, last, as normalize writes it.
         ...s3.u && s3.w ? { u: s3.u } : {}
       })),
@@ -10365,7 +10441,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         repMin: rr[0],
         repMax: rr[1],
         rest: +p3.rest || 0,
-        sets: b2.sets.filter((x2) => !x2.warm && !x2.drop).length
+        sets: b2.sets.filter(isMain).length
       };
     }).filter((it) => it.sets > 0);
     return items.length ? dayMinutesIn(M3, { items }, false, true) : 0;
@@ -11141,12 +11217,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const R2 = planRoutineIn(M3, P2, ws);
       const { byEx } = IDXIn(M3);
       const end = addDays(ws, SUNDAY);
-      const dayOf2 = new Map(M3.s.sessions.map((x2) => [x2.id, x2.dayId]));
+      const dayOf3 = new Map(M3.s.sessions.map((x2) => [x2.id, x2.dayId]));
       const setsThen = (day, it) => {
         const all2 = byEx[it.exId] || [];
         const by = all2.filter((x2) => x2.date <= end);
         if (!by.length) return all2.length ? 0 : +it.sets;
-        const on = by.filter((x2) => dayOf2.get(x2.sid) === day);
+        const on = by.filter((x2) => dayOf3.get(x2.sid) === day);
         return (on.length ? on : by).reduce((a2, x2) => x2.ps ?? a2, +it.sets);
       };
       const all = plannedSetsIn(M3, {
@@ -11680,7 +11756,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const n3 = fullWeeksIn(M3);
     return n3 >= LIGHTER_ASK.weeks && up * 2 < main.length ? { k: "weeks", n: n3 } : null;
   }
-  var NO_GAIN_WHY = `A line through its last ${LINE.days / WEEK_DAYS} weeks rules out a gain of ${REAL_PCT}% in that time, the least that isn't one day to the next. Steady is normal the longer you train.`;
+  var NO_GAIN_WHY = `A line through those weeks rules out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS}, the least that isn't one day to the next. Steady is normal the longer you train.`;
   var ON_PLAN_SHOWN = 4;
   var MISSED_WEEKS_SAID = 2;
   var mostlyUpIn = (M3) => liftsAtIn(M3, "up").length > liftsAtIn(M3, "down").length;
@@ -11776,7 +11852,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         why: `The plan's sets count on every planned workout. Lately you've made ${made} of ${need} a week. A routine with fewer days may fit better.`,
         act: null
       };
-    const got = `${ML[u4.m]}: ${r1(u4.got)} hard set${r1(u4.got) === 1 ? "" : "s"} a week`;
+    const got = `${ML[u4.m]}: ${hardSets(u4.got)} a week`;
     const more = under2.length > 1 ? ` ${under2.length - 1} more below target.` : "";
     const rpe = effScaleOf(M3.s.settings) === "rpe";
     const hard = rpe ? `RPE ${EFFORT_TOP - HARD_RIR} or harder` : `${HARD_RIR} or fewer reps in reserve`;
@@ -11827,7 +11903,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const over2 = mst ? MK.filter((m3) => mst[m3].st === "over").sort((a2, b2) => mst[b2].v - mst[a2].v)[0] : void 0;
     if (over2 && mst) {
       const x2 = mst[over2];
-      const got = `${ML[over2]}: ${r1(x2.v)} hard sets a week`;
+      const got = `${ML[over2]}: ${hardSets(x2.v)} a week`;
       return {
         tone: "blue",
         text: x2.by === "own" ? `${got}, above your ${x2.lo} to ${x2.hi}.` : `${got}, far above the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}. Past about ${FAR_ABOVE}, more sets add little.`,
@@ -11912,10 +11988,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/oddloads.ts
   function greyFromIn(M3, b2, si, date) {
     const s3 = b2.sets[si];
-    if (!s3 || s3.warm || s3.drop) return null;
+    if (!s3 || !isMain(s3)) return null;
     for (let i5 = si - 1; i5 >= 0; i5--) {
       const x2 = b2.sets[i5];
-      if (!x2 || x2.warm || x2.drop || x2.w == null) continue;
+      if (!x2 || !isMain(x2) || x2.w == null) continue;
       if (isMissed(x2) && b2.adj?.at !== i5 && x2.nx == null) continue;
       if (!x2.done && oddLoadIn(M3, b2, i5, date) != null) continue;
       return i5;
@@ -11959,19 +12035,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function lightZeroIn(M3, b2, si, date) {
     M3 = liftModelIn(M3, EXIn(M3, b2.exId));
     const s3 = b2.sets[si];
-    if (!s3 || s3.warm || s3.drop || !isMissed(s3)) return false;
+    if (!s3 || !isMain(s3) || !isMissed(s3)) return false;
     const ex = EXIn(M3, b2.exId);
     const w2 = effWIn(M3, b2, si, date);
     if (ex.assist || ex.timed || w2 == null) return false;
     const bw = bwLoadIn(M3, ex, date);
     let work = b2.sw != null && b2.sw > 0 ? bw + b2.sw : 0;
     b2.sets.forEach((x2, i5) => {
-      if (i5 !== si && x2.done && !x2.warm && !x2.drop && isWork(x2) && x2.w != null) work = Math.max(work, bw + x2.w);
+      if (i5 !== si && x2.done && isMain(x2) && isWork(x2) && x2.w != null) work = Math.max(work, bw + x2.w);
     });
     const light = (at2) => work > 0 && bw + at2 >= 0 && bw + at2 < work * LIGHTER_LOAD - EPS;
     if (!light(w2)) return false;
     return !b2.sets.some((x2, i5) => {
-      if (i5 === si || !x2.done || x2.warm || x2.drop || !isMissed(x2)) return false;
+      if (i5 === si || !x2.done || !isMain(x2) || !isMissed(x2)) return false;
       const at2 = effWIn(M3, b2, i5, date);
       return at2 != null && light(at2);
     });
@@ -11997,7 +12073,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     M3 = liftModelIn(M3, EXIn(M3, b2.exId));
     const s3 = b2.sets[si];
     const under2 = underBarIn(M3, b2, si, date);
-    if (!s3 || s3.warm || s3.drop) return under2;
+    if (!s3 || !isMain(s3)) return under2;
     const ex = EXIn(M3, b2.exId);
     const w2 = effWIn(M3, b2, si, date);
     if (ex.assist || ex.timed || w2 == null) return null;
@@ -12062,22 +12138,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/rowask.ts
-  var working2 = (x2) => !x2.warm && !x2.drop;
   var sameLoad = (a2, b2) => Math.abs(a2 - b2) < EPS_SAME;
   function lastRForIn(M3, b2, si) {
     const s3 = b2.sets[si];
-    if (!s3 || !working2(s3) || !Array.isArray(b2.lastR)) return null;
+    if (!s3 || !isMain(s3) || !Array.isArray(b2.lastR)) return null;
     const d3 = M3.s.draft;
     const bi = d3 && d3.ex ? d3.ex.indexOf(b2) : -1;
     if (d3 && bi > 0 && lastDup(d3, bi)) return null;
-    const v3 = b2.lastR[b2.sets.slice(0, si).filter(working2).length];
+    const v3 = b2.lastR[b2.sets.slice(0, si).filter(isMain).length];
     return v3 != null && v3 > 0 ? v3 : null;
   }
   var lastLoadOf = (b2) => b2.lastW ?? (b2.tgt && b2.tgt.kind === "load" ? null : b2.tgt?.w ?? b2.sw ?? null);
   function greyRIn(M3, b2, si) {
     const s3 = b2 && b2.sets[si];
     if (!b2 || !s3) return null;
-    return s3.warm || s3.drop ? warmDropRIn(M3, b2, si) : repsAtIn2(M3, b2, si, effWIn(M3, b2, si, dateOf(M3)));
+    return !isMain(s3) ? warmDropRIn(M3, b2, si) : repsAtIn2(M3, b2, si, effWIn(M3, b2, si, dateOf(M3)));
   }
   function repsAtIn2(M3, b2, si, w2) {
     const ex = EXIn(M3, b2.exId), date = dateOf(M3);
@@ -12102,7 +12177,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return above(0, true) ?? atLoadIn(M3, b2, si, w2, last) ?? (toLoad ? null : last) ?? above(0, false) ?? asked2;
   }
   var dateOf = (M3) => M3.s.draft?.date ?? M3.today();
-  var hasReps = (M3, b2, x2) => working2(x2) && +(x2.r ?? 0) > 0 && (!!x2.done || !oddRepsIn(M3, b2, x2));
+  var hasReps = (M3, b2, x2) => isMain(x2) && +(x2.r ?? 0) > 0 && (!!x2.done || !oddRepsIn(M3, b2, x2));
   function atLoadIn(M3, b2, si, w2, last) {
     M3 = liftModelIn(M3, EXIn(M3, b2.exId));
     const ex = EXIn(M3, b2.exId), date = dateOf(M3);
@@ -12156,7 +12231,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function askedLoad(b2, si) {
     for (let i5 = si - 1; i5 >= 0; i5--) {
       const x2 = b2.sets[i5];
-      if (!x2 || !working2(x2)) continue;
+      if (!x2 || !isMain(x2)) continue;
       if (b2.adj && b2.adj.at === i5) return b2.adj.w;
       if (x2.sg?.[0] != null) return x2.sg[0];
     }
@@ -12192,7 +12267,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       why: why2,
       ...typeof s3.rid === "string" ? { rid: s3.rid } : {}
     });
-    const n3 = b2.sets.slice(0, si + 1).filter((x3) => !x3.warm && !x3.drop).length, sc = effScaleOf(M3.s.settings);
+    const n3 = b2.sets.slice(0, si + 1).filter(isMain).length, sc = effScaleOf(M3.s.settings);
     const why = (up) => !up ? `set ${n3} stopped at ${r4}, under your ${rangeWords(p3)}` : spare != null && spareOver(spare, want) > 0 ? sc === "rpe" ? `set ${n3} was RPE ${effAt(sc, spare)}, against a target of RPE ${effAt(sc, want)}` : `set ${n3} had ${effAt(sc, spare)} ${sc === "spare" ? "to spare" : "in reserve"}, against a target of ${effAt(sc, want)}` : r4 >= hi + CLEARLY_OFF ? `set ${n3} went ${r4} reps, past your ${hi}` : `set ${n3} showed more strength than a first session back asks`;
     if (r4 >= lo && backDaysIn(M3, b2.exId, p3, {}) > BACK_DAYS) {
       const pre = suggestCoreIn(M3, b2.exId, p3, {}).top;
@@ -12203,7 +12278,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const asked2 = t4?.kind === "load" && +(t4.repMin ?? 0) > 0, aimed = asked2 ? t4.r != null ? null : +(t4.repMin ?? 0) : lastR ?? lo;
     const good = b2.sw != null ? [{ w: b2.sw, r: aimed ?? t4?.r ?? lo }] : [];
     for (const q of b2.sets.slice(0, si))
-      if (q.done && !q.warm && !q.drop && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
+      if (q.done && isMain(q) && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
     const back = good.reduce(
       (m3, q) => q.w < w2 - EPS_SAME && q.w >= (m3?.w ?? 0) ? q : m3,
       null
@@ -18669,9 +18744,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function itemOfSet(ex, id, set) {
     const of = ex.filter((x2) => x2.exId === id);
-    const did2 = set ? of.find(
-      (x2) => x2.sets.some((s3) => !s3.warm && !s3.drop && Math.abs((+(s3.w ?? 0) || 0) - set.w) < EPS && +(s3.r ?? 0) === set.r)
-    ) : void 0;
+    const did2 = set ? of.find((x2) => x2.sets.some((s3) => isMain(s3) && Math.abs((+(s3.w ?? 0) || 0) - set.w) < EPS && +(s3.r ?? 0) === set.r)) : void 0;
     return did2 || of[0];
   }
   function prsWithin(days) {
@@ -18898,7 +18971,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function sizeWhat(r4) {
     if (!r4.weeks) return "no logged training in between";
-    const base = `${r1(r4.sets)} hard sets a week for ${andList(r4.mus.map((m3) => ML[m3] || m3))}`;
+    const base = `${hardSets(r4.sets)} a week for ${andList(r4.mus.map((m3) => ML[m3] || m3))}`;
     return r4.weeks < r4.span ? `${base}, in the ${r4.weeks} week${r4.weeks === 1 ? "" : "s"} you trained of ${r4.span}` : base;
   }
   function cycleProjection(R2, days) {
@@ -19061,7 +19134,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!d3 || pendingMachine(exId)) return false;
     const ed = d3.editingId;
     if (!(IDX().byEx[exId] || []).some((x2) => x2.sid !== ed)) return false;
-    return !ed || !liftMachines(exId).some((x2) => x2.key === ed);
+    return !ed || !liftMachines(exId).some((x2) => x2.key === ed) && machineOf(storedEx(exId), ed) === ed;
   }
   function machineNamesOf(e5) {
     if (!e5.machines) return {};
@@ -19072,11 +19145,24 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const [k2, v3] of Object.entries(e5.machines || {})) if (has.has(k2)) out[k2] = v3;
     return out;
   }
+  var storedEx = (exId) => state.exercises.find((x2) => x2.id === exId);
   function machineName(exId, key) {
     const e5 = state.exercises.find((x2) => x2.id === exId);
     const k2 = key === NEW_MACHINE ? newMachineKey() : key;
     return k2 && e5 && e5.machines && e5.machines[k2] || null;
   }
+  function machineNamed(exId, name, but) {
+    const n3 = name.toLowerCase();
+    const own2 = but === NEW_MACHINE ? newMachineKey() : but;
+    return n3 && liftMachines(exId).find((x2) => x2.key !== own2 && machineName(exId, x2.key)?.toLowerCase() === n3)?.key || null;
+  }
+  function machinesJoined(exId, key) {
+    return Object.entries(storedEx(exId)?.machineIs ?? {}).filter(([, to]) => to === key).map(([k2]) => {
+      const from = state.sessions.find((q) => q.id === k2);
+      return { key: k2, said: machineName(exId, k2) ?? (from ? `One begun ${fmtDate(from.date)}` : "The first one") };
+    });
+  }
+  var machineWorkouts = (exId, key) => (IDX().byEx[exId] || []).filter((x2) => x2.mk === key).length;
   function machineSetup(exId, key) {
     const e5 = state.exercises.find((x2) => x2.id === exId);
     const k2 = key === NEW_MACHINE ? newMachineKey() : key;
@@ -19915,6 +20001,16 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "a machine named from the workout",
       { undo: true }
     ),
+    machinesJoined: valued(
+      "tap",
+      (v3) => `Joined: ${v3.name ?? `this ${v3.gear}`} has ${v3.n} workout${v3.n === 1 ? "" : "s"}`,
+      { name: "Hammer Strength", gear: "machine", n: 12 },
+      "two of a lift's machines said to be one",
+      { undo: true }
+    ),
+    machinesApart: fixed("tap", "Separated: each has its own history again", "machines joined before, taken apart", {
+      undo: true
+    }),
     machineNameOff: fixed("tap", "Machine name taken off", "a machine's name cleared", { undo: true }),
     setupSaved: fixed("tap", "Setup saved", "a machine's setup saved", { undo: true }),
     setupOff: fixed("tap", "Setup taken off", "a machine's setup cleared", { undo: true }),
@@ -20093,7 +20189,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     exerciseNameTaken: fixed(
       "tap",
       "An exercise already has that name. Pick another.",
-      "Make a Variation with the name of an exercise there is already, a library one included"
+      "an exercise made, or renamed, to the name of one there is already, a library one included"
     ),
     variationMade: valued(
       "tap",
@@ -20191,7 +20287,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     backupUnreadable: fixed("tap", "That backup could not be read", "Restore from a damaged backup"),
     backupEmpty: fixed("tap", "No workouts found in that backup", "Restore from a backup with no workouts"),
     backupImported: fixed("tap", "Backup imported", "Restore done", { undo: true }),
-    chooseColumns: fixed("tap", "Choose the date, exercise, and reps columns", "an import with its columns not chosen"),
+    chooseColumns: fixed(
+      "tap",
+      "Choose the date, exercise, and reps columns, or the date and bodyweight",
+      "an import with its columns not chosen"
+    ),
     imported: valued(
       "tap",
       (v3) => v3.said,
@@ -22745,7 +22845,7 @@ ${cs.length > CARDIO_SHOWN ? b`<p class="small muted">${cs.length - CARDIO_SHOWN
       const w2 = (wd[s3.id] || {})[exId];
       return w2 && !(w2 === "deload" && s3.deload) && !(w2 === "lighter" && s3.light) ? b` <span class="tag">${w2}</span>` : A;
     };
-    const vol = new Map(I2.sessVol.map((v3) => [v3.id, v3.vol]));
+    const did2 = new Map(I2.sessVol.map((v3) => [v3.id, v3]));
     const prs = /* @__PURE__ */ new Map();
     for (const p3 of I2.prs) if (p3.big) prs.set(p3.sid, [...prs.get(p3.sid) || [], p3]);
     const nWork = (s3) => s3.ex.reduce((a2, b2) => a2 + b2.sets.filter(isWork).length, 0);
@@ -22754,8 +22854,8 @@ ${cs.length > CARDIO_SHOWN ? b`<p class="small muted">${cs.length - CARDIO_SHOWN
       const w2 = weekStart(s3.date);
       const o3 = wkTot[w2] || (wkTot[w2] = { n: 0, sets: 0, vol: 0 });
       o3.n++;
-      o3.sets += nWork(s3);
-      o3.vol += vol.get(s3.id) || 0;
+      o3.sets += did2.get(s3.id)?.hard ?? 0;
+      o3.vol += did2.get(s3.id)?.vol ?? 0;
     }
     const thisWk = weekStart(today());
     const rows2 = [];
@@ -22767,11 +22867,11 @@ ${cs.length > CARDIO_SHOWN ? b`<p class="small muted">${cs.length - CARDIO_SHOWN
         const o3 = wkTot[wk] || { n: 0, sets: 0, vol: 0 };
         const lbl = wk === thisWk ? "This Week" : wk === addDays(thisWk, -WEEK_DAYS) ? "Last Week" : `Week of ${fmtDate(wk)}`;
         rows2.push(
-          b`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o3.n} session${o3.n === 1 ? "" : "s"}, ${o3.sets} working sets, ${Math.round(toDApp(o3.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${o3.sets} sets · ${fmtK(o3.vol)} ${appU()}</span></div>
+          b`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o3.n} session${o3.n === 1 ? "" : "s"}, ${hardSets(o3.sets)}, ${Math.round(toDApp(o3.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${hardSets(o3.sets)} · ${fmtK(o3.vol)} ${appU()}</span></div>
 `
         );
       }
-      rows2.push(sessionRow(s3, perDay, nWork(s3), vol.get(s3.id) || 0, wd, wTag, prs.get(s3.id) || []));
+      rows2.push(sessionRow(s3, perDay, nWork(s3), did2.get(s3.id)?.vol ?? 0, wd, wTag, prs.get(s3.id) || []));
     }
     const more = shown3.length > page.length ? b`<button class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown3.length - page.length)} More (${page.length} of ${shown3.length})</button>` : A;
     const body = b`<label class="field">Show Sessions With<select data-bind="histEx">
@@ -22803,7 +22903,7 @@ ${more}`;
     const tm = (perDay[s3.date] || 0) > 1 && sessTm(s3) ? `, ${sessTm(s3)}` : "";
     const filtered = ui.histEx && !open ? s3.ex.find((x2) => x2.exId === ui.histEx) : void 0;
     const fex = filtered ? EX(filtered.exId) : null;
-    return b`<div class=${open ? "hitem open" : "hitem"}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s3.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s3.deload ? b` <span class="tag blue">Deload</span>` : A}${s3.free && !/freestyle/i.test(s3.dayName || "") ? b` <span class="tag">Freestyle</span>` : A}${Object.values(wd[s3.id] || {}).includes("fewer sets") ? b` <span class="tag">Fewer Sets</span>` : A}${s3.demo ? b` <span class="tag">Demo</span>` : A}${prs.length ? prBadge(prs.length) : A}<br /><span class="small muted">${fmtDateRow(s3.date)}${tm}</span></span><span class="num small u-taright_fnone">${nSets} sets<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s3.durMin ? ` · ${s3.durMin} min` : ""}</span></span></button>${filtered && fex ? b`<p class="small u-m6-0-0">${filtered.sets.map((x2) => setStr(fex, x2)).join(", ")}${histUnits(fex)}</p>
+    return b`<div class=${open ? "hitem open" : "hitem"}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s3.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s3.deload ? b` <span class="tag blue">Deload</span>` : A}${s3.free && !/freestyle/i.test(s3.dayName || "") ? b` <span class="tag">Freestyle</span>` : A}${Object.values(wd[s3.id] || {}).includes("fewer sets") ? b` <span class="tag">Fewer Sets</span>` : A}${s3.demo ? b` <span class="tag">Demo</span>` : A}${prs.length ? prBadge(prs.length) : A}<br /><span class="small muted">${fmtDateRow(s3.date)}${tm}</span></span><span class="num small u-taright_fnone">${count(nSets, "set")}<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s3.durMin ? ` · ${s3.durMin} min` : ""}</span></span></button>${filtered && fex ? b`<p class="small u-m6-0-0">${filtered.sets.map((x2) => setStr(fex, x2)).join(", ")}${histUnits(fex)}</p>
 ` : A}${open ? sessionPanel(s3, wTag, prs) : A}</div>
 `;
   }
@@ -23384,6 +23484,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   }
   var IMP_COLS = {
     date: [/^date$/, /^(workout date|start_?time|date ?time|when)$/, /^day$/],
+    // The lifter's own weight, before the lift's: "Body Weight" is no load.
+    bw: [/^(body[ _]?(weight|mass)|bw|weigh[ -]?ins?)[ _]?\(?(kgs?|lbs?|pounds?|kilos?)?\)?$/],
     name: [/^(workout name|workout|title|session|routine)$/],
     ex: [/^(exercise( name)?|exercise_title|movement|lift)$/, /^name$/],
     w: [
@@ -23410,6 +23512,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     end: [/^end_?time$/],
     ss: [/^superset(_id)?$/]
   };
+  var PLAIN_WEIGHT = /^weight[ _]?\(?(kgs?|lbs?|pounds?|kilos?)?\)?$/;
+  var isWeighIns = (map) => map.date != null && map.bw != null && map.ex == null;
   function impHeader(row) {
     const map = {};
     const k2 = row.map(
@@ -23432,12 +23536,17 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       if (map.name == null && d3 >= 0 && d3 !== map.date) map.name = d3;
       if (map.unit != null && k2[map.unit] === "unit") delete map.unit;
     }
+    const lifts = [map.ex, map.r, map.sets, map.secs].some((i5) => i5 != null);
+    if (map.bw == null && map.w != null && !lifts && PLAIN_WEIGHT.test(k2[map.w] || "")) {
+      map.bw = map.w;
+      delete map.w;
+    }
     return map;
   }
-  function impUnitOf(headers, map) {
-    const h3 = map.w != null ? String(headers[map.w]).toLowerCase() : "";
-    return /kg|kilo/.test(h3) ? "kg" : /lb|pound/.test(h3) ? "lb" : null;
-  }
+  var unitNamed = (v3) => {
+    const s3 = String(v3 ?? "").toLowerCase();
+    return /kg|kilo/.test(s3) ? "kg" : /lb|pound/.test(s3) ? "lb" : null;
+  };
   function impCardioKind(name) {
     const n3 = String(name || "").toLowerCase();
     if (/farmer|carry|lunge|suitcase/.test(n3)) return null;
@@ -23491,13 +23600,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   }
   function impFromTable(rows2, map) {
     const head = rows2[0];
-    let unit = impUnitOf(head, map);
+    const main = map.w ?? map.bw;
+    let unit = main == null ? null : unitNamed(head[main]);
     const numTypes = map.type != null && /set_type/i.test(String(head[map.type]));
-    const rowUnit = (r4) => {
-      if (map.unit == null) return null;
-      const v3 = String(r4[map.unit] || "").toLowerCase();
-      return /kg|kilo/.test(v3) ? "kg" : /lb|pound/.test(v3) ? "lb" : null;
-    };
+    const rowUnit = (r4) => map.unit == null ? null : unitNamed(r4[map.unit]);
     if (!unit && map.unit != null) for (let i5 = 1; i5 < rows2.length && !unit; i5++) unit = rowUnit(rows2[i5]);
     const S4 = /* @__PURE__ */ new Map();
     const heads = head.map(
@@ -23511,6 +23617,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     let lastDate = null, lastEx = null, lastName = "";
     let skipped = 0, cardio = 0;
     const bad = [];
+    const weighIns = [];
     const C2 = /* @__PURE__ */ new Map();
     const dc = map.date;
     const order = dc == null ? void 0 : impDateOrder(rows2.slice(1).map((r4) => r4[dc]));
@@ -23520,6 +23627,14 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       const cell = (f3) => ours ? csvUnguard(raw(f3)) : raw(f3);
       let date = cell("date");
       date = date ? impDate(date, void 0, order) || impSerial(num(date)) : lastDate;
+      const bw = num(cell("bw"));
+      if (date && bw != null && bw > 0) {
+        weighIns.push({ date, v: bw, u: unitNamed(cell("bw")) ?? unitNamed(head[map.bw]) ?? rowUnit(r4) });
+        if (!cell("ex") && !cell("r") && !cell("secs")) {
+          lastDate = date;
+          continue;
+        }
+      }
       const ex = cell("ex") || lastEx;
       if (!date || !ex) {
         skipped++;
@@ -23591,7 +23706,9 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         note: x2.note || void 0,
         durMin: x2.durMin
       })),
-      unit,
+      weighIns,
+      // A list of weigh-ins with its unit in every cell ("182 lb").
+      unit: unit ?? (S4.size ? null : weighIns[0]?.u ?? null),
       skipped,
       cardio,
       cardioRows: [...C2.values()],
@@ -23704,6 +23821,17 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       ""
     ).replace(/[,:;\-–|]+/g, " ").trim();
   }
+  var WEIGH_LINE = /(?<![a-z])(weighed(?:[ -]?in)?|weigh[ -]?in|body ?weight|bw|weight)(?: (?:is|was|at|today))*\s*([:=]?)\s*(\d{2,3}(?:[.,]\d+)?)\s*(kgs?|kilos?|lbs?|pounds?|#)?$/i;
+  var NOT_REPS = 40;
+  function weighInAt(L2, underLift) {
+    const g2 = WEIGH_LINE.exec(L2);
+    if (!g2) return null;
+    const [, word2, sign, n3, unit] = g2;
+    const v3 = num(n3) || 0;
+    const own2 = /^(body|bw)/i.test(word2) && v3 >= NOT_REPS && (!underLift || !!sign || !!unit);
+    if ((underLift || g2.index > 0) && !own2 && !/^weigh(ed|[ -]?in)/i.test(word2)) return null;
+    return { at: g2.index, w: { v: v3, u: unit === "#" ? "lb" : unitNamed(unit) } };
+  }
   function nameThenSets(words) {
     for (let i5 = 1; i5 < words.length; i5++) {
       const name = words.slice(0, i5).join(" ").replace(/[:\-–]+$/, "").trim();
@@ -23766,10 +23894,18 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       if (dt && pend && under2 && REPS.test(L2)) dt = null;
       if (dt) {
         const rest = dateLineRest(L2);
-        if (!/\d/.test(rest)) {
-          day(dt, rest, L2);
+        const bw2 = weighInAt(rest, false);
+        const name = bw2 ? rest.slice(0, bw2.at).trim() : rest;
+        if (!/\d/.test(name)) {
+          const d3 = day(dt, name, L2);
+          if (bw2) d3.bw = bw2.w;
           continue;
         }
+      }
+      const bw = weighInAt(L2, !!(ex || pend));
+      if (bw && bw.at === 0) {
+        (cur2 || day(null, "")).bw = bw.w;
+        continue;
       }
       const target2 = ex || pend;
       const alone = readSets(impSetsText(L2), { bw: true }, null, asTyped);
@@ -23830,6 +23966,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     }
     return {
       sessions: S4.filter((x2) => x2.items.length).map((x2) => ({ date: x2.date, name: x2.name, items: x2.items })),
+      weighIns: S4.flatMap((x2) => x2.bw ? [{ date: x2.date, ...x2.bw }] : []),
       unit: named2.kg && named2.lb ? null : hint,
       ...named2.kg && named2.lb ? { mixed: true } : {},
       skipped: 0,
@@ -24019,7 +24156,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return typeof d3.note0 === "string" ? n3 !== d3.note0.trim() : true;
   }
   function liveMade(exId, s3, at2, before2 = []) {
-    if (!s3 || s3.warm || s3.drop || !(+(s3.r ?? 0) > 0)) return null;
+    if (!s3 || !isMain(s3) || !(+(s3.r ?? 0) > 0)) return null;
     const date = dayOf(at2), ex = EX(exId);
     const exps = prBefore(exId, date);
     if (!exps) return null;
@@ -24050,9 +24187,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const ex = state.draft ? state.draft.ex : [];
     const at2 = ex.indexOf(b2);
     const cards = at2 > 0 ? ex.slice(0, at2).filter((x2) => x2.exId === b2.exId && !!x2.light === !!b2.light) : [];
-    return [...cards.flatMap((x2) => x2.sets), ...b2.sets.slice(0, si)].filter(
-      (x2) => x2.done && !x2.warm && !x2.drop && +(x2.r ?? 0) > 0
-    );
+    return [...cards.flatMap((x2) => x2.sets), ...b2.sets.slice(0, si)].filter((x2) => x2.done && isMain(x2) && +(x2.r ?? 0) > 0);
   };
   function prBeat(exId, s3, at2, before2 = []) {
     const m3 = liveMade(exId, s3, at2, before2);
@@ -24081,7 +24216,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     return stepLoad(EX(b2.exId), b2.plan, effW(b2, si, date) ?? 0, dir);
   }
   function loadAhead(b2) {
-    const i5 = nextSet(b2, (x2) => !x2.warm && !x2.drop && !x2.done);
+    const i5 = nextSet(b2, (x2) => isMain(x2) && !x2.done);
     return i5 < 0 ? null : effW(b2, i5, state.draft?.date ?? today());
   }
   function judged2(b2, t4 = b2.tgt, sets = b2.sets.filter((x2) => x2.done)) {
@@ -24091,9 +24226,9 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   var raisedByApp = (b2) => !!judged2(b2)?.raised;
   function loweredTo(b2) {
     const v3 = judged2(b2), g2 = goalOf(b2);
-    const did2 = b2.sets.filter((x2) => x2.done && !x2.warm && !x2.drop), last = did2[did2.length - 1];
+    const did2 = b2.sets.filter((x2) => x2.done && isMain(x2)), last = did2[did2.length - 1];
     if (!v3 || !g2 || !last || v3.reached) return null;
-    const i5 = nextSet(b2, (x2) => !x2.warm && !x2.drop && !x2.done);
+    const i5 = nextSet(b2, (x2) => isMain(x2) && !x2.done);
     const [to, by] = i5 < 0 ? [last.w, last.sg?.[0]] : [loadAhead(b2), asked(b2, i5)[0]];
     return to != null && by != null && Math.max(to, by) < g2.w - EPS_SAME ? to : null;
   }
@@ -24103,7 +24238,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!t4 || t4.kind !== "reps" || d3.editingId || d3.past || effTarget(b2) !== t4) return -1;
     const step2 = repStep(EX(b2.exId)), hi = +b2.plan.repMax;
     const rows2 = b2.sets.flatMap(
-      (x2, i5) => x2.warm || x2.drop ? [] : [{ i: i5, open: !x2.done && x2.r == null, done: x2.done, sg: x2.sg, w: effW(b2, i5, d3.date), r: x2.r ?? greyR(b2, i5) }]
+      (x2, i5) => !isMain(x2) ? [] : [{ i: i5, open: !x2.done && x2.r == null, done: x2.done, sg: x2.sg, w: effW(b2, i5, d3.date), r: x2.r ?? greyR(b2, i5) }]
     );
     const reaches = (at2) => !!judged2(
       b2,
@@ -24130,11 +24265,11 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!t0 || !t4) return null;
     const ex = EX(b2.exId);
     const bw = bwRefLoad(ex);
-    const done = b2.sets.filter((s3) => s3.done && !s3.warm && !s3.drop && +(s3.r ?? 0) > 0);
+    const done = b2.sets.filter((s3) => s3.done && isMain(s3) && +(s3.r ?? 0) > 0);
     if (!done.length) return { text: "", beat: false };
     const v3 = judged2(b2, t4), whole = judged2(b2);
     if (!v3 || !whole) return null;
-    const tw = t4.w ?? 0, raised2 = v3.raised, rows2 = b2.sets.filter((s3) => !s3.warm && !s3.drop).length;
+    const tw = t4.w ?? 0, raised2 = v3.raised, rows2 = b2.sets.filter(isMain).length;
     const fewer = rows2 < (t0.n ?? 0) && !whole.reached;
     const stays = "Fewer sets than usual: the target stays for next time";
     const heavier = done.filter((s3) => (+(s3.w ?? 0) || 0) > tw + EPS_SAME);
@@ -24392,7 +24527,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const src = adj && (adjSrc.get(b2) || (typeof adj.rid === "string" ? b2.sets.find((x2) => x2.rid === adj.rid) : void 0));
     if (adj && src) {
       const i5 = b2.sets.indexOf(src);
-      if (i5 < 0 || src.warm || src.drop || !src.done) {
+      if (i5 < 0 || !isMain(src) || !src.done) {
         delete b2.adj;
         adjSrc.delete(b2);
       } else {
@@ -24403,7 +24538,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     toGray(b2);
   }
   function toGray(b2) {
-    for (const x2 of b2.sets) if (!x2.done && !x2.warm && !x2.drop && appMade(x2)) setLoad(x2, null, null, "app");
+    for (const x2 of b2.sets) if (!x2.done && isMain(x2) && appMade(x2)) setLoad(x2, null, null, "app");
   }
   function keepNext(b2) {
     const prev = b2.adj;
@@ -24413,7 +24548,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const date = state.draft?.date ?? today(), missed = b2.sets[prev.at];
     if (missed && isMissed(missed)) missed.nx = prev.from;
     b2.sets.forEach((x2, i5) => {
-      const k2 = x2.done || x2.warm || x2.drop ? null : greyFrom(b2, i5, date);
+      const k2 = x2.done || !isMain(x2) ? null : greyFrom(b2, i5, date);
       if (k2 != null && k2 > prev.at && b2.sets[k2].done) b2.sets[k2].nx = prev.from;
     });
     toGray(b2);
@@ -24427,7 +24562,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       toGray(b2);
       return;
     }
-    const rest = b2.sets.some((x2, i5) => i5 > si && !x2.done && !x2.warm && !x2.drop && (x2.w == null || appMade(x2)));
+    const rest = b2.sets.some((x2, i5) => i5 > si && !x2.done && isMain(x2) && (x2.w == null || appMade(x2)));
     if (b2.adj && b2.adj.at === si) {
       delete b2.adj;
       adjSrc.delete(b2);
@@ -24450,8 +24585,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function noteAsked(d3, b2, si) {
     const s3 = b2.sets[si];
     if (!s3 || d3.editingId || d3.past) return;
-    if (s3.sg?.[0] != null && s3.w != null && Math.abs(s3.w - s3.sg[0]) < EPS && !(s3.warm || s3.drop || s3.cal)) return;
-    const [w2, r4] = s3.warm || s3.drop || s3.cal ? [null, null] : asked(b2, si);
+    if (s3.sg?.[0] != null && s3.w != null && Math.abs(s3.w - s3.sg[0]) < EPS && isMain(s3) && !s3.cal) return;
+    const [w2, r4] = !isMain(s3) || s3.cal ? [null, null] : asked(b2, si);
     if (w2 == null && r4 == null) delete s3.sg;
     else s3.sg = [w2, r4];
   }
@@ -24543,7 +24678,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       },
       { inProgress: true }
     );
-    if (val && isMissed(s3) && !s3.warm && !s3.drop) say("loggedMissed");
+    if (val && isMissed(s3) && isMain(s3)) say("loggedMissed");
     if (val && !d3.editingId && blockDone(b2) && !blkIsOpen(bi, b2)) W.foldWait.add(b2);
     onLiftDraw(bi, redraw);
     if (!wasPR) prMoment(bi, si);
@@ -24571,7 +24706,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       return;
     if (b2.plan.ss) {
       const grp = d3.ex.filter((x2) => x2.plan && x2.plan.ss === b2.plan.ss);
-      if (grp.slice(grp.indexOf(b2) + 1).some((x2) => x2.sets.some((y2) => !y2.done && !y2.warm && !y2.drop))) return;
+      if (grp.slice(grp.indexOf(b2) + 1).some((x2) => x2.sets.some((y2) => !y2.done && isMain(y2)))) return;
     }
     const nx = b2.sets[si + 1];
     if (!s3.drop && nx && nx.drop && !nx.done) return;
@@ -24703,11 +24838,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
     if (!d3 || !b2) return "";
-    const work = (y2) => !y2.warm && !y2.drop;
-    const to = b2.plan.ss ? d3.ex.find((x2) => x2.plan && x2.plan.ss === b2.plan.ss && nextSet(x2, work) >= 0) || b2 : b2;
-    const si = nextSet(to, work);
+    const to = b2.plan.ss ? d3.ex.find((x2) => x2.plan && x2.plan.ss === b2.plan.ss && nextSet(x2, isMain) >= 0) || b2 : b2;
+    const si = nextSet(to, isMain);
     if (si >= 0)
-      return to === b2 ? `next set ${to.sets.slice(0, si + 1).filter(work).length}` : `next: ${itemName(to)}`;
+      return to === b2 ? `next set ${to.sets.slice(0, si + 1).filter(isMain).length}` : `next: ${itemName(to)}`;
     const i5 = d3.ex.indexOf(to);
     const nx = nextLift(d3, i5);
     return nx >= 0 && nx !== i5 ? `next: ${itemName(d3.ex[nx])}` : "";
@@ -24789,7 +24923,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
     const s3 = b2 && b2.sets[si];
-    if (!d3 || !b2 || !s3 || s3.warm || s3.drop || !(+(s3.w ?? 0) > 0)) return;
+    if (!d3 || !b2 || !s3 || !isMain(s3) || !(+(s3.w ?? 0) > 0)) return;
     const ex = EX(b2.exId);
     const prev = liftRead(b2.exId, d3.date).filter((x2) => x2.sid !== d3.editingId && x2.date <= d3.date);
     const lastX = prev[prev.length - 1];
@@ -26522,7 +26656,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     });
     const dnd = !!(window.__libs && window.__libs.sortable);
     const focus = dayFocusId(R2);
-    const daysBody = b`${!weekly && R2.days.length !== WEEK_DAYS ? b`<p class="muted small u-m0-0-4">${totSets} sets a ${R2.days.length}-day cycle ${tipButton("Drag the ⠿ beside a day number to reorder days; they renumber from their new position.", "About days")}</p>` : A}<div id="dayList">${R2.days.map((d3, di) => dayPart(R2, d3, di, weekly, dnd, focus))}</div>${weekly ? A : b`<div class="row u-mt10"><button class="btn sm" data-act="dAdd" ?disabled=${R2.days.length >= MAX_DAYS}>+ Training Day</button><button class="btn sm" data-act="dAddRest" ?disabled=${R2.days.length >= MAX_DAYS}>+ Rest Day</button></div>`}`;
+    const daysBody = b`${!weekly && R2.days.length !== WEEK_DAYS ? b`<p class="muted small u-m0-0-4">${count(totSets, "set")} a ${R2.days.length}-day cycle ${tipButton("Drag the ⠿ beside a day number to reorder days; they renumber from their new position.", "About days")}</p>` : A}<div id="dayList">${R2.days.map((d3, di) => dayPart(R2, d3, di, weekly, dnd, focus))}</div>${weekly ? A : b`<div class="row u-mt10"><button class="btn sm" data-act="dAdd" ?disabled=${R2.days.length >= MAX_DAYS}>+ Training Day</button><button class="btn sm" data-act="dAddRest" ?disabled=${R2.days.length >= MAX_DAYS}>+ Rest Day</button></div>`}`;
     const daysSec = section({
       sk: "program:days",
       key: "days",
@@ -27591,7 +27725,11 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
       return { id, n: inW.length, sets: inW.reduce((a2, x2) => a2 + x2.pts.length, 0) };
     }).filter((x2) => x2.n > 1).sort((a2, b2) => b2.n - a2.n || b2.sets - a2.sets || exName(a2.id).localeCompare(exName(b2.id)))[0];
     if (most2)
-      out.push(["Most Trained", exName(most2.id), `${most2.n} workouts, ${most2.sets} sets in ${RECENT_WEEKS} weeks`]);
+      out.push([
+        "Most Trained",
+        exName(most2.id),
+        `${count(most2.n, "workout")}, ${count(most2.sets, "set")} in ${RECENT_WEEKS} weeks`
+      ]);
     const first = sortedSessions()[0];
     const total = I2.sessVol.reduce((a2, x2) => a2 + x2.vol, 0);
     if (first && total > 0) out.push(["Lifted in Total", `${fmtBig(total)} ${appU()}`, `since ${fmtDate(first.date)}`]);
@@ -28869,7 +29007,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this week. F
     const src = ui.mapSrc === "week" || !avg ? "week" : "avg";
     const st = muscleStatus(src === "avg" ? avg : I2.weekSets[weekStart(today())] || {}, src === "week");
     const S4 = (m3) => st[m3] || { v: 0, lo: 0, hi: 0, by: null, st: "none" };
-    const hsw = (v4) => `${r1(v4)} hard set${r1(v4) === 1 ? "" : "s"} a week`;
+    const hsw = (v4) => `${hardSets(v4)} a week`;
     const tgt = (m3) => S4(m3).st === "track" ? ", tracked only" : `, target ${r1(S4(m3).lo)} to ${S4(m3).hi}`;
     const lab = (m3) => noLog() ? `${ML[m3]}: nothing logged yet${tgt(m3)}` : `${ML[m3]}: ${hsw(S4(m3).v)}${tgt(m3)}`;
     const fig = (view, label) => b`<figure class="bm"><svg viewBox="0 0 120 210" aria-label=${`${label} of body`}><g class="bm-base">${BM_BASE}</g>${Object.entries(
@@ -28888,7 +29026,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this week. F
       const where = x2.st === "none" ? src === "week" ? "Not yet this week" : "Not trained" : x2.st === "track" ? "Tracked only" : x2.st === "under" ? `${r1(x2.lo - x2.v)} below target` : x2.st === "part" ? `${r1(x2.lo - x2.v)} to go` : x2.st === "plan" ? "On plan" : x2.st === "over" ? x2.by === "own" ? `${r1(x2.v - x2.hi)} above target` : "Far above the usual range" : "On target";
       const tr = sc ? `${musTrend(sc)}${sc.indirect ? ", read from exercises that train it indirectly" : ""}.` : "Not enough workouts yet for a strength trend.";
       const tagCls = x2.st === "in" ? "green" : x2.st === "under" ? "yellow" : x2.st === "over" ? "blue" : x2.st === "plan" ? "hastip" : "";
-      detail = b`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x2.st === "plan" ? ON_PLAN_TIP : A}>${where}</span></div><p class="small u-m4-0-6">${src === "avg" && avg ? `${hsw(x2.v)}, ${avg._weeks}-week average` : `${r1(x2.v)} hard set${r1(x2.v) === 1 ? "" : "s"} so far this week`}${tgt(sel)}. ${tr}${src === "avg" && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, "The weeks averaged") : A}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
+      detail = b`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x2.st === "plan" ? ON_PLAN_TIP : A}>${where}</span></div><p class="small u-m4-0-6">${src === "avg" && avg ? `${hsw(x2.v)}, ${avg._weeks}-week average` : `${hardSets(x2.v)} so far this week`}${tgt(sel)}. ${tr}${src === "avg" && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, "The weeks averaged") : A}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
     } else {
       const low = MK.filter((m3) => S4(m3).st === "under");
       detail = b`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
@@ -29298,6 +29436,10 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   function banner(cls, icon, title, sub, go, x2) {
     return b`<div class=${"kban " + cls}><span class="kic">${markup(icon)}</span><span class="kt"><b>${title}</b>${sub ? b`<span>${sub}</span>` : A}</span><span class="kgo">${go}</span>${x2 ? b`<button type="button" class="kx" data-act=${x2} aria-label="Not Now">${markup(X_ICON)}</button>` : A}</div>`;
   }
+  function ownInstead(R2, wd) {
+    const own2 = weekSlots(R2).find((x2) => x2.di === wd && !x2.doneOn);
+    return own2 ? b`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own2.part === 2 ? "2" : A}>Do ${own2.day.name} Instead</button>` : A;
+  }
   function cardBanner(R2, wd, offer) {
     const t4 = today();
     const back = (state.injuries || []).filter((x2) => x2.ask && x2.ask <= t4).sort((a2, b2) => (a2.ask || "") < (b2.ask || "") ? -1 : 1)[0];
@@ -29310,8 +29452,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
         b`<button class="btn sm" data-act="injClear" data-id=${back.id}>Clear It</button>`
       );
     if (offer && offer.kind === "behind") {
-      const own2 = weekSlots(R2).find((x2) => x2.di === wd && !x2.doneOn);
-      return b`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? "2" : A}>Skip It</button>${own2 ? b`<button class="btn sm" data-act="todayOwn" data-day=${String(wd)} data-part=${own2.part === 2 ? "2" : A}>Do ${own2.day.name} Instead</button>` : A}</span></span></div>`;
+      return b`<div class="kban k-volt"><span class="kic">${markup(CARRY_ICON)}</span><span class="kt"><b>Carried over from ${DAYS[offer.di]}</b><span class="kgo u-mt8"><button class="btn sm" data-act="skipIt" data-day=${String(offer.di)} data-part=${offer.part === 2 ? "2" : A}>Skip It</button>${ownInstead(R2, wd)}</span></span></div>`;
     }
     const due = lighterOffer();
     if (due?.k === "weeks" && !askedOff(due.n))
@@ -29336,10 +29477,7 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
   function offerNote(R2, wd, o3) {
     const slots = weekSlots(R2);
     const own2 = slots.filter((x2) => x2.di === wd);
-    const ownTodo = own2.find((x2) => !x2.doneOn);
     const name = (slots.find((x2) => x2.di === o3.di && x2.part === o3.part) || { day: { name: "" } }).day.name;
-    if (o3.kind === "behind")
-      return b`${name}, planned ${DAYS[o3.di]}, is still to do this week.${ownTodo ? b` <button class="linkbtn" data-act="todayOwn" data-day=${String(wd)} data-part=${ownTodo.part === 2 ? "2" : A}>Do Today's ${ownTodo.day.name} Instead</button>` : A}`;
     const last = own2.filter((x2) => x2.doneOn).map((x2) => x2.doneOn || "").sort().pop() || today();
     if (!own2.length) {
       const doneNow = state.sessions.some((x2) => x2.date === today() && x2.routineId === R2.id && sessDayIdx(R2, x2) === wd);
@@ -29377,7 +29515,8 @@ ${acctStep && !acct.user ? b`<button class="linkbtn ob-back" data-act="obAcctBac
     const day = parts.length > 1 || part === 2 ? dayWorkout(day0, part) : day0;
     const eyebrow = ahead ? weekly ? `Viewing ${DAYS[di]}, ${fmtDate(ahead)}` : `Viewing ${fmtDate(ahead)} · ${dayLabel(R2, di)}` : weekly ? late ? `Planned ${DAYS[di]}` : offer && offer.kind === "ahead" ? `Next up · ${DAYS[di]}` : di === wd || offer ? "Today" : `Viewing ${DAYS[di]}` : `${cs && cs.restToday && chosen == null ? "Next: " : ""}${dayLabel(R2, di)}`;
     let note = A;
-    if (offer && (late || offer.kind === "ahead")) note = offerNote(R2, wd, offer);
+    if (offer && offer.kind === "ahead") note = offerNote(R2, wd, offer);
+    else if (offer && offer.kind === "behind") note = ownInstead(R2, wd);
     else if (offer && offer.part === 2) note = secondNote(R2, wd);
     else if (cs && chosen == null) {
       if (cs.lastDate === t4) note = `${dayLabel(R2, cs.last)} ${cs.skipped ? "skipped" : "done"} today.`;
@@ -29412,9 +29551,9 @@ ${banner0}<button class=${"btn fullw big" + (restNow ? "" : " primary")} data-ac
 ${cardRow(di, true)}</section>${bwDueCard()}${todayRest({ playable: false, di, day, deload, cs })}`;
     }
     const started = asStarted(day, deload);
-    const sets = `${daySets(started)} sets`;
+    const sets = count(daySets(started), "set");
     return b`${above}<section class=${"hero" + (restNow ? " resting" : "")} data-day=${di}>${sunArt()}<div class="hero-top"><div class="hero-t">${pill || b`<p class="eyebrow">${todayEye()} · ${eyebrow}</p>`}<h2>${day.name}</h2>
-<p class="muted small u-m0" data-tip=${"Routine: " + R2.name}>${playable ? b`${day.items.length} exercises · ${sets} · ${minPart(dayMinutes(started, false))}` : day.rest ? "Rest Day" : "No exercises planned"}</p></div>${heroRing(weekStats())}</div>
+<p class="muted small u-m0" data-tip=${"Routine: " + R2.name}>${playable ? b`${count(day.items.length, "exercise")} · ${sets} · ${minPart(dayMinutes(started, false))}` : day.rest ? "Rest Day" : "No exercises planned"}</p></div>${heroRing(weekStats())}</div>
 ${banner0 !== A ? banner0 : note !== A ? b`<p class="hero-note small">${note}</p>` : A}${playable ? b`<button class=${"btn fullw big" + (restNow ? "" : " primary")} data-act="startSession" data-day=${di} data-part=${part === 2 ? "2" : A}>${restNow ? "Train Anyway" : deload ? "Start Deload Session" : "Start Session"}</button>` : b`<p class="small u-m10-0-0">${day.rest ? "Rest day." : "Nothing planned for this day."}</p>`}${cardRow(di, false, part, true)}
 ${howText("starts", startsHelp())}</section>${bwDueCard()}${todayRest({ playable, di, day, deload, cs })}`;
   }
@@ -30353,7 +30492,7 @@ ${onList()}</div>`;
   var showsLoad = (b2, i5, w2) => Math.abs((effW(b2, i5, state.draft?.date ?? today()) ?? NaN) - w2) < EPS;
   function adjLine(b2, bi) {
     const a2 = b2.adj;
-    if (!a2 || !b2.sets.some((x2, i5) => i5 > a2.at && !x2.done && !x2.warm && !x2.drop && showsLoad(b2, i5, a2.w))) return "";
+    if (!a2 || !b2.sets.some((x2, i5) => i5 > a2.at && !x2.done && isMain(x2) && showsLoad(b2, i5, a2.w))) return "";
     const lb = (w2) => rowLoad(b2, w2);
     if (Math.abs(a2.w - a2.from) < EPS)
       return b`<p class="adjline small" id=${`adj-${bi}`}><span><b>Next sets: ${a2.r} reps or more at ${lb(a2.w)}</b>, because ${a2.why}.</span><button class="linkbtn" data-act="adjKeep" data-b=${bi}>Keep as It Was</button></p>`;
@@ -30456,8 +30595,8 @@ ${onList()}</div>`;
     const g2 = greyR(b2, si);
     const ph = g2 == null ? "" : String(g2);
     const pr = rowPR(b2, si, d3);
-    const wn = b2.sets.slice(0, si + 1).filter((x2) => !x2.warm && !x2.drop).length;
-    const lt = s3.warm || s3.drop ? "" : lastCell(b2, wn - 1, dupB);
+    const wn = b2.sets.slice(0, si + 1).filter(isMain).length;
+    const lt = !isMain(s3) ? "" : lastCell(b2, wn - 1, dupB);
     const gw = s3.w == null ? greyW(b2, si, d3.date) : null;
     return b`<div class=${`sg${nr ? " norir" : ""} ${s3.done ? "done" : ""}${pr ? " pr" : ""}${s3.drop ? " sgdrop" : ""}`} data-pr=${pr || A}><button class=${"n wbtn" + (s3.drop ? " drop" : s3.warm ? " warm" : "")} aria-label=${`Set ${si + 1} type: ${s3.warm ? "warm-up" : s3.drop ? "drop set" : "working set"}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s3.drop ? "↳" : s3.warm ? "W" : wn}</button><span class="ls" aria-label=${lt ? "Last time " + lt : s3.drop ? "Drop set" : "No set last time"}>${lt ? lastText(lt) : s3.drop ? "Drop" : "–"}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${si + 1} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? "need" : A} .value=${fieldValue(loadIn(ex, s3.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
@@ -30469,7 +30608,7 @@ ${onList()}</div>`;
     const si = stepAt(b2, bi);
     const s3 = b2.sets[si];
     if (!s3 || d3.editingId || !liftsOn(d3).has(b2)) return "";
-    const wn = b2.sets.slice(0, si + 1).filter((x2) => !x2.warm && !x2.drop).length;
+    const wn = b2.sets.slice(0, si + 1).filter(isMain).length;
     const name = s3.warm ? "Warm-up" : s3.drop ? "Drop set" : `Set ${wn}`;
     const said4 = name;
     const r4 = +(s3.r ?? greyR(b2, si) ?? 0) || 0;
@@ -30514,7 +30653,7 @@ ${onList()}</div>`;
       const ws = b2.sets.filter((x2) => !x2.warm);
       const prs = b2.sets.filter((x2, si) => !x2.warm && rowPR(b2, si, d3)).length;
       const done = blockDone(b2);
-      const work2 = b2.sets.filter((x2) => !x2.warm && !x2.drop);
+      const work2 = b2.sets.filter(isMain);
       const line = done ? ws.map((x2) => setShort(ex, { w: x2.w, r: x2.r, u: x2.u }) + missedTag(x2)).join(", ") : `${work2.filter((x2) => x2.done).length} of ${work2.length} sets`;
       return b`<section class=${"block folded" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${bgrip(bi, ex.name)}<button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${done ? `${ex.name}, done. Open to edit` : `${ex.name}, ${line} done. Open`}><span class=${done ? "bf-ck" : "bf-ck bf-todo"} aria-hidden="true">${done ? "✓" : ""}</span><span class="bf-t"><b>${ssLbl}${ex.name}</b><span>${line}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}<span class="chev" aria-hidden="true"></span></button></section>`;
     }
@@ -30523,8 +30662,8 @@ ${onList()}</div>`;
     const extra = extraRepAt(d3, b2);
     const colWord = loadColWord(ex);
     const bl = b2.target ? bestLine(b2.exId, d3.past ? d3.date : "") : "";
-    const work = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
-    const canFill = !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && !s3.warm && !s3.drop && s3.r == null && lastRFor(b2, i5) != null);
+    const work = b2.sets.filter(isMain).length;
+    const canFill = !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && isMain(s3) && s3.r == null && lastRFor(b2, i5) != null);
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
       <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${work || p3.sets}×${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? "/side" : ""}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`}${b2.inj ? b` <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
@@ -30536,7 +30675,7 @@ ${onList()}</div>`;
       b2.sets,
       (x2) => x2.rid,
       (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB, si === extra)
-    )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && !x2.warm && !x2.drop) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
+    )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && isMain(x2)) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div></section>`;
   }
   var LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;
   var LOG_HELP = "W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.";
@@ -32008,7 +32147,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
   var MATCH = { pickAt: 0.6, eqOff: 0.5, modOff: 0.7, shown: 8 };
   var NAME_CHARS = 60;
   var ODD = { kg: 2.3, reps: 30 };
-  var MINUTE_S3 = 60;
   var SAID_DAYS = 4;
   var EQW = {
     db: "dumbbell",
@@ -32139,7 +32277,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         }
         rows2 = impRows(t4);
         const head = rows2 && rows2[0];
-        if (head && Object.keys(impHeader(head)).filter((k2) => ["date", "ex", "r", "w"].includes(k2)).length < 2 && !/\t/.test(t4.split(/\r?\n/)[0] || ""))
+        if (head && Object.keys(impHeader(head)).filter((k2) => ["date", "ex", "r", "w", "bw"].includes(k2)).length < 2 && !/\t/.test(t4.split(/\r?\n/)[0] || ""))
           rows2 = null;
         if (!rows2) {
           openPreview(impFromText(t4), null);
@@ -32152,7 +32290,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       }
       const map = impHeader(rows2[0]);
       openPreview(
-        map["ex"] != null && (map["r"] != null || map["secs"] != null) && map["w"] != null && map["date"] != null ? impFromTable(rows2, map) : { sessions: [], needMap: true },
+        isWeighIns(map) || map["ex"] != null && (map["r"] != null || map["secs"] != null) && map["w"] != null && map["date"] != null ? impFromTable(rows2, map) : { sessions: [], needMap: true },
         { rows: rows2, map }
       );
     } catch (e5) {
@@ -32193,10 +32331,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
       tab,
       pick: pick2,
       guess,
-      unit: res.unit || appU(),
+      // A scale's list with no unit is read in the lifter's own for bodyweight, anything else in the app's.
+      unit: res.unit || (res.sessions.length ? appU() : bodyU()),
       unitKnown: !!res.unit,
       date: today(),
-      showAll: false
+      join: true
     });
   }
   function newExercises(m3) {
@@ -32247,7 +32386,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const cardio = [];
     let cardioNoTime = 0, dup = 0;
     for (const c4 of m3.res.cardioRows || []) {
-      const min = c4.min || Math.round(c4.secs / MINUTE_S3);
+      const min = c4.min || Math.round(c4.secs / MINUTE_S);
       if (!(min > 0)) {
         cardioNoTime++;
         continue;
@@ -32270,6 +32409,24 @@ ${JSON.stringify(ctx3, null, 1)}`;
       );
     }
     return { cardio, cardioNoTime, dup };
+  }
+  function fileWeighIns(m3) {
+    const read = (m3.res.weighIns || []).map((x2) => ({
+      date: x2.date || m3.date,
+      kg: (x2.u || m3.unit) === "kg" ? x2.v : x2.v * LB
+    }));
+    const first = read[0], last = read[read.length - 1];
+    if (first && last && first.date > last.date) read.reverse();
+    const had = new Set(state.bodyweights.filter((b2) => !b2.demo).map((b2) => b2.date));
+    const inLog = /* @__PURE__ */ new Set();
+    const byDay = /* @__PURE__ */ new Map();
+    let weighInsOff = 0;
+    for (const { date, kg: kg2 } of read)
+      if (!(kg2 >= BW_MIN_KG && kg2 <= BW_MAX_KG) || date > today()) weighInsOff++;
+      else if (had.has(date)) inLog.add(date);
+      else byDay.set(date, { id: uid(), date, kg: kg2, demo: false });
+    const weighIns = [...byDay.values()].sort((a2, b2) => a2.date < b2.date ? -1 : 1);
+    return { weighIns, weighInsHad: inLog.size, weighInsOff };
   }
   function impBuild(m3) {
     const conv = m3.unit === "kg" ? (v3) => v3 : (v3) => v3 * LB;
@@ -32341,11 +32498,19 @@ ${JSON.stringify(ctx3, null, 1)}`;
         });
     }
     const { fresh: fresh3, dup: dupSessions } = notInLog(out);
+    const own2 = ownDays();
     const machineNames2 = fileMachines(fresh3, labelled);
     const { cardio, cardioNoTime, dup: dupCardio } = fileCardio(m3);
     const dup = dupSessions + dupCardio;
     return {
       sessions: fresh3,
+      days: new Map(
+        fresh3.flatMap((x2) => {
+          const d3 = dayOf2(own2, x2);
+          return d3 ? [[x2.id, d3]] : [];
+        })
+      ),
+      ...fileWeighIns(m3),
       ssOf,
       cardio,
       cardioNoTime,
@@ -32410,12 +32575,13 @@ ${JSON.stringify(ctx3, null, 1)}`;
     return u4 ? n3 / u4 : 0;
   };
   var nameOf = (x2) => String(x2.dayName || "").trim();
+  var nameKey = (s3) => s3.trim().slice(0, FROM_LOG.name).toLowerCase();
   var medianOf = (a2) => median(a2.filter((v3) => v3 != null && isFinite(v3)));
   var usualRange = (r4) => {
     for (const [top, range] of USUAL_RANGES) if (r4 <= top) return range;
     return HIGH_RANGE;
   };
-  var workSets = (b2) => b2.sets.filter((q) => !q.warm && !q.drop);
+  var workSets = (b2) => b2.sets.filter(isMain);
   function offSessions() {
     const I2 = IDX();
     const tot = {}, off = {};
@@ -32433,7 +32599,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       pop = rec2;
       const by = /* @__PURE__ */ new Map();
       for (const x2 of rec2) {
-        const k2 = nameOf(x2).slice(0, FROM_LOG.name).toLowerCase();
+        const k2 = nameKey(nameOf(x2));
         let g2 = by.get(k2);
         if (!g2) {
           g2 = { name: nameOf(x2).slice(0, FROM_LOG.name), list: [], ids: /* @__PURE__ */ new Set() };
@@ -32507,7 +32673,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         if (k2 && items.filter((o3) => sg[o3.exId] === k2).length > 1) it.ss = gid[k2] || (gid[k2] = uid());
       }
     }
-    return { g: g2, day: { id: uid(), name: g2.name, rest: false, items }, ids: liftsOf(latest) };
+    return { day: { id: uid(), name: g2.name, rest: false, items }, name: g2.name, ids: liftsOf(latest) };
   }
   function cycleOf(days, perWeek) {
     const reps = perWeek >= days.length * 2 ? Math.min(FROM_LOG.rounds, Math.floor(perWeek / days.length)) : 1;
@@ -32539,25 +32705,39 @@ ${JSON.stringify(ctx3, null, 1)}`;
     });
     return cyc;
   }
-  function dayFinder(named2, days) {
-    return (x2) => {
-      if (named2) {
-        const k2 = nameOf(x2).slice(0, FROM_LOG.name).toLowerCase();
-        const d3 = days.find((q) => q.g.name.toLowerCase() === k2);
-        return d3 ? d3.day : null;
-      }
-      const L2 = liftsOf(x2);
-      let best = null, bj = 0;
-      for (const d3 of days) {
-        const j3 = jac(L2, d3.ids);
-        if (j3 >= FROM_LOG.sameAt && j3 > bj) {
-          best = d3.day;
-          bj = j3;
-        }
-      }
-      return best;
-    };
+  function dayOf2(days, x2) {
+    const lifts = liftsOf(x2), on = dayOfWeek(x2.date);
+    const all = days.map((d3) => ({ d: d3, same: jac(lifts, d3.ids), here: d3.on === on ? 1 : 0 }));
+    const named2 = all.filter((q) => nameKey(q.d.name) === nameKey(nameOf(x2)));
+    const [best] = (named2.length ? named2 : all.filter((q) => q.same >= FROM_LOG.sameAt)).sort(
+      (a2, b2) => b2.same - a2.same || b2.here - a2.here
+    );
+    return best ? best.d.day : null;
   }
+  function firstRun() {
+    const R2 = activeRoutine();
+    return !realCount(state) && starterSigs().includes(routineSig(R2)) && !state.sessions.some((q) => q.routineId === R2.id);
+  }
+  function ownDays() {
+    if (firstRun() || freeMode()) return [];
+    const R2 = activeRoutine();
+    return R2.days.flatMap(
+      (day, i5) => day.rest || !day.items.length ? [] : [
+        {
+          day,
+          name: day.name,
+          ids: new Set(day.items.map((it) => it.exId)),
+          ...R2.schedule === "weekly" ? { on: i5 } : {}
+        }
+      ]
+    );
+  }
+  var onDay = (R2, d3) => ({
+    routineId: R2.id,
+    dayId: d3.id,
+    dayIdx: R2.days.indexOf(d3),
+    free: void 0
+  });
   function routineFromLog(sessions, ssOf) {
     const all = sessions.filter((x2) => !x2.demo && x2.ex && x2.ex.length);
     const first = all[0];
@@ -32587,7 +32767,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     return {
       routine: { id: uid(), name: "From your log", schedule: "cycle", days: cyc },
       perWeek,
-      dayFor: dayFinder(named2, days)
+      days
     };
   }
   function importData(text, after3) {
@@ -32641,6 +32821,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
       true
     );
   }
+  var importedWords = (b2) => "Imported " + [
+    b2.sessions.length || !(b2.cardio.length || b2.weighIns.length) ? count(b2.sessions.length, "workout") : "",
+    b2.cardio.length ? count(b2.cardio.length, "cardio entry", "cardio entries") : "",
+    b2.weighIns.length ? count(b2.weighIns.length, "weigh-in") : "",
+    b2.newEx.length ? count(b2.newEx.length, "new exercise") : ""
+  ].filter(Boolean).join(", ");
   var preview = () => {
     const m3 = ui.modal;
     return m3 && m3.kind === "imp" && m3.step === "preview" ? m3 : null;
@@ -32659,11 +32845,17 @@ ${JSON.stringify(ctx3, null, 1)}`;
       m3.unit = v3;
       renderModal();
     },
+    impJoin(t4) {
+      const m3 = preview();
+      if (!m3) return;
+      m3.join = t4.dataset.v === "1";
+      renderModal();
+    },
     impMapDone() {
       const m3 = preview();
       if (!m3 || !m3.tab) return;
       const mp = m3.tab.map;
-      if (mp["date"] == null || mp["ex"] == null || mp["r"] == null) {
+      if (mp["date"] == null || !(isWeighIns(mp) || mp["ex"] != null && mp["r"] != null)) {
         say("chooseColumns");
         return;
       }
@@ -32678,10 +32870,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const m3 = preview();
       if (!m3) return;
       const b2 = impBuild(m3);
-      if (!b2.sessions.length && !b2.cardio.length) return;
-      const AR = activeRoutine();
-      const first = !realCount(state) && !!AR && starterSigs().includes(routineSig(AR)) && !state.sessions.some((q) => q.routineId === AR.id);
-      const msg = `Imported ${b2.sessions.length} workout${b2.sessions.length === 1 ? "" : "s"}${b2.cardio.length ? `, ${b2.cardio.length} cardio entr${b2.cardio.length === 1 ? "y" : "ies"}` : ""}${b2.newEx.length ? `, ${b2.newEx.length} new exercise${b2.newEx.length === 1 ? "" : "s"}` : ""}`;
+      if (!b2.sessions.length && !b2.cardio.length && !b2.weighIns.length) return;
+      const first = firstRun();
+      const R2 = activeRoutine();
+      const msg = importedWords(b2);
       const made = { v: null };
       act(
         () => {
@@ -32692,8 +32884,16 @@ ${JSON.stringify(ctx3, null, 1)}`;
               exercises: [...state.exercises, ...b2.newEx].map(
                 (e5) => b2.machineNames[e5.id] ? { ...e5, machines: { ...e5.machines || {}, ...b2.machineNames[e5.id] } } : e5
               ),
-              sessions: [...state.sessions, ...b2.sessions],
+              sessions: [
+                ...state.sessions,
+                ...b2.sessions.map((x2) => {
+                  const d3 = m3.join ? b2.days.get(x2.id) : void 0;
+                  return d3 ? { ...x2, ...onDay(R2, d3) } : x2;
+                })
+              ],
               cardio: [...state.cardio, ...b2.cardio],
+              // A weigh-in of the sample data gives way to the lifter's own on its day.
+              bodyweights: [...state.bodyweights.filter((q) => !b2.weighIns.some((w2) => w2.date === q.date)), ...b2.weighIns],
               settings: { ...state.settings, onboarded: true }
             })
           );
@@ -32701,18 +32901,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
           const inf2 = first && b2.sessions.length ? routineFromLog(state.sessions, b2.ssOf) : null;
           made.v = inf2;
           if (inf2) {
-            const R2 = inf2.routine;
             state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-            state.routines.push(R2);
-            state.activeRoutineId = R2.id;
+            state.routines.push(inf2.routine);
+            state.activeRoutineId = inf2.routine.id;
             for (const x2 of state.sessions) {
-              if (x2.demo) continue;
-              const d3 = inf2.dayFor(x2);
-              if (!d3) continue;
-              x2.routineId = R2.id;
-              x2.dayId = d3.id;
-              x2.dayIdx = R2.days.indexOf(d3);
-              x2.free = void 0;
+              const d3 = x2.demo ? null : dayOf2(inf2.days, x2);
+              if (d3) Object.assign(x2, onDay(inf2.routine, d3));
             }
           }
         },
@@ -32720,7 +32914,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
       );
       const inf = made.v;
       if (inf) {
-        const R2 = inf.routine;
         closeModal();
         ui.tab = "today";
         ui.todayDay = null;
@@ -32729,7 +32922,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         sayWith("importedRoutine", {
           said: msg,
           days: andList(
-            R2.days.filter((d3) => !d3.rest).map((d3) => d3.name),
+            inf.routine.days.filter((d3) => !d3.rest).map((d3) => d3.name),
             SAID_DAYS
           ),
           perWeek: inf.perWeek
@@ -32737,7 +32930,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         return;
       }
       closeModal();
-      ui.tab = "history";
+      ui.tab = b2.sessions.length || b2.cardio.length ? "history" : "dash";
       pageTo(0);
       render();
       if (first && b2.sessions.length) {
@@ -33282,12 +33475,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
         "machine"
       ]
     ];
-    const machineOf = /* @__PURE__ */ new Map();
+    const machineOf2 = /* @__PURE__ */ new Map();
     const byEx = IDX().byEx;
     for (const id of Object.keys(byEx)) {
       const labels = machineLabels(id);
       if (labels.size < 2 && ![...labels.keys()].some((k2) => machineName(id, k2))) continue;
-      for (const x2 of byEx[id] || []) machineOf.set(`${x2.sid}|${id}`, labels.get(x2.mk) || "");
+      for (const x2 of byEx[id] || []) machineOf2.set(`${x2.sid}|${id}`, labels.get(x2.mk) || "");
     }
     const typed = (ex, s3) => {
       const u4 = s3.u ?? liftU(ex);
@@ -33298,7 +33491,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         const ex = shownEx(b2);
         b2.sets.forEach((s3, i5) => {
           const total = loadOf2(ex, s3, ss.date);
-          const est = s3.warm || s3.drop || noE1(ex) || noBody(ex) ? null : statedE1(total, +s3.r);
+          const est = !isMain(s3) || noE1(ex) || noBody(ex) ? null : statedE1(total, +s3.r);
           rows2.push([
             ss.date,
             ss.dayName,
@@ -33322,7 +33515,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
             ex.timed ? "seconds" : "reps",
             s3.cal ? `stop at ${s3.cal.at}, called ${s3.cal.pred} left` : "",
             ...typed(ex, { w: +s3.w || 0, u: s3.u }),
-            machineOf.get(`${ss.id}|${b2.exId}`) || ""
+            machineOf2.get(`${ss.id}|${b2.exId}`) || ""
           ]);
         });
       }
@@ -34022,7 +34215,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         added = joinRows(y2, nb);
         if (done.length) {
           b2.sets = done;
-          b2.plan = { ...b2.plan, sets: done.filter((x2) => !x2.warm && !x2.drop).length || 1 };
+          b2.plan = { ...b2.plan, sets: done.filter(isMain).length || 1 };
         } else {
           handed = keepLiftMachine(d3, [b2]);
           keepOpen(() => d3.ex.splice(bi, 1));
@@ -34061,7 +34254,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       () => {
         if (done.length) {
           b2.sets = done;
-          b2.plan = { ...b2.plan, sets: done.filter((x2) => !x2.warm && !x2.drop).length || 1 };
+          b2.plan = { ...b2.plan, sets: done.filter(isMain).length || 1 };
           keepOpen(() => d3.ex.splice(bi + 1, 0, nb));
         } else {
           handed = keepLiftMachine(d3, [b2]);
@@ -34130,8 +34323,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
     }
     const orig = structuredClone(b2);
     const done = b2.sets.filter((x2) => !rowBlank(x2));
-    const left = b2.sets.filter((x2) => !x2.warm && !x2.drop && rowBlank(x2)).length;
-    const rows2 = b2.sets.filter((x2) => !x2.warm && !x2.drop).length;
+    const left = b2.sets.filter((x2) => isMain(x2) && rowBlank(x2)).length;
+    const rows2 = b2.sets.filter(isMain).length;
     if (done.length && !left && !m3.all) {
       const nn = EX(id).name;
       const placeNow = () => state.draft ? state.draft.ex.indexOf(b2) : -1;
@@ -34215,6 +34408,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       machineU: _mu,
       machineSet: _ms,
       machineKind: _mk,
+      machineIs: _mi,
       equipOwn: _eo,
       of: _of,
       from: _fr,
@@ -34229,6 +34423,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       ...counts ? { of: o3.id } : { from: o3.id }
     };
   }
+  var nameInUse = (name, id) => state.exercises.some((x2) => x2.id !== id && !x2.archived && x2.name.trim().toLowerCase() === name.trim().toLowerCase());
   var variationOpen = () => {
     const m3 = ui.modal;
     return m3 && m3.kind === "variation" ? m3 : null;
@@ -34359,11 +34554,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
         say("nameTheExercise");
         return;
       }
-      const taken = (id) => state.exercises.some((x2) => x2.id !== id && x2.name.trim().toLowerCase() === name.toLowerCase());
       if (m3.edit) {
         const v4 = state.exercises.find((x2) => x2.id === m3.edit);
         if (!v4) return closeModal();
-        if (taken(v4.id)) {
+        if (nameInUse(name, v4.id)) {
           say("exerciseNameTaken");
           return;
         }
@@ -34380,7 +34574,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       }
       const o3 = state.exercises.find((x2) => x2.id === m3.exId);
       if (!o3) return closeModal();
-      if (taken()) {
+      if (nameInUse(name)) {
         say("exerciseNameTaken");
         return;
       }
@@ -34415,6 +34609,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
       e5.name = (e5.name || "").trim();
       if (!e5.name) {
         say("nameTheExercise");
+        return;
+      }
+      const named2 = m3.isNew ? "" : state.exercises.find((x2) => x2.id === e5.id)?.name ?? "";
+      if (e5.name.toLowerCase() !== named2.trim().toLowerCase() && nameInUse(e5.name, e5.id)) {
+        say("exerciseNameTaken");
         return;
       }
       if (!MK.some((k2) => k2 === e5.primary)) {
@@ -35173,7 +35372,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           nameMachine(e5, key, name);
           setMachine(e5, key, setup);
           if (here && here !== liftU(e5)) e5.machineU = { ...e5.machineU || {}, [key]: here };
-        }
+        } else if (setup) setMachine(e5, k2, setup);
         if (!ed) {
           for (const b2 of d3.ex) if (b2.exId === b0.exId) refreshBlock(b2);
         }
@@ -35203,6 +35402,33 @@ ${JSON.stringify(ctx3, null, 1)}`;
     else delete next2[key];
     if (Object.keys(next2).length) e5.machineSet = next2;
     else delete e5.machineSet;
+  }
+  function joinMachine(e5, key, other, setup = "") {
+    if (key === other) return;
+    const d3 = state.draft;
+    act(
+      () => {
+        const is = { ...e5.machineIs || {} };
+        for (const k2 of Object.keys(is)) if (is[k2] === other) is[k2] = key;
+        is[other] = key;
+        delete is[key];
+        e5.machineIs = is;
+        const name = e5.machines?.[key] ?? e5.machines?.[other], set = setup || (e5.machineSet?.[key] ?? e5.machineSet?.[other]), kind = e5.machineKind?.[key] ?? e5.machineKind?.[other];
+        if (name) nameMachine(e5, key, name);
+        if (set) setMachine(e5, key, set);
+        if (kind) e5.machineKind = { ...e5.machineKind || {}, [key]: kind };
+        if (d3 && !d3.editingId) {
+          for (const b2 of d3.ex) if (b2.exId === e5.id) refreshBlock(b2);
+        }
+      },
+      { core: true, undo: true }
+    );
+    rerenderKeepScroll();
+    sayWith("machinesJoined", {
+      name: machineName(e5.id, key),
+      gear: onMachines(e5) ? "machine" : "equipment",
+      n: machineWorkouts(e5.id, key)
+    });
   }
   function lineOf2(id, max) {
     const f3 = document.getElementById(id);
@@ -35235,6 +35461,60 @@ ${JSON.stringify(ctx3, null, 1)}`;
         f3.focus();
       }
     },
+    // "Join with Another Machine": the lift's others, to tap the one it is.
+    machineJoin() {
+      const m3 = ui.modal;
+      if (m3 && m3.kind === "machine" && m3.naming)
+        openModal({ kind: "machine", b: m3.b, naming: m3.naming, join: true, back: m3 });
+    },
+    // The one it is, tapped: joined into the machine the sheet is of, the list shown again.
+    machineSame(t4) {
+      const m3 = ui.modal;
+      const b0 = m3 && m3.kind === "machine" && state.draft ? state.draft.ex[m3.b] : void 0;
+      const e5 = b0 && state.exercises.find((x2) => x2.id === b0.exId);
+      if (!m3 || m3.kind !== "machine" || !m3.naming || !e5 || !t4.dataset.k) return;
+      openModal({ kind: "machine", b: m3.b });
+      joinMachine(e5, m3.naming, t4.dataset.k);
+    },
+    // A machine joined with this one, taken apart again: each reads its own workouts as before.
+    machineApart(t4) {
+      const m3 = ui.modal;
+      const b0 = m3 && m3.kind === "machine" && state.draft ? state.draft.ex[m3.b] : void 0;
+      const e5 = b0 && state.exercises.find((x2) => x2.id === b0.exId);
+      const k2 = t4.dataset.k;
+      if (!m3 || m3.kind !== "machine" || !e5?.machineIs || !k2) return;
+      const d3 = state.draft;
+      act(
+        () => {
+          const is = Object.fromEntries(Object.entries(e5.machineIs || {}).filter(([x2]) => x2 !== k2));
+          if (Object.keys(is).length) e5.machineIs = is;
+          else delete e5.machineIs;
+          if (d3 && !d3.editingId) {
+            for (const b2 of d3.ex) if (b2.exId === e5.id) refreshBlock(b2);
+          }
+        },
+        { core: true, undo: true }
+      );
+      openModal({ kind: "machine", b: m3.b });
+      rerenderKeepScroll();
+      say("machinesApart");
+    },
+    /* The name typed is another machine's (machineNamed), and the lifter says it is that one: a machine being added is not
+       added, the lift is put on that one; one with a name of its own is joined into it. */
+    machineTaken() {
+      const m3 = ui.modal;
+      const b0 = m3 && m3.kind === "machine" && state.draft ? state.draft.ex[m3.b] : void 0;
+      const e5 = b0 && state.exercises.find((x2) => x2.id === b0.exId);
+      if (!m3 || m3.kind !== "machine" || !m3.naming || !m3.taken || !b0 || !e5) return;
+      const { b: b2, naming, taken } = m3, setup = lineOf2("mcSet", LIMITS.machineSet);
+      if (naming === NEW_MACHINE || pendingMachine(b0.exId)) {
+        closeModal();
+        pickMachine(b2, taken, "", setup);
+        return;
+      }
+      openModal({ kind: "machine", b: b2 });
+      joinMachine(e5, taken, naming, setup);
+    },
     /* A machine's name saved. Adding, a new machine is picked under it, as Add a machine's sheet says, in one Undo step;
        a machine already listed, or the new one already picked, is named and the list shown again. */
     machineNameSave(t4) {
@@ -35246,6 +35526,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (!d3 || !b0 || !e5 || !k2) return;
       const name = lineOf2("mcName", LIMITS.name);
       const setup = lineOf2("mcSet", LIMITS.machineSet);
+      const had = machineName(e5.id, k2) || "";
+      const taken = name.toLowerCase() === had.toLowerCase() ? null : machineNamed(e5.id, name, k2);
+      if (taken) {
+        openModal({ kind: "machine", b: b2, naming: k2, taken, name, setup, back: ui.modal?.back });
+        return;
+      }
       if (k2 === NEW_MACHINE && !pendingMachine(b0.exId)) {
         closeModal();
         pickMachine(b2, k2, name, setup);
@@ -35647,7 +35933,13 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const e5 = b2 && state.exercises.find((x2) => x2.id === b2.exId);
       const k2 = b2 && named2 != null ? draftMachine(b2.exId) : null;
       const key = k2 === NEW_MACHINE ? newMachineKey() : k2;
-      if (e5 && key && named2 != null) {
+      if (e5 && b2 && k2 && key && named2 != null) {
+        const taken = named2.toLowerCase() === (machineName(e5.id, k2) || "").toLowerCase() ? null : machineNamed(e5.id, named2, k2);
+        if (taken) {
+          rerenderKeepScroll();
+          openModal({ kind: "machine", b: m3.bi, naming: k2, taken, name: named2, setup });
+          return;
+        }
         const renamed = (e5.machines && e5.machines[key] || "") !== named2, reset = (e5.machineSet && e5.machineSet[key] || "") !== setup;
         if (renamed || reset) {
           act(
@@ -35783,14 +36075,12 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const ramps = [];
     for (const b2 of d3.ex) {
       const e5 = shownEx(b2);
-      const wk = b2.sets.filter((x2) => x2.done && !x2.warm && !x2.drop && +(x2.r ?? 0) > 0);
+      const wk = b2.sets.filter((x2) => x2.done && isMain(x2) && +(x2.r ?? 0) > 0);
       if (wk.length < 2) continue;
       const L2 = (x2) => bwLoad(e5, d3.date) + (+(x2.w ?? 0) || 0);
       const top = Math.max(...wk.map(L2));
       if (!(top > 0)) continue;
-      const firstTop = b2.sets.findIndex(
-        (x2) => x2.done && !x2.warm && !x2.drop && +(x2.r ?? 0) > 0 && Math.abs(L2(x2) - top) < EPS_SAME
-      );
+      const firstTop = b2.sets.findIndex((x2) => x2.done && isMain(x2) && +(x2.r ?? 0) > 0 && Math.abs(L2(x2) - top) < EPS_SAME);
       const bi = d3.ex.indexOf(b2);
       const st = IDX().exStats[b2.exId];
       const back = sinceBack(b2.exId);
@@ -35972,7 +36262,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     else save();
   }
   function setCounts(ex, date) {
-    const work = ex.reduce((a2, b2) => a2 + b2.sets.filter(isWork).length, 0), miss = ex.reduce((a2, b2) => a2 + b2.sets.filter((q) => !q.warm && !q.drop && isMissed(q)).length, 0), hard = r1(
+    const work = ex.reduce((a2, b2) => a2 + b2.sets.filter(isWork).length, 0), miss = ex.reduce((a2, b2) => a2 + b2.sets.filter((q) => isMain(q) && isMissed(q)).length, 0), hard = r1(
       ex.reduce((a2, b2) => {
         const e5 = EX(b2.exId);
         return a2 + b2.sets.reduce((c4, q) => c4 + hardCredit(q, e5, date), 0);
@@ -36187,7 +36477,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         break;
       }
     if (i5 < 0) i5 = b2.sets.length - 1;
-    const x2 = b2.sets[i5], ex = EX(b2.exId), did2 = d3.id, exId = b2.exId, n3 = b2.sets.slice(0, i5 + 1).filter((y2) => !y2.warm && !y2.drop).length;
+    const x2 = b2.sets[i5], ex = EX(b2.exId), did2 = d3.id, exId = b2.exId, n3 = b2.sets.slice(0, i5 + 1).filter(isMain).length;
     const what = `${x2.warm ? "Warm-up" : x2.drop ? "Drop set" : "Set " + n3}`;
     const shown3 = x2.w ?? effW(b2, i5, d3.date), shownU = x2.w != null ? x2.u ?? null : effU(b2, i5, d3.date);
     const val = +(x2.r ?? 0) > 0 ? (
@@ -36195,7 +36485,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       shown3 == null && !ex.bw && !ex.timed ? `${x2.r} rep${Number(x2.r) === 1 ? "" : "s"}` : setShort(ex, { w: shown3 ?? 0, r: x2.r, u: shownU })
     ) : x2.w != null ? saidLoad(ex, x2.w, x2.u) : "";
     const asked2 = [x2.done, x2.r, x2.w];
-    const typed = +(x2.r ?? 0) > 0 || x2.rir != null || x2.w != null && !appMade(x2) || !(x2.warm || x2.drop);
+    const typed = +(x2.r ?? 0) > 0 || x2.rir != null || x2.w != null && !appMade(x2) || isMain(x2);
     confirmBox(
       `Remove ${what.toLowerCase()}?`,
       `${itemName(b2)}${val ? `: ${val}` : ""}, ${x2.done ? "logged" : typed ? "typed, not ticked" : "not ticked"}. **Undo** is offered right after.`,
@@ -36399,7 +36689,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (!s3 || !b2) return;
       act(
         () => {
-          if (!s3.warm && !s3.drop) s3.warm = true;
+          if (isMain(s3)) s3.warm = true;
           else if (s3.warm) {
             s3.warm = false;
             s3.drop = true;
@@ -36413,7 +36703,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     fillLast(t4) {
       const b2 = tapBlock(t4);
       if (!b2) return;
-      const todo = b2.sets.map((s3, i5) => [s3, lastRFor(b2, i5)]).filter(([s3, lr]) => !s3.done && !s3.warm && !s3.drop && s3.r == null && lr != null);
+      const todo = b2.sets.map((s3, i5) => [s3, lastRFor(b2, i5)]).filter(([s3, lr]) => !s3.done && isMain(s3) && s3.r == null && lr != null);
       if (!todo.length) {
         say("nothingToFill");
         return;
@@ -36508,7 +36798,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       let base = 0;
       for (let i5 = 0; i5 < b2.sets.length; i5++) {
         const s3 = b2.sets[i5];
-        if (s3.warm || s3.drop) continue;
+        if (!isMain(s3)) continue;
         const w3 = +(effW(b2, i5, d3.date) ?? 0) || 0;
         if (w3 > 0) {
           base = w3;
@@ -36563,9 +36853,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const n3 = left.length;
       const setsOf = (k2) => `${k2} set${k2 === 1 ? "" : "s"}`;
       const sets = setsOf(n3);
-      const repeats = left.some((x2) => !x2.s.warm && !x2.s.drop) ? " Skipped sets are fewer than usual, so the target repeats next time." : "";
+      const repeats = left.some((x2) => isMain(x2.s)) ? " Skipped sets are fewer than usual, so the target repeats next time." : "";
       const blocked2 = left.find(
-        ({ s: s3, si }) => !ex.bw && !ex.timed && s3.w == null && greyW(b2, si, d3.date) == null || !(+(s3.r ?? 0) > 0) && !isMissed(s3) && !((greyR(b2, si) ?? 0) > 0) || isMissed(s3) && !s3.warm && !s3.drop && lightZero(b2, si, d3.date) || s3.w != null && !s3.warm && !s3.drop && oddLoad(b2, si, d3.date) || oddReps(b2, s3)
+        ({ s: s3, si }) => !ex.bw && !ex.timed && s3.w == null && greyW(b2, si, d3.date) == null || !(+(s3.r ?? 0) > 0) && !isMissed(s3) && !((greyR(b2, si) ?? 0) > 0) || isMissed(s3) && isMain(s3) && lightZero(b2, si, d3.date) || s3.w != null && isMain(s3) && oddLoad(b2, si, d3.date) || oddReps(b2, s3)
       );
       const saidOf = (rows2) => rows2.map(
         ({ s: s3, si }) => setShort(ex, {
@@ -36662,7 +36952,7 @@ Or skip the rest.${repeats}`,
       let base = 0;
       for (let i5 = b2.sets.length - 1; i5 >= 0; i5--) {
         const s3 = b2.sets[i5];
-        if (s3.warm || s3.drop || isMissed(s3)) continue;
+        if (!isMain(s3) || isMissed(s3)) continue;
         const w3 = +(effW(b2, i5, d3.date) ?? 0) || 0;
         if (w3 > 0) {
           base = w3;
@@ -36672,7 +36962,7 @@ Or skip the rest.${repeats}`,
       const w2 = base > 0 ? lighterLoad(EX(b2.exId), b2.plan, base, base * DROP_START, true) : null;
       let at2 = -1;
       b2.sets.forEach((x2, i5) => {
-        if (x2.done && !x2.warm && !x2.drop) at2 = i5;
+        if (x2.done && isMain(x2)) at2 = i5;
       });
       if (at2 < 0) at2 = b2.sets.length - 1;
       while (at2 + 1 < b2.sets.length && b2.sets[at2 + 1].drop) at2++;
@@ -37445,6 +37735,21 @@ Or skip the rest.${repeats}`,
   var TRACKED_SAID = andList([...MK.filter((m3) => !TARGETED.has(m3) && !TRACK_ONLY.has(m3)), ...TRACK_ONLY].map(musSaid));
   var S3 = PROFILE_PLAN.strength, B4 = PROFILE_PLAN.both, F2 = PROFILE_PLAN.first;
   var stepWords = (st, kg2) => kg2 ? `${st.kg} kg` : `${st.lb} lb`;
+  var SET_ROWS = [
+    ["Working", "work"],
+    ["Drop", "drop"],
+    ["Missed", "missed"],
+    ["Warm-up", "warm"]
+  ];
+  var setTable = () => {
+    const yes = (v3) => `<td>${v3 ? "Yes" : NIL}</td>`;
+    return `<table class="t u-mb10"><tr><th>Set</th><th>Weekly sets</th><th>Weight lifted</th><th>PRs, trend</th><th>Next target</th></tr>${SET_ROWS.map(
+      ([name, k2]) => {
+        const c4 = SET_COUNTS[k2];
+        return `<tr><td>${name}</td><td>${c4.sets === 1 ? "1" : c4.sets ? upFirst(shareWords(c4.sets)) : NIL}</td>${yes(c4.weight)}${yes(c4.best)}${yes(c4.target)}</tr>`;
+      }
+    ).join("")}</table>`;
+  };
   function guideSheet(m3) {
     const off = state.settings.rirMode === "off";
     const kg2 = appU() === "kg";
@@ -37475,11 +37780,13 @@ Or skip the rest.${repeats}`,
    <p><b>Grey Reps</b>: what you did on that set last time, at today's weight. One set under the range among the others shows the bottom of the range. At another weight, last time's reps no longer fit: it shows the set above's reps at that weight, or what your estimate says you can do with it. A plan of one number (5 x 5) shows that number. Lighter day or deload: the bottom of the range; a hold, about two thirds of last time. The checkmark saves these numbers. Where they come to one rep short of the target, <b>+1</b> marks the set to add it on, <b>+5</b> on a hold; it is saved only when you tap plus or type it.</p>
    <p><b>Grey Loads</b> are the set above, or today's suggested load.</p>
    <p><b>Auto-Mark</b> (<b>Settings</b>): a set ticks itself when you leave its reps field.</p>
-   <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed, and counts toward no volume, PR, or estimate. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>
+   <p><b>A Missed Set</b>: type 0 reps and tick it (auto-mark ticks it too). It is kept and shown as missed. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's grey numbers come from the last set you completed.</p>
    <p><b>A Number Far Off</b> asks before the set is logged, <b>Log It</b> or <b>Fix It</b>: reps over ${ODD_REPS} and more than ${timesWord(ODD_REPS_TIMES)} the top of your range or your most ever, whichever is more, or a load more than ${timesWord(ODD_SESSION)}, or under ${shareWords(1 / ODD_SESSION)} of, the heaviest set you ticked today, or more than ${timesWord(ODD_BEST)} the heaviest you have logged on the exercise (rules of thumb, to catch a slipped digit or the other unit). On a bodyweight lift, so does added load of ${pctOf(ODD_ADDED_BW)}% or more of your bodyweight, or more than ${timesWord(ODD_ADDED_BEST)} the most you have added (rules of thumb too). So does a load under the empty bar, on any set of a lift on the full bar typed as the total (the bar in <b>Settings</b>, or the exercise's own).</p>
    <p><b>RIR</b>, reps in reserve: how many more reps you could have done. Tap a set's RIR box for 0 to ${RIR_CALL_TOP} (Settings can switch it to half reps or RPE; RPE ${effAt("rpe", 2)} is RIR 2). ${off ? "RIR is off in <b>Settings</b>, so every working set counts as hard." : `It is optional: a set without one counts as hard, and no PR, trend, or target needs it. Where effort is read, as in the grey reps at a new weight, a blank reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks, and until then as 0.`}</p>
    <p><b>RIR Check</b>: once you have rated your sets in ${CAL_OFFER.sessions} sessions, one machine or cable exercise may ask for one set to failure, to see how far your RIR calls are off. <b>Not Now</b>, or finishing without it, waits ${CAL_OFFER.weeks} weeks.</p>
-   <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight, from the session named above the sets; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up (kept, never analysed), twice for a drop set (counts ${shareWords(DROP_CREDIT)} a set of volume, never as a PR or target). <b>+ Drop</b> beside + Set adds one at about ${pctOf(DROP_START)}% once a set is done; warm-ups are in the exercise's ⋯ menu.</p>
+   <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight, from the session named above the sets; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up, twice for a drop set. <b>+ Drop</b> beside + Set adds one at about ${pctOf(DROP_START)}% once a set is done; warm-ups are in the exercise's ⋯ menu.</p>
+   <p><b>What Each Set Counts Toward</b></p>
+   ${setTable()}
    <p><b>Supersets</b>: an exercise's ⋯ menu, Superset with the next one (Finish then offers to keep it in your plan), or <b>Plan</b>'s <b>Superset with Next</b>. The rest timer waits until the partners are done, and session minutes leave out the rest between them.</p>
    <p><b>The Next Sets Adjust</b> after a set that was clearly off plan, on the sets whose load is still the app's (never one you typed). Down: no reps at all, ${CLEARLY_OFF} or more under what this load was expected to give, or fewer than are fine at first on a new one, to the heaviest load that set says fits the bottom of the range with your target RIR and ${numWord(TIRED)} rep for tiredness. Up: ${CLEARLY_OFF} or more reps past the top, or a set rated clearly easy whose reps with those left reach the top, to the heaviest load that fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more. With no load that fits, the same one for the top of the range or more. A set you don't rate is read at your target RIR, and you never have to rate one. <b>Clearly Easy</b> is ${CLEARLY_EASY.over} or more in reserve over your target, or ${CLEARLY_EASY.top}; less is within the error of a rating. On a first session back after a break, any set in the range that shows more strength moves them up, for the bottom of the range with ${BACK_RIR} or more in reserve, never past the load from before the break. Doing what was asked never brings the load down. Keep stays on your load. After a raise, the target names the new load, and every rep at the target's own load or heavier counts toward it, also when a later set brings the load back down. Type the old load over the raise, and the target stays as it was. Not on a lighter day, a deload, a past workout, an injured area, an assisted lift, a timed hold, or a bodyweight lift never done with added load. <b>Settings</b>, <b>Rest Timer and Logging</b> turns it off.</p>
    <p><b>+ Set and − Set</b>: − Set takes an empty row first and asks before a filled one. Removing anything you entered asks first, and Undo follows.</p>
@@ -37516,7 +37823,7 @@ Or skip the rest.${repeats}`,
    <p><b>Back After More than ${BACK_DAYS / WEEK_DAYS} Weeks off a Lift</b>, up to ${awayWords(LONG_BREAK_DAYS)}: about ${pctOf(LIGHT_SHARE)}% of its last working weight, with ${BACK_RIR} or more reps in reserve (rule of thumb). The ${BACK_DAYS / WEEK_DAYS} weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left. That first session back is the lift's new start: its trend starts again from it, never drawn across the break. Until the lift is back at its load from before the break, each full session sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load (rule of thumb). Back at it in fewer than your planned sets, the next session asks every set at it, for the fewest reps you did there. Then the usual rules. A Lighter day or a deload as the first session back sets no target, so the session after it is still back. A timed hold comes back the same way, at its load, holding about ${pctOf(LIGHT_SHARE)}% as long.</p>
    <p><b>Back After More than ${awayWords(LONG_BREAK_DAYS)} off a Lift</b>, it starts fresh, as a lift never done: pick a load for your first session back and the next is worked out from it, so nothing from before the break is asked of you (rule of thumb: after that long, the strength left varies too much to guess). Your records stay. All-time bests keeps the best you ever did and, beside it, your best since you came back; a set is a PR only when it beats every set you ever did, and the recap says when you beat your best since you came back.</p>
    <p><b>Your Gym</b> (Settings): the dumbbells, kettlebells, plates, and stack steps you have. Suggestions stay on them, and a weight you type for a dumbbell counts as the nearest one.</p>
-   <p><b>Machine</b> or <b>Equipment</b> (in an exercise's ⋯ menu during a session, or tap its name on the card; Machine on a machine, cable or Smith machine lift, Equipment on any other): what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. A machine lift's note sheet asks for the same two above the day's note. The card says them under the lift ("Machine: Hammer Strength · Seat 4"). One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. One added starts as a first time on it: add one only when the loads there don't compare (plates and dumbbells weigh the same at every gym). Each machine also keeps its own kg or lb; on a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
+   <p><b>Machine</b> or <b>Equipment</b> (in an exercise's ⋯ menu during a session, or tap its name on the card; Machine on a machine, cable or Smith machine lift, Equipment on any other): what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. A machine lift's note sheet asks for the same two above the day's note. The card says them under the lift ("Machine: Hammer Strength · Seat 4"). One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. Two that are really the same: ✎, then <b>Join with Another Machine</b>, and their workouts count as one history. <b>Separate</b> takes them apart. One added starts as a first time on it: add one only when the loads there don't compare (plates and dumbbells weigh the same at every gym). Each machine also keeps its own kg or lb; on a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
    <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), by the load you have nearest it, never under the empty bar on a full-bar lift: the same load where that is nearest, as on light dumbbells, whose next pair down can be half as heavy. The bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
@@ -37536,7 +37843,7 @@ Or skip the rest.${repeats}`,
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: past about that, an analysis of many studies could no longer detect extra growth (rule of thumb).</p>
    <p><b>Three different numbers.</b> The <strong>target</strong> at the top of a lift is what to beat today, from your last full session by the rules above; the load it asks for is grey in each row. The <b>Estimated 1RM</b> (best estimate) is what one all-out rep would be. It comes from a set's weight and reps: Brzycki up to ${BRZYCKI_TOP} reps, Epley at ${BRZYCKI_TOP + 1} to ${E1_MAX_REPS}, and none above. It is a gauge of strength that moves a few percent from one test to the next, never a load to try. It is shown for compound lifts with a weight of their own; isolation and bodyweight lifts show their best set. A rating never changes it, a PR, or a trend.</p>
-   <p><b>Which Way a Lift Is Going</b> is one word, the same on <b>Stats</b>, on Today, in the workout, and from the Coach. A straight line is drawn through the lift's last ${LINE.days / WEEK_DAYS} weeks, each workout read as the average of its planned sets at its working weight. Only weight and reps count: you never have to rate a set. Each rep range and each machine is read at its own level: a heavy day and a light day, or a month of 10s then 5s, is not a change. <b>Up</b>: the line rises by more than its margin. <b>Down</b>: it falls by more than its margin, and by ${REAL_PCT}% or more. <b>No Gain</b>: ${LINE.hold / WEEK_DAYS} weeks or more that rule out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS} weeks, about the least that isn't one day to the next. <b>No Clear Change</b>: none of these. <b>Too Early to Tell</b>: under ${LINE.workouts} workouts, or under ${LINE.from / WEEK_DAYS} weeks. Up and Down also need the last ${LINE.late / WEEK_DAYS} weeks to lean the same way, and the word to hold without the latest workout, so one good or bad day never decides it. No gain is a fact, not a fault: the longer you train, the slower gains come. The margin is a 90% range; the weeks and percentages are rules of thumb.</p>
+   <p><b>Which Way a Lift Is Going</b> is one word, the same on <b>Stats</b>, on Today, in the workout, and from the Coach. A straight line is drawn through the lift's last ${LINE.days / WEEK_DAYS} weeks, each workout read as the average of its planned sets at its working weight. Only weight and reps count: you never have to rate a set. Each rep range and each machine is read at its own level: a heavy day and a light day, or a month of 10s then 5s, is not a change. <b>Up</b>: the line rises by more than its margin. <b>Down</b>: it falls by more than its margin, and by ${REAL_PCT}% or more. <b>No Gain</b>: ${LINE.hold / WEEK_DAYS} weeks or more that rule out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS} weeks, about the least that isn't one day to the next. <b>No Clear Change</b>: none of these. <b>Too Early to Tell</b>: under ${LINE.workouts} workouts, or under ${LINE.from / WEEK_DAYS} weeks. Up and Down last only while the last ${LINE.hold / WEEK_DAYS} weeks go on at half that pace or more. When they don't, those weeks are read alone: a lift that climbed, then stood still, isn't still up. The word also has to hold without the latest workout, so one good or bad day never decides it. No gain is a fact, not a fault: the longer you train, the slower gains come. The margin is a 90% range; the weeks and percentages are rules of thumb.</p>
    <p><b>What the Line Reads</b>: every workout since the last break of more than ${BACK_DAYS / WEEK_DAYS} weeks, one with fewer sets included. Left out are lighter days, deloads, a workout held for an injury, the way back up after <b>Back Off</b>, and drop sets. A bodyweight lift is read at your latest weigh-in for every workout, so the scale alone never moves it. A timed hold is read by its seconds, and a bodyweight lift with no weigh-in yet by its reps, at the load you use now. Nothing is said of a lift out of your routine, one with its weight held unless it is up, or one at its heaviest load with every set at the top of the range. <b>Weight Lifted</b> is load times reps; it falls when the load goes up and reps come down, so it is shown as a number, not as progress.</p>
    <p><b>A Lift on Stats</b> says its word, the weeks it covers, and the sets that show it: the better set of its first two workouts and of its last two. When the later one isn't stronger, only the word is said. The percentages are behind its i. After no gain, or down, comes what to do next: more weight where the next target has it, else <b>Back Off</b> where it is offered. When no more lifts are up than down, a lift that is down says to check sleep and recovery instead: tiredness shows in every lift, not in one. <b>Next Session</b> is the target its next workout will show; there are no predictions of where a lift will be.</p>
    <p><b>Goals</b>: on <b>Stats</b>, a lift's card under <b>Strength</b>, <b>Set a Goal</b> for a lift as a load for a number of reps (100 x 5). It is reached when a working set matches it, that load or more for those reps or more. Until then it shows how close your best estimate from the last ${BEST_WEEKS} weeks is to what the goal takes done to failure, and, on a compound lift you load as a total, about how much load is left for those reps. It gives no date: your session targets are the steps toward it. On a bodyweight lift the load is the added load.</p>
@@ -37570,7 +37877,7 @@ Or skip the rest.${repeats}`,
         "Your Data",
         `${where}
    <p><b>Deleted</b> sessions, cardio, and routines wait in <b>History</b>, <b>Recently Deleted</b>: the ${TRASH_MAX} most recent, for ${TRASH_DAYS} days, or until you delete them for good there. When one session was edited on two devices in ways that cannot be joined, the other copy waits there too, until you restore it or delete it. A ready-made routine removed unchanged is not kept, since <b>New from a Template</b> adds it again. Undo in <b>Settings</b> takes back the changes that offered Undo, one at a time, newest first, for ${UNDO_DAYS} days, and names each one before you tap it; after <b>Erase Everything</b>, the first page offers it.</p>
-   <p><b>Import Workouts</b> reads notes, a spreadsheet, or an export from another app; you check everything before it is saved. On a first run, an import whose workouts repeat (most of them ${timesWord(IMPORT_REPEATS)} or more in its last ${IMPORT_WEEKS} weeks) also makes your routine; otherwise you pick the closest ready-made one. Its days come from the workouts' names (or from the lifts in them when the names are all alike) and keep each day's latest sets and rep range.</p>
+   <p><b>Import Workouts</b> reads notes, a spreadsheet, or an export from another app; you check everything before it is saved. On a first run, an import whose workouts repeat (most of them ${timesWord(IMPORT_REPEATS)} or more in its last ${IMPORT_WEEKS} weeks) also makes your routine; otherwise you pick the closest ready-made one. Its days come from the workouts' names (or from the lifts in them when the names are all alike) and keep each day's latest sets and rep range. Later on, imported workouts that match a day of your routine can join it, and weigh-ins come in for the days your log has none.</p>
    ${window.IRONLOG_APP ? '<p><b>Updates</b>: when "Update ready" shows, tap Update.</p>' : ""}
    ${report}`
       ],
@@ -37598,7 +37905,7 @@ Or skip the rest.${repeats}`,
   var COL_CHARS = 30;
   var draws = 0;
   var frame = (t4, body) => b`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t4}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
-  var WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
+  var WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: the file, or pasted cells with date, exercise, weight, and reps, or a scale's dates and weights. Another app: its CSV export. Handwritten: in Photos, press and hold the writing, tap Copy, and paste. A backup from ${APP_NAME} restores your whole log instead.`;
   function inputStep2(m3) {
     return frame(
       "Import Workouts",
@@ -37620,7 +37927,7 @@ Or skip the rest.${repeats}`,
     )}</select></label>`;
     return frame(
       "Which column is which?",
-      b`<p class="small muted u-m0-0-8">The first row is read as column names.</p>${opt("date", "Date", true)}${opt("ex", "Exercise", true)}${opt("w", "Weight, none if bodyweight only")}${opt("r", "Reps", true)}${opt("sets", "Sets")}${opt("rir", "RIR")}${opt("name", "Workout name")}
+      b`<p class="small muted u-m0-0-8">The first row is read as column names.</p>${opt("date", "Date", true)}${opt("ex", "Exercise", true)}${opt("w", "Weight, none if bodyweight only")}${opt("r", "Reps", true)}${opt("sets", "Sets")}${opt("rir", "RIR")}${opt("name", "Workout name")}${opt("bw", "Bodyweight")}
       <button class="btn primary fullw u-mt10" data-act="impMapDone">Continue</button>
       <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
     );
@@ -37647,17 +37954,26 @@ Or skip the rest.${repeats}`,
       return m3.pick[n3] === "new" || !c0 || c0.id !== m3.pick[n3] || c0.sc < SURE_AT;
     });
     const sure = names.filter((n3) => !unsure.includes(n3));
-    const noDate = r4.sessions.some((x2) => !x2.date);
+    const noDate = [...r4.sessions, ...r4.weighIns || []].some((x2) => !x2.date);
+    const w0 = b2.weighIns[0], wN = b2.weighIns[b2.weighIns.length - 1];
+    const weighed = (x2) => `${fmtDate(x2.date)} at ${fmtBody(x2.kg)} ${bodyU()}`;
+    const dayName = (id) => b2.days.get(id)?.name;
     const nUnread = r4.unreadN || r4.unread && r4.unread.length || 0;
     const date0 = dates[0], dateN = dates[dates.length - 1];
     return frame(
       "Check the import",
-      b`<div class="kpis"><div class="kpi"><div class="v">${b2.sessions.length}</div><div class="l">sessions</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">sets</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">exercises</div></div></div>
+      b`${r4.sessions.length || !r4.weighIns?.length ? b`<div class="kpis"><div class="kpi"><div class="v">${b2.sessions.length}</div><div class="l">sessions</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">sets</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">exercises</div></div></div>` : A}
   ${date0 ? b`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? " to " + fmtDate(dateN) : ""}</p>` : A}
   ${b2.dup ? b`<p class="small u-m6-0-0">${b2.dup} already in your log, skipped.</p>` : A}
   <div class="u-mt10"><p class="small muted u-m0-0-6_fw600">Weights in the File</p><div class="ob-units">${["lb", "kg"].map(
         (k2) => b`<button class=${"chip " + (m3.unit === k2 ? "on" : "")} data-act="impUnit" data-v=${k2} aria-pressed=${String(m3.unit === k2)}>${k2}</button>`
       )}</div>${m3.unitKnown ? A : b`<p class="small muted u-m4-0-0">${r4.mixed ? "It names both kg and lb. A line with neither is read in the unit picked here; check this." : "It does not say which; check this."}</p>`}</div>
+  ${b2.days.size ? b`<div class="u-mt10" id="impDays"><p class="small muted u-m0-0-6_fw600">Days of Your Routine</p><p class="small u-m0-0-8">${b2.days.size} of ${count(b2.sessions.length, "workout")} match${b2.days.size === 1 ? "es" : ""} a day of ${activeRoutine().name}.</p><div class="ob-units">${[
+        ["1", "Add to Those Days"],
+        ["0", "Keep as Freestyle"]
+      ].map(
+        ([v3, l4]) => b`<button class=${"chip " + (m3.join === (v3 === "1") ? "on" : "")} data-act="impJoin" data-v=${v3} aria-pressed=${String(m3.join === (v3 === "1"))}>${l4}</button>`
+      )}</div></div>` : A}
   ${noDate ? b`<label class="field u-mt10">No date found. Log it on<input type="date" data-impdate value=${m3.date} max=${today()}></label>` : A}
   ${unsure.length ? b`<p class="small u-m12-0-4_fw650">Check these exercises</p>${unsure.map(row)}` : A}
   ${sure.length ? b`<details class="subsec u-mt8"><summary>${sure.length} matched</summary>${sure.map(row)}</details>` : A}
@@ -37668,12 +37984,15 @@ Or skip the rest.${repeats}`,
         ),
         SHOWN.cardio
       )}${b2.cardio.length > SHOWN.cardio ? ", and more" : ""}). Distances are read in ${m3.unit === "kg" ? "km" : "miles"}, with the unit above.</p>` : A}${b2.cardioNoTime ? b`<p class="small muted u-m6-0-0">${b2.cardioNoTime} cardio entr${b2.cardioNoTime === 1 ? "y" : "ies"} without a time left out: minutes are needed.</p>` : A}
+  ${w0 && wN ? b`<p class="small u-m6-0-0" id="impWeighIns">${count(b2.weighIns.length, "weigh-in")}: ${weighed(w0)}${wN === w0 ? "" : ` to ${weighed(wN)}`}.</p>` : A}
+  ${b2.weighInsHad ? b`<p class="small muted u-m6-0-0">${count(b2.weighInsHad, "weigh-in")} skipped: your log has one ${b2.weighInsHad === 1 ? "that day" : "on those days"}.</p>` : A}
+  ${b2.weighInsOff ? b`<p class="small u-m6-0-0_cyellow">${count(b2.weighInsOff, "weigh-in")} left out: the weight or the date can't be right. Check the unit.</p>` : A}
   ${b2.bad.length ? b`<p class="small u-m6-0-0_cyellow">Not imported, no weight given: ${andList(b2.bad, SHOWN.bad)}. Write the load in, like 3x10 @ 60, and read it again.</p>` : A}
   ${b2.odd.length ? b`<p class="small u-m6-0-0_cyellow" id="impOdd">Check these, they look misread: ${andList(b2.odd, SHOWN.odd)}. Fix the line and read it again if they are wrong.</p>` : A}
   ${b2.timedOff ? b`<p class="small u-m6-0-0_cyellow">${b2.timedOff} timed set${b2.timedOff === 1 ? " was" : "s were"} left out: the exercise chosen counts reps. Pick a timed one to keep them.</p>` : A}
   ${r4.cut ? b`<p class="small u-m6-0-0_cyellow">Only the first ${IMP_MAX_ROWS.toLocaleString()} rows were read. Split the file to import the rest.</p>` : A}
   ${b2.sessions.length ? b`<details class="subsec u-mt8" id="impRead"><summary>What Was Read</summary>${b2.sessions.slice(0, SHOWN.sessions).map(
-        (x2) => b`<p class="small u-m8-0n2_fw650">${fmtDate(x2.date)}${x2.dayName && x2.dayName !== "Imported" ? " · " + x2.dayName : ""}</p>${x2.ex.map(
+        (x2) => b`<p class="small u-m8-0n2_fw650">${fmtDate(x2.date)}${x2.dayName && x2.dayName !== "Imported" ? " · " + x2.dayName : ""}${m3.join && dayName(x2.id) && dayName(x2.id) !== x2.dayName ? `, on ${dayName(x2.id)}` : ""}</p>${x2.ex.map(
           (e5) => {
             const known = EX(e5.exId);
             const exo = known.id === e5.exId && !known.archived ? known : b2.newEx.find((n3) => n3.id === e5.exId) || known;
@@ -37681,7 +38000,13 @@ Or skip the rest.${repeats}`,
           }
         )}`
       )}${b2.sessions.length > SHOWN.sessions ? b`<p class="small muted">and ${b2.sessions.length - SHOWN.sessions} more</p>` : A}</details>` : A}
-  <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b2.sessions.length || b2.cardio.length)}>Import ${b2.sessions.length} ${b2.sessions.length === 1 ? "Session" : "Sessions"}${b2.cardio.length ? ` and ${b2.cardio.length} Cardio` : ""}</button>
+  <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b2.sessions.length || b2.cardio.length || b2.weighIns.length)}>Import ${andList(
+        [
+          b2.sessions.length || !(b2.cardio.length || b2.weighIns.length) ? count(b2.sessions.length, "Session") : "",
+          b2.cardio.length ? `${b2.cardio.length} Cardio` : "",
+          b2.weighIns.length ? count(b2.weighIns.length, "Weigh-In") : ""
+        ]
+      )}</button>
   <button class="btn fullw u-mt6" data-act="mCancel">Cancel</button>`
     );
   }
@@ -37764,7 +38089,17 @@ Or skip the rest.${repeats}`,
     if (!b2) return null;
     const ex = shownEx(b2);
     const ms = liftMachines(b2.exId);
-    if (m3.naming != null) return machineNameSheet(m3.b, b2.exId, m3.naming);
+    const lastOf2 = (x2) => `${fmtDate(x2.date)} · ${listLabel(ex, x2.w, x2.u, true)} × ${x2.r}`;
+    if (m3.naming != null) {
+      if (!m3.join) return machineNameSheet(m3, b2.exId, m3.naming);
+      const same2 = (x2) => {
+        const name = machineName(b2.exId, x2.key);
+        return b`<div class="mcitem"><button class="mcrow" data-act="machineSame" data-k=${x2.key}><span class="mcl">${name ? b`<b>${name}</b><span class="mcsub">${lastOf2(x2)}</span>` : lastOf2(x2)}</span></button></div>`;
+      };
+      return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Which One Is It?</h3>${closeX()}</div>
+    <p class="small muted">Tap the one that is really the same as ${machineName(b2.exId, m3.naming) ?? "this one"}. Their workouts then count as one history. No workout changes.</p>
+    <div class="mclist">${ms.filter((x2) => x2.key !== m3.naming).map(same2)}</div></div>`;
+    }
     const k02 = draftMachine(b2.exId);
     const now3 = pendingMachine(b2.exId) ? NEW_MACHINE : k02;
     const word2 = gearWord(ex);
@@ -37774,21 +38109,25 @@ Or skip the rest.${repeats}`,
       const sub = [setup, last].filter(Boolean).join(" · ");
       return b`<div class="mcitem"><button class=${"mcrow" + (k2 === now3 ? " on" : "")} data-act="machinePick" data-b=${m3.b} data-k=${k2} aria-pressed=${String(k2 === now3)}><span class="mcdot"></span><span class="mcl">${name ? b`<b>${name}</b>${sub ? b`<span class="mcsub">${sub}</span>` : A}` : b`${last ?? unnamed}${setup ? b`<span class="mcsub">${setup}</span>` : A}`}</span></button><button type="button" class="ib mcpen" data-act="machineNaming" data-b=${m3.b} data-k=${k2} aria-label=${`Name ${name || last || unnamed}`}>✎</button></div>`;
     };
-    const lastOf2 = (x2) => `${fmtDate(x2.date)} · ${listLabel(ex, x2.w, x2.u, true)} × ${x2.r}`;
     const unlisted = now3 && !ms.some((x2) => x2.key === now3) ? row(now3, machineName(b2.exId, now3), null) : A;
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}</h3>${closeX()}</div>
     <p class="mc-h">${word2}</p><div class="mclist">${ms.map((x2) => row(x2.key, machineName(b2.exId, x2.key), lastOf2(x2)))}${unlisted}${canAddMachine(b2.exId) ? b`<button type="button" class="btn fullw" data-act="machineNaming" data-b=${m3.b} data-k=${NEW_MACHINE}>${addWord(ex)}</button>` : A}</div></div>`;
   }
   var addWord = (e5) => onMachines(e5) ? "Add a Machine" : "Add Equipment";
-  function machineNameSheet(b2, exId, key) {
-    const adding = key === NEW_MACHINE && !pendingMachine(exId);
-    const picks = machineNameChoices(exId);
+  function machineNameSheet(m3, exId, key) {
+    const b2 = m3.b, fresh3 = key === NEW_MACHINE, adding = fresh3 && !pendingMachine(exId);
+    const picks = m3.taken ? [] : machineNameChoices(exId);
     const ex = EX(exId);
+    const joined2 = machinesJoined(exId, key), others = !fresh3 && !m3.taken && liftMachines(exId).some((x2) => x2.key !== key);
+    const word2 = gearWord(ex).toLowerCase();
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? addWord(ex) : `This ${gearWord(ex)}`}</h3>${closeX()}</div>
-    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? "Hammer Strength" : "Home Gym"} .value=${machineName(exId, key) || ""} enterkeyhint="next"></label>
+    <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? "Hammer Strength" : "Home Gym"} .value=${m3.name ?? (machineName(exId, key) || "")} enterkeyhint="next"></label>
+    ${m3.taken ? b`<p class="small" role="alert">You already have one named ${m3.name}. ${fresh3 ? "Use it, or give this one a name of its own." : `If both are the same ${word2}, join them. If not, give this one a name of its own.`}</p>` : A}
     ${picks.length ? b`<div class="chips u-mt8">${picks.map((n3) => b`<button type="button" class="chip" data-act="machineChip" data-v=${n3}>${n3}</button>`)}</div>` : A}
-    <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(exId, key) || ""} enterkeyhint="done"></label>
-    <div class="row u-mt10"><button class="btn primary" data-act="machineNameSave" data-b=${b2} data-k=${key}>${adding ? "Add" : "Save"}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+    <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${m3.setup ?? (machineSetup(exId, key) || "")} enterkeyhint="done"></label>
+    ${joined2.map((x2) => b`<div class="row spread u-mt10"><span class="small">Joined with ${x2.said}</span><button type="button" class="btn sm" data-act="machineApart" data-k=${x2.key}>Separate</button></div>`)}
+    ${others ? b`<button type="button" class="btn fullw u-mt10" data-act="machineJoin">${onMachines(ex) ? "Join with Another Machine" : "Join with Other Equipment"}</button>` : A}
+    <div class="row u-mt10">${m3.taken ? b`<button class="btn primary" data-act="machineTaken">${fresh3 ? "Use It" : "Join Them"}</button>` : A}<button class=${m3.taken ? "btn" : "btn primary"} data-act="machineNameSave" data-b=${b2} data-k=${key}>${adding ? "Add" : "Save"}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function noteSheet(m3) {
     const b2 = blockAt(m3.bi);
@@ -38035,7 +38374,7 @@ Or skip the rest.${repeats}`,
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Log a Past Workout</h3>${closeX()}</div>
   <label class="field">Date<input type="date" data-pbind="date" .value=${l3(m3.date)} max=${today()}></label>
   ${on.length ? b`<p class="small muted u-m6-0-0">Already logged that day: ${on.join(", ")}.</p>` : ""}
-  <div class="stack u-mt12">${opts.map(({ d: d3, i: i5, part }) => b`<button class=${"btn fullw" + (i5 === due && part === 1 ? " primary" : "") + " pastday"} data-act="pastGo" data-day=${String(i5)} data-part=${part === 2 ? "2" : A}><span>${dayLabel(R2, i5)}: ${d3.name}</span>${i5 === due && part === 1 ? b`<small>due then</small>` : b`<small>${d3.items.length} exercises</small>`}</button>`)}<button class="btn fullw pastday" data-act="pastGo" data-day="free"><span>Freestyle</span><small>any exercises</small></button></div>
+  <div class="stack u-mt12">${opts.map(({ d: d3, i: i5, part }) => b`<button class=${"btn fullw" + (i5 === due && part === 1 ? " primary" : "") + " pastday"} data-act="pastGo" data-day=${String(i5)} data-part=${part === 2 ? "2" : A}><span>${dayLabel(R2, i5)}: ${d3.name}</span>${i5 === due && part === 1 ? b`<small>due then</small>` : b`<small>${count(d3.items.length, "exercise")}</small>`}</button>`)}<button class="btn fullw pastday" data-act="pastGo" data-day="free"><span>Freestyle</span><small>any exercises</small></button></div>
   <p class="small muted u-m10-0-0">Quick entry: type each set. ${tipButton("No rest timer or clock. A set counts as done once its reps are typed. Last time, targets, and PRs are read as of that date.", "About quick entry")}</p></div>`;
   }
 
@@ -38255,7 +38594,9 @@ Or skip the rest.${repeats}`,
     const opt = (go, title, what, d3) => b`<button class="ob-opt" data-act="altGo" data-go=${go} data-day=${d3 ? String(d3.day) : A} data-part=${d3 && part === 2 ? "2" : A} data-light=${d3 && d3.light ? "1" : A}><b>${title}</b><span>${what}</span></button>`;
     const opts = [];
     if (day && m3.free && playable)
-      opts.push(opt("startSession", `Plan: ${day.name}`, `${day.items.length} exercises from your plan`, { day: di }));
+      opts.push(
+        opt("startSession", `Plan: ${day.name}`, `${count(day.items.length, "exercise")} from your plan`, { day: di })
+      );
     if (!m3.free && playable)
       opts.push(opt("startShort", "Short on Time", "Your minutes; the main work stays at full effort", { day: di }));
     if (!m3.free && playable) opts.push(opt("eqOpen", "Limited Equipment", "Swaps what your gym lacks", { day: di }));

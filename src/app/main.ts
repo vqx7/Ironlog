@@ -68,7 +68,6 @@ import {
   rtfAt,
   sameRR,
   scoreOf,
-  setCredit,
   setSecs,
   setupSecs,
   statedE1,
@@ -403,6 +402,7 @@ import {
   withoutDays
 } from './breaks';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
+import { setCredit } from './setkinds';
 
 declare global {
   interface Window {

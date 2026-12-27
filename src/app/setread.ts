@@ -6,9 +6,10 @@ import type { CalStats, CalSummary, CheckSet, Efforts, ExerciseLike, Model, Rate
 import { bwShare, isCompound, loadMode, noE1 } from './library';
 import { addDays, median, WEEK_DAYS } from './util';
 import { EXIn, rirHalfOnIn } from './model';
-import { setCredit, E1_MAX_RIR, HARD_RIR, HALF_SET } from './formulas';
+import { E1_MAX_RIR, HARD_RIR, HALF_SET } from './formulas';
 
-import { EFFORT_TOP, isWork } from './records';
+import { EFFORT_TOP } from './records';
+import { isWork, setCredit } from './setkinds';
 /** A set's effort as these read it: its RIR as typed, and whether it was a RIR check. */
 type Effort = { rir?: Rir; cal?: unknown };
 

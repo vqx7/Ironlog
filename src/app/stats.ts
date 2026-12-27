@@ -25,6 +25,7 @@ import { REGION_KEY, prefSet } from './storage';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, REGION_WKS, blockWeeksKept } from './layout';
 import { act } from './act';
 import {
+  count,
   addDays,
   andList,
   daysBetween,
@@ -756,7 +757,11 @@ function highlights(I: Idx): Part {
     .filter(x => x.n > 1)
     .sort((a, b) => b.n - a.n || b.sets - a.sets || exName(a.id).localeCompare(exName(b.id)))[0];
   if (most)
-    out.push(['Most Trained', exName(most.id), `${most.n} workouts, ${most.sets} sets in ${RECENT_WEEKS} weeks`]);
+    out.push([
+      'Most Trained',
+      exName(most.id),
+      `${count(most.n, 'workout')}, ${count(most.sets, 'set')} in ${RECENT_WEEKS} weeks`
+    ]);
   const first = sortedSessions()[0];
   const total = I.sessVol.reduce((a, x) => a + x.vol, 0);
   if (first && total > 0) out.push(['Lifted in Total', `${fmtBig(total)} ${appU()}`, `since ${fmtDate(first.date)}`]);

@@ -404,7 +404,8 @@ const vLog = mon => {
   if (run(6)) {
     // Tuesday, nothing done this week: Monday's Push first, today's Pull a tap away. Since 2.83 (NEW-283) the card says it
     // as a banner, "Carried over from Mon", with Skip It and Do Pull Instead, where a note said it before.
-    let P = await weekPage('2026-11-03T08:00:00', weekR(), []);
+    // A lifter who trained last week: one with nothing logged missed nothing, and is offered Push as the first (r64.js 5).
+    let P = await weekPage('2026-11-03T08:00:00', weekR(), [wkSess('w0', '2026-10-28', 2, 'Dwed', 'Legs')]);
     let c = await card(P.page);
     ok(c && c.name === 'Push' && c.day === '0' && /Planned Mon/.test(c.eye) && /Carried over from Mon/.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
     const own = await P.page.$('#view .hero [data-act="todayOwn"]');
@@ -415,7 +416,7 @@ const vLog = mon => {
     await P.page.click('#view .hero [data-act="startSession"]'); await wait(200);
     await finishNow(P.page);
     const s0 = await P.page.evaluate(() => window.__ironlog.state.sessions.map(s => ({ date: s.date, di: s.dayIdx, name: s.dayName })));
-    ok(s0.length === 1 && s0[0].di === 0 && s0[0].date === '2026-11-03', "6. Push done on Tuesday is saved as Monday's workout", s0);
+    ok(s0.length === 2 && s0[1].di === 0 && s0[1].date === '2026-11-03', "6. Push done on Tuesday is saved as Monday's workout", s0);
     c = await card(P.page);
     ok(c && c.name === 'Pull' && c.day === '1', '6. then Today moves on to Pull, today\'s', c);
     b = await bar(P.page);
