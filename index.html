@@ -6281,7 +6281,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       t: E2.t,
       a: E2.a,
       // An entry kept by a build that cleaned nothing is cleaned as it is read.
-      m: E2.m.startsWith("{") ? E2.m : E2.m.split(SERVER).map(logClean).join(SERVER),
+      m: E2.m.startsWith("{") ? noteClean(E2.m) : E2.m.split(SERVER).map(logClean).join(SERVER),
       v: E2.v,
       ...typeof E2.s === "string" ? { s: framesOf(E2.s) } : {},
       ...typeof E2.n === "number" && Number.isInteger(E2.n) && E2.n > 1 ? { n: E2.n } : {}
@@ -6298,6 +6298,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const said4 = first === void 0 || last === void 0 ? s3 : `${s3.slice(0, first)}"..."${last > first ? s3.slice(last + 1) : ""}`;
     return said4.replace(/[^\s@"/:]+@[^\s@"/:]+\.\p{L}{2,}/gu, "(email)");
   }
+  var NOTE_ID = /^[\w:./-]*$/;
+  var noteClean = (note) => note.replace(
+    /"((?:[^"\\]|\\.)*)("|$)/g,
+    (_2, text, end) => `"${NOTE_ID.test(text) ? text : "..."}${end}`
+  );
   var framesOf = (stack) => stack.split("\n").filter((l4) => /^\s*at \S|:\d+\)?$/.test(l4)).slice(0, LOG_LIMITS.stackLines).map((l4) => logClean(l4.trim())).join("\n").slice(0, LOG_LIMITS.stackChars);
   var logRead = false;
   function logLoad() {
@@ -6329,7 +6334,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     try {
       const E2 = rec(err);
       const said4 = E2 && typeof E2.serverSaid === "string" ? `${SERVER}${logClean(E2.serverSaid)})` : "";
-      const m3 = (E2 && !E2.message ? JSON.stringify(err) : logClean(E2 ? E2.message : err)) + said4;
+      const m3 = (E2 && !E2.message ? noteClean(JSON.stringify(err)) : logClean(E2 ? E2.message : err)) + said4;
       const st = E2 && typeof E2.stack === "string" ? framesOf(E2.stack) : "";
       const t4 = (/* @__PURE__ */ new Date()).toISOString(), msg = m3.slice(0, LOG_LIMITS.messageChars);
       const last = logBuf[logBuf.length - 1];

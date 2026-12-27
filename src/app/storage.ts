@@ -215,7 +215,7 @@ const logEntryIn = (v: unknown): LogEntry | null => {
     t: E.t,
     a: E.a,
     // An entry kept by a build that cleaned nothing is cleaned as it is read.
-    m: E.m.startsWith('{') ? E.m : E.m.split(SERVER).map(logClean).join(SERVER),
+    m: E.m.startsWith('{') ? noteClean(E.m) : E.m.split(SERVER).map(logClean).join(SERVER),
     v: E.v,
     ...(typeof E.s === 'string' ? { s: framesOf(E.s) } : {}),
     ...(typeof E.n === 'number' && Number.isInteger(E.n) && E.n > 1 ? { n: E.n } : {})
@@ -251,6 +251,14 @@ export function logClean(t: unknown): string {
   // writing a frame ("start@https://ironapp.org/index.html") are none.
   return said.replace(/[^\s@"/:]+@[^\s@"/:]+\.\p{L}{2,}/gu, '(email)');
 }
+/** An id or a code, as the app's own notes hold them: no space, quote mark or @ in it. */
+const NOTE_ID = /^[\w:./-]*$/;
+/** An error with no message, as JSON, whole or cut short: the app's own notes are ids and counts, so any other text in one is left out, whoever wrote it. */
+const noteClean = (note: string): string =>
+  note.replace(
+    /"((?:[^"\\]|\\.)*)("|$)/g,
+    (_, text: string, end: string) => `"${NOTE_ID.test(text) ? text : '...'}${end}`
+  );
 /** The places in the code of an error's stack, a line each, the first few. The rest of a stack is the message over again
     (Chrome and Android begin it so), and that can quote what the lifter typed over several lines. */
 export const framesOf = (stack: string): string =>
@@ -303,8 +311,7 @@ export function log(area: string, err: unknown): void {
     const E = rec(err);
     // What an account server said that the app does not show (serverSaid, scripts/cloud-supabase.js) is kept here.
     const said = E && typeof E.serverSaid === 'string' ? `${SERVER}${logClean(E.serverSaid)})` : '';
-    // An object with no message is the app's own note of ids and counts: kept as it is.
-    const m = (E && !E.message ? JSON.stringify(err) : logClean(E ? E.message : err)) + said;
+    const m = (E && !E.message ? noteClean(JSON.stringify(err)) : logClean(E ? E.message : err)) + said;
     // Where it broke, not only what it said: the places travel with a problem report, so a crash can be found in the code without the phone.
     const st = E && typeof E.stack === 'string' ? framesOf(E.stack) : '';
     const t = new Date().toISOString(),
