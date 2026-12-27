@@ -74,6 +74,8 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   sets short. A target you typed always wins, and "Raise Weekly Targets" still raises up to two muscles.
 - On a rotation, a week is asked for the sets that many workouts really hold, so your streak no longer breaks on a week when
   the plan itself held fewer.
+- With Reps in Reserve off, your saved sets no longer show the ratings you gave while it was on. They come back when you
+  turn it on again.
 - A set rated 4 in reserve counts as a hard set, and a set with no rating always does. "Count RIR 5 as Half a Set" is the
   setting for the ones past that.
 - "Deload due" is now "A lighter week?", and it is a question, not a verdict. It comes when three main lifts or more are going down,

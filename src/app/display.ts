@@ -32,7 +32,7 @@ import { avgWeeksTxt } from './weeks';
 import { undoNext } from './act';
 import { SIZE_MAP } from './coach';
 import { REGION_KEY, prefGet } from './storage';
-import { effShow, rirScale } from './effort';
+import { effShow, rirOff, rirScale } from './effort';
 import {
   activeRoutine,
   allTimeBests,
@@ -117,6 +117,16 @@ export function setShort(
   return ex.timed ? `${l} for ${x.r}s` : `${l}×${x.r}`;
 }
 
+/** The effort called on a set and whether it was a calibration set, after its reps; nothing while reps in reserve is off, the rating kept with the set for when it is on. */
+function calledStr(
+  ex: Pick<Exercise, 'timed'>,
+  x: Pick<LoggedSet, 'cal'> & { rir?: number | string | null | undefined }
+): string {
+  if (rirOff()) return '';
+  const said = ex.timed ? '' : effShow(x.rir);
+  return `${said ? ` @${rirScale() === 'rpe' ? 'RPE ' : ''}${said}` : ''}${x.cal ? ' (RIR Check)' : ''}`;
+}
+
 /** One saved set as History lists it: its mark, load and reps, missed, the effort called and a calibration set. */
 export function setStr(
   ex: Pick<Exercise, 'bw' | 'timed'>,
@@ -125,7 +135,7 @@ export function setStr(
     rir?: number | string | null | undefined;
   }
 ): string {
-  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { w: x.w, r: x.r, u: x.u })}${missedTag(x)}${!ex.timed && x.rir != null && x.rir !== '' ? (rirScale() === 'rpe' ? ' @RPE ' + effShow(x.rir) : ' @' + effShow(x.rir)) : ''}${x.cal ? ' (RIR Check)' : ''}`;
+  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { w: x.w, r: x.r, u: x.u })}${missedTag(x)}${calledStr(ex, x)}`;
 }
 
 /* ---------- moved with Plan and Stats ---------- */

@@ -487,7 +487,8 @@ sets and range, and effort on one line, on the unit badge's row below the name a
 rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); a rest belongs to the set it follows,
 however that set was logged, and goes when the set is unticked (`restAfter`, worksets.ts; NEW-482, NEW-483); a new install starts with reps in reserve
 off and auto-mark on, a phone already in use keeping what it has, and with RIR off nothing a lifter reads names it but
-Settings' Effort (RIR), what turns it on and the Guide: effort is said as reps to spare (`effScaleOf`, format.ts, the
+Settings' Effort (RIR), what turns it on and the Guide, a saved set's own rating kept with it and not shown (`calledStr`,
+display.ts, NEW-512; `tests/whole-log.js` 4): effort is said as reps to spare (`effScaleOf`, format.ts, the
 one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276); where a lifter meets it, it is
 switched either way by its name, **Reps in Reserve**, with Undo: the workout's ? ends with **Turn On** or, on, **Turn Off**
 (rating is optional), and the recap after the next workout says so once on the phone, a line where it applies

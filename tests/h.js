@@ -331,4 +331,61 @@ async function wkDate(page, v) {
 /* The page joins a number to its unit with a no-break space where text is drawn (keepUnits, view.ts), so a line built
    from the engine's or a format's words, with a plain space, is compared with the screen as the page draws it. */
 const asDrawn = s => String(s).replace(/(\d)\x20(lb|kg|km|mi|cm|min|sec)\b/g, '$1\u00a0$2');
-module.exports = { open, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };
+/* Everything a lifter can read of their log: Today, Plan, History and Stats with every section open, and for each lift
+   in it the history sheet and what the next workout asks. Two logs that should read alike are compared by this, so a
+   number on any screen that differs is found (importing.js, whole-log.js). What is Recently Deleted is left out: it is
+   a list of what isn't in the log. */
+async function everyScreen(page) {
+  return page.evaluate(async () => {
+    const L = window.__ironlog,
+      out = {};
+    const was = { tab: L.ui.tab, folds: { ...L.ui.folds } };
+    const plain = el => (el ? el.innerText.replace(/\s+/g, ' ').trim() : '');
+    const settle = () => new Promise(r => setTimeout(r, 30));
+    L.ui.modal = null;
+    L.invalidate();
+    for (const tab of ['today', 'program', 'history', 'dash']) {
+      L.ui.tab = tab;
+      L.ui.todayDay = null;
+      for (const k of Object.keys(L.ui.folds)) delete L.ui.folds[k];
+      L.render();
+      for (const d of document.querySelectorAll('#view details')) d.open = true;
+      await settle();
+      const gone = document.querySelector('#view [data-sk="history:trash"]');
+      if (gone) gone.style.display = 'none';
+      out[tab] = plain(document.getElementById('view'));
+      if (gone) gone.style.display = '';
+    }
+    const lifts = [...new Set(L.state.sessions.flatMap(s => s.ex.map(b => b.exId)))].sort();
+    for (const id of lifts) {
+      L.ui.modal = { kind: 'exhist', exId: id };
+      L.render();
+      await settle();
+      out[`${id}'s sheet`] = plain(document.getElementById('modal'));
+      L.ui.modal = null;
+      L.render();
+      // What it asks next, with its reason: numbers, so rounded past where kilograms and pounds differ by the last bit.
+      out[`${id}'s next target`] = JSON.stringify(L.askFor(id, L.planFor(id)), (k, v) =>
+        typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v
+      ).replace(/[,{}"]+/g, ' ').trim();
+    }
+    L.ui.tab = was.tab;
+    Object.assign(L.ui.folds, was.folds);
+    L.render();
+    return out;
+  });
+}
+/** Where two readings of everyScreen differ: the screen and the words around the first difference on it. */
+function screensApart(a, b) {
+  const out = [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[k] ?? '(none)',
+      y = b[k] ?? '(none)';
+    if (x === y) continue;
+    let i = 0;
+    while (i < x.length && x[i] === y[i]) i++;
+    out.push({ where: k, one: x.slice(Math.max(0, i - 60), i + 90), other: y.slice(Math.max(0, i - 60), i + 90) });
+  }
+  return out;
+}
+module.exports = { open, everyScreen, screensApart, tab, asDrawn, cspFix, build, PREVIEW_PROJECT, engine, ENGINE, touchDriver, offlineLoad, settle, settled, placeOf, sourceFiles, sourceTexts, screenOf, screenDiff, screenLeaks, wkOp, wkDate };

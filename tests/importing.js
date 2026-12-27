@@ -1,7 +1,7 @@
 // A log brought in from elsewhere (2.97, items 8 and 60). The rule: weigh-ins come in with it, one a day, never over one
 // the lifter has; a workout that matches a day of the routine in use, by its name or its lifts, joins that day unless the
 // lifter says otherwise; a log brought in reads on every screen as the same log written here; and one Undo takes it all back.
-const { open } = require('./h');
+const { open, everyScreen, screensApart } = require('./h');
 
 const fails = [];
 const ok = (c, m, x) => {
@@ -439,36 +439,8 @@ const done = (id, date, i, R, lifts, w = 100) => ({
     }
     const bw = [];
     for (let ago = 70; ago >= 0; ago -= 7) bw.push([day(-ago), 82 - (70 - ago) * 0.01]);
-    const screens = () =>
-      ev(async () => {
-        const L = window.__ironlog;
-        const out = {};
-        const text = () => document.getElementById('view').innerText.replace(/\s+/g, ' ').trim();
-        for (const tab of ['today', 'program', 'history', 'dash']) {
-          L.ui.tab = tab;
-          L.ui.todayDay = null;
-          L.ui.modal = null;
-          for (const k of Object.keys(L.ui.folds)) delete L.ui.folds[k];
-          L.render();
-          for (const s of document.querySelectorAll('#view details')) s.open = true;
-          await new Promise(r => setTimeout(r, 60));
-          out[tab] = text();
-        }
-        for (const id of ['bench', 'bbRow', 'backSquat', 'dbCurl']) {
-          L.openModal
-            ? L.openModal({ kind: 'exhist', exId: id })
-            : ((L.ui.modal = { kind: 'exhist', exId: id }), L.render());
-          await new Promise(r => setTimeout(r, 60));
-          out[`sheet ${id}`] = (document.getElementById('modal') || {}).innerText.replace(/\s+/g, ' ').trim();
-          L.ui.modal = null;
-          L.render();
-          const g = L.suggest(id, L.planFor(id), {});
-          out[`ask ${id}`] = JSON.stringify([Math.round(g.w * 100) / 100, g.r, g.hint]);
-        }
-        return out;
-      });
     await load({ R: CYCLE, sessions, bw });
-    const here = await screens();
+    const here = await everyScreen(page);
     const csv = await ev(async () => {
       const L = window.__ironlog;
       let text = '';
@@ -486,22 +458,15 @@ const done = (id, date, i, R, lifts, w = 100) => ({
     await load({ R: CYCLE, sessions: [], bw });
     const r = await read(csv);
     await go();
-    const there = await screens();
+    const there = await everyScreen(page);
     ok(
       new RegExp(`${sessions.length} of ${sessions.length} workouts match a day of My Split`).test(r.days),
       '5. every workout of the file is on its day',
       r.days
     );
-    for (const k of Object.keys(here)) {
-      const a = here[k],
-        b = there[k] || '';
-      let at = 0;
-      while (at < a.length && a[at] === b[at]) at++;
-      ok(a === b && a.length > 10, `5. ${k}: a log brought in reads as the same log written here`, {
-        here: a.slice(Math.max(0, at - 80), at + 160),
-        there: b.slice(Math.max(0, at - 80), at + 160)
-      });
-    }
+    const apart = screensApart(here, there);
+    ok(Object.keys(here).length === 4 + 2 * 9, '5. (the reading covers four tabs, and nine lifts with their sheets and targets)', Object.keys(here));
+    ok(!apart.length, '5. a log brought in reads on every screen as the same log written here', apart);
   });
 
   ok(!errors.length, 'no page error', errors.slice(0, 2));

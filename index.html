@@ -18679,8 +18679,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const l4 = listLabel(ex, +(x2.w ?? 0) || 0, x2.u, named2);
     return ex.timed ? `${l4} for ${x2.r}s` : `${l4}×${x2.r}`;
   }
+  function calledStr(ex, x2) {
+    if (rirOff()) return "";
+    const said4 = ex.timed ? "" : effShow(x2.rir);
+    return `${said4 ? ` @${rirScale() === "rpe" ? "RPE " : ""}${said4}` : ""}${x2.cal ? " (RIR Check)" : ""}`;
+  }
   function setStr(ex, x2) {
-    return `${x2.warm ? "(W) " : x2.drop ? "(D) " : ""}${setShort(ex, { w: x2.w, r: x2.r, u: x2.u })}${missedTag(x2)}${!ex.timed && x2.rir != null && x2.rir !== "" ? rirScale() === "rpe" ? " @RPE " + effShow(x2.rir) : " @" + effShow(x2.rir) : ""}${x2.cal ? " (RIR Check)" : ""}`;
+    return `${x2.warm ? "(W) " : x2.drop ? "(D) " : ""}${setShort(ex, { w: x2.w, r: x2.r, u: x2.u })}${missedTag(x2)}${calledStr(ex, x2)}`;
   }
   var nz = (v3) => noLog() ? NIL : v3;
   var rirShow = (ex) => state.settings.rirMode !== "off" && !(ex && ex.timed);
