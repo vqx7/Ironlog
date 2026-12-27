@@ -22,7 +22,7 @@ which named about 40 of the modules there are now.
 
 Layer 0, config and record shapes: config, types
 Layer 1, data: util, units, library, routines, formulas, records, setkinds, machines, gym, profile, breaks, model, layout, md5, messages
-Layer 2a, the core, what the log says: session, loads, setread, usual, judge, prs, trend, goals, format, logindex, bests, time
+Layer 2a, the core, what the log says: session, loads, setread, usual, judge, prs, trend, goals, format, logindex, bests, time, due
 Layer 2b, the engine, what to do next: nextload, lines, setplan, loadsteps, planmax, linewords, askwords, engine, lineasks, oddloads, rowask, adjust
 Layer 2c, the analytics, how it is going: targets, charts, weeks
 Layer 2d, advice that reads both: plans, coach, pick, importing

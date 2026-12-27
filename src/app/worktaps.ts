@@ -35,7 +35,7 @@ import {
   oddReps
 } from './live';
 import { state, ui } from './store';
-import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setsAbove } from './session';
+import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setName } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit } from './types';
 import type { DraftBlock, DraftSet } from './types';
@@ -152,8 +152,7 @@ function setRemove(t: Tap): void {
     ex = EX(b.exId),
     did = d.id,
     exId = b.exId,
-    n = setsAbove(cardOf(d.ex, b), b) + b.sets.slice(0, i + 1).filter(isMain).length;
-  const what = `${x.warm ? 'Warm-up' : x.drop ? 'Drop set' : 'Set ' + n}`;
+    what = setName(cardOf(d.ex, b), b, i);
   // The load as the row shows it: typed, else the grey load the set would take, never 0.
   const shown = x.w ?? effW(b, i, d.date),
     shownU = x.w != null ? (x.u ?? null) : effU(b, i, d.date);
@@ -675,7 +674,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (blocked)
       confirmBox(
         `${itemName(b)}: ${sets} left`,
-        `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the rest.${repeats}`,
+        `${setName(cardOf(d.ex, b), b, blocked.si)} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the rest.${repeats}`,
         'Skip the Rest',
         skip
       );

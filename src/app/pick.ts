@@ -15,12 +15,10 @@
    - Injured muscles are avoided; priority muscles and those behind (trend.ts) count more;
      the cycle order and lifts already known and progressing get a nudge.
    None of this is a fixed rule of physiology: it is a transparent ranking,
-   and its weights are conventions (docs/EVIDENCE.md, Pick for me). The
-   routine's cycle and a day's planned sets, which the screens read too, are
-   here as well, as the ranking reads them. */
+   and its weights are conventions (docs/EVIDENCE.md, Pick for me). What is
+   due is due.ts's to say. */
 
 import { behind, trendSaid } from './trend';
-import { skipsIn } from './breaks';
 import type { Model, ExerciseLike, ExStat } from './model';
 import {
   EXIn,
@@ -45,10 +43,10 @@ import { priorityIn, STR_NEAR, STR_REST } from './profile';
 import { measureIn, targetNowIn } from './targets';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
 import { HELPER_CREDIT, leadOf, LIGHTER_SET_SHARE, SESSION_CAP, SHORT_MIN_SETS, setSecs, setupSecs } from './formulas';
-import { dayParts, dayWorkout, itemsCreditIn, nextTrainIdx, partOf, planSets, sessDayIdx } from './routines';
-import { sessCmp } from './records';
-import { addDays, andList, dayOfWeek, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
-import { agoTxt, min5 } from './format';
+import { dayParts, dayWorkout, itemsCreditIn, partOf, planSets } from './routines';
+import { addDays, andList, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
+import { offeredDayIn } from './due';
+import { WEEKDAYS, agoTxt, min5 } from './format';
 import type { ReadDay } from './setread';
 import { isHardIn } from './setread';
 import { setCredit } from './setkinds';
@@ -140,95 +138,7 @@ const SWAP_RANK = {
 /** Short on time's order (Short on time, docs/EVIDENCE.md): priority muscles first, then those behind, then compound lifts, then the earlier exercise; and the steps taken by the end of each of its three passes, past which it stops (a guard against a loop). */
 const TRIM = { priority: 4, behind: 2, compound: 1, order: 0.01, stops: [500, 1000, 1500] } as const;
 
-/* ---------- the routine's cycle and a day's sets ---------- */
-
-/* Where the lifter is in the cycle. Next up is the first training day after
-   the last one logged, so a missed day moves with them instead of being
-   skipped. A rest day right after the last session counts as scheduled only
-   while the calendar says they are inside it. asOf reads the cycle as it
-   stood on a past date (sessions up to that day), which is what a past
-   workout entered late was due to be. */
-/** A routine's cycle: the day last logged and its date, the next day due, the days done this time round, and a rest day due today. */
-export function cycleStateIn(
-  M: Model,
-  R: Routine,
-  asOf?: string | null
-): {
-  last: number;
-  lastDate: string | null;
-  next: number;
-  done: Set<number>;
-  restToday: boolean;
-  restIdx: number;
-  skipped: boolean;
-  skips: Set<number>;
-} {
-  const n = R.days.length;
-  const T = asOf || M.today();
-  /* A workout skipped (breaks.ts) moves the cycle on as one done on its date does, at the moment it was skipped among
-     the day's sessions, so the next one is ready the same day and a workout done or skipped after it moves the cycle on
-     from there. */
-  const mine: { s: { date: string; t?: number | null | undefined; id: string }; i: number; skip?: true }[] = [
-    ...M.s.sessions
-      .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
-      .map(x => ({ s: x, i: sessDayIdx(R, x) })),
-    ...skipsIn(M.s.breaks, R.id, '', T).map(k => ({
-      s: { date: k.on, t: k.t, id: k.day },
-      i: R.days.findIndex(d => d.id === k.day),
-      skip: true as const
-    }))
-  ]
-    .filter(x => x.i >= 0)
-    .sort((a, b) => sessCmp(a.s, b.s));
-  const L = mine[mine.length - 1];
-  if (!L)
-    return {
-      last: -1,
-      lastDate: null,
-      next: nextTrainIdx(R, -1),
-      done: new Set(),
-      restToday: false,
-      restIdx: -1,
-      skipped: false,
-      skips: new Set()
-    };
-  const next = nextTrainIdx(R, L.i);
-  const done = new Set<number>();
-  // The days of this round let go with Skip It rather than done, said as skipped.
-  const skips = new Set<number>();
-  if (next > L.i) {
-    done.add(L.i);
-    if (L.skip) skips.add(L.i);
-    let prev = L.i;
-    for (let k = mine.length - 2; k >= 0; k--) {
-      const m = mine[k];
-      if (!m) break;
-      if (m.i < prev) {
-        done.add(m.i);
-        if (m.skip) skips.add(m.i);
-        prev = m.i;
-      } else break;
-    }
-  }
-  let run = 0;
-  for (let k = 1; k < n; k++) {
-    const d = R.days[(L.i + k) % n];
-    if (d && d.rest) run++;
-    else break;
-  }
-  const since = daysBetween(L.s.date, T);
-  const restToday = since >= 1 && since <= run;
-  return {
-    last: L.i,
-    lastDate: L.s.date,
-    next,
-    done,
-    restToday,
-    restIdx: restToday ? (L.i + since) % n : -1,
-    skipped: !!L.skip,
-    skips
-  };
-}
+/* ---------- a day's sets ---------- */
 
 /** The hard sets a routine day plans per muscle, as the weekly plan counts them (routines.ts itemsCreditIn): a lift's main muscle in full, each helper at HELPER_CREDIT. */
 export function sessionMuscleSetsIn(
@@ -335,7 +245,8 @@ interface DayRow {
   fat: number;
   injS: number;
   since: number | null;
-  plan: boolean;
+  /** The workout Today offers, and why it is the one (due.ts offeredDayIn): today's own, one from earlier in the week, or the next; false for the others. */
+  plan: 'today' | 'behind' | 'ahead' | false;
   ready: number;
   dir: Record<string, number>;
   joints: string[];
@@ -347,7 +258,6 @@ interface DayRow {
 export function rankDaysIn(M: Model): {
   R: Routine;
   rows: DayRow[];
-  planIdx: number;
   r7: Record<string, number>;
   deload: boolean;
 } {
@@ -360,8 +270,8 @@ export function rankDaysIn(M: Model): {
   const deload = deloadTodayIn(M);
   const f = deload ? LIGHTER_SET_SHARE : 1;
   const weekly = R.schedule === 'weekly';
-  // Today's place in a weekly routine, Monday first (Date counts from Sunday).
-  const planIdx = weekly ? dayOfWeek(t) : cycleStateIn(M, R).next;
+  // What is due is what Today offers, a workout from earlier in the week included.
+  const due = offeredDayIn(M, R);
   // Each workout's last date, by day and workout (a day's second workout is ranked on its own).
   const lastDone: Record<string, string> = {};
   for (const x of M.s.sessions) {
@@ -421,12 +331,13 @@ export function rankDaysIn(M: Model): {
     for (const it of jHit) injS += planSets(it) * f;
     const last = lastDone[`${day.id}:${part}`];
     const since = last ? daysBetween(last, t) : null;
+    const planned = i === due.di && part === due.part && (weekly ? due.offer?.kind || false : 'ahead');
     const score =
       fill -
       DAY_RANK.fatigue * fat -
       injS -
       DAY_RANK.over * over +
-      (i === planIdx ? DAY_RANK.plan : 0) +
+      (planned ? DAY_RANK.plan : 0) +
       Math.min(since == null ? DAY_RANK.sinceCap : since, DAY_RANK.sinceCap) * DAY_RANK.sinceStep;
     const joints: string[] = [];
     for (const it of jHit) {
@@ -442,15 +353,15 @@ export function rankDaysIn(M: Model): {
       fat,
       injS,
       since,
-      plan: i === planIdx,
+      plan: planned,
       ready: wT ? wR / wT : 1,
       dir,
       injM: injM.sort((a, b) => (ms[b] || 0) - (ms[a] || 0)),
       joints
     });
   });
-  rows.sort((a, b) => b.score - a.score || +b.plan - +a.plan || a.i - b.i || a.part - b.part);
-  return { R, rows, planIdx, r7, deload };
+  rows.sort((a, b) => b.score - a.score || +!!b.plan - +!!a.plan || a.i - b.i || a.part - b.part);
+  return { R, rows, r7, deload };
 }
 
 /** Why a day ranks where it does: the plan, a flagged joint, its two main muscles' week and recovery, and when it was last done. */
@@ -461,7 +372,18 @@ export function dayReasonsIn(M: Model, x: DayRow, r7: Readonly<Record<string, nu
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2)
     .map(([m]) => m);
-  if (x.plan) out.push(activeRoutineIn(M).schedule === 'weekly' ? 'Planned for today.' : 'Next in your cycle.');
+  if (x.plan) {
+    const on = WEEKDAYS[x.i];
+    out.push(
+      x.plan === 'today'
+        ? 'Planned for today.'
+        : x.plan === 'behind'
+          ? `Moved from ${on}.`
+          : activeRoutineIn(M).schedule === 'weekly'
+            ? `Planned for ${on}.`
+            : 'Next in your cycle.'
+    );
+  }
   if (x.joints && x.joints.length)
     out.push(`Loads your ${andList(x.joints.map(j => (JL[j] || j).toLowerCase()))}, which you flagged.`);
   /* A flagged muscle the day loads, as a helper or past its two largest, is

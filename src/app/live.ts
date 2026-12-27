@@ -58,7 +58,6 @@ import { hasTargetIn, measureIn, ownTargetIn, targetOnIn, targetNowIn, underUsua
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
 import { fmtBodyIn, fmtWAppIn, fmtWOfIn, listLabelIn, loadLabelIn, saidLoadIn, typedLabelIn } from './loads';
 import {
-  cycleStateIn,
   dayReasonsIn,
   eqPlanIn,
   exReasonsIn,
@@ -74,6 +73,17 @@ import {
   strengthPickIn,
   swapCandsIn
 } from './pick';
+import {
+  cycleProjectionIn,
+  cycleStateIn,
+  dayStatesIn,
+  nextDueWithIn,
+  offeredDayIn,
+  planAheadIn,
+  weekPlanIn,
+  weekSkippedIn,
+  weekSlotsIn
+} from './due';
 import {
   IDXIn,
   dateIndexIn,
@@ -301,6 +311,16 @@ export const draftMachine = live(draftMachineIn);
 export const liftMachines = live(liftMachinesIn);
 export const machineToSave = live(machineToSaveIn);
 export const cycleState = live(cycleStateIn);
+export const cycleProjection = live(cycleProjectionIn);
+export const weekPlan = live(weekPlanIn);
+export const weekSlots = live(weekSlotsIn);
+export const weekSkipped = live(weekSkippedIn);
+/** The workout Today offers with none picked, the one every screen calls due. */
+export const offeredDay = live(offeredDayIn);
+export const nextDueWith = live(nextDueWithIn);
+export const planAhead = live(planAheadIn);
+/** What each date was, is or will be: the one reading the week bar, This Week and the calendar draw. */
+export const dayStates = live(dayStatesIn);
 export const sessionMuscleSets = live(sessionMuscleSetsIn);
 export const rolling7 = live(rolling7In);
 export const recovery = live(recoveryIn);

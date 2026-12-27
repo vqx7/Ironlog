@@ -6,19 +6,18 @@
 
 import { html, nothing, render } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { DAYS, dayLabel, dayParts } from './routines';
+import { DAYS, dayLabel } from './routines';
 import { NIL, WD2, fmtDate, fmtDateFrom } from './format';
 import { addDays, r1, today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
 import { firstDate } from './charts';
 import {
-  activeRoutine,
   appU,
   cycleState,
   dateIndex,
+  dayStates,
   freeMode,
   IDX,
   isRestWeek,
-  restDay,
   weekNeed,
   weekRecorded,
   weekSessions,
@@ -27,22 +26,11 @@ import {
 } from './live';
 import { state, ui } from './store';
 import { WKVIEW_KEY, log, prefGet } from './storage';
-import {
-  doneElsewhere,
-  fmtBig,
-  fmtDateLong,
-  noLog,
-  planAhead,
-  sessionsOn,
-  tonnageNow,
-  weekPlan,
-  weekSkipped,
-  weekSlots,
-  weekVolume
-} from './display';
+import { fmtBig, fmtDateLong, daySaid, dueDay, duePart, noLog, sessionsOn, tonnageNow, weekVolume } from './display';
 import { closeModal, openModal } from './page';
 import { helpButton, howText, section } from './view';
 import type { Part } from './view';
+import type { DayState } from './due';
 import { calBody, calNow, monthPlanned, planWords } from './calendar';
 import type { Routine } from './types';
 import { pageY } from './frame';
@@ -50,135 +38,55 @@ import { rirOff } from './effort';
 import { HARD_RIR } from './formulas';
 
 /* ---------- the bar ----------
-   Week at a glance, in the bar at the top of every tab. Each cell is a day of
-   this calendar week: filled green when you lifted, a green outline for
-   cardio only, dashed for a planned workout still ahead, dashed red for a
-   fixed-weekday workout that was missed. A trained day opens that session in
-   History; today or a day ahead opens Today on the workout planned for it.
-   Numbered cycles are projected forward from where you are in the rotation,
-   the same rule Today uses, so the week shows what is coming. */
+   Week at a glance, in the bar at the top of every tab: a day of this week each, drawn from the day's one state
+   (due.ts dayStatesIn) and said in its one set of words (daySaid). Filled when you lifted, ringed for a workout due,
+   dashed for one still to do from an earlier day. A trained day opens that workout in History; today or a day ahead opens
+   Today on the workout due; an empty past day logs one for its date, so every day in the bar does something. */
 
-/** The bar's seven days: each one a button that opens it, the session in progress marked. */
+/** The workout the lifter has put first today on the card, so the days after it are read from there; null while Today's own offer stands, or while a day ahead is only being looked at. */
+function putFirst(): { di: number; part: 1 | 2 } | null {
+  return typeof ui.todayDay === 'number' && !ui.todayAt ? { di: ui.todayDay, part: ui.todayPart === 2 ? 2 : 1 } : null;
+}
+
+/** How a day looks in the bar: its classes, from its state. */
+function barLook(s: DayState): string {
+  const waits = s.own.some(x => x.is === 'waits' || (x.is === 'today' && s.at === 'past'));
+  const what = s.done.length
+    ? 'on'
+    : s.cardio
+      ? 'cardio'
+      : s.due.length
+        ? 'plan'
+        : s.at === 'past' && waits
+          ? 'mv'
+          : s.rest || s.own.length
+            ? 'rest'
+            : '';
+  return ['w', what, s.at === 'today' ? 'today' : '', s.live ? 'live' : ''].filter(Boolean).join(' ');
+}
+
+/** The bar's seven days: each one a button that opens it, the workout in progress marked. */
 function weekBar(): TemplateResult[] {
-  const R = activeRoutine();
-  const cur = weekStart(today()),
-    t = today();
-  const weekly = R.schedule === 'weekly';
-  const cByDate: Record<string, { min: number }[]> = {};
-  for (const c of state.cardio) (cByDate[c.date] = cByDate[c.date] || []).push(c);
-  // A rest week plans nothing, so no day in it reads planned or missed (not "Upper A, missed" under "Rest week. Nothing planned.").
-  const rw = isRestWeek(cur);
-  const plan = rw ? {} : weekPlan(R);
-  // Which planned workouts were done, and on which date, wherever in the week.
-  const slots = weekly && !rw ? weekSlots(R) : [];
-  const skips = weekSkipped(R);
+  const cur = weekStart(today());
   // The + on empty past days appears once there is a log to add to; a brand-new week bar stays clean (the days still open the sheet).
-  const hasLog = state.sessions.length > 0;
-  const out: TemplateResult[] = [];
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    // A day's weekday, which names it and, on a fixed-weekday routine, is its day of the routine.
-    const d = addDays(cur, i),
-      wd = dayOfWeek(d),
-      ss = sessionsOn(d),
-      trained = ss.length > 0,
-      cd = cByDate[d] || [];
-    const p = plan[d];
-    const pd = p ? p.day : null;
-    // A rest day taken (Take a Break) and a workout skipped read as rest: not planned, not missed.
-    const off = !rw && restDay(d);
-    const skipped =
-      weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every(pt => skips.has(`${wd}:${pt}`));
-    const isPlan = !!pd && !pd.rest && pd.items.length > 0 && !skipped;
-    const isRest = (!!pd && pd.rest) || off || skipped;
-    // The session in progress sits on its own date, which for a past workout is not today.
-    const live = !!state.draft && !state.draft.editingId && d === state.draft.date;
-    /* A planned day whose every workout was done on another day this week: not missed, nor still planned when it
-       was done early (Tuesday's Pull done Monday is not planned on Tuesday). */
-    const mine = slots.filter(x => x.di === wd);
-    const movedTo = !trained && weekly && isPlan && mine.length && mine.every(x => x.doneOn) ? mine : null;
-    const cls = [
-      'w',
-      trained ? 'on' : '',
-      !trained && cd.length ? 'cardio' : '',
-      !trained && !cd.length && isPlan && d >= t && !movedTo ? 'plan' : '',
-      !trained && weekly && isPlan && d < t && !movedTo ? 'miss' : '',
-      movedTo ? 'moved' : '',
-      !trained && !cd.length && isRest && (d >= t || off || skipped) ? 'rest' : '',
-      d === t ? 'today' : '',
-      live ? 'live' : ''
-    ]
-      .filter(Boolean)
-      .join(' ');
-    const first = ss[0];
-    const name = first
-      ? first.dayName + (ss.length > 1 ? ` +${ss.length - 1}` : '')
-      : cd.length
-        ? 'Cardio'
-        : skipped
-          ? 'Skipped'
-          : off
-            ? 'Rest'
-            : pd && d >= t
-              ? isRest
-                ? 'Rest'
-                : pd.name
-              : pd && weekly && isPlan && d < t
-                ? pd.name
-                : '';
-    const what = trained
-      ? `${ss.map(x => x.dayName).join(', ')}, logged`
-      : live
-        ? 'session in progress'
-        : skipped && pd
-          ? `${pd.name}, skipped`
-          : off
-            ? 'rest day'
-            : pd && isPlan && weekly && mine.length
-              ? /* Each of the day's workouts in its own words: done on another day, missed, or planned (not "Push,
-               missed" for Monday's Push done Tuesday and its second workout missed). */
-                mine
-                  .map(
-                    x =>
-                      `${x.day.name}, ${x.doneOn ? `done ${DAYS[dayOfWeek(x.doneOn)]}` : d < t ? 'missed' : 'planned'}`
-                  )
-                  .join('; ')
-              : pd && isPlan
-                ? d < t
-                  ? weekly
-                    ? `${pd.name}, missed`
-                    : 'nothing logged'
-                  : `${pd.name}, planned`
-                : isRest && d >= t
-                  ? 'rest day'
-                  : rw
-                    ? 'rest week'
-                    : 'nothing logged';
-    const label = `${DAYS[wd]} ${fmtDate(d)}: ${what}${cd.length ? `, cardio ${cd.reduce((a, c) => a + c.min, 0)} min` : ''}`;
-    const inner = html`<span class="wd">${WD2[wd]}</span><span class="dn">${dayOfMonth(d)}</span><span class="nm">${name || ' '}</span>`;
-    if (live && d < t)
-      out.push(
-        html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-tip=${label} aria-label=${`${label}. Open the session`}>${inner}</button>`
-      );
-    // A day with two sessions asks which, as the calendar does: both go through calDay. Until r47 the bar opened one of them without asking.
-    else if (first && ss.length > 1)
-      out.push(
-        html`<button type="button" class=${cls} data-act="calDay" data-date=${d} data-tip=${label} aria-label=${`${label}. Choose one to open`}>${inner}</button>`
-      );
-    else if (first)
-      out.push(
-        html`<button type="button" class=${cls} data-act="wkOpen" data-id=${first.id} data-tip=${label} aria-label=${`${label}. Open in History`}>${inner}</button>`
-      );
-    else if (d >= t)
-      out.push(
-        html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-day=${p ? String(p.di) : nothing} data-tip=${label} aria-label=${`${label}. Open on Today`}>${inner}</button>`
-      );
-    // An empty past day logs a workout for that date: every day in the bar does something.
-    else
-      out.push(
-        html`<button type="button" class=${hasLog ? `${cls} add` : cls} data-act="pastOpen" data-date=${d} data-tip=${`${label}. Tap to log it`} aria-label=${`${label}. Log a workout for this day`}>${inner}</button>`
-      );
-  }
-  return out;
+  const hasLog = !noLog();
+  return dayStates(cur, addDays(cur, WEEK_DAYS - 1), putFirst()).map(s => {
+    const { d, at, done, due } = s,
+      cls = barLook(s),
+      first = done[0];
+    const label = `${DAYS[dayOfWeek(d)]} ${fmtDate(d)}: ${daySaid(s) || 'nothing planned'}`;
+    const inner = html`<span class="wd">${WD2[dayOfWeek(d)]}</span><span class="dn">${dayOfMonth(d)}</span>`;
+    if (s.live && at === 'past')
+      return html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-tip=${label} aria-label=${`${label}. Open the workout`}>${inner}</button>`;
+    // A day with two workouts asks which, as the calendar does: both go through calDay.
+    if (first && done.length > 1)
+      return html`<button type="button" class=${cls} data-act="calDay" data-date=${d} data-tip=${label} aria-label=${`${label}. Choose one to open`}>${inner}</button>`;
+    if (first)
+      return html`<button type="button" class=${cls} data-act="wkOpen" data-id=${first.id} data-tip=${label} aria-label=${`${label}. Open in History`}>${inner}</button>`;
+    if (at !== 'past')
+      return html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-day=${dueDay(due)} data-part=${duePart(due)} data-tip=${label} aria-label=${`${label}. Open on Today`}>${inner}</button>`;
+    return html`<button type="button" class=${hasLog ? `${cls} add` : cls} data-act="pastOpen" data-date=${d} data-tip=${`${label}. Tap to log a workout`} aria-label=${`${label}. Log a workout for this day`}>${inner}</button>`;
+  });
 }
 /** Draws the bar into the page's #wkbar; a failure is logged and leaves it empty. */
 export function drawWeekBar(): void {
@@ -296,53 +204,30 @@ function weekNav(ws: string): TemplateResult {
   const { min, max } = weekBounds();
   return html`<div class="cal-h"><button class="ib" data-act="wkStep" data-v="-1" aria-label="Previous week" ?disabled=${ws <= min}>‹</button><h4>${weekWords(ws)}</h4><button class="ib" data-act="wkStep" data-v="1" aria-label="Next week" ?disabled=${ws >= max}>›</button></div>`;
 }
-/** The week's seven days, each with its sessions, its cardio, or the workout planned on it; a tap does what the calendar's day does. */
+/** The week's seven days, each in its one set of words (daySaid); a tap does what the calendar's day does. */
 function weekDays(ws: string): TemplateResult {
-  const t = today();
-  const plan = planAhead(addDays(ws, WEEK_DAYS - 1));
-  const moved = doneElsewhere();
-  const rows: TemplateResult[] = [];
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const d = addDays(ws, i);
-    const ss = sessionsOn(d);
-    const c = state.cardio.filter(x => x.date === d).reduce((a, x) => a + x.min, 0);
-    const ahead = d > t ? plan[d] : undefined;
-    // A training day ahead is a tap to it on Today; a rest day ahead says so; the calendar reads days ahead the same way.
-    // Done on another day this week, as the bar says: said so, and not offered again.
-    const done = moved[d];
-    const p = ahead && !ahead.day.rest && ahead.day.items.length && !done ? ahead : undefined;
-    const rest = !!ahead && ahead.day.rest;
-    const what = ss.length
-      ? ss.map(x => x.dayName || 'Session').join(', ') + (c ? `, cardio ${c} min` : '')
-      : c
-        ? `Cardio ${c} min`
-        : done
-          ? done.map(x => `${x.name}, done ${DAYS[dayOfWeek(x.on)]}`).join('; ')
-          : p
-            ? `${p.day.name}, planned`
-            : rest
-              ? 'Rest'
-              : d === t
-                ? 'Nothing logged yet'
-                : d > t
-                  ? ''
-                  : 'Nothing logged';
-    const cls = ['wkday', ss.length ? 'on' : '', !ss.length && !c ? 'none' : '', d === t ? 'today' : '']
+  return html`<ul class="wkdays">${dayStates(ws, addDays(ws, WEEK_DAYS - 1), putFirst()).map(s => {
+    const { d, at, due } = s,
+      what = daySaid(s);
+    const cls = [
+      'wkday',
+      s.done.length ? 'on' : '',
+      s.done.length || s.cardio || due.length ? '' : 'none',
+      at === 'today' ? 'today' : ''
+    ]
       .filter(Boolean)
       .join(' ');
     const inner = html`<span class="wkday-d">${DAYS[dayOfWeek(d)]} ${dayOfMonth(d)}</span><span class="wkday-n">${what || NIL}</span>`;
-    const lbl = `${fmtDateLong(d)}: ${what || 'nothing planned'}`;
-    rows.push(
-      html`<li>${
-        p
-          ? html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-day=${String(p.di)} aria-label=${`${lbl}. Open on Today`}>${inner}</button>`
-          : d > t
-            ? html`<span class=${cls} data-date=${d}>${inner}</span>`
-            : html`<button type="button" class=${cls} data-act="calDay" data-date=${d} aria-label=${lbl}>${inner}</button>`
-      }</li>`
-    );
-  }
-  return html`<ul class="wkdays">${rows}</ul>`;
+    const label = `${fmtDateLong(d)}: ${what || 'nothing planned'}`;
+    // A workout ahead is a tap to it on Today; a day ahead with none is only said.
+    return html`<li>${
+      at === 'ahead'
+        ? due.length
+          ? html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-day=${dueDay(due)} data-part=${duePart(due)} aria-label=${`${label}. Open on Today`}>${inner}</button>`
+          : html`<span class=${cls} data-date=${d}>${inner}</span>`
+        : html`<button type="button" class=${cls} data-act="calDay" data-date=${d} aria-label=${label}>${inner}</button>`
+    }</li>`;
+  })}</ul>`;
 }
 /** A week other than this one: its days, its hard sets, its cardio and its weight lifted; ahead, its days alone. */
 function otherWeek(ws: string): TemplateResult {
@@ -416,11 +301,7 @@ export function weekCard(): TemplateResult {
     const n = weekSessions(ws);
     const rec = weekRecorded(ws);
     const ahead = ws > weekStart(today());
-    const planned = ahead
-      ? Object.entries(planAhead(addDays(ws, WEEK_DAYS - 1))).filter(
-          ([d, p]) => d >= ws && !p.day.rest && p.day.items.length
-        ).length
-      : 0;
+    const planned = ahead ? dayStates(ws, addDays(ws, WEEK_DAYS - 1)).filter(x => x.due.length).length : 0;
     const sub = ahead
       ? planWords(planned)
       : isRestWeek(ws)

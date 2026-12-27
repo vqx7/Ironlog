@@ -233,6 +233,20 @@ export function lineNow(card: readonly DraftBlock[]): DraftBlock | null {
 /** How many of a lift's sets come before block `b`'s own on its card: a line's rows are numbered through the lift. */
 export const setsAbove = (card: readonly DraftBlock[], b: DraftBlock): number =>
   card.slice(0, Math.max(0, card.indexOf(b))).reduce((t, x) => t + x.sets.filter(isMain).length, 0);
+/** A set's number: its place among the lift's working sets, over every part of its card. A warm-up and a drop set have none. */
+export function setNo(card: readonly DraftBlock[], b: DraftBlock, si: number): number | null {
+  const s = b.sets[si];
+  return s && isMain(s) ? setsAbove(card, b) + b.sets.slice(0, si + 1).filter(isMain).length : null;
+}
+/** What a set is called, the same on its row, in a question and to a screen reader: "Set 3", or "Warm-up" and "Drop set", which say which one they are where there are more. */
+export function setName(card: readonly DraftBlock[], b: DraftBlock, si: number): string {
+  const n = setNo(card, b, si),
+    s = b.sets[si];
+  if (n != null || !s) return `Set ${n ?? si + 1}`;
+  const alike = b.sets.filter(x => !isMain(x) && !!x.warm === !!s.warm),
+    name = s.warm ? 'Warm-up' : 'Drop set';
+  return alike.length > 1 ? `${name} ${alike.indexOf(s) + 1}` : name;
+}
 
 /* ---------- the same lift twice ---------- */
 

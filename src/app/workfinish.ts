@@ -459,9 +459,9 @@ export function finishNow(): void {
   else save();
 }
 
-/** The recap's counts: working sets, missed sets and hard sets as the week counts them. */
+/** The recap's counts: working sets (a drop set is none), missed sets and hard sets as the week counts them. */
 function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: number; miss: number; hard: number } {
-  const work = ex.reduce((a, b) => a + b.sets.filter(isWork).length, 0),
+  const work = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isWork(q)).length, 0),
     miss = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isMissed(q)).length, 0),
     hard = r1(
       ex.reduce((a, b) => {

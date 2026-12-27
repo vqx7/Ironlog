@@ -7773,6 +7773,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return card.find((x2, i5) => i5 >= from && !blockDone(x2)) ?? card.find((x2) => !blockDone(x2)) ?? null;
   }
   var setsAbove = (card, b2) => card.slice(0, Math.max(0, card.indexOf(b2))).reduce((t4, x2) => t4 + x2.sets.filter(isMain).length, 0);
+  function setNo(card, b2, si) {
+    const s3 = b2.sets[si];
+    return s3 && isMain(s3) ? setsAbove(card, b2) + b2.sets.slice(0, si + 1).filter(isMain).length : null;
+  }
+  function setName(card, b2, si) {
+    const n3 = setNo(card, b2, si), s3 = b2.sets[si];
+    if (n3 != null || !s3) return `Set ${n3 ?? si + 1}`;
+    const alike2 = b2.sets.filter((x2) => !isMain(x2) && !!x2.warm === !!s3.warm), name = s3.warm ? "Warm-up" : "Drop set";
+    return alike2.length > 1 ? `${name} ${alike2.indexOf(s3) + 1}` : name;
+  }
   function joinable(a2, b2) {
     return !!a2 && !!b2 && a2.exId === b2.exId && (a2.vr || "") === (b2.vr || "") && !a2.light === !b2.light && !a2.ln && !b2.ln;
   }
@@ -11477,6 +11487,261 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return M3.c._pace = r4.length % 2 ? r4[k2] : (r4[k2 - 1] + r4[k2]) / 2;
   }
 
+  // src/app/due.ts
+  function cycleStateIn(M3, R2, asOf) {
+    const n3 = R2.days.length;
+    const T2 = asOf || M3.today();
+    const mine2 = [
+      ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
+      ...skipsIn(M3.s.breaks, R2.id, "", T2).map((k2) => ({
+        s: { date: k2.on, t: k2.t, id: k2.day },
+        i: R2.days.findIndex((d3) => d3.id === k2.day),
+        skip: true
+      }))
+    ].filter((x2) => x2.i >= 0).sort((a2, b2) => sessCmp(a2.s, b2.s));
+    const L2 = mine2[mine2.length - 1];
+    if (!L2)
+      return {
+        last: -1,
+        lastDate: null,
+        next: nextTrainIdx(R2, -1),
+        done: /* @__PURE__ */ new Set(),
+        restToday: false,
+        restIdx: -1,
+        skipped: false,
+        skips: /* @__PURE__ */ new Set()
+      };
+    const next2 = nextTrainIdx(R2, L2.i);
+    const done = /* @__PURE__ */ new Set();
+    const skips = /* @__PURE__ */ new Set();
+    if (next2 > L2.i) {
+      done.add(L2.i);
+      if (L2.skip) skips.add(L2.i);
+      let prev = L2.i;
+      for (let k2 = mine2.length - 2; k2 >= 0; k2--) {
+        const m3 = mine2[k2];
+        if (!m3) break;
+        if (m3.i < prev) {
+          done.add(m3.i);
+          if (m3.skip) skips.add(m3.i);
+          prev = m3.i;
+        } else break;
+      }
+    }
+    let run2 = 0;
+    for (let k2 = 1; k2 < n3; k2++) {
+      const d3 = R2.days[(L2.i + k2) % n3];
+      if (d3 && d3.rest) run2++;
+      else break;
+    }
+    const since = daysBetween(L2.s.date, T2);
+    const restToday = since >= 1 && since <= run2;
+    return {
+      last: L2.i,
+      lastDate: L2.s.date,
+      next: next2,
+      done,
+      restToday,
+      restIdx: restToday ? (L2.i + since) % n3 : -1,
+      skipped: !!L2.skip,
+      skips
+    };
+  }
+  function cycleProjectionIn(M3, R2, days) {
+    const n3 = R2.days.length;
+    const t4 = M3.today();
+    const cs = cycleStateIn(M3, R2);
+    const out = {};
+    let idx, start2;
+    if (cs.lastDate === t4 && !cs.skipped) {
+      idx = (cs.last + 1) % n3;
+      start2 = addDays(t4, 1);
+    } else if (cs.restToday) {
+      idx = cs.restIdx;
+      start2 = t4;
+    } else {
+      idx = cs.next;
+      start2 = t4;
+    }
+    for (let k2 = 0; k2 < (days || WEEK_DAYS); k2++) {
+      const d3 = addDays(start2, k2);
+      if (restDayIn(M3, d3)) continue;
+      out[d3] = idx;
+      idx = (idx + 1) % n3;
+    }
+    return out;
+  }
+  function weekPlanIn(M3, R2) {
+    const cur2 = weekStartIn(M3, M3.today());
+    const out = {};
+    if (R2.schedule === "weekly") {
+      for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+        const d3 = addDays(cur2, i5), di = dayOfWeek(d3), day = R2.days[di];
+        if (day && !restDayIn(M3, d3)) out[d3] = { di, day };
+      }
+      return out;
+    }
+    const pj = cycleProjectionIn(M3, R2, WEEK_DAYS + 1);
+    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+      const d3 = addDays(cur2, i5);
+      const di = pj[d3];
+      const day = di == null ? void 0 : R2.days[di];
+      if (di != null && day) out[d3] = { di, day };
+    }
+    return out;
+  }
+  function weekSlotsIn(M3, R2) {
+    if (R2.schedule !== "weekly") return [];
+    const cur2 = weekStartIn(M3, M3.today());
+    const plan = weekPlanIn(M3, R2);
+    const sk = weekSkippedIn(M3, R2);
+    const out = [];
+    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
+      const p3 = plan[addDays(cur2, i5)];
+      if (!p3) continue;
+      for (const part of dayParts(p3.day))
+        if (!sk.has(`${p3.di}:${part}`)) out.push({ di: p3.di, part, day: dayWorkout(p3.day, part), doneOn: null });
+    }
+    const end = addDays(cur2, WEEK_DAYS - 1);
+    const mine2 = M3.s.sessions.filter((s3) => s3.routineId === R2.id && !s3.free && s3.date >= cur2 && s3.date <= end).slice().sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : (a2.t || 0) - (b2.t || 0));
+    for (const s3 of mine2) {
+      const di = sessDayIdx(R2, s3), part = partOf(s3);
+      const slot = out.find((x2) => x2.di === di && x2.part === part && !x2.doneOn);
+      if (slot) slot.doneOn = s3.date;
+    }
+    return out;
+  }
+  function weekSkippedIn(M3, R2) {
+    const out = /* @__PURE__ */ new Set();
+    if (R2.schedule !== "weekly") return out;
+    const cur2 = weekStartIn(M3, M3.today());
+    for (const k2 of skipsIn(M3.s.breaks, R2.id, cur2, addDays(cur2, SUNDAY))) {
+      const di = R2.days.findIndex((d3) => d3.id === k2.day);
+      if (di >= 0) out.add(`${di}:${k2.part || 1}`);
+    }
+    return out;
+  }
+  function weekOfferIn(M3, R2, wd) {
+    const slots = weekSlotsIn(M3, R2);
+    const todo = slots.filter((x2) => !x2.doneOn);
+    const from = weekFromIn(M3), at2 = (di) => weekPlace(di, from);
+    const behind2 = todo.find((x2) => at2(x2.di) < at2(wd));
+    if (behind2) return { di: behind2.di, part: behind2.part, kind: "behind" };
+    const mine2 = todo.find((x2) => x2.di === wd);
+    if (mine2) return { di: wd, part: mine2.part, kind: "today" };
+    const skippedToday = [...weekSkippedIn(M3, R2)].some((k2) => k2.startsWith(`${wd}:`));
+    if (!slots.some((x2) => x2.di === wd) && !skippedToday) return null;
+    const next2 = todo.find((x2) => at2(x2.di) > at2(wd));
+    return next2 ? { di: next2.di, part: next2.part, kind: "ahead" } : null;
+  }
+  function offeredDayIn(M3, R2) {
+    const wd = dayOfWeek(M3.today());
+    if (R2.schedule !== "weekly") return { di: R2.days.length ? cycleStateIn(M3, R2).next : 0, part: 1, offer: null };
+    const offer = isRestWeekIn(M3, weekStartIn(M3, M3.today())) ? null : weekOfferIn(M3, R2, wd);
+    return { di: offer ? offer.di : wd, part: offer ? offer.part : 1, offer };
+  }
+  function nextDueWithIn(M3, R2, exId) {
+    const has = (d3) => !!d3 && !d3.rest && d3.items.some((it) => it.exId === exId);
+    const n3 = R2.days.length;
+    if (!n3) return null;
+    if (R2.schedule === "weekly" && !isRestWeekIn(M3, weekStartIn(M3, M3.today()))) {
+      const from = weekFromIn(M3), at2 = (di) => weekPlace(di, from);
+      const todo = [
+        ...new Set(
+          weekSlotsIn(M3, R2).filter((x2) => !x2.doneOn).map((x2) => x2.di)
+        )
+      ].sort((a2, b2) => at2(a2) - at2(b2));
+      const due = todo.map((di) => R2.days[di]).find(has);
+      const first = R2.days.map((d3, di) => ({ d: d3, di })).sort((a2, b2) => at2(a2.di) - at2(b2.di)).find((x2) => has(x2.d));
+      return due || (first ? first.d : null);
+    }
+    const start2 = offeredDayIn(M3, R2).di;
+    for (let k2 = 0; k2 < n3; k2++) {
+      const d3 = R2.days[(start2 + k2) % n3];
+      if (has(d3)) return d3;
+    }
+    return null;
+  }
+  function planAheadIn(M3, to) {
+    const R2 = activeRoutineIn(M3);
+    const t4 = M3.today();
+    const out = {};
+    const n3 = to > t4 ? daysBetween(t4, to) : 0;
+    if (!n3 || !R2.days.length) return out;
+    const pj = R2.schedule === "weekly" ? null : cycleProjectionIn(M3, R2, n3 + 2);
+    for (let k2 = 1; k2 <= n3; k2++) {
+      const d3 = addDays(t4, k2);
+      if (restDayIn(M3, d3)) continue;
+      const di = pj ? pj[d3] : dayOfWeek(d3);
+      const day = di == null ? void 0 : R2.days[di];
+      if (di != null && day) out[d3] = { di, day };
+    }
+    return out;
+  }
+  function dueThisWeek(M3, R2, first) {
+    const t4 = M3.today(), from = weekFromIn(M3), cur2 = weekStartIn(M3, t4);
+    const plan = weekPlanIn(M3, R2);
+    let left = weekSlotsIn(M3, R2).filter((x2) => !x2.doneOn);
+    const out = {};
+    const room2 = (d3) => plan[d3] ? dayParts(plan[d3].day).length : 0;
+    const owed = (d3) => left.filter((x2) => weekPlace(x2.di, from) <= weekPlace(dayOfWeek(d3), from));
+    const give = (d3, got) => {
+      left = left.filter((x2) => !got.includes(x2));
+      if (got.length)
+        out[d3] = got.map((x2) => ({ di: x2.di, part: x2.part, name: x2.day.name, is: d3 === t4 ? "today" : "ahead" }));
+    };
+    if (!restDayIn(M3, t4)) {
+      const put = first && left.find((x2) => x2.di === first.di && x2.part === first.part);
+      const n3 = Math.max(1, room2(t4)) - (dateIndexIn(M3).byDate[t4] || []).length;
+      give(t4, [...put ? [put] : [], ...owed(t4).filter((x2) => x2 !== put)].slice(0, Math.max(0, n3)));
+    }
+    const days = Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(cur2, i5)).filter((d3) => d3 > t4 && !restDayIn(M3, d3));
+    const train = days.filter(room2), last = train[train.length - 1] || t4;
+    for (const d3 of train) give(d3, owed(d3).slice(0, room2(d3)));
+    for (const d3 of days) if (d3 > last) give(d3, owed(d3).slice(0, 1));
+    return out;
+  }
+  function dayStatesIn(M3, from, to, first) {
+    const R2 = activeRoutineIn(M3), t4 = M3.today(), cur2 = weekStartIn(M3, t4), end = addDays(cur2, WEEK_DAYS - 1), weekly = R2.schedule === "weekly";
+    const by = dateIndexIn(M3).byDate, ahead = planAheadIn(M3, to), slots = weekly ? weekSlotsIn(M3, R2) : [], skips = weekSkippedIn(M3, R2), due = weekly ? dueThisWeek(M3, R2, first) : {}, cs = weekly || !R2.days.length ? null : cycleStateIn(M3, R2), dr = M3.s.draft;
+    const nowDue = due[t4] || [];
+    const cardio = {};
+    for (const c4 of M3.s.cardio) cardio[c4.date] = (cardio[c4.date] || 0) + c4.min;
+    const out = [];
+    for (let d3 = from; d3 <= to; d3 = addDays(d3, 1)) {
+      const di = dayOfWeek(d3), here = weekly && d3 >= cur2 && d3 <= end, day = here ? R2.days[di] : void 0, taken = restDayIn(M3, d3), done = by[d3] || [];
+      const own2 = [];
+      if (day && !taken && (d3 >= t4 || M3.s.sessions.length))
+        for (const part of dayParts(day)) {
+          const name = dayWorkout(day, part).name, slot = slots.find((x2) => x2.di === di && x2.part === part);
+          if (skips.has(`${di}:${part}`)) own2.push({ di, part, name, is: "skipped" });
+          else if (slot?.doneOn) own2.push({ di, part, name, is: "done", on: slot.doneOn });
+          else if (nowDue.some((x2) => x2.di === di && x2.part === part)) own2.push({ di, part, name, is: "today" });
+          else own2.push({ di, part, name, is: d3 < t4 ? "waits" : "ahead" });
+        }
+      const p3 = ahead[d3];
+      let next2 = [];
+      if (here) next2 = due[d3] || [];
+      else if (d3 === t4 && cs && !cs.restToday && cs.lastDate !== t4 && !taken) {
+        const x2 = R2.days[cs.next];
+        if (x2) next2 = [{ di: cs.next, part: 1, name: x2.name, is: "today" }];
+      } else if (p3 && !p3.day.rest && p3.day.items.length)
+        next2 = dayParts(p3.day).map((part) => ({ di: p3.di, part, name: dayWorkout(p3.day, part).name, is: "ahead" }));
+      const off = here ? !!day && (day.rest || !day.items.length) : d3 === t4 ? !!cs?.restToday : !!p3 && p3.day.rest;
+      out.push({
+        d: d3,
+        at: d3 < t4 ? "past" : d3 === t4 ? "today" : "ahead",
+        done,
+        cardio: cardio[d3] || 0,
+        live: !!dr && !dr.editingId && dr.date === d3,
+        rest: taken ? "taken" : off && !next2.length ? "plan" : false,
+        own: own2,
+        due: next2
+      });
+    }
+    return out;
+  }
+
   // src/app/pick.ts
   var RECOVERY = {
     /** Hard sets on one day that count as a dose. */
@@ -11550,65 +11815,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     behind: 0.5
   };
   var TRIM = { priority: 4, behind: 2, compound: 1, order: 0.01, stops: [500, 1e3, 1500] };
-  function cycleStateIn(M3, R2, asOf) {
-    const n3 = R2.days.length;
-    const T2 = asOf || M3.today();
-    const mine2 = [
-      ...M3.s.sessions.filter((x2) => x2.routineId === R2.id && (!asOf || x2.date <= asOf)).map((x2) => ({ s: x2, i: sessDayIdx(R2, x2) })),
-      ...skipsIn(M3.s.breaks, R2.id, "", T2).map((k2) => ({
-        s: { date: k2.on, t: k2.t, id: k2.day },
-        i: R2.days.findIndex((d3) => d3.id === k2.day),
-        skip: true
-      }))
-    ].filter((x2) => x2.i >= 0).sort((a2, b2) => sessCmp(a2.s, b2.s));
-    const L2 = mine2[mine2.length - 1];
-    if (!L2)
-      return {
-        last: -1,
-        lastDate: null,
-        next: nextTrainIdx(R2, -1),
-        done: /* @__PURE__ */ new Set(),
-        restToday: false,
-        restIdx: -1,
-        skipped: false,
-        skips: /* @__PURE__ */ new Set()
-      };
-    const next2 = nextTrainIdx(R2, L2.i);
-    const done = /* @__PURE__ */ new Set();
-    const skips = /* @__PURE__ */ new Set();
-    if (next2 > L2.i) {
-      done.add(L2.i);
-      if (L2.skip) skips.add(L2.i);
-      let prev = L2.i;
-      for (let k2 = mine2.length - 2; k2 >= 0; k2--) {
-        const m3 = mine2[k2];
-        if (!m3) break;
-        if (m3.i < prev) {
-          done.add(m3.i);
-          if (m3.skip) skips.add(m3.i);
-          prev = m3.i;
-        } else break;
-      }
-    }
-    let run2 = 0;
-    for (let k2 = 1; k2 < n3; k2++) {
-      const d3 = R2.days[(L2.i + k2) % n3];
-      if (d3 && d3.rest) run2++;
-      else break;
-    }
-    const since = daysBetween(L2.s.date, T2);
-    const restToday = since >= 1 && since <= run2;
-    return {
-      last: L2.i,
-      lastDate: L2.s.date,
-      next: next2,
-      done,
-      restToday,
-      restIdx: restToday ? (L2.i + since) % n3 : -1,
-      skipped: !!L2.skip,
-      skips
-    };
-  }
   function sessionMuscleSetsIn(M3, day) {
     return itemsCreditIn(M3, day.items);
   }
@@ -11672,7 +11878,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const deload = deloadTodayIn(M3);
     const f3 = deload ? LIGHTER_SET_SHARE : 1;
     const weekly = R2.schedule === "weekly";
-    const planIdx = weekly ? dayOfWeek(t4) : cycleStateIn(M3, R2).next;
+    const due = offeredDayIn(M3, R2);
     const lastDone = {};
     for (const x2 of M3.s.sessions) {
       const k2 = x2.dayId ? `${x2.dayId}:${weekly ? partOf(x2) : 1}` : "";
@@ -11722,7 +11928,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       for (const it of jHit) injS += planSets(it) * f3;
       const last = lastDone[`${day.id}:${part}`];
       const since = last ? daysBetween(last, t4) : null;
-      const score = fill - DAY_RANK.fatigue * fat - injS - DAY_RANK.over * over2 + (i5 === planIdx ? DAY_RANK.plan : 0) + Math.min(since == null ? DAY_RANK.sinceCap : since, DAY_RANK.sinceCap) * DAY_RANK.sinceStep;
+      const planned = i5 === due.di && part === due.part && (weekly ? due.offer?.kind || false : "ahead");
+      const score = fill - DAY_RANK.fatigue * fat - injS - DAY_RANK.over * over2 + (planned ? DAY_RANK.plan : 0) + Math.min(since == null ? DAY_RANK.sinceCap : since, DAY_RANK.sinceCap) * DAY_RANK.sinceStep;
       const joints = [];
       for (const it of jHit) {
         const j3 = jointOf(it.exId);
@@ -11737,21 +11944,26 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         fat,
         injS,
         since,
-        plan: i5 === planIdx,
+        plan: planned,
         ready: wT ? wR / wT : 1,
         dir,
         injM: injM.sort((a2, b2) => (ms[b2] || 0) - (ms[a2] || 0)),
         joints
       });
     });
-    rows2.sort((a2, b2) => b2.score - a2.score || +b2.plan - +a2.plan || a2.i - b2.i || a2.part - b2.part);
-    return { R: R2, rows: rows2, planIdx, r7, deload };
+    rows2.sort((a2, b2) => b2.score - a2.score || +!!b2.plan - +!!a2.plan || a2.i - b2.i || a2.part - b2.part);
+    return { R: R2, rows: rows2, r7, deload };
   }
   function dayReasonsIn(M3, x2, r7) {
     const inj = injuredSetIn(M3);
     const out = [];
     const main = Object.entries(x2.dir).sort((a2, b2) => b2[1] - a2[1]).slice(0, 2).map(([m3]) => m3);
-    if (x2.plan) out.push(activeRoutineIn(M3).schedule === "weekly" ? "Planned for today." : "Next in your cycle.");
+    if (x2.plan) {
+      const on = WEEKDAYS[x2.i];
+      out.push(
+        x2.plan === "today" ? "Planned for today." : x2.plan === "behind" ? `Moved from ${on}.` : activeRoutineIn(M3).schedule === "weekly" ? `Planned for ${on}.` : "Next in your cycle."
+      );
+    }
     if (x2.joints && x2.joints.length)
       out.push(`Loads your ${andList(x2.joints.map((j3) => (JL[j3] || j3).toLowerCase()))}, which you flagged.`);
     const injOther = x2.injM.filter((m3) => !main.includes(m3));
@@ -12210,7 +12422,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const m3 in tot) out[m3] = tot[m3] / weeks;
     for (const m3 in con) conf[m3] = con[m3] / weeks;
     const sess = used.reduce((a2, wk) => a2 + weekSessionsIn(M3, wk), 0) / weeks;
-    const need = used.every((wk) => weekPlanIn(M3, wk).r) ? used.reduce((a2, wk) => a2 + weekNeedIn(M3, wk), 0) / weeks : null;
+    const need = used.every((wk) => weekPlanIn2(M3, wk).r) ? used.reduce((a2, wk) => a2 + weekNeedIn(M3, wk), 0) / weeks : null;
     const ask2 = weeksAskIn(M3, used);
     Object.defineProperty(out, "_sess", { value: sess, enumerable: false });
     Object.defineProperty(out, "_need", { value: need, enumerable: false });
@@ -12231,7 +12443,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function weekPlannedIn(M3, ws) {
     const had = M3.c._plans.get(ws);
     if (had !== void 0) return had;
-    const P2 = weekPlanIn(M3, ws);
+    const P2 = weekPlanIn2(M3, ws);
     let was = null;
     if (P2.r) {
       const R2 = planRoutineIn(M3, P2, ws);
@@ -12267,7 +12479,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function weekShareIn(M3, ws) {
     const kind = weekKindIn(M3, ws);
     if (kind === "lighter") return LIGHTER_SET_SHARE;
-    return kind === "eased" ? weekNeedIn(M3, ws) / weekPlanIn(M3, ws).n : 1;
+    return kind === "eased" ? weekNeedIn(M3, ws) / weekPlanIn2(M3, ws).n : 1;
   }
   function weeksAskIn(M3, weeks) {
     const out = {};
@@ -12402,7 +12614,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (pw) return { r: R2.id, n: askedOf3(M3, R2.id, pw) };
     return null;
   }
-  function weekPlanIn(M3, ws) {
+  function weekPlanIn2(M3, ws) {
     if (ws >= weekStartIn(M3, M3.today())) return planOf(M3.s);
     const P2 = weekPlanKnownIn(M3, ws);
     if (P2) return P2;
@@ -12413,7 +12625,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var planRoutineIn = (M3, P2, ws) => M3.s.routines.find((x2) => x2.id === P2.r) || weekRoutineIn(M3, ws);
   function weekNeedIn(M3, ws) {
-    const P2 = weekPlanIn(M3, ws);
+    const P2 = weekPlanIn2(M3, ws);
     if (!P2.r) return isRestWeekIn(M3, ws) ? 0 : 1;
     const off = weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n);
     return Math.max(0, P2.n - off.rest - off.skips);
@@ -12458,7 +12670,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function weekEasedIn(M3, ws) {
     const rests = restDaysOfWeekIn(M3, ws), skips = skipsInWeekIn(M3, ws);
     if (!rests && !skips) return null;
-    const P2 = weekPlanIn(M3, ws);
+    const P2 = weekPlanIn2(M3, ws);
     const off = P2.r ? weekOffIn(M3, planRoutineIn(M3, P2, ws), ws, P2.n) : { rest: rests, skips };
     return off.rest ? "Rest" : off.skips ? "Skipped" : null;
   }
@@ -12548,7 +12760,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out;
   }
   function weekMissedIn(M3, ws) {
-    const P2 = weekPlanIn(M3, ws);
+    const P2 = weekPlanIn2(M3, ws);
     const R2 = planRoutineIn(M3, P2, ws);
     if (!P2.r || R2.id !== P2.r || R2.schedule !== "weekly" || plannedPerWeek(R2) !== P2.n) return null;
     const end = addDays(ws, SUNDAY);
@@ -13443,6 +13655,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var liftMachines = live(liftMachinesIn);
   var machineToSave = live(machineToSaveIn);
   var cycleState = live(cycleStateIn);
+  var cycleProjection = live(cycleProjectionIn);
+  var weekPlan = live(weekPlanIn);
+  var weekSlots = live(weekSlotsIn);
+  var weekSkipped = live(weekSkippedIn);
+  var offeredDay = live(offeredDayIn);
+  var nextDueWith = live(nextDueWithIn);
+  var planAhead = live(planAheadIn);
+  var dayStates = live(dayStatesIn);
   var sessionMuscleSets = live(sessionMuscleSetsIn);
   var rolling7 = live(rolling7In);
   var recovery = live(recoveryIn);
@@ -19307,150 +19527,28 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const base = `${hardSets(r4.sets)} a week for ${andList(r4.mus.map((m3) => ML[m3] || m3))}`;
     return r4.weeks < r4.span ? `${base}, in the ${r4.weeks} week${r4.weeks === 1 ? "" : "s"} you trained of ${r4.span}` : base;
   }
-  function cycleProjection(R2, days) {
-    const n3 = R2.days.length;
-    const t4 = today();
-    const cs = cycleState(R2);
-    const out = {};
-    let idx, start2;
-    if (cs.lastDate === t4 && !cs.skipped) {
-      idx = (cs.last + 1) % n3;
-      start2 = addDays(t4, 1);
-    } else if (cs.restToday) {
-      idx = cs.restIdx;
-      start2 = t4;
-    } else {
-      idx = cs.next;
-      start2 = t4;
-    }
-    for (let k2 = 0; k2 < (days || WEEK_DAYS); k2++) {
-      const d3 = addDays(start2, k2);
-      if (restDay(d3)) continue;
-      out[d3] = idx;
-      idx = (idx + 1) % n3;
-    }
-    return out;
+  var dueDay = (due) => due[0] ? String(due[0].di) : A;
+  var duePart = (due) => due[0]?.part === 2 ? "2" : A;
+  function partSaid(x2, s3) {
+    if (x2.is === "done") return `${x2.name}, done${x2.on ? ` ${WEEKDAYS[dayOfWeek(x2.on)]}` : ""}`;
+    if (x2.is === "skipped") return `${x2.name}, skipped`;
+    return x2.is === "today" && s3.at !== "today" ? `Moved to ${WEEKDAYS[dayOfWeek(today())]}` : `${x2.name}, still to do`;
   }
-  function weekPlan(R2) {
-    const cur2 = weekStart(today());
-    const out = {};
-    if (R2.schedule === "weekly") {
-      for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-        const d3 = addDays(cur2, i5), di = dayOfWeek(d3), day = R2.days[di];
-        if (day && !restDay(d3)) out[d3] = { di, day };
-      }
-      return out;
-    }
-    const pj = cycleProjection(R2, WEEK_DAYS + 1);
-    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-      const d3 = addDays(cur2, i5);
-      const di = pj[d3];
-      const day = di == null ? void 0 : R2.days[di];
-      if (di != null && day) out[d3] = { di, day };
-    }
-    return out;
+  function dueSaid(x2, s3) {
+    if (s3.at === "today") return `${x2.name}, today`;
+    return activeRoutine().schedule !== "weekly" || x2.di === dayOfWeek(s3.d) ? x2.name : `${x2.name}, from ${WEEKDAYS[x2.di]}`;
   }
-  function weekSlots(R2) {
-    if (R2.schedule !== "weekly") return [];
-    const cur2 = weekStart(today());
-    const plan = weekPlan(R2);
-    const sk = weekSkipped(R2);
-    const out = [];
-    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-      const p3 = plan[addDays(cur2, i5)];
-      if (!p3) continue;
-      for (const part of dayParts(p3.day))
-        if (!sk.has(`${p3.di}:${part}`)) out.push({ di: p3.di, part, day: dayWorkout(p3.day, part), doneOn: null });
-    }
-    const end = addDays(cur2, WEEK_DAYS - 1);
-    const mine2 = state.sessions.filter((s3) => s3.routineId === R2.id && !s3.free && s3.date >= cur2 && s3.date <= end).slice().sort((a2, b2) => a2.date < b2.date ? -1 : a2.date > b2.date ? 1 : (a2.t || 0) - (b2.t || 0));
-    for (const s3 of mine2) {
-      const di = sessDayIdx(R2, s3), part = partOf(s3);
-      const slot = out.find((x2) => x2.di === di && x2.part === part && !x2.doneOn);
-      if (slot) slot.doneOn = s3.date;
-    }
-    return out;
-  }
-  function weekSkipped(R2) {
-    const out = /* @__PURE__ */ new Set();
-    if (R2.schedule !== "weekly") return out;
-    const cur2 = weekStart(today());
-    for (const k2 of skipsIn(state.breaks, R2.id, cur2, addDays(cur2, SUNDAY))) {
-      const di = R2.days.findIndex((d3) => d3.id === k2.day);
-      if (di >= 0) out.add(`${di}:${k2.part || 1}`);
-    }
-    return out;
-  }
-  function weekOffer(R2, wd) {
-    const slots = weekSlots(R2);
-    const todo = slots.filter((x2) => !x2.doneOn);
-    const from = weekFrom(), at2 = (di) => weekPlace(di, from);
-    const behind2 = todo.find((x2) => at2(x2.di) < at2(wd));
-    if (behind2) return { di: behind2.di, part: behind2.part, kind: "behind" };
-    const mine2 = todo.find((x2) => x2.di === wd);
-    if (mine2) return { di: wd, part: mine2.part, kind: "today" };
-    const skippedToday = [...weekSkipped(R2)].some((k2) => k2.startsWith(`${wd}:`));
-    if (!slots.some((x2) => x2.di === wd) && !skippedToday) return null;
-    const next2 = todo.find((x2) => at2(x2.di) > at2(wd));
-    return next2 ? { di: next2.di, part: next2.part, kind: "ahead" } : null;
-  }
-  function offeredDay(R2) {
-    const wd = dayOfWeek(today());
-    if (R2.schedule !== "weekly") return { di: R2.days.length ? cycleState(R2).next : 0, part: 1, offer: null };
-    const offer = isRestWeek(weekStart(today())) ? null : weekOffer(R2, wd);
-    return { di: offer ? offer.di : wd, part: offer ? offer.part : 1, offer };
-  }
-  function nextDueWith(R2, exId) {
-    const has = (d3) => !!d3 && !d3.rest && d3.items.some((it) => it.exId === exId);
-    const n3 = R2.days.length;
-    if (!n3) return null;
-    if (R2.schedule === "weekly" && !isRestWeek(weekStart(today()))) {
-      const from = weekFrom(), at2 = (di) => weekPlace(di, from);
-      const todo = [
-        ...new Set(
-          weekSlots(R2).filter((x2) => !x2.doneOn).map((x2) => x2.di)
-        )
-      ].sort((a2, b2) => at2(a2) - at2(b2));
-      const due = todo.map((di) => R2.days[di]).find(has);
-      const first = R2.days.map((d3, di) => ({ d: d3, di })).sort((a2, b2) => at2(a2.di) - at2(b2.di)).find((x2) => has(x2.d));
-      return due || (first ? first.d : null);
-    }
-    const start2 = offeredDay(R2).di;
-    for (let k2 = 0; k2 < n3; k2++) {
-      const d3 = R2.days[(start2 + k2) % n3];
-      if (has(d3)) return d3;
-    }
-    return null;
-  }
-  function doneElsewhere() {
-    const R2 = activeRoutine();
-    const cur2 = weekStart(today());
-    const out = {};
-    if (R2.schedule !== "weekly" || isRestWeek(cur2)) return out;
-    const slots = weekSlots(R2);
-    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-      const d3 = addDays(cur2, i5);
-      const mine2 = slots.filter((x2) => x2.di === dayOfWeek(d3));
-      if (d3 > today() && mine2.length && !sessionsOn(d3).length && mine2.every((x2) => x2.doneOn && x2.doneOn !== d3))
-        out[d3] = mine2.map((x2) => ({ name: x2.day.name, on: x2.doneOn || "" }));
-    }
-    return out;
-  }
-  function planAhead(to) {
-    const R2 = activeRoutine();
-    const t4 = today();
-    const out = {};
-    const n3 = to > t4 ? daysBetween(t4, to) : 0;
-    if (!n3 || !R2.days.length) return out;
-    const pj = R2.schedule === "weekly" ? null : cycleProjection(R2, n3 + 2);
-    for (let k2 = 1; k2 <= n3; k2++) {
-      const d3 = addDays(t4, k2);
-      if (restDay(d3)) continue;
-      const di = pj ? pj[d3] : dayOfWeek(d3);
-      const day = di == null ? void 0 : R2.days[di];
-      if (di != null && day) out[d3] = { di, day };
-    }
-    return out;
+  function daySaid(s3) {
+    const said4 = [];
+    if (s3.done.length) said4.push(`${s3.done.map((x2) => x2.dayName || "Workout").join(", ")}, done`);
+    if (s3.live) said4.push("Workout in progress");
+    else if (s3.rest === "taken" && !said4.length) said4.push(s3.at === "past" ? "Rested" : "Resting");
+    else if (s3.due.length) said4.push(...s3.due.map((x2) => dueSaid(x2, s3)));
+    else if (!said4.length) said4.push(...s3.own.length ? s3.own.map((x2) => partSaid(x2, s3)) : s3.rest ? ["Rest day"] : []);
+    const light = s3.due.length && breakOn(s3.d)?.k === "deload" ? ", lighter" : "";
+    const what = said4.join("; ") + light;
+    if (s3.cardio) return `${what}${what ? ", cardio" : "Cardio"} ${s3.cardio} min`;
+    return what || (s3.at === "past" ? "Nothing logged" : s3.at === "today" ? "Nothing logged yet" : "");
   }
   function newMachineKey() {
     const d3 = state.draft;
@@ -25324,8 +25422,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const card = cardOf(d3.ex, b2), left = (x2) => nextSet(x2, isMain) >= 0;
     const to = (b2.plan.ss ? d3.ex.find((x2) => x2.plan.ss === b2.plan.ss && left(x2)) : left(b2) ? b2 : card.find(left)) || b2;
     const si = nextSet(to, isMain);
-    if (si >= 0)
-      return card.includes(to) ? `next set ${setsAbove(card, to) + to.sets.slice(0, si + 1).filter(isMain).length}` : `next: ${itemName(to)}`;
+    if (si >= 0) return card.includes(to) ? `next set ${setNo(card, to, si)}` : `next: ${itemName(to)}`;
     const i5 = d3.ex.indexOf(to);
     const nx = nextLift(d3, i5);
     return nx >= 0 && nx !== i5 ? `next: ${itemName(d3.ex[nx])}` : "";
@@ -28989,52 +29086,29 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     const [y2 = 0, mo = 1] = ym.split("-").map(Number);
     return `${ym}-${String(new Date(y2, mo, 0).getDate()).padStart(2, "0")}`;
   }
-  function plannedIn(ym) {
-    const out = {};
-    const moved = doneElsewhere();
-    for (const [d3, p3] of Object.entries(planAhead(monthEnd(ym))))
-      if (d3.startsWith(ym) && !p3.day.rest && p3.day.items.length && !moved[d3]) out[d3] = p3;
-    return out;
-  }
   function monthPlanned(ym) {
-    return Object.keys(plannedIn(ym)).length;
+    return dayStates(`${ym}-01`, monthEnd(ym)).filter((x2) => x2.at === "ahead" && x2.due.length).length;
   }
   function calBody(ym, inline) {
     const [y2 = 0, mo = 1] = ym.split("-").map(Number);
-    const dim = new Date(y2, mo, 0).getDate();
     const from = weekFrom(), lead = (dayOfWeek(`${ym}-01`) - from + WEEK_DAYS) % WEEK_DAYS;
     const t4 = today();
-    const cd = {};
-    for (const c4 of state.cardio) cd[c4.date] = (cd[c4.date] || 0) + c4.min;
     const { min, max } = calBounds();
     const cur2 = monthOf(t4);
-    const plan = ym >= cur2 ? plannedIn(ym) : {};
-    const cells = [];
-    let n3 = 0;
-    for (let i5 = 1; i5 <= dim; i5++) {
-      const d3 = `${ym}-${String(i5).padStart(2, "0")}`;
-      const ss = sessionsOn(d3);
-      const c4 = cd[d3] || 0;
-      if (ss.length) n3 += ss.length;
-      const cls = [
-        "cd",
-        ss.length ? "on" : "",
-        !ss.length && c4 ? "cardio" : "",
-        d3 === t4 ? "today" : "",
-        d3 > t4 ? "fut" : ""
-      ].filter(Boolean).join(" ");
-      const what = ss.length ? ss.map((x2) => x2.dayName || "Session").join(", ") : c4 ? `cardio ${c4} min` : d3 > t4 ? "" : "nothing logged";
-      const inner = b`<span class="n">${i5}</span><span class="x">${ss.length > 1 ? "×" + ss.length : ""}</span>`;
-      const p3 = d3 > t4 ? plan[d3] : void 0;
-      cells.push(
-        p3 ? b`<button type="button" class=${cls + " plan"} data-act="wkGo" data-date=${d3} data-day=${p3.di} aria-label=${`${fmtDateLong(d3)}: ${p3.day.name}, planned. Open on Today`} data-tip=${p3.day.name}>${inner}</button>` : d3 > t4 ? b`<span class=${cls} aria-hidden="true">${inner}</span>` : b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} aria-label=${fmtDateLong(d3) + ": " + what} data-tip=${what && what !== "nothing logged" ? what : A}>${inner}</button>`
-      );
-    }
+    const days = dayStates(`${ym}-01`, monthEnd(ym));
+    const n3 = days.reduce((a2, s3) => a2 + s3.done.length, 0);
+    const cells = days.map((s3) => {
+      const { d: d3, at: at2, due } = s3, k2 = s3.done.length, what = daySaid(s3);
+      const cls = ["cd", k2 ? "on" : s3.cardio ? "cardio" : "", at2 === "today" ? "today" : at2 === "ahead" ? "fut" : ""].filter(Boolean).join(" ");
+      const inner = b`<span class="n">${dayOfMonth(d3)}</span><span class="x">${k2 > 1 ? "×" + k2 : ""}</span>`;
+      const label = `${fmtDateLong(d3)}: ${what}`;
+      return at2 !== "ahead" ? b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} aria-label=${label} data-tip=${k2 || s3.cardio || s3.own.length ? what : A}>${inner}</button>` : due.length ? b`<button type="button" class=${cls + " plan"} data-act="wkGo" data-date=${d3} data-day=${dueDay(due)} data-part=${duePart(due)} aria-label=${`${label}. Open on Today`} data-tip=${what}>${inner}</button>` : b`<span class=${cls} aria-hidden="true">${inner}</span>`;
+    });
     const inl = inline ? "1" : A;
     const title = `${MONTHS[mo - 1]} ${y2}`;
     return b`<div class="cal-h"><button class="ib" data-act="calMonth" data-v="-1" data-inline=${inl} aria-label="Previous month" ?disabled=${ym <= min}>‹</button>${inline ? b`<h4 id="calHi">${title}</h4>` : b`<h3 id="calH">${title}</h3>`}<button class="ib" data-act="calMonth" data-v="1" data-inline=${inl} aria-label="Next month" ?disabled=${ym >= max}>›</button>${inline ? "" : b`<button class="ib" aria-label="Close" data-act="mClose">✕</button>`}</div>
 <div class="cal-g">${Array.from({ length: WEEK_DAYS }, (_2, i5) => b`<span class="wd">${WD2[(from + i5) % WEEK_DAYS]}</span>`)}${Array.from({ length: lead }, () => b`<span></span>`)}${cells}</div>
-<div class="row spread u-mt10"><p class="small muted u-m0">${ym > cur2 ? planWords(Object.keys(plan).length) : `${n3 ? `${n3} session${n3 === 1 ? "" : "s"}` : "No sessions"}${ym === cur2 ? " so far" : ""}`}</p>${ym !== cur2 ? b`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>` : ""}</div>`;
+<div class="row spread u-mt10"><p class="small muted u-m0">${ym > cur2 ? planWords(days.filter((s3) => s3.at === "ahead" && s3.due.length).length) : `${n3 ? `${n3} session${n3 === 1 ? "" : "s"}` : "No sessions"}${ym === cur2 ? " so far" : ""}`}</p>${ym !== cur2 ? b`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>` : ""}</div>`;
   }
   function planWords(k2) {
     return k2 ? `${k2} planned` : "Nothing planned";
@@ -29044,73 +29118,31 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
   }
 
   // src/app/week.ts
+  function putFirst() {
+    return typeof ui.todayDay === "number" && !ui.todayAt ? { di: ui.todayDay, part: ui.todayPart === 2 ? 2 : 1 } : null;
+  }
+  function barLook(s3) {
+    const waits2 = s3.own.some((x2) => x2.is === "waits" || x2.is === "today" && s3.at === "past");
+    const what = s3.done.length ? "on" : s3.cardio ? "cardio" : s3.due.length ? "plan" : s3.at === "past" && waits2 ? "mv" : s3.rest || s3.own.length ? "rest" : "";
+    return ["w", what, s3.at === "today" ? "today" : "", s3.live ? "live" : ""].filter(Boolean).join(" ");
+  }
   function weekBar() {
-    const R2 = activeRoutine();
-    const cur2 = weekStart(today()), t4 = today();
-    const weekly = R2.schedule === "weekly";
-    const cByDate = {};
-    for (const c4 of state.cardio) (cByDate[c4.date] = cByDate[c4.date] || []).push(c4);
-    const rw = isRestWeek(cur2);
-    const plan = rw ? {} : weekPlan(R2);
-    const slots = weekly && !rw ? weekSlots(R2) : [];
-    const skips = weekSkipped(R2);
-    const hasLog = state.sessions.length > 0;
-    const out = [];
-    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-      const d3 = addDays(cur2, i5), wd = dayOfWeek(d3), ss = sessionsOn(d3), trained = ss.length > 0, cd = cByDate[d3] || [];
-      const p3 = plan[d3];
-      const pd = p3 ? p3.day : null;
-      const off = !rw && restDay(d3);
-      const skipped = weekly && !!pd && !pd.rest && pd.items.length > 0 && dayParts(pd).every((pt) => skips.has(`${wd}:${pt}`));
-      const isPlan = !!pd && !pd.rest && pd.items.length > 0 && !skipped;
-      const isRest = !!pd && pd.rest || off || skipped;
-      const live2 = !!state.draft && !state.draft.editingId && d3 === state.draft.date;
-      const mine2 = slots.filter((x2) => x2.di === wd);
-      const movedTo = !trained && weekly && isPlan && mine2.length && mine2.every((x2) => x2.doneOn) ? mine2 : null;
-      const cls = [
-        "w",
-        trained ? "on" : "",
-        !trained && cd.length ? "cardio" : "",
-        !trained && !cd.length && isPlan && d3 >= t4 && !movedTo ? "plan" : "",
-        !trained && weekly && isPlan && d3 < t4 && !movedTo ? "miss" : "",
-        movedTo ? "moved" : "",
-        !trained && !cd.length && isRest && (d3 >= t4 || off || skipped) ? "rest" : "",
-        d3 === t4 ? "today" : "",
-        live2 ? "live" : ""
-      ].filter(Boolean).join(" ");
-      const first = ss[0];
-      const name = first ? first.dayName + (ss.length > 1 ? ` +${ss.length - 1}` : "") : cd.length ? "Cardio" : skipped ? "Skipped" : off ? "Rest" : pd && d3 >= t4 ? isRest ? "Rest" : pd.name : pd && weekly && isPlan && d3 < t4 ? pd.name : "";
-      const what = trained ? `${ss.map((x2) => x2.dayName).join(", ")}, logged` : live2 ? "session in progress" : skipped && pd ? `${pd.name}, skipped` : off ? "rest day" : pd && isPlan && weekly && mine2.length ? (
-        /* Each of the day's workouts in its own words: done on another day, missed, or planned (not "Push,
-        missed" for Monday's Push done Tuesday and its second workout missed). */
-        mine2.map(
-          (x2) => `${x2.day.name}, ${x2.doneOn ? `done ${DAYS[dayOfWeek(x2.doneOn)]}` : d3 < t4 ? "missed" : "planned"}`
-        ).join("; ")
-      ) : pd && isPlan ? d3 < t4 ? weekly ? `${pd.name}, missed` : "nothing logged" : `${pd.name}, planned` : isRest && d3 >= t4 ? "rest day" : rw ? "rest week" : "nothing logged";
-      const label = `${DAYS[wd]} ${fmtDate(d3)}: ${what}${cd.length ? `, cardio ${cd.reduce((a2, c4) => a2 + c4.min, 0)} min` : ""}`;
-      const inner = b`<span class="wd">${WD2[wd]}</span><span class="dn">${dayOfMonth(d3)}</span><span class="nm">${name || " "}</span>`;
-      if (live2 && d3 < t4)
-        out.push(
-          b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-tip=${label} aria-label=${`${label}. Open the session`}>${inner}</button>`
-        );
-      else if (first && ss.length > 1)
-        out.push(
-          b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} data-tip=${label} aria-label=${`${label}. Choose one to open`}>${inner}</button>`
-        );
-      else if (first)
-        out.push(
-          b`<button type="button" class=${cls} data-act="wkOpen" data-id=${first.id} data-tip=${label} aria-label=${`${label}. Open in History`}>${inner}</button>`
-        );
-      else if (d3 >= t4)
-        out.push(
-          b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-day=${p3 ? String(p3.di) : A} data-tip=${label} aria-label=${`${label}. Open on Today`}>${inner}</button>`
-        );
-      else
-        out.push(
-          b`<button type="button" class=${hasLog ? `${cls} add` : cls} data-act="pastOpen" data-date=${d3} data-tip=${`${label}. Tap to log it`} aria-label=${`${label}. Log a workout for this day`}>${inner}</button>`
-        );
-    }
-    return out;
+    const cur2 = weekStart(today());
+    const hasLog = !noLog();
+    return dayStates(cur2, addDays(cur2, WEEK_DAYS - 1), putFirst()).map((s3) => {
+      const { d: d3, at: at2, done, due } = s3, cls = barLook(s3), first = done[0];
+      const label = `${DAYS[dayOfWeek(d3)]} ${fmtDate(d3)}: ${daySaid(s3) || "nothing planned"}`;
+      const inner = b`<span class="wd">${WD2[dayOfWeek(d3)]}</span><span class="dn">${dayOfMonth(d3)}</span>`;
+      if (s3.live && at2 === "past")
+        return b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-tip=${label} aria-label=${`${label}. Open the workout`}>${inner}</button>`;
+      if (first && done.length > 1)
+        return b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} data-tip=${label} aria-label=${`${label}. Choose one to open`}>${inner}</button>`;
+      if (first)
+        return b`<button type="button" class=${cls} data-act="wkOpen" data-id=${first.id} data-tip=${label} aria-label=${`${label}. Open in History`}>${inner}</button>`;
+      if (at2 !== "past")
+        return b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-day=${dueDay(due)} data-part=${duePart(due)} data-tip=${label} aria-label=${`${label}. Open on Today`}>${inner}</button>`;
+      return b`<button type="button" class=${hasLog ? `${cls} add` : cls} data-act="pastOpen" data-date=${d3} data-tip=${`${label}. Tap to log a workout`} aria-label=${`${label}. Log a workout for this day`}>${inner}</button>`;
+    });
   }
   function drawWeekBar() {
     const el = document.getElementById("wkbar");
@@ -29170,27 +29202,18 @@ Pictures on this phone go too, and **Undo** does not bring them back. Export a b
     return b`<div class="cal-h"><button class="ib" data-act="wkStep" data-v="-1" aria-label="Previous week" ?disabled=${ws <= min}>‹</button><h4>${weekWords(ws)}</h4><button class="ib" data-act="wkStep" data-v="1" aria-label="Next week" ?disabled=${ws >= max}>›</button></div>`;
   }
   function weekDays(ws) {
-    const t4 = today();
-    const plan = planAhead(addDays(ws, WEEK_DAYS - 1));
-    const moved = doneElsewhere();
-    const rows2 = [];
-    for (let i5 = 0; i5 < WEEK_DAYS; i5++) {
-      const d3 = addDays(ws, i5);
-      const ss = sessionsOn(d3);
-      const c4 = state.cardio.filter((x2) => x2.date === d3).reduce((a2, x2) => a2 + x2.min, 0);
-      const ahead = d3 > t4 ? plan[d3] : void 0;
-      const done = moved[d3];
-      const p3 = ahead && !ahead.day.rest && ahead.day.items.length && !done ? ahead : void 0;
-      const rest = !!ahead && ahead.day.rest;
-      const what = ss.length ? ss.map((x2) => x2.dayName || "Session").join(", ") + (c4 ? `, cardio ${c4} min` : "") : c4 ? `Cardio ${c4} min` : done ? done.map((x2) => `${x2.name}, done ${DAYS[dayOfWeek(x2.on)]}`).join("; ") : p3 ? `${p3.day.name}, planned` : rest ? "Rest" : d3 === t4 ? "Nothing logged yet" : d3 > t4 ? "" : "Nothing logged";
-      const cls = ["wkday", ss.length ? "on" : "", !ss.length && !c4 ? "none" : "", d3 === t4 ? "today" : ""].filter(Boolean).join(" ");
+    return b`<ul class="wkdays">${dayStates(ws, addDays(ws, WEEK_DAYS - 1), putFirst()).map((s3) => {
+      const { d: d3, at: at2, due } = s3, what = daySaid(s3);
+      const cls = [
+        "wkday",
+        s3.done.length ? "on" : "",
+        s3.done.length || s3.cardio || due.length ? "" : "none",
+        at2 === "today" ? "today" : ""
+      ].filter(Boolean).join(" ");
       const inner = b`<span class="wkday-d">${DAYS[dayOfWeek(d3)]} ${dayOfMonth(d3)}</span><span class="wkday-n">${what || NIL}</span>`;
-      const lbl = `${fmtDateLong(d3)}: ${what || "nothing planned"}`;
-      rows2.push(
-        b`<li>${p3 ? b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-day=${String(p3.di)} aria-label=${`${lbl}. Open on Today`}>${inner}</button>` : d3 > t4 ? b`<span class=${cls} data-date=${d3}>${inner}</span>` : b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} aria-label=${lbl}>${inner}</button>`}</li>`
-      );
-    }
-    return b`<ul class="wkdays">${rows2}</ul>`;
+      const label = `${fmtDateLong(d3)}: ${what || "nothing planned"}`;
+      return b`<li>${at2 === "ahead" ? due.length ? b`<button type="button" class=${cls} data-act="wkGo" data-date=${d3} data-day=${dueDay(due)} data-part=${duePart(due)} aria-label=${`${label}. Open on Today`}>${inner}</button>` : b`<span class=${cls} data-date=${d3}>${inner}</span>` : b`<button type="button" class=${cls} data-act="calDay" data-date=${d3} aria-label=${label}>${inner}</button>`}</li>`;
+    })}</ul>`;
   }
   function otherWeek(ws) {
     const cur2 = weekStart(today());
@@ -29240,9 +29263,7 @@ ${howText("wk", `${countWords()} The bar at the top of every tab is this week. F
       const n3 = weekSessions(ws);
       const rec2 = weekRecorded(ws);
       const ahead = ws > weekStart(today());
-      const planned = ahead ? Object.entries(planAhead(addDays(ws, WEEK_DAYS - 1))).filter(
-        ([d3, p3]) => d3 >= ws && !p3.day.rest && p3.day.items.length
-      ).length : 0;
+      const planned = ahead ? dayStates(ws, addDays(ws, WEEK_DAYS - 1)).filter((x2) => x2.due.length).length : 0;
       const sub = ahead ? planWords(planned) : isRestWeek(ws) ? `Rest week${n3 ? `, ${n3} session${n3 === 1 ? "" : "s"}` : ""}` : rec2 == null ? `${n3} session${n3 === 1 ? "" : "s"}` : `${n3} of ${weekNeed(ws)} sessions`;
       return section({ sk: "today:week", key: "week", title: weekWords(ws), sub, body });
     }
@@ -31454,15 +31475,15 @@ ${onList()}</div>`;
     const sc = rirScale();
     return (sc === "whole" ? RIR_OPTS : RIR_HALF_OPTS).slice();
   }
-  var effAria = (si) => rirScale() === "rpe" ? `RPE for set ${si + 1}` : `Reps in reserve for set ${si + 1}`;
+  var effAria = (nth) => `${rirScale() === "rpe" ? "RPE" : "Reps in reserve"} for ${nth}`;
   function stripIs(bi, si) {
     return !!W.stripAt && W.stripAt.s === si && blkIdx(W.stripAt.b) === bi;
   }
-  function rirButton(val, bi, si, target2) {
+  function rirButton(val, bi, si, target2, nth) {
     const cur2 = effShow(val);
-    return b`<button type="button" class=${"rirb" + (cur2 === "" ? " unset" : "")} data-act="rirOpen" data-f="rir" data-b=${bi} data-s=${si} aria-haspopup="true" aria-expanded=${String(stripIs(bi, si))} aria-label=${`${effAria(si)}: ${cur2 === "" ? "not set" : cur2}`}>${cur2 === "" ? target2 != null ? "–" : effName() : cur2}</button>`;
+    return b`<button type="button" class=${"rirb" + (cur2 === "" ? " unset" : "")} data-act="rirOpen" data-f="rir" data-b=${bi} data-s=${si} aria-haspopup="true" aria-expanded=${String(stripIs(bi, si))} aria-label=${`${effAria(nth)}: ${cur2 === "" ? "not set" : cur2}`}>${cur2 === "" ? target2 != null ? "–" : effName() : cur2}</button>`;
   }
-  function rirStrip(bi, si, cur2) {
+  function rirStrip(bi, si, cur2, nth) {
     const sc = rirScale();
     const two = sc !== "whole";
     const opts = effOpts();
@@ -31473,7 +31494,7 @@ ${onList()}</div>`;
     const btn = (o3) => b`<button type="button" data-act="rirPick" data-b=${bi} data-s=${si} data-v=${o3} aria-pressed=${String(cur2 === o3)} class=${cur2 === o3 ? "on" : A}>${sc === "rpe" ? effShow(o3) : o3}</button>`;
     const ord = sc === "rpe" ? opts.slice().reverse() : opts;
     const body = two ? b`<div class="rs-g">${ord.filter((o3) => Number.isInteger(+o3)).map(btn)}${ord.filter((o3) => !Number.isInteger(+o3)).map(btn)}</div>` : opts.map(btn);
-    return b`<div class=${"rirstrip" + (two ? " two" : "")} role="group" aria-label=${effAria(si)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
+    return b`<div class=${"rirstrip" + (two ? " two" : "")} role="group" aria-label=${effAria(nth)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
   }
   function chkSum(d3) {
     const c4 = d3.chk || {};
@@ -31542,8 +31563,8 @@ ${onList()}</div>`;
     return k2 < 0 ? lt : b`${lt.slice(0, k2)}<wbr>${lt.slice(k2)}`;
   }
   var grayAt = (bi, si) => !!W.grayAt && W.grayAt.s === si && blkIdx(W.grayAt.b) === bi;
-  function setRow(d3, b2, bi, si, ex, nr, dupB, extra, above) {
-    const s3 = b2.sets[si], no = above + si + 1;
+  function setRow(d3, b2, bi, si, ex, nr, dupB, extra) {
+    const s3 = b2.sets[si], card = cardOf(d3.ex, b2), called = setName(card, b2, si), nth = called.toLowerCase();
     const p3 = b2.plan;
     const g2 = greyR(b2, si);
     const ph = g2 == null ? "" : String(g2);
@@ -31551,19 +31572,17 @@ ${onList()}</div>`;
     const wn = b2.sets.slice(0, si + 1).filter(isMain).length;
     const lt = !isMain(s3) ? "" : lastCell(b2, wn - 1, dupB);
     const gw = s3.w == null ? greyW(b2, si, d3.date) : null;
-    return b`<div class=${`sg${nr ? " norir" : ""} ${s3.done ? "done" : ""}${pr ? " pr" : ""}${s3.drop ? " sgdrop" : ""}`} data-pr=${pr || A}><button class=${"n wbtn" + (s3.drop ? " drop" : s3.warm ? " warm" : "")} aria-label=${`Set ${no} type: ${s3.warm ? "warm-up" : s3.drop ? "drop set" : "working set"}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s3.drop ? "↳" : s3.warm ? "W" : above + wn}</button><span class="ls" aria-label=${lt ? "Last time " + lt : s3.drop ? "Drop set" : "No set last time"}>${lt ? lastText(lt) : s3.drop ? "Drop" : "–"}</span>
-        <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${no} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? "need" : A} .value=${fieldValue(loadIn2(ex, s3.w))} placeholder=${gw != null ? loadIn2(ex, gw) : emptyLoad(ex)}>
-        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${no} ${ex.timed ? "seconds" : "reps"}${ex.perSide ? " per side" : ""}${extra ? `, ${repStep(ex)} more reaches the target` : ""}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? "more" : A} .value=${fieldValue(s3.r == null ? "" : String(s3.r))} placeholder=${ph}>${extra ? b`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : A}
-        ${nr ? "" : rirButton(s3.rir, bi, si, p3.rir)}
-        <button class=${"cbtn " + (s3.done ? "on" : "")} aria-label=${`Set ${no} ${s3.done && isMissed(s3) ? "missed" : "done"}`} aria-pressed=${s3.done ? "true" : "false"} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s3.rir == null ? "" : String(s3.rir)) : A}${grayAt(bi, si) && s3.done ? b`<p class="small muted sgsaid">Saved as ${s3.r}${ex.timed ? "s. Held less" : " reps. Did fewer"}? Tap the number.</p>` : A}`;
+    return b`<div class=${`sg${nr ? " norir" : ""} ${s3.done ? "done" : ""}${pr ? " pr" : ""}${s3.drop ? " sgdrop" : ""}`} data-pr=${pr || A}><button class=${"n wbtn" + (s3.drop ? " drop" : s3.warm ? " warm" : "")} aria-label=${`${called}: a ${s3.warm ? "warm-up" : s3.drop ? "drop set" : "working set"}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${setNo(card, b2, si) ?? (s3.warm ? "W" : "↳")}</button><span class="ls" aria-label=${lt ? "Last time " + lt : s3.drop ? "Drop set" : "No set last time"}>${lt ? lastText(lt) : s3.drop ? "Drop" : "–"}</span>
+        <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? "need" : A} .value=${fieldValue(loadIn2(ex, s3.w))} placeholder=${gw != null ? loadIn2(ex, gw) : emptyLoad(ex)}>
+        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} ${ex.timed ? "seconds" : "reps"}${ex.perSide ? " per side" : ""}${extra ? `, ${repStep(ex)} more reaches the target` : ""}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? "more" : A} .value=${fieldValue(s3.r == null ? "" : String(s3.r))} placeholder=${ph}>${extra ? b`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : A}
+        ${nr ? "" : rirButton(s3.rir, bi, si, p3.rir, nth)}
+        <button class=${"cbtn " + (s3.done ? "on" : "")} aria-label=${`${called} ${s3.done && isMissed(s3) ? "missed" : "done"}`} aria-pressed=${s3.done ? "true" : "false"} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s3.rir == null ? "" : String(s3.rir), nth) : A}${grayAt(bi, si) && s3.done ? b`<p class="small muted sgsaid">Saved as ${s3.r}${ex.timed ? "s. Held less" : " reps. Did fewer"}? Tap the number.</p>` : A}`;
   }
-  function stepStrip(d3, b2, bi, ex, above) {
+  function stepStrip(d3, b2, bi, ex) {
     const si = stepAt(b2, bi);
     const s3 = b2.sets[si];
     if (!s3 || d3.editingId || !liftsOn(d3).has(b2)) return "";
-    const wn = above + b2.sets.slice(0, si + 1).filter(isMain).length;
-    const name = s3.warm ? "Warm-up" : s3.drop ? "Drop set" : `Set ${wn}`;
-    const said4 = name;
+    const name = setName(cardOf(d3.ex, b2), b2, si);
     const r4 = +(s3.r ?? greyR(b2, si) ?? 0) || 0;
     const btn = (f3, dir, off, label, txt) => b`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f3} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off}>${txt}</button>`;
     const now3 = s3.w != null ? s3.w : effW(b2, si, d3.date);
@@ -31574,7 +31593,7 @@ ${onList()}</div>`;
     const step2 = (dn && up && dn !== up ? `${dn} | ${up}` : up || dn) || fmtWOf(ex, usualStep(ex, b2.plan, now3));
     const by = String(repStep(ex));
     const pill = (f3, v3, unit, dn2, up2, less2, more2) => b`<span class="stepr-c"><span class="stepr-g">${btn(f3, "-1", dn2, less2, "−")}<span class="stepr-v" aria-hidden="true"><b>${v3} ${unit}</b></span>${btn(f3, "1", up2, more2, "+")}</span></span>`;
-    return b`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? "seconds" : "reps"}`}><div class="stepr-h"><span class="stepr-l">${said4}</span></div><div class="stepr-row">${ex.assist ? "" : pill(
+    return b`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? "seconds" : "reps"}`}><div class="stepr-h"><span class="stepr-l">${name}</span></div><div class="stepr-row">${ex.assist ? "" : pill(
       "w",
       step2,
       liftU(ex),
@@ -31620,14 +31639,14 @@ ${onList()}</div>`;
     const reason = b2.reason && !b2.adj ? [b2.reason] : [];
     return b`<p class="hint"><b>${word2}: ${askedNow(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${[...reason, ...how].map((t4) => b`<span class="why">${t4}</span>`)}${factsLine("tp muted", [lastHead(b2, lastDup(d3, bi)), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(d3, b2, bi)}</p>${offer != null ? b`<div class="row u-mt8"><button class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
   }
-  function setsPart2(d3, b2, bi, above) {
+  function setsPart2(d3, b2, bi) {
     const ex = shownEx(b2), p3 = b2.plan, nr = !rirShow(ex), side = sideTip(ex), dupB = lastDup(d3, bi), extra = extraRepAt(d3, b2), colWord = loadColWord(ex);
     const canFill = !b2.ln?.all && !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && isMain(s3) && s3.r == null && lastRFor(b2, i5) != null);
     return b`<div class=${"sg head" + (nr ? " norir" : "")}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === "Per side" ? b`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? "hastip" : A} data-tip=${side ?? A}>${ex.timed ? ex.perSide ? "Sec/side" : "Sec" : ex.perSide ? "Reps/side" : "Reps"}</span>${nr ? "" : b`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
       b2.sets,
       (x2) => x2.rid,
-      (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB, si === extra, above)
-    )}${stepStrip(d3, b2, bi, ex, above)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && isMain(x2)) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div>`;
+      (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB, si === extra)
+    )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && isMain(x2)) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div>`;
   }
   function cardPart(d3, card, letters, hintSeen, calIdx, bwAt2) {
     const [b2] = card, bi = d3.ex.indexOf(b2), ex = shownEx(b2), p3 = b2.plan, ss = p3.ss ? letters[p3.ss] : null, nr = !rirShow(ex);
@@ -31645,7 +31664,7 @@ ${onList()}</div>`;
     const partner = grp.filter((c4) => c4[0] !== b2).map((c4) => itemName(c4[0])).join(" + ");
     const line = (x2, i5) => {
       const above = setsAbove(card, x2), n3 = x2.sets.filter(isMain).length, name = n3 > 1 ? `Sets ${above + 1}-${above + n3}` : n3 ? `Set ${above + 1}` : "Warm-Up";
-      return lineFolded(d3, card, x2, bi + i5) ? lineRow2(d3, ex, x2, bi + i5, i5, name) : b`<div class="lnb" id=${i5 ? `blk-${bi + i5}` : A} data-bi=${bi + i5}><p class="lnt">${name}</p>${i5 && !x2.target && x2.hint === b2.hint ? "" : hintPart(d3, x2, bi + i5, hintSeen)}${setsPart2(d3, x2, bi + i5, above)}</div>`;
+      return lineFolded(d3, card, x2, bi + i5) ? lineRow2(d3, ex, x2, bi + i5, i5, name) : b`<div class="lnb" id=${i5 ? `blk-${bi + i5}` : A} data-bi=${bi + i5}><p class="lnt">${name}</p>${i5 && !x2.target && x2.hint === b2.hint ? "" : hintPart(d3, x2, bi + i5, hintSeen)}${setsPart2(d3, x2, bi + i5)}</div>`;
     };
     return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
@@ -31654,7 +31673,7 @@ ${onList()}</div>`;
       ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       ${b2.note ? b`<p class="small bnote" id=${`bn-${bi}`}>${b2.note}</p>` : b`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
-      ${card.length === 1 ? setsPart2(d3, b2, bi, 0) : repeatKeyed(card, (x2) => x2.bid, line)}</section>`;
+      ${card.length === 1 ? setsPart2(d3, b2, bi) : repeatKeyed(card, (x2) => x2.bid, line)}</section>`;
   }
   var LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;
   var LOG_HELP = "W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.";
@@ -37321,7 +37340,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     else save();
   }
   function setCounts(ex, date) {
-    const work = ex.reduce((a2, b2) => a2 + b2.sets.filter(isWork).length, 0), miss = ex.reduce((a2, b2) => a2 + b2.sets.filter((q) => isMain(q) && isMissed(q)).length, 0), hard = r1(
+    const work = ex.reduce((a2, b2) => a2 + b2.sets.filter((q) => isMain(q) && isWork(q)).length, 0), miss = ex.reduce((a2, b2) => a2 + b2.sets.filter((q) => isMain(q) && isMissed(q)).length, 0), hard = r1(
       ex.reduce((a2, b2) => {
         const e5 = EX(b2.exId);
         return a2 + b2.sets.reduce((c4, q) => c4 + hardCredit(q, e5, date), 0);
@@ -37532,8 +37551,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
         break;
       }
     if (i5 < 0) i5 = b2.sets.length - 1;
-    const x2 = b2.sets[i5], ex = EX(b2.exId), did2 = d3.id, exId = b2.exId, n3 = setsAbove(cardOf(d3.ex, b2), b2) + b2.sets.slice(0, i5 + 1).filter(isMain).length;
-    const what = `${x2.warm ? "Warm-up" : x2.drop ? "Drop set" : "Set " + n3}`;
+    const x2 = b2.sets[i5], ex = EX(b2.exId), did2 = d3.id, exId = b2.exId, what = setName(cardOf(d3.ex, b2), b2, i5);
     const shown3 = x2.w ?? effW(b2, i5, d3.date), shownU = x2.w != null ? x2.u ?? null : effU(b2, i5, d3.date);
     const val = +(x2.r ?? 0) > 0 ? (
       // No load anywhere on a loaded lift: the reps alone, never a 0 the row does not show.
@@ -37983,7 +38001,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (blocked2)
         confirmBox(
           `${itemName(b2)}: ${sets} left`,
-          `Set ${blocked2.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.
+          `${setName(cardOf(d3.ex, b2), b2, blocked2.si)} has no weight or reps to take, or looks far off, so tick it on its own.
 
 Or skip the rest.${repeats}`,
           "Skip the Rest",
@@ -39960,6 +39978,8 @@ Or skip the rest.${repeats}`,
       // The first block of a lift's card: the suites ask for lifts of plain sets, which have one.
       newBlock: (...a2) => newBlocks(...a2)[0],
       newBlocks,
+      dayStates,
+      offeredDay,
       cycleState,
       sortedSessions,
       addDays,

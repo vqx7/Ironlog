@@ -1,0 +1,133 @@
+// What a day was, is or will be (3.0): one state (due.ts dayStatesIn) and one set of words (display.ts daySaid), on the
+// week bar, in This Week and in the calendar. Before, each screen worked the day out for itself: a missed Monday read
+// "missed" in the bar and "Nothing logged" in the list under it, and so did a rest day and a workout let go.
+//   1  Weeks worked out by hand, each day's words, read off all three screens as a lifter would.
+//   2  Pick for Me calls the workout Today offers the planned one, one that moved on included.
+//   3  Random weeks: the three screens agree, no workout is lost, doubled or moved to a day before its own, and today's is the
+//      one Today offers.
+// DAYS_ONLY=1,3 runs some sections.
+const { open } = require('./h');
+const fails = [];
+const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 900) : ''); } else console.log('ok  ', m); return !!c; };
+const FILE = process.argv[2] || 'index.html';
+const ONLY = process.env.DAYS_ONLY ? process.env.DAYS_ONLY.split(',') : null;
+const run = n => !ONLY || ONLY.includes(String(n));
+const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const MON = '2026-12-07', W = i => addD(MON, i);
+const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const EX = ['bench', 'backSquat', 'bbRow', 'ohp', 'dbCurl', 'legPress'];
+// A routine on fixed weekdays from its days' names: null a rest day, "Push+Pull" two workouts in a day.
+const routine = names => ({ id: 'R', name: 'Plan', schedule: 'weekly', days: names.map((n, i) => {
+  if (!n) return { id: 'd' + i, name: 'Rest', rest: true, items: [] };
+  const [a, b] = n.split('+'), it = (k, pm) => ({ uid: `u${i}${k}`, exId: EX[(i + k) % EX.length], sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120, ss: null, ...(pm ? { pm: true } : {}) });
+  return { id: 'd' + i, name: a, items: b ? [it(0), it(1, true)] : [it(0)], ...(b ? { pmName: b } : {}) };
+}) });
+let N = 0;
+const sess = (R, i, on, part) => ({ id: 's' + ++N, date: on, t: Date.parse(on + 'T18:00:00Z') + N, routineId: 'R', dayId: 'd' + i, dayName: part === 2 ? R.days[i].pmName : R.days[i].name, ...(part === 2 ? { part: 2 } : {}), ex: [{ exId: R.days[i].items[part === 2 ? 1 : 0].exId, sets: [1, 2, 3].map(() => ({ w: 60, r: 8, rir: null, done: true })) }] });
+const skip = (i, on) => ({ id: `${on}:R:d${i}:1`, k: 'skip', on, r: 'R', day: 'd' + i, t: 1 });
+const BEFORE = R => R.days.map((d, i) => (d.rest ? null : sess(R, i, W(i - 7)))).filter(Boolean);
+// The lifter's log on a day, on the one page.
+const be = (P, R, today, more) => P.page.evaluate(([R, today, more]) => {
+  const L = window.__ironlog, S = L.state;
+  window.__setClock(today + 'T10:00:00');
+  Object.assign(S.settings, { onboarded: true, unit: 'lb' });
+  Object.assign(S, { routines: [R], activeRoutineId: 'R', sessions: [], cardio: [], measurements: [], injuries: [], breaks: [], draft: null }, more);
+  L.state = L.normalize(S); Object.assign(L.ui, { todayDay: null, todayPart: null, todayAt: null, modal: null, tab: 'today' });
+  L.invalidate(); L.saveNow(); L.render();
+}, [R, today, more]);
+// The three screens' words for each day of this week, without the tail that says what a tap does.
+const read = P => P.page.evaluate(() => {
+  const L = window.__ironlog, out = {};
+  const cut = s => (s || '').replace(/\s+/g, ' ').replace(/^[^:]*:\s*/, '').replace(/\. (Open|Tap|Log|Choose)[^.]*$/, '');
+  L.ui.tab = 'today'; L.render();
+  out.bar = [...document.querySelectorAll('#wkbar .w')].map(b => cut(b.getAttribute('aria-label')));
+  document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render();
+  out.list = [...document.querySelectorAll('.wkdays .wkday')].map(b => b.querySelector('.wkday-n').textContent.replace(/\s+/g, ' ').trim());
+  const cur = L.weekStart(L.today());
+  L.openModal({ kind: 'calendar', ym: L.today().slice(0, 7) });
+  out.cal = [...document.querySelectorAll('#modal .cal-g .cd')].filter(b => { const d = `${L.today().slice(0, 7)}-${b.querySelector('.n').textContent.padStart(2, '0')}`; return d >= cur && d <= L.addDays(cur, 6); }).map(b => cut(b.getAttribute('aria-label')));
+  L.ui.modal = null; L.render();
+  return out;
+});
+const NONE = { bar: 'nothing planned', list: '–', cal: '' };
+
+(async () => {
+  const P = await open(FILE, { clock: MON + 'T10:00:00' });
+  const FB = routine(['Full Body A', null, 'Full Body B', null, 'Full Body C', null, null]);
+  const SIX = routine(['Push', 'Pull', 'Legs', 'Push 2', 'Pull 2', 'Legs 2', null]);
+  const TWO = routine(['Push+Arms', null, 'Legs', null, 'Pull', null, null]);
+  if (run(1)) {
+    const R = 'Rest day';
+    const cases = [
+      ['on plan, Wednesday', FB, 2, [...BEFORE(FB), sess(FB, 0, W(0))], {}, ['Full Body A, done', R, 'Full Body B, today', R, 'Full Body C', R, R]],
+      ['Wednesday missed, now Friday: it moved to today, and Friday\'s own to Saturday', FB, 4, [...BEFORE(FB), sess(FB, 0, W(0))], {}, ['Full Body A, done', R, 'Moved to Friday', R, 'Full Body B, today', 'Full Body C, from Friday', R]],
+      ['the same, Wednesday\'s let go', FB, 4, [...BEFORE(FB), sess(FB, 0, W(0))], { breaks: [skip(2, W(4))] }, ['Full Body A, done', R, 'Full Body B, skipped', R, 'Full Body C, today', R, R]],
+      ['Monday missed, now Wednesday: the rest day between stays one', FB, 2, BEFORE(FB), {}, ['Moved to Wednesday', R, 'Full Body A, today', R, 'Full Body B, from Wednesday', 'Full Body C, from Friday', R]],
+      ['Wednesday\'s done on Tuesday', FB, 2, [...BEFORE(FB), sess(FB, 0, W(0)), sess(FB, 2, W(1))], {}, ['Full Body A, done', 'Full Body B, done', 'Full Body B, done Tuesday', R, 'Full Body C', R, R]],
+      ['two missed, now Friday: only today\'s is said as moved', FB, 4, BEFORE(FB), {}, ['Moved to Friday', R, 'Full Body B, still to do', R, 'Full Body A, today', 'Full Body B, from Wednesday', 'Full Body C, from Friday']],
+      ['six days a week, Monday missed: each moves on by one, the last to Sunday', SIX, 1, BEFORE(SIX), {}, ['Moved to Tuesday', 'Push, today', 'Pull, from Tuesday', 'Legs, from Wednesday', 'Push 2, from Thursday', 'Pull 2, from Friday', 'Legs 2, from Saturday']],
+      ['two workouts in a day, the first done', TWO, 0, [...BEFORE(TWO), sess(TWO, 0, W(0))], {}, ['Push, done; Arms, today', R, 'Legs', R, 'Pull', R, R]],
+      ['two workouts in a day, ahead', TWO, 0, BEFORE(TWO), {}, ['Push, today; Arms, today', R, 'Legs', R, 'Pull', R, R]],
+      ['just begun, on Wednesday: nothing was missed', FB, 2, [], {}, ['Nothing logged', R, 'Full Body A, today', R, 'Full Body B, from Wednesday', 'Full Body C, from Friday', R]],
+      ['a lighter week, and cardio', FB, 2, [...BEFORE(FB), sess(FB, 0, W(0))], { breaks: [{ id: W(1), k: 'deload', from: W(1), to: W(6) }], cardio: [{ id: 'c1', date: W(1), type: 'Bike', min: 30 }] }, ['Full Body A, done', 'Rest day, cardio 30 min', 'Full Body B, today, lighter', R, 'Full Body C, lighter', R, R]],
+      ['resting from today', FB, 2, [...BEFORE(FB), sess(FB, 0, W(0))], { breaks: [{ id: W(2), k: 'rest', from: W(2), to: W(4) }] }, ['Full Body A, done', R, 'Resting', 'Resting', 'Resting', R, R]],
+    ];
+    for (const [what, rt, day, sessions, more, want] of cases) {
+      await be(P, rt, W(day), { sessions, ...more });
+      const got = await read(P);
+      for (const at of ['bar', 'list', 'cal']) {
+        const w = want.map((x, i) => (at === 'cal' && i > day && (x === R || x === 'Resting') ? '' : x));
+        ok(JSON.stringify(got[at]) === JSON.stringify(w), `1. ${what}: ${{ bar: 'the week bar', list: 'This Week', cal: 'the calendar' }[at]}`, { got: got[at], want: w });
+      }
+    }
+  }
+  if (run(2)) {
+    // Monday's Push not done, today Tuesday: Today offers Push, so that is the one the plan asks for, not Tuesday's Pull.
+    await be(P, SIX, W(1), { sessions: BEFORE(SIX) });
+    const r = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); L.ui.tab = 'today'; L.render(); return { card: document.querySelector('.hero h2').textContent.trim(), planned: rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayReasons(x, rk.r7)[0]]) }; });
+    ok(r.card === 'Push' && JSON.stringify(r.planned) === JSON.stringify([['Push', 'Moved from Monday.']]), '2. Pick for Me calls the workout that moved on the planned one, as Today does', r);
+    await be(P, SIX, W(1), { sessions: [...BEFORE(SIX), sess(SIX, 0, W(0))] });
+    const q = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); return rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayReasons(x, rk.r7)[0]]); });
+    ok(JSON.stringify(q) === JSON.stringify([['Pull', 'Planned for today.']]), "2. and today's own when nothing is behind", q);
+    await be(P, SIX, W(1), { sessions: [...BEFORE(SIX), sess(SIX, 0, W(0)), sess(SIX, 1, W(1))] });
+    const a = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); return rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayReasons(x, rk.r7)[0]]); });
+    ok(JSON.stringify(a) === JSON.stringify([['Legs', 'Planned for Wednesday.']]), '2. and the next one, by its day, once today\'s is done', a);
+  }
+  if (run(3)) {
+    let seed = 20261227; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const bad = []; let weeks = 0;
+    for (let k = 0; k < 120; k++) {
+      const names = NAMES.map((_, i) => (rnd() < 0.35 ? null : rnd() < 0.15 ? `W${i}+X${i}` : `W${i}`)), R = routine(names);
+      if (names.every(n => !n)) continue;
+      const day = Math.floor(rnd() * 7), sessions = BEFORE(R), breaks = [], done = new Set();
+      for (let on = 0; on <= day; on++) { // what the lifter did each day: the workout due, another of the week's, nothing, or let one go
+        const open = names.flatMap((n, i) => (n ? n.split('+').map((_, p) => [i, p + 1]) : [])).filter(x => !done.has(x.join()));
+        const x = rnd() < 0.55 && open.length ? open[Math.floor(rnd() * Math.min(3, open.length))] : null;
+        if (x) { sessions.push(sess(R, x[0], W(on), x[1])); done.add(x.join()); }
+        else if (rnd() < 0.12 && open.length && open[0][1] === 1) { breaks.push(skip(open[0][0], W(on))); done.add(open[0].join()); }
+      }
+      if (day < 6 && rnd() < 0.15) breaks.push({ id: W(day + 1), k: 'rest', from: W(day + 1), to: W(day + 1) });
+      await be(P, R, W(day), { sessions, breaks });
+      weeks++;
+      const got = await read(P);
+      const st = await P.page.evaluate(() => { const L = window.__ironlog, c = L.weekStart(L.today()), R = L.activeRoutine(), o = L.offeredDay(R); return { days: L.dayStates(c, L.addDays(c, 6)).map(s => ({ at: s.at, done: s.done.length, rest: s.rest, due: s.due.map(x => [x.di, x.part]) })), offer: o.offer && [o.di, o.part, o.offer.kind], todo: L.weekSlots(R).filter(x => !x.doneOn).map(x => [x.di, x.part]) }; });
+      const what = { names, day, sessions: sessions.slice(BEFORE(R).length).map(x => [x.date.slice(8), x.dayName]), breaks: breaks.map(b => [b.k, b.id.slice(8, 10)]) };
+      if (JSON.stringify(got.bar.map(x => (x === 'nothing planned' ? '–' : x))) !== JSON.stringify(got.list)) bad.push(['the bar and This Week differ', what, got]);
+      got.cal.forEach((x, i) => { if (x && x !== got.bar[i]) bad.push(['the calendar and the bar differ', what, x, got.bar[i]]); });
+      const due = st.days.flatMap((s, i) => s.due.map(x => [...x, i]));
+      if (new Set(due.map(x => x[0] + ',' + x[1])).size !== due.length) bad.push(['a workout due twice', what, due]);
+      if (due.some(([di, , i]) => di > i)) bad.push(['a workout before its own day', what, due]);
+      if (due.some(([di, part]) => !st.todo.some(t => t[0] === di && t[1] === part))) bad.push(['one done or let go is due', what, due]);
+      if (st.days.some(s => (s.at === 'past' || s.rest === 'taken') && s.due.length)) bad.push(['one due on a day gone by, or a rest day', what, due]);
+      const now = st.days[day];
+      if (!now.done && st.offer && st.offer[2] !== 'ahead' && JSON.stringify(now.due[0]) !== JSON.stringify(st.offer.slice(0, 2))) bad.push(["today's is not the one Today offers", what, now, st.offer]);
+      // Room for every one still to do: none is left out while a day after today is free.
+      if (due.length < st.todo.length && st.days.some((s, i) => i > day && s.rest === 'plan' && !st.days.slice(i + 1).some(z => z.due.length) && st.todo.some(t => t[0] <= i && !due.some(x => x[0] === t[0] && x[1] === t[1])))) bad.push(['one left out with a free day after', what, due, st.todo]);
+    }
+    ok(!bad.length && weeks > 100, `3. ${weeks} random weeks: the screens agree, and every workout still to do falls once, on or after its own day`, bad.slice(0, 2));
+  }
+  ok(!P.errors.length, 'no page errors', P.errors);
+  await P.browser.close();
+  console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');
+  process.exit(fails.length ? 1 : 0);
+})();

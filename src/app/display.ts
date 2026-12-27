@@ -2,12 +2,12 @@
    that shows them, so each is said one way. */
 
 import { IN, KM_MI, FT_IN } from './units';
-import { NIL, fmtDate, fmtWith, missedTag, hardSets } from './format';
+import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, hardSets } from './format';
 import { bestFit, fitE, scoreOf, E1_MAX_REPS, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
 import { MK, ML, isCommon, loadMode, nameMatch } from './library';
-import { dayParts, dayWorkout, partOf, routineEmpty, routineSig, sessDayIdx } from './routines';
+import { routineEmpty, routineSig, sessDayIdx } from './routines';
 import { rec } from './records';
 import { REGION_WKS, REGION_WK_DEFAULT } from './layout';
 import {
@@ -24,8 +24,7 @@ import {
   pctOf,
   WEEK_DAYS,
   SUNDAY,
-  dayOfWeek,
-  weekPlace
+  dayOfWeek
 } from './util';
 import { estSaid, loadNote } from './loads';
 import { MAX_START } from './lines';
@@ -43,16 +42,15 @@ import {
   avgFirstWeek,
   avgWeeks,
   bodyU,
+  breakOn,
   bwRef,
   bwRefLoad,
-  cycleState,
   dateIndex,
   dayMinutes,
   defPlan,
   draftMachine,
   EX,
   IDX,
-  isRestWeek,
   liftMachines,
   liftRead,
   liftU,
@@ -62,22 +60,21 @@ import {
   maxFill,
   logBack,
   muscleStatus,
-  restDay,
   scored,
   sortedSessions,
   toDApp,
   toDBody,
   toDOf,
   weeksAvg,
-  weekFrom,
   weekStart
 } from './live';
+import { nothing } from 'lit-html';
 import { state, ui } from './store';
-import { skipsIn } from './breaks';
+import type { DayState } from './due';
 import { metSt } from './targets';
 import { NEW_MACHINE, machineOf, everySet } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
-import type { Day, Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
+import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
 import { isMain } from './setkinds';
 
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
@@ -454,8 +451,6 @@ export function libFiltered(q: string | null | undefined, m: string, e: string, 
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/* ---------- where the cycle stands: cycleStateIn in pick.ts ---------- */
-
 /** The timed sessions the average session needs (a convention). */
 const AVG_SESSIONS = 3;
 
@@ -710,235 +705,41 @@ export function sizeWhat(r: Pick<SizeRow, 'weeks' | 'span' | 'sets' | 'mus'>): s
     : base;
 }
 
-/* ---------- what is planned on a date (Today, the week bar and the calendar) ---------- */
+/* ---------- a day, in words ---------- */
 
-/* The cycle day that falls on each date from today on. After a session the
-   calendar walks the cycle one day per day, rest days included; a missed day
-   waits (Today offers the next training day, whatever the date). A rest day
-   taken (Take a Break, or a rest week an older build marked) holds the cycle where
-   it is: its date has no day, and the day after it goes on where the cycle
-   stood, as the lifter's next session will (329's look-ahead, V 2026-10-25:
-   "do what is sensible"). A workout skipped today moves the cycle on today, so
-   the next one is ready now. */
-/** The cycle's day index on each of the next `days` dates (a cycle routine), none on a rest day, the cycle held through it. */
-export function cycleProjection(R: Routine, days?: number): Record<string, number> {
-  const n = R.days.length;
-  const t = today();
-  const cs = cycleState(R);
-  const out: Record<string, number> = {};
-  let idx: number, start: string;
-  if (cs.lastDate === t && !cs.skipped) {
-    idx = (cs.last + 1) % n;
-    start = addDays(t, 1);
-  } else if (cs.restToday) {
-    idx = cs.restIdx;
-    start = t;
-  } else {
-    idx = cs.next;
-    start = t;
-  }
-  for (let k = 0; k < (days || WEEK_DAYS); k++) {
-    const d = addDays(start, k);
-    if (restDay(d)) continue;
-    out[d] = idx;
-    idx = (idx + 1) % n;
-  }
-  return out;
-}
+/** The routine day a date's workout due is, for the button that opens it on Today; none with nothing due. */
+export const dueDay = (due: DayState['due']): string | typeof nothing => (due[0] ? String(due[0].di) : nothing);
+/** Which of that day's workouts, where it is the second. */
+export const duePart = (due: DayState['due']): string | typeof nothing => (due[0]?.part === 2 ? '2' : nothing);
 
-/** A routine's day planned on a date: its index and the day. */
-export interface PlannedDay {
-  di: number;
-  day: Day;
+/* One set of words for a day, whichever screen it is on: "Push, done", "Push, today", "Push, from Monday",
+   "Moved to Friday", "Push, still to do", "Push, skipped", "Rest day", "Nothing logged". A workout of an earlier day is
+   said as moved only where Today offers it now; one that waits behind it is still to do, since only today's is sure. */
+/** A workout planned on a day, in words: what became of it, or that it is due. */
+function partSaid(x: DayState['own'][number], s: DayState): string {
+  if (x.is === 'done') return `${x.name}, done${x.on ? ` ${WEEKDAYS[dayOfWeek(x.on)]}` : ''}`;
+  if (x.is === 'skipped') return `${x.name}, skipped`;
+  return x.is === 'today' && s.at !== 'today' ? `Moved to ${WEEKDAYS[dayOfWeek(today())]}` : `${x.name}, still to do`;
 }
-/* What is planned on each date of this week: {di, day}, or nothing for a
-   past day of a cycle. */
-/** This week's planned day on each of its dates. */
-export function weekPlan(R: Routine): Record<string, PlannedDay> {
-  const cur = weekStart(today());
-  const out: Record<string, PlannedDay> = {};
-  if (R.schedule === 'weekly') {
-    for (let i = 0; i < WEEK_DAYS; i++) {
-      // A fixed-weekday routine's day is the date's weekday, wherever the lifter's week starts.
-      const d = addDays(cur, i),
-        di = dayOfWeek(d),
-        day = R.days[di];
-      // A rest day plans nothing, as a rest week does.
-      if (day && !restDay(d)) out[d] = { di, day };
-    }
-    return out;
-  }
-  // A week from tomorrow at the latest, where the projection starts after a session today.
-  const pj = cycleProjection(R, WEEK_DAYS + 1);
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const d = addDays(cur, i);
-    const di = pj[d];
-    const day = di == null ? undefined : R.days[di];
-    if (di != null && day) out[d] = { di, day };
-  }
-  return out;
+/** A workout due on a day, in words: today, or the day it moved on from. */
+function dueSaid(x: DayState['due'][number], s: DayState): string {
+  if (s.at === 'today') return `${x.name}, today`;
+  return activeRoutine().schedule !== 'weekly' || x.di === dayOfWeek(s.d)
+    ? x.name
+    : `${x.name}, from ${WEEKDAYS[x.di]}`;
 }
-
-/* A fixed-weekday routine's week, slot by slot (V's rulings of 2026-11-02): each weekday's
-   workouts in order (a day's first, then its second), each with the date it was done on this week, or null. A
-   session fills the slot of the day and workout it was started from, whatever date it was done on, so Monday's
-   Push done on Tuesday fills Monday's slot; one session fills one slot, the earliest first. A rest week plans
-   none (weekPlan), and a cycle has no slots (it walks on instead, cycleState). */
-/** One planned workout of this week on a fixed-weekday routine, and when it was done. */
-interface WeekSlot {
-  di: number;
-  part: 1 | 2;
-  day: Day;
-  doneOn: string | null;
-}
-/** This week's slots on a fixed-weekday routine (above), up to today: none on a cycle or in a rest week. */
-export function weekSlots(R: Routine): WeekSlot[] {
-  if (R.schedule !== 'weekly') return [];
-  const cur = weekStart(today());
-  const plan = weekPlan(R);
-  // A workout skipped is not owed this week: it has no slot, so it is neither offered nor missed.
-  const sk = weekSkipped(R);
-  const out: WeekSlot[] = [];
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const p = plan[addDays(cur, i)];
-    if (!p) continue;
-    for (const part of dayParts(p.day))
-      if (!sk.has(`${p.di}:${part}`)) out.push({ di: p.di, part, day: dayWorkout(p.day, part), doneOn: null });
-  }
-  const end = addDays(cur, WEEK_DAYS - 1);
-  const mine = state.sessions
-    .filter(s => s.routineId === R.id && !s.free && s.date >= cur && s.date <= end)
-    .slice()
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.t || 0) - (b.t || 0)));
-  for (const s of mine) {
-    const di = sessDayIdx(R, s),
-      part = partOf(s);
-    const slot = out.find(x => x.di === di && x.part === part && !x.doneOn);
-    if (slot) slot.doneOn = s.date;
-  }
-  return out;
-}
-
-/** This week's workouts skipped on a fixed-weekday routine, each as its day and workout ("2:1"); none on a cycle. */
-export function weekSkipped(R: Routine): Set<string> {
-  const out = new Set<string>();
-  if (R.schedule !== 'weekly') return out;
-  const cur = weekStart(today());
-  for (const k of skipsIn(state.breaks, R.id, cur, addDays(cur, SUNDAY))) {
-    const di = R.days.findIndex(d => d.id === k.day);
-    if (di >= 0) out.add(`${di}:${k.part || 1}`);
-  }
-  return out;
-}
-
-/* A fixed-weekday routine adapts (V, 2026-11-02) to a slipped day. A workout done on another day fills
-   its own slot (weekSlots), so its day stops reading missed, and Today offers the earliest workout this week still
-   to do, else today's; once today's is done, today or earlier, the next one this week ("show what is up next if
-   something was completed already"). A rest day with nothing behind keeps its card. Today's own workout is a tap
-   away on the note (and in the week bar), for a lifter who would rather move on. */
-/** The week's workout Today offers on a fixed-weekday routine, and why; null for the card as before. */
-function weekOffer(R: Routine, wd: number): { di: number; part: 1 | 2; kind: 'behind' | 'today' | 'ahead' } | null {
-  const slots = weekSlots(R);
-  const todo = slots.filter(x => !x.doneOn);
-  // Earlier and later in the lifter's week, which can start on any day.
-  const from = weekFrom(),
-    at = (di: number): number => weekPlace(di, from);
-  const behind = todo.find(x => at(x.di) < at(wd));
-  if (behind) return { di: behind.di, part: behind.part, kind: 'behind' };
-  const mine = todo.find(x => x.di === wd);
-  if (mine) return { di: wd, part: mine.part, kind: 'today' };
-  // A rest day with nothing behind keeps its card; today's workout skipped moves on as one done would.
-  const skippedToday = [...weekSkipped(R)].some(k => k.startsWith(`${wd}:`));
-  if (!slots.some(x => x.di === wd) && !skippedToday) return null;
-  const next = todo.find(x => at(x.di) > at(wd));
-  return next ? { di: next.di, part: next.part, kind: 'ahead' } : null;
-}
-/* The workout Today offers with none picked, one rule for every screen that names it: the card, the line under Today
-   that says a hidden Workout preview has something to show, and Stats' Next session. On a fixed-weekday routine the
-   week's workout due (weekOffer: one still to do, else today's, else the next), outside a rest week; else today's
-   weekday; on a cycle, its next day. */
-/** The day Today offers with none picked (above), the workout of it, and why when it is the week's due one. */
-export function offeredDay(R: Routine): { di: number; part: 1 | 2; offer: ReturnType<typeof weekOffer> } {
-  const wd = dayOfWeek(today());
-  if (R.schedule !== 'weekly') return { di: R.days.length ? cycleState(R).next : 0, part: 1, offer: null };
-  const offer = isRestWeek(weekStart(today())) ? null : weekOffer(R, wd);
-  return { di: offer ? offer.di : wd, part: offer ? offer.part : 1, offer };
-}
-
-/** The next day due that holds lift `exId`, in the order Today offers the days (offeredDay): on a fixed-weekday routine
-    outside a rest week, this week's workouts still to do, earliest first, then next week's from its first day; else from
-    the day Today offers, round the routine. */
-export function nextDueWith(R: Routine, exId: string): Routine['days'][number] | null {
-  const has = (d: Routine['days'][number] | undefined): boolean =>
-    !!d && !d.rest && d.items.some(it => it.exId === exId);
-  const n = R.days.length;
-  if (!n) return null;
-  if (R.schedule === 'weekly' && !isRestWeek(weekStart(today()))) {
-    const from = weekFrom(),
-      at = (di: number): number => weekPlace(di, from);
-    const todo = [
-      ...new Set(
-        weekSlots(R)
-          .filter(x => !x.doneOn)
-          .map(x => x.di)
-      )
-    ].sort((a, b) => at(a) - at(b));
-    const due = todo.map(di => R.days[di]).find(has);
-    const first = R.days
-      .map((d, di) => ({ d, di }))
-      .sort((a, b) => at(a.di) - at(b.di))
-      .find(x => has(x.d));
-    return due || (first ? first.d : null);
-  }
-  const start = offeredDay(R).di;
-  for (let k = 0; k < n; k++) {
-    const d = R.days[(start + k) % n];
-    if (has(d)) return d;
-  }
-  return null;
-}
-
-/** This week's days ahead on a fixed-weekday routine whose every workout was done on another day, each with the workouts
-    and the day they were done, as the bar reads them (weekSlots): This week and the calendar say so rather than offer them
-    again (not "Legs B, planned" under the bar's "Legs B, done Wed"). */
-export function doneElsewhere(): Record<string, { name: string; on: string }[]> {
-  const R = activeRoutine();
-  const cur = weekStart(today());
-  const out: Record<string, { name: string; on: string }[]> = {};
-  if (R.schedule !== 'weekly' || isRestWeek(cur)) return out;
-  const slots = weekSlots(R);
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const d = addDays(cur, i);
-    const mine = slots.filter(x => x.di === dayOfWeek(d));
-    if (d > today() && mine.length && !sessionsOn(d).length && mine.every(x => x.doneOn && x.doneOn !== d))
-      out[d] = mine.map(x => ({ name: x.day.name, on: x.doneOn || '' }));
-  }
-  return out;
-}
-
-/* Looking ahead (329, V 2026-10-20: "future days, and the coming weeks and
-   months, show the planned workout, and a tap opens it"): what the routine
-   in use plans on each date after today up to a date, by weekday on a weekly
-   routine, and on a cycle by walking it from today as the week bar does
-   (cycleProjection: every day in turn, rest days included, as if each were
-   done). A rest day taken ahead plans nothing, and a cycle waits through
-   it. */
-/** The routine in use's planned day on each date from tomorrow to `to`, rest days taken left out. */
-export function planAhead(to: string): Record<string, PlannedDay> {
-  const R = activeRoutine();
-  const t = today();
-  const out: Record<string, PlannedDay> = {};
-  const n = to > t ? daysBetween(t, to) : 0;
-  if (!n || !R.days.length) return out;
-  const pj = R.schedule === 'weekly' ? null : cycleProjection(R, n + 2);
-  for (let k = 1; k <= n; k++) {
-    const d = addDays(t, k);
-    if (restDay(d)) continue;
-    const di = pj ? pj[d] : dayOfWeek(d);
-    const day = di == null ? undefined : R.days[di];
-    if (di != null && day) out[d] = { di, day };
-  }
-  return out;
+/** What a day was, is or will be, in words (above); '' for a day ahead with nothing on it. */
+export function daySaid(s: DayState): string {
+  const said: string[] = [];
+  if (s.done.length) said.push(`${s.done.map(x => x.dayName || 'Workout').join(', ')}, done`);
+  if (s.live) said.push('Workout in progress');
+  else if (s.rest === 'taken' && !said.length) said.push(s.at === 'past' ? 'Rested' : 'Resting');
+  else if (s.due.length) said.push(...s.due.map(x => dueSaid(x, s)));
+  else if (!said.length) said.push(...(s.own.length ? s.own.map(x => partSaid(x, s)) : s.rest ? ['Rest day'] : []));
+  const light = s.due.length && breakOn(s.d)?.k === 'deload' ? ', lighter' : '';
+  const what = said.join('; ') + light;
+  if (s.cardio) return `${what}${what ? ', cardio' : 'Cardio'} ${s.cardio} min`;
+  return what || (s.at === 'past' ? 'Nothing logged' : s.at === 'today' ? 'Nothing logged yet' : '');
 }
 
 /* A lift's machines by name (V, 2026-11-15: "a list of all my frequently used machines ... The dates will get confusing

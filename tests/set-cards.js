@@ -15,6 +15,8 @@
 //  11  A past workout edited or deleted: the week and the max are what the log now says.
 //  12  Seen at 390 and 320 px, light and dark: nothing wider than the screen, every control 44 px.
 //  13  A lift on two days: every way to a workout, Today and Plan ask each day its own weight and its own week.
+//  14  A set is called one thing: its number on the row, in the strip, in a question and to a screen reader; a warm-up and
+//      a drop set have none, and the recap's working sets leave them out.
 // CARDS_ONLY=1,4 runs some sections; SHOTS=dir keeps pictures.
 const { setPlan, P531, planPage } = require('./h');
 const fails = [];
@@ -164,6 +166,19 @@ const history = async id => { await ev(P, () => { const L = window.__ironlog; if
     const P = await planPage(FILE, { w, dark, items: [['backSquat', 3, 5, 5, 180, { sp: setPlan(P531, '531') }], ['bench', 3, 8, 10, 180, { sp: setPlan('1x12, 1x10, 1x8, 1x6', 'pyramid') }]], max: { backSquat: [270, '2026-12-01'] }, sessions: BENCH }); const bad = [];
     const look = async n => { const r = await ev(P, () => { const p = document.getElementById('page'); return { wide: [document.documentElement, p].filter(Boolean).some(e => e.scrollWidth > e.clientWidth + 1), small: [...document.querySelectorAll('.block .bfold, .block .sg input, .block .cbtn, .block .stepr-b')].map(e => [e.className, Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] && x[1] < 40), cut: [...document.querySelectorAll('.block .hint b, .block .bf-t span, .block .lnt')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.innerText) }; }); if (r.wide || r.small.length || r.cut.length) bad.push([n, r]); if (process.env.SHOTS) await P.page.screenshot({ path: `${process.env.SHOTS}/set-cards-${n}-${w}-${dark ? 'dark' : 'light'}.png` }); };
     await start(P); await look('531'); await tick(P); await tick(P); await look('all-out'); await tick(P, 7); await look('pyramid'); await tick(P, 6); await look('short'); ok(!bad.length, `12. ${w} px, ${dark ? 'dark' : 'light'}: nothing is wider than the screen, cut, or too small to tap`, bad); await shut(P);
+  }
+  if (run(14)) {
+    const P = await planPage(FILE, { ...one('bench'), sessions: BENCH });
+    await start(P);
+    await ev(P, () => { const L = window.__ironlog, b = L.state.draft.ex[0]; b.sets.unshift({ w: 40, r: 5, rir: null, done: true, warm: true }, { w: 60, r: 3, rir: null, done: true, warm: true }); b.sets.push({ w: 60, r: 9, u: 'lb', rir: null, done: false, drop: true }); L.render(); });
+    const names = await ev(P, () => [...document.querySelectorAll('#view .sg:not(.head)')].map(g => [g.querySelector('.wbtn').textContent.trim(), ...['.wbtn', '[data-f="w"]', '[data-f="r"]', '[data-act="sDone"]'].map(q => g.querySelector(q).getAttribute('aria-label').replace(/^Barbell Bench Press, /, '').replace(/( load| reps| done|: a|, 1 more).*$/, '').toLowerCase())]));
+    const say = n => [n, n, n, n];
+    is(names, [['W', ...say('warm-up 1')], ['W', ...say('warm-up 2')], ['1', ...say('set 1')], ['2', ...say('set 2')], ['3', ...say('set 3')], ['↳', ...say('drop set')]], '14. two warm-ups, three sets and a drop set: each has one name, and only the working sets have numbers');
+    ok(/^set 1\b/i.test(await ev(P, () => document.querySelector('#view .stepr-l').textContent)), '14. the strip under the sets calls the next one Set 1');
+    for (let k = 0; k < 4; k++) await tick(P);
+    const recap = await finish(P);
+    ok(/\b3 working sets/.test(recap), "14. the recap's working sets: three, the drop set and the warm-ups left out", recap);
+    await shut(P);
   }
   if (run(13)) {
     // Worked out by hand. Fives made at 210 are followed by 215, and one made at 230 by 235; the volume day missed three times comes down

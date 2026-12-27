@@ -84,7 +84,8 @@ import {
   pushes,
   setsAdvice,
   shortMuscles,
-  targetNow
+  targetNow,
+  nextDueWith
 } from './live';
 import { raisesLoad } from './engine';
 import type { Suggestion } from './model';
@@ -115,8 +116,7 @@ import {
   sizeRows,
   sizeWhat,
   topSetOf,
-  trendLine,
-  nextDueWith
+  trendLine
 } from './display';
 import { volumeRows } from './plan';
 import { pageTitle, helpButton, howText, section, slotted, sparkPoints, subsection, tabFoot, tipButton } from './view';

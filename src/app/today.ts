@@ -96,7 +96,10 @@ import {
   weekStats,
   weekStreak,
   streakWhy,
-  shownEx
+  shownEx,
+  weekSlots,
+  weekSkipped,
+  offeredDay
 } from './live';
 import { acct, awayFrom, cloud, state, ui } from './store';
 import { keptUntil, parkedHere } from './park';
@@ -140,10 +143,7 @@ import {
   bestSetLine,
   rirShow,
   setShort,
-  undoLabel,
-  weekSlots,
-  weekSkipped,
-  offeredDay
+  undoLabel
 } from './display';
 import {
   fieldValue,

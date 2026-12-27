@@ -60,6 +60,9 @@ import {
   effLeastShort,
   cardsOf,
   lineNow,
+  cardOf,
+  setName,
+  setNo,
   setsAbove
 } from './session';
 import type { DraftBlock, DraftSet } from './types';
@@ -247,20 +250,20 @@ function effOpts(): string[] {
   return (sc === 'whole' ? RIR_OPTS : RIR_HALF_OPTS).slice();
 }
 
-const effAria = (si: number): string =>
-  rirScale() === 'rpe' ? `RPE for set ${si + 1}` : `Reps in reserve for set ${si + 1}`;
+/** What an effort button is for, to a screen reader; `nth`, the set as its row calls it. */
+const effAria = (nth: string): string => `${rirScale() === 'rpe' ? 'RPE' : 'Reps in reserve'} for ${nth}`;
 
 /** Whether the effort strip is open under set si of exercise bi. */
 export function stripIs(bi: number, si: number): boolean {
   return !!W.stripAt && W.stripAt.s === si && blkIdx(W.stripAt.b) === bi;
 }
 
-function rirButton(val: DraftSet['rir'], bi: number, si: number, target: unknown): TemplateResult {
+function rirButton(val: DraftSet['rir'], bi: number, si: number, target: unknown, nth: string): TemplateResult {
   const cur = effShow(val);
-  return html`<button type="button" class=${'rirb' + (cur === '' ? ' unset' : '')} data-act="rirOpen" data-f="rir" data-b=${bi} data-s=${si} aria-haspopup="true" aria-expanded=${String(stripIs(bi, si))} aria-label=${`${effAria(si)}: ${cur === '' ? 'not set' : cur}`}>${cur === '' ? (target != null ? '–' : effName()) : cur}</button>`;
+  return html`<button type="button" class=${'rirb' + (cur === '' ? ' unset' : '')} data-act="rirOpen" data-f="rir" data-b=${bi} data-s=${si} aria-haspopup="true" aria-expanded=${String(stripIs(bi, si))} aria-label=${`${effAria(nth)}: ${cur === '' ? 'not set' : cur}`}>${cur === '' ? (target != null ? '–' : effName()) : cur}</button>`;
 }
 
-function rirStrip(bi: number, si: number, cur: string): TemplateResult {
+function rirStrip(bi: number, si: number, cur: string, nth: string): TemplateResult {
   const sc = rirScale();
   const two = sc !== 'whole';
   // A stored value off the grid (0.25 from an import) shows in the set's box; the grid keeps its 11 places.
@@ -276,7 +279,7 @@ function rirStrip(bi: number, si: number, cur: string): TemplateResult {
   const body = two
     ? html`<div class="rs-g">${ord.filter(o => Number.isInteger(+o)).map(btn)}${ord.filter(o => !Number.isInteger(+o)).map(btn)}</div>`
     : opts.map(btn);
-  return html`<div class=${'rirstrip' + (two ? ' two' : '')} role="group" aria-label=${effAria(si)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
+  return html`<div class=${'rirstrip' + (two ? ' two' : '')} role="group" aria-label=${effAria(nth)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
 }
 
 /* The check-in: three taps, behind the Check-in button beside the date, not a fold at the top of the session (V, 2026-11-03: the top of
@@ -410,11 +413,12 @@ function setRow(
   ex: ExerciseLike,
   nr: boolean,
   dupB: boolean,
-  extra: boolean,
-  above: number
+  extra: boolean
 ): TemplateResult {
   const s = b.sets[si],
-    no = above + si + 1;
+    card = cardOf(d.ex, b),
+    called = setName(card, b, si),
+    nth = called.toLowerCase();
   const p = b.plan;
   const g = greyR(b, si);
   const ph = g == null ? '' : String(g);
@@ -425,11 +429,11 @@ function setRow(
   const gw = s.w == null ? greyW(b, si, d.date) : null;
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
-  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`Set ${no} type: ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${s.drop ? '↳' : s.warm ? 'W' : above + wn}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
-        <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, set ${no} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
-        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, set ${no} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
-        ${nr ? '' : rirButton(s.rir, bi, si, p.rir)}
-        <button class=${'cbtn ' + (s.done ? 'on' : '')} aria-label=${`Set ${no} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir)) : nothing}${grayAt(bi, si) && s.done ? html`<p class="small muted sgsaid">Saved as ${s.r}${ex.timed ? 's. Held less' : ' reps. Did fewer'}? Tap the number.</p>` : nothing}`;
+  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`${called}: a ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${setNo(card, b, si) ?? (s.warm ? 'W' : '↳')}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
+        <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
+        <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
+        ${nr ? '' : rirButton(s.rir, bi, si, p.rir, nth)}
+        <button class=${'cbtn ' + (s.done ? 'on' : '')} aria-label=${`${called} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir), nth) : nothing}${grayAt(bi, si) && s.done ? html`<p class="small muted sgsaid">Saved as ${s.r}${ex.timed ? 's. Held less' : ' reps. Did fewer'}? Tap the number.</p>` : nothing}`;
 }
 
 /* Minus and plus (V, 2026-11-08: "stepping by the lift's load step and one rep"). The set row has no room
@@ -439,15 +443,13 @@ function setRow(
    it changes (V, 2026-11-09, after the Stitch drafts' steppers: the whole pill in the one accent, ends included),
    compact beside the set's name. An assisted lift's field takes the help, so only its reps step. Not in an
    edit, where every set is done. */
-function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike, above: number): Part {
+function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike): Part {
   const si = stepAt(b, bi);
   const s = b.sets[si];
   if (!s || d.editingId || !liftsOn(d).has(b)) return '';
-  const wn = above + b.sets.slice(0, si + 1).filter(isMain).length;
-  const name = s.warm ? 'Warm-up' : s.drop ? 'Drop set' : `Set ${wn}`;
+  const name = setName(cardOf(d.ex, b), b, si);
   /* The set's name only: its row's tick already says it is done (V, 2026-11-09 21:41: no ", done"). It is the
      one mark of the set minus and plus change; its number is not also drawn in the accent (V, 22:32). */
-  const said = name;
   const r = +(s.r ?? greyR(b, si) ?? 0) || 0;
   const btn = (f: 'w' | 'r', dir: '1' | '-1', off: boolean, label: string, txt: string): TemplateResult =>
     html`<button type="button" class="stepr-b" data-act="sStep" data-b=${bi} data-s=${si} data-sf=${f} data-d=${dir} aria-label=${`${name}: ${label}`} ?disabled=${off}>${txt}</button>`;
@@ -478,7 +480,7 @@ function stepStrip(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike, above:
     more: string
   ): TemplateResult =>
     html`<span class="stepr-c"><span class="stepr-g">${btn(f, '-1', dn, less, '−')}<span class="stepr-v" aria-hidden="true"><b>${v} ${unit}</b></span>${btn(f, '1', up, more, '+')}</span></span>`;
-  return html`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? 'seconds' : 'reps'}`}><div class="stepr-h"><span class="stepr-l">${said}</span></div><div class="stepr-row">${
+  return html`<div class="stepr" role="group" aria-label=${`${name}: load and ${ex.timed ? 'seconds' : 'reps'}`}><div class="stepr-h"><span class="stepr-l">${name}</span></div><div class="stepr-row">${
     ex.assist
       ? ''
       : pill(
@@ -582,7 +584,7 @@ function hintPart(d: Draft, b: DraftBlock, bi: number, hintSeen: Set<string>): T
 }
 
 /** A block's sets, a row each, and what can be done with them. */
-function setsPart(d: Draft, b: DraftBlock, bi: number, above: number): TemplateResult {
+function setsPart(d: Draft, b: DraftBlock, bi: number): TemplateResult {
   const ex = shownEx(b),
     p = b.plan,
     nr = !rirShow(ex),
@@ -598,8 +600,8 @@ function setsPart(d: Draft, b: DraftBlock, bi: number, above: number): TemplateR
   return html`<div class=${'sg head' + (nr ? ' norir' : '')}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === 'Per side' ? html`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? 'hastip' : nothing} data-tip=${side ?? nothing}>${ex.timed ? (ex.perSide ? 'Sec/side' : 'Sec') : ex.perSide ? 'Reps/side' : 'Reps'}</span>${nr ? '' : html`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
     b.sets,
     x => x.rid,
-    (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra, above)
-  )}${stepStrip(d, b, bi, ex, above)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
+    (_, si) => setRow(d, b, bi, si, ex, nr, dupB, si === extra)
+  )}${stepStrip(d, b, bi, ex)}${adjLine(b, bi)}<div class="row u-mt8">${canFill ? html`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ''}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b.sets.length}>− Set</button>${
     !ex.timed && b.sets.some(x => x.done && isMain(x))
       ? html`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
       : ''
@@ -657,7 +659,7 @@ function cardPart(
       name = n > 1 ? `Sets ${above + 1}-${above + n}` : n ? `Set ${above + 1}` : 'Warm-Up';
     return lineFolded(d, card, x, bi + i)
       ? lineRow(d, ex, x, bi + i, i, name)
-      : html`<div class="lnb" id=${i ? `blk-${bi + i}` : nothing} data-bi=${bi + i}><p class="lnt">${name}</p>${i && !x.target && x.hint === b.hint ? '' : hintPart(d, x, bi + i, hintSeen)}${setsPart(d, x, bi + i, above)}</div>`;
+      : html`<div class="lnb" id=${i ? `blk-${bi + i}` : nothing} data-bi=${bi + i}><p class="lnt">${name}</p>${i && !x.target && x.hint === b.hint ? '' : hintPart(d, x, bi + i, hintSeen)}${setsPart(d, x, bi + i)}</div>`;
   };
   /* The line under the name says what the plan asks of the lift: its muscle, sets and range, and effort, each kept
      whole, with a pill for an injury or a new machine standing on its own, no dot before it, so one that wraps leaves
@@ -669,7 +671,7 @@ function cardPart(
       ${ss && partner && gk === 0 ? html`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? 'pair' : 'group'}.</p>` : ''}
       ${b.lastNote && !b.note ? html`<p class="small lnote">Your note from ${fmtDate(b.lastNote.date)}: ${b.lastNote.text}</p>` : ''}
       ${b.note ? html`<p class="small bnote" id=${`bn-${bi}`}>${b.note}</p>` : html`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
-      ${card.length === 1 ? setsPart(d, b, bi, 0) : repeatKeyed(card, x => x.bid, line)}</section>`;
+      ${card.length === 1 ? setsPart(d, b, bi) : repeatKeyed(card, x => x.bid, line)}</section>`;
 }
 
 const LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;

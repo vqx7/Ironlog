@@ -82,7 +82,7 @@ import {
   notWarm,
   rowForNew,
   setLoad,
-  setsAbove
+  setNo
 } from './session';
 import type { LinesNow } from './lineasks';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
@@ -1422,10 +1422,7 @@ export function restNext(bi: number): string {
   const to = (b.plan.ss ? d.ex.find(x => x.plan.ss === b.plan.ss && left(x)) : left(b) ? b : card.find(left)) || b;
   const si = nextSet(to, isMain);
   // No-break spaces keep "next set 2" on one line when the card's line wraps on a narrow phone.
-  if (si >= 0)
-    return card.includes(to)
-      ? `next\u00a0set\u00a0${setsAbove(card, to) + to.sets.slice(0, si + 1).filter(isMain).length}`
-      : `next: ${itemName(to)}`;
+  if (si >= 0) return card.includes(to) ? `next\u00a0set\u00a0${setNo(card, to, si)}` : `next: ${itemName(to)}`;
   const i = d.ex.indexOf(to);
   const nx = nextLift(d, i);
   return nx >= 0 && nx !== i ? `next: ${itemName(d.ex[nx])}` : '';

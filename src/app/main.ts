@@ -118,6 +118,8 @@ import {
   capOf,
   coach,
   cycleState,
+  dayStates,
+  offeredDay,
   dateIndex,
   dayMinutes,
   dayReasons,
@@ -276,7 +278,12 @@ import {
   weekStreak,
   greyR,
   asked,
-  lastRFor
+  lastRFor,
+  cycleProjection,
+  weekPlan,
+  weekSlots,
+  weekSkipped,
+  planAhead
 } from './live';
 import { bodyGoal, bodyRate } from './trend';
 import { ownBand } from './targets';
@@ -326,7 +333,6 @@ import { liftTrend } from './sheetsexercise';
 import { installSheet, siteHost } from './sheetsapp';
 import {
   bestLine,
-  cycleProjection,
   effTgt,
   fmtDateLong,
   goalState,
@@ -342,11 +348,7 @@ import {
   setStr,
   sizeRows,
   sizeWhat,
-  tonnageNow,
-  weekPlan,
-  weekSlots,
-  weekSkipped,
-  planAhead
+  tonnageNow
 } from './display';
 import { markupOf, viewStart } from './view';
 import {
@@ -585,6 +587,8 @@ function exposeForTests(): void {
     // The first block of a lift's card: the suites ask for lifts of plain sets, which have one.
     newBlock: (...a: Parameters<typeof newBlocks>) => newBlocks(...a)[0],
     newBlocks,
+    dayStates,
+    offeredDay,
     cycleState,
     sortedSessions,
     addDays,
