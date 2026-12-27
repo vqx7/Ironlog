@@ -66,7 +66,7 @@ const run = n => !ONLY || ONLY.includes(String(n));
     });
     for (const c of got) {
       ok(c.next === c.top && !/add 0 /.test(c.text), `2. ${c.top} ${c.u} with ${c.cap} the heaviest available: the load holds and no "add 0 ${c.u}"`, c);
-      ok(/heaviest available/.test(c.target) && /reps/.test(c.target), `2. ${c.top} ${c.u}: the target asks for more reps at the heaviest available`, c);
+      ok(/ for 10 or more in every set$/.test(c.target) && /Nothing heavier here, so go for 10 or more\./.test(c.text), `2. ${c.top} ${c.u}: the target asks for the top of the range or more, nothing heavier being there`, c);
       ok(c.capRead === c.top, `2. the heaviest available reads as the heaviest load the plates make under ${c.cap} ${c.u}: ${c.top}`, c);
     }
     ok(!D.errors.length, '2. no page errors', D.errors);

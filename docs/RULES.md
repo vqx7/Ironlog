@@ -290,28 +290,40 @@ raise was too much, the next target is read at the goal's own load. A load the a
 A workout saved before 2.97 holds no goal and is read as it was. More load is said to be due only where the lift's target
 is at more load (`raisesLoad`, engine.ts): "Load Due", "Room to add load" and "due a step up" all read it, and Today,
 Stats, the coach and the workout ask a lift one way, on a deload day and easing back in too (`askForIn`; NEW-476).
-One function gives the next load (V's yes of 2026-12-24; 2.97; nextload.ts and engine.ts; `tests/nextload.js`). First what was
-ruled before stands: an injury, the same lift twice in a day, a way back after a break, a lift's first three workouts, a
-range just changed, bodyweight never loaded, a load that can't go up. Then, in this order: every set at the top of the range,
-up one step, V's 10 lb on a bar staying the usual one, and half of it only where a whole one would land 3 or more reps under
-the range or has already had to be taken back since the lift's last break (a step the lifter set is never halved; with no
-half, reps build to 30, then harder reps); too heavy, every set under both what was asked and the range twice in a row, or
-once by 3 or more at a load just stepped up to and never done before, down to the load the estimate fits to the bottom of the
-range, never under the heaviest one done in the range since that break unless reps were missed there after it (`doneUnder`);
-one number of reps missed three workouts in a row at one load, about 10% off and back by the usual steps; else the same load.
-When a load is too heavy, and its numbers, are Claude's, on V's yes to one rule for the next load. "About 10% off" is the
-load the lifter can make nearest it, the lighter of two as near, and none where staying is nearer: a 10 lb dumbbell stays 10
-while a set still makes the reps, and once none has in three workouts the load is too heavy (`nearestTo`, `noneReached`;
-NEW-481). **A lighter day, a deload, a first session back and "Back Off" take their tenth off by the same rule** (2.97;
-NEW-497): 225 goes to 205 and 25 lb dumbbells to 20, but 20 lb ones, whose next pair down is a quarter lighter, stay 20, and
-the day is lighter by half the sets and 3 or more reps in reserve; the line then says "same weight, half the sets", and never
-a percentage beside a weight. A first session back never goes past the load from before the break in its next sets either. A lift that takes
-a load is never asked for 0: under a stack's first pin, or one step of anything else, the load stays (`lighterLoadIn`; NEW-496). One bad day at a load done before is not too heavy. Leaving early is not failing: a workout with sets left out counts
-toward none of these, and a set in the range done in one shows the load can be done. A lift on its way back to the load it was
-taken down from is not stalled (`to`, kept with what was asked), and a stalled lift on a rep range is offered the same 10% on
-its card before its first set, "Back Off", with Undo, never by itself. A hold follows the same lines in seconds, a tenth of the
-time for a rep. The spacing of a stack's plates is read from the loads logged on it where they are closer than the usual step
-(NEW-422), as a rack's is, once two workouts stand on a place between them (NEW-480).
+**The next load** (V's yes of 2026-12-24 to one rule; the calculation review of 2026-12-26, whose page is the rule; 2.97;
+NEW-500; `nextload.ts`, asked by engine.ts; `tests/nextload.js`, its answers worked out outside the app). What was ruled
+before stands and comes first: an injury, the same lift twice in a day, the way back after a break, a lift held at its
+weight. Then one question decides: what would last time's reps be at the next load, by the rep formula?
+- **The floor** is two thirds of the plan's bottom, 3 at least (8 to 12: 5; 5 x 5: 3). A load that gives fewer is too heavy,
+  and none is ever asked for that would.
+- **Every set at the top:** the usual step, V's 10 lb on a bar, where it lands within a rep of the plan; else the smallest step
+  the lift has (225 for 5 x 5 goes to 230). Where that lands under the floor, the load stays, for the top or more, and
+  the target says how many reps in every set bring the next load, five past the top at most (`PAST`); where five are too
+  few it says the step is a big one and gives no number. No target asks for more reps than the top of the plan (V, 2026-12-26).
+- **Two reps or more past the top in every set:** the heaviest load that fits the middle of the plan, a quarter more at most.
+- **Too heavy:** no set at the floor, down at once to the heaviest load that fits the plan's bottom, never under one done in the
+  plan the workout before; one bad day at a load done in the plan the time before is asked for once more. Every set under a
+  rep range, by less, three workouts running with the total not rising: down the same way.
+- **One number of reps missed three workouts running at a load:** about 10% off, the load nearest it, and back by the usual steps.
+- **A step that came back down** is out for 28 days, unless one more rep a set is done than before it; a smaller step is taken.
+- **Anything else:** the same load, last time's total and one more.
+- **The sets left** follow the same rule from the set just done: down after no reps, or 2 under what was expected; up from 2
+  past the top. Never under a lighter load still good that day: the one asked for, or one a set reached the plan at.
+- **A rating is never needed** (V, 2026-12-26). It counts only where it is clearly easy, 3 or more over the plan's reserve or 5 in
+  all (`CLEARLY_EASY`): less is within the error of a rating.
+A load under the first pin, or under one step of anything that takes a load, is never asked for, 0 among them (NEW-496). A load
+the app asks for is always one the lift has: on its rack, plates, stack or step in the unit on screen, counted from the load
+done, or from the bar where that load is in neither unit (a log kept in kilograms and saved in pounds). Leaving early is not
+failing: a workout with sets left out counts only where every set reached the plan. A lift on its way back to a load it was
+taken down from is not stalled (`to`), and a stalled lift on a rep range is offered the 10% on its card before its first set,
+"Back Off", with Undo, never by itself. A hold follows the same rule in seconds. The spacing of a stack's plates is read from
+the loads logged on it where they are closer than the usual step (NEW-422), once two workouts stand on a place between them
+(NEW-480).
+**A tenth off is one rule** (NEW-481, NEW-497; `nearestTo`): for a lighter day, a deload, a first session back and "Back Off",
+the load the lift has nearest nine tenths, the lighter of two as near, and the same load where nothing lighter is as near.
+225 goes to 205 and 25 lb dumbbells to 20, but 20 lb ones, whose next pair down is a quarter lighter, stay 20, and the day is
+lighter by half the sets and 3 or more reps in reserve; the line then says "same weight, half the sets", and never a
+percentage beside a weight. A first session back never goes past the load from before the break in its next sets either.
 **The muscles that matter most are one list** (V's yes of 2026-12-25; 2.97, NEW-498; `priorityIn`, profile.ts;
 `tests/priority.js`). "Priority Muscles", in Settings under Your Training: every muscle, any number. It decides what is kept
 and said first: "Short on Time" cuts their sets last, "Pick for Me" ranks their days and lifts higher, the coach and the one

@@ -198,7 +198,7 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
       const M = await lift({ ...calf, settings: { loadFill: 'fill' } });
       await M.ev(() => { const L = window.__ironlog; L.act(() => { for (const x of L.state.draft.ex[0].sets) { x.w = 190 * 0.45359237; x.u = 'lb'; x.ap = x.w; } const y = L.state.draft.ex[0].sets[3]; y.w = 200 * 0.45359237; y.ap = null; }, { inProgress: true }); L.saveNow(); }); await wait(300); await M.page.reload(); await wait(700);
       const a = await card(M); await typed(M, 0, 19); const m = await card(M), at = await M.ev(() => { const S = window.__ironlog.state; return { w: S.draft.ex[0].sets.map(x => x.w == null ? null : Math.round(x.w / 0.45359237)), kept: S.settings.loadFill }; });
-      ok(a.rows.map(r => +r.w).join() === '190,190,190,200' && m.rows.map(r => +r.w).join() === '190,200,200,200' && at.w.join() === '190,,,200' && at.kept === 'fill', '5. a workout an older build filled in: a raise moves its rows, now in gray, and leaves the load the lifter typed', { a: a.rows.map(r => r.w), m: m.rows.map(r => r.w), at }); await M.ctx.close();
+      ok(a.rows.map(r => +r.w).join() === '190,190,190,200' && m.rows.map(r => +r.w).join() === '190,210,210,200' && at.w.join() === '190,,,200' && at.kept === 'fill', '5. a workout an older build filled in: a raise moves its rows, now in gray, and leaves the load the lifter typed', { a: a.rows.map(r => r.w), m: m.rows.map(r => r.w), at }); await M.ctx.close();
     }
     // A load typed and missed: the rest go back to the exercise's own.
     {

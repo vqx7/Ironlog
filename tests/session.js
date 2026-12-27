@@ -3124,8 +3124,8 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await X.pickM('c1'); const s3 = await X.look();
       await X.pickM('0'); const s4 = await X.look();
       const rec4 = await rec();
-      ok48(s3.head === 'STACK' && all(s3, '60') && /on a stack/.test(s3.aria) && s4.head === 'TOTAL' && all(s4, '205') && rec4 === rec0,
-        'each machine keeps its own: Hammer, with none picked, reads the lift\'s own setting, a stack (60), and Cybex picked again is on plates (205); a pick copies nothing onto the lift', { s3, s4, same: rec4 === rec0 });
+      ok48(s3.head === 'STACK' && all(s3, '70') && /on a stack/.test(s3.aria) && s4.head === 'TOTAL' && all(s4, '205') && rec4 === rec0,
+        'each machine keeps its own: Hammer, with none picked, reads the lift\'s own setting, a stack, 10 lb over its 60 lb x 12, and Cybex picked again is on plates (205); a pick copies nothing onto the lift', { s3, s4, same: rec4 === rec0 });
       // Hammer said to be plates, then a stack again: one the same as the lift's own setting is no entry.
       await X.pickM('c1'); await X.kindTo('plates'); const k1 = (await X.look()).kinds;
       await X.kindTo('stack'); const k2 = (await X.look()).kinds;
@@ -3183,7 +3183,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       await P.ev(() => { const L0 = window.__ironlog; if (!document.querySelector('input[data-bind="draftDate"]')) L0.ACT.wkMenu(); const el = document.querySelector('input[data-bind="draftDate"]'); el.value = '2026-10-30'; el.dispatchEvent(new Event('change', { bubbles: true })); if (L0.ui.modal && L0.ui.modal.kind === 'wkmenu') L0.ACT.mClose(); }); await wait(400);
       if (await P.modal()) await mOk(P);
       const b = await X.look();
-      ok48(a.head === 'TOTAL' && b.machine === 'c1' && b.head === 'STACK' && all(b, '60'), 'the workout\'s date set back to Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 60', { a, b });
+      ok48(a.head === 'TOTAL' && b.machine === 'c1' && b.head === 'STACK' && all(b, '70'), 'the workout\'s date set back to Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 70', { a, b });
       await P.close();
     }
     {
@@ -3219,12 +3219,12 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     }
 
     // A past workout reads the machine of its own day (REV42-10): Cybex set to plates, the workout discarded, a past
-    // workout for Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 60.
+    // workout for Oct 30, when the lift was on Hammer: on Hammer, a stack, asking 70.
     {
       const P = await open48(); const X = H48(P);
       await start(P); await X.kindTo('plates'); await X.discard();
       await X.past('2026-10-30'); const a = await X.look();
-      ok48(a.machine === 'c1' && a.head === 'STACK' && all(a, '60'), 'Cybex set to plates and the workout discarded, a past workout for Oct 30 is on Hammer, a stack, asking 60', a);
+      ok48(a.machine === 'c1' && a.head === 'STACK' && all(a, '70'), 'Cybex set to plates and the workout discarded, a past workout for Oct 30 is on Hammer, a stack, asking 70', a);
       await P.close();
     }
 

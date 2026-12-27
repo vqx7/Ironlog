@@ -9,8 +9,8 @@
 //      the load goes to its nearest load, the reps aimed there (U-3, U-5), where r72 kept the load done: 37.5 kg
 //      dumbbells read 80 lb, 41+ reps, and the 65 lb curl 30 kg, 31+. The unit's own step still takes the nearest
 //      load in the unit on screen (NEW-46, a guard).
-//   3  387-B2: every set under the range by 2 or more drops the load whatever the RIR rated: leg press 15-20,
-//      100 x 12 x 3 at RIR 2 (14 reps to failure) drops, as at RIR 0 (r71: held at 100).
+//   3  387-B2: a load too heavy for the range comes down whatever the RIR rated: leg press 15-20, 100 x 9 x 3, under
+//      two thirds of the 15, drops at RIR 2 as at RIR 0 (r71: held at 100), and 100 x 12 x 3 holds at both (2.97).
 //   4  387-B3: a missed set counts as 0 reps in the session's reading (V, 2026-11-04): after 185 x 10 x 3,
 //      185 x 10, 10 and a missed set repeats the target, 31+ reps, as a near miss does (r71: 21+); never a step up.
 //   5  387-B4: one more rep at the same load and effort is a PR: lateral raise 20 lb x 10, then 11, then 12 at
@@ -70,7 +70,7 @@ async function page() {
     S.sessions = o.sessions; L.state = L.normalize(S); L.invalidate(); L.saveNow();
   }, o);
   const unit = u => ev(u => { const L = window.__ironlog; L.state.settings.unit = u; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); }, u);
-  const sug = (exId, plan, opts) => ev(([exId, plan, opts]) => { const g = window.__ironlog.suggest(exId, plan, opts || {}); return { w: g.w, text: g.text, target: g.target, lastR: g.lastR }; }, [exId, plan, opts || null]);
+  const sug = (exId, plan, opts) => ev(([exId, plan, opts]) => { const g = window.__ironlog.suggest(exId, plan, opts || {}); return { w: g.w, text: g.text, target: g.target, lastR: g.lastR, easier: g.easier }; }, [exId, plan, opts || null]);
   return { P, ev, seed, unit, sug, close: () => P.browser.close() };
 }
 
@@ -163,11 +163,12 @@ async function page() {
     const K = set('kg');
     const p = { sets: 3, repMin: 15, repMax: 20, rir: 1, rest: 120, inc: 2.5 };
     const out = {};
-    for (const rir of [0, 2]) {
-      await seed({ unit: 'kg', exId: 'legPress', plan: p, sessions: [ses('a', add(T, -7), 'legPress', [15, 20], [[100, 12, rir], [100, 12, rir], [100, 12, rir]].map(K))] });
-      out[rir] = await sug('legPress', p);
+    for (const [k, r] of [['held', 12], ['', 9]]) for (const rir of [0, 2]) {
+      await seed({ unit: 'kg', exId: 'legPress', plan: p, sessions: [ses('a', add(T, -7), 'legPress', [15, 20], [[100, r, rir], [100, r, rir], [100, r, rir]].map(K))] });
+      out[k + rir] = await sug('legPress', p);
     }
-    ok(out[0].w < 100 && out[2].w < 100 && /below your 15-20 range\. Drop to/.test(out[2].text), '3. 387-B2: leg press 15-20, 100 x 12 x 3 at RIR 2 drops the load as at RIR 0 (r71: held at 100, "Beat 36 reps")', { rir0: out[0].w, rir2: out[2].w, text: out[2].text });
+    ok(out[0].w < 100 && out[2].w < 100 && /100\skg was too heavy for 15-20\./.test(out[2].text), '3. 387-B2: leg press 15-20, 100 x 9 x 3 at RIR 2 drops the load as at RIR 0', { rir0: out[0].w, rir2: out[2].w, text: out[2].text });
+    ok(out.held0.w === 100 && out.held2.w === 100, '3. and 100 x 12 x 3, over two thirds of the 15, holds at both', { rir0: out.held0.w, rir2: out.held2.w, text: out.held2.text });
     ok(out[2].w >= out[0].w, '3. rated with more in reserve, the drop is no larger', { rir0: out[0].w, rir2: out[2].w });
   }
 
@@ -214,10 +215,10 @@ async function page() {
     const hold = (id, k, s) => ses(id, add(T, -7 * k), 'plank', [30, 60], [[0, s, null], [0, s, null], [0, s, null]].map(L));
     await seed({ unit: 'lb', exId: 'plank', plan, bw: 80, sessions: [hold('a', 2, 60), hold('b', 1, 60)] });
     const g = await sug('plank', plan);
-    ok(g.w === 0 && !/add 5\slb|a plate or a vest\) and aim/.test(g.text) && /181s\+/.test(g.target) && /keep adding time past 60s/.test(g.text), '7. 387-B6: a plank held at bodyweight for 60 s x 3 twice keeps building time, "181s+" at BW (r71: "add 5 lb (a plate or a vest)")', g);
+    ok(g.w === 0 && !/add 5\slb|a plate or a vest\) and aim/.test(g.text) && /^BW for 60s or more in every hold$/.test(g.target) && /Go for 60s or more\./.test(g.text), '7. 387-B6: a plank held at bodyweight for 60 s x 3 twice keeps building time, 60s or more at BW (r71: "add 5 lb (a plate or a vest)")', g);
     await seed({ unit: 'lb', exId: 'plank', plan, bw: 80, sessions: [hold('a', 2, 85), hold('b', 1, 85)] });
     const h = await sug('plank', plan);
-    ok(h.w === 0 && /harder/.test(h.text), '7. 387-B6: every hold 40% past the top on bodyweight alone asks for a harder hold, as push-ups ask for harder reps', h);
+    ok(h.w === 0 && /harder version/.test(h.easier || ''), '7. 387-B6: every hold 40% past the top on bodyweight alone asks for a harder hold, as push-ups ask for harder reps', h);
   }
 
   if (run(8)) {

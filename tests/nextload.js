@@ -15,6 +15,8 @@
 //   7  About a tenth off, one rule for a deload, a lighter day and a first session back: loads worked out by hand.
 //   8  40 workouts of lifters read from published tables (NEXTLOAD_PART=1/4 runs a part): how often a step up is out of reach,
 //      what they are asked, and where they end.
+//   9  A log saved before sets kept their unit, its kilograms rounded to pounds (12 kg as 26.46 lb): every ask is a weight a
+//      gym in pounds has.
 // NEXTLOAD_ONLY=1,6 runs some sections.
 const { open } = require('./h');
 const fs = require('fs'), path = require('path');
@@ -29,13 +31,13 @@ const TODAY = '2026-12-07';
 const floor = lo => Math.min(lo - 1, Math.max(3, Math.round((lo * 2) / 3)));
 
 /* One lift's workouts, a week apart, the last a week ago, each [load, reps of each set, more], where a set at another load
-   is [load, reps] and `more` may name the plan it was done under (rr), what it was asked (goal), the ratings (rir) and
-   that it was left early; and what is asked today: the load, the goal and the words, in the unit of the case. */
+   is [load, reps] and `more` may name the plan it was done under (rr), what it was asked (goal), the ratings (rir),
+   that it was left early and that no unit was kept with its sets (none); and what is asked today: the load, the goal and the words, in the unit of the case. */
 const asks = (P, cases) => P.page.evaluate(([cases, TODAY]) => {
   const L = window.__ironlog, LB = 0.45359237, base = JSON.parse(JSON.stringify(L.state));
   return cases.map(([id, [sets, lo, hi, u = 'lb'], log, opts]) => {
     const U = u === 'kg' ? 1 : LB, s = JSON.parse(JSON.stringify(base)); s.draft = null; s.settings.unit = u; s.settings.rirMode = 'off'; s.bodyweights = [{ id: 'bw', date: '2026-10-01', kg: 180 * LB }];
-    s.sessions = log.map(([w, rs, x = {}], i) => ({ id: 'k' + i, date: x.date || new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: x.rr || [lo, hi], ps: sets, ...(x.goal ? { goal: { kind: 'load', r: lo, n: sets, ...x.goal, w: x.goal.w * U, ...(x.goal.to ? { to: x.goal.to * U } : {}) } } : {}), sets: rs.map((r, k) => ({ w: (Array.isArray(r) ? r[0] : w) * U, u, r: Array.isArray(r) ? r[1] : r, rir: x.rir ? x.rir[k] : null })) }] }));
+    s.sessions = log.map(([w, rs, x = {}], i) => ({ id: 'k' + i, date: x.date || new Date(Date.parse(TODAY + 'T12:00:00Z') - (log.length - i) * 7 * 864e5).toISOString().slice(0, 10), dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: id, rr: x.rr || [lo, hi], ps: sets, ...(x.goal ? { goal: { kind: 'load', r: lo, n: sets, ...x.goal, w: x.goal.w * U, ...(x.goal.to ? { to: x.goal.to * U } : {}) } } : {}), sets: rs.map((r, k) => ({ w: (Array.isArray(r) ? r[0] : w) * U, ...(x.none ? {} : { u }), r: Array.isArray(r) ? r[1] : r, rir: x.rir ? x.rir[k] : null })) }] }));
     if (s.sessions.some(x => x.ex[0].sets.some(q => q.rir != null))) s.settings.rirMode = 'int';
     L.state = L.normalize(s); L.invalidate();
     const q = L.suggest(id, { sets, repMin: lo, repMax: hi, rir: 1, rest: 90 }, opts || {}), t = q.tgt || {}, y = q.why || {}, n = x => x == null ? null : Math.round((x / U) * 100) / 100;
@@ -165,7 +167,7 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     await Q.page.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '0'); await Q.page.evaluate(() => document.activeElement.blur()); await wait(100);
     await Q.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200);
     const l1 = await loads(), said = await Q.page.evaluate(() => (document.querySelector('#adj-0') || { innerText: '' }).innerText.replace(/\s+/g, ' '));
-    ok(l0 === '225,225,225' && l1.split(',').slice(1).join() === '180,180' && /Next sets: 180 lb.*down because set 1 stopped at 0/.test(said), '3. by taps: a first set of 0 at 225 lb puts 180 in gray for the two left, and says why', { l0, l1, said });
+    ok(l0 === '225,225,225' && l1.split(',').slice(1).join() === '180,180' && /Next sets: 180\slb.*down because set 1 stopped at 0/.test(said), '3. by taps: a first set of 0 at 225 lb puts 180 in gray for the two left, and says why', { l0, l1, said });
     await Q.ctx.close(); await Q.browser.close();
   }
 
@@ -360,6 +362,16 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     ok(!weak.length, `8. a guard: none lifts less for the whole plan at the end than at the start (${weak.length} do)`, weak.slice(0, 3));
     await W.ctx.close(); await W.browser.close();
   }
+  // ---- 9. A log saved before sets kept their unit, its kilograms rounded to pounds: 12 kg dumbbells are 26.46 lb, in neither
+  // unit. What is asked next is a weight a gym in pounds has, a multiple of 5, never 31.46, and a step is a real one: 2.5% on a bench press, 5% on a curl.
+  if (run(9)) {
+    const KG = { dbCurl: [6, 8, 12, 14, 16], legExt: [25, 35, 45, 60], bench: [40, 60, 80, 100, 110] }, REPS = [[12, 12, 12], [16, 15, 15], [9, 9, 8], [5, 4, 4]];
+    const list = Object.entries(KG).flatMap(([id, ws]) => ws.flatMap(k => { const w = Math.round(k / 0.45359237 * 100) / 100; return REPS.map(rs => [id, w, rs]); })), plan = [3, 8, 12], NONE = { none: true };
+    const [next, light] = [await asks(P, list.map(([id, w, rs]) => [id, plan, [[w, [9, 9, 8], NONE], [w, rs, NONE]]])), await asks(P, list.map(([id, w, rs]) => [id, plan, [[w, [9, 9, 8], NONE], [w, rs, NONE]], { light: true }]))];
+    const bad = list.flatMap(([id, w, rs], i) => [next[i], light[i]].filter(g => Math.abs(g.w / 5 - Math.round(g.w / 5)) > 1e-6 || (Math.min(...rs) >= 12 && g === next[i] && g.k !== 'more' && g.w < w * (id === 'bench' ? 1.025 : 1.05))).map(g => `${id} ${w} x ${rs}: ${g.target} ${g.text}`));
+    ok(!bad.length, `9. a log of kilograms rounded to pounds, ${list.length * 2} asks: each a weight a gym in pounds has, and each step up a real one (${bad.length} aren't)`, bad.slice(0, 6));
+  }
+
   await P.ctx.close(); await P.browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);

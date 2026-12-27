@@ -108,13 +108,13 @@ export function nearest(L: Pick<Lift, 'below'>, w: number, want: number): number
     done for it. `heavy`, `stuck`: down, because the load was too heavy, or about 10% off to build back up. `up`: the next
     load. `more`: this load for the top of the plan or more, the `next` load coming once every set reaches `at` (null: too
     big a jump to say), or none heavier (`next` null). */
-export type Step =
+type Step =
   | { k: 'beat' | 'back' | 'stuck' | 'up'; w: number }
   | { k: 'heavy'; w: number; r: number }
   | { k: 'more'; w: number; next: number | null; at: number | null };
 
 /** A step up from a load that came back down, and the reps every set had before it. */
-export interface Failed {
+interface Failed {
   to: number;
   reps: number;
 }
@@ -210,13 +210,13 @@ export const spareOver = (spare: number | null | undefined, want: number): numbe
 
 /* The sets left in a workout, after a set of `r` reps at `w` with `spare` left in reserve (null: not rated), on a plan
    that leaves `want`; `aimed` is the reps this load was expected to give, so a set that did what was asked never brings
-   it down. Down, to the plan's bottom with a rep for tiredness, and no lower than `did`, a lighter load a set of this
-   workout already reached the plan at; up, to the middle of the plan, else the next load where
+   it down. Down, to the plan's bottom with a rep for tiredness, and no lower than `back`, a lighter load still good
+   today: the one asked for, where a heavier one was typed, or one a set of this workout reached the plan at; up, to the middle of the plan, else the next load where
    it lands on the floor. */
 /** The load and the reps to expect of the sets left, or null where they stay as they are; the same load with reps to go is `hi` or more. */
 export function setsLeft(
   L: Lift,
-  s: { w: number; r: number; spare: number | null; want: number; aimed: number; did: number | null }
+  s: { w: number; r: number; spare: number | null; want: number; aimed: number; back: { w: number; r: number } | null }
 ): { w: number; r: number } | null {
   const { lo, hi } = L,
     { w, r, spare, want } = s;
@@ -235,9 +235,14 @@ export function setsLeft(
     r: Math.max(1, Math.min(hi, Math.floor((left(x) ?? lo) + EPS)))
   });
   if (down) {
-    const x = lighterThan(L, w, y => gives(left(y), lo));
-    if (s.did != null && s.did < w - EPS_SAME && s.did > (x ?? 0) + EPS_SAME) return { w: s.did, r: lo };
-    return x != null && (under(felt, lo) || (left(x) ?? 0) <= hi + PAST + EPS) ? told(x) : null;
+    const fits = lighterThan(L, w, y => gives(left(y), lo)),
+      // A set that still made the floor doesn't drop to a load far too light: the next one up then, where it gives the floor.
+      far = fits != null && !under(felt, lo) && (left(fits) ?? 0) > hi + PAST + EPS,
+      nearer = far ? L.above(fits) : null,
+      x = nearer != null && nearer < w - EPS_SAME && gives(left(nearer), floorOf(lo)) ? nearer : far ? null : fits;
+    if (s.back && s.back.w < w - EPS_SAME && s.back.w > (x ?? 0) + EPS_SAME)
+      return { w: s.back.w, r: Math.max(1, Math.min(hi, s.back.r)) };
+    return x != null ? told(x) : null;
   }
   const far = L.reads ? heaviestTo(L, w, w * MOST_UP, y => gives(left(y), (lo + hi) / 2)) : null,
     next = L.above(w);

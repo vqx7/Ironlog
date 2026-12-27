@@ -91,12 +91,15 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
   }
   const t = b.tgt;
   const aimed = t?.kind === 'load' && +(t.repMin ?? 0) > 0 ? (t.r ?? +(t.repMin ?? 0)) : (lastR ?? lo);
-  // The heaviest lighter load a set of this workout reached the plan at.
-  const did = b.sets
-    .slice(0, si)
-    .filter(q => q.done && !q.warm && !q.drop && q.w != null && q.w < w - EPS_SAME && +(q.r || 0) >= lo)
-    .reduce<number | null>((m, q) => Math.max(m ?? 0, q.w ?? 0), null);
-  const x = setsLeft(L, { w, r, spare, want, aimed, did });
+  // The lighter loads still good today, with the reps to expect: the one asked for, and any a set reached the plan at.
+  const good = b.sw != null ? [{ w: b.sw, r: aimed }] : [];
+  for (const q of b.sets.slice(0, si))
+    if (q.done && !q.warm && !q.drop && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
+  const back = good.reduce<{ w: number; r: number } | null>(
+    (m, q) => (q.w < w - EPS_SAME && q.w >= (m?.w ?? 0) ? q : m),
+    null
+  );
+  const x = setsLeft(L, { w, r, spare, want, aimed, back });
   return x && at(x, x.w >= w - EPS_SAME, why(x.w >= w - EPS_SAME));
 }
 

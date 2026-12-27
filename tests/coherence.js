@@ -730,7 +730,8 @@ const clashes = r => r.stalls.filter(st => r.prs.some(p => p.name === st.name &&
     const six = (w, rs) => Array.from({ length: 6 }, () => rs.map(r => [w, r, null]));
     const CASES = [
       ['225 x 8 with 1, 2, then 3 in reserve, 2 planned: the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [1, 2, 3])],
-      ['225 x 8 with 2, 3, then 4 in reserve, 2 planned: clearly easy, so more weight', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 4])],
+      ['225 x 8 with 2, 3, then 4 in reserve, 2 planned: two more than planned is not yet clearly easy, so the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 4])],
+      ['225 x 8 with 2, 3, then 5 in reserve, 2 planned: clearly easy, so more weight', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 5])],
       ['a lateral raise held at 10 lb x 15, the top of 12 to 15, where 5 lb more is too big a jump: more reps first', 'dbLateral', [3, 12, 15, 1], six(10, [15, 15, 15])],
       ['a bench press held at 200 lb x 10, the top of 6 to 10: more weight', 'bench', [3, 6, 10, 1], six(200, [10, 10, 10])],
       ['a bench press held at its heaviest load, 200 lb x 10', 'bench', [3, 6, 10, 1], six(200, [10, 10, 10]), { max: 200 }],

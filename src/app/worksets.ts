@@ -836,8 +836,10 @@ export function keepNext(b: DraftBlock): void {
   if (!prev) return;
   delete b.adj;
   adjSrc.delete(b);
-  // It is put on the set done they take theirs from.
-  const date = state.draft?.date ?? today();
+  // It is put on the set done they take theirs from; a missed one is passed over until it is (greyFrom).
+  const date = state.draft?.date ?? today(),
+    missed = b.sets[prev.at];
+  if (missed && isMissed(missed)) missed.nx = prev.from;
   b.sets.forEach((x, i) => {
     const k = x.done || x.warm || x.drop ? null : greyFrom(b, i, date);
     if (k != null && k > prev.at && b.sets[k].done) b.sets[k].nx = prev.from;

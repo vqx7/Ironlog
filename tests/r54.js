@@ -45,19 +45,19 @@ const FILE = process.argv[2] || 'index.html';
   const setStep = (id, kg) => ev(([id, kg]) => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.id === id); if (e) { if (kg == null) delete e.inc; else e.inc = kg; } L.invalidate(); L.saveNow(); }, [id, kg]);
   const ses = (id, date, exId, rr, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId, rr, sets: sets.map(([w, r, rir]) => ({ w, r, rir: rir == null ? 1 : rir, done: true })) }] });
 
-  // ---- Dumbbells in kg, Your gym not set, the incline curl never done: 6 kg for 15 at 5 in reserve, as typed and ticked.
+  // ---- Dumbbells in kg, Your gym not set, the incline curl never done: 10 kg for 15 at 5 in reserve, as typed and ticked.
   {
     await log([], { unit: 'kg' });
     const has = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); return R.days[0].items.some(i => i.exId === 'inclineCurl'); });
     ok(has, 'set up: the starter routine\'s Upper A has the incline dumbbell curl', has);
     await startWith('inclineCurl');
     const ws = '.sg input[data-f="w"][data-b="0"][data-s="0"]', rs = '.sg input[data-f="r"][data-b="0"][data-s="0"]';
-    await page.fill(ws, '6'); await page.dispatchEvent(ws, 'input'); await page.dispatchEvent(ws, 'change');
+    await page.fill(ws, '10'); await page.dispatchEvent(ws, 'input'); await page.dispatchEvent(ws, 'change');
     await page.fill(rs, '15'); await page.dispatchEvent(rs, 'input'); await page.dispatchEvent(rs, 'change');
     if (!(await ev(() => window.__ironlog.state.draft.ex[0].sets[0].done))) await page.click('[data-act="sDone"][data-b="0"][data-s="0"]');
     await ev(() => window.__ironlog.ACT.rirPick({ dataset: { b: '0', s: '0', v: '5' } })); await wait(150);
     const r = await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; return { next: L.effW(b, 1), adj: (document.getElementById('adj-0') || {}).innerText || '' }; });
-    ok(Math.abs(r.next - 8) < 1e-6 && /8\skg/.test(r.adj), 'incline dumbbell curls in kg, never done, Your Gym not set: after 6 kg for 15 at 5 in reserve, the next sets are 8 kg, a dumbbell every kg rack has, not 8.5', r);
+    ok(Math.abs(r.next - 12) < 1e-6 && /12\skg/.test(r.adj), 'incline dumbbell curls in kg, never done, Your Gym not set: after 10 kg for 15 at 5 in reserve, the next sets are 12 kg, a dumbbell every kg rack has, not 12.5', r);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); });
   }
 
@@ -86,7 +86,7 @@ const FILE = process.argv[2] || 'index.html';
     const half = await sg([lbS('h', 'dbCurl', [8, 12], [[12.5, 12], [12.5, 12], [12.5, 12]])], 'dbCurl', [8, 12]);
     const light = await sg([lbS('l', 'dbCurl', [8, 12], [[12, 10], [12, 10], [12, 10]])], 'dbCurl', [8, 12], { light: true });
     const r = { easy, top12, top17, half, light };
-    ok(easy.lb === 15 && /The next step, 3\slb,/.test(top12.text) && /The next step, 3\slb,/.test(top17.text) && /The next step, 2\.5\slb,/.test(half.text) && light.lb === 10, 'dumbbell curls in lb between sessions: 12 lb done easily goes to 15, the next step from 12 or 17 lb is 3 lb, to the rack\'s next weight, from 12.5 lb it is 2.5, and a Lighter Day from 12 is 10 (r53: 13 lb, and steps of 1 lb)', r);
+    ok(easy.lb === 15 && top12.lb === 12 && /15\slb per dumbbell once every set reaches 13\./.test(top12.text) && top17.lb === 20 && /add 3\slb/.test(top17.text) && half.lb === 15 && /add 2\.5\slb/.test(half.text) && light.lb === 10, 'dumbbell curls in lb between sessions: 12 lb done easily goes to 15, the next step from 12 or 17 lb is 3 lb, to the rack\'s next weight, from 12.5 lb it is 2.5, and a Lighter Day from 12 is 10 (r53: 13 lb, and steps of 1 lb)', r);
     // The lightest dumbbells: a Lighter day or a deload keeps them, as nothing on the rack is lighter.
     const five = await sg([lbS('f', 'dbLateral', [12, 15], [[5, 13], [5, 13], [5, 13]])], 'dbLateral', [12, 15], { light: true });
     await log([ses('k2', '2026-10-08', 'dbLateral', [12, 15], [[2, 13], [2, 13], [2, 13]])], { unit: 'kg' });
@@ -253,7 +253,7 @@ const FILE = process.argv[2] || 'index.html';
     const mc = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); return !R.days.some(d => d.items.some(i => i.exId === 'machCurl')) && L.state.exercises.some(e => e.id === 'machCurl'); });
     await log(ten.map((d, i) => sesM('l' + i, d, [['machCurl', [10, 15], [[30, 15], [30, 15], [30, 15]]]])), { unit: 'kg' });
     const c = await ev(() => { const L = window.__ironlog; const S = L.state; for (const m in S.settings.bands) S.settings.bands[m] = [0, S.settings.bands[m][1]]; L.invalidate(); return { text: L.coach().text, plan: L.planFor('machCurl').repMax }; });
-    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks\. Next: more reps\.$/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
+    ok(mc && +c.plan === 15 && /is at the top of its range at 30\skg and has stalled over the last 5 weeks\. It's due a step up/.test(c.text), 'machine curls at the top of their range for ten Thursdays: the coach says they stalled over the last 5 weeks, the stall test\'s stretch (r53: "for 3 weeks")', c);
   }
 
   // ---- An every-other-day routine counts 3 sessions as a week on plan (V's call, 2026-10-18, after the audit).

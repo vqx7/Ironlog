@@ -240,7 +240,7 @@ function xlsx(rows) {
       add('a1', '2026-09-10', 60, [10, 10, 10]); add('a2', '2026-09-17', 60, [12, 12, 12]); L.saveNow(); L.invalidate(); L.render(); }, LB);
     const sg = await ev(LB => { const L = window.__ironlog; const p = { sets: 3, repMin: 8, repMax: 12, rir: 1, inc: 5 * LB }; const g = L.suggest('assistPullup', p), d = L.suggest('assistPullup', p, { deload: true }); return { w: Math.round(g.w / LB), t: g.text, dw: Math.round(d.w / LB) }; }, LB);
     ok(sg.w === -55 && /take 5\slb of help off/.test(sg.t) && /BW−60×12/.test(sg.t), 'every set at the top of the range: 5 lb less help next time, written as BW−60', sg);
-    ok(sg.dw === -75, 'deload: 90% of 120 lb lifted is 108, so 72 lb of help, rounded up to 75', sg.dw);
+    ok(sg.dw === -70, 'deload: 90% of 120 lb lifted is 108, so 72 lb of help, and 70 is the pin nearest it', sg.dw);
     await ev(() => { const L = window.__ironlog; L.state.draft = { id: 'd1', startedAt: Date.now(), date: '2026-09-28', dayIdx: 0, dayId: null, dayName: 'Free', routineId: '', free: true, deload: false, light: false, cardio: [], notes: '', editingId: null, ex: [L.newBlock('assistPullup', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * 0.45359237 })] }; L.ui.tab = 'today'; L.render(); });
     // What the number is: "machine help", a chip under the name until r69, the load heading's tip until 2.66, since then the
     // load column's heading (Assist) beside the exercise's badge (lb).
@@ -257,7 +257,7 @@ function xlsx(rows) {
     ok(await ev(LB => window.__ironlog.state.draft.ex[0].sets.some(q => q.done && Math.round(q.w / LB) === -45 && q.r === 8), LB), 'Type or Dictate Sets: "45x8" is 45 of help');
     // Without a logged bodyweight: a deload still adds help, and weight lifted is never below 0.
     const nb = await ev(LB => { const L = window.__ironlog; const keep = L.state.bodyweights; L.state.bodyweights = []; L.invalidate(); const d = L.suggest('assistPullup', { sets: 3, repMin: 8, repMax: 12, rir: 1, inc: 5 * LB }, { deload: true }); const t = L.tonnage(L.EX('assistPullup'), { w: -40 * LB, r: 8 }, '2026-09-20'); L.state.bodyweights = keep; L.invalidate(); return { dw: Math.round(d.w / LB), t }; }, LB);
-    ok(nb.dw === -70 && nb.t === 0, 'no bodyweight logged: deload is 10% more help (60 to 70), weight lifted is 0 not negative', nb);
+    ok(nb.dw === -65 && nb.t === 0, 'no bodyweight logged: deload is 10% more help (60 to 66, so 65), weight lifted is 0 not negative', nb);
     // The editor keeps an exercise with helped sets assisted.
     await ev(() => { const L = window.__ironlog; L.ACT.exEdit({ dataset: { ex: 'assistPullup' } }); }); await wait(150);
     await A.page.uncheck('#modal [data-ebind="assist"]'); await wait(80);

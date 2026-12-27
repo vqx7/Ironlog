@@ -21,13 +21,12 @@ import {
   planStepUnit,
   stepReadIn,
   toDIn,
-  otherUnitIn,
   unitOnGrid,
   unitStepIn
 } from './units';
 import { roundLoadIn } from './loads';
 import { isNum, EPS, EPS_SAME, MILLIONTHS } from './util';
-import { E1_MAX_RIR, LIGHTER_LOAD, jumpCap, jumpPct, repFloor, rtfAt, e1At } from './formulas';
+import { E1_MAX_RIR, LIGHTER_LOAD, jumpPct, repFloor, rtfAt, e1At } from './formulas';
 import { LOAD_STEPS, RACK, loadMode, noE1, rackKind } from './library';
 import { bwRefLoadIn } from './setread';
 import { nearest } from './nextload';
@@ -36,8 +35,8 @@ import type { Lift } from './nextload';
 const PLATE_TOL_MIN = 1e-3;
 /** A load is off the unit's step when its distance from the nearest step is more than this share of one: 220.462 from 100 kg is, 185 on a 10 lb step is not. */
 const OFF_STEP = 0.02;
-/** A step costing this many reps or more is large for the load: reps build first. */
-export const BIG_STEP_REPS = 1.5;
+/** A load moved up onto one the lift has that costs this many reps or more is a step up, not the same load. */
+const BIG_STEP_REPS = 1.5;
 /** A rack's spacing fits a load within this share of a step. */
 const RACK_FIT = 0.01;
 /* The unit a load handed to these rules is in. One of the lift's history (last time's, a load in hand that was done
@@ -48,9 +47,7 @@ export function unitOfIn(M: Model, ex: ExerciseLike, w: number): 'kg' | 'lb' | n
   const u = ex.id ? loadUnitIn(M, ex.id, w) : undefined;
   return u === undefined ? unitOnGrid(w) : u;
 }
-/** Whether load `w` (kg) of lift `ex` is in the other unit from the one on screen (unitOfIn). */
-const otherIn = (M: Model, ex: ExerciseLike, w: number): boolean => otherUnitIn(M, unitOfIn(M, ex, w));
-/** Whether load `w` (kg) of lift `ex` is in the unit on screen (unitOfIn): 0 is in every unit. */
+/** Whether load `w` (kg) of lift `ex` is in the unit on screen (unitOfIn): 0 is in every unit. One in neither unit, as a log brought in from another app has (16 kg as 35.27 lb), is not. */
 const hereIn = (M: Model, ex: ExerciseLike, w: number): boolean => w === 0 || unitOfIn(M, ex, w) === UIn(M);
 
 /** The newest sessions of a lift its rack spacing is read from. */
@@ -151,13 +148,11 @@ export function unitGridIn(
   plan: Plan,
   top: number,
   w: number,
-  down?: boolean,
-  whole?: boolean
+  down?: boolean
 ): number | null {
   M = liftModelIn(M, ex);
   if (ex.timed || gymRackIn(M, ex, plan) || plateGridIn(M, ex, plan)) return null;
-  const sl = inUnitIn(M, incOfIn(M, ex, plan));
-  if (!(sl > 0)) return null;
+  if (!(incOfIn(M, ex, plan) > 0)) return null;
   /* Only a step set in the unit on screen makes loads that exist in it: the unit's own,
      or one typed in it (10 lb on a lb plan, whose loads around a 20 kg bar are the 45 lb bar and 10 lb steps). A
      step set in the other unit (5 kg dumbbells seen in lb, a 10 lb curl bar seen in kg) makes its loads from
@@ -200,24 +195,6 @@ export function unitGridIn(
   let d = down ? lo : at(Math.round((x - o) / st));
   if (!down && loaded && d < x * LIGHTER_LOAD - EPS) d = lo + st;
   if (!ex.assist && d < fl - EPS) d = at(Math.ceil((fl - o) / st - EPS));
-  /* Up from last time, never past both what was asked and the cap on one
-     session's rise (jumpCap, on the load as moved: a bodyweight lift's share
-     of its bodyweight with it) while a step under that is still above last
-     time (not 57.5 kg on its own 10 lb step, 126.8 lb, rounded from 136.8 to
-     140, 10.4% up; nor a 44 kg kettlebell, 97 lb, from 107 to 110). With no step between last time and the cap, the step past
-     it: one real step at least, as at the top of the range. Asked for a whole
-     step (whole: the step at the top of the range), the step under is taken
-     only when it is a whole step above last time: a sliver of one (49.5 lb
-     to 50 on a 10 lb step, "add 0.5 lb") is none, so the whole step stays
-     and the top of the range builds reps for it first (V, 2026-10-27). */
-  const bwK = bwRefLoadIn(M, ex);
-  const tp = inUnitIn(M, top);
-  if (!down && !ex.assist && !(ex.bw && !(bwK > 0)) && d > tp + EPS) {
-    const tot = top + bwK;
-    const most = Math.max(x, inUnitIn(M, tot * jumpCap(ex, tot) - bwK));
-    const under = at(Math.floor((most - o) / st + EPS));
-    if (d > most + EPS && under > tp + EPS && !(whole && under < tp + sl - EPS)) d = under;
-  }
   // Never past the heaviest load the lift has (capOfIn), which the engine's own load already keeps to: that load, then.
   const cp = capOfIn(M, ex, plan, top);
   return cp != null && kgOfIn(M, d) > cp + EPS ? null : kgOfIn(M, d);
@@ -442,20 +419,24 @@ function listSnapIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask): Ask {
      5s). Typed in the other unit it was another rack's weight (24 kg at a rack in 5 lb steps, 52.9 lb): the nearest
      weight this rack has, a tie going lighter, with the reps aimed at it (moveIn). */
   const again = top != null && Math.abs(w - top) < EPS_SAME;
-  if (again && !otherIn(M, ex, w)) return res;
+  if (again && hereIn(M, ex, w)) return res;
   const f = Ls.floor(w);
   let nw: number | null;
   if (again) {
     // The lightest weight past the one under it, read plainly: the nearest above, with no sliver skipped.
-    const u = f != null ? Ls.above(f) : Ls.first;
+    const u = f != null ? Ls.above(f) : Ls.first,
+      rack = gymRackIn(M, ex, plan);
+    // More than a weight past the rack's heaviest, it is on weights the rack doesn't list, and stays as it was.
+    if (u == null && f != null && rack && w - f > rackGapIn(M, rack, f) + EPS_SAME) return res;
     nw = f == null ? u : u == null ? f : u - w < w - f ? u : f;
   } else if (top != null && w > top) {
     const u = Ls.above(top);
     nw = f != null && u != null && f >= u - EPS_SAME ? f : u;
   } else nw = f ?? Ls.first;
-  return nw == null || Math.abs(nw - w) < EPS
-    ? res
-    : moveIn(M, ex, plan, res, nw, Ls.kind === 'rack' ? 'rack' : 'unit');
+  if (nw == null || Math.abs(nw - w) < EPS) return res;
+  // The same number on screen is the same weight: nothing is said of it.
+  if (Math.abs(nw - w) <= rackTolIn(M)) return onLoad(res, nw);
+  return moveIn(M, ex, plan, res, nw, Ls.kind === 'rack' ? 'rack' : 'unit');
 }
 
 /* Dumbbells and kettlebells come in fixed weights (12 kg dumbbells do not
@@ -584,12 +565,7 @@ function gridFloor(M: Model, g: number, w: number, tol: number): number {
    weights (12 lb on a 5 lb rack), else null: within half the last shown
    digit of a multiple is on it. */
 /** A rack's spacing read from its weights when a load is off it, else null. */
-export function offGrid(
-  M: Model,
-  ex: ExerciseLike,
-  plan: Pick<Plan, 'inc'> | null | undefined,
-  at: number
-): number | null {
+function offGrid(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | undefined, at: number): number | null {
   M = liftModelIn(M, ex);
   const g = rackGridIn(M, ex, plan, at);
   if (g == null) return null;
@@ -646,7 +622,7 @@ function barHalfIn(M: Model, ex: ExerciseLike, plan: Pick<Plan, 'inc'> | null | 
    the bar or 0, and going up, one that is only a sliver over it, less than the lift's own jump, is skipped (22.5 kg is
    49.6 lb, so 55, not 50). */
 /** The loads a lift has under and over a load, one at a time, counted from the load `at` it was done at (kg). */
-export function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Pick<Lift, 'below' | 'above'> {
+function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Pick<Lift, 'below' | 'above'> {
   M = liftModelIn(M, ex);
   const cap = capOfIn(M, ex, plan, at),
     t = rackTolIn(M),
@@ -668,7 +644,7 @@ export function rungsIn(M: Model, ex: ExerciseLike, plan: Plan, at: number): Pic
   if (!(g > 0)) return { below: () => null, above: () => null };
   const floor = loadFloorIn(M, ex),
     least = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : g),
-    other = !ex.timed && otherIn(M, ex, at) && onStep(inUnitIn(M, g), TYPED_STEP),
+    other = !ex.timed && !hereIn(M, ex, at) && onStep(inUnitIn(M, g), TYPED_STEP),
     from = other ? floor : at,
     tk = other ? Math.max(EPS_SAME, t / g) : EPS_SAME;
   const rung = (k: number): number => from + k * g;
@@ -714,9 +690,12 @@ export function progStepIn(M: Model, ex: ExerciseLike, plan: Plan, loadKg: numbe
   M = liftModelIn(M, ex);
   /* On a rack, from Your gym or read from its spacing when the load is off its weights: the heaviest weight within
      the jump, at least the next one up (a load near a weight is that weight, so the next one up is a whole
-     step: V 2026-10-27). */
+     step: V 2026-10-27). On Your gym's plates, their whole spacing, from a load off them too: the way to the next one
+     up can be a sliver. */
+  let from = at;
   if (at != null) {
     const Ls = loadsForIn(M, ex, plan, at);
+    if (Ls.kind === 'plates') from = null;
     if (Ls.kind === 'rack' || Ls.kind === 'grid') {
       const up = Ls.above(at);
       const L = gymRackIn(M, ex, plan);
@@ -725,7 +704,7 @@ export function progStepIn(M: Model, ex: ExerciseLike, plan: Plan, loadKg: numbe
       return Math.max(up, c ?? up) - at;
     }
   }
-  const inc = incOfIn(M, ex, plan, at);
+  const inc = incOfIn(M, ex, plan, from);
   if (!(inc > 0)) return inc;
   const pct = jumpPct(ex, plan);
   return inc * Math.max(1, Math.floor((pct * Math.max(0, loadKg)) / inc + EPS));
@@ -771,7 +750,7 @@ function loadsForIn(
        (52.9 lb) for the 55 lb bell and step it to 60. BELL_TOL stays for a load typed in the unit on screen, a bell's
        label converted (35 lb for a 16 kg dumbbell). A load that is one of this rack's own weights is a bell the lifter
        has, whatever unit the app shows, so its next weight is the rack's next (45 kg on 1 kg steps goes to 46). */
-    const conv = at != null && otherIn(M, ex, at) && !L.some(x => Math.abs(x - at) < EPS_SAME),
+    const conv = at != null && !hereIn(M, ex, at) && !L.some(x => Math.abs(x - at) < EPS_SAME),
       jump = jumpPct(ex, plan);
     const next = (w: number): number | null => L.find(x => x > w + tl) ?? null;
     return {
@@ -881,7 +860,7 @@ function loadsForIn(
 /** The nearest load in the lift's unit, on its step, to a load `at` typed in the other unit (kg), or null where the load is its own. */
 function unitAnchorIn(M: Model, ex: ExerciseLike, at: number, step: number): number | null {
   const su = inUnitIn(M, step);
-  if (ex.timed || !otherIn(M, ex, at) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
+  if (ex.timed || hereIn(M, ex, at) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
   const o = inUnitIn(M, loadFloorIn(M, ex));
   return kgOfIn(M, o + Math.round((inUnitIn(M, at) - o) / su) * su);
 }
@@ -915,7 +894,7 @@ export function lighterLoadIn(
      it and then put on this unit's loads again, 135 lb on a bench now in kg (61.2) gave a Lighter day of 51.2, then 50,
      82% where the rule asks 90%. The rule's load is put on this unit's loads once instead: the heaviest at or under
      it (55 kg). A load in hand (minus and plus, a drop set, the next sets) counts from its nearest load (loadsForIn). */
-  const once = !inHand && otherIn(M, ex, from) ? unitFloorIn(M, ex, plan, Math.min(to, from)) : null;
+  const once = !inHand && !hereIn(M, ex, from) ? unitFloorIn(M, ex, plan, Math.min(to, from)) : null;
   if (once != null) return once < from - EPS_SAME ? once : Math.max(0, from);
   // Whole steps from `from`: at least one, as many as reach `to`; with no step, rounded down to the unit's.
   const dn = Ls.below(from);

@@ -158,11 +158,11 @@ const FILE = process.argv[2] || 'index.html';
     ok(/Back after 7 weeks: about 90\skg/.test(nx.text) && nx.w === 90, 'a Lighter Day as the first session back sets no target, so the next session is still back after 7 weeks, at about 90 kg, not August\'s 100', nx);
   }
 
-  // ---- Guards: two under the range in a row, the first a bad day, still drop the load; two half-set lighter days never become the usual.
+  // ---- Guards: three with every set under the range in a row, the first a bad day, still drop the load; two half-set lighter days never become the usual.
   {
-    await log([ses('ua1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8])), ses('ua2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8])), ses('ua3', '2026-10-08', 'floorPress', [6, 10], x(100, [5, 5, 5])), ses('ua4', '2026-10-12', 'floorPress', [6, 10], x(100, [5, 5, 5]))]);
+    await log([ses('ua1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8])), ses('ua2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8])), ses('ua3', '2026-10-05', 'floorPress', [6, 10], x(100, [5, 5, 5])), ses('ua3b', '2026-10-08', 'floorPress', [6, 10], x(100, [5, 5, 5])), ses('ua4', '2026-10-12', 'floorPress', [6, 10], x(100, [5, 5, 5]))]);
     const nx = await next('floorPress', P3);
-    ok(nx.w < 100 && /Drop to /.test(nx.text), 'floor press under its range twice running at 100 kg, the first a bad day: the load drops (r32\'s rule, kept)', nx);
+    ok(nx.w < 100 && /Down to /.test(nx.text), 'floor press under its range three times running at 100 kg, the first a bad day: the load drops', nx);
   }
   {
     const base = [ses('ha1', '2026-09-24', 'floorPress', [6, 10], x(100, [8, 8, 8, 8])), ses('ha2', '2026-10-01', 'floorPress', [6, 10], x(100, [8, 8, 8, 8]))];
@@ -333,7 +333,7 @@ const FILE = process.argv[2] || 'index.html';
       await ev(() => window.__ironlog.ACT.finish()); await wait(300);
       await ev(() => { const L = window.__ironlog; L.ui.modal = null; L.render(); });
       const j = await ev(() => { const L = window.__ironlog; const xs = L.IDX().byEx.bench; const q = xs[xs.length - 1]; const g = L.suggest('bench', L.planFor('bench'), {}); return { saved: L.state.sessions.length, short: q.short || null, text: g.text, target: g.target, basis: g.basis || null }; });
-      ok(plan.sets === 4 && adj === 82.5 && j.saved === 3 && j.short === 'reading' && j.basis === '2026-10-08' && /^Last \(Oct 15, below usual\): 100×3, 82\.5×7, 82\.5×7, 82\.5×7\. /.test(j.text) && /^29\+ reps over 4 sets at 100\skg$/.test(j.target || ''), 'the starter\'s bench, set 1 stopped at 3 and the rest at the 82.5 the app lowered it to, through the page: all four planned sets, a bad day, so below usual and the target repeats (29+ reps over 4 sets at 100 kg; it read as fewer sets)', { plan, adj, j });
+      ok(plan.sets === 4 && adj === 87.5 && j.saved === 3 && j.short === 'reading' && j.basis === '2026-10-08' && /^Last \(Oct 15, below usual\): 100×3, 87\.5×7, 87\.5×7, 87\.5×7\. /.test(j.text) && /^29\+ reps over 4 sets at 100\skg$/.test(j.target || ''), 'the starter\'s bench, set 1 stopped at 3 and the rest at the 87.5 the app lowered it to, through the page: all four planned sets, a bad day, so below usual and the target repeats (29+ reps over 4 sets at 100 kg; it read as fewer sets)', { plan, adj, j });
       await ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); if (e) delete e.inc; });
     }
     // An extra set of 5 after 11, 10 and 10, on a plan of 3 after 50 x 10 x 3 twice: the planned sets beat the target, so it moves on.

@@ -40,7 +40,7 @@ const EPLEY_REPS = 30;
 /** How far a trend reads, in reps to failure, with Epley past E1_MAX_REPS (a convention): never shown as a 1RM. */
 export const TREND_MAX_RTF = 20;
 /** How far load-finding reads, in reps to failure, with Epley past E1_MAX_REPS (a convention): never shown. */
-export const FIT_MAX_RTF = 30;
+const FIT_MAX_RTF = 30;
 
 /* The two formulas, each way: the 1RM a load allows at some reps to failure,
    and the load that leaves them at a 1RM. */
@@ -371,18 +371,6 @@ export function jumpPct(
     : isCompound(ex)
       ? JUMP_COMPOUND
       : JUMP_ISOLATION;
-}
-
-/** The most a load is moved up at once by being put on the nearest load of the unit on screen, as a multiple of it
-    (conventions): JUMP_CAP, or JUMP_CAP_LIGHT on an isolation lift under LIGHT_LIFT_KG, where one plate or dumbbell
-    step is a large fraction. */
-const JUMP_CAP = 1.1,
-  JUMP_CAP_LIGHT = 1.15,
-  LIGHT_LIFT_KG = 20;
-
-/** The cap above for a lift at a load (kg). */
-export function jumpCap(ex: Parameters<typeof isCompound>[0], loadKg: number): number {
-  return !isCompound(ex) && loadKg < LIGHT_LIFT_KG ? JUMP_CAP_LIGHT : JUMP_CAP;
 }
 
 /* Back after more than 4 weeks off a lift (a convention; else after 6

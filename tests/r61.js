@@ -102,10 +102,10 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       m.querySelectorAll('details').forEach(d => { d.open = true; });
       const t = m.innerText; L.ACT.mClose(); return t.replace(/\s+/g, ' ');
     });
-    // The engine reads a set rated 5 or more in reserve as 4 (E1_MAX_RIR, since r49; the estimate errs low), not 5.
-    ok(text.includes('A set rated 5 or more in reserve is read as 4, so from such sets the load moves about a step a session'), '2. the Guide: a set rated 5 or more in reserve is read as 4, as the engine reads it', text.match(/A set rated 5[^.]*\./));
-    // Reps built past the top before a large step: a quarter of the top of the range, two at least (BUILD_PAST, r32).
-    ok(text.includes('up to a quarter of the top of the range more (two at least), until your estimate says the new load allows the bottom of the range; then the load goes up. Past that, the load goes up anyway'), '2. the Guide: reps built past the top are a quarter of the top of the range, two at least', text.match(/you first build[^.]*\.[^.]*\./));
+    // A rating moves a load only when it is clearly easy: 3 or more over the target, or 5 (CLEARLY_EASY, 2.97).
+    ok(text.includes('Clearly easy is 3 or more in reserve over your target, or 5; less is within the error of a rating.') && text.includes('you never have to rate one'), '2. the Guide: how far a rating has to be from the plan before it counts, and that none is needed', text.match(/Clearly easy is[^.]*\./));
+    // A step too big for the range: the reps that bring it, never more than 5 past the top (PAST, 2.97).
+    ok(text.includes('the target says how many reps in every set bring the next one, never more than 5 past the top'), '2. the Guide: the reps that bring a big step are never more than 5 past the top', text.match(/When the Next Weight Is a Big Jump[^.]*\.[^.]*\./));
     // A new level needs three lighter sessions in a row as well as two weeks (NEW_LEVEL, r31).
     ok(text.includes('Lighter sessions in a row against the same earlier sessions, three or more over 2 weeks or more, are a new level, not a deload'), '2. the Guide: a new level is three or more lighter sessions in a row against the same earlier sessions over 2 weeks or more (since r72, 387-C1 and R72-1)', text.match(/Lighter sessions in a row[^.]*\./));
     ok(!P.errors.length, '2. no page errors', P.errors);

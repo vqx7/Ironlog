@@ -42,7 +42,6 @@ const res=await page.evaluate(()=>{
   ok(near(L.progStep(EX('bench'),{inc},100),2*inc),'bench at 100 kg: one step, a barbell\'s default 10 lb (2.5% = 2.5 kg is under it)');
   ok(near(L.progStep(EX('legPress'),{inc},250),inc*2),'leg press at 250 kg: two steps (6.25 kg)',L.progStep(EX('legPress'),{inc},250)/inc);
   ok(near(L.progStep(EX('dbLateral'),{inc},11),inc),'lateral raise: never below one step');
-  ok(L.jumpCap(EX('dbLateral'),10)===1.15&&L.jumpCap(EX('bench'),10)===1.10&&L.jumpCap(EX('dbLateral'),30)===1.10,'jump caps 15% light isolation, else 10%');
   ok(L.isCompound(EX('bench'))&&L.isCompound(EX('rackPull'))&&L.isCompound(EX('hackSquat'))&&!L.isCompound(EX('dbLateral'))&&!L.isCompound(EX('pallof'))&&!L.isCompound(EX('cableCurl')),'compound classification');
   // ---- time model
   ok(L.setSecs(EX('bench'),{repMin:8,repMax:12})===40&&near(L.setSecs(EX('legExt'),{repMin:15,repMax:20}),40+3*5.5)&&L.setSecs(EX('dbRow'),{repMin:8,repMax:12})===95&&L.setSecs(EX('plank'),{repMin:30,repMax:60})===65,'per-set seconds');

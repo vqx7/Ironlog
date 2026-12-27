@@ -120,7 +120,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       L.ACT.guideOpen();
       const t = document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent.replace(/\s+/g, ' ');
       const low = m => String(L.ML[m]).toLowerCase();
-      const lists = [/train directly for size \(([^)]*)\)/, /Every other muscle \(([^)]*)\)/, /name it a focus \(any but ([^)]*)\)/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /));
+      const lists = [/train directly for size \(([^)]*)\)/, /Every other muscle \(([^)]*)\)/, /raise it in Your Training \(any but ([^)]*)\)/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /));
       // The muscles in their order (ML is built from the muscle table, as MK is).
       const MK = Object.keys(L.ML);
       return { lists, targeted: MK.filter(m => L.hasTarget(m)).map(low), rest: MK.filter(m => !L.hasTarget(m) && !L.TRACK_ONLY.has(m)).concat([...L.TRACK_ONLY]).map(low), never: [...L.TRACK_ONLY].map(low) };
@@ -128,7 +128,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     ok(same(g.lists[0], g.targeted), '3. the Guide\'s muscles with a target to start are those with one on a new log', g);
     ok(JSON.stringify(g.lists[1]) === JSON.stringify(g.rest), '3. the Guide\'s tracked-only muscles are the rest, in the muscles\' order, those never a focus last (r64: typed, in another order)', { guide: g.lists[1], tables: g.rest });
-    ok(JSON.stringify(g.lists[2]) === JSON.stringify(g.never), '3. the muscles the Guide says cannot be a focus are TRACK_ONLY', { guide: g.lists[2], table: g.never });
+    ok(JSON.stringify(g.lists[2]) === JSON.stringify(g.never), '3. the muscles the Guide says cannot be raised in Your Training are TRACK_ONLY', { guide: g.lists[2], table: g.never });
     await ctx.close();
   }
 

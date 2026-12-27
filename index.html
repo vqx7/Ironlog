@@ -3609,10 +3609,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function jumpPct(ex, plan) {
     return plan && plan.jump != null && isNum(+plan.jump) ? Math.max(0, +plan.jump) / PERCENT : isCompound(ex) ? JUMP_COMPOUND : JUMP_ISOLATION;
   }
-  var JUMP_CAP = 1.1, JUMP_CAP_LIGHT = 1.15, LIGHT_LIFT_KG = 20;
-  function jumpCap(ex, loadKg) {
-    return !isCompound(ex) && loadKg < LIGHT_LIFT_KG ? JUMP_CAP_LIGHT : JUMP_CAP;
-  }
   var BACK_DAYS = 28;
   var BACK_RIR = 2;
   function afterBreak(prev, date) {
@@ -9083,9 +9079,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       r: Math.max(1, Math.min(hi, Math.floor((left(x3) ?? lo) + EPS)))
     });
     if (down) {
-      const x3 = lighterThan(L2, w2, (y2) => gives(left(y2), lo));
-      if (s3.did != null && s3.did < w2 - EPS_SAME && s3.did > (x3 ?? 0) + EPS_SAME) return { w: s3.did, r: lo };
-      return x3 != null && (under(felt, lo) || (left(x3) ?? 0) <= hi + PAST + EPS) ? told(x3) : null;
+      const fits = lighterThan(L2, w2, (y2) => gives(left(y2), lo)), far2 = fits != null && !under(felt, lo) && (left(fits) ?? 0) > hi + PAST + EPS, nearer = far2 ? L2.above(fits) : null, x3 = nearer != null && nearer < w2 - EPS_SAME && gives(left(nearer), floorOf(lo)) ? nearer : far2 ? null : fits;
+      if (s3.back && s3.back.w < w2 - EPS_SAME && s3.back.w > (x3 ?? 0) + EPS_SAME)
+        return { w: s3.back.w, r: Math.max(1, Math.min(hi, s3.back.r)) };
+      return x3 != null ? told(x3) : null;
     }
     const far = L2.reads ? heaviestTo(L2, w2, w2 * MOST_UP, (y2) => gives(left(y2), (lo + hi) / 2)) : null, next2 = L2.above(w2);
     const x2 = far ?? (next2 != null && gives(left(next2), floorOf(lo)) ? next2 : null);
@@ -9131,7 +9128,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const u4 = ex.id ? loadUnitIn(M3, ex.id, w2) : void 0;
     return u4 === void 0 ? unitOnGrid(w2) : u4;
   }
-  var otherIn = (M3, ex, w2) => otherUnitIn(M3, unitOfIn(M3, ex, w2));
   var hereIn = (M3, ex, w2) => w2 === 0 || unitOfIn(M3, ex, w2) === UIn(M3);
   var RACK_READ_N = 12;
   function snapUnitIn(M3, ex, plan, res, down) {
@@ -9163,11 +9159,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     M3 = liftModelIn(M3, ex);
     return stepOfIn(M3, ex, plan, void 0, false);
   }
-  function unitGridIn(M3, ex, plan, top, w2, down, whole) {
+  function unitGridIn(M3, ex, plan, top, w2, down) {
     M3 = liftModelIn(M3, ex);
     if (ex.timed || gymRackIn(M3, ex, plan) || plateGridIn(M3, ex, plan)) return null;
-    const sl = inUnitIn(M3, incOfIn(M3, ex, plan));
-    if (!(sl > 0)) return null;
+    if (!(incOfIn(M3, ex, plan) > 0)) return null;
     const st = inUnitIn(M3, loadGridIn(M3, ex, plan));
     if (!onStep(st, TYPED_STEP)) return null;
     const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
@@ -9184,14 +9179,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     let d3 = down ? lo : at2(Math.round((x2 - o3) / st));
     if (!down && loaded && d3 < x2 * LIGHTER_LOAD - EPS) d3 = lo + st;
     if (!ex.assist && d3 < fl - EPS) d3 = at2(Math.ceil((fl - o3) / st - EPS));
-    const bwK = bwRefLoadIn(M3, ex);
-    const tp = inUnitIn(M3, top);
-    if (!down && !ex.assist && !(ex.bw && !(bwK > 0)) && d3 > tp + EPS) {
-      const tot = top + bwK;
-      const most2 = Math.max(x2, inUnitIn(M3, tot * jumpCap(ex, tot) - bwK));
-      const under2 = at2(Math.floor((most2 - o3) / st + EPS));
-      if (d3 > most2 + EPS && under2 > tp + EPS && !(whole && under2 < tp + sl - EPS)) d3 = under2;
-    }
     const cp = capOfIn(M3, ex, plan, top);
     return cp != null && kgOfIn(M3, d3) > cp + EPS ? null : kgOfIn(M3, d3);
   }
@@ -9326,17 +9313,20 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (Ls.kind !== "rack" && Ls.kind !== "grid") return res;
     if (Ls.has(w2)) return res;
     const again2 = top != null && Math.abs(w2 - top) < EPS_SAME;
-    if (again2 && !otherIn(M3, ex, w2)) return res;
+    if (again2 && hereIn(M3, ex, w2)) return res;
     const f3 = Ls.floor(w2);
     let nw;
     if (again2) {
-      const u4 = f3 != null ? Ls.above(f3) : Ls.first;
+      const u4 = f3 != null ? Ls.above(f3) : Ls.first, rack = gymRackIn(M3, ex, plan);
+      if (u4 == null && f3 != null && rack && w2 - f3 > rackGapIn(M3, rack, f3) + EPS_SAME) return res;
       nw = f3 == null ? u4 : u4 == null ? f3 : u4 - w2 < w2 - f3 ? u4 : f3;
     } else if (top != null && w2 > top) {
       const u4 = Ls.above(top);
       nw = f3 != null && u4 != null && f3 >= u4 - EPS_SAME ? f3 : u4;
     } else nw = f3 ?? Ls.first;
-    return nw == null || Math.abs(nw - w2) < EPS ? res : moveIn(M3, ex, plan, res, nw, Ls.kind === "rack" ? "rack" : "unit");
+    if (nw == null || Math.abs(nw - w2) < EPS) return res;
+    if (Math.abs(nw - w2) <= rackTolIn(M3)) return onLoad(res, nw);
+    return moveIn(M3, ex, plan, res, nw, Ls.kind === "rack" ? "rack" : "unit");
   }
   function rackStepIn(M3, ex, at2) {
     M3 = liftModelIn(M3, ex);
@@ -9436,7 +9426,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const g2 = barHalfIn(M3, ex, plan) ?? stackStepIn(M3, ex, plan) ?? incOfIn(M3, ex, plan, at2);
     if (!(g2 > 0)) return { below: () => null, above: () => null };
-    const floor = loadFloorIn(M3, ex), least2 = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : g2), other = !ex.timed && otherIn(M3, ex, at2) && onStep(inUnitIn(M3, g2), TYPED_STEP), from = other ? floor : at2, tk = other ? Math.max(EPS_SAME, t4 / g2) : EPS_SAME;
+    const floor = loadFloorIn(M3, ex), least2 = ex.assist ? -Infinity : Math.max(floor, ex.bw ? 0 : g2), other = !ex.timed && !hereIn(M3, ex, at2) && onStep(inUnitIn(M3, g2), TYPED_STEP), from = other ? floor : at2, tk = other ? Math.max(EPS_SAME, t4 / g2) : EPS_SAME;
     const rung = (k2) => from + k2 * g2;
     return {
       below: (w2) => {
@@ -9467,8 +9457,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var nearestTo = (M3, ex, plan, from, want) => nearest(rungsIn(M3, ex, plan, from), from, want);
   function progStepIn(M3, ex, plan, loadKg, at2) {
     M3 = liftModelIn(M3, ex);
+    let from = at2;
     if (at2 != null) {
       const Ls = loadsForIn(M3, ex, plan, at2);
+      if (Ls.kind === "plates") from = null;
       if (Ls.kind === "rack" || Ls.kind === "grid") {
         const up = Ls.above(at2);
         const L2 = gymRackIn(M3, ex, plan);
@@ -9477,7 +9469,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return Math.max(up, c4 ?? up) - at2;
       }
     }
-    const inc = incOfIn(M3, ex, plan, at2);
+    const inc = incOfIn(M3, ex, plan, from);
     if (!(inc > 0)) return inc;
     const pct = jumpPct(ex, plan);
     return inc * Math.max(1, Math.floor(pct * Math.max(0, loadKg) / inc + EPS));
@@ -9486,7 +9478,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const L2 = gymRackIn(M3, ex, plan);
     if (L2) {
       const tl = rackTolIn(M3), tf = rackTolIn(M3, L2, at2);
-      const conv = at2 != null && otherIn(M3, ex, at2) && !L2.some((x2) => Math.abs(x2 - at2) < EPS_SAME), jump = jumpPct(ex, plan);
+      const conv = at2 != null && !hereIn(M3, ex, at2) && !L2.some((x2) => Math.abs(x2 - at2) < EPS_SAME), jump = jumpPct(ex, plan);
       const next2 = (w2) => L2.find((x2) => x2 > w2 + tl) ?? null;
       return {
         kind: "rack",
@@ -9561,7 +9553,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function unitAnchorIn(M3, ex, at2, step2) {
     const su = inUnitIn(M3, step2);
-    if (ex.timed || !otherIn(M3, ex, at2) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
+    if (ex.timed || hereIn(M3, ex, at2) || !(su > 0) || !onStep(su, TYPED_STEP)) return null;
     const o3 = inUnitIn(M3, loadFloorIn(M3, ex));
     return kgOfIn(M3, o3 + Math.round((inUnitIn(M3, at2) - o3) / su) * su);
   }
@@ -9574,7 +9566,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const c4 = Ls.floor(to);
       return c4 == null ? Ls.first ?? dn2 : Math.min(dn2, c4);
     }
-    const once = !inHand && otherIn(M3, ex, from) ? unitFloorIn(M3, ex, plan, Math.min(to, from)) : null;
+    const once = !inHand && !hereIn(M3, ex, from) ? unitFloorIn(M3, ex, plan, Math.min(to, from)) : null;
     if (once != null) return once < from - EPS_SAME ? once : Math.max(0, from);
     const dn = Ls.below(from);
     let w2;
@@ -10047,6 +10039,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return `${stays ? `${stays}, so go` : "Go"} for ${top}.${next2}`;
   }
   var HARDER = `To make it harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`;
+  var HARDER_HOLD = "To make it harder: add a plate or a vest and type it as the load, or do a harder version.";
   var sentence = (t4) => t4.charAt(0).toUpperCase() + t4.slice(1);
   function easierTextIn(M3, ex, e5, due = false) {
     M3 = liftModelIn(M3, ex);
@@ -10062,7 +10055,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const target2 = targetIn(M3, plan, ex, a2, at2);
     const why = whyIn(M3, ex, plan, a2, target2);
     const text = a2.last && y2.k !== "same" ? `${a2.last} ${why}` : why;
-    const harder = y2.k === "more" && y2.end != null && !ex.timed ? HARDER : null;
+    const harder = y2.k !== "more" || y2.end == null ? null : !ex.timed ? HARDER : y2.end === "core" ? HARDER_HOLD : null;
     return {
       ...a2,
       text,
@@ -12452,8 +12445,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const t4 = b2.tgt;
     const aimed = t4?.kind === "load" && +(t4.repMin ?? 0) > 0 ? t4.r ?? +(t4.repMin ?? 0) : lastR ?? lo;
-    const did2 = b2.sets.slice(0, si).filter((q) => q.done && !q.warm && !q.drop && q.w != null && q.w < w2 - EPS_SAME && +(q.r || 0) >= lo).reduce((m3, q) => Math.max(m3 ?? 0, q.w ?? 0), null);
-    const x2 = setsLeft(L2, { w: w2, r: r4, spare, want, aimed, did: did2 });
+    const good = b2.sw != null ? [{ w: b2.sw, r: aimed }] : [];
+    for (const q of b2.sets.slice(0, si))
+      if (q.done && !q.warm && !q.drop && q.w != null && +(q.r || 0) >= lo) good.push({ w: q.w, r: +(q.r || 0) });
+    const back = good.reduce(
+      (m3, q) => q.w < w2 - EPS_SAME && q.w >= (m3?.w ?? 0) ? q : m3,
+      null
+    );
+    const x2 = setsLeft(L2, { w: w2, r: r4, spare, want, aimed, back });
     return x2 && at2(x2, x2.w >= w2 - EPS_SAME, why(x2.w >= w2 - EPS_SAME));
   }
   function backTo(L2, w2, all, keep, most2) {
@@ -24691,7 +24690,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!prev) return;
     delete b2.adj;
     adjSrc.delete(b2);
-    const date = state.draft?.date ?? today();
+    const date = state.draft?.date ?? today(), missed = b2.sets[prev.at];
+    if (missed && isMissed(missed)) missed.nx = prev.from;
     b2.sets.forEach((x2, i5) => {
       const k2 = x2.done || x2.warm || x2.drop ? null : greyFrom(b2, i5, date);
       if (k2 != null && k2 > prev.at && b2.sets[k2].done) b2.sets[k2].nx = prev.from;
@@ -37974,7 +37974,7 @@ Or skip the rest.${repeats}`,
    <p><b>Machine</b> or <b>Equipment</b> (in an exercise's ⋯ menu during a session, or tap its name on the card; Machine on a machine, cable or Smith machine lift, Equipment on any other): what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it (seat, pins, handles); a name you gave on another lift is one tap. A machine lift's note sheet asks for the same two above the day's note. The card says them under the lift ("Machine: Hammer Strength · Seat 4"). One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. One added starts as a first time on it: add one only when the loads there don't compare (plates and dumbbells weigh the same at every gym). Each machine also keeps its own kg or lb; on a machine or cable lift, tap the <b>lb</b> above its sets to say whether the machine it is on is loaded with a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the session in <b>History</b> and pick the right one there.</p>
    <p><b>One rule for every session.</b> A session sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that session and the ${numWord(USUAL_BEFORE)} before it in the range (not counting ones done lighter); its usual sets are never more than the plan asks, and in a session on a day of your routine they are the sets the plan gave the lift that day, once a session has done that many, so fewer sets than planned never become the usual there; a blank session saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that session's rep range (the fewer on a tie), and is held to them the same way; in Freestyle (Today opens blank) it saves none, and your own sets lead. Each session keeps the plan it was done to, so a plan changed later never rereads the sessions before it; sessions saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the session's working weight, or at the usual load (rule of thumb): a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a session is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load (more than ${pctOf(1 - USUAL_SHARE)}% by strength, a rule of thumb), the target repeats, and the session still counts for its trend and PRs; two such sessions in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A session done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent session of the lift in that day's rep range (the most recent of all when the range is new), labelled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full session, and the i beside the target names its date; grey reps come from that session too after one below usual or done lighter.</p>
-   <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), by the load you have nearest it: the same load where that is nearest, as on light dumbbells, whose next pair down can be half as heavy. The bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
+   <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets (rounded up), about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for (or of last time's, if lower), by the load you have nearest it, never under the empty bar on a full-bar lift: the same load where that is nearest, as on light dumbbells, whose next pair down can be half as heavy. The bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly volume average (a lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose), and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. On a lift's chart a session left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
    <p><b>Lighter Sessions You Did Not Mark</b> (an imported deload, say) are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} sessions and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A session with half or more of its lifts done lighter, marked or read, is a lighter session, and a week with more than half its sessions lighter is left out of the weekly averages. Lighter sessions in a row against the same earlier sessions, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again; the week they began in stays a lighter week, unless most of the lifts lighter that week stayed there too. Rules of thumb.</p>
    <p><b>An Exercise Stopped Early</b>, or cut by <b>Short on Time</b>, is read by the rule above: with fewer sets than usual it sets no target, and still counts toward its trend. Finish asks first when sets are left.</p>
    <p><b>Make It Lighter</b>, after a low check-in, changes only the exercises not started yet. What you already did at full effort still sets next time's target.</p>
@@ -39276,7 +39276,6 @@ Or skip the rest.${repeats}`,
       loadWords,
       loadNote,
       progStep,
-      jumpCap,
       nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
       setSecs,
       setupSecs,

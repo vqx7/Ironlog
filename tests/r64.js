@@ -563,8 +563,8 @@ const run = n => !ONLY || ONLY.includes(n);
   }
 
   // ---- 17. NEW-6: meadows row kept in kg, 22.45 kg (49.5 lb), shown in lb on a 10 lb step, every set past the top of
-  // 10-15: one whole step (59.5, 60 on the grid) passes the 10% cap (54.5), and r64's R-2 fix cut it to 50, "add 0.5 lb".
-  // A guard on r64's own change: r63 already said 50, the nearest load in lb; it fails on the build before NEW-6.
+  // 10-15: one whole step is 60, about 7 reps at first, which two thirds of the 10 allows, and the target says so (2.97).
+  // r64's R-2 fix cut it to 50, "add 0.5 lb".
   if (run(17)) {
     const P = await open(FILE, { browser, clock: '2026-10-26T10:00:00' }); pages.push(P);
     const r = await P.page.evaluate(() => {
@@ -575,7 +575,7 @@ const run = n => !ONLY || ONLY.includes(n);
       const g = L.suggest('meadowsRow', plan);
       return { lb: Math.round(g.w / LB * 10) / 10, text: g.text, target: g.target };
     });
-    ok(r.lb === 50 && !/add 0\.5\slb/.test(r.text) && /nearest load in lb/.test(r.text), '17. 49.5 lb at the top of the range on a 10 lb step: 50, the nearest load in lb to what was done, never "add 0.5 lb" (r64\'s R-2 fix before NEW-6 said so; r63 said 50 too)', r);
+    ok(r.lb === 60 && !/add 0\.5\slb/.test(r.text) && /^60\slb for 10-15 reps, 7 or more at first$/.test(r.target), '17. 49.5 lb at the top of the range on a 10 lb step: 60, one whole step, 7 or more at first, never "add 0.5 lb" (r64\'s R-2 fix before NEW-6 said so)', r);
   }
 
   const errors = pages.flatMap(P => P.errors);

@@ -522,7 +522,7 @@ const LB = 0.45359237;
     // An assisted lift at no help is not asked to take help off (r54: BW+2.5, "take 2.5 kg of help off").
     await log([sx('a1', '2026-10-01', 'assistPullup', [6, 10], xs(0, [10, 10, 10])), sx('a2', '2026-10-08', 'assistPullup', [6, 10], xs(0, [10, 10, 10]))]);
     const ap = await next('assistPullup', P3);
-    ok(ap.target === '31+ reps over 3 sets at BW' && /With no help left/.test(ap.text) && !/help off/.test(ap.text), 'an assisted pull-up at no help, 10 x 3: more reps at no help, and the lift without the machine after (r54 asked for BW+2.5): ' + ap.target, ap);
+    ok(ap.target === 'BW for 10 or more in every set' && /No help left to take off, so go for 10 or more\. The lift without the machine comes next\./.test(ap.text) && !/help off/.test(ap.text), 'an assisted pull-up at no help, 10 x 3: more reps at no help, and the lift without the machine after (r54 asked for BW+2.5): ' + ap.target, ap);
     // After a change of units, the bests board and the session's Heaviest line agree with the PR list: 155 lb is 70 kg again, not a record.
     await log([sx('u1', '2026-10-01', 'bench', [6, 10], xs(70, [8, 8, 8])), sx('u2', '2026-10-05', 'bench', [6, 10], xs(70, [8, 8, 8])), sx('u3', '2026-10-08', 'bench', [6, 10], xs(155 * LB, [8, 8, 8]))]);
     const ub = await ev(() => { const L = window.__ironlog; const r = L.allTimeBests('bench'); return { heavy: r.heavy.date, est: r.est.date, front: r.front.map(f => f.date), line: L.bestLine('bench'), prs: L.IDX().prs.filter(p => p.date === '2026-10-08').length }; });
@@ -544,7 +544,7 @@ const LB = 0.45359237;
     ok(/Back after 7 weeks/.test(pk.text) && !pk.target && JSON.stringify(pk.lastR) === '[50,50,50]', 'a plank last held 55 s x 3 seven weeks ago: back after 7 weeks, holds about 90% as long (50 s in grey), nothing to beat: ' + pk.text, pk);
     // The Guide's lines on a bad day and on missing the range say the one rule.
     const gd = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: { g: 'rules' } }); const t = document.getElementById('modal').innerText.replace(/\s+/g, ' '); L.ACT.mClose(); return t; });
-    ok(/A session clearly below your usual repeats the last target/.test(gd) && /A single session clearly below your usual is not read this way/.test(gd) && !/A bad day, every set under the range at a load you did in it the time before, asks/.test(gd), 'the Guide says a session clearly below the usual repeats the target, where r54 still said one bad day asked for the bottom of the range', gd.slice(0, 200));
+    ok(/A session clearly below your usual repeats the last target/.test(gd) && /One bad day at a load you did in the range the time before is asked for once more; a second in a row goes down\./.test(gd) && !/A bad day, every set under the range at a load you did in it the time before, asks/.test(gd), 'the Guide says a session clearly below the usual repeats the target, where r54 still said one bad day asked for the bottom of the range', gd.slice(0, 200));
   }
 
   // ---- (h) Plan, the weeks and the screens, from the journey audit of r54.

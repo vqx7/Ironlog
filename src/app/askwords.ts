@@ -197,6 +197,8 @@ function endWords(end: End | null, plan: Plan, ex: ExerciseLike): string {
 
 /** How to make each rep harder where the load can't go up, once every set is at the top of the range. */
 const HARDER = `To make it harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`;
+/** The same of a hold on the body alone, whose load nothing else on the line names. */
+const HARDER_HOLD = 'To make it harder: add a plate or a vest and type it as the load, or do a harder version.';
 
 /** Words as a sentence of their own: a load of none ("BW") or a number stands as it is. */
 const sentence = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -224,7 +226,7 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
   const why = whyIn(M, ex, plan, a, target);
   // What was done earlier the same day is said in place of last time.
   const text = a.last && y.k !== 'same' ? `${a.last} ${why}` : why;
-  const harder = y.k === 'more' && y.end != null && !ex.timed ? HARDER : null;
+  const harder = y.k !== 'more' || y.end == null ? null : !ex.timed ? HARDER : y.end === 'core' ? HARDER_HOLD : null;
   return {
     ...a,
     text,
