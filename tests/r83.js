@@ -53,12 +53,12 @@ async function app(o = {}) {
       L.applyPick({ kind: 'picker', mode: 'addBlock', title: '', q: '', m: '' }, 'backSquat'); await new Promise(r => setTimeout(r, 200));
       const b = L.state.draft.ex.findIndex(x => x.exId === 'backSquat');
       L.openModal({ kind: 'picker', mode: 'swapBlock', b, title: 'Swap', q: '', m: 'quads' }); await new Promise(r => setTimeout(r, 300));
-      const rows = [...document.querySelectorAll('#modal .pick[data-ex]')].map(x => ({ id: x.dataset.ex, inj: L.exInjury(L.EX(x.dataset.ex)), tag: /Injury: Knee/.test(x.textContent) }));
-      const grp = [...document.querySelectorAll('#modal .pick-grp')].map(x => x.textContent);
+      const rows = [...document.querySelectorAll('#modal [data-act="pickDo"][data-ex]')].map(x => ({ id: x.dataset.ex, inj: L.exInjury(L.EX(x.dataset.ex)), tag: /Injury: Knee/.test(x.textContent) }));
+      const grp = [...document.querySelectorAll('#modal h4.gl')].map(x => x.textContent);
       return { rows, grp };
     });
     const onKnee = o.rows.filter(r => r.inj), clear = o.rows.filter(r => !r.inj);
-    ok(o.grp.includes('Closest matches') && onKnee.length > 0, '1. (setting up) Swap on back squat lists quads lifts, some loading the knee', o.grp);
+    ok(o.grp.includes('Closest Matches') && onKnee.length > 0, '1. (setting up) Swap on back squat lists quads lifts, some loading the knee', o.grp);
     ok(onKnee.every(r => r.tag), '1. every lift in Swap that loads the flagged knee says Injury: Knee', onKnee.filter(r => !r.tag));
     ok(clear.every(r => !r.tag), '1. (a guard) a lift that loads nothing flagged says nothing', clear.filter(r => r.tag));
     await D.browser.close();
@@ -66,7 +66,7 @@ async function app(o = {}) {
 
   if (run(2)) {
     const D = await app();
-    const chips = async () => D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); return [...document.querySelectorAll('[aria-label="Plates on hand"] button')].map(b => [b.dataset.v, b.getAttribute('aria-pressed')]); });
+    const chips = async () => D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); return [...document.querySelectorAll('[aria-label="Plates on hand"] button')].map(b => [b.dataset.v, b.getAttribute('aria-pressed')]); });
     const kg = await chips();
     const has = v => kg.find(c => c[0] === v);
     ok(['2', '1.5', '1', '0.5'].every(v => has(v) && has(v)[1] === 'false') && has('20')[1] === 'true', '2. in kg, Your Gym offers 2, 1.5, 1 and 0.5 kg as buttons, off, beside the usual plates', kg);
@@ -128,7 +128,7 @@ async function app(o = {}) {
       await D.page.click('[data-act="startSession"]'); await wait(400);
       const top = () => D.page.evaluate(() => {
         const r = document.querySelector('#view [data-act="sDone"][data-b="0"][data-s="1"]');
-        const tp = document.getElementById('tp-0');
+        const tp = document.getElementById('strip-0');
         return { y: r ? Math.round(r.getBoundingClientRect().top + (document.getElementById('page')||document.documentElement).scrollTop) : null, sy: Math.round((document.getElementById('page')||document.documentElement).scrollTop), text: tp ? tp.textContent.trim() : null };
       });
       const a = await top();
@@ -240,14 +240,13 @@ async function app(o = {}) {
       const six = await pick(null), auto = await pick('auto'), four = await pick(4);
       // The screen: Consistency's This block vs last, and its length chosen there.
       await pick(null); L.ui.tab = 'dash'; L.render(); await wait(200);
-      const sub = document.getElementById('sub-block');
-      if (sub && sub.tagName === 'DETAILS') sub.open = true;
-      const cells = sub ? [...sub.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(c => c.textContent.trim())) : null;
-      const sel = sub && sub.querySelector('select[data-bind="blockWeeks"]');
-      if (sel) { sel.value = '4'; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(200); }
+      const sub = document.getElementById('sub-block'), table = sub && sub.nextElementSibling;
+      const cells = table ? [...table.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(c => c.textContent.trim())) : null;
+      // The length is picked in Block Length's sheet.
+      const length = async v => { L.ACT.blockLenOpen(); await wait(150); const b = document.querySelector(`#modal [data-act="blockLenSet"][data-v="${v}"]`); if (b) b.click(); await wait(200); if (L.ui.modal) L.ACT.mClose(); await wait(100); };
+      await length(4);
       const kept4 = L.state.settings.blockWeeks;
-      const sel2 = document.querySelector('#sub-block select[data-bind="blockWeeks"]');
-      if (sel2) { sel2.value = '6'; sel2.dispatchEvent(new Event('change', { bubbles: true })); await wait(200); }
+      await length(6);
       const kept6 = 'blockWeeks' in L.state.settings;
       L.openModal({ kind: 'guide', open: 'sources' }); await wait(100);
       const guide = document.querySelector('#modal').textContent;
@@ -258,7 +257,7 @@ async function app(o = {}) {
       // Weeks 2 and 3 back missed in the 6-week default: this block's 4 full weeks are 2 trained, 1 lighter, 2 missed.
       const S3 = JSON.parse(JSON.stringify(S)); S3.sessions = S3.sessions.filter(x => !(x.date >= mon(3) && x.date < mon(1)));
       L.state = L.normalize(S3); L.invalidate(); L.ui.tab = 'dash'; L.render(); await wait(200);
-      const p3 = document.querySelector('#sub-block p');
+      const p3 = [...(document.getElementById('sub-block')?.parentElement.querySelectorAll('p') || [])].find(p => /^This block:/.test(p.textContent));
       const missed = { now: JSON.parse(JSON.stringify(L.blocks().now)), line: p3 ? p3.textContent : '', lastLine: p3 ? (p3.textContent.split('Last:')[1] || '') : '' };
       return { six, auto, four, cells, kept4, kept6, guide, brk, missed };
     });
@@ -269,10 +268,10 @@ async function app(o = {}) {
       '6. Auto: this block starts after the lighter week (Oct 12); with no week ending the one before in reach, it runs 6 weeks to that week (Aug 24 to Oct 4, 6 full weeks and the PR 9 weeks back)', { now: pick(r.auto.now), last: pick(r.auto.last) });
     ok(JSON.stringify(pick(r.four.now)) === JSON.stringify({ from: '2026-10-12', counted: 3, sess: 3, hard: 9, prs: 1 }) && JSON.stringify(pick(r.four.last)) === JSON.stringify({ from: '2026-09-14', counted: 3, sess: 3, hard: 9, prs: 0 }),
       '6. 4 weeks: Oct 12 on, and Sep 14 to Oct 11 with its lighter week left out and no PR', { now: pick(r.four.now), last: pick(r.four.last) });
-    ok(JSON.stringify(r.cells) === JSON.stringify([['Workouts a week', '3', '3'], ['Hard sets a week', '9', '9'], ['Lifts with a PR', '1', '1'], ['Average workout', '–', '–']]), "6. Stats' Consistency shows the two blocks side by side", r.cells);
+    ok(JSON.stringify(r.cells) === JSON.stringify([['Workouts a week', '3', '3'], ['Weekly sets', '9', '9'], ['Lifts with a PR', '1', '1'], ['Average workout', '–', '–']]), "6. Stats' Consistency shows the two blocks side by side", r.cells);
     ok(r.kept4 === 4 && r.kept6 === false, '6. picking 4 weeks there keeps it; back to 6, the setting is absent again (older saves hash as before)', { kept4: r.kept4, kept6: r.kept6 });
     ok(/Rogerson 2024/.test(r.guide), "6. the Guide's Sources name the survey behind 6 weeks", r.guide.slice(-400));
-    ok(r.missed && r.missed.now.missed === 2 && r.missed.now.counted === 2 && /2 weeks missed and a lighter week left out/.test(r.missed.line) && !/missed/.test(r.missed.lastLine), '6. a block with weeks missed says so beside its dates, as every weekly average does (the review, REV6-6); one with none says nothing', r.missed);
+    ok(r.missed && r.missed.now.missed === 2 && r.missed.now.counted === 2 && /2 weeks missed and a deload week left out/.test(r.missed.line) && !/missed/.test(r.missed.lastLine), '6. a block with weeks missed says so beside its dates, as every weekly average does (the review, REV6-6); one with none says nothing', r.missed);
     ok(r.brk && r.brk.last === null && r.brk.now.from === '2026-10-19', '6. after a break of more than 4 weeks the block starts with the first week back and nothing before the break is compared', r.brk && { now: r.brk.now.from, last: r.brk.last });
     await D.browser.close();
   }
