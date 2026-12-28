@@ -289,7 +289,9 @@ export function dataLists(): SetList[] {
           'undo',
           'Undo the Last Change',
           navRow('Undo the Last Change', 'undo', {
-            sub: undoStack.length ? undoLabel().replace(/^Undo:? */, '') : 'Nothing to undo',
+            sub: undoStack.length
+              ? `${undoLabel().replace(/^Undo:? */, '')}. Kept ${UNDO_DAYS} days`
+              : 'Nothing to undo',
             off: !undoStack.length
           })
         )

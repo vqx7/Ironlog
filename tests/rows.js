@@ -45,8 +45,10 @@ const OLD = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
 // The source of 2.78.2 (build r127), the last build on which the documents decide every account.
 const DOCS_DECIDE = '4094416377777222f458ddd4524b55980232eb19';
 // The highest level this build syncs at (rowsnotes.ts LEVEL), and the one it asks an account for while no lift is planned as
-// more than one kind of set, or all-out (levelNeeded): a build below what is asked stops and says to update.
-const LEVEL = 5, PLAIN = 4;
+// more than one kind of set, or all-out (levelNeeded): a build below what is asked stops and says to update. 3.0 syncs at
+// 7: it keeps a set's partials and two sides (6), and the day a goal was set, the goals reached and the day an injury
+// was cleared (7) (docs/RULES.md, "A layout names the level of build it asks for"; 5 on 2.98).
+const LEVEL = 7, PLAIN = 4;
 // The source of 2.95.9 (build r153), the build before 2.96: an account of it may still be in its documents, its rows copied beside them.
 const LAST = 'b30f55c4b23d8f5197dc610dbe8836ced615b4d4';
 /** A history whose account starts on the build before, still in its documents, and is moved to its rows by the action 'switch' (simlib.js o.from). */
@@ -411,7 +413,8 @@ const CASES = {
   /* A build writes an account's first layout at the level its log needs, as it raises any layout below it (levelRaised): a
      phone on a build that would drop what this one keeps stops before it writes the account. */
   async 'the first layout says the level of the build that writes it'(dir, R) {
-    const lv7 = copyWith(dir, [[/const LEVEL_PLAIN = \d+;/, 'const LEVEL_PLAIN = 7;'], [/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
+    // 3.0 declares the plain level in one statement with the two levels above it, so it is found by its name alone.
+    const lv7 = copyWith(dir, [[/\bLEVEL_PLAIN = \d+;/, 'LEVEL_PLAIN = 7;'], [/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
     try {
       const name = acct(), r = await history({ dirs: [lv7, lv7], rows: R, name, script: [{ p: 0, op: 'check' }] });
       const L = JSON.parse(((await r.C.rows()).find(x => x.kind === 'meta' && x.id === 'layout') || { body: 'null' }).body);

@@ -287,7 +287,12 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
       }
     };
   });
-  /** A lift's word and its line on Stats after each of `at` workouts of a log, the last of them today. */
+  /* A lift's word and what its page says of how it is going, after each of `at` workouts of a log, the last of them
+     today. The page says it in three places (3.0): how far the lift has come, under its number (`came`); how its trend
+     was read, behind the i beside it, after the sentence on what a best estimate is where the number is one (`read`);
+     and, of a lift doing worse, what to do, on the card of what is next, in the line that starts with the reading's own
+     words, "Down over 9 weeks." (`worse`; the target over it is tests/nextload.js's). `said` is the three, the reading
+     first. */
   const read = (id, log, at, more) =>
     ev(
       ([id, log, at, more, T]) => {
@@ -310,7 +315,14 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
               ex: [{ id: (more && more.id) || id, w: q.w, reps: q.reps, rir: q.rir, u: q.u, rr: q.rr, ps: q.ps }]
             }))
           });
-          return { word: Q.word(id), said: Q.text(L.exHeadline(id)) };
+          L.ui.tab = 'dash';
+          L.render();
+          const pg = window.__t.lift(id),
+            read = pg.tip.replace(/^Best estimate: the most you could lift once, going by the weight and reps of your strongest set\. Not a tested max\.\s*/, '');
+          const lead = /^(Up|Down|No gain|No clear change) over [^:.]+/.exec(read),
+            at = lead ? pg.next.indexOf(`${lead[0]}.`) : -1,
+            worse = at < 0 ? '' : pg.next.slice(at);
+          return { word: Q.word(id), came: pg.came, read, worse, said: [read, pg.came, worse].filter(Boolean).join(' ') };
         });
       },
       [id, log, at, more || {}, T]
@@ -505,7 +517,8 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     }
     ok(ups > 12 && !bad.length, '5. a rise or a fall is said in sets that are in the log, with no pounds of an estimated max', bad.slice(0, 3));
     const jump = await read('bench', [95, 95, 115, 115, 135, 135, 155, 165].map((w, i) => ({ d: i * 7, w: w * LB, reps: [10, 10, 10] })), [8]);
-    ok(jump[0].word === 'up' && /^Up over 7 weeks: 95\s*×\s*10 to 165\s*×\s*10/.test(jump[0].said), '5. 95 x 10 to 165 x 10 in 7 weeks says just that', jump[0]);
+    // Under the lift's number, and behind the i beside it with the weeks.
+    ok(jump[0].word === 'up' && jump[0].came === 'Up · 95×10 to 165×10' && /^Up over 7 weeks: 95\s*×\s*10 to 165\s*×\s*10/.test(jump[0].said), '5. 95 x 10 to 165 x 10 in 7 weeks says just that', jump[0]);
   });
 
   // ---- 6. The same log reads the same by any path, and a plan done to the letter is left alone.
@@ -602,7 +615,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
             L.render();
             document.querySelectorAll('#view details').forEach(d => (d.open = true));
             const t = document.querySelector('#view').innerText.replace(/\s+/g, ' ');
-            out.push([...new Set((t.match(/Do every planned set|Getting them in matters|Get the planned workouts in|Add \d+ sets? a week to [A-Z][^.]*|Add an exercise for it/g) || []).map(x => (/workouts|matters/.test(x) ? 'the workouts first' : x)))]);
+            out.push([...new Set((t.match(/Do every planned set|Start with your planned workouts|Add \d+ sets? for [a-z][a-z ]*|Add \d+ sets? a week to [A-Z][^.]*|Add an exercise for [a-z][a-z ]*/g) || []).map(x => (/workouts/.test(x) ? 'the workouts first' : x)))]);
           }
           const a = L.coach();
           return { out, coach: Q.text(a.text) };
@@ -637,12 +650,15 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
               const t = o.weeks - w;
               sessions.push({ date: day(-7 * w - 5 + i * 2), dayId: 'D0', ex: ids.map((id, j) => ({ id, w: 60 * (1 + ((o.change[j] || 0) * t) / 100), reps: [8, 8, 8], rr: [6, 10], ps: 3 })) });
             }
-          Q.load({ sessions, routine: R, settings: o.settings || {} });
+          Q.load({ sessions, routine: R, settings: { hidden: [], ...(o.settings || {}) }, bodyweights: (o.scale || []).map(([n, kg], i) => ({ id: `w${i}`, date: day(n), kg })) });
           const f = L.lighterOffer ? L.lighterOffer() : (L.deloadDue && L.deloadDue()) || null;
           L.ui.tab = 'today';
           L.render();
+          // Every section of Today open, the Coach's with them.
+          document.querySelectorAll('#view details').forEach(d => (d.open = true));
           const page = document.querySelector('#view').innerText;
-          return { offer: f && (f.k || 'due'), n: f && (f.n || (f.ids || []).length), words: ids.map(id => Q.word(id)), says: /lighter week|deload due/i.test(page), due: /deload due/i.test(page), coach: Q.text(L.coach().text), cards: ids.map(id => Q.text(L.exHeadline(id))) };
+          // What a lift's own page says to do about it: the card of what is next.
+          return { offer: f && (f.k || 'due'), n: f && (f.n || (f.ids || []).length), words: ids.map(id => Q.word(id)), says: /a deload\?|a deload is an option|deload due/i.test(page), due: /deload due/i.test(page), coach: Q.text(L.coach().text), cards: ids.map(id => window.__t.lift(id).next) };
         },
         [o, T]
       );
@@ -659,8 +675,13 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     ok(held.offer === 'weeks' && held.n >= 6 && !held.due, '8. twelve full weeks with nothing up: one is offered, by the weeks, and never called due', held);
     const falls = await run({ plan: three, did: 3, weeks: 10, change: [-1.2, -1.2, -1.2, 0, 0] });
     ok(falls.offer === 'lifts' && falls.n === 3 && /Bench/i.test(falls.coach), '8. three main lifts down at once: offered, with the lifts named', falls);
-    const cut = await run({ plan: three, did: 3, weeks: 5, change: [-2.5, -2.5, -2.5, 0, 0], settings: { bwGoalPct: -0.5 } });
-    ok(!cut.offer, '8. not for lifts down in a lifter losing weight on purpose', cut);
+    // Losing weight is read from the scale: 90 kg down half a percent a week, weighed every third day for five weeks.
+    const down3 = { plan: three, did: 3, weeks: 5, change: [-2.5, -2.5, -2.5, 0, 0] },
+      scale = Array.from({ length: 12 }, (_, i) => [3 * i - 33, 90 * (1 - (0.005 * 3 * i) / 7)]);
+    const cut = await run({ ...down3, scale }),
+      steady = await run(down3),
+      wish = await run({ ...down3, settings: { bwGoalPct: -0.5 } });
+    ok(!cut.offer && !cut.says && steady.offer === 'lifts' && wish.offer === 'lifts', '8. not for lifts down in a lifter the scale shows losing weight; the same lifts at a steady weight are offered one, a goal to lose typed or not', [cut, steady, wish]);
     const fresh = await run({ plan: three, did: 3, weeks: 6, change: [2, 2, 2, 2, 2] });
     ok(!fresh.offer && !fresh.says, '8. nor a beginner six weeks in with every lift going up', fresh);
     // Tiredness shows in every lift. One down while four go up is not sleep, and is told what its own next workout does.
@@ -822,7 +843,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
       const p = L.rankExercises({ ex: [], deload: false, light: false, date: T, dayId: '' }).find(x => x.m === 'chest');
       const rk = L.rankDays(),
         d = rk.rows.find(x => x.day.id === 'D0');
-      return { one: p ? L.exReasons(p).map(Q.text).join(' ') : '', day: d ? L.dayReasons(d, rk.r7).map(Q.text).join(' ') : '' };
+      return { one: p ? L.exReasons(p).map(Q.text).join(' ') : '', day: d ? L.dayWhy(d).map(Q.text).join(' ') : '' };
     }, T);
     ok(/hard yesterday/i.test(r.one + r.day) && !/11 days ago/.test(r.one + r.day), '11. one heavy single yesterday is the last hard day, not the four sets eleven days ago or the easy ones today', r);
   });

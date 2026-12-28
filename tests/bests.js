@@ -67,24 +67,35 @@ async function lifter(o = {}) {
     L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
   }, [items, log, { settings: o.settings, kg: !!o.kg, bw: o.bw }, LB]);
   await wait(100);
-  P.tap = async (sel, ms = 200) => { await P.page.click(sel); await wait(ms); };
+  hands(P);
   P.toasts = () => P.ev(() => window.__toasts.slice());
   P.clearToasts = () => P.ev(() => { window.__toasts.length = 0; });
   // The PR toasts since the last clear: a toast naming a PR as the app words them (B-4).
   P.prToasts = async () => (await P.toasts()).filter(t => /^(Weight PR|New best estimate|Rep PR|Time PR|PR):/.test(t));
   // Whether exercise b's row s is marked a PR (the gold row, ST-4).
   P.gold = (b, s) => P.ev(([b, s]) => { const t = document.querySelector(`#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`); const row = t && t.closest('.sg'); return row ? row.classList.contains('pr') : null; }, [b, s]);
-  P.modal = () => P.ev(() => { const m = window.__ironlog.ui.modal; const el = document.querySelector('#modal .sheet'); return m ? { kind: m.kind, text: el ? el.innerText.replace(/\s+/g, ' ') : '', buttons: el ? [...el.querySelectorAll('button')].map(b => b.innerText.trim()) : [] } : null; });
   P.close = () => P.browser.close();
+  return P;
+}
+// A page's hands, for the readers below: a tap, and the sheet that is open.
+function hands(P) {
+  P.ev = (f, a) => P.page.evaluate(f, a);
+  P.tap = async (sel, ms = 200) => { await P.page.click(sel); await wait(ms); };
+  P.modal = () => P.ev(() => { const m = window.__ironlog.ui.modal; const el = document.querySelector('#modal .sheet'); return m ? { kind: m.kind, text: el ? el.innerText.replace(/\s+/g, ' ') : '', buttons: el ? [...el.querySelectorAll('button')].map(b => b.innerText.trim()) : [] } : null; });
   return P;
 }
 // The day started from Today's card, as a lifter starts it.
 async function start(P) { await P.page.click('#tabs [data-tab="today"]'); await wait(120); await P.tap('#view .hero [data-act="startSession"]:not([data-light])', 300); }
+// A lift further down the workout shows its next set alone until its name is tapped: opened as a lifter opens it.
+async function openLift(P, b) { if (await P.page.$(`#view [data-act="bOpen"][data-b="${b}"]`)) await P.tap(`#view [data-act="bOpen"][data-b="${b}"]`, 150); }
+// The strip over lift b's sets: its Heaviest cell as read, "Heaviest, <its day>" then the set; '' with none.
+const heavyCell = (page, b) => page.evaluate(b => { const c = [...document.querySelectorAll(`#strip-${b} .sp2 > div`)].find(e => /^Heaviest/.test(e.querySelector('.l').innerText)); return c ? `${c.querySelector('.l').innerText.trim()} ${c.querySelector('.v').innerText.trim()}` : ''; }, b);
 const tickSel = (b, s) => `#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`;
 const field = (f, b, s) => `#view input[data-f="${f}"][data-b="${b}"][data-s="${s}"]`;
 /* A set as a lifter logs it: the load and reps typed (a load of null leaves the field as it is), the effort rated on
    the strip when given, then the tick. */
 async function logSet(P, b, s, w, r, rir) {
+  await openLift(P, b);
   if (w != null) await P.page.fill(field('w', b, s), String(w));
   if (r != null) await P.page.fill(field('r', b, s), String(r));
   if (rir != null) { await P.tap(`#view [data-act="rirOpen"][data-b="${b}"][data-s="${s}"]`, 120); await P.tap(`#view [data-act="rirPick"][data-b="${b}"][data-s="${s}"][data-v="${rir}"]`, 120); }
@@ -96,34 +107,64 @@ async function finish(P) {
   for (let k = 0; k < 4; k++) {
     const m = await P.modal();
     if (!m || m.kind === 'recap') break;
-    if (m.buttons.includes('Finish now')) await P.tap('#modal button:has-text("Finish now")', 300);
+    // The sheet of sets left: what is done is saved ("Save Only What's Done" where a set is filled in and not ticked).
+    if (m.kind === 'finish') await P.tap((await P.page.$('#modal [data-act="finDone"]')) ? '#modal [data-act="finDone"]' : '#modal [data-act="finSave"]', 300);
     else await P.tap('#modal [data-act="mOk"]', 300);
   }
   const m = await P.modal();
+  /* The recap's PRs as its cards say them (the lift, what it beat, the PR, and the lines under it: a best estimate or the
+     set one is from, then the lift's sets), kept on P.rc beside the text. */
+  P.rc = m && m.kind === 'recap' ? await P.ev(() => { const t = e => (e ? e.innerText.replace(/\s+/g, ' ').trim() : ''); return [...document.querySelectorAll('#modal #recapPR .p')].map(p => ({ name: t(p.querySelector('.l b')), was: t(p.querySelector('.l .was')), what: t(p.querySelector('.n')), more: [...p.querySelectorAll(':scope > .was')].map(t) })); }) : [];
   return m && m.kind === 'recap' ? m.text : null;
 }
-// Stats, Records, as a lifter opens it (2.90): the section and its All-Time Bests opened by their titles, each line
-// then read as shown. A PR row is one lift, its latest PR in the last 4 weeks (NEW-317): the lift, its tag, the set
-// and its date.
+// The recap's one card of a lift, or null where it has none or more than one.
+const cardOf = (P, name) => { const c = (P.rc || []).filter(x => x.name === name); return c.length === 1 ? c[0] : null; };
+/* The Records of the lift's page that is open, the section opened by its title as a lifter opens it: the best estimate
+   and the set it is from, the heading over the most reps at each weight and those rows (the weight, the reps, the day
+   first done), and all the section says. */
+function records(P) {
+  return P.ev(async () => {
+    const txt = el => (el ? el.innerText.replace(/\s+/g, ' ').trim() : null), sec = document.querySelector('#lift-records');
+    if (sec && !sec.open) { sec.querySelector('summary').click(); await new Promise(r => setTimeout(r, 60)); }
+    const row = r => [txt(r.querySelector('.a > b')), txt(r.querySelector('.v')), txt(r.querySelector('.a > span'))];
+    const groups = sec ? [...sec.querySelectorAll('.sec-b > .gp')].map(g => ({ head: g.previousElementSibling && g.previousElementSibling.matches('h4.gl') ? g.previousElementSibling.textContent.replace(/\s+/g, ' ').trim() : '', rows: [...g.querySelectorAll('.nav')].map(row) })) : [];
+    const most = groups.find(g => /^Most Reps at Each Weight$/.test(g.head)), est = (groups[0] ? groups[0].rows : []).find(r => r[0] === 'Best Estimate');
+    return { est: est ? `${est[0]} ${est[1]}, ${est[2]}` : null, head: most ? most.head : null, table: most ? most.rows.map(r => [r[0], r[1].replace(/ reps?$/, ''), r[2]]) : [], page: txt(sec && sec.querySelector('.sec-b')) };
+  });
+}
+// Stats, Records, as a lifter opens it (3.0): the section opened by its title, each PR row read as shown (one lift, its
+// latest PR in the last 4 weeks, NEW-317: the lift, its tag, the set and its date); then All-Time Bests, the sheet its
+// button opens (a row a lift: what the line under its name says, a line each, and its heaviest set at the right); then
+// each of those lifts' own page, Records, for the rows the sheet sends a lifter to (the best estimate and the set it is
+// from, and the most reps at each weight: the weight, the reps, the day first done).
 async function stats(P) {
   const m = await P.modal();
   if (m && m.kind === 'recap') await P.tap('#modal button:has-text("Done")', 200);
+  await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose({ dataset: {} }); L.ui.pages = []; });
   await P.tap('#tabs [data-tab="dash"]', 300);
-  for (const sel of ['#sec-records', '#sub-bests'])
-    if (await P.ev(sel => { const d = document.querySelector(sel); return !!d && !d.open; }, sel)) { await P.tap(`${sel} > summary`, 200); }
-  return P.ev(() => {
+  if (await P.ev(() => { const d = document.querySelector('#sec-records'); return !!d && !d.open; })) await P.tap('#sec-records > summary', 200);
+  const top = await P.ev(() => {
     const txt = el => (el ? el.innerText.replace(/\s+/g, ' ').trim() : null);
-    const sec = document.querySelector('#sec-records');
-    const card = sec && sec.querySelector('.sec-b > .card');
-    const valOf = v => [...v.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n.nodeName !== 'SMALL')).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();
-    const rows = card ? [...card.querySelectorAll('.prrow')].map(r => [txt(r.querySelector('b')), txt(r.querySelector('.prk')), valOf(r.querySelector('.prv')), txt(r.querySelector('.prv small'))].join(' ')) : [];
-    const head = card && [...card.querySelectorAll('.sgrp')].find(g => /^Last \d+ Weeks/.test(g.textContent));
-    const bests = document.querySelector('#sub-bests');
-    const board = bests ? [...bests.querySelectorAll('.bx')].map(b => { if (!b.open) b.querySelector('summary').click(); return { ex: b.dataset.ex, lines: [...b.querySelectorAll('summary .bs')].map(txt), est: txt(b.querySelector('p.small')), table: [...b.querySelectorAll('table tr')].slice(1).map(tr => [...tr.querySelectorAll('td')].map(txt)) }; }) : [];
-    const t = [...document.querySelectorAll('#view .stile')].find(k => /with a PR/.test(k.textContent));
-    const kpi = t ? { v: txt(t.querySelector('.stv')), l: txt(t.querySelector('.stl')) } : null;
-    return { prs: rows, prsText: txt(card), prsSub: head ? head.textContent.replace(/\s+/g, ' ').trim() : null, board, bestsText: txt(bests && bests.querySelector('.sec-b')), kpi };
+    const body = document.querySelector('#sec-records .sec-b');
+    const rows = body ? [...body.querySelectorAll(':scope > .nav[data-act="liftOpen"]')].map(r => { const [tag, date] = txt(r.querySelector('.a > span')).split(' · '); return [txt(r.querySelector('.a > b')), tag, txt(r.querySelector('.v')), date].join(' '); }) : [];
+    const k = [...document.querySelectorAll('#view .prog .nav')].find(n => /^PRs on /.test(n.innerText));
+    return { prs: rows, prsText: txt(body), prsSub: txt(body && body.querySelector(':scope > p.small')), kpi: k ? txt(k) : null, sheet: !!(body && body.querySelector('[data-act="bestsOpen"]')) };
   });
+  let board = [], bestsText = null;
+  if (top.sheet) {
+    await P.tap('#sec-records [data-act="bestsOpen"]', 250);
+    ({ board, bestsText } = await P.ev(() => {
+      const one = t => t.replace(/\s+/g, ' ').trim(), sheet = document.querySelector('#modal .sheet');
+      return { bestsText: sheet.innerText.replace(/\s+/g, ' ').trim(), board: [...sheet.querySelectorAll('.nav[data-act="liftOpen"]')].map(r => ({ ex: r.dataset.ex, lines: r.querySelector('.a > span').innerText.split('\n').map(one).filter(Boolean), top: one(r.querySelector('.v') ? r.querySelector('.v').innerText : '') })) };
+    }));
+    await P.ev(() => window.__ironlog.ACT.mClose({ dataset: {} })); await wait(120);
+    for (const b of board) {
+      await P.ev(id => window.__ironlog.ACT.liftOpen({ dataset: { ex: id } }), b.ex); await wait(60);
+      Object.assign(b, await records(P));
+      await P.ev(() => window.__ironlog.ACT.pageUp({ dataset: {} }));
+    }
+  }
+  return { ...top, board, bestsText };
 }
 
 (async () => {
@@ -135,7 +176,7 @@ async function stats(P) {
     await logSet(P, 0, 0, 135, 8); await logSet(P, 0, 1, 135, 8); await logSet(P, 1, 0, 15, 12);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(1, 0)), 'B-1: a first session ever: no PR toast and no gold row', await P.toasts());
     let rc = await finish(P);
-    ok(/Your first session: these are your starting numbers\./.test(rc || '') && !/NEW PR|PR,/.test(rc || ''), 'B-1: the recap says "Your first session: these are your starting numbers." and names no PR', rc);
+    ok(/^First Workout Saved /.test(rc || '') && /Barbell Bench Press First time 135×8, 135×8 DB Lateral Raise First time 15×12 /.test(rc || '') && !/NEW PR|PR,/i.test(rc || ''), 'B-1: the recap says "First Workout Saved", names each lift "First time" with its sets, and names no PR', rc);
     let st = await stats(P);
     ok(/No PRs yet\. A lift's first workout sets its baseline\./.test(st.prsText || ''), 'B-1: Records: "No PRs yet. A lift\'s first workout sets its baseline."', st.prsText);
     await P.close();
@@ -148,7 +189,7 @@ async function stats(P) {
     await logSet(P, cc, 1, 50, 10);
     ok((await P.prToasts()).length === 0 && !(await P.gold(cc, 0)) && !(await P.gold(cc, 1)), 'B-1: a cable curl never done before: 40 x 12 then the heavier 50 x 10 make no PR', await P.toasts());
     rc = await finish(P);
-    ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-1: the recap says "No PRs this time." and no Heaviest yet: a first session has nothing to beat', rc);
+    ok(/Cable Curl First time 40×12, 50×10 /.test(rc || '') && !/NEW PR|PR,/i.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-1: the recap says "First time" of the lift, no PR and no Heaviest yet: a first session has nothing to beat', rc);
     await P.close();
   }
 
@@ -230,8 +271,8 @@ async function stats(P) {
     t = await P.prToasts();
     ok(t[0] === 'Rep PR: DB Lateral Raise, 20×13 (was 12 reps)', 'B-4, B-5: raises 20 x 13 after 20 x 12: "Rep PR", the reps it beat', t);
     let rc = await finish(P);
-    ok(new RegExp(`Barbell Bench Press: Weight PR, 195×8, best estimate ${lbE(e1(195, 8))}\\slb \\(heaviest before 185\\slb\\)`).test(rc || '') && !/Best Estimate/.test(rc || ''), 'B-4: one PR for the bench in the recap, the biggest news: the Weight PR, not the best estimate before it', rc);
-    ok(/DB Lateral Raise: Rep PR, 20×13 \(was 12 reps at this load or heavier\)/.test(rc || ''), 'B-5: the recap says what the raises beat: "was 12 reps at this load or heavier"', rc);
+    ok(JSON.stringify(cardOf(P, 'Barbell Bench Press')) === JSON.stringify({ name: 'Barbell Bench Press', was: 'was 185 lb', what: 'Weight PR, 195×8', more: [`Best Estimate ${lbE(e1(195, 8))} lb`, '185×9, 195×8'] }), 'B-4: one PR for the bench in the recap, the biggest news: the Weight PR, not the best estimate before it', P.rc);
+    ok((cardOf(P, 'DB Lateral Raise') || {}).what === 'Rep PR, 20×13' && cardOf(P, 'DB Lateral Raise').was === 'was 12 reps at this load or heavier', 'B-5: the recap says what the raises beat: "was 12 reps at this load or heavier"', P.rc);
     let st = await stats(P);
     ok(st.prs.length === 2 && /^Barbell Bench Press Weight PR 195×8 Nov 11/.test(st.prs.find(x => /Bench/.test(x)) || '') && /^DB Lateral Raise Rep PR 20×13 Nov 11/.test(st.prs.find(x => /Lateral/.test(x)) || ''), 'B-4, B-15: Recent PRs: one line a lift, Weight PR 195×8 and Rep PR 20×13, dated Nov 11', st.prs);
     await P.close();
@@ -248,8 +289,8 @@ async function stats(P) {
     t = await P.prToasts();
     ok(t[0] === 'Time PR: Plank, BW for 60s (was 45 s)', 'B-4, B-5: a plank held 60 s after 45: "Time PR", in seconds', t);
     rc = await finish(P);
-    ok(/DB Lateral Raise: PR, 20×9 \(your strongest set yet\)/.test(rc || '') && !/1RM|estimate/.test((rc || '').replace(/Plank.*/, '')), 'B-4, B-5: the recap names the raises\' PR as the set, "your strongest set yet", no 1RM', rc);
-    ok(/Plank: Time PR, BW for 60s \(was 45 s at this load or heavier\)/.test(rc || ''), 'B-5: and the plank\'s Time PR with the seconds it beat', rc);
+    ok((cardOf(P, 'DB Lateral Raise') || {}).what === 'PR, 20×9' && cardOf(P, 'DB Lateral Raise').was === 'your strongest set yet' && !/1RM|estimate/i.test((rc || '').replace(/Plank.*/, '')), 'B-4, B-5: the recap names the raises\' PR as the set, "your strongest set yet", no 1RM', rc);
+    ok((cardOf(P, 'Plank') || {}).what === 'Time PR, BW for 60s' && cardOf(P, 'Plank').was === 'was 45 s at this load or heavier', 'B-5: and the plank\'s Time PR with the seconds it beat', P.rc);
     st = await stats(P);
     ok(st.prs.some(x => /^DB Lateral Raise PR 20×9 Nov 11/.test(x)) && st.prs.some(x => /^Plank Time PR BW for 60s Nov 11/.test(x)), 'B-4, B-15: Recent PRs tags them "PR" and "Time PR"', st.prs);
     await P.close();
@@ -279,7 +320,7 @@ async function stats(P) {
     const rc = await finish(P);
     const st = await stats(P);
     const bb = st.board.find(x => x.ex === 'bench');
-    ok(/Barbell Bench Press: Weight PR, 155×7 \(heaviest before 135\slb\)/.test(rc || '') && !/best estimate \d/i.test(rc || '') && bb && bb.lines[0].startsWith(`best est ${lbE(e1(145, 10))} lb`), 'B-4: the recap\'s Weight PR line names no estimate of its own when the session set a higher one, so it never says 186 where Stats says 193 (REV16-C4)', { rc, board: bb && bb.lines });
+    ok((cardOf(P, 'Barbell Bench Press') || {}).what === 'Weight PR, 155×7' && cardOf(P, 'Barbell Bench Press').was === 'was 135 lb' && !/best estimate \d/i.test(rc || '') && bb && bb.lines[0] === `Heaviest and best estimate ${lbE(e1(145, 10))} lb, Nov 11` && bb.top === '155×7', 'B-4: the recap\'s Weight PR line names no estimate of its own when the session set a higher one, so it never says 186 where Stats says 193 (REV16-C4)', { rc, board: bb && bb.lines });
     await P.close();
   }
 
@@ -295,7 +336,7 @@ async function stats(P) {
     let rc = await finish(P);
     let st = await stats(P);
     const benchPr = st.prs.find(x => /Bench/.test(x)) || '';
-    ok(/^New best estimate: Barbell Bench Press, 195×8/.test(said[0] || '') && !/Barbell Bench Press: Weight PR/.test(rc || '') && new RegExp(`Barbell Bench Press: [^\\n]*${lbE(e1(195, 8))}\\slb`).test(rc || '') && !/Weight PR/.test(benchPr), 'B-4: 195 x 8 after 205 x 2 in the session is a best estimate in its message, the recap and Recent PRs alike, never a Weight PR (REV25-7)', { said, rc, benchPr });
+    ok(/^New best estimate: Barbell Bench Press, 195×8/.test(said[0] || '') && !/Weight PR/.test(rc || '') && (cardOf(P, 'Barbell Bench Press') || {}).what === `Best Estimate ${lbE(e1(195, 8))} lb` && cardOf(P, 'Barbell Bench Press').more[0] === '195×8' && !/Weight PR/.test(benchPr), 'B-4: 195 x 8 after 205 x 2 in the session is a best estimate in its message, the recap and Recent PRs alike, never a Weight PR (REV25-7)', { said, rc, benchPr });
     await P.close();
     /* The day's second workout of a lift: the recap reads the PR's own session, never the morning's (REV25-6). Bench at
        135 this morning; tonight 155 x 7, then 145 x 10 sets the higher estimate, so the Weight PR line says none of its
@@ -306,7 +347,7 @@ async function stats(P) {
     await logSet(P, 0, 1, 145, 10, 2);
     await logSet(P, 1, 0, 20, 9, 2);
     rc = await finish(P);
-    ok(/Barbell Bench Press: Weight PR, 155×7 \(heaviest before 135\slb\)/.test(rc || '') && !/best estimate \d/i.test(rc || '') && /DB Lateral Raise: PR, 20×9 \(your strongest set yet\)/.test(rc || ''), 'B-4: in the day\'s second workout the recap reads its own session: no estimate of the Weight PR\'s own when 145 x 10 set a higher one, and the raises\' PR named as 20 x 9, not the morning\'s 20 x 8 (REV25-6)', rc);
+    ok((cardOf(P, 'Barbell Bench Press') || {}).what === 'Weight PR, 155×7' && cardOf(P, 'Barbell Bench Press').was === 'was 135 lb' && !/best estimate \d/i.test(rc || '') && (cardOf(P, 'DB Lateral Raise') || {}).what === 'PR, 20×9' && cardOf(P, 'DB Lateral Raise').was === 'your strongest set yet', 'B-4: in the day\'s second workout the recap reads its own session: no estimate of the Weight PR\'s own when 145 x 10 set a higher one, and the raises\' PR named as 20 x 9, not the morning\'s 20 x 8 (REV25-6)', rc);
     await P.close();
   }
 
@@ -320,7 +361,7 @@ async function stats(P) {
     await logSet(P, 1, 0, 25, 4, 0);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(1, 0)), 'B-6: 195 x 6 and raises 25 x 4, heavier than ever but weaker: no toast, no gold', await P.toasts());
     const rc = await finish(P);
-    ok(/Heaviest yet: Barbell Bench Press 195×6 and DB Lateral Raise 25×4/.test(rc || '') && /No PRs this time\./.test(rc || '') && !/NEW PR/.test(rc || ''), 'B-6: the recap says it once, "Heaviest yet: Barbell Bench Press 195×6 and DB Lateral Raise 25×4", and no PR', rc);
+    ok(/ Barbell Bench Press Heaviest yet 195×6 DB Lateral Raise Heaviest yet 25×4 /.test(rc || '') && (rc.match(/Heaviest yet/g) || []).length === 2 && !/NEW PR|PR,/i.test(rc || ''), 'B-6: the recap says it once of each, "Heaviest yet" beside Barbell Bench Press 195×6 and DB Lateral Raise 25×4, and no PR', rc);
     const st = await stats(P);
     ok(st.prs.length === 0 && /No PRs yet/.test(st.prsText || ''), 'B-6: not counted: Recent PRs has none', st.prsText);
     await P.close();
@@ -332,7 +373,7 @@ async function stats(P) {
     await start(P);
     for (let b = 0; b < ids.length; b++) await logSet(P, b, 0, 195, 6);
     const rc = await finish(P);
-    ok(/Heaviest yet: Barbell Bench Press 195×6, Standing Overhead Press 195×6, Barbell Row 195×6, Barbell Back Squat 195×6, and 1 more/.test(rc || ''), 'B-6: five heavier lifts: four named, then "and 1 more"', rc);
+    ok(/ Barbell Bench Press Heaviest yet 195×6 Standing Overhead Press Heaviest yet 195×6 Barbell Row Heaviest yet 195×6 Barbell Back Squat Heaviest yet 195×6 Conventional Deadlift Heaviest yet 195×6 /.test(rc || '') && (rc.match(/Heaviest yet/g) || []).length === 5, 'B-6: five heavier lifts: each named once, "Heaviest yet" beside it', rc);
     await P.close();
   }
 
@@ -358,9 +399,9 @@ async function stats(P) {
     if (folded !== null) await P.tap('#view [data-act="bOpen"][data-b="0"]', 250);
     ok(folded === true && (await P.gold(0, 0)) && !(await P.gold(0, 1)) && (await P.gold(0, 2)), 'B-7: drawn again, folded once done it says PR, and opened the marks are where they were: the first 185 x 9 and 185 x 10', [folded, await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)]);
     const rc = await finish(P);
-    ok(new RegExp(`Barbell Bench Press: Best Estimate ${lbE(e1(185, 10))}\\slb, 185×10 \\(was ${lbE(e1(185, 8))}\\)`).test(rc || ''), 'B-7: saved, the list counts one PR for the bench, the strongest set announced: Best estimate 247', rc);
+    ok(JSON.stringify(cardOf(P, 'Barbell Bench Press')) === JSON.stringify({ name: 'Barbell Bench Press', was: `was ${lbE(e1(185, 8))} lb`, what: `Best Estimate ${lbE(e1(185, 10))} lb`, more: ['185×9, 185×9, 185×10'] }), 'B-7: saved, the list counts one PR for the bench, the strongest set announced: Best estimate 247', P.rc);
     const st = await stats(P);
-    ok(st.prs.length === 1 && new RegExp(`^Barbell Bench Press Best Estimate ${lbE(e1(185, 10))}\\slb Nov 11`).test(st.prs[0] || ''), 'B-7: Recent PRs holds that same one', st.prs);
+    ok(st.prs.length === 1 && new RegExp(`^Barbell Bench Press Best Estimate ${lbE(e1(185, 10))}\\slb 185×10 Nov 11$`).test(st.prs[0] || ''), 'B-7: Recent PRs holds that same one', st.prs);
     await P.close();
   }
 
@@ -379,8 +420,8 @@ async function stats(P) {
     const marks = [await P.gold(0, 0), await P.gold(0, 1)];
     ok(t.length === 1 && t[0].startsWith('Weight PR: Barbell Bench Press, 195×10 (heaviest before 185 lb') && marks[0] && !marks[1], 'B-7: 195 x 10 then 200 x 8, both at 2 in reserve: one message, the Weight PR 195 x 10, its row gold and 200 x 8\'s not (L4-1)', { t, marks });
     const rc = await finish(P);
-    ok(/Barbell Bench Press: Weight PR, 195×10/.test(rc || '') && !/Barbell Bench Press: Weight PR, 200×8/.test(rc || ''), 'B-7: the recap\'s PR for the bench is the set said at the gym, 195 x 10, not the heavier and weaker 200 x 8 (L4-1)', rc);
-    ok(/Heaviest yet: Barbell Bench Press 200×8/.test(rc || ''), 'B-7: and the recap says 200 x 8 once, quietly, as Heaviest yet (V\'s decision 1)', rc);
+    ok((cardOf(P, 'Barbell Bench Press') || {}).what === 'Weight PR, 195×10' && !/Weight PR, 200×8/.test(rc || ''), 'B-7: the recap\'s PR for the bench is the set said at the gym, 195 x 10, not the heavier and weaker 200 x 8 (L4-1)', rc);
+    ok((cardOf(P, 'Barbell Bench Press') || { more: [] }).more.includes('Heaviest yet: 200×8') && (rc.match(/Heaviest yet/g) || []).length === 1, 'B-7: and the recap says 200 x 8 once, quietly, as Heaviest yet (V\'s decision 1)', rc);
     const st = await stats(P);
     ok(st.prs.length === 1 && /^Barbell Bench Press Weight PR 195×10 Nov 11/.test(st.prs[0] || ''), 'B-7: Recent PRs counts that same one, Weight PR 195×10 (L4-1)', st.prs);
     await P.close();
@@ -396,7 +437,7 @@ async function stats(P) {
     const t = await P.prToasts();
     ok(t.length === 1 && t[0].startsWith('Weight PR: Barbell Bench Press, 195×8 (heaviest before 185 lb') && (await P.gold(0, 0)) && !(await P.gold(0, 1)), 'B-7: 195 x 8 and 185 x 8 typed in Quick entry: the Weight PR is said as at a tick, its row gold (L4-2)', { t, all: await P.toasts() });
     const rc = await finish(P);
-    ok(/Barbell Bench Press: Weight PR, 195×8/.test(rc || ''), 'B-7: and the recap counts that same one', rc);
+    ok((cardOf(P, 'Barbell Bench Press') || {}).what === 'Weight PR, 195×8', 'B-7: and the recap counts that same one', rc);
     await P.close();
   }
 
@@ -410,8 +451,9 @@ async function stats(P) {
     await start(P);
     ok(e1(30, 7) > e1(20, 12) && e1(30, 7) < e1(30, 8), 'B-7: worked out from the rule: 30 x 7 to failure scores over 20 x 12 and under 30 x 8', [e1(30, 7), e1(20, 12), e1(30, 8)]);
     await logSet(P, 0, 0, 30, 7, 0);
-    const line = await P.ev(() => { const e = document.getElementById('tp-0'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; });
-    ok(/Beaten by load: 30×7/.test(line) && !/best yet/.test(line) && !(await P.gold(0, 0)) && (await P.prToasts()).length === 0, 'B-7: raises 30 x 7 to failure after 30 x 8 in another range: "Beaten by load: 30×7", no "your best yet", no gold, no message (L4-3)', { line, toasts: await P.toasts() });
+    // The strip over the sets: its target cell (the label, its i left out, then the set that beat it), and all it says.
+    const line = await P.ev(() => { const c = document.querySelector('#strip-0 > div'), t = e => e.innerText.replace(/\s+/g, ' ').trim(); return c ? [`${[...c.querySelector('.l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()} ${t(c.querySelector('.v'))}`, c.classList.contains('met'), t(document.querySelector('#strip-0'))] : []; });
+    ok(line[0] === 'Beaten 30×7' && line[1] && !/best yet/i.test(line[2]) && !(await P.gold(0, 0)) && (await P.prToasts()).length === 0, 'B-7: raises 30 x 7 to failure after 30 x 8 in another range: "Beaten" over "30×7", no "your best yet", no gold, no message (L4-3)', { line, toasts: await P.toasts() });
     await P.close();
   }
 
@@ -457,6 +499,7 @@ async function stats(P) {
     await P.tap(`#view [data-act="sWarm"][data-b="0"][data-s="0"]`, 150);
     await logSet(P, 0, 0, 225, 3);
     await logSet(P, 0, 2, 205, 0);
+    await openLift(P, 1);
     await P.tap(`#view [data-act="sWarm"][data-b="1"][data-s="1"]`, 150); await P.tap(`#view [data-act="sWarm"][data-b="1"][data-s="1"]`, 150);
     const drop = await P.ev(() => window.__ironlog.state.draft.ex[1].sets[1]);
     await logSet(P, 1, 1, 25, 12);
@@ -489,7 +532,7 @@ async function stats(P) {
     let st = await stats(P);
     const bench = st.board.find(b => b.ex === 'bench');
     // Quoted as typed (since 2.66, U-1's class): 70 kg, the app in lb.
-    ok(bench && /heaviest 70\skg×8, Nov 7$/.test(bench.lines[0] || ''), 'B-9: All-Time Bests keeps the 70 kg set as the heaviest, first done Nov 7', bench);
+    ok(bench && bench.top === '70 kg×8' && bench.lines[0] === `Heaviest and best estimate ${lbE(e1(70 / LB, 8))} lb, Nov 7`, 'B-9: All-Time Bests keeps the 70 kg set as the heaviest, first done Nov 7', bench);
     await P.close();
     // 157.5 lb is past the step 70 kg meant: heavier, and a Weight PR.
     P = await lifter({ kg: true, items: [['bench', 2, 6, 10]], log: [['2026-11-07', [['bench', [[70, 8, 2], [70, 8, 2]]]]]] });
@@ -505,7 +548,7 @@ async function stats(P) {
     // A one-day deload (Lighter Day until 2.83): half the sets and lighter loads, and still a PR when the set is one.
     let P = await lifter();
     await P.page.click('#tabs [data-tab="today"]'); await wait(120);
-    await P.tap('#view .hero [data-act="brkOpen"]', 150); await P.tap('#modal [data-act="brkLen"][data-n="1"]', 80); await P.tap('#modal [data-act="brkGo"]', 200);
+    await P.tap('#view .hero [data-act="brkOpen"]', 150); await P.page.selectOption('#modal [data-bind="brkFor"]', '1'); await wait(80); await P.tap('#modal [data-act="brkGo"]', 200);
     await P.tap('#view .hero [data-act="startSession"]', 300);
     const light = await P.ev(() => !!window.__ironlog.state.draft.deload);
     await logSet(P, 0, 0, 195, 8);
@@ -531,13 +574,14 @@ async function stats(P) {
     // Saturday's 185, and today 195 x 8 then beats nothing, Monday's being as strong.
     P = await lifter();
     await P.page.click('#tabs [data-tab="today"]'); await wait(120);
-    await P.tap('[data-act="pastOpen"][data-date="2026-11-09"]', 200);
+    // Monday in This Week, a past day with nothing logged: a tap opens "Log a Past Workout" for it.
+    await P.tap('#view [data-act="goWeek"]', 250); await P.tap('#view .wkday[data-act="dayOpen"][data-date="2026-11-09"]', 200);
     await P.tap('#modal [data-act="pastGo"][data-day="0"]', 300);
     const past = await P.ev(() => { const d = window.__ironlog.state.draft; return d && d.past && d.date; });
     await logSet(P, 0, 0, 195, 8);
     const pastGold = await P.gold(0, 0);
     let rc = await finish(P);
-    ok(past === '2026-11-09' && pastGold && /Barbell Bench Press: Weight PR, 195×8/.test(rc || ''), 'B-10: a workout logged for Monday Nov 9: 195 x 8 is a Weight PR over Saturday\'s 185, on the row and in the recap', { past, pastGold, rc });
+    ok(past === '2026-11-09' && pastGold && (cardOf(P, 'Barbell Bench Press') || {}).what === 'Weight PR, 195×8', 'B-10: a workout logged for Monday Nov 9: 195 x 8 is a Weight PR over Saturday\'s 185, on the row and in the recap', { past, pastGold, rc });
     await P.tap('#modal button:has-text("Done")', 200);
     await start(P);
     await P.clearToasts();
@@ -566,7 +610,7 @@ async function stats(P) {
     const P = await lifter({ log: [['2026-10-31', [['bench', [[185, 7, 2], [185, 7, 2], [135, 15, 2]]]]], ['2026-11-07', [['bench', [[185, 8, 2], [185, 8, 2], [185, 7, 2]]]]]] });
     await start(P);
     await P.tap('#view [data-act="bMenu"][data-b="0"]', 200);
-    await P.tap('#modal [data-act="bMenuDo"][data-op="machineOpen"]', 250);
+    await P.tap('#modal [data-act="bMenuDo"][data-op="equipOpen"]', 250); await P.tap('#modal [data-act="machineOpen"]', 250);
     await P.tap('#modal [data-act="machineNaming"][data-k="new"]', 200);
     await P.tap('#modal [data-act="machineNameSave"]', 250);
     await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
@@ -577,8 +621,8 @@ async function stats(P) {
     ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-11: the recap names no PR and no Heaviest yet', rc);
     const st = await stats(P);
     const bench = st.board.find(b => b.ex === 'bench');
-    ok(bench && new RegExp(`^best est ${lbE(e1(210, 8))}\\slb, Nov 11 · heaviest 210×8, Nov 11$`).test(bench.lines[0] || '') && JSON.stringify(bench.table) === JSON.stringify([['210 lb', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
-    ok(st.prs.length === 1 && /^Barbell Bench Press Best Estimate 230\slb Nov 7/.test(st.prs[0] || ''), 'B-11: the PR from before (Nov 7) stays in Recent PRs', st.prs);
+    ok(bench && bench.lines[0] === `Heaviest and best estimate ${lbE(e1(210, 8))} lb, Nov 11` && bench.top === '210×8' && JSON.stringify(bench.table) === JSON.stringify([['210 lb', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
+    ok(st.prs.length === 1 && /^Barbell Bench Press Best Estimate 230\slb 185×8 Nov 7$/.test(st.prs[0] || ''), 'B-11: the PR from before (Nov 7) stays in Recent PRs', st.prs);
     await P.close();
   }
 
@@ -592,17 +636,17 @@ async function stats(P) {
     await logSet(P, 0, 0, 205, 5);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)), 'B-12: 205 x 5 beats every set since the return but not 255 x 3 from before the break: no PR', await P.toasts());
     let rc = await finish(P);
-    ok(/Best since you came back: Barbell Bench Press 205×5/.test(rc || '') && /No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-12: the recap says "Best since you came back: Barbell Bench Press 205×5", not a PR', rc);
+    ok(/ Barbell Bench Press Best since your break 205×5 /.test(rc || '') && !/NEW PR|PR,/i.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-12: the recap says "Best since your break" beside Barbell Bench Press 205×5, not a PR', rc);
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'bench');
-    ok(b && b.lines[0] === `All time: best est ${lbE(e1(255, 3))} lb, Mar 1, 2025 · heaviest 255×3, Mar 1, 2025` && b.lines[1] === `Since you came back on Oct 1: best est ${lbE(e1(205, 5))} lb, Nov 11 · heaviest 205×5, Nov 11`, 'B-12: All-Time Bests keeps the best ever, and beside it the best since you came back on Oct 1', b && b.lines);
+    ok(b && b.top === '255×3' && b.lines[0] === `Heaviest and best estimate ${lbE(e1(255, 3))} lb, Mar 1, 2025` && b.lines[1] === `Since your break: 205×5. Heaviest and best estimate ${lbE(e1(205, 5))} lb, Nov 11`, 'B-12: All-Time Bests keeps the best ever, and beside it the best since your break', b && [b.top, ...b.lines]);
     await P.close();
     // The first session back says nothing of a best since: there is nothing since to beat.
     P = await lifter({ items: [['bench', 2, 3, 6]], log: log.slice(0, 1) });
     await start(P);
     await logSet(P, 0, 0, 185, 5);
     rc = await finish(P);
-    ok(!/Best since you came back/.test(rc || '') && !/NEW PR/.test(rc || ''), 'B-12: the first session back has no "Best since you came back" and no PR', rc);
+    ok(!/Best since your break/.test(rc || '') && !/NEW PR/.test(rc || ''), 'B-12: the first session back has no "Best since your break" and no PR', rc);
     await P.close();
     // A set over the best ever is a PR, as on any lift.
     P = await lifter({ items: [['bench', 2, 3, 6]], log });
@@ -702,7 +746,7 @@ async function stats(P) {
     let tl = await tile();
     ok(tl && tl.v === '1' && /^1 lift with a PR in the last 4 weeks/.test(tl.aria), 'B-14: Today\'s tile counts Oct 15\'s PR and not Oct 14\'s, 28 days before: 1 lift', tl);
     let st = await stats(P);
-    ok(st.kpi && st.kpi.v === '1' && st.kpi.l === 'lift with a PR, 4 wk' && /^Last 4 Weeks, 1 Lift$/.test(st.prsSub || ''), 'B-14: Stats says the same 1, and Records "Last 4 Weeks, 1 Lift"', { kpi: st.kpi, sub: st.prsSub });
+    ok(st.kpi === 'PRs on 1 lift Last 4 weeks' && st.prsSub === '1 lift with a PR in the last 4 weeks.', 'B-14: Stats\' Progress says the same 1, "PRs on 1 lift" in the "Last 4 weeks", and Records "1 lift with a PR in the last 4 weeks."', { kpi: st.kpi, sub: st.prsSub });
     ok(st.prs.length === 1 && /^Barbell Bench Press Weight PR 195×8 Oct 15$/.test(st.prs[0]), 'B-14: Records lists the lift once, by its PR in the window (2.90, NEW-317)', st.prs);
     await P.tap('#tabs [data-tab="history"]', 250);
     const hist = await P.ev(() => [...document.querySelectorAll('#view .prb')].map(b => b.getAttribute('aria-label')));
@@ -715,7 +759,7 @@ async function stats(P) {
     await P.tap('#tabs [data-tab="today"]', 250);
     tl = await tile();
     st = await stats(P);
-    ok(tl && tl.v === '1' && st.kpi && st.kpi.v === '1' && /^Last 4 Weeks, 1 Lift$/.test(st.prsSub || '') && /^Barbell Bench Press Weight PR 200×8 Nov 11$/.test(st.prs[0] || ''), 'B-14: a Weight PR today on the same lift is still 1 lift on Today and on Stats, and Records shows its newest PR', { tl, kpi: st.kpi, sub: st.prsSub, prs: st.prs });
+    ok(tl && tl.v === '1' && st.kpi === 'PRs on 1 lift Last 4 weeks' && st.prsSub === '1 lift with a PR in the last 4 weeks.' && /^Barbell Bench Press Weight PR 200×8 Nov 11$/.test(st.prs[0] || ''), 'B-14: a Weight PR today on the same lift is still 1 lift on Today and on Stats, and Records shows its newest PR', { tl, kpi: st.kpi, sub: st.prsSub, prs: st.prs });
     await P.close();
   }
 
@@ -739,7 +783,7 @@ async function stats(P) {
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'bench');
     ok(b && JSON.stringify(b.table) === JSON.stringify([['205 lb', '5', 'Oct 8'], ['185 lb', '8', 'Oct 1'], ['175 lb', '10', 'Oct 1']]), 'B-16: the rep records, heaviest first: 205 x 5, 185 x 8 and 175 x 10, each dated first done; 195 x 5 matched by a heavier set, the warm-up and the drop set left out', b && b.table);
-    ok(b && b.lines[0] === `best est ${lbE(e1(175, 10))} lb, Oct 1 · heaviest 205×5, Oct 8` && b.est === 'Best estimate from 175×10.' && e1(175, 10) > e1(185, 8), 'B-16: its best estimate (175 x 10, 233) and its heaviest (205 x 5), each with its date, and the set the estimate is from', b);
+    ok(b && b.lines[0] === `Heaviest, Oct 8 · best estimate ${lbE(e1(175, 10))} lb, Oct 1` && b.top === '205×5' && b.est === `Best Estimate ${lbE(e1(175, 10))} lb, Oct 1, from 175×10` && e1(175, 10) > e1(185, 8), 'B-16: its best estimate (175 x 10, 233) and its heaviest (205 x 5), each with its date, and the set the estimate is from', b);
     await P.close();
   }
   if (run('B-16')) {
@@ -755,41 +799,40 @@ async function stats(P) {
     const items = [['bench', 1, 6, 10], ['pullup', 1, 6, 10], ['dbBench', 1, 6, 10], ['latPulldown', 1, 6, 10], ['assistPullup', 1, 6, 10]];
     const P = await lifter({ items, log, bw: [['2026-09-30', 80]] });
     const st = await stats(P);
-    const heads = await P.ev(() => Object.fromEntries([...document.querySelectorAll('#sub-bests .bx')].map(b => [b.dataset.ex, b.querySelector('th').textContent.trim()])));
+    // The heading over a lift's records, on its page: what the rows under it are.
+    const heads = Object.fromEntries(st.board.filter(b => b.head).map(b => [b.ex, b.head]));
     ok(Object.keys(heads).length === 5 && Object.values(heads).every(h => !/\b(lb|kg)\b/i.test(h)), 'B-16: no heading in All-Time Bests names a unit (NEW-407)', heads);
     const loads = Object.fromEntries(st.board.map(b => [b.ex, b.table.map(r => r[0])]));
-    const want = { bench: ['90 kg', '135 lb'], pullup: ['BW+20 kg', 'BW+25 lb', 'BW'], dbBench: ['40 kg', '60 lb'], latPulldown: ['80 kg', '120 lb'], assistPullup: ['BW−20 kg', 'BW−60 lb'] };
+    const want = { bench: ['90 kg', '135 lb'], pullup: ['BW+20 kg', 'BW+25 lb', 'Bodyweight'], dbBench: ['40 kg', '60 lb'], latPulldown: ['80 kg', '120 lb'], assistPullup: ['BW−20 kg', 'BW−60 lb'] };
     ok(items.every(([id]) => JSON.stringify(loads[id]) === JSON.stringify(want[id])), 'B-16: every record names the unit it was entered in, the app\'s own included: 90 kg above 135 lb (NEW-407)', loads);
     // The workout's own column says the same word.
     await start(P);
-    const col = await P.ev(() => window.__ironlog.state.draft.ex.map((b, k) => { const h = document.querySelector(`#blk-${k} .sg.head .lh`); return [b.exId, h ? h.textContent.trim() : null]; }));
-    ok(col.length === 5 && col.every(([id, h]) => h && h === heads[id]) && new Set(col.map(c => c[1])).size === 5, 'B-16: and its heading is the word the workout\'s own load column has (NEW-407)', { col, heads });
+    const col = [];
+    for (let k = 0; k < items.length; k++) { await openLift(P, k); col.push(await P.ev(k => { const h = document.querySelector(`#blk-${k} .sg.head .lh`); return [window.__ironlog.state.draft.ex[k].exId, h ? h.textContent.trim() : null]; }, k)); }
+    ok(col.length === 5 && col.every(([, h]) => h && !/\b(lb|kg)\b/i.test(h)) && new Set(col.map(c => c[1])).size === 5, 'B-16: and the workout\'s own load column has a word for what the number is, one for each of the five, never a unit (NEW-407)', { col, heads });
     await P.close();
   }
   if (run('B-16')) {
-    // Seven lifts: the six with the newest records first, the seventh a tap away.
+    // Seven lifts: every one in the sheet, the newest record first.
     const ids = ['bench', 'ohp', 'bbRow', 'backSquat', 'deadlift', 'legPress', 'latPulldown'];
     const P = await lifter({ items: [['bench', 1, 6, 10]], log: ids.map((id, k) => [`2026-10-0${k + 1}`, [[id, [[100, 8, 2]]]]]) });
-    let st = await stats(P);
+    const st = await stats(P);
     const shown = st.board.map(x => x.ex);
-    ok(JSON.stringify(shown) === JSON.stringify(ids.slice(1).reverse()), 'B-16: six lifts shown, the newest record first (the bench, oldest, is the one left for later)', shown);
-    await P.tap('#view [data-act="bestsAll"]', 250);
-    st = await stats(P);
-    ok(st.board.length === 7 && st.board[6].ex === 'bench', 'B-16: "Show all 7 lifts" shows the seventh', st.board.map(x => x.ex));
+    ok(JSON.stringify(shown) === JSON.stringify(ids.slice().reverse()), 'B-16: all seven lifts shown, the newest record first (the bench, oldest, last)', shown);
     await P.close();
   }
 
   if (run('B-16')) {
     /* The best set is the one with more reps at the load, whatever they were rated: five weeks of lat pulldown at 120 x 12
-       at 1 in reserve and one 120 x 11 to failure: Today's preview and the board both name 120 x 12, never the weaker
+       at 1 in reserve and one 120 x 11 to failure: the workout's strip and the board both name 120 x 12, never the weaker
        120 x 11 (REV16-C6; by the ratings the two named different sets). */
     const log = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29'].map(d => [d, [['latPulldown', [[120, 12, 1], [120, 12, 1]]]]]).concat([['2026-11-05', [['latPulldown', [[120, 11, 0]]]]]]);
     const P = await lifter({ items: [['latPulldown', 2, 8, 12]], log });
-    await P.ev(() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })); await wait(300);
-    const best = await P.ev(() => (document.querySelector('#view').innerText.replace(/\s+/g, ' ').match(/(Best|Heaviest) \d[^,]*, [A-Z][a-z]{2} \d+/) || [''])[0]);
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'latPulldown');
-    ok(best === 'Best 120×12, Oct 1' && b && b.est === 'Best estimate from 120×12.', 'B-16: Today\'s preview names 120 x 12 Best, and the board says its estimate comes from that same set', { best, est: b && b.est });
+    await start(P);
+    const best = await heavyCell(P.page, 0);
+    ok(best === 'Heaviest, Oct 1 120×12' && b && b.top === '120×12' && b.est === `Best Estimate ${lbE(e1(120, 12))} lb, Oct 1, from 120×12`, 'B-16: the workout names 120 x 12 the heaviest, and the board and the lift\'s page say the heaviest and the best estimate are that same set', { best, top: b && b.top, est: b && b.est });
     await P.close();
   }
 
@@ -815,7 +858,7 @@ async function stats(P) {
         ['2026-10-06', [['bench', [[100, 8, 2], [100, 8, 2], [100, 8, 2]]]]]], 100, 'Sep 1']
     ]) {
       const P = await lifter({ kg: true, settings: { unit: 'kg', ...(/Corrected/.test(what) ? { rirMode: 'cal' } : {}) }, items: [['bench', 3, 6, 10]], log });
-      const want = `best est ${kgE(e1(load, 8))} kg, ${day}`;
+      const want = `Heaviest and best estimate ${kgE(e1(load, 8))} kg, ${day}`;
       const before = (b => b && b.lines[0])(bench(await stats(P)));
       await start(P);
       for (let k = 0; k < 3; k++) await logSet(P, 0, k, 90, 8, 0);
@@ -863,19 +906,25 @@ async function stats(P) {
   // B-17: the heaviest set shows while you train the lift.
   if (run('B-17')) {
     const P = await open(FILE, { browser, clock: CLOCK });
-    const r = await P.page.evaluate(() => { const L = window.__ironlog;
+    const n = await P.page.evaluate(() => { const L = window.__ironlog;
       L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.render();
       document.querySelector('[data-act="startSession"]').click(); L.render();
-      return L.state.draft.ex.map((b, i) => ({ lift: L.EX(b.exId).name, line: L.bestLine(b.exId),
-        onScreen: /Heaviest /.test(document.getElementById('blk-' + i).textContent) }));
+      return L.state.draft.ex.length;
     });
+    // Each lift opened as a lifter opens it, and the strip over its sets read: its Heaviest cell.
+    const r = [];
+    for (let i = 0; i < n; i++) {
+      if (await P.page.$(`#view [data-act="bOpen"][data-b="${i}"]`)) { await P.page.click(`#view [data-act="bOpen"][data-b="${i}"]`); await wait(150); }
+      const line = await heavyCell(P.page, i);
+      r.push(await P.page.evaluate(([i, line]) => { const L = window.__ironlog; return { lift: L.EX(L.state.draft.ex[i].exId).name, line, onScreen: /Heaviest, /.test(document.getElementById('blk-' + i).textContent) }; }, [i, line]));
+    }
     ok(r.length > 0 && r.every(x => x.line && x.onScreen), 'B-17: every lift with history shows its heaviest set during the session', r.filter(x => !x.onScreen).slice(0, 2));
-    ok(r.every(x => /^Heaviest /.test(x.line)), 'B-17: in the words the bests board uses, not a new name for it', r.map(x => x.line).slice(0, 2));
+    ok(r.every(x => /^Heaviest, /.test(x.line)), 'B-17: in the words the bests board uses, not a new name for it', r.map(x => x.line).slice(0, 2));
     ok(!P.errors.length, 'B-17: no page errors (heaviest on screen)', P.errors);
     await P.ctx.close();
   }
 
-  // B-17: its date shows only when it adds something: not when the Last line beside it already says it.
+  // B-17: the heaviest set is named with its own day, beside last time's.
   if (run('B-17')) {
     const P = await open(FILE, { browser, clock: CLOCK });
     const r = await P.page.evaluate((lb) => { const L = window.__ironlog;
@@ -883,17 +932,18 @@ async function stats(P) {
       const ss = L.sortedSessions(); const first = ss[0];
       // A much heavier bench, long before the lift's last session.
       first.ex.push({ exId: 'bench', rr: [3, 5], sets: [{ w: 315 * lb, r: 3, rir: 0, done: true }] });
-      // The last session's first lift set its heaviest there: a set past every one before it (a lift held between steps,
-      // as most of the demo's are since 2.90, would otherwise have tied it earlier).
-      const lastS = ss[ss.length - 1], b0 = lastS.ex[0], top = Math.max(...ss.flatMap(x => x.ex.filter(b => b.exId === b0.exId).flatMap(b => b.sets.map(t => t.w || 0))));
-      b0.sets.push({ w: top + 5 * lb, r: 5, rir: 1, done: true });
       L.state = L.normalize(L.state); L.invalidate(); L.saveNow();
       const exps = L.IDX().byEx.bench || [];
-      return { old: L.bestLine('bench'), oldDate: first.date, newestExposure: exps.length ? exps[exps.length - 1].date : null,
-        sameSession: L.bestLine(L.sortedSessions()[L.sortedSessions().length - 1].ex[0].exId) };
+      // The plan's day with the bench, started, and the bench opened: the strip over its sets says it.
+      const R = L.state.routines.find(x => x.id === L.state.activeRoutineId), day = R.days.findIndex(d => (d.items || []).some(it => it.exId === 'bench'));
+      L.ui.tab = 'today'; L.render(); L.ACT.startSession({ dataset: { day: String(day) } });
+      const ago = Math.round((new Date(L.today() + 'T12:00:00') - new Date(first.date + 'T12:00:00')) / 864e5);
+      // Its day as a label holds one: "Jul 2", or the year alone once the day no longer says which year.
+      return { b: L.state.draft ? L.state.draft.ex.findIndex(b => b.exId === 'bench') : -1, oldDate: first.date, ago, oldDay: ago > 300 ? first.date.slice(0, 4) : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(first.date + 'T12:00:00')), newestExposure: exps.length ? exps[exps.length - 1].date : null };
     }, LB);
-    ok(/Heaviest 315×3, /.test(r.old), 'B-17: a best from an older session carries its date', r);
-    ok(r.sameSession && !/, /.test(r.sameSession.replace('Heaviest ', '')), 'B-17: a best from the lift\'s last session leaves the date off, since the Last line already shows it', r.sameSession);
+    if (await P.page.$(`#view [data-act="bOpen"][data-b="${r.b}"]`)) { await P.page.click(`#view [data-act="bOpen"][data-b="${r.b}"]`); await wait(150); }
+    r.old = await heavyCell(P.page, r.b);
+    ok(r.old === `Heaviest, ${r.oldDay} 315×3` && r.oldDate < r.newestExposure, 'B-17: a best from an older session carries its date', r);
     ok(!P.errors.length, 'B-17: no page errors (dates)', P.errors);
     await P.ctx.close();
   }
@@ -925,7 +975,7 @@ async function stats(P) {
     /* The engine reads it as a lift back after a long break, 16 months: it starts fresh, said as the time away, and
        nothing from before the break is asked (NEW-110, V 2026-11-10: an old best is never made a goal). Until 2.47
        it started from it, at 90% of 225, as after a break of weeks (r47). */
-    ok(/^Back after 16 months: pick a load/.test(r.engineRead) && !/225|205|200/.test(r.engineRead), 'B-18: the engine reads it as a lift back after 16 months: it starts fresh, nothing from before asked', r.engineRead);
+    ok(/^Back after 16 months: pick a weight/.test(r.engineRead) && !/225|205|200/.test(r.engineRead), 'B-18: the engine reads it as a lift back after 16 months: it starts fresh, nothing from before asked', r.engineRead);
     ok(!P.errors.length, 'B-18: no page errors (pre-app lifts)', P.errors);
     await P.ctx.close();
   }
@@ -938,8 +988,8 @@ async function stats(P) {
       return (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' ');
     });
     ok(/A target is not a record/.test(g), 'B-19: the Guide says a target is not a record');
-    ok(/what to beat in today's session/.test(g) && /best you have ever done/.test(g), 'B-19: and says what each one is', g.slice(0, 60));
-    ok(/Log a Past Workout/.test(g), 'B-19: and where lifts from before the app go', g.slice(0, 60));
+    ok(/what to beat in today's workout/.test(g) && /best you have ever done/.test(g), 'B-19: and says what each one is', g.slice(0, 60));
+    ok(/Lifts you did before this app count the same way once they are in: History, \+ Past Workout\./.test(g), 'B-19: and where lifts from before the app go', g.slice(0, 60));
     /* NEW-135 (found building 2.54): the Guide said only a PR with a new best estimate is counted, and that more reps
        without one are named in the recap as heaviest yet. A set stronger than every earlier one is counted, a rep more
        past 12 reps to failure included (R72-4, V 2026-11-04: B-2, B-3), and only a heavier set is named heaviest yet (B-6). */
@@ -953,24 +1003,28 @@ async function stats(P) {
   // All-time bests and the heaviest line in a session read a 315 x 1 from 2016 as "Mar 1", this year's).
   if (run('B-16') || run('B-17')) {
     const P = await open(FILE, { browser, clock: CLOCK });
-    const r = await P.page.evaluate((lb) => { const L = window.__ironlog; const S = L.state;
+    hands(P);
+    await P.page.evaluate((lb) => { const L = window.__ironlog; const S = L.state;
       S.settings.onboarded = true; S.settings.unit = 'lb';
       S.routines = [{ id: 'R1', name: 'Mine', schedule: 'weekly', days: [{ id: 'd1', name: 'Push', items: [{ uid: 'u1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 150, ss: null }] }] }];
       S.activeRoutineId = 'R1';
       const one = (id, date, w, r) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Freestyle', routineId: '', notes: '', free: true, ex: [{ exId: 'bench', rr: [1, 5], sets: [{ w: w * lb, r, rir: 0, done: true }] }] });
       S.sessions = [one('a', '2016-03-01', 315, 1), one('b', '2026-10-01', 185, 5)];
       L.state = L.normalize(S); L.invalidate(); L.saveNow();
-      const d = document.createElement('div'); d.innerHTML = L.bestsBoard().html;
-      const sum = d.querySelector('.bx[data-ex="bench"] summary .bs');
-      // The rep records, heaviest first: 315 x 1 from 2016 is the first row under the header.
-      const cell = d.querySelector('.bx[data-ex="bench"] table tr:nth-child(2) td:last-child');
-      L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.render();
-      const pv = document.querySelector('#view .pvbest');
-      return { line: L.bestLine('bench'), board: sum ? sum.textContent : null, table: cell ? cell.textContent : null, preview: pv ? pv.textContent : null };
+      L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.ui.todayDay = 0; L.render();
     }, LB);
-    ok(/, Mar 1, 2016$/.test(r.line), 'B-17: the heaviest line in a session says the year of a 2016 record (2.46: "Mar 1")', r);
-    ok(/heaviest 315×1, Mar 1, 2016$/.test(r.board) && /2016/.test(r.table || ''), 'B-16: All-Time Bests says it, in the row and in its table of rep records', r);
-    ok(/Mar 1, 2016$/.test(r.preview || ''), 'B-17: and Today\'s workout preview names the best with its year', r);
+    // Today's workout preview: a tap on the lift opens its page, whose Records name its heaviest set.
+    await P.tap('#view .pvw [data-act="liftOpen"][data-ex="bench"]', 250);
+    const page = (await records(P)).page;
+    await P.ev(() => window.__ironlog.ACT.pageUp({ dataset: {} }));
+    // All-Time Bests' row of the lift, and the rows of rep records on its page, the heaviest first.
+    const b = (await stats(P)).board.find(x => x.ex === 'bench') || { lines: [], table: [] };
+    // The workout, started: the strip over the lift's sets.
+    await P.ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); }); await wait(200);
+    const r = { line: await heavyCell(P.page, 0), top: b.top, board: b.lines[0], table: b.table[0], page };
+    ok(r.line === 'Heaviest, 2016 315×1', 'B-17: the heaviest line in a session says the year of a 2016 record (2.46: "Mar 1")', r);
+    ok(r.top === '315×1' && /^Heaviest and best estimate 315\slb, Mar 1, 2016$/.test(r.board) && JSON.stringify(r.table) === JSON.stringify(['315 lb', '1', 'Mar 1, 2016']), 'B-16: All-Time Bests says it, in the row, and the lift\'s page in its rows of rep records', r);
+    ok(/^Heaviest Mar 1, 2016 315×1 /.test(r.page || ''), 'B-17: and the lift\'s page, opened from Today\'s workout preview, names the best with its year', r);
     ok(!P.errors.length, 'B-16, B-17: no page errors (years)', P.errors);
     await P.ctx.close();
   }

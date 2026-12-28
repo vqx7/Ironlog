@@ -19,7 +19,7 @@ const readAll = () => {
   document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   const ring = document.querySelector('.hero .ring');
-  out.ring = ring ? { label: ring.getAttribute('aria-label'), value: ring.querySelector('.rv').textContent } : null;
+  out.ring = ring ? { label: ring.getAttribute('aria-label'), value: ring.querySelector('.rv').textContent.replace(/\s+/g, '') } : null;
   out.weekSub = (document.querySelector('[data-mkey="week"] .sec-s') || {}).textContent || '';
   out.wkSets = (document.getElementById('wkSets') || {}).textContent || '';
   const prTile = [...document.querySelectorAll('.tile')].find(t => /PR/.test(t.textContent));
@@ -29,14 +29,20 @@ const readAll = () => {
   L.ui.tab = 'dash'; L.render();
   document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-  // Stats' three tiles (2.90): this week's workouts, the streak, the lifts with a PR.
-  out.tiles = [...document.querySelectorAll('.stile')].map(k => ({ v: k.querySelector('.stv').textContent.replace(/\s+/g, ''), l: k.querySelector('.stl').textContent }));
-  out.statsHead = (document.querySelector('#view .ph .meta') || {}).textContent || '';
-  out.recHead = ([...document.querySelectorAll('#sec-records .sgrp')].map(e => e.textContent).find(t => /^Last 4 Weeks/i.test(t)) || '');
+  /* Stats says these three in 3.0 where 2.90's three tiles did: the lifts with a PR in Progress' last row ("PRs on 13
+     lifts" over "Last 4 weeks"), this week's workouts and the streak in Consistency's own line ("2 of 6 this week ·
+     5-week streak"). Each is read as the tile was: its number, then its words. */
+  const flat1 = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+  const prRow = document.querySelector('#view .prog .nav[data-sec="records"]'), consSub = flat1(document.querySelector('[data-mkey="consistency"] .sec-s'));
+  const prN = /^PRs on (\d+) lifts?$/.exec(prRow ? flat1(prRow.querySelector('.a > b')) : ''), wkN = /(?:^| )(\d+) of (?:about )?(\d+) this week/.exec(consSub), skN = /(\d+)-week streak/.exec(consSub);
+  out.tiles = [...(prN ? [{ k: 'pr', v: prN[1], l: flat1(prRow.querySelector('.a > span')) }] : []), ...(wkN ? [{ k: 'week', v: wkN[1] + '/' + wkN[2], l: 'this week' }] : []), ...(skN ? [{ k: 'streak', v: skN[1], l: 'streak' }] : [])];
+  out.consSub = consSub;
+  out.recHead = flat1(document.querySelector('#sec-records .sec-b > p'));
   out.volSub = (document.querySelector('[data-mkey="volume"] .sec-s') || {}).textContent || '';
-  // Since 2.90 Consistency says the streak as its big number (its fold says adherence).
-  out.consStreak = (document.querySelector('[data-mkey="consistency"] .sstreak .skn') || {}).textContent || '';
-  out.adhLine = (document.getElementById('adhLine') || {}).textContent || '';
+  // Consistency's rows (3.0): "Streak" beside "5 weeks, your best", and "Planned workouts, 4 weeks" beside "24 of 24".
+  const kv = name => { const e = [...document.querySelectorAll('[data-mkey="consistency"] .kv')].find(k => flat1(k.querySelector('span')).startsWith(name)); return e ? flat1(e.querySelector('b')) : ''; };
+  out.consStreak = (/^(\d+) weeks?/.exec(kv('Streak')) || ['', ''])[1];
+  out.adhLine = (() => { const e = [...document.querySelectorAll('[data-mkey="consistency"] .kv')].find(k => /^Planned workouts/.test(flat1(k.querySelector('span')))); return e ? flat1(e.querySelector('span')) + ': ' + flat1(e.querySelector('b')) : ''; })();
   out.dashText = document.getElementById('view').textContent.replace(/\s+/g, ' ');
   out.w = (() => { const w = L.weekStats(); return { planDays: w.planDays, doneDays: w.doneDays, got: w.got, tgt: w.tgt, rest: !!w.rest }; })();
   out.r4 = (() => {
@@ -57,7 +63,8 @@ const noGainsAndPRs = () => {
   L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
   const iso = {}; for (let k = 0; k < 800; k++) { const d = L.addDays(L.today(), -k); if (!(L.fmtDate(d) in iso)) iso[L.fmtDate(d)] = d; }
   const flat = Object.entries(L.IDX().exStats).filter(([, st]) => st.trend.word === 'flat').map(([id, st]) => ({ name: L.EX(id).name, last: st.last.date }));
-  const prs = [...document.querySelectorAll('#sec-records .prrow')].map(r => ({ name: r.querySelector('b').textContent.trim(), date: iso[r.querySelector('.prv small').textContent.trim()] }));
+  // Records' rows (3.0): the lift, then "Weight PR · Oct 13" under it.
+  const prs = [...document.querySelectorAll('#sec-records .sec-b > .nav[data-act="liftOpen"]')].map(r => ({ name: r.querySelector('.a > b').textContent.trim(), date: iso[r.querySelector('.a > span').textContent.split(' · ').pop().trim()] }));
   return { flat, prs };
 };
 // A lift said to show no gain with a PR in Records dated after its last session.
@@ -74,40 +81,42 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
     const r = await P.page.evaluate(readAll);
 
     // 1. One quantity, one number: the lifts with a PR in the last 4 weeks, a lift counted once however many it set (2.90, NEW-317).
-    const prKpi = r.tiles.find(k => /PR/.test(k.l));
-    const recN = /Last 4 Weeks, (\d+) Lifts?/i.exec(r.recHead);
+    const prKpi = r.tiles.find(k => k.k === 'pr');
+    const recN = /^(\d+) lifts? with a PR in the last 4 weeks\.$/.exec(r.recHead);
     ok(r.todayPR && prKpi && r.todayPR.n === +prKpi.v && r.todayPR.n === r.r4.lifts && recN && +recN[1] === r.r4.lifts && r.r4.lifts < r.r4.prs,
-      'the lifts with a PR on Today, in Stats\' tile and over Records\' list are one number over the same weeks, fewer than the PRs set', { today: r.todayPR, stats: prKpi, records: r.recHead, r4: r.r4 });
-    ok(r.todayPR && /4\s?wk/.test(r.todayPR.label) && /4\s?wk/.test(prKpi.l),
-      'and both tiles say the same window', { today: r.todayPR && r.todayPR.label, stats: prKpi && prKpi.l });
+      'the lifts with a PR on Today, in Stats\' Progress and over Records\' list are one number over the same weeks, fewer than the PRs set', { today: r.todayPR, stats: prKpi, records: r.recHead, r4: r.r4 });
+    ok(r.todayPR && /4\s?wk/.test(r.todayPR.label) && /^Last 4 weeks$/.test(prKpi.l) && /in the last 4 weeks\.$/.test(r.recHead),
+      'and all three say the same window', { today: r.todayPR && r.todayPR.label, stats: prKpi && prKpi.l, records: r.recHead });
 
-    // 1b. History's "N PRs smashed" on each session (2.33): over the same 4 weeks they add up to the PRs those weeks hold.
+    // 1b. History's "N PRs" on each workout (2.33, "N PRs smashed"): over the same 4 weeks they add up to the PRs those weeks hold.
+    // History's title counts the workouts logged, as Stats' did until 3.0.
     const histPR = await P.page.evaluate(async () => {
       const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histLimit = 1000; L.render(); await new Promise(r => setTimeout(r, 200));
       const from = L.addDays(L.today(), -27);
-      let n = 0;
-      for (const it of document.querySelectorAll('#view .hitem')) {
-        const id = it.querySelector('[data-act="histToggle"]').dataset.id, s = L.state.sessions.find(x => x.id === id);
+      let n = 0, rows = 0;
+      for (const it of document.querySelectorAll('#view .hc')) {
+        const id = it.querySelector('[data-act="histToggle"]').dataset.id, s = L.state.sessions.find(x => x.id === id); rows++;
         const t = it.querySelector('.prb'), m = t && /^(\d+) PRs? smashed$/.exec(t.getAttribute('aria-label') || '');
         if (s && s.date >= from && m) n += +m[1];
       }
+      const head = (document.querySelector('#view .ph .meta') || {}).textContent || '';
       L.ui.tab = 'today'; L.render();
-      return n;
+      return { n, rows, head };
     });
-    ok(histPR === r.r4.prs, 'the PRs History says on each session in the last 4 weeks add up to the PRs those weeks hold', { history: histPR, r4: r.r4.prs });
+    ok(histPR.rows > 0 && histPR.n === r.r4.prs, 'the PRs History says on each session in the last 4 weeks add up to the PRs those weeks hold', { history: histPR, r4: r.r4.prs });
 
     // 2. The workouts Stats' title counts are the sessions logged; this week's are the ring's two numbers.
-    ok(new RegExp('^' + (await P.page.evaluate(() => window.__ironlog.state.sessions.length)) + ' workouts since').test(r.statsHead), 'the workouts Stats\' title counts are the sessions logged', r.statsHead);
-    const wkKpi = r.tiles.find(k => /this week/.test(k.l));
+    ok(new RegExp('^' + (await P.page.evaluate(() => window.__ironlog.state.sessions.length)) + ' workouts since').test(histPR.head), 'the workouts History\'s title counts are the sessions logged', histPR.head);
+    const wkKpi = r.tiles.find(k => k.k === 'week');
     ok(wkKpi && wkKpi.v === r.w.doneDays + '/' + r.w.planDays && (!r.ring || r.ring.value === wkKpi.v), 'Stats\' workouts this week are the ring\'s two numbers', { tile: wkKpi, ring: r.ring, w: r.w });
-    const skKpi = r.tiles.find(k => /streak/.test(k.l));
-    ok(skKpi && +skKpi.v === r.streak.weeks && (r.todayStreak == null || r.todayStreak === r.streak.weeks), 'Stats\' streak tile is the streak Today and Consistency show', { tile: skKpi, today: r.todayStreak, streak: r.streak });
+    const skKpi = r.tiles.find(k => k.k === 'streak');
+    ok(skKpi && +skKpi.v === r.streak.weeks && (r.todayStreak == null || r.todayStreak === r.streak.weeks), 'the streak in Consistency\'s line on Stats is the streak Today and Consistency show', { tile: skKpi, today: r.todayStreak, streak: r.streak });
 
     // 3. The ring and This week are the same two numbers.
-    ok(r.ring && new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' sessions').test(r.ring.label)
+    ok(r.ring && new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' workouts this week').test(r.ring.label)
        && r.ring.value === r.w.doneDays + '/' + r.w.planDays,
       'the ring on Today counts what This week counts', { ring: r.ring, w: r.w });
-    ok(r.weekSub.startsWith(r.w.doneDays + ' of'), 'and This week\'s own title agrees with it', { sub: r.weekSub, w: r.w });
+    // This Week's own line says what is still to come in 3.0 (tests/said.js), no count: the ring and Consistency's line are the count's two places.
 
     // 4. Muscles on target, said on the map and over Stats' Muscles: one count (display.ts onTarget).
     const mapSub = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.mapSrc = 'avg'; L.render(); const t = (document.querySelector('[data-mkey="map"] .sec-s') || {}).textContent || ''; L.ui.tab = 'dash'; L.render(); return t; });
@@ -135,7 +144,8 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
     const r = await P.page.evaluate(() => { const L = window.__ironlog;
       L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.render();
       document.querySelector('[data-act="startSession"]').click(); L.render();
-      return L.state.draft.ex.map((b, i) => { const tip = document.querySelector(`#blk-${i} .hint .tipi`);
+      // 3.0: the reason is behind the i of the strip's first cell, the target; a lift after the first is opened to see its strip.
+      return L.state.draft.ex.map((b, i) => { L.ACT.bOpen({ dataset: { b: String(i) } }); L.render(); const tip = document.querySelector(`#strip-${i} > div .tipi`);
         return { target: !!b.target, shown: tip && tip.getAttribute('data-tip'), why: L.whyTarget ? L.whyTarget(b) : null, hint: b.hint || '' }; });
     });
     const withT = r.filter(x => x.target);
@@ -175,12 +185,11 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
     const r = await P.page.evaluate(readAll);
     const bar = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const R = L.activeRoutine(); return { slots: L.weekSlots(R).length, plain: R.days.filter(d => !d.rest && d.items.length).length }; });
     ok(r.w.planDays === bar.slots && bar.slots === bar.plain - 3, 'this week asks its planned days less two rest days and a skip, and the week bar plans that many', { w: r.w, bar });
-    ok(!r.ring || (new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' sessions').test(r.ring.label) && r.ring.value === r.w.doneDays + '/' + r.w.planDays),
+    ok(!r.ring || (new RegExp('^' + r.w.doneDays + ' of (about )?' + r.w.planDays + ' workouts this week').test(r.ring.label) && r.ring.value === r.w.doneDays + '/' + r.w.planDays),
       'the ring on Today counts what This week counts, with the breaks taken off', { ring: r.ring, w: r.w });
-    ok(r.weekSub.startsWith(r.w.doneDays + ' of') || /^Rest week/.test(r.weekSub), 'and This week\'s own title agrees with it', { sub: r.weekSub, w: r.w });
     ok(r.todayStreak == null || r.consStreak === String(r.todayStreak), 'the streak on Today is the streak Consistency shows', { today: r.todayStreak, cons: r.consStreak });
     ok(r.consStreak === String(r.streak.weeks), 'and both are the streak the week rule counts', { streak: r.streak, cons: r.consStreak });
-    const line = /Adherence, (\d+) weeks?: (\d+) of (\d+)/.exec(r.adhLine);
+    const line = /^Planned workouts, (\d+) weeks?: (\d+) of (\d+)$/.exec(r.adhLine);
     ok(line && +line[1] === 3, 'adherence reads the 3 full weeks of the last 4 that asked anything', { line: r.adhLine });
     ok(!P.errors.length, 'no page errors (breaks)', P.errors);
     await P.ctx.close();
@@ -285,7 +294,8 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
         s.sessions.push(mk('a' + n++, L.addDays(ws, 0), '18:00')); }
       L.state = L.normalize(s); L.invalidate(); L.saveNow();
       const out = {}; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      out.adh = (document.getElementById('adhLine') || {}).textContent || '';
+      // Consistency's row (3.0): "Planned workouts, 4 weeks" beside "24 of 24".
+      out.adh = (() => { const t = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : ''), k = [...document.querySelectorAll('[data-mkey="consistency"] .kv')].find(k => /^Planned workouts/.test(t(k.querySelector('span')))); return k ? t(k.querySelector('span')) + ': ' + t(k.querySelector('b')) : ''; })();
       out.streak = L.weekStreak().weeks; out.per = per;
       return out; });
     const seen = /: (\d+) of (\d+)/.exec(r.adh);

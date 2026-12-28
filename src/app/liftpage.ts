@@ -20,7 +20,7 @@ import {
   activeRoutine,
   shownEx,
   askLines,
-  deloadToday,
+  breakOn,
   brief,
   askSaid,
   behindNext,
@@ -205,8 +205,9 @@ function nextPart(exId: string): Part {
   const it = next?.day.items.find(x => x.exId === exId),
     plan = next && it ? planOn(next.day, it) : planFor(exId, activeRoutine()),
     ex = it ? shownEx(it) : EX(exId),
-    // As Today's list asks it.
-    { lines } = askLines(exId, plan, { deload: deloadToday(), before: today() });
+    on = next?.d ?? undefined,
+    // Asked for the day it comes next: on the day it was done, that is a later one, not a second go today.
+    { lines } = askLines(exId, plan, { deload: breakOn(on ?? today())?.k === 'deload', before: on });
   const rows = lines.length > LINES_SHOWN ? [brief(ex, lines)] : lines.map(l => askSaid(ex, l)),
     lead = lines.find(l => l.sg.brings != null) ?? lines[0],
     { sg } = lead,

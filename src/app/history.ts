@@ -120,7 +120,7 @@ function askedLine(ex: ExerciseLike, sets: readonly LoggedSet[]): Part {
 
 /** The gold cup beside a workout or a lift with `n` counted PRs. */
 function prBadge(n: number): TemplateResult {
-  const said = count(n, 'PR');
+  const said = `${count(n, 'PR')} smashed`;
   return html`<span class="prb" role="img" aria-label=${said} data-tip=${said}>${markup(PR_ICON)}</span>`;
 }
 

@@ -156,15 +156,24 @@ async function phone(start, o = {}) {
     quiet: () => ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; }),
     // Today's start card, as the lifter taps it.
     start: async () => { await page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(150); },
-    // Finish, answering each question as one who means to save what was done: finish now, keep the sets as typed, save the ticked ones.
+    /* "Complete Workout", answered as one who means to save what was done. 3.0 asks on one sheet where 2.98 asked a
+       question at a time, and the answers are the same ones: with sets left empty, "Save N Sets" (2.98: "Finish Now",
+       or "Mark Them Done and Save" where some of them held reps); with every set left holding reps and no checkmark,
+       "Save Only What's Done" (2.98: "Save Without Them"); sets that look like warm-ups are kept as typed. */
     finish: async () => {
       await page.click('#view [data-act="finish"]'); const asked = [];
       for (let k = 0; k < 6; k++) {
         await wait(120);
-        const q = await ev(() => { const m = window.__ironlog.ui.modal; return m ? { kind: m.kind, title: m.title || '' } : null; });
-        if (!q || q.kind !== 'confirm') break;
+        const q = await ev(() => {
+          const L = window.__ironlog, m = L.ui.modal; if (!m) return null;
+          if (m.kind !== 'finish') return { kind: m.kind, title: m.title || '' };
+          const left = (L.state.draft ? L.state.draft.ex : []).flatMap(b => b.sets.filter(x => !x.done && !x.warm));
+          const typed = left.filter(x => x.r !== '' && x.r != null).length;
+          return { kind: m.kind, title: [...document.querySelectorAll('#finH, #finN, #modal .rv .m')].map(e => e.textContent.trim()).join(' · '), only: !!typed && typed === left.length && !!document.querySelector('#modal [data-act="finDone"]') };
+        });
+        if (!q || (q.kind !== 'confirm' && q.kind !== 'finish')) break;
         asked.push(q.title);
-        await page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]');
+        await page.click(q.kind === 'finish' ? (q.only ? '#modal [data-act="finDone"]' : '#modal [data-act="finSave"]') : '#modal [data-act="mAlt"]');
       }
       await wait(150);
       const m = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; const t = m && document.getElementById('modal') ? document.getElementById('modal').innerText : ''; if (m) L.ACT.mClose(); return { kind: m && m.kind, text: t }; });
@@ -212,11 +221,11 @@ async function finish() {
     const H = await phone(T0, { realStarter: true });
     const { ev, page } = H;
     const t0 = await H.text();
-    ok(/Pick a Ready-Made Routine/.test(t0), '1. a new install opens on the Set up page', t0.slice(0, 200));
-    await ev(() => { const b = document.querySelector('[data-act="obAcctLater"]'); if (b) b.click(); });
-    await wait(120);
-    await page.click('#view [data-act="obSample"]'); await wait(150);
-    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
+    // 3.0's first page asks one thing, how to start; its first way in is "Pick a Routine", which asks the days a week and lists the routines that fit.
+    const way = await ev(() => (document.querySelector('#obPage [data-act="obDays"]') || {}).textContent || '');
+    ok(/^Pick a Routine$/.test(way), '1. a new install opens on the Set up page', t0.slice(0, 200));
+    await page.click('#view [data-act="obDays"]'); await wait(150);
+    await page.click('#view [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const R = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); return { name: R.name, day: R.days.find(d => !d.rest && d.items.length) }; });
     ok(R.name === 'Full body, 3 days', '1. the routine picked is the one in use', R.name);
     const t1 = await H.text();
@@ -270,7 +279,8 @@ async function finish() {
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await wait(80);
     const t2 = await opened();
-    const m = t2.match(/This Week\n(\d+) of (\d+) sessions[\s\S]*?([\d.]+) hard sets logged/);
+    // 3.0 (docs/GLOSSARY.md, weekly sets): the ring says the week's workouts, "1/3" over "week", and This Week its sets, "Weekly Sets" then "13 of 40"; 2.98 said "1 of 3 sessions" and "13 hard sets logged".
+    const m = t2.match(/\b(\d+)\/(\d+)\nWEEK\n[\s\S]*?Weekly Sets[^\n]*\n([\d.]+) of [\d.]+\n/);
     ok(m && +m[1] === 1 && +m[3] === typed.length, `1. Today's week: 1 session, ${typed.length} hard sets`, m ? m[0] : t2.slice(0, 1500));
     // Chest this week: 1 for a set where chest is the lift's main muscle, a half where it helps (Pelland 2025).
     const chest = await ev(ids => { const L = window.__ironlog; return ids.reduce((a, id) => { const e = L.EX(id); return a + (e.primary === 'chest' ? 1 : (e.secondary || []).includes('chest') ? 0.5 : 0); }, 0); }, typed.map(t => t.id));
@@ -279,7 +289,7 @@ async function finish() {
     await wait(80);
     // The chest is two shapes with the sternum between them, so the tap goes on one of them, as a finger would.
     await page.locator('#view [data-act="mapSel"][data-m="chest"] > :not(title)').first().click(); await wait(120);
-    const cm = await ev(() => { const d = document.querySelector('.bm-detail p'); const m = d && /([\d.]+) hard sets? so far this week/.exec(d.textContent); return m ? +m[1] : null; });
+    const cm = await ev(() => { const d = document.querySelector('.bm-detail p'); const m = d && /([\d.]+) sets? so far this week/.exec(d.textContent); return m ? +m[1] : null; });
     ok(cm != null && Math.abs(+cm - chest) < 1e-9, `1. the map: chest this week is ${chest} (1 a direct set, a half a helping one)`, cm != null ? cm : await ev(() => (document.querySelector('.bm-detail') || {}).textContent));
     // A week later, the same day: last time's loads in grey, last time's sets beside each row, and reps to beat (the sets were inside the range).
     await H.day(addD(T0, 7));
@@ -466,12 +476,15 @@ async function finish() {
     const T0 = '2026-10-19';
     const H = await phone(T0);
     await seed(H, { unit: 'lb', days: [{ id: 'D1', name: 'Home', items: [['pullup', 3, 5, 10, 1, 120, 5], ['assistPullup', 3, 6, 10, 1, 90, 5], ['plank', 3, 30, 60, 1, 60, 5]] }], sessions: [{ date: addD(T0, -7), day: 'D1', ex: [['pullup', [[null, 8, 1], [null, 7, 1], [null, 6, 1]]], ['assistPullup', [[-40, 10, 1], [-40, 10, 1], [-40, 10, 1]]], ['plank', [[null, 45, null], [null, 45, null], [null, 40, null]]]] }] });
-    await H.start();
-    const t = await H.text();
-    ok(/Your Bodyweight/.test(t), '5. with no weigh-in, the session asks for bodyweight', t.slice(0, 300));
-    await H.page.fill('#bwVal', '176'); await H.page.click('#view [data-act="addBW"]'); await wait(150);
+    /* 3.0 asks for a first weigh-in once, on Today, where a bodyweight lift is planned, and the workout opened after it
+       does not ask the same again (tests/said.js, "with a pull-up planned and no weigh-in, Today asks for the
+       bodyweight"); 2.98 asked in the workout. The lifter answers where it is asked, then starts. */
+    const t = await H.ev(() => (document.getElementById('bwDue') || {}).innerText || '');
+    ok(/Your Bodyweight/.test(t), '5. with no weigh-in, the session asks for bodyweight', (await H.text()).slice(0, 300));
+    await H.page.fill('#bwDueVal', '176'); await H.page.click('#bwDue [data-act="addBW"]'); await wait(150);
     const bw = await H.ev(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237)));
     ok(bw.includes(176) && !/Your bodyweight/i.test(await H.text()), '5. bodyweight saved as a weigh-in, and the question goes', bw);
+    await H.start();
     let d = await H.draft();
     // Pull-ups never done with added load move by reps: no load in grey, last time's 21 reps to beat.
     const p0 = await H.row(0, 0);
@@ -511,7 +524,7 @@ async function finish() {
     await page.click('#view [data-act="sAdd"][data-b="0"]'); await wait(120);
     const n2 = (await H.draft()).ex[0].sets.length;
     ok(n1 === n0 - 1 && n2 === n0, '6. − Set takes an untouched row, + Set adds one back', [n0, n1, n2]);
-    // − Set takes a blank row first; with every row holding reps it asks, naming the set.
+    // − Set takes a blank row first; with every row holding reps 2.98 asked, naming the set. 3.0 asks nothing (decision of 2026-12-25): the set is taken off at once, and Undo is the way back.
     for (let k = 0; k < n2; k++) await H.type('r', 0, k, 7);
     await page.click('#view [data-act="sDel"][data-b="0"]'); await wait(120);
     const asked = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.title : null; });
@@ -520,7 +533,7 @@ async function finish() {
     const n3 = (await H.draft()).ex[0].sets.length;
     await page.click('#toast [data-act="undo"]'); await wait(150);
     const d4 = await H.draft();
-    ok(!!asked && n3 === n2 - 1 && d4.ex[0].sets.length === n2 && d4.ex[0].sets[n2 - 1].r === 7, '6. with every row holding reps, − Set asks first, and Undo brings the row back with its reps', { asked, n: [n2, n3, d4.ex[0].sets.length], last: d4.ex[0].sets[n2 - 1] });
+    ok(!asked && n3 === n2 - 1 && d4.ex[0].sets.length === n2 && d4.ex[0].sets[n2 - 1].r === 7, '6. with every row holding reps, − Set asks first, and Undo brings the row back with its reps', { asked, n: [n2, n3, d4.ex[0].sets.length], last: d4.ex[0].sets[n2 - 1] });
     // A load under the bar: 0 lb on the bench (the thumb meant 135), bench pressing air. Asked first; Fix it goes back to the load (V, 2026-10-25).
     await H.type('w', 0, 0, 0); await H.type('r', 0, 0, 8); await H.tick(0, 0);
     let q = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.body : null; });
@@ -551,20 +564,20 @@ async function finish() {
     ok(d.ex[0].sets[1].done && d.ex[0].sets[1].r === 10, '6. corrected, the set logs at 10 reps', d.ex[0].sets[1]);
     // Units changed to kg mid-session in Settings: the rows show kilograms, nothing stored changes, no PR comes of it.
     const st0 = JSON.stringify((await H.draft()).ex[0].sets.map(x => x.w));
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-    await wait(80);
-    await ev(() => { const s = document.querySelector('#view select[data-bind="unit"]'); s.value = 'kg'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-    await wait(150);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-    await wait(100);
+    // 3.0: Settings is seven pages, and "Units" is on Your Gym, changed by a tap.
+    const unitTo = async u => {
+      await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); });
+      await wait(80);
+      await page.click('#view [data-act="setOpen"][data-g="gym"]'); await page.click(`#set-unit [data-act="setTo"][data-s="unit"][data-v="${u}"]`);
+      await wait(150);
+      await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); });
+      await wait(100);
+    };
+    await unitTo('kg');
     const kgRow = await H.row(0, 0);
     const st1 = JSON.stringify((await H.draft()).ex[0].sets.map(x => x.w));
     ok(Math.abs(Number(kgRow.w) - 61.2) < 0.06 && st1 === st0, '6. in kg the first set shows 61.2 (135 lb), and no stored load changed', { shown: kgRow.w, same: st1 === st0 });
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-    await wait(80);
-    await ev(() => { const s = document.querySelector('#view select[data-bind="unit"]'); s.value = 'lb'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-    await wait(100);
+    await unitTo('lb');
     await H.type('r', 0, 2, 8); await H.tick(0, 2);
     await H.finish();
     // An edit from History: the second set was 9, not 10. The next session reads the edit.
@@ -576,7 +589,8 @@ async function finish() {
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const ed = await ev(id => window.__ironlog.state.sessions.find(s => s.id === id).ex[0].sets.map(x => x.r), sid);
     ok(ed.join() === '8,9,8', '6. the edit is saved: 8, 9, 8', ed);
-    await H.day(addD(T0, 7)); await H.start();
+    // 3.0 goes back to History after an edit made from it (2.98 went to Today): the lifter taps Today.
+    await H.day(addD(T0, 7)); await page.click('#tabs button[data-tab="today"]'); await wait(100); await H.start();
     const lc = await lastCell(H, 0, 1);
     d = await H.draft();
     ok(lc === '135×9' && d.ex[0].tgt && d.ex[0].tgt.total === 25, '6. the next session reads the edit: last time 135×9 on set 2, 25 reps to beat', { last: lc, tgt: d.ex[0].tgt });
@@ -589,9 +603,10 @@ async function finish() {
     await ev(() => { const m = document.querySelector('#modal [data-act="mOk"]'); if (m) m.click(); });
     await wait(120);
     const gone = await ev(id => !window.__ironlog.state.sessions.some(s => s.id === id), sid);
-    await ev(() => { const L = window.__ironlog; L.render(); document.querySelectorAll('#view details:not([open]) > summary').forEach(x => x.click()); });
-    await wait(80);
-    await ev(id => { const b = document.querySelector(`#view [data-act="restore"][data-id="${id}"]`); if (b) b.click(); }, sid);
+    // 3.0: "Recently Deleted" is a row of History that opens a sheet (2.98: a folded section of the page).
+    await ev(() => { const L = window.__ironlog; L.render(); });
+    await page.click('#view [data-act="trashOpen"]'); await wait(80);
+    await ev(id => { const b = document.querySelector(`#modal [data-act="restore"][data-id="${id}"]`); if (b) b.click(); }, sid);
     await wait(150);
     const back = await ev(id => { const s = window.__ironlog.state.sessions.find(x => x.id === id); return s ? JSON.stringify(s.ex) : null; }, sid);
     ok(gone && back === before, '6. deleted, then restored from Recently Deleted with every set', { gone, same: back === before });
@@ -609,8 +624,9 @@ async function finish() {
     // The target before the deload: 40 reps at 135 to beat. The deload week set by taps: Take a Break, 1 Week, Start.
     await ev(() => { const L = window.__ironlog; L.state.settings.timerMode = 'auto'; L.saveNow(); L.render(); });
     await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);
-    await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(80);
-    await page.click('#modal [data-act="brkGo"]'); await wait(150);
+    // 3.0: a deload is a week, this one, with no length to pick (2.98: "1 Week"); its button says so.
+    await page.click('#modal [data-act="brkKind"][data-k="deload"]'); await wait(80);
+    await page.click('#modal [data-act="brkGo"]:has-text("Start 7-Day Deload")'); await wait(150);
     await H.start();
     let d = await H.draft();
     const b0 = await H.row(0, 0), r0 = await H.row(1, 0);
@@ -683,16 +699,21 @@ async function finish() {
     const sqGrey = (await H.row(sq, 0)).w;
     ok(Number((await H.row(lp, 0)).w) >= 390 && Number(sqGrey) >= 240, '9. at the new gym, before marking: both lifts suggest from the old gym (leg press 390 or more, squat 240 or more)', { lp: await H.row(lp, 0), sq: sqGrey });
     // The leg press's menu, as a thumb opens it: a machine, so Machine, and in its sheet Add a machine (390 C).
+    // 3.0: the menu's "Weight and Equipment" holds the row, named Machine, that opens the machines' sheet.
     await H.page.click(`#view [data-act="bMenu"][data-b="${lp}"]`); await wait(100);
-    if (!ok(!!(await H.page.$('#modal [data-op="machineOpen"]')) && !(await H.page.$('#modal [data-op="bNew"]')), '9. the leg press\'s menu offers Machine')) { await H.P.ctx.close(); return finish(); }
-    await H.page.click('#modal [data-op="machineOpen"]'); await wait(150);
+    await H.page.click('#modal [data-op="equipOpen"]'); await wait(120);
+    const mcRow = await H.ev(() => [...document.querySelectorAll('#modal [data-act="machineOpen"] .a b')].map(x => x.textContent.trim()).join('|'));
+    if (!ok(mcRow === 'Machine' && !(await H.page.$('#modal [data-op="bNew"]')), '9. the leg press\'s menu offers Machine', mcRow)) { await H.P.ctx.close(); return finish(); }
+    await H.page.click('#modal [data-act="machineOpen"]'); await wait(150);
     // Add a machine, its name typed as the lifter reads it off the machine, then Add.
     await H.page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
     await H.page.fill('#mcName', 'Newtech'); await H.page.click('#modal [data-act="machineNameSave"]'); await wait(200);
+    // 3.0: the machines' sheet closes back to "Weight and Equipment": each sheet still open is closed.
+    await H.ev(() => { const L = window.__ironlog; for (let i = 0; i < 3 && L.ui.modal; i++) L.ACT.mClose(); }); await wait(120);
     const b1 = await H.draft();
     const lpRow = await H.row(lp, 0);
     const lpTag = () => H.ev(lp => { const t = document.querySelector(`#blk-${lp} .mctag`); return t ? t.textContent.trim() : null; }, lp);
-    ok(b1.ex[lp].nw === true && b1.ex[lp].sw == null && !/^\d/.test(lpRow.w || '') && /First time on Newtech: pick a load/.test(await H.text()) && (await H.row(sq, 0)).w === sqGrey && await lpTag() === 'Newtech',
+    ok(b1.ex[lp].nw === true && b1.ex[lp].sw == null && !/^\d/.test(lpRow.w || '') && /First time on Newtech: pick a weight/.test(await H.text()) && (await H.row(sq, 0)).w === sqGrey && await lpTag() === 'Newtech',
       '9. Newtech added: the leg press has no grey load and reads as a first session there, its card naming Newtech; the squat is as it was', { lpRow, nw: b1.ex[lp].nw, tag: await lpTag() });
     // The new gym's leg press reads heavier: 500 x 10 at 2 in reserve. The squat at its grey load, 6 reps at 2 in reserve.
     for (const s of [0, 1, 2]) { await H.type('w', lp, s, 500); await H.type('r', lp, s, 10); await H.effort(lp, s, 2); await H.quiet(); await H.tick(lp, s); }
@@ -738,11 +759,15 @@ async function finish() {
     await page.click('#view [data-act="startAltOpen"]'); await wait(150);
     await page.click('#modal [data-act="altGo"][data-go="pickToday"]'); await wait(200);
     const pt = await ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' '));
-    ok(/Pull fits today better than Push, next in your plan: Push leans on muscles that may still be recovering\./.test(pt), '10. Pick for Me: Pull fits today better than the plan\'s Push, whose chest is still recovering', pt.slice(0, 300));
-    const first = await ev(() => { const c = document.querySelector('#modal .pcard.best'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
+    /* 3.0's sheet is a list, best first: each day a row with when the plan has it and why it ranks where it does, the
+       first marked "Best Fit"; 2.98 said the two days' order in a sentence above its cards. */
+    const days = await ev(() => [...document.querySelectorAll('#modal [data-act="dayPick"]')].map(r => r.innerText.replace(/\s+/g, ' ').trim()));
+    ok(days.length === 2 && /^Pull Best Fit Planned Tuesday\. /.test(days[0]) && /^Push Planned today\. Chest trained 2 days ago$/.test(days[1]), '10. Pick for Me: Pull fits today better than the plan\'s Push, whose chest is still recovering', pt.slice(0, 300));
+    const first = await ev(() => { const c = [...document.querySelectorAll('#modal [data-act="dayPick"]')].find(r => r.querySelector('.fit')); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Pull/.test(first) && /Best Fit/.test(first) && /not trained hard in 3 weeks|Last done 35 days ago/.test(first), '10. the best fit is Pull, and it says the back has had nothing for weeks', first.slice(0, 300));
-    // Start from the Pull card: the session is the Pull day.
-    await page.click('#modal .pcard.best [data-act="startSession"]:not([data-light])'); await wait(250);
+    // Start from the Pull row: 3.0 puts the day on Today, whose "Start Workout" begins it (2.98: a Start button on the card). The session is the Pull day.
+    await page.click('#modal [data-act="dayPick"]:has(.fit)'); await wait(250);
+    await H.start();
     const d = await H.draft();
     ok(d && d.dayName === 'Pull' && d.ex.map(b => b.exId).join() === 'bbRow,latPulldown', '10. Start on the best fit begins the Pull day', d && { day: d.dayName, ex: d.ex.map(b => b.exId) });
     /* Short on time at 15 minutes, as the session starts: what is left fits or says it is still over. (Until 2.32 it
@@ -763,7 +788,7 @@ async function finish() {
     const picks = await ev(() => [...document.querySelectorAll('#modal .pcard')].map(c => ({ name: c.querySelector('b').textContent, text: c.innerText.replace(/\s+/g, ' '), ex: c.querySelector('[data-act="pickExAdd"]').dataset.ex, sets: +c.querySelector('[data-act="pickExAdd"]').dataset.sets })));
     const prim = await ev(ids => ids.map(id => window.__ironlog.EX(id).primary), picks.map(p => p.ex));
     ok(picks.length === 3 && !prim.includes('chest'), '10. in the session, Pick for Me offers three lifts and none for the chest', { picks: picks.map(p => p.name), prim });
-    ok(picks.every(p => /hard sets in the last 7 days, counting this session/.test(p.text) && /× /.test(p.text)), '10. each pick says its muscle\'s week and its sets', picks.map(p => p.text.slice(0, 160)));
+    ok(picks.every(p => /\bsets in the last 7 days, counting this workout/.test(p.text) && /× /.test(p.text)), '10. each pick says its muscle\'s week and its sets', picks.map(p => p.text.slice(0, 160)));
     // Add the best fit: it joins the session with the sets the card shows.
     await page.click('#modal .pcard.best [data-act="pickExAdd"]'); await wait(250);
     const d2 = await H.draft();
@@ -815,7 +840,7 @@ async function finish() {
     await page.fill('#impText', NOTES);
     await page.click('#modal [data-act="impRead"]'); await wait(300);
     const pv = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m && m.step, unitKnown: m && m.unitKnown, text: document.getElementById('modal').innerText }; });
-    ok(pv.step === 'preview' && /Import 4 Sessions/.test(pv.text), '11. the notes read as four sessions, shown before anything is saved', pv.text.slice(0, 300));
+    ok(pv.step === 'preview' && /Import 4 Workouts/.test(pv.text), '11. the notes read as four sessions, shown before anything is saved', pv.text.slice(0, 300));
     if (await page.$('#modal [data-act="impUnit"][data-v="lb"]')) { await page.click('#modal [data-act="impUnit"][data-v="lb"]'); await wait(150); }
     await page.click('#modal [data-act="impGo"]'); await wait(400);
     const after = await ev(() => { const L = window.__ironlog; return { sessions: L.state.sessions.map(s => ({ date: s.date, ex: s.ex.map(b => ({ id: b.exId, name: L.EX(b.exId).name, custom: !!L.EX(b.exId).custom, sets: b.sets.map(x => [x.w, x.r]) })) })), routine: L.state.routines.find(r => r.id === L.state.activeRoutineId), onboarded: L.state.settings.onboarded }; });
@@ -841,7 +866,9 @@ async function finish() {
       '2026-09-19 07:30:00,"Legs",50m,"Squat (Barbell)",2,205,5,0,0,"","",8'].join('\n') + '\n';
     const fs = require('fs'), os = require('os'), path = require('path');
     const strongFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-p11-')), 'strong.csv'); fs.writeFileSync(strongFile, STRONG);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); }); await wait(150);
+    // 3.0: Settings is seven pages, and "Import" is on Your Data.
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); }); await wait(150);
+    await page.click('#view [data-act="setOpen"][data-g="data"]'); await wait(150);
     await page.click('#view [data-act="impOpen"]'); await wait(150);
     await page.setInputFiles('#impFile', strongFile); await wait(600);
     if (await page.$('#modal [data-act="impUnit"][data-v="lb"]')) { await page.click('#modal [data-act="impUnit"][data-v="lb"]'); await wait(150); }
@@ -850,7 +877,7 @@ async function finish() {
     const bs = st[0] && st[0].ex[0], sq = st[1] && st[1].ex[0];
     ok(st.length === 2 && st[0].date === '2026-09-17' && st[1].date === '2026-09-19' && /bench/i.test(bs.name) && /squat/i.test(sq.name), '11. a Strong export adds its two sessions on their dates, matched to the library', st);
     ok(bs && bs.sets.length === 3 && bs.sets[0][3] === true && Math.abs(bs.sets[1][0] - 175 * LB) < 1e-9 && bs.sets[1][2] === 2 && bs.sets[2][2] === 1 && sq.sets[0][2] === 2.5, '11. its warm-up is kept as one, its loads as typed, and its RPE 8, 9 and 7.5 stored as RIR 2, 1 and 2.5', st);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(150);
+    await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); }); await wait(150);
     // The first session from it: each lift's grey load is last time's, or at most one step (about 5%) on, never below it.
     await H.start();
     const d1 = await H.draft();
@@ -891,8 +918,9 @@ async function finish() {
     await seed(H, { unit: 'lb', days: [{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 1, 180, 5]] }], sessions: [{ day: 'A', date: '2026-09-28', ex: [['bench', [[185, 8, 1], [185, 8, 1], [185, 7, 1]]]] }] });
     // Settings > Appearance (General until 2.34), the Red chip, as a thumb taps it.
     await page.click('#tabs [data-tab="settings"]'); await wait(150);
-    await ev(() => { const L = window.__ironlog; L.ui.folds['settings:general'] = true; L.ui.folds['settings:look'] = true; L.render(); });
-    await page.click('#view [data-act="accent"][data-v="red"]'); await wait(150);
+    // 3.0: Settings is seven pages, and "Accent Color" is on Look.
+    await page.click('#view [data-act="setOpen"][data-g="look"]'); await wait(150);
+    await page.click('#set-accent [data-act="setTo"][data-s="accent"][data-v="red"]'); await wait(150);
     // The magenta is a deeper one in light and a brighter one in dark, as each theme's red was.
     const col = () => ev(() => { const g = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toLowerCase(); return { volt: g('--volt'), red: g('--red'), dark: getComputedStyle(document.body).backgroundColor === 'rgb(8, 9, 11)' }; });
     const c = await col();
@@ -900,7 +928,7 @@ async function finish() {
     ok(c.volt === '#ff2d46' && c.red === MAG.hex, '12. tapping Red makes the accent red and the red status colour magenta', c);
     await page.click('#tabs [data-tab="today"]'); await wait(150);
     await H.start();
-    const discard = await ev(() => { const b = document.querySelector('#view .fin-row [data-act="discard"]'); return b ? getComputedStyle(b).color : null; });
+    const discard = await ev(() => { const b = document.querySelector('#view .fin3 [data-act="discard"]'); return b ? getComputedStyle(b).color : null; });
     ok(discard === MAG.rgb, '12. Discard reads in the magenta, not the accent', discard);
     // A set typed and ticked; the load then selected whole and typed over, as a thumb fixes a typo.
     await H.type('w', 0, 0, 185); await H.type('r', 0, 0, 9); await H.tick(0, 0);
@@ -930,7 +958,7 @@ async function finish() {
     await page.click('#tabs [data-tab="history"]'); await wait(150);
     const sid = await ev(() => { const S = window.__ironlog.state.sessions; return S[S.length - 1].id; });
     await page.click(`#view [data-act="histToggle"][data-id="${sid}"]`); await wait(150);
-    const hist = await ev(id => { const b = document.querySelector(`#view [data-act="histToggle"][data-id="${id}"]`); const it = b && b.closest('.hitem'); return it ? it.innerText : null; }, sid);
+    const hist = await ev(id => { const b = document.querySelector(`#view [data-act="histToggle"][data-id="${id}"]`); const it = b && b.closest('.hc'); return it ? it.innerText : null; }, sid);
     ok(hist && /2 sets/.test(hist) && /missed/i.test(hist) && /195/.test(hist), '12. History opens the session: two sets counted, the missed one shown and said', hist);
     await H.P.ctx.close();
   }
@@ -960,7 +988,7 @@ async function finish() {
         const c1 = await ev(() => document.querySelector('#timer [data-t="v"]').textContent);
         await page.click('#timer [data-act="tStop"]'); await wait(150);
         const secs = t => { const [m, s2] = t.split(':').map(Number); return m * 60 + s2; };
-        ok(c0.label === 'Rest · next: ' + c0.bench && secs(c0.t) - secs(c1) >= 14 && !(await timer()), '13. the rest card names the bench next, -15 takes 15 off, and Skip ends the rest', { c0, c1 });
+        ok(c0.label === 'Next: ' + c0.bench && secs(c0.t) - secs(c1) >= 14 && !(await timer()), '13. the rest card names the bench next, -15 takes 15 off, and Skip ends the rest', { c0, c1 });
       } else await stop();
     }
     // The last bench set, then a drop straight under it, done with no rest between.
@@ -969,9 +997,8 @@ async function finish() {
     let d = await H.draft();
     ok(d.ex[0].sets[3] && d.ex[0].sets[3].drop, '13. + Drop goes under the last bench set', d.ex[0].sets.map(x => x.drop));
     await H.type('r', 0, 3, 10); await H.effort(0, 3, 0); await H.tick(0, 3); await stop();
-    // The rows end a set early: Done, Skip the Rest (the first answer since 2.94, item 5).
-    await page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
-    await page.click('#modal [data-act="mOk"]'); await wait(150);
+    // The rows end a set early. 3.0: "Skip Remaining" under the sets takes off the ones not done, with Undo and no question (2.98: "Done", then "Skip the Rest").
+    await page.click('#view [data-act="skipLeft"][data-b="1"]'); await wait(150);
     d = await H.draft();
     ok(d.ex[1].sets.length === 2 && d.ex[1].sets.every(x => x.done), '13. Done, Skip: the rows end at two sets', d.ex[1].sets.length);
     // A seat note with a picture, from the bench's own note button.
@@ -989,7 +1016,8 @@ async function finish() {
     // The week: 3 + 2 hard working sets, and the drop as half a set (its tip's rule).
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     const t = await ev(() => { document.querySelectorAll('#view details:not([open]) > summary').forEach(x => x.click()); return document.getElementById('view').innerText; });
-    const hs = t.match(/([\d.]+) hard sets logged/);
+    // 3.0 (docs/GLOSSARY.md, weekly sets): This Week says "Weekly Sets", then the count against the plan's; 2.98 said "5.5 hard sets logged".
+    const hs = t.match(/Weekly Sets[^\n]*\n([\d.]+)(?: of [\d.]+)?\n/);
     ok(hs && +hs[1] === 5.5, '13. this week: 5.5 hard sets (3 bench, 2 rows, the drop a half)', hs ? hs[0] : t.slice(0, 600));
     // Next week: the bench from its three working sets (225 x 9, 9, 8: short of the top, the same load); the rows repeat, two sets of three.
     await H.day(addD(T0, 7)); await H.start();
@@ -1092,8 +1120,11 @@ async function finish() {
     ok(/^Started 9:0[01] AM · ~\d+\smin left$/.test(h1.meta) && h1.of === `1 of ${planned}` && h1.now === '1' && !/sets? done/.test(h1.meta), '15. one set ticked: the header says when it began and the minutes left, the bar 1 of 6, and the line still says no count', h1);
     await wkOp(page, 'chkOpen');
     for (const [k, v] of [['sleep', 3], ['energy', 2], ['joints', 3]]) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="${v}"]`); await wait(100); }
-    const ck = await ev(() => ({ open: !!window.__ironlog.ui.modal, chk: window.__ironlog.state.draft.chk }));
-    ok(!ck.open && JSON.stringify(ck.chk) === '{"sleep":3,"energy":2,"joints":3}', '15. the check-in from its button: three taps, saved on the session, the sheet closed by the third', ck);
+    // 3.0: a second tap takes an answer back, so the sheet stays open until "Done" (tests/workout-menu.js, "it stays open until Done"); in 2.98 the third answer closed it.
+    const ck = await ev(() => ({ open: (window.__ironlog.ui.modal || {}).kind === 'checkin', chk: window.__ironlog.state.draft.chk }));
+    await page.click('#modal .btn.primary'); await wait(120);
+    ck.shut = await ev(() => !window.__ironlog.ui.modal);
+    ok(ck.open && ck.shut && JSON.stringify(ck.chk) === '{"sleep":3,"energy":2,"joints":3}', '15. the check-in from its button: three taps, saved on the session, the sheet closed by the third', ck);
     await H.finish();
     const saved = await ev(() => { const s = window.__ironlog.state.sessions.find(x => x.date === '2026-11-02'); return s && { chk: s.chk, sets: s.ex.reduce((a, b) => a + b.sets.length, 0) }; });
     ok(saved && JSON.stringify(saved.chk) === '{"sleep":3,"energy":2,"joints":3}' && saved.sets === 1, '15. Finish saves the set and the check-in', saved);
@@ -1101,11 +1132,13 @@ async function finish() {
     const want = { done: 11, need: 12 };
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
     for (const k of ['consistency', 'volume']) { await page.click(`#view > [data-mkey="${k}"] > summary`); await wait(150); }
-    const adh = await ev(() => { const p = document.getElementById('adhLine'); if (!p) return ''; const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return q.textContent.replace(/\s+/g, ' ').trim(); });
-    ok(adh === `Adherence, 4 weeks: ${want.done} of ${want.need}`, '15. adherence as workouts: 11 of the 12 planned in the 4 full weeks before', adh);
+    // 3.0: the line is "Planned workouts, 4 weeks" with its count at the right, inside Consistency (tests/stats-page.js, "inside, the planned workouts done").
+    const adh = await ev(() => { const p = [...document.querySelectorAll('#sec-consistency p.kv')].find(x => /^Planned workouts/.test(x.querySelector('span').textContent.trim())); return p ? `${p.querySelector('span').textContent.replace(/\s+/g, ' ').trim()}: ${p.querySelector('b').textContent.replace(/\s+/g, ' ').trim()}` : ''; });
+    ok(adh === `Planned workouts, 4 weeks: ${want.done} of ${want.need}`, '15. adherence as workouts: 11 of the 12 planned in the 4 full weeks before', adh);
     // Since 2.94 the line names the average, the weeks it covers in its i (item 170 b).
-    const reg = await ev(() => { const p = document.getElementById('avgLine'); const i = p && p.querySelector('.tipi'); return p ? `${p.textContent.replace(/\s+/g, ' ').trim().replace(/\s*i$/, '')}. ${i ? i.dataset.tip : ''}` : null; });
-    ok(reg === 'Hard sets a week, 4-week average. Your last 4 full weeks.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
+    // 3.0 says the weeks in the line itself, and keeps the i for weeks left out of the average (tests/stats-page.js, "the weeks averaged are said"): none here.
+    const reg = await ev(() => { const p = document.getElementById('avgLine'); const i = p && p.querySelector('.tipi'); return p ? `${p.textContent.replace(/\s+/g, ' ').trim()}${i ? ` [i: ${i.dataset.tip}]` : ''}` : null; });
+    ok(reg === 'Weekly sets, average of the last 4 weeks. The line is where a target starts.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
     /* Read on down Stats (NEW-138; V, 2026-11-12: the top bar is not to scroll with you and be a blocker): the top bar
        has gone up with the page and takes none of the screen. */
     await page.mouse.move(195, 500); await page.mouse.wheel(0, 900); await wait(800);
@@ -1155,8 +1188,9 @@ async function finish() {
     ok(/PR/.test(fin.recap.text || '') && list.join() === 'dbLateral', '16. the recap names the raises\' PR, and the counted list holds it and nothing for the bench', { list, recap: (fin.recap.text || '').slice(0, 300) });
     // 2.33 (ST-4): History, opened by its tab, says the session's one PR in gold and marks the raises, not the bench.
     await page.click('#tabs [data-tab="history"]'); await wait(200);
-    await page.click('#view .hitem [data-act="histToggle"]'); await wait(200);
-    const hist = await ev(() => { const it = document.querySelector('#view .hitem'); const cup = it.querySelector('.prb'); return { tag: cup ? cup.getAttribute('aria-label') : null, marked: [...it.querySelectorAll('.panel p.hpr b')].map(b => b.innerText.trim()) }; });
+    await page.click('#view .hc [data-act="histToggle"]'); await wait(200);
+    // 3.0's card: the workout's cup on its head, and a cup on each lift's line that had a PR.
+    const hist = await ev(() => { const it = document.querySelector('#view .hc'); const cup = it.querySelector('.hch .prb'); return { tag: cup ? cup.getAttribute('aria-label') : null, marked: [...it.querySelectorAll('.hcb .hl.hpr .n')].map(b => b.innerText.trim()) }; });
     ok(hist.tag === '1 PR smashed' && hist.marked.length === 1 && /Lateral/.test(hist.marked[0]), '16. History says the session\'s one PR in gold, beside the raises and not the bench (2.33)', hist);
     await page.click('#tabs [data-tab="today"]'); await wait(150);
     // A week on: the bench's bad day repeats its target, 185 lb and 31+, as after any weaker session.
@@ -1190,14 +1224,15 @@ async function finish() {
     await page.click('#tabs [data-tab="today"]'); await wait(200);
     await ev(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); });
     const today = await H.text();
-    ok(/Back after 10 years: pick a load/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
+    // 3.0: a lift's line of Workout Preview says what it is asked beside its name, "Start light" over "10 years away" (tests/longbreak.js, 7).
+    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR\s+Start light\s+10 years away\s/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
     // The first session back: 135 x 10 x 3 at 2 in reserve. Nothing since to beat, so no best since you came back.
     await H.start();
     const blank = await H.row(0, 0);
     ok(!blank.wTyped && !(Number(blank.w) > 0), '17. the session\'s first row has no load filled in from 315', blank);
     for (const s of [0, 1, 2]) { await H.type('w', 0, s, 135); await H.type('r', 0, s, 10); await H.effort(0, s, 2); await H.quiet(); await H.tick(0, s); }
     fin = await H.finish();
-    ok(fin.recap.kind === 'recap' && !/came back/.test(fin.recap.text), '17. the first session back says no best since you came back', fin.recap.text);
+    ok(fin.recap.kind === 'recap' && !/came back|since your break/i.test(fin.recap.text), '17. the first session back says no best since you came back', fin.recap.text);
     // A week on: the usual step up from 135, nothing from 315.
     await H.day(addD(T0, 7));
     await H.start();
@@ -1205,12 +1240,16 @@ async function finish() {
     ok(Number(r0.w) === 145, '17. a week on, the bench asks 145 lb, one step up from 135 x 10 x 3 at the top of the range', r0);
     for (const s of [0, 1, 2]) { await H.type('w', 0, s, 145); await H.type('r', 0, s, 10); await H.effort(0, s, 2); await H.quiet(); await H.tick(0, s); }
     fin = await H.finish();
-    ok(new RegExp(`Best since you came back: ${name} 145×10`).test(fin.recap.text) && !/PR/.test(fin.recap.text.replace('No PRs this time', '')), '17. the recap says 145 x 10 is the best since you came back, and counts no PR under 315 x 1', fin.recap.text);
+    // 3.0's recap lists each lift with the most it won over its sets (tests/longbreak.js, 6).
+    ok(new RegExp(`${name} Best since your break\\s+145×10`).test(fin.recap.text) && !/PR/.test(fin.recap.text.replace('No PRs this time', '')), '17. the recap says 145 x 10 is the best since you came back, and counts no PR under 315 x 1', fin.recap.text);
     // Stats: All-time bests keeps 315 x 1 with its year, and the best since you came back beside it.
     await page.click('#tabs [data-tab="dash"]'); await wait(200);
     await ev(() => { for (let k = 0; k < 2; k++) { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); window.__ironlog.render(); } });
-    const row = await ev(() => { const s = document.querySelector('#view .bests .bx[data-ex="bench"] summary'); return s ? [...s.querySelectorAll('.bs')].map(x => x.textContent.trim()) : null; });
-    ok(row && /^All time: .*heaviest 315×1, Mar 1, 2016$/.test(row[0]) && /^Since you came back on Nov 10: .*heaviest 145×10, Nov 17$/.test(row[1] || ''), '17. All-Time Bests: 315 x 1 from 2016 on record, and the best since you came back beside it', row);
+    // 3.0: All-Time Bests is a sheet opened from Records; a lift's row has its heaviest set at the right and its lines under its name.
+    if (!(await ev(() => document.getElementById('sec-records').open))) { await page.click('#sec-records > summary'); await wait(200); }
+    await page.click('#view [data-act="bestsOpen"]'); await wait(250);
+    const row = await ev(() => { const r = document.querySelector('#modal .nav[data-ex="bench"]'); if (!r) return null; const sub = r.querySelector('.a > span'), v = r.querySelector('.v'); const lines = sub ? sub.innerHTML.replace(/<!--[\s\S]*?-->/g, '').split(/<br\s*\/?>/).map(x => x.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean) : []; return [...lines, v ? v.textContent.trim() : '']; });
+    ok(row && row.length === 3 && row[2] === '315×1' && /^Heaviest .*315\slb, Mar 1, 2016$/.test(row[0]) && /^Since your break: 145×10\. .*, Nov 17$/.test(row[1]), '17. All-Time Bests: 315 x 1 from 2016 on record, and the best since you came back beside it', row);
     ok(!H.P.errors.length, '17. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -1238,6 +1277,9 @@ async function finish() {
     ok(cal.open && Math.abs(cal.y - g.barB) <= 1 && !cal.onBar && /november 2026/i.test(cal.month), '18. a long pull brings this month out of the bar, just under it, the bar not covered', { cal, barB: g.barB });
     const day = await ev(d => { const b = document.querySelector(`#modal .cal-g [data-date="${d}"]`); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, addD(T0, -2));
     if (day) { await page.touchscreen.tap(day.x, day.y); await wait(300); }
+    // 3.0: the day opens first, in a sheet with its sets; "Open in History" there goes on to History (tests/week.js, 2).
+    const on = await ev(() => { const b = document.querySelector('#modal [data-act="wkOpen"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
+    if (on) { await page.touchscreen.tap(on.x, on.y); await wait(300); }
     const went = await ev(() => { const L = window.__ironlog; const s = L.state.sessions[0]; return { tab: L.ui.tab, open: L.ui.histOpen === (s && s.id), modal: L.ui.modal && L.ui.modal.kind }; });
     ok(!!day && went.tab === 'history' && went.open && !went.modal, '18. Tuesday, logged, tapped in the month: History opens on that session', { day, went });
     ok(!H.P.errors.length, '18. no page errors', H.P.errors);
@@ -1254,14 +1296,20 @@ async function finish() {
     const d0 = await H.draft();
     const bb = d0.ex.findIndex(b => b.exId === 'bench'), db = d0.ex.findIndex(b => b.exId === 'dbBench');
     // What each exercise shows of its weights: its badge (the unit) and its load column's heading (what the number is).
-    const heads = () => H.ev(() => [...document.querySelectorAll('#view section.block')].map(e => `${e.querySelector('[data-act="unitOpen"]').textContent.trim()} ${e.querySelector('.sg.head .lh').textContent.trim().toUpperCase()}`));
+    // 3.0: the badge opens Weight and Equipment, where the unit is picked; the sheet stays open for what else is set there.
+    // A lift further down shows its name and what it asks until it is opened by a tap: each is opened, then read.
+    const heads = async () => { for (let k = 0; k < 4 && await H.page.$('#view .ahn[data-act="bOpen"]'); k++) { await H.page.click('#view .ahn[data-act="bOpen"]'); await wait(200); }
+      return H.ev(() => [...document.querySelectorAll('#view section.block')].map(e => `${e.querySelector('.ubadge[data-act="equipOpen"]').textContent.trim()} ${e.querySelector('.sg.head .lh').textContent.trim().toUpperCase()}`)); };
     const h0 = await heads();
-    await H.page.click(`#view [data-act="unitOpen"][data-b="${db}"]`); await wait(250);
+    await H.page.click(`#view .ubadge[data-act="equipOpen"][data-b="${db}"]`); await wait(250);
     await H.page.click('#modal [data-act="liftUnit"][data-v="kg"]'); await wait(250);
-    const h1 = await heads(), t1 = await H.toast(); await H.quiet();
+    const t1 = await H.toast();
+    if (await H.ev(() => !!window.__ironlog.ui.modal)) { await H.page.click('#modal [data-act="mClose"]'); await wait(200); }
+    const h1 = await heads(); await H.quiet();
     const rows = []; for (const s of [0, 1, 2]) rows.push(await H.row(db, s));
     const hint = await H.ev(b => window.__ironlog.state.draft.ex[b].hint || '', db);
-    const heavy = await H.ev(b => { const e = document.getElementById('blk-' + b); const m = e && /Heaviest [^\n,]*/.exec(e.innerText); return m ? m[0] : ''; }, db);
+    // 3.0: the heaviest set is a cell of the strip over the sets, "Heaviest, <its day>" over the set (tests/progression.js, P-43).
+    const heavy = await H.ev(b => { const c = [...document.querySelectorAll(`#strip-${b} .l`)].find(x => /^Heaviest, /.test(x.textContent.trim())); const v = c && c.parentElement.querySelector('.v'); return v ? `Heaviest ${v.textContent.replace(/\s+/g, ' ').trim()}` : ''; }, db);
     const w = Number(rows[0].w);
     // 50 lb is 22.68 kg: the nearest dumbbell in kg is a whole half kilogram within 4% of it.
     ok(h0[db] === 'lb EACH' && h1[db] === 'kg EACH' && h1[bb] === 'lb TOTAL' && /in kg/.test(t1) && Math.abs(w - 22.68) / 22.68 < 0.04 && Math.abs(w * 2 - Math.round(w * 2)) < 1e-9 && rows.every(r => Number(r.w) === w) && /at \d+(\.\d)?\skg per dumbbell/.test(hint) && !/\slb/.test(hint.replace(/^Last[^.]*\.\s*/, '')) && /^Heaviest 50\slb×10/.test(heavy),
@@ -1305,27 +1353,37 @@ async function finish() {
     const d0 = await H.draft();
     for (const [id, w, r, up] of lifts) { const b = d0.ex.findIndex(x => x.exId === id); for (const s of [0, 1, 2]) { await H.type('w', b, s, w + up * 10); await H.type('r', b, s, r); await H.effort(b, s, 2); await H.quiet(); await H.tick(b, s); } }
     await H.finish();
-    // Stats as drawn (2.90): what comes first, the coach's change, and Strength's groups where it is open: Moving Up's
-    // lifts, and By Muscle's weak spots by muscle key.
+    // Stats as drawn (3.0): what comes first (Progress, then Where to Focus with the coach's change), and Strength where it
+    // is open: its lifts, those said to be up apart from the rest, and By Muscle's muscles by key, the weak spots (a row
+    // each) with those named as showing no gain or falling.
     const stats = () => H.ev(() => {
-      const t = e => e.innerText.replace(/\s+/g, ' ').trim();
-      const sum = document.getElementById('dashSummary'), act = document.querySelector('#dashSummary .sact .st');
-      const top = [...document.querySelectorAll('#view .stiles, #view .card')].slice(0, 2).map(e => e.id || e.className);
+      const L = window.__ironlog, t = e => e.innerText.replace(/\s+/g, ' ').trim();
+      const sum = document.getElementById('dashSummary'), hd = sum && sum.querySelector(':scope > b'), sd = sum && sum.querySelector('.chg-s');
+      const said = e => { const q = e.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return q.textContent.replace(/\s+/g, ' ').trim(); };
+      const top = [...document.querySelectorAll('#view > section')].slice(0, 2).map(e => e.id || e.className);
+      const prog = document.querySelector('#view > section.prog');
       const sec = document.getElementById('sec-exercise');
-      const groups = {}; let g = null;
-      if (sec && sec.open) for (const e of sec.querySelector('.sec-b > .card').children) {
-        if (e.classList.contains('sgrp')) groups[g = t(e).toLowerCase()] = [];
-        else if (g && e.classList.contains('lrow')) groups[g].push(e.dataset.m || t(e.querySelector('.lrn')));
+      const groups = {};
+      if (sec && sec.open) {
+        const key = n => Object.keys(L.ML).find(k => L.ML[k] === n) || n;
+        const lifts = [...sec.querySelectorAll('.sec-b > .nav[data-ex]')];
+        groups['moving up'] = lifts.filter(r => r.querySelector('.up3')).map(r => r.querySelector('.a b').textContent.trim());
+        groups['other lifts'] = lifts.filter(r => !r.querySelector('.up3')).map(r => r.querySelector('.a b').textContent.trim());
+        groups['by muscle'] = [...sec.querySelectorAll('.sec-b > .nav[data-m]')].map(r => r.dataset.m);
+        groups.rows = groups['by muscle'].slice();
+        for (const p of sec.querySelectorAll('.sec-b > p.kv')) { const label = p.querySelector('span').textContent.trim(), names = p.querySelector('b').textContent.trim().split(/, and |, | and /).map(key); groups[label.toLowerCase()] = names; if (/^(No gain to see yet|Falling, not clearly yet)$/.test(label)) groups['by muscle'].push(...names); }
       }
-      const pick = document.querySelector('#sub-lift select[data-bind="dashEx"]');
-      return { sum: sum ? t(sum) : '', act: act ? t(act) : '', top, groups, strength: sec && sec.open ? t(sec.querySelector('.sec-b > .card')) : '', open: !!(sec && sec.open), lift: pick && pick.closest('details').open ? pick.options[pick.selectedIndex].text : '', head: t(document.querySelector('#sub-lift .headline') || document.createElement('p')) };
+      const pg = L.ui.pages[L.ui.pages.length - 1], h2 = document.querySelector('#view .ph h2');
+      const lifts = {}; if (sec && sec.open) for (const r of sec.querySelectorAll('.sec-b > .nav[data-ex]')) lifts[r.querySelector('.a b').textContent.trim()] = t(r.querySelector('.a > span'));
+      return { sum: sum ? t(sum) : '', act: hd && sd ? `${said(hd)}. ${said(sd)}` : '', prog: prog ? t(prog) : '', top, groups, lifts, strength: sec && sec.open ? t(sec.querySelector('.sec-b')) : '', open: !!(sec && sec.open), lift: pg && pg.k === 'lift' && h2 ? h2.textContent.trim() : '', head: [...document.querySelectorAll('#liftNext > span')].map(t).join(' ') };
     });
     const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\.|No Gain|\d+ (muscles|lifts) down/;
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     let s = await stats();
     const co = await H.ev(() => window.__ironlog.coach());
     const oneLift = !!(co.act && co.act.sec === 'exercise');
-    ok(s.top[0] === 'stiles' && (oneLift ? !s.sum : s.top[1] === 'dashSummary' && s.act === co.text) && !counted.test(s.sum),
+    // 3.0: Progress and Where to Focus took the three tiles' place (tests/stats-page.js, "then Where to Focus"); a change about one lift gives its place to a muscle, or to saying none is behind.
+    ok(/\bprog\b/.test(s.top[0]) && s.top[1] === 'dashSummary' && (oneLift ? s.act !== co.text : s.act === co.text) && !counted.test(`${s.prog} ${s.sum}`),
       '20. two lifts rising and two flat: Stats opens with its three tiles, then the coach\'s one change unless it is about one lift, with no word or count of lifts stuck (V, 2026-12-13)', { s, co: co.text });
     // Strength opened by its title: the bench and the press Moving Up; nothing in it counts the lifts stuck.
     await H.page.click('#sec-exercise > summary'); await wait(200);
@@ -1338,28 +1396,25 @@ async function finish() {
     const musRows = () => H.ev(() => [...document.querySelectorAll('#sec-volume .mrow')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
     const mus0 = await musRows();
     const more = await H.ev(() => { const b = document.querySelector('#sec-volume [data-act="dashMore"][data-k="tracked"]'); return b ? b.textContent.trim() : null; });
-    const nMore = more ? +((more.match(/^Show (\d+) More$/) || [])[1] || 0) : 0;
+    const nMore = more ? +((more.match(/^(\d+) More$/) || [])[1] || 0) : 0;
     if (more) { await H.page.click('#sec-volume [data-act="dashMore"][data-k="tracked"]'); await wait(200); }
     const mus1 = await musRows();
-    ok(mus0.length > 0 && !mus0.some(t => / tracked$/.test(t)) && nMore > 0 && mus1.filter(t => / tracked$/.test(t)).length === nMore && mus1.length === mus0.length + nMore,
+    // 3.0: a muscle with no target says "No target" where its bar would be ("tracked" at the row's end before), and the button reads "N More".
+    ok(mus0.length > 0 && !mus0.some(t => /No target/.test(t)) && nMore > 0 && mus1.filter(t => /No target/.test(t)).length === nMore && mus1.length === mus0.length + nMore,
       '20. Muscles lists the muscles with a target; those with none wait behind Show N More, and a tap shows them', { mus0, more, mus1 });
     await H.page.click('#sec-volume > summary'); await wait(150);
-    // The row picked in Any Lift: its own card says it is stalled.
-    // The fold's own toggle is heard before the pick redraws the screen, as a finger's next tap comes after it.
-    if (await H.ev(() => { const d = document.getElementById('sub-lift'); return !!d && !d.open; })) { await H.page.click('#sub-lift > summary'); await wait(250); }
-    await H.page.selectOption('#sub-lift select[data-bind="dashEx"]', 'bbRow'); await wait(250);
+    // The row tapped in Strength (3.0: every lift logged is a row there, and opens its own page; Any Lift's list is gone):
+    // under what it is asked next, its page says no gain, and over how long.
+    await H.page.click('#sec-exercise .nav[data-ex="bbRow"]'); await wait(300);
     s = await stats();
-    ok(s.lift === 'Barbell Row' && /^No gain over 10 weeks\./.test(s.head), '20. the row picked in Any Lift: its card says no gain, and over how long', { lift: s.lift, head: s.head });
+    ok(s.lift === 'Barbell Row' && / No gain over 10 weeks\./.test(s.head), '20. the row picked in Any Lift: its card says no gain, and over how long', { lift: s.lift, head: s.head });
+    await H.page.click('#view .bk'); await wait(250);
     // The leg press taken out of the routine on Plan: its row opened, then Remove.
     await H.page.click('#tabs [data-tab="program"]'); await wait(200);
-    const item = '#view .it button.imain[data-act="toggleItem"]';
+    // 3.0's Plan: a tile a day opens the workout, its lifts a row each; an opened lift has Remove.
+    const item = '#view .pd .pl[data-act="toggleItem"]';
+    if (!(await H.page.$(item))) { await H.page.click('#view .w7 button:not([disabled])'); await wait(400); }
     const lp = await H.ev(q => { const b = [...document.querySelectorAll(q)].find(x => /Leg Press/.test(x.textContent)); return b ? b.dataset.uid : null; }, item);
-    // Each fold the leg press sits in, tapped open from the outside in, as the lifter opens Days to reach it.
-    for (let k = 0; k < 4; k++) {
-      const fold = await H.ev(q => { let d = document.querySelector(q), out = null; while (d && (d = d.parentElement && d.parentElement.closest('details'))) if (!d.open) out = d.dataset.sk; return out; }, `${item}[data-uid="${lp}"]`);
-      if (!fold) break;
-      await H.page.click(`#view details[data-sk="${fold}"] > summary`); await wait(150);
-    }
     await H.page.click(`${item}[data-uid="${lp}"]`); await wait(150);
     await H.page.click('#view [data-act="iDel"]'); await wait(150);
     const gone = await H.ev(() => !window.__ironlog.activeRoutine().days.some(d => d.items.some(i => i.exId === 'legPress')));
@@ -1367,7 +1422,10 @@ async function finish() {
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
     s = await stats();
     const read = await H.ev(() => window.__ironlog.IDX().exStats.legPress.trend.word);
-    ok(gone && read === null && !Object.values(s.groups).some(x => x.includes('Leg Press')) && !counted.test(s.strength) && !counted.test(s.sum),
+    // 3.0's Strength lists every lift logged with its first and latest sets (tests/stats-page.js, "and every lift logged is
+    // one tap away"), so the leg press keeps a row: it says its sets and no more, it is not among the lifts up, and the
+    // quads, which only it trained, are named nowhere under By Muscle.
+    ok(gone && read === null && s.lifts['Leg Press'] === '270×10, same as Sep 7' && !Object.entries(s.groups).some(([k, x]) => k !== 'other lifts' && (x.includes('Leg Press') || x.includes('quads'))) && !counted.test(s.strength) && !counted.test(s.sum),
       '20. with the leg press taken out of the routine, it is read no more: no word for it, and nowhere in Strength', { gone, read, s });
     ok(!H.P.errors.length, '20. no page errors', H.P.errors);
     await H.P.ctx.close();
@@ -1380,9 +1438,10 @@ async function finish() {
     const H = await phone(T0);
     const { ev, page } = H;
     await seed(H, { unit: 'lb', days: [{ id: 'A', name: 'Push', items: [['bench', 2, 6, 10, 1, 90, 5]] }], sessions: [{ day: 'A', date: '2026-11-16', ex: [['bench', [[185, 8, 1], [185, 8, 1]]]] }] });
+    // 3.0: Settings is seven pages, and "Style" is a row of choices on Look.
     await page.click('#tabs [data-tab="settings"]'); await wait(150);
-    await ev(() => { const L = window.__ironlog; L.ui.folds['settings:look'] = true; L.render(); });
-    await page.selectOption('#view select[data-bind="style"]', 'sunset'); await wait(150);
+    await page.click('#view [data-act="setOpen"][data-g="look"]'); await wait(150);
+    await page.click('#set-style [data-act="setTo"][data-s="style"][data-v="sunset"]'); await wait(150);
     const v = n => ev(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toLowerCase(), n);
     ok((await ev(() => document.documentElement.dataset.style)) === 'sunset' && (await v('--bg')) === '#0b0614', '21. Style, Sunset Coast: the page turns to the night palette');
     await page.click('#tabs [data-tab="today"]'); await wait(150);
@@ -1415,9 +1474,9 @@ async function finish() {
     await page.reload(); await page.waitForFunction(() => window.__ironlog && window.__ironlog.state); await wait(200);
     ok((await ev(() => document.documentElement.dataset.style)) === 'sunset', '21. Sunset Coast is still chosen after a reload');
     await page.click('#tabs [data-tab="settings"]'); await wait(150);
-    await ev(() => { const L = window.__ironlog; L.ui.folds['settings:look'] = true; L.render(); });
-    await page.selectOption('#view select[data-bind="style"]', ''); await wait(150);
-    const back = await ev(() => ({ style: document.documentElement.dataset.style || null, stored: 'style' in window.__ironlog.state.settings, accent: document.documentElement.dataset.accent, chips: document.querySelectorAll('#view [data-act="accent"]').length }));
+    if (!(await page.$('#set-style'))) { await page.click('#view [data-act="setOpen"][data-g="look"]'); await wait(150); }
+    await page.click('#set-style [data-act="setTo"][data-s="style"]:has-text("Standard")'); await wait(150);
+    const back = await ev(() => ({ style: document.documentElement.dataset.style || null, stored: 'style' in window.__ironlog.state.settings, accent: document.documentElement.dataset.accent, chips: document.querySelectorAll('#set-accent [data-act="setTo"][data-s="accent"]').length }));
     ok(!back.style && !back.stored && back.accent === 'ember' && back.chips === 7 && (await v('--bg')) === '#08090b' && (await v('--volt')) === '#ff6a2b', '21. Standard again: nothing stored, Ember and its swatches back as before', back);
     ok(!H.P.errors.length, '21. no page errors', H.P.errors);
     await H.P.ctx.close();
@@ -1434,7 +1493,10 @@ async function finish() {
     await seed(H, { unit: 'lb', days: [{ id: 'L', name: 'Legs', items: [['c_ssq', 2, 8, 12, 1, 90]] }], sessions: [{ day: 'L', date: addD(T0, -14), ex: [['c_ssq', [[70, 11, 1], [70, 11, 1]]]] }, { day: 'L', date: addD(T0, -7), ex: [['c_ssq', [[70, 12, 1], [70, 12, 1]]]] }] });
     await ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'c_ssq'); e.machines = { 0: 'Atlantis PW335' }; window.__ironlog.saveNow(); });
     const card = () => ev(() => { const h = document.querySelector('#blk-0 .sg.head .lh'); const t = document.querySelector('#blk-0 .mctag'); return { head: h ? h.innerText.trim().toUpperCase() : null, machine: t ? t.textContent.trim() : null }; });
-    const kind = async v => { await page.click('#view [data-act="unitOpen"][data-b="0"]'); await wait(200); await page.click(`#modal [data-act="liftKind"][data-v="${v}"]`); await wait(250); };
+    // 3.0: the lift's badge opens Weight and Equipment, where what loads it is picked; the sheet stays open, so what it
+    // said is read and each sheet still open is closed.
+    const shut = async () => { await ev(() => { const L = window.__ironlog; for (let i = 0; i < 3 && L.ui.modal; i++) L.ACT.mClose(); }); await wait(120); };
+    const kind = async v => { await page.click('#view .ubadge[data-act="equipOpen"][data-b="0"]'); await wait(200); await page.click(`#modal [data-act="liftKind"][data-v="${v}"]`); await wait(250); const t = await H.toast(); await shut(); return t; };
     const typed = () => ev(() => window.__ironlog.state.sessions.filter(x => x.ex.some(b => b.exId === 'c_ssq')).map(x => x.date + ':' + x.ex[0].sets.map(s => Math.round(s.w / 0.45359237) + 'x' + s.r).join(',')));
     await H.start();
     const before = { card: await card(), row: await H.row(0, 0) };
@@ -1442,8 +1504,8 @@ async function finish() {
     // one left is about 7 at 80, over two thirds of the range's bottom, so 80 is next.
     ok(before.card.head === 'STACK' && Number(before.row.w) === 80 && before.card.machine === 'Atlantis PW335', '22. on Atlantis, as a stack: the column says Stack, and 12 and 12 at 70 bring 80, the next pin, about 7 reps', before);
     const log0 = await typed();
-    await kind('plates');
-    const after = { card: await card(), row: await H.row(0, 0), toast: await H.toast() };
+    const said = await kind('plates');
+    const after = { card: await card(), row: await H.row(0, 0), toast: said };
     // Plates step by a pair of the smallest plates a gym keeps, 2.5 lb a side (the same entry).
     ok(after.card.head === 'TOTAL' && Number(after.row.w) === 75 && /on plates/.test(after.toast), '22. Plates tapped in the lift\'s lb sheet: the column says Total and the next load is 75, a 2.5 lb plate a side', after);
     ok(JSON.stringify(await typed()) === JSON.stringify(log0), '22. nothing logged changes: both Mondays still 70 x 12 as typed', await typed());
@@ -1452,11 +1514,13 @@ async function finish() {
     // The next Monday, at the other gym: a pin-loaded split squat, added in the Machine sheet by name.
     await H.day(addD(T0, 7));
     await H.start();
+    // 3.0: the menu's "Weight and Equipment" holds the row that opens the machines' sheet.
     await page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(100);
-    await page.click('#modal [data-op="machineOpen"]'); await wait(150);
+    await page.click('#modal [data-op="equipOpen"]'); await wait(120);
+    await page.click('#modal [data-act="machineOpen"]'); await wait(150);
     await page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
     await page.fill('#mcName', 'Hammer pin'); await page.click('#modal [data-act="machineNameSave"]'); await wait(200);
-    if (await ev(() => !!window.__ironlog.ui.modal)) { await ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
+    await shut();
     const pin = await card();
     // Plates were said of the Atlantis alone: a machine added has none of its own, so it reads the lift's own setting.
     ok(pin.head === 'STACK' && pin.machine === 'Hammer pin', '22. Hammer pin added: plates were said of the Atlantis alone, so the pin machine reads as a stack with nothing tapped', pin);
@@ -1467,10 +1531,11 @@ async function finish() {
     await H.start();
     const onPin = await card();
     await page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(100);
-    await page.click('#modal [data-op="machineOpen"]'); await wait(150);
+    await page.click('#modal [data-op="equipOpen"]'); await wait(120);
+    await page.click('#modal [data-act="machineOpen"]'); await wait(150);
     const k0 = await ev(() => [...document.querySelectorAll('#modal [data-act="machinePick"]')].find(b => /Atlantis/.test(b.closest('.mcrow') ? b.closest('.mcrow').innerText : b.innerText))?.dataset.k);
     await page.click(`#modal [data-act="machinePick"][data-k="${k0}"]`); await wait(250);
-    if (await ev(() => !!window.__ironlog.ui.modal)) { await ev(() => window.__ironlog.ACT.mClose()); await wait(120); }
+    await shut();
     const back = { card: await card(), row: await H.row(0, 0) };
     ok(onPin.head === 'STACK' && onPin.machine === 'Hammer pin' && back.card.head === 'TOTAL' && back.card.machine === 'Atlantis PW335' && Number(back.row.w) === 75,
       '22. the week after: on Hammer pin, a stack, as last done; Atlantis picked by name is on plates again with nothing tapped, asking 75 from its own 75 x 10 (10 reps, short of the top, the load repeats)', { onPin, back });
@@ -1493,24 +1558,31 @@ async function finish() {
     const sessions = [];
     for (let k = 6; k >= 1; k--) { const m = addD(T0, -7 * k); sessions.push({ date: m, day: 'L', ex: [['backSquat', three(225, 6)]] }, { date: addD(m, 2), day: 'P', ex: [['bench', three(185, 10)]] }, { date: addD(m, 4), day: 'U', ex: [['bbRow', three(135, 10)]] }); }
     await seed(H, { unit: 'lb', name: 'Three Days', steps: { backSquat: 5, bench: 5, bbRow: 5 }, days: D, sessions });
-    const hero = () => ev(() => { const h = document.querySelector('#view .hero'); const q = s => h && h.querySelector(s); const st = q('[data-act="startSession"]'); return { pill: q('.kpill') ? q('.kpill').textContent.replace(/\s+/g, ' ').trim() : '', ban: q('.kban') ? q('.kban').innerText.replace(/\s+/g, ' ').trim() : '', start: st ? st.textContent.trim() : '', primary: !!(st && st.classList.contains('primary')), resting: !!(h && h.classList.contains('resting')), ring: !!q('.ring'), title: q('h2') ? q('h2').textContent.trim() : '' }; });
+    // Today's card as 3.0 draws it: the date and what the day is over the title ("Mon Nov 16 · Deload"), its one message
+    // (#notice), its start (large and orange, or small beside the next workout on a rest day), the week ring.
+    const hero = () => ev(() => { const h = document.querySelector('#view .hero'); const q = s => h && h.querySelector(s); const t = s => { const e = q(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }; const st = q('[data-act="startSession"]'); return { eye: q('.eyebrow') ? q('.eyebrow').textContent.replace(/\s+/g, ' ').trim() : '', ban: t('#notice'), start: st ? st.textContent.trim() : '', primary: !!(st && st.classList.contains('primary')), inNext: !!(st && st.closest('.nxt')), sub: t('.hero-t p.small'), next: t('.nxt .a'), ring: !!q('.ring'), title: q('h2') ? q('h2').textContent.trim() : '' }; });
+    // Which day of a break today is: Take a Break, opened from the card, lists what is on ("Deload Nov 16 to Nov 22 · day 1 of 7").
+    const onNow = async () => { await page.click('#view .hero [data-act="brkOpen"]:not(#notice [data-act="brkOpen"])'); await wait(150); const rows = await ev(() => { const lab = [...document.querySelectorAll('#modal .brk-lab')].find(p => p.textContent.trim() === 'On and Planned'), ul = lab && lab.nextElementSibling; return ul ? [...ul.querySelectorAll('li .t')].map(e => e.innerText.replace(/\s+/g, ' ').trim()) : []; }); await ev(() => window.__ironlog.ACT.mClose()); await wait(120); return rows.join(' | '); };
     // Every set of the workout done as typed (reps per lift, a load only where given), then Finish.
     const doAll = async reps => { const d = await H.draft(); for (let b = 0; b < d.ex.length; b++) for (let s = 0; s < d.ex[b].sets.length; s++) { await H.type('r', b, s, reps[s] != null ? reps[s] : reps[reps.length - 1]); await H.tick(b, s); } return H.finish(); };
     // Monday after six straight weeks at the same loads: the offer of a lighter week, its Plan, 1 Week, Start.
     let c = await hero();
-    ok(/A lighter week\?/.test(c.ban) && /6 full weeks without one\. Take one if you feel run down\./.test(c.ban) && c.title === 'Legs', '23. after six straight weeks with no lift up, Today offers a lighter week', c);
-    await page.click('#view .hero .kban [data-act="brkOpen"]'); await wait(150);
-    await page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(80);
+    // 3.0: the offer is the card's one message, "A deload?" with "Plan" ("deload" is the one word for a lighter week now).
+    ok(/^A deload\? 6 full weeks without one\. Take one if you feel run down\. Plan$/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks with no lift up, Today offers a lighter week', c);
+    await page.click('#view .hero #notice [data-act="brkOpen"]'); await wait(150);
+    // How long is the field "For", 1 Week as the sheet opens.
+    await page.selectOption('#modal select[data-bind="brkFor"]', '7'); await wait(80);
     const go = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
-    await page.click('#modal [data-act="brkGo"]'); await wait(150);
-    c = await hero();
-    ok(go === 'Start 7-Day Deload' && c.pill === 'Deload · Day 1/7' && !c.ban && c.start === 'Start Deload Session', '23. Plan, 1 Week: Start 7-Day Deload; the card says Deload, Day 1 of 7, the ask gone, and starts a deload', { go, c });
+    await page.click('#modal [data-act="brkGo"]'); await wait(150); await H.quiet();
+    c = await hero(); c.on = await onNow();
+    // 3.0's card on a deload day says "Deload" after the date and keeps "Start Workout" (tests/breaks.js, 2); the day of it is in Take a Break's list.
+    ok(go === 'Start 7-Day Deload' && c.eye === 'Mon Nov 16 · Deload' && c.on === 'Deload Nov 16 to Nov 22 · day 1 of 7' && !c.ban && c.start === 'Start Workout' && c.primary, '23. Plan, 1 Week: Start 7-Day Deload; the card says Deload, Day 1 of 7, the ask gone, and starts a deload', { go, c });
     await H.start();
     let d = await H.draft(); let r = await H.row(0, 0);
     ok(d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 200, '23. the deload Monday: the squat 2 sets of 3 at 200 (90% of 225 in whole steps)', { deload: d.deload, sets: d.ex[0].sets.length, w: r.w });
     await doAll([6]);
-    await H.day(addD(T0, 2)); c = await hero(); await H.start(); d = await H.draft(); r = await H.row(0, 0);
-    ok(c.pill === 'Deload · Day 3/7' && d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 165, '23. Wednesday, day 3 of 7: the bench 2 sets at 165', { pill: c.pill, sets: d.ex[0].sets.length, w: r.w });
+    await H.day(addD(T0, 2)); c = await hero(); c.on = await onNow(); await H.start(); d = await H.draft(); r = await H.row(0, 0);
+    ok(c.eye === 'Wed Nov 18 · Deload' && c.on === 'Deload Nov 16 to Nov 22 · day 3 of 7' && d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 165, '23. Wednesday, day 3 of 7: the bench 2 sets at 165', { c, sets: d.ex[0].sets.length, w: r.w });
     await doAll([10]);
     await H.day(addD(T0, 4)); await H.start(); d = await H.draft(); r = await H.row(0, 0);
     ok(d.deload && Number(r.w) === 120, '23. Friday: the row at 120', { w: r.w });
@@ -1518,22 +1590,24 @@ async function finish() {
     // The Monday after: the deload over by itself, nothing asked; the squat reads its target from before it.
     const M2 = addD(T0, 7);
     await H.day(M2); c = await hero();
-    ok(!c.pill && !c.ban && c.start === 'Start Session' && c.primary, '23. the next Monday the deload is over by itself: no pill, no ask, the usual Start Session', c);
+    ok(c.eye === 'Mon Nov 23 · Today' && !c.ban && c.start === 'Start Workout' && c.primary, '23. the next Monday the deload is over by itself: no pill, no ask, the usual Start Session', c);
     // A holiday ahead planned on the calendar: Rest, its first day, its last day.
     await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);
     await page.click('#modal [data-act="brkKind"][data-k="rest"]'); await wait(80);
+    // 3.0: the two-week calendar comes with "Pick the Days" in the field "For".
+    await page.selectOption('#modal select[data-bind="brkFor"]', '0'); await wait(100);
     await page.click(`#modal [data-act="brkDay"][data-d="${addD(M2, 7)}"]`); await wait(80);
     await page.click(`#modal [data-act="brkDay"][data-d="${addD(M2, 13)}"]`); await wait(80);
     const go2 = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
     await page.click('#modal [data-act="brkGo"]'); await wait(150);
     const toast = await H.toast(); await H.quiet();
-    ok(go2 === 'Plan 7-Day Rest' && toast.split('\n')[0] === 'Rest set: Nov 30 to Dec 6.' && /Undo/.test(toast), '23. Rest, Nov 30, Dec 6: Plan 7-Day Rest, said once set, with Undo', { go2, toast });
+    ok(go2 === 'Plan 7 Days of Rest' && toast.split('\n')[0] === 'Rest, Nov 30 to Dec 6' && /Undo/.test(toast), '23. Rest, Nov 30, Dec 6: Plan 7-Day Rest, said once set, with Undo', { go2, toast });
     await H.start(); d = await H.draft(); r = await H.row(0, 0);
     ok(!d.deload && d.ex[0].sets.length === 3 && Number(r.w) === 225 && d.ex[0].tgt && d.ex[0].tgt.kind === 'reps' && d.ex[0].tgt.total === 18, '23. the squat back at 225 with 18 reps to beat, from before the deload', { sets: d.ex[0].sets.length, w: r.w, tgt: d.ex[0].tgt });
     await doAll([8]);
     // Wednesday missed; Thursday the Push carried over, done that day; Friday the Pull as planned.
     await H.day(addD(M2, 3)); c = await hero();
-    ok(/Carried over from Wed/.test(c.ban) && c.title === 'Push', '23. Thursday, Wednesday missed: the card offers the Push, carried over from Wed', c);
+    ok(/^Moved from Wednesday /.test(c.ban) && c.title === 'Push', '23. Thursday, Wednesday missed: the card offers the Push, carried over from Wed', c);
     await H.start(); r = await H.row(0, 0);
     ok(Number(r.w) === 185, '23. the bench at 185, as before the deload', r);
     await doAll([10, 10, 11]);
@@ -1542,36 +1616,41 @@ async function finish() {
     await H.start(); await doAll([10]);
     // The holiday: rest days, no ring, the start quiet.
     const M3 = addD(M2, 7);
-    await H.day(M3); c = await hero();
-    ok(c.pill === 'Rest · Day 1/7' && c.start === 'Train Anyway' && !c.primary && c.resting && !c.ring, '23. the rest week: Rest, Day 1 of 7, Train Anyway in place of the orange start, no week ring', c);
+    await H.day(M3); c = await hero(); c.on = await onNow();
+    // 3.0's card on a rest day: "Resting" after the date, "Rest" as its title, and the next workout at its foot with a small "Start Now" (tests/breaks.js, 3).
+    ok(c.eye === 'Mon Nov 30 · Resting' && c.title === 'Rest' && c.on === 'Rest Nov 30 to Dec 6 · day 1 of 7' && c.start === 'Start Now' && c.inNext && !c.primary && !c.ring, '23. the rest week: Rest, Day 1 of 7, Train Anyway in place of the orange start, no week ring', c);
     // Back: the streak and adherence pass over the rest week, worked out here: eight weeks met (six, the deload, the
     // carried-over week), the rest week neither; adherence over the 3 full weeks of the last 4 that asked anything, 9 of 9.
     const M4 = addD(M3, 7);
     await H.day(M4);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); (document.getElementById('page') || document.documentElement).scrollTo(0, 0); });
     await page.click('#view > [data-mkey="consistency"] > summary'); await wait(150);
-    const cons = await ev(() => { const sec = document.querySelector('#view > [data-mkey="consistency"]'); const sum = sec.querySelector('summary').innerText.replace(/\s+/g, ' '); const p = document.getElementById('adhLine').cloneNode(true); p.querySelectorAll('.tipi').forEach(x => x.remove()); return { sum, streak: sec.querySelector('.sstreak .skn').textContent, adh: p.textContent.replace(/\s+/g, ' ').trim() }; });
-    ok(cons.streak === '8' && /100% adherence/.test(cons.sum) && cons.adh === 'Adherence, 3 weeks: 9 of 9', '23. back from the holiday: an 8-week streak, adherence 9 of 9 over the 3 weeks that asked', cons);
+    const cons = await ev(() => { const sec = document.querySelector('#view > [data-mkey="consistency"]'); const sum = sec.querySelector('summary').innerText.replace(/\s+/g, ' ').trim(); const kv = w => { const p = [...sec.querySelectorAll('p.kv, button.kv')].find(x => w.test(x.querySelector('span').textContent.trim())); if (!p) return ''; const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); return `${q.querySelector('span').textContent.replace(/\s+/g, ' ').trim()}: ${q.querySelector('b').textContent.replace(/\s+/g, ' ').trim()}`; }; return { sum, streak: kv(/^Streak/), adh: kv(/^Planned workouts/), all: sec.innerText.replace(/\s+/g, ' ').slice(0, 600) }; });
+    // 3.0: the fold says this week and the streak; inside, "Streak" and "Planned workouts, 3 weeks" are a line each (tests/stats-page.js, 1 and 7).
+    ok(cons.streak === 'Streak: 8 weeks, your best' && / · 8-week streak$/.test(cons.sum) && cons.adh === 'Planned workouts, 3 weeks: 9 of 9', '23. back from the holiday: an 8-week streak, adherence 9 of 9 over the 3 weeks that asked', cons);
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(100);
     // A sore knee: Injury, the knee on the body, 1 Week, Flag Knee. The squat stays at last time's 225 (230 otherwise).
     await page.click('#view .hero [data-act="brkOpen"]'); await wait(150);
     await page.click('#modal [data-act="brkKind"][data-k="injury"]'); await wait(80);
-    await page.click('#modal .brk-j[data-m="j_knee"]:not([aria-hidden])'); await wait(80);
-    await page.click('#modal [data-act="brkInjLen"][data-n="7"]'); await wait(80);
+    // 3.0: the five joints are a row over the sheet, and how long is the field "How Long".
+    await page.click('#modal .seg.five [data-act="brkArea"][data-m="j_knee"]'); await wait(80);
+    await page.selectOption('#modal select[data-bind="brkInjFor"]', '7'); await wait(80);
     const go3 = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
     await page.click('#modal [data-act="brkGo"]'); await wait(150); await H.quiet();
     await H.start(); d = await H.draft(); r = await H.row(0, 0);
-    ok(go3 === 'Flag Knee' && d.ex[0].inj === 'j_knee' && Number(r.w) === 225 && d.ex[0].sets.length === 3, '23. Flag Knee: the squat held at last time\'s 225, all 3 sets, where 8, 8, 8 would have stepped it to 230', { go3, inj: d.ex[0].inj, w: r.w });
+    ok(go3 === 'Protect My Knee' && d.ex[0].inj === 'j_knee' && Number(r.w) === 225 && d.ex[0].sets.length === 3, '23. Flag Knee: the squat held at last time\'s 225, all 3 sets, where 8, 8, 8 would have stepped it to 230', { go3, inj: d.ex[0].inj, w: r.w });
     await doAll([8]);
     // A week on: asked how it is; cleared with Ease Back In, the squat comes lighter once.
     const M5 = addD(M4, 7);
     await H.day(M5); c = await hero();
-    ok(/Knee/.test(c.ban) && /Ready to come back\?/.test(c.ban), '23. a week on, the card asks: Knee, Ready to come back?', c);
-    await page.click('#view .hero .kban [data-act="injClear"]'); await wait(150);
+    // 3.0 asks in a section of Today of its own, "Injuries", under the card, with "It's Better" (tests/breaks.js, 8).
+    c.ask = await ev(() => { const b = document.querySelector('#view [data-act="injClear"]'), s = b && b.closest('section, details, .card'); return s ? s.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    ok(/^Injuries Knee, ready to come back\? /.test(c.ask) && /It's Better/.test(c.ask), '23. a week on, the card asks: Knee, Ready to come back?', c);
+    await page.click('#view [data-act="injClear"]'); await wait(150);
     const back = await ev(() => document.querySelector('#modal h3').textContent.trim());
     await page.click('#modal [data-act="injBackGo"][data-how="ease"]'); await wait(150); await H.quiet();
     await H.start(); d = await H.draft(); r = await H.row(0, 0);
-    ok(back === 'Knee cleared.' && d.ex[0].light && d.ex[0].sets.length === 2 && Number(r.w) === 200, '23. Knee cleared., Ease Back In: the squat 2 sets at 200, once', { back, light: d.ex[0].light, sets: d.ex[0].sets.length, w: r.w });
+    ok(back === 'Knee Better' && d.ex[0].light && d.ex[0].sets.length === 2 && Number(r.w) === 200, '23. Knee cleared., Ease Back In: the squat 2 sets at 200, once', { back, light: d.ex[0].light, sets: d.ex[0].sets.length, w: r.w });
     await doAll([8]);
     await H.day(addD(M5, 7)); await H.start(); d = await H.draft(); r = await H.row(0, 0);
     ok(!d.ex[0].light && d.ex[0].sets.length === 3 && Number(r.w) === 230, '23. the Monday after: the squat at 230, 3 sets, the step its 8, 8, 8 earned', { sets: d.ex[0].sets.length, w: r.w });

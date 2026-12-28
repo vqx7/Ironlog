@@ -530,7 +530,7 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 :is(.nav,.stk) .a span{display:block;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
 .nav .v{flex:none;max-width:52%;text-align:right;font-size:calc(14*var(--t));color:var(--muted);font-variant-numeric:tabular-nums}
 .nav .v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink)}
-.nav .v b.fit{font-size:calc(14*var(--t));color:var(--green)}
+.nav b .fit{font-style:normal;font-size:calc(13*var(--t));color:var(--green);margin-left:4px}
 .nav .ij{color:var(--red);font-weight:600}
 .nav[disabled]{opacity:.45;cursor:default}
 .go{flex:none;width:8px;height:8px;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:rotate(45deg);margin:0 3px 0 2px}
@@ -546,6 +546,10 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 /* A switch: 30 px tall to look at, 44 to press. */
 .swt{flex:none;width:50px;height:30px;border-radius:999px;background:var(--surface-3);position:relative;border:0;padding:0;cursor:pointer}
 .swt::before{content:"";position:absolute;inset:-7px}
+/* In a row of its own the whole row presses it, its words too; the i beside them stays its own. */
+.nav:has(>.swt):not([data-mkey]){position:relative;overflow:hidden}
+.nav:not([data-mkey])>.swt::before{inset:-60px -20px -60px -100vw}
+.nav:has(>.swt) .tipi{position:relative;z-index:1}
 .swt::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
 .swt.on{background:var(--volt)}.swt.on::after{left:23px;background:var(--on-volt)}
 .stk .a{display:block}

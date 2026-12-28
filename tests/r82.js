@@ -96,6 +96,10 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
     await wait(400);
     const back = await live(D);
     ok(back && back.id === w0.id && back.ex === w0.ex && !back.editing, '1. Save changes brings the workout back with every set as it was', { w0, back });
+    // 3.0: a saved edit comes back to its card in History (docs/RULES.md, "An edit opened from History comes back to its
+    // card"), with the workout brought back kept off the screen until the lifter asks for it. Today is drawn as this
+    // suite's setup draws it: a tap on the tab would open the workout itself, as it does from anywhere.
+    await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(200);
     const t = await D.page.evaluate(() => ({ resume: !!document.querySelector('#view [data-act="wkResume"]') }));
     ok(t.resume, "1. Today offers the workout brought back (Resume)", t);
     await D.page.click('#view [data-act="wkResume"]').catch(() => {});

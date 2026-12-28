@@ -8,6 +8,9 @@
 //   5  Opened from every screen that names a lift, and Back to where the lifter was, a workout too.
 //   6  Notes, and Weight and Equipment: kept from the page, with Undo, and read by the next target.
 //   7  The chart: what it shows and over how long, a lighter day off its line, no day past today.
+//   8  What is next, by how the lifter trains: Freestyle is asked what its workout asks, by no day of a routine; "Rest
+//      longer between sets" only once the last set has dropped a quarter under the first; past the range on bodyweight,
+//      a little load.
 // LIFT_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -197,6 +200,30 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     await be([...bench().slice(0, 6), work(7, { bench: [[135, 8, 8]] }, { deload: true })]); await lift('bench'); const c = await chart(); ok(c.on.length === 6 && c.off.length === 1, 'a lighter week is a point off the line', c);
     await be([work(14, { bench: [[185, 8, 8, 8]] }), work(7, { bench: [[185, 9, 8, 8]] })]); await lift('bench'); const d = await chart(); ok(d.max <= 14, 'two workouts: the chart ends today', d);
     await P.page.setViewportSize({ width: 320, height: 640 }); await lift('bench'); await fits('the page at 320'); await P.page.setViewportSize({ width: 390, height: 844 });
+  }
+
+  if (run(8)) {
+    // One lift once a week for 13 weeks, the last 4 days ago, weighed each of those days at 178 lb; the plan has it for 3 sets of 5 to 8.
+    const ago = w => 4 + 7 * (12 - w), scale = Array.from({ length: 13 }, (_, w) => ({ id: 'b' + w, date: day(ago(w)), kg: 178 * LB, demo: false }));
+    const weeks = (id, lb, reps, free) => Array.from({ length: 13 }, (_, w) => work(ago(w), { [id]: { sets: [[lb, ...reps(w)]], rr: [8, 12], ...(free ? { ps: undefined } : {}) } }, free ? { dayName: 'Freestyle', routineId: '', dayId: null, dayIdx: 0, free: true } : {}));
+    const next = async (id, lb, was, now) => { await be(weeks(id, lb, w => (w < 11 ? was : now)), { plan: [[id, 3, 5, 8]], bw: scale }); await lift(id); return text('#liftNext'); };
+    // Freestyle: every workout started blank, and Today set to start one.
+    await be(weeks('pullup', 0, w => (w % 2 ? [10, 9, 9] : [9, 9, 8]), true), { plan: [['pullup', 3, 5, 8]], bw: scale });
+    await ev(() => { const L = window.__ironlog; L.state.settings.todayStart = 'free'; L.invalidate(); L.render(); }); await lift('pullup');
+    const f = { when: await text('#view .ph .meta'), next: await text('#liftNext') };
+    await ev(async () => { const L = window.__ironlog; Object.assign(L.ui, { pages: [], tab: 'today' }); L.render(); L.ACT.startFree({ dataset: {} }); await new Promise(r => setTimeout(r, 60)); if (L.ui.modal) L.ACT.mClose({ dataset: {} }); L.ACT.pickExAdd({ dataset: { ex: 'pullup', sets: '3' } }); }); await wait(200);
+    f.work = await text('#strip-0 > div'); const n = (/for (\d+)\+/i.exec(f.next || '') || [])[1];
+    ok(!!n && /^Target/.test(f.work || '') && f.work.includes(n + '+'), "Freestyle: a lift's page asks the reps its workout asks", f);
+    ok(!/Not in your routine|Full Body/i.test(f.when || '') && !/^Next, /i.test(f.next || ''), 'and names no day of a routine the lifter does not follow', f);
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.settings.todayStart; });
+    let t = await next('bench', 185, [12, 12, 12], [12, 11, 10]); ok(!!t && !/Rest longer/.test(t), '12, 11, 10 after 12, 12, 12 is how sets go: no word to rest longer', t);
+    t = await next('bench', 185, [10, 9, 9], [10, 8, 7]); ok(/At 185\slb your last set is now 3 reps under your first\. Rest longer between sets\./.test(t), '10, 8, 7 after 10, 9, 9: said, with how far', t);
+    t = await next('plank', 0, [60, 58, 56], [60, 57, 52]); ok(!!t && !/Rest longer/.test(t), 'a hold a few seconds shorter by its last set: nothing said', t);
+    // Past the range on bodyweight, in the workout: a little load, never one arm.
+    await be(weeks('pullup', 0, () => [12, 11, 10]), { plan: [['pullup', 3, 5, 8]], bw: scale }); await ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '2' } })); await wait(250);
+    t = (/To make it harder[^|]*/.exec(await ev(() => document.querySelector('#view').innerText.replace(/\s*\n\s*/g, ' | '))) || [''])[0];
+    ok(/add a little load/.test(t) && !/one side at a time/.test(t), 'pull-ups past the range: a little added load, not one arm', t);
+    await ev(() => { window.__ironlog.state.draft = null; });
   }
 
   if (P.errors && P.errors.length) ok(false, 'no error on the page', P.errors.slice(0, 4));

@@ -10,9 +10,10 @@ import { isDate, today } from './util';
 import { bwShare } from './library';
 import { showTab, ui } from './store';
 import type { ExEdit } from './modals';
-import { drawnBeforeToday, fieldOf, fitLines } from './view';
+import { fieldOf, fitLines } from './view';
 import {
   closeModal,
+  drawNewDay,
   leaveSheet,
   modalFocusables,
   pageBack,
@@ -170,14 +171,14 @@ export function pageListeners(): void {
     const v = document.getElementById('view');
     if (v) fitLines(v);
   });
-  // Back on a new day, or on the screen as one begins, the screen is drawn again for it (drawnBeforeToday).
+  // Back on a new day, or on the screen as one begins, what is open is drawn again for it (drawNewDay).
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     wakeOn();
-    if (!ui.modal && drawnBeforeToday()) rerenderKeepScroll();
+    drawNewDay();
   });
   setInterval(() => {
-    if (document.visibilityState === 'visible' && !ui.modal && drawnBeforeToday()) rerenderKeepScroll();
+    if (document.visibilityState === 'visible') drawNewDay();
   }, NEW_DAY_MS);
   // Pictures another tab of the app kept: read when its change arrives or this page comes back to the front, and drawn if any are new.
   const picsAgain = (): void => {
