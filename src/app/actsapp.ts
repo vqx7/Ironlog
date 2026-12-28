@@ -36,7 +36,7 @@ import {
 } from './page';
 import { stopTimer, timerAdd, timerSub } from './timer';
 import { say, sayWith, toastHide } from './toast';
-import { obActive } from './today';
+import { obActive } from './firstpage';
 import type { Tap } from './workstate';
 import { csvGuard } from './importing';
 import { pageTo } from './frame';

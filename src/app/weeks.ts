@@ -735,8 +735,9 @@ function weekLowIn(M: Model, ws: string): 'lighter' | 'rest' | 'off' | null {
 
 /* Whether a week met its plan, for the streak, adherence and the reason under a streak of 0. A workout of last week still
    open makes its week wait, neither met nor short, where finishing it is all the week lacks: until the end of this
-   week, when it counts as it stands. Never cached: a workout opened or closed changes no saved session. */
-/** Whether the week starting `ws` had the sessions it asked for ('met'), asked none ('none'), fell short ('short'), or waits on a workout left open ('waits'). */
+   week, when it counts as it stands. A short week with a day the lifter set as lighter neither adds nor ends: a
+   break never counts against you. Never cached: a workout opened or closed changes no saved session. */
+/** Whether the week starting `ws` had the sessions it asked for ('met'), asked none or was a lighter one cut short ('none'), fell short ('short'), or waits on a workout left open ('waits'). */
 function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const need = weekNeedIn(M, ws),
     n = weekSessionsIn(M, ws);
@@ -744,7 +745,8 @@ function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   if (n >= need) return 'met';
   const d = M.s.draft;
   const open = !!d && !d.editingId && weekStartIn(M, d.date) === ws;
-  return open && n + 1 >= need && ws === addDays(weekStartIn(M, M.today()), -WEEK_DAYS) ? 'waits' : 'short';
+  if (open && n + 1 >= need && ws === addDays(weekStartIn(M, M.today()), -WEEK_DAYS)) return 'waits';
+  return Array.from({ length: WEEK_DAYS }, (_, i) => addDays(ws, i)).some(x => deloadDayIn(M, x)) ? 'none' : 'short';
 }
 
 /** The sessions a past week planned as it is known to have ended (weekPlanKnownIn), or null when nothing says, or it was a

@@ -430,11 +430,11 @@ export function openModal(m: Modal): void {
      focused instead; a tap on the search box brings the keyboard when wanted.
      A text field is preferred otherwise, the one a sheet marks to type in
      first (data-first) before the first; never the confirm button of a
-     destructive question, or a stray Enter would carry out the deletion. A menu whose one field is for now and then
-     (the Workout sheet's date) is not typed in first, so it opens no date picker. */
-  const noKb = ((m.kind === 'picker' || m.kind === 'past') && coarse()) || m.kind === 'wkmenu';
+     destructive question, or a stray Enter would carry out the deletion. A date or a choice is picked, not typed, so
+     none of them is focused; nor is Take a Break's note, which is for now and then. */
+  const noKb = (m.kind === 'picker' && coarse()) || m.kind === 'brk';
   const target =
-    (!noKb && (el.querySelector('[data-first]') || el.querySelector('input,select,textarea'))) ||
+    (!noKb && (el.querySelector('[data-first]') || el.querySelector('input:not([type="date"]),textarea'))) ||
     el.querySelector('.sheet');
   if (target instanceof HTMLElement)
     try {

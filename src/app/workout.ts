@@ -13,12 +13,10 @@ import { picStrip } from './notepics';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
-
 import { parkedHeld } from './park';
-import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
-import { kindOf, kindable } from './library';
+import { CARDIO, CWHEN, ML, gearWord, injLabel, kindOf, kindable } from './library';
 import { ssLetters } from './routines';
-import { missedTag, repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
+import { repSpan, LIGHT_RIR, fmtDate, estMin } from './format';
 import { DROP_START, HARD_RIR, LIGHTER_SET_SHARE, LIGHT_SHARE, repStep } from './formulas';
 import { today, EPS, EPS_SAME, pctOf, shareWords, iso, addDays } from './util';
 import { allOutWords, linesSaid } from './linewords';
@@ -71,17 +69,15 @@ import {
   distU,
   distShow,
   rirShow,
-  setShort,
   bestLine,
   effTgt,
   fmtDateLong,
   loadColWord,
   machineName,
-  machineSetup
+  machineSetup,
+  setsDone
 } from './display';
-
 import { section, tipButton, fieldValue, helpButton, howText, drawing, drawScreen } from './view';
-
 import type { Part } from './view';
 import { marked } from './marks';
 import { W, blkIdx, blkIsOpen, blkIsShut, needHere } from './workstate';
@@ -531,12 +527,6 @@ const lineFolded = (d: Draft, card: readonly DraftBlock[], b: DraftBlock, bi: nu
   !W.foldWait.has(b) &&
   (blockDone(b) || (b !== lineNow(card) && b.sets.every(x => !x.done && rowBlank(x))));
 
-/** A block's sets as done, in a line: "200×5, 200×5". */
-const setsDone = (ex: ExerciseLike, b: DraftBlock): string =>
-  b.sets
-    .filter(x => !x.warm)
-    .map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x))
-    .join(', ');
 /** The PRs among a block's sets. */
 const prsIn = (d: Draft, b: DraftBlock): number => b.sets.filter((x, si) => !x.warm && rowPR(b, si, d)).length;
 /** The reps a block's plan asks of a set: "8-10", "5+" on an all-out one, "30s", "10/side". */
@@ -549,7 +539,7 @@ function lineRow(d: Draft, ex: ExerciseLike, b: DraftBlock, bi: number, i: numbe
     w = effW(b, 0, d.date);
   const find = b.ln?.find ? (b.target || '').replace(/ than .*/, '') : '';
   const line = done
-    ? setsDone(ex, b)
+    ? setsDone(ex, b.sets)
     : find || (w == null ? `${repsAsked(ex, b)}${ex.timed ? '' : ' reps'}` : `${loadIn(ex, w)}×${repsAsked(ex, b)}`);
   return html`<div class="lnf" id=${i ? `blk-${bi}` : nothing} data-bi=${bi}><button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, ${name.toLowerCase()}, ${done ? 'done. Open to edit' : `${line}. Open`}`}><span class=${done ? 'bf-ck' : 'bf-ck bf-todo'} aria-hidden="true">${done ? '✓' : ''}</span><span class="bf-t"><b>${name}</b><span>${line}</span></span>${prsIn(d, b) ? html`<span class="bf-pr">PR</span>` : ''}<span class="chev" aria-hidden="true"></span></button></div>`;
 }
@@ -644,7 +634,7 @@ function cardPart(
     // Not done (folded by hand): the sets it has done of its sets, and an empty ring where the tick goes.
     const work = card.flatMap(x => x.sets.filter(isMain));
     const line = done
-      ? card.map(x => setsDone(ex, x)).join(', ')
+      ? card.map(x => setsDone(ex, x.sets)).join(', ')
       : `${work.filter(x => x.done).length} of ${work.length} sets`;
     return html`<section class=${'block folded' + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${bgrip(bi, ex.name)}<button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${done ? `${ex.name}, done. Open to edit` : `${ex.name}, ${line} done. Open`}><span class=${done ? 'bf-ck' : 'bf-ck bf-todo'} aria-hidden="true">${done ? '✓' : ''}</span><span class="bf-t"><b>${ssLbl}${ex.name}</b><span>${line}</span></span>${prs ? html`<span class="bf-pr">PR</span>` : ''}<span class="chev" aria-hidden="true"></span></button></section>`;
   }

@@ -59,6 +59,15 @@ export const INJURY_ICON =
 /** A workout carried over to today: an arrow turning forward. */
 export const CARRY_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 18v-5a5 5 0 0 1 5-5h11M16 4l4 4-4 4"/></svg>';
+/** Time passed: a clock. */
+export const CLOCK_ICON =
+  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+/** An account: a person. */
+export const PERSON_ICON =
+  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 19.6c1.3-3.7 4.1-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/></svg>';
+/** Something wrong: an exclamation mark in a circle. */
+export const WARN_ICON =
+  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></svg>';
 /** Picking up where you left off: an arrow up and on. */
 export const UP_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg>';

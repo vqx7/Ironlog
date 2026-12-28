@@ -696,8 +696,8 @@ export function exInjuryIn(M: Model, ex: Pick<Exercise, 'name' | 'primary' | 'se
   return loadsArea(ex, injuredSetIn(M));
 }
 
-/** The area of `areas` an exercise loads (its main muscle, a helper or a joint), or null. */
-function loadsArea(
+/** The area of `s` an exercise loads (its main muscle, a helper or a joint), or null. */
+export function loadsArea(
   ex: Pick<Exercise, 'name' | 'primary' | 'secondary' | 'equip'>,
   s: ReadonlySet<string>
 ): string | null {

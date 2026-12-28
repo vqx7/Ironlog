@@ -691,6 +691,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   bQuick(t) {
     openModal({ kind: 'quick', b: Number(t.dataset.b), text: '' });
   },
+  // A lift's name, wherever it is listed.
+  liftOpen(t) {
+    const exId = t.dataset.ex;
+    if (exId) openModal({ kind: 'exhist', exId });
+  },
   bHist(t) {
     const b = state.draft && state.draft.ex[Number(t.dataset.b)];
     if (b) openModal({ kind: 'exhist', exId: b.exId });

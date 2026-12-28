@@ -4,11 +4,11 @@
    Today on that day) is reached by the button's data-act. And what the
    routine plans on a date ahead, which the calendar shows. */
 
-import { html, nothing, render } from 'lit-html';
+import { html, nothing, render, svg } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { DAYS, dayLabel } from './routines';
 import { NIL, WD2, fmtDate, fmtDateFrom } from './format';
-import { addDays, r1, today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
+import { addDays, r1, today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS, count } from './util';
 import { firstDate } from './charts';
 import {
   appU,
@@ -26,9 +26,9 @@ import {
 } from './live';
 import { state, ui } from './store';
 import { WKVIEW_KEY, log, prefGet } from './storage';
-import { fmtBig, fmtDateLong, daySaid, dueDay, duePart, noLog, sessionsOn, tonnageNow, weekVolume } from './display';
+import { cardNow, fmtBig, fmtDateLong, daySaid, noLog, sessionsOn, tonnageNow, weekVolume } from './display';
 import { closeModal, openModal } from './page';
-import { helpButton, howText, section } from './view';
+import { section, tipButton, kv } from './view';
 import type { Part } from './view';
 import type { DayState } from './due';
 import { calBody, calNow, monthPlanned, planWords } from './calendar';
@@ -40,12 +40,13 @@ import { HARD_RIR } from './formulas';
 /* ---------- the bar ----------
    Week at a glance, in the bar at the top of every tab: a day of this week each, drawn from the day's one state
    (due.ts dayStatesIn) and said in its one set of words (daySaid). Filled when you lifted, ringed for a workout due,
-   dashed for one still to do from an earlier day. A trained day opens that workout in History; today or a day ahead opens
-   Today on the workout due; an empty past day logs one for its date, so every day in the bar does something. */
+   dashed for one still to do from an earlier day. A tap opens the day (dayOpen): what was done on it or is due, or, for an
+   empty past day, a workout logged for its date. */
 
-/** The workout the lifter has put first today on the card, so the days after it are read from there; null while Today's own offer stands, or while a day ahead is only being looked at. */
+/** The workout the lifter has put first today on the card, so the days after it are read from there; null while Today's own offer stands. */
 function putFirst(): { di: number; part: 1 | 2 } | null {
-  return typeof ui.todayDay === 'number' && !ui.todayAt ? { di: ui.todayDay, part: ui.todayPart === 2 ? 2 : 1 } : null;
+  const c = cardNow();
+  return typeof ui.todayDay === 'number' && c.k === 'ready' ? { di: c.di, part: c.part } : null;
 }
 
 /** How a day looks in the bar: its classes, from its state. */
@@ -71,21 +72,12 @@ function weekBar(): TemplateResult[] {
   // The + on empty past days appears once there is a log to add to; a brand-new week bar stays clean (the days still open the sheet).
   const hasLog = !noLog();
   return dayStates(cur, addDays(cur, WEEK_DAYS - 1), putFirst()).map(s => {
-    const { d, at, done, due } = s,
-      cls = barLook(s),
-      first = done[0];
+    const { d, at, done } = s,
+      cls = barLook(s);
     const label = `${DAYS[dayOfWeek(d)]} ${fmtDate(d)}: ${daySaid(s) || 'nothing planned'}`;
     const inner = html`<span class="wd">${WD2[dayOfWeek(d)]}</span><span class="dn">${dayOfMonth(d)}</span>`;
-    if (s.live && at === 'past')
-      return html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-tip=${label} aria-label=${`${label}. Open the workout`}>${inner}</button>`;
-    // A day with two workouts asks which, as the calendar does: both go through calDay.
-    if (first && done.length > 1)
-      return html`<button type="button" class=${cls} data-act="calDay" data-date=${d} data-tip=${label} aria-label=${`${label}. Choose one to open`}>${inner}</button>`;
-    if (first)
-      return html`<button type="button" class=${cls} data-act="wkOpen" data-id=${first.id} data-tip=${label} aria-label=${`${label}. Open in History`}>${inner}</button>`;
-    if (at !== 'past')
-      return html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-day=${dueDay(due)} data-part=${duePart(due)} data-tip=${label} aria-label=${`${label}. Open on Today`}>${inner}</button>`;
-    return html`<button type="button" class=${hasLog ? `${cls} add` : cls} data-act="pastOpen" data-date=${d} data-tip=${`${label}. Tap to log a workout`} aria-label=${`${label}. Log a workout for this day`}>${inner}</button>`;
+    const add = at === 'past' && !done.length && !s.live;
+    return html`<button type="button" class=${add && hasLog ? `${cls} add` : cls} data-act="dayOpen" data-date=${d} data-tip=${label} aria-label=${`${label}. ${add ? 'Log a workout for this day' : 'Open'}`}>${inner}</button>`;
   });
 }
 /** Draws the bar into the page's #wkbar; a failure is logged and leaves it empty. */
@@ -122,7 +114,7 @@ export function heroRing(w: WeekNow): TemplateResult | typeof nothing {
   const lbl = noLog()
     ? `No sessions logged yet; ${w.planDays} planned this week`
     : `${w.doneDays} of ${w.planDays} sessions this week`;
-  return html`<button type="button" class="ring" data-act="goWeek" aria-label=${`${lbl}. Open This week`} data-tip=${lbl}><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r=${r} class="rt"></circle><circle cx="32" cy="32" r=${r} class="rp" stroke-dasharray=${`${(c * p).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 32 32)"></circle></svg><span class="rv">${noLog() ? NIL : html`${w.doneDays}<small>/${w.planDays}</small>`}</span><span class="rl">week</span></button>`;
+  return html`<button type="button" class="ring" data-act="goWeek" aria-label=${`${lbl}. Open This week`} data-tip=${lbl}><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r=${r} class="rt"></circle>${p ? svg`<circle cx="32" cy="32" r=${r} class="rp" stroke-dasharray=${`${(c * p).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 32 32)"></circle>` : nothing}</svg><span class="rv">${noLog() ? NIL : html`${w.doneDays}<small>/${w.planDays}</small>`}</span><span class="rl">week</span></button>`;
 }
 
 /* ---------- This week ---------- */
@@ -152,15 +144,18 @@ const countWords = (): string =>
     ? 'Each working set counts once.'
     : `Each set counts once, but a set at RIR ${HARD_RIR + 1} or more isn't hard and doesn't count.`;
 
-/* Weight lifted this week, against last week to this point: This week owns
-   everything about this week, At a glance the longer view. */
-function liftedLine(): Part {
-  const tn = tonnageNow();
-  if (!tn.now && !tn.prevFull) return nothing;
-  /* No percentage against last week: weight lifted falls when loads
-     go up and reps come down, so as a headline it read progress as decline
-     ("−5%" on a week of PRs). The number stays; a tap opens it week by week on Stats. */
-  return html`<button class="linkbtn wklift u-m6-0-0_tdnone_taleft" data-act="goDash" data-sec="load"><b>${tn.now ? fmtBig(tn.now) : 0} ${appU()}</b> lifted</button>`;
+/** The week's numbers under its days: its hard sets (against the plan's while one is planned), its cardio and its weight lifted. No percentage against last week: weight lifted falls when loads go up and reps come down, so as a headline it read progress as decline ("−5%" on a week of PRs). */
+function weekNumbers(n: {
+  sets: number;
+  planned?: number | undefined;
+  cardioMin: number;
+  cardioN: number;
+  lifted: number;
+}): Part {
+  const sets = html`Weekly Sets ${tipButton(countWords(), 'What counts')}`;
+  return html`<div class="wknum">${kv(sets, html`<span id="wkSets">${n.planned ? `${r1(n.sets)} of ${r1(n.planned)}` : r1(n.sets)}</span>`)}${
+    n.cardioMin ? kv('Cardio and Mobility', `${n.cardioMin} min in ${count(n.cardioN, 'entry', 'entries')}`) : nothing
+  }${n.lifted ? kv('Lifted', `${fmtBig(n.lifted)} ${appU()}`, 'goDash', { sec: 'load' }) : nothing}</div>`;
 }
 
 /** Whether This week shows the month, remembered on this device (Week or Month). */
@@ -169,16 +164,10 @@ function monthView(): boolean {
   return ui.wkView === 'month';
 }
 
-function cardioLine(w: WeekNow): Part {
-  return w.cardioMin
-    ? html`<p class="small u-m5-0-0">Cardio and mobility: ${w.cardioMin} min in ${w.cardioN} entr${w.cardioN === 1 ? 'y' : 'ies'}</p>`
-    : nothing;
-}
-
 /* Any week (V 2026-11-10: "what is this week doing?" Month steps through months and opens its days; Week
    showed only this week, with its days only in the bar at the top). ‹ and › step a week at a time, as Month steps,
    from the first week with a session or cardio to a year ahead, and every day of the week shown is listed with what
-   it holds; a tap does what the same day does in the month calendar (calDay, wkGo). A week before this one is read
+   it holds; a tap does what the same day does in the month calendar (dayOpen). A week before this one is read
    against what was planned then (weekNeed, from the sessions' own record), never the routine as it is now. */
 /** How far ahead This week steps, in weeks: a year, as the calendar. */
 const AHEAD_WEEKS = 52;
@@ -199,11 +188,6 @@ function weekWords(ws: string): string {
   const t = today();
   return `${fmtDateFrom(ws, t)} to ${fmtDateFrom(addDays(ws, WEEK_DAYS - 1), t)}`;
 }
-/** ‹ the week's dates ›, as the month's header. */
-function weekNav(ws: string): TemplateResult {
-  const { min, max } = weekBounds();
-  return html`<div class="cal-h"><button class="ib" data-act="wkStep" data-v="-1" aria-label="Previous week" ?disabled=${ws <= min}>‹</button><h4>${weekWords(ws)}</h4><button class="ib" data-act="wkStep" data-v="1" aria-label="Next week" ?disabled=${ws >= max}>›</button></div>`;
-}
 /** The week's seven days, each in its one set of words (daySaid); a tap does what the calendar's day does. */
 function weekDays(ws: string): TemplateResult {
   return html`<ul class="wkdays">${dayStates(ws, addDays(ws, WEEK_DAYS - 1), putFirst()).map(s => {
@@ -219,69 +203,62 @@ function weekDays(ws: string): TemplateResult {
       .join(' ');
     const inner = html`<span class="wkday-d">${DAYS[dayOfWeek(d)]} ${dayOfMonth(d)}</span><span class="wkday-n">${what || NIL}</span>`;
     const label = `${fmtDateLong(d)}: ${what || 'nothing planned'}`;
-    // A workout ahead is a tap to it on Today; a day ahead with none is only said.
-    return html`<li>${
-      at === 'ahead'
-        ? due.length
-          ? html`<button type="button" class=${cls} data-act="wkGo" data-date=${d} data-day=${dueDay(due)} data-part=${duePart(due)} aria-label=${`${label}. Open on Today`}>${inner}</button>`
-          : html`<span class=${cls} data-date=${d}>${inner}</span>`
-        : html`<button type="button" class=${cls} data-act="calDay" data-date=${d} aria-label=${label}>${inner}</button>`
-    }</li>`;
+    return html`<li><button type="button" class=${cls} data-act="dayOpen" data-date=${d} aria-label=${label}>${inner}</button></li>`;
   })}</ul>`;
 }
-/** A week other than this one: its days, its hard sets, its cardio and its weight lifted; ahead, its days alone. */
-function otherWeek(ws: string): TemplateResult {
-  const cur = weekStart(today());
-  if (ws > cur) return html`${weekNav(ws)}${weekDays(ws)}`;
-  const got = IDX().weekHard[ws] || 0;
-  const cardio = state.cardio.filter(c => c.date >= ws && c.date <= addDays(ws, WEEK_DAYS - 1));
-  const cmin = cardio.reduce((a, c) => a + c.min, 0);
-  const vol = weekVolume(ws);
-  return html`${weekNav(ws)}${weekDays(ws)}
-<p class="small muted u-m5-0-0">${isRestWeek(ws) ? 'Rest week. ' : ''}${r1(got)} hard set${r1(got) === 1 ? '' : 's'} logged.</p>${
-    cmin
-      ? html`<p class="small u-m5-0-0">Cardio and mobility: ${cmin} min in ${cardio.length} entr${cardio.length === 1 ? 'y' : 'ies'}</p>`
-      : nothing
-  }${vol ? html`<p class="small u-m5-0-0"><b>${fmtBig(vol)} ${appU()}</b> lifted</p>` : nothing}`;
+/** Week or Month, and, for a week, ‹ and › to the week before and after. */
+function weekHead(month: boolean, ws: string): TemplateResult {
+  const { min, max } = weekBounds(),
+    way = (v: string, label: string, off: boolean, sign: string): TemplateResult =>
+      html`<button type="button" class="ib" data-act="wkStep" data-v=${v} aria-label=${label} ?disabled=${off}>${sign}</button>`;
+  return html`<div class="row spread u-mb10"><div class="seg" role="group" aria-label="Show">${(
+    ['week', 'month'] as const
+  ).map(
+    v =>
+      html`<button type="button" data-act="wkView" data-v=${v} aria-pressed=${String((v === 'month') === month)} class=${(v === 'month') === month ? 'on' : nothing}>${v === 'month' ? 'Month' : 'Week'}</button>`
+  )}</div>${
+    month
+      ? nothing
+      : html`<div class="row">${way('-1', 'Week before', ws <= min, '‹')}${way('1', 'Week after', ws >= max, '›')}</div>`
+  }</div>`;
 }
 
+/** What This Week holds: the month's calendar, or the week shown, day by day, and its numbers; for a week ahead, its days alone. */
 function weekBody(w: WeekNow): Part {
-  /* The two numbers are counted differently on purpose and the label has to
-     say so: the denominator is every hard set the routine plans (HARD_RIR or
-     less, halved in a deload week), the numerator is
-     only the sets that counted as hard. You cannot reach 100% on a week where
-     you left sets past it. The day-by-day week is the bar at the top. */
-  const month = monthView();
-  const tog = html`<div class="wkview" role="group" aria-label="Show"><button type="button" data-act="wkView" data-v="week" aria-pressed=${String(!month)} class=${month ? nothing : 'on'}>Week</button><button type="button" data-act="wkView" data-v="month" aria-pressed=${String(month)} class=${month ? 'on' : nothing}>Month</button></div>`;
-  if (month) return html`${tog}<div class="cal-inline">${calBody(calNow(), true)}</div>`;
-  const ws = weekShown();
-  if (ws !== weekStart(today())) return html`${tog}${otherWeek(ws)}`;
-  const head = html`${weekNav(ws)}${weekDays(ws)}`;
-  if (freeMode())
-    return html`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? 'Nothing logged yet.' : `${r1(w.got)} hard sets this week.`}</p>${helpButton('wk')}</div>
-${cardioLine(w)}${liftedLine()}
-${howText('wk', `${countWords()} Muscle targets are on the **Muscle Map** and in **Stats**.`)}`;
-  if (w.rest)
-    return html`${tog}${head}<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">Rest week. ${w.got ? `${r1(w.got)} hard sets logged.` : 'Nothing planned.'}</p>${helpButton('wk')}</div>
-${cardioLine(w)}${liftedLine()}
-${howText('wk', "A rest week you set with **Take a Break** on **Today**. It doesn't count as missed: your averages, streak, and adherence skip it.")}`;
-  return html`${tog}${head}${w.weekly ? nothing : cycleStrip(w.R)}
-<div class="band" data-tip=${noLog() ? `${w.tgt} hard sets planned` : `${w.got} hard sets logged of ${w.tgt} planned`}><div class="fill prog" style=${`width:${w.pct}%;--pct:${w.pct}`}></div></div>
-${cardioLine(w)}
-<div class="hrow u-m5-0-0"><p class="small muted u-m0" id="wkSets">${noLog() ? `${w.tgt} hard sets planned this week.` : `${w.got} hard sets logged of ${w.tgt} planned${w.tgt > 0 ? ` (${Math.round(w.pct)}%)` : ''}.`}</p>${helpButton('wk')}</div>
-${liftedLine()}
-${howText('wk', `${countWords()} The bar at the top of every tab is this week. Filled: you lifted. Coloured outline: cardio only. Grey ring: a workout planned ahead${w.weekly ? '. Red ring: a planned workout missed. Plain: done on another day' : ''}. Tap a filled day to open it in **History**, today or a day ahead to see its workout, or an empty past day (marked +) to log one.${w.weekly ? '' : ' The row above the bar is your cycle: green is done this round, outlined is next.'}`)}`;
+  const month = monthView(),
+    ws = weekShown(),
+    cur = weekStart(today()),
+    head = weekHead(month, ws);
+  if (month) return html`${head}<div class="cal-inline">${calBody(calNow(), true)}</div>`;
+  if (ws > cur) return html`${head}${weekDays(ws)}`;
+  if (ws < cur) {
+    const cardio = state.cardio.filter(c => c.date >= ws && c.date <= addDays(ws, WEEK_DAYS - 1));
+    return html`${head}${weekDays(ws)}${weekNumbers({
+      sets: IDX().weekHard[ws] || 0,
+      cardioMin: cardio.reduce((a, c) => a + c.min, 0),
+      cardioN: cardio.length,
+      lifted: weekVolume(ws)
+    })}`;
+  }
+  return html`${head}${weekDays(ws)}${w.weekly || freeMode() ? nothing : cycleStrip(w.R)}${weekNumbers({
+    sets: w.got,
+    planned: freeMode() || w.rest ? undefined : w.tgt,
+    cardioMin: w.cardioMin,
+    cardioN: w.cardioN,
+    lifted: tonnageNow().now
+  })}`;
 }
 
-/** This week on Today: the week (or the month) and what it holds. */
+/** This Week on Today: the week (or the month) and what it holds. */
 export function weekCard(): TemplateResult {
-  const w = weekStats();
-  const body = weekBody(w);
-  /* The title follows the view (V): This week, or This month (the
-     month's name for an earlier one) with that month's session count. */
+  const w = weekStats(),
+    body = weekBody(w),
+    card = (title: string, sub: Part): TemplateResult => section({ sk: 'today:week', key: 'week', title, sub, body }),
+    done = (n: number): string => count(n, 'workout');
+  /* The title follows the view (V): This Week, or This Month (the month's name for another one) with its workouts. */
   if (monthView()) {
-    const ym = calNow();
-    const cur = monthOf(today());
+    const ym = calNow(),
+      cur = monthOf(today());
     const n = Object.keys(dateIndex().byDate)
       .filter(d => monthOf(d) === ym)
       .reduce((a, d) => a + sessionsOn(d).length, 0);
@@ -290,53 +267,24 @@ export function weekCard(): TemplateResult {
         ? 'This Month'
         : new Date(ym + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     // A month ahead counts what is planned in it.
-    const sub = ym > cur ? planWords(monthPlanned(ym)) : `${n} session${n === 1 ? '' : 's'}`;
-    return section({ sk: 'today:week', key: 'week', title, sub, body });
+    return card(title, ym > cur ? planWords(monthPlanned(ym)) : done(n));
   }
-  const ws = weekShown();
-  if (ws !== weekStart(today())) {
-    /* Another week: its dates, and its sessions against the plan it ended with, less its breaks (weekNeed, the count
-       the streak and adherence read); with nothing to say what that was, or in a Freestyle week, its sessions alone,
-       never against the routine as it is now; or what is planned ahead. */
+  const ws = weekShown(),
+    cur = weekStart(today());
+  // A week ahead: what is planned in it.
+  if (ws > cur)
+    return card(weekWords(ws), planWords(dayStates(ws, addDays(ws, WEEK_DAYS - 1)).filter(x => x.due.length).length));
+  if (ws < cur) {
+    /* Another week: its workouts against the plan it ended with, less its breaks (weekNeed, the count the streak and
+       adherence read); with nothing to say what that was, or in a Freestyle week, its workouts alone, never against
+       the routine as it is now. */
     const n = weekSessions(ws);
-    const rec = weekRecorded(ws);
-    const ahead = ws > weekStart(today());
-    const planned = ahead ? dayStates(ws, addDays(ws, WEEK_DAYS - 1)).filter(x => x.due.length).length : 0;
-    const sub = ahead
-      ? planWords(planned)
-      : isRestWeek(ws)
-        ? `Rest week${n ? `, ${n} session${n === 1 ? '' : 's'}` : ''}`
-        : rec == null
-          ? `${n} session${n === 1 ? '' : 's'}`
-          : `${n} of ${weekNeed(ws)} sessions`;
-    return section({ sk: 'today:week', key: 'week', title: weekWords(ws), sub, body });
+    if (isRestWeek(ws)) return card(weekWords(ws), n ? `Rest week, ${done(n)}` : 'Rest week');
+    return card(weekWords(ws), weekRecorded(ws) == null ? done(n) : `${n} of ${done(weekNeed(ws))}`);
   }
-  const done = `${w.doneDays} session${w.doneDays === 1 ? '' : 's'}`;
-  if (freeMode())
-    return section({
-      sk: 'today:week',
-      key: 'week',
-      title: 'This Week',
-      sub: w.rest ? `Rest week${w.doneDays ? `, ${done}` : ''}` : noLog() ? 'Nothing logged yet' : done,
-      body
-    });
-  if (w.rest)
-    return section({
-      sk: 'today:week',
-      key: 'week',
-      title: 'This Week',
-      sub: `Rest week${w.doneDays ? `, ${done}` : ''}`,
-      body
-    });
-  return section({
-    sk: 'today:week',
-    key: 'week',
-    title: 'This Week',
-    sub: noLog()
-      ? `${w.planDays} session${w.planDays === 1 ? '' : 's'} planned`
-      : `${w.doneDays} of ${w.planDays} sessions`,
-    body
-  });
+  if (w.rest) return card('This Week', w.doneDays ? `Rest week, ${done(w.doneDays)}` : 'Rest week');
+  if (freeMode()) return card('This Week', noLog() ? 'Nothing logged yet' : done(w.doneDays));
+  return card('This Week', noLog() ? `${done(w.planDays)} planned` : `${w.doneDays} of ${done(w.planDays)}`);
 }
 
 /* ---------- the pull-down ----------

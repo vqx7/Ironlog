@@ -13,7 +13,7 @@ import type { DraftBlock, Plan, SessionEx } from './types';
 import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
-import { estMin, min5 } from './format';
+import { estMin, min5, fmtDate } from './format';
 import { activeRoutine, eqPlan, exName, deloadToday, itemName, linesNow, planFor } from './live';
 import { HIST_PAGE, showTab, state, ui } from './store';
 import { act } from './act';
@@ -31,6 +31,7 @@ import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
 import { isWork } from './setkinds';
+import { withSpan } from './breaks';
 
 /** A swap in Limited equipment much harder than the lift it replaces is done for these. */
 const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
@@ -169,28 +170,24 @@ function startSession(t: Tap): void {
   );
 }
 
-/** A day in the top bar: today or ahead opens Today on it. */
-function wkGo(t: Tap): void {
+/** A day tapped on the week bar, This Week, the calendar or Stats: the workout in progress on it; a past day with none, to log one for its date; else what was done on it and what is due (daySheet). */
+function dayOpen(t: Tap): void {
   const d = t.dataset.date;
-  showTab('today');
-  ui.away = null;
-  if (!state.draft) {
-    const R = activeRoutine();
-    const di = t.dataset.day != null ? Number(t.dataset.day) : null;
-    const on = d === today() || di == null || !R.days[di] ? null : di;
-    ui.todayDay = on;
-    ui.todayPart = null;
-    // The date it was opened for, said on the card when past this week.
-    ui.todayAt = on == null ? null : { d, di: on };
-  }
-  if (ui.modal) closeModal();
-  pageTo(0);
-  render();
+  if (!d || !isDate(d)) return;
+  const dr = state.draft;
+  if (dr && !dr.editingId && dr.date === d) {
+    if (ui.modal) closeModal();
+    showTab('today');
+    ui.away = null;
+    pageTo(0);
+    render();
+  } else if (d < today() && !sessionsOn(d).length) pastOpen({ dataset: { date: d } });
+  else openModal({ kind: 'day', date: d });
 }
 
 /** A saved session opened in History, with enough rows loaded to reach it. */
 function wkOpen(t: Tap): void {
-  if (ui.modal && ui.modal.kind === 'daypick') closeModal();
+  if (ui.modal) closeModal();
   const id = t.dataset.id;
   showTab('history');
   ui.histEx = '';
@@ -270,27 +267,6 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       sheet.ym = ym;
       renderModal();
     }
-  },
-  calDay(t) {
-    const d = t.dataset.date;
-    if (!d || !isDate(d) || d > today()) return;
-    if (ui.modal) closeModal();
-    const ss = sessionsOn(d);
-    const one = ss.length === 1 ? ss[0] : undefined;
-    if (one) {
-      wkOpen({ dataset: { id: one.id } });
-      return;
-    }
-    // Two-a-days: a day with more than one session asks which.
-    if (ss.length > 1) {
-      openModal({ kind: 'daypick', date: d });
-      return;
-    }
-    if (d === today()) {
-      wkGo({ dataset: { date: d } });
-      return;
-    }
-    pastOpen({ dataset: { date: d } });
   },
   startFree,
   /* The session is built first so the sheet can preview what gets trimmed. If
@@ -461,33 +437,22 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   todayOwn(t) {
     ui.todayDay = Number(t.dataset.day);
     ui.todayPart = t.dataset.part === '2' ? 2 : 1;
-    ui.todayAt = null;
     pageTo(0);
     render();
   },
-  // Another day of the plan on the card (the old Change day list); in a blank-session Today it shows that day's card.
+  // Another workout of the plan put on Today's card, from Change or Pick for Me.
   dayPick(t) {
-    const i = Number(t.dataset.i);
     closeModal();
-    ui.todayDay = i;
+    showTab('today');
+    ui.todayDay = Number(t.dataset.i);
     // The workout picked, its first named as one (tapping Push must not show Arms once Push was done).
     ui.todayPart = t.dataset.part === '2' ? 2 : 1;
-    ui.todayAt = null;
     pageTo(0);
     render();
   },
   /* Pick for me, before a session: rank the routine's days for today. */
   pickToday() {
     openModal({ kind: 'pickToday' });
-  },
-  pickView(t) {
-    closeModal();
-    ui.todayDay = Number(t.dataset.day);
-    ui.todayPart = t.dataset.part === '2' ? 2 : 1;
-    ui.todayAt = null;
-    showTab('today');
-    pageTo(0);
-    render();
   },
   /* Limited equipment: pick what is available, preview the swaps, start. */
   eqOpen(t) {
@@ -581,6 +546,33 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   pastOpen,
   oldBestOpen,
+  // I Rested, on the past-workout sheet: its date marked as a rest day, so it is not missed.
+  restedOn() {
+    const m = ui.modal;
+    if (!m || m.kind !== 'past') return;
+    const d = m.date;
+    closeModal();
+    act(
+      () => {
+        state.breaks = withSpan(state.breaks || [], { k: 'rest', from: d, to: d });
+      },
+      { core: true, undo: true }
+    );
+    render();
+    sayWith('breakSet', { kind: 'rest', dates: fmtDate(d) });
+  },
+  // Edit in Plan: the Plan tab with its days open, on the day given.
+  planDay(t) {
+    if (ui.modal) closeModal();
+    ui.folds['program:days'] = true;
+    showTab('program');
+    render();
+    const el =
+      t.dataset.day == null ? null : document.querySelector(`#dayList > :nth-child(${Number(t.dataset.day) + 1})`);
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    if (el) el.scrollIntoView({ block: 'start' });
+    else pageTo(0);
+  },
   pastGo(t) {
     const m = ui.modal;
     if (!m || m.kind !== 'past') return;
@@ -617,7 +609,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       );
     else go();
   },
-  wkGo,
+  dayOpen,
   wkOpen,
   histEdit(t) {
     const s = state.sessions.find(x => x.id === t.dataset.id);

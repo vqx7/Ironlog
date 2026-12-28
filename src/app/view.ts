@@ -5,7 +5,7 @@
    being typed in and its focus stay. The parts every screen shares are here. */
 
 import { html, nothing, render, noChange, svg } from 'lit-html';
-import type { TemplateResult, AttributePart } from 'lit-html';
+import type { TemplateResult, AttributePart, ElementPart } from 'lit-html';
 import { Directive, directive, PartType } from 'lit-html/directive.js';
 import type { DirectiveResult, PartInfo } from 'lit-html/directive.js';
 import { setCommittedValue } from 'lit-html/directive-helpers.js';
@@ -345,7 +345,7 @@ export function minPart(m: number): Part {
   return b && r > b ? html`<span class="overb">${estMin(r)}, over your ${b} min budget</span>` : estMin(r);
 }
 
-/** The ⠿ handle a section moves by. */
+/** The ⠿ handle a row of a list moves by. */
 export function grip(label: string): TemplateResult {
   return html`<span class="sgrip" role="button" tabindex="0" aria-label=${`Move ${label}: drag, or use the arrow keys`} title="Drag to move">⠿</span>`;
 }
@@ -398,17 +398,65 @@ export function helpButton(key: string): TemplateResult {
   return html`<button type="button" class="hb" data-act="help" data-h=${key} aria-expanded=${live(String(ui.help.has(key)))} aria-controls=${`help-${key}`} aria-label="What this shows">?</button>`;
 }
 
+/** The data a tap's action reads, by name as the element's dataset has it; one with no value is left off. */
+export type TapData = Readonly<Record<string, string | number | null | undefined>>;
+/** Gives an element its tap: its action (`data-act`) and the data the action reads. */
+class Tapped extends Directive {
+  private had: string[] = [];
+  constructor(info: PartInfo) {
+    super(info);
+    if (info.type !== PartType.ELEMENT) throw new Error('tap is given to an element');
+  }
+  render(_act: string, _data?: TapData): typeof noChange {
+    return noChange;
+  }
+  override update(part: ElementPart, [act, data = {}]: [string, TapData?]): typeof noChange {
+    const el = part.element;
+    if (!(el instanceof HTMLElement)) return noChange;
+    const want = Object.entries({ ...data, act }).filter(([, v]) => v != null && v !== '');
+    for (const k of this.had) if (!want.some(([w]) => w === k)) delete el.dataset[k];
+    for (const [k, v] of want) if (el.dataset[k] !== String(v)) el.dataset[k] = String(v);
+    this.had = want.map(([k]) => k);
+    return noChange;
+  }
+}
+/** A tap on an element: its action and the data it reads (`<button ${tap('liftOpen', { ex })}>`). */
+export const tap = directive(Tapped);
+
+/** What a row of a list says and does: the line under its name, what stands at its right, whether it is the lifter's to press now, and its action with the data it reads. */
+interface RowOpts {
+  sub?: Part | undefined;
+  value?: Part | undefined;
+  off?: boolean | undefined;
+  data?: TapData | undefined;
+}
+/** A row that opens something: its name with a line under it, a value at its right and an arrow. */
+export function navRow(name: Part, act: string, o: RowOpts = {}): TemplateResult {
+  return html`<button type="button" class="nav" ?disabled=${!!o.off} ${tap(act, o.data)}><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>${o.value ? html`<span class="v">${o.value}</span>` : nothing}<i class="go"></i></button>`;
+}
+/** Rows on one surface, under a small heading where they have one. */
+export function group(rows: Part, title?: string): TemplateResult {
+  return html`${title ? html`<h4 class="gl">${title}</h4>` : nothing}<div class="gp">${rows}</div>`;
+}
+/** A line of a section: what it is, and its value at the right, a tap away from more where `act` is given. */
+export function kv(name: Part, value: Part, act?: string, data?: TapData): TemplateResult {
+  return act
+    ? html`<button type="button" class="kv" ${tap(act, data)}><span>${name}</span><b>${value}</b><i class="go"></i></button>`
+    : html`<p class="kv"><span>${name}</span><b>${value}</b></p>`;
+}
+
 /** A fold inside a section, its open state this visit's; `id` names it for a link that opens it. */
 export function subsection(sk: string, title: string, body: Part, sub?: Part, id?: string): TemplateResult {
   return html`<details class="subsec" id=${id ?? nothing} data-sk=${sk} .open=${live(isOpen(sk, false))}><summary><span class="subsec-t">${title}</span><span class="sec-s">${sub ?? ''}</span><span class="chev" aria-hidden="true"></span></summary><div class="sec-b">${body}</div></details>`;
 }
 
-/** A section: its fold key, its movable key, title, the line beside it, its explanation (`help` alone gives the How this works line, the text placed in the body; with `helpBody`, the text follows the line), its body, whether it starts open, and its id. */
+/** A section: its fold key, its key in its tab's order, its title, the line under it that answers it, a small picture at its right, its explanation (`help` alone gives the How this works line, the text placed in the body; with `helpBody`, the text follows the line), its body, whether it starts open, and its id. */
 interface SecOpts {
   sk: string;
   key?: string | undefined;
   title: string;
   sub?: Part | undefined;
+  viz?: Part | undefined;
   help?: string | undefined;
   helpBody?: string | undefined;
   body: Part;
@@ -418,7 +466,7 @@ interface SecOpts {
 /** One foldable section, the one component every tab's sections are drawn with. */
 export function section(o: SecOpts): TemplateResult {
   return html`<details class="sec" data-sk=${o.sk} data-mkey=${o.key ?? nothing} id=${o.id ?? nothing} .open=${live(isOpen(o.sk, o.def))}>
-<summary>${o.key ? grip(o.title) : nothing}<span class="sec-t">${o.title}</span><span class="sec-s">${o.sub ?? ''}</span><span class="chev" aria-hidden="true"></span></summary>
+<summary><span class="sec-l"><span class="sec-t">${o.title}</span>${o.sub ? html`<span class="sec-s">${o.sub}</span>` : nothing}</span>${o.viz ? html`<span class="viz" aria-hidden="true">${o.viz}</span>` : nothing}<span class="chev" aria-hidden="true"></span></summary>
 <div class="sec-b">${o.help ? howLink(o.help) : nothing}${o.help && o.helpBody ? howText(o.help, o.helpBody) : nothing}${o.body}</div>
 </details>
 `;
@@ -477,17 +525,19 @@ const MORE_OFFER: Readonly<Record<string, () => boolean>> = {
 };
 
 /* The foot of a tab: the hidden sections it can show, one tap each, and the
-   way to Layout. The chips say what they do ("+ Coach"), so they need
-   no heading, and the link is "Edit Sections" here; the menu keeps its full
-   name (V, 2026-11-03: the app read as text heavy). */
-/** The foot of a tab: the hidden sections it can show, one tap each (with what the tab says of its own, `offer`), and the way to Layout. */
-export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boolean>>): TemplateResult | typeof nothing {
+   page that orders and hides them. The chips say what they do ("+ Coach"), so they need
+   no heading (V, 2026-11-03: the app read as text heavy). */
+/** The foot of a tab: the hidden sections it can show, one tap each (with what the tab says of its own, `offer`), and Edit Sections. */
+export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boolean>>): TemplateResult {
   const list = moreList(tab, state.settings.hidden, offer ? { ...MORE_OFFER, ...offer } : MORE_OFFER);
-  if (!list.length) return nothing;
-  return html`<div class="moreline" id="moreLine">
-<div class="chips">${list.map(
-    ([t, k, l]) => html`<button type="button" class="chip add" data-act="secShow" data-k=${`${t}:${k}`}>+ ${l}</button>`
-  )}</div>
+  return html`<div class="moreline" id="moreLine">${
+    list.length
+      ? html`<div class="chips">${list.map(
+          ([t, k, l]) =>
+            html`<button type="button" class="chip add" data-act="secShow" data-k=${`${t}:${k}`}>+ ${l}</button>`
+        )}</div>`
+      : nothing
+  }
 <button type="button" class="linkbtn ml-c" data-act="secEdit" data-v=${tab}>Edit Sections</button></div>
 `;
 }

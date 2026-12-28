@@ -63,7 +63,11 @@ const OLD_ORDERS: Readonly<Record<string, readonly string[]>> = {
   today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body']
 };
 /** A tab's sections in the lifter's own order, or in the default one: `saved`, the orders kept (settings.secOrder). */
-export function orderOf(tab: string, saved: Readonly<Record<string, readonly string[]>>, present: readonly string[]): string[] {
+export function orderOf(
+  tab: string,
+  saved: Readonly<Record<string, readonly string[]>>,
+  present: readonly string[]
+): string[] {
   const own = saved[tab],
     old = OLD_ORDERS[tab];
   const mine = own?.length && !(old && own.length === old.length && old.every((k, i) => k === own[i]));

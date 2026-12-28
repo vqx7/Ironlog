@@ -189,7 +189,11 @@ export interface BreakSheet {
   to: string;
   wk: string;
   end?: true | undefined;
+  /** The days are being picked on the calendar, whatever their number. */
+  cal?: true | undefined;
   area: string;
+  /** The body and the muscles shown, to flag a muscle. */
+  body?: true | undefined;
   len: number;
   /** An injury's note as typed, kept while the sheet is drawn again. */
   note: string;
@@ -215,7 +219,7 @@ export type Modal =
   | (SheetBase & { kind: 'guide'; open?: string | undefined })
   | (SheetBase & { kind: 'calendar'; ym: string; top?: true | undefined })
   /* old: Add an old best, a past Freestyle workout of one lift and one set. */
-  | (SheetBase & { kind: 'past' | 'daypick'; date: string; old?: true | undefined })
+  | (SheetBase & { kind: 'past' | 'day'; date: string; old?: true | undefined })
   | (SheetBase & { kind: 'fbInbox'; items: FbItem[] | null; err?: string | undefined })
   | (SheetBase & ExEditSheet & { kind: 'exEdit' })
   | (SheetBase & { kind: 'exhist' | 'exMus' | 'goal'; exId: string })

@@ -122,7 +122,7 @@ import {
   offeredDay,
   dateIndex,
   dayMinutes,
-  dayReasons,
+  dayWhy,
   daysOff,
   defPlan,
   deloadToday,
@@ -368,7 +368,8 @@ import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './plan';
 import { bestsBoard, exHeadline, goalLine, whtrLine } from './stats';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
-import { bwDueCard, obActive, obGate, obTour, parseHeight } from './today';
+import { parseHeight } from './body';
+import { obActive, obGate } from './firstpage';
 import {
   adjOn,
   blockProgress,
@@ -604,7 +605,6 @@ function exposeForTests(): void {
     setStr,
     libExercises,
     obGate,
-    obTour,
     andList,
     starterRoutine,
     starterSigs,
@@ -823,7 +823,7 @@ function exposeForTests(): void {
     routineClutter,
     // Given a row's block too, as the suites call it for any build.
     rowBlank: (_b: DraftBlock, x: DraftBlock['sets'][number]) => rowBlank(x),
-    dayReasons,
+    dayWhy,
     impTextSets,
     liftTrend: (id: string) => markupOf(liftTrend(id)),
     prsWithin,
@@ -888,7 +888,6 @@ function exposeForTests(): void {
     BACK_DAYS,
     sessTm,
     effTgt,
-    bwDueCard: () => markupOf(bwDueCard()),
     applyPick,
     joinAdjacent,
     sameExOnce,

@@ -147,10 +147,16 @@ export const HIST_PAGE = 25;
 /** What the screens are showing, field by field: a field set only once
     a screen needs it is optional. */
 /** A page opened inside a tab, over the tab's own screen (page.ts openPage): its kind, and what it is of. */
-export type Page = { k: 'sections'; tab: string };
+export type Page = { k: 'sections'; tab: string } | { k: 'days'; tab: string; all?: boolean | undefined };
+const PAGE_KINDS: readonly string[] = ['sections', 'days'] satisfies Page['k'][];
 /** Whether something the browser kept for the app is a page this build has. */
 export const isPage = (v: unknown): v is Page =>
-  !!v && typeof v === 'object' && 'k' in v && v.k === 'sections' && 'tab' in v && typeof v.tab === 'string';
+  !!v &&
+  typeof v === 'object' &&
+  'k' in v &&
+  PAGE_KINDS.includes(String(v.k)) &&
+  'tab' in v &&
+  typeof v.tab === 'string';
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;
@@ -204,8 +210,6 @@ interface Ui {
   exBody?: boolean | undefined;
   /** Your training's fold in the first-run routine picker opened. */
   obProf?: boolean | undefined;
-  /** The date a day of the plan was opened for from the week bar or the calendar, said on Today's card when past this week. */
-  todayAt?: { d: string | undefined; di: number } | null | undefined;
   /** The month This week shows, when moved off this one. */
   calYm?: string | undefined;
   /** This week on Today as the week or the month (remembered on this device). */
@@ -268,8 +272,7 @@ export function showTab(tab: string): void {
 }
 
 /** Whether the screen shows the workout in progress: Today's tab with a workout open and no page over it, unless the lifter stepped away with Save for later. */
-export const sessionShown = (): boolean =>
-  ui.tab === 'today' && !ui.pages.length && !!state.draft && !awayFrom();
+export const sessionShown = (): boolean => ui.tab === 'today' && !ui.pages.length && !!state.draft && !awayFrom();
 
 /** Whether the workout in progress is the one the lifter stepped away from with Save for later. */
 export const awayFrom = (): boolean => !!state.draft && !!ui.away && ui.away === state.draft.id;

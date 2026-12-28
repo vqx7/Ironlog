@@ -7,9 +7,10 @@ import type { Model } from './model';
 import { activeRoutineIn, isRestWeekIn, restDayIn, weekFromIn, weekStartIn } from './model';
 import type { Day, Routine, Session } from './types';
 import { dateIndexIn } from './logindex';
-import { skipsIn } from './breaks';
+import { skipsIn, spanOn, spansOf } from './breaks';
 import { sessCmp } from './records';
-import { dayParts, dayWorkout, nextTrainIdx, partOf, sessDayIdx } from './routines';
+import { isWork } from './setkinds';
+import { dayParts, dayWorkout, daySets, nextTrainIdx, partOf, sessDayIdx } from './routines';
 import { addDays, dayOfWeek, daysBetween, SUNDAY, WEEK_DAYS, weekPlace } from './util';
 
 /* ---------- where a rotation stands ---------- */
@@ -449,4 +450,178 @@ export function dayStatesIn(
     });
   }
   return out;
+}
+
+/** The routine's day due on a past date (its weekday, or the rotation as it stood then), or -1 when that is a rest day or an empty one. */
+export function dueThenIn(M: Model, R: Routine, date: string): number {
+  const di = R.schedule === 'weekly' ? dayOfWeek(date) : cycleStateIn(M, R, date).next,
+    d = R.days[di];
+  return d && !d.rest && d.items.length ? di : -1;
+}
+
+/* ---------- what Today's card is about ---------- */
+
+/** The next workout due after today: its date, its day of the routine and which of that day's workouts. */
+interface NextDue {
+  d: string;
+  di: number;
+  part: 1 | 2;
+  day: Day;
+}
+/** How far ahead the next workout is looked for, from tomorrow or the end of a rest: a routine with none in two weeks plans nothing. */
+const NEXT_DAYS = 2 * WEEK_DAYS;
+/** A day's workout as Start would begin it: on fixed weekdays the one asked for, on a cycle the whole day. */
+const workoutOf = (R: Routine, di: number, part: 1 | 2): Day | undefined => {
+  const d = R.days[di];
+  return d && R.schedule === 'weekly' ? dayWorkout(d, part) : d;
+};
+/** The next workout due after today, a rest the lifter took passed over, or null when the routine plans none. */
+export function nextDueIn(M: Model): NextDue | null {
+  const R = activeRoutineIn(M),
+    t = M.today(),
+    rest = spanOn(spansOf(M.s.breaks), t),
+    from = addDays(rest?.k === 'rest' ? rest.to : t, 1);
+  for (const x of dayStatesIn(M, from, addDays(from, NEXT_DAYS))) {
+    const due = x.due[0],
+      day = due && workoutOf(R, due.di, due.part);
+    if (day) return { d: x.d, di: due.di, part: due.part, day };
+  }
+  return null;
+}
+
+/** The day a lifter put on Today's card, from Change: its day of the routine and which of its workouts. */
+export interface Picked {
+  di: number;
+  part?: 1 | 2 | null | undefined;
+}
+/** What Today's card is about. */
+export interface Card {
+  /** A workout to start; a day picked with none; today's workout done; today's let go; the plan's rest day; a rest the lifter took; and, for one who follows no plan, a blank workout. */
+  k: 'ready' | 'empty' | 'done' | 'skipped' | 'rest' | 'resting' | 'free';
+  di: number;
+  part: 1 | 2;
+  /** The workout on the card, or the day today is. */
+  day: Day;
+  /** The day of the week a workout still to do was planned on, earlier this week. */
+  from: number | null;
+  /** The workouts done today. */
+  done: readonly Session[];
+  /** What comes after today, where the card has nothing to start. */
+  next: NextDue | null;
+}
+/** What Today's card is about: the day `picked`, else what is due today, else what today was (due.ts dayStatesIn); `free`, for a lifter who follows no plan. */
+export function cardIn(M: Model, picked: Picked | null, free: boolean): Card {
+  const R = activeRoutineIn(M),
+    t = M.today(),
+    weekly = R.schedule === 'weekly',
+    wd = dayOfWeek(t),
+    [now] = dayStatesIn(M, t, t);
+  const none: Day = { id: '', name: '', rest: true, items: [] };
+  const card = (k: Card['k'], di: number, part: 1 | 2 = 1, more: Partial<Card> = {}): Card => ({
+    k,
+    di,
+    part,
+    day: workoutOf(R, di, part) ?? none,
+    from: null,
+    done: now.done,
+    next: null,
+    ...more
+  });
+  /** Whether a day holds a workout to start. */
+  const train = (d: Day | undefined): boolean => !!d && !d.rest && d.items.length > 0;
+  if (picked && R.days[picked.di]) {
+    const { di } = picked,
+      parts = weekly ? dayParts(R.days[di]) : [];
+    // The workout asked for, else the day's first not done this week.
+    const part =
+      parts.find(p => p === picked.part) ??
+      weekSlotsIn(M, R).find(x => x.di === di && !x.doneOn)?.part ??
+      parts[0] ??
+      1;
+    return card(train(workoutOf(R, di, part)) ? 'ready' : 'empty', di, part);
+  }
+  const at = weekly ? wd : cycleStateIn(M, R).next,
+    next = (): Card['next'] => (free ? null : nextDueIn(M));
+  if (now.rest === 'taken') return card('resting', at, 1, { next: next() });
+  if (free) return card(now.done.length ? 'done' : 'free', at);
+  const due = now.due[0];
+  if (due) {
+    const late = weekly && due.di !== wd && M.s.sessions.length > 0;
+    return card(train(workoutOf(R, due.di, due.part)) ? 'ready' : 'empty', due.di, due.part, {
+      from: late ? due.di : null
+    });
+  }
+  if (now.done.length) return card('done', at, 1, { next: next() });
+  // Today's own workout done earlier in the week.
+  const early = now.own.find(x => x.is === 'done');
+  if (early)
+    return card('done', early.di, early.part, {
+      done: (dateIndexIn(M).byDate[early.on ?? ''] || []).filter(
+        s => s.routineId === R.id && sessDayIdx(R, s) === early.di && partOf(s) === early.part
+      ),
+      next: next()
+    });
+  const gone = now.own.find(x => x.is === 'skipped');
+  if (gone) return card('skipped', gone.di, gone.part, { next: next() });
+  if (!weekly) {
+    const cs = cycleStateIn(M, R);
+    if (cs.skipped && cs.lastDate === t) return card('skipped', cs.last, 1, { next: next() });
+  }
+  if (now.rest === 'plan') return card('rest', at, 1, { next: next() });
+  return card('empty', at);
+}
+
+/* ---------- what has been left alone ---------- */
+
+/** A gap in the log worth asking about, in days. */
+const GAP_DAYS = 2 * WEEK_DAYS;
+/** The days since anything was logged and the last date it was, where that is GAP_DAYS or more with no break set in them and no workout open; else null. */
+export function gapIn(M: Model): { last: string; days: number } | null {
+  const last = [...M.s.sessions, ...M.s.cardio].reduce((d, x) => (x.date > d ? x.date : d), ''),
+    t = M.today();
+  if (!last || M.s.draft) return null;
+  const days = daysBetween(last, t);
+  return days >= GAP_DAYS && !spansOf(M.s.breaks).some(b => b.to > last && b.from <= t) ? { last, days } : null;
+}
+
+/** When a workout of the split is named as left alone: this many days since it was last done whole, a whole one having at least this share of its sets. Conventions; no study sets either. */
+const LAPSE = { days: 3 * WEEK_DAYS, whole: 2 / 3 } as const;
+/** The workout of a fixed-weekday routine longest without being done whole, LAPSE.days or more of training days in a row without a rest taken, and when it last was; null for none. A rotation holds a missed workout until it is done, so it needs no word. */
+export function lapsedIn(M: Model): { di: number; part: 1 | 2; name: string; last: string; days: number } | null {
+  const R = activeRoutineIn(M),
+    t = M.today();
+  if (R.schedule !== 'weekly') return null;
+  const rests = spansOf(M.s.breaks).filter(b => b.k === 'rest');
+  /** The days from `d` to today less those the lifter rested. */
+  const since = (d: string): number =>
+    daysBetween(d, t) -
+    rests.reduce((n, b) => {
+      const from = b.from > d ? b.from : addDays(d, 1),
+        to = b.to < t ? b.to : t;
+      return n + Math.max(0, daysBetween(from, to) + 1);
+    }, 0);
+  return (
+    R.days
+      .flatMap((d, di) =>
+        d.rest || !d.items.length
+          ? []
+          : dayParts(d).flatMap(part => {
+              const day = dayWorkout(d, part),
+                whole = daySets(day) * LAPSE.whole;
+              const last = M.s.sessions
+                .filter(
+                  s =>
+                    s.routineId === R.id &&
+                    sessDayIdx(R, s) === di &&
+                    partOf(s) === part &&
+                    s.ex.reduce((n, b) => n + b.sets.filter(isWork).length, 0) >= whole
+                )
+                .reduce((a, s) => (s.date > a ? s.date : a), '');
+              return last && since(last) >= LAPSE.days
+                ? [{ di, part, name: day.name, last, days: daysBetween(last, t) }]
+                : [];
+            })
+      )
+      .sort((a, b) => b.days - a.days)[0] ?? null
+  );
 }

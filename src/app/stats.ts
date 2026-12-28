@@ -88,7 +88,7 @@ import {
   nextDueWith
 } from './live';
 import { raisesLoad } from './engine';
-import type { Suggestion } from './model';
+import type { Suggestion, Idx, Pr, Score } from './model';
 import { state, ui } from './store';
 import {
   LU,
@@ -120,9 +120,7 @@ import {
 } from './display';
 import { volumeRows } from './plan';
 import { pageTitle, helpButton, howText, section, slotted, sparkPoints, subsection, tabFoot, tipButton } from './view';
-import type { Field } from './view';
-import type { Part } from './view';
-import type { Idx, Pr, Score } from './model';
+import type { Field, Part } from './view';
 import type { Block, MuscleStatus } from './weeks';
 import { rangeKey } from './graphs';
 import { rerenderKeepScroll } from './page';
@@ -1000,7 +998,7 @@ function consistencySec(cur: string): TemplateResult {
     const tip = `${fmtDateLong(d)}${sessDates.has(d) ? ': lifted' : brk && brk.k === 'rest' ? ': rest' : ''}`;
     return d > t
       ? html`<div class=${c} data-tip=${tip}></div>`
-      : html`<button type="button" class=${c} data-act="calDay" data-date=${d} data-tip=${tip} aria-label=${`${tip}. Open`}></button>`;
+      : html`<button type="button" class=${c} data-act="dayOpen" data-date=${d} data-tip=${tip} aria-label=${`${tip}. Open`}></button>`;
   });
   const cf = firstDate(state.cardio);
   const cn = Math.min(CARDIO_WEEKS, weeksSpan(cf, weekStart));

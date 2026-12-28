@@ -44,7 +44,7 @@ import { measureIn, targetNowIn } from './targets';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
 import { HELPER_CREDIT, leadOf, LIGHTER_SET_SHARE, SESSION_CAP, SHORT_MIN_SETS, setSecs, setupSecs } from './formulas';
 import { dayParts, dayWorkout, itemsCreditIn, partOf, planSets } from './routines';
-import { addDays, andList, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
+import { addDays, andList, count, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
 import { offeredDayIn } from './due';
 import { WEEKDAYS, agoTxt, min5 } from './format';
 import type { ReadDay } from './setread';
@@ -221,12 +221,6 @@ function lastHardIn(M: Model, m: string, at: string = M.today()): number | null 
   return null;
 }
 
-/** When a muscle was last trained hard, in words. */
-function lastHitTxtIn(M: Model, m: string): string {
-  const k = lastHardIn(M, m);
-  return k == null ? `not trained hard in ${RECOVERY.window / WEEK_DAYS} weeks` : `last hard ${agoTxt(k)}`;
-}
-
 /* ---------- Pick for me, before a session ---------- */
 
 /** Hard sets per main muscle a routine day plans, direct only (the muscles a day's reasons name), as the weekly plan counts them. */
@@ -252,6 +246,8 @@ interface DayRow {
   joints: string[];
   /** The flagged muscles the day loads, helpers included, heaviest first. */
   injM: string[];
+  /** The muscle it brings most of what the last 7 days fell short by, and the sets short; none where nothing is. */
+  lacks: { m: string; n: number } | null;
 }
 
 /** The active routine's training days ranked for today, with the plan's next day, the week's hard sets per muscle, and a deload week. */
@@ -300,6 +296,8 @@ export function rankDaysIn(M: Model): {
       wR = 0,
       wT = 0;
     const injM: string[] = [];
+    let lacks: DayRow['lacks'] = null,
+      most = 0;
     for (const [m, w0] of Object.entries(ms)) {
       const w = w0 * f;
       const rc = recoveryIn(M, m);
@@ -310,7 +308,12 @@ export function rankDaysIn(M: Model): {
       }
       const aim = measureIn(M, m);
       const def = aim ? Math.max(0, aim.lo - (r7[m] || 0)) : 0;
-      fill += Math.min(w, def) * (pri.has(m) || lag.has(m) ? DAY_RANK.focus : 1);
+      const got = Math.min(w, def);
+      if (got > most && got >= 1) {
+        most = got;
+        lacks = { m, n: def };
+      }
+      fill += got * (pri.has(m) || lag.has(m) ? DAY_RANK.focus : 1);
       fat += w * (1 - rc.r);
       if (aim) over += Math.max(0, (r7[m] || 0) + w - aim.hi);
     }
@@ -357,6 +360,7 @@ export function rankDaysIn(M: Model): {
       ready: wT ? wR / wT : 1,
       dir,
       injM: injM.sort((a, b) => (ms[b] || 0) - (ms[a] || 0)),
+      lacks,
       joints
     });
   });
@@ -364,47 +368,42 @@ export function rankDaysIn(M: Model): {
   return { R, rows, r7, deload };
 }
 
-/** Why a day ranks where it does: the plan, a flagged joint, its two main muscles' week and recovery, and when it was last done. */
-export function dayReasonsIn(M: Model, x: DayRow, r7: Readonly<Record<string, number>>): string[] {
-  const inj = injuredSetIn(M);
-  const out: string[] = [];
-  const main = Object.entries(x.dir)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 2)
-    .map(([m]) => m);
-  if (x.plan) {
-    const on = WEEKDAYS[x.i];
+/** The last time a muscle was trained hard, in words: "Chest last trained 7 days ago", "Glutes trained yesterday". */
+function lastTrainedIn(M: Model, m: string): string {
+  const k = lastHardIn(M, m),
+    name = ML[m] || m;
+  if (k == null) return `${name} not trained in ${RECOVERY.window / WEEK_DAYS} weeks`;
+  return `${name} ${k <= RECOVERY.stopAfter ? '' : 'last '}trained ${agoTxt(k)}`;
+}
+/** Why a day ranks where it does, in a few words each, the most telling first: that it is the one planned, an injury it
+    loads, when its main muscles were last trained (the least rested of them), the muscle it brings most of what the
+    last 7 days fell short by, and a workout not done for long. */
+export function dayWhyIn(M: Model, x: DayRow): string[] {
+  const inj = injuredSetIn(M),
+    on = WEEKDAYS[x.i],
+    out: string[] = [];
+  if (x.plan)
     out.push(
       x.plan === 'today'
-        ? 'Planned for today.'
+        ? 'Planned today'
         : x.plan === 'behind'
-          ? `Moved from ${on}.`
+          ? `Moved from ${on}`
           : activeRoutineIn(M).schedule === 'weekly'
-            ? `Planned for ${on}.`
-            : 'Next in your cycle.'
+            ? `Planned ${on}`
+            : 'Next in your routine'
     );
-  }
-  if (x.joints && x.joints.length)
-    out.push(`Loads your ${andList(x.joints.map(j => (JL[j] || j).toLowerCase()))}, which you flagged.`);
-  /* A flagged muscle the day loads, as a helper or past its two largest, is
-     said as a flagged joint is (with front delts flagged, Push says so, its
-     presses loading them). */
-  const injOther = x.injM.filter(m => !main.includes(m));
-  if (injOther.length) out.push(`Loads ${andList(injOther.map(m => ML[m] || m))}, which you flagged as injured.`);
-  for (const m of main) {
-    if (inj.has(m)) {
-      out.push(`Loads ${ML[m]}, which you flagged as injured.`);
-      continue;
-    }
-    const rc = recoveryIn(M, m);
-    const t = targetNowIn(M, m);
-    const tired = rc.r < 1 ? ` Likely still recovering (about ${rc.need} day${rc.need === 1 ? '' : 's'}).` : '';
-    out.push(
-      `${ML[m]}: ${r1(r7[m] || 0)}${t ? ` of ${t.lo}-${t.hi}` : ''} hard sets in 7 days, ${lastHitTxtIn(M, m)}.${tired}`
-    );
-  }
-  if (x.since != null && x.since >= DAY_RANK.sayAfter) out.push(`Last done ${x.since} days ago.`);
-  else if (x.since == null) out.push('Not logged yet.');
+  const hurt = [...x.joints.map(j => JL[j] || j), ...x.injM.map(m => ML[m] || m)].map(w => w.toLowerCase());
+  if (hurt.length) out.push(`Loads your ${andList(hurt)}, which you protect`);
+  const main = Object.entries(x.dir)
+    .filter(([m]) => !inj.has(m))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([m]) => m)
+    .sort((a, b) => recoveryIn(M, a).r - recoveryIn(M, b).r);
+  if (main[0]) out.push(lastTrainedIn(M, main[0]));
+  if (x.lacks) out.push(`${ML[x.lacks.m]} ${count(Math.ceil(x.lacks.n), 'set')} short in the last 7 days`);
+  if (x.since == null) out.push('Not done yet');
+  else if (x.since >= DAY_RANK.sayAfter) out.push(`Last done ${agoTxt(x.since)}`);
   return out;
 }
 

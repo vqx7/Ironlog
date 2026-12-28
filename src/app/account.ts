@@ -14,7 +14,7 @@
 
 import { APP_NAME, EMAIL_LINK_MIN, NET_MS } from './config';
 import { minutesSaid } from './util';
-import { ACCT_LATER, OB_ACCT, OB_OUT, KEY, log, prefDel, prefGet, prefSet, undoForget } from './storage';
+import { ACCT_LATER, OB_OUT, KEY, log, prefDel, prefGet, prefSet, undoForget } from './storage';
 import { parseJson, rec } from './records';
 import { cloudDecided, cloudSync, cloudInit, cloudStop, cq, hasUnsent, signInAgain } from './sync';
 import { accountWork } from './gate';
@@ -40,7 +40,7 @@ import {
 } from './page';
 import { say, sayWith } from './toast';
 import { settingsSyncLine } from './settings';
-import { obOutClear } from './today';
+import { obOutClear } from './firstpage';
 import { NO_ANSWER, fbCheckReader } from './report';
 import { captchaTake, captchaWait } from './captcha';
 import type { Tap } from './workstate';
@@ -753,11 +753,8 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
          the app stays as it is after it: sending someone mid-workout to the
          first page would read as the session lost. */
       const mid = !gone && !!state.draft;
-      if (!mid) {
-        // Per device only: storage that refuses it shows the first page as before.
-        prefSet(OB_OUT, '1');
-        prefDel(OB_ACCT);
-      }
+      // A log left on this phone waits behind the first page. Per device only: storage that refuses it opens the log.
+      if (!mid && !gone) prefSet(OB_OUT, '1');
       // The phone's copy goes with the sign-out: an empty log, saved, and no Undo back into the account's (undoForget).
       if (gone)
         act(

@@ -1,0 +1,326 @@
+/* Today's card: the workout to do now, or what today was and what comes next. What it is about is decided once (due.ts
+   cardIn); here it is drawn, with the one message Today has to say (notices.ts), the buttons, the streak under it, and
+   the workout's lifts with what each asks. */
+
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
+import { spanDays } from './breaks';
+import type { Card } from './due';
+import { DD_ICON, PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
+import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
+import { fmtDate, fmtWith, todayEye, WEEKDAYS } from './format';
+import { count, daysBetween, dayOfWeek, pctOf, today, WEEK_DAYS } from './util';
+import { APP_NAME } from './config';
+import {
+  activeRoutine,
+  askLines,
+  breakOn,
+  brief,
+  dayMinutes,
+  deloadToday,
+  easesBack,
+  exName,
+  IDX,
+  shownEx,
+  streakWhy,
+  weekStats,
+  weekStreak,
+  spans
+} from './live';
+import { effTgt, noLog, rirShow, setShort } from './display';
+import { isWork } from './setkinds';
+import { linesSaid } from './linewords';
+import { noticePart, gapAsked } from './notices';
+import { keptUntil, parkedHere } from './park';
+import { awayFrom, state } from './store';
+import { BACK_RIR, LIGHT_SHARE } from './formulas';
+import { heroRing } from './week';
+import { markup, minPart } from './view';
+import type { Part } from './view';
+import type { Brief } from './model';
+import type { Day, Session } from './types';
+
+/* ---------- what the card shows ---------- */
+
+/** Whether the card holds a workout with lifts to preview. */
+export const hasLifts = (c: Card): boolean => c.k === 'ready' && c.day.items.length > 0;
+
+/** A day's lifts as Start begins them today: on a lighter day of a break, and for a lift easing back, at its lighter sets. */
+function asStarted(day: Day): Day {
+  const light = deloadToday();
+  return {
+    ...day,
+    items: day.items.map(it => (light || easesBack(it.exId, { before: today() }) ? lighterItem(it) : it))
+  };
+}
+
+/** A date ahead as a lifter says it: tomorrow, its weekday within the week, else written out. */
+function whenWords(d: string): string {
+  const n = daysBetween(today(), d);
+  if (n === 1) return 'tomorrow';
+  return n < WEEK_DAYS
+    ? WEEKDAYS[dayOfWeek(d)]
+    : fmtWith('ahead', { weekday: 'long', month: 'long', day: 'numeric' }, d);
+}
+/** A workout's size in a line: "4 exercises · 13 sets · ~75 min". */
+const sizeLine = (day: Day): TemplateResult => {
+  const as = asStarted(day);
+  return html`${count(day.items.length, 'exercise')} · ${count(daySets(as), 'set')} · ${minPart(dayMinutes(as, false))}`;
+};
+
+/* ---------- its parts ---------- */
+
+/** Sunset Coast's art at the foot of the card, when that style is on. */
+const sunArt = (): Part => (state.settings.style === 'sunset' ? markup(SUN_ART) : nothing);
+
+/** The card: its small line, its title, the line under it, the ring at the right, and what follows. */
+function hero(
+  c: { id?: string; eye: string; title: string; meta: Part; ring?: Part; day?: number },
+  body: Part
+): TemplateResult {
+  return html`<section class="hero" id=${c.id ?? nothing} data-day=${c.day ?? nothing}>${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${c.eye}</p><h2>${c.title}</h2>
+<p class="muted small u-m0">${c.meta}</p></div>${c.ring ?? nothing}</div>${body}</section>`;
+}
+/** Change, and Take a Break, outlined in its colour while one is on. */
+function changeRow(c: Card): TemplateResult {
+  const b = breakOn(today());
+  return html`<div class="row u-mt8"><button type="button" class="btn sm dd" data-act="startAltOpen" data-day=${c.di} data-free=${c.k === 'free' ? '1' : nothing} data-part=${c.part === 2 ? '2' : nothing}>${markup(SWAP_ICON)}Change${markup(DD_ICON)}</button><button type="button" class=${`btn sm dd${b ? ` on ${b.k === 'rest' ? 'k-rest' : 'k-deload'}` : ''}`} data-act="brkOpen" data-k=${b ? b.k : nothing}>${markup(PAUSE_ICON)}Take a Break${markup(DD_ICON)}</button></div>`;
+}
+/** The next workout, a line at the card's foot with a small Start Now; for one who follows no plan, a blank one. */
+function nextPart(c: Card): Part {
+  const n = c.next;
+  if (n)
+    return html`<div class="nxt"><div class="a"><i>Next, ${whenWords(n.d)}</i><b>${n.day.name}</b><span>${sizeLine(n.day)}</span></div><button type="button" class="btn sm" data-act="startSession" data-day=${n.di} data-part=${n.part === 2 ? '2' : nothing}>Start Now</button></div>`;
+  if (c.k !== 'resting' || state.settings.todayStart !== 'free') return nothing;
+  return html`<div class="nxt"><div class="a"><b>Blank Workout</b><span>Add exercises as you go</span></div><button type="button" class="btn sm" data-act="startFree">Start Now</button></div>`;
+}
+
+/** The workout in progress the lifter stepped away from. */
+function openCard(d: NonNullable<typeof state.draft>, c: Card): TemplateResult {
+  const all = d.ex.flatMap(b => b.sets.filter(s => !s.warm)),
+    done = all.filter(s => s.done).length;
+  const kind = d.editingId ? 'Editing a Saved Workout' : d.past ? 'Past Workout' : 'Workout in Progress',
+    // One left open from an earlier day names it.
+    day = d.date === today() ? '' : ` · ${fmtDate(d.date)}`;
+  return hero(
+    {
+      id: 'resumeCard',
+      eye: kind + day,
+      title: d.dayName ?? '',
+      meta: `${done} of ${count(all.length, 'set')} done · saved as you go`,
+      ring: heroRing(weekStats())
+    },
+    html`${noticePart(c)}<button type="button" class="btn primary fullw big" data-act="wkResume">Resume</button>`
+  );
+}
+/** A workout set aside for an edit that has not come back by itself. */
+const parkedCard = (c: Card): TemplateResult =>
+  hero(
+    {
+      id: 'parkedCard',
+      eye: 'Workout Set Aside',
+      title: 'Your Workout in Progress',
+      meta: `Set aside while you fixed an earlier one.${keptUntil()}`
+    },
+    html`${noticePart(c)}<button type="button" class="btn primary fullw big" data-act="parkBack">Bring It Back</button>`
+  );
+
+/** The small line over a workout to start: today, a lighter week, the day it was planned for. */
+function readyEye(c: Card): string {
+  const R = activeRoutine(),
+    t = today(),
+    light = breakOn(t);
+  if (light?.k === 'deload') return spanDays(light) > 1 ? 'Lighter Week' : 'Lighter Day';
+  if (R.schedule !== 'weekly') return dayLabel(R, c.di);
+  return c.di === dayOfWeek(t) || noLog() ? 'Today' : `Planned ${DAYS[c.di]}`;
+}
+/** A workout to start, or a day with none in it. */
+function readyCard(c: Card): TemplateResult {
+  const ready = c.k === 'ready';
+  return hero(
+    {
+      eye: `${todayEye()} · ${readyEye(c)}`,
+      title: c.day.name || 'Nothing Planned',
+      meta: ready ? sizeLine(c.day) : c.day.rest ? 'Rest day' : 'No exercises planned',
+      ring: heroRing(weekStats()),
+      day: c.di
+    },
+    html`${noticePart(c)}${
+      ready
+        ? html`<button type="button" class="btn fullw big primary" data-act="startSession" data-day=${c.di} data-part=${c.part === 2 ? '2' : nothing}>Start Workout</button>`
+        : nothing
+    }${changeRow(c)}`
+  );
+}
+/** A blank workout, for one who follows no plan. */
+function freeCard(c: Card): TemplateResult {
+  const w = weekStats();
+  return hero(
+    {
+      eye: `${todayEye()} · Freestyle`,
+      title: 'Blank Workout',
+      meta: w.doneDays ? `${count(w.doneDays, 'workout')} this week` : 'Add exercises as you go',
+      ring: heroRing(w)
+    },
+    html`${noticePart(c)}<button type="button" class="btn fullw big primary" data-act="startFree">Start Workout</button>${changeRow(c)}`
+  );
+}
+
+/** The PRs of a workout, each lift once, with the set that made it. */
+function prLines(done: readonly Session[]): TemplateResult[] {
+  const ids = new Set(done.map(s => s.id)),
+    prs = IDX().prs.filter(p => p.big && ids.has(p.sid));
+  return [...new Map(prs.map(p => [p.exId, p])).values()].map(
+    p =>
+      html`<p class="prl"><span class="prb" role="img" aria-label="PR">${markup(PR_ICON)}</span>${exName(p.exId)}, ${setShort(shownEx(p), p)}</p>`
+  );
+}
+/** Today's workout done: what it was, the way to it, and what comes next. No big button: today is done. */
+function doneCard(c: Card): TemplateResult {
+  const { done } = c,
+    sets = done.reduce((n, s) => n + s.ex.reduce((m, b) => m + b.sets.filter(isWork).length, 0), 0),
+    min = done.reduce((n, s) => n + (s.durMin || 0), 0),
+    on = done[0]?.date ?? today();
+  return hero(
+    {
+      eye: `${todayEye()} · ${on === today() ? 'Done' : `Done ${WEEKDAYS[dayOfWeek(on)]}`}`,
+      title: done.map(s => s.dayName).join(', '),
+      meta: `${count(sets, 'set')}${min ? ` · ${min} min` : ''}`,
+      ring: heroRing(weekStats())
+    },
+    html`${noticePart(c)}${prLines(done)}<div class="row u-mt12"><button type="button" class="btn sm" data-act=${done.length > 1 ? 'dayOpen' : 'wkOpen'} data-date=${on} data-id=${done[0]?.id ?? nothing}>See Workout</button><button type="button" class="btn sm" data-act="startAltOpen" data-day=${c.di}>Train Again</button></div>${nextPart(c)}`
+  );
+}
+/** Today's workout let go, or a rest day of the plan. */
+function offCard(c: Card): TemplateResult {
+  const gone = c.k === 'skipped';
+  return hero(
+    {
+      eye: `${todayEye()} · ${gone ? 'Skipped' : 'Rest Day'}`,
+      title: gone ? c.day.name : 'Rest',
+      meta: gone ? "It won't count as missed" : 'Nothing planned today',
+      ring: heroRing(weekStats())
+    },
+    html`${noticePart(c)}${changeRow(c)}${nextPart(c)}`
+  );
+}
+/** A rest the lifter took: until when, and the ways to change it. */
+function restingCard(c: Card): TemplateResult {
+  const b = breakOn(today());
+  return hero(
+    {
+      eye: `${todayEye()} · Resting`,
+      title: 'Rest',
+      meta:
+        b && b.to > today()
+          ? `Until ${fmtWith('ahead', { weekday: 'long', month: 'long', day: 'numeric' }, b.to)}`
+          : 'Today only',
+      ring: heroRing(weekStats())
+    },
+    html`${noticePart(c)}<div class="row u-mt12">${endBreak()}<button type="button" class="btn sm" data-act="brkOpen" data-k="rest">Change Dates</button></div>${nextPart(c)}`
+  );
+}
+/** The button that ends the break today is in. */
+function endBreak(): Part {
+  const b = breakOn(today());
+  return b
+    ? html`<button type="button" class="btn sm" data-act="brkEnd" data-go="end" data-k=${b.k} data-from=${b.from} data-to=${b.to}>End It Early</button>`
+    : nothing;
+}
+
+/** Today's card. */
+export function cardPart(c: Card): TemplateResult {
+  // Stepped away from a workout, or one set aside: its card takes this one's place, so Today offers no second start.
+  if (state.draft && awayFrom()) return openCard(state.draft, c);
+  if (!state.draft && parkedHere()) return parkedCard(c);
+  switch (c.k) {
+    case 'done':
+      return doneCard(c);
+    case 'skipped':
+    case 'rest':
+      return offCard(c);
+    case 'resting':
+      return restingCard(c);
+    case 'free':
+      return freeCard(c);
+    case 'ready':
+    case 'empty':
+      return readyCard(c);
+  }
+}
+
+/* ---------- the streak ---------- */
+
+/** Whether a rest has ended with no workout since: the first look back in, when what became of the streak is the question. */
+function restedSince(): boolean {
+  const last = state.sessions.reduce((d, x) => (x.date > d ? x.date : d), '');
+  return spans().some(b => b.k === 'rest' && b.to < today() && b.to >= last);
+}
+/** The streak in a line: how many weeks, and what keeps it going; nothing before the first workout. */
+export function streakPart(): Part {
+  // Nothing before the first workout, nor while a gap in the log is asked about: the answer decides the streak.
+  if (noLog() || gapAsked()) return nothing;
+  const s = weekStreak(),
+    why = streakWhy(),
+    b = breakOn(today()),
+    w = weekStats(),
+    more = Math.max(0, w.planDays - w.doneDays);
+  const kept = !!s.weeks && restedSince();
+  const title = kept
+    ? `Your ${s.weeks}-week streak is kept`
+    : s.weeks
+      ? `${s.weeks}-week streak`
+      : why && !why.open
+        ? why.text
+        : 'No streak yet';
+  const line = why?.open
+    ? why.text
+    : b
+      ? b.k === 'rest'
+        ? 'Safe while you rest'
+        : 'Safe this week'
+      : kept
+        ? 'Rest never breaks it'
+        : !more
+          ? 'This week is done'
+          : s.weeks
+            ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${s.weeks + 1}`
+            : `${more} more this week ${more === 1 ? 'starts' : 'start'} a new one`;
+  return html`<button type="button" class="strk" data-act="goDash" data-sec="consistency"><span class="n">${s.weeks}</span><span class="a"><b>${title}</b><span>${line}</span></span><i class="go"></i></button>`;
+}
+
+/* ---------- the workout's lifts ---------- */
+
+/** A lift's line in a list of a day's lifts: its name and its plan, its weight and what it is to give; a tap opens the lift. */
+function liftRow(name: string, plan: string, ask: Brief, exId: string): TemplateResult {
+  return html`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}</span></span><span class="v"><b>${ask.load}</b>${ask.hurt ? html`<span class="ij">${ask.need}</span>` : ask.need}</span></button>`;
+}
+/** The day's lifts as Start would ask them today, each in a line. */
+export function liftRows(day: Day): TemplateResult[] {
+  const letters = ssLetters(day.items),
+    light = deloadToday();
+  return day.items.map(it => {
+    const ex = shownEx(it);
+    // As of today, the day Start would log it on, so a lift already done today shows what the workout will.
+    const { lines } = askLines(it.exId, planOn(day, it), { deload: light, before: today() });
+    const plan = `${linesSaid(ex, lines, it.sp?.by, true)}${ex.perSide ? ' per side' : ''}${
+      rirShow(ex) && lines.length === 1 ? `, ${effTgt(lines[0].plan.rir)}` : ''
+    }${it.ss ? ` · Superset ${letters[it.ss]}` : ''}`;
+    return liftRow(ex.name, plan, brief(ex, lines), it.exId);
+  });
+}
+/** Workout Preview: every lift of the workout on the card. */
+export function previewPart(c: Card): TemplateResult {
+  const asks = c.day.items.map(
+      it => askLines(it.exId, planOn(c.day, it), { deload: deloadToday(), before: today() }).lines[0].sg
+    ),
+    back = asks.some(a => a.why.k === 'back'),
+    first = asks.some(a => a.why.k === 'first' || a.why.k === 'kin');
+  return html`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c.day)), 'set')}</span></div>${liftRows(c.day)}${
+    back
+      ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Next time goes by what you do today.</p>`
+      : first
+        ? html`<p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>`
+        : nothing
+  }${breakOn(today())?.k === 'deload' ? html`<div class="row u-mt10">${endBreak()}</div>` : nothing}</div>`;
+}

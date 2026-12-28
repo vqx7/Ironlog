@@ -2,7 +2,7 @@
    on the calendar or a length, the break set, ended or removed; an injury flagged and cleared, easing back in or picking
    up; a workout skipped; the deload ask put off. Every change to the log goes through act, with Undo. */
 
-import { addDays, today, uid, weekPlace, WEEK_DAYS } from './util';
+import { addDays, today, uid, weekPlace, WEEK_DAYS, isDate } from './util';
 import { LIMITS } from './records';
 import { JK, MK, injLabel } from './library';
 import { skipOf, spanDays, withEnded, withSkip, withSpan } from './breaks';
@@ -49,13 +49,6 @@ function withoutEase(list: readonly Ease[] | undefined, m: string): Ease[] | und
   return out.length ? out : undefined;
 }
 
-/** The date of a weekday the card shows past this week (opened from the calendar), else null. */
-function aheadOn(di: number): string | null {
-  const at = ui.todayAt;
-  const end = addDays(weekStart(today()), WEEK_DAYS - 1);
-  return at && at.di === di && typeof at.d === 'string' && at.d > end ? at.d : null;
-}
-
 /** Where a span's start goes when the kind changes: a rest after today's session waits for tomorrow. */
 function startFor(k: BreakSheet['k'], from: string): string {
   const t = today();
@@ -98,14 +91,6 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     renderModal();
   },
-  brkLen(t) {
-    const m = sheet();
-    const n = Number(t.dataset.n);
-    if (!m || !(n >= 1)) return;
-    m.to = addDays(m.from, n - 1);
-    delete m.end;
-    renderModal();
-  },
   brkWk(t) {
     const m = sheet();
     if (!m) return;
@@ -122,12 +107,10 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     m.area = a;
     renderModal();
   },
-  brkInjLen(t) {
+  brkBody() {
     const m = sheet();
-    const n = Number(t.dataset.n);
-    const len = n === 0 || n === WEEK_DAYS || n === 2 * WEEK_DAYS ? n : null;
-    if (!m || len == null) return;
-    m.len = len;
+    if (!m) return;
+    m.body = true;
     renderModal();
   },
   brkGo() {
@@ -231,8 +214,9 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!d0) return;
     const part = R.schedule === 'weekly' && t.dataset.part === '2' ? 2 : 1;
     const name = (R.schedule === 'weekly' ? dayWorkout(d0, part) : d0).name;
-    // The card's day: a date past this week when one was opened from the calendar, else this week's.
-    const ahead = R.schedule === 'weekly' ? aheadOn(di) : null;
+    // The date it is skipped on: the day's own when its sheet names one past this week, else this week's.
+    const d = t.dataset.date,
+      ahead = R.schedule === 'weekly' && d && d > addDays(weekStart(today()), WEEK_DAYS - 1) ? d : null;
     const on = R.schedule === 'weekly' ? ahead || addDays(weekStart(today()), weekPlace(di, weekFrom())) : today();
     if (ui.modal) closeModal();
     act(
@@ -242,7 +226,6 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     ui.todayDay = null;
-    ui.todayAt = null;
     render();
     const next = R.schedule === 'weekly' ? null : (R.days[cycleState(R).next] || { name: '' }).name;
     sayWith('daySkipped', { name, on: ahead ? fmtDate(ahead) : null, next });
@@ -258,6 +241,37 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
 export const BREAK_BINDS: Readonly<Record<string, (t: { value: string; dataset: DOMStringMap }) => void>> = {
   brkArea(t) {
     if (t.value) BREAK_ACTS.brkArea({ dataset: { m: t.value } });
+  },
+  // The day it starts, keeping its length.
+  brkFrom(t) {
+    const m = sheet();
+    if (!m || !isDate(t.value)) return;
+    const n = spanDays(m);
+    m.from = t.value;
+    m.to = addDays(m.from, n - 1);
+    m.wk = weekStart(m.from);
+    delete m.end;
+    renderModal();
+  },
+  // How long: a length in days, or 0 to pick them on the calendar.
+  brkFor(t) {
+    const m = sheet();
+    if (!m) return;
+    const n = Number(t.value);
+    if (n > 0) {
+      m.to = addDays(m.from, n - 1);
+      delete m.cal;
+    } else {
+      m.cal = true;
+      m.wk = weekStart(m.from);
+    }
+    delete m.end;
+    renderModal();
+  },
+  // How long an injury holds before Today asks: 0 until it is cleared.
+  brkInjFor(t) {
+    const m = sheet();
+    if (m) m.len = Number(t.value) || 0;
   },
   brkNote(t) {
     const m = sheet();

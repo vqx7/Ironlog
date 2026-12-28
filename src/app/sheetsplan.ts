@@ -4,22 +4,13 @@
    is drawn by lit-html, and answered by actsstart.ts's and actsroutine.ts's actions by
    their data-act. */
 
-import { html, nothing } from 'lit-html';
+import { html } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import {
-  DAYS,
-  TEMPLATES,
-  dayLabel,
-  dayParts,
-  dayWorkout,
-  nextTrainIdx,
-  onWeekdays,
-  routineFromTemplate
-} from './routines';
-import { activeRoutine, dayMinutes, prof, cycleState } from './live';
+import { DAYS, TEMPLATES, onWeekdays, routineFromTemplate } from './routines';
+import { dayMinutes, prof } from './live';
 import { estMin, min5 } from './format';
-import { count, WEEK_DAYS } from './util';
+import { WEEK_DAYS } from './util';
 import { ui } from './store';
 import { profFields } from './settings';
 import { closeX } from './sheetsmisc';
@@ -98,64 +89,4 @@ export function recapSheet(m: RecapSheet): TemplateResult {
     ${recapRir(m)}
     ${u ? html`<div class="hint"><b>Update ${u.dayName} in your routine?</b><br>${u.text}. Next time this day starts with the change.</div><button class="btn fullw" data-act="applyUpd">Update ${u.dayName}</button>` : ''}
     <button class="btn primary fullw u-mt10" data-act="mClose">${u ? 'Not Now' : 'Done'}</button></div>`;
-}
-
-/** A week's days from Monday, for a weekly routine's today mark (Date counts from Sunday). */
-const MONDAY_FIRST = 6;
-
-/* Change, on either card: one sheet with every other way to start. A
-   choice closes it and runs the start it names (altGo); another day of the
-   plan shows that day's card (dayPick). */
-/** The start options sheet: the plan's day, a lighter day, Short on time, a blank session, Pick for me, and the other days. */
-export function startAltSheet(m: {
-  di?: number | string | undefined;
-  free?: boolean | undefined;
-  part?: 2 | undefined;
-}): TemplateResult {
-  const R = activeRoutine();
-  const di = Math.min(+(m.di || 0) || 0, R.days.length - 1);
-  // The day's second workout when the card showed it.
-  const d0 = R.days[di];
-  const part: 1 | 2 = m.part === 2 && d0 && dayParts(d0).includes(2) ? 2 : 1;
-  const day = d0 ? (R.schedule === 'weekly' ? dayWorkout(d0, part) : d0) : undefined;
-  const playable = !!day && !day.rest && day.items.length > 0;
-  const weekly = R.schedule === 'weekly';
-  const wd = (new Date().getDay() + MONDAY_FIRST) % WEEK_DAYS;
-  const cs = weekly ? null : cycleState(R);
-  const mark = (i: number): string =>
-    cs ? (i === cs.next ? ' · next' : i === cs.last ? ' · last done' : '') : i === wd ? ' · today' : '';
-  const opt = (go: string, title: string, what: string, d?: { day: number; light?: boolean }): TemplateResult =>
-    html`<button class="ob-opt" data-act="altGo" data-go=${go} data-day=${d ? String(d.day) : nothing} data-part=${d && part === 2 ? '2' : nothing} data-light=${d && d.light ? '1' : nothing}><b>${title}</b><span>${what}</span></button>`;
-  const opts: TemplateResult[] = [];
-  if (day && m.free && playable)
-    opts.push(
-      opt('startSession', `Plan: ${day.name}`, `${count(day.items.length, 'exercise')} from your plan`, { day: di })
-    );
-  if (!m.free && playable)
-    opts.push(opt('startShort', 'Short on Time', 'Your minutes; the main work stays at full effort', { day: di }));
-  if (!m.free && playable) opts.push(opt('eqOpen', 'Limited Equipment', 'Swaps what your gym lacks', { day: di }));
-  opts.push(opt('pickToday', 'Pick for Me', 'The day that fits today best, and why'));
-  if (!m.free) opts.push(opt('startFree', 'Blank Session', 'Add exercises as you go; your plan stays where it is'));
-  /* Skip It (V, 2026-12-07): this workout let go. On a fixed-weekday routine it is not owed this week; on a cycle
-     the next one is ready now. */
-  if (!m.free && playable && day)
-    opts.push(
-      opt(
-        'skipIt',
-        'Skip It',
-        weekly ? `${day.name} won't count as missed` : `On to ${(R.days[nextTrainIdx(R, di)] || { name: '' }).name}`,
-        { day: di }
-      )
-    );
-  opts.push(opt('cardioNew', 'Log Cardio', 'Cardio or mobility on its own'));
-  // Each of a day's workouts on a fixed-weekday routine, its second as its own choice.
-  const days = R.days.flatMap((d, i) =>
-    (weekly && dayParts(d).length > 1 ? dayParts(d) : [1 as const]).map(p => {
-      const w = weekly && dayParts(d).length > 1 ? dayWorkout(d, p) : d;
-      const on = i === di && p === part && !m.free;
-      return html`<button type="button" class=${'btn fullw pastday' + (on ? ' on' : '')} data-act="dayPick" data-i=${String(i)} data-part=${p === 2 ? '2' : nothing} aria-current=${String(on)}><span>${dayLabel(R, i)}: ${w.name}</span><small>${w.rest ? 'Rest Day' : `${w.items.length} exercises`}${p === 1 ? mark(i) : ''}</small></button>`;
-    })
-  );
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="saH"><div class="sheet-h"><h3 id="saH">Start Something Else</h3>${closeX()}</div>
-  <div class="ob-opts">${opts}</div><p class="small muted u-m14-0-6">Another Day</p><div class="stack">${days}</div></div>`;
 }

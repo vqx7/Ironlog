@@ -16,25 +16,22 @@ import { EQL, EQUIP, ML, MUSCLES, commonFirst, injLabel, isCommon } from './libr
 import {
   EX,
   activeRoutine,
-  dayReasons,
   eqPlan,
   exInjury,
   exName,
   itemName,
   exReasons,
   pace,
-  rankDays,
   rankExercises,
   recentExIds,
   swapCands
 } from './live';
-import { dayLabel, dayWorkout } from './routines';
+import { dayWorkout } from './routines';
 import { estMin, min5, repSpan } from './format';
-import { LIGHTER_SET_SHARE, setSecs, setupSecs } from './formulas';
-import { MINUTE_S, shareWords, today } from './util';
+import { setSecs, setupSecs } from './formulas';
+import { MINUTE_S } from './util';
 import { remainMin, shortPlan } from './worksets';
-import { tipButton } from './view';
-import { curRoutineB, findItem, libFiltered, sessionsOn } from './display';
+import { curRoutineB, findItem, libFiltered } from './display';
 import { exTagParts } from './plan';
 import type { ExerciseLike } from './model';
 import { state } from './store';
@@ -45,12 +42,8 @@ import type { PickerSheet } from './modals';
 const RECENT_PICKS = 8;
 /** The closest matches a swap's muscle list leads with. */
 const SWAP_PICKS = 3;
-/** The days of the routine Pick for me shows, best first. */
-const DAY_PICKS = 3;
-/** How ready a day's main muscles are, from 0 to 1 (rankDays' ready): under 0.5 Pick for me says a rest day is the better call, and under 0.85 it offers Start lighter. Conventions (docs/EVIDENCE.md). */
-const READY = { rest: 0.5, lighter: 0.85 } as const;
 /** The minutes Short on time offers. */
-const SHORT_CHOICES = [15, 20, 30, 45, 60, 75] as const;
+export const SHORT_CHOICES = [15, 20, 30, 45, 60, 75] as const;
 
 /** The lifts already where the picker adds, and the tag that says so. */
 function pickerUsed(m: PickerSheet): { set: Set<string>; label: string } {
@@ -142,36 +135,6 @@ export function pickerSheet(m: PickerSheet): TemplateResult {
     <div class="sheet-scroll" id="pickList">${pickerBody(m)}</div></div>`;
 }
 
-/* ---------- Pick for me, before a session ---------- */
-
-/** Pick for me before a session: the routine's days that fit today best, each with why, to start, start lighter or preview. */
-export function pickTodaySheet(): TemplateResult {
-  const rk = rankDays();
-  const top = rk.rows.slice(0, DAY_PICKS);
-  const plan = rk.rows.find(x => x.plan);
-  const best = top[0];
-  let lead: TemplateResult | string = '';
-  if (!best)
-    lead = html`<p class="small">Your routine has no exercises yet. Start a freestyle session and use Pick for me there.</p>`;
-  else if (best.ready < READY.rest)
-    lead = html`<p class="callout yellow u-m0">Everything left works muscles still recovering. Rest, or do easy cardio. To train anyway, the first option is the freshest.</p>`;
-  else if (best.plan) lead = html`<p class="small u-m0">Stick with the plan: it is also the best fit for today.</p>`;
-  else if (plan)
-    lead = html`<p class="small u-m0">${best.day.name} fits today better than ${plan.day.name}, next in your plan: ${plan.ready < 1 ? `${plan.day.name} leans on muscles that may still be recovering.` : 'it trains what is furthest behind this week.'} ${tipButton('Starting it moves your cycle on from there, the same as choosing it under Change day.', 'About the cycle')}</p>`;
-  const sameDay = sessionsOn(today()).length > 0;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for Me</h3>${closeX()}</div>
-    ${lead}${sameDay ? html`<p class="small muted u-m8-0-0">Includes the session logged today.</p>` : ''}${rk.deload ? html`<p class="small muted u-m8-0-0">Deload week: counted at ${shareWords(LIGHTER_SET_SHARE)} the sets.</p>` : ''}
-    ${top.map(
-      (
-        x,
-        k
-      ) => html`<div class=${'pcard' + (k === 0 ? ' best' : '')}><div class="row spread"><b>${dayLabel(rk.R, x.i)}: ${x.day.name}</b>${k === 0 ? html`<span class="tag green">Best Fit</span>` : ''}</div>
-      <ul>${dayReasons(x, rk.r7).map(r => html`<li>${r}</li>`)}</ul>
-      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Start</button>${!rk.deload && x.ready < READY.lighter ? html`<button class="btn sm" data-act="startSession" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing} data-light="1">Start Lighter</button>` : ''}<button class="btn sm" data-act="pickView" data-day=${String(x.i)} data-part=${x.part === 2 ? '2' : nothing}>Preview</button></div></div>`
-    )}
-    <p class="small muted hastip u-m10-0-0" data-tip="Ranked by each muscle's last 7 days against your targets, how recently it was trained hard (about 1 to 3 days, longer after failure sets, new lifts, or heavy hinges), injuries, and your cycle order. How you feel wins.">How This Is Ranked</p></div>`;
-}
-
 /* ---------- Pick for me, inside a session ---------- */
 
 /** Pick for me inside a session: the exercises to add next, each with its sets, minutes and why; null once the session is gone. */
@@ -240,17 +203,17 @@ export function shortSheet(m: { mins?: number | null | undefined }): TemplateRes
       : pl.changes.length
         ? html`<ul class="short-list">${pl.changes.map(c => html`<li>${c}</li>`)}</ul><p class="small muted u-m6-0-0">${estMin(min5(pl.est))} after the change.${pl.over ? ' Still over: typed sets are kept.' : ''} Done sets are never touched.</p>`
         : pl.over
-          ? html`<p class="small">Nothing can come off: every set left has something typed in it, and Short on time only takes untouched sets. ${estMin(min5(pl.est))} left.</p>`
+          ? html`<p class="small">Nothing can come off: every set left has something typed in it, and only untouched sets are taken. ${estMin(min5(pl.est))} left.</p>`
           : html`<p class="small">Everything left fits in ${m.mins} minutes as planned.</p>`;
   const trims = !!pl && pl.changes.length > 0;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Short on Time</h3>${closeX()}</div>
     ${
       left
         ? html`<p class="small muted u-m0-0-8">How long do you have? Planned: ${estMin(min5(left))}.</p>
-    <div class="chips">${SHORT_CHOICES.map(v => html`<button class=${'chip ' + (m.mins === v ? 'on' : '')} data-act="shortPick" data-v=${String(v)} aria-pressed=${String(m.mins === v)}>${v} min</button>`)}</div>`
+    <div class="mg three">${SHORT_CHOICES.map(v => html`<button class=${'btn' + (m.mins === v ? ' on' : '')} data-act="shortPick" data-v=${String(v)} aria-pressed=${String(m.mins === v)}>${v} min</button>`)}</div>`
         : ''
     }
     ${body}
-    <div class="row u-mt12">${trims ? html`<button class="btn primary" data-act="shortApply">Trim the Session</button>` : ''}${trims ? html`<button class="btn" data-act="mCancel">Cancel</button>` : html`<button class="btn" data-act="mClose">Close</button>`}</div>
+    ${trims ? html`<div class="row u-mt12"><button class="btn primary" data-act="shortApply">Trim the Workout</button><button class="btn" data-act="mCancel">Cancel</button></div>` : nothing}
     <p class="small muted hastip u-m8-0-0" data-tip="Kept longest: priority muscles, weak spots, exercises already started, and at least one exercise per muscle. The rest lose sets down to 2, then drop out, later exercises first. Trimmed work does not count against trends. **Undo** is in the message after.">What Gets Cut First</p></div>`;
 }

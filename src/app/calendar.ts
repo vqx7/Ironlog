@@ -1,8 +1,6 @@
-/* The month calendar: any date one tap away. A day with a
-   session opens it in History, a day with two asks which, an empty past day
-   logs a workout for it (as in the week bar), and today opens Today (calDay,
-   in actsstart.ts with what it opens). A day ahead shows the workout
-   the routine plans on it and opens Today on that workout, for a year ahead. It sits inline in This week on
+/* The month calendar: any date one tap away. A tap on a
+   day opens it (dayOpen, as in the week bar): what was done on it or is due,
+   for a year ahead; an empty past day logs a workout for it. It sits inline in This week on
    Today (Week or Month), and opens as a sheet from History's Calendar
    button and a Consistency square; drawn by lit-html. A pull down on the week bar
    opens it from the top, following the finger (week.ts), never rising from
@@ -16,7 +14,7 @@ import { today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
 import { dayStates, weekFrom } from './live';
 import { firstDate } from './charts';
 import { state, ui } from './store';
-import { daySaid, dueDay, duePart, fmtDateLong } from './display';
+import { daySaid, fmtDateLong } from './display';
 
 /* How far ahead the calendar goes: a year, as far as a lifter
    plans. */
@@ -62,21 +60,21 @@ export function calBody(ym: string, inline: boolean): TemplateResult {
   const cur = monthOf(t);
   const days = dayStates(`${ym}-01`, monthEnd(ym));
   const n = days.reduce((a, s) => a + s.done.length, 0);
-  // Each day in its one set of words; the days ahead with a workout due are a tap away on Today (wkGo, as in the week bar).
+  // Each day in its one set of words, and a tap opens it (dayOpen, as in the week bar).
   const cells = days.map(s => {
     const { d, at, due } = s,
       k = s.done.length,
       what = daySaid(s);
-    const cls = ['cd', k ? 'on' : s.cardio ? 'cardio' : '', at === 'today' ? 'today' : at === 'ahead' ? 'fut' : '']
+    const cls = [
+      'cd',
+      k ? 'on' : s.cardio ? 'cardio' : '',
+      at === 'today' ? 'today' : at === 'ahead' ? (due.length ? 'fut plan' : 'fut') : ''
+    ]
       .filter(Boolean)
       .join(' ');
     const inner = html`<span class="n">${dayOfMonth(d)}</span><span class="x">${k > 1 ? '×' + k : ''}</span>`;
     const label = `${fmtDateLong(d)}: ${what}`;
-    return at !== 'ahead'
-      ? html`<button type="button" class=${cls} data-act="calDay" data-date=${d} aria-label=${label} data-tip=${k || s.cardio || s.own.length ? what : nothing}>${inner}</button>`
-      : due.length
-        ? html`<button type="button" class=${cls + ' plan'} data-act="wkGo" data-date=${d} data-day=${dueDay(due)} data-part=${duePart(due)} aria-label=${`${label}. Open on Today`} data-tip=${what}>${inner}</button>`
-        : html`<span class=${cls} aria-hidden="true">${inner}</span>`;
+    return html`<button type="button" class=${cls} data-act="dayOpen" data-date=${d} aria-label=${label} data-tip=${what || nothing}>${inner}</button>`;
   });
   const inl = inline ? '1' : nothing;
   const title = `${MONTHS[mo - 1]} ${y}`;

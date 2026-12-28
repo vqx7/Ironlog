@@ -87,20 +87,21 @@ export const WKVIEW_KEY = KEY + '.wkView';
 export const REGION_KEY = KEY + '.regionWk';
 /** The muscle map's view, flat or 3D, per device. */
 export const MAPVIEW_KEY = KEY + '.mapView';
-/** Today's lines dismissed on this device: Create account (acctBar), Get the app (installBar), the new icon. */
+/** Today's lines dismissed on this device: Create Account, Get the app, the new icon. */
 export const ACCT_LATER = KEY + '.acctLater',
   INSTALL_LATER = KEY + '.installLater',
   ICON_NOTE = KEY + '.icon25';
 /** This browser has installed the app (its appinstalled event): its tabs no longer offer Get the app. */
 export const APP_INSTALLED = KEY + '.appInstalled';
-/** The first pages on this device: the account page passed (Continue without an account), and held open after a sign-out. */
-export const OB_ACCT = KEY + '.obAcct',
-  OB_OUT = KEY + '.signedOut';
+/** The first page held open on this device after a sign-out that left the log on it. */
+export const OB_OUT = KEY + '.signedOut';
 /** A weigh-in asked about on this device: snoozed until a date (Later), and the session's first ask answered (Not now). */
 export const BWSNOOZE_KEY = KEY + '.bwSnooze',
   BWASK_KEY = KEY + '.bwAsk';
 /** The deload ask on Today put off (Not Now) on this device: the date, so it asks again only after the next break. */
 export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
+/** Today's messages put off (✕) that ask again after a wait: each by its name, with how often and until when (notices.ts). */
+export const NUDGE_KEY = KEY + '.nudge';
 /** The line under the first set logged by a tap on its gray reps, said once on this device. */
 export const GRAYTIP_KEY = KEY + '.grayTip';
 /** The recap's line that reps in reserve can be turned on, said once on this device while it is off. */

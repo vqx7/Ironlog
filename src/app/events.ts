@@ -33,7 +33,10 @@ import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
 import { LINE_ACTS } from './planlines';
 import { DASH_ACTS, DASH_BINDS } from './stats';
 import { SECTION_ACTS } from './editsections';
-import { TODAY_ACTS, TODAY_BINDS, todayChange } from './today';
+import { TODAY_ACTS } from './today';
+import { BODY_ACTS, BODY_BINDS } from './body';
+import { FIRST_ACTS } from './firstpage';
+import { NOTICE_ACTS } from './notices';
 import { BREAK_ACTS, BREAK_BINDS } from './actsbreak';
 import { MAP_ACTS } from './map';
 import { workoutChange, workoutInput, workoutKey } from './workfields';
@@ -67,6 +70,9 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...LINE_ACTS,
   ...DASH_ACTS,
   ...TODAY_ACTS,
+  ...BODY_ACTS,
+  ...FIRST_ACTS,
+  ...NOTICE_ACTS,
   ...SECTION_ACTS,
   ...MAP_ACTS,
   ...WORKOUT_ACTS,
@@ -294,8 +300,6 @@ function onChange(e: Event): void {
     gymField(t);
     return;
   }
-  // Today's: the Set up page's bodyweight.
-  if (todayChange(t)) return;
   if (t.dataset.band) {
     bandChange(t);
     return;
@@ -329,7 +333,7 @@ function onChange(e: Event): void {
   if (!b) return;
   // The moved screens' fields (History and Settings; Plan and Stats; Today): each change through act.
   const own =
-    HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || TODAY_BINDS[b] || BREAK_BINDS[b];
+    HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 

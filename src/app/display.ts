@@ -66,11 +66,11 @@ import {
   toDBody,
   toDOf,
   weeksAvg,
-  weekStart
+  weekStart,
+  todayCard
 } from './live';
-import { nothing } from 'lit-html';
 import { state, ui } from './store';
-import type { DayState } from './due';
+import type { DayState, Picked, Card } from './due';
 import { metSt } from './targets';
 import { NEW_MACHINE, machineOf, everySet } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
@@ -117,6 +117,15 @@ export function setShort(
   const l = listLabel(ex, +(x.w ?? 0) || 0, x.u, named);
   return ex.timed ? `${l} for ${x.r}s` : `${l}×${x.r}`;
 }
+/** Sets as done, in a line: "200×5, 200×5", warm-ups left out. */
+export const setsDone = (
+  ex: Pick<Exercise, 'bw' | 'timed' | 'unit'>,
+  sets: readonly { w: number | null; r: number | string | null; u?: Unit | undefined; warm?: boolean | undefined }[]
+): string =>
+  sets
+    .filter(x => !x.warm)
+    .map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x))
+    .join(', ');
 
 /** The effort called on a set and whether it was a calibration set, after its reps; nothing while reps in reserve is off, the rating kept with the set for when it is on. */
 function calledStr(
@@ -707,11 +716,6 @@ export function sizeWhat(r: Pick<SizeRow, 'weeks' | 'span' | 'sets' | 'mus'>): s
 
 /* ---------- a day, in words ---------- */
 
-/** The routine day a date's workout due is, for the button that opens it on Today; none with nothing due. */
-export const dueDay = (due: DayState['due']): string | typeof nothing => (due[0] ? String(due[0].di) : nothing);
-/** Which of that day's workouts, where it is the second. */
-export const duePart = (due: DayState['due']): string | typeof nothing => (due[0]?.part === 2 ? '2' : nothing);
-
 /* One set of words for a day, whichever screen it is on: "Push, done", "Push, today", "Push, from Monday",
    "Moved to Friday", "Push, still to do", "Push, skipped", "Rest day", "Nothing logged". A workout of an earlier day is
    said as moved only where Today offers it now; one that waits behind it is still to do, since only today's is sure. */
@@ -874,3 +878,10 @@ export function machineNameChoices(exId: string): string[] {
     .slice(0, MACHINE_CHOICES)
     .map(c => c.name);
 }
+
+/* ---------- Today's card ---------- */
+
+/** The day the lifter put on the card, from Change; null while Today's own stands. */
+const picked = (): Picked | null => (typeof ui.todayDay === 'number' ? { di: ui.todayDay, part: ui.todayPart } : null);
+/** What Today's card is about now. */
+export const cardNow = (): Card => todayCard(picked(), state.settings.todayStart === 'free');

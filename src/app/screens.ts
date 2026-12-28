@@ -1,5 +1,5 @@
 /* The page's draw: every tab by its screen, what goes before a draw (the
-   drags, the charts and the tour taken down) and after it (each mounted
+   drags and the charts taken down) and after it (each mounted
    again), the drags and the arrow keys that move a tab's sections and a
    routine's days and exercises, and the table of every sheet by its kind
    with what closing each does. It knows every screen, so the page (page.ts)
@@ -20,7 +20,8 @@ import { stopTimer, wakeOff } from './timer';
 import { killCharts, mountCharts } from './graphs';
 import { drawWeekBar } from './week';
 import { B3, mount3D } from './map';
-import { mountObTour, obActive, obTourStop, viewToday } from './today';
+import { viewToday } from './today';
+import { daysPage, obActive } from './firstpage';
 import { viewHistory } from './history';
 import { viewSettings } from './settings';
 import { dayKey, dropDay, dropItem, dropLib, viewLibrary, viewProgram } from './plan';
@@ -34,13 +35,14 @@ import { acctClosed } from './account';
 import { captchaMount } from './captcha';
 import { guideSheet } from './guide';
 import { impSheet } from './sheetsimport';
-import { cardioSheet, confirmSheet, dayPickSheet, textSheet } from './sheetsmisc';
+import { changeSheet, daySheet, pastSheet, pickTodaySheet } from './sheetsday';
+import { cardioSheet, confirmSheet, textSheet } from './sheetsmisc';
 import { breakSheet, injBackSheet } from './sheetsbreak';
 import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsexercise';
-import { iconSheet, installSheet, pastSheet } from './sheetsapp';
-import { eqSheet, pickExSheet, pickTodaySheet, pickerSheet, shortSheet } from './sheetspicker';
+import { iconSheet, installSheet } from './sheetsapp';
+import { eqSheet, pickExSheet, pickerSheet, shortSheet } from './sheetspicker';
 import { styleSheet } from './planlines';
-import { recapSheet, routineNewSheet, startAltSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
+import { recapSheet, routineNewSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
 import {
   bmenuSheet,
   calibrationSheet,
@@ -57,9 +59,8 @@ import {
 /** The drag lists on the page now, taken down before each draw. */
 let sortables: { destroy(): void }[] = [];
 
-/** Takes down what a draw would leave behind: the tour, the drags (and a drag's floating copy, should a sync draw mid-drag), and the charts. */
+/** Takes down what a draw would leave behind: the drags (and a drag's floating copy, should a sync draw mid-drag), and the charts. */
 function killDynamic(): void {
-  obTourStop();
   // A re-render in the middle of a drag (a cloud refresh) would leave Sortable's
   // floating copy of the block on the page; it goes with the old list.
   blockDragStop();
@@ -86,10 +87,15 @@ const TABS: Readonly<Record<string, () => TemplateResult>> = {
   program: () => (ui.planView === 'library' ? viewLibrary() : viewProgram()),
   dash: viewDash
 };
-/** The pages opened inside a tab, by their kind. */
-const PAGES: { [K in Page['k']]: (p: Extract<Page, { k: K }>) => TemplateResult } = {
-  sections: p => sectionsPage(p.tab)
-};
+/** A page opened inside a tab, by its kind. */
+function drawPage(p: Page): TemplateResult {
+  switch (p.k) {
+    case 'sections':
+      return sectionsPage(p.tab);
+    case 'days':
+      return daysPage(p);
+  }
+}
 
 /** Draws the page: the tabs' bar, the week bar and the tab open, then mounts what the tab needs once drawn. */
 export function renderInner(): void {
@@ -130,9 +136,9 @@ export function renderInner(): void {
   const v = document.getElementById('view');
   const page = ui.pages[ui.pages.length - 1],
     tab = TABS[ui.tab] || TABS['today'];
-  if (v && page) drawScreen(v, PAGES[page.k](page));
+  if (v && page) drawScreen(v, drawPage(page));
   else if (v && tab) drawScreen(v, tab());
-  if (page || sessionShown()) {
+  if (page?.k === 'sections' || sessionShown()) {
     const s = page ? mountSections(page.tab) : mountBlockDrag();
     if (s) sortables.push(s);
   }
@@ -141,7 +147,6 @@ export function renderInner(): void {
   if (ui.tab === 'program' && ui.planView !== 'library') mountSortable();
   if (ui.tab === 'dash') mountCharts();
   if (ui.tab === 'today' && !sessionShown()) mount3D();
-  if (obActive()) mountObTour();
 }
 
 /** Makes Plan's lists draggable: a day's exercises, the days of a numbered cycle, and the library to copy from. */
@@ -246,7 +251,7 @@ export const SHEETS: Sheets = {
   fbInbox: { draw: fbInboxSheet, typed: false },
   brk: { draw: breakSheet, typed: true },
   injback: { draw: injBackSheet, typed: false },
-  daypick: { draw: dayPickSheet, typed: false },
+  day: { draw: daySheet, typed: false },
   confirm: { draw: confirmSheet, typed: false },
   picker: { draw: pickerSheet, typed: false },
   exEdit: { draw: exEditSheet, typed: true },
@@ -308,7 +313,7 @@ export const SHEETS: Sheets = {
   bw: { draw: bwSheet, typed: true },
   checkin: { draw: checkinSheet, typed: false },
   wkmenu: { draw: wkmenuSheet, typed: false },
-  startAlt: { draw: startAltSheet, typed: false },
+  startAlt: { draw: changeSheet, typed: false },
   pickToday: { draw: pickTodaySheet, typed: false },
   pickEx: { draw: pickExSheet, typed: false },
   eq: { draw: eqSheet, typed: false },

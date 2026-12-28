@@ -30,7 +30,7 @@ export function sectionsPage(tab: string): TemplateResult {
 <div class="gp" id="secList">${rowsOf(tab).map(([k, name]) => {
     const on = !state.settings.hidden.includes(`${tab}:${k}`),
       note = ROW_NOTES[`${tab}:${k}`];
-    return html`<div class="nav" data-mkey=${k}>${grip(name)}<span class="a"><b>${name}</b>${note ? html`<span>${note}</span>` : nothing}</span><button type="button" class=${on ? 'sw on' : 'sw'} role="switch" aria-checked=${String(on)} aria-label=${name} data-act="secSwitch" data-k=${`${tab}:${k}`}></button></div>`;
+    return html`<div class="nav" data-mkey=${k}>${grip(name)}<span class="a"><b>${name}</b>${note ? html`<span>${note}</span>` : nothing}</span><button type="button" class=${on ? 'swt on' : 'swt'} role="switch" aria-checked=${String(on)} aria-label=${name} data-act="secSwitch" data-k=${`${tab}:${k}`}></button></div>`;
   })}</div>
 <button class="btn sm" data-act="secDefault" data-v=${tab}>Default Layout</button>`;
 }

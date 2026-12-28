@@ -9,10 +9,10 @@
    given LIVE. */
 
 import type { ExerciseLike, Model } from './model';
-import { freshCaches, pushesIn, holdsIn } from './model';
-import { state } from './store';
-import { today } from './util';
 import {
+  freshCaches,
+  pushesIn,
+  holdsIn,
   EXIn,
   appUIn,
   bodyUIn,
@@ -38,6 +38,8 @@ import {
   weekFromIn,
   weekStartIn
 } from './model';
+import { state } from './store';
+import { today } from './util';
 import {
   fromDAppIn,
   fromDBodyIn,
@@ -58,7 +60,7 @@ import { hasTargetIn, measureIn, ownTargetIn, targetOnIn, targetNowIn, underUsua
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
 import { fmtBodyIn, fmtWAppIn, fmtWOfIn, listLabelIn, loadLabelIn, saidLoadIn, typedLabelIn } from './loads';
 import {
-  dayReasonsIn,
+  dayWhyIn,
   eqPlanIn,
   exReasonsIn,
   rankDaysIn,
@@ -74,15 +76,19 @@ import {
   swapCandsIn
 } from './pick';
 import {
+  cardIn,
   cycleProjectionIn,
   cycleStateIn,
   dayStatesIn,
+  gapIn,
+  lapsedIn,
   nextDueWithIn,
   offeredDayIn,
   planAheadIn,
   weekPlanIn,
   weekSkippedIn,
-  weekSlotsIn
+  weekSlotsIn,
+  dueThenIn
 } from './due';
 import {
   IDXIn,
@@ -128,7 +134,7 @@ import {
   setsAdviceIn,
   shortMusclesIn
 } from './coach';
-import { easierTextIn } from './askwords';
+import { briefIn, easierTextIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
 import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
 import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
@@ -317,15 +323,20 @@ export const weekSlots = live(weekSlotsIn);
 export const weekSkipped = live(weekSkippedIn);
 /** The workout Today offers with none picked, the one every screen calls due. */
 export const offeredDay = live(offeredDayIn);
+/** What Today's card is about (cardIn); a gap in the log worth asking about (gapIn); and the workout of the split longest left alone (lapsedIn). */
+export const todayCard = live(cardIn);
+export const logGap = live(gapIn);
+export const lapsed = live(lapsedIn);
 export const nextDueWith = live(nextDueWithIn);
 export const planAhead = live(planAheadIn);
 /** What each date was, is or will be: the one reading the week bar, This Week and the calendar draw. */
 export const dayStates = live(dayStatesIn);
+export const dueThen = live(dueThenIn);
 export const sessionMuscleSets = live(sessionMuscleSetsIn);
 export const rolling7 = live(rolling7In);
 export const recovery = live(recoveryIn);
 export const rankDays = live(rankDaysIn);
-export const dayReasons = live(dayReasonsIn);
+export const dayWhy = live(dayWhyIn);
 export const sessionMuscles = live(sessionMusclesIn);
 export const rankExercises = live(rankExercisesIn);
 export const exReasons = live(exReasonsIn);
@@ -425,6 +436,8 @@ export const linesNow = live(linesNowIn);
 export const askThem = live(askThemIn);
 /** What a card of the workout open is asked now, from the sets done on it. */
 export const askCard = live(askCardIn);
+/** What a lift is asked, short enough to stand beside its name (briefIn). */
+export const brief = live(briefIn);
 /** What a lift of several lines is asked, in one line (linesAskIn). */
 export const linesAsk = live(linesAskIn);
 /** What every week of a lift's plan asks (weekAsksIn); a week in one line; and weeks that come out at one weight. */

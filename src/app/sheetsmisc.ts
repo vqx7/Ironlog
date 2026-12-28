@@ -6,11 +6,9 @@
 import { html } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { count, today } from './util';
-import { cardsOf } from './session';
-import { fmtDate, sessTm } from './format';
+import { today } from './util';
 import { CARDIO } from './library';
-import { distU, sessionsOn } from './display';
+import { distU } from './display';
 import { marked } from './marks';
 import type { ConfirmSheet, TextSheet } from './modals';
 
@@ -31,16 +29,6 @@ export function textSheet(m: TextSheet): TemplateResult {
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>
     <p class="small muted">${marked(m.help)}</p><textarea id="mText" aria-label=${m.title || 'Text'} class="u-minh220_fs13" ?readonly=${!!m.readonly}>${m.text || ''}</textarea>
     <div class="row u-mt10">${m.readonly ? html`<button class="btn primary" data-act="copyText">Copy</button>` : html`<button class="btn primary" data-act="importText">Import</button>`}${m.readonly ? html`<button class="btn" data-act="mClose">Close</button>` : html`<button class="btn" data-act="mCancel">Cancel</button>`}</div></div>`;
-}
-
-/** The sheet of a day with more than one session: each opens in History. */
-export function dayPickSheet(m: { date: string }): TemplateResult {
-  const ss = sessionsOn(m.date);
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="sheet-h"><h3 id="dpH">${fmtDate(m.date)}: ${ss.length} Sessions</h3>${closeX()}</div>
-    <div class="stack">${ss.map(
-      x =>
-        html`<button class="btn fullw pastday" data-act="wkOpen" data-id=${x.id}><span>${x.dayName}</span><small>${[sessTm(x), count(cardsOf(x.ex).length, 'exercise')].filter(Boolean).join(', ')}</small></button>`
-    )}</div></div>`;
 }
 
 /** Cardio or mobility logged on its own, outside a session. */

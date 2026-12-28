@@ -74,7 +74,11 @@ function needIn(plan: Plan, ex: ExerciseLike, a: Ask): Need | null {
   };
   if (y.k === 'held') return ['Same', 'as last time'];
   if (y.k === 'line')
-    return y.y.k === 'find' ? [`${+plan.repMin}`, reps] : y.y.k === 'easy line' || a.w == null ? null : least(+plan.repMin);
+    return y.y.k === 'find'
+      ? [`${+plan.repMin}`, reps]
+      : y.y.k === 'easy line' || a.w == null
+        ? null
+        : least(+plan.repMin);
   if (!t) return null;
   if (y.k === 'up' && y.run) return least(t.repMin ?? 0);
   if (t.one) return [`+${repStep(ex)}${s}`, `on ${ex.timed ? 'hold' : 'set'} ${(a.from ?? 0) + t.one[0] + 1}`];
@@ -82,7 +86,10 @@ function needIn(plan: Plan, ex: ExerciseLike, a: Ask): Need | null {
   if (y.k === 'more') return [`${t.repMin}${s}+`, one ? reps : each];
   if (t.kind === 'load') return least(t.repMin ?? 0);
   const n = Number(t.n);
-  return [`${Number(t.total) + 1}${s}+`, n === 1 ? reps : n < +plan.sets ? `in ${n} ${ex.timed ? 'holds' : 'sets'}` : 'in all'];
+  return [
+    `${Number(t.total) + 1}${s}+`,
+    n === 1 ? reps : n < +plan.sets ? `in ${n} ${ex.timed ? 'holds' : 'sets'}` : 'in all'
+  ];
 }
 
 /** Why, in words: the sentence after the line of last time's sets. */
@@ -355,7 +362,9 @@ function restIn(M: Model, ex: ExerciseLike, a: Suggestion): { need: string; hurt
   if (y.k === 'same') return { need: 'as done earlier' };
   const eased = y.k === 'light' || y.k === 'back' || (y.k === 'line' && y.y.k === 'easy line');
   if (!eased || a.top == null || a.w == null) return { need: '' };
-  return { need: Math.abs(a.top - a.w) <= rackTolIn(M) ? 'same weight, fewer sets' : `was ${loadLabelIn(M, ex, a.top)}` };
+  return {
+    need: Math.abs(a.top - a.w) <= rackTolIn(M) ? 'same weight, fewer sets' : `was ${loadLabelIn(M, ex, a.top)}`
+  };
 }
 
 /** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ in all", "6+, then 28+ in all"). Today's list, a day's lifts and the workout's strip all say it so. */

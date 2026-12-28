@@ -206,6 +206,13 @@ const TABLE = {
     'a deload or rest set',
     { undo: true }
   ),
+  restedThen: valued(
+    'tap',
+    (v: { from: string; to: string }) => `Marked as rest, ${v.from} to ${v.to}. Nothing counts as missed.`,
+    { from: 'Dec 22', to: 'Jan 26' },
+    'the weeks since the last workout marked as rest, from Today',
+    { undo: true }
+  ),
   breakEnded: valued(
     'tap',
     (v: { kind: 'deload' | 'rest'; how: 'end' | 'remove' }) =>

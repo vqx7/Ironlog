@@ -1,24 +1,26 @@
-/* Take a Break (V, 2026-12-06 and 12-07): one sheet for a deload, a rest or an injury. A deload or rest is days on
-   a two-week calendar, from a day for a length (1 Day, 1 Week, 2 Weeks, or a day tapped as its end), ending by itself; an
-   injury is an area on a body, held until cleared or asked about after a week or two. What is on or planned is listed
+/* Take a Break (V, 2026-12-06 and 12-07): one sheet for a lighter week, a rest or an injury. A lighter week or a rest
+   starts on a day and lasts a length, or the days tapped on a two-week calendar, and ends by itself; an injury is a joint,
+   or a muscle on the body, held until cleared or asked about after a week or two. What is on or planned is listed
    under it, each to end or clear. And the one ask on coming back from an injury: ease back in, or pick up where you left
    off. Each kind has its colour and icon (.k-deload, .k-rest, .k-inj), so the three read apart at a glance. */
 
 import { LIMITS } from './records';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst } from './util';
+import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst, count, andList } from './util';
 import { fmtDate, fmtWith } from './format';
 import { daysFrom } from './routines';
 import { JOINTS, MUSCLES, injLabel } from './library';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { spanDays } from './breaks';
-import { spans, weekFrom, weekStart } from './live';
+import { spans, weekFrom, weekStart, activeRoutine, EX, exName } from './live';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
-import { markup } from './view';
-import { DELOAD_ICON, INJURY_ICON, NEXT_ICON, PREV_ICON, REST_ICON, TICK_ICON, UP_ICON } from './icons';
+import { markup, group, navRow } from './view';
+import { DELOAD_ICON, INJURY_ICON, NEXT_ICON, PREV_ICON, REST_ICON } from './icons';
 import type { BreakSheet } from './modals';
+import { live } from 'lit-html/directives/live.js';
+import { loadsArea } from './model';
 
 /** Each kind of break: its class (colour), icon, name and what it is, in a few words. */
 export const BREAK_KINDS: readonly {
@@ -32,11 +34,18 @@ export const BREAK_KINDS: readonly {
     k: 'deload',
     cls: 'k-deload',
     icon: DELOAD_ICON,
-    name: 'Deload',
-    what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight`
+    name: 'Lighter Week',
+    what: () =>
+      `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(1 - LIGHT_SHARE)}% less weight. Ends by itself.`
   },
-  { k: 'rest', cls: 'k-rest', icon: REST_ICON, name: 'Rest', what: () => 'No training' },
-  { k: 'injury', cls: 'k-inj', icon: INJURY_ICON, name: 'Injury', what: () => 'Protect one area' }
+  {
+    k: 'rest',
+    cls: 'k-rest',
+    icon: REST_ICON,
+    name: 'Rest',
+    what: () => 'No training. Nothing counts as missed, and your streak waits.'
+  },
+  { k: 'injury', cls: 'k-inj', icon: INJURY_ICON, name: 'Injury', what: () => 'Protect one area.' }
 ];
 
 /** A kind's entry in BREAK_KINDS. */
@@ -63,49 +72,55 @@ const BODY: readonly (readonly [string, string, boolean])[] = [
 ];
 const BODY_SVG =
   '<svg viewBox="0 0 156 220" aria-hidden="true" focusable="false"><circle cx="78" cy="20" r="13"/><path d="M78 33v9M52 52q26-8 52 0M52 52l8 66M104 52l-8 66M60 118q18 7 36 0M52 52 39 88 22 128M104 52l13 36 17 40M66 122l-5 44-1 46M90 122l5 44 1 46"/></svg>';
-/** What a joint's flag holds, in a few words (library.ts exJoints decides which lifts). */
-const JOINT_LIFTS: Readonly<Record<string, string>> = {
-  j_shoulder: 'Presses, raises and pull-ups',
-  j_elbow: 'Curls, extensions and rows',
-  j_wrist: 'Curls, presses and push-ups',
-  j_hip: 'Squats, hinges and hip thrusts',
-  j_knee: 'Squats, lunges and leg presses'
-};
-
 /** The days of a span counted, and the span said as dates. */
 const spanWords = (from: string, to: string): string =>
   from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`;
 
 /** The button's words: what saving does, with the span's days. */
 function breakGoLabel(m: BreakSheet): string {
-  if (m.k === 'injury') return `Flag ${injLabel(m.area)}`;
-  const t = today();
-  const verb = m.to < t ? 'Mark' : m.from > t ? 'Plan' : 'Start';
-  return `${verb} ${spanDays(m)}-Day ${m.k === 'rest' ? 'Rest' : 'Deload'}`;
+  if (m.k === 'injury') return `Protect My ${upFirst(injLabel(m.area))}`;
+  const t = today(),
+    n = spanDays(m),
+    days = m.k === 'rest' ? count(n, 'Day') : `${n} Lighter ${n === 1 ? 'Day' : 'Days'}`;
+  const when = m.to < t ? 'Mark' : m.from > t ? 'Plan' : m.k === 'rest' ? '' : 'Start';
+  return m.k !== 'rest' ? `${when} ${days}` : when ? `${when} ${days} of Rest` : `Rest ${days}`;
 }
 
 /** The Take a Break sheet (above). */
 export function breakSheet(m: BreakSheet): TemplateResult {
-  const K = breakKind(m.k);
-  return html`<div class=${'sheet brk ' + K.cls} role="dialog" aria-modal="true" aria-labelledby="brkH">
+  return html`<div class=${'sheet brk ' + breakKind(m.k).cls} role="dialog" aria-modal="true" aria-labelledby="brkH">
 <div class="sheet-h"><h3 id="brkH">Take a Break</h3>${closeX()}</div>
-<div class="brk-tiles" role="radiogroup" aria-label="Kind of break">${BREAK_KINDS.map(
+<div class="seg fill" role="group" aria-label="Kind of break">${BREAK_KINDS.map(
     x =>
-      html`<button type="button" class=${'brk-tile ' + x.cls} role="radio" aria-checked=${String(x.k === m.k)} data-act="brkKind" data-k=${x.k}><span class="kic">${markup(x.icon)}</span><b>${x.name}</b><span class="s">${x.what()}</span></button>`
+      html`<button type="button" class=${x.k === m.k ? 'on' : nothing} aria-pressed=${String(x.k === m.k)} data-act="brkKind" data-k=${x.k}>${x.name}</button>`
   )}</div>
 ${m.k === 'injury' ? injuryPart(m) : spanPart(m)}
-<p class="brk-ok"><span class="kic">${markup(TICK_ICON)}</span>Doesn't count against your stats.</p>
-<button type="button" class="btn primary fullw" data-act="brkGo">${breakGoLabel(m)}</button>
-<button type="button" class="btn fullw u-mt6" data-act="mCancel">Cancel</button>
+<button type="button" class="btn primary fullw u-mt12" data-act="brkGo">${breakGoLabel(m)}</button>
 ${onList()}</div>`;
 }
 
-/** A deload or rest: the calendar, the lengths and how to pick days. */
+/** The lengths offered for a break, in days; any other is picked on the calendar. */
+const LENGTHS: readonly (readonly [number, string])[] = [
+  [1, '1 Day'],
+  [WEEK_DAYS, '1 Week'],
+  [2 * WEEK_DAYS, '2 Weeks']
+];
+
+/** A lighter week or a rest: what it does, the day it starts, and how long, by its length or on the calendar. */
 function spanPart(m: BreakSheet): TemplateResult {
+  const t = today(),
+    n = spanDays(m),
+    byLength = !m.cal && LENGTHS.some(([x]) => x === n);
+  return html`<p class="small u-m10-0">${breakKind(m.k).what()}</p>
+<div class="grid2"><label class="field">From<input type="date" data-bind="brkFrom" .value=${live(m.from)} min=${addDays(weekStart(t), -WEEK_DAYS * CAL_BACK_WEEKS)} max=${addDays(weekStart(t), WEEK_DAYS * CAL_AHEAD_WEEKS)}></label><label class="field">For<select data-bind="brkFor">${LENGTHS.map(([x, l]) => html`<option value=${x} .selected=${live(byLength && x === n)}>${l}</option>`)}<option value="0" .selected=${live(!byLength)}>Pick the Days</option></select></label></div>
+${byLength ? nothing : calendarPart(m)}
+<p class="small muted u-m8-0-0" aria-live="polite">${spanWords(m.from, m.to)}${m.from < t && m.to >= t ? ', from before today' : ''}</p>`;
+}
+/** The calendar a break's days are picked on: a tap on the first, then on the last. */
+function calendarPart(m: BreakSheet): TemplateResult {
   const t = today();
   const days = Array.from({ length: 2 * WEEK_DAYS }, (_, i) => addDays(m.wk, i));
   const last = days[days.length - 1] || m.wk;
-  const n = spanDays(m);
   const min = addDays(weekStart(t), -WEEK_DAYS * CAL_BACK_WEEKS),
     max = addDays(weekStart(t), WEEK_DAYS * CAL_AHEAD_WEEKS);
   const month = (d: string): string => fmtWith('brkM', { month: 'long' }, d);
@@ -130,29 +145,38 @@ function spanPart(m: BreakSheet): TemplateResult {
       return html`<button type="button" class=${cls} data-act="brkDay" data-d=${d} aria-pressed=${String(on)} aria-label=${fmtWith('brkD', { weekday: 'short', month: 'short', day: 'numeric' }, d)}><span>${dayOfMonth(d)}</span></button>`;
     }
   )}</div></div>
-<p class="brk-hint">${m.end ? 'Tap the last day.' : 'Tap a day to start, then the last day.'}</p>
-<div class="brk-seg" role="group" aria-label="How long">${[1, WEEK_DAYS, 2 * WEEK_DAYS].map(
-    x =>
-      html`<button type="button" data-act="brkLen" data-n=${x} aria-pressed=${String(n === x)}>${x === 1 ? '1 Day' : x === WEEK_DAYS ? '1 Week' : '2 Weeks'}</button>`
-  )}</div>
-<p class="small muted u-m8-0-0" aria-live="polite">${spanWords(m.from, m.to)}${m.from < t && m.to >= t ? ', from before today' : ''}</p>`;
+<p class="brk-hint">${m.end ? 'Tap the last day.' : 'Tap a day to start, then the last day.'}</p>`;
 }
 
-/** An injury: the joint on the body, or a muscle, and how long before Today asks. */
+/** The routine's lifts an area holds at last time's weight. */
+function heldLifts(area: string): string[] {
+  const ids = new Set(activeRoutine().days.flatMap(d => d.items.map(it => it.exId)));
+  return [...ids].filter(id => loadsArea(EX(id), new Set([area]))).map(exName);
+}
+/** An injury: the joint, or a muscle on the body, the lifts it holds, and how long before Today asks. */
 function injuryPart(m: BreakSheet): TemplateResult {
-  const isJoint = JOINTS.some(([k]) => k === m.area);
-  return html`<div class="brk-body"><div class="brk-fig">${markup(BODY_SVG)}${BODY.map(
+  const isJoint = JOINTS.some(([k]) => k === m.area),
+    held = heldLifts(m.area);
+  const body = html`<div class="brk-body"><div class="brk-fig">${markup(BODY_SVG)}${BODY.map(
     ([k, c, main]) =>
       html`<button type="button" class=${'brk-j j-' + c} data-act="brkArea" data-m=${k} aria-pressed=${String(m.area === k)} aria-label=${injLabel(k)} tabindex=${main ? nothing : '-1'} aria-hidden=${main ? nothing : 'true'}></button>`
   )}</div>
-<div class="brk-who"><b>${injLabel(m.area)}</b><span>${isJoint ? `${JOINT_LIFTS[m.area] || 'Its lifts'} stay at last time's load.` : "Lifts that work it stay at last time's load."}</span></div>
-<label class="field"><span class="small muted">A Muscle Instead</span><select data-bind="brkArea"><option value="" ?selected=${isJoint}>Pick a muscle</option>${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${m.area === k}>${l}</option>`)}</select></label></div>
-<div class="brk-seg inj" role="group" aria-label="How long">${([0, WEEK_DAYS, 2 * WEEK_DAYS] as const).map(
-    x =>
-      html`<button type="button" data-act="brkInjLen" data-n=${x} aria-pressed=${String(m.len === x)}>${x === 0 ? 'Until Cleared' : x === WEEK_DAYS ? '1 Week' : '2 Weeks'}</button>`
+<label class="field">Muscle<select data-bind="brkArea"><option value="" .selected=${live(isJoint)}>Pick a muscle</option>${MUSCLES.map(([k, l]) => html`<option value=${k} .selected=${live(m.area === k)}>${l}</option>`)}</select></label></div>`;
+  return html`<div class="seg fill five" role="group" aria-label="Where">${JOINTS.map(
+    ([k, l]) =>
+      html`<button type="button" class=${m.area === k ? 'on' : nothing} aria-pressed=${String(m.area === k)} data-act="brkArea" data-m=${k}>${l}</button>`
   )}</div>
-<p class="small muted u-m8-0-0">${m.len ? `Asks how you are on ${fmtDate(addDays(today(), m.len))}.` : 'Held until you clear it.'}</p>
-<label class="field u-mt8">Note (Optional)<input type="text" id="injNote" data-bind="brkNote" maxlength=${LIMITS.note} placeholder="e.g. left elbow, pressing only" .value=${m.note}></label>`;
+${m.body || !isJoint ? body : html`<button type="button" class="linkbtn tall" data-act="brkBody">A Muscle Instead</button>`}
+<p class="small u-m0-0-8">${held.length ? `${andList(held)} ${held.length === 1 ? 'stays' : 'stay'} at last time's weight, with nothing to beat.` : `No lift in your routine loads your ${injLabel(m.area).toLowerCase()}. One you add will stay at last time's weight.`}</p>
+<div class="grid2"><label class="field">How Long<select data-bind="brkInjFor">${(
+    [
+      [0, 'Until Cleared'],
+      [WEEK_DAYS, '1 Week, Then Ask'],
+      [2 * WEEK_DAYS, '2 Weeks, Then Ask']
+    ] as const
+  ).map(
+    ([x, l]) => html`<option value=${x} .selected=${live(m.len === x)}>${l}</option>`
+  )}</select></label><label class="field">Note<input type="text" id="injNote" data-bind="brkNote" maxlength=${LIMITS.note} placeholder="left side" .value=${m.note}></label></div>`;
 }
 
 /** What is on or planned, each with its End, Remove or Cleared; nothing when there is none. */
@@ -178,7 +202,7 @@ function onList(): TemplateResult | typeof nothing {
           return row(s, now ? 'End' : 'Remove', `${spanWords(s.from, s.to)}${day}`);
         })}${inj.map(
           x =>
-            html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Flagged', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>Cleared</button></li>`
+            html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Flagged', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button></li>`
         )}</ul>`
       : nothing;
   const done = ended.length
@@ -191,8 +215,13 @@ function onList(): TemplateResult | typeof nothing {
 export function injBackSheet(m: { id: string }): TemplateResult {
   const x = (state.injuries || []).find(i => i.id === m.id);
   const name = x ? injLabel(x.m) : 'Injury';
-  return html`<div class="sheet brk" role="dialog" aria-modal="true" aria-labelledby="ibH"><div class="sheet-h"><h3 id="ibH">${name} cleared.</h3>${closeX()}</div>
-<p class="small muted u-m0">Next time, for lifts that load it:</p>
-<div class="brk-pick"><button type="button" class="brk-pk k-deload" data-act="injBackGo" data-id=${m.id} data-how="ease"><span class="kic">${markup(DELOAD_ICON)}</span><span><b>Ease Back In</b><span class="s">${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}%, one session</span></span></button>
-<button type="button" class="brk-pk k-volt" data-act="injBackGo" data-id=${m.id} data-how="pick"><span class="kic">${markup(UP_ICON)}</span><span><b>Pick Up Where I Left Off</b><span class="s">Same targets as before</span></span></button></div></div>`;
+  return html`<div class="sheet brk" role="dialog" aria-modal="true" aria-labelledby="ibH"><div class="sheet-h"><h3 id="ibH">${name} Better</h3>${closeX()}</div>
+<p class="small muted u-m0-0-8">Next time, for the lifts that load it:</p>
+${group([
+  navRow('Ease Back In', 'injBackGo', {
+    sub: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets at about ${pctOf(LIGHT_SHARE)}%, for one workout`,
+    data: { id: m.id, how: 'ease' }
+  }),
+  navRow('Pick Up Where I Left Off', 'injBackGo', { sub: 'Same targets as before', data: { id: m.id, how: 'pick' } })
+])}</div>`;
 }
