@@ -17,6 +17,24 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FILE = 'index.html';
 const brz = (load, rtf) => load * 36 / (37 - rtf);
+// A lift's own page (3.0): how far it has come, how that was read (behind its i), and what it is asked next.
+const liftPage = id => {
+  const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.pages = []; L.render(); L.ACT.liftOpen({ dataset: { ex: id } });
+  const v = document.getElementById('view'), came = v.querySelector('.lp-n .w b'), next = v.querySelector('#liftNext b');
+  return { head: came ? came.innerText.trim() : '', tip: [...v.querySelectorAll('.lp-n .tipi')].map(b => b.dataset.tip || '').join(' ').split('Not a tested max.').pop().trim(), next: next ? next.innerText.trim() : null };
+};
+// What the workout asks of its first lift, read off the strip over its sets, in one line: "200 lb for 25+ reps in 3 sets".
+// The day is picked by its place in the routine, or with none, the one Today offers; the workout is put away again.
+const asked = day => {
+  const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.ui.todayDay = null; L.render();
+  if (day == null) document.querySelector('#view [data-act="startSession"]').click(); else L.ACT.startSession({ dataset: { day: String(day) } });
+  const b = L.state.draft.ex.findIndex(x => x.exId === 'bench'); L.ACT.bOpen({ dataset: { b: String(b) } });
+  const t = (document.getElementById('strip-' + b).innerText.match(/Target, (\d[\d.]*\s(?:lb|kg))\s+(?:i\s+)?(\S+)\s+(in \d+ sets|total reps|a set)/) || []);
+  const n = L.state.draft.ex[b].sets.filter(x => !x.warm && !x.drop).length;
+  L.state.draft = null; L.render();
+  // The page says a total over all the sets as "in 3 sets", where the strip says "total reps".
+  return t.length ? `${t[1]} for ${t[2]} ${t[3] === 'total reps' ? `reps in ${n} sets` : t[3] === 'a set' ? 'reps a set' : 'reps ' + t[3]}` : null;
+};
 
 (async () => {
   const { engine } = require('./h');
@@ -36,35 +54,32 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
         { exId: 'pullup', rr: [6, 10], sets: [0, 1].map(() => ({ w: (5 + i * 5) * LB, r: 8, rir: 1, done: true })) }] }));
       s.draft = null; L.state = L.normalize(s); L.invalidate();
     });
-    const lift = (id) => ev((id) => {
-      const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashEx = id; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
-      const sec = document.querySelector('#view [data-mkey="exercise"]'); const h = sec.querySelector('.headline');
-      const tip = (h.querySelector('[data-tip]') || { dataset: {} }).dataset.tip || '';
-      const ch = window.Chart && window.Chart.getChart && window.Chart.getChart('chEx');
-      return { head: h.innerText.replace(/\s*i$/, '').trim(), tip, next: (() => { const n = document.getElementById('nextLine'); if (!n) return null; const c = n.cloneNode(true); c.querySelectorAll('.tipi').forEach(b => b.remove()); return c.innerText.trim(); })(), tiles: [...sec.querySelectorAll('.kpi .l')].map(x => x.textContent), charts: ch ? ch.data.datasets.map(d => d.label) : null, st: L.IDX().exStats[id] };
-    }, id);
+    const lift = async id => {
+      const o = await ev(liftPage, id);
+      return { ...o, ...(await ev(id => { const L = window.__ironlog; const ch = window.Chart && window.Chart.getChart && window.Chart.getChart('chEx'); return { charts: ch ? ch.data.datasets.map(d => d.label) : null, st: L.IDX().exStats[id] }; }, id)) };
+    };
 
     // ---------- 1. A lift's change in the sets lifted ----------
     const b = await lift('bench');
     // The better of its first two workouts (165, 170) and of its last two (195, 200).
-    ok(b.head.startsWith('Up over 7 weeks: 170×8 to 200×8.'), 'bench: "Up over 7 weeks: 170×8 to 200×8", the sets that show it', b.head);
-    ok(!/%|Est\. 1RM/.test(b.head) && /About \+[\d.]+% a week, give or take [\d.]+%, going by weight and reps over 8 workouts\./.test(b.tip), 'no percentage and no estimate on the line; the weekly rate, with its margin, is behind the i', { head: b.head, tip: b.tip });
+    ok(b.head === 'Up · 170×8 to 200×8' && b.tip.startsWith('Up over 7 weeks: 170×8 to 200×8.'), 'bench: "Up over 7 weeks: 170×8 to 200×8", the sets that show it', b.head);
+    ok(!/%|Est\. 1RM/.test(b.head) && /About \+[\d.]+% a week, give or take [\d.]+%, by weight and reps over 8 workouts\./.test(b.tip), 'no percentage and no estimate on the line; the weekly rate, with its margin, is behind the i', { head: b.head, tip: b.tip });
     // 5 lb a week on a mean of 182.5 is 2.7% a week.
     ok(Math.abs(+(b.tip.match(/About \+([\d.]+)%/) || [])[1] - 5 / 182.5 * 100) < 0.15, 'and that rate is the 5 lb a week the log holds, 2.7%', b.tip);
     ok(!/in 4 weeks|if it holds/.test(b.head + b.tip), 'no 4-week projection on the headline or its i');
     ok(b.charts && b.charts.length >= 1 && !b.charts.some(l => /trend holds/i.test(l)), 'the chart has no projected line', b.charts);
-    ok(b.tiles.length === 2 && /^Best estimate/.test(b.tiles[0]) && b.tiles[1] === 'Latest', 'two tiles: best estimate and the latest session\'s, each named (2.90, NEW-319; no change tile repeating the line)', b.tiles);
 
     // ---------- 2. The next session, the same target the session will show ----------
-    const nx = await ev(() => { const L = window.__ironlog; const sg = L.suggest('bench', L.planFor('bench')); return sg.target; });
-    ok(b.next === asDrawn(`Next Session: ${nx}`) && /at 200\slb/.test(nx), 'Next Session says the target the session will show (' + nx + ')', b.next);
+    const nx = await ev(asked);
+    const shown = (await lift('bench')).next;
+    ok(shown === asDrawn(nx) && /^200\slb for /.test(shown), 'Next Session says the target the session will show (' + nx + ')', { shown, nx });
 
     // ---------- 3. An isolation lift and a bodyweight lift show top sets ----------
     const f = await lift('cableFly');
     // The better of the first two (35 x 9) and of the last two (35 x 15).
-    ok(f.head.includes('Up over 7 weeks: 35×9 to 35×15.') && !/about \d+\slb/.test(f.head), 'cable fly: "Up over 7 weeks: 35×9 to 35×15" (no estimate in pounds on an isolation lift)', f.head);
+    ok(f.head === 'Up · 35×9 to 35×15' && f.tip.startsWith('Up over 7 weeks: 35×9 to 35×15.') && !/about \d+\slb/.test(f.head + ' ' + f.tip), 'cable fly: "Up over 7 weeks: 35×9 to 35×15" (no estimate in pounds on an isolation lift)', f.head);
     const p = await lift('pullup');
-    ok(/^(Best set [^.]+\. )?Up over 7 weeks: BW\+10×8 to BW\+40×8\./.test(p.head) && !/about \d+\slb/.test(p.head), 'pull-ups: top sets with the added load, not pounds of bodyweight', p.head);
+    ok(p.head === 'Up · BW+10×8 to BW+40×8' && /^(Best set [^.]+\. )?Up over 7 weeks: BW\+10×8 to BW\+40×8\./.test(p.tip) && !/about \d+\slb/.test(p.head + ' ' + p.tip), 'pull-ups: top sets with the added load, not pounds of bodyweight', p.head);
 
     // ---------- 3b. The sets are said only when they agree with the word; pounds only from a 1RM estimate ----------
     const odd = await ev(() => {
@@ -75,7 +90,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
         { exId: 'cableFly', rr: [10, 15], sets: rs.map(r => ({ w: 35 * LB, r, rir: 1, done: true })) },
         // Leg press at 16 reps: past 12, so no 1RM estimate.
         { exId: 'legPress', rr: [15, 20], sets: [0, 1, 2].map(() => ({ w: (270 + i * 10) * LB, r: 16, rir: 1, done: true })) }] }));
-      L.invalidate(); const head = id => { L.ui.tab = 'dash'; L.ui.dashEx = id; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:sub:lift'] = true; L.render(); return document.querySelector('#view [data-mkey="exercise"] .headline').innerText.replace(/\s*i$/, '').trim(); }; /* Any Lift opened, as a lifter opens it (WebKit gives no text from a closed fold) */
+      L.invalidate(); const head = id => { const x = window.__t.lift(id); return x.came + ' ' + x.tip.split('Not a tested max.').pop().trim(); };
       const o = { fly: head('cableFly'), lp: head('legPress'), flyWord: L.IDX().exStats.cableFly.trend.word, lpBest: L.allTimeBests('legPress').est };
       s.sessions = keep; L.invalidate(); return o;
     });
@@ -93,14 +108,13 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
         if (i < 3) ss.push({ id: 'l' + i, date: L.addDays('2026-09-16', i * 7), dayIdx: tr[1], dayId: d2.id, dayName: d2.name, routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w: (175 + i * 5) * LB, r: 12, rir: 1, done: true })) }] });
       }
       s.sessions = ss; s.draft = null; L.invalidate();
-      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); const next = (() => { const n = document.getElementById('nextLine'); if (!n) return null; const c = n.cloneNode(true); c.querySelectorAll('.tipi').forEach(b => b.remove()); return c.innerText.trim(); })();
-      // What the session itself shows: start the day due on Today and read the bench block's target.
-      L.ui.tab = 'today'; L.ui.todayDay = null; L.render(); document.querySelector('.hero [data-act="startSession"]').click();
-      const b = L.state.draft.ex.find(x => x.exId === 'bench'); const due = L.state.draft.dayName; const tgt = b ? b.target : null;
-      L.state.draft = null; s.sessions = keepS; s.routines = keepR; L.invalidate(); L.render();
-      return { next, tgt, due, heavy: d1.name, light: d2.name };
+      window.__keep = { keepS, keepR };
+      L.ui.pages = []; L.ui.tab = 'today'; L.ui.todayDay = null; L.render(); document.querySelector('#view [data-act="startSession"]').click(); const due = L.state.draft.dayName; L.state.draft = null; L.render();
+      return { due, heavy: d1.name, light: d2.name };
     });
-    ok(two.due === two.light && two.tgt && two.next === asDrawn(`Next Session: ${two.tgt}`) && /8\+|for 8/.test(two.tgt), 'bench on a 3-5 day and an 8-12 day, the 8-12 day due: Next Session is the target that session shows (' + two.tgt + ')', two);
+    two.next = (await lift('bench')).next; two.tgt = await ev(asked);
+    await ev(() => { const L = window.__ironlog; const s = L.state; s.sessions = window.__keep.keepS; s.routines = window.__keep.keepR; L.invalidate(); L.render(); });
+    ok(two.due === two.light && two.tgt && two.next === asDrawn(two.tgt) && /8\+|for 8/.test(two.tgt), 'bench on a 3-5 day and an 8-12 day, the 8-12 day due: Next Session is the target that session shows (' + two.tgt + ')', two);
 
     // ---------- 3d. A weekly plan: once today's day is logged, the next day with the lift ----------
     const wk = await ev(() => {
@@ -117,29 +131,32 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
         ss.push({ id: 'ww' + i, date: L.addDays('2026-09-23', i * 7), dayIdx: 2, dayId: wed.id, dayName: wed.name, routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [8, 12], sets: [0, 1, 2].map(() => ({ w: (175 + i * 5) * LB, r: 12, rir: 1, done: true })) }] });
       }
       s.sessions = ss; s.draft = null; L.invalidate();
-      const read = () => { L.invalidate(); L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); return (() => { const n = document.getElementById('nextLine'); if (!n) return null; const c = n.cloneNode(true); c.querySelectorAll('.tipi').forEach(b => b.remove()); return c.innerText.trim(); })(); };
-      const tgt = d => 'Next Session: ' + L.suggest('bench', L.planFor('bench', R, d.id)).target;
-      const before = read(), heavy = tgt(sun);
-      s.sessions.push({ id: 'today', date: '2026-10-11', dayIdx: 6, dayId: sun.id, dayName: sun.name, routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [3, 5], sets: [0, 1, 2].map(() => ({ w: 240 * LB, r: 5, rir: 1, done: true })) }] });
-      const after = read(), light = tgt(wed);
-      s.sessions = keepS; s.routines = keepR; L.invalidate(); L.render();
-      return { before, heavy, after, light };
+      window.__keep = { keepS, keepR }; window.__day = { sun: sun.id };
+      return {};
     });
+    wk.before = (await lift('bench')).next;     wk.heavy = await ev(asked, 6);
+    await ev(() => {
+      const L = window.__ironlog; const LB = 0.45359237; const s = L.state; const R = L.activeRoutine(); const sun = R.days[6];
+      s.sessions.push({ id: 'today', date: '2026-10-11', dayIdx: 6, dayId: sun.id, dayName: sun.name, routineId: R.id, notes: '', ex: [{ exId: 'bench', rr: [3, 5], sets: [0, 1, 2].map(() => ({ w: 240 * LB, r: 5, rir: 1, done: true })) }] });
+      L.invalidate();
+    });
+    wk.after = (await lift('bench')).next; wk.light = await ev(asked, 2);
+    await ev(() => { const L = window.__ironlog; const s = L.state; s.sessions = window.__keep.keepS; s.routines = window.__keep.keepR; L.invalidate(); L.ui.pages = []; L.render(); });
     ok(wk.heavy !== wk.light && wk.before === asDrawn(wk.heavy) && wk.after === asDrawn(wk.light), 'weekly plan: Sunday\'s heavy target until Sunday is logged, then Wednesday\'s light one', wk);
 
     // ---------- 4. The workout preview: the target only ----------
-    const pv = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const d = R.days.find(x => !x.rest && x.items.length); d.items[0].exId = 'bench'; L.ui.tab = 'today'; L.ui.todayDay = R.days.indexOf(d); L.render(); document.querySelectorAll('#view details').forEach(x => x.open = true); const sec = document.querySelector('#view [data-mkey="session"]'); return sec ? sec.innerText : ''; });
-    ok(/Today: .*200\slb/.test(pv) && !/Est\. 1RM|Top sets/.test(pv), 'the workout preview shows each target, not the trend history', pv.slice(0, 200));
+    const pv = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const d = R.days.find(x => !x.rest && x.items.length); d.items[0].exId = 'bench'; L.ui.pages = []; L.ui.tab = 'today'; L.ui.todayDay = R.days.indexOf(d); L.render(); document.querySelectorAll('#view details').forEach(x => x.open = true); const sec = document.querySelector('#view [data-sk="today:session"]'); return sec ? sec.innerText : ''; });
+    ok(/Barbell Bench Press\n[^\n]*\n200\slb\n25\+ in 3 sets/.test(pv) && !/Est\. 1RM|Top sets/.test(pv), 'the workout preview shows each target, not the trend history', pv.slice(0, 200));
 
     // ---------- 5. Goals: no weeks, the gap in pounds on a barbell lift ----------
     const g = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.exercises.find(e => e.id === 'bench').goal = { w: 245 * LB, r: 5 }; s.exercises.find(e => e.id === 'cableFly').goal = { w: 50 * LB, r: 12 }; L.invalidate();
-      const line = id => { L.ui.tab = 'dash'; L.ui.dashEx = id; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); return document.getElementById('goalLine').innerText.replace(/\s+/g, ' ').trim(); };
+      const line = id => { L.ui.tab = 'dash'; L.ui.pages = []; L.render(); L.ACT.liftOpen({ dataset: { ex: id } }); document.querySelectorAll('#view details').forEach(d => d.open = true); return document.querySelector('#view [data-sk="lift:goal"]').innerText.replace(/\s+/g, ' ').trim(); };
       const o = { bench: line('bench'), fly: line('cableFly'), gs: L.goalState('bench') }; return o; });
     // 245 x 5 needs Brzycki 245 x 36/32 = 275.6; the best set is 200 x 8, worth 248.3 by its weight and reps, whatever it was rated.
     // The gap is load for 5 reps: 245 less the 220.7 that 248.3 allows for 5 (x 32/36), so 24 lb; not the 27 between the two estimates.
     const need = brz(245, 5), cur = brz(200, 8), gap = Math.round(245 - cur * 32 / 36);
-    ok(g.bench === `Goal 245 lb × 5: ${Math.floor(cur / need * 100)}% there, about ${gap} lb to go i Change` && g.gs.weeks === undefined, `bench goal: ${Math.floor(cur / need * 100)}% there, about ${gap} lb to go (load for 5 reps), no weeks`, g.bench);
-    ok(/^Goal 50\slb × 12: \d+% there i Change$/.test(g.fly), 'an isolation goal shows how close, with no pounds of estimate', g.fly);
+    ok(g.bench === `Goal 245 lb × 5, ${Math.floor(cur / need * 100)}% there, about ${gap} lb to go ${Math.floor(cur / need * 100)}% there, about ${gap} lb to go. i Change Goal` && g.gs.weeks === undefined, `bench goal: ${Math.floor(cur / need * 100)}% there, about ${gap} lb to go (load for 5 reps), no weeks`, g.bench);
+    ok(/^Goal 50\slb × 12, (\d+)% there \1% there\. i Change Goal$/.test(g.fly), 'an isolation goal shows how close, with no pounds of estimate', g.fly);
 
     // ---------- 6. Stats: no tile or line repeating another ----------
     /* The routine planning what the log does, one session a week (r56.2: with the starter's six a week against the
@@ -152,25 +169,24 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     /* Since 2.70 (NEW-156) the coach's change is Stats' opening, after the week's word; from 2.90 its own row, the
        lifts it rests on listed in Strength and each muscle's bar in Muscles. */
     const sum = await ev(() => {
-      const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:volume'] = true; L.render();
+      const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.ui.folds['dash:volume'] = true; L.render();
       const t = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
-      const tiles = [...document.querySelectorAll('#view .stile .stl')].map(x => x.textContent);
-      const card = document.querySelector('#sec-exercise .sec-b > .card'); let g = ''; const up = [];
-      for (const e of card ? card.children : []) { if (e.classList.contains('sgrp')) g = t(e); else if (g === 'Moving Up' && e.classList.contains('lrow')) up.push(t(e)); }
-      return { tiles, up, line: t(document.querySelector('#dashSummary .vline')), act: t(document.querySelector('#dashSummary .sact .st')), muscles: t(document.querySelector('#sec-volume .sactp')), coach: L.coach() };
+      document.querySelectorAll('#view details').forEach(d => d.open = true);
+      const up = [...document.querySelectorAll('#sec-exercise .sec-b > button.nav')].filter(e => e.querySelector('.up3') && e.querySelector('.up3').textContent === 'Up').map(t);
+      const focus = () => [t(document.querySelector('#dashSummary > b')), t(document.querySelector('#dashSummary .chg-s')).replace(/\s*i$/, '')].filter(Boolean).join('. ');
+      return { up, line: focus(), act: '', muscles: t(document.querySelector('#sec-volume')), coach: L.coach() };
     });
-    ok(/^workouts? this week$/.test(sum.tiles[0]) && /^lifts? with a PR, 4\u00a0wk$/.test(sum.tiles[2]) && /^week streak/.test(sum.tiles[1]) && !sum.tiles.some(t => /Stalled|Weight lifted|planned|Adherence/i.test(t)), 'Stats tiles count what was done: this week\'s workouts, the streak, the lifts with a PR (2.90)', sum.tiles);
     ok(sum.up.length && sum.up.every(x => !/%/.test(x)), 'Strength lists the lifts up, with no percentages', sum.up);
     const opening = sum.act || sum.line;
     ok(sum.coach.act && sum.coach.act.sec === 'volume' && opening.endsWith(sum.coach.text) && !sum.muscles.includes(sum.coach.text), 'the coach\'s change is the volume shortfall: said once, in the opening; Muscles says its own one thing in its own words', { opening, muscles: sum.muscles, coach: sum.coach.text });
     // Chest over a low band while the coach's change is another muscle's shortfall: its bar reads over.
     const over = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; const keep = JSON.parse(JSON.stringify(b)); b.chest = [1, 2]; L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render();
-      const row = [...document.querySelectorAll('#sec-volume .mrow')].find(r => r.children[1] && r.children[1].textContent === 'Chest');
+      const row = [...document.querySelectorAll('#sec-volume .mrow')].find(r => r.children[0] && r.children[0].textContent === 'Chest');
       const chestOver = !!(row && row.querySelector('.fill.over'));
       // No number asked of any muscle: no shortfall, so the coach's change is something else and keeps its own line.
       for (const m of Object.keys(L.ML)) b[m] = [0, 40]; L.invalidate(); L.render(); const c = L.coach();
       const t = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
-      const line = t(document.querySelector('#dashSummary .sact .st')) || t(document.querySelector('#dashSummary .vline'));
+      const line = [t(document.querySelector('#dashSummary > b')), t(document.querySelector('#dashSummary .chg-s')).replace(/\s*i$/, '')].filter(Boolean).join('. ');
       L.state.settings.bands = keep; L.invalidate(); return { chestOver, c, line }; });
     ok(over.chestOver, 'a muscle above its target reads over on its bar while the coach\'s change is a shortfall', over);
     // A change about one lift is said on its card and in its workout, not as Stats' opening (V, 2026-12-13).
@@ -211,9 +227,9 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
 
     // ---------- 10. The Guide, 320 px, errors ----------
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });
-    ok(/A Lift on Stats says its word, the weeks it covers, and the sets that show it/.test(guide) && /there are no predictions/.test(guide) && !/about how many weeks/.test(guide), 'the Guide says changes are in loads and that nothing is predicted' + T);
+    ok(/A Lift on Stats says its word and the sets that show it: the better set of its first two workouts and of its last two\. When those two don't show the rise, it says the weeks instead\./.test(guide) && /there are no predictions/.test(guide) && !/about how many weeks/.test(guide), 'the Guide says changes are in loads and that nothing is predicted' + T);
     await P.page.setViewportSize({ width: 320, height: 640 });
-    const narrow = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); return (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth; });
+    const narrow = await ev(() => { const L = window.__ironlog; const fits = () => { document.querySelectorAll('#view details').forEach(d => d.open = true); return (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth; }; L.ui.pages = []; L.ui.tab = 'dash'; L.render(); const tab = fits(); L.ACT.liftOpen({ dataset: { ex: 'bench' } }); return fits() && tab; });
     ok(narrow, 'Stats fits 320 px' + T);
     const errs = P.errors.filter(e => !/favicon/.test(e));
     ok(!errs.length, 'no page errors' + T, errs);
