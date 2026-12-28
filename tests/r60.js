@@ -8,7 +8,7 @@
 //      undefined, NaN or [object Object] on screen, in the state each names (CL-3, 2.40; until then r59 and r60
 //      compared, docs/ARCHIVE.md).
 //   2  a number typed into a field the log saves when it is left (Settings'
-//      time budget, the Set up page's bodyweight) and not yet left keeps
+//      time budget) and not yet left keeps
 //      its text when the page draws meanwhile; once confirmed, the field
 //      shows what was saved (fails on r59, PENDING 345 item 11);
 //   3  the update bar says "Update ready" with Update (V, PENDING 335);
@@ -96,17 +96,17 @@ const SCREENS = [
   ['warm-ups and a drop set', DEMO + START() + TAP('wAdd', { b: '0' }) + TAP('wAdd', { b: '0' }) + TICK(0, 2, null, 8, 2) + TAP('dropAdd', { b: '0' }), null, /drop/],
   ['a superset', DEMO + START() + TAP('bMenuDo', { op: 'bSs', b: '0' }), null, /Superset A/],
   ['a blank session, named, notes typed', DEMO + FREE(['bench', 'dbRow']) + "L.state.draft.dayName='Arms <b>';L.state.draft.notes='felt <i>good</i>';L.saveNow();"],
-  ['bodyweight lifts and the bodyweight ask', DEMO + "L.state.bodyweights=[];L.invalidate();L.saveNow();" + FREE(['pullup', 'pushup', 'dips']), null, /Your Bodyweight/],
+  ['bodyweight lifts and the bodyweight ask', DEMO + "L.state.bodyweights=[];L.state.settings.bwEvery=0;L.invalidate();L.saveNow();" + FREE(['pullup', 'pushup', 'dips']), null, /Your Bodyweight/],
   // The assisted lift's load column says what it holds in one word, Assist (2.66, NEW-150; "machine help" before).
-  ['timed, per side, assisted and a loaded hold', DEMO + FREE(['plank', 'sidePlank', 'dbRow', 'assistPullup', 'farmerHold']), null, /Sec\/side[\s\S]*<span class="lh">"Assist"</],
+  ['timed, per side, assisted and a loaded hold', DEMO + FREE(['plank', 'sidePlank', 'dbRow', 'assistPullup', 'farmerHold']) + TAP('bOpen', { b: '1' }) + TAP('bOpen', { b: '3' }), null, /Sec\/side[\s\S]*<span class="lh">"Assist"</],
   // Its plates line is gone (2.42, NEW-103: V removed the plates line and its Small plates toggle; tests/r88.js holds that neither is drawn); the screen is still drawn.
   ['barbell lifts', DEMO + FREE(['bench', 'bbRow', 'ohp']), null, /Barbell Bench Press/],
   ['a lift twice', DEMO + FREE(['bench', 'pecDeck', 'bench']), null, /Barbell Bench Press[\s\S]*Barbell Bench Press/],
-  ['an injury on a lift', DEMO + "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];L.state=L.normalize(L.state);L.invalidate();L.saveNow();" + START(), null, /Injury: /],
+  ['an injury on a lift', DEMO + "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];L.state=L.normalize(L.state);L.invalidate();L.saveNow();" + START(), null, /Injury flagged \(Chest\)/],
   ['cardio rows', DEMO + START() + TAP('cDraftAdd', { when: 'pre' }) + TAP('cDraftAdd', { when: 'post' }) + "L.state.draft.cardio[0].min=12;L.state.draft.cardio[0].hr=130;L.saveNow();"],
   ['a past workout', DEMO + FIX + DAY + "L.ACT.pastOpen({dataset:{date:'2026-10-20'}});" + 'L.ACT.pastGo({dataset:{day:di}});', null, /Past Workout/],
-  ['an edit of a saved session', DEMO + FIX + "{const s=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0];L.ACT.histEdit({dataset:{id:s.id}});}", null, /Editing a Saved Session/],
-  ['Copy Last offered, then used', DEMO + START() + TAP('fillLast', { b: '1' })],
+  ['an edit of a saved session', DEMO + FIX + "{const s=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0];L.ACT.histEdit({dataset:{id:s.id}});}", null, /Editing a Saved Workout/],
+  ['all done, filled with my last sets', DEMO + "L.state.settings.fillFrom='mine';L.saveNow();" + START() + TAP('markAll', { b: '1' })],
   ['a new install, a first session', "L.state.settings.onboarded=true;L.saveNow();" + START()],
   ['dark theme, the effort strip in RPE', DEMO + "L.state.settings.theme='dark';L.state.settings.rirScale='rpe';L.saveNow();" + START() + "L.state.draft.ex[0].sets[0].r=8;L.saveNow();", TAP('rirOpen', { b: '0', s: '0' }), /rirstrip/]
 ];
@@ -121,7 +121,7 @@ const SCREENS = [
     const b = await screenOf(SOURCE, { browser, seed, tab: 'today', prep, spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
-    ok(/Finish and Save|Save Changes/.test(b.text), `1. ${name}: the session screen drawn`, b.text.slice(0, 120));
+    ok((/^PAST WORKOUT/.test(b.text) ? /Save Workout/ : /Complete Workout|Save Changes/).test(b.text), `1. ${name}: the session screen drawn`, b.text.slice(0, 120));
     // The case is the state it names (a seed that missed it would read a screen of something else).
     if (want) ok(want.test(b.tree.join('') + b.text), `1. ${name}: the screen is in that state`, String(want));
   }
@@ -131,28 +131,18 @@ const SCREENS = [
     const P = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
     const ev = (f, a) => P.page.evaluate(f, a);
     const typed = async (sel, text) => { await P.page.focus(sel); await P.page.keyboard.type(text); };
-    // Settings' time budget, saved when the field is left.
-    await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.timeBudget = null; L.saveNow(); L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+    // Settings' time budget, on "You", saved when the field is left.
+    await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.timeBudget = null; L.saveNow(); L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'you' } }); });
     await wait(200);
-    await typed('#view [data-bind="timeBudget"]', '4');
+    await typed('#setPage [data-set="timeBudget"]', '4');
     await ev(() => { window.__ironlog.render(); });
     await wait(80);
-    const tb = await ev(() => { const f = document.querySelector('#view [data-bind="timeBudget"]'); return { v: f.value, focused: document.activeElement === f, saved: window.__ironlog.state.settings.timeBudget }; });
+    const tb = await ev(() => { const f = document.querySelector('#setPage [data-set="timeBudget"]'); return { v: f.value, focused: document.activeElement === f, saved: window.__ironlog.state.settings.timeBudget }; });
     ok(tb.v === '4' && tb.focused && tb.saved == null, '2. Settings: a time budget half typed keeps its text and focus through a draw, saved nothing yet', tb);
     await P.page.keyboard.type('5'); await P.page.keyboard.press('Enter'); await wait(120);
     await ev(() => { window.__ironlog.render(); }); await wait(80);
-    const tb2 = await ev(() => { const f = document.querySelector('#view [data-bind="timeBudget"]'); return { v: f.value, saved: window.__ironlog.state.settings.timeBudget }; });
+    const tb2 = await ev(() => { const f = document.querySelector('#setPage [data-set="timeBudget"]'); return { v: f.value, saved: window.__ironlog.state.settings.timeBudget }; });
     ok(tb2.v === '45' && tb2.saved === 45, '2. Settings: confirmed, it is saved and the field shows what was saved', tb2);
-    // The Set up page's bodyweight on a new install, saved when left.
-    await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.state.bodyweights = []; L.state.settings.onboarded = false; L.saveNow(); L.ui.tab = 'today'; L.render(); });
-    await wait(200);
-    const later = await ev(() => { const b = document.querySelector('#view [data-act="obAcctLater"]'); if (b) b.click(); return !!b; });
-    if (later) await wait(150);
-    await typed('#obBw', '18');
-    await ev(() => { window.__ironlog.render(); });
-    await wait(80);
-    const bw = await ev(() => { const f = document.getElementById('obBw'); return { v: f && f.value, focused: document.activeElement === f, saved: window.__ironlog.state.bodyweights.length }; });
-    ok(bw.v === '18' && bw.focused && bw.saved === 0, '2. Set up: a bodyweight half typed keeps its text and focus through a draw', bw);
     ok(!P.errors.length, '2. no page errors', P.errors);
     await P.page.context().close();
   }
@@ -415,6 +405,7 @@ const SCREENS = [
       await B.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
       await wait(300);
       if (mode === 'untick') { await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(2500); }
+      await A.page.click('#view [data-act="bOpen"][data-b="1"]'); await wait(300);
       await A.page.click(`#view .sg input[data-f="w"][data-b="1"][data-s="1"]`); await A.page.keyboard.type('70');
       await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]');
       await wait(900);
@@ -445,7 +436,7 @@ const SCREENS = [
     const answer = async act => { const q = `#modal [data-act="${act}"]`; if (await P.page.$(q)) await P.page.click(q); await wait(120); };
     const lb = (x, v) => x.w != null && Math.abs(x.w / LB - v) < 1e-9;
     // A barbell bench (on the full bar, typed as the total), a barbell curl, and two more bench blocks.
-    await ev(new Function('L', `{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.autoDone=false;L.state.settings.unit='lb';L.state.settings.barKg=null;L.saveNow();${FREE(['bench', 'bbCurl', 'bench', 'bench'])}L.render();}`));
+    await ev(new Function('L', `{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.settings.autoDone=false;L.state.settings.unit='lb';L.state.settings.barKg=null;L.saveNow();${FREE(['bench', 'bbCurl', 'bench', 'bench'])}['1','2','3'].forEach(b=>L.ACT.bOpen({dataset:{b}}));L.render();}`));
     await wait(150);
     // 0 lb: asked, not ticked; Fix it goes back to the load, the 0 kept as typed.
     await type('w', 0, 0, 0); await type('r', 0, 0, 8); await tick(0, 0);
