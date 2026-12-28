@@ -66,7 +66,7 @@ const { SHEETS } = require('./sheetstates');
       for (const d of R.days) call('sessionMuscleSets', d);
       for (const m of MK) { call('rolling7', m); call('rolling7', m, { [m]: 3 }, mid); call('recovery', m); call('recovery', m, mid); }
       const rk = call('rankDays');
-      for (const row of rk.rows) call('dayReasons', row, rk.r7);
+      for (const row of rk.rows) call('dayWhy', row);
       const EQS = [['barbell', 'dumbbell', 'bodyweight'], ['bodyweight'], ['machine', 'cable', 'smith']];
       for (const id of spec.ids) { call('swapCands', id); call('swapCands', id, new Set(EQS[0]), new Set(spec.ids.slice(0, 2)), 8); }
       for (const d of R.days) for (const eq of EQS) call('eqPlan', d, new Set(eq));
@@ -155,7 +155,7 @@ const { SHEETS } = require('./sheetstates');
     const saved = await ev(() => { const s = window.__ironlog.state.sessions.slice(-1)[0]; return s ? s.ex.map(b => ({ exId: b.exId, sets: b.sets.map(x => [x.w == null ? null : Math.round(x.w / 0.45359237), x.r]) })) : null; });
     const bench = saved && saved.find(b => b.exId === 'bench');
     ok(!asked.length && bench && JSON.stringify(bench.sets) === '[[225,8],[225,8],[225,5]]', '3. Finish asks nothing and saves the bench as 225 x 8, 225 x 8, 225 x 5', { asked, saved });
-    ok(/Session Saved/.test(recap) && !/\b0 ?[x×] ?\d/.test(recap), '3. the recap has no 0 x reps', recap.slice(0, 400));
+    ok(/Workout Saved/.test(recap) && !/\b0 ?[x×] ?\d/.test(recap), '3. the recap has no 0 x reps', recap.slice(0, 400));
     ok(!P.errors.length, '3. no page errors', P.errors);
     await P.ctx.close();
   }
