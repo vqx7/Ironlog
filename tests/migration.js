@@ -12,14 +12,25 @@ const unitsRight=ss=>ss.every(x=>x.ex.every(b=>b.sets.every(q=>(q.u===undefined?
 // a PR on which lift, every heaviest set and rep record, the weekly sets of six muscles and every number History shows,
 // set for set. What a rule of a later build decides (the estimate, the next target) is checked by that rule, below.
 // History's words are held to the rules of the build under test (tests/wording.js), not to an older build's.
+// History is read workout by workout, as each build lists them: the count of workouts in its head, then each workout's
+// day of the month, its count of sets and the weight lifted in it. Up to 2.98 a workout is a row that says all three;
+// from 3.0 it is a card, opened for its weight (what a week or a month adds up to over them is that build's own heading:
+// 3.0 heads a month, the builds before it a week).
 const READ=()=>{const L=window.__ironlog;const S=L.state;const r6=v=>v==null?null:Math.round(v*1e6)/1e6;
     const ids=[...new Set(S.sessions.flatMap(x=>x.ex.map(b=>b.exId)))].sort();
     const bests={};for(const id of ids){const b=L.allTimeBests(id);bests[id]=b?{heavy:b.heavy?[r6(b.heavy.p.w),b.heavy.p.r,b.heavy.date]:null,front:b.front.map(f=>[r6(f.p.w),f.p.r])}:null;}
     L.ui.tab='history';L.render();document.querySelectorAll('#view details').forEach(d=>d.open=true);L.render();
+    const view=document.getElementById('view'),said=el=>el?el.innerText.replace(/\s+/g,' ').trim():'',one=(t,re)=>(re.exec(t)||[])[1]||null;
+    for(let k=0;k<60&&view.querySelector('[data-act="histMore"]');k++)view.querySelector('[data-act="histMore"]').click();
+    const history=[one(said(view.querySelector('.ph .meta')),/^(\d+) /),...[...view.querySelectorAll('[data-act="histToggle"]')].map(b=>[b.dataset.id,b.classList.contains('hch')]).map(([id,card])=>{
+      if(card){L.ui.histOpen=id;L.render();const el=document.getElementById('h-'+id);
+        return [said(el.querySelector('.hch .d b')),one(said(el.querySelector('.hch .a')),/(\d+) sets?\b/),one(said(el.querySelector('.hcb')),/([\d,.]+) (?:lb|kg) lifted/)].join(' ');}
+      const row=view.querySelector(`[data-act="histToggle"][data-id="${id}"]`);
+      return [one(said(row.querySelector('.small.muted')),/[A-Z][a-z]{2} (\d+)/),one(said(row.querySelector('.num')),/(\d+) sets?\b/),one(said(row.querySelector('.num')),/([\d,.]+) (?:lb|kg)\b/)].join(' ');})];
     return {w:S.sessions.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(x=>[x.id,x.ex.map(b=>b.sets.map(q=>r6(q.w)))]),
       prs:[...new Set(L.IDX().prs.map(p=>p.exId+' '+p.sid))].sort(),bests,
       rolling:Object.fromEntries(['chest','triceps','biceps','quads','upperBack','lats'].map(m=>[m,L.rolling7(m)])),
-      history:document.getElementById('view').innerText.match(/\d+(?:[.,]\d+)*/g)};};
+      history};};
 // The 1RM estimate and the next target of a log, held to their rules, worked out here from the saved sets alone. The estimate is
 // the best of the sets of 12 reps or fewer, load x 36/(37 - reps) to 10 reps and load x (1 + reps/30) past it. A next target
 // goes up only from a load where every set reached the top of the plan's range, and comes down only from one where a set fell
@@ -95,12 +106,15 @@ for(const [file,label] of [['baselines/r157.html','r157'],['baselines/r156.html'
     const raw=await P.page.evaluate(()=>__stored());await P.ctx.close();
     const N=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-10-15T10:00:00',realStarter:true});
     const r=await N.page.evaluate(()=>{const L=window.__ironlog;const S=L.state;const saved=JSON.parse(__stored());
-      return {bands:S.settings.bands,moved:Object.keys(L.BANDS).filter(m=>S.settings.bands[m].join()!==L.BANDS[m].join()),saved:saved.settings.bands.chest.join(),fit:'bandsFit' in saved.settings,chest:L.targetNow('chest'),coach:L.coach().text};});
+      return {bands:S.settings.bands,moved:Object.keys(L.BANDS).filter(m=>S.settings.bands[m].join()!==L.BANDS[m].join()),saved:saved.settings.bands.chest.join(),fit:'bandsFit' in saved.settings,chest:L.targetNow('chest'),coach:L.coach().text,add:L.coach().add||null};});
     ok(before.chest[0]===(typed?9:8)&&(label==='r43'?before.fit===null:before.fit&&before.fit.chest===8),`${label}: the pick fitted chest to 8 with that reading${label==='r43'?', and recorded no floors':', and recorded the floors'}`,before);
     ok(r.moved.join()===(typed?'chest':'')&&r.saved===(typed?'9,20':'10,20')&&!r.fit,`${label}: on this build every number the app wrote is the usual range again${typed?', chest as typed stays at 9':''}, and it is saved`,r);
     ok(r.chest.by===(typed?'own':'plan')&&r.chest.lo===(typed?9:8),`${label}: chest's target is ${typed?'the 9 typed':'the plan\'s 8'}`,r.chest);
     // The three weeks averaged hold four A days, so chest is 6.7 of the 7 they ask, within a set of it; a target typed above what three workouts a week of the plan hold (7.5) is short.
-    ok(typed?/^Chest: 6\.7 hard sets a week, target 9-20\. Add 2 sets a week to Barbell Bench Press\./.test(r.coach):r.coach==='On track: every muscle at target.',typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target, not "add a set"`,r.coach);
+    // 3.0: the coach says a headline, then the sentence, and names the lift to add the sets to beside them, as the
+    // button under its card ("Chest: 6.7 hard sets a week, target 9-20. Add 2 sets a week to Barbell Bench Press." and
+    // "On track: every muscle at target." before).
+    ok(typed?/^Add 2 sets for chest\. Chest: 6\.7 weekly sets lately\. Your target starts at 9\./.test(r.coach)&&!!r.add&&r.add.exId==='bench'&&r.add.n===2:/^Nothing stands out\. Every muscle is on target[,.]/.test(r.coach)&&!r.add&&!/\bAdd\b/.test(r.coach),typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target, not "add a set"`,r.coach);
     const raw2=await N.page.evaluate(()=>__stored());await N.ctx.close();
     const N2=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-15T10:00:00',realStarter:true});
     const again=await N2.page.evaluate(()=>window.__ironlog.state.settings.bands);
@@ -201,7 +215,8 @@ for(const [file,label] of [['baselines/r157.html','r157'],['baselines/r156.html'
   P=await open('index.html',{browser,state:JSON.parse(raw),clock:'2026-11-11T10:00:00',realStarter:true});let a=await read(P);
   ok(a&&a.length===2&&a.every(b=>b.again==='none'&&/^First time/.test(b.hint))&&!P.errors.length,'a workout started on 2.48 loads here with its hints and no short line, which it never had',a);await P.ctx.close();
   P=await start('index.html');a=await read(P);const raw2=await P.page.evaluate(()=>__stored());await P.ctx.close();
-  ok(a&&a.every(b=>/^First time: pick a load for 8 to 12 reps, about \d+ to spare\.$/.test(b.again)),'started here, each new lift carries the engine\'s short line',a);
+  // 3.0: the line reads "Pick a weight for …" ("First time: pick a load for …" before; "First time" heads the strip over the sets).
+  ok(a&&a.every(b=>/^Pick a weight for 8 to 12 reps, about \d+ to spare\.$/.test(b.again)),'started here, each new lift carries the engine\'s short line',a);
   const O=await open('baselines/r94.html',{browser,state:JSON.parse(raw2),clock:'2026-11-11T10:00:00',realStarter:true});
   await O.page.evaluate(()=>window.__ironlog.saveNow());const kept=JSON.parse(await O.page.evaluate(()=>__stored())).draft.ex.map(b=>b.hintAgain||'none');await O.ctx.close();
   ok(kept.length===a.length&&kept.every((x,i)=>x===a[i].again),'2.48 keeps the short line when it saves the workout, word for word, so it comes back here',{kept,a});
@@ -512,7 +527,8 @@ for(const [file,label] of [['baselines/r157.html','r157'],['baselines/r156.html'
       named:L.state.sessions.filter(s=>s.ex.some(b=>b.exId==='preacher')).map(s=>s.id+':'+(s.ex[0].mc||'-')).join(' '),
       prs:I.prs.filter(p=>p.exId==='preacher').map(p=>p.sid+' '+p.type).join()};};
   const closeAll=async page=>{for(let k=0;k<8;k++){const m=await page.evaluate(()=>{const m=window.__ironlog.ui.modal;return m?m.kind:null;});if(!m)break;
-    if(m==='confirm')await page.click('#modal [data-act="mOk"]');else await page.evaluate(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(250);}};
+    // 3.0: "Complete Workout" with sets left opens its one sheet, where "Save N Sets" saves the sets done.
+    if(m==='confirm')await page.click('#modal [data-act="mOk"]');else if(m==='finish')await page.click('#modal [data-act="finSave"]');else await page.evaluate(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(250);}};
   // A workout on the first machine: the Preacher Curl added to a blank session, 80 lb x 10 ticked once, Finish.
   const N=await open('index.html',{browser,state:o,clock:'2026-11-10T10:00:00'});
   const was=await N.page.evaluate(READ_PC);
