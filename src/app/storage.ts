@@ -1210,7 +1210,7 @@ export function saveStateNow(): { cls: string; txt: string } {
     txt = LOST_LINE;
   } else if (!device.ok) {
     cls = 'bad';
-    txt = 'Not saving: export a backup';
+    txt = 'Not saving: back up to a file';
   } else if (cloud.on && cloud.status === 'synced') {
     cls = 'ok';
     txt = 'Saved to your account';

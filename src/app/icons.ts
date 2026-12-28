@@ -67,9 +67,6 @@ export const CARRY_ICON =
 /** Time passed: a clock. */
 export const CLOCK_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
-/** An account: a person. */
-export const PERSON_ICON =
-  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 19.6c1.3-3.7 4.1-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/></svg>';
 /** Something wrong: an exclamation mark in a circle. */
 export const WARN_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></svg>';

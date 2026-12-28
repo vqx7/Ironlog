@@ -128,7 +128,7 @@ import {
   DEFAULT_HIDDEN,
   DSEC_FOLDED,
   DSEC_KEYS,
-  HIDEABLE_KEYS,
+  HIDDEN_KEPT,
   SEC_TABS,
   defaultOrder,
   bwEveryKept,
@@ -873,7 +873,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.bwUnit === 'kg' || st.bwUnit === 'lb' ? { bwUnit: st.bwUnit } : {}),
     // RIR: on (as logged), cal (on, shifted by your calibration sets), off.
     rirMode: pick(st.rirMode, ['on', 'off', 'cal'] as const) ?? 'on',
-    hidden: h ? [...new Set(strings(h, k => HIDEABLE_KEYS.has(k)))] : [],
+    hidden: h ? [...new Set(strings(h, k => HIDDEN_KEPT.has(k)))] : [],
     onboarded: st.onboarded === true,
     calSnooze: typeof st.calSnooze === 'string' && isDate(st.calSnooze) ? st.calSnooze : null,
     // Legacy fold flag from older builds; unused, kept so old saves round-trip.

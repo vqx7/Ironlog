@@ -379,7 +379,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // No room to keep it aside: nothing is saved over it that visit, and the menu says so.
     const Q = await phone({ raw: RAW, full: '\\.unreadable$' });
     const m = await Q.menu();
-    ok(m.cls === 'bad' && m.txt === 'Not saving: export a backup', 'S-2: with no room to keep it aside, the menu says "Not saving: export a backup"', m);
+    ok(m.cls === 'bad' && m.txt === 'Not saving: back up to a file', 'S-2: with no room to keep it aside, the menu says "Not saving: back up to a file"', m);
     await Q.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.onboarded = true; }); L.render(); });
     ok((await Q.ev(k => localStorage.getItem(k), KEY)) === RAW, 'S-2: and nothing is saved over it that visit', (await Q.ev(k => localStorage.getItem(k), KEY) || '').slice(0, 80));
     await Q.close();
@@ -394,7 +394,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await P.ev(() => { window.__full = 'ironlog\\.v1(\\.wal)?$'; });
     await tick(P, 0, 0);
     const m1 = await P.menu();
-    ok(m1.cls === 'bad' && m1.txt === 'Not saving: export a backup', 'S-3: a save the full phone refuses says "Not saving: export a backup"', m1);
+    ok(m1.cls === 'bad' && m1.txt === 'Not saving: back up to a file', 'S-3: a save the full phone refuses says "Not saving: back up to a file"', m1);
     const a0 = await P.ev(() => window.__writes.length);
     await tick(P, 0, 1);
     ok((await P.ev(() => window.__writes.length)) > a0, 'S-3: the next change tries to save again', await P.ev(() => window.__writes.length));
@@ -407,7 +407,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const st = await P.stored();
     ok(storedTicks(st) && storedTicks(st).length === 3, 'S-3: once a save succeeds, every change made meanwhile is saved', storedTicks(st));
     const m2 = await P.menu();
-    ok(m2.cls !== 'bad' && m2.txt !== 'Not saving: export a backup', 'S-3: and the menu no longer says Not saving', m2);
+    ok(m2.cls !== 'bad' && m2.txt !== 'Not saving: back up to a file', 'S-3: and the menu no longer says Not saving', m2);
     await P.close();
   }
   if (run('S-3')) {
@@ -421,7 +421,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await tick(P, 0, 1); await wait(250);
     await tick(P, 0, 2); await wait(250);
     const said = (await P.toasts()).filter(t => /Not saving/.test(t));
-    ok(said.length === 1 && said[0] === 'Not saving: export a backup', 'S-3: signed out, the phone\'s refused save is said once, as it starts, in the menu\'s words', await P.toasts());
+    ok(said.length === 1 && said[0] === 'Not saving: back up to a file', 'S-3: signed out, the phone\'s refused save is said once, as it starts, in the menu\'s words', await P.toasts());
     await P.page.click('#saveState'); await wait(250);
     const exp = await P.ev(() => !!document.querySelector('#modal [data-act="export"]'));
     ok(exp, 'S-3: the menu, where the red dot is, offers Export Backup while the phone is not saving', exp);
@@ -487,7 +487,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok(!d.words, 'S-4: on a phone the words stay in the label, not beside the dot', d);
     await P.ev(() => { window.__full = 'ironlog\\.v1(\\.wal)?$'; }); await start(P); await tick(P, 0, 0);
     m = await P.menu(); d = await P.ev(DOT);
-    ok(m.cls === 'bad' && m.txt === 'Not saving: export a backup' && d.shown && d.bg === d.red, 'S-4: nothing being saved: a red dot, "Not saving: export a backup"', { m, d });
+    ok(m.cls === 'bad' && m.txt === 'Not saving: back up to a file' && d.shown && d.bg === d.red, 'S-4: nothing being saved: a red dot, "Not saving: back up to a file"', { m, d });
     await P.close();
 
     const W = await phone({ w: 700, seed: function (S) { S.sessions.push({ id: 'b1', date: '2026-11-01', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); } });

@@ -4,7 +4,7 @@
 // and on again as before (4); sets ticked out of order or a superset's partner first, as the same sets in order (5); a
 // workout done as Freestyle, the same for every lift (6); a day of one set counts everywhere a workout does (7); kilograms
 // and back, as before (8). Random logs (WHOLELOG_LOGS, WHOLELOG_SEED, WHOLELOG_ONLY), every screen read (h.js everyScreen).
-const { open, everyScreen: tabsAndTargets, screensApart } = require('./h');
+const { open, everyScreen, screensApart } = require('./h');
 
 const fails = [];
 const ok = (c, m, x) => {
@@ -18,17 +18,6 @@ const SEED = +(process.env.WHOLELOG_SEED || 1);
 const T = '2026-12-18';
 const LB = 0.45359237;
 const wait = ms => new Promise(r => setTimeout(r, ms));
-/** Every screen read (h.js everyScreen), on 3.0's screens, which the harness still looks for by 2.98's names: a lift's
-    history is its own page where its sheet was (h.js READS, `__t.lift`), read under the same key, and History's row for
-    what was deleted is left out of the reading as its section was. */
-const everyScreen = async page => {
-  const out = await tabsAndTargets(page);
-  const ids = Object.keys(out).filter(k => / sheet$/.test(k));
-  const pages = await page.evaluate(ids => ids.map(k => window.__t.lift(k.replace(/'s sheet$/, '')).text), ids);
-  ids.forEach((k, i) => (out[k] = pages[i]));
-  out.history = out.history.replace(/ Recently Deleted \d+(?= Import Workouts )/, '');
-  return out;
-};
 /** A repeatable stream of numbers from 0 to 1. */
 const stream = seed => () => {
   seed = (seed + 0x6d2b79f5) | 0;

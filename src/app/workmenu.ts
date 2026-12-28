@@ -8,6 +8,7 @@ import type { Settings } from './types';
 import type { Draft, Tap } from './workstate';
 import { CHK_Q, chkWord } from './coach';
 import { bodyU, eqPlan, exName, fmtBody, itemName } from './live';
+import { RIRTIP_KEY, prefSet } from './storage';
 import { state, ui } from './store';
 import { act } from './act';
 import { cardsOf } from './session';
@@ -70,13 +71,16 @@ export function wkmenuSheet(): TemplateResult | null {
     ${group(
       [
         live ? html`<label class="nav"><span class="a"><b>Date</b></span>${dateField(d)}</label>` : nothing,
-        row('bwOpen', 'Bodyweight', undefined, bw ? `${fmtBody(bw.kg)} ${bodyU()}` : 'Not Logged', { date: d.date }),
+        row('bwOpen', 'Bodyweight', undefined, bw ? `${fmtBody(bw.kg)} ${bodyU()}` : 'Not Logged', {
+          date: d.date,
+          tip: 'Log a weigh-in without leaving the workout'
+        }),
         switchRow('Reps in Reserve', S.rirMode !== 'off', 'wkRir', { sub: 'Rate the reps each set had left' }),
         live ? choiceRow('Rest Timer', 'wkTimer', TIMER_CHOICES, S.timerMode) : nothing
       ],
       'This Workout'
     )}
-    <div class="mg"><button type="button" class="btn" data-act="bMenuDo" data-op="wkAway">Save for Later</button><button type="button" class="btn danger" data-act="bMenuDo" data-op="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button></div></div>`;
+    <div class="mg"><button type="button" class="btn" data-act="bMenuDo" data-op="wkAway" data-tip="Everything is saved as you go. Today shows the workout to resume.">Save for Later</button><button type="button" class="btn danger" data-act="bMenuDo" data-op="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button></div></div>`;
 }
 
 /* ---------- how do you feel? ---------- */
@@ -147,6 +151,8 @@ export const WKMENU_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   wkRir() {
     const S = state.settings,
       on = S.rirMode === 'off';
+    // Switched either way is the lifter's choice made: the recap doesn't offer it after this.
+    prefSet(RIRTIP_KEY, '1');
     if (!on) ui.rirWas = S.rirMode;
     act(
       () => {

@@ -65,10 +65,10 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   await A.ev(() => { const L = window.__ironlog; localStorage.removeItem(L.KEY + '.installLater'); L.render(); }); await A.page.waitForTimeout(150);
   await A.page.click('#notice[data-k="install"] [data-act="installLater"]'); await A.page.waitForTimeout(150);
   const said = await A.ev(() => document.getElementById('toast').innerText.replace(/\s+/g, ' ').trim());
-  ok(said.startsWith('Hidden. Install stays in the menu, under Your Data and Backups.'), 'Not now says what it hid and where it stays: the menu, under Your Data and Backups (NEW-140; "at the top right" cut in 2.78.2, the menu being the one button there)', said);
-  await A.page.click('#saveState'); await A.page.waitForTimeout(250);
-  await A.page.click('#modal [data-act="goBackup"]'); await A.page.waitForTimeout(300);
-  ok(!!(await A.ev(() => document.querySelector('#setPage #set-install [data-act="install"]'))), 'and the path it names leads there: the menu > Your Data and Backups offers Install');
+  ok(said.startsWith('Hidden. Put It on Your Home Screen stays in Settings, under Help.'), 'Not Now says what it hid and where it stays: Settings, under Help (NEW-140)', said);
+  await A.page.click('#tabs [data-tab="settings"]'); await A.page.waitForTimeout(250);
+  await A.page.click('#view [data-act="setOpen"][data-g="help"]'); await A.page.waitForTimeout(300);
+  ok(await A.ev(() => { const b = document.querySelector('#setPage[data-g="help"] #set-install [data-act="install"]'); return !!b && b.innerText.trim().startsWith('Put It on Your Home Screen'); }), 'and the path it names leads there: Settings, then Help, has Put It on Your Home Screen');
 
   // iPhone Safari: the Share > Add to Home Screen guide.
   const I = await dev({ ua: IPHONE_SAFARI });
@@ -77,13 +77,13 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   // Item 56: labelled Add to Home Screen, a picture of where Share is, two short steps, the reasons in a tip.
   ok(/^Add to Home Screen/.test(t) && /Share/.test(t) && /bottom/.test(t), 'iPhone Safari: the sheet is titled Add to Home Screen, Share at the bottom', t.slice(0, 160));
   ok(await I.ev(() => document.querySelectorAll('#modal .isteps li').length === 2 && !!document.querySelector('#modal .isteps svg') && !!document.querySelector('#modal svg.ipic[role="img"] .ip-hl')), 'two numbered steps with icons, and a picture with the Share button ringed');
-  ok(await I.ev(() => { const tip = document.querySelector('#modal .sheet-h .tipi'); return !!tip && /Apple allows no install button/.test(tip.dataset.tip) && /export a backup here and import it there/.test(tip.dataset.tip); }), 'why there is no install button, and what happens to a browser log, sit in a tip');
+  ok(await I.ev(() => { const tip = document.querySelector('#modal .sheet-h .tipi'); return !!tip && /Apple allows no install button/.test(tip.dataset.tip) && /back up to a file here and restore it there/.test(tip.dataset.tip); }), 'why there is no install button, and what happens to a browser log, sit in a tip');
   ok(t.length < 260, 'the sheet is short: ' + t.length + ' characters', t);
   ok(await I.ev(() => { const b = document.querySelector('#notice[data-k="install"] [data-act="install"]'); return b.textContent === 'Add to Home Screen' && b.getBoundingClientRect().right <= document.documentElement.clientWidth; }), 'the Today button reads Add to Home Screen and fits');
   await I.page.click('#modal [data-act="mClose"]');
   await I.page.click('#notice[data-k="install"] [data-act="installLater"]'); await I.page.waitForTimeout(150);
   const saidI = await I.ev(() => document.getElementById('toast').innerText.replace(/\s+/g, ' ').trim());
-  ok(saidI.startsWith('Hidden. Add to Home Screen stays in the menu, under Your Data and Backups.'), 'iPhone: Not now names Add to Home Screen, as its button does (NEW-140)', saidI);
+  ok(saidI.startsWith('Hidden. Put It on Your Home Screen stays in Settings, under Help.'), 'iPhone: Not Now names the row it stays on (NEW-140)', saidI);
   // A log of the lifter's own in the tab, signed out (REV33-2): installing does not carry it (the home-screen app keeps
   // its own storage) and an account does, so Create account is the one line, Get the app once it is dismissed, and the
   // install sheet offers the account where it says the log does not move.

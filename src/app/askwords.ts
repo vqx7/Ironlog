@@ -421,6 +421,8 @@ export function askSaidIn(M: Model, ex: ExerciseLike, line: Pick<LineAsk, 'sg' |
             : null;
   return said ? { load: `${ex.bw && line.sg.w === 0 ? 'Bodyweight' : short.load} for ${said}`, need: '' } : short;
 }
+/** What a lift says in its load's place while its plan's percents have no training max to be of: the workout finds one. */
+export const NO_MAX = 'No max yet';
 /** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ total reps", "6+, then 28+ total reps"). Today's list, a day's lifts and the workout's strip all say it so. */
 export function briefIn(M: Model, ex: ExerciseLike, lines: readonly Pick<LineAsk, 'sg'>[]): Brief {
   const asks = lines.map(x => x.sg),
@@ -432,7 +434,8 @@ export function briefIn(M: Model, ex: ExerciseLike, lines: readonly Pick<LineAsk
     ),
     needs = asks.flatMap(a => (a.need ? [a.need] : []));
   return {
-    load: load || (lead.away ? 'Start light' : 'First time'),
+    load:
+      load || (lead.away ? 'Start light' : lead.why.k === 'line' && lead.why.y.k === 'find' ? NO_MAX : 'First time'),
     ...(lead.inj || !needs.length ? restIn(M, ex, lead) : { need: needsSaid(needs) })
   };
 }

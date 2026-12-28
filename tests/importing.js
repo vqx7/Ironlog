@@ -1,7 +1,7 @@
 // A log brought in from elsewhere (2.97, items 8 and 60). The rule: weigh-ins come in with it, one a day, never over one
 // the lifter has; a workout that matches a day of the routine in use, by its name or its lifts, joins that day unless the
 // lifter says otherwise; a log brought in reads on every screen as the same log written here; and one Undo takes it all back.
-const { open, everyScreen: tabsAndTargets, screensApart } = require('./h');
+const { open, everyScreen, screensApart } = require('./h');
 
 const fails = [];
 const ok = (c, m, x) => {
@@ -434,25 +434,6 @@ const done = (id, date, i, R, lifts, w = 100) => ({
     ok(r.days === '' && r.step === 'preview', '4. on a first run nothing is offered: the import makes the routine', r);
     await ev(() => window.__ironlog.ACT.mClose());
   });
-
-  /* Every screen read (h.js everyScreen), on 3.0's: a lift's history is its own page where its sheet was (h.js READS), read
-     under the same key with its records and what is behind its i's, and History's row for what was deleted is left out of
-     the reading, as its section was (tests/whole-log.js reads them the same way). */
-  const everyScreen = async page => {
-    const out = await tabsAndTargets(page);
-    const ids = Object.keys(out).filter(k => / sheet$/.test(k));
-    const pages = await page.evaluate(
-      ids =>
-        ids.map(k => {
-          const x = window.__t.lift(k.replace(/'s sheet$/, ''));
-          return [x.text, x.tip, x.why, x.records].join(' ');
-        }),
-      ids
-    );
-    ids.forEach((k, i) => (out[k] = pages[i]));
-    out.history = out.history.replace(/ Recently Deleted \d+(?= Import Workouts )/, '');
-    return out;
-  };
 
   await part('5', async () => {
     /* A log written here, exported, and brought in on another phone with the same routine: every screen says the same. */

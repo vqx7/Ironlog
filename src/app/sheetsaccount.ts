@@ -69,7 +69,7 @@ export function menuSheet(m: { first?: true | undefined }): TemplateResult {
     : A
       ? html`<p class="u-m0"><b>Not signed in.</b> Your log is on this phone only.</p><div class="row u-mt10"><button class="btn primary" data-act="acctOpen" data-mode="signin">Sign In</button><button class="btn" data-act="acctOpen" data-mode="signup">Create Account</button></div>`
       : html`<p class="small u-m0">${dot}${st.txt}</p>`;
-  // Not saving says to export a backup, so the button is here, beside the dot that says it, as when a backup is due.
+  // Not saving says to back up, so the button is here, beside the dot that says it, as when a backup is due.
   const notSaving = st.cls === 'bad';
   const due =
     notSaving || backupDue()

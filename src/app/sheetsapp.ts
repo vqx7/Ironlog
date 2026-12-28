@@ -90,13 +90,13 @@ export function installSheet(m: { how?: string | undefined }): TemplateResult {
     (ios
       ? 'An iPhone installs web apps only from the Share menu; Apple allows no install button. If **Add to Home Screen** is not in the list, scroll down or tap **More**. Keep **Open as Web App** on if it is shown. '
       : '') +
-    `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or export a backup here and import it there.`;
+    `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or back up to a file here and restore it there.`;
   const hasLog = state.sessions.some(x => !x.demo) && !acct.user;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? 'Add to Home Screen' : `Install ${APP_NAME}`}</h3>${tipButton(tip, 'About installing')}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${
     hasLog
       ? AUTH()
         ? html`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>`
-        : html`<p class="small u-m10-0-0">Your log here does not move by itself: export a backup here and import it in the app.</p>`
+        : html`<p class="small u-m10-0-0">Your log here does not move by itself: back up to a file here and restore it in the app.</p>`
       : ''
   }<button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
 }

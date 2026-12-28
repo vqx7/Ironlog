@@ -13,7 +13,7 @@ import { addDays, dayOfWeek, today, WEEK_DAYS } from './util';
 import { fmtDate, WEEKDAYS } from './format';
 import { withSpan } from './breaks';
 import type { Card } from './due';
-import { CARRY_ICON, CLOCK_ICON, DELOAD_ICON, PERSON_ICON, WARN_ICON, X_ICON } from './icons';
+import { CARRY_ICON, CLOCK_ICON, DELOAD_ICON, WARN_ICON, X_ICON } from './icons';
 import { acct, cloud, state } from './store';
 import {
   ACCT_LATER,
@@ -40,7 +40,7 @@ import { markup } from './view';
 interface Notice {
   k: string;
   cls: 'k-volt' | 'k-deload' | 'k-time' | 'k-inj';
-  icon: string;
+  icon?: string | undefined;
   title: string;
   sub?: string | undefined;
   go: TemplateResult[];
@@ -234,9 +234,7 @@ function account(): Notice | null {
   return {
     k: 'signup',
     cls: 'k-time',
-    icon: PERSON_ICON,
     title: 'Only on this phone',
-    sub: 'An account keeps your log safe.',
     go: [button('acctOpen', 'Create Account', { mode: 'signup' })],
     x: 'acctLater'
   };
@@ -248,9 +246,7 @@ function install(): Notice | null {
   return {
     k: 'install',
     cls: 'k-time',
-    icon: PERSON_ICON,
     title: 'Get the app',
-    sub: `${APP_NAME} on your home screen, one tap away.`,
     go: [button('install', ios ? 'Add to Home Screen' : 'Install')],
     x: 'installLater'
   };
@@ -262,9 +258,7 @@ function photo(): Notice | null {
   return {
     k: 'photo',
     cls: 'k-time',
-    icon: PERSON_ICON,
     title: 'Add a profile photo',
-    sub: 'It shows at the top right.',
     go: [html`<label class="btn sm">Add Photo<input type="file" accept="image/*" data-photo hidden></label>`],
     x: 'photoLater'
   };
@@ -287,7 +281,7 @@ export function noticePart(c: Card): TemplateResult | typeof nothing {
   for (const read of NOTICES) {
     const n = read(c);
     if (n)
-      return html`<div class=${`msg ${n.cls}`} id="notice" data-k=${n.k}><span class="kic">${markup(n.icon)}</span><div class="t"><b>${n.title}</b>${n.sub ?? nothing}</div>${
+      return html`<div class=${`msg ${n.cls}${n.icon ? '' : ' one'}`} id="notice" data-k=${n.k}>${n.icon ? html`<span class="kic">${markup(n.icon)}</span>` : nothing}<div class="t"><b>${n.title}</b>${n.sub ?? nothing}</div>${
         n.x
           ? html`<button type="button" class="x" data-act=${n.x} data-k=${n.k} aria-label="Not Now">${markup(X_ICON)}</button>`
           : nothing

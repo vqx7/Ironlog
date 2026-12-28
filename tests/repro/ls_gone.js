@@ -58,7 +58,7 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
   await page.evaluate(() => { const L = window.__ironlog; localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); if (L.ui.modal) L.ACT.mClose(); });
   await workout(page, 2);
   const m = await menu(page);
-  ok((await page.evaluate(() => window.__ironlog.state.sessions.length)) === 2 && m !== 'Not saving: export a backup', '(setup) a second workout is finished; the menu does not say Not saving', { menu: m });
+  ok((await page.evaluate(() => window.__ironlog.state.sessions.length)) === 2 && m !== 'Not saving: back up to a file', '(setup) a second workout is finished; the menu does not say Not saving', { menu: m });
   await wait(800);
   await page.close();
   T = await H.tab(P, FILE);

@@ -1500,7 +1500,9 @@ export function restNext(bi: number): string {
   const due = setDue(d);
   if (due && b && cardOf(d.ex, b).includes(due.b)) {
     const x = shownAs(d, due.b, due.si);
-    if (x.r != null) return `Next ${setShort(EX(due.b.exId), { ...x, w: x.w ?? 0 })}`;
+    // With no load to show, its reps alone: a load of 0 is none of the row's.
+    if (x.r != null)
+      return `Next ${x.w == null ? `${x.r}${EX(due.b.exId).timed ? 's' : ' reps'}` : setShort(EX(due.b.exId), { ...x, w: x.w })}`;
   }
   const nx = due ? due.b : d.ex[nextLift(d, bi)];
   return nx ? `Next: ${itemName(nx)}` : '';

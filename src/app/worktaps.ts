@@ -893,7 +893,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       empty = !d.editingId && !draftEntered(d);
     const out = (): void => {
       const { editingId } = d;
-      letGo(!parked);
+      letGo(!parked && !empty);
       stopTimer();
       wakeOff();
       // A workout set aside for this one comes back in its place, offered on Today, and says so: one message.

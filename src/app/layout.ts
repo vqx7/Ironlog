@@ -178,6 +178,15 @@ export function moreList(
 }
 /** The hideable sections as tab:key. */
 export const HIDEABLE_KEYS: ReadonlySet<string> = new Set(HIDEABLE.map(([t, k]) => t + ':' + k));
+/** Sections a log may say are hidden: those, and the ones once hideable that always show now, kept in a log that has them for the older builds that read it. */
+export const HIDDEN_KEPT: ReadonlySet<string> = new Set([
+  ...HIDEABLE_KEYS,
+  'program:library',
+  'program:schedule',
+  'program:pvol',
+  'settings:timer',
+  'settings:more'
+]);
 /** The tabs in Settings > Layout, with their names. */
 export const HIDE_TABS: readonly (readonly [string, string])[] = [
   ['today', 'Today'],

@@ -938,11 +938,9 @@ const TABLE = {
     'Hidden. **Sign In** and **Create Account** stay in the menu at the top right.',
     "Today's account line hidden"
   ),
-  installLineHidden: valued(
+  installLineHidden: fixed(
     'tap',
-    (v: { ios: boolean }) =>
-      `Hidden. **${v.ios ? 'Add to Home Screen' : 'Install'}** stays in the menu, under **Your Data and Backups**.`,
-    { ios: true },
+    'Hidden. **Put It on Your Home Screen** stays in **Settings**, under **Help**.',
     "Today's install line hidden"
   ),
   heightLb: fixed('tap', "Enter height like 5'10, or 70 inches", 'a height that cannot be read, in lb'),

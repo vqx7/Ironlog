@@ -4,10 +4,9 @@
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { act, trashShown } from './act';
+import { act, trashShown, undoNext } from './act';
 import { APP_NAME, APP_VERSION, COPYRIGHT, DISPLAY_VERSION } from './config';
 import { stripDemo } from './chunks';
-import { undoLabel } from './display';
 import { canInstallHere, coarse, installKind, isStandalone } from './env';
 import { fmtDate, stampShort } from './format';
 import { DEMO_WEEKS } from './importing';
@@ -119,6 +118,12 @@ function privacyLine(): SetRow {
 }
 
 /* ---------- the account ---------- */
+
+/** The change Undo would take back, as its message named it, a sentence on its own; nothing for one kept unnamed. */
+function undoSaid(): string {
+  const said = (undoNext() ?? '').replace(/\.$/, '');
+  return said ? `${said}. ` : '';
+}
 
 /** When the account last took the log, in a word or two. */
 function lastSaved(): string {
@@ -289,9 +294,7 @@ export function dataLists(): SetList[] {
           'undo',
           'Undo the Last Change',
           navRow('Undo the Last Change', 'undo', {
-            sub: undoStack.length
-              ? `${undoLabel().replace(/^Undo:? */, '')}. Kept ${UNDO_DAYS} days`
-              : 'Nothing to undo',
+            sub: undoStack.length ? `${undoSaid()}Kept ${UNDO_DAYS} days` : 'Nothing to undo',
             off: !undoStack.length
           })
         )

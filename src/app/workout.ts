@@ -20,7 +20,7 @@ import { LIGHT_RIR, fmtDate, estMin, workoutName, easyTag } from './format';
 import { DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE, repStep } from './formulas';
 import { today, clockOf, EPS, pctOf, shareWords, iso, addDays } from './util';
 import { linesSaid } from './linewords';
-import { needsSaid } from './askwords';
+import { NO_MAX, needsSaid } from './askwords';
 import { NOTE_ICON } from './icons';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q } from './coach';
@@ -433,7 +433,7 @@ const prsIn = (d: Draft, b: DraftBlock): number => b.sets.filter((x, si) => !x.w
 function planWords(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): string {
   const lines = card.map(x => ({ plan: { ...x.plan, sets: x.sets.filter(isMain).length || x.plan.sets }, ln: x.ln })),
     by = card[0].ln?.all ? planFor(card[0].exId, null, d.dayId).sp?.by : undefined;
-  return `${linesSaid(ex, lines, by, true)}${ex.perSide ? ' per side' : ''}`;
+  return linesSaid(ex, lines, by, true);
 }
 
 /** What a lift ahead says under its name: its plan and what its sets are to give, or, begun and folded by hand, the sets done. */
@@ -446,7 +446,7 @@ function aheadWords(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): Pa
   const first = !ex.bw && !ex.timed && !card.some(x => x.sets.some((_, i) => effW(x, i, d.date) != null)),
     need = b.inj
       ? html`<span class="ij">${injLabel(b.inj)}</span>`
-      : b.head || (first ? 'First time' : needsSaid(card.map(x => needNow(x, ex))));
+      : b.head || (b.ln?.find ? NO_MAX : first ? 'First time' : needsSaid(card.map(x => needNow(x, ex))));
   return html`${planWords(d, card, ex)} · ${need}${kg}`;
 }
 

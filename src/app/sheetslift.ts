@@ -216,7 +216,7 @@ export function equipSheet(m: { exId: string; b?: number | undefined }): Templat
     if (now && up != null) next = html`<p class="small muted">Next step up from ${load(now)}: ${load(up)}.</p>`;
   }
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="eqH"><div class="sheet-h"><h3 id="eqH">Weight and Equipment</h3>${closeX()}</div>
-    <p class="small muted u-m0-0-8">${ex.name}, on every day it's planned.</p>
+    <p class="small muted u-m0-0-8">${b ? itemName(b) : ex.name}, on every day it's planned.</p>
     ${group([
       b ? navRow(gearWord(ex), 'machineOpen', { value: gearSaid(m.exId), sub: loadLong(ex), data }) : nothing,
       choiceRow('Unit', 'liftUnit', UNIT_CHOICES, u, data),

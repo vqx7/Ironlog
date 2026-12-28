@@ -1584,11 +1584,14 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .msg .kic{width:34px;height:34px}
 /* One button beside a message that can't be put off stands at its right. */
 @media (min-width:360px){
-.msg:has(>.bs>.btn:only-child){align-items:center}
-.msg:has(>.bs>.btn:only-child)>.bs{flex:none;margin:0;padding:0 8px 0 0}
-.msg:has(>.x):has(>.bs>.btn:only-child)>.bs{order:1;padding:0}
-.msg:has(>.x):has(>.bs>.btn:only-child)>.x{order:2;margin:0 0 0 -8px}
+.msg:not(:has(>.x)):has(>.bs>.btn:only-child){align-items:center}
+.msg:not(:has(>.x)):has(>.bs>.btn:only-child)>.bs{flex:none;margin:0;padding:0 8px 0 0}
 }
+/* An offer said in one line, without an icon: its button and its ✕ beside it (the account, the app, a photo). */
+.msg.one{align-items:center;flex-wrap:nowrap;gap:0 4px;padding:8px 4px 8px 14px}
+.msg.one>.t{padding:0 4px 0 0}
+.msg.one>.bs{flex:none;margin:0;padding:0}
+.msg.one>.x{order:2;margin:0}
 .brk-cal{margin:14px 0 0;padding:10px 8px 6px;border-radius:var(--r-md);background:var(--surface-2)}
 .brk-calh{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 8px}
 .brk-calh b{font-size:calc(15*var(--t))}
@@ -4891,6 +4894,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
   }
   var HIDEABLE_KEYS = new Set(HIDEABLE.map(([t4, k2]) => t4 + ":" + k2));
+  var HIDDEN_KEPT = /* @__PURE__ */ new Set([
+    ...HIDEABLE_KEYS,
+    "program:library",
+    "program:schedule",
+    "program:pvol",
+    "settings:timer",
+    "settings:more"
+  ]);
   var HIDE_TABS = [
     ["today", "Today"],
     ["dash", "Stats"],
@@ -5388,7 +5399,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...st.bwUnit === "kg" || st.bwUnit === "lb" ? { bwUnit: st.bwUnit } : {},
       // RIR: on (as logged), cal (on, shifted by your calibration sets), off.
       rirMode: pick(st.rirMode, ["on", "off", "cal"]) ?? "on",
-      hidden: h3 ? [...new Set(strings(h3, (k2) => HIDEABLE_KEYS.has(k2)))] : [],
+      hidden: h3 ? [...new Set(strings(h3, (k2) => HIDDEN_KEPT.has(k2)))] : [],
       onboarded: st.onboarded === true,
       calSnooze: typeof st.calSnooze === "string" && isDate(st.calSnooze) ? st.calSnooze : null,
       // Legacy fold flag from older builds; unused, kept so old saves round-trip.
@@ -7134,7 +7145,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       txt = LOST_LINE;
     } else if (!device.ok) {
       cls = "bad";
-      txt = "Not saving: export a backup";
+      txt = "Not saving: back up to a file";
     } else if (cloud.on && cloud.status === "synced") {
       cls = "ok";
       txt = "Saved to your account";
@@ -10806,6 +10817,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const [n3, of] = need, sets = ex.timed ? "holds" : "sets", reps = ex.timed ? "" : " reps", said5 = of === totalOf(ex) ? `${n3}${reps} in ${+line.plan.sets} ${sets}` : of === "" || of === "reps" ? `${n3}${reps}` : of.startsWith("a ") || of.startsWith("in ") ? `${n3}${reps} ${of}` : null;
     return said5 ? { load: `${ex.bw && line.sg.w === 0 ? "Bodyweight" : short.load} for ${said5}`, need: "" } : short;
   }
+  var NO_MAX = "No max yet";
   function briefIn(M3, ex, lines) {
     const asks = lines.map((x2) => x2.sg), lead = asks.find((a2) => a2.need) ?? asks[0];
     const load2 = loadsSaidIn(
@@ -10814,7 +10826,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       asks.map((a2) => a2.w)
     ), needs = asks.flatMap((a2) => a2.need ? [a2.need] : []);
     return {
-      load: load2 || (lead.away ? "Start light" : "First time"),
+      load: load2 || (lead.away ? "Start light" : lead.why.k === "line" && lead.why.y.k === "find" ? NO_MAX : "First time"),
       ...lead.inj || !needs.length ? restIn(M3, ex, lead) : { need: needsSaid(needs) }
     };
   }
@@ -20627,7 +20639,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var INJURY_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1.5" y="8" width="21" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10 12h.01M14 12h.01M12 10h.01M12 14h.01"/></svg>';
   var CARRY_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 18v-5a5 5 0 0 1 5-5h11M16 4l4 4-4 4"/></svg>';
   var CLOCK_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
-  var PERSON_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 19.6c1.3-3.7 4.1-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/></svg>';
   var WARN_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></svg>';
   var X_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   var PREV_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>';
@@ -22038,10 +22049,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "Hidden. **Sign In** and **Create Account** stay in the menu at the top right.",
       "Today's account line hidden"
     ),
-    installLineHidden: valued(
+    installLineHidden: fixed(
       "tap",
-      (v3) => `Hidden. **${v3.ios ? "Add to Home Screen" : "Install"}** stays in the menu, under **Your Data and Backups**.`,
-      { ios: true },
+      "Hidden. **Put It on Your Home Screen** stays in **Settings**, under **Help**.",
       "Today's install line hidden"
     ),
     heightLb: fixed("tap", "Enter height like 5'10, or 70 inches", "a height that cannot be read, in lb"),
@@ -23040,6 +23050,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     if (!at2) return;
     const key = shownKey(at2.ilTab, at2.ilPages);
     if (passed.has(at2.ilN) || left2?.ilUp && key === navKey) {
+      navAt = left2;
       history.back();
       return;
     }
@@ -26744,7 +26755,8 @@ ${months.map(
     const due = setDue(d3);
     if (due && b2 && cardOf(d3.ex, b2).includes(due.b)) {
       const x2 = shownAs(d3, due.b, due.si);
-      if (x2.r != null) return `Next ${setShort(EX(due.b.exId), { ...x2, w: x2.w ?? 0 })}`;
+      if (x2.r != null)
+        return `Next ${x2.w == null ? `${x2.r}${EX(due.b.exId).timed ? "s" : " reps"}` : setShort(EX(due.b.exId), { ...x2, w: x2.w })}`;
     }
     const nx = due ? due.b : d3.ex[nextLift(d3, bi)];
     return nx ? `Next: ${itemName(nx)}` : "";
@@ -27404,6 +27416,10 @@ ${months.map(
       `${APP_NAME} has no server. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. Backup files go only where you save them. Deleting the app or this site's data deletes your log, so keep a backup file.`
     );
   }
+  function undoSaid() {
+    const said5 = (undoNext() ?? "").replace(/\.$/, "");
+    return said5 ? `${said5}. ` : "";
+  }
   function lastSaved() {
     if (!cloud.last) return "not yet";
     const min = Math.round((Date.now() - cloud.last) / (MINUTE_S * SECOND_MS));
@@ -27516,7 +27532,7 @@ ${months.map(
             "undo",
             "Undo the Last Change",
             navRow("Undo the Last Change", "undo", {
-              sub: undoStack.length ? `${undoLabel().replace(/^Undo:? */, "")}. Kept ${UNDO_DAYS} days` : "Nothing to undo",
+              sub: undoStack.length ? `${undoSaid()}Kept ${UNDO_DAYS} days` : "Nothing to undo",
               off: !undoStack.length
             })
           )
@@ -29805,9 +29821,7 @@ ${group([
     return {
       k: "signup",
       cls: "k-time",
-      icon: PERSON_ICON,
       title: "Only on this phone",
-      sub: "An account keeps your log safe.",
       go: [button("acctOpen", "Create Account", { mode: "signup" })],
       x: "acctLater"
     };
@@ -29818,9 +29832,7 @@ ${group([
     return {
       k: "install",
       cls: "k-time",
-      icon: PERSON_ICON,
       title: "Get the app",
-      sub: `${APP_NAME} on your home screen, one tap away.`,
       go: [button("install", ios ? "Add to Home Screen" : "Install")],
       x: "installLater"
     };
@@ -29831,9 +29843,7 @@ ${group([
     return {
       k: "photo",
       cls: "k-time",
-      icon: PERSON_ICON,
       title: "Add a profile photo",
-      sub: "It shows at the top right.",
       go: [b`<label class="btn sm">Add Photo<input type="file" accept="image/*" data-photo hidden></label>`],
       x: "photoLater"
     };
@@ -29851,7 +29861,7 @@ ${group([
     for (const read of NOTICES) {
       const n3 = read(c4);
       if (n3)
-        return b`<div class=${`msg ${n3.cls}`} id="notice" data-k=${n3.k}><span class="kic">${markup(n3.icon)}</span><div class="t"><b>${n3.title}</b>${n3.sub ?? A}</div>${n3.x ? b`<button type="button" class="x" data-act=${n3.x} data-k=${n3.k} aria-label="Not Now">${markup(X_ICON)}</button>` : A}<div class="bs">${n3.go}</div></div>`;
+        return b`<div class=${`msg ${n3.cls}${n3.icon ? "" : " one"}`} id="notice" data-k=${n3.k}>${n3.icon ? b`<span class="kic">${markup(n3.icon)}</span>` : A}<div class="t"><b>${n3.title}</b>${n3.sub ?? A}</div>${n3.x ? b`<button type="button" class="x" data-act=${n3.x} data-k=${n3.k} aria-label="Not Now">${markup(X_ICON)}</button>` : A}<div class="bs">${n3.go}</div></div>`;
     }
     return A;
   }
@@ -31024,7 +31034,7 @@ ${titlePart(r4.title)}
     const low = loweredTo(b2), up = low == null && raisedByApp(b2) ? loadAhead(b2) : null, now3 = low ?? (up != null && w2 != null && up > w2 ? up : null);
     const l4 = card2.length > 1 ? `Target, ${one ? `set ${first}` : `sets ${first}-${first + sets - 1}`}` : now3 != null ? `Now, ${load2(now3)}` : w2 == null ? "Target" : `Target, ${load2(w2)}`;
     const beat = p3?.beat ? { l: "Beaten", met: true } : { l: l4 };
-    const won = p3?.beat && p3.by && (p3.got ?? 0) < p3.of ? p3.by : null;
+    const won = p3?.beat && p3.by && (p3.got == null || p3.got < p3.of) ? p3.by : null;
     if (won) return { ...beat, n: setShort(ex, { w: won.w, r: won.r, u: won.u }), tip };
     if (p3?.got != null) return { ...beat, n: String(p3.got), of: `of ${p3.of}${ex.timed ? "s" : " reps"}`, tip };
     if (low != null) return { l: l4, n: `${b2.plan.repMin}+`, of: "a set", tip };
@@ -31230,12 +31240,12 @@ ${titlePart(r4.title)}
   var prsIn = (d3, b2) => b2.sets.filter((x2, si) => !x2.warm && rowPR(b2, si, d3)).length;
   function planWords2(d3, card2, ex) {
     const lines = card2.map((x2) => ({ plan: { ...x2.plan, sets: x2.sets.filter(isMain).length || x2.plan.sets }, ln: x2.ln })), by = card2[0].ln?.all ? planFor(card2[0].exId, null, d3.dayId).sp?.by : void 0;
-    return `${linesSaid(ex, lines, by, true)}${ex.perSide ? " per side" : ""}`;
+    return linesSaid(ex, lines, by, true);
   }
   function aheadWords(d3, card2, ex) {
     const [b2] = card2, work = card2.flatMap((x2) => x2.sets.filter(isMain)), did2 = work.filter((x2) => x2.done), kg2 = liftU(ex) === appU() ? "" : ` · in ${liftU(ex)}`;
     if (did2.length) return `${setsDone(ex, did2)} · ${did2.length} of ${work.length} sets${kg2}`;
-    const first = !ex.bw && !ex.timed && !card2.some((x2) => x2.sets.some((_2, i5) => effW(x2, i5, d3.date) != null)), need = b2.inj ? b`<span class="ij">${injLabel(b2.inj)}</span>` : b2.head || (first ? "First time" : needsSaid(card2.map((x2) => needNow(x2, ex))));
+    const first = !ex.bw && !ex.timed && !card2.some((x2) => x2.sets.some((_2, i5) => effW(x2, i5, d3.date) != null)), need = b2.inj ? b`<span class="ij">${injLabel(b2.inj)}</span>` : b2.head || (b2.ln?.find ? NO_MAX : first ? "First time" : needsSaid(card2.map((x2) => needNow(x2, ex))));
     return b`${planWords2(d3, card2, ex)} · ${need}${kg2}`;
   }
   var groupOf = (d3, card2, letters) => {
@@ -32060,7 +32070,7 @@ ${titlePart(r4.title)}
       const parked = parkedHere(), done = d3.ex.reduce((n3, b2) => n3 + b2.sets.filter((s3) => s3.done).length, 0), cardio = !d3.editingId && draftCardio(d3).length > 0, edited2 = !!d3.editingId && editFp0.get(d3.id) !== editFp(d3), empty = !d3.editingId && !draftEntered(d3);
       const out = () => {
         const { editingId } = d3;
-        letGo2(!parked);
+        letGo2(!parked && !empty);
         stopTimer();
         wakeOff();
         const back = unpark();
@@ -33146,6 +33156,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       return b`<div class="ob"><div class="ob-splash"><p class="ob-logo">${markup(LOCKUP)}</p></div></div>`;
     const u4 = appU(), back = obGate();
     const undo = undoStack.length ? b`<button type="button" class="linkbtn tall" data-act="undo">${undoLabel()}</button>` : A;
+    const out = !!AUTH() && !acct.user;
     const signIn = b`<button type="button" class=${back ? "btn primary big fullw" : "linkbtn tall"} data-act="acctOpen" data-mode="signin">Sign In</button>`;
     return b`<div class="ob f1" id="obPage" data-step=${back ? "back" : "start"}>
 <h1 class="f1h">${APP_NAME}</h1>
@@ -33155,11 +33166,11 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       ),
       "Today, for example"
     )}</div>
-<p class="small muted">No account needed.</p>
+${acct.user ? A : b`<p class="small muted">No account needed.</p>`}
 ${back ? b`${signIn}<button type="button" class="btn fullw u-mt8" data-act="obKept">Continue Without an Account</button>` : b`<button type="button" class="btn primary big fullw" data-act="obDays">Pick a Routine</button>
 <div class="pair"><button type="button" class="btn" data-act="rNew">Build Your Own</button><button type="button" class="btn" data-act="impOpen">Import</button></div>
 <button type="button" class="btn fullw u-mt8" data-act="obFree">Log a Workout Now</button>`}
-<div class="row f1l">${back ? A : b`<button type="button" class="linkbtn tall" data-act="demoLoad">Try the Demo</button>${AUTH() ? signIn : A}`}<button type="button" class="linkbtn tall" data-act="menuOpen">Help</button>${undo}</div>
+<div class="row f1l">${back ? A : b`<button type="button" class="linkbtn tall" data-act="demoLoad">Try the Demo</button>${out ? signIn : A}`}<button type="button" class="linkbtn tall" data-act="menuOpen">Help</button>${undo}</div>
 <p class="small muted f1c" id="obSafety"><span class="hastip" data-tip=${SAFETY_TXT}>Suggestions are estimates, not advice.</span></p></div>`;
   }
   var FIRST_DAYS = 3;
@@ -34053,7 +34064,7 @@ ${detail}`
     installLater() {
       prefSet(INSTALL_LATER, "1");
       rerenderKeepScroll();
-      sayWith("installLineHidden", { ios: /^ios/.test(installKind()) });
+      say("installLineHidden");
     },
     iconLater() {
       prefSet(ICON_NOTE, "1");
@@ -35761,7 +35772,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const del = A2.deleteAccount;
       confirmBox(
         "Delete your account?",
-        "Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere. Problem reports you sent are kept.",
+        "Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; back up to a file first to keep one elsewhere. Problem reports you sent are kept.",
         "Delete Account",
         async () => {
           say("accountDeleting");
@@ -38243,13 +38254,16 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     ${group(
       [
         live2 ? b`<label class="nav"><span class="a"><b>Date</b></span>${dateField(d3)}</label>` : A,
-        row("bwOpen", "Bodyweight", void 0, bw ? `${fmtBody(bw.kg)} ${bodyU()}` : "Not Logged", { date: d3.date }),
+        row("bwOpen", "Bodyweight", void 0, bw ? `${fmtBody(bw.kg)} ${bodyU()}` : "Not Logged", {
+          date: d3.date,
+          tip: "Log a weigh-in without leaving the workout"
+        }),
         switchRow("Reps in Reserve", S4.rirMode !== "off", "wkRir", { sub: "Rate the reps each set had left" }),
         live2 ? choiceRow("Rest Timer", "wkTimer", TIMER_CHOICES, S4.timerMode) : A
       ],
       "This Workout"
     )}
-    <div class="mg"><button type="button" class="btn" data-act="bMenuDo" data-op="wkAway">Save for Later</button><button type="button" class="btn danger" data-act="bMenuDo" data-op="discard">${d3.editingId ? "Cancel Edit" : "Discard"}</button></div></div>`;
+    <div class="mg"><button type="button" class="btn" data-act="bMenuDo" data-op="wkAway" data-tip="Everything is saved as you go. Today shows the workout to resume.">Save for Later</button><button type="button" class="btn danger" data-act="bMenuDo" data-op="discard">${d3.editingId ? "Cancel Edit" : "Discard"}</button></div></div>`;
   }
   function checkinSheet() {
     const d3 = state.draft;
@@ -38302,6 +38316,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
        for this visit. */
     wkRir() {
       const S4 = state.settings, on = S4.rirMode === "off";
+      prefSet(RIRTIP_KEY, "1");
       if (!on) ui.rirWas = S4.rirMode;
       act(
         () => {
@@ -39684,7 +39699,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       if (now3 && up != null) next2 = b`<p class="small muted">Next step up from ${load2(now3)}: ${load2(up)}.</p>`;
     }
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="eqH"><div class="sheet-h"><h3 id="eqH">Weight and Equipment</h3>${closeX()}</div>
-    <p class="small muted u-m0-0-8">${ex.name}, on every day it's planned.</p>
+    <p class="small muted u-m0-0-8">${b2 ? itemName(b2) : ex.name}, on every day it's planned.</p>
     ${group([
       b2 ? navRow(gearWord(ex), "machineOpen", { value: gearSaid(m3.exId), sub: loadLong(ex), data }) : A,
       choiceRow("Unit", "liftUnit", UNIT_CHOICES, u4, data),
@@ -41555,9 +41570,9 @@ ${group(liftRows(day))}
       body = b`<ol class="isteps">${step2(1, b`Open <b>${siteHost() + siteDir()}</b> in Safari.`)}${step2(2, b`Tap <b>⋯</b>, then <b>Share</b>, then <b>Add to Home Screen</b>.`)}</ol>`;
     else
       body = b`<ol class="isteps">${step2(1, b`Open your browser's menu, ⋮ or ⋯.`)}${step2(2, b`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
-    const tip = (ios ? "An iPhone installs web apps only from the Share menu; Apple allows no install button. If **Add to Home Screen** is not in the list, scroll down or tap **More**. Keep **Open as Web App** on if it is shown. " : "") + `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or export a backup here and import it there.`;
+    const tip = (ios ? "An iPhone installs web apps only from the Share menu; Apple allows no install button. If **Add to Home Screen** is not in the list, scroll down or tap **More**. Keep **Open as Web App** on if it is shown. " : "") + `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or back up to a file here and restore it there.`;
     const hasLog = state.sessions.some((x2) => !x2.demo) && !acct.user;
-    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? "Add to Home Screen" : `Install ${APP_NAME}`}</h3>${tipButton(tip, "About installing")}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${hasLog ? AUTH() ? b`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>` : b`<p class="small u-m10-0-0">Your log here does not move by itself: export a backup here and import it in the app.</p>` : ""}<button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
+    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? "Add to Home Screen" : `Install ${APP_NAME}`}</h3>${tipButton(tip, "About installing")}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${hasLog ? AUTH() ? b`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>` : b`<p class="small u-m10-0-0">Your log here does not move by itself: back up to a file here and restore it in the app.</p>` : ""}<button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
   }
 
   // src/app/sheetslibrary.ts

@@ -53,6 +53,8 @@ export function firstPage(): TemplateResult {
   const undo = undoStack.length
     ? html`<button type="button" class="linkbtn tall" data-act="undo">${undoLabel()}</button>`
     : nothing;
+  // Signed in with nothing logged yet, there is no account left to offer.
+  const out = !!AUTH() && !acct.user;
   const signIn = html`<button type="button" class=${back ? 'btn primary big fullw' : 'linkbtn tall'} data-act="acctOpen" data-mode="signin">Sign In</button>`;
   return html`<div class="ob f1" id="obPage" data-step=${back ? 'back' : 'start'}>
 <h1 class="f1h">${APP_NAME}</h1>
@@ -63,7 +65,7 @@ export function firstPage(): TemplateResult {
     ),
     'Today, for example'
   )}</div>
-<p class="small muted">No account needed.</p>
+${acct.user ? nothing : html`<p class="small muted">No account needed.</p>`}
 ${
   back
     ? html`${signIn}<button type="button" class="btn fullw u-mt8" data-act="obKept">Continue Without an Account</button>`
@@ -71,7 +73,7 @@ ${
 <div class="pair"><button type="button" class="btn" data-act="rNew">Build Your Own</button><button type="button" class="btn" data-act="impOpen">Import</button></div>
 <button type="button" class="btn fullw u-mt8" data-act="obFree">Log a Workout Now</button>`
 }
-<div class="row f1l">${back ? nothing : html`<button type="button" class="linkbtn tall" data-act="demoLoad">Try the Demo</button>${AUTH() ? signIn : nothing}`}<button type="button" class="linkbtn tall" data-act="menuOpen">Help</button>${undo}</div>
+<div class="row f1l">${back ? nothing : html`<button type="button" class="linkbtn tall" data-act="demoLoad">Try the Demo</button>${out ? signIn : nothing}`}<button type="button" class="linkbtn tall" data-act="menuOpen">Help</button>${undo}</div>
 <p class="small muted f1c" id="obSafety"><span class="hastip" data-tip=${SAFETY_TXT}>Suggestions are estimates, not advice.</span></p></div>`;
 }
 

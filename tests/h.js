@@ -353,7 +353,7 @@ async function wkDate(page, v) {
    from the engine's or a format's words, with a plain space, is compared with the screen as the page draws it. */
 const asDrawn = s => String(s).replace(/(\d)\x20(lb|kg|km|mi|cm|min|sec)\b/g, '$1\u00a0$2');
 /* Everything a lifter can read of their log: Today, Plan, History and Stats with every section open, and for each lift
-   in it the history sheet and what the next workout asks. Two logs that should read alike are compared by this, so a
+   in it its own page with what is behind its i's, its records, and what the next workout asks. Two logs that should read alike are compared by this, so a
    number on any screen that differs is found (importing.js, whole-log.js). What is Recently Deleted is left out: it is
    a list of what isn't in the log. */
 async function everyScreen(page) {
@@ -372,19 +372,12 @@ async function everyScreen(page) {
       L.render();
       for (const d of document.querySelectorAll('#view details')) d.open = true;
       await settle();
-      const gone = document.querySelector('#view [data-sk="history:trash"]');
-      if (gone) gone.style.display = 'none';
-      out[tab] = plain(document.getElementById('view'));
-      if (gone) gone.style.display = '';
+      out[tab] = plain(document.getElementById('view')).replace(/ Recently Deleted \d+(?= Import Workouts\b)/, '');
     }
     const lifts = [...new Set(L.state.sessions.flatMap(s => s.ex.map(b => b.exId)))].sort();
     for (const id of lifts) {
-      L.ui.modal = { kind: 'exhist', exId: id };
-      L.render();
-      await settle();
-      out[`${id}'s sheet`] = plain(document.getElementById('modal'));
-      L.ui.modal = null;
-      L.render();
+      const x = window.__t.lift(id);
+      out[`${id}'s page`] = [x.text, x.tip, x.why, x.records].join(' ');
       // What it asks next, with its reason: numbers, so rounded past where kilograms and pounds differ by the last bit.
       out[`${id}'s next target`] = JSON.stringify(L.askLines(id, L.planFor(id)).lines.map(a => a.sg), (k, v) =>
         typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v

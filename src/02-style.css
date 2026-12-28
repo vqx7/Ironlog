@@ -1572,11 +1572,14 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .msg .kic{width:34px;height:34px}
 /* One button beside a message that can't be put off stands at its right. */
 @media (min-width:360px){
-.msg:has(>.bs>.btn:only-child){align-items:center}
-.msg:has(>.bs>.btn:only-child)>.bs{flex:none;margin:0;padding:0 8px 0 0}
-.msg:has(>.x):has(>.bs>.btn:only-child)>.bs{order:1;padding:0}
-.msg:has(>.x):has(>.bs>.btn:only-child)>.x{order:2;margin:0 0 0 -8px}
+.msg:not(:has(>.x)):has(>.bs>.btn:only-child){align-items:center}
+.msg:not(:has(>.x)):has(>.bs>.btn:only-child)>.bs{flex:none;margin:0;padding:0 8px 0 0}
 }
+/* An offer said in one line, without an icon: its button and its ✕ beside it (the account, the app, a photo). */
+.msg.one{align-items:center;flex-wrap:nowrap;gap:0 4px;padding:8px 4px 8px 14px}
+.msg.one>.t{padding:0 4px 0 0}
+.msg.one>.bs{flex:none;margin:0;padding:0}
+.msg.one>.x{order:2;margin:0}
 .brk-cal{margin:14px 0 0;padding:10px 8px 6px;border-radius:var(--r-md);background:var(--surface-2)}
 .brk-calh{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 8px}
 .brk-calh b{font-size:calc(15*var(--t))}

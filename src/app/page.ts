@@ -245,6 +245,8 @@ export function pageBack(): void {
   if (!at) return;
   const key = shownKey(at.ilTab, at.ilPages);
   if (passed.has(at.ilN) || (left?.ilUp && key === navKey)) {
+    // Stepped over, not landed on: the next entry is still read against the one Back was pressed on.
+    navAt = left;
     history.back();
     return;
   }

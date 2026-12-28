@@ -12,7 +12,6 @@ import type { Card } from './due';
 import { firstPage, obActive } from './firstpage';
 import { RECENT_WEEKS } from './formulas';
 import { fmtDate } from './format';
-import { installKind } from './env';
 import { injLabel } from './library';
 import {
   activeRoutine,
@@ -31,7 +30,7 @@ import { closeModal, render, rerenderKeepScroll } from './page';
 import { ACCT_LATER, ICON_NOTE, INSTALL_LATER, WKVIEW_KEY, prefSet } from './storage';
 import { state, ui } from './store';
 import { openInjuries } from './model';
-import { say, sayWith } from './toast';
+import { say } from './toast';
 import type { Injury } from './types';
 import { addDays, daysBetween, monthOf, today, WEEK_DAYS } from './util';
 import { holoLine, section, slotted, sparkPoints, tabFoot } from './view';
@@ -239,7 +238,7 @@ export const TODAY_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) 
   installLater() {
     prefSet(INSTALL_LATER, '1');
     rerenderKeepScroll();
-    sayWith('installLineHidden', { ios: /^ios/.test(installKind()) });
+    say('installLineHidden');
   },
   iconLater() {
     prefSet(ICON_NOTE, '1');

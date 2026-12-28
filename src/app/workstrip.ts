@@ -89,7 +89,7 @@ function targetCell(card: readonly DraftBlock[], b: DraftBlock, ex: ExerciseLike
           : `Target, ${load(w)}`;
   const beat = p?.beat ? { l: 'Beaten', met: true } : { l };
   // Beaten by one heavier set, its count of reps not reached: the set that did it.
-  const won = p?.beat && p.by && (p.got ?? 0) < p.of ? p.by : null;
+  const won = p?.beat && p.by && (p.got == null || p.got < p.of) ? p.by : null;
   if (won) return { ...beat, n: setShort(ex, { w: won.w, r: won.r, u: won.u }), tip };
   if (p?.got != null) return { ...beat, n: String(p.got), of: `of ${p.of}${ex.timed ? 's' : ' reps'}`, tip };
   if (low != null) return { l, n: `${b.plan.repMin}+`, of: 'a set', tip };
