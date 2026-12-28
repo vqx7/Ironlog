@@ -212,6 +212,20 @@ const res=await page.evaluate(()=>{
    const span=k=>{L.state.breaks=L.withSpan([],{k,from:L.weekStart(T),to:L.addDays(L.weekStart(T),6)});L.invalidate();const t=L.coach().text;delete L.state.breaks;L.invalidate();return t;};
    const dl=span('deload'),rw=span('rest');
    ok(/^Deload/.test(dl)&&/^Rest week/.test(rw),'in a deload week and in a rest week the coach says the week and asks nothing of a lift',{dl,rw});
+   /* A bodyweight lift moves the lifter's own weight, so one that isn't going up is read once more at each day's own
+      bodyweight and the kinder reading is said; the scale by itself never makes a lift go up. Pull-ups, dips and
+      push-ups once a week for 13 weeks, the last 4 days ago, with a weigh-in on each of those days. */
+   {const wk13=Array.from({length:13},(_,i)=>-4-7*(12-i)),body=['pullup','dips','pushup'];
+    const weighed=(reps,lb)=>{const all=wk13.flatMap((k,w)=>body.map(id=>S(addDays(T,k),id,reps(w).map(r=>[0,r,null]))));delete L.state.breaks;reset(all);L.state.bodyweights=wk13.map((k,w)=>({id:'bw'+w,date:addDays(T,k),kg:lb(w)*0.45359237}));zero();const I=L.IDX();return {words:body.map(id=>I.exStats[id].trend.word),coach:L.coach().head};};
+    const fewer=w=>w<4?[11,10,10]:w<8?[10,10,10]:[10,9,9],same=()=>[10,10,10],gaining=w=>170+w*8/12,steady=()=>178,losing=w=>186-w*8/12;
+    let b=weighed(fewer,gaining);
+    ok(!b.words.includes('down'),'a rep fewer at 8 lb more bodyweight: no bodyweight lift reads down',b);
+    ok(!/sleep|falling/i.test(b.coach),'and the coach sends no one to bed for it',b);
+    b=weighed(fewer,steady);ok(b.words[0]==='down','a rep fewer at the same bodyweight still reads down',b);
+    b=weighed(same,gaining);ok(!b.words.includes('up'),'the same reps while the scale goes up: the scale alone makes no lift go up',b);
+    ok(b.words[0]!=='flat','nor is that said to be no gain',b);
+    b=weighed(same,losing);ok(!b.words.includes('down'),'the same reps while the scale goes down: no lift reads down',b);
+    L.state.bodyweights=[];L.invalidate();}
    L.state.settings.bands=keep;if(own)L.state.settings.ownTargets=own;else delete L.state.settings.ownTargets;
    L.state.sessions=[];L.invalidate();
    ok(!L.lighterOffer()&&/^Log your first workout\. Advice starts after a few workouts\.$/.test(L.coach().text),'nothing logged: nothing said of a lift',L.coach().text);}
