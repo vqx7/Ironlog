@@ -47,7 +47,7 @@ const finish = async P => { await tap(P, '#view [data-act="finish"]'); for (let 
 const onDay = async (P, date) => { await ev(P, d => { window.__setClock(d + 'T18:00:00'); const L = window.__ironlog; L.invalidate(); L.render(); }, date); await wait(80); };
 const max = (P, id) => ev(P, id => { const L = window.__ironlog, m = L.askLines(id, L.planFor(id)).now.max; return m && Math.round((m.w / 0.45359237) * 10) / 10; }, id);
 /** The next workout's loads and reps of a lift, read before it is started: the preview on Today. */
-const preview = P => ev(P, () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; return [...document.querySelectorAll('#view .pvi')].map(e => e.innerText.replace(/\s+/g, ' ').trim()); });
+const preview = P => ev(P, () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; return [...document.querySelectorAll('#view .pvw .nav')].map(e => e.innerText.replace(/\s+/g, ' ').trim()); });
 const undo = async P => { await tap(P, '#toast button, .toast button'); await wait(200); };
 const shut = async P => { if (P.errors.length) ok(false, 'no error on the page', P.errors.slice(0, 3)); await P.browser.close(); };
 const one = (id, t, by, more = {}) => ({ items: [[id, 3, 8, 10, 120, t ? { sp: setPlan(t, by) } : {}]], ...more });
@@ -103,7 +103,7 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
     for (let r = 0; r < 3; r++) {
       for (let k = 0; k < 3; k++) {
         await onDay(P, date); const [p] = await preview(P), want = W[k].map(([lo, pc], i) => `${near(m * pc + (Math.abs(m * pc * 2 / 5 % 2 - 1) < 1e-9 ? -0.01 : 0))}×${lo}${i === 2 ? '+' : ''}`).join(', ');
-        if (!p.includes(`week ${k + 1} of 3`) || !p.includes(`Today: ${want}`)) bad.push([r, k, want, p]);
+        const loads = want.split(', ').map(x => x.split('×')); if (!p.includes(`week ${k + 1} of 3`) || !p.includes(`${loads.map(x => x[0]).join(', ')} lb ${loads.map(x => x[1]).join(', ')}`)) bad.push([r, k, want, p]);
         await start(P); const c = await card(P); if (`${c.rows[0].w}×${c.rows[0].r}` !== want.split(',')[0]) bad.push([r, k, 'the card', c.rows, want]);
         if (r && !k && !/^Plan max goes up \d+\slb, to \d+\. You made every all-out set\.$/.test(c.why)) bad.push([r, k, 'why', c.why]);
         await tick(P); await tick(P); await tick(P, W[k][2][0] + 2); await finish(P); date = plus(date, 7);
