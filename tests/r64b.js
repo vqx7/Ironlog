@@ -321,7 +321,8 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     const was = await one();
     ok(was.n === 1 && sessIn('gone@example.com').includes(was.id), 'a workout finished on the screen is in the account', { n: was.n, account: sessIn('gone@example.com') });
     await D.ctx.setOffline(true); D.st.offline = true;
-    await D.ev(() => document.dispatchEvent(new Event('visibilitychange')));
+    // The app left and come back to, which tries a sync at once.
+    for (const v of ['hidden', 'visible']) await D.ev(v => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
     const offline = () => until(async () => (await D.cloud()).status === 'offline', 15000, 100);
     const asks = async () => { await D.openData(); await D.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150); return (await D.text('#modal')) || ''; };
     const usual = t => /^Sign out\? Your log is saved in your account\./.test(t) && /Sign Out, Keep a Copy on This Phone/.test(t);
