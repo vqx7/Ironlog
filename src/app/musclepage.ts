@@ -99,7 +99,7 @@ ${
       }`
     : nothing
 }
-${c ? html`<section class="nx3" id="muscleChange"><h3>To Reach Your Target</h3><b>${c.head}</b>${changeBody(c)}</section>` : nothing}
+${c ? html`<section class="nx3" id="muscleChange"><h3>What to Do</h3><b>${c.head}</b>${changeBody(c)}</section>` : nothing}
 <div class="u-mt12">${kv('Weekly target', t ? html`${r1(t.lo)} to ${t.hi} sets<br><small class="muted">${TARGET_BY[t.by]}</small>` : 'None', 'bandsGo')}${
     sc
       ? kv(

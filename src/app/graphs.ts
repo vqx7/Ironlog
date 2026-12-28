@@ -7,7 +7,7 @@
 
 import type { MuscleKey } from './types';
 import { firstDate, rangeKey, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
-import { fmtDate } from './format';
+import { fmtDate, workoutName } from './format';
 import { addDays, daysBetween, r1, today, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
 import { appU, bodyU, weekWord, IDX, regionBalance, toDApp, targetNow, toDBody, weekStart, exOn } from './live';
@@ -956,8 +956,7 @@ function volumeChart(I: Idx, sFirst: string | null, { blue, green, muted, yellow
   const win = weekWindow(sFirst, 'vol', CHART_WEEKS);
   const wks = win.map(w => w.wk);
   if (win.length) {
-    const baseName = (n: string | null | undefined): string =>
-      String(n || 'Workout').replace(/ \((lighter|deload)\)$/i, '');
+    const baseName = (n: string | null | undefined): string => workoutName({ dayName: n });
     const types: string[] = [];
     const byT: Record<string, (number | null)[]> = {};
     for (const x of I.sessVol) {

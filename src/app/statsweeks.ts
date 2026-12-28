@@ -105,7 +105,7 @@ function lighterPart(): Part {
   const kind = lw.kind === 'rest' ? ', a rest week' : lw.kind === 'off' ? ', a week off' : '',
     full = fullWeeks();
   return kv(
-    html`Last lighter week ${tipButton(LIGHTER_WEEK_TIP, 'Lighter week')}`,
+    html`Last deload or rest week ${tipButton(LIGHTER_WEEK_TIP, 'Deload or rest week')}`,
     lw.weeks != null
       ? `${count(lw.weeks, 'week')} ago${kind}`
       : full >= FULL_LOOK
@@ -117,7 +117,7 @@ function lighterPart(): Part {
 /* ---------- this block and the one before ---------- */
 
 /** What a block is and what its averages count, behind the block length's i. */
-const BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a lighter week. Auto ends a block at a lighter, rest, or missed week. Averages count full weeks trained and leave out lighter weeks, rest weeks, and weeks with a break.`;
+const BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a deload. Auto ends a block at a deload, rest, or missed week. Averages count full weeks trained and leave out deload weeks, rest weeks, and weeks with a break.`;
 /** The workouts a block's average length needs. */
 const TIMED_LEAST = 2;
 /** A block's average workout in minutes, or nothing to say with too few timed. */
@@ -166,7 +166,7 @@ export function blockLenSheet(): TemplateResult {
 ${group(
   BLOCK_WEEKS.map(v =>
     pickRow(v === 'auto' ? 'Auto' : `${v} Weeks`, v === on, 'blockLenSet', {
-      sub: v === 'auto' ? 'From one lighter week to the next' : undefined,
+      sub: v === 'auto' ? 'From one deload to the next' : undefined,
       data: { v }
     })
   )

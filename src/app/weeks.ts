@@ -21,7 +21,7 @@ import { addDays, andList, dayOfWeek, daysBetween, EPS, WEEK_DAYS, SUNDAY, PERCE
 import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE } from './formulas';
 import { sessCmp } from './records';
 import { firstDate } from './charts';
-import { fmtDateFrom } from './format';
+import { fmtDateFrom, workoutName } from './format';
 import { IDXIn, dateIndexIn, weekSessionsIn } from './logindex';
 import { MK, REGIONS } from './library';
 import { BLOCK_WEEKS_DEFAULT } from './layout';
@@ -184,7 +184,7 @@ export function avgWeeksTxt(
 /** The weeks an average or a block leaves out, in words ("a lighter week and 2 rest weeks left out"), or '' with none. */
 export function leftOutTxt(light: number, rest: number, brk: number): string {
   const out = [
-    light ? (light === 1 ? 'a lighter week' : `${light} lighter weeks`) : '',
+    light ? (light === 1 ? 'a deload week' : `${light} deload weeks`) : '',
     rest ? (rest === 1 ? 'a rest week' : `${rest} rest weeks`) : '',
     brk ? (brk === 1 ? 'a week with a break' : `${brk} weeks with a break`) : ''
   ].filter(Boolean);
@@ -899,7 +899,7 @@ export function streakWhyIn(M: Model): StreakWhy | null {
   const last = addDays(weekStartIn(M, M.today()), -WEEK_DAYS);
   const d = M.s.draft;
   if (d && weekDoneIn(M, last) === 'waits')
-    return { text: `${d.dayName || 'A workout'} from ${DAYS[dayOfWeek(d.date)]} is still open`, open: true };
+    return { text: `${workoutName(d, 'A workout')} from ${DAYS[dayOfWeek(d.date)]} is still open`, open: true };
   const first = firstFullWeekIn(M);
   if (!first || weekStreakIn(M).weeks > 0) return null;
   let ws = last;
@@ -957,7 +957,7 @@ export const LIGHTER_WEEK_WORDS =
   'more than half its workouts done lighter, two or more deload workouts done lighter at its end, or one done lighter in a deload of 2 days or more you set';
 
 /** The tip beside Consistency's line on the last lighter week: what counts, and what reads it. */
-export const LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no lighter week offered within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
+export const LIGHTER_WEEK_TIP = `A deload week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no deload offered within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
 
 /* The last lighter week, said in Consistency on Stats, by the averages' and
    the offer of a lighter week's own reading, so it never names a week they count

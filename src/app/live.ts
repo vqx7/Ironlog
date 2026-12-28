@@ -143,6 +143,7 @@ import {
   weakSpotsIn,
   setsAdviceIn,
   shortLineIn,
+  weakLineOfIn,
   shortMusclesIn,
   withinReachIn
 } from './coach';
@@ -421,6 +422,7 @@ export const coach = live(coachIn);
 export const setsAdvice = live(setsAdviceIn);
 export const shortMuscles = live(shortMusclesIn);
 export const shortLine = live(shortLineIn);
+export const weakLineOf = live(weakLineOfIn);
 export const liftsMoving = live(liftsMovingIn);
 export const newLift = live(newLiftIn);
 /** The lighter week worth offering today, and why, or null (lighterOfferIn). */

@@ -12,7 +12,7 @@ import { live } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { act, toTrash, trashShown } from './act';
 import { CARDIOL, CWHENL, ML, nameMatch } from './library';
-import { MONTHS, WEEKDAYS, fmtDate, sessTm } from './format';
+import { MONTHS, WEEKDAYS, fmtDate, sessTm, workoutName } from './format';
 import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
 import { CHK_Q, chkWord } from './coach';
 import { count, dayOfMonth, dayOfWeek, monthOf, today, yearOf } from './util';
@@ -51,7 +51,7 @@ const DAY = 'day:';
 /** Whether a section of History is hidden (Edit Sections). */
 const hid = (k: string): boolean => state.settings.hidden.includes(`history:${k}`);
 /** What a workout is called: a lighter week's name without its ending, which its tag says. */
-const nameOf = (s: Session): string => (s.dayName || 'Workout').replace(/ \(deload\)$/i, '');
+const nameOf = (s: Session): string => workoutName(s);
 
 /** Every card, newest first: the workouts, and cardio after the workouts of its day. */
 function entries(): Entry[] {
@@ -159,7 +159,7 @@ function workoutCard(e: Entry & { s: Session }, x: Around): TemplateResult {
     prs = x.prs.get(s.id) ?? [],
     words = x.words[s.id] ?? {},
     sets = s.ex.reduce((a, b) => a + b.sets.filter(isDone).length, 0);
-  const tags = html`${s.deload ? html` <span class="tag blue">Deload</span>` : nothing}${s.free && !/freestyle/i.test(s.dayName || '') ? tag('Freestyle') : nothing}${Object.values(words).includes('fewer sets') ? tag('Fewer Sets') : nothing}${s.demo ? tag('Demo') : nothing}`;
+  const tags = html`${s.deload ? html` <span class="tag blue">Deload</span>` : s.light ? tag('Lighter') : nothing}${s.free && !/freestyle/i.test(s.dayName || '') ? tag('Freestyle') : nothing}${Object.values(words).includes('fewer sets') ? tag('Fewer Sets') : nothing}${s.demo ? tag('Demo') : nothing}`;
   const meta = [x.many.has(s.date) ? sessTm(s) : '', count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''];
   // The lifts a search found, each with its sets, so what was done is read without opening the card.
   const found = x.finds ? cardsOf(s.ex).filter(c => x.finds?.(c[0])) : [];
@@ -357,7 +357,8 @@ export function showWorkout(id: string): void {
 function trashName(x: (typeof state.trash)[number]): string {
   const d = x.data;
   const date = typeof d.date === 'string' ? d.date : '';
-  if (x.kind === 'session') return `${(typeof d.dayName === 'string' && d.dayName) || 'Workout'}, ${fmtDate(date)}`;
+  if (x.kind === 'session')
+    return `${workoutName({ dayName: typeof d.dayName === 'string' ? d.dayName : null })}, ${fmtDate(date)}`;
   if (x.kind === 'cardio') return `${(typeof d.kind === 'string' && CARDIOL[d.kind]) || 'Cardio'}, ${fmtDate(date)}`;
   return `Routine: ${(typeof d.name === 'string' && d.name) || 'Routine'}`;
 }

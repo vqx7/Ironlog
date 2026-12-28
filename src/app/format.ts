@@ -9,6 +9,15 @@ import { WEEK_DAYS, dayOfWeek, daysBetween, parse, today, yearOf, r1, r3 } from 
 import { EFFORT_TOP } from './records';
 import { isMissed } from './setkinds';
 
+/* ---------- a workout's name ---------- */
+
+/** A workout's name as a screen says it. Older builds wrote "(deload)" or "(lighter)" after the day's name; the workout's own marks say that, as a tag. */
+export const workoutName = (s: { dayName?: string | null | undefined }, none = 'Workout'): string =>
+  (s.dayName || none).replace(/ \((?:lighter|deload)\)$/i, '');
+/** The tag beside it: a deload workout, or one made lighter. */
+export const easyTag = (s: { deload?: boolean | undefined; light?: boolean | undefined }): string =>
+  s.deload ? 'Deload' : s.light ? 'Lighter' : '';
+
 /* ---------- dates and times ---------- */
 
 // History rows sit under a week header, so the year only shows when it is not this one.

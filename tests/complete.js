@@ -7,6 +7,7 @@
 //   4  The recap: a first workout, targets, a PR, drop sets and minutes; said once, never what was missed.
 //   5  A swap, an added lift and a superset are three questions, each answered alone, and an answer can be changed.
 //   6  "Was this a deload week?", asked only where it may have been one.
+//   7  A deload workout's title is the day's name with a "Deload" tag, in the workout and in History; never a word in brackets.
 // COMPLETE_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -32,7 +33,7 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
       for (const k of ['fillFrom', 'gym']) delete st.settings[k];
       Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false }, more.settings || {});
       const day = (id, name, items) => ({ id, name, items, ...(items.length ? {} : { rest: true }) });
-      Object.assign(st, { routines: [{ id: 'R', name: 'Plan', schedule: 'rotation', days: [day('d0', 'Upper', more.items || items), day('d1', 'Rest', []), day('d2', 'Lower', [{ ...items[0], uid: 'x1', exId: 'legPress' }])] }], activeRoutineId: 'R', sessions, cardio: [], breaks: [], bodyweights: [{ id: 'b1', date: '2026-12-01', kg: 80 }], measurements: [], injuries: [], draft: null, trash: [] });
+      Object.assign(st, { routines: [{ id: 'R', name: 'Plan', schedule: 'rotation', days: [day('d0', 'Upper', more.items || items), day('d1', 'Rest', []), day('d2', 'Lower', [{ ...items[0], uid: 'x1', exId: 'legPress' }])] }], activeRoutineId: 'R', sessions, cardio: [], breaks: more.breaks || [], bodyweights: [{ id: 'b1', date: '2026-12-01', kg: 80 }], measurements: [], injuries: [], draft: null, trash: [] });
       for (const k of ['lightNo', 'deloadAsk']) localStorage.removeItem(L.KEY + '.' + k);
       L.state = L.normalize(st); L.ACT.altGo({ dataset: {} }); Object.assign(L.ui, { tab: 'today', todayDay: null }); L.invalidate(); L.saveNow(); L.render();
     }, [BASE, sessions, more]);
@@ -142,13 +143,24 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
   if (run(4)) {
     await start([], { items: [it('bench', 2, 8, 10), it('cableRow', 1, 8, 12)] }); await tick(0, 0, { w: 95, r: 8 }); await tick(0, 1, { w: 95, r: 8 }); await tick(1, 0, { w: 80, r: 10 }); await finish(); await ev(() => {});
     let t = await text('#modal .sheet');
-    ok(/^First Workout Saved/.test(t) && /3 sets/.test(t) && !/hard/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
+    ok(/^First Workout Saved/.test(t) && /3 sets, all hard/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
     await start(base()); await tick(0, 0, { w: 185, r: 10 }); await tick(0, 1, { w: 185, r: 10 }); await tick(0, 2, { w: 185, r: 10 });
     await ev(() => { const L = window.__ironlog; L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(200); await tick(0, 3, { w: 135, r: 8 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
-    ok(/3 sets, 1 drop set/.test(t), 'a drop set is not counted among the sets', await text('#rcMeta'));
-    ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×10/i.test(t), 'a PR: the lift, what it was, what it is, and the set', t);
-    ok(/185×10 185×10, 185×10, 185×10, \(D\) 135×8/.test(t) && (t.match(/Barbell Bench Press/g) || []).length === 1 && !/No PRs/.test(t), 'a lift with a PR is said once, with every set it did', t);
+    ok(/3 sets, all hard, 1 drop set/.test(t), 'the first line: the sets and how many were hard; a drop set is not counted among them', await text('#rcMeta'));
+    ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×10, 185×10, 185×10, \(D\) 135×8/i.test(t), 'a PR: the lift, what it was, what it is, and its sets', t);
+    ok(!/185×10 185×10/.test(t) && (t.match(/Barbell Bench Press/g) || []).length === 1 && !/No PRs/.test(t), 'a lift with a PR is said once, with every set it did, and no set twice', t);
+    // Sets at two weights: which one made the estimate is said, since the list alone does not show it.
+    await start(base()); await tick(0, 0, { w: 185, r: 12 }); await tick(0, 1, { w: 165, r: 12 });
+    await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
+    ok(/Best Estimate 2\d\d lb 185×12 185×12, 165×12/.test(t || ''), 'at two weights the set that made the estimate is named before the list', t);
+    // The first line (V, 2026-12-25): the sets, how many were hard, one missed; "toward the week" only while a set far from failure counts as half.
+    for (const [half, want] of [[false, /3 sets, 2 hard, 1 missed/], [true, /3 sets, 2\.5 toward the week, 1 missed/]]) {
+      await start(base(), { settings: { rirMode: 'on', rirHalf: half } }); for (const i of [0, 1, 2]) await tick(0, i, { w: 185, r: 8 });
+      await tap('.sg [data-act="rirOpen"][data-b="0"][data-s="2"]'); await tap('[data-act="rirPick"][data-b="0"][data-s="2"][data-v="5"]'); await tick(1, 0, { w: 150, r: 0 });
+      await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#rcMeta');
+      ok(want.test(t || ''), half ? 'with a set far from failure counted as half, the first line says how many count toward the week' : 'the first line says how many sets were hard, and one missed', t);
+    }
     // What was done (V, 2026-12-27): every lift with its sets as History writes them, and the most it won; never what it missed.
     await start(base()); await tick(0, 0, { w: 185, r: 8 }); await tick(0, 1, { w: 185, r: 8 }); await tick(0, 2, { w: 185, r: 7 }); await tick(2, 0, { w: 15, r: 15 }); await tick(2, 1, { w: 15, r: 15 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
@@ -202,6 +214,16 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     await did(hard); ok(!await asks(), 'one lighter workout is no lighter week');
     await did(hard, 'Deload today'); ok(await asks(), 'a note that calls it a deload is asked about');
     await tap('#modal [data-act="recapLight"][data-v="0"]'); ok(!await asks() && await ev(() => !(window.__ironlog.state.breaks || []).length), 'No sets nothing');
+  }
+  if (run(7)) {
+    const week = [{ id: 'k1', k: 'deload', from: '2026-12-14', to: '2026-12-20' }];
+    await start(base(), { breaks: week });
+    const head = await ev(() => { const h = document.querySelector('#view .ph h2'); return { name: [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), tag: (h.querySelector('.tag') || {}).textContent || '', stored: window.__ironlog.state.draft.dayName, deload: window.__ironlog.state.draft.deload }; });
+    ok(head.name === 'Upper' && head.tag === 'Deload' && head.stored === 'Upper' && head.deload === true, 'a deload workout is titled by its day, with a "Deload" tag', head);
+    await tick(0, 0, { w: 165, r: 8 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]');
+    await ev(() => { const L = window.__ironlog; L.ui.modal = null; document.getElementById('modal').hidden = true; L.state.sessions[0].dayName = 'Upper (deload)'; L.state.sessions[0].deload = true; L.invalidate(); Object.assign(L.ui, { tab: 'history' }); L.render(); }); await wait(300);
+    const hist = await ev(() => [...document.querySelectorAll('#view .hc .hch')].map(h => h.innerText.replace(/\s+/g, ' ').trim()));
+    ok(hist.length >= 2 && hist.filter(h => /Upper Deload/.test(h)).length === 2 && !hist.some(h => /\(|\)/.test(h)), 'History says the same, also of a workout an older build named "(deload)"', hist);
   }
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.browser.close();

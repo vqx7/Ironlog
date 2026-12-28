@@ -298,7 +298,7 @@ export function makeDemo(): void {
               date,
               dayIdx: di,
               dayId: d.id,
-              dayName: d.name + ' (deload)',
+              dayName: d.name,
               routineId: R.id,
               ex,
               notes: deloadNote(rirScale()),

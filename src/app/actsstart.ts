@@ -13,7 +13,7 @@ import type { DraftBlock, Plan, SessionEx } from './types';
 import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
-import { estMin, min5, fmtDate } from './format';
+import { estMin, min5, fmtDate, workoutName } from './format';
 import { activeRoutine, eqPlan, deloadToday, linesNow, planFor, setsBefore } from './live';
 import { showTab, state, ui } from './store';
 import { act } from './act';
@@ -130,10 +130,7 @@ function startFree(): void {
   if (resumeOpen()) return;
   // In a week marked as a deload, a blank session is one too, as a routine day and Do again are, not at full sets.
   const dl = deloadToday();
-  begin(
-    { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
-    true
-  );
+  begin({ ...freeDraft('Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' }, true);
   openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Workout', q: '', m: '' });
 }
 
@@ -159,7 +156,7 @@ function startSession(t: Tap): void {
       dayIdx: di,
       dayId: d.id,
       ...(part === 2 ? { part: 2 as const } : {}),
-      dayName: d.name + (light ? ' (lighter)' : deload ? ' (deload)' : ''),
+      dayName: d.name,
       routineId: R.id,
       deload,
       light,
@@ -397,7 +394,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               dayIdx: day0 ? R.days.indexOf(day0) : -1,
               dayId: day.id,
               ...(part === 2 ? { part: 2 as const } : {}),
-              dayName: day.name + (deload ? ' (deload)' : ''),
+              dayName: day.name,
               routineId: R.id,
               deload,
               light: false,
@@ -406,7 +403,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               editingId: null,
               ex: []
             }
-          : { ...freeDraft(s.free ? s.dayName : `Again: ${s.dayName}`.slice(0, AGAIN_CHARS), []), deload },
+          : { ...freeDraft(s.free ? workoutName(s) : `Again: ${workoutName(s)}`.slice(0, AGAIN_CHARS), []), deload },
         true,
         cards
       );
@@ -532,7 +529,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         dayIdx: m.day,
         dayId: day.id,
         ...(m.part === 2 ? { part: 2 as const } : {}),
-        dayName: day.name + (deload ? ' (deload)' : ''),
+        dayName: day.name,
         routineId: R.id,
         deload,
         light: false,

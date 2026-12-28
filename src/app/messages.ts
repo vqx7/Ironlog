@@ -870,7 +870,7 @@ const TABLE = {
     'tap',
     (v: { name: string; n: number }) => `${v.name}: ${count(v.n, 'exercise')} updated`,
     { name: 'Full Body, 3 Days', n: 6 },
-    'Your Training applied to the routine',
+    'Apply, in You, to the routine in use',
     { undo: true }
   ),
   targetsDefault: fixed('tap', '**Weekly Set Targets** back to the defaults', 'Default Targets', { undo: true }),

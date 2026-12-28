@@ -109,7 +109,7 @@ export function lineWhyIn(M: Model, ex: ExerciseLike, plan: Plan, y: LineWhy, w:
     case 'max':
       return maxWordsIn(M, ex, y.now);
     case 'week':
-      return `A lighter week: ${pctOf(y.by)}% less weight.`;
+      return `A deload week: ${pctOf(y.by)}% less weight.`;
     case 'under':
       return `Never heavier than ${setsAt(y.of)}.`;
     case 'shared':

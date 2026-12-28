@@ -16,7 +16,7 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import { parkedHeld } from './park';
 import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { ssLetters } from './routines';
-import { LIGHT_RIR, fmtDate, estMin } from './format';
+import { LIGHT_RIR, fmtDate, estMin, workoutName, easyTag } from './format';
 import { DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE, repStep } from './formulas';
 import { today, clockOf, EPS, pctOf, shareWords, iso, addDays } from './util';
 import { linesSaid } from './linewords';
@@ -681,7 +681,7 @@ export function viewWorkout(d: Draft): TemplateResult {
     : notYet
       ? html`Not started<span id="sessLeft">${left > 0 ? ` · ${estMin(left)} left` : ''}</span>`
       : html`<span id="doneCount">${doneN}</span> <span id="doneWord">${doneN === 1 ? 'set' : 'sets'}</span> done${when ? `, ${when}` : ''}<span id="sessLeft">${left > 0 ? `, ${estMin(left)} left` : ''}</span>`;
-  return html`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d.editingId ? 'Editing a Saved Workout' : d.past ? 'Past Workout' : 'Workout in Progress'}</p><div class="hrow"><h2 class="u-owany_minw0">${d.dayName}</h2><button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? html`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ''}${
+  return html`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d.editingId ? 'Editing a Saved Workout' : d.past ? 'Past Workout' : 'Workout in Progress'}</p><div class="hrow"><h2 class="u-owany_minw0">${workoutName(d, '')}${easyTag(d) ? html` <span class=${d.deload ? 'tag blue' : 'tag'}>${easyTag(d)}</span>` : nothing}</h2><button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? html`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ''}${
     sp.n
       ? html`<div class="sprog"><div class="band" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax=${sp.n} aria-valuenow=${sp.k} aria-valuetext=${`${sp.k} of ${sp.n} sets done`}><div class="fill prog" id="sessBar" style=${`width:${sp.pct}%;--pct:${sp.pct}`}></div></div><span id="sessOf" aria-hidden="true">${sp.k} of ${sp.n}</span></div>`
       : ''

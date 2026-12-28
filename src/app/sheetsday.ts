@@ -9,7 +9,7 @@ import type { Session } from './types';
 import type { DayState } from './due';
 import { PR_ICON } from './icons';
 import { addDays, count, dayOfWeek, today, upFirst, WEEK_DAYS } from './util';
-import { fmtDate, fmtWith, sessTm, WEEKDAYS } from './format';
+import { fmtDate, fmtWith, sessTm, WEEKDAYS, workoutName, easyTag } from './format';
 import { dayParts, dayWorkout, daySets, nextTrainIdx } from './routines';
 import {
   activeRoutine,
@@ -47,7 +47,7 @@ function donePart(s: Session): TemplateResult {
       .map(p => p.exId)
   );
   const sets = s.ex.reduce((n, b) => n + b.sets.filter(isDone).length, 0);
-  return html`<p class="small muted dayh"><b>${s.dayName || 'Workout'}</b> · ${[sessTm(s), count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''].filter(Boolean).join(' · ')}</p>
+  return html`<p class="small muted dayh"><b>${workoutName(s)}</b>${easyTag(s) ? html` <span class="tag">${easyTag(s)}</span>` : nothing} · ${[sessTm(s), count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''].filter(Boolean).join(' · ')}</p>
 ${group(
   cardsOf(s.ex).map(([b, ...more]) =>
     navRow(exName(b.exId), 'liftOpen', {
@@ -133,7 +133,7 @@ export function changeSheet(m: {
       : nothing,
     !m.free && ready ? go('eqOpen', 'Limited Equipment', 'Swaps what your gym lacks', here) : nothing,
     go('pickToday', 'Pick for Me', 'Which day fits best today, and why'),
-    m.free ? nothing : go('startFree', 'Blank Workout', 'Your plan stays where it is'),
+    m.free ? nothing : go('startFree', 'Freestyle', 'Your plan stays where it is'),
     go('cardioNew', 'Log Cardio', 'Cardio or mobility on its own')
   ];
   const others = all.filter(x => !x.day.rest && x.day.items.length && !(x === here && !m.free));
@@ -187,7 +187,7 @@ export function pickTodaySheet(): TemplateResult {
     return sheet(
       'ptH',
       'Pick for Me',
-      html`<p class="small">Your routine has no exercises yet.</p>${group(navRow('Blank Workout', 'altGo', { sub: 'Add exercises as you go', data: { go: 'startFree' } }))}`
+      html`<p class="small">Your routine has no exercises yet.</p>${group(navRow('Freestyle', 'altGo', { sub: 'Add exercises as you go', data: { go: 'startFree' } }))}`
     );
   const data = (x: typeof best): Record<string, number | undefined> => ({ i: x.i, part: x.part === 2 ? 2 : undefined });
   return sheet(
@@ -235,7 +235,7 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
     );
   const R = activeRoutine(),
     due = dueThen(R, m.date),
-    on = sessionsOn(m.date).map(x => x.dayName || 'Workout'),
+    on = sessionsOn(m.date).map(x => workoutName(x)),
     // On a fixed-weekday routine, each of a day's workouts, not one button for both.
     weekly = R.schedule === 'weekly';
   const days = R.days

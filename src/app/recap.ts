@@ -31,6 +31,7 @@ import {
   listLabel,
   planFor,
   rewards,
+  rirHalfOn,
   shownEx,
   sinceBack,
   weekStart,
@@ -67,17 +68,22 @@ function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: num
   const b = itemOfSet(ex, id, set);
   return b ? itemName(b) : EX(id).name;
 }
-/** The sets in a line: "16 sets, 12 toward the week, 1 missed, 1 drop set". A drop set is no working set. */
+/** The sets in a line: "16 sets, all hard, 1 missed", "12 sets, 10 hard", or, with sets far from failure counted as half, "16 sets, 14.5 toward the week". A drop set is no working set. */
 function setsLine(ex: readonly SessionEx[], date: string): string {
   const main = ex.flatMap(b => b.sets.filter(isMain).map(q => ({ q, c: hardCredit(q, EX(b.exId), date) })));
-  const work = main.filter(x => isDone(x.q)),
+  const work = main.filter(x => isDone(x.q)).length,
     miss = main.filter(x => isMissed(x.q)).length,
     drops = ex.reduce((n, b) => n + b.sets.filter(q => q.drop && isDone(q)).length, 0),
-    hard = r1(work.reduce((n, x) => n + x.c, 0));
+    hard = r1(main.reduce((n, x) => n + (isDone(x.q) ? x.c : 0), 0));
   return [
-    count(work.length, 'set'),
-    // Said only where some set counts for less than one of the week's.
-    hard < work.length ? `${hard} toward the week` : '',
+    count(work, 'set'),
+    !work
+      ? ''
+      : hard >= work
+        ? work > 1
+          ? 'all hard'
+          : 'hard'
+        : `${hard} ${rirHalfOn() ? 'toward the week' : 'hard'}`,
     miss ? `${miss} missed` : '',
     drops ? count(drops, 'drop set') : ''
   ]
@@ -208,8 +214,16 @@ export function recapOf(
   // A lift with a PR is said once, in the PRs, its sets with it.
   const prs = big.map((p, i) => {
     const said = prSaid(p, d, ex),
-      last = !big.slice(i + 1).some(q => q.exId === p.exId);
-    return last ? { ...said, more: [...said.more, ...did.flatMap(q => (q.pr === p.exId ? [q.sets] : []))] } : said;
+      last = !big.slice(i + 1).some(q => q.exId === p.exId),
+      loads = new Set(
+        ex.flatMap(b => (b.exId === p.exId ? b.sets.filter(q => isMain(q) && isDone(q)).map(q => q.w) : []))
+      );
+    // Its sets are listed with it, so the one that made an estimate is named only where they were at more than one weight.
+    const lone = loads.size > 1 ? null : setShort(EX(p.exId), p);
+    return {
+      ...said,
+      more: [...said.more.filter(x => x !== lone), ...(last ? did.flatMap(q => (q.pr === p.exId ? [q.sets] : [])) : [])]
+    };
   });
   const min = sess.durMin,
     off = !!x.planned && !!min && Math.abs(x.planned - min) >= PLAN_OFF_MIN;
@@ -260,7 +274,7 @@ export function recapOf(
       : got.length
         ? `Earned: ${got.join(' · ')}`
         : near
-          ? `${rewardSaid(near)} is next`
+          ? `Next: ${rewardSaid(near)}`
           : '',
     lighter: light && !(no && light.from <= no) ? light : undefined,
     upd: x.upd,

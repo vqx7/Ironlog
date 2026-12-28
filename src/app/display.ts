@@ -2,7 +2,7 @@
    that shows them, so each is said one way. */
 
 import { IN, KM_MI, FT_IN } from './units';
-import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets } from './format';
+import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets, workoutName } from './format';
 import { scoreOf, RECENT_DAYS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
@@ -716,7 +716,7 @@ function dueSaid(x: DayState['due'][number], s: DayState): string {
 /** What a day was, is or will be, in words (above); '' for a day ahead with nothing on it. */
 export function daySaid(s: DayState): string {
   const said: string[] = [];
-  if (s.done.length) said.push(`${s.done.map(x => x.dayName || 'Workout').join(', ')}, done`);
+  if (s.done.length) said.push(`${s.done.map(x => workoutName(x)).join(', ')}, done`);
   if (s.live) said.push('Workout in progress');
   else if (s.rest === 'taken' && !said.length) said.push(s.at === 'past' ? 'Rested' : 'Resting');
   else if (s.due.length) said.push(...s.due.map(x => dueSaid(x, s)));

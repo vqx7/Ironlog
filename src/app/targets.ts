@@ -45,17 +45,30 @@ const raised = (m: MuscleKey): [number, number] => [
   Math.round(BANDS[m][0] * FOCUS_UP),
   Math.round(BANDS[m][1] * FOCUS_UP)
 ];
-/** What raising a muscle's target would ask of it, or null where that asks for nothing new: the lifter typed its number, no more can be raised, or its sets are there already. */
-export function raiseToIn(M: Model, key: string, got: number): number | null {
-  const m = MK.find(x => x === key),
-    focus = profIn(M).focus || [];
-  if (!m || TRACK_ONLY.has(m) || ownTargetIn(M, m) || focus.includes(m) || focus.length >= FOCUS_MAX) return null;
-  const lo = raised(m)[0];
-  return isShort(got, lo) ? lo : null;
-}
 /** The most the app asks of a muscle by itself: the bottom of its usual range, or maintenance while others are raised. */
 const usualLo = (m: MuscleKey, focus: readonly string[]): number =>
   focus.length ? Math.ceil(BANDS[m][0] * MAINT_SHARE) : BANDS[m][0];
+
+/* Raising one muscle asks no more than maintenance of the others (usualLo), so the tap that raises says what it costs
+   before it is made: whether any other target of the plan's would go down. */
+/** What raising a muscle's target would ask of it and whether another target goes down with it, or null where it asks for nothing new: the lifter typed its number, no more can be raised, or its sets are there already. */
+export function raiseToIn(M: Model, key: string, got: number): { to: number; lowers: boolean } | null {
+  const m = MK.find(x => x === key),
+    focus = profIn(M).focus || [];
+  if (!m || TRACK_ONLY.has(m) || ownTargetIn(M, m) || focus.includes(m) || focus.length >= FOCUS_MAX) return null;
+  const to = raised(m)[0],
+    planned = planNowIn(M);
+  if (!isShort(got, to)) return null;
+  const held = (k: MuscleKey): number => Math.floor((planned?.[k] || 0) + EPS),
+    lowers = MK.some(
+      k =>
+        k !== m &&
+        TARGETED.has(k) &&
+        !ownTargetIn(M, k) &&
+        Math.min(usualLo(k, [m]), held(k)) < Math.min(usualLo(k, []), held(k))
+    );
+  return { to, lowers };
+}
 
 /** A muscle's weekly target on a plan of `planned` sets a week (null: no plan followed), or null with none. */
 export function targetOnIn(M: Model, m: MuscleKey, planned: MuscleSets | null): Target | null {

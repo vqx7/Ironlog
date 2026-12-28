@@ -258,7 +258,7 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     await tap('.sg [data-act="sDone"]'); await tap('[data-act="finish"]');
     if (await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind) === 'finish') await tap('#modal [data-act="finSave"]');
     const recap = await text('#modal');
-    ok(/Rewards .+ is next/.test(recap || ''), '7. the recap has the way to Rewards, with what is next', (recap || '').slice(0, 500));
+    ok(/Rewards Next: \S/.test(recap || ''), '7. the recap has the way to Rewards, with what is next', (recap || '').slice(0, 500));
     await tap('#modal [data-act="rewardsOpen"]');
     ok(/^rewards$/i.test(await text('#view h2') || '') && await ev(() => !window.__ironlog.ui.modal), '7. and it opens the page', await text('#view h2'));
     if (P.errors.length) ok(false, '7. no page errors', P.errors);

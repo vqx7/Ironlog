@@ -107,14 +107,20 @@ export function cameSaid(exId: string, mk = liftMachineShown(exId)): Part {
   const all = IDX().byEx[exId] ?? [],
     ex = exOn(exId, mk),
     t = IDX().exStats[exId]?.trend;
-  if (all[all.length - 1]?.mk === mk && t?.word === 'up' && t.ends)
-    return html`<span class="up3">Up</span> · ${setsFromTo(ex, t.ends)}`;
+  const up = all[all.length - 1]?.mk === mk && t?.word === 'up',
+    rose = (sets: readonly [ExPoint, ExPoint]): Part => html`<span class="up3">Up</span> · ${setsFromTo(ex, sets)}`;
+  if (up && t.ends) return rose(t.ends);
   const { points } = chartReads(exId, mk),
     since = points.slice(Math.max(0, points.map(p => !!p.x.lbr).lastIndexOf(true))),
     full = since.filter(p => !lighter(p.x)),
     of = full.length ? full : since,
     a = of[0],
     z = of[of.length - 1];
+  // Up, with no two sets of the last weeks that show it (the sets after the first gained the reps): its first and latest where those do, else the word alone, never a pair that reads as a fall.
+  if (up)
+    return a && z && z.v > a.v + EPS_SAME
+      ? rose([a.set, z.set])
+      : html`<span class="up3">Up</span> over ${t.weeks} weeks`;
   if (!a || !z) return nothing;
   const to = setShort(ex, z.set);
   if (a === z) return `${to} on ${fmtDate(z.x.date)}`;

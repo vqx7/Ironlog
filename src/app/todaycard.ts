@@ -7,7 +7,7 @@ import type { TemplateResult } from 'lit-html';
 import type { Card } from './due';
 import { PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
 import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
-import { fmtDate, fmtWith, todayEye, whenWords, WEEKDAYS } from './format';
+import { fmtDate, fmtWith, todayEye, whenWords, WEEKDAYS, workoutName } from './format';
 import { count, dayOfWeek, pctOf, today } from './util';
 import { APP_NAME } from './config';
 import {
@@ -84,7 +84,7 @@ function nextPart(c: Card): Part {
   if (n)
     return html`<div class="nxt"><div class="a"><i>Next, ${whenWords(n.d)}</i><b>${n.day.name}</b><span>${sizeLine(n.day)}</span></div><button type="button" class="btn sm" data-act="startSession" data-day=${n.di} data-part=${n.part === 2 ? '2' : nothing}>Start Now</button></div>`;
   if (c.k !== 'resting' || state.settings.todayStart !== 'free') return nothing;
-  return html`<div class="nxt"><div class="a"><b>Blank Workout</b><span>Add exercises as you go</span></div><button type="button" class="btn sm" data-act="startFree">Start Now</button></div>`;
+  return html`<div class="nxt"><div class="a"><b>Freestyle</b><span>Add exercises as you go</span></div><button type="button" class="btn sm" data-act="startFree">Start Now</button></div>`;
 }
 
 /** The workout in progress the lifter stepped away from. */
@@ -98,7 +98,7 @@ function openCard(d: NonNullable<typeof state.draft>, c: Card): TemplateResult {
     {
       id: 'resumeCard',
       eye: kind + day,
-      title: d.dayName ?? '',
+      title: workoutName(d, ''),
       meta: `${done} of ${count(all.length, 'set')} done · saved as you go`,
       ring: heroRing(weekStats())
     },
@@ -144,13 +144,13 @@ function readyCard(c: Card): TemplateResult {
     }${changeRow(c)}`
   );
 }
-/** A blank workout, for one who follows no plan. */
+/** Freestyle, for one who follows no plan. */
 function freeCard(c: Card): TemplateResult {
   const w = weekStats();
   return hero(
     {
-      eye: `${todayEye()} · Freestyle`,
-      title: 'Blank Workout',
+      eye: todayEye(),
+      title: 'Freestyle',
       meta: w.doneDays ? `${count(w.doneDays, 'workout')} this week` : 'Add exercises as you go',
       ring: heroRing(w)
     },
@@ -176,7 +176,7 @@ function doneCard(c: Card): TemplateResult {
   return hero(
     {
       eye: `${todayEye()} · ${on === today() ? 'Done' : `Done ${WEEKDAYS[dayOfWeek(on)]}`}`,
-      title: done.map(s => s.dayName).join(', '),
+      title: done.map(s => workoutName(s)).join(', '),
       meta: `${count(sets, 'set')}${min ? ` · ${min} min` : ''}`,
       ring: heroRing(weekStats())
     },
