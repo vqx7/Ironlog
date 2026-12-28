@@ -7,6 +7,7 @@
 //   6  Today: a streak lost is no large 0; the week's line says what is still to come; a lift going up is named, never counted.
 //   7  A first week: Today and Stats count the same muscles on target, and no tile is a large 0; a streak lost says what starts a new one.
 //   8  A first weigh-in is asked for once a day, and takes no PR of an earlier day away.
+//   9  A lift's rest reads as a clock where it is planned and where it is picked; one kept from an older version stays.
 // SAID_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -161,6 +162,19 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     const after = await prs();
     ok(before.length >= 2 && JSON.stringify(before) === JSON.stringify(after), 'a first weigh-in, made today, changes no PR of the weeks before it', { before, after });
     ok(await ev(() => { const b = window.__ironlog.allTimeBests('pullup'); return !!(b && b.est && b.est.v > 82); }), 'and the lift now has a best estimate, with the bodyweight in it');
+  }
+  if (run(9)) {
+    // A lift's rest reads as a clock wherever it is: planned, picked and counted down.
+    await be([], { plan: { 2: ['Pull', [['latPulldown', 3, 8, 10, { rest: 150 }], ['cableRow', 3, 8, 10, { rest: 100 }]]] }, tab: 'program' });
+    await tap('.w7 button:nth-child(3)'); await tap('.pd .pl');
+    const row = await text('.pd .pl'), box = await ev(() => { const e = document.querySelector('.pd .ied select[data-it="rest"]'); return e && { now: e.selectedOptions[0].textContent, all: [...e.options].map(o => o.textContent) }; });
+    ok(/rest 2:30/.test(row) && box && box.now === '2:30' && box.all[0] === 'None' && box.all.includes('1:30') && box.all.includes('5:00') && !/\(s\)/.test(await text('.pd .ied')), "Plan's row and the box under it say a rest the same way, 2:30", [row, box]);
+    await P.page.selectOption('.pd .ied select[data-it="rest"]', '180'); await wait(250);
+    ok(/rest 3:00/.test(await text('.pd .pl')) && await ev(() => window.__ironlog.activeRoutine().days[2].items[0].rest) === 180, 'one picked is the rest kept, and the row says it', await text('.pd .pl'));
+    const odd = await ev(() => { const L = window.__ironlog; L.ui.setsOpen = null; L.render(); return null; });
+    await tap('.pd .pl:nth-of-type(2), .pd .pl >> nth=1'); await wait(150);
+    const kept = await ev(() => { const e = [...document.querySelectorAll('.pd .ied select[data-it="rest"]')].pop(); return e && e.selectedOptions[0].textContent; });
+    ok(kept === '1:40' && odd === null, 'a rest typed in an older version, 100 seconds, is kept and reads 1:40', kept);
   }
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.browser.close();

@@ -2515,6 +2515,33 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var STATE_VERSION = 5;
   var V_PER_SIDE = 2, V_NEW_MUSCLES = 5;
   var EFFORT_TOP = 10;
+  var REST_CHOICES_S = [
+    0,
+    15,
+    30,
+    45,
+    60,
+    75,
+    90,
+    105,
+    120,
+    135,
+    150,
+    165,
+    180,
+    210,
+    240,
+    270,
+    300,
+    330,
+    360,
+    420,
+    480,
+    600,
+    900,
+    1200,
+    1800
+  ];
   var LIMITS = {
     /** Reps in a set, and the reps a calibration set stopped at. */
     reps: 1e3,
@@ -28329,7 +28356,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
       ([k3, l4]) => b`<option value=${k3} .selected=${l3(k3 === from)}>${l4}</option>`
     )}</select></label>${share == null ? A : field2("pc", "Percent", pcOf(share), { dec: true })}</div>
     ${note ? b`<p class="small muted">${note}</p>` : A}
-    <div class="grid3">${field2("rest", "Rest (s)", p3.rest == null ? "" : String(p3.rest), { ph: String(it.rest) })}${ex.timed ? A : b`<label class="check-inline two"><input type="checkbox" data-lnout=${it.uid} data-w=${key} data-i=${String(at2.i)} .checked=${l3(!!p3.out)}>All-Out Last Set</label>`}</div>
+    <div class="grid3"><label class="field">Rest<select data-ln="rest" data-uid=${it.uid} data-w=${key} data-i=${String(at2.i)}>${restChoices(p3.rest ?? null, +it.rest)}</select></label>${ex.timed ? A : b`<label class="check-inline two"><input type="checkbox" data-lnout=${it.uid} data-w=${key} data-i=${String(at2.i)} .checked=${l3(!!p3.out)}>All-Out Last Set</label>`}</div>
     ${p3.out ? outsNote([[p3]]) : A}
     <div class="rwx">${go("↑", "Move these sets up", "-1", at2.i > 0)}${go("↓", "Move these sets down", "1", at2.i < many - 1)}<span class="sp"></span>${canRemove(it, at2) ? b`<button type="button" class="linkbtn q" data-act="lnDel" data-uid=${it.uid} data-w=${key} data-i=${String(at2.i)}>Remove These Sets</button>` : A}</div></div>`;
   }
@@ -28396,10 +28423,17 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     <label class="check-inline"><input type="checkbox" data-holdit=${it.uid} .checked=${l3(held7)} ?disabled=${!pushes()}>Hold the Weight</label>${held7 ? b`<p class="small muted u-m0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : A}
     ${plain && !ex.timed ? b`<label class="check-inline"><input type="checkbox" data-outit=${it.uid} .checked=${l3(!!it.out)}>All-Out Last Set</label>${it.out ? outsNote(weeksOf(it)) : A}` : A}</div>` : A}</div></div>`;
   }
+  function restChoices(now3, same3) {
+    const list = now3 == null || REST_CHOICES_S.includes(now3) ? REST_CHOICES_S : [...REST_CHOICES_S, now3].sort((a2, b2) => a2 - b2);
+    return [
+      ...same3 == null ? [] : [b`<option value="" .selected=${l3(now3 == null)}>Lift's Rest, ${clockOf(same3)}</option>`],
+      ...list.map((s3) => b`<option value=${String(s3)} .selected=${l3(s3 === now3)}>${s3 ? clockOf(s3) : "None"}</option>`)
+    ];
+  }
   function setsPart(d3, it, ex) {
     const open = openOf(it.uid), { now: now3, weeks: asks } = weekAsks(it.exId, planOn(d3, it), nextTime()), S4 = { d: d3, it, ex, open, weeks: weeksOf(it), asks, now: now3 };
     return b`<div class="grid3 hd"><div class="field two" id=${`ss-${it.uid}`}>Set Style<button type="button" class="selb" data-act="styleOpen" data-uid=${it.uid} aria-haspopup="dialog" aria-label=${`Set Style: ${STYLES2[styleOf(it)]}`}>${STYLES2[styleOf(it)]}<span class="chev" aria-hidden="true"></span></button></div>
-    <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label></div>
+    <label class="field">Rest<select data-it="rest" data-uid=${it.uid}>${restChoices(+it.rest)}</select></label></div>
     ${it.sp ? b`${onMax(it.sp) ? maxPart(d3, it, ex, now3) : A}${rowsPart(S4)}` : b`<div class="grid3 u-mt8"><label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
     <label class="field">${ex.timed ? "Min Seconds" : "Rep Min"}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
     <label class="field">${ex.timed ? "Max Seconds" : "Rep Max"}<input type="text" inputmode="numeric" data-it="repMax" data-uid=${it.uid} .value=${fieldValue(String(it.repMax))}></label></div>`}

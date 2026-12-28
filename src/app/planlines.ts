@@ -38,7 +38,7 @@ import { marked } from './marks';
 import type { ExerciseLike, LineAsk } from './model';
 import { closeModal, confirmBox, openModal, rerenderKeepScroll } from './page';
 import { onMax } from './planmax';
-import { LIMITS } from './records';
+import { LIMITS, REST_CHOICES_S } from './records';
 import { planOn, rirTgtTip, weeksOf } from './routines';
 import {
   addLine,
@@ -184,7 +184,7 @@ function lineBody(S: Shown, at: LineAt, k: number, i: number): TemplateResult {
       ([k, l]) => html`<option value=${k} .selected=${live(k === from)}>${l}</option>`
     )}</select></label>${share == null ? nothing : field('pc', 'Percent', pcOf(share), { dec: true })}</div>
     ${note ? html`<p class="small muted">${note}</p>` : nothing}
-    <div class="grid3">${field('rest', 'Rest (s)', p.rest == null ? '' : String(p.rest), { ph: String(it.rest) })}${ex.timed ? nothing : html`<label class="check-inline two"><input type="checkbox" data-lnout=${it.uid} data-w=${key} data-i=${String(at.i)} .checked=${live(!!p.out)}>All-Out Last Set</label>`}</div>
+    <div class="grid3"><label class="field">Rest<select data-ln="rest" data-uid=${it.uid} data-w=${key} data-i=${String(at.i)}>${restChoices(p.rest ?? null, +it.rest)}</select></label>${ex.timed ? nothing : html`<label class="check-inline two"><input type="checkbox" data-lnout=${it.uid} data-w=${key} data-i=${String(at.i)} .checked=${live(!!p.out)}>All-Out Last Set</label>`}</div>
     ${p.out ? outsNote([[p]]) : nothing}
     <div class="rwx">${go('↑', 'Move these sets up', '-1', at.i > 0)}${go('↓', 'Move these sets down', '1', at.i < many - 1)}<span class="sp"></span>${canRemove(it, at) ? html`<button type="button" class="linkbtn q" data-act="lnDel" data-uid=${it.uid} data-w=${key} data-i=${String(at.i)}>Remove These Sets</button>` : nothing}</div></div>`;
 }
@@ -290,13 +290,25 @@ function morePart(d: Day, it: PlanItem, ex: ExerciseLike, on: boolean): Template
   }</div></div>`;
 }
 
+/** A rest's choices, as clock times: the one kept among them whatever it is, and first, where some sets can keep the lift's own (`same`), that. */
+function restChoices(now: number | null, same?: number): TemplateResult[] {
+  const list =
+    now == null || REST_CHOICES_S.includes(now) ? REST_CHOICES_S : [...REST_CHOICES_S, now].sort((a, b) => a - b);
+  return [
+    ...(same == null
+      ? []
+      : [html`<option value="" .selected=${live(now == null)}>Lift's Rest, ${clockOf(same)}</option>`]),
+    ...list.map(s => html`<option value=${String(s)} .selected=${live(s === now)}>${s ? clockOf(s) : 'None'}</option>`)
+  ];
+}
+
 /** A planned exercise's sets, opened: its style, its rest, its lines or weeks, and "More". */
 export function setsPart(d: Day, it: PlanItem, ex: ExerciseLike): TemplateResult {
   const open = openOf(it.uid),
     { now, weeks: asks } = weekAsks(it.exId, planOn(d, it), nextTime()),
     S: Shown = { d, it, ex, open, weeks: weeksOf(it), asks, now };
   return html`<div class="grid3 hd"><div class="field two" id=${`ss-${it.uid}`}>Set Style<button type="button" class="selb" data-act="styleOpen" data-uid=${it.uid} aria-haspopup="dialog" aria-label=${`Set Style: ${STYLES[styleOf(it)]}`}>${STYLES[styleOf(it)]}<span class="chev" aria-hidden="true"></span></button></div>
-    <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label></div>
+    <label class="field">Rest<select data-it="rest" data-uid=${it.uid}>${restChoices(+it.rest)}</select></label></div>
     ${
       it.sp
         ? html`${onMax(it.sp) ? maxPart(d, it, ex, now) : nothing}${rowsPart(S)}`
