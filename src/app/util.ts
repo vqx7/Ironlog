@@ -53,14 +53,16 @@ export function andList(a?: readonly (string | number | null | undefined)[] | nu
   return a.length <= 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
 }
 
-/** A new record id: up to UID_RANDOM random base-36 characters, then the last UID_TIME of the time. */
+/** A new record id: UID_RANDOM random letters, then the last UID_TIME of the time. */
 const UID_RANDOM = 7,
   UID_TIME = 4;
-/** A new record id, by UID_RANDOM and UID_TIME (a random number's text starts "0.", which is skipped). */
+/** The letters an id's random part is made of: 32 of them, so UID_MASK takes one from a random byte with each as likely as the next. */
+const UID_LETTERS = '0123456789abcdefghijklmnopqrstuv',
+  UID_MASK = UID_LETTERS.length - 1;
+/** A new record id, by UID_RANDOM and UID_TIME, its random part from the browser's own strong generator. */
 export const uid = (): string =>
-  Math.random()
-    .toString(ID_RADIX)
-    .slice(2, 2 + UID_RANDOM) + Date.now().toString(ID_RADIX).slice(-UID_TIME);
+  Array.from(crypto.getRandomValues(new Uint8Array(UID_RANDOM)), b => UID_LETTERS[b & UID_MASK]).join('') +
+  Date.now().toString(ID_RADIX).slice(-UID_TIME);
 
 /* ---------- dates (local) ----------
    A date is a "YYYY-MM-DD" string in the phone's own time zone, never a UTC

@@ -85,8 +85,17 @@ async function open(file, opts = {}) {
      is checked against all of them, a miss said as a page error (logstore.ts CHECK); opts.check false leaves it off, to
      time a save as a phone makes it. */
   if (opts.check !== false) await ctx.addInitScript('window.IRONLOG_CHECK=true;');
-  if (opts.clock) await ctx.addInitScript(`(()=>{const T=${JSON.stringify(opts.clock)};const R=Date;let off=new R(T).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);
-  if (opts.state && !opts.stateOnce) await ctx.addInitScript(`localStorage.setItem('ironlog.v1', ${JSON.stringify(JSON.stringify(opts.state))});`);
+  // The clock and the log are handed to the page as values, never written into a script's text.
+  if (opts.clock) await ctx.addInitScript(clock => {
+    const R = Date;
+    let off = new R(clock).getTime() - R.now();
+    window.__setClock = t => { off = new R(t).getTime() - R.now(); };
+    window.Date = class D extends R {
+      constructor(...a) { if (a.length) super(...a); else super(R.now() + off); }
+      static now() { return R.now() + off; }
+    };
+  }, opts.clock);
+  if (opts.state && !opts.stateOnce) await ctx.addInitScript(log => localStorage.setItem('ironlog.v1', log), JSON.stringify(opts.state));
   const page = startsOn(await ctx.newPage());
   const errors = [];
   page.on('pageerror', e => { errors.push('pageerror: ' + e.message); if (process.env.IL_STACK) console.log(e.stack); });

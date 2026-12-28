@@ -956,12 +956,17 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const Z = await phone({ cloud: C, uid, who: 'Z', browser: A.browser, clock: await clockOf(A) });
       ok(await Z.settled(), 'S-6: (setup) another phone on the account'); await Z.sync();
       await B.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 10000 }).catch(() => {});
+      // The two tabs without signal from before the other phone's edit until after their own, so neither can have read it: a sync of theirs due just then did, on a slow machine, and the case was not the one to check.
+      const signal = on => Promise.all([A, B].map(P => P.ev(on => { window.__offline = !on; }, on)));
+      await signal(false);
       await Z.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 't2').notes = 'from Z'; }); }); await Z.flush();
       await wait(400);
       const t2 = P => P.ev(() => (window.__ironlog.state.sessions.find(s => s.id === 't2') || {}).notes);
-      ok((await t2(A)) === 'first' && (await t2(B)) === 'first', 'S-6: (setup) neither tab has taken in the other phone\'s edit yet');
+      const seen = [await t2(A), await t2(B)];
+      ok(seen.every(x => x === 'first'), 'S-6: (setup) neither tab has taken in the other phone\'s edit yet', seen);
       // Tab B's change a moment after tab A's edit, well inside the 800 ms the tracker waits.
       await Promise.all([A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 't2').notes = 'from tab A, later'; }); }), wait(40).then(() => B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'B'; }); }))]);
+      await signal(true);
       await wait(2500);
       await A.flush(); await B.ev(() => window.__ironlog.flush()); await wait(400); await A.sync(); await Z.sync();
       const got = { A: await t2(A), B: await t2(B), Z: await t2(Z), account: (C.sessionsIn(uid).find(s => s.id === 't2') || {}).notes };
