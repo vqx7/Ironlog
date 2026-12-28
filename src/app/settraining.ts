@@ -147,7 +147,7 @@ function trainingRows(): SetList['rows'] {
     ),
     setSwitch('push', 'Push Me to Progress', {
       sub: "Off: every lift stays at last time's weight",
-      tip: 'Off, nothing asks for more. Records and your streak still count. To hold one lift only, pick **Hold the Weight** under **Load** in **Plan**.'
+      tip: 'Off, nothing asks for more. Records and your streak still count. To hold one lift only, switch on **Hold the Weight** under its **More** in **Plan**.'
     }),
     setRow('priority', 'Priority Muscles', priorityPart(), 'focus raise weekly targets'),
     {

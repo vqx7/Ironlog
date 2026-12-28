@@ -127,7 +127,7 @@ function prSaid(pr: Pr, d: Draft, ex: readonly SessionEx[]): RecapSheet['prs'][n
   if (plan && pr.r < +plan.repMin) {
     const next = brief(e, askLines(pr.exId, planFor(pr.exId), { before: today() }).lines);
     more.push(
-      `${pr.r}${e.timed ? 's' : ` ${pr.r === 1 ? 'rep' : 'reps'}`}, under your ${rangeWords(plan)}. Next time: ${[next.load, next.need].filter(Boolean).join(', ')}`
+      `${pr.r}${e.timed ? 's' : ` ${pr.r === 1 ? 'rep' : 'reps'}`}, under your ${rangeWords(plan)}. Next time: ${[next.load, next.hurt ? '' : next.need].filter(Boolean).join(', ')}`
     );
   }
   return out;
@@ -236,7 +236,7 @@ export function recapOf(
       ? 'Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.'
       : '',
     x.demoGone ? 'Demo data removed, so your stats show only your own workouts' : '',
-    !did.some(q => q.got) ? 'No PRs this time.' : ''
+    !prAll.length && !did.some(q => q.got) ? 'No PRs this time.' : ''
   ].filter(Boolean);
   const streak = sess.date >= weekStart(today()) ? streakSaid() : null,
     w = weekStats();

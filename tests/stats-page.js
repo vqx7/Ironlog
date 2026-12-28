@@ -360,9 +360,13 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await be(falling, { ...steady, bw: scale(200, -2) }); f = await focus();
     ok(/^Check food and sleep first$/.test(f.head) && /Chest strength is down over \d+ weeks while you lose weight\. Losing it more slowly tends to keep more\./.test(f.card) && !/Holding/.test(f.prog), 'a muscle falling while losing weight is said, and nothing says holding', f);
     await be(falling, steady); f = await focus();
-    ok(/^Check sleep and recovery first$/.test(f.head) && /Chest strength is down over \d+ weeks\./.test(f.card), 'at a steady weight it is sleep and recovery', f.card);
+    ok(/^Chest: falling over \d+ weeks$/.test(f.head) && /Barbell Bench Press is down the most\. \S/.test(f.card) && !/sleep/i.test(f.card) && f.rows.length === 0, 'at a steady weight, one muscle falling alone is its own lift to see to, never sleep', f);
+    ok(await ev(() => window.__ironlog.coach().head) === f.head, "and Today's Coach leads with the same muscle", [await ev(() => window.__ironlog.coach().head), f.head]);
     await ev(() => window.__ironlog.ACT.muscleOpen({ dataset: { m: 'chest' } })); await wait(300);
-    ok(/What to Do Check sleep and recovery first Chest strength is down over \d+ weeks\./i.test(await text('#muscleChange') || ''), "a falling muscle's own page says what to do too", await text('#muscleChange'));
+    ok(/What to Do Chest: falling over \d+ weeks Barbell Bench Press is down the most\. \S/i.test(await text('#muscleChange') || ''), "a falling muscle's own page says what to do too", await text('#muscleChange'));
+    // What slows every muscle shows in more than one.
+    await be(falling.map(x => ({ ...x, ex: x.ex.map(e => (e.exId === 'backSquat' ? { ...e, sets: e.sets.map(q => ({ ...q, w: q.w * (1 + 0.008 * Math.floor((Date.parse(TODAY) - Date.parse(x.date)) / 6048e5)) })) } : e)) })), steady); f = await focus();
+    ok(/^Check sleep and recovery first$/.test(f.head) && /strength is down over \d+ weeks\. Do that before adding sets\./.test(f.card), 'two muscles falling: sleep and recovery', f);
     // Workouts being missed: the muscle short of its sets is named once, with the way to its page, and the workouts come before any set.
     await be(weeks().filter((x, i) => x.dayName !== 'Legs' || i < 4), steady); f = await focus();
     ok(/^Get quads to \d+ sets a week$/.test(f.head) && /Start with your planned workouts: 2 of 3 done a week\./.test(f.card) && /^See Quads$/.test(await text('#dashSummary [data-act="goDash"]') || '') && !f.rows.some(r => /^Quads/.test(r)) && !f.add && !f.raise, 'with workouts missed, the muscle is said once, with the way to its page', f);

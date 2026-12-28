@@ -503,7 +503,8 @@ answers worked out outside the app). Every rule here works for a lifter who neve
   far off the others doesn't take a word away: a workout 7% or more off the one before it and the one after, the same way, isn't on the line (`steady`; a bad latest one waits for the
   next, a good one counts at once, so a lift never reads down on the day of its PR; two in a row count; not where a lift is read by its reps or seconds alone). What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
-  Down says the same, but sleep and recovery first where no more lifts go up than down: tiredness shows in every lift, not in one (`behindNextIn`).
+  Down says the same, but sleep and recovery first where more than one muscle falls and no more rise: tiredness shows in every muscle, not in one,
+  however many of that one's lifts are down (`allSlowIn`). While losing weight one muscle is enough, and food comes first.
 - **A muscle's strength** counts its lifts' words: any up and none down, rising; any down and none up, falling; both, named; else no gain.
 - **Weekly sets follow the plan** (`targetOnIn`, targets.ts): the number to reach is what the plan holds for the muscle, the bottom of its usual
   range at most, worked out live, each past week against the plan it had, and on a cycle at the pace trained. A number the lifter typed

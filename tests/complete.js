@@ -33,7 +33,7 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
       for (const k of ['fillFrom', 'gym']) delete st.settings[k];
       Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false }, more.settings || {});
       const day = (id, name, items) => ({ id, name, items, ...(items.length ? {} : { rest: true }) });
-      Object.assign(st, { routines: [{ id: 'R', name: 'Plan', schedule: 'rotation', days: [day('d0', 'Upper', more.items || items), day('d1', 'Rest', []), day('d2', 'Lower', [{ ...items[0], uid: 'x1', exId: 'legPress' }])] }], activeRoutineId: 'R', sessions, cardio: [], breaks: more.breaks || [], bodyweights: [{ id: 'b1', date: '2026-12-01', kg: 80 }], measurements: [], injuries: [], draft: null, trash: [] });
+      Object.assign(st, { routines: [{ id: 'R', name: 'Plan', schedule: 'rotation', days: [day('d0', 'Upper', more.items || items), day('d1', 'Rest', []), day('d2', 'Lower', [{ ...items[0], uid: 'x1', exId: 'legPress' }])] }], activeRoutineId: 'R', sessions, cardio: [], breaks: more.breaks || [], bodyweights: [{ id: 'b1', date: '2026-12-01', kg: 80 }], measurements: [], injuries: more.injuries || [], draft: null, trash: [] });
       for (const k of ['lightNo', 'deloadAsk']) localStorage.removeItem(L.KEY + '.' + k);
       L.state = L.normalize(st); L.ACT.altGo({ dataset: {} }); Object.assign(L.ui, { tab: 'today', todayDay: null }); L.invalidate(); L.saveNow(); L.render();
     }, [BASE, sessions, more]);
@@ -175,6 +175,12 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     ok(/4 reps, under your 8-10 range\. Next time: \d+ lb/.test(t || ''), 'a PR for fewer reps than the plan says so, with what is asked next', t);
     const next = await ev(() => { const L = window.__ironlog; const p = L.planFor('bench'); return Math.round(L.suggest('bench', p, {}).w / 0.45359237); });
     ok(new RegExp(`Next time: ${next} lb`).test(t || ''), "the engine's own next weight", [next, t]);
+    // On a lift held for an injury, what is asked next is its weight alone: the reason stands on its own row in the workout.
+    await start(base(), { injuries: [{ id: 'i1', m: 'j_shoulder', note: '', date: '2026-12-10' }] }); await tick(0, 0, { w: 245, r: 4 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
+    ok(/under your 8-10 range\. Next time: \d+ lb 245×4$/.test((t || '').trim()) && !/Shoulder|last time/i.test(t || ''), 'with an injury open, the PR says the next weight and nothing after it', t);
+    // A PR on a lift that did not beat its target is still a PR: nothing beside it says there was none.
+    await start(base()); await tick(0, 0, { w: 185, r: 9 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
+    ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×9/i.test(t) && !/No PRs/.test(t), 'a PR with no target beaten: the PR, and never "No PRs this time."', t);
     await start(base()); await tick(0, 0, { r: 8 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
     ok(/No PRs this time\./.test(t) || /Target beaten|Heaviest yet/.test(t), 'an ordinary workout with nothing beaten', t);
     ok(!/missed 0|undefined|null|NaN/.test(t), 'with no empty words in it', t);

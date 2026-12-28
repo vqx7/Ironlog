@@ -13,7 +13,8 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 
 | Say | Never say | What it is | Code |
 |---|---|---|---|
-| workout | session (on screen) | One visit's lifting, planned or not, from its first set to **Finish** | `startSession`, `finishNow` |
+| workout | session (on screen) | One visit's lifting, planned or not, from its first set to **Complete Workout** | `startSession`, `finishNow` |
+| Complete Workout | finish, done (for a workout) | The button that saves a workout: at once with every set ticked, else after its list of what is done and what is left | `finishNow` |
 | set | | One go at an exercise: a load and the reps done | `prOfSet` |
 | working set | hard set (on screen) | A set that counts toward the numbers: not a warm-up, drop or missed set | `isHardIn` |
 | warm-up set | ramp-up (on screen) | A lighter set before the working sets; counts nowhere | `isHardIn` |
@@ -29,14 +30,14 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | weight lifted | tonnage, volume load | Load times reps, week by week; a bodyweight lift counts its share of the weigh-in of its day | `tonnageIn`, `bwAtIn` |
 | streak | | Weeks in a row that met the plan's week | `weekStreakIn`, `weekNeedIn` |
 | week | | Seven days from the day the lifter's week starts | `weekStartIn` |
-| deload | | A planned lighter week; Lighter Day is its one-day form | `lighterOfferIn` |
+| deload | lighter week (on screen) | A planned lighter week, or a day of one; a single workout made lighter is tagged Lighter | `lighterOfferIn`, `easyTag` |
 | break | time off | Days set with **Take a Break**: a deload, rest or an injury | `cleanBreaks` |
 | routine | program, plan (for the routine itself) | The plan of workouts a lifter follows; Plan is its tab | `activeRoutineIn` |
-| Freestyle | blank session | A workout not tied to a day of the routine | `liftReadIn` |
-| Set Style | method, scheme, progression type | What a lift's sets are filled in as: **Same Every Set**, **Heavy, Then Lighter**, **Pyramid**, **5/3/1** or **Custom**; a start, never a mode | `fillStyle`, `styleOf` |
+| Freestyle | blank workout, blank session | A workout not tied to a day of the routine | `liftReadIn` |
+| Set Style | method, scheme, progression type | What a lift's sets are filled in as: **Straight Sets**, **Top Set + Back-Offs**, **Pyramid**, **5/3/1** or **Custom**; a start, never a mode | `fillStyle`, `styleOf` |
 | different sets | set group, block, row (on screen) | A line of a lift's plan that asks other reps or another load than the rest: "Set 1", "Sets 2-4" | `leadOf`, `sourceOf` |
 | All-Out Last Set | AMRAP, top set, plus set | A last set for as many good reps as there are, written "5+" | `outSays`, `allOutWords` |
-| Plan Max | training max, TM, 1RM (for this) | What a lift's percentages are of: about 90% of its best, moved by the app once a round | `planNowIn`, `maxStart` |
+| Training Max | plan max, TM, 1RM (for this) | What a lift's percentages are of: about 90% of its best, moved by the app once a round | `planNowIn`, `maxStart` |
 | week (of a plan) | cycle, phase, microcycle | One of the weeks a lift's plan has, done in turn: "Week 2 of 3" | `weeksOf` |
 | load step | increment | How far a lift's load moves at a time | `stepLoadIn` |
 | Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
@@ -47,6 +48,10 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | effort | intensity, RPE (with RIR off) | How hard a set was, said as reps to spare, shown only with Reps in Reserve on | `effScaleOf` |
 | Reps in Reserve | RIR (outside its own setting) | Reps left in the tank at the end of a set | `rirEffIn` |
 | no gain | stalled, stuck, plateaued | A lift being trained whose line over its last weeks rules out a gain of 3% | `TREND_SAID`, `LINE` |
+| Progress | | Stats' opening: the lifts going up, each from its first best set to its latest | `liftsMovingIn`, `cameSaid` |
+| Where to Focus | lagging muscle, weak point | The one thing to change: a muscle falling, or with no gain while the others gain clearly more | `weakSpotsIn`, `weakLineOfIn` |
+| Rewards | achievements, badges, trophies | What a lifter has earned and what comes next: PRs, bests and the streak | `rewardsIn`, `crossedIn` |
+| page (a lift's, a muscle's) | card (for these), detail | Everything about one lift or one muscle: its chart, bests, every workout, what to do | `liftPage`, `musclePage` |
 | your account | cloud, sync | Where a signed-in lifter's log is saved beside the phone | `acct`, `acctSheet` |
 | Recently Deleted | trash, bin | Deletions kept 30 days to restore | `TRASH_DAYS` |
 | ~N min | about N minutes | A workout's time estimate | `estMin` |

@@ -233,16 +233,19 @@ const ON_PLAN_SHOWN = 4;
 /** Weeks of the last AVG_WEEKS with no training at which the Coach says so first, before any set count (a convention). */
 export const MISSED_WEEKS_SAID = 2;
 
-/** Whether more lifts are going up than down. Tiredness shows in every lift, so then one going down has a cause of its own. */
-const mostlyUpIn = (M: Model): boolean => liftsAtIn(M, 'up').length > liftsAtIn(M, 'down').length;
+/** Whether what slows every muscle (sleep, recovery, food) comes first: no more muscles rise than fall, and more than one falls, or one while losing weight. One falling by itself has a cause of its own, however many of its lifts show it. */
+const allSlowIn = (M: Model): boolean => {
+  const at = (w: Score['word']): number => IDXIn(M).scores.filter(x => x.word === w && !x.indirect).length;
+  return at('down') >= Math.max(at('up'), losingIn(M) ? 1 : 2);
+};
 
-/* What comes after "no gain" or "down", one reading for the coach and the lift's card on Stats. A lift down while no more
-   go up than down: sleep and recovery, which would slow them all. Else what the lift's next workout asks where that is
+/* What comes after "no gain" or "down", one reading for the coach and the lift's card on Stats. A lift down while what
+   slows every muscle may be at work (allSlowIn): sleep and recovery. Else what the lift's next workout asks where that is
    more load, else Back Off where that workout offers it, else its own target, which stands beside it. Never another rep
    range or another lift: nothing shows that either brings the gain (docs/EVIDENCE.md, "Looking back"). */
 /** What to do next for a lift with no gain or going down, on the plan of the day it was last done on; empty where its target says it all. */
 export function behindNextIn(M: Model, id: string): string {
-  if (IDXIn(M).exStats[id]?.trend.word === 'down' && !mostlyUpIn(M))
+  if (IDXIn(M).exStats[id]?.trend.word === 'down' && allSlowIn(M))
     return 'Check sleep and recovery before adding sets.';
   const x = IDXIn(M).exStats[id]?.last,
     rr = x?.rr,
@@ -257,7 +260,7 @@ export function behindNextIn(M: Model, id: string): string {
     deload = deloadTodayIn(M);
   if (raisesLoad(leadAskIn(M, id, plan, { deload }))) return 'Its next target has more weight.';
   return leadAskIn(M, id, plan, { deload, backOff: true }).why.k === 'back off'
-    ? 'Back Off, in its next workout, takes about 10% off to build back up.'
+    ? 'In its next workout, Back Off takes about 10% off to build back up.'
     : '';
 }
 
@@ -531,6 +534,8 @@ export const weakWord = (x: Score): string => `${x.word === 'down' ? 'Falling' :
    clearly behind the lifter's other lifts read as another; "falling", only where the whole of its line is clear under
    zero. Both by STANDS_OUT margins (trend.ts). A lift in its first 12 weeks, or one that loads an open injury, is in
    neither line. */
+/** Whether a lift counts in its muscle's line: done over 12 weeks, and loading no open injury. */
+const inLineIn = (M: Model, id: string): boolean => !newLiftIn(M, id) && !exInjuryIn(M, EXIn(M, id));
 /** The muscles to focus on: those whose strength clearly falls, then those with no gain clearly behind the others, each the longest first; no gain is none while losing weight. */
 export function weakSpotsIn(M: Model): Score[] {
   const { scores, exStats } = IDXIn(M),
@@ -538,7 +543,7 @@ export function weakSpotsIn(M: Model): Score[] {
   const lines = (on: (m: string) => boolean): ReturnType<typeof together> =>
     together(
       Object.entries(exStats).flatMap(([id, st]) =>
-        st && on(EXIn(M, id).primary) && !newLiftIn(M, id) && !exInjuryIn(M, EXIn(M, id)) ? [st.trend] : []
+        st && on(EXIn(M, id).primary) && inLineIn(M, id) ? [st.trend] : []
       )
     );
   const stands = (x: Score): boolean => {
@@ -559,9 +564,11 @@ export function weakSpotsIn(M: Model): Score[] {
    weekly target raised (raiseToIn), and the coach then finds the sets for that target, two at a time. Workouts being
    missed come before that. At the top of the usual range already, or with its target raised and met, more sets are not
    the thing to try, and its lift's own next step is said instead. */
+/** Said of a falling lift whose own next target is all there is to do, where that target doesn't stand beside it. */
+const KEEP_TO = 'Keep to its next target.';
 /** The coach's line for a weak spot: one falling, or one behind the others. */
 function weakLineIn(M: Model, avg: ReturnType<typeof actualAvg4In>, x: Score): CoachLine {
-  if (x.word === 'down' && !mostlyUpIn(M)) {
+  if (x.word === 'down' && allSlowIn(M)) {
     const losing = losingIn(M),
       down = `${ML[x.m]} strength is down over ${x.weeks} weeks`;
     return {
@@ -598,11 +605,15 @@ function weakLineIn(M: Model, avg: ReturnType<typeof actualAvg4In>, x: Score): C
         }
       : { ...line, said: more };
   }
-  const own = liftsAtIn(M, x.word === 'down' ? 'down' : 'flat')
-      .filter(l => EXIn(M, l.id).primary === x.m)
-      .sort((a, b) => b.st.trend.weeks - a.st.trend.weeks)[0],
-    next = own ? behindNextIn(M, own.id) || 'Its next target says what to do.' : '';
-  return { ...line, said: own ? `${exNameIn(M, own.id)}: ${next}` : x.word === 'flat' ? behind : 'See its lifts.' };
+  // By its lift that has gained least, of those its line is read from.
+  const [own] = Object.entries(IDXIn(M).exStats)
+      .flatMap(([id, st]) =>
+        st?.trend.week != null && EXIn(M, id).primary === x.m && inLineIn(M, id) ? [{ id, week: st.trend.week }] : []
+      )
+      .sort((a, b) => a.week - b.week),
+    next = (own && behindNextIn(M, own.id)) || KEEP_TO;
+  if (!own) return { ...line, said: x.word === 'flat' ? behind : KEEP_TO };
+  return { ...line, said: `${exNameIn(M, own.id)}${x.word === 'down' ? ' is down the most.' : ':'} ${next}` };
 }
 /** The coach's line for a muscle by its key where it is a weak spot, for its own page; null where it isn't. */
 export function weakLineOfIn(M: Model, m: string): CoachLine | null {
@@ -622,10 +633,10 @@ function lastWordIn(
   const weak = weakSpotsIn(M),
     losing = losingIn(M),
     fell = weak.filter(x => x.word === 'down').sort((a, b) => b.down.length - a.down.length);
-  if (fell.length && !mostlyUpIn(M)) return weakLineIn(M, avg, fell[0]);
-  /* A lift going down where no muscle is said (another of its muscle's lifts up, or most lifts up) is said by the lift, the
-     steepest first, with what comes next: only where its line stands as clear under zero as a muscle's must, since twenty
-     lifts read at once always hold one that seems to fall. One that loads an open injury is left alone. */
+  if (fell.length) return weakLineIn(M, avg, fell[0]);
+  /* A lift going down where its muscle isn't said to fall is said by the lift, the steepest first, with what comes next:
+     only where its line stands as clear under zero as a muscle's must, since twenty lifts read at once always hold one
+     that seems to fall. One that loads an open injury is left alone. */
   const see = (id: string): CoachLine['act'] => ({ label: 'See the Lift', sec: 'exercise', ex: id });
   const down = liftsAtIn(M, 'down')
     .filter(
@@ -636,7 +647,7 @@ function lastWordIn(
     const { id, st } = down[0];
     return {
       head: `${exNameIn(M, id)} is down over ${st.trend.weeks} weeks`,
-      said: behindNextIn(M, id),
+      said: behindNextIn(M, id) || KEEP_TO,
       act: see(id)
     };
   }

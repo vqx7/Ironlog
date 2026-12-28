@@ -161,7 +161,7 @@ function workoutLists(): SetList[] {
             ['free', 'Freestyle']
           ],
           {
-            tip: "Blank: **Today** opens on an empty workout and you add exercises as you go. Your plan's day is a tap away, and each exercise still gets a suggested weight.",
+            tip: "Freestyle: **Today** opens on an empty workout and you add exercises as you go. Your plan's day is a tap away, and each exercise still gets a suggested weight.",
             was: 'freestyle'
           }
         ),
