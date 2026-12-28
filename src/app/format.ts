@@ -1,7 +1,7 @@
 /* Words and numbers as the screens and the engine's sentences say them:
    dates, times, durations, rep ranges and counts, and the date words the
    engine uses. Durations are worded only by estMin, which tests/hygiene.js
-   enforces. Layer 2, beside the engine whose sentences use it; a few words here read the clock (fmtDateRow and
+   enforces. Layer 2, beside the engine whose sentences use it; a few words here read the clock (fmtDate, whenWords and
    todayEye) and so may never be reached from the engine (tests/hygiene.js). */
 
 import type { Plan } from './types';

@@ -24,35 +24,31 @@ an older build reads it.
 | `dash:records` | Fix | Each PR shown with its own number beside it (item 75), 3.3 |
 | `dash:toward` | Keep | Goals and the PRs a rep or two away |
 | `dash:volume` | Fix | Muscles: the weeks phrase goes in 2.94 (170 b); a test per chart and range in 3.3 (item 88) |
-| `history:cardio` | Fix | Cardio by activity, then an optional setting, every entry mapped across, 4.0 (item 133) |
-| `history:sessions` | Fix | Cards with month headers, filters and a PRs-only switch (item 50), 3.4 |
-| `history:trash` | Keep | Recently Deleted: 30 days, restore or delete for good (item 82, no change) |
-| `logger:cardio` | Fix | The workout's cardio, by activity, with 4.0 (item 133) |
-| `program:days` | Fix | Numbered exercise cards (item 50, 3.4); each exercise's method (Change 6, 3.0) |
-| `program:library` | Keep | Add Exercises: search and muscle filter; the library pass checks the lifts in 4.3 |
-| `program:pvol` | Keep | Weekly Volume of the plan, hidden by default, a tap to show |
-| `program:routine` | Fix | The routine card from the Stitch picks (item 50), 3.4 |
-| `program:schedule` | Fix | Fixed weekdays, a rotation, two a day: designed so none limits a lifter (item 49), 3.0 |
-| `settings:bands` | Keep | Weekly Set Targets per muscle; each setting's effect proven in 3.4 (item 65) |
+| `lift:gear` | Keep | A lift's page, **Weight and Equipment**: what it is done on, its load step and the weight it is held at, with **Change**. New in 3.0 |
+| `lift:goal` | Keep | A lift's page, **Goal**: where it stands, and the way to set or change it. New in 3.0 |
+| `lift:how` | Keep | A lift's page, **Muscles and How-To**: its muscles, its videos and its own settings. New in 3.0 |
+| `lift:records` | Keep | A lift's page, **Records**: its bests, its PRs and the rewards it has earned. New in 3.0 |
+| `lift:workouts` | Keep | A lift's page, **Every Workout**: each workout that did it with its sets, a missed one marked, a tap to the workout. It takes the place of the lift's history sheet. New in 3.0 |
+| `muscle:lifts` | Keep | A muscle's page, **Its Lifts**: the lifts that train it, each a tap from its own page. New in 3.0 |
 | `settings:data` | Keep | Backups, import, export; on the preview, a backup from the live app restores here (2.95.4) |
-| `settings:general` | Keep | Measurements: units, bar, bodyweight unit |
 | `settings:gym` | Fix | Your Gym: a test that each setting changes what it says it changes, and any that changes nothing cut (items 65, 76), 3.4 |
 | `settings:help` | Keep | Report a Problem, Ask a Question, Suggest Something, the Guide |
-| `settings:layout` | Keep | Show, hide and reorder sections; Default Layout |
 | `settings:look` | Fix | Main Event added as a style beside Sunset Coast, every style in light and dark (item 122), 3.5 |
 | `settings:more` | Fix | The version alone; the rows check and the error log behind **Diagnostics**, still copyable for a report (item 4), 2.93 |
-| `settings:profile` | Fix | Your Training laid out cleanly; goal, experience and days each proven to change something, or cut (items 65, 76), 3.4; **Priority Muscles** is here since 2.97, one list for it and Focus Muscles |
-| `settings:rir` | Fix | Labels with no brackets ("RPE (5 to 10, in halves)" today, item 96), 2.94 |
-| `settings:timer` | Keep | Rest Timer and Logging; **Fill In Suggested Loads** went in 2.97 (item 87) |
+| `settings:targets` | Keep | **Weekly Set Targets** per muscle, opened from **You**; each setting's effect proven in 3.4 (item 65) |
+| `settings:workout` | Keep | **Workout**: the rest timer, what a tick does, effort and what is shown; Rest Timer and Logging and Reps in Reserve were two groups before 3.0 |
+| `settings:you` | Keep | **You**: goal, experience, days a week, priority muscles and bodyweight; Your Training before 3.0. Each proven to change something or cut is `setting:profile`'s row |
 | `today:body` | Keep | Hidden by default; weigh-ins any day (item 19) |
 | `today:coach` | Keep | Hidden by default; Stats carries the coach's one change (decision 10: keep it off) |
 | `today:injuries` | Keep | An injury's ask and its areas (item 48 tests in 2.97) |
 | `today:map` | Keep | The muscle map, Flat and 3D; the female body in 4.0 (item 62) |
 | `today:moving` | Keep | Lifts Moving: per-lift lines, a tap to the lift on Stats |
-| `today:session` | Keep | Workout Preview: the day's lifts and each one's best |
 | `today:tiles` | Keep | At a Glance, hidden by default |
 | `today:week` | Fix | The week bar keeps its place across tabs and Back with the rest of the page (item 53), 2.93 |
 | `sheet:account` | Fix | The screens that send a sign-in code or reset link say how long it lasts (item 90), 2.94 |
+| `sheet:addDay` | Keep | **Add a Workout Day**: its weekday, its name and what it starts from. New in 3.0 |
+| `sheet:bests` | Keep | Stats' **All-Time Bests**. New in 3.0 |
+| `sheet:blockLen` | Keep | Stats' **Block Length**, to pick. New in 3.0 |
 | `sheet:bmenu` | Fix | The exercise's ⋯ menu: **New Machine or Gym** becomes the one equipment choice, and **Make a Variation** is added (items 171, 147), 2.95 |
 | `sheet:brk` | Keep | Take a Break: deload, rest, injury, one button (V, 2026-12-06) |
 | `sheet:bw` | Keep | Bodyweight entry, never required |
@@ -61,22 +57,28 @@ an older build reads it.
 | `sheet:cardio` | Fix | Log Cardio by activity with 4.0 (item 133) |
 | `sheet:checkin` | Keep | The optional check-in (sleep, energy, aches) before a workout |
 | `sheet:confirm` | Keep | One confirm sheet for every ask; its words in the message registry, 2.94 |
-| `sheet:daypick` | Keep | Which workout, on a day with two |
+| `sheet:day` | Keep | A date, from the week bar, This Week or the calendar: what was done on it and what is due on it, each of a day's two workouts with its own button. New in 3.0 |
+| `sheet:dayFrom` | Keep | What a new day starts from: a ready-made routine's day, or one of the lifter's own. New in 3.0 |
+| `sheet:dayOpts` | Keep | **Day Options**: a workout day renamed, moved, copied, given a second workout, reordered, set aside or taken out. New in 3.0 |
+| `sheet:dayOrder` | Keep | A day's exercises in their order, each a place up or down. New in 3.0 |
+| `sheet:dayPlace` | Keep | Where a day goes when it is moved or copied, with what becomes of the one there. New in 3.0 |
 | `sheet:eq` | Keep | Limited Equipment |
+| `sheet:equip` | Keep | **Weight and Equipment** of a lift: what it is done on, lb or kg, its load step and heaviest load, Hold the Weight and a plan's training max, one sheet where there were three (V, 2026-12-27). New in 3.0 |
 | `sheet:exEdit` | Fix | The exercise editor gains **Make a Variation**: counts with the original or separate (item 147), 2.95 |
 | `sheet:exMus` | Keep | Muscles Worked, from a lift's muscle line |
-| `sheet:exhist` | Fix | A lift's history shows a missed attempt ("Missed 315"), never as a PR (item 36), 3.0 |
 | `sheet:fbInbox` | Keep | V's inbox of reports; the owner console replaces it in 4.5 (item 149) |
 | `sheet:feedback` | Fix | Reports from the preview marked as the preview's (item 23), 2.95 |
+| `sheet:finish` | Keep | **Complete Workout**: the workout as it will be saved, shown where something is left to settle (items 10, 159). New in 3.0 |
 | `sheet:goal` | Keep | A lift's goal |
 | `sheet:guide` | Fix | Rewritten short once the rules settle, the sources kept (item 110), 3.5 |
 | `sheet:icon` | Keep | The one-time note on an iPhone that the icon changed |
 | `sheet:imp` | Fix | Imports followed through every screen; a later import joins the routine's days; weigh-ins importable (items 8, 60), 2.97 |
-| `sheet:inc` | Keep | A lift's load step |
 | `sheet:injback` | Keep | Back from an injury: **Ease Back In** or **Pick Up Where I Left Off** |
 | `sheet:install` | Keep | Get the app on the phone |
+| `sheet:libOne` | Keep | A lift of the library: what it trains and is done on, the way to add it, and all that can be read, changed or hidden of it. New in 3.0 |
+| `sheet:liftNotes` | Keep | A lift's notes: how it is set up, kept with its machine, and what its workouts said. New in 3.0 |
+| `sheet:liftWhat` | Keep | What a lift's chart shows, to pick. New in 3.0 |
 | `sheet:machine` | Fix | One equipment idea for every lift whose equipment can differ, not machines alone (item 171), 2.95 |
-| `sheet:max` | Keep | Heaviest Available |
 | `sheet:menu` | Keep | The top-right menu: profile photo, Guide, Report a Problem, Your Data |
 | `sheet:note` | Fix | Its brackets ("(kept for next time)", "(Optional)") go in 2.94; a clear note icon with a dot in 3.1 (items 96, 139) |
 | `sheet:past` | Fix | A quick past workout with several lifts on first run (item 60), 3.2 |
@@ -86,17 +88,24 @@ an older build reads it.
 | `sheet:pickToday` | Keep | Pick for Me from Change |
 | `sheet:picker` | Keep | The exercise picker |
 | `sheet:planMax` | Keep | A lift's plan max and its step, for sets that are a percent of it, 2.98 |
+| `sheet:planSets` | Keep | **Weekly Sets**: what the routine plans of each muscle against its target; Plan's Weekly Volume before 3.0 |
 | `sheet:quick` | Keep | Type or Dictate Sets |
-| `sheet:recap` | Fix | The recap after Finish stays; **Complete Workout**'s review sheet before saving is added beside it (items 10, 159), 3.1 |
+| `sheet:recap` | Keep | The recap after **Complete Workout**; the sheet before saving is `sheet:finish` since 3.0 |
+| `sheet:rename` | Keep | A name to change: a routine's, a day's, or that of a day's second workout. New in 3.0 |
+| `sheet:restDay` | Keep | A rest day: the workout set aside there, if any, and the way to put one on it. New in 3.0 |
+| `sheet:routine` | Keep | A routine of the lifter's: what can be done with the one Plan shows, and the way to use another or see its days. New in 3.0 |
 | `sheet:routineNew` | Keep | A new routine |
+| `sheet:sched` | Keep | **Schedule**: the workouts on set weekdays or in order (item 49). New in 3.0 |
+| `sheet:sets` | Keep | **Sets, Reps and Rest** of a workout's lift: its plan, the workout open following it. New in 3.0 |
 | `sheet:setStyle` | Keep | Set Style: a lift's sets filled in as one kind, or built by hand, 2.98 |
 | `sheet:short` | Keep | Short on Time |
 | `sheet:startAlt` | Keep | Change: another way to train today, **Skip It** among them |
 | `sheet:whenTrain` | Keep | When a ready-made routine is trained: its weekdays, or no set days (2.97, NEW-419) |
 | `sheet:templates` | Fix | Ready-made routines checked against established sources, and routines for the new methods (items 112, 114), 3.0 |
 | `sheet:text` | Keep | A text to read or copy (a backup's text, diagnostics) |
-| `sheet:unit` | Keep | lb or kg for a lift or a machine |
+| `sheet:trash` | Keep | **Recently Deleted**: 30 days, restore or delete for good (item 82, no change); a section of History before 3.0 |
 | `sheet:variation` | Keep | Make a Variation: a name, **Counts with** or **Separate** (item 147), new in 2.95 |
+| `sheet:weekSets` | Keep | Stats' **Week by Week**: the sets each muscle got in each of the last weeks. New in 3.0 |
 | `sheet:wkmenu` | Keep | The workout's menu: date, Check-In, Short on Time, Bodyweight, Save for Later, Discard |
 | `setting:accent` | Keep | The accent color |
 | `setting:askedShow` | Keep | History lists what the app asked of each set, off unless turned on |
@@ -111,6 +120,7 @@ an older build reads it.
 | `setting:bwUnit` | Keep | Bodyweight's unit |
 | `setting:calSnooze` | Keep | Bookkeeping: when the calibration nudge may come back |
 | `setting:dashFolded` | Cut | Nothing reads it; kept so builds several apart read the same settings (old row 382). Taken out with the old saving method, 2.96 |
+| `setting:fillFrom` | Keep | **Mark All Done Fills In**: what the app suggests, or the lifter's last set done. New in 3.0 |
 | `setting:folds` | Keep | Bookkeeping: which sections are open |
 | `setting:gym` | Keep | Your Gym's plates, bars, dumbbells and machines; each proven in 3.4 |
 | `setting:heightCm` | Keep | Height, for waist to height |
@@ -147,50 +157,43 @@ an older build reads it.
 
 <!-- generated by scripts/inventory.js: do not edit by hand -->
 
-34 sections, 46 sheets and 44 settings.
+27 sections, 62 sheets and 45 settings.
 
 ### Sections, by tab
 
 | Id | Title | Drawn in |
 |---|---|---|
-| `dash:body` | Body | `stats.ts` |
-| `dash:consistency` | Consistency | `stats.ts` |
+| `dash:body` | Body | `statsbody.ts` |
+| `dash:consistency` | Consistency | `statsweeks.ts` |
 | `dash:exercise` | Strength | `stats.ts` |
-| `dash:records` | Records | `stats.ts` |
+| `dash:records` | Records | `statsrecords.ts` |
 | `dash:toward` | Work Toward | `stats.ts` |
-| `dash:volume` | Muscles | `stats.ts` |
-| `history:cardio` | Cardio and Mobility | `history.ts` |
-| `history:sessions` | Sessions | `history.ts` |
-| `history:trash` | Recently Deleted | `history.ts` |
-| `logger:cardio` | Cardio and Mobility | `workout.ts` |
-| `program:days` | Days | `plan.ts` |
-| `program:library` | Add Exercises | `plan.ts` |
-| `program:pvol` | Weekly Volume | `plan.ts` |
-| `program:routine` | Routine | `plan.ts` |
-| `program:schedule` | Schedule | `plan.ts` |
-| `settings:bands` | Weekly Set Targets | `settings.ts` |
+| `dash:volume` | Muscles | `statsmuscles.ts` |
+| `lift:gear` | Weight and Equipment | `liftpage.ts` |
+| `lift:goal` | Goal | `liftpage.ts` |
+| `lift:how` | Muscles and How-To | `liftpage.ts` |
+| `lift:records` | Records | `liftpage.ts` |
+| `lift:workouts` | Every Workout | `liftpage.ts` |
+| `muscle:lifts` | Its Lifts | `musclepage.ts` |
 | `settings:data` | Your Data | `settings.ts` |
-| `settings:general` | Measurements | `settings.ts` |
 | `settings:gym` | Your Gym | `settings.ts` |
 | `settings:help` | Help | `settings.ts` |
-| `settings:layout` | Layout | `settings.ts` |
-| `settings:look` | Appearance | `settings.ts` |
+| `settings:look` | Look | `settings.ts` |
 | `settings:more` | More | `settings.ts` |
-| `settings:profile` | Your Training | `settings.ts` |
-| `settings:rir` | Effort (RIR) | `settings.ts` |
-| `settings:timer` | Rest Timer and Logging | `settings.ts` |
-| `today:body` | Body | `today.ts` |
+| `settings:targets` | Weekly Set Targets | `settings.ts` |
+| `settings:workout` | Workout | `settings.ts` |
+| `settings:you` | You | `settings.ts` |
+| `today:body` | Body | `body.ts` |
 | `today:coach` | Coach | `today.ts` |
 | `today:injuries` | Injuries | `today.ts` |
 | `today:map` | Muscle Map | `map.ts` |
 | `today:moving` | Lifts Moving | `today.ts` |
-| `today:session` | Workout Preview | `today.ts` |
 | `today:tiles` | At a Glance | `today.ts` |
 | `today:week` | (set as it is drawn) | `week.ts` |
 
 ### Sheets
 
-`sheet:account`, `sheet:bmenu`, `sheet:brk`, `sheet:bw`, `sheet:cal`, `sheet:calendar`, `sheet:cardio`, `sheet:checkin`, `sheet:confirm`, `sheet:daypick`, `sheet:eq`, `sheet:exEdit`, `sheet:exMus`, `sheet:exhist`, `sheet:fbInbox`, `sheet:feedback`, `sheet:goal`, `sheet:guide`, `sheet:icon`, `sheet:imp`, `sheet:inc`, `sheet:injback`, `sheet:install`, `sheet:machine`, `sheet:max`, `sheet:menu`, `sheet:note`, `sheet:past`, `sheet:photo`, `sheet:pic`, `sheet:pickEx`, `sheet:pickToday`, `sheet:picker`, `sheet:planMax`, `sheet:quick`, `sheet:recap`, `sheet:routineNew`, `sheet:setStyle`, `sheet:short`, `sheet:startAlt`, `sheet:templates`, `sheet:text`, `sheet:unit`, `sheet:variation`, `sheet:whenTrain`, `sheet:wkmenu`
+`sheet:account`, `sheet:addDay`, `sheet:bests`, `sheet:blockLen`, `sheet:bmenu`, `sheet:brk`, `sheet:bw`, `sheet:cal`, `sheet:calendar`, `sheet:cardio`, `sheet:checkin`, `sheet:confirm`, `sheet:day`, `sheet:dayFrom`, `sheet:dayOpts`, `sheet:dayOrder`, `sheet:dayPlace`, `sheet:eq`, `sheet:equip`, `sheet:exEdit`, `sheet:exMus`, `sheet:fbInbox`, `sheet:feedback`, `sheet:finish`, `sheet:goal`, `sheet:guide`, `sheet:icon`, `sheet:imp`, `sheet:injback`, `sheet:install`, `sheet:libOne`, `sheet:liftNotes`, `sheet:liftWhat`, `sheet:machine`, `sheet:menu`, `sheet:note`, `sheet:past`, `sheet:photo`, `sheet:pic`, `sheet:pickEx`, `sheet:pickToday`, `sheet:picker`, `sheet:planMax`, `sheet:planSets`, `sheet:quick`, `sheet:recap`, `sheet:rename`, `sheet:restDay`, `sheet:routine`, `sheet:routineNew`, `sheet:sched`, `sheet:setStyle`, `sheet:sets`, `sheet:short`, `sheet:startAlt`, `sheet:templates`, `sheet:text`, `sheet:trash`, `sheet:variation`, `sheet:weekSets`, `sheet:whenTrain`, `sheet:wkmenu`
 
 ### Settings
 
@@ -209,6 +212,7 @@ an older build reads it.
 | `setting:bwUnit` |  |
 | `setting:calSnooze` |  |
 | `setting:dashFolded` |  |
+| `setting:fillFrom` | "Mark All Done Fills In": 'mine', the sets left show the last set done, its load and reps, in gray ("My Last Set"); absent, what the app suggests. |
 | `setting:folds` |  |
 | `setting:gym` |  |
 | `setting:heightCm` |  |
