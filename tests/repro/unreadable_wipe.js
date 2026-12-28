@@ -2,9 +2,9 @@
 // sync metadata. The flush then treats the empty fresh state as local edits and
 // overwrites every cloud document: the durable copy is wiped too.
 const {open}=require(require('path').join(__dirname,'..','h.js'));
-const {account,cloudSetup,wait}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
+const {account,cloudSetup,ready,wait}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
 (async()=>{
-const A=await open(P,{clock:'2026-09-20T10:00:00',setup:cloudSetup});await wait(800);
+const A=await open(P,{clock:'2026-09-20T10:00:00',setup:cloudSetup});await ready(A);
 await A.page.evaluate(()=>{const L=window.__ironlog;const R=L.state.routines[0];for(const id of ['s1','s2'])L.state.sessions.push({id,date:'2026-09-18',dayIdx:0,dayId:R.days[0].id,dayName:'Chest',routineId:R.id,notes:'',ex:[{exId:'bench',sets:[{w:100,r:8,rir:2}]}]});L.state.routines[0].name='My routine';L.invalidate();});
 await A.page.evaluate(()=>window.__ironlog.flush());await wait(400);
 const cl=()=>({sessions:account.sessionsIn('u1').map(s=>s.id).sort(),routine:account.doc('u1','core').routines[0].name});
