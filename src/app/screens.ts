@@ -17,7 +17,7 @@ import { mountSections, moveSection, sectionsPage } from './editsections';
 import { applyTheme, render, renderModal, setSaveState } from './page';
 import type { Sheets } from './page';
 import { stopTimer, wakeOff } from './timer';
-import { killCharts, mountCharts, mountLiftChart } from './graphs';
+import { killCharts, mountCharts, mountLiftChart, mountMuscleChart } from './graphs';
 import { drawWeekBar } from './week';
 import { B3, mount3D } from './map';
 import { viewToday } from './today';
@@ -72,6 +72,10 @@ import {
   quickSheet
 } from './sheetslift';
 import { setSheet } from './setsheet';
+import { musclePage } from './musclepage';
+import { bestsSheet } from './statsrecords';
+import { weekSetsSheet } from './statsmuscles';
+import { blockLenSheet } from './statsweeks';
 import { liftPage, liftWhatSheet, liftNotesSheet } from './liftpage';
 
 /** The drag lists on the page now, taken down before each draw. */
@@ -114,6 +118,8 @@ function drawPage(p: Page): TemplateResult {
       return daysPage(p);
     case 'lift':
       return liftPage(p);
+    case 'muscle':
+      return musclePage(p);
   }
 }
 
@@ -164,6 +170,7 @@ export function renderInner(): void {
   }
   if (ui.modal) renderModal();
   if (page?.k === 'lift') mountLiftChart(page.ex);
+  if (page?.k === 'muscle') mountMuscleChart(page.m);
   if (page) return;
   if (ui.tab === 'program') mountSortable();
   if (ui.tab === 'dash') mountCharts();
@@ -251,6 +258,9 @@ export const SHEETS: Sheets = {
   exEdit: { draw: exEditSheet, typed: true },
   liftWhat: { draw: liftWhatSheet, typed: false },
   liftNotes: { draw: liftNotesSheet, typed: true },
+  bests: { draw: bestsSheet, typed: false },
+  weekSets: { draw: weekSetsSheet, typed: false },
+  blockLen: { draw: blockLenSheet, typed: false },
   bmenu: { draw: bmenuSheet, typed: false },
   recap: { draw: recapSheet, typed: false },
   imp: { draw: impSheet, typed: true },

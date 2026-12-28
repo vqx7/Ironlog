@@ -2,18 +2,21 @@
    (liftpage.ts) and its chart (graphs.ts) read this one reading, so a number on the page is the chart's. One line is one
    machine's: a weight on another says nothing of this one. */
 
+import { html, nothing } from 'lit-html';
 import type { ExPoint, Exposure } from './model';
 import { onMachine } from './model';
 import { IDX, exOn, machineKey, fmtWOf, liftU, listLabel, scored, toDApp, tonnage } from './live';
 import { estSaid, loadNote } from './loads';
-import { scoreOf } from './formulas';
+import { lighter, scoreOf } from './formulas';
 import { ui, state } from './store';
-import { fmtE, setShort, topSetOf } from './display';
+import { fmtE, setShort, setsFromTo, topSetOf } from './display';
+import { fmtDate } from './format';
 import { isWork } from './setkinds';
 import { EPS_SAME, WEEK_DAYS, addDays, today } from './util';
 import { LINE } from './trend';
 import { rangeKey } from './charts';
 import type { LoggedSet } from './types';
+import type { Part } from './view';
 
 /** What a lift's chart can draw of each workout: its best set, its heaviest weight, all its reps, or all it lifted. */
 export type LiftWhat = 'best' | 'heavy' | 'reps' | 'lifted';
@@ -94,6 +97,28 @@ export function chartReads(exId: string, mk = liftMachineShown(exId), what: Lift
         said: p => (est ? `${p.v}${u}` : setShort(ex, p.set))
       };
   }
+}
+
+/* A fact in the lifter's own sets, never a verdict the app isn't sure of: "Up" only where the lift's trend says so, with
+   the sets it goes by; any other lift, its first and its latest best set since its last long break. Doing worse is said
+   where something can be done about it, on the card of what is next. */
+/** How far a lift has come on machine `mk`, as its page and Stats' Strength say it. */
+export function cameSaid(exId: string, mk = liftMachineShown(exId)): Part {
+  const all = IDX().byEx[exId] ?? [],
+    ex = exOn(exId, mk),
+    t = IDX().exStats[exId]?.trend;
+  if (all[all.length - 1]?.mk === mk && t?.word === 'up' && t.ends)
+    return html`<span class="up3">Up</span> · ${setsFromTo(ex, t.ends)}`;
+  const { points } = chartReads(exId, mk),
+    since = points.slice(Math.max(0, points.map(p => !!p.x.lbr).lastIndexOf(true))),
+    full = since.filter(p => !lighter(p.x)),
+    of = full.length ? full : since,
+    a = of[0],
+    z = of[of.length - 1];
+  if (!a || !z) return nothing;
+  const to = setShort(ex, z.set);
+  if (a === z) return `${to} on ${fmtDate(z.x.date)}`;
+  return setShort(ex, a.set) === to ? `${to}, same as ${fmtDate(a.x.date)}` : setsFromTo(ex, [a.set, z.set]);
 }
 
 /** What a lift's chart can show, in order: a weight only where one was ever used, and what was lifted only where it is a weight. */

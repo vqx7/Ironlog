@@ -2,7 +2,7 @@
    that shows them, so each is said one way. */
 
 import { IN, KM_MI, FT_IN } from './units';
-import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, hardSets } from './format';
+import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets } from './format';
 import { bestFit, fitE, scoreOf, E1_MAX_REPS, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
@@ -130,7 +130,7 @@ export function setShort(
 export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]): string {
   const [from, to] = [a, z].map(p => scoreOf(p.load, p.r));
   return estSaid(ex) && (z.load - a.load) * (to - from) < 0
-    ? `${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
+    ? `estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
     : `${setShort(ex, a)} to ${setShort(ex, z)}`;
 }
 /** A set's partials and sides as its row says them under it: "3 partials", "Left 9, right 8"; '' with neither. */
@@ -279,14 +279,13 @@ export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
   }, null);
 }
 
-/** A PR as its row says it: its kind and what was lifted. */
+/** A PR as its row says it: its kind, with the number a best estimate comes to, and the set it was. */
 export function prWords(p: Pr): { tag: string; val: string } {
   const ex = EX(p.exId);
   // A best estimate is said as one only where a 1RM is said of the lift (estSaid); on any other it is a PR, said as its set.
   const best = p.type === 'e1RM' && estSaid(ex);
-  const tag = ex.timed && p.type === 'Rep PR' ? 'Time PR' : p.type === 'e1RM' ? (best ? PR_BEST : 'PR') : p.type;
-  const val = best ? `${fmtE(ex, p.value)} ${liftU(ex)}` : setShort(ex, p);
-  return { tag, val };
+  const est = best ? `${PR_BEST} ${fmtE(ex, p.value)} ${liftU(ex)}` : 'PR';
+  return { tag: ex.timed && p.type === 'Rep PR' ? 'Time PR' : p.type === 'e1RM' ? est : p.type, val: setShort(ex, p) };
 }
 
 /* A lift's trend in words, the one line Stats, the coach, the workout and Pick for Me say it by (trend.ts): its word,
@@ -721,7 +720,7 @@ export function sizeRows(): SizeRow[] {
 /** The hard sets a week a tape row's muscles got, with the weeks trained of the weeks between when any went untrained. */
 export function sizeWhat(r: Pick<SizeRow, 'weeks' | 'span' | 'sets' | 'mus'>): string {
   if (!r.weeks) return 'no logged training in between';
-  const base = `${hardSets(r.sets)} a week for ${andList(r.mus.map(m => ML[m] || m))}`;
+  const base = `${weeklySets(r.sets)} for ${andList(r.mus.map(m => ML[m] || m))}`;
   return r.weeks < r.span
     ? `${base}, in the ${r.weeks} week${r.weeks === 1 ? '' : 's'} you trained of ${r.span}`
     : base;

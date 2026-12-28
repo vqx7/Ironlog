@@ -173,7 +173,7 @@ const TABLE = {
     'Reps in Reserve turned off from a workout',
     { undo: true }
   ),
-  sectionHidden: fixed('tap', 'Hidden. **Settings**, **Layout** brings it back.', 'a section hidden from its menu'),
+
   nothingToUndo: fixed('tap', 'Nothing left to undo', 'Undo with no step left'),
   undoAfterWorkout: fixed(
     'tap',
@@ -348,6 +348,13 @@ const TABLE = {
     { undo: true }
   ),
 
+  sectionHidden: valued(
+    'tap',
+    (v: { section: string }) => `**${v.section}** is hidden. Switch it on here.`,
+    { section: 'Records' },
+    'a tap that leads to a section put away'
+  ),
+
   // ---- The picker: adding, swapping and making exercises.
   addedToDay: valued(
     'tap',
@@ -355,6 +362,19 @@ const TABLE = {
     { lift: 'Pull-Up', day: 'Upper' },
     'an exercise added to a plan day',
     { undo: true }
+  ),
+  setsToDay: valued(
+    'tap',
+    (v: { sets: string; lift: string; day: string }) => `${v.sets} added to ${v.lift}, ${v.day}`,
+    { sets: '2 sets', lift: 'Leg Curl', day: 'Lower' },
+    "the coach's sets added to a lift of the plan",
+    { undo: true }
+  ),
+  changeLater: valued(
+    'tap',
+    (v: { weeks: number }) => `Not now. It asks again in ${v.weeks} weeks.`,
+    { weeks: 4 },
+    "the coach's change put off"
   ),
   moreSets: valued(
     'tap',

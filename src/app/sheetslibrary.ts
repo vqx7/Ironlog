@@ -10,7 +10,8 @@ import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { curRoutineB, findItem, libFiltered, setShort } from './display';
 import { fmtDate } from './format';
-import { COMMON_TIP, commonFirst, EQL, EQUIP, injLabel, isCommon, ML, MUSCLES, REGIONS } from './library';
+import { goalOk } from './goals';
+import { COMMON_TIP, commonFirst, EQL, EQUIP, injLabel, isCommon, ML, MUSCLES, PARTS } from './library';
 import { allTimeBests, EX, exInjury, fmtWOf, IDX, liftMax, liftU, recentExIds, swapCands } from './live';
 import { loadWords } from './loads';
 import type { PickerSheet } from './modals';
@@ -27,13 +28,6 @@ import type { Part } from './view';
 const RECENT_PICKS = 8;
 /** The closest matches a swap's list leads with. */
 const SWAP_PICKS = 3;
-/** The parts of the body the chips show, each with its muscles: the radar's regions, the legs as one. */
-const LEGS = ['Quads', 'Posterior', 'Calves'];
-const PARTS: readonly (readonly [string, readonly string[]])[] = [
-  ...['Chest', 'Back', 'Shoulders', 'Arms'].map(name => [name, REGIONS.find(r => r[0] === name)?.[1] ?? []] as const),
-  ['Legs', REGIONS.filter(r => LEGS.includes(r[0])).flatMap(r => r[1])],
-  ['Core', REGIONS.find(r => r[0] === 'Core')?.[1] ?? []]
-];
 /** The chip for the lifter's own exercises. */
 const YOURS = 'Yours';
 
@@ -42,7 +36,10 @@ function listed(m: PickerSheet): Exercise[] {
   const part = PARTS.find(p => p[0] === m.part)?.[1];
   return commonFirst(
     libFiltered(m.q, m.m || '', m.e || '', m.common || false).filter(
-      e => (!part || part.includes(e.primary)) && (m.part !== YOURS || !!e.custom)
+      e =>
+        (!part || part.some(k => k === e.primary)) &&
+        (m.part !== YOURS || !!e.custom) &&
+        (m.mode !== 'goal' || goalOk(e))
     )
   );
 }
@@ -51,6 +48,8 @@ function listed(m: PickerSheet): Exercise[] {
 function usedIn(m: PickerSheet): { set: Set<string>; label: string } {
   if (m.mode === 'addBlock' || m.mode === 'swapBlock')
     return { set: new Set(state.draft ? state.draft.ex.map(b => b.exId) : []), label: 'In Workout' };
+  if (m.mode === 'goal')
+    return { set: new Set(state.exercises.flatMap(e => (e.goal ? [e.id] : []))), label: 'Has a Goal' };
   const f = m.mode === 'swapItem' ? findItem(m.uid) : null,
     day = f ? f.r.days[f.di] : curRoutineB().days[m.day ?? -1];
   return { set: new Set(day ? day.items.map(i => i.exId) : []), label: 'In This Day' };
@@ -63,7 +62,10 @@ const commonTag = (e: ExerciseLike, skip?: string): Part =>
       ? html`<span class="tag rare">Less Common</span>`
       : nothing;
 
-/** A lift in the list: its muscle, its equipment and the best set logged, its tags, one that loads a flagged injury first, and "+" to add it; in a swap the whole row swaps it in. */
+/** Whether tapping a lift's row picks it, a swap or a goal: one lift is wanted, so nothing is added and none is only looked at. */
+const picksWhole = (m: PickerSheet): boolean => m.mode === 'swapBlock' || m.mode === 'swapItem' || m.mode === 'goal';
+
+/** A lift in the list: its muscle, its equipment and the best set logged, its tags, one that loads a flagged injury first, and "+" to add it; in a swap, or for a goal, the whole row picks it. */
 function liftLine(
   m: PickerSheet,
   e: ExerciseLike,
@@ -74,7 +76,7 @@ function liftLine(
     k = exInjury(e),
     tags = html`${k ? html`<span class="tag red">Injury: ${injLabel(k)}</span>` : nothing}${used.set.has(e.id) ? html`<span class="tag blue">${used.label}</span>` : nothing}${commonTag(e, m.common || skip)}`;
   const said = html`<b>${e.name}</b><span>${ML[e.primary]} · ${EQL[e.equip] || e.equip}${e.custom ? ' · yours' : ''}${top ? ` · best ${setShort(e, top.p)}` : ''}</span><span class="tags">${tags}</span>`;
-  return m.mode === 'swapBlock' || m.mode === 'swapItem'
+  return picksWhole(m)
     ? html`<button type="button" class="nav" data-act="pickDo" data-ex=${e.id}><span class="a">${said}</span><i class="go"></i></button>`
     : html`<div class="nav lb"><button type="button" class="a" data-act="libOne" data-ex=${e.id}>${said}</button><button type="button" class="ib" aria-label=${`Add ${e.name}`} data-act="pickDo" data-ex=${e.id}>+</button></div>`;
 }
@@ -104,7 +106,7 @@ function listPart(m: PickerSheet): Part {
         ? group(list.map(row), best.length && m.m ? `All ${ML[m.m]}` : undefined)
         : html`<p class="muted">No matches.</p>`
     }${
-      q && !list.some(e => e.name.trim().toLowerCase() === q.toLowerCase())
+      m.mode !== 'goal' && q && !list.some(e => e.name.trim().toLowerCase() === q.toLowerCase())
         ? group(
             navRow(`+ Create “${q}”`, 'exNewFromPicker', {
               sub:
@@ -118,14 +120,15 @@ function listPart(m: PickerSheet): Part {
         : nothing
     }`;
   }
-  const all = libFiltered('', '', '', false),
+  const fits = (e: ExerciseLike): boolean => m.mode !== 'goal' || goalOk(e),
+    all = libFiltered('', '', '', false).filter(fits),
     R = m.mode === 'addBlock' && d?.dayId ? state.routines.find(r => r.id === d.routineId) : null,
     left = R?.days.find(x => x.id === d?.dayId)?.items.map(i => EX(i.exId)) ?? [];
   return html`${part(
     "From Today's Plan",
     left.filter(e => !e.archived && !used.set.has(e.id)),
     'common'
-  )}${part('Recent', recentExIds(RECENT_PICKS).map(EX), 'common')}${part('Most Common', all.filter(isCommon), 'common')}${part(
+  )}${part('Recent', recentExIds(RECENT_PICKS).map(EX).filter(fits), 'common')}${part('Most Common', all.filter(isCommon), 'common')}${part(
     'All Others',
     all.filter(e => !isCommon(e))
   )}`;
@@ -146,7 +149,7 @@ ${
     ? html`<label class="field across">+ Adds To<select data-mbind="day">${R.days.map((x, i) => html`<option value=${String(i)} .selected=${live(i === m.day)}>${dayLabel(R, i)}: ${x.name}</option>`)}</select></label>`
     : nothing
 }
-<div class="row"><button type="button" class="btn sm" data-act="exNewFromPicker">+ Create Exercise</button>${m.mode === 'addBlock' && d && !d.editingId && !m.one ? html`<button type="button" class="btn sm" data-act="pickEx">Pick for Me</button>` : nothing}<button type="button" class="btn sm" data-act="libMore" aria-expanded=${String(!!m.more)}>${m.more ? 'Fewer Filters' : 'More Filters'}</button></div>
+<div class="row">${m.mode === 'goal' ? nothing : html`<button type="button" class="btn sm" data-act="exNewFromPicker">+ Create Exercise</button>`}${m.mode === 'addBlock' && d && !d.editingId && !m.one ? html`<button type="button" class="btn sm" data-act="pickEx">Pick for Me</button>` : nothing}<button type="button" class="btn sm" data-act="libMore" aria-expanded=${String(!!m.more)}>${m.more ? 'Fewer Filters' : 'More Filters'}</button></div>
 ${
   m.more
     ? html`<div class="grid2"><select data-mbind="m" aria-label="Muscle"><option value="" .selected=${live(!m.m)}>Muscle</option>${MUSCLES.map(([k, l]) => html`<option value=${k} .selected=${live(m.m === k)}>${l}</option>`)}</select><select data-mbind="e" aria-label="Equipment"><option value="" .selected=${live(!m.e)}>Equipment</option>${EQUIP.map(([k, l]) => html`<option value=${k} .selected=${live(m.e === k)}>${l}</option>`)}</select></div>

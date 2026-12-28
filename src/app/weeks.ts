@@ -71,8 +71,8 @@ interface AvgMeta {
   _mix: Record<string, boolean>;
 }
 
-/** A weekly average: hard sets a week per muscle, with what it says about itself (AvgMeta). */
-type WeeklyAvg = Record<string, number> & AvgMeta;
+/** A weekly average: sets a week per muscle, with what it says about itself (AvgMeta). */
+export type WeeklyAvg = Record<string, number> & AvgMeta;
 
 /* Where the weeks are counted from: the log's first session, or the first
    after its last break of more than BACK_DAYS with nothing logged (else a

@@ -108,8 +108,8 @@ export const stampShort = (t: string): string => t.slice(STAMP_FROM, STAMP_TO).r
    once there is a log is real and stays a number. */
 export const NIL = '–';
 
-/** A count of hard sets in words: "3.5 hard sets". */
-export const hardSets = (n: number): string => `${r1(n)} hard set${r1(n) === 1 ? '' : 's'}`;
+/** A muscle's sets of a week in words: "3.5 weekly sets". */
+export const weeklySets = (n: number): string => `${r1(n)} weekly set${r1(n) === 1 ? '' : 's'}`;
 
 /** A missed set's mark after the set (V: "300 × 0, missed"), in
     History, the Last line and wherever a saved set is listed. */

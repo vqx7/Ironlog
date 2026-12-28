@@ -39,7 +39,6 @@ import {
   setShort,
   trendLine,
   setsDone,
-  setsFromTo,
   prWords,
   goalState,
   goalWords,
@@ -60,11 +59,12 @@ import {
   liftMachineShown,
   type LiftWhat,
   liftWhats,
-  chartReads
+  chartReads,
+  cameSaid
 } from './liftview';
 import { loadNote, estSaid, estInLoad } from './loads';
 import type { Part } from './view';
-import { lighter, BEST_WEEKS } from './formulas';
+import { BEST_WEEKS } from './formulas';
 import { LINE, behind, trendSaid } from './trend';
 import { WEEK_DAYS, r1, today, daysBetween, dayOfWeek, count, PERCENT } from './util';
 import { tipButton, tap, chartsLoading, markup, navRow, section, group, pickRow } from './view';
@@ -122,24 +122,6 @@ function bestNumber(ex: ExerciseLike, by: LiftReads['by'], best: Records): Part 
   return top ? setShort(ex, top.p) : nothing;
 }
 
-/* A fact in the lifter's own sets, never a verdict the app isn't sure of: "Up" only where the lift's trend says so, with
-   the sets it goes by; any other lift, its first and its latest best set since its last long break. Doing worse is said
-   where something can be done about it, on the card of what is next. */
-/** How far a lift has come on the machine shown. */
-function comeSaid(exId: string, ex: ExerciseLike, reads: LiftReads, latest: boolean): Part {
-  const t = IDX().exStats[exId]?.trend;
-  if (latest && t?.word === 'up' && t.ends) return html`<span class="up3">Up</span> · ${setsFromTo(ex, t.ends)}`;
-  const all = reads.points,
-    since = all.slice(Math.max(0, all.map(p => !!p.x.lbr).lastIndexOf(true))),
-    full = since.filter(p => !lighter(p.x)),
-    of = full.length ? full : since,
-    a = of[0],
-    z = of[of.length - 1];
-  if (!a || !z) return nothing;
-  const to = setShort(ex, z.set);
-  if (a === z) return `${to} on ${fmtDate(z.x.date)}`;
-  return setShort(ex, a.set) === to ? `${to}, same as ${fmtDate(a.x.date)}` : setsFromTo(ex, [a.set, z.set]);
-}
 /** How a lift's trend was read, behind an i: the rate, over how many workouts, or what one needs. */
 function trendTip(exId: string): string {
   const t = IDX().exStats[exId]?.trend;
@@ -173,7 +155,7 @@ function standPart(exId: string, mk: string): Part {
     reads = chartReads(exId, mk),
     latest = all[all.length - 1]?.mk === mk,
     tip = [reads.by === 'estimate' ? ESTIMATE_TIP : '', latest ? trendTip(exId) : ''].filter(Boolean).join(' ');
-  return html`<div class="lp-n"><div class=${reads.by === 'estimate' ? 'b' : 'b set'}>${bestNumber(ex, reads.by, best)}</div><div class="w"><b>${comeSaid(exId, ex, reads, latest)}</b>${bestWord(ex, reads.by)}${tip ? html` ${tipButton(tip, 'About these numbers')}` : nothing}</div></div>${chartPart(exId, mk)}`;
+  return html`<div class="lp-n"><div class=${reads.by === 'estimate' ? 'b' : 'b set'}>${bestNumber(ex, reads.by, best)}</div><div class="w"><b>${cameSaid(exId, mk)}</b>${bestWord(ex, reads.by)}${tip ? html` ${tipButton(tip, 'About these numbers')}` : nothing}</div></div>${chartPart(exId, mk)}`;
 }
 /** The machines of a lift done on more than one, the one shown on. */
 function machinesPart(exId: string, mk: string): Part {

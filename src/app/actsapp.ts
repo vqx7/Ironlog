@@ -33,7 +33,8 @@ import {
   rerenderKeepScroll,
   setSaveState,
   sheetBack,
-  openLift
+  openLift,
+  openMuscle
 } from './page';
 import { stopTimer, timerAdd, timerSub } from './timer';
 import { say, sayWith, toastHide } from './toast';
@@ -486,36 +487,26 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       openLift(ex);
       return;
     }
-    const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
-    if (sec && state.settings.hidden.includes('dash:' + sec)) {
-      say('sectionHidden');
+    // A muscle opens its own page, whatever is hidden on Stats.
+    if (m && MK.some(k => k === m)) {
+      openMuscle(m);
       return;
     }
-    // A muscle opens its weeks one by one, under Muscles.
-    const muscle = m && MK.some(k => k === m) ? m : null;
-    if (muscle) ui.dashMuscle = muscle;
-    const sub = raw !== sec ? raw : sec === 'volume' && muscle ? 'trend' : null;
-    if (sec) {
-      ui.folds['dash:' + sec] = true;
-      if (sub) ui.folds['dash:sub:' + sub] = true;
-    }
+    const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
     showTab('dash');
+    // A section put away is brought back where it was put away.
+    if (sec && state.settings.hidden.includes('dash:' + sec)) {
+      openPage({ k: 'sections', tab: 'dash' });
+      sayWith('sectionHidden', { section: HIDEABLE.find(x => x[0] === 'dash' && x[1] === sec)?.[2] ?? '' });
+      return;
+    }
+    if (sec) ui.folds['dash:' + sec] = true;
     pageTo(0);
     render();
-    if (sec) {
-      try {
-        const el = document.getElementById('sec-' + sec);
-        if (el) {
-          if (el instanceof HTMLDetailsElement) el.open = true;
-          const inner = sub ? document.getElementById('sub-' + sub) : null;
-          if (inner instanceof HTMLDetailsElement) inner.open = true;
-          const tgt = inner || el;
-          if (tgt.scrollIntoView) tgt.scrollIntoView({ block: 'start' });
-        }
-      } catch (e) {
-        // Scrolling there is best effort.
-      }
-    }
+    if (sec)
+      (document.getElementById('sub-' + raw) ?? document.getElementById('sec-' + sec))?.scrollIntoView({
+        block: 'start'
+      });
   },
   // The sheet closed first: a question left open reads as Cancel, so the sync waiting on it does not wait forever.
   crashRetry() {

@@ -33,9 +33,10 @@ import { state, ui } from './store';
 import { say, sayWith } from './toast';
 import type { Injury } from './types';
 import { addDays, daysBetween, monthOf, today, WEEK_DAYS } from './util';
-import { holoLine, section, slotted, sparkPoints, tabFoot, tipButton } from './view';
+import { holoLine, section, slotted, sparkPoints, tabFoot } from './view';
 import type { Part } from './view';
 import { weekBounds, weekCard, weekShown } from './week';
+import { changeBody } from './change';
 
 /** Today, with no workout in progress on the screen: the first pages, or the card and what is under it. */
 export function viewToday(): TemplateResult {
@@ -178,27 +179,15 @@ function glanceCard(): TemplateResult {
   });
 }
 
-/** The coach's tone in words. Never a word read from counts of lifts up and stuck (V, 2026-12-13): no one is expected to beat every lift every week, and a count of stuck lifts only discourages. */
-const TONE_WORDS: Readonly<Record<string, string>> = {
-  red: 'Act now',
-  yellow: 'One change',
-  green: 'On track',
-  blue: 'Note'
-};
-/** The coach: its one line, why, and its one action. */
+/** The coach: its one change, what it goes by, and the buttons that do it. */
 function coachCard(): TemplateResult {
   const c = coach();
-  const go = !c.act
-    ? nothing
-    : c.act.deload
-      ? html`<button type="button" class="btn sm u-mt8" data-act="brkOpen" data-k="deload">${c.act.label}</button>`
-      : html`<button type="button" class="btn sm u-mt8" data-act="goDash" data-sec=${c.act.sec ?? nothing} data-m=${c.act.m || nothing} data-ex=${c.act.ex || nothing}>${c.act.label}</button>`;
   return section({
     sk: 'today:coach',
     key: 'coach',
     title: 'Coach',
-    sub: html`<span class=${`pill ${c.tone}`}>${TONE_WORDS[c.tone] || TONE_WORDS.blue}</span>`,
-    body: html`<p class="u-m0">${c.text}${c.why ? html` ${tipButton(c.why, 'Why')}` : nothing}</p>${go}`
+    sub: html`<b>${c.head}</b>`,
+    body: changeBody(c)
   });
 }
 

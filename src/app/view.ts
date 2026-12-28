@@ -4,6 +4,7 @@
    state and `ui`, updated in place on each draw, so its elements, the field
    being typed in and its focus stay. The parts every screen shares are here. */
 
+import { CHART_WEEKS, HALF_YEAR_WEEKS, rangeKey } from './charts';
 import { html, nothing, render, noChange, svg } from 'lit-html';
 import type { TemplateResult, AttributePart, ElementPart } from 'lit-html';
 import { Directive, directive, PartType } from 'lit-html/directive.js';
@@ -333,8 +334,7 @@ export function dragDrop(): boolean {
    section starts closed too. Saved to the synced settings, one tap (or
    another device) could leave a section open or closed for good. One ? button per explanation: the paragraph is in the page but
    hidden until tapped, so nothing has to be read twice and nothing has to be
-   scrolled past; inside a section the explanation is the first line,
-   How this works, since a ? in the header would sit beside the fold arrow. */
+   scrolled past; inside a section the explanation is its last line, How This Works, after what the section shows. */
 /** Whether a section is open: what was chosen on this visit, else its default (folded unless it is the tab's content). */
 function isOpen(sk: string, def?: boolean): boolean {
   return Object.prototype.hasOwnProperty.call(ui.folds, sk) ? !!ui.folds[sk] : !!def;
@@ -491,7 +491,7 @@ interface SecOpts {
 export function section(o: SecOpts): TemplateResult {
   return html`<details class="sec" data-sk=${o.sk} data-mkey=${o.key ?? nothing} id=${o.id ?? nothing} .open=${live(isOpen(o.sk, o.def))}>
 <summary><span class="sec-l"><span class="sec-t">${o.title}</span>${o.sub ? html`<span class="sec-s">${o.sub}</span>` : nothing}</span>${o.viz ? html`<span class="viz" aria-hidden="true">${o.viz}</span>` : nothing}<span class="chev" aria-hidden="true"></span></summary>
-<div class="sec-b">${o.help ? howLink(o.help) : nothing}${o.help && o.helpBody ? howText(o.help, o.helpBody) : nothing}${o.body}</div>
+<div class="sec-b">${o.body}${o.help ? howLink(o.help) : nothing}${o.help && o.helpBody ? howText(o.help, o.helpBody) : nothing}</div>
 </details>
 `;
 }
@@ -587,6 +587,20 @@ export function sparkPoints(v: readonly number[], w: number, h: number, pad: num
 /** A line chart's gradient, `id` unique on the page, spanning 0 to `w` of the chart's own units; the line strokes url(#id). */
 export function holoLine(id: string, w: number): TemplateResult {
   return svg`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
+}
+/** The range chips of a chart, shown only once the log is longer than its own first window of `base` weeks. */
+export function rangeChips(id: string, weeks: number, base: number = CHART_WEEKS, def?: string): Part {
+  if (weeks <= base) return nothing;
+  const on = rangeKey(id, def),
+    opts: [string, string][] = [
+      ['base', `${base} Weeks`],
+      ...(weeks > HALF_YEAR_WEEKS && base < HALF_YEAR_WEEKS ? ([['6m', '6 Months']] as [string, string][]) : []),
+      ['all', 'All']
+    ];
+  return html`<div class="chips rng" role="group" aria-label="Range">${opts.map(
+    ([k, l]) =>
+      html`<button type="button" class=${k === on ? 'chip on' : 'chip'} aria-pressed=${String(k === on)} ${tap('chartRange', { id, v: k })}>${l}</button>`
+  )}</div>`;
 }
 /** What stands under a chart while the library that draws it isn't there yet. */
 export const chartsLoading = (): Part =>

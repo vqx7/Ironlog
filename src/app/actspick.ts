@@ -130,7 +130,7 @@ function pickAddDay(m: PickerModal, id: string): void {
   }
   // A variation that counts with another lift is planned as that lift, named by it (liftOf).
   const L = liftOf(id);
-  const it = { ...newItem(L.exId), ...(L.vr ? { vr: L.vr } : {}) };
+  const it = { ...newItem(L.exId), ...(L.vr ? { vr: L.vr } : {}), ...(m.sets ? { sets: m.sets } : {}) };
   act(
     () => {
       d.items.push(m.pm && R.schedule === 'weekly' ? { ...it, pm: true } : it);
@@ -140,7 +140,7 @@ function pickAddDay(m: PickerModal, id: string): void {
   );
   // The library stays open for the next lift, over the day this one went on.
   ui.dayFocus = d.id;
-  if (ui.modal !== m) closeModal();
+  if (m.sets || ui.modal !== m) closeModal();
   rerenderKeepScroll();
   // Bodyweight, if this lift counts it and none is logged, is asked on Plan under the lift, not here (the message rule).
   sayWith('addedToDay', { lift: exName(id), day: m.pm ? pmNameOf(d) : d.name });
@@ -385,6 +385,10 @@ export function applyPick(m: PickerModal | null | undefined, id: string | undefi
   }
   if (m.mode === 'swapItem') {
     pickSwapItem(m, id);
+    return;
+  }
+  if (m.mode === 'goal') {
+    openModal({ kind: 'goal', exId: id });
     return;
   }
   const d = state.draft;

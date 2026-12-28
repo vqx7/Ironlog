@@ -362,6 +362,6 @@ export function planSetsSheet(): TemplateResult {
   return sheet(
     'pvH',
     'Weekly Sets',
-    html`<p class="small muted u-m0-0-8">What ${R.name} plans. ${tipButton(planVolumeTip(R), 'About weekly sets')}</p>${volumeRows(v.sets, null, false, undefined, v.targets)}${planEvidenceNote(v.sets)}<div class="row u-mt12"><button type="button" class="btn sm" data-act="goDash" data-sec="volume">What You Did</button><button type="button" class="btn sm" data-act="bandsGo">Change Targets</button></div>`
+    html`<p class="small muted u-m0-0-8">What ${R.name} plans. ${tipButton(planVolumeTip(R), 'About weekly sets')}</p>${volumeRows(v.sets, { targets: v.targets })}${planEvidenceNote(v.sets)}<div class="row u-mt12"><button type="button" class="btn sm" data-act="goDash" data-sec="volume">What You Did</button><button type="button" class="btn sm" data-act="bandsGo">Change Targets</button></div>`
   );
 }

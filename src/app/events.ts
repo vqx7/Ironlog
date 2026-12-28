@@ -35,11 +35,12 @@ import { SET_ACTS, setChange, setInput } from './setsheet';
 import { FINISH_ACTS } from './finishsheet';
 import { RECAP_ACTS } from './recap';
 import { LINE_ACTS } from './planlines';
-import { DASH_ACTS, DASH_BINDS } from './stats';
+import { DASH_ACTS } from './stats';
 import { SECTION_ACTS } from './editsections';
 import { TODAY_ACTS } from './today';
 import { BODY_ACTS, BODY_BINDS } from './body';
 import { FIRST_ACTS } from './firstpage';
+import { CHANGE_ACTS } from './change';
 import { NOTICE_ACTS } from './notices';
 import { BREAK_ACTS, BREAK_BINDS } from './actsbreak';
 import { MAP_ACTS } from './map';
@@ -78,6 +79,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...BODY_ACTS,
   ...FIRST_ACTS,
   ...NOTICE_ACTS,
+  ...CHANGE_ACTS,
   ...SECTION_ACTS,
   ...MAP_ACTS,
   ...WORKOUT_ACTS,
@@ -347,7 +349,7 @@ function onChange(e: Event): void {
     return;
   }
   // The moved screens' fields (History and Settings; Stats; Today): each change through act.
-  const own = HISTORY_BINDS[b] || SETTINGS_BINDS[b] || DASH_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
+  const own = HISTORY_BINDS[b] || SETTINGS_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 

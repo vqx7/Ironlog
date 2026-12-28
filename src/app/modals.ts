@@ -64,6 +64,8 @@ export interface PickerSheet {
   uid?: string | undefined;
   /** The session's exercise swapped (swapBlock). */
   b?: number | undefined;
+  /** The sets the lift is added with, the library closed once it is (addDay from the coach's "Other Lifts"). */
+  sets?: number | undefined;
   /** Added with one set row (addBlock from Add an old best, 380). */
   one?: true | undefined;
 }
@@ -250,6 +252,8 @@ export type Modal =
   | (SheetBase & { kind: 'bmenu'; b: number })
   | (SheetBase & RecapSheet & { kind: 'recap'; sid: string })
   | (SheetBase & { kind: 'finish' })
+  /* Stats' own sheets: All-Time Bests, Week by Week and Block Length. */
+  | (SheetBase & { kind: 'bests' | 'weekSets' | 'blockLen' })
   /* days: the days a week the ready-made routines are listed for; 0 for all of them. */
   | (SheetBase & {
       kind: 'templates';

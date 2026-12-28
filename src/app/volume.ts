@@ -1,4 +1,4 @@
-/* Hard sets a muscle, as Plan and Stats draw them: a bar a muscle against its weekly target, what a routine plans of each,
+/* Weekly sets a muscle, as Plan and Stats draw them: a bar a muscle against its weekly target, what a routine plans of each,
    and the two notes Plan gives on that, one workout heavy on a muscle and a muscle planned under its usual range. */
 
 import { html, nothing } from 'lit-html';
@@ -9,14 +9,11 @@ import { muscleStatus, plannedSets, priority, sessionMuscleSets, targetOn, under
 import { dayParts, dayWorkout, trainDaysOf, workoutsAWeek } from './routines';
 import type { Target } from './targets';
 import type { Day, MuscleKey, Routine } from './types';
-import { andList, PERCENT, r1 } from './util';
-import { tipButton } from './view';
+import { andList, count, PERCENT, r1 } from './util';
+import { tap, tipButton } from './view';
 import type { Part } from './view';
 import { ON_PLAN_TIP } from './weeks';
-import type { WeeklySets } from './weeks';
-
-/** The fewest sets the volume bars' scale shows, so a light week's bars are not stretched. */
-const BAR_SCALE_MIN = 24;
+import type { MuscleStatus, WeeklySets } from './weeks';
 
 /** What a muscle with no weekly target says where its target would be (any muscle may be given one). */
 const TRACKED_TIP = 'Tracked only: counted, with no target. Give it one in **Settings**, **Weekly Set Targets**.';
@@ -50,68 +47,63 @@ export function planEvidenceNote(pv: Readonly<Record<string, number>>): Part {
   // Every one named: only major muscles can be on it, never so many that the line needs cutting.
   return html`<p class="small muted u-m8-0-0" id="planUsual">Under the usual range in this plan: ${andList(
     low.map(x => `${ML[x.m]} ${r1(x.got)} of ${x.usual}`)
-  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets for most major muscles, and less for smaller ones. More still helps a little. Your targets follow this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
+  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} weekly sets for most major muscles, and less for smaller ones. More still helps a little. Your targets follow this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
 }
 
-/* soFar: this week while it is still going, so short of the target is
-   under way (pale green), not amber. Each row's status is the one
-   every screen reads (muscleStatus): no sets is none, as on the map,
-   never green, and not yet this week rather than under way; on an average
-   whose weeks asked for some it is below, unless on plan. */
-/** How Stats lists the muscles: those with no target after the rest, behind `more` until `all`. */
-interface TrackedFold {
-  /** Every muscle shown, those with no target included. */
-  readonly all: boolean;
-  /** The button that shows the muscles with no target, given how many wait behind it. */
-  readonly more: (n: number) => Part;
+/* soFar: this week while it is still going, so short of the target is under way, not amber. Each row's status is the one
+   every screen reads (muscleStatus): no sets is none, as on the map, and not yet this week rather than under way; on an
+   average whose weeks asked for some it is below, unless on plan. A bar runs to the top of its muscle's own target, so
+   how full it is reads the same on every row; the line on it is where the target starts. */
+/** How the muscles' bars are drawn. */
+interface VolumeLook {
+  /** The sets with RIR logged, shaded apart from the rest; null where there is nothing to tell apart. */
+  readonly conf?: Readonly<Record<string, number>> | null | undefined;
+  /** The sets are a week still going. */
+  readonly soFar?: boolean | undefined;
+  /** Stats: a row opens its muscle's page, the muscles put first lead, and one with no target waits until `all`. */
+  readonly open?: boolean | undefined;
+  readonly all?: boolean | undefined;
+  /** The targets of a plan not in use. */
+  readonly targets?: ((m: MuscleKey) => Target | null) | undefined;
 }
 
-/** Hard sets per muscle against the weekly targets, a bar a muscle; `conf` the sets with RIR logged, shaded apart; `fold` (Stats) leaves out a muscle with no target and nothing logged, and folds the others with no target behind a button; `targets` those of a plan not in use. */
-export function volumeRows(
-  sets: WeeklySets,
-  conf?: Readonly<Record<string, number>> | null,
-  soFar?: boolean,
-  fold?: TrackedFold,
-  targets?: (m: MuscleKey) => Target | null
-): TemplateResult {
-  const hasConf = !!conf;
-  const st = muscleStatus(sets, soFar, targets);
-  // Every bar to one scale: the most done, or the most a muscle's usual range or target goes to, with room past it.
-  const maxScale = Math.max(BAR_SCALE_MIN, ...MK.map(m => Math.max(st[m].v, (st[m].hi || BANDS[m][1]) + 2)));
-  const plates: Record<string, string> = {
-    track: 'none',
-    none: 'none',
-    part: 'part',
-    plan: 'plan',
-    under: 'yellow',
-    over: 'blue',
-    in: 'green'
-  };
-  const head = hasConf
-    ? html`<div class="legend"><span><i class="u-bgink_op55"></i>RIR logged</span><span><i class="u-bggreen_op34"></i>assumed hard (RIR blank)</span></div>`
-    : nothing;
-  // Stats leaves out a muscle with no target and nothing logged: a row of 0 for a muscle no one aims at says nothing.
-  // The others with no target wait behind a button: the muscles with a target are the answer, the rest detail.
-  const tracked = fold ? MK.filter(m => st[m].st === 'track' && (sets[m] || 0) > 0 && !priority().includes(m)) : [];
-  // There, the muscles the lifter said matter most come first.
-  const pri = fold ? priority() : [];
-  const shown = fold
-    ? [...pri, ...MK.filter(m => !pri.includes(m))].filter(
-        m => st[m].st !== 'track' || pri.includes(m) || (fold.all && tracked.includes(m))
-      )
-    : MK;
-  const rows = html`${shown.map(m => {
-    const v = sets[m] || 0;
-    const { hi, by, st: cls } = st[m];
-    const lo = r1(st[m].lo);
-    // No target: counted, with no zone and no target said.
-    const tr = cls === 'track';
-    const plate = plates[cls];
-    const c = hasConf && conf ? Math.min(conf[m] || 0, v) : 0;
-    const tip = `${ML[m]}: ${r1(v)} hard sets${hasConf ? `, ${r1(c)} with RIR logged, ${r1(v - c)} assumed` : ''}. ${tr ? TRACKED_TIP : `Target ${lo} to ${hi}: ${by === 'plan' ? 'what your plan holds, up to the usual range' : `your number${by === 'raised' ? ', raised in **Your Training**' : ''}`}. The upper one is typical, not a ceiling.${cls === 'plan' ? ` On plan: ${ON_PLAN_TIP}` : ''}`}`;
-    return html`<div class="mrow"><span class=${`plate ${plate}`}></span><span>${ML[m]}</span><div class="band" data-tip=${tip}>${tr ? nothing : html`<div class="zone" style=${`left:${(lo / maxScale) * PERCENT}%;width:${((hi - lo) / maxScale) * PERCENT}%`}></div>`}<div class=${`fill ${cls}${hasConf ? ' ghost' : ''}`} style=${`width:${Math.min(PERCENT, (v / maxScale) * PERCENT)}%`}></div>${hasConf && c > 0 ? html`<div class="fill conf" style=${`width:${Math.min(PERCENT, (c / maxScale) * PERCENT)}%`}></div>` : nothing}</div><span class="r num">${r1(v)}<span class="muted small">${tr ? ' tracked' : ` /${lo}-${hi}`}</span></span></div>`;
+/** What a muscle's row says when it is read rather than looked at: its sets, how many are measured, and its target. */
+function rowTip(m: MuscleKey, x: MuscleStatus, rated: number | null): string {
+  const lo = r1(x.lo),
+    whose =
+      x.by === 'plan' ? 'what your plan holds' : x.by === 'raised' ? 'raised, a muscle you put first' : 'your number';
+  return `${ML[m]}: ${count(r1(x.v), 'weekly set')}${rated == null ? '' : `, ${r1(rated)} with RIR logged`}. ${
+    x.st === 'track'
+      ? TRACKED_TIP
+      : `Target ${lo} to ${x.hi}, ${whose}.${x.st === 'plan' ? ` On plan: ${ON_PLAN_TIP}` : ''}`
+  }`;
+}
+/** Weekly sets per muscle against the targets, a bar a muscle. */
+export function volumeRows(sets: WeeklySets, { conf, soFar, open, all, targets }: VolumeLook = {}): TemplateResult {
+  const st = muscleStatus(sets, soFar, targets),
+    first = open ? priority() : [],
+    // A muscle no one aims at and nothing was logged for says nothing on Stats.
+    shown = open
+      ? [...first, ...MK.filter(m => !first.includes(m))].filter(
+          m => st[m].st !== 'track' || first.includes(m) || (all && (sets[m] || 0) > 0)
+        )
+      : MK;
+  const width = (v: number, hi: number): string => `width:${Math.min(PERCENT, (v / hi) * PERCENT)}%`;
+  return html`${shown.map(m => {
+    const x = st[m],
+      { v, hi } = x,
+      aim = x.st !== 'track',
+      rated = conf ? Math.min(conf[m] || 0, v) : null,
+      tip = rowTip(m, x, rated);
+    const inner = html`<span>${ML[m]}</span>${
+      aim
+        ? html`<div class="band"><div class=${`fill ${x.st}${rated == null ? '' : ' ghost'}`} style=${width(v, hi)}></div>${rated ? html`<div class=${`fill ${x.st}`} style=${width(rated, hi)}></div>` : nothing}<div class="zone" style=${`left:${(x.lo / hi) * PERCENT}%`}></div></div>`
+        : html`<span class="muted small">No target</span>`
+    }<span class="r num">${r1(v)}${aim ? html`<span class="muted small"> / ${r1(x.lo)}-${hi}</span>` : nothing}</span>`;
+    return open
+      ? html`<button type="button" class="mrow" aria-label=${`${tip} Open`} ${tap('muscleOpen', { m })}>${inner}</button>`
+      : html`<div class="mrow" data-tip=${tip}>${inner}</div>`;
   })}`;
-  return html`${head}${rows}${fold && !fold.all && tracked.length ? fold.more(tracked.length) : nothing}`;
 }
 
 /* ---------- what a routine plans ---------- */

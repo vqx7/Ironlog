@@ -5,14 +5,14 @@
    the page (03-body.html); without it nothing is drawn and every number on
    the page still reads, as Stats says. */
 
-import { MK } from './library';
+import type { MuscleKey } from './types';
 import { firstDate, rangeKey, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
 import { fmtDate } from './format';
 import { addDays, daysBetween, r1, today, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
 import { appU, bodyU, weekWord, IDX, regionBalance, toDApp, targetNow, toDBody, weekStart, exOn } from './live';
 import type { Idx } from './model';
-import { state, ui } from './store';
+import { state } from './store';
 import { fmtDateLong, regionSrc, setShort, prWords } from './display';
 import { RIR_CALL_TOP } from './formulas';
 import { liftMachineShown, liftWhatShown, LIFT_CHART, liftRange, chartReads } from './liftview';
@@ -520,6 +520,14 @@ interface Pal {
   yellow: string;
 }
 
+/** The theme's colors the charts are drawn in. */
+const palette = (): Pal => ({
+  blue: cssv('--blue'),
+  green: cssv('--green'),
+  muted: cssv('--muted'),
+  yellow: cssv('--yellow')
+});
+
 /* Weekly bar charts share one x axis: the window from weekWindow(), weeks
    ahead drawn empty with a fainter label. */
 function weekAxis(win: readonly { wk: string; fut: boolean }[], o: Opts): string[] {
@@ -617,10 +625,15 @@ function breakAxis(
   return { labels: labels.map((l, i) => (words[i] ? [l, words[i] || ''] : l)), off: words.map(Boolean) };
 }
 
-function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void {
-  const win = weekWindow(sFirst, 'muscle', CHART_WEEKS);
-  const m = MK.find(x => x === ui.dashMuscle);
-  if (win.length && m) {
+/** Draws a muscle's weekly sets into its page's canvas: a bar a week, the target as a band. */
+export function mountMuscleChart(m: MuscleKey): void {
+  const C = window.Chart;
+  if (!C) return;
+  chartDefaults(C, cssv('--muted'));
+  const I = IDX(),
+    { blue, green } = palette(),
+    win = weekWindow(firstDate(state.sessions), 'muscle', CHART_WEEKS);
+  if (win.length) {
     const confV: (number | null)[] = [],
       assumV: (number | null)[] = [];
     for (const w of win) {
@@ -673,13 +686,13 @@ function muscleChart(I: Idx, sFirst: string | null, { blue, green }: Pal): void 
         labels: ax.labels,
         datasets: [
           {
-            label: state.settings.rirMode === 'off' ? 'Hard Sets' : 'RIR Logged',
+            label: state.settings.rirMode === 'off' ? 'Weekly Sets' : 'RIR Logged',
             data: confV,
             backgroundColor: ax.off.map(o => (o ? stripes(blue) : blue)),
             yAxisID: 'y'
           },
           {
-            label: 'Assumed Hard',
+            label: 'RIR Blank',
             data: assumV,
             backgroundColor: ax.off.map(o => (o ? stripes(blue, '55') : blue + '55')),
             yAxisID: 'y'
@@ -1053,10 +1066,9 @@ export function mountCharts(): void {
   const C = window.Chart;
   if (!C) return;
   const I = IDX();
-  const pal: Pal = { blue: cssv('--blue'), green: cssv('--green'), muted: cssv('--muted'), yellow: cssv('--yellow') };
+  const pal = palette();
   chartDefaults(C, pal.muted);
   const sFirst = firstDate(state.sessions);
-  muscleChart(I, sFirst, pal);
   radarChart(pal);
   volumeChart(I, sFirst, pal);
   bodyweightChart(pal);

@@ -79,15 +79,15 @@ function putOffs(): Record<string, [number, string]> {
   return out;
 }
 /** Whether a message is put off today. */
-function isOff(k: string): boolean {
+export function isOff(k: string): boolean {
   const [, until] = putOffs()[k] ?? [0, null];
   return until != null && (until === '' || until > today());
 }
-/** Puts a message off: for the next of WAITS, or for good once they are used up (or at once, `forever`). */
-function putOff(k: string, forever = false): void {
+/** Puts a message off: for the days given, else for the next of WAITS, or for good once they are used up (or at once, 'ever'). */
+export function putOff(k: string, days?: number | 'ever'): void {
   const all = putOffs(),
     n = (all[k]?.[0] ?? 0) + 1,
-    wait = forever ? undefined : WAITS[n - 1];
+    wait = days === 'ever' ? undefined : (days ?? WAITS[n - 1]);
   prefSet(NUDGE_KEY, JSON.stringify({ ...all, [k]: [n, wait ? addDays(today(), wait) : ''] }));
 }
 
@@ -363,7 +363,7 @@ export const NOTICE_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap })
     sayWith('restedThen', { from: fmtDate(from), to: fmtDate(to) });
   },
   gapNo(t) {
-    putOff(t.dataset.k ?? '', true);
+    putOff(t.dataset.k ?? '', 'ever');
     rerenderKeepScroll();
   },
   nudgeNo(t) {

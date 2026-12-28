@@ -25,8 +25,8 @@ import { MK, ML } from './library';
 import { ON_PLAN_TIP, avgWeeksTxt } from './weeks';
 import type { MuscleStatus } from './weeks';
 import { metSt } from './targets';
-import { NIL, hardSets } from './format';
-import { andList, r1, today, upFirst } from './util';
+import { NIL, weeklySets } from './format';
+import { andList, r1, today, upFirst, count } from './util';
 import { actualAvg4, IDX, muscleStatus, musTrend, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
@@ -757,10 +757,9 @@ export function mapCard(): TemplateResult {
   const st = muscleStatus(src === 'avg' ? avg : I.weekSets[weekStart(today())] || {}, src === 'week');
   const S = (m: string): MuscleStatus => st[m] || { v: 0, lo: 0, hi: 0, by: null, st: 'none' };
   // "1 hard set", and no target for a tracked-only muscle.
-  const hsw = (v: number): string => `${hardSets(v)} a week`;
   const tgt = (m: string): string => (S(m).st === 'track' ? ', tracked only' : `, target ${r1(S(m).lo)} to ${S(m).hi}`);
   const lab = (m: string): string =>
-    noLog() ? `${ML[m]}: nothing logged yet${tgt(m)}` : `${ML[m]}: ${hsw(S(m).v)}${tgt(m)}`;
+    noLog() ? `${ML[m]}: nothing logged yet${tgt(m)}` : `${ML[m]}: ${weeklySets(S(m).v)}${tgt(m)}`;
   const fig = (view: 'f' | 'b', label: string): TemplateResult =>
     html`<figure class="bm"><svg viewBox="0 0 120 210" aria-label=${`${label} of body`}><g class="bm-base">${BM_BASE}</g>${Object.entries(
       BM[view]
@@ -808,7 +807,9 @@ export function mapCard(): TemplateResult {
               ? 'hastip'
               : '';
     detail = html`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x.st === 'plan' ? ON_PLAN_TIP : nothing}>${where}</span></div><p class="small u-m4-0-6">${
-      src === 'avg' && avg ? `${hsw(x.v)}, ${avg._weeks}-week average` : `${hardSets(x.v)} so far this week`
+      src === 'avg' && avg
+        ? `${weeklySets(x.v)}, ${avg._weeks}-week average`
+        : `${count(r1(x.v), 'set')} so far this week`
     }${tgt(sel)}. ${tr}${src === 'avg' && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged') : nothing}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
     const low = MK.filter(m => S(m).st === 'under');

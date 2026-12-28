@@ -8,11 +8,12 @@
    field, written by sync.ts and a few account actions. */
 
 import type { FixedId, MsgVals, ValuedId } from './messages';
-import type { DbRack, EngineState, Measurement, Settings } from './types';
+import type { DbRack, EngineState, Measurement, Settings, MuscleKey } from './types';
 import type { BlkRef, DraftLike } from './session';
 import type { Trashed } from './records';
 import type { Modal } from './modals';
 import type { SetsOpen } from './setplan';
+import { MK } from './library';
 
 /** The whole log as normalize() returns it: the fields the engine and the
     analytics read, typed field by field since 3b (EngineState), the settings
@@ -150,8 +151,9 @@ export const HIST_PAGE = 25;
 export type Page =
   | { k: 'sections'; tab: string }
   | { k: 'days'; tab: string; all?: boolean | undefined }
-  | { k: 'lift'; tab: string; ex: string };
-const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift'] satisfies Page['k'][];
+  | { k: 'lift'; tab: string; ex: string }
+  | { k: 'muscle'; tab: string; m: MuscleKey };
+const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift', 'muscle'] satisfies Page['k'][];
 /** Whether something the browser kept for the app is a page this build has. */
 export const isPage = (v: unknown): v is Page =>
   !!v &&
@@ -160,7 +162,8 @@ export const isPage = (v: unknown): v is Page =>
   PAGE_KINDS.includes(String(v.k)) &&
   'tab' in v &&
   typeof v.tab === 'string' &&
-  (v.k !== 'lift' || ('ex' in v && typeof v.ex === 'string'));
+  (v.k !== 'lift' || ('ex' in v && typeof v.ex === 'string')) &&
+  (v.k !== 'muscle' || ('m' in v && MK.some(m => m === v.m)));
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;
@@ -185,7 +188,6 @@ interface Ui {
   openItem: unknown;
   /** What of the exercise open in Plan is open (setplan.ts). */
   setsOpen: SetsOpen | null;
-  dashMuscle: string;
   histOpen: unknown;
   modal: Modal | null;
   /** Which sections are open this visit, by their key (view.ts's isOpen). */
@@ -219,7 +221,6 @@ interface Ui {
   /** The day Plan has open: its id, '' for none, unset for the routine's target day. */
   dayFocus?: string | undefined;
   /** Stats' bests list shown whole. */
-  bestsAll?: boolean | undefined;
   /** The machine a lift's page shows, by lift, and what its chart does, as picked this visit. */
   liftMk?: Partial<Record<string, string>> | undefined;
   liftWhat?: string | undefined;
@@ -245,7 +246,6 @@ export const ui: Ui = {
   bRoutine: null,
   openItem: null,
   setsOpen: null,
-  dashMuscle: 'chest',
   histOpen: null,
   modal: null,
   folds: {},

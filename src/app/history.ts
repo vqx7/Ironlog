@@ -12,10 +12,10 @@ import type { TemplateResult } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { act, toTrash, trashShown } from './act';
 import { CARDIOL, CWHENL } from './library';
-import { fmtDate, fmtDateRow, sessTm, hardSets } from './format';
+import { fmtDate, fmtDateRow, sessTm } from './format';
 import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
 import { CHK_Q, chkWord } from './coach';
-import { addDays, count, today, WEEK_DAYS } from './util';
+import { addDays, count, today, WEEK_DAYS, r1 } from './util';
 import { cardsOf, joined } from './session';
 import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart, shownEx } from './live';
 import { loadNote } from './loads';
@@ -194,7 +194,7 @@ function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): Te
       const lbl =
         wk === thisWk ? 'This Week' : wk === addDays(thisWk, -WEEK_DAYS) ? 'Last Week' : `Week of ${fmtDate(wk)}`;
       rows.push(
-        html`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o.n} session${o.n === 1 ? '' : 's'}, ${hardSets(o.sets)}, ${Math.round(toDApp(o.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${hardSets(o.sets)} · ${fmtK(o.vol)} ${appU()}</span></div>
+        html`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o.n} session${o.n === 1 ? '' : 's'}, ${count(r1(o.sets), 'set')}, ${Math.round(toDApp(o.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${count(r1(o.sets), 'set')} · ${fmtK(o.vol)} ${appU()}</span></div>
 `
       );
     }

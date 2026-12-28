@@ -58,7 +58,7 @@ import { UNDO_DAYS } from './storage';
 import { AUTH, FB } from './providers';
 import { halfLbl } from './effort';
 import { FAR_ABOVE } from './targets';
-import { whtrBands } from './stats';
+import { whtrBands } from './statsbody';
 import { CAL_OFFER } from './worksets';
 import { html } from 'lit-html';
 import type { TemplateResult } from 'lit-html';

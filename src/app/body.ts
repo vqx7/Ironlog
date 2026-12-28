@@ -14,7 +14,7 @@ import { state, ui } from './store';
 import { fmtDate } from './format';
 import { bodyField, bodyUnitTap, bodyFieldKg } from './bwnudge';
 import { MEAS } from './library';
-import { whtrLine } from './stats';
+import { whtrLine } from './statsbody';
 import { act } from './act';
 import { rerenderKeepScroll, closeModal, confirmBox } from './page';
 import { sayWith, say } from './toast';

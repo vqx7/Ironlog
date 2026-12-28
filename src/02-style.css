@@ -227,29 +227,19 @@
    what it sets (u-mt8 is margin-top:8px) and used where that was typed;
    tests/hygiene.js refuses a style attribute with fixed text in src/app/. */
 .u-aiend{align-items:end!important}
-.u-aistart_fwrnw{align-items:flex-start!important;flex-wrap:nowrap!important}
 .u-asflex-end{align-self:flex-end!important}
 .u-b0_p0{border:0!important;padding:0!important}
-.u-bggreen_op34{background:var(--green)!important;opacity:.34!important}
-.u-bgink_op55{background:var(--ink)!important;opacity:.55!important}
-.u-cblue_mt6{color:var(--blue)!important;margin-top:6px!important}
 .u-cred{color:var(--red)!important}
 .u-cred_m0{color:var(--red)!important;margin:0!important}
 .u-cred_m8-0-0{color:var(--red)!important;margin:8px 0 0!important}
 .u-cyellow{color:var(--yellow)!important}
-.u-cyellow_mt6{color:var(--yellow)!important;margin-top:6px!important}
 .u-diflex_aicenter_minh44{display:inline-flex!important;align-items:center!important;min-height:44px!important}
 .u-f1{flex:1!important}
 .u-f1_m0{flex:1!important;margin:0!important}
-.u-fnone_g4{flex:none!important;gap:4px!important}
-.u-font700n20-display_m6-0-0{font:700 calc(20*var(--t)) var(--display)!important;margin:6px 0 0!important}
 .u-fw400{font-weight:400!important}
 .u-fwrnw_aistart{flex-wrap:nowrap!important;align-items:flex-start!important}
 .u-fwrnw_g10{flex-wrap:nowrap!important;gap:10px!important}
-.u-g6_aicenter{gap:6px!important;align-items:center!important}
 .u-g6_fnone{gap:6px!important;flex:none!important}
-.u-lsnone_m0_p0{list-style:none!important;margin:0!important;padding:0!important}
-.u-lsnone_m8-0-0_p0{list-style:none!important;margin:8px 0 0!important;padding:0!important}
 .u-m0{margin:0!important}
 .u-m0-0-4{margin:0 0 4px!important}
 .u-m0-0-6{margin:0 0 6px!important}
@@ -262,30 +252,22 @@
 .u-m0_minw0_owany{margin:0!important;min-width:0!important;overflow-wrap:anywhere!important}
 .u-m10-0{margin:10px 0!important}
 .u-m10-0-0{margin:10px 0 0!important}
-.u-m10-0-0_tacenter{margin:10px 0 0!important;text-align:center!important}
 .u-m10-0-4{margin:10px 0 4px!important}
 .u-m12-0-0{margin:12px 0 0!important}
 .u-m12-0-4_fw650{margin:12px 0 4px!important;font-weight:650!important}
 .u-m14-0-0{margin:14px 0 0!important}
-.u-m14-0-6{margin:14px 0 6px!important}
-.u-m2-0{margin:2px 0!important}
 .u-m2-0-0{margin:2px 0 0!important}
 .u-m2-0-0_owany{margin:2px 0 0!important;overflow-wrap:anywhere!important}
 .u-m4-0-0{margin:4px 0 0!important}
 .u-m4-0-0_wsprew_owany{margin:4px 0 0!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
 .u-m4-0-6{margin:4px 0 6px!important}
 .u-m4n12-0{margin:4px 12px 0!important}
-.u-m5-0-0{margin:5px 0 0!important}
 .u-m6-0-0{margin:6px 0 0!important}
-.u-m6-0-0_tdnone_taleft{margin:6px 0 0!important;text-decoration:none!important;text-align:left!important}
 .u-m6-0-0_cyellow{margin:6px 0 0!important;color:var(--yellow)!important}
-.u-m6-0-0_dflex_fwrwrap_g4{margin:6px 0 0!important;display:flex!important;flex-wrap:wrap!important;gap:4px!important}
 .u-m6-0-0_pl18{margin:6px 0 0!important;padding-left:18px!important}
 .u-m8-0-0{margin:8px 0 0!important}
 .u-m8-0n2_fw650{margin:8px 0 2px!important;font-weight:650!important}
-.u-mb0{margin-bottom:0!important}
 .u-mb10{margin-bottom:10px!important}
-.u-minh110{min-height:110px!important}
 .u-minh160_fs12{min-height:160px!important;font-size:calc(12*var(--t))!important}
 .u-minh160_fs14{min-height:160px!important;font-size:calc(14*var(--t))!important}
 .u-minh220_fs13{min-height:220px!important;font-size:calc(13*var(--t))!important}
@@ -304,7 +286,6 @@
 .u-mt8{margin-top:8px!important}
 .u-mt8_cred{margin-top:8px!important;color:var(--red)!important}
 .u-owany_minw0{overflow-wrap:anywhere!important;min-width:0!important}
-.u-p0n10n12{padding:0 10px 12px!important}
 .u-p6-0_bb1-solid-line{padding:6px 0!important;border-bottom:1px solid var(--line)!important}
 .u-posabs_w1_h1_o0{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important}
 .u-posrel{position:relative!important}
@@ -617,7 +598,6 @@ button.mph{-webkit-appearance:none;appearance:none;border:0;padding:0;margin:0;b
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row.spread{justify-content:space-between}
 .stack>*+*{margin-top:10px}
-.explain{font-size:calc(13*var(--t));color:var(--muted);margin:2px 0 8px}
 
 .btn{min-height:44px;border-radius:var(--r-md);border:1px solid var(--btn-b);background:var(--btn);font-weight:650;font-size:calc(15*var(--t));padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);transition:background .12s,transform .08s}
 .btn:active{transform:scale(.97)}
@@ -648,8 +628,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 /* Settings pairs whose choices do not fit half of a 320 px screen stack instead. */
 @media (max-width:359px){.grid2.one-narrow{grid-template-columns:minmax(0,1fr)}}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.grid3>.span2{grid-column:span 2}
-@media(max-width:359px){.grid3>.span2{grid-column:1/-1}}
+
 /* A whole row is the switch's 44 px touch target (r55, from the audit: Settings' rows were 20 px tall). */
 .check-inline{display:flex;align-items:center;gap:10px;font-size:calc(15*var(--t));line-height:1.35;min-height:44px}
 .check-inline input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--ink)}
@@ -670,8 +649,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .chip{min-height:40px;position:relative;padding:0 14px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);cursor:pointer;font-size:calc(14*var(--t));font-weight:600;color:var(--ink)}
 .chip.on{background:var(--ink);color:var(--on-ink);border-color:transparent}
 
-.plate{display:inline-block;width:6px;height:22px;border-radius:2px;flex:none}
-.plate.green{background:var(--green)} .plate.yellow{background:var(--yellow)} .plate.red{background:var(--red)} .plate.blue{background:var(--blue)} .plate.none{background:var(--line)} .plate.part,.plate.plan{background:var(--part)}
+     
 
 /* ---------- Plan: the routine as a week, its workouts and its lifts ---------- */
 .wkp{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:16px 16px 14px;margin:0 0 14px}
@@ -727,6 +705,7 @@ label.field.across>select{flex:1;min-width:0;margin-top:0}
 .nav.lb{padding:4px 0}
 .nav.lb>.a{min-height:48px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .nav.lb>.ib{font-size:calc(20*var(--t))}
+.nav .a span span:not(.tgbar):not(.tgfill){display:inline;margin:0;font-size:inherit}.nav .a .up3{color:var(--green)}
 .nav .a .tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 0}.nav .a .tags:empty{display:none}
 .nav .a .tag{display:inline-block;margin:0}
 .ib:disabled{opacity:.35;cursor:default}
@@ -930,9 +909,24 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .cbtn.nx{border:1.5px solid var(--volt);background:color-mix(in srgb,var(--volt) 12%,transparent);color:var(--volt-line)}
 .sg.pr::before{content:'';position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--gold);pointer-events:none}
 .sg.pr::after{content:attr(data-pr);position:absolute;right:0;top:-9px;background:var(--gold);color:var(--on-gold);font:700 calc(10*var(--t))/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:6px;pointer-events:none}
-.ci-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
-.ci-row>span{min-width:58px;font-weight:600}
 .caldue{margin:6px 0 0;color:var(--blue)}
+/* The last weeks day by day: a square a day, tall enough to tap. */
+.cwk{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));align-items:center;margin:0 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:center}
+.cwk b{font-weight:600;padding-bottom:2px}
+.cwk>span:not([role]){text-align:left;font-variant-numeric:tabular-nums}
+.cwk button,.cwk>span[role]{display:block;width:100%;height:44px;margin:0;padding:7px 3px;border:0;background:none;cursor:pointer}
+.cwk>span[role]{cursor:default}
+.cwk i{display:block;height:30px;border-radius:9px;background:var(--surface-2)}
+.cwk i.y{background:var(--volt)}
+.cwk i.p{background:none;box-shadow:inset 0 0 0 1.5px var(--volt-line)}
+.cwk i.r{background:none;border:1.5px dashed var(--line)}
+.cwk i.now{outline:2px solid var(--ink);outline-offset:1.5px}
+/* Every muscle, week by week. */
+.mwk{width:100%;border-collapse:collapse;font-size:calc(14*var(--t));font-variant-numeric:tabular-nums}
+.mwk th{font-weight:600;text-align:left}
+.mwk thead th{padding:4px 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:right}
+.mwk td{text-align:right;padding:0}
+.mwk tr{border-bottom:1px solid var(--line-soft)}
 .linkbtn.tall{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
 ol.steps{margin:6px 0 10px;padding-left:22px;font-size:calc(15*var(--t))}
 ol.steps li{margin:2px 0}
@@ -978,9 +972,6 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .fbinbox li{align-items:flex-start}
 .fbthumb{display:block;max-width:160px;max-height:220px;margin-top:6px;border-radius:8px;border:1px solid var(--line)}
 .fbctx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(11*var(--t));margin:4px 0 0}
-.btn.pastday{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;min-height:48px}
-.btn.pastday small{font-weight:500;opacity:.75;white-space:nowrap}
-.btn.pastday.on{box-shadow:inset 0 0 0 2px var(--volt-line)}
 .short-list{list-style:none;margin:10px 0 0;padding:0}
 .short-list li{padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:calc(15*var(--t))}
 .short-list li:last-child{border-bottom:0}
@@ -998,23 +989,20 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .kpi .v{font:800 calc(40*var(--t))/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .kpi .v .small{font:600 calc(14*var(--t)) var(--font);color:var(--muted)}
 .kpi .l{font-size:calc(12.5*var(--t));color:var(--muted);margin-top:5px;line-height:1.35}
-.mrow{display:grid;grid-template-columns:6px 92px minmax(0,1fr) auto;gap:9px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:calc(14.5*var(--t))}
+/* A muscle's weekly sets: its name, a bar to the top of its target, the line where the target starts, and the numbers. */
+.mrow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;font-size:calc(14.5*var(--t));text-align:left}
+button.mrow{min-height:44px;cursor:pointer}
 .mrow:last-child{border-bottom:0}
-.mrow .plate{height:18px}
-.mrow .r{text-align:right;white-space:nowrap;min-width:60px;font-variant-numeric:tabular-nums}
+.mrow .r{text-align:right;white-space:nowrap;min-width:72px;font-weight:650}
 .band{position:relative;height:12px;background:var(--surface-3);border-radius:6px;overflow:hidden}
 .sec .band{background:var(--surface-2)}
-.band .zone{position:absolute;top:0;bottom:0;background:var(--green-bg)}
+.band .zone{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
 .band .fill{position:absolute;top:0;bottom:0;left:0;border-radius:6px}
 /* The gradient is sized to the whole track (--pct, the fill's share), so a part-full bar shows the part of it it has reached. */
 .band .fill.prog{background:var(--holo);background-size:calc(100% * 100 / max(var(--pct,100),1)) 100%;box-shadow:none}
-.band .fill.under{background:var(--yellow)} .band .fill.in{background:var(--green)} .band .fill.over{background:var(--blue)} .band .fill.part,.band .fill.plan{background:var(--part)}
-.band .fill.down{background:var(--red)}
-.band .fill.track{background:var(--muted)}
-.band .fill.ghost{opacity:.35}
-.band .fill.conf{background:var(--ink);opacity:.6}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:calc(12*var(--t));color:var(--muted);margin:0 0 6px}
-.legend i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px;font-style:normal}
+.band .fill.in,.band .fill.over,.band .fill.plan{background:var(--holo)}
+.band .fill.under{background:var(--yellow)}.band .fill.part{background:var(--part)}
+.band .fill.ghost{opacity:.4}
 .chartbox{position:relative;height:220px;margin-top:10px}
 /* A lift's own page: its best number, its chart, what comes next, and the two numbers most looked for. */
 .lp-n{display:flex;align-items:flex-end;gap:12px;margin:14px 0 0}
@@ -1028,28 +1016,27 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .nx3 h3{font:600 calc(11.5*var(--t)) var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .nx3 b{display:block;font-size:calc(20.5*var(--t));font-weight:700;line-height:1.3;letter-spacing:-.01em;margin-top:2px}
 .nx3 span{display:block;font-size:calc(13.5*var(--t));line-height:1.4;color:var(--muted);margin-top:2px}
+.nx3 p{margin:6px 0 0;font-size:calc(14*var(--t));line-height:1.45;color:var(--muted)}
+.nx3 p b{display:inline;margin:0;font-size:inherit;letter-spacing:0;color:var(--ink)}
+.nx3.chg{margin:14px 0}
+.nx3 .btn{background:var(--surface-2)}
 .nx3 .ij{color:var(--red);font-weight:600}
 .t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0}
 .t2>*{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-md);padding:12px 14px;text-align:left;color:var(--ink);font:inherit;min-width:0;cursor:pointer}
 .t2 i{font:600 calc(12.5*var(--t)) var(--font);color:var(--muted)}
 .t2 b{font:800 calc(30*var(--t))/1.1 var(--display);margin:2px 0 0;overflow-wrap:anywhere}
 .t2 span{font-size:calc(12.5*var(--t));color:var(--muted)}
+.t2 b small{font-size:calc(18*var(--t))}
+.t2 b.hol{background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent}
+.t3{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:4px}
+.t3>*{padding:11px 11px 10px}
 .nav .v .est{margin-left:8px}
 @media (max-width:359px){.lp-n .b{font-size:calc(50*var(--t))}.lp-n .b.set{font-size:calc(38*var(--t))}}
 .chips.rng{justify-content:flex-end;margin:8px 0 0;gap:4px}
+.chips.rng+.kv{margin-top:12px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:calc(13*var(--t))}
-.wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.wkpick{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
 .wd7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.wd7 .chip{min-height:44px;padding:0;font-size:calc(13*var(--t))}
-.wkpick .chips{gap:4px}.wkpick .chip{min-height:44px;padding:0 13px;font-size:calc(13.5*var(--t))}
 .chartbox.tall{height:320px}
-.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
-.heat>*{aspect-ratio:1;border-radius:50%;background:var(--surface-2)}
-.heat button{-webkit-appearance:none;appearance:none;border:0;padding:0;margin:0;cursor:pointer;min-width:0;width:100%}
-.heat>.on{background:var(--volt)}
-.heat>.fut{opacity:.35}
-.heat>.today{outline:2px solid var(--ink);outline-offset:-2px}
-.heat-h{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:calc(11*var(--t));font-weight:600;letter-spacing:.06em;color:var(--muted);text-align:center}
 table.t{width:100%;border-collapse:collapse;font-size:calc(14*var(--t));font-variant-numeric:tabular-nums}
 table.t th,table.t td{padding:7px 4px;border-bottom:1px solid var(--line-soft);text-align:left}
 table.t th{color:var(--muted);font-weight:650;font-size:calc(12*var(--t));letter-spacing:.04em;text-transform:uppercase}
@@ -1295,7 +1282,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 /* ---------- summary rows ---------- */
 .headline{font-size:calc(15*var(--t));line-height:1.5;margin:0 0 8px;color:var(--ink)}
 .summary{padding:2px 0!important;background:var(--surface)!important;border:1px solid var(--card-b)!important;border-radius:var(--r-lg)!important;margin-top:12px!important}
-.srow{-webkit-appearance:none;appearance:none;display:grid;grid-template-columns:8px 64px minmax(0,1fr) 10px;gap:10px;align-items:start;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line-soft);padding:13px 16px;font:inherit;color:var(--ink);cursor:pointer}
 /* Today's Lifts moving (364 b-2, r70): a row a rising lift, its name, its line and its latest heaviest set; the row opens it on Stats.
    Since r71 (364 b-5, the draft V approved on 2026-11-03) the rows sit in a card of their own, the line shorter and drawn heavier, the set in bold. */
 .mvcard{background:var(--surface);border:1px solid var(--line-soft);border-radius:20px;padding:4px 16px}
@@ -1303,72 +1289,21 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .mvrow:first-of-type{border-top:0}
 .mvname{font-weight:500;font-size:calc(16*var(--t));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mvline{display:block}
-.exh-ln{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .mvline polyline{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .mvset{text-align:right;font-weight:750;font-size:calc(17*var(--t));font-variant-numeric:tabular-nums;white-space:nowrap}
-.srow:last-child{border-bottom:0}
 /* Stats' opening line: the week's word and its counts, then the coach's one change as a row of its own (2.90). */
-.vline{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;align-items:start;margin:0;padding:13px 16px;font-size:calc(15*var(--t));line-height:1.45}
-.vline .scount{padding:0;min-height:0;font-weight:500;text-decoration-color:var(--muted)}
-.srow.sact{grid-template-columns:22px minmax(0,1fr) 10px;border-top:1px solid var(--line-soft);border-bottom:0;align-items:center;min-height:44px;margin:0}
-.srow.static.sact{grid-template-columns:22px minmax(0,1fr)}
-.sarr{width:22px;height:22px;border-radius:50%;background:var(--volt);color:var(--on-volt);display:grid;place-items:center;font-weight:800;font-size:calc(13*var(--t));line-height:1}
 /* Stats' three tiles (2.90): workouts this week, the streak, the lifts with a PR; each opens its section. */
-.stiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line-soft);border:1px solid var(--card-b);border-radius:var(--r-lg);overflow:hidden;margin-top:12px}
-.stile{-webkit-appearance:none;appearance:none;border:0;margin:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;background:var(--surface);padding:12px 12px 13px;min-height:44px;display:flex;flex-direction:column;justify-content:flex-start}
-.stv{font:800 calc(34*var(--t))/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.005em}
-.stv small{font:600 calc(14*var(--t)) var(--font);color:var(--muted)}
-.stl{font-size:calc(12*var(--t));color:var(--muted);margin-top:5px;line-height:1.3}
-.sts{font-size:calc(11.5*var(--t));color:var(--muted);margin-top:2px;line-height:1.3;font-variant-numeric:tabular-nums}
 /* A group's label inside a Stats card: Up, Stuck, Down, Your Goals, Within Reach, Highlights. */
-.sgrp{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font:600 calc(11*var(--t)) var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-.sgrp:first-child{margin-top:0}
-.sgrp .dot{margin-top:0}
 /* A lift's row in Strength: its name, its line, its change; the row opens its card. */
-.lrow{-webkit-appearance:none;appearance:none;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(72px,auto);gap:10px;align-items:center;width:100%;min-height:48px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;font-size:calc(14.5*var(--t));text-align:left;cursor:pointer}
-.lrn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lspark polyline{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lspark polyline{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lspark.green polyline{stroke:var(--green)}.lspark.yellow polyline{stroke:var(--yellow)}.lspark.red polyline{stroke:var(--red)}
-.lrc{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.lrc.green{color:var(--green)}.lrc.red{color:var(--red)}
-.lrc small{display:block;font-weight:500;color:var(--muted);font-size:calc(11.5*var(--t))}
 /* A goal's or a PR within reach's row in Work Toward: the lift, where it stands, and a bar for a goal. */
-.tgrow{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:48px;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.tgn{display:flex;justify-content:space-between;gap:10px;font-size:calc(14.5*var(--t))}
-.tgn b{font-weight:650}
-.tgn span{color:var(--muted);font-size:calc(13*var(--t));font-variant-numeric:tabular-nums;white-space:nowrap}
-.tgn .tgk{color:var(--ink);font-weight:700}
-.tgw{display:block;font-size:calc(13*var(--t));color:var(--muted);margin-top:2px}
 .tgbar{display:block;position:relative;height:8px;border-radius:4px;background:var(--surface-2);margin-top:7px;overflow:hidden}
 .tgfill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--volt)}
 .tgfill.tgdone{background:var(--green)}
 /* A PR's row in Records: its mark, the lift and its kind, what was lifted and when. */
-.prrow{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-soft)}
-.prm{width:38px;height:38px;border-radius:50%;background:var(--volt-soft);color:var(--volt-line);display:grid;place-items:center;font:800 calc(15*var(--t)) var(--display)}
-.prrow b{font-weight:650}
-.prk{display:block;font-size:calc(12.5*var(--t));color:var(--muted)}
-.prv{font:800 calc(20*var(--t))/1 var(--display);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.prv small{display:block;font:500 calc(11.5*var(--t)) var(--font);color:var(--muted);margin-top:3px}
 .shl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
-.shli{background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:calc(14*var(--t));line-height:1.35}
-.shli b{display:block;font-weight:700}
-.shk{display:block;font:600 calc(11*var(--t)) var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
-.shs{display:block;font-size:calc(12.5*var(--t));color:var(--muted);margin-top:2px}
-.shli:last-child:nth-child(odd){grid-column:1/-1}
-.sactp{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;margin:12px 0 0;font-size:calc(14*var(--t));line-height:1.4}
 /* The streak in Consistency: the weeks large, the best and the plan beside them. */
-.sstreak{display:flex;align-items:flex-end;gap:14px;margin:0 0 12px}
-.skn{font:800 calc(60*var(--t))/.9 var(--display);font-variant-numeric:tabular-nums}
-.skt{font-size:calc(14*var(--t));line-height:1.35}
-.skt span{display:block;color:var(--muted)}
-.heat>.hrest{background:transparent;border:1.5px dashed var(--line)}
-.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.kpis.k3>.kpi{padding:12px 12px 13px;grid-column:auto}
-.kpis.k3 .v{font-size:calc(30*var(--t))}
-.srow.static{cursor:default;grid-template-columns:8px 64px minmax(0,1fr)}
-.srow .sl{font:600 calc(11*var(--t)) var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding-top:3px}
-.srow .st{font-size:calc(14*var(--t));line-height:1.45}
-.srow .chev2{color:var(--muted);font-size:calc(18*var(--t));line-height:1}
 .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;display:inline-block;background:var(--line)}
 .dot.green{background:var(--green)}.dot.yellow{background:var(--yellow)}.dot.red{background:var(--red)}.dot.blue{background:var(--blue)}
 
@@ -1506,12 +1441,6 @@ details.more>summary .small{display:block;font-weight:400}
 .ask3 p{margin:0;font-size:calc(15*var(--t));font-weight:600;line-height:1.35}
 .ask3 .btn{min-height:44px}
 .ask3 .btn.on{box-shadow:inset 0 0 0 1.5px var(--volt-line)}
-.bests .bx{border-bottom:1px solid var(--line)}
-.bests summary{list-style:none;cursor:pointer;min-height:44px;display:flex;flex-direction:column;justify-content:center;padding:8px 0}
-.bests summary::-webkit-details-marker{display:none}
-.bests .bn{font-weight:650}
-.bests .bs{font-size:calc(13*var(--t));color:var(--muted)}
-.bests table{margin:0 0 10px}
 #toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;pointer-events:auto;min-height:44px;padding:0 6px;margin:-12px 0}
 #timer{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:25;background:var(--dock-bg),var(--dock);color:var(--on-dock);border-top:0;display:flex;align-items:center;justify-content:space-between;padding:6px 16px}
 #timer.done{background:var(--volt);color:var(--on-volt)}

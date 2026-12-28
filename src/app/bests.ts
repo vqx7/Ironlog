@@ -5,7 +5,7 @@
 import type { ExPoint, ExStat, Exposure, ExerciseLike, Model, Pr } from './model';
 import { EPS_SAME, daysBetween } from './util';
 import { EXIn, everySet, onMachine, exOnIn } from './model';
-import { REACH_REPS, prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
+import { prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
 import { prAdd, prOfSet, prReadIn, prSoFar } from './prs';
 import { IDXIn, liftReadIn } from './logindex';
@@ -152,48 +152,10 @@ function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Rec
   return { top, est, heavy, front, last: dates[dates.length - 1] };
 }
 
-/** A lift a PR is within reach of (withinReachIn): its last top set, and the reps more at that load that make one, with its kind. */
-interface Reach {
-  id: string;
-  p: ExPoint;
-  k: number;
-  type: Pr['type'];
-}
-/* The lifts being trained now whose next session can set a PR with a rep or two more than their last top set, at its
-   load and effort, judged by the one PR rule against the sessions on the machine in use (prOfSet): something to work
-   toward that a set in the next session makes, never a prediction. A last session done lighter, a timed hold, a
-   lift with no reps logged and one with fewer sessions than a trend needs are left out. Smallest gap first, then by name. */
-/** Sessions of a lift before a PR is said to be near: its first ones set the record, every set a PR (a convention). */
-const REACH_FROM = 3;
-/** The lifts a PR is within REACH_REPS reps of, as Stats' Work Toward lists them. */
-export function withinReachIn(M: Model): Reach[] {
-  const I = IDXIn(M);
-  const out: Reach[] = [];
-  for (const [id, st] of Object.entries(I.exStats)) {
-    const ex = EXIn(M, id);
-    if (!st || !st.current || !st.fresh || ex.timed) continue;
-    const xs = liftReadIn(M, id);
-    // Within reach of a record needs a record to be near: a lift's first sessions set its baseline, every set a PR.
-    if (xs.length < REACH_FROM) continue;
-    const last = xs[xs.length - 1];
-    if (!last || last.light || last.deload) continue;
-    // The top set: the heaviest, then the most reps at it.
-    const p = everySet(last)
-      .filter(q => q.r > 0)
-      .reduce<ExPoint | null>(
-        (a, q) => (!a || q.w > a.w + EPS_SAME || (Math.abs(q.w - a.w) <= EPS_SAME && q.r > a.r) ? q : a),
-        null
-      );
-    if (!p) continue;
-    const h = prSoFar();
-    for (const x of xs) if (!x.dropOnly) prAdd(h, x);
-    for (let k = 1; k <= REACH_REPS; k++) {
-      const pr = prOfSet(ex, h, prReadIn(M, ex, M.today()), [], { ...p, r: p.r + k });
-      if (pr) {
-        out.push({ id, p, k, type: pr.type });
-        break;
-      }
-    }
-  }
-  return out.sort((a, b) => a.k - b.k || EXIn(M, a.id).name.localeCompare(EXIn(M, b.id).name));
+/** The PR that set `p` of a lift would be if it were the next one done, by the one PR rule (prOfSet) against its workouts on the machine in use, or null. */
+export function prNextIn(M: Model, id: string, p: ExPoint): Pr['type'] | null {
+  const ex = EXIn(M, id),
+    h = prSoFar();
+  for (const x of liftReadIn(M, id)) if (!x.dropOnly) prAdd(h, x);
+  return prOfSet(ex, h, prReadIn(M, ex, M.today()), [], p)?.type ?? null;
 }

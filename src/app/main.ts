@@ -367,7 +367,8 @@ import {
 import { updateStart } from './update';
 import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './volume';
-import { bestsBoard, whtrLine } from './stats';
+import { bestsBoard } from './statsrecords';
+import { whtrLine } from './statsbody';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
 import { parseHeight } from './body';
 import { obActive, obGate } from './firstpage';
@@ -584,7 +585,11 @@ function exposeForTests(): void {
     avgWeeks,
     weekStreak,
     weekRecorded,
-    coach,
+    // The change as one sentence too, for the suites.
+    coach: () => {
+      const c = coach();
+      return { ...c, text: [c.head, c.said].filter(Boolean).join('. ') };
+    },
     noLog,
     adjOn,
     bwAt,

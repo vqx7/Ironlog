@@ -110,6 +110,7 @@ import {
   avgWeeksIn,
   blocksIn,
   firstFullWeekIn,
+  fullWeeksIn,
   lastLighterWeekIn,
   logBackIn,
   logStartIn,
@@ -135,7 +136,8 @@ import {
   musTrendIn,
   behindNextIn,
   setsAdviceIn,
-  shortMusclesIn
+  shortMusclesIn,
+  withinReachIn
 } from './coach';
 import { askSaidIn, briefIn, easierTextIn, loadsSaidIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
@@ -162,7 +164,7 @@ import {
   rirUsualIn,
   tonnageIn
 } from './setread';
-import { allTimeBestsIn, bestsOnIn, prBeforeIn, sinceBackIn, statsUpToIn, withinReachIn } from './bests';
+import { allTimeBestsIn, bestsOnIn, prBeforeIn, sinceBackIn, statsUpToIn } from './bests';
 import { prReadIn } from './prs';
 
 /** The one model the app runs on: the store's log, the phone's date, and the caches. */
@@ -380,6 +382,7 @@ export const avgWait = live(avgWaitIn);
 export const avgWeeks = live(avgWeeksIn);
 export const firstFullWeek = live(firstFullWeekIn);
 export const lastLighterWeek = live(lastLighterWeekIn);
+export const fullWeeks = live(fullWeeksIn);
 export const logBack = live(logBackIn);
 export const logStart = live(logStartIn);
 export const muscleStatus = live(muscleStatusIn);

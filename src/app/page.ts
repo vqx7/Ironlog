@@ -27,6 +27,7 @@ import { pageTo, pageY, screenKey, screenPlace } from './frame';
 import { timed } from './timing';
 import type { TimedPart } from './timing';
 import { liftOf } from './live';
+import { MK } from './library';
 
 /* ---------- the tabs ---------- */
 
@@ -266,6 +267,13 @@ export function openPage(p: Page): void {
 export function openLift(id: string): void {
   if (ui.modal) closeSheets();
   openPage({ k: 'lift', tab: ui.tab, ex: liftOf(id).exId });
+}
+/** Opens a muscle's own page over the screen shown. */
+export function openMuscle(m: string | null | undefined): void {
+  const k = MK.find(x => x === m);
+  if (!k) return;
+  if (ui.modal) closeSheets();
+  openPage({ k: 'muscle', tab: ui.tab, m: k });
 }
 /** A page's own "Back": what it was opened from, where that was left. */
 export function closePage(): void {
