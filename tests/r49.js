@@ -24,20 +24,31 @@ const ROOT = path.join(__dirname, '..');
   // ---- 1. The page names itself and its build from config.
   {
     const P = await open('index.html', { browser, clock: CLOCK, realStarter: true });
-    await P.page.waitForSelector('.ob-logo', { timeout: 15000 }).catch(() => {});
+    await P.page.waitForSelector('#obPage', { timeout: 15000 }).catch(() => {});
     const r = await P.page.evaluate(() => ({
       title: document.title, h1: (document.querySelector('header h1.vh') || {}).textContent,
       build: (document.querySelector('meta[name="app-build"]') || {}).content,
-      logoName: (document.querySelector('.ob-logo .vh') || {}).textContent,
-      logoText: [...document.querySelectorAll('.ob-logo > span[aria-hidden="true"]')].map(s => s.textContent).join(''),
       app: !!window.IRONLOG_APP,
     }));
+    /* The logo is on the screen shown while the sign-in is not yet known (the first page itself is headed by the name in
+       words since 3.0): a phone whose account never answers holds it there. */
+    const H = await open('index.html', { browser, clock: CLOCK, realStarter: true, setup: ctx => ctx.addInitScript(() => {
+      const auth = new Proxy({}, { get: (t, k) => k === 'user' ? () => new Promise(() => {}) : () => {} });
+      Object.defineProperty(window, 'ironlogAuth', { configurable: true, get: () => auth, set: () => {} });
+    }) });
+    await H.page.waitForSelector('.ob-logo', { timeout: 15000 }).catch(() => {});
+    Object.assign(r, await H.page.evaluate(() => ({
+      logoName: (document.querySelector('.ob-logo .vh') || {}).textContent,
+      logoText: [...document.querySelectorAll('.ob-logo > span[aria-hidden="true"]')].map(s => s.textContent).join('')
+    })));
     ok(r.title === cfg.APP_NAME, `the page title matches the name in config (${cfg.APP_NAME})`, r);
     ok(r.h1 === cfg.APP_NAME, 'the page heading for screen readers matches it', r.h1);
     ok(r.build === cfg.APP_VERSION, 'the page carries its build in the app-build tag', r.build);
     ok(r.logoName === cfg.APP_NAME, 'the logo names the app for screen readers as config does', r.logoName);
     ok(r.logoText === cfg.WORDMARK.strong + cfg.WORDMARK.light, 'the wordmark beside the dumbbell is the one config defines', r.logoText);
+    P.errors.push(...H.errors);
     ok(!P.errors.length, 'no page errors (first page)', P.errors);
+    await H.page.context().close().catch(() => {});
     await P.page.context().close().catch(() => {});
   }
 
@@ -49,7 +60,7 @@ const ROOT = path.join(__dirname, '..');
       document.querySelector('#saveState').click(); L.render();
       const menu = (document.getElementById('modal') || {}).textContent || '';
       L.closeModal && L.closeModal();
-      L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
+      L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); document.querySelectorAll('#view details').forEach(d => d.open = true);
       const settings = document.getElementById('view').textContent;
       const ctx = L.fbContext({ from: 'menu' });
       const key = L.KEY;
