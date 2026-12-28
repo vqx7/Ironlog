@@ -56,9 +56,9 @@ const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 2);
     const bi = await ev(() => { const L = window.__ironlog; document.querySelector('.hero [data-act="startSession"]').click(); const d = L.state.draft; return d.ex.findIndex(b => { const e = L.EX(b.exId); return e.secondary.filter(k => k !== e.primary).length >= 2; }); });
     ok(bi >= 0, 'a session with an exercise that has two or more helper muscles' + T, bi);
     await ev((bi) => window.__ironlog.openModal({ kind: 'bmenu', b: bi }), bi); await wait(60);
-    const menu = await ev(() => { const b = document.querySelector('#modal [data-op="bMus"]'); return b ? { text: b.textContent, h: b.getBoundingClientRect().height } : null; });
+    const menu = await ev(() => { const b = document.querySelector('#modal [data-act="bMus"]'); return b ? { text: b.textContent, h: b.getBoundingClientRect().height } : null; });
     ok(menu && menu.text === 'Muscles Worked' && menu.h >= 44, 'the exercise\'s ⋯ menu has Muscles Worked' + T, menu);
-    await ev(() => document.querySelector('#modal [data-op="bMus"]').click()); await wait(80);
+    await ev(() => document.querySelector('#modal [data-act="bMus"]').click()); await wait(80);
     const flat = await ev((bi) => {
       const L = window.__ironlog; const e = L.EX(L.state.draft.ex[bi].exId); const help = e.secondary.filter(k => k !== e.primary);
       const m = document.getElementById('modal'); const vol = getComputedStyle(document.documentElement).getPropertyValue('--volt').trim();
@@ -125,7 +125,7 @@ const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 2);
     ok(after.inToday && after.quads === hx(after.want.in), 'and gives it back to Today when closed' + T, after);
 
     // ---------- 4. The exercise editor shows them as they are picked ----------
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'library'; L.render(); document.querySelector('[data-act="exEdit"][data-ex="bench"]').click(); });
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'library'; L.render(); L.openModal({ kind: 'libOne', exId: 'bench', from: null }); document.querySelector('#modal [data-act="exEdit"][data-ex="bench"]').click(); });
     await wait(80);
     const ed = await ev(async () => {
       const m = document.getElementById('modal'); const o = {};
@@ -146,7 +146,7 @@ const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 2);
     ok(ed.openLabel === 'Hide Body' && ed.shut === 0, 'Show on Body opens it, Hide Body closes it' + T, { open: ed.openLabel, shut: ed.shut });
     ok(ed.a.main >= 1 && ed.a.help >= 1 && ed.legend.join('|') === 'Main|Helper', 'the editor shows the bench\'s muscles on the flat body' + T, ed);
     ok(ed.b.help > ed.a.help && ed.c.main >= 1, 'a helper picked, or a new main muscle, shows at once' + T, ed);
-    const again = await ev(async () => { const L = window.__ironlog; document.querySelector('[data-act="exEdit"][data-ex="bench"]').click(); await new Promise(r => setTimeout(r, 60)); const o = document.querySelectorAll('#modal .exbody .mx').length; L.ACT.mClose(); return o; });
+    const again = await ev(async () => { const L = window.__ironlog; L.openModal({ kind: 'libOne', exId: 'bench', from: null }); document.querySelector('#modal [data-act="exEdit"][data-ex="bench"]').click(); await new Promise(r => setTimeout(r, 60)); const o = document.querySelectorAll('#modal .exbody .mx').length; L.ACT.mClose(); return o; });
     ok(again === 0, 'the next editor opens with the body hidden again' + T, again);
 
     // ---------- 5. 320 px ----------
