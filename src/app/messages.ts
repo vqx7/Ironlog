@@ -1068,8 +1068,8 @@ const TABLE = {
     { most: 360 },
     "a past workout's minutes out of range"
   ),
-  cardioOnlySaved: fixed('tap', 'Cardio saved. No lifting was logged.', 'Finish with cardio and no set done'),
-  markOneSet: fixed('tap', 'Mark at least one set done', 'Finish with nothing done'),
+  cardioOnlySaved: fixed('tap', 'Cardio saved. No lifting was logged.', 'Complete Workout with cardio and no set done'),
+  markOneSet: fixed('tap', 'Mark at least one set done', 'Complete Workout with nothing done'),
   sessionUpdated: fixed('tap', 'Workout updated.', 'an edited workout saved'),
   workoutBack: fixed(
     'tap',

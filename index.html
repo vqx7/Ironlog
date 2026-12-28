@@ -4799,14 +4799,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
 
   // src/app/layout.ts
-  var DSECS = [
-    ["volume", "Volume"],
-    ["exercise", "Lifts"],
-    ["weak", "Muscles"],
-    ["consistency", "Consistency"],
-    ["body", "Body"]
-  ];
-  var DSEC_KEYS = DSECS.map((x2) => x2[0]);
+  var DSEC_KEYS = ["volume", "exercise", "weak", "consistency", "body"];
   var DSEC_FOLDED = ["consistency", "body"];
   var DSEC_ALIAS = {
     stalls: "exercise",
@@ -22164,8 +22157,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { most: 360 },
       "a past workout's minutes out of range"
     ),
-    cardioOnlySaved: fixed("tap", "Cardio saved. No lifting was logged.", "Finish with cardio and no set done"),
-    markOneSet: fixed("tap", "Mark at least one set done", "Finish with nothing done"),
+    cardioOnlySaved: fixed("tap", "Cardio saved. No lifting was logged.", "Complete Workout with cardio and no set done"),
+    markOneSet: fixed("tap", "Mark at least one set done", "Complete Workout with nothing done"),
     sessionUpdated: fixed("tap", "Workout updated.", "an edited workout saved"),
     workoutBack: fixed(
       "tap",
@@ -23979,7 +23972,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         labels: regs.map((x2) => x2.label),
         datasets: [
           {
-            label: "Your Volume",
+            label: "Your Sets",
             real: realPct,
             data: realPct.map((v3) => Math.min(v3, CS.radarMax)),
             borderColor: blue,
@@ -23989,7 +23982,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
             borderWidth: 2
           },
           {
-            label: `Minimum (${PERCENT}%)`,
+            label: `Minimum ${PERCENT}%`,
             data: regs.map(() => PERCENT),
             borderColor: green,
             borderDash: CS.minDash,

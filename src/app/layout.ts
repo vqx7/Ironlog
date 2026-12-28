@@ -5,17 +5,8 @@
 import { parseJson } from './records';
 import type { Settings } from './types';
 
-// Dashboard sections, in display order. Keys are what the jump strip targets.
-export const DSECS: readonly (readonly [string, string])[] = [
-  ['volume', 'Volume'],
-  ['exercise', 'Lifts'],
-  ['weak', 'Muscles'],
-  ['consistency', 'Consistency'],
-  ['body', 'Body']
-];
-
-/** The keys alone, in the same order: a saved fold list keeps only these, and the jump strip orders them. */
-export const DSEC_KEYS = DSECS.map(x => x[0]);
+/** Stats' sections, in display order: a saved fold list keeps only these, and the jump strip orders them. */
+export const DSEC_KEYS: readonly string[] = ['volume', 'exercise', 'weak', 'consistency', 'body'];
 
 // Legacy: older builds saved folds here. A fresh state still starts with these and normalize keeps the
 // list, so a save keeps its shape; nothing reads it.

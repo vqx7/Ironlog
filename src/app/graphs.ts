@@ -747,7 +747,7 @@ function radarChart({ blue, green }: Pal): void {
       labels: regs.map(x => x.label),
       datasets: [
         {
-          label: 'Your Volume',
+          label: 'Your Sets',
           real: realPct,
           data: realPct.map(v => Math.min(v, CS.radarMax)),
           borderColor: blue,
@@ -757,7 +757,7 @@ function radarChart({ blue, green }: Pal): void {
           borderWidth: 2
         },
         {
-          label: `Minimum (${PERCENT}%)`,
+          label: `Minimum ${PERCENT}%`,
           data: regs.map(() => PERCENT),
           borderColor: green,
           borderDash: CS.minDash,
