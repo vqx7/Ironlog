@@ -1031,8 +1031,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const label = await Q.ev(() => document.querySelector('#setPage [data-act="undo"]').innerText.trim());
       if (await Q.ev(() => !document.querySelector('#setPage [data-act="undo"]').disabled)) { await Q.page.click('#setPage [data-act="undo"]'); await wait(250); }
       const back = await Q.ev(() => window.__ironlog.state.sessions.some(s => s.id === 'u5'));
-      // 3.0: the row is "Undo the Last Change", the step it takes back named on the line under it ("Undo: Workout deleted", one button, before).
-      ok(/^Undo the Last Change\nWorkout deleted$/.test(label) && back, 'S-7: closed right after a change, the app keeps its Undo step: "Undo" in Settings names it and puts the deleted session back', { label, back });
+      // 3.0: the row is "Undo the Last Change", the step it takes back named on the line under it with how long it is kept ("Undo: Workout deleted", one button, before).
+      ok(/^Undo the Last Change\nWorkout deleted\. Kept 7 days$/.test(label) && back, 'S-7: closed right after a change, the app keeps its Undo step: "Undo" in Settings names it and puts the deleted session back', { label, back });
       await Q.close();
     }
     // The step is stored as the tap that made the change ends, before anything else can happen: a page torn down straight
