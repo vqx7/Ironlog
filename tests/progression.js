@@ -83,27 +83,32 @@ async function startOn(P, dayIdx) {
 }
 // The Guide's How targets are set, as its text reads.
 const guideRules = P => P.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); const t = (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); window.__ironlog.ACT.mClose(); return t; });
-// A one-day deload (Lighter Day until 2.83) started as a lifter starts one: Take a Break on Today's card, 1 Day, Start,
+// A one-day deload (Lighter Day until 2.83) started as a lifter starts one: Take a Break on Today's card, For: 1 Day, Start,
 // then the card's start, which reads Start Deload Session.
 async function startLighter(P) {
   await P.page.click('#view .hero [data-act="brkOpen"]'); await wait(200);
-  await P.page.click('#modal [data-act="brkLen"][data-n="1"]'); await wait(100);
+  await P.page.selectOption('#modal select[data-bind="brkFor"]', '1'); await wait(100);
   await P.page.click('#modal [data-act="brkGo"]'); await wait(200);
   await P.page.click('#view .hero [data-act="startSession"]'); await wait(250);
 }
-const shows = (P, exId) => P.page.evaluate(exId => {
+// A lift further down the workout shows its next set alone until its name is tapped: opened as a lifter opens it, all its rows are read.
+const shows = (P, exId) => P.page.evaluate(async exId => {
   const L = window.__ironlog; const d = L.state.draft; const b = d.ex.findIndex(x => x.exId === exId); const blk = d.ex[b];
+  const shut = document.querySelector(`#view [data-act="bOpen"][data-b="${b}"]`);
+  if (shut) { shut.click(); await new Promise(r => setTimeout(r, 120)); }
   const rows = blk.sets.map((s, si) => { const w = document.querySelector(`#view .sg input[data-f="w"][data-b="${b}"][data-s="${si}"]`), r = document.querySelector(`#view .sg input[data-f="r"][data-b="${b}"][data-s="${si}"]`); return { w: w ? Number(w.value || w.placeholder) : null, r: r ? Number(r.value || r.placeholder) : null }; });
   return { rows, tgt: blk.tgt, hint: blk.hint || '', easier: blk.easier || '' };
 }, exId);
 
+// The target as the strip over a lift's sets says it: its label ("Target, 200 lb") and what the sets are to give ("17+ total reps"), the i left out.
+const targetOf = (P, b) => P.page.evaluate(b => { const c = document.querySelector(`#strip-${b} > div`); if (!c) return null; const l = [...c.querySelector('.l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(''); return `${l} ${c.querySelector('.v').innerText}`.replace(/[\n\r\t ]+/g, ' ').trim(); }, b);
 /* The target line ("Today: ...") as the block shows it after − Set takes its last row (empty, so at once): the target
    counted over the sets left (session.ts targetText, which reads the engine's words with a pattern; NEW-122: a target
    the engine words another way would stop being restated, so each form the engine writes is checked here). */
 async function restated(P, exId) {
   const b = await P.page.evaluate(exId => window.__ironlog.state.draft.ex.findIndex(x => x.exId === exId), exId);
   await P.page.click(`#view [data-act="sDel"][data-b="${b}"]`); await wait(200);
-  return P.page.evaluate(b => { const h = document.querySelector(`#blk-${b} .hint b`); return h ? h.textContent.trim() : null; }, b);
+  return targetOf(P, b);
 }
 
 // A field typed as a thumb does, and a set typed, rated and ticked, on the session screen.
@@ -161,7 +166,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const s = await shows(P, 'bench');
     ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 24, 'P-8 200 x 8 x 3 in 6-10: the same 200 lb, 24 reps over 3 sets to beat', s);
     const t = await restated(P, 'bench');
-    ok(t === asDrawn('Today: 17+ reps over 2 sets at 200 lb'), 'P-8 with a set removed, the target counts the 2 left: "Today: 17+ reps over 2 sets at 200 lb" (NEW-122)', t);
+    ok(t === asDrawn('Target, 200 lb 17+ total reps'), 'P-8 with a set removed, the target counts the 2 left: "Target, 200 lb" over "17+ total reps" (NEW-122)', t);
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-9')) {
@@ -265,7 +270,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let s = await shows(P, 'bench');
     ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /Nothing heavier here, so go for 10 or more\./.test(s.hint), 'P-14 the heaviest available is 200 lb, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set, and why', s);
     const t14 = await restated(P, 'bench');
-    ok(t14 === asDrawn('Today: 200 lb for 10 or more in every set'), 'P-14 with a set removed, the target still holds for the 2 left: "Today: 200 lb for 10 or more in every set"', t14);
+    ok(t14 === asDrawn('Target, 200 lb 10+ a set'), 'P-14 with a set removed, the target still holds for the 2 left: "Target, 200 lb" over "10+ a set"', t14);
     await P.ctx.close(); await P.browser.close();
     // Then harder reps: with every set past the top, how to make each one harder is said beside it.
     P = await lifter(DAY_BENCH, weeks('A', [[200, 14, 2], [200, 14, 2], [200, 14, 2]]), { maxLoad: 200 });
@@ -303,7 +308,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     s = await shows(P, 'plank');
     ok(s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 135 && !(s.tgt.w > 0), 'P-15 a plank of 45 s x 3 on 30-60 s: 135 s to beat at bodyweight', s);
     const t15 = await restated(P, 'plank');
-    ok(t15 === 'Today: 91s+ over 2 holds at BW', 'P-15 with a hold removed, the target counts the 2 left: "Today: 91s+ over 2 holds at BW" (NEW-122)', t15);
+    ok(t15 === 'Target, BW 91s+ total', 'P-15 with a hold removed, the target counts the 2 left: "Target, BW" over "91s+ total" (NEW-122)', t15);
     await P.ctx.close(); await P.browser.close();
     // A plank held with 10 lb on the back, 60 s x 3, the top: the load step added, 5 lb, so 15 lb.
     P = await lifter([{ id: 'A', name: 'Core', items: [['plank', 3, 30, 60, 0]] }], weeks('A', []).map(([d, k]) => [d, k, [['plank', [[10, 60, null], [10, 60, null], [10, 60, null]]]]]));
@@ -457,17 +462,19 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     // And the Guide says the rule as the app keeps it, a break not counted (NEW-117: until 2.48 it said 6 weeks plain).
     const G = await lifter(DAY_BENCH, []);
     const g = await G.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); return (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); });
-    ok(/not used within 6 weeks of training before your latest session of the lift \(time on a break of more than 4 weeks is not counted\)/.test(g), 'P-2 the Guide says the 6 weeks are weeks of training, a break of more than 4 weeks not counted', g.slice(0, 120));
+    ok(/not used within 6 weeks of training before your latest workout of the lift, not counting time on a break of more than 4 weeks,/.test(g), 'P-2 the Guide says the 6 weeks are weeks of training, a break of more than 4 weeks not counted', g.slice(0, 120));
     await G.ctx.close(); await G.browser.close();
   }
   if (run('P-4')) {
     /* A target is not a record: Today's workout names the lift's best set beside it, and the session's target is its own.
        The best by estimate here is 205 x 8 at 2 in reserve (205 x 36 / 27 = 273 lb), over 245 x 2 at 1 (245 x 36 / 34 = 259). */
     const P = await lifter(DAY_BENCH, weeks('A', [[245, 2, 1], [205, 8, 2], [205, 8, 2], [205, 8, 2]]));
-    const t = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); const b = document.querySelector('#view .pvbest'); return b ? b.textContent : ''; });
+    // The lift's page names it, under Records: "Best Estimate", the day it was first done, and the set it is from.
+    const first = await P.page.evaluate(d => window.__ironlog.fmtDate(d), addD(DAY, -21));
+    const t = await P.page.evaluate(() => { const L = window.__ironlog; L.ACT.liftOpen({ dataset: { ex: 'bench' } }); const row = [...document.querySelectorAll('#lift-records .nav')].map(r => [...r.children].map(c => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).find(x => /^Best Estimate/.test(x)) || ''; L.ACT.pageUp(); return row; });
     await startOn(P, 0);
     const s = await shows(P, 'bench');
-    ok(Math.round(e1(205, 10)) > Math.round(e1(245, 3)) && /^Best 205×8, /.test(t) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 24, 'P-4 Today names the best set, 205 x 8 (its estimate over 245 x 2\'s), with the date it was first done, apart from the session\'s target, 24 reps to beat', { t, s });
+    ok(Math.round(e1(205, 10)) > Math.round(e1(245, 3)) && t.includes(`${first}, from 205×8`) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 24, 'P-4 the lift\'s page names the best set, 205 x 8 (its estimate over 245 x 2\'s), with the date it was first done, apart from the session\'s target, 24 reps to beat', { t, first, s });
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-6')) {
@@ -480,9 +487,9 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const s = await shows(P, 'dbLateral');
     ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18, or after 1 more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15 twice, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18, or after a third workout like it', s);
     // The line before and after a set is removed: it holds for every set, so it stays.
-    const before = await P.page.evaluate(() => { const h = document.querySelector('#blk-0 .hint b'); return h ? h.textContent.trim() : null; });
+    const before = await targetOf(P, 0);
     const t6 = await restated(P, 'dbLateral');
-    ok(/^Today: 15\slb per dumbbell for 15 or more in every set$/.test(before || '') && t6 === before, 'P-6 with a set removed, the target still holds for the 2 left: "Today: 15 lb per dumbbell for 15 or more in every set"', { before, t6 });
+    ok(/^Target, 15\slb 15\+ a set$/.test(before || '') && t6 === before, 'P-6 with a set removed, the target still holds for the 2 left: "Target, 15 lb" over "15+ a set"', { before, t6 });
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-13')) {
@@ -506,14 +513,14 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     // Machines and cables start fresh: a machine chest press after the same bench is a first time.
     P = await lifter([{ id: 'A', name: 'Push', items: [['machPress', 3, 6, 10, 2], ['bench', 3, 6, 10, 2]] }], weeks('A', [[225, 10, 2], [225, 10, 2], [225, 10, 2]]));
     await startOn(P, 0);
-    s = await shows(P, 'machPress');
-    ok(/^First time/.test(s.hint) && !/Bench/.test(s.hint), 'P-13 a machine chest press after bench: a first time, nothing taken from the bench', s);
+    s = await shows(P, 'machPress'); let head = await targetOf(P, 0);
+    ok(/^First time /.test(head) && /^Pick a weight for 6 to 10 reps/.test(s.hint) && !/Bench/.test(s.hint), 'P-13 a machine chest press after bench: a first time, nothing taken from the bench', { head, s });
     await P.ctx.close(); await P.browser.close();
     // Only the last 120 days: the same curls last done 127 days ago give the hammer curl nothing.
     P = await lifter([{ id: 'A', name: 'Arms', items: [['hammer', 3, 8, 12, 2], ['dbCurl', 3, 8, 12, 2]] }], weeks('A', []).map(([d, k]) => [addD(d, -120), k, [['dbCurl', [[35, 10, 2], [35, 10, 2], [35, 10, 2]]]]]));
     await startOn(P, 0);
-    s = await shows(P, 'hammer');
-    ok(/^First time/.test(s.hint) && !/DB Curl/.test(s.hint), 'P-13 a guard: DB curls last done 127 days ago, past 120, give the hammer curl nothing: a first time', s);
+    s = await shows(P, 'hammer'); head = await targetOf(P, 0);
+    ok(/^First time /.test(head) && /^Pick a weight for 8 to 12 reps/.test(s.hint) && !/DB Curl/.test(s.hint), 'P-13 a guard: DB curls last done 127 days ago, past 120, give the hammer curl nothing: a first time', { head, s });
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-13')) {
@@ -551,14 +558,14 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     okP(r.incCurl.w === 14, 'an incline DB curl the same way', r.incCurl);
     okP(r.front.w === 92.5 && r.front.kin === 'backSquat', 'a front squat after back squat 120 x 8 starts at 92.5 kg (80% on a compound lift)', r.front);
     okP(r.inc.w === 75 && r.inc.kin === 'bench', 'an incline bench after bench 100 x 8 starts at 75 kg', r.inc);
-    okP(r.cable.w == null && !r.cable.kin && /First time: pick a load/.test(r.cable.t), 'a cable curl starts fresh: a stack is not dumbbells', r.cable);
+    okP(r.cable.w == null && !r.cable.kin && /^Pick a weight for 8 to 12 reps/.test(r.cable.t), 'a cable curl starts fresh: a stack is not dumbbells', r.cable);
     okP(r.lunge.w == null && !r.lunge.kin, 'a walking lunge does not borrow from a back squat', r.lunge);
     okP(r.dbB.w == null && !r.dbB.kin, 'DB bench does not borrow from barbell bench (load per dumbbell, not total)', r.dbB);
     okP(r.bb.w == null && !r.bb.kin, 'a barbell curl does not borrow from DB curls', r.bb);
     okP(r.self.kin === null && !/First time/.test(r.self.t), 'the DB curl itself still reads its own history', r.self);
     okP(r.old.w == null && !r.old.kin, 'a related lift last trained over 120 days ago is not used', r.old);
     okP(r.dl.w === 14 && r.dl.kin === 'dbCurl', 'a deload session is skipped: the start comes from the full session before it (14 kg; the deload\'s 8 x 10 would give less)', r.dl);
-    okP(r.light.w === 12 && r.deload.w === 12 && /^A guess from DB Curl, Lighter Day: about 12\skg per dumbbell for 8-12 with 3 or more reps in reserve\. Half the usual sets, nothing to beat\.$/.test(r.light.t) && r.light.r.every(v => v === 8), 'on a Lighter Day or a deload, a hammer curl after DB curls starts at 12 kg (90% of 14, down a step) for 8 with 3 or more in reserve', { l: r.light, d: r.deload });
+    okP(r.light.w === 12 && r.deload.w === 12 && /^A guess from DB Curl, Lighter Workout: about 12\skg per dumbbell for 8-12 with 3 or more reps in reserve\. Half the usual sets, nothing to beat\.$/.test(r.light.t) && r.light.r.every(v => v === 8), 'on a Lighter Day or a deload, a hammer curl after DB curls starts at 12 kg (90% of 14, down a step) for 8 with 3 or more in reserve', { l: r.light, d: r.deload });
     okP(Math.abs(r.lbD - 30) < 1e-6, 'in lb on a 5 lb rack, DB curl 35 x 10 gives a hammer curl of 30 lb', r.lb);
 
     // Through the screen: a session with DB curls, swapped for hammer curls; the grey load is 14.
@@ -570,8 +577,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       L.ACT.bSwap({ dataset: { b: '0' } }); return !!document.querySelector('#pickList');
     }, [mk.toString()]);
     okP(sw, 'the swap picker opens');
-    const picked = await P.page.evaluate(() => { const q = document.querySelector('#pickQ, #pickList input, .sheet input[type="search"]'); const el = document.querySelector('#pickList .pick[data-ex="hammer"]'); if (el) { el.click(); return 'list'; } if (q) { q.value = 'hammer'; q.dispatchEvent(new Event('input', { bubbles: true })); return 'search'; } return null; });
-    if (picked === 'search') { await P.page.waitForTimeout(150); await P.page.evaluate(() => { const el = document.querySelector('#pickList .pick[data-ex="hammer"]'); if (el) el.click(); }); }
+    const picked = await P.page.evaluate(() => { const q = document.querySelector('#pickQ, #pickList input, .sheet input[type="search"]'); const el = document.querySelector('#pickList [data-act="pickDo"][data-ex="hammer"]'); if (el) { el.click(); return 'list'; } if (q) { q.value = 'hammer'; q.dispatchEvent(new Event('input', { bubbles: true })); return 'search'; } return null; });
+    if (picked === 'search') { await P.page.waitForTimeout(150); await P.page.evaluate(() => { const el = document.querySelector('#pickList [data-act="pickDo"][data-ex="hammer"]'); if (el) el.click(); }); }
     await P.page.waitForTimeout(200);
     const after = await P.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const wf = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); const x = L.suggest('hammer', b.plan, {}); return { id: b.exId, sw: b.sw, w: wf && (wf.value || wf.placeholder), want: x.w, kin: x.kin, plan: [b.plan.repMin, b.plan.repMax, b.plan.rir], text: document.querySelector('#view').innerText.includes('A guess from DB Curl') }; });
     okP(after.id === 'hammer' && after.kin === 'dbCurl' && after.want > 0 && Math.abs(after.sw - after.want) < 1e-9 && +after.w === after.want && after.text, 'swapped to hammer curls in a session: the grey load is the start from the DB curl for the plan it got (' + after.want + ' kg for ' + after.plan.slice(0, 2).join('-') + '), and the line names the DB curl', after);
@@ -591,26 +598,26 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-22')) {
-    // A lift on a break today shows no Load due (tests/longbreak.js section 10 in full). 3, 4, then 5 in reserve, 2 planned:
+    // A lift on a break today shows no "Getting easier" ("Load Due" on Today until 3.0; tests/longbreak.js section 10 in full). 3, 4, then 5 in reserve, 2 planned:
     // the next target is at more load, without which nothing says it (tests/coherence.js, More load).
     const loadDue = async end => { const P = await lifter(DAY_BENCH, [0, 7, 14].map(k => [addD(DAY, -end - 14 + k), 'A', [['bench', [[225, 8, 3 + k / 7], [225, 8, 3 + k / 7], [225, 8, 3 + k / 7]]]]]));
-      const t = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); return document.getElementById('view').innerText; });
+      const t = await P.page.evaluate(() => window.__t.lift('bench').next);
       await P.ctx.close(); await P.browser.close(); return t; };
     let t = await loadDue(50);
-    ok(!/Load due/i.test(t), 'P-22 six weeks after three sessions getting easier: no Load due on Today', t.slice(0, 400));
+    ok(!!t && !/Getting easier|Room to add load/i.test(t), 'P-22 six weeks after three sessions getting easier: no "Getting easier" on the lift\'s page', t.slice(0, 400));
     t = await loadDue(7);
-    ok(/Load Due/.test(t), 'P-22 a guard: the same sessions ending last week say Load due', t.slice(0, 400));
+    ok(/Getting easier at 225\slb: RIR 3 → 5 at the same reps\. Room to add load\./.test(t), 'P-22 a guard: the same sessions ending last week say so, with room to add load', t.slice(0, 400));
     const P = await lifter(DAY_BENCH, []);
     const g22 = await guideRules(P);
     await P.ctx.close(); await P.browser.close();
-    ok(/Load Due/.test(g22) && /last three sessions/.test(g22) && /on a break/.test(g22), 'P-22 the Guide says what Load due is (three sessions at one load, reps held, reps in reserve rising) and that it is not shown on a break (it said nothing about it)', g22.slice(g22.indexOf('Load Due'), g22.indexOf('Load Due') + 400));
+    ok(/Getting Easier/.test(g22) && /last three workouts/.test(g22) && /on a break/.test(g22), 'P-22 the Guide says what Getting Easier is (three workouts at one load, reps held, reps in reserve rising) and that it is not shown on a break', g22.slice(g22.indexOf('Getting Easier'), g22.indexOf('Getting Easier') + 400));
   }
 
   if (run('P-25')) {
     // Every target has Why this target, giving the reason for that exact number.
     const P = await lifter(DAY_BENCH, weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]));
     await startOn(P, 0);
-    const why = await P.page.evaluate(() => { const b = document.querySelector('#view .hint .tipi[aria-label="Why this target"]'); return b ? b.getAttribute('data-tip') : null; });
+    const why = await P.page.evaluate(() => { const b = document.querySelector('#strip-0 .tipi[aria-label="Why this target"]'); return b ? b.getAttribute('data-tip') : null; });
     ok(!!why && /200\slb/.test(why) && /add 10\slb/.test(why), 'P-25 the session\'s target has Why this target, and its reason gives the number: every set at 200 lb hit the top, add one 10 lb step', why);
     await P.ctx.close(); await P.browser.close();
   }
@@ -655,13 +662,14 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter(DAY_BENCH, KG, { unit: 'kg' });
     const prs = () => P.page.evaluate(() => JSON.stringify(window.__ironlog.IDX().prs.map(p => [p.sid, p.exId, p.big])));
     const before = await prs();
-    // Settings, Measurements open (its section folded open as a tap on it leaves it), then Units set to lb.
-    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:general'] = true; L.render(); }); await wait(150);
-    await P.page.selectOption('#view select[data-bind="unit"]', 'lb'); await wait(200);
+    // Settings, Your Gym, then Units set to lb.
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); }); await wait(150);
+    await P.page.click('#setTab [data-act="setOpen"][data-g="gym"]'); await wait(200);
+    await P.page.click('#setPage [data-act="setTo"][data-s="unit"][data-v="lb"]'); await wait(200);
     const unit = await P.page.evaluate(() => window.__ironlog.state.settings.unit);
     const after = await prs();
     ok(unit === 'lb' && after === before, 'P-27 switched to lb in Settings: the same PRs as before, none made by the change', { unit, before, after });
-    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(150);
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); }); await wait(150);
     await startOn(P, 0);
     s = await shows(P, 'bench');
     // 100 kg is 220.46 lb, held on the lb step it is shown on (docs/EVIDENCE.md, load steps: 100 kg shown in lb holds at 220).
@@ -688,11 +696,12 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await startOn(P, 0);
     // Since 2.95 (item 171) a free weight's other gym is Equipment, added from its sheet: the lift starts there as a first time.
     await P.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
-    await P.page.click('#modal [data-act="bMenuDo"][data-op="machineOpen"]'); await wait(200);
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="equipOpen"]'); await wait(200);
+    await P.page.click('#modal [data-act="machineOpen"]'); await wait(200);
     await P.page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(150);
     await P.page.click('#modal [data-act="machineNameSave"]'); await wait(200);
     const hint = await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); return L.state.draft.ex[0].hint || ''; });
-    ok(/^First time on new equipment: pick a load/.test(hint), 'P-29 equipment added from the exercise\'s menu starts the lift there as a first time', hint);
+    ok(/^First time on new equipment: pick a weight/.test(hint), 'P-29 equipment added from the exercise\'s menu starts the lift there as a first time', hint);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -874,7 +883,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
         && s.hint.includes(`55 lb per dumbbell is the nearest load in lb to what you did: aim for ${E.total + 1}+ reps over 3 sets at 55 lb per dumbbell.`),
         `P-40 ${kg} kg x 10, 10, 9 at 1 in reserve, the app in lb: 55 lb, ${side}, ${E.total + 1}+ reps (equal effort there, plus one), not 30+`, { s, E });
       const t = await restated(P, 'dbBench');
-      ok(t === asDrawn(`Today: ${E.rs[0] + E.rs[1] + 1}+ reps over 2 sets at 55 lb per dumbbell`), `P-40 ${kg} kg: with a set removed, the target counts the 2 left`, t);
+      ok(t === asDrawn(`Target, 55 lb ${E.rs[0] + E.rs[1] + 1}+ total reps`), `P-40 ${kg} kg: with a set removed, the target counts the 2 left`, t);
       await P.ctx.close(); await P.browser.close();
     }
     // A guard: 40 lb dumbbells seen in kg are 18 kg, 0.8% lighter, within a rep: beat 29 as before.
@@ -947,7 +956,15 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       const P = await lifter(DAY_BENCH, weeks('A', sets), o);
       if (light) await startLighter(P); else await startOn(P, 0);
       const s = await shows(P, 'bench');
-      const goal = await P.page.evaluate(() => { const L = window.__ironlog; const g = L.goalState('bench'); return { line: L.goalLine('bench').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), hit: g && g.hit }; });
+      // The goal as the lift's page says it: the section's name, then where it stands.
+      const goal = await P.page.evaluate(() => {
+        const L = window.__ironlog, g = L.goalState('bench'), was = (L.ui.pages || []).slice();
+        L.ACT.liftOpen({ dataset: { ex: 'bench' } });
+        const sec = document.querySelector('#view [data-sk="lift:goal"]'), t = q => { const e = sec && sec.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+        const line = `${t('.sec-t')} ${t('.sec-s')}`.trim();
+        L.ui.pages = was; L.render();
+        return { line, hit: g && g.hit };
+      });
       await P.ctx.close(); await P.browser.close();
       return { ...s, goal };
     };
@@ -964,7 +981,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        away. */
     for (const [log, w, why] of [['lb', 225, '225 lb x 5 x 3, the goal as set'], ['kg', 102.5, '102.5 kg x 5 x 3, the goal as it reads']]) {
       const g = await read(at(w, 5), { unit: 'kg', logUnit: log, exSet: { bench: { goal: { w: 225 * LBK, r: 5 } } } });
-      ok(g.goal.hit && /^Goal 102\.5\skg × 5 : reached/.test(g.goal.line), `P-42 a goal of 225 lb x 5 set in lb, the app in kg, after ${why}: "Goal 102.5 kg × 5", reached`, g.goal);
+      ok(g.goal.hit && /^Goal 102\.5\skg × 5, reached/.test(g.goal.line), `P-42 a goal of 225 lb x 5 set in lb, the app in kg, after ${why}: "Goal 102.5 kg × 5", reached`, g.goal);
     }
     for (const [where, kgO, lbO] of [
       ['the lift\'s own', { exSet: { bench: { barKg: 20 } } }, { exSet: { bench: { barKg: 45 * LBK } } }],
@@ -977,10 +994,11 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        the app in lb and Your Gym in kg, 45 typed in Settings' bar is the 45 lb bar, not the gym's 20 kg one, and 25
        typed as a lift's own bar is 25 lb, never 27.6 (12.5 kg). */
     const P = await lifter(DAY_BENCH, [], { gym: { u: 'kg', plates: [25, 20, 15, 10, 5, 2.5, 1.25] } });
-    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(200);
-    const q = '#view input[data-bind="barKg"]';
+    await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); }); await wait(150);
+    await P.page.click('#setTab [data-act="setOpen"][data-g="gym"]'); await wait(200);
+    const q = '#setPage input[data-set="barKg"]';
     await P.page.fill(q, '45'); await P.page.$eval(q, e => e.dispatchEvent(new Event('change', { bubbles: true }))); await wait(250);
-    const st = await P.page.evaluate(() => { const L = window.__ironlog; return { field: document.querySelector('#view input[data-bind="barKg"]').value, lb: +(L.exBarKg(L.EX('bench')) / 0.45359237).toFixed(3) }; });
+    const st = await P.page.evaluate(() => { const L = window.__ironlog; return { field: document.querySelector('#setPage input[data-set="barKg"]').value, lb: +(L.exBarKg(L.EX('bench')) / 0.45359237).toFixed(3) }; });
     ok(st.field === '45' && st.lb === 45, 'P-42 the app in lb, Your Gym in kg: 45 typed in Settings\' bar reads 45 lb, as typed, for every bar lift', st);
     const edit = async v => {
       await P.page.evaluate(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(250);
@@ -1002,10 +1020,17 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       await startOn(Q, 0);
       const held = () => Q.page.evaluate(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); return { max: e.maxLoad, maxU: e.maxLoadU || null, goal: e.goal && e.goal.w, goalU: e.goalU || null }; });
       const before = await held();
-      const shownMax = await Q.page.evaluate(async () => { const L = window.__ironlog; L.ACT.bMax({ dataset: { b: '0' } }); await new Promise(r => setTimeout(r, 80)); const v = document.getElementById('maxVal').value; L.ACT.maxSave(); await new Promise(r => setTimeout(r, 80)); return v; });
+      // The heaviest load is a field of "Weight and Equipment" (the unit beside the lift's loads), kept as it is typed: left as it reads, it is not typed.
+      const MAXF = '#modal input[data-lf="max"][data-ex="bench"]';
+      const maxSheet = async () => { await Q.page.click('#view [data-act="equipOpen"][data-b="0"]'); await Q.page.waitForSelector(MAXF); await wait(80); };
+      const shut = async () => { await Q.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose({ dataset: {} }); }); await wait(80); };
+      await maxSheet();
+      const shownMax = await Q.page.$eval(MAXF, e => e.value);
+      await Q.page.focus(MAXF); await Q.page.locator(MAXF).blur(); await wait(80); await shut();
       const shownGoal = await Q.page.evaluate(async () => { const L = window.__ironlog; L.ACT.goalOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 80)); const v = document.getElementById('goalW').value; L.ACT.goalSave(); await new Promise(r => setTimeout(r, 80)); return v; });
       const same = await held();
-      await Q.page.evaluate(async () => { const L = window.__ironlog; L.ACT.bMax({ dataset: { b: '0' } }); await new Promise(r => setTimeout(r, 80)); document.getElementById('maxVal').value = '225'; L.ACT.maxSave(); await new Promise(r => setTimeout(r, 80)); L.ACT.goalOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 80)); document.getElementById('goalW').value = '205'; L.ACT.goalSave(); await new Promise(r => setTimeout(r, 80)); });
+      await maxSheet(); await Q.page.fill(MAXF, '225'); await Q.page.locator(MAXF).blur(); await wait(80); await shut();
+      await Q.page.evaluate(async () => { const L = window.__ironlog; L.ACT.goalOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 80)); document.getElementById('goalW').value = '205'; L.ACT.goalSave(); await new Promise(r => setTimeout(r, 80)); });
       const typed = await held();
       ok(before.maxU === 'kg' && shownMax === '220' && shownGoal === '220' && same.max === 100 && same.maxU === 'kg' && same.goal === 100 && same.goalU === 'kg',
         'P-42 a heaviest load and a goal of 100 kg on a bench in lb show as 220 in their sheets, and saved without a change stay 100 kg, in kg', { before, shownMax, shownGoal, same });
@@ -1025,7 +1050,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await startOn(P, 0);
     let s = await shows(P, 'bench');
     const r = await shows(P, 'dbLateral');
-    const head = await P.page.evaluate(() => [...document.querySelectorAll('#view [data-act="unitOpen"]')].map(e => e.textContent.trim()));
+    const head = await P.page.evaluate(() => [...document.querySelectorAll('#view .ubadge[data-act="equipOpen"]')].map(e => e.textContent.trim()));
     ok(s.rows.every(x => x.w === 100) && s.tgt && s.tgt.total === 24 && s.hint.includes('Beat 24 reps over 3 sets at 100 kg') && !/\slb/.test(s.hint),
       'P-43 bench marked kg in an lb app, after 100 kg x 8 x 3: 100 kg and 24 to beat, said in kg', s);
     ok(r.rows.every(x => x.w === 20) && /20\slb/.test(r.hint) && JSON.stringify(head) === JSON.stringify(['kg', 'lb']),
@@ -1059,7 +1084,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        kg again, it is back on kg's plates. Picking the app's unit used to take the mark off, so it stayed on lb plates. */
     P = await lifter(DAY2, two([[100 / LBK, 10, 2], [100 / LBK, 10, 2], [100 / LBK, 10, 2]], [[20, 13, 2], [20, 13, 2], [20, 13, 2]]), { unit: 'kg', logUnit: 'lb', gym });
     await startOn(P, 0);
-    const pick = async to => { await P.page.click('#view [data-act="unitOpen"][data-b="0"]'); await wait(200); await P.page.click(`#modal [data-act="liftUnit"][data-v="${to}"]`); await wait(300); };
+    const pick = async to => { await P.page.click('#view .ubadge[data-act="equipOpen"][data-b="0"]'); await wait(200); await P.page.click(`#modal [data-act="liftUnit"][data-v="${to}"]`); await wait(300); await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose({ dataset: {} }); }); await wait(100); };
     const mark = () => P.page.evaluate(() => window.__ironlog.state.exercises.find(e => e.id === 'bench').unit || null);
     s = await shows(P, 'bench');
     ok(s.rows.every(x => Math.abs(x.w - 104.3) < 0.051) && (await mark()) === null, 'P-43 (guard) the app in kg, Your Gym in lb, bench unmarked: on the gym\'s lb plates, a step of 10 lb from 100 kg (220.5 lb), 230 lb shown as 104.3 kg', s);
@@ -1105,8 +1130,9 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     for (const [add, want] of [[0, 'Heaviest BW×8'], [10, 'Heaviest BW+10 kg×8']]) {
       P = await lifter(PULL, Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [['pullup', [[add, 8, 2], [add, 8, 2], [add, 7, 2]]]]]), { logUnit: 'kg', bw: 180, exUnit: { pullup: 'kg' } });
       await startOn(P, 0);
-      const t = await P.page.evaluate(() => (document.querySelector('#blk-0 .hint') || {}).textContent || '');
-      ok(t.includes(asDrawn(want)) && !/BW\skg/.test(t), `P-43 pull-ups marked kg in an lb app, ${add ? '10 kg added' : 'nothing added'}: "${want}"`, t);
+      // The strip over the sets names the heaviest set: "Heaviest, <its day>" over the set.
+      const t = await P.page.evaluate(() => { const c = [...document.querySelectorAll('#strip-0 .sp2 > div')].find(e => /^Heaviest/.test(e.querySelector('.l').innerText)); return c ? [c.querySelector('.l').innerText.trim(), c.querySelector('.v').innerText.trim()] : []; });
+      ok(/^Heaviest, [A-Z][a-z]{2} \d{1,2}$/.test(t[0] || '') && t[1] === asDrawn(want.replace(/^Heaviest /, '')) && !/BW\skg/.test(t.join(' ')), `P-43 pull-ups marked kg in an lb app, ${add ? '10 kg added' : 'nothing added'}: "${want}"`, t);
       await P.ctx.close(); await P.browser.close();
     }
     /* A timed hold with weight is put on its unit's equipment too: farmer holds at 50 lb a hand, marked kg (or every
@@ -1187,7 +1213,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const H = await lifter(MP, hop);
     await startOn(H, 0);
     await H.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
-    await H.page.click('#modal [data-act="bMenuDo"][data-op="machineOpen"]'); await wait(250);
+    await H.page.click('#modal [data-act="bMenuDo"][data-op="equipOpen"]'); await wait(250);
+    await H.page.click('#modal [data-act="machineOpen"]'); await wait(250);
     await H.page.click('#modal [data-act="machinePick"][data-k="0"]'); await wait(300);
     const h = await shows(H, 'machPress');
     ok(h.rows.every(x => x.w === 200) && h.tgt && h.tgt.total === 32 && !/break|Back after/.test(h.hint), 'P-44 its first machine picked after five weeks on another, trained weekly: 200 lb and 32 to beat, no break said', h);
@@ -1227,7 +1254,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter(LP, legs, { unit: 'kg' });
     await startOn(P, 0);
     await P.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(200);
-    await P.page.click('#modal [data-act="bMenuDo"][data-op="machineOpen"]'); await wait(250);
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="equipOpen"]'); await wait(250);
+    await P.page.click('#modal [data-act="machineOpen"]'); await wait(250);
     await P.page.click('#modal [data-act="machinePick"][data-k="0"]'); await wait(300);
     s = await shows(P, 'legPress');
     ok(/Back after 6 weeks/.test(s.hint) && !/11 weeks/.test(s.hint), 'P-44 machine A picked, the lift off every machine since B six weeks ago: back after 6 weeks, never 11', s);
@@ -1314,7 +1342,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await P.page.click('#modal [data-act="bMenuDo"][data-op="bSwap"]'); await wait(250);
     await P.page.selectOption('#modal select[data-mbind="m"]', '').catch(() => {}); await wait(150);
     await P.page.fill('#pickQ', 'Barbell Bench Press'); await wait(250);
-    await P.page.click('#pickList .pick[data-ex="bench"]'); await wait(350);
+    await P.page.click('#pickList [data-act="pickDo"][data-ex="bench"]'); await wait(350);
     await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(100);
     ways.swapped = await read(P);
     await P.browser.close();
