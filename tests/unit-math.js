@@ -39,10 +39,11 @@ const res=await page.evaluate(()=>{
   ok(L.noE1(EX('hangingLegRaise'))&&L.noE1(EX('nordic'))&&L.noE1(EX('plank'))&&!L.noE1(EX('pullup')),'joint-rotation and timed lifts get no estimate');
   // ---- progression steps
   const inc=5*0.45359237;
-  // A plan's 5 lb is the unit's default, which a barbell reads as its default by equipment, 10 lb, since r68 (367).
-  ok(near(L.progStep(EX('bench'),{inc},100),2*inc),'bench at 100 kg: one step, a barbell\'s default 10 lb (2.5% = 2.5 kg is under it)');
-  ok(near(L.progStep(EX('legPress'),{inc},250),inc*2),'leg press at 250 kg: two steps (6.25 kg)',L.progStep(EX('legPress'),{inc},250)/inc);
-  ok(near(L.progStep(EX('dbLateral'),{inc},11),inc),'lateral raise: never below one step');
+  // A plan's 5 lb is the unit's default, so each lift goes up by its equipment's step at its load (2.98, V 2026-12-27).
+  const plan={sets:3,repMin:8,repMax:12,rir:1,rest:90,inc}, by=(id,lb)=>Math.round(L.usualStep(EX(id),plan,lb*0.45359237)/inc*50)/10;
+  ok(by('bench',225)===10&&by('bench',95)===5,'a bar goes up 10 lb, and 5 under 100 lb',[by('bench',225),by('bench',95)]);
+  ok(by('legPress',550)===20&&by('legPress',180)===10&&by('legPress',90)===5&&by('legPress',1000)===40,'a leg press: 5 lb under 100, 10 from there, 20 from 300, 40 from 1,000',[90,180,550,1000].map(w=>by('legPress',w)));
+  ok(by('dbLateral',25)===5,'a dumbbell: 5 lb');
   ok(L.isCompound(EX('bench'))&&L.isCompound(EX('rackPull'))&&L.isCompound(EX('hackSquat'))&&!L.isCompound(EX('dbLateral'))&&!L.isCompound(EX('pallof'))&&!L.isCompound(EX('cableCurl')),'compound classification');
   // ---- time model
   ok(L.setSecs(EX('bench'),{repMin:8,repMax:12})===40&&near(L.setSecs(EX('legExt'),{repMin:15,repMax:20}),40+3*5.5)&&L.setSecs(EX('dbRow'),{repMin:8,repMax:12})===95&&L.setSecs(EX('plank'),{repMin:30,repMax:60})===65,'per-set seconds');

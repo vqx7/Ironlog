@@ -42,6 +42,9 @@ export type LoadMode = 'each' | 'total' | 'side' | 'stack' | 'bw';
 /** How a machine or cable lift is loaded: a stack set by a pin, or plates put on it (library.ts kindOf, Exercise.machineKind). */
 export type MachineKind = 'stack' | 'plates';
 
+/** How a lift is loaded, as its usual step up is read (library.ts stepKind, units.ts STEPS). */
+export type StepKind = 'legs' | 'plates' | 'stack' | 'each' | 'bell' | 'added';
+
 /** An exercise as the log keeps it: the library's built-ins and the lifter's own.
     Optional fields are absent unless set (normalize), so records keep their hash. */
 export interface Exercise {
@@ -102,6 +105,59 @@ export interface Exercise {
   /** The lift's machines the lifter said are one (Join): each joined machine's key, with the key of the one it counts as
       (model.ts machineOf). No workout changes. Last, where a build before it keeps the fields it does not know. */
   machineIs?: Record<string, string> | undefined;
+  /** The plan max (kg, a load: less the body weight where the lift moves it) every percent of its plans is of, as typed or filled in, the unit it was in and the day; what the rounds done since made of it is read from the log (planmax.ts). */
+  pmax?: number | undefined;
+  pmaxU?: Unit | undefined;
+  pmaxOn?: string | undefined;
+  /** How far the plan max goes up after a good round (kg), as typed in `pmaxU`; absent, about 2.5%. */
+  pmaxBy?: number | undefined;
+}
+
+/** One line of a lift's plan: `n` sets of `lo` to `hi` reps. Where its load comes from (formulas.ts `sourceOf`): `off`, a
+    share under the heaviest line's (0.1 is 10% lighter); `pc`, a share of the lift's plan max; neither, its own reps.
+    `top` marks the heaviest line, where the fewest reps wouldn't say it; `out`, that its last set is an all-out one;
+    `rest` its rest in seconds, absent where it is the lift's. */
+export interface SetLine {
+  n: number;
+  lo: number;
+  hi: number;
+  out?: true | undefined;
+  top?: true | undefined;
+  off?: number | undefined;
+  pc?: number | undefined;
+  rest?: number | undefined;
+}
+/** What one line of a lift was, on a workout's exercise: its marks (SetLine's), and what the plan made of them that day.
+    `i`, its place after the lift's first line, absent on the first; `wk`, the week of the plan it is, of how many;
+    `max`, the plan max its percent was taken of (kg); `at`, the load the plan asked (kg) where it takes a share of
+    another's, or in a lighter week, so its sets say nothing of a number of their own (what was asked once a set that day
+    fell short is not kept: it is lighter); `held`, that the app itself asked it lighter that day, after a set that fell
+    short; `find`, that it is the workout that finds the lift's plan max; `less`, how much lighter its week was; `all`, on a lift of several lines, weeks or percentages, the
+    sets the lift had that day over all its lines, and how many of them all-out, since a line left out is not saved. */
+export interface LineMark extends Pick<SetLine, 'out' | 'top' | 'off' | 'pc'> {
+  i?: number | undefined;
+  wk?: [number, number] | undefined;
+  all?: [number, number] | undefined;
+  max?: number | undefined;
+  at?: number | undefined;
+  held?: true | undefined;
+  find?: true | undefined;
+  less?: number | undefined;
+}
+/** What filled a lift's lines in (lines.ts `fillStyle`). */
+export type SetStyle = 'heavy' | 'pyramid' | '531';
+/** One week of a lift's plan: its lines, and how much lighter all of them are in a lighter one (0.2 is 20%). */
+export interface PlanWeek {
+  lines: SetLine[];
+  off?: number | undefined;
+}
+/** A lift's plan where it is more than one line of sets the same: its weeks, done in turn (one week, the same every
+    time), and the lines done after every week's own. `by`, the style that filled it in, absent once a line or a week
+    was added or taken out. */
+export interface SetPlan {
+  weeks: PlanWeek[];
+  every?: SetLine[] | undefined;
+  by?: SetStyle | undefined;
 }
 
 /** A routine day's exercise: the plan for it. */
@@ -120,10 +176,15 @@ export interface PlanItem {
   pm?: true | undefined;
   /** Planned as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
   vr?: string | undefined;
+  /** Its last set is an all-out one, on a lift of one line of sets; absent otherwise. */
+  out?: true | undefined;
+  /** Its lines of sets and its weeks, where it is more than `sets` of `repMin` to `repMax`, which are kept as they were. */
+  sp?: SetPlan | undefined;
 }
 
-/** The parts of a plan the engine reads (an item, or DEFAULT_PLAN with no ids). */
-export type Plan = Omit<PlanItem, 'uid' | 'exId' | 'ss'> & Partial<Pick<PlanItem, 'uid' | 'exId' | 'ss'>>;
+/** The parts of a plan the engine reads: of one line of it, where it has more. `day`, the day of the routine it is planned on, absent off one: the same lift on another day may be another weight (formulas.ts sameAsked). `full`, its sets on an ordinary day, where `sets` are a deload's or a lighter day's fewer. A day's item is not one (`uid`): routines.ts `planOn` makes it one, and says its day. */
+export type Plan = Omit<PlanItem, 'uid' | 'exId' | 'ss'> &
+  Partial<Pick<PlanItem, 'ss'>> & { uid?: undefined; day?: string | null | undefined; full?: number | undefined };
 
 /** A routine's day: the plan for each of its exercises, in order, and whether it is a rest day. */
 export interface Day {
@@ -221,6 +282,8 @@ export interface SessionEx {
   vr?: string | undefined;
   /** What it was asked to beat that day (goalOf); absent when nothing was (a deload, a lighter day, a first session, an injury) and on workouts saved before it was kept. */
   goal?: Goal | undefined;
+  /** Which line of the lift's plan it was; absent on a lift planned as one line of plain sets. A lift's lines are saved one after another, each an exercise of its own, so a build before them reads the lift as done twice. */
+  ln?: LineMark | undefined;
 }
 
 /** A saved session (cleanSess in the storage part). `t` is when it started,
@@ -581,6 +644,8 @@ export interface Target {
   to?: number | undefined;
   /** The reps to expect of each set at a load that gives fewer than the plan's at first (in gray on a rep range; a plan of one number shows that number). */
   r?: number | undefined;
+  /** The one set asked for more reps than last time (counted from 0) and the reps asked of it, after three workouts the same; absent otherwise. */
+  one?: [number, number] | undefined;
 }
 
 /** One exercise in the session in progress: its plan, its rows, the target
@@ -605,6 +670,8 @@ export interface DraftBlock {
     rir: number;
     inc: number;
     jump?: number | undefined;
+    /** The routine's day it was planned on: a lift asked for the same reps in other sets on another day has a number of its own (Plan's `day`). */
+    day?: string | undefined;
   };
   sets: DraftSet[];
   light?: boolean | undefined;
@@ -626,6 +693,8 @@ export interface DraftBlock {
   last?: string | undefined;
   /** The suggestion's words, shown under the exercise when it has no target. */
   hint?: string | undefined;
+  /** Why its target is what it is, where the card says it under the target and not behind the target's i. */
+  reason?: string | undefined;
   /** The suggestion's short line, said instead of hint once an earlier lift in the session said its kind. */
   hintAgain?: string | undefined;
   /** Last time's reps per working set, the grey reps. */
@@ -650,6 +719,8 @@ export interface DraftBlock {
   pics?: string[] | undefined;
   /** Done as a variation that counts with this lift (Exercise.of): the variation's id, which names it; absent otherwise. */
   vr?: string | undefined;
+  /** Which line of the lift's plan it is (SessionEx's `ln`): the lines after the first are drawn on the first one's card. */
+  ln?: LineMark | undefined;
 }
 
 /** The next sets adjusted from a ticked set: see DraftBlock's `adj`. */

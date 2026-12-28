@@ -256,11 +256,11 @@ function strongCsv() {
     ok(re[0] === 14 && re[1] === 14, 'a rep minimum typed above the maximum raises the maximum, never saving 12-10', re);
 
     // Load jump %: overridable per exercise.
-    // A 1 kg step on a 100 kg bench, the app in kg, so the step is read as typed (in lb it is lb's matching step, 2.5 lb:
+    // On a 100 kg bench, the app in kg, so a step of 1 kg is read as typed (in lb it is lb's matching step, 2.5 lb:
     // tests/progression.js P-39).
     const jp = await ev(() => { const L = window.__ironlog; const was = L.state.settings.unit; L.state.settings.unit = 'kg'; L.invalidate(); const e = L.EX('bench'); const r = v => Math.round(v * 1000) / 1000;
-      const o = { auto: r(L.progStep(e, { inc: 1 }, 100)), ten: r(L.progStep(e, { inc: 1, jump: 10 }, 100)), zero: r(L.progStep(e, { inc: 1, jump: 0 }, 100)) }; L.state.settings.unit = was; L.invalidate(); return o; });
-    ok(jp.auto === 2 && jp.ten === 10 && jp.zero === 1, 'load jump: 2.5% by default (2 whole steps), 10% when set, one step at 0', jp);
+      const P = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90 }, up = p => r(L.tapLoad(e, { ...P, ...p }, 100, 1, L.today()) - 100), o = { blank: up({}), five: up({ jump: 5 }), eight: up({ jump: 8 }), zero: up({ jump: 0 }), far: up({ jump: 20 }), own: up({ inc: 1, jump: 4.6 }) }; L.state.settings.unit = was; L.invalidate(); return o; });
+    ok(jp.blank === 5 && jp.zero === 5 && jp.five === 5 && jp.eight === 7.5 && jp.far === 5 && jp.own === 4, 'Load Jump %: blank or 0, one step (5 kg); 8%, 7.5 in whole 2.5s; 20%, too far for 8 to 12, the usual step; with a Load Step of 1 kg, 4.6% is 4 of them', jp);
     ok(!P.errors.length, 'no page errors (flows)', P.errors);
     await P.browser.close();
   }

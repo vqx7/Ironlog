@@ -16,18 +16,7 @@ import { APP_NAME, EMAIL_LINK_MIN, NET_MS } from './config';
 import { minutesSaid } from './util';
 import { ACCT_LATER, OB_ACCT, OB_OUT, KEY, log, prefDel, prefGet, prefSet, undoForget } from './storage';
 import { parseJson, rec } from './records';
-import {
-  cloudDecided,
-  cloudFlush,
-  cloudInit,
-  cloudPull,
-  cloudStop,
-  cq,
-  hasUnsent,
-  photoFlush,
-  signInAgain,
-  withTimeout
-} from './sync';
+import { cloudDecided, cloudSync, cloudInit, cloudStop, cq, hasUnsent, signInAgain } from './sync';
 import { accountWork } from './gate';
 import { photoForget, photoPending, photoSignOut } from './photo';
 import { parkSettle } from './park';
@@ -36,7 +25,7 @@ import { unreadForget } from './logstore';
 import { canon } from './merge';
 import { acct, cloud, setState, state, ui } from './store';
 import type { AccountModal, AcctMode } from './modals';
-import { AUTH, codeOf, said } from './providers';
+import { AUTH, codeOf, said, withTimeout } from './providers';
 import { isStandalone } from './env';
 import { act } from './act';
 import {
@@ -132,11 +121,11 @@ async function syncAndSay(id: FixedId): Promise<void> {
   if (cloud.on) say(id);
   await go;
 }
-/** A sync waiting to try again goes now: back online, or the sign-in answered. A pull, so what another phone sent meanwhile comes in, not only this phone's sent. */
+/** A sync waiting to try again goes now: back online, or the sign-in answered. */
 function resume(): void {
   cloud.retry = 0;
   if (cloud.t) clearTimeout(cloud.t);
-  cq(cloudPull);
+  cq(cloudSync);
 }
 
 function waitStart(email: string, pw: string): void {
@@ -254,7 +243,7 @@ export async function acctInit(): Promise<void> {
       if (!cloud.on) cloudInit();
       else if (cloud.status === 'offline') resume();
     }
-    if (ev === 'SIGNED_OUT' && cloud.on && !window.claude) cloudStop();
+    if (ev === 'SIGNED_OUT' && cloud.on) cloudStop();
     if (ev === 'SIGNED_OUT' && A.refused && A.refused()) signInAgain();
     if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') fbCheckReader();
     acctRerender();
@@ -720,9 +709,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (cloud.on && navigator.onLine !== false) {
         try {
           if (cloud.t) clearTimeout(cloud.t);
-          await withTimeout(cq(cloudFlush), OUT_FLUSH_MS);
-          // The profile photo is the account's too: a change made here goes up before the phone lets go of it.
-          if (photoPending()) await withTimeout(cq(photoFlush), OUT_FLUSH_MS);
+          await withTimeout(cq(cloudSync), OUT_FLUSH_MS, 'sync-late');
         } catch (e) {
           log('auth', e);
         }

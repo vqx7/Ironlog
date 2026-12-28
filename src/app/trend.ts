@@ -4,7 +4,7 @@
 
 import type { Exposure, ExerciseLike, ExPoint, Model, Trend, TrendWord } from './model';
 import { addDays, daysBetween, mean, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
-import { BACK_DAYS, atLoad, lighter, scoreOf } from './formulas';
+import { BACK_DAYS, atLoad, lighter, scoreOf, sameAsked } from './formulas';
 import { scoredIn } from './setread';
 
 /** A lift's line, in days and workouts (tried on lifters of known change; the exact numbers are choices): its last `days`
@@ -149,6 +149,14 @@ function trendSays<D extends Dot>(use: readonly D[]): Said<D> {
 
 /** A lift's trend with nothing to read. */
 const NO_TREND: Trend = { word: null, weeks: 0, week: null, margin: null, n: 0, line: [], ends: null };
+/** The same, with how its plan max went over the last 12 weeks where the lift is done by percents of one alone. */
+function maxTrend(all: readonly Exposure[]): Trend {
+  const last = all[all.length - 1],
+    by = last ? all.filter(x => x.ln?.max != null && x.date >= addDays(last.date, -LINE.days)) : [],
+    [a, z] = [by[0]?.ln?.max, by[by.length - 1]?.ln?.max];
+  if (a == null || z == null) return NO_TREND;
+  return { ...NO_TREND, max: [a, z], weeks: Math.round(daysBetween(by[0].date, by[by.length - 1].date) / WEEK_DAYS) };
+}
 
 /* The workouts a lift's line reads: those since its last break, of its last 12 weeks, on every machine and in every rep
    range. Left out: one done lighter on purpose, on the way back to a load the lift was taken down from, held for an
@@ -158,7 +166,9 @@ const NO_TREND: Trend = { word: null, weeks: 0, week: null, margin: null, n: 0, 
 function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   let from = 0;
   for (let i = 1; i < all.length; i++) if (daysBetween(all[i - 1].date, all[i].date) > BACK_DAYS) from = i;
-  const real = all.slice(from).filter(x => !lighter(x) && !x.held && !x.building && !x.dropOnly);
+  // Of sets at a percent of a plan max only the all-out ones say how strong the lifter is: the plan itself moves the rest.
+  const says = (x: Exposure): boolean => !x.share || (!!x.out && x.ln?.max != null);
+  const real = all.slice(from).filter(x => !lighter(x) && !x.held && !x.building && !x.dropOnly && says(x));
   const last = real[real.length - 1];
   if (!last) return [];
   const since = addDays(last.date, -LINE.days);
@@ -178,12 +188,17 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   const sets = Math.min(Math.max(...did.map(v => v.length)), ...reads.map(x => x.ps ?? x.topN)),
     whole = did.flatMap(v => (v.length >= sets ? [v.slice(0, sets)] : []));
   const ofWhole = (n: number): number => mean(whole.map(v => mean(v) / mean(v.slice(0, n))));
+  // One level for each thing asked, on each machine (formulas.ts sameAsked).
+  const levelOf = (x: Exposure): number =>
+    reads.findIndex(
+      y => y.mk === x.mk && ((!x.rr && !y.rr) || sameAsked({ ...y, share: undefined }, { ...x, share: undefined }))
+    );
   const dots = reads.flatMap((x, i) => {
     const own = did[i].slice(0, sets),
       v = own.length ? mean(own) * (own.length < sets ? ofWhole(own.length) : 1) : 0;
-    return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: `${(x.rr ?? []).join('-')} ${x.mk}` }] : [];
+    return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: String(levelOf(x)) }] : [];
   });
-  if (!dots.length) return NO_TREND;
+  if (!dots.length) return maxTrend(all);
   // A reading by reps alone, or by seconds, swings by more than that from one day to the next: every workout stays.
   const { word, f, use } = trendSays(scored ? steady(dots) : dots);
   /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated

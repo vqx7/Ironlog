@@ -3,7 +3,7 @@
    kilometres (Your gym's lists keep the unit the gym is labelled in); these
    convert to and from the unit on screen. */
 
-import type { Exercise } from './types';
+import type { Exercise, StepKind } from './types';
 import type { Model } from './model';
 import { UIn, appModelIn, bodyIn, liftModelIn } from './model';
 import { EPS_SAME } from './util';
@@ -28,17 +28,64 @@ export const DEFAULT_STEP: Readonly<Record<'kg' | 'lb', number>> = { kg: 2.5, lb
     unit is on screen. */
 export const STEP_LB = DEFAULT_STEP.lb * LB;
 
-/** The default load step by how a lift is loaded (367, V's pick of 2026-11-02, "By equipment"), as typed in each
-    unit: a barbell or Smith bar and a pin-loaded stack or cable go up 10 lb or 5 kg (5 lb or 2.5 kg a side on a bar,
-    the smallest plates most gyms keep in pairs, and a stack's usual plate), a dumbbell 5 lb or 2 kg each (the usual
-    spacing of a rack). Any other lift, a plate-loaded machine typed a side and load added to a bodyweight lift
-    keep DEFAULT_STEP. Conventions (docs/EVIDENCE.md, Load steps by equipment). A lift's own step, Your gym's plates,
-    stack and rack, and a rack read from a lift's own loads all come first. */
-export const EQUIP_STEP: Readonly<Record<'bar' | 'stack' | 'each', Readonly<Record<'kg' | 'lb', number>>>> = {
-  bar: { lb: 10, kg: 5 },
-  stack: { lb: 10, kg: 5 },
-  each: { lb: 5, kg: 2 }
+/* How far a lift usually goes up, by how it is loaded and how heavy it is now (V, 2026-12-27: "No laughable increments
+   please", on 5 lb more at 360 on a leg press). Totals, as typed in each unit: [from this load up, the step]. A step too
+   big for the plan's reps, or one that just came back down, gives way to the next size down (nextload.ts stepUp).
+   - legs: the leg machines loaded with plates, 10 lb a side from 300 lb up; from 100 lb (LEG_FROM) nothing smaller than
+     10, since no one hunts for 2.5 lb plates there;
+   - plates: a barbell, a Smith bar, a landmine and any other machine loaded with plates. 10 lb on a bar is V's (2026-10-30);
+     under 100 lb it is over a tenth of the load, so 5;
+   - stack: a pin or a cable, and the help on an assisted lift; a stack's usual plate;
+   - each: a dumbbell, the usual spacing of a rack; bell: a kettlebell;
+   - added: load on a bodyweight lift, a neck harness and other small loads.
+   Conventions, from coaching practice and what equipment comes in: no trial compares step sizes (docs/EVIDENCE.md, Load
+   steps). A lift's own step, Your gym's rack and stack, and a rack read from a lift's own loads all come first. */
+export const STEPS: Readonly<
+  Record<StepKind, Readonly<Record<'kg' | 'lb', readonly (readonly [from: number, step: number])[]>>>
+> = {
+  legs: {
+    lb: [
+      [0, 5],
+      [100, 10],
+      [300, 20],
+      [1000, 40]
+    ],
+    kg: [
+      [0, 2.5],
+      [50, 5],
+      [140, 10],
+      [450, 20]
+    ]
+  },
+  plates: {
+    lb: [
+      [0, 5],
+      [100, 10],
+      [500, 20]
+    ],
+    kg: [
+      [0, 2.5],
+      [50, 5],
+      [230, 10]
+    ]
+  },
+  stack: {
+    lb: [
+      [0, 10],
+      [500, 20]
+    ],
+    kg: [
+      [0, 5],
+      [230, 10]
+    ]
+  },
+  each: { lb: [[0, 5]], kg: [[0, 2]] },
+  bell: { lb: [[0, 5]], kg: [[0, 4]] },
+  added: { lb: [[0, 5]], kg: [[0, 2.5]] }
 };
+
+/** The most a free weight (a bar, plates, a dumbbell) is asked to go up at once without the lift's own reps saying the next load can be done: under a bar, a set lost can hurt (a choice). A stack has no such limit. */
+export const FREE_JUMP: Readonly<Record<'kg' | 'lb', number>> = { lb: 10, kg: 5 };
 
 /** Whether a number is a whole number of a step, to a millionth of the step. */
 export const onStep = (v: number, step: number): boolean => Math.abs(v / step - Math.round(v / step)) < EPS_SAME;

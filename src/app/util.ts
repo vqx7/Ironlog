@@ -53,14 +53,16 @@ export function andList(a?: readonly (string | number | null | undefined)[] | nu
   return a.length <= 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
 }
 
-/** A new record id: up to UID_RANDOM random base-36 characters, then the last UID_TIME of the time. */
+/** A new record id: UID_RANDOM random letters, then the last UID_TIME of the time. */
 const UID_RANDOM = 7,
   UID_TIME = 4;
-/** A new record id, by UID_RANDOM and UID_TIME (a random number's text starts "0.", which is skipped). */
+/** The letters an id's random part is made of: 32 of them, so UID_MASK takes one from a random byte with each as likely as the next. */
+const UID_LETTERS = '0123456789abcdefghijklmnopqrstuv',
+  UID_MASK = UID_LETTERS.length - 1;
+/** A new record id, by UID_RANDOM and UID_TIME, its random part from the browser's own strong generator. */
 export const uid = (): string =>
-  Math.random()
-    .toString(ID_RADIX)
-    .slice(2, 2 + UID_RANDOM) + Date.now().toString(ID_RADIX).slice(-UID_TIME);
+  Array.from(crypto.getRandomValues(new Uint8Array(UID_RANDOM)), b => UID_LETTERS[b & UID_MASK]).join('') +
+  Date.now().toString(ID_RADIX).slice(-UID_TIME);
 
 /* ---------- dates (local) ----------
    A date is a "YYYY-MM-DD" string in the phone's own time zone, never a UTC
@@ -88,8 +90,8 @@ export const dayOfMonth = (s: string): number => +s.slice(ISO_DAY_AT, ISO_END);
 
 /** A date in the log's form as a Date at midnight in the phone's time zone. */
 export const parse = (s: string): Date => {
-  const [a, b, c] = s.split('-').map(Number);
-  return new Date(a, b - 1, c);
+  const [a, b, c] = s.split('-');
+  return new Date(+a, +b - 1, +c);
 };
 
 /** The date n days after s (before it, when n is negative), by the calendar. */
@@ -120,6 +122,18 @@ export const daysBetween = (a: string, b: string): number =>
 
 /** Today's date on the phone's clock, in the log's form. */
 export const today = (): string => iso(new Date());
+
+/** The last `n` of a list that pass, in their order: read from its end, so a long log costs no more than a short one. */
+export function lastThat<T>(a: readonly T[], n: number, ok: (x: T) => boolean): T[] {
+  const out: T[] = [];
+  for (let i = a.length - 1; i >= 0 && out.length < n; i--) if (ok(a[i])) out.push(a[i]);
+  return out.reverse();
+}
+
+/** Takes out of a list, in place, the items that match. */
+export function removeWhere<T>(a: T[], f: (x: T) => boolean): void {
+  for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) a.splice(i, 1);
+}
 
 /* ---------- numbers ---------- */
 
@@ -173,8 +187,6 @@ export const pctOf = (share: number): number => Math.round(share * PERCENT);
 
 /** Rounded to one decimal. */
 export const r1 = (n: number): number => Math.round(n * TENTHS) / TENTHS;
-/** A share as a percent to one decimal, for the shares copy gives in tenths of a percent: 0.025 is 2.5. */
-export const pct1 = (share: number): number => r1(share * PERCENT);
 
 /** Rounded to three decimals. */
 export function r3(v: number): number {

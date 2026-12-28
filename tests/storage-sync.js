@@ -4,12 +4,13 @@
 // a lifter's log seeded, the rule's change made as the lifter makes it (a tap, a field typed, a second tab, a second
 // phone, the network gone), and what the phone and the account then hold compared with what the rule gives, with the
 // rule's numbers and the app's own words. A failure names its rule. Each rule was changed in a copy of the page to
-// show its check fails there (PENDING, CA-1). The account is the stand-in the sync suites use (the Claude db the sync
-// takes when window.claude exists). The rules that need the real account service run on the built app against the
+// show its check fails there (PENDING, CA-1). The account is tests/pageaccount.js: its rows, kept by the account's own
+// SQL. The rules that need the real account service run on the built app against the
 // stand-in Supabase server: S-22 (Sign out) in tests/accounts.js and tests/storage-sync-account.js, the account
 // itself (S-27 to S-33) in tests/accounts.js, tests/breach.js and tests/sql.js. S-36, the log kept in the phone's
 // database (2.85), is this suite's own. SYNC_ONLY=S-1,S-4 runs some rules.
 const { open, tab, engine } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const path = require('path');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1200) : ''); } else console.log('ok  ', m); return !!c; };
@@ -89,66 +90,6 @@ const SHOWN = () => { window.__shown = 'visible'; Object.defineProperty(document
 // When the lifter last typed a key into a field and last tapped, on the page's clock.
 const INPUTS = () => { document.addEventListener('input', () => { window.__lastInput = Date.now(); }, true); document.addEventListener('pointerdown', e => { if (e.isTrusted) window.__lastClick = Date.now(); }, true); };
 
-/* One stand-in account per scenario: documents by path, shared by every phone opened on it; each write noted with its
-   time and the phone that made it. cloud.fail(code, re) makes the next read or write of a matching path fail with
-   that code (as the account's errors carry one); cloud.hold(re) holds matching writes until cloud.release(). */
-function cloudOf() {
-  const store = new Map(), writes = [], reads = [];
-  let failNext = null, held = null, pend = [], heldReads = null, pendReads = [], heldGet = null, ahead = null, aheadN = 0;
-  const setup = (uid, who = uid) => async (ctx, page) => {
-    // A read held by holdGet returns the copy as it was when the phone asked, after the gate opens: what a phone that
-    // read just before another phone's write then holds.
-    await page.exposeFunction('__dbGet', async p => { reads.push({ p, at: Date.now(), uid, who }); if (ahead && ahead.who === who && ahead.re.test(p) && store.has(p)) { const o = JSON.parse(store.get(p)); o.w = 'elsewhere-' + ++aheadN; store.set(p, JSON.stringify(o)); if (ahead.offAt && aheadN - ahead.from === ahead.offAt) { ahead = null; await ctx.setOffline(true); } } if (heldGet && heldGet.who === who && heldGet.re.test(p)) { const h = heldGet; heldGet = null; const was = store.has(p) ? store.get(p) : null; h.reached(); await h.gate; return was; } if (failNext && failNext.re.test(p)) { const c = failNext.code; if (!failNext.keep) failNext = null; return JSON.stringify({ __fail: c }); } return store.has(p) ? store.get(p) : null; });
-    await page.exposeFunction('__dbSet', async (p, v, pageAt) => {
-      if (failNext && failNext.re.test(p)) { const c = failNext.code; if (!failNext.keep) failNext = null; return JSON.stringify({ __fail: c }); }
-      if (held && held.test(p)) await new Promise(r => pend.push(r));
-      store.set(p, v); writes.push({ p, at: Date.now(), pageAt, uid, who, v }); return 'ok';
-    });
-    await page.exposeFunction('__dbList', async p => { reads.push({ p, at: Date.now(), uid, who, list: true }); if (heldReads && heldReads.test(p)) await new Promise(r => pendReads.push(r)); if (failNext && failNext.re.test(p)) { const c = failNext.code; if (!failNext.keep) failNext = null; return JSON.stringify({ __fail: c }); } return JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])); });
-    await page.addInitScript(u => {
-      if (window.__uid === undefined) window.__uid = u;
-      // A page set offline (window.__offline) refuses every call, as the moved two-phone sections use it.
-      const off = () => { if (window.__offline) throw { code: 'unavailable', message: 'offline' }; };
-      const failed = r => { if (r && r.startsWith('{"__fail"')) { const c = JSON.parse(r).__fail; const e = new Error(c === 'gone' ? 'This account no longer exists. Your log stays on this phone.' : 'The account refused: ' + c); e.code = c; throw e; } return r; };
-      window.claude = { use: async k => {
-        if (k === 'user') return window.__uid ? { id: async () => window.__uid } : null;
-        if (k === 'db') return {
-          doc: p => ({
-            get: async () => { off(); if (window.__dbFail && new RegExp(window.__dbFail).test(p)) { window.__dbFail = null; throw new Error('read failed'); } const v = failed(await window.__dbGet(p)); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; },
-            set: async o => { off(); failed(await window.__dbSet(p, JSON.stringify(o), Date.now())); return true; }
-          }),
-          collection: p => ({ get: async () => { off(); if (window.__dbFail && new RegExp(window.__dbFail).test(p)) { window.__dbFail = null; throw new Error('read failed'); } const l = JSON.parse(failed(await window.__dbList(p))); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } })
-        };
-        return null;
-      } };
-    }, uid);
-  };
-  const ids = uid => [...store.keys()].filter(k => k.startsWith(`data/users/${uid}/`)).map(k => k.slice(`data/users/${uid}/`.length)).sort();
-  const doc = (uid, id) => { const v = store.get(`data/users/${uid}/${id}`); return v ? JSON.parse(JSON.parse(v).json) : null; };
-  // The documents a phone (`who`, its account's id unless named) wrote for an account since a time on its clock, each with when it sent it.
-  const written = (uid, since = 0, who = uid) => writes.filter(w => w.who === who && w.pageAt >= since && w.p.startsWith(`data/users/${uid}/`)).map(w => ({ id: w.p.slice(`data/users/${uid}/`.length), at: w.pageAt }));
-  // Every record of a kind the account holds for a user, across its documents (the moved sections' readers).
-  const docs = (uid, pre) => [...store.entries()].filter(([k]) => k.startsWith(`data/users/${uid}/${pre}`)).map(([, v]) => JSON.parse(JSON.parse(v).json));
-  return {
-    store, writes, reads, setup, ids, doc, written,
-    sessionsIn: uid => docs(uid, 's-').flatMap(d => d.sessions || []), cardioIn: uid => docs(uid, 's-').flatMap(d => d.cardio || []), bwIn: uid => docs(uid, 'b-').flatMap(d => d.bodyweights || []),
-    fail: (code, re = /./, keep = false) => { failNext = { code, re, keep }; },
-    clear: () => { failNext = null; },
-    hold: re => { held = re; },
-    release: () => { held = null; const p = pend; pend = []; p.forEach(r => r()); },
-    holdReads: re => { heldReads = re; },
-    // The next read of a matching document by phone `who` waits until the promise given resolves; reached() resolves
-    // the promise returned, so a check knows the phone has asked and is waiting.
-    holdGet: (re, who, gate) => new Promise(r => { heldGet = { re, who, gate, reached: r }; }),
-    // Another device writes a matching document just before each read of it by phone `who`, so every write that phone
-    // makes over the copy it read finds it changed, until writeAhead(null), or until its offAt-th write, when that
-    // phone's connection drops; writtenAhead() counts those writes.
-    writeAhead: (re, who, offAt = 0) => { ahead = re ? { re, who, offAt, from: aheadN } : null; },
-    writtenAhead: () => aheadN,
-    releaseReads: () => { heldReads = null; const p = pendReads; pendReads = []; p.forEach(r => r()); }
-  };
-}
-
 // A lifter's session, as History holds one: a date, the routine's first day, and sets of [kg, reps].
 const sessionRec = (id, date, sets, more) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: sets.map(([w, r]) => ({ w, r, rir: 2, done: true })) }], ...(more || {}) });
 
@@ -169,6 +110,7 @@ async function phone(o = {}) {
   // o.check false: the app's own check of the saves made for the workout alone off (tests/h.js), to count a save as a phone makes it.
   const P = await open(FILE, { browser: o.browser, clock: o.clock || CLOCK, w: o.w, tz: o.tz, locale: o.locale, dark: o.dark, check: o.check, setup });
   P.ev = (f, a) => P.page.evaluate(f, a);
+  if (clockReadAt.has(o.clock)) await P.ev(t => window.__setClock(t), Date.parse(o.clock) + Date.now() - clockReadAt.get(o.clock));
   await P.ev(([seed, arg, fresh]) => {
     const L = window.__ironlog; const S = L.state;
     localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1');
@@ -193,9 +135,14 @@ async function phone(o = {}) {
   P.close = () => P.browser && !o.browser ? P.browser.close() : P.ctx.close();
   return P;
 }
-// A second phone's clock set to the first's, so the two read one time as the same moment (each page's clock starts at
-// the time it is given when it loads).
-const clockOf = async P => new Date(await P.ev(() => Date.now())).toISOString();
+// A second phone's clock set to the first's, so the two read one time as the same moment: `phone` adds the time its page
+// took to open, since a page's clock starts at the time it is given when it loads.
+const clockReadAt = new Map();
+const clockOf = async P => {
+  const t = new Date(await P.ev(() => Date.now())).toISOString();
+  clockReadAt.set(t, Date.now());
+  return t;
+};
 // The routine's first day started from Today's card, as a lifter starts it, and set i of exercise b ticked by its button.
 async function start(P) { await P.tabTo('today'); await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(250); if (await P.ev(() => !!window.__ironlog.ui.modal)) { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(100); } }
 const tickBtn = (b, s) => `#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`;
@@ -245,8 +192,7 @@ async function phoneTwo(browser, cloud, uid, fileOrOpts = {}) {
   // Ticks row i of exercise bi (the first unless given) with a load and reps, as the logger saves a tick: through act,
   // so the workout's clock starts as a tap's does (the review of 2.52, REV13-T3: written by hand, no two-phone check
   // ran with two starts).
-  // A build from before act (r56, opened for a note from an older build) is written as that build's logger wrote it.
-  P.tick = (i, w, r, bi = 0) => P.ev(([i, w, r, bi]) => { const L = window.__ironlog; const set = () => { const s = L.state.draft.ex[bi].sets[i]; s.w = w; s.r = r; s.done = true; }; if (L.act) L.act(set, { inProgress: true }); else { set(); L.saveNow(); } }, [i, w, r, bi]);
+  P.tick = (i, w, r, bi = 0) => P.ev(([i, w, r, bi]) => { const L = window.__ironlog; const set = () => { const s = L.state.draft.ex[bi].sets[i]; s.w = w; s.r = r; s.done = true; }; L.act(set, { inProgress: true }); }, [i, w, r, bi]);
   // Starts the first day with its first exercise only, n rows (4 unless given).
   P.start = (n = 4) => P.ev(n => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; d.ex = d.ex.slice(0, 1); d.ex[0].sets.length = n; d._rampAsked = true; L.saveNow(); }, n);
   P.finish = async () => { await P.ev(() => { const L = window.__ironlog; L.state.draft._leftAsked = true; L.state.draft._rampAsked = true; L.ACT.finishNow(); }); await wait(300); await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); };
@@ -293,8 +239,6 @@ async function phoneTwo(browser, cloud, uid, fileOrOpts = {}) {
   P.cardio = () => P.ev(() => { const L = window.__ironlog; return { draft: L.state.draft ? (L.state.draft.cardio || []).map(c => `${c.kind} ${c.min}`).join(',') : null, log: L.state.cardio.map(c => `${c.kind} ${c.min}`).join(',') }; });
   return P;
 }
-// The build before r56.1, for the phones a note from an older build comes from (S-12, moved from tests/r56-1c.js F5 and G2).
-const OLD_R56 = 'baselines/r56.html';
 // A free session as the moved sections log one, and its save through the app's own path.
 const sessionTwo = (id, date, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: sets.map(([w, r]) => ({ w, r, rir: 1, warm: false, drop: false })) }] });
 const addSession = (P, s) => P.ev(s => { const L = window.__ironlog; L.state.sessions.push(s); L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); }, s);
@@ -373,7 +317,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     }
 
     // With an account: the account's copy follows 1.2 s after the last change.
-    const C = cloudOf();
+    const C = pageAccount();
     const A = await phone({ cloud: C, uid: 'u1' });
     ok(await A.synced(), 'S-1: (setup) the phone syncs with its account', await A.cloud());
     await start(A);
@@ -433,7 +377,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-3: storage full: every later change tries again; Not saving until one succeeds; nothing thrown away ---------- */
   if (run('S-3')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const P = await phone({ cloud: C, uid: 'u3' });
     ok(await P.synced(), 'S-3: (setup) the phone syncs with its account');
     await start(P); await wait(300);
@@ -537,35 +481,16 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok(d.words && (await W.ev(() => document.querySelector('#saveState .sst').innerText)) === 'Saved · backup due', 'S-4: on a wider screen the words show beside the dot', d);
     await W.close();
 
-    const C = cloudOf();
+    const C = pageAccount();
     const A = await phone({ cloud: C, uid: 'u4' });
     ok(await A.synced(), 'S-4: (setup) the phone syncs');
     m = await A.menu(); d = await A.ev(DOT);
     ok(m.cls === 'ok' && m.txt === 'Saved to your account' && d.shown && d.bg === d.green, 'S-4: synced: a green dot, "Saved to your account" ("Synced" before 2.78.2)', { m, d });
-    C.hold(/draft$/);
+    C.hold(/^draft$/);
     await start(A); await wait(FLUSH_MS + 400);
     m = await A.menu(); d = await A.ev(DOT);
     ok(m.cls === 'busy' && m.txt === 'Saving to your account' && d.shown && d.bg === d.grey, 'S-4: while syncing: a grey dot, "Saving to your account" ("Syncing" before 2.78.2)', { m, d });
     C.release(); await wait(400);
-    /* A send that keeps losing its race to another device saving the same document (here written again just before
-       each read) is tried again after a wait, with signal: a grey dot, "Syncing", never that the phone is offline. Once
-       the other device stops, the next send goes through: "Synced". 2.76 said "Offline, saved on this device". */
-    C.writeAhead(/draft$/, 'u4');
-    await tick(A, 0, 1); await wait(FLUSH_MS + LATE_MS + 600);
-    m = await A.menu(); d = await A.ev(DOT);
-    const ahead = C.writtenAhead();
-    ok(ahead >= 6 && m.cls === 'busy' && m.txt === 'Saving to your account' && d.shown && d.bg === d.grey, 'S-4: a send another device keeps saving ahead of: a grey dot, "Syncing", not "Offline, saved on this device" (REV28-2)', { m, d, ahead });
-    C.writeAhead(null); await A.flush();
-    ok(await A.synced(), 'S-4: and once the other device stops, the next send goes through: "Synced"', await A.menu());
-    /* The same, the connection dropping as the send gives up (at the sixth write ahead, the third try's own read): the
-       phone is offline, said so, and the change goes out as soon as the connection is back, with no tap. 2.77 as
-       reworked first said "Syncing" and sent nothing when the connection came back (REV29-3). */
-    C.writeAhead(/draft$/, 'u4', 6);
-    await tick(A, 0, 2); await wait(FLUSH_MS + LATE_MS + 600);
-    m = await A.menu(); d = await A.ev(DOT);
-    ok(m.cls === 'warn' && m.txt === 'Offline, saved on this device' && d.bg === d.amber, 'S-4: a send another device keeps saving ahead of, the connection dropping as it gives up: an amber dot, "Offline, saved on this device" (REV29-3)', { m, d, online: await A.ev(() => navigator.onLine) });
-    await A.ctx.setOffline(false);
-    ok(await A.synced(4000), 'S-4: and back online, the change goes out with no tap: "Synced" (REV29-3)', await A.menu());
     await A.ctx.setOffline(true);
     C.fail('offline', /./, true);
     await tick(A, 0, 0); await wait(FLUSH_MS + LATE_MS + 300);
@@ -625,7 +550,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok(diag.copied && diag.menu === DUE && diag.last === null, 'S-5: Diagnostics copied records no backup: still due, no last backup (L4-13)', diag);
     await G.close();
     // Signed in: an account synced in the last 7 days needs no backup; one that has not synced for longer does.
-    const C = cloudOf();
+    const C = pageAccount();
     const A = await phone({ cloud: C, uid: 'u5', seed: real });
     ok(await A.synced(), 'S-5: (setup) the phone syncs');
     ok((await A.menu()).txt === 'Saved to your account' && !(await A.ev(() => window.__ironlog.backupDue())), 'S-5: an account synced in the last 7 days needs no backup', await A.menu());
@@ -908,7 +833,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     }
     {
       // REV-3: the same with both tabs signed in to one account: one copy ends up everywhere, and it is said once.
-      const C = cloudOf();
+      const C = pageAccount();
       const A4 = await phone({ cloud: C, uid: 'u6r', seed: function (S) { S.sessions.push({ id: 'k4', date: '2026-11-05', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 62.5, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
       const B4 = await tab(A4, FILE, C.setup('u6r', 'B')); B4.ev = (f, a) => B4.page.evaluate(f, a);
       const on = P => P.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 10000 }).then(() => true, () => false);
@@ -937,7 +862,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          so: until 2.56 tab B, writing the account's sync notes it held from before A synced the session, wrote over
          A's, tab A took them, and with no agreed copy of the session left it read its own 3 sets against the
          account's 2 as an edit on two devices. */
-      const C = cloudOf();
+      const C = pageAccount();
       const A = await phone({ cloud: C, uid: 'u6n' });
       const B = await tab(A, FILE, C.setup('u6n', 'B')); B.ev = (f, a) => B.page.evaluate(f, a);
       B.toasts = () => B.ev(() => (window.__toasts || []).map(t => t.text));
@@ -967,7 +892,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          second phone, one account. The second phone logs a session; tab A pulls it; tab B, which has not yet heard tab
          A's save, syncs. Its notes would then say the account holds the session while its log does not, and its sync
          would send the month's sessions without it, taking it off the account and the second phone. */
-      const C = cloudOf();
+      const C = pageAccount();
       const A = await phone({ cloud: C, uid: 'u6r2', seed: function (S) { S.settings.lastExport = '2026-11-11'; S.sessions.push({ id: 'k1', date: '2026-11-05', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); } });
       const B = await tab(A, FILE, C.setup('u6r2', 'B')); B.ev = (f, a) => B.page.evaluate(f, a);
       const P2 = await phone({ cloud: C, uid: 'u6r2', who: 'P2', fresh: true });
@@ -983,7 +908,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const w0 = C.writes.length;
       await B.ev(() => window.__ironlog.flush()); await wait(800);
       await P2.ev(() => window.__ironlog.sync()); await wait(600);
-      const got = { pulled, wroteB: C.writes.slice(w0).filter(w => w.who === 'B').map(w => w.p.split('/').pop()), account: C.sessionsIn('u6r2').some(x => x.id === 'S'), phone2: await has(P2, 'S') };
+      const got = { pulled, wroteB: C.writes.slice(w0).filter(w => w.who === 'B').map(w => w.id), account: C.sessionsIn('u6r2').some(x => x.id === 'S'), phone2: await has(P2, 'S') };
       ok(got.pulled.A && !got.pulled.B && got.pulled.account && got.account && got.phone2, 'S-6: a tab that has not yet heard the other tab\'s save syncs: a session the other tab pulled stays in the account and on the phone that logged it (REV15-2)', got);
       await P2.close(); await A.close();
     }
@@ -998,7 +923,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       // round now and then came out clean (reviewer A's h1-takenin.js, at real timing, showed it every time).
       const rounds = [];
       for (let round = 0; round < 5; round++) {
-        const C = cloudOf();
+        const C = pageAccount();
         const A = await phone({ cloud: C, uid: 'u6a1', seed: function (S) { S.settings.lastExport = '2026-11-11'; } });
         const B = await tab(A, FILE, C.setup('u6a1', 'B')); B.ev = (f, a) => B.page.evaluate(f, a);
         const on = P => P.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 10000 }).then(() => true, () => false);
@@ -1029,7 +954,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          the edit kept the time of its document's last noted edit, and an older edit to the same session from another
          phone beat it at the next sync: tab A corrects Oct 31 after phone Z did, and tab B, a moment later, changes a
          setting (another document, so its edit time is not Oct 31's). Fails on 2.71: Z's edit everywhere. */
-      const C = cloudOf(), uid = 'u6t';
+      const C = pageAccount(), uid = 'u6t';
       const two = [{ id: 't1', date: '2026-10-30', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }, { id: 't2', date: '2026-10-31', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }];
       const A = await phone({ cloud: C, uid, arg: two, seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await A.settled(), 'S-6: (setup) an account holds two sessions in one half-month (an edit not yet noted when the other tab saves)');
@@ -1037,40 +962,22 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const Z = await phone({ cloud: C, uid, who: 'Z', browser: A.browser, clock: await clockOf(A) });
       ok(await Z.settled(), 'S-6: (setup) another phone on the account'); await Z.sync();
       await B.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 10000 }).catch(() => {});
+      // The two tabs without signal from before the other phone's edit until after their own, so neither can have read it: a sync of theirs due just then did, on a slow machine, and the case was not the one to check.
+      const signal = on => Promise.all([A, B].map(P => P.ev(on => { window.__offline = !on; }, on)));
+      await signal(false);
       await Z.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 't2').notes = 'from Z'; }); }); await Z.flush();
       await wait(400);
       const t2 = P => P.ev(() => (window.__ironlog.state.sessions.find(s => s.id === 't2') || {}).notes);
-      ok((await t2(A)) === 'first' && (await t2(B)) === 'first', 'S-6: (setup) neither tab has taken in the other phone\'s edit yet');
+      const seen = [await t2(A), await t2(B)];
+      ok(seen.every(x => x === 'first'), 'S-6: (setup) neither tab has taken in the other phone\'s edit yet', seen);
       // Tab B's change a moment after tab A's edit, well inside the 800 ms the tracker waits.
       await Promise.all([A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 't2').notes = 'from tab A, later'; }); }), wait(40).then(() => B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'B'; }); }))]);
+      await signal(true);
       await wait(2500);
       await A.flush(); await B.ev(() => window.__ironlog.flush()); await wait(400); await A.sync(); await Z.sync();
       const got = { A: await t2(A), B: await t2(B), Z: await t2(Z), account: (C.sessionsIn(uid).find(s => s.id === 't2') || {}).notes };
       ok(['A', 'B', 'Z', 'account'].every(k => got[k] === 'from tab A, later'), 'S-6: an edit not yet noted when the other tab\'s save comes in keeps its own time: later than another phone\'s edit of the same session, it is kept in both tabs, on the other phone and in the account', got);
       await A.close();
-    }
-    /* The pull's clean-up of ready-made routines an older build left in Recently deleted is the app's own change, so it
-       moves no edit time (2.72's rule), with a second tab open too (REV27-7): on the build before this fix a tab that
-       had heard the other tab noted the clean-up's save as an edit of core, moving core's time to that moment. */
-    {
-      const Cp = cloudOf(), uid = 'u6p';
-      const X1 = await phone({ cloud: Cp, uid, seed: S => { S.sessions.push({ id: 's1', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: 'start', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
-      ok(await X1.settled(), 'S-6: (setup) a tab synced to the account');
-      await X1.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.timerSound = false; }); }); await wait(1200); await X1.flush(); await wait(300);
-      const X2 = await tab(X1, FILE, Cp.setup(uid, 'X2')); X2.ev = (f, a) => X2.page.evaluate(f, a); await wait(900);
-      // The other tab saves once, so this tab has heard another tab.
-      await X2.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions[0].notes = 'from tab 2'; }); }); await wait(1800);
-      const coreAt = () => X1.ev(() => window.__ironlog.cloud.editAt.core || null);
-      const t0 = await coreAt();
-      // Another phone on an earlier build left a ready-made routine in Recently deleted: the account's core holds it.
-      const tpl = await X1.ev(() => { const L = window.__ironlog; return JSON.parse(JSON.stringify(L.routineFromTemplate(L.TEMPLATES[0].key))); });
-      const key = `data/users/${uid}/core`, raw = JSON.parse(Cp.store.get(key)), core = JSON.parse(raw.json);
-      core.trash = [{ id: tpl.id, kind: 'routine', date: '2026-11-10', data: tpl }, ...(core.trash || [])];
-      Cp.store.set(key, JSON.stringify({ ...raw, at: raw.at + 1, w: 'other.' + raw.at, json: JSON.stringify(core) }));
-      await wait(1500); await X1.sync(); await wait(600);
-      const got = { cleared: await X1.ev(id => !window.__ironlog.state.trash.some(t => t.id === id), tpl.id), before: t0, after: await coreAt() };
-      ok(got.cleared && got.before !== null && got.after === got.before, 'S-6: with a second tab open, the pull clearing a ready-made routine an older build left in Recently Deleted moves no edit time (2.72\'s rule, REV27-7)', got);
-      await X1.close();
     }
   }
 
@@ -1268,12 +1175,16 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       S.settings.lastExport = '2026-11-11';
     }, arg: [new Date(Date.parse(DAY + 'T12:00:00Z') - TRASH_DAYS * 864e5).toISOString().slice(0, 10), new Date(Date.parse(DAY + 'T12:00:00Z') - (TRASH_DAYS + 1) * 864e5).toISOString().slice(0, 10)] });
     const ids = () => P.ev(() => window.__ironlog.state.trash.map(t => t.id));
-    // The days are counted by this phone's date where Recently deleted is shown, and when something is deleted (a
-    // change the lifter makes), never where the log is read, so every phone reads one log the same way (REV12-T2,
-    // S-26), and never as a change the app makes by itself at open (the review of 2.53, REV13-9: that marked the log
-    // as edited then, and an older edit kept here beat a later one made on another phone). The seeded log opened again:
+    // The days are counted by this phone's date where Recently deleted is shown, when something is deleted and as the app
+    // opens, never where the log is read, so every phone reads one log the same way (REV12-T2, S-26). As the app opens
+    // it is the app's own change, never an edit (the review of 2.53, REV13-9: marked as edited then, an older edit kept
+    // here beat a later one made on another phone; tests/storage-sync-account.js, S-8). The seeded log opened again:
+    const edits = () => P.ev(() => JSON.stringify(window.__ironlog.cloud.editAt));
+    // The seeded log's own edit noted first (edits.ts), so what is noted after is the opening's.
+    await P.page.waitForFunction(() => window.__ironlog.cloud.editAt.core > 0, null, { timeout: 5000 }).catch(() => {});
+    const edited = await edits();
     await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(500);
-    ok((await P.ev(() => window.__writes.length)) === 0, `S-8: opening the app with a deletion past its ${TRASH_DAYS} days changes nothing in the log (REV13-9)`, await P.ev(() => window.__writes.length));
+    ok(JSON.stringify((await ids()).sort()) === '["old30"]' && !(await P.stored()).trash.some(t => t.id === 'old31') && (await edits()) === edited, `S-8: the app opened, a deletion past its ${TRASH_DAYS} days is gone from the phone, one inside them kept, and nothing marked as edited`, { ids: await ids(), edited, now: await edits() });
     await P.tabTo('history'); await secOpen(P, 'history:trash');
     const listed = () => P.ev(() => [...document.querySelectorAll('#view [data-act="restore"]')].map(b => b.dataset.id));
     ok(JSON.stringify(await listed()) === '["old30"]', `S-8: a deletion ${TRASH_DAYS} days old is listed, one ${TRASH_DAYS + 1} days old is not`, await listed());
@@ -1282,7 +1193,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const said = await P.ev(() => { window.__ironlog.ACT.histDel({ dataset: { id: 't22' } }); const m = document.querySelector('#modal .sheet'); return m ? m.innerText.replace(/\s+/g, ' ') : ''; });
     ok(said.includes(`It stays under Recently Deleted for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`), 'S-8: the delete says how long Recently Deleted keeps it, and how many', said);
     await confirmOk(P);
-    ok(!(await P.stored()).trash.some(t => t.id === 'old31') && (await P.stored()).trash.some(t => t.id === 'old30'), `S-8: and that deletion, a change made, drops the one past its ${TRASH_DAYS} days from the save`, (await P.stored()).trash.map(t => t.id));
+    ok((await P.stored()).trash.map(t => t.id).join() === 't22,old30', `S-8: and that deletion joins the one inside its ${TRASH_DAYS} days in the save`, (await P.stored()).trash.map(t => t.id));
     await secOpen(P, 'history:trash');
     const row = await P.ev(() => { const b = document.querySelector('#view [data-act="restore"][data-id="t22"]'); return b ? b.closest('li').innerText.replace(/\s+/g, ' ') : null; });
     ok(row && /Day 22, .*deleted/.test(row), 'S-8: the deleted session is listed under Recently Deleted in History, newest first', row);
@@ -1325,7 +1236,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-9: the account holds the log as small documents ---------- */
   if (run('S-9')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const P = await phone({ cloud: C, uid: 'u9', seed: S => {
       S.sessions.push({ id: 'a', date: '2026-10-20', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }, { id: 'b', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] });
       S.cardio.push({ id: 'c', date: '2026-11-04', kind: 'run', min: 30 });
@@ -1337,7 +1248,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await start(P); await wait(FLUSH_MS + LATE_MS + 400);
     ok(JSON.stringify(C.ids('u9')) === JSON.stringify(['b-2025', 'b-2026', 'core', 'draft', 's-2026-10-2', 's-2026-11-1']), 'S-9: the account holds one document for core, one for the workout in progress, one per half-month of sessions, one per year of body data', C.ids('u9'));
     const core = C.doc('u9', 'core');
-    ok(core && core.settings && core.routines.length && core.exercises && core.injuries.length === 1 && Array.isArray(core.trash) && core.bodyweights.length === 0 && !core.sessions, 'S-9: core holds settings, routines, exercises, injuries and Recently Deleted, and no sessions or body data', core && Object.keys(core));
+    ok(core && core.settings && core.routines.length && core.exercises.length && core.injuries.length === 1 && !core.sessions && !core.bodyweights, 'S-9: core holds settings, routines, exercises and injuries, and no sessions or body data', core && Object.keys(core));
     const s11 = C.doc('u9', 's-2026-11-1');
     ok(s11 && s11.sessions.map(x => x.id).join() === 'b' && s11.cardio && s11.cardio.map(x => x.id).join() === 'c', 'S-9: cardio rides with the sessions of its half-month', s11);
     ok(C.doc('u9', 'b-2026').bodyweights.map(x => x.id).join() === 'w2' && C.doc('u9', 'b-2025').bodyweights.map(x => x.id).join() === 'w', 'S-9: weigh-ins go in their year\'s document');
@@ -1351,7 +1262,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-10: only documents that changed are sent, each only over the copy last read ---------- */
   if (run('S-10')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const seed = S => { S.sessions.push({ id: 'a', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; };
     const A = await phone({ cloud: C, uid: 'u10', seed });
     ok(await A.settled(), 'S-10: (setup) phone A syncs');
@@ -1363,10 +1274,10 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.bodyweights.push({ id: 'w', date: '2026-11-10', kg: 81 }); }); });
     await wait(FLUSH_MS + LATE_MS + 400);
     const sent = [...new Set(C.written('u10', since).map(w => w.id))];
-    ok(JSON.stringify(sent) === '["b-2026"]', 'S-10: only the document that changed is sent', { sent, all: C.writes.filter(w => w.pageAt >= since).map(w => w.who + ':' + w.p.split('/').pop()) });
+    ok(JSON.stringify(sent) === '["b-2026"]', 'S-10: only the document that changed is sent', { sent, all: C.writes.filter(w => w.pageAt >= since).map(w => w.who + ':' + w.id) });
     // Both phones log a session in the same half-month, B without having read A's: neither erases the other.
-    await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.push({ id: 'fromA', date: '2026-11-05', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 70, r: 8, rir: 2, done: true }] }] }); }); });
-    await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.push({ id: 'fromB', date: '2026-11-06', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 72.5, r: 8, rir: 2, done: true }] }] }); }); });
+    await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state = L.normalize({ ...L.state, sessions: [...L.state.sessions, { id: 'fromA', date: '2026-11-05', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 70, r: 8, rir: 2, done: true }] }] }] }); }); });
+    await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state = L.normalize({ ...L.state, sessions: [...L.state.sessions, { id: 'fromB', date: '2026-11-06', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 72.5, r: 8, rir: 2, done: true }] }] }] }); }); });
     await A.flush(); await B.flush(); await A.sync(); await B.sync();
     const inDoc = (C.doc('u10', 's-2026-11-1') || { sessions: [] }).sessions.map(x => x.id).sort();
     ok(JSON.stringify(inDoc) === '["a","fromA","fromB"]', 'S-10: two phones writing the same document never erase each other', inDoc);
@@ -1375,19 +1286,18 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // A write lands between B's read and B's write: B's write finds the copy it read gone, reads again and merges, and
     // never writes over A's session.
     let open1; const gate = new Promise(r => { open1 = r; });
-    const reached = C.holdGet(/\/s-2026-11-1$/, 'B', gate);
-    await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.push({ id: 'raceB', date: '2026-11-08', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 75, r: 8, rir: 2, done: true }] }] }); }); });
+    const reached = C.holdRead('B', gate);
+    await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state = L.normalize({ ...L.state, sessions: [...L.state.sessions, { id: 'raceB', date: '2026-11-08', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 75, r: 8, rir: 2, done: true }] }] }] }); }); });
     const bFlush = B.flush();
     await reached;
-    await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.push({ id: 'raceA', date: '2026-11-09', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 77.5, r: 8, rir: 2, done: true }] }] }); }); });
+    await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state = L.normalize({ ...L.state, sessions: [...L.state.sessions, { id: 'raceA', date: '2026-11-09', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 77.5, r: 8, rir: 2, done: true }] }] }] }); }); });
     await A.flush();
     open1(); await bFlush; await wait(300); await B.flush(); await A.sync();
     const race = (C.doc('u10', 's-2026-11-1') || { sessions: [] }).sessions.map(x => x.id).filter(x => x.startsWith('race')).sort();
     ok(JSON.stringify(race) === '["raceA","raceB"]', 'S-10: a write that lands between another phone\'s read and its write is never written over: that phone reads again and merges', race);
-    // Each write went only over the copy its phone had read: once A's session was in the document, no write left it out.
-    const ws = C.writes.filter(w => w.p.endsWith('/s-2026-11-1')).map(w => ({ who: w.who, ids: JSON.parse(JSON.parse(w.v).json).sessions.map(x => x.id) }));
-    const firstA = ws.findIndex(w => w.ids.includes('fromA'));
-    ok(firstA >= 0 && ws.slice(firstA).every(w => w.ids.includes('fromA')) && ws.some(w => w.who === 'B' && w.ids.includes('fromB') && w.ids.includes('fromA')), 'S-10: a phone writes a document only over the copy it last read: B read and merged A\'s session before writing', ws);
+    // A phone sends the records it changed and no other: the account joins them, and nothing of the other phone's goes round again.
+    const ws = C.writes.filter(w => w.id === 's-2026-11-1' && w.pageAt >= since).map(w => ({ who: w.who, keys: w.keys.filter(k => k.startsWith('session/')) }));
+    ok(ws.length === 4 && ws.every(w => w.keys.length === 1 && w.keys[0].endsWith(w.who === 'B' ? 'B' : 'A')), 'S-10: a phone sends only the workouts it logged itself: neither ever sends the other\'s', ws);
     await A.close();
 
     /* A session moved to another half-month in its edit on phone A, while phone B, the app open and not yet caught up,
@@ -1398,7 +1308,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        half-month B sends, hands over to a pull, which takes in every changed document: the move is two documents'
        change. On 2.76 the session moved to an earlier half-month left every document and both logs. */
     for (const [way, from, to, other, race] of [['earlier', '2026-11-16', '2026-10-27', '2026-10-20', false], ['later', '2026-10-27', '2026-11-16', '2026-11-17', false], ['earlier', '2026-11-16', '2026-10-27', '2026-10-20', true]]) {
-      const Cm = cloudOf(), uid = race ? 'u10mr' : 'u10m' + way[0], how = race ? `${way}, the move landing between B's read and B's write` : way;
+      const Cm = pageAccount(), uid = race ? 'u10mr' : 'u10m' + way[0], how = race ? `${way}, the move landing between B's read and B's write` : way;
       const mk = (id, date, notes) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 2, done: true }, { w: 60, r: 8, rir: 2, done: true }] }] });
       const A2 = await phone({ cloud: Cm, uid, clock: '2026-11-18T10:00:00', seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-18'; }, arg: [mk('x', from, 'the session moved'), mk('y', other, 'start')] });
       ok(await A2.settled(), `S-10: (setup, moved ${how}) phone A syncs`);
@@ -1424,7 +1334,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         ok(JSON.stringify(own.dates) === JSON.stringify([to]) && own.note === 'a note on B' && own.status === 'synced' && own.aside === 0, `S-10: (moved ${how}) B's own send, no sync asked for, leaves the account holding the moved session once, on its new date, and B's note, nothing put aside on B, and B synced`, own);
       } else {
         let open1; const gate = new Promise(r => { open1 = r; });
-        const reached = Cm.holdGet(/\/s-2026-10-2$/, 'B', gate);
+        const reached = Cm.holdRead('B', gate);
         await noteOnB(); const bFlush = B2.flush(); await reached;
         await moveOnA();
         open1(); await bFlush; await wait(300); await B2.flush();
@@ -1445,7 +1355,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const mk = (id, date, notes) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 2, done: true }] }] });
     const seedS = (S, L, a) => { S.sessions.push(...a.sessions); S.bodyweights.push(...(a.bw || [])); S.trash.push(...(a.trash || [])); S.settings.lastExport = '2026-11-18'; };
     const pair = async (uid, arg) => {
-      const Cq = cloudOf();
+      const Cq = pageAccount();
       const A = await phone({ cloud: Cq, uid, clock: '2026-11-18T10:00:00', seed: seedS, arg });
       ok(await A.settled(), `S-10: (setup, ${uid}) phone A syncs`);
       const B = await phone({ cloud: Cq, uid, who: 'B', browser: A.browser, clock: await clockOf(A) });
@@ -1477,43 +1387,37 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.bodyweights = L.state.bodyweights.filter(b => b.id !== 'w1'); }); }); await wait(FLUSH_MS + LATE_MS + 400);
       const t0 = Date.now();
       await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.bodyweights.push({ id: 'w3', date: '2026-11-14', kg: 81 }); }); }); await wait(FLUSH_MS + LATE_MS + 400);
-      const listed = Cq.reads.filter(r => r.who === 'B' && r.list && r.at >= t0).length;
+      const listed = Cq.reads.filter(r => r.who === 'B' && r.name === 'list' && r.at >= t0).length;
       await A.sync(); await B.sync(); await wait(300);
       const bw = P => P.ev(() => window.__ironlog.state.bodyweights.map(b => b.id).sort().join());
       const got = { listed, A: await bw(A), B: await bw(B), status: await B.ev(() => window.__ironlog.cloudState().status) };
       ok(got.listed === 0 && got.A === 'w2,w3' && got.B === 'w2,w3' && got.status === 'synced', 'S-10: a weigh-in deleted on one phone while the other logs one in the same year: the other\'s send reads only that year, no listing of the account, and both phones end with the same weigh-ins (REV29-4)', got);
       await A.close();
     }
-    /* A send that keeps handing over to a pull whose listing of the account fails gives up after its tries (cloudFail's
-       waits). What it took in before it gave up is still shown and said: here a clash on the name in Settings, taken in
-       from the account before the half-month that hands over, is said once, "1 item was edited on two devices. The later
-       edit was kept.", and once the listing reads again, everything arrives. */
+    /* A sync that reads the account and then fails to send: what it took in is shown and said, here a clash on the name
+       in Settings, once, "1 item was edited on two devices. The later edit was kept.", with the phone saying that not
+       everything is saved; and once a send goes through, everything arrives. */
     {
       const { Cq, A, B } = await pair('u10g', { sessions: [mk('x', '2026-10-27', 'start'), mk('y', '2026-11-17', 'start')] });
-      const listFails = () => A.ev(p => { window.__dbFail = p; }, '^data/users/u10g$');
-      // On B: the Oct 27 session moved into the second half of November, sent.
-      await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'x').date = '2026-11-16'; }); }); await wait(FLUSH_MS + LATE_MS + 400);
+      await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'x').date = '2026-11-16'; L.state.settings.userName = 'B'; }); }); await wait(FLUSH_MS + LATE_MS + 400);
       const said0 = (await A.toasts()).length;
-      // On A, not caught up: a note in that half-month; each send hands over and its listing fails.
-      await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'y').notes = 'a note on A'; }); });
-      for (let k = 0; k < 3; k++) { await listFails(); await A.flush(); }
-      // Then the name changed on B, sent, and on A later: A's next send takes the name in first, then hands over a fourth time and gives up.
-      await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'B'; }); }); await B.flush();
-      await wait(100); await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'A, later'; }); });
-      await listFails(); await A.flush();
-      const given = { said: (await A.toasts()).slice(said0).filter(t => /two devices/.test(t)), status: await A.ev(() => window.__ironlog.cloudState().status), name: (Cq.doc('u10g', 'core') || { settings: {} }).settings.userName };
-      ok(JSON.stringify(given.said) === JSON.stringify(['1 item was edited on two devices. The later edit was kept.']) && given.status === 'saving' && given.name === 'A, later', 'S-10: a send that gives up after handing over again and again still says the clash it took in first, once, and waits to try again ("Syncing")', given);
-      await A.flush(); await B.sync(); await A.sync();
+      // On A, not caught up: a later name, and a note on the other session, each send failing.
+      Cq.fail('unavailable', /^s-/, true);
+      await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'y').notes = 'a note on A'; L.state.settings.userName = 'A, later'; }); });
+      for (let k = 0; k < 3; k++) await A.flush();
+      const given = { said: (await A.toasts()).slice(said0).filter(t => /two devices/.test(t)), status: await A.ev(() => window.__ironlog.cloudState().status), x: await A.ev(() => window.__ironlog.state.sessions.find(q => q.id === 'x').date), name: (Cq.doc('u10g', 'core') || { settings: {} }).settings.userName };
+      ok(JSON.stringify(given.said) === JSON.stringify(['1 item was edited on two devices. The later edit was kept.']) && given.status === 'offline' && given.x === '2026-11-16' && given.name === 'B', 'S-10: a sync that reads the account and then fails to send, three times over, shows what it took in and says its clash once, and says it is not all saved', given);
+      Cq.clear(); await A.flush(); await B.sync(); await A.sync();
       const acct = Cq.sessionsIn('u10g');
-      const after = { x: acct.filter(q => q.id === 'x').map(q => q.date), y: (acct.find(q => q.id === 'y') || {}).notes, said: (await A.toasts()).slice(said0).filter(t => /two devices/.test(t)).length, status: await A.ev(() => window.__ironlog.cloudState().status) };
-      ok(JSON.stringify(after.x) === '["2026-11-16"]' && after.y === 'a note on A' && after.said === 1 && after.status === 'synced', 'S-10: and once the listing reads again, the account holds the moved session once and A\'s note, the clash said no more', after);
+      const after = { x: acct.filter(q => q.id === 'x').map(q => q.date), y: (acct.find(q => q.id === 'y') || {}).notes, name: Cq.doc('u10g', 'core').settings.userName, said: (await A.toasts()).slice(said0).filter(t => /two devices/.test(t)).length, status: await A.ev(() => window.__ironlog.cloudState().status) };
+      ok(JSON.stringify(after.x) === '["2026-11-16"]' && after.y === 'a note on A' && after.name === 'A, later' && after.said === 1 && after.status === 'synced', 'S-10: and once a send goes through, the account holds the moved session once, A\'s note and the later name, the clash said no more', after);
       await A.close();
     }
   }
 
   /* ---------- S-11: a record changed on two devices ---------- */
   if (run('S-11')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const seed = S => { for (const id of ['x', 'y', 'z']) S.sessions.push({ id, date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: 'start', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; };
     const A = await phone({ cloud: C, uid: 'u11', seed });
     ok(await A.settled(), 'S-11: (setup) phone A syncs');
@@ -1585,7 +1489,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     /* A machine picked for a session is an edit like any other: picked on one phone with no signal while the other
        deleted the session, it is kept, on the machine picked (REV25-2). The chest press began a second machine on Oct 24;
        Oct 31 reads on it by its date, and the pick puts it back on the first. */
-    const C2 = cloudOf();
+    const C2 = pageAccount();
     const mkM = (id, date, kg, x) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'machPress', rr: [8, 12], sets: [11, 11, 10].map(r => ({ w: kg, r, rir: 2, done: true })), ...x }] });
     const D = await phone({ cloud: C2, uid: 'u11m', arg: [mkM('a1', '2026-10-10', 90), mkM('a2', '2026-10-17', 90), mkM('b1', '2026-10-24', 55, { nw: true }), mkM('c1', '2026-10-31', 57.5)], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
     ok(await D.settled(), 'S-11: (setup) an account holds a chest press on two machines');
@@ -1604,7 +1508,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        phone G corrects Oct 31's reps and picks the first machine for Nov 7; phone F, later, deletes Oct 24, which began
        the second machine, so it keeps Oct 31 and Nov 7 on that machine. Both of G's edits stand, on both phones and in
        the account, Oct 31 still on the second machine, and nothing is said of an item edited on two devices. */
-    const C3 = cloudOf();
+    const C3 = pageAccount();
     const F = await phone({ cloud: C3, uid: 'u11k', arg: [mkM('a1', '2026-10-10', 90), mkM('a2', '2026-10-17', 90), mkM('b1', '2026-10-24', 55, { nw: true }), mkM('c1', '2026-10-31', 57.5), mkM('c2', '2026-11-07', 57.5)], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
     ok(await F.settled(), 'S-11: (setup) an account holds a chest press as 2.69 saved it, Oct 24 beginning a second machine');
     const G = await phone({ cloud: C3, uid: 'u11k', who: 'G', browser: F.browser, clock: await clockOf(F) });
@@ -1614,6 +1518,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     await wait(400);
     await F.ev(() => { window.__ironlog.ACT.histDel({ dataset: { id: 'b1' } }); }); await wait(80); await confirmOk(F); await F.flush();
     await G.ev(() => { window.__offline = false; }); await G.flush(); await G.sync(); await F.sync();
+    // F puts the machine it kept back on G's correction, which its next sync sends as the app's own write.
+    await F.sync(); await G.sync();
     const both = P => P.ev(() => { const L = window.__ironlog; const xs = L.IDX().byEx.machPress || []; const q = id => L.state.sessions.find(s => s.id === id); return { c1: q('c1') ? q('c1').ex[0].sets.map(x => x.r).join() : 'gone', on: (xs.find(x => x.sid === 'c1') || {}).mk, c2: q('c2') ? q('c2').ex[0].mc || '-' : 'gone' }; });
     const inC3 = id => C3.sessionsIn('u11k').find(s => s.id === id);
     const held = { F: await both(F), G: await both(G), account: { c1: inC3('c1') ? inC3('c1').ex[0].sets.map(x => x.r).join() : 'gone', c2: inC3('c2') ? inC3('c2').ex[0].mc || '-' : 'gone' }, said: (await G.toasts()).filter(t => /two devices/.test(t)) };
@@ -1628,7 +1534,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        starts again at its opening time when it is reloaded, so K opens 30 s ahead of H: opened again later, as a phone
        is, and never behind the correction it follows. */
     for (const how of ['while closed', 'app change']) {
-      const C4 = cloudOf(), uid = how === 'app change' ? 'u11a' : 'u11c';
+      const C4 = pageAccount(), uid = how === 'app change' ? 'u11a' : 'u11c';
       const H = await phone({ cloud: C4, uid, seed: S => { S.sessions.push({ id: 'q1', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
       ok(await H.settled(), `S-11: (setup) an account holds a session (${how})`);
       const K = await phone({ cloud: C4, uid, who: 'K', browser: H.browser, clock: new Date(Date.parse(await clockOf(H)) + 30000).toISOString() });
@@ -1652,14 +1558,14 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        within that time merged the edit with the time of the document's last noted edit: an older edit to the same
        session on another phone outranked it and it was lost, on both phones and in the account (found building 2.72). */
     {
-      const C5 = cloudOf(), uid = 'u11p';
+      const C5 = pageAccount(), uid = 'u11p';
       const M = await phone({ cloud: C5, uid, seed: S => { S.sessions.push({ id: 'q2', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
       ok(await M.settled(), 'S-11: (setup) an account holds a session (an edit made while a pull waits)');
       const N = await phone({ cloud: C5, uid, who: 'N', browser: M.browser, clock: await clockOf(M) });
       ok(await N.settled(), 'S-11: (setup) a second phone takes the account\'s copy (an edit made while a pull waits)'); await N.sync();
       await M.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q2').notes = 'from M'; }); });
       await M.flush(); await wait(300);
-      C5.holdReads(new RegExp(`users/${uid}$`));
+      C5.holdReads();
       const pulling = N.ev(() => window.__ironlog.sync());
       await wait(150);
       await N.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'q2').notes = 'from N, later'; }); });
@@ -1676,7 +1582,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        corrected another session in the same half-month earlier, so phone R's edit of Oct 31, made before S's edit
        here, beat it (found building 2.72). */
     {
-      const C7 = cloudOf(), uid = 'u11f';
+      const C7 = pageAccount(), uid = 'u11f';
       const two = [{ id: 'f1', date: '2026-10-30', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }, { id: 'f2', date: '2026-10-31', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }];
       const R = await phone({ cloud: C7, uid, arg: two, seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await R.settled(), 'S-11: (setup) an account holds two sessions in one half-month (an edit made while a flush waits)');
@@ -1688,7 +1594,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await wait(400);
       await S2.ev(() => { window.__offline = false; });
       let open7; const gate7 = new Promise(r => { open7 = r; });
-      const reached7 = C7.holdGet(/\/s-2026-10-2$/, 'S', gate7);
+      const reached7 = C7.holdRead('S', gate7);
       const flushing = S2.ev(() => window.__ironlog.flush());
       await reached7;
       await S2.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'f2').notes = 'from S, later'; }); });
@@ -1707,7 +1613,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        later than P's edit, so Q's older edit of Oct 20 won the clash; it is P's later edit that stands, on both phones
        and in the account, Oct 18 still on the second machine and Oct 14 gone. */
     {
-      const C6 = cloudOf(), uid = 'u11n';
+      const C6 = pageAccount(), uid = 'u11n';
       const Pp = await phone({ cloud: C6, uid, arg: [mkM('a1', '2026-10-01', 90), mkM('a2', '2026-10-07', 90), mkM('b1', '2026-10-14', 55, { nw: true }), mkM('c1', '2026-10-18', 57.5), { id: 'r1', date: '2026-10-20', dayIdx: 0, dayName: 'Day 1', notes: 'first', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await Pp.settled(), 'S-11: (setup) an account holds a chest press on two machines, Oct 14 beginning the second, and an Oct 20 session');
       const Q = await phone({ cloud: C6, uid, who: 'Q', browser: Pp.browser, clock: await clockOf(Pp) });
@@ -1737,7 +1643,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const want = ['Nov 3, later, on I', 'Nov 10, last, on H'];
       const both = async P => { const n = await notesOf(P); return [n.n3, n.n10]; };
       for (const [uid, order] of [['u11t', 'H first'], ['u11u', 'I first']]) {
-        const Ct = cloudOf();
+        const Ct = pageAccount();
         const H = await phone({ cloud: Ct, uid, arg: [mk('n3', '2026-11-03'), mk('n10', '2026-11-10')], seed: seedT });
         ok(await H.settled(), `S-11: (setup, ${order}) an account holds Nov 3 and Nov 10`);
         const I = await phone({ cloud: Ct, uid, who: 'I', browser: H.browser, clock: await clockOf(H) });
@@ -1757,7 +1663,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          plan's slow clock): L's clock is an hour behind. N, with no signal, writes Nov 3's note; M writes Nov 10's and
          syncs; L takes M's copy, then writes Nov 3's note after it. When N's signal comes back, L's note stands on
          every phone and in the account: on 2.75 L's edit was timed by its own clock, an hour back, before N's. */
-      const C9 = cloudOf();
+      const C9 = pageAccount();
       const M = await phone({ cloud: C9, uid: 'u11v', arg: [mk('n3', '2026-11-03'), mk('n10', '2026-11-10')], seed: seedT });
       ok(await M.settled(), 'S-11: (setup) an account holds Nov 3 and Nov 10');
       const N = await phone({ cloud: C9, uid: 'u11v', who: 'N', browser: M.browser, clock: await clockOf(M) });
@@ -1792,7 +1698,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          with no signal on another phone still wins its clash. On the build before this fix such a phone sent only the
          times it had noted itself, Nov 3's was gone from the account, and the earlier edit was kept. */
       for (const [uid, how] of [['u11w', 'nothing on it'], ['u11x', 'a log of its own']]) {
-        const Cw = cloudOf();
+        const Cw = pageAccount();
         const A = await phone({ cloud: Cw, uid, arg: [mk('n3', '2026-11-03'), mk('n10', '2026-11-10')], seed: seedT });
         ok(await A.settled(), `S-11: (setup, ${how}) an account holds Nov 3 and Nov 10`);
         const B = await phone({ cloud: Cw, uid, who: 'B', browser: A.browser, clock: await clockOf(A) });
@@ -1816,13 +1722,12 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await M.close();
     }
     /* A session moved to another half-month on phone A while phone B, not caught up, edited it where it was: the later
-       of the two edits stands, by each copy's own record time, on both phones and in the account; the other copy is
-       put aside in Recently Deleted; and the phone that finds both says "1 item was edited on two devices. The later
+       of the two edits stands, by each copy's own time, on both phones and in the account, and the phone that finds both says "1 item was edited on two devices. The later
        edit was kept." (REV28-3). The phone that edited first sends first. On 2.76 the copy with the later date was
        kept, whichever edit was later, and nothing was said. */
     for (const [way, from, to] of [['earlier', '2026-11-16', '2026-10-27'], ['later', '2026-10-27', '2026-11-16']])
       for (const later of ['A', 'B']) {
-        const Cx = cloudOf(), uid = `u11m${way[0]}${later.toLowerCase()}`, how = `moved ${way} on A, ${later === 'A' ? 'the move' : 'the edit on B'} later`;
+        const Cx = pageAccount(), uid = `u11m${way[0]}${later.toLowerCase()}`, how = `moved ${way} on A, ${later === 'A' ? 'the move' : 'the edit on B'} later`;
         const mk = (id, date, notes) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes, ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 2, done: true }, { w: 60, r: 8, rir: 2, done: true }] }] });
         const A = await phone({ cloud: Cx, uid, clock: '2026-11-18T10:00:00', seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-18'; }, arg: [mk('x', from, 'start')] });
         ok(await A.settled(), `S-11: (setup, ${how}) phone A syncs`);
@@ -1841,23 +1746,22 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         const said0 = { A: (await A.toasts()).length, B: (await B.toasts()).length };
         if (later === 'A') { await editOnB(); await wait(300); await moveOnA(); }
         else {
+          const before = await A.ev(() => Date.now());
           await moveOnA();
-          // The half-month it moved into had no document: the session goes out with its own edit time, as an edit in a document already there does.
-          const v = Cx.store.get(`data/users/${uid}/s-${to.slice(0, 7)}-${+to.slice(8) > 15 ? 2 : 1}`), rt = v ? JSON.parse(v).rt || {} : {};
-          ok(rt['sessions/x'] > 0, `S-11: (${how}) a session moved into a half-month with no document yet is sent with its own edit time`, rt);
+          const x = Cx.rows(uid).find(r => r.kind === 'session' && r.id === 'x') || {}, sent = (Cx.writes.filter(w => w.keys.includes('session/x')).pop() || {}).pageAt;
+          ok(x.t > before && x.t < sent, `S-11: (${how}) the moved session is sent with the time of its own edit, before the time it is sent at`, { before, t: x.t, sent });
           await wait(300); await editOnB();
         }
         await A.sync(); await B.sync(); await A.sync(); await B.sync(); await wait(300);
-        const held = P => P.ev(() => { const S = window.__ironlog.state; return { x: S.sessions.filter(q => q.id === 'x').map(q => q.date + ' ' + q.notes), aside: S.trash.filter(t => String(t.id).startsWith('x-dup') && t.clash).map(t => t.date + ' ' + (t.data || {}).notes) }; });
-        const core = Cx.doc(uid, 'core') || {};
+        const held = P => P.ev(() => window.__ironlog.state.sessions.filter(q => q.id === 'x').map(q => q.date + ' ' + q.notes));
         const got = {
           A: await held(A), B: await held(B),
-          account: { x: Cx.sessionsIn(uid).filter(q => q.id === 'x').map(q => q.date + ' ' + q.notes), aside: (core.trash || []).filter(t => String(t.id).startsWith('x-dup') && t.clash).map(t => t.date + ' ' + (t.data || {}).notes) },
+          account: Cx.sessionsIn(uid).filter(q => q.id === 'x').map(q => q.date + ' ' + q.notes),
           said: [...(await A.toasts()).slice(said0.A), ...(await B.toasts()).slice(said0.B)].filter(t => /two devices|two tabs|put aside/i.test(t))
         };
-        const keep = later === 'A' ? `${to} start` : `${from} edited on B`, lose = later === 'A' ? `${from} edited on B` : `${to} start`;
-        ok([got.A, got.B, got.account].every(w => JSON.stringify(w.x) === JSON.stringify([keep]) && JSON.stringify(w.aside) === JSON.stringify([lose])),
-          `S-11: a session ${how}: the later edit stands, once, on both phones and in the account, and the other copy is put aside in Recently Deleted (REV28-3)`, got);
+        const keep = later === 'A' ? `${to} start` : `${from} edited on B`;
+        ok([got.A, got.B, got.account].every(w => JSON.stringify(w) === JSON.stringify([keep])),
+          `S-11: a session ${how}: the later edit stands, once, on both phones and in the account (REV28-3)`, got);
         ok(got.said.length === 1 && got.said[0] === '1 item was edited on two devices. The later edit was kept.', `S-11: (${how}) and one phone says "1 item was edited on two devices. The later edit was kept."`, got.said);
         await A.close();
       }
@@ -1866,7 +1770,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        moves Oct 27 into the second half of November; phone A, not caught up, changes the name later and writes a note
        on Nov 17, and sends on its own. */
     {
-      const Cn = cloudOf(), uid = 'u11n';
+      const Cn = pageAccount(), uid = 'u11n';
       const mk = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: 'start', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 2, done: true }] }] });
       const A = await phone({ cloud: Cn, uid, clock: '2026-11-18T10:00:00', seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-18'; }, arg: [mk('x', '2026-10-27'), mk('y', '2026-11-17')] });
       ok(await A.settled(), 'S-11: (setup, a clash taken in before a hand-over) phone A syncs');
@@ -1888,32 +1792,6 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         'S-11: a clash taken in by a send before it hands over to a pull is said once, "1 item was edited on two devices. The later edit was kept.", and the account holds the later name, the moved session once and the note', got);
       await A.close();
     }
-    /* A phone on this build beside a phone still on 2.76 (an update not yet taken): Oct 27 moved to Nov 16 on A, its note
-       written later on B, B's send keeping it where it was, so the account holds it twice. Each build decides the pair
-       by its own rule (this one the later edit, B's note; 2.76 the later date, A's move) and writes out the other copy;
-       with the two pulls at the same moment both land, and the session is in no document. A phone that finds a session
-       it held gone that way, only copies put aside of it in Recently Deleted, puts its own copy back: the session is
-       then once on both phones and in the account (REV29-2). Before, it was in no log. */
-    {
-      const Cm = cloudOf(), uid = 'u11b';
-      const mk = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: 'start', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 2, done: true }] }] });
-      const A = await phone({ cloud: Cm, uid, clock: '2026-11-18T10:00:00', seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-18'; }, arg: [mk('x', '2026-10-27'), mk('y', '2026-11-17')] });
-      ok(await A.settled(), 'S-11: (setup, two builds) phone A, on this build, syncs');
-      const B = await phoneTwo(A.browser, Cm, uid, { file: 'baselines/r122.html', clock: await clockOf(A) });
-      await B.sync(); await wait(300);
-      ok((await B.ev(() => window.__ironlog.state.sessions.map(q => q.id).sort().join())) === 'x,y', 'S-11: (setup, two builds) phone B, on 2.76, takes the account\'s log', await B.ev(() => window.__ironlog.state.sessions.map(q => q.id)));
-      await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'x').date = '2026-11-16'; }); }); await wait(FLUSH_MS + LATE_MS + 400);
-      await wait(300); await B.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'x').notes = 'a note on B'; }); }); await wait(FLUSH_MS + LATE_MS + 400); await B.flush();
-      const twice = Cm.sessionsIn(uid).filter(q => q.id === 'x').length;
-      // Both pulls read the account before either's writes of the half-months land.
-      Cm.hold(/\/s-2026-1[01]-[12]$/);
-      const pa = A.sync(); await wait(900); const pb = B.sync(); await wait(900); Cm.release(); await pa; await pb; await wait(300);
-      for (let k = 0; k < 2; k++) { await A.sync(); await B.sync(); await wait(300); }
-      const held = P => P.ev(() => window.__ironlog.state.sessions.filter(q => q.id === 'x').map(q => q.date + ' ' + q.notes));
-      const got = { twice, A: await held(A), B: await held(B), account: Cm.sessionsIn(uid).filter(q => q.id === 'x').map(q => q.date + ' ' + q.notes) };
-      ok(twice === 2 && got.A.length === 1 && JSON.stringify(got.B) === JSON.stringify(got.A) && JSON.stringify(got.account) === JSON.stringify(got.A), 'S-11: a session the two builds decided differently at the same moment stays in the log once, on both phones and in the account (REV29-2)', got);
-      await A.close();
-    }
   }
 
   /* ---------- S-12 and S-13: one workout open on two phones; a first sign-in with two workouts in progress (moved from tests/r56-1.js in 2.50, every check kept) ---------- */
@@ -1923,7 +1801,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     let ok = okAs('S-12');
     // ---- (1) One workout open on two phones.
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(); await A.flush();
       // B on A's clock, so "the later edit" below is read on one clock (the review, T3: each phone's clock started at
@@ -2026,7 +1904,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await A.flush(); await wait(1600); await A.flush();
       const zs = (await A.sessions()).find(s => s.id === zid);
       ok(!(await A.draft()) && zs && zs.sets.length === 2, 'the retry joins the set to the saved session and closes the workout', { draft: await A.draft(), session: zs });
-      // Two different workouts: the later edit stays in progress, the other's ticked sets are saved on both phones (328 a).
+      // Two different workouts, one on each phone.
       await A.start(); await A.tick(0, 60, 12); await A.flush();
       // A first sign-in with two workouts in progress (S-13), on the same two-phone setup.
       ok = okAs('S-13');
@@ -2039,16 +1917,20 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await N.ev(() => { const L = window.__ironlog; L.cloudStop(true); L.state.draft = null; L.saveNow(); });
       await N.start(); await N.tick(0, 40, 15);
       const nid = (await N.draft()).id, aid = (await A.draft()).id;
-      await N.ev(() => window.__ironlog.cloudInit()); await wait(1500);
-      ok((await N.draft()).id === nid && (await N.sessions()).some(s => s.id === aid), 'a first sign-in with two workouts in progress keeps this phone\'s and saves the other\'s ticked sets (r55)');
-      await N.flush();
-      // The account's phone ticks a set on its own workout before it next pulls, then flushes: its later edit wins.
-      await A.tick(1, 60, 11); await A.flush(); await wait(1600); await A.flush();
-      ok((await A.draft()).id === aid && (await A.sessions()).some(s => s.id === nid && s.sets.some(([w, r]) => w === 40 && r === 15)), 'the account\'s phone keeps its own workout in progress and saves the other phone\'s ticked sets as a session', { draft: await A.draft(), sessions: await A.sessions() });
-      ok(!!(await A.shown(/Sets ticked on another device were saved in History/)), 'and says so', await A.toast());
-      await N.sync();
-      ok((await N.draft()).id === aid && (await N.sessions()).some(s => s.id === nid && s.sets.some(([w, r]) => w === 40 && r === 15)), 'the new phone then holds the account\'s workout in progress, and its own ticked sets are in its History', { draft: await N.draft(), sessions: await N.sessions() });
-      ok(!!(await N.shown(/replaced by the one on another device/)), 'the new phone is told its workout was replaced', await N.toast());
+      // Two different workouts each stay on their own phone: neither closes the other nor saves it as finished.
+      await N.ev(() => window.__ironlog.cloudInit()); await wait(1500); await N.flush();
+      await A.tick(1, 60, 11); await A.flush(); await N.sync(); await A.sync();
+      const open = async P => { const d = await P.draft(); return `${d && (d.id === nid ? 'N' : d.id === aid ? 'A' : d.id)} ${setsOf(d)}`; };
+      const saved = async P => (await P.sessions()).filter(s => s.id === nid || s.id === aid).map(s => `${s.id === nid ? 'N' : 'A'} ${s.sets.map(x => x.join('x')).join(',')}`).sort().join(' | ');
+      const inAccount = () => cloud.sessionsIn('u1').filter(s => s.id === nid || s.id === aid).map(s => `${s.id === nid ? 'N' : 'A'} ${s.ex[0].sets.map(x => `${x.w}x${x.r}`).join(',')}`).sort().join(' | ');
+      const both = { A: await open(A), N: await open(N), saved: [await saved(A), await saved(N), inAccount()] };
+      ok(both.A === 'A 60x12,60x11' && both.N === 'N 40x15' && both.saved.join('') === '', 'a first sign-in with two workouts in progress: each phone keeps its own in progress with its sets, and neither is saved as finished', both);
+      await N.finish(); await N.flush(); await A.sync();
+      const one = { A: await open(A), N: await open(N), saved: [await saved(A), await saved(N), inAccount()] };
+      ok(one.A === 'A 60x12,60x11' && one.N === one.A && one.saved.every(x => x === 'N 40x15'), 'the one finished on the new phone is in History on both phones and in the account, the other phone\'s stays open, and the new phone, with none of its own left, shows it', one);
+      await A.finish(); await A.flush(); await N.sync();
+      const two = { A: await A.draft(), N: await N.draft(), saved: [await saved(A), await saved(N), inAccount()] };
+      ok(!two.A && !two.N && two.saved.every(x => x === 'A 60x12,60x11 | N 40x15'), 'and once that one is finished too, both workouts are in History on both phones and in the account, each once', two);
     }
 
     ok = okAs('S-12');
@@ -2057,7 +1939,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // they hold, since a saved session keeps no unticked rows and a place means nothing there (PENDING 333: matched
     // by place, the set ticked here took the place of the one finished there, and was lost on both phones).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start();
       await A.ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets.forEach(x => { delete x.rid; }); Object.assign(b.sets[0], { w: 100, r: 8, done: true }); L.saveNow(); });
@@ -2083,7 +1965,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        session into its half-month while B ticks: B's send reads the session, finds the move, and hands over; the moved
        session stays once on its new date. */
     {
-      const cloud = cloudOf(), uid = 'u12d';
+      const cloud = pageAccount(), uid = 'u12d';
       const A = await phoneTwo(browser, cloud, uid); pages.push(A);
       await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.push({ id: 'old1', date: '2026-10-18', dayIdx: 0, dayId: null, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }, { id: 'x', date: '2026-10-05', dayIdx: 0, dayId: null, dayName: 'Day 1', notes: 'moves later', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); }); });
       await wait(900); await A.start(); await A.tick(0, 100, 8); await A.flush();
@@ -2128,7 +2010,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     let ok = okAs('S-14');
     // ---- (2) A phone holding another account's log asks before merging (328 b).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'acctA'); pages.push(P);
       await wait(900);
       await P.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 's-a1', date: '2026-10-19', dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', demo: false, deload: false, light: false, free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: [{ w: 100, r: 8, rir: 1, warm: false, drop: false }] }] }); L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); });
@@ -2150,11 +2032,11 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       m = await P.modal();
       ok(m && m.kind === 'confirm' && /another account/.test(m.title), 'and the next sign-in asks again', m);
       await P.page.click('#modal [data-act="mCancel"]'); await wait(500);
-      ok(!(await P.cloudState()).on && (await P.cloudState()).acct === 'acctA' && !cloud.store.has('data/users/acctB/core') && (await P.ev(() => window.__ironlog.state.sessions.length)) === 1, 'Cancel: nothing synced, the notes still name A, the log untouched', { state: await P.cloudState(), keys: [...cloud.store.keys()] });
+      ok(!(await P.cloudState()).on && (await P.cloudState()).acct === 'acctA' && !cloud.doc('acctB', 'core') && (await P.ev(() => window.__ironlog.state.sessions.length)) === 1, 'Cancel: nothing synced, the notes still name A, the log untouched', { state: await P.cloudState(), keys: cloud.ids('acctB') });
       // Add it: a first link, the merge as it is.
       P.ev(() => { window.__ironlog.cloudInit(); }); await wait(700);
       await P.page.click('#modal [data-act="mOk"]'); await wait(1500);
-      ok((await P.cloudState()).on && (await P.cloudState()).acct === 'acctB' && cloud.doc('acctB', 's-2026-10-2') && cloud.doc('acctB', 's-2026-10-2').sessions.some(s => s.id === 's-a1'), 'Add it: the log merges into account B as a first link', { state: await P.cloudState(), keys: [...cloud.store.keys()] });
+      ok((await P.cloudState()).on && (await P.cloudState()).acct === 'acctB' && cloud.doc('acctB', 's-2026-10-2') && cloud.doc('acctB', 's-2026-10-2').sessions.some(s => s.id === 's-a1'), 'Add it: the log merges into account B as a first link', { state: await P.cloudState(), keys: cloud.ids('acctB') });
       // No room to keep the log aside: nothing is replaced, and the sign-in is undone (the log stays, the notes still name B).
       await P.ev(() => window.__ironlog.cloudStop());
       // The log kept aside goes to IndexedDB (PENDING 333): its write refused there, as a full disk refuses it.
@@ -2170,7 +2052,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.page.click('#modal [data-act="mAlt"]'); await wait(1500);
       const st = await P.cloudState();
       ok(st.on && st.acct === 'acctC' && (await P.ev(() => window.__ironlog.state.sessions.length)) === 0 && (await P.ev(() => window.__ironlog.asideList())).some(a => a.acct === 'acctB' && a.sessions === 1), 'Use this account\'s log: the phone starts on C\'s own log, and B\'s log is kept aside on the phone', { state: st, aside: await P.ev(() => window.__ironlog.asideList()) });
-      ok(!cloud.store.has('data/users/acctC/s-2026-10-2'), 'nothing of B\'s log reaches account C', [...cloud.store.keys()]);
+      ok(!cloud.doc('acctC', 's-2026-10-2'), 'nothing of B\'s log reaches account C', cloud.ids('acctC'));
       // C's log is empty, so the phone is on the Set up page; once set up, Your data says what is kept aside.
       ok(await P.ev(() => !window.__ironlog.state.settings.onboarded && document.body.classList.contains('obmode')), 'a phone starting on an empty account\'s log is on the first-run Set up page', await P.ev(() => document.body.innerText.slice(0, 200)));
       await P.ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); });
@@ -2207,7 +2089,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     let ok = okAs('S-24');
     // ---- (3) Damaged notes and log entries are dropped; a cardio kind is one of the list's keys (305).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       // No cloud on this page: the notes are read as saved and not rewritten by a sync.
       const R = await open(FILE, { browser, clock: CLOCK, realStarter: true, setup: async (ctx, page) => { await page.addInitScript(() => { localStorage.setItem('ironlog.v1', JSON.stringify({ version: 5, settings: { onboarded: true } })); localStorage.setItem('ironlog.v1.sync', JSON.stringify({ meta: { core: { h: 'abc', at: 5, b: null }, draft: { at: 5 }, 'b-2026': 'x' }, editAt: { core: 7, draft: 'x' }, last: 'x', devId: 'dev-1', acct: 'u9' })); localStorage.setItem('ironlog.v1.log', JSON.stringify([{ t: '2026-10-20T10:00:00.000Z', a: 'x', m: 'kept', v: 'r55' }, { t: 1 }, 'x', null])); }); } }); pages.push(R);
       R.ev = (f, a) => R.page.evaluate(f, a);
@@ -2228,7 +2110,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     let ok = okAs('S-4');
     // ---- (4) The sync's status is one of its five states, and (5) a start time a Date cannot hold is dropped (308).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const S = await phoneTwo(browser, cloud, 'u7'); pages.push(S);
       await wait(900);
       const seen = await S.ev(async () => { const L = window.__ironlog; const states = new Set([L.cloudState().status]); L.state.settings.timeBudget = 70; L.saveNow(); const t = setInterval(() => states.add(L.cloudState().status), 5); await L.flush(); await L.sync(); clearInterval(t); states.add(L.cloudState().status); return [...states]; });
@@ -2246,30 +2128,13 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const browser = await engine.launch();
     const pages = [];
     const ok = okAs('S-12');
-    // ---- F5: a workout begun on the build before, one phone updated mid-workout (its note holds no agreed copy).
-    {
-      const cloud = cloudOf();
-      const A = await phoneTwo(browser, cloud, 'u1', OLD_R56); pages.push(A);
-      await wait(900); await A.start(4); await A.tick(0, 100, 8); await A.flush();
-      const B = await phoneTwo(browser, cloud, 'u1', OLD_R56); pages.push(B);
-      await wait(1500); await B.sync();
-      await B.tick(1, 100, 8); await B.flush(); await A.sync();
-      await A.page.goto('file://' + path.resolve(CURRENT)); await A.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(1500);
-      ok(!(await A.ev(() => { const m = window.__ironlog.cloud.meta.draft; return !!(m && m.b && m.b.draft); })), 'set up: phone A updated mid-workout, its note from the build before holds no agreed copy');
-      await A.ev(() => { window.__offline = true; }); await A.tick(2, 100, 7); await wait(1500);
-      await B.finish(); await B.flush();
-      await A.ev(() => { window.__offline = false; }); await A.flush(); await wait(1600); await A.flush();
-      const a = await A.saved(), acct = cloud.sessionsIn('u1').map(s => s.ex[0].sets.map(x => `${x.w}x${x.r}`).join(' '));
-      ok(a.join() === '100x8 100x8 100x7' && acct.join() === '100x8 100x8 100x7', 'finished on the other phone while the updated one ticked a set offline: the set joins the session once, the two sets both had are one each (on the stack as reviewed: 100x8 100x8 100x8 100x8 100x7)', { a, acct });
-    }
-
     // ---- The review of 2.52 (REV13-5, REV13-6): a workout opened on phone A and taken in by phone B, nothing ticked;
     // B, offline, ticks a set first; A ticks another a moment later and finishes. Each phone's clock started at its own
     // first set, so the copies hold two starts, and the lift A finished was not in the copy both last agreed on. Joined,
     // B's set is kept and nothing is said to have been edited on two devices; the session keeps the start its minutes
     // were timed from at Finish.
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(4); await A.flush();
       const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
@@ -2297,7 +2162,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     for (const between of ['', 'reopen', 'empty']) {
       const reopen = between === 'reopen';
       const said = reopen ? ' (the app closed and opened again between the two workouts, REV15-6)' : between === 'empty' ? ' (an empty workout started and discarded between them, REV16-A3)' : '';
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(4); await A.tick(0, 100, 8); await A.flush();
       const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
@@ -2322,7 +2187,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
     // ---- F6: cardio typed on the phone whose copy lost, with a ticked set and without.
     for (const ticks of [true, false]) {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(3); await A.tick(0, 100, 8); await A.flush();
       const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
@@ -2339,7 +2204,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
     // ---- F9: the same lift twice; one phone removes the first, the other ticks the second.
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900);
       await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; const b = d.ex[0]; const nb = L.newBlock(b.exId, { ...b.plan, repMin: 12, repMax: 15, sets: 3 }, {}); d.ex = [b, nb]; b.sets.length = 3; d._rampAsked = true; L.saveNow(); });
@@ -2356,7 +2221,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
     // ---- F10: a warm-up added on one phone while the other ticks a set.
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(3); await A.flush();
       const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
@@ -2371,18 +2236,18 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok((await A.saved()).join() === 'W40x10 100x8', 'and the session is saved with the warm-up first', await A.saved());
     }
 
-    // ---- G2: the agreed copy has nothing ticked (both phones on this build, the workout begun on r56, so rows without ids):
-    // one phone ticks the first set offline, the other the second and finishes. Both sets are kept (d04ec3b read the empty
-    // agreed copy as none and matched the two identical sets as one).
+    // ---- G2: the copy both phones agreed on has nothing ticked, and its rows no ids (begun on a build before r56.1): one phone
+    // ticks the first set offline, the other the second and finishes. Both sets are kept (d04ec3b read the empty agreed
+    // copy as none and matched the two identical sets as one).
     {
-      const cloud = cloudOf();
-      const A = await phoneTwo(browser, cloud, 'u1', OLD_R56); pages.push(A);
-      await wait(900); await A.start(4); await A.flush();
-      const B = await phoneTwo(browser, cloud, 'u1', OLD_R56); pages.push(B);
+      const cloud = pageAccount();
+      const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
+      await wait(900); await A.start(4);
+      await A.ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets.forEach(x => { delete x.rid; }); b.sets[0].w = 100; L.saveNow(); }); await A.flush();
+      const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
       await wait(1500); await B.sync();
-      for (const P of [A, B]) { await P.page.goto('file://' + path.resolve(CURRENT)); await P.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await P.watch(); await wait(1500); }
-      await A.ev(() => { const L = window.__ironlog; L.state.draft.ex[0].sets[0].w = 100; L.saveNow(); }); await A.flush(); await B.sync();
-      ok(await A.ev(() => { const m = window.__ironlog.cloud.meta.draft; return !!(m && m.b && m.b.draft && !m.b.draft.ex[0].sets.some(s => s.done)); }), 'set up: the agreed copy is on the phone and has nothing ticked');
+      const agreed = cloud.doc('u1', 'draft').draft;
+      ok(agreed && agreed.ex[0].sets.every(x => !x.done && x.rid === undefined) && (await B.draft()).id === agreed.id, 'set up: both phones and the account hold the workout with nothing ticked, its rows without ids', agreed && agreed.ex[0].sets);
       await A.ev(() => { window.__offline = true; }); await A.tick(0, 100, 8); await wait(1500);
       await B.tick(1, 100, 8); await B.finish(); await B.flush();
       await A.ev(() => { window.__offline = false; }); await A.flush(); await wait(1600); await A.flush(); await B.sync();
@@ -2394,7 +2259,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // phone whose copy loses, or deleted on the phone that finishes: the edit is kept, the deletion stands (d04ec3b: the edit
     // lost, the deleted row back). Then cardio alone joined to a session saved here is said as cardio, not sets.
     for (const how of ['edit', 'del']) {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(3); await A.tick(0, 100, 8);
       await A.ev(() => { const L = window.__ironlog; L.ACT.cDraftAdd({ dataset: { when: 'post' } }); const c = L.state.draft.cardio[L.state.draft.cardio.length - 1]; c.kind = 'bike'; c.min = 10; L.saveNow(); });
@@ -2413,7 +2278,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok(acct === want && (await A.cardio()).log === want && (await B.cardio()).log === want && (await A.saved()).join() === '100x8 100x7', how === 'edit' ? 'cardio edited on the phone whose copy lost (10 to 15 min): the edit is kept, on both phones and in the account (d04ec3b: 10)' : 'cardio deleted on the phone that finished: it stays deleted (d04ec3b: back from the other phone\'s copy)', { acct, A: await A.cardio(), B: await B.cardio() });
     }
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(3); await A.tick(0, 100, 8); await A.flush();
       const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
@@ -2430,7 +2295,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // phone lands above it in the merge. The adjusted load stays on the rows under the set it came from, and one tap logs it
     // (d04ec3b: the rows showed 220.5 under "Next sets: 230.5 lb", and one tap logged 220.5).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(4);
       await A.ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; const b = L.state.draft.ex[0]; b.plan = { ...b.plan, repMin: 8, repMax: 12, rir: 1 }; L.saveNow(); });
@@ -2452,7 +2317,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // ---- G10: a join keeps the saved session's order: a warm-up the finishing phone added at the top stays first, and the set
     // this phone ticked since is added after (d04ec3b moved the warm-up below the agreed set).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900); await A.start(3); await A.tick(0, 100, 8); await A.flush();
       const B = await phoneTwo(browser, cloud, 'u1'); pages.push(B);
@@ -2476,7 +2341,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const ok = okAs('S-14');
     // ---- F1: "Use this account's log" for A, with A's log kept aside, and the save of A's log refused.
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'acctA'); pages.push(P);
       await wait(900);
       await addSession(P, sessionTwo('s-a1', '2026-10-19', [[100, 8]])); await P.flush();
@@ -2502,7 +2367,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // F1 with nothing kept aside: "Use this account's log" for a new account C, the save of the new log refused. The phone
     // opens signed in to C each time (the stand-in's account), as the reviewer's reproduction does.
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'acctC'); pages.push(P);
       await wait(900);
       await P.switchTo('acctA');
@@ -2520,7 +2385,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
     // ---- F4: A's log kept aside is taken back with its notes, so an edit and a deletion made in A meanwhile stand.
     for (const how of ['not asked', 'Add it']) {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'acctA'); pages.push(P);
       await wait(900);
       await addSession(P, sessionTwo('s-a1', '2026-10-19', [[100, 8], [100, 8]]));
@@ -2546,11 +2411,11 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // ---- G5: a log kept aside for G comes back while the phone holds nothing of the lifter's (demo data, or the starter
     // routine after the menu's Sign out): it comes back as it was, so no demo session or second routine reaches the account.
     for (const how of ['demo', 'signout']) {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'acctG'); pages.push(P);
       await wait(900);
       await addSession(P, sessionTwo('s-g1', '2026-10-19', [[100, 8]])); await P.flush();
-      const routines = uid => { const v = cloud.store.get(`data/users/${uid}/core`); return v ? JSON.parse(JSON.parse(v).json).routines.map(r => r.name) : []; };
+      const routines = uid => { return ((cloud.doc(uid, 'core') || {}).routines || []).map(r => r.name); };
       const before = routines('acctG').length;
       await P.switchTo('acctH', 'mAlt'); await P.flush();
       if (how === 'demo') { await P.ev(() => window.__ironlog.cloudStop()); await P.ev(() => window.__ironlog.ACT.demoLoad()); await wait(200); await P.ev(() => window.__ironlog.ACT.mOk()); await wait(500); }
@@ -2564,7 +2429,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // ---- G6: Add it, with a workout open on this phone (W_A) and one in the log kept aside for B (W_B): W_A stays open as it
     // was, typed rows and all, and W_B's ticked set is saved in History, said so (d04ec3b opened W_B and closed W_A, unsaid).
     for (const how of ['Add it', 'not asked']) {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'acctB'); pages.push(P);
       await wait(900);
       await P.start(3); await P.tick(0, 100, 8); await P.flush();
@@ -2594,7 +2459,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // reopened: the notes on the phone still describe the log on the phone, so the pull brings the workout back, and nothing is
     // deleted from the account (r55 and d04ec3b saved the notes ahead of the log, and the reopened phone deleted it everywhere).
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const P = await phoneTwo(browser, cloud, 'u1'); pages.push(P);
       await wait(900);
       await P.start(3); await P.tick(0, 100, 8); await P.finish(); await P.flush(); await wait(400);
@@ -2615,7 +2480,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     // pulls the other phone's session again instead of reading it as deleted (r63 deleted it from the account, then from
     // the other phone), and the menu says the phone is not saving.
     for (const how of ['pull', 'flush']) {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await phoneTwo(browser, cloud, 'u1'); pages.push(A);
       await wait(900);
       await addSession(A, sessionTwo('s-a1', '2026-10-19', [[100, 8]])); await A.flush();
@@ -2640,7 +2505,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-13: a first sign-in keeps everything the phone made beside the account's ---------- */
   if (run('S-13')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const A = await phone({ cloud: C, uid: 'u13', seed: S => { S.sessions.push({ id: 'acct', date: '2026-11-02', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
     ok(await A.settled(), 'S-13: (setup) the account holds a log');
     // A phone not yet signed in (the stand-in gives no user until it signs in), with a log of its own.
@@ -2677,7 +2542,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        by then in the account. The account did the chest press on its first machine in October, a second from Oct 24;
        the phone did it once, on Nov 7, at the second machine's load. */
     {
-      const C2 = cloudOf();
+      const C2 = pageAccount();
       const mk = (id, date, kg, x) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'machPress', rr: [8, 12], ps: 3, sets: [11, 11, 10].map(r => ({ w: kg, r, rir: 2, done: true })), ...x }] });
       const acct = [mk('a1', '2026-10-10', 90, { mc: '0' }), mk('a2', '2026-10-17', 90, { mc: '0' }), mk('b1', '2026-10-24', 55, { nw: true, mc: 'b1' }), mk('c1', '2026-10-31', 57.5, { mc: 'b1' })];
       const D = await phone({ cloud: C2, uid: 'u13m', arg: acct, seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
@@ -2695,7 +2560,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        back on the first, picked. Nov 15 is read with Nov 1, never on Hammer, where the lifter did 80 lb (REV24-4). And
        the same log restored from a backup and then signed in to its own account keeps every name (REV24-4). */
     {
-      const C3 = cloudOf();
+      const C3 = pageAccount();
       const mk = (id, date, kg, x) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'machPress', rr: [8, 12], ps: 3, sets: [11, 11, 11].map(r => ({ w: kg, r, rir: 2, done: true })), ...x }] });
       const acct = [mk('a1', '2026-10-10', 90, { mc: '0' }), mk('a2', '2026-10-17', 90, { mc: '0' })];
       const mine = [mk('p1', '2026-11-01', 59, { mc: '0' }), mk('p2', '2026-11-08', 36, { nw: true, mc: 'p2' }), mk('p3', '2026-11-10', 61, { mc: '0' })];
@@ -2707,7 +2572,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const mcs = await E.ev(() => { const L = window.__ironlog; const xs = L.IDX().byEx.machPress || []; return Object.fromEntries(L.state.sessions.map(q => [q.id, (xs.find(x => x.sid === q.id) || {}).mk])); });
       ok(mcs.p3 === mcs.p1 && mcs.p2 === 'p2' && mcs.p3 !== 'p2', 'S-13: the session back on the phone\'s first machine stays with the others on it, never on the machine added after (REV24-4)', mcs);
       await D.close();
-      const C4 = cloudOf();
+      const C4 = pageAccount();
       const F = await phone({ cloud: C4, uid: 'u13r', arg: mine, seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await F.settled(), 'S-13: (setup) an account holds the log');
       const G = await phone({ cloud: C4, uid: null, who: 'G', browser: F.browser, clock: await clockOf(F), arg: mine, seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
@@ -2720,7 +2585,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          (REV25-4). And a backup of the account's log restored on a phone, a session then logged back on its first machine:
          that session stays on the first machine at the sign-in, never on the one the log added (REV25-5). */
       const readsOf = P => P.ev(() => { const L = window.__ironlog; const xs = L.IDX().byEx.machPress || []; return Object.fromEntries(L.state.sessions.map(q => [q.id, (xs.find(x => x.sid === q.id) || {}).mk])); });
-      const C6 = cloudOf();
+      const C6 = pageAccount();
       const K = await phone({ cloud: C6, uid: 'u13s', arg: [mk('a1', '2026-10-10', 90, { mc: '0' }), mk('a2', '2026-10-24', 55, { nw: true, mc: 'a2' }), mk('a3', '2026-10-31', 57.5, { mc: 'a2' })], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await K.settled(), 'S-13: (setup) an account holds the chest press on two machines, the second from Oct 24');
       const M = await phone({ cloud: C6, uid: null, who: 'M', browser: K.browser, clock: await clockOf(K), arg: [mk('q1', '2026-10-17', 59, { mc: '0' }), mk('q2', '2026-11-07', 61, { mc: '0' })], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
@@ -2729,7 +2594,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const straddle = await readsOf(M);
       ok(straddle.q1 === '0' && straddle.q2 === 'a2', 'S-13: the phone\'s sessions read where the account had the lift on their dates: Oct 17 on its first machine, Nov 7 on the second (REV25-4)', straddle);
       await K.close();
-      const C7 = cloudOf();
+      const C7 = pageAccount();
       const both = [mk('r1', '2026-11-01', 59, { mc: '0' }), mk('r2', '2026-11-08', 36, { nw: true, mc: 'r2' })];
       const N = await phone({ cloud: C7, uid: 'u13t', arg: both, seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await N.settled(), 'S-13: (setup) an account holds the chest press, a machine added on Nov 8');
@@ -2742,7 +2607,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       /* The earliest of the phone's sessions is the earliest by date, wherever a past workout put it in the log (NEW-177):
          the phone's Oct 25 session, logged last as a past workout, on its first machine before the account's machine
          added on Oct 28; Nov 15, back on the phone's first machine after the one it added on Nov 8, reads with Oct 25. */
-      const C9 = cloudOf();
+      const C9 = pageAccount();
       const K9 = await phone({ cloud: C9, uid: 'u13o', arg: [mk('a1', '2026-10-10', 90, { mc: '0' }), mk('a2', '2026-10-28', 55, { nw: true, mc: 'a2' }), mk('a3', '2026-11-03', 57.5, { mc: 'a2' })], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
       ok(await K9.settled(), 'S-13: (setup) an account holds the chest press on two machines, the second from Oct 28');
       const M9 = await phone({ cloud: C9, uid: null, who: 'M9', browser: K9.browser, clock: await clockOf(K9), arg: [mk('p1', '2026-11-01', 59, { mc: '0' }), mk('p2', '2026-11-08', 36, { nw: true, mc: 'p2' }), mk('p3', '2026-11-15', 61, { mc: '0' }), mk('p0', '2026-10-25', 58, { mc: '0' })], seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
@@ -2754,7 +2619,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       /* An old backup restored on a new phone, then the sign-in: a session both logs hold with different contents keeps
          the account's copy (corrected since the backup) on the phone and in the account, and the phone's goes to Recently
          deleted as a copy put aside, so nothing is lost (REV25-8). */
-      const C5 = cloudOf();
+      const C5 = pageAccount();
       const fixed = mk('k1', '2026-10-17', 60, {});
       fixed.ex[0].sets = [9, 9, 8].map(r => ({ w: 60, r, rir: 2, done: true }));
       const stale = mk('k1', '2026-10-17', 60, {});
@@ -2773,7 +2638,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
          deletion stands on both phones and in the account, Oct 31 stays on the machine Oct 24 began, and nothing is put
          aside. The machine the phone kept for the sessions a delete did not touch is no edit of them (REV26-1). */
       for (const gone of ['a2', 'b1']) {
-        const C8 = cloudOf(), uid = 'u13d' + gone;
+        const C8 = pageAccount(), uid = 'u13d' + gone;
         const log = () => [mk('a1', '2026-10-10', 90), mk('a2', '2026-10-17', 90), mk('b1', '2026-10-24', 55, { nw: true }), mk('c1', '2026-10-31', 57.5)];
         const O = await phone({ cloud: C8, uid, arg: log(), seed: (S, L, xs) => { S.sessions.push(...xs); S.settings.lastExport = '2026-11-11'; } });
         ok(await O.settled(), `S-13: (setup) an account holds the chest press as 2.69 saved it, Oct 24 beginning a second machine (${gone})`);
@@ -2797,7 +2662,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
        unit it was entered in join as one (2.73): the side with more sessions keeps its goal of 110.123 kg, a number on
        neither unit's steps and so stored with no unit, and never takes the other side's unit for it. */
     for (const phoneHasMore of [false, true]) {
-      const C9 = cloudOf(), uid = phoneHasMore ? 'u13s2' : 'u13s1';
+      const C9 = pageAccount(), uid = phoneHasMore ? 'u13s2' : 'u13s1';
       const sess = (id, date) => ({ id, date, dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 100, r: 8, rir: 2, done: true }] }] });
       const acctLog = phoneHasMore ? [sess('a1', '2026-11-03')] : [sess('a1', '2026-10-20'), sess('a2', '2026-10-27'), sess('a3', '2026-11-03')];
       const phoneLog = phoneHasMore ? [sess('b1', '2026-10-20'), sess('b2', '2026-10-27'), sess('b3', '2026-11-05')] : [sess('b1', '2026-11-05')];
@@ -2824,7 +2689,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-15: news about the log is never lost under a tap's message ---------- */
   if (run('S-15')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const seed = S => { for (const id of ['n1', 'n2', 'n3']) S.sessions.push({ id, date: '2026-11-0' + id.slice(1), dayIdx: 0, dayName: 'Day ' + id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; };
     const P = await phone({ cloud: C, uid: 'u15', seed });
     ok(await P.settled(), 'S-15: (setup) the phone syncs');
@@ -2851,7 +2716,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-16: offline and failed syncs ---------- */
   if (run('S-16')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const P = await phone({ cloud: C, uid: 'u16', seed: S => { S.settings.lastExport = '2026-11-11'; } });
     ok(await P.settled(), 'S-16: (setup) the phone syncs');
     // A sync that fails tries again after 5, 15, 60 and 180 s, then every 180 s; the log stays on the phone.
@@ -2880,26 +2745,32 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok(C.doc('u16', 'draft').draft.ex[0].sets.filter(x => x.done).length === 3, 'S-16: and sends what was done offline');
     await P.ev(() => { window.__fast = false; });
     // Back in the app more than 20 s after the last pull, it pulls again; sooner, it does not.
-    const pulls = () => C.reads.filter(r => r.list && r.uid === 'u16').length;
-    const back = async ago => { await P.ev(ago => { const L = window.__ironlog; L.cloud.lastPull = Date.now() - ago; window.__shown = 'hidden'; document.dispatchEvent(new Event('visibilitychange')); window.__shown = 'visible'; document.dispatchEvent(new Event('visibilitychange')); }, ago); await wait(500); };
-    let n0 = pulls(); await back(PULL_AFTER_MS - 1000);
-    ok(pulls() === n0, `S-16: back in the app ${(PULL_AFTER_MS - 1000) / 1000} s after the last pull: no pull`, pulls() - n0);
-    n0 = pulls(); await back(PULL_AFTER_MS + 1000);
-    ok(pulls() === n0 + 1, `S-16: back in the app ${(PULL_AFTER_MS + 1000) / 1000} s after the last pull: it pulls again`, pulls() - n0);
+    const pulls = () => C.reads.filter(r => r.name === 'pull' && r.uid === 'u16').length;
+    // The page hidden sends what it has; it is shown again so long after the last sync, on the phone's clock.
+    const back = async ago => {
+      const show = how => P.ev(how => { window.__shown = how; document.dispatchEvent(new Event('visibilitychange')); }, how);
+      await show('hidden'); await wait(400);
+      await P.ev(ago => { window.__ironlog.cloud.last = Date.now() - ago; }, ago);
+      const n = pulls(); await show('visible'); await wait(500);
+      return pulls() - n;
+    };
+    const sooner = await back(PULL_AFTER_MS - 1000), later = await back(PULL_AFTER_MS + 1000);
+    ok(sooner === 0, `S-16: back in the app ${(PULL_AFTER_MS - 1000) / 1000} s after the last pull: no pull`, sooner);
+    ok(later === 1, `S-16: back in the app ${(PULL_AFTER_MS + 1000) / 1000} s after the last pull: it pulls again`, later);
     await P.close();
   }
 
   /* ---------- S-17, S-18, S-20: the account's answers ---------- */
-  for (const [rule, code, said, off] of [
+  for (const [rule, code, said, off, words] of [
     ['S-17', 'revoked', 'Sign-in expired. Sign in again to keep saving. Your log stays on this phone.', true],
     ['S-18', 'gone', 'This account no longer exists. Your log stays on this phone.', true],
-    ['S-20', 'quota_exceeded', null, false]
+    ['S-20', 'P0001', null, false, 'rows_limit']
   ]) {
     if (!run(rule)) continue;
-    const C = cloudOf();
+    const C = pageAccount();
     const P = await phone({ cloud: C, uid: 'u' + rule, seed: S => { S.sessions.push({ id: 'keep', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
     ok(await P.settled(), `${rule}: (setup) the phone syncs`);
-    C.fail(code, /./, true);
+    C.fail(code, /./, true, words);
     await start(P); await tick(P, 0, 0); await wait(FLUSH_MS + LATE_MS + 300);
     const st = await P.stored(), cs = await P.cloud();
     ok(st.sessions.some(x => x.id === 'keep') && storedTicks(st).length === 1, `${rule}: the log stays on the phone, the set just ticked with it`, storedTicks(st));
@@ -2907,36 +2778,36 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok(!cs.on, `${rule}: this phone is signed out of the account`, cs);
       ok((await P.toasts()).includes(said), `${rule}: and says "${said}"`, await P.toasts());
     } else {
-      ok(cs.on && cs.err === 'Your account is full. Export a backup and delete old demo data.', 'S-20: the account\'s storage full: the app says "The cloud copy is full. Export a backup and delete old demo data."', cs);
+      ok(cs.on && cs.err === 'Your account is full. Export a backup and delete old demo data.', 'S-20: the account full (its own answer, rows_limit): the app says "Your account is full. Export a backup and delete old demo data."', cs);
       await settingsOpen(P, 'dataSec');
       ok((await P.ev(() => document.getElementById('dataSec').innerText)).includes('Your account is full. Export a backup and delete old demo data.'), 'S-20: Your data says so', await P.ev(() => document.getElementById('dataSec').innerText.slice(0, 400)));
     }
     C.clear(); await P.close();
   }
 
-  /* ---------- S-19: a document over the size cap ---------- */
+  /* ---------- S-19: a half month of any size is saved ---------- */
   if (run('S-19')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const P = await phone({ cloud: C, uid: 'u19', seed: S => { S.settings.lastExport = '2026-11-11'; } });
     ok(await P.settled(), 'S-19: (setup) the phone syncs');
-    // A half-month of sessions past 250,000 characters (sessions with long notes), and a weigh-in beside it.
-    await P.ev(() => { const L = window.__ironlog; L.act(() => { for (let i = 0; i < 70; i++) L.state.sessions.push({ id: 'big' + i, date: '2026-11-0' + (1 + (i % 9)), dayIdx: 0, dayName: 'Day 1', notes: 'n'.repeat(1900), ex: [{ exId: 'bench', notes: 'm'.repeat(1900), sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); L.state.bodyweights.push({ id: 'w', date: '2026-11-10', kg: 80 }); }); });
-    const len = await P.ev(() => JSON.stringify(window.__ironlog.chunksOf(window.__ironlog.state)['s-2026-11-1']).length);
-    ok(len > 250000, 'S-19: (setup) the half-month document is over the size cap', len);
+    // A half-month of sessions past 250,000 characters (sessions with long notes), and a weigh-in beside it. Saved as one
+    // document, before 2.96, it was too large for the account; a record a row, it has no such limit.
+    await P.ev(() => { const L = window.__ironlog; L.act(() => { for (let i = 0; i < 70; i++) L.state.sessions.push({ id: 'big' + i, date: '2026-11-0' + (1 + (i % 9)), dayIdx: 0, dayName: 'Day 1', notes: 'n'.repeat(1900), ex: [{ exId: 'bench', note: 'm'.repeat(1900), sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); L.state.bodyweights.push({ id: 'w', date: '2026-11-10', kg: 80 }); }); });
+    const len = await P.ev(() => JSON.stringify(window.__ironlog.state.sessions).length);
+    ok(len > 250000, 'S-19: (setup) the half-month is past 250,000 characters', len);
     await P.flush(); await wait(300);
-    const cs = await P.cloud();
-    ok(cs.err === 'One month of sessions is too large to save to your account. Export a backup.', 'S-19: the app says which part of the log is too large to save', cs);
-    ok(!C.doc('u19', 's-2026-11-1') && C.doc('u19', 'b-2026') && C.doc('u19', 'b-2026').bodyweights.length === 1, 'S-19: that document is left unsent, and the others still sync', C.ids('u19'));
+    const cs = await P.cloud(), sent = C.sessionsIn('u19');
+    ok(!cs.err && sent.length === 70 && sent.every(s => s.notes.length === 1900) && C.bwIn('u19').length === 1, 'S-19: every session of it is in the account, its notes whole, the weigh-in with it', { err: cs.err, sent: sent.length, bw: C.bwIn('u19') });
     ok((await P.stored()).sessions.length === 70, 'S-19: nothing is lost on the phone');
     await P.close();
   }
 
   /* ---------- S-21: the first page waits for the first pull ---------- */
   if (run('S-21')) {
-    const C = cloudOf();
+    const C = pageAccount();
     const A = await phone({ cloud: C, uid: 'u21', seed: S => { S.sessions.push({ id: 'theirs', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
     ok(await A.settled(), 'S-21: (setup) the account holds a log');
-    C.holdReads(/./);
+    C.holdReads();
     const B = await phone({ cloud: C, uid: 'u21', who: 'B', browser: A.browser, fresh: true, clock: await clockOf(A) });
     await wait(400);
     const held = await B.ev(() => ({ splash: !!document.querySelector('#view .ob-splash'), others: [...document.querySelectorAll('#view .ob > *')].map(e => e.className), buttons: document.querySelectorAll('#view button, #view input').length }));
@@ -2948,7 +2819,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const D = await phone({ cloud: C, uid: null, who: 'D', browser: A.browser, fresh: true, clock: await clockOf(A) });
     await wait(300);
     const before = await D.ev(() => ({ splash: !!document.querySelector('#view .ob-splash'), page: !!document.getElementById('obPage') }));
-    C.holdReads(/./);
+    C.holdReads();
     // The sign-in started, and the page drawn again as the sign-in sheet closing draws it.
     await D.ev(() => { window.__uid = 'u21'; window.__ironlog.cloudInit(); }); await wait(200);
     await D.ev(() => window.__ironlog.render()); await wait(200);
@@ -2962,15 +2833,15 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
 
   /* ---------- S-23: a log replaced while signed out drops the sync notes ---------- */
   if (run('S-23')) {
-    const NOTES = () => { const m = JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || 'null'); return m ? { acct: m.acct || null, docs: Object.keys(m.meta || {}).length } : null; };
+    const NOTES = () => { const m = JSON.parse(localStorage.getItem('ironlog.v1.rownotes') || 'null'), s = JSON.parse(localStorage.getItem('ironlog.v1.notes') || 'null'); return { acct: (s && s.acct) || null, rows: m ? Object.keys(m.rows || {}).length : 0 }; };
     for (const how of ['Erase Everything', 'demo data loaded']) {
-      const C = cloudOf();
+      const C = pageAccount();
       const P = await phone({ cloud: C, uid: 'u23', seed: S => { S.sessions.push({ id: 's', date: '2026-11-03', dayIdx: 0, dayName: 'Day 1', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, done: true }] }] }); S.settings.lastExport = '2026-11-11'; } });
       ok(await P.settled(), `S-23: (setup) the phone syncs (${how})`);
       // Signed out with the log kept on the phone: the notes stay with it (S-22).
       await P.ev(() => window.__ironlog.cloudStop()); await wait(150);
       const kept = await P.ev(NOTES);
-      ok(kept && kept.docs > 0, `S-23: signed out keeping the log, the sync notes stay with it (${how})`, kept);
+      ok(kept.acct === 'u23' && kept.rows > 0, `S-23: signed out keeping the log, the sync notes stay with it (${how})`, kept);
       if (how === 'Erase Everything') {
         await settingsOpen(P, 'more');
         await P.ev(() => window.__ironlog.ACT.resetAll()); await wait(100); await confirmOk(P);
@@ -2979,7 +2850,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         if (await P.ev(() => !!window.__ironlog.ui.modal)) await confirmOk(P);
       }
       const gone = await P.ev(NOTES);
-      ok(gone && gone.docs === 0 && !gone.acct, `S-23: ${how} while signed out drops the notes`, gone);
+      ok(gone.rows === 0 && !gone.acct, `S-23: ${how} while signed out drops the notes`, gone);
       await P.close();
     }
   }

@@ -77,7 +77,7 @@ const seed = (L, unit, exId, list, rr) => {
         // Three sessions, the last one at the top of the range.
         seed(L, 'kg', id, [['2026-09-22', [[w, lo + 1, 1], [w, lo, 1], [w, lo, 1]]], ['2026-09-29', [[w, hi - 1, 1], [w, hi - 1, 1], [w, hi - 2, 1]]], ['2026-10-03', [[w, hi, 1], [w, hi, 1], [w, hi, 1]]]], [lo, hi]);
         const n = L.suggest(id, plan, {}), l = L.suggest(id, plan, { light: true });
-        out.push({ id, w, n: n.w, l: l.w, step: L.incOf(L.EX(id), plan), text: n.text });
+        out.push({ id, w, n: n.w, l: l.w, step: L.usualStep(L.EX(id), plan), text: n.text });
       }
       // 2 kg, 2.5 kg and lb racks: a lighter day under 12 kg.
       seed(L, 'kg', 'dbLateral', [['2026-10-03', [[12, 13, 1], [12, 13, 1]]]], [12, 15]);
@@ -426,7 +426,7 @@ const seed = (L, unit, exId, list, rr) => {
     // Since r54 (V's one rule) a session clearly under its usual repeats the target, so this bad day is "below usual" and the target is the one it had.
     ok(r.w6.w === 100 && r.w6.kind === 'reps' && /^27\+ reps over 4 sets at 100\skg$/.test(r.w6.target) && /^Last \(Oct 3, below usual\)/.test(r.w6.text || ''), 'W6: 7, 7, 6, 6 then 5, 5, 4, 4: stay at 100 with the target it had, 27+ reps over 4 sets, not "19+ reps"', r.w6);
     ok(r.w6b.w === 60 && r.w6b.kind === 'load' && r.w6b.aim === 15 && /15\+ reps in every set/.test(r.w6b.target), 'W6b: 15, 15, 15 then 14, 14, 14 on a 15 to 20 range, within 3% so it counts: stay at 60 and get back to 15+ in every set, not "43+ reps"', r.w6b);
-    ok(r.run.w < 100 && /Down to/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
+    ok(r.run.w < 100 && /100\skg was too heavy for 6-10\.$/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
     ok(/Beat 24 reps over 4 sets at 100\skg\./.test(r.fl) && !/counts as/.test(r.fl), 'W6: a target with one set under the range beats the reps done, 24 (r32 to r71: "a set under 6 counts as 6"; since r72, V 2026-11-04, 387-B5)', r.fl);
     ok(!/·/.test(r.w7), 'W7: three sessions in 4 days get no trend word', r.w7);
     ok(Math.abs(r.w8.w / 5 - Math.round(r.w8.w / 5)) < 1e-6 && Math.abs(r.w8l / 5 - Math.round(r.w8l / 5)) < 1e-6 && !/225\.5|220\.5\slb for/.test(r.w8.text.split('.').slice(1).join('.')), 'W8: after kg to lb, the next load and the lighter day are on 5 lb steps', r);

@@ -4,6 +4,38 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 2.98
+
+- **More kinds of plans.** Every exercise in "Plan" has a "Set Style": "Same Every Set", "Heavy, Then Lighter", "Pyramid", "5/3/1" or
+  "Custom". Each shows your own sets and weights before you pick it, and "Undo" takes it back. Every set it fills in can be
+  changed, and "+ Different Sets", "+ Week" and "+ Sets in Every Week" add your own: heavier or lighter sets, percentages of a
+  "Plan Max", weeks that repeat, a lighter week. A plain exercise looks and works as it did, but for the four settings under "More".
+- **"All-Out Last Set"**, under "More": 3 x 5 becomes 5, 5, 5+. Do 5, then as many more good reps as you can. A strong one brings a bigger
+  jump: 225 for 5, 5, 10 goes to 240.
+- In the workout each kind of set is one part of the exercise's card, with its own weight, and the next opens as you finish one.
+  If your heavy set was too heavy today, the lighter ones come down with it, and the card says why.
+- **5/3/1 and percentages keep count for you**: which week is next, and the "Plan Max", about 90% of your best. A round you made
+  raises it, one short round asks it again, two take 10% off. Edit or delete an old workout and the week and the max follow.
+- **Nothing is asked a fourth time.** Three workouts in a row that end the same, and the next one asks for something else: the next weight
+  where every set reached the top, one rep more on one set where the reps stayed the same, about 10% less where you kept missing.
+  Light dumbbells and stacks no longer stay on one weight for good.
+- **Steps that fit the lift.** A leg press goes up 20 lb from 300 lb, not 5; a barbell 10 lb from 100 lb. Where that is too far for your
+  reps, as on many 5s, the next smaller step is taken: 225 for 5 is followed by 230. A step you typed is used exactly, and the
+  target, "+" and "-" now move by the same amount.
+- Leaving early with every rep made keeps the weight once or twice; the third time in a row it moves you up.
+- An exercise on two days keeps a weight for each day, unless both days ask the same sets and reps: a 5 x 5 day and a 1 x 5 day no longer
+  move each other.
+- Lighter sets by choice after your planned ones no longer bring the next weight down.
+- After a step up that failed and then missed reps at the old weight, the old weight is asked again, not more.
+- Back to 5s after weeks of 8s: the first workout is lighter, as after any break, and the next goes up from it. It said "Back after 6
+  weeks" and asked for the same lighter weight every time.
+- Change a plan from 5s to 6s and the weights you made for 5 are no longer called missed reps: 365 for 5s is followed by 350 for 6, not 330.
+- "Hold the Weight", "Reps to Spare", "Load Step" and "Load Jump %" are under "More" in "Plan".
+- Opening the app no longer slows down so much as your log grows: with five years of workouts it is about a fifth faster.
+- On an account, the first time you use one of the new kinds of plan, your other phones and tabs ask to be updated. Until then
+  they keep their own log and save nothing over it.
+- The app's old way of saving an account is gone from its code; an account has been saved the new way since 2.96.
+
 ## 2.97.1
 
 - A workout from your other phone counts at once. When one came in from another phone, or you signed in on a phone you had already

@@ -19,7 +19,7 @@
 //      on r57 as first built: a draw mid-drag drops the drag, an order with a
 //      section twice shows it once, and a number typed out of range and
 //      confirmed with Enter shows the number saved.
-const { open, engine } = require('./h');
+const { open, engine, SOURCE } = require('./h');
 const FILE = process.argv[2] || 'index.html';
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -150,8 +150,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // error and nothing undefined, NaN or [object Object] on screen; Settings shows the values the log holds, and History
   // lists the log's sessions, newest first (CL-3, 2.40). Until 2.40 this section held both screens to r56.2's with every
   // change made on purpose since taken out by hand, eleven of them (docs/ARCHIVE.md).
-  if (process.env.IRONLOG_FILE) console.log('note r57 section 4 reads the source build');
-  else {
+  {
   const { screenOf, screenLeaks } = require('./h');
   const PIN = "for(const e of L.state.exercises)if(['barbell','smith','machine','cable'].includes(e.equip))e.inc=5*0.45359237;";
   const SEEDS = [
@@ -182,13 +181,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const ENVS = [null, 'preview'];
   for (const [name, seed] of SEEDS) for (const tab of ['settings', 'history']) for (const env of ENVS) {
     if (env && name !== 'demo data, lb') continue;
-    const b = await screenOf(FILE, { browser, seed, tab, env, spaces: true });
+    const b = await screenOf(SOURCE, { browser, seed, tab, env, spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && b.tree.length > 0 && !leaks.length, `4. ${tab}, ${name}${env ? ', the preview' : ''}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
   }
   // What the screens say is what the log holds: Settings' fields read the log's values, and History lists its sessions newest first.
   {
-    const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
+    const Q = await open(SOURCE, { browser, clock: '2026-10-24T10:00:00' });
     const r = await Q.page.evaluate(seed => {
       const L = window.__ironlog; new Function('L', seed)(L); L.ui.tab = 'settings'; L.render();
       const val = b => { const e = document.querySelector(`#view [data-bind="${b}"]`); return e ? e.value : null; };

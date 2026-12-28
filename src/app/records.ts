@@ -43,6 +43,12 @@ export const LIMITS = {
   step: 500,
   /** A plan's load jump, in percent. */
   jumpPct: 20,
+  /** The weeks of a lift's plan, and the lines of sets in one. */
+  weeks: 16,
+  lines: 20,
+  /** A line's share of the plan max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
+  share: [0.1, 1.5],
+  lighter: [0.01, 0.9],
   /** A session's or a cardio entry's minutes. */
   minutes: 600,
   /** A cardio entry's heart rate, lowest and highest. */
@@ -220,13 +226,13 @@ export const EXTRA_MAX = 2000,
 export const okExtraKey = (k: string): boolean => /^[A-Za-z][\w]{0,39}$/.test(k) && !(k in Object.prototype);
 
 /** The fields of a plan item (its load jump, its part of the day, the variation it is planned as), a cardio entry, a tape entry and a saved session's exercise that are written only when valid. */
-export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr']),
+export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr', 'out', 'sp']),
   KNOWN_CARDIO: ReadonlySet<string> = new Set(['dist']),
   KNOWN_MEAS: ReadonlySet<string> = new Set(MEAS.map(x => x[0])),
-  // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or equipment, the machine it was done on and whether the app kept that name, its note's pictures, the variation it was done as, and what it was asked.
-  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal']),
-  // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, and the variation it is done as.
-  KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr']),
+  // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or equipment, the machine it was done on and whether the app kept that name, its note's pictures, the variation it was done as, what it was asked, and which line of its plan it was.
+  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal', 'ln']),
+  // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, the variation it is done as, and which line of its plan it is.
+  KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr', 'ln']),
   // A saved session, and one an edit saves over: its notes' pictures and its part of the day, absent when none.
   KNOWN_SESS: ReadonlySet<string> = new Set(['pics', 'part']),
   // A routine's day: the name of its second workout, absent when none.
@@ -272,6 +278,9 @@ export function cleanTgt(t: Raw): Target | null {
     r = numOr(t.r, NaN);
   if (isNum(to)) o.to = to;
   if (isNum(r) && r >= 1) o.r = Math.min(r, LIMITS.reps);
+  const [set, more] = (arr(t.one) || []).map(v => numOr(v, NaN));
+  if (Number.isInteger(set) && set >= 0 && set < LIMITS.sets && Number.isInteger(more) && more >= 1)
+    o.one = [set, Math.min(more, LIMITS.reps)];
   const rs = arr(t.rs);
   if (rs)
     o.rs = rs.slice(0, LIMITS.sets).map(v => {

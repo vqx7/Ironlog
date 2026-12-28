@@ -1,73 +1,39 @@
 /* Saving the log, and the account's copy of it. A save goes to this device at once (saveNow) and on to the account after
-   it (cloudSoon): localStorage alone is not durable on a phone (iOS deletes a
-   site's storage after 7 days without a visit, clearing browser data wipes
-   it, a new phone starts empty), so localStorage stays the instant, offline
-   copy and the account is the durable one. The sync suites use the Claude
-   artifact's database as their stand-in account (cloudProvider).
+   it (cloudSoon): what a browser keeps is not durable on a phone (iOS deletes a site's storage after 7 days without a
+   visit, clearing browser data wipes it, a new phone starts empty), so the phone's is the instant, offline copy and the
+   account's the durable one. The account keeps one row per record (rowsync.ts), and this module is what runs the sync:
+   when it starts, stops, goes and tries again, and which log the phone holds for the account signed in to.
 
-   Layout: one document for routines, exercises, settings and body data, one
-   for the in-progress session, one per half-month of sessions, and one per
-   year of body data, so no document nears the 256 KB cap and logging a set
-   rewrites only the small draft doc. Each document stores its chunk as a JSON
-   string with a timestamp and a write mark. Only chunks whose content changed
-   are written, one at a time, in order, and each only while the account still
-   holds the copy this device read: two devices writing one
-   document at once each keep their own changes. The three-way merge of a document edited on two
-   devices and the merge of another tab's save are here too; the save on this phone (save.ts), the sync notes
-   (syncnotes.ts), the tracker of each edit's time (edits.ts), one workout in two places (twoplaces.ts) and the
-   join of a first sign-in (firstjoin.ts) are their own modules below this one. Nothing runs on import:
-   syncStart() runs what the parts ran as the page loaded, called from main.ts at start. */
+   The log in parts (chunks.ts): one document for routines, exercises, settings and Recently deleted, one for the
+   workout in progress, one per half-month of sessions and cardio and one per year of body data, so logging a set
+   writes only the small document it is in. The three-way merge of a document two tabs changed, and of one Undo goes
+   back on, is here (mergeChunk); the save on this phone (save.ts), the sync notes (syncnotes.ts), the tracker of each
+   edit's time (edits.ts), one workout in two places (twoplaces.ts) and the join of a first sign-in (firstjoin.ts) are
+   their own modules below this one. Nothing runs on import: syncStart() runs what the parts ran as the page loaded,
+   called from main.ts at start. */
 
-import { NET_MS } from './config';
-import { uid, hashStr, SECOND_MS } from './util';
+import { uid, SECOND_MS } from './util';
 import { arr, parseJson, rec, trashKind } from './records';
 import type { Rec, Trashed } from './records';
 import type { Session } from './types';
-import {
-  CORE_ARR,
-  CORE_LATER,
-  CORE_FIELDS,
-  baseFor,
-  bodyChunkOf,
-  chunkOf,
-  chunksOf,
-  emptyChunk,
-  isChunkId,
-  legacyBody,
-  PHOTO_DOC,
-  stripDemo,
-  unionById
-} from './chunks';
+import { CORE_ARR, CORE_LATER, CORE_FIELDS, chunksOf, emptyChunk, legacyBody, stripDemo, unionById } from './chunks';
 import { Hx, canon, docWins, merge3List, merge3Val, mergeSession, mergeWorkout, recordKey, storedJson } from './merge';
 import type { Lost, Wins } from './merge';
-import type { DraftLike } from './session';
 import { routineEmpty } from './routines';
 import { deletedCopy, normalize, plainTemplate, putAside } from './normalize';
 import { invalidate } from './live';
 import { AUTH, codeOf } from './providers';
-import { photoHeld, photoNote, photoOf, photoPending, photoSent, photoTake } from './photo';
+import { photoPending } from './photo';
 import { ROWS_UPDATE } from './rows';
 import { errlogFlush } from './errlog';
-import { byRows, ctxSet, rowsBlocked, rowsForget, rowsKept, rowsPut } from './rowsnotes';
+import { ctxSet, rowsBlocked, rowsForget, rowsKept, rowsPut } from './rowsnotes';
 import { rowSync, rowsUnsent, rowsyncStart } from './rowsync';
 import { acct, cloud, fx, setState, state, ui } from './store';
-import type {
-  Base,
-  CloudDb,
-  CloudDbIn,
-  CloudDoc,
-  CloudRef,
-  CloudRows,
-  CloudSeen,
-  CloudStatus,
-  State,
-  SyncNote
-} from './store';
+import type { Base, CloudDb, CloudStatus, State } from './store';
 import {
   KEY,
   capturePost,
   undoKeeps,
-  demoOut,
   device,
   log,
   clearTimer,
@@ -78,7 +44,7 @@ import {
   undoForget,
   notesTakenOver
 } from './storage';
-import { onOtherSave, saveWaits, savedBase, savedNow, storedElsewhere, writeLocal, writeTakenIn } from './save';
+import { onOtherSave, saveWaits, savedBase, savedNow, storedElsewhere, writeLocal } from './save';
 import { WAL_KEY, kept, loadNow, logWritten, movedIs, onBulkDone } from './logstore';
 import type { OtherSave } from './logstore';
 import {
@@ -98,27 +64,22 @@ import {
   notesRead,
   notesSeenNow,
   saveMeta,
-  sentIn,
   takeNotes,
   SYNC_KEY,
-  notesStored,
-  timesIn
+  notesStored
 } from './syncnotes';
-import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH, seenAsIs, trackEdits } from './edits';
-import { changedSince, conflictNote, draftNote, keepLost, lostNote } from './twoplaces';
+import { editsPending, laterThanSeen, lookAt, markEdit, recordKeys, resyncLocalH, trackEdits } from './edits';
+import { changedSince, conflictNote, draftNote, keepLost } from './twoplaces';
 import type { Kept } from './twoplaces';
-import { firstJoin, joinLogs, madeHere } from './firstjoin';
+import { joinLogs, madeHere } from './firstjoin';
 import { MOVED_TRIES, accountWork, gateAgain, gateMoved, gated, isMoved } from './gate';
 
 /** Sync's timings, in milliseconds: a save once the taps pause, a flush once
-    they pause (the edit notes' own wait is the tracker's, edits.ts), the wait for any answer from the account,
-    an account error's toast, and how long after the last pull a return to the
-    app pulls again. */
+    they pause (the edit notes' own wait is the tracker's, edits.ts), and how
+    long after the last one a return to the app syncs again. */
 const SYNC_MS = {
   save: 400,
   flush: 1200,
-  net: NET_MS,
-  errToast: 8000,
   pullAfter: 20000
 } as const;
 /** The waits between tries after a sync fails, in seconds, the last repeated. */
@@ -129,22 +90,8 @@ export function signInAgain(): void {
 }
 /** Whether the phone says it has no network: the sync then waits for it (the 'online' event, account.ts) rather than trying what cannot reach anything. */
 const offline = (): boolean => navigator.onLine === false;
-/** A sync document over this many characters of JSON is left unwritten (the account's size cap), so it cannot stop the others. */
-const DOC_MAX = 250000;
-/** Tries at writing one document in a flush when another device keeps writing it first (each read, merged and
-    written again): past them the flush stops for that document and tries later, as after a dropped connection. */
-const WRITE_TRIES = 3;
 /** Tries at keeping the log aside before giving up (a set ticked while the copy is written makes another). */
 const KEEP_TRIES = 10;
-
-declare global {
-  interface Window {
-    /** The account backend's handle for the sync (scripts/cloud-supabase.js): the document store and who is signed in. */
-    ironlogCloud?:
-      | (() => Promise<{ db?: CloudDbIn | null | undefined; userId?: unknown } | null | undefined>)
-      | undefined;
-  }
-}
 
 /* ---------- the save on this device ---------- */
 
@@ -234,11 +181,6 @@ export function saveSoon(only?: ReadonlySet<string>): void {
   clearTimer(saveT);
   saveT = setTimeout(saveWaiting, SYNC_MS.save);
 }
-/** Drops every cached reading of the log and writes it now. */
-export function commit(): void {
-  invalidate();
-  saveNow();
-}
 
 /* ---------- the documents, put together and taken apart ---------- */
 
@@ -279,41 +221,6 @@ export function assemble(parts: Record<string, Rec | null>): ReturnType<typeof n
     draft: draft ? draft.draft : null
   });
 }
-/* The first time a device sees a body document it has no base for it. Its
-   core base from before r22 already records which weigh-ins both sides had
-   agreed on, by id, so that serves as the base: a weigh-in deleted on a
-   device that updated first stays deleted when this one updates. Read before
-   any document is processed, since syncing core replaces that base. */
-function legacyBodyBase(): Base | null {
-  const c = cloud.meta.core;
-  const a = c && c.b && c.b.a;
-  if (!a || !(a.bodyweights || a.measurements)) return null;
-  return { a: { bodyweights: a.bodyweights || {}, measurements: a.measurements || {} } };
-}
-/* Adds them to the log without replacing anything already here; the next
-   sync writes them into their body documents. Returns whether any were new. */
-function absorbLegacy(L: { bodyweights: unknown[]; measurements: unknown[] }): boolean {
-  const add = (k: 'bodyweights' | 'measurements'): unknown[] => {
-    // What the list holds now, by id (an entry that is no record counts as it is, as `x && x.id` read it).
-    const have = new Set(
-      (arr(state[k]) || []).map(x => {
-        const R = rec(x);
-        return !x ? x : R ? R.id : undefined;
-      })
-    );
-    return (L[k] || []).filter(x => {
-      const R = rec(x);
-      return !!R && typeof R.id === 'string' && !have.has(R.id);
-    });
-  };
-  const bw = add('bodyweights'),
-    ms = add('measurements');
-  if (!bw.length && !ms.length) return false;
-  setState(
-    normalize({ ...state, bodyweights: [...state.bodyweights, ...bw], measurements: [...state.measurements, ...ms] })
-  );
-  return true;
-}
 /** Queues a sync step after the ones in flight, so reads and writes never interleave; each runs as account work (step). */
 export const cq = (fn: () => unknown): Promise<unknown> =>
   (cloud.chain = cloud.chain.then(
@@ -347,28 +254,9 @@ function freshRead(): 'stop' | 'go' {
   const other = storedElsewhere();
   if (other === 'reading') return 'stop';
   if (other) mergeIn(other, false);
-  if (notesMoved() === 'stop') return 'stop';
+  if (notesMoved()) return 'stop';
   notesCatchUp();
   return 'go';
-}
-/** A promise, or a timeout error after ms; a failure that comes after the timeout is logged under `area`, so a slow one keeps its own reason. */
-export function withTimeout<T>(pr: Promise<T>, ms: number, area = 'sync-late'): Promise<T> {
-  let t: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    pr.finally(() => {
-      clearTimeout(t);
-    }),
-    new Promise<never>((_, rej) => {
-      t = setTimeout(() => {
-        /* The sync goes on as for a dropped connection (cloudFail retries), but the request may still fail with
-           a reason of its own (refused, the copy full), which a timeout alone would hide. */
-        pr.catch((e: unknown) => {
-          log(area, e);
-        });
-        rej({ code: 'timeout', message: `Timed out: no answer in ${ms / SECOND_MS} s` });
-      }, ms);
-    })
-  ]);
 }
 /** Sets the sync's status and error, and redraws the save state's button and the sync line. */
 export function setCloud(st: CloudStatus, err?: string | undefined): void {
@@ -385,17 +273,12 @@ function rowsStop(): boolean {
   setCloud('offline', ROWS_UPDATE);
   return true;
 }
-/** The account's document by id. Only called while the sync is on, when there is a db. */
-function ref(id: string): CloudRef {
-  if (!cloud.db) throw new Error('no account open');
-  return cloud.db.doc(`data/users/${cloud.uid}/${id}`);
-}
 function cloudFail(e: unknown): void {
   // Stopped at the gate: started again by its queue (step), with nothing said.
   if (isMoved(e)) return;
   const E = rec(e);
   const c = codeOf(e);
-  if (c === 'revoked' || c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') {
+  if (c === 'revoked') {
     const was = cloud.on;
     cloud.on = false;
     setCloud('local');
@@ -404,7 +287,7 @@ function cloudFail(e: unknown): void {
        account goes on from them), and says so, once, as the failure turns the
        sync off (else nothing is said, and Your data reads "Not syncing right
        now" with no way to sign in). */
-    if (c === 'revoked' && was) {
+    if (was) {
       const A = AUTH();
       acct.user = null;
       cloudStop();
@@ -430,20 +313,11 @@ function cloudFail(e: unknown): void {
     fx.say('accountGone');
     return;
   }
-  if (c === 'quota_exceeded') {
-    setCloud('offline', 'Your account is full. Export a backup and delete old demo data.');
-    return;
-  }
-  /* A send that kept losing its race to another device saving the same document, or kept finding records moving
-     (above cloudFlush): with signal the phone tries again after its wait, so the sync says it is syncing, not that the
-     phone is offline. With the connection gone at that moment it is offline, said so, and sent when the connection
-     comes back (account.ts resumes an offline sync then). */
-  if (E && E.code === 'raced' && !offline()) setCloud('saving');
-  else setCloud('offline', c === 'denied' && E && typeof E.message === 'string' ? E.message : undefined);
+  setCloud('offline', c === 'denied' && E && typeof E.message === 'string' ? E.message : undefined);
   clearTimer(cloud.t);
   if (offline()) return;
   const wait = RETRY_S[Math.min(cloud.retry++, RETRY_S.length - 1)] * SECOND_MS;
-  cloud.t = setTimeout(() => cq(cloudFlush), wait);
+  cloud.t = setTimeout(() => cq(cloudSync), wait);
 }
 
 /* ---------- three-way merge ----------
@@ -570,58 +444,20 @@ export function mergeChunk(
   if (c.length) out.cardio = c;
   return out;
 }
-/* Put one merged document back into state. */
-function applyChunk(id: string, data: Rec | null): void {
-  if (id === 'core') {
-    const c = data || {};
-    setState(
-      normalize({
-        ...state,
-        version: c.version,
-        settings: c.settings,
-        exercises: c.exercises,
-        routines: c.routines,
-        activeRoutineId: c.activeRoutineId,
-        deloadWeek: c.deloadWeek,
-        injuries: c.injuries,
-        trash: c.trash,
-        // The lists a newer build added, as the document holds them: absent, none.
-        ...Object.fromEntries(CORE_LATER.map(k => [k, c[k]]))
-      })
-    );
-  } else if (id.startsWith('b-')) {
-    const c = data || {};
-    setState(
-      normalize({
-        ...state,
-        bodyweights: [...state.bodyweights.filter(q => bodyChunkOf(q.date) !== id), ...(arr(c.bodyweights) || [])],
-        measurements: [...state.measurements.filter(q => bodyChunkOf(q.date) !== id), ...(arr(c.measurements) || [])]
-      })
-    );
-  } else if (id === 'draft') setState(normalize({ ...state, draft: data ? data.draft : null }));
-  else
-    setState(
-      normalize({
-        ...state,
-        sessions: [...state.sessions.filter(q => chunkOf(q.date) !== id), ...(arr(data && data.sessions) || [])],
-        cardio: [...(state.cardio || []).filter(q => chunkOf(q.date) !== id), ...(arr(data && data.cardio) || [])]
-      })
-    );
-}
 
 /* ---------- when each record was last edited ---------- */
 
-/* A clash on one record is decided by that record's own last edit, not its document's: a half-month document holds every
-   session of those days, so an edit to Oct 31 on one phone outranked a correction of Oct 17 made later on the other.
-   Each record's time is noted here as the document's is (trackEdits: the lifter's edits only, never the app's own),
-   kept in the sync notes (recAt), and sent beside the document (`rt`), never in the record itself: a build that keeps
-   no record times then writes the document without them, so a time never outlives an edit it does not describe, and a
-   record whose two copies do not both carry a time is decided by the documents' times, as before. The records are
+/* A clash on one record between two tabs is decided by that record's own last edit, not its document's: a half-month
+   document holds every session of those days, so an edit to Oct 31 in one tab outranked a correction of Oct 17 made
+   later in the other. Each record's time is noted here (trackEdits: the lifter's edits only, never the app's own) and
+   kept in the sync notes (recAt), where the other tab reads it, never in the record itself: a build that keeps no
+   record times then saves the record without one, so a time never outlives an edit it does not describe, and a record
+   whose two copies do not both carry a time is the other tab's copy. A row carries its own time. The records are
    each list's by its id, the core document's values by name, and each setting (recordKeys); the workout in progress is
    its own document. Every time this device writes, a record's or a document's, is later than every time it has seen
    (laterThanSeen), so a phone whose clock runs behind still writes its later edit as the later one. */
 /** The rule a clash in document `id` keeps a record by: its own times where both sides know them, the other side's
-    copy when its time is later (`theirs`: the times sent with it); else the document's rule, `doc`. */
+    copy when its time is later (`theirs`: the times kept with it); else the rule given, `doc`. */
 function clashRule(id: string, theirs: Record<string, number> | null, doc: boolean): Wins {
   const mine = cloud.recAt[id];
   if (!theirs || !mine) return doc;
@@ -635,7 +471,7 @@ function clashRule(id: string, theirs: Record<string, number> | null, doc: boole
   };
 }
 /** Each record's time in document `id` once copies are merged or taken in: the other side's where the copy kept is
-    its own (none when it sent none), the later of the two where both held the same copy, this device's otherwise. */
+    its own (none when it kept none), the later of the two where both held the same copy, this device's otherwise. */
 function recordTimesAfter(
   id: string,
   local: unknown,
@@ -662,160 +498,8 @@ function recordTimesAfter(
   if (Object.keys(times).length) cloud.recAt[id] = times;
   else delete cloud.recAt[id];
 }
-/** The record times sent with document `id` as it holds `chunk`: those of its records this device knows (none: undefined). */
-function timesOut(id: string, chunk: unknown): Record<string, number> | undefined {
-  const known = cloud.recAt[id];
-  if (!known) return undefined;
-  const keys = recordKeys(id, chunk, () => '');
-  const out: Record<string, number> = {};
-  for (const k in keys) {
-    const t = knownTime(known[k]);
-    if (t !== undefined) out[k] = t;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
 
-/** The half-month document of a workout read from the account and taken in as a pull takes it (adopted, or merged with this device's changes to it), when this device has not pulled it since the workout was finished elsewhere (keepLost): the session is then here to join. False, nothing taken in, when the session is not in it (the workout dated to another half-month on the other phone before Finish, or discarded there: a pull finds which) or when taking it in alone would move a record between documents (above cloudFlush). */
-async function sessionFromCloud(d: DraftLike, legB: Base | null): Promise<boolean> {
-  if (d.editingId || state.sessions.some(q => q.id === d.id)) return true;
-  const id = chunkOf(d.date);
-  const sn = await withTimeout(ref(id).get(), SYNC_MS.net, 'sync-read');
-  // An edit made while the account was read is noted with its time before anything below reads or takes the log
-  // (the rule above resyncLocalH).
-  trackEdits();
-  const sb = sn && sn.exists ? rec(sn.data()) : null;
-  ownWrite(id, sb);
-  const data = sb && typeof sb.json === 'string' ? parseJson(sb.json) : null;
-  /* Read by this copy's date, the session may be elsewhere: kept alone, this copy would be saved as a second session
-     of its id, and the one finished there (its sets, its date) put aside in Recently deleted. */
-  if (!sb || typeof sb.json !== 'string' || !idsIn(data, 'sessions').has(d.id)) return false;
-  const m = cloud.meta[id],
-    h = hashStr(sb.json);
-  if (m && m.h === h) return true;
-  const mine = chunksOf(state)[id] || emptyChunk(id);
-  const localDirty = !m || hashStr(storedJson(mine)) !== m.h;
-  const et = Number(sb.et) || Number(sb.at) || 0,
-    rt = timesIn(sb.rt);
-  const merged = !localDirty
-    ? rec(data)
-    : mergeChunk(id, baseFor(id, m, legB), mine, data, clashRule(id, rt, et > (cloud.editAt[id] || 0)), {
-        conflicts: 0
-      });
-  if (movesBetweenDocs(id, mine, merged)) return false;
-  applyChunk(id, merged);
-  recordTimesAfter(id, mine, data, merged, rt);
-  // Taken as it is or merged, the document's edit time is at least the account's copy's (cloudFlush sends it on).
-  cloud.editAt[id] = Math.max(cloud.editAt[id] || 0, et);
-  // The account's copy is now the agreed base, as after a pull; what this device adds to it is its own later edit.
-  cloud.meta[id] = { h, at: Number(sb.at), b: baseOf(id, data) };
-  saveMeta();
-  resyncLocalH();
-  return true;
-}
-/** What a write of a document expects it to hold, from the document as read (its record, or null when there is none). */
-function seenOf(d: Rec | null): CloudSeen {
-  if (!d) return null;
-  if (typeof d.w === 'string') return { w: d.w };
-  const at = Number(d.at);
-  return { at: d.at === undefined || d.at === null || !Number.isFinite(at) ? null : at };
-}
-/** Whether the account holds this device's own unanswered write of a document, read as `d`: then its
-    note is the copy written, as if the answer had come, so what was deleted here since is read as deleted, not as
-    added on the account (else a session deleted after a lost answer comes back, and one phone alone is
-    told a record was edited on two devices). Taken only for the account and the note it was sent from. */
-function ownWrite(id: string, d: Rec | null): void {
-  const s = cloud.sent[id];
-  if (!s) return;
-  const m = cloud.meta[id];
-  if (d && d.w === s.w && s.uid === cloud.uid && (m ? m.h : '') === s.from) cloud.meta[id] = s.note;
-  delete cloud.sent[id];
-  saveMeta();
-}
-/** A new write mark: this device's id and a fresh id, so no two writes of a document, on any device, carry the same one. */
-const writeMark = (): string => `${cloud.devId || 'dev'}.${uid()}`;
-/* ---------- the profile photo in the account (V 2026-11-08) ----------
-   One document of its own (`photo`), beside the log's and never one of them
-   (isChunkId), so no merge reads it and builds before 2.34 leave it alone. It
-   holds the photo as a JPEG data address, or null once removed, so a removal
-   reaches every phone as a change of its own. Of the phone's copy and the
-   account's, the later change is kept, by the time each was made (`et`): a
-   change here still to be sent is never replaced by an older one, and a write
-   lands only over the copy read (setIf), as the log's do. A photo kept by 2.33,
-   with no note of an account, goes up to the account this phone syncs with
-   when that account has none. Every step is caught here: a failure leaves the
-   change marked to be sent, and the next sync tries again. */
-/** Settles the phone's photo against the account's document as read (`d`, null when the account has none). */
-async function photoReconcile(d: Rec | null): Promise<void> {
-  const me = cloud.uid;
-  if (!me) return;
-  let remote: { et: number; url: string | null } | null = null;
-  if (d && typeof d.json === 'string') {
-    try {
-      remote = { et: Number(d.et) || Number(d.at) || 0, url: photoOf(parseJson(d.json)) };
-    } catch (e) {
-      // A document that is not JSON is read as none: the phone's photo, if it has one, replaces it.
-      log('photo-parse', e);
-    }
-  }
-  const n = photoNote();
-  // A copy noted for another account: kept by "Keep on this phone and sign out" with a change that account had not
-  // taken (account.ts), or left by a sign-out stopped half way. This account's photo replaces it.
-  if (n && n.uid !== '' && n.uid !== me) {
-    photoTook(remote ? remote.url : null, remote ? remote.et : 0, me);
-    return;
-  }
-  const held = photoHeld();
-  if (n && n.up) {
-    if (remote && remote.et > n.et) photoTook(remote.url, remote.et, me);
-    else await photoSend(held, n.et, d, me);
-    return;
-  }
-  if (remote) {
-    if (remote.url !== held || !n || n.et !== remote.et) photoTook(remote.url, remote.et, me);
-    return;
-  }
-  if (held) await photoSend(held, n ? n.et : Date.now(), null, me);
-}
-/** Takes the account's photo here, and redraws what shows it. */
-function photoTook(url: string | null, et: number, me: string): void {
-  const was = photoHeld();
-  photoTake(url, et, me);
-  if (was !== url) {
-    fx.setSaveState();
-    fx.rerenderKeepScroll();
-  }
-}
-/** Writes the phone's photo (or its removal), changed at `et`, over the account's copy as read (`d`). */
-async function photoSend(url: string | null, et: number, d: Rec | null, me: string): Promise<void> {
-  const doc: CloudDoc = { v: 1, at: Date.now(), et, w: writeMark(), json: JSON.stringify(url) };
-  try {
-    if (await withTimeout(ref(PHOTO_DOC).setIf(doc, seenOf(d)), SYNC_MS.net, 'photo-write')) photoSent(et, me);
-    // Another phone wrote it first: the next sync reads that copy and keeps the later change.
-    else log('photo-race', { et });
-  } catch (e) {
-    // Offline or refused: the change stays marked to be sent.
-    log('photo-write', e);
-  }
-}
-/** Settles the photo with the account now: the account's copy read, then the later change kept or sent. Run in the
-    sync's queue (cq); Sign out awaits it, so a change made here is sent before the phone lets go of it. The photo is
-    one of the account's rows, so the one sync of them sends it; a store with no rows keeps it as a document. */
-export async function photoFlush(): Promise<void> {
-  if (!cloud.on || !cloud.db) return;
-  if (byRows()) return cloudFlush();
-  try {
-    const s = await withTimeout(ref(PHOTO_DOC).get(), SYNC_MS.net, 'photo-read');
-    await photoReconcile(s.exists ? rec(s.data()) : null);
-  } catch (e) {
-    // Offline or refused: the change stays marked to be sent, and the next sync sends it.
-    log('photo-read', e);
-  }
-}
-/** Sends a change to the photo made here, read against the account's copy first; nothing while not syncing. */
-export function photoSyncSoon(): void {
-  if (!cloud.on || !cloud.db) return;
-  void cq(photoFlush);
-}
+/* ---------- running the sync ---------- */
 
 /* Whether this device holds a change the account does not have yet, by the
    same test a sync uses, without sending anything. It is read from what is held here, never from how the last sync
@@ -827,82 +511,24 @@ export function photoSyncSoon(): void {
 export function hasUnsent(): boolean {
   if (!cloud.on) return false;
   if (photoPending() || device.away || storedElsewhere()) return true;
-  if (byRows()) return rowsUnsent();
-  try {
-    const ch = chunksOf(state);
-    for (const id of new Set([...Object.keys(ch), ...Object.keys(cloud.meta)])) {
-      if (!isChunkId(id)) continue;
-      const data = ch[id] || emptyChunk(id);
-      if (!data) continue;
-      const m = cloud.meta[id];
-      if (!m || m.h !== hashStr(storedJson(data))) return true;
-    }
-  } catch (e) {
-    log('sync-unsent', e);
-    return true;
-  }
-  return false;
+  return rowsUnsent();
 }
-/** Schedules a flush once the taps pause (SYNC_MS.flush). */
+/** Schedules a sync once the taps pause (SYNC_MS.flush). */
 function cloudSoon(): void {
   if (!cloud.on) return;
-  cloud.dirtyAt = Date.now();
   clearTimer(cloud.t);
-  cloud.t = setTimeout(() => cq(cloudFlush), SYNC_MS.flush);
+  cloud.t = setTimeout(() => cq(cloudSync), SYNC_MS.flush);
+}
+/** Syncs at once, in the place of the sync that was due once the taps pause: leaving the page, and a test's flush. */
+export function syncNow(): Promise<unknown> {
+  clearTimer(cloud.t);
+  return cq(cloudSync);
+}
+/** Sends a change to the photo made here; nothing while not syncing. */
+export function photoSyncSoon(): void {
+  if (cloud.on) void cq(cloudSync);
 }
 
-/* ---------- sending and pulling ---------- */
-
-/** The documents that differ from the copy last agreed with the account, each with its text and hash; one an older build synced, identical to the account's, is given its base and the notes saved. */
-function changedDocs(): { id: string; json: string; h: string }[] {
-  const ch = chunksOf(state);
-  const ids = new Set([...Object.keys(ch), ...Object.keys(cloud.meta)]);
-  const todo: { id: string; json: string; h: string }[] = [];
-  let backfilled = false;
-  for (const id of ids) {
-    if (!isChunkId(id)) continue;
-    const data = ch[id] || emptyChunk(id);
-    if (!data) continue;
-    const json = storedJson(data);
-    const h = hashStr(json);
-    const m = cloud.meta[id];
-    // Synced by an older build: identical to the cloud copy, so it is its own base.
-    if (m && !m.b && m.h === h) {
-      m.b = baseOf(id, data);
-      backfilled = true;
-    }
-    if (!m || m.h !== h) todo.push({ id, json, h });
-  }
-  if (backfilled) saveMeta();
-  return todo;
-}
-
-/** What the sync line says when a document is over the size cap, by which one it is. */
-function tooBigSaid(tooBig: readonly string[]): string {
-  return tooBig.includes('core')
-    ? 'Routines and settings are too large to save to your account. Export a backup.'
-    : tooBig.some(i => i.startsWith('b-'))
-      ? 'A year of body data is too large to save to your account. Export a backup.'
-      : tooBig.includes('draft')
-        ? 'Your workout is too large to save to your account. Export a backup.'
-        : 'One month of sessions is too large to save to your account. Export a backup.';
-}
-
-/* A send that finds the account's copy of a document changed since this device last agreed on it merges that one
-   document (it reads one, not the whole account) only while no record moves between documents with it: one change of
-   the log can be two documents' (a session whose date moved to another half-month leaves one and joins the other, a
-   delete moves it into Recently deleted, a restore out). Merged alone, the half it brought made the log hold that
-   session twice, the stale copy kept and the moved one put aside, and the next pull took the stale copy away too,
-   leaving the session in no document and no log. So when the merge would bring in a record this device holds in
-   another document, or take out one it holds in this one (moved or deleted on the other device), the send hands over
-   to a pull, which takes in every changed document together and then sends (cloudPull). The workout in progress
-   moves into a session's document when it is finished on the other phone: that document is read and merged the same
-   way (sessionFromCloud). Handed over this many times in a row without a send that went through, the account is
-   changing faster than it is read: the send waits and tries again (cloudFail's waits), as a write that keeps losing
-   its race does. */
-const HAND_OVERS = 3;
-/** How many times in a row a send has handed over to a pull (above). */
-let handedOver = 0;
 /** The lists of document `id` whose records can move to another document: by their date (sessions and cardio between
     the half-months) or into and out of Recently deleted. A weigh-in or tape measurement keeps the date it was taken
     (a second one that day replaces it under a new id, in the same year), so a year's document has none. */
@@ -918,35 +544,15 @@ function idsIn(data: unknown, k: string): Set<string> {
   }
   return out;
 }
-/** Every record id this device holds outside document `id`: the moving lists' records of its other documents. */
-function idsOutside(id: string): Set<string> {
-  const out = new Set<string>();
-  const parts = chunksOf(state);
-  for (const d in parts) if (d !== id) for (const k of movingLists(d)) for (const x of idsIn(parts[d], k)) out.add(x);
-  return out;
-}
-/** Whether taking in `merged` for document `id` alone, over this device's `mine`, moves a record between documents (above). */
-function movesBetweenDocs(id: string, mine: unknown, merged: unknown): boolean {
-  let outside: Set<string> | null = null;
-  for (const k of movingLists(id)) {
-    const here = idsIn(mine, k),
-      after = idsIn(merged, k);
-    for (const x of here) if (!after.has(x)) return true;
-    for (const x of after) if (!here.has(x) && (outside ??= idsOutside(id)).has(x)) return true;
-  }
-  return false;
-}
 
 /* Another tab moved the notes to another log (a later `ep`: it signed out, or signed in, there) and this tab heard none
    of it (a page frozen in the background hears neither the storage events nor the sign-in's own): its notes describe a
    log no longer on the phone, and a sync on them read the log that tab emptied as every session deleted, in the account
    too. The notes as stored are taken whole, with that tab's save first, and where they name another account than the
    one this tab's sync is signed in to, or none, the sync stops here (the sign-in heard next starts it on them). Where
-   they name this account, the sync goes on from a pull on them, which, where they agree nothing yet, is a first
-   sign-in's join: sent on at once, each document went up merged with no base, the phone's starter routine and demo
-   data with it. */
-/** Takes in notes another tab moved to another log (above): 'stop' where this sync must not go on now, 'pull' where it goes on from a pull on the notes taken, null where they did not move. */
-function notesMoved(): 'stop' | 'pull' | null {
+   they name this account, the sync goes on, on them. */
+/** Takes in notes another tab moved to another log (above): true where this sync must not go on now. */
+function notesMoved(): boolean {
   let m: Rec | null = null,
     text: string | null = null;
   try {
@@ -955,317 +561,26 @@ function notesMoved(): 'stop' | 'pull' | null {
   } catch (e) {
     // Storage unreadable now: this tab goes on with the notes it holds, as notesCatchUp does.
     log('tabs', e);
-    return null;
+    return false;
   }
-  if (!m || text == null || epOf(m) <= notesEpNow()) return null;
-  // A pull of the log before is no pull of this one.
-  pulled = false;
+  if (!m || text == null || epOf(m) <= notesEpNow()) return false;
   const other = storedElsewhere();
   // That tab's documents still being read: the join saves once they are in, and that save syncs.
-  if (other === 'reading') return 'stop';
+  if (other === 'reading') return true;
   if (other != null) mergeIn(other, false);
   takeNotes(m, text);
-  return goneElsewhere() ? 'stop' : 'pull';
-}
-/** Stops the sync where the notes now name another account than the one it is signed in to, or none: true where it stopped. */
-function goneElsewhere(): boolean {
+  // The notes name another account than the one this sync is signed in to, or none.
   if (cloud.acct === cloud.uid) return false;
   cloudStop();
   return true;
 }
-/** Writes every document that changed here to the account; one the account changed meanwhile is merged first, or taken in with every other changed one by a pull (above). */
-export async function cloudFlush(): Promise<void> {
-  if (!cloud.on || !syncMayStart()) return;
-  const moved = notesMoved();
-  if (moved === 'stop') return;
-  if (moved === 'pull') return pullAll(0);
-  // An account is saved by its rows (rowsync.ts). What follows here writes documents, which only a store with no rows keeps.
-  if (byRows()) return rowSync();
-  notesCatchUp();
-  /* No pull has come through since the sync started (it failed, or got no
-     answer): this one pulls first, which then sends. A retry that only sent
-     would find nothing to send and say Synced, the account's own changes
-     never read. */
-  if (!pulled) return cloudPull();
-  /* Another tab's documents are being read from the database (save.ts storedElsewhere): the log here is behind the one
-     stored, and sent now it would put this tab's older copies over that tab's changes in the account. Nothing is sent
-     until they are read in; the join saves, and that save syncs (as the rows' pass, rowsync.ts otherTab). */
-  if (storedElsewhere() === 'reading') return;
-  if (editsPending()) trackEdits();
-  const todo = changedDocs();
-  /* The draft goes up last: Finish empties it and adds the
-     session, and written first, a device pulling in between saw the workout
-     gone and no session, and said it was discarded. */
-  todo.sort((a, b) => +(a.id === 'draft') - +(b.id === 'draft'));
-  if (!todo.length) {
-    handedOver = 0;
-    if (cloud.status !== 'synced') {
-      cloud.last = Date.now();
-      saveMeta();
-      setCloud('synced');
-    }
-    return;
-  }
-  if (offline()) {
-    setCloud('offline');
-    return;
-  }
-  setCloud('saving');
-  try {
-    let adopted = false,
-      moreBody = false,
-      again = false;
-    const stat: { conflicts: number; lost: Lost[] } = { conflicts: 0, lost: [] };
-    let dn: {
-      prev: DraftLike | null;
-      sessions0: unknown;
-      kept: Kept;
-      lost: Kept;
-    } | null = null;
-    const tooBig: string[] = [];
-    const raced: string[] = [];
-    const legB = legacyBodyBase();
-    /** What was taken in from the account, shown and said: the log redrawn, the clashes counted, the workout's fate. */
-    const tellTakenIn = (): void => {
-      if (!adopted) return;
-      invalidate();
-      writeTakenIn();
-      // Each copy taken in was taken as seen as it came: what differs now is an edit made at a wait since, noted here.
-      trackEdits();
-      if (!ui.modal) fx.rerenderKeepScroll();
-      conflictNote(stat);
-      if (dn) {
-        draftNote(dn.prev, dn.kept);
-        lostNote(dn.lost);
-      }
-    };
-    try {
-      if (await sendEach()) return;
-    } catch (e) {
-      // Stopped at the gate (gate.ts): what was taken in before is written and shown, and the step starts again.
-      if (!isMoved(e)) throw e;
-      tellTakenIn();
-      return;
-    }
-    /** The documents sent one by one; true where the send stopped early (handed over to a pull, or gave up), and nothing after it in the send runs. */
-    async function sendEach(): Promise<boolean> {
-      for (const x of todo) {
-        let done = false;
-        for (let tries = 0; tries < WRITE_TRIES && !done; tries++) {
-          /* Read before write. If another device changed this document since we last agreed on it, merge record by
-           record instead of overwriting, or take it in by a pull (above cloudFlush). */
-          const snap = await withTimeout(ref(x.id).get(), SYNC_MS.net, 'sync-read');
-          // An edit made while the account was read is noted with its time before the edit time is read below (the
-          // rule above resyncLocalH).
-          trackEdits();
-          // The other tab's documents began to be read while this one was (above): nothing more is sent until they are in.
-          if (storedElsewhere() === 'reading') {
-            tellTakenIn();
-            return true;
-          }
-          ownWrite(x.id, snap && snap.exists ? rec(snap.data()) : null);
-          const m = cloud.meta[x.id];
-          /* Sets logged while that read was in flight are in state, not in the
-           copy taken before it. Work from the current document, or the merge
-           below would write the older copy back and lose them. */
-          let json = storedJson(chunksOf(state)[x.id] || emptyChunk(x.id));
-          const b = snap && snap.exists ? rec(snap.data()) : null;
-          // The write below goes through only while the account's copy is still this one.
-          const seen = seenOf(b);
-          // The account's copy as taken in here, when it was: the base of the next merge if the write finds it changed.
-          let took: SyncNote | null = null;
-          /* Changed in the cloud means its content differs from what we last
-           agreed on. Timestamps are not compared: they come from each device's
-           own clock, and one running behind made a newer write look older. */
-          if (b && typeof b.json === 'string' && (!m || hashStr(b.json) !== m.h)) {
-            let rd: unknown = null;
-            try {
-              rd = parseJson(b.json);
-            } catch (e) {
-              log('sync-parse', e);
-            }
-            if (rd) {
-              const ret = Number(b.et) || Number(b.at);
-              const remoteWins = ret > (cloud.editAt[x.id] || 0),
-                rt = timesIn(b.rt);
-              const mine = parseJson(json);
-              const clashed = stat.conflicts,
-                lostBefore = stat.lost.length;
-              const merged = mergeChunk(x.id, baseFor(x.id, m, legB), mine, rd, clashRule(x.id, rt, remoteWins), stat);
-              // The workout here before this flush took anything in, for what is said after it; each merge reads the one here now.
-              const prev = x.id === 'draft' ? state.draft : null;
-              const mergedDraft = x.id === 'draft' ? draftOf(merged) : null;
-              /* Merged alone only while no record moves between documents with it (above cloudFlush). This copy of the
-               workout lost (closed or replaced): the session it may have become on the other phone is read first,
-               before anything here changes, so its sets join that session rather than making a second one of its id,
-               and a read that fails (the connection gone mid-flush) leaves the workout here as it was, for the retry. */
-              const alone =
-                x.id === 'draft'
-                  ? !(prev && (!mergedDraft || mergedDraft.id !== prev.id)) || (await sessionFromCloud(prev, legB))
-                  : !movesBetweenDocs(x.id, mine, merged);
-              if (!alone) {
-                /* This document's merge is dropped, to be made again by the pull, which says its clashes; those of the
-                 documents taken in before it are said with them (or at once, when the send gives up). */
-                stat.conflicts = clashed;
-                stat.lost.length = lostBefore;
-                if (++handedOver > HAND_OVERS) {
-                  handedOver = 0;
-                  tellTakenIn();
-                  log('sync-flush', { code: 'raced', ids: [x.id] });
-                  cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
-                  return true;
-                }
-                await pullAll(stat.conflicts);
-                return true;
-              }
-              recordTimesAfter(x.id, mine, rd, merged, rt);
-              cloud.editAt[x.id] = Math.max(cloud.editAt[x.id] || 0, ret);
-              if (x.id === 'draft' && !dn) dn = { prev, sessions0: state.sessions, kept: null, lost: null };
-              const agreed = x.id === 'draft' && m && m.b ? m.b.draft : null;
-              applyChunk(x.id, merged);
-              // Undo of a change kept here over the account's copy goes back to that copy (undoKeeps).
-              undoKeeps(stat.lost.splice(lostBefore));
-              adopted = true;
-              writeTakenIn();
-              took = { h: hashStr(b.json), at: Number(b.at), b: baseOf(x.id, rd) };
-              if (x.id === 'draft' && dn) {
-                // The copy that lost (this device's, dirty here, or the account's, which a later edit here replaced) keeps its sets.
-                const remoteDraft = draftOf(rec(rd));
-                if (changedSince(prev, agreed)) dn.kept = keepLost(prev, mergedDraft, agreed, remoteWins) || dn.kept;
-                if (changedSince(remoteDraft, agreed))
-                  dn.lost = keepLost(remoteDraft, mergedDraft, agreed, remoteWins) || dn.lost;
-                if (dn.kept || dn.lost || canon(state.sessions) !== canon(dn.sessions0)) again = true;
-              }
-              if (x.id === 'core' && absorbLegacy(legacyBody(rec(rd)))) moreBody = true;
-              // What was taken in is taken as seen at once, so an edit made at the next wait is all the tracker finds
-              // (the rule above resyncLocalH).
-              resyncLocalH();
-              json = storedJson(chunksOf(state)[x.id] || emptyChunk(x.id));
-              if (hashStr(json) === hashStr(b.json)) {
-                cloud.meta[x.id] = took;
-                saveMeta();
-                done = true;
-                continue;
-              }
-            }
-          }
-          // One document over the size cap must not stop the others from syncing.
-          if (json.length > DOC_MAX) {
-            tooBig.push(x.id);
-            log('sync-flush', { code: 'too_big', id: x.id, len: json.length });
-            done = true;
-            continue;
-          }
-          const at = Date.now();
-          /* Sent with the time of the last edit made to it, here or in the copy taken in (editAt). A document this
-           phone took from the account under an older build has none: it is sent with the time of the copy last
-           agreed, never this moment, which made a change the app made on its own (a newer build's reading of an old
-           log) outrank a lifter's edit made before it on another phone. A document never agreed is new here: this
-           moment. */
-          const rt = timesOut(x.id, parseJson(json));
-          const doc: CloudDoc = {
-            v: 1,
-            at,
-            et: cloud.editAt[x.id] || (m ? m.at : at),
-            w: writeMark(),
-            json,
-            // Each record's last edit, where this device knows it (recordTimesAfter): what a clash on one is decided by.
-            ...(rt ? { rt } : {})
-          };
-          // Kept until the answer comes, so a write applied whose answer is lost is known as this device's own (ownWrite).
-          cloud.sent[x.id] = {
-            w: doc.w,
-            uid: cloud.uid || '',
-            from: m ? m.h : '',
-            note: { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) }
-          };
-          saveMeta();
-          const wrote = await withTimeout(ref(x.id).setIf(doc, seen), SYNC_MS.net, 'sync-write');
-          delete cloud.sent[x.id];
-          if (wrote) {
-            cloud.meta[x.id] = { h: hashStr(json), at, b: baseOf(x.id, parseJson(json)) };
-            saveMeta();
-            done = true;
-          } else {
-            /* Another device wrote it between the read and this write (landing over that write would take its
-             sets off every phone, unsaid). What was taken in from the copy read is
-             merged here now, so that copy is the base the next read is merged against. */
-            log('sync-race', { id: x.id, tries: tries + 1 });
-            if (took) {
-              cloud.meta[x.id] = took;
-              saveMeta();
-            }
-          }
-        }
-        if (!done) raced.push(x.id);
-      }
-      return false;
-    }
-    tellTakenIn();
-    /* Written first by another device every time it was tried: not synced, and tried again later, as after a
-       dropped connection (cloudFail's waits), with nothing here lost. */
-    if (raced.length) {
-      log('sync-flush', { code: 'raced', ids: raced });
-      cloudFail({ code: 'raced', message: 'Another device was saving at the same moment.' });
-      return;
-    }
-    cloud.retry = 0;
-    handedOver = 0;
-    // Weigh-ins found in an older core go to their body documents on the next pass, as do the sets a losing copy kept.
-    if (moreBody || again) cloudSoon();
-    if (tooBig.length) {
-      saveMeta();
-      setCloud('offline', tooBigSaid(tooBig));
-      return;
-    }
-    cloud.last = Date.now();
-    saveMeta();
-    setCloud('synced');
-  } catch (e) {
-    log('sync-flush', e);
-    cloudFail(e);
-  }
+/** Syncs the log with the account: what changed there is read in, and what changed here is sent (rowsync.ts). Every save, a return to the app, a sign-in and "Sync Now" run this one step. */
+export async function cloudSync(): Promise<void> {
+  if (!cloud.on || !syncMayStart() || notesMoved()) return;
+  return rowSync();
 }
-/** One document of the account as read: its write time, its edit time, its data and the hash of its text. */
-type Remote = { at: number; et: number; data: unknown; h: string; rt: Record<string, number> | null };
 
-/** The account's documents as read, each with its times, its data and the hash of its text; one that cannot be read is left out and logged. */
-function remoteDocs(docs: readonly { id: string; exists: boolean; data(): unknown }[]): Record<string, Remote> {
-  const remote: Record<string, Remote> = {};
-  for (const d of docs) {
-    if (!d.exists || !isChunkId(d.id)) continue;
-    const b = rec(d.data());
-    ownWrite(d.id, b);
-    if (!b || typeof b.json !== 'string') continue;
-    try {
-      remote[d.id] = {
-        at: Number(b.at) || 0,
-        et: Number(b.et) || Number(b.at) || 0,
-        data: parseJson(b.json),
-        h: hashStr(b.json),
-        rt: timesIn(b.rt)
-      };
-    } catch (e) {
-      log('sync-parse', e);
-    }
-  }
-  return remote;
-}
-function mergeFirstLink(mine: State, rState: State, rids: readonly string[], remote: Record<string, Remote>): boolean {
-  const { joined, keptDraft } = firstJoin(mine, rState);
-  setState(joined);
-  // The cloud copy becomes the agreed base, so the merged result is what
-  // the flush writes, rather than being merged a second time.
-  const minePart = chunksOf(mine),
-    joinedPart = chunksOf(joined);
-  for (const id of rids) {
-    cloud.meta[id] = { h: remote[id].h, at: remote[id].at, b: baseOf(id, remote[id].data) };
-    cloud.editAt[id] = Date.now();
-    // Each record's time: the account's where the joined log holds its copy, this phone's where it holds its own.
-    recordTimesAfter(id, minePart[id], remote[id].data, joinedPart[id], remote[id].rt);
-  }
-  return keptDraft;
-}
+/* ---------- one record in two places after another tab's save is merged ---------- */
 
 /* One session or cardio entry in two half-month documents after a merge: one phone moved it to another half-month
    while the other edited it where it was, neither seeing the other's change (the move takes it out of one document, a
@@ -1432,250 +747,11 @@ function putBackSince(held: Held, agreedTrash: readonly string[], thereTrash: re
     })
   );
 }
-/** The ids of Recently deleted's entries in a core document as read. */
-const trashIds = (core: unknown): string[] =>
-  (arr(rec(core)?.['trash']) || []).flatMap(e => {
-    const id = rec(e)?.['id'];
-    return typeof id === 'string' ? [id] : [];
-  });
-/** The ids of Recently deleted's entries in the core document as last agreed with the account. */
-const agreedTrash = (): string[] => Object.keys(cloud.meta['core']?.b?.a?.['trash'] || {});
 /** Puts the copies `laterCopiesKept` took out in Recently deleted, as copies put aside beside the ones the log keeps. */
 function putCopiesAside(aside: readonly { kind: 'session' | 'cardio'; x: { id: string; date: string } }[]): void {
   if (!aside.length) return;
   for (const a of aside) putAside(state.trash, a.x, a.kind);
   setState(normalize(state));
-}
-
-/** Every document the account changed since the copy last agreed, taken in: as it is when nothing changed here, else merged record by record (mergeChunk), its copy made the agreed base. Null parts when nothing changed. The documents taken as they are go into adoptedIds, and weigh-ins an older core held into leg. */
-function mergeChanged(
-  local: Record<string, Rec | null>,
-  remote: Record<string, Remote>,
-  rids: readonly string[],
-  legB: ReturnType<typeof legacyBodyBase>,
-  stat: { conflicts: number },
-  adoptedIds: Set<string>,
-  leg: { bodyweights: unknown[]; measurements: unknown[] }
-): { parts: Record<string, Rec | null> | null; draftIn: boolean; draftMerged: boolean; draftRemoteWins: boolean } {
-  let parts: Record<string, Rec | null> | null = { ...local };
-  let draftIn = false,
-    draftMerged = false,
-    draftRemoteWins = false;
-  let any = false;
-  for (const id of rids) {
-    const r = remote[id],
-      m = cloud.meta[id];
-    // Unchanged in the cloud since we last agreed. Content, not clocks, decides.
-    if (m && r.h === m.h) continue;
-    if (id === 'draft') draftIn = true;
-    const lJson = storedJson(local[id] || emptyChunk(id));
-    const localDirty = !m || hashStr(lJson) !== m.h;
-    if (!localDirty) {
-      parts[id] = rec(r.data);
-      recordTimesAfter(id, local[id], r.data, parts[id], r.rt);
-      adoptedIds.add(id);
-      any = true;
-      continue;
-    }
-    if (id === 'draft') {
-      draftMerged = true;
-      draftRemoteWins = r.et > (cloud.editAt[id] || 0);
-    }
-    if (id === 'core') {
-      const L = legacyBody(rec(r.data));
-      leg.bodyweights.push(...L.bodyweights);
-      leg.measurements.push(...L.measurements);
-    }
-    parts[id] = mergeChunk(
-      id,
-      baseFor(id, m, legB),
-      local[id] || emptyChunk(id),
-      r.data,
-      clashRule(id, r.rt, r.et > (cloud.editAt[id] || 0)),
-      stat
-    );
-    recordTimesAfter(id, local[id], r.data, parts[id], r.rt);
-    cloud.editAt[id] = Math.max(cloud.editAt[id] || 0, r.et);
-    // The cloud copy is now the agreed base; the merge result is written by the flush below.
-    cloud.meta[id] = { h: r.h, at: r.at, b: baseOf(id, r.data) };
-    any = true;
-  }
-  if (!any) parts = null;
-  return { parts, draftIn, draftMerged, draftRemoteWins };
-}
-
-/* Pull what other devices wrote. Per document:
-   - changed in the cloud only: take the cloud copy.
-   - changed on both: merge record by record (see mergeChunk).
-   - first link of a device that already had its own data: merge sessions, cardio and body logs from both (never demo data), keep the side
-     with more real sessions for settings, routines and exercises combined; no Undo (it would put this device's copy back as the truth,
-     deleting the account's own records everywhere). */
-/** Reads every document of the account and takes in what other devices wrote, then flushes. */
-export async function cloudPull(): Promise<void> {
-  // Never called with an argument: the queue (cq) hands each step what the step before it returned.
-  return pullAll(0);
-}
-/** The pull: `said`, the clashes a send counted in the documents it took in before it handed over to this pull (cloudFlush), said with the pull's own. */
-async function pullAll(said: number): Promise<void> {
-  if (!cloud.on || !cloud.db || !syncMayStart()) return;
-  // Moved to another log for this account, the notes are taken and this pull goes on, on them (above notesMoved).
-  if (notesMoved() === 'stop') {
-    conflictNote({ conflicts: said });
-    return;
-  }
-  if (byRows()) return rowSync();
-  if (editsPending()) trackEdits();
-  if (offline()) {
-    conflictNote({ conflicts: said });
-    setCloud('offline');
-    return;
-  }
-  setCloud('connecting');
-  let snap: Awaited<ReturnType<ReturnType<CloudDb['collection']>['get']>>;
-  try {
-    snap = await withTimeout(cloud.db.collection(`data/users/${cloud.uid}`).get(), SYNC_MS.net, 'sync-pull');
-  } catch (e) {
-    log('sync-pull', e);
-    conflictNote({ conflicts: said });
-    cloudFail(e);
-    return;
-  }
-  cloud.lastPull = Date.now();
-  pulled = true;
-  /* A save another tab made since this one read the log is merged in first, as the rows' pass does (rowsync.ts
-     otherTab): what is taken in below is written over what is stored, so a change made there and not yet heard here
-     would be lost. Then what the other tab synced while this one waited for the account is read before this tab's
-     notes are. */
-  const other = storedElsewhere();
-  /* That tab's documents are still being read from the database: nothing read from the account is taken in over a log
-     behind the one stored, and the next sync, once they are in, pulls again. */
-  if (other === 'reading') {
-    pulled = false;
-    conflictNote({ conflicts: said });
-    return;
-  }
-  if (other != null) mergeIn(other, false);
-  notesCatchUp();
-  /* The profile photo, from the same listing: a document of its own, so nothing below reads it. It is settled once the
-     log is taken in, since its write is a request: made before, the notes could move to another log while it was on
-     its way, and the read was taken in on them after the checks above, putting the account's log back on a phone
-     signed out meanwhile. */
-  const ph = snap.docs.find(x => x.id === PHOTO_DOC && x.exists);
-  const photo = ph ? rec(ph.data()) : null;
-  const remote = remoteDocs(snap.docs);
-  const rids = Object.keys(remote);
-  if (!rids.length) {
-    // an empty account takes this device's log as it is, less its demo data, as a merge does
-    if (!Object.keys(cloud.meta).length && demoOut()) {
-      invalidate();
-      saveNow();
-      fx.render();
-      fx.say('demoNeverSaved');
-    }
-    await photoReconcile(photo);
-    await cloudFlush();
-    return;
-  }
-  /* An edit made while the account was read is noted now, with its time, before the log is taken as seen below
-     (resyncLocalH): read back within the 800 ms the tracker waits, it was merged with the time of the document's last
-     noted edit, and an older edit to the same record on another phone outranked it. Nothing but the lifter changes the
-     log here between the last time it was taken as seen and this line (the pull takes nothing in before it). */
-  trackEdits();
-  const local = chunksOf(state);
-  const held = heldNow();
-  const back = putBackSince(held, agreedTrash(), remote['core'] ? trashIds(remote['core'].data) : []);
-  const first = !Object.keys(cloud.meta).length;
-  // For a workout merged below: the copy both agreed on, read before the notes take the account's copy, and whether the account's edit is later.
-  const agreedDraft = cloud.meta.draft && cloud.meta.draft.b ? cloud.meta.draft.b.draft : null;
-  let draftMerged = false,
-    draftRemoteWins = false;
-  let parts: Record<string, Rec | null> | null = null,
-    merged = false,
-    draftIn = false,
-    keptDraft = false;
-  const stat: { conflicts: number; lost: Lost[] } = { conflicts: said, lost: [] };
-  const adoptedIds = new Set<string>();
-  const leg: { bodyweights: unknown[]; measurements: unknown[] } = { bodyweights: [], measurements: [] };
-  const legB = legacyBodyBase();
-  if (first) {
-    const rState = assemble(Object.fromEntries(rids.map(k => [k, rec(remote[k].data)])));
-    const mine = { ...state };
-    stripDemo(mine); // demo data never goes into an account
-    if (!holdsLog()) {
-      // by what is here, not by whether a save was found at start: a first run's workout must survive a sign-in before a reopen
-      parts = Object.fromEntries(rids.map(k => [k, rec(remote[k].data)]));
-      rids.forEach(k => adoptedIds.add(k));
-      // Each record's time as the account sent it (recordTimesAfter), so a later edit on another phone is still the later one.
-      for (const k of rids) recordTimesAfter(k, null, remote[k].data, remote[k].data, remote[k].rt);
-    } else {
-      merged = true; // no Undo: a merge only adds, and undoing it would take the account's own sessions off every device
-      keptDraft = mergeFirstLink(mine, rState, rids, remote);
-    }
-  } else {
-    const got = mergeChanged(local, remote, rids, legB, stat, adoptedIds, leg);
-    parts = got.parts;
-    draftIn = got.draftIn;
-    draftMerged = got.draftMerged;
-    draftRemoteWins = got.draftRemoteWins;
-  }
-  const dr0 = state.draft;
-  let kept: Kept = null,
-    lost: Kept = null;
-  if (parts) {
-    restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));
-    const aside = laterCopiesKept(parts, stat);
-    setState(assemble(parts));
-    undoKeeps(stat.lost);
-    putCopiesAside(aside);
-    keepLastCopies(held, back);
-    absorbLegacy(leg);
-    // A workout merged with the account's copy: the copy that lost keeps its sets (this device's, which held changes the account did not have, or the account's, which a later edit here replaced).
-    if (draftMerged) {
-      const remoteDraft = remote.draft ? draftOf(rec(remote.draft.data)) : null;
-      if (changedSince(dr0, agreedDraft)) kept = keepLost(dr0, state.draft, agreedDraft, draftRemoteWins);
-      if (changedSince(remoteDraft, agreedDraft))
-        lost = keepLost(remoteDraft, state.draft, agreedDraft, draftRemoteWins);
-    }
-  }
-  if (parts || merged) {
-    invalidate();
-    writeTakenIn();
-    for (const id of adoptedIds) {
-      // Mark adopted documents as agreed with the cloud copy. Normalizing can
-      // change a document (a newer build adds defaults); it then differs from
-      // the agreed hash, so the flush below writes the normalized form back.
-      cloud.meta[id] = { h: remote[id].h, at: remote[id].at, b: baseOf(id, remote[id].data) };
-      // Its edit time is the copy's: a change the app makes to it later (normalize's) is sent with that time, no later.
-      cloud.editAt[id] = Math.max(cloud.editAt[id] || 0, remote[id].et);
-    }
-    saveMeta();
-    resyncLocalH();
-    // Ready-made routines from earlier builds' Recently deleted leave here too,
-    // and the cleared list goes back to the cloud.
-    {
-      const n0 = state.trash.length;
-      state.trash = state.trash.filter(t => !(t.kind === 'routine' && plainTemplate(t.data)));
-      if (state.trash.length !== n0) {
-        // The app's own bookkeeping, no edit: taken as seen before its save, which with another tab open notes
-        // edits at once (saveNow), and after it.
-        seenAsIs();
-        saveNow();
-        seenAsIs();
-      }
-    }
-    if (!ui.modal) fx.rerenderKeepScroll();
-    else fx.render();
-    if (merged) fx.say(keptDraft ? 'logJoinedDraft' : 'logJoined');
-    conflictNote(stat);
-    if (draftIn) draftNote(dr0, kept);
-    lostNote(lost);
-  } else {
-    if (first) for (const id of rids) cloud.meta[id] = { h: 'x', at: remote[id].at, b: null };
-    // Nothing taken in here: what a send took in before handing over is still said.
-    conflictNote(stat);
-  }
-  await photoReconcile(photo);
-  await cloudFlush();
 }
 
 /* ---------- starting and stopping ---------- */
@@ -1684,86 +760,38 @@ async function pullAll(said: number): Promise<void> {
    card never flashes on a device that is about to load your cloud copy. */
 /** Whether the first cloud check has finished, either way. */
 export let cloudChecked = false;
-/** Whether a document as read (its record, or null when there is none) still holds what a write expects (`seen`). */
-function stillSeen(d: Rec | null, seen: CloudSeen): boolean {
-  if (!seen) return !d;
-  if (!d) return false;
-  if ('w' in seen) return d.w === seen.w;
-  return d.w === undefined && (d.at === undefined ? null : Number(d.at)) === seen.at;
-}
-/* The document store the sync writes through. The account backend (scripts/cloud-supabase.js) writes
-   conditionally on the server, in one step. Claude's db, which only the suites still inject as their stand-in cloud
-   (CLAUDE.md), writes plainly, so its conditional write here reads, compares and writes: exact for the stand-in,
-   whose documents live in one test's page or are written one request at a time. Every request goes through the gate
-   (gate.ts), so no step can send or take in past another copy's commit. */
-/** The account's store as the sync reaches it: each request through the gate; the suites' phones reach theirs through it too. */
-export function storeOf(raw: CloudDbIn): CloudDb {
+/** The account's store as the sync reaches it, every request through the gate (gate.ts), so no step can send or take in past another copy's commit; the suites' phones reach theirs through it too. */
+export function storeOf(raw: CloudDb): CloudDb {
+  const { rows, errors } = raw;
+  const guarded = rows.guarded;
   return {
-    rows: raw.rows && rowsGated(raw.rows),
-    errors: raw.errors,
+    errors,
+    rows: {
+      push: (list, top) => gated(() => rows.push(list, top)),
+      pull: (since, most) => gated(() => rows.pull(since, most)),
+      digest: () => gated(() => rows.digest()),
+      list: (since, most) => gated(() => rows.list(since, most)),
+      ...(guarded ? { guarded: () => gated(() => guarded.call(rows)) } : {})
+    },
     collection: p => {
       const c = raw.collection(p);
       const gone = c.remove;
       return { get: () => gated(() => c.get()), remove: gone && (only => gated(() => gone.call(c, only))) };
-    },
-    doc(path) {
-      const d = raw.doc(path);
-      return {
-        get: () => gated(() => d.get()),
-        setIf: (doc, seen) => gated(() => setIfOn(d, doc, seen))
-      };
     }
   };
 }
-/** The account's rows with every request through the gate (gate.ts). */
-function rowsGated(R: CloudRows): CloudRows {
-  const G: CloudRows = {
-    push: (rows, top) => gated(() => R.push(rows, top)),
-    pull: (since, most) => gated(() => R.pull(since, most)),
-    digest: () => gated(() => R.digest()),
-    list: (since, most) => gated(() => R.list(since, most))
-  };
-  const g = R.guarded;
-  if (typeof g === 'function') G.guarded = () => gated(() => g.call(R));
-  return G;
-}
-/** A conditional write on a backend that has one, else read, compared and written (above). */
-async function setIfOn(d: ReturnType<CloudDbIn['doc']>, doc: CloudDoc, seen: CloudSeen): Promise<boolean> {
-  if (typeof d.setIf === 'function') return d.setIf(doc, seen);
-  if (typeof d.set !== 'function') throw new Error('The cloud store cannot write.');
-  const now = await d.get();
-  if (!stillSeen(now && now.exists ? rec(now.data()) : null, seen)) return false;
-  await d.set(doc);
-  return true;
-}
-/* Where the cloud copy lives. The standalone app's backend
-   (scripts/cloud-supabase.js) plugs in by defining window.ironlogCloud as an
-   async function returning {db, userId}, where db offers doc(path).get() /
-   .setIf(obj, seen) and collection(path).get() listing {id, exists, data()}.
-   Claude's db (retired; the suites' stand-in) is taken first when the page
-   has one. */
+/** The account signed in to, by the backend that defines window.ironlogCloud (scripts/cloud-supabase.js); null when signed out. */
 async function cloudProvider(): Promise<{ db: CloudDb; userId: string } | null> {
-  if (window.claude && typeof window.claude.use === 'function') {
-    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
-    if (!db || !user) return null;
-    const id = await user.id();
-    return id ? { db: storeOf(db), userId: String(id) } : null;
-  }
-  if (typeof window.ironlogCloud === 'function') {
-    const p = await window.ironlogCloud();
-    return p && p.db && p.userId ? { db: storeOf(p.db), userId: String(p.userId) } : null;
-  }
-  return null;
+  if (typeof window.ironlogCloud !== 'function') return null;
+  const p = await window.ironlogCloud();
+  return p && p.db && p.userId ? { db: storeOf(p.db), userId: String(p.userId) } : null;
 }
 /* A start under way (cloudInit), settled once it has decided whether the
-   sync is on, before its first pull; and where that pull stands: the first
-   pull of the latest start not yet tried (the first page waits for it,
-   today.ts), and whether a pull has come through since the sync started
-   (a flush pulls first until one has, cloudFlush). */
+   sync is on, before its first sync; and whether the first sync of the
+   latest start is not yet tried (the first page waits for it, today.ts). */
 let starting: Promise<void> | null = null;
 let starts = 0;
 let firstPull = false;
-let pulled = false;
 /** Settles once no start of the sync is under way, so the sync then reads on or off: what a sign-in says waits for it. */
 export async function cloudDecided(): Promise<void> {
   while (starting) await starting;
@@ -1837,7 +865,6 @@ function readStored(): void {
   notesPut(notesIn(m, 'tabs'));
   cloud.acct = now;
   setState(loadNow());
-  invalidate();
   resyncLocalH();
   fx.render();
 }
@@ -1943,7 +970,7 @@ async function takeAccount(id: string): Promise<boolean> {
   notesPut(aside ? notesIn(aside.notes, 'aside') : null);
   if (next) {
     setState(next);
-    commit();
+    saveNow();
     // A log larger than localStorage takes goes to the database alone (logstore.ts): its notes wait until it is there.
     await logWritten();
   }
@@ -1959,7 +986,7 @@ async function takeAccount(id: string): Promise<boolean> {
     notesAt(before.ep);
     if (from) rowsPut(before.rows, from, before.ep);
     // The log as it was, which the phone held before, and the notes that go with it.
-    commit();
+    saveNow();
     saveMeta();
     if (use && from) await dropAside(from);
     fx.render();
@@ -2022,12 +1049,11 @@ export async function cloudInit(): Promise<void> {
     cloud.db = db;
     cloud.uid = id;
     cloud.on = true;
-    pulled = false;
     firstPull = true;
     setCloud('connecting');
     decide();
     if (ui.tab === 'settings') fx.render();
-    await cq(cloudPull);
+    await cq(cloudSync);
   } catch (e) {
     // The backend could not be reached or refused the sign-in: the app stays on this device alone, and the account panel offers a retry. Its reason is kept.
     log('auth', e);
@@ -2352,16 +1378,13 @@ function onVisibility(): void {
   if (document.visibilityState === 'hidden') {
     if (saveT) saveNow();
     wholeOnHide();
-    if (cloud.on) {
-      clearTimer(cloud.t);
-      cq(cloudFlush);
-    }
+    if (cloud.on) syncNow();
   } else {
     /* Shown again: what another tab saved meanwhile is taken in first, since a hidden page may hear none of it, so a
        change made here next is the later one and is kept (else it meets that save unheard, and loses to it). */
     const cur = storedElsewhere();
     if (cur != null && cur !== 'reading') mergeIn(cur, false);
-    if (cloud.on && Date.now() - cloud.lastPull > SYNC_MS.pullAfter) cq(cloudPull);
+    if (cloud.on && Date.now() - (cloud.last ?? 0) > SYNC_MS.pullAfter) cq(cloudSync);
   }
 }
 function onPageHide(): void {
@@ -2409,7 +1432,6 @@ export function syncStart(): void {
       notesPut(notesIn(m, 'sync-meta'));
       cloud.devId = typeof m.devId === 'string' ? m.devId : null;
       cloud.acct = typeof m.acct === 'string' ? m.acct : null;
-      cloud.sent = sentIn(m.sent);
       notesAt(epOf(m));
     }
   } catch (e) {

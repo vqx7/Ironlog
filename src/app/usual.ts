@@ -3,8 +3,8 @@
    fewer sets than its plan gave it (short). Functions of a lift's exposures, which the analytics index builds. */
 import type { ExPoint, Exposure } from './model';
 import { machinesOf } from './model';
-import { EPS, EPS_SAME, mean } from './util';
-import { LIGHTER_LOAD, floorOf, lighter, sameRR, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
+import { EPS, EPS_SAME, lastThat, mean, removeWhere } from './util';
+import { LIGHTER_LOAD, floorOf, lighter, sameAsked, scoreOf, USUAL_BEFORE, workLoad } from './formulas';
 
 /** How far under its usual a lift's session may fall and still be at its
     usual level: 97% of the best strength reading of the sessions it is
@@ -58,28 +58,20 @@ function setsAt(q: Exposure, usualW: number): number {
 export function triedAt(x: Pick<Exposure, 'pts' | 'miss'>, w: number): (ExPoint & { missed?: true })[] {
   return tried(x, p => Math.abs(p.w - w) < EPS_SAME);
 }
-/* The load the next target starts from: the session's working load, but where the sets left the load asked for. Moved up
-   from it, the heavier load is the one only once a set there reached the floor of the plan (floorOf): 190 x 20, then 6 at
-   the raised 200, is a day at 190, not a sign that 200 is too heavy and the next workout belongs at 160. Moved down from
-   it after a set that reached the floor and missed the plan, the load asked for is still the one: 225 x 5, then 225 x 3
-   and 205 for the rest, repeats 225. A heavy top set before back-off sets is neither, and never the one. */
-/** The load of a session its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
+/* The load a workout is read at: its working load, but where that isn't the load asked for. Moved up from it, the heavier
+   load is the one only once a set there reached the floor of the plan (floorOf): 190 x 20, then 6 at the raised 200, is a
+   day at 190, not a sign that 200 is too heavy and the next workout belongs at 160. Moved down from it, the load asked
+   for is still the one where a set there reached the floor: 225 x 5, then 225 x 3 and 205 for the rest, repeats 225, and
+   185 x 12, then two lighter sets by choice, is a day at 185. A heavy top set before back-off sets is neither, and never
+   the one. */
+/** The load a workout says something of, which its next target is built on; `repMin` is the bottom of the range. With every set missed, the lightest tried. */
 export function builtOn(x: Pick<Exposure, 'pts' | 'miss' | 'goal' | 'raised'>, repMin: number): number {
   if (!x.pts.length) return Math.min(...(x.miss ?? []).map(p => p.w));
   const w = workLoad(x.pts),
     g = x.goal?.w ?? w,
-    floor = floorOf(repMin),
-    there = triedAt(x, g);
-  if (!there.length) return w;
-  if (w > g + EPS_SAME) return x.raised && triedAt(x, w).every(p => p.r < floor) ? g : w;
-  return w < g - EPS_SAME && there.some(p => p.r >= floor) && there.some(p => p.r < repMin) ? g : w;
-}
-
-/** Whether a session's sets left were done lighter once one at load `w` fell short of the plan's bottom `repMin`: it was missed there, not left early. */
-export function wentLighter(x: Pick<Exposure, 'pts' | 'miss'>, w: number, repMin: number): boolean {
-  const all = tried(x, () => true),
-    short = all.findIndex(p => Math.abs(p.w - w) < EPS_SAME && p.r < repMin);
-  return short >= 0 && all.slice(short).some(p => p.w < w - EPS_SAME);
+    fits = (at: number): boolean => triedAt(x, at).some(p => p.r >= floorOf(repMin));
+  if (w > g + EPS_SAME) return x.raised && !fits(w) && triedAt(x, g).length ? g : w;
+  return fits(g) ? g : w;
 }
 
 /* The sets a target of reps is set from: those at the working load, and once the app itself raised the sets that day,
@@ -195,19 +187,19 @@ export function idxShort(byEx: Record<string, Exposure[]>, planSets: (id: string
       const normal: Exposure[] = [];
       for (const x of xs) {
         if (x.br) normal.length = 0;
+        else if (x.idle) removeWhere(normal, q => sameAsked(q, x));
         if (lighter(x)) continue;
         /* A load the app itself took down (too heavy, or stuck) starts the lift's usual again in its range, as a break
            does: read against the heavier workouts before it, one rep short at the new load would be a day below usual,
            which sets no target, and the same lighter load would be asked again. */
-        const was = normal.filter(q => sameRR(q.rr, x.rr)).pop();
+        const [was] = lastThat(normal, 1, q => sameAsked(q, x));
         if (was && x.goal && x.goal.w < was.topW - EPS_SAME && x.topW < was.topW - EPS_SAME)
-          for (let i = normal.length - 1; i >= 0; i--) if (sameRR(normal[i].rr, x.rr)) normal.splice(i, 1);
-        const prior = normal.filter(q => sameRR(q.rr, x.rr));
-        const before = prior.slice(-USUAL_BEFORE);
+          removeWhere(normal, q => sameAsked(q, x));
+        const before = lastThat(normal, USUAL_BEFORE, q => sameAsked(q, x));
         // A label cut the plan, so a labelled session is held to its own sets (above).
         const plan = before.length && !x.tag ? planSets(id, x) : null;
         const saved = !x.tag && x.ps != null ? x.ps : null;
-        const reached = saved != null && prior.some(q => setsAt(q, q.topW) >= saved);
+        const reached = saved != null && normal.some(q => sameAsked(q, x) && setsAt(q, q.topW) >= saved);
         const sh = before.length && !x.reached ? shortOf(x, before, plan, saved, reached) : undefined;
         if (sh) x.short = sh;
         if (!(x.tag && x.short)) normal.push(x);

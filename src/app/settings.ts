@@ -67,7 +67,7 @@ import {
   unreadableRaw,
   UNDO_DAYS
 } from './storage';
-import { cloudPull, cloudStop, cq, photoSyncSoon, setCloud } from './sync';
+import { cloudStop, cloudSync, cq, photoSyncSoon, setCloud } from './sync';
 import { oldCopyErased } from './rowsync';
 import { rowsDiag } from './rows';
 import { timings } from './timing';
@@ -111,7 +111,7 @@ const RACK_LIST = { whole: 9, head: 5, tail: 2 } as const;
 const LOG_SHOWN = 5;
 import { HARD_RIR } from './formulas';
 import { PROFILE_PLAN } from './routines';
-import { CHANGE_PLATES, DEFAULT_STEP, PLATES_KG, PLATES_LB } from './units';
+import { CHANGE_PLATES, PLATES_KG, PLATES_LB } from './units';
 import { DEMO_WEEKS } from './importing';
 import { adjOn, refreshEx, syncDraftPlan, unitWords, holdsChanged } from './worksets';
 import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
@@ -152,6 +152,8 @@ interface ProfApply {
    raises reps in reserve and keeps the routine's ranges: a ready-made
    routine's 5 x 5 or 10 to 15 was chosen on purpose, and 8 to 12 is where new
    exercises start. */
+/** Whether a lift's reps are the lifter's own whatever their training: planned set by set, or with an all-out last set. */
+const ownReps = (it: PlanItem): boolean => !!(it.sp || it.out);
 /** What Apply would change in a routine, item by item. */
 export function profApplyList(R: Routine | null | undefined): ProfApply[] {
   const out: ProfApply[] = [];
@@ -166,8 +168,9 @@ export function profApplyList(R: Routine | null | undefined): ProfApply[] {
       if (nw) {
         if (!(+it.rir >= r.rir)) ch.rir = r.rir;
       } else {
-        if (it.repMin !== r.repMin) ch.repMin = r.repMin;
-        if (it.repMax !== r.repMax) ch.repMax = r.repMax;
+        const own = ownReps(it);
+        if (!own && it.repMin !== r.repMin) ch.repMin = r.repMin;
+        if (!own && it.repMax !== r.repMax) ch.repMax = r.repMax;
         if (it.rir !== r.rir) ch.rir = r.rir;
       }
       if (Object.keys(ch).length) out.push({ di, it, ch });
@@ -176,13 +179,13 @@ export function profApplyList(R: Routine | null | undefined): ProfApply[] {
   return out;
 }
 /** What Apply changes, said in its question. */
-function profApplyWhat(): string {
+function profApplyWhat(list: readonly ProfApply[]): string {
   const p = prof();
   const P = PROFILE_PLAN;
   const heavy = p.goal === 'both' ? P.both : P.strength;
   return p.exp === 'new'
     ? `${rirOff() ? 'Reps to spare' : 'Reps in Reserve'} go up to ${P.first.rirCompound} on compounds and ${P.first.rirIsolation} on isolation; rep ranges stay.`
-    : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.`;
+    : `Heavy compounds go to ${heavy.repMin} to ${heavy.repMax} reps, ${heavy.rir} ${rirOff() ? 'to spare' : 'in reserve'}, and at least ${heavy.rest / MINUTE_S} minutes' rest.${list.some(({ it }) => ownReps(it)) ? ' Different sets and all-out sets keep their reps.' : ''}`;
 }
 function profChips(
   k: string,
@@ -351,7 +354,7 @@ function gymSettings(): TemplateResult {
   const pair = !!typed && !half && (typed.fine == null) !== (typed.fineTo == null);
   return html`${howText(
     'gym',
-    `Set what your gym has, and suggestions use only loads you can make. Blank: loads step by ${DEFAULT_STEP.lb} lb or ${DEFAULT_STEP.kg} kg, and dumbbells by what you log. A step set on a lift or in your plan still wins.`
+    `Set what your gym has, and suggestions use only loads you can make. Blank: each lift goes up by its equipment's usual step, and dumbbells by what you log. A step set on a lift or in your plan still wins.`
   )}
 <div>
 <p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip="Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights.">Weights Labelled In</span></p>
@@ -560,12 +563,10 @@ ${HIDE_TABS.map(
 
 /* ---------- Your data: the account, the sync and the lines about them ---------- */
 
-const inClaude = (): boolean => !!(window.claude && typeof window.claude.use === 'function');
-
 /** The account line: who is signed in, with Sign out and Delete my account, or where the log is and what an account adds. */
 function acctPanel(): TemplateResult | typeof nothing {
   const A = AUTH();
-  if (!A || inClaude()) return nothing;
+  if (!A) return nothing;
   const u = rec(acct.user);
   // Signed in but not syncing: the sign-in could not be used (offline at launch, or refused). Said, with a retry, rather than looking fine.
   const stuck =
@@ -610,7 +611,7 @@ function syncInfo(): TemplateResult {
       : AUTH()
         ? html`<p class="small hastip u-m0" data-tip="Everything is saved in this browser only. Clearing its data deletes it. Sign in below to keep a copy in your account, or export a backup."><b>Saved in this browser only.</b> Sign in to keep it in your account, or export a backup.</p>
 `
-        : html`<p class="small hastip u-m0" data-tip="Your account is used by itself when this page is opened inside Claude while signed in. Until then everything is saved in this browser only."><b>Your account is off in this view.</b> Saved in this browser only.</p>
+        : html`<p class="small hastip u-m0" data-tip="Accounts did not load on this page. Everything is saved in this browser only: clearing its data deletes it."><b>Your account is off in this view.</b> Saved in this browser only.</p>
 `;
   const ago = cloud.last ? Math.round((Date.now() - cloud.last) / (MINUTE_S * SECOND_MS)) : null;
   const when =
@@ -642,9 +643,7 @@ function syncInfo(): TemplateResult {
         ? 'Saved on this device. It reaches your account once back online.'
         : cloud.status !== 'synced'
           ? 'Saved on this device. Saving to your account now.'
-          : window.claude
-            ? 'Saved to your Claude account and this device.'
-            : 'Saved to your account and this device.'
+          : 'Saved to your account and this device.'
   }${cloud.err ? html` <b class="u-cred">${cloud.err}</b>` : nothing}</p>
 `;
 }
@@ -673,7 +672,6 @@ function safetyLine(): TemplateResult {
 
 /** Where the data lives and what leaves the device, plainly. */
 function privacyLine(): TemplateResult {
-  const claude = inClaude();
   // The preview's accounts are in the project the app's own checks run on, so the app's promises are not made there.
   if (ENV === 'preview')
     return noteLine(
@@ -684,7 +682,7 @@ function privacyLine(): TemplateResult {
       `Never type your ${APP_NAME} password here. To delete an account made here, ask the app owner.`,
       'About privacy'
     );
-  if (!claude && AUTH() && acct.user)
+  if (AUTH() && acct.user)
     return noteLine(
       'privacy',
       'Privacy',
@@ -693,7 +691,7 @@ function privacyLine(): TemplateResult {
       "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email is used only to sign in and reset your password, and nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days.",
       'About privacy'
     );
-  if (!claude && AUTH())
+  if (AUTH())
     return noteLine(
       'privacy',
       'Privacy',
@@ -702,23 +700,14 @@ function privacyLine(): TemplateResult {
       "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most; the email is used only to sign in and reset your password. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.",
       'About privacy'
     );
-  return claude
-    ? noteLine(
-        'privacy',
-        'Privacy',
-        'stored with your Claude account.',
-        'No ads, no tracking. Your log is stored with your Claude account.',
-        'Export and CSV files go only where you save them.',
-        'About privacy'
-      )
-    : noteLine(
-        'privacy',
-        'Privacy',
-        'your log stays on this device.',
-        'No account, no ads, no tracking. Your log stays on this device and is sent nowhere. Reports you send go to the app owner.',
-        `${APP_NAME} has no server. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. Backup files go only where you save them. Deleting the app or this site's data deletes your log, so keep a backup file.`,
-        'About privacy'
-      );
+  return noteLine(
+    'privacy',
+    'Privacy',
+    'your log stays on this device.',
+    'No account, no ads, no tracking. Your log stays on this device and is sent nowhere. Reports you send go to the app owner.',
+    `${APP_NAME} has no server. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. Backup files go only where you save them. Deleting the app or this site's data deletes your log, so keep a backup file.`,
+    'About privacy'
+  );
 }
 
 /** The line that says a log kept aside for another account is on this phone. */
@@ -1033,11 +1022,7 @@ export function viewSettings(): TemplateResult {
   ): readonly [string, TemplateResult] =>
     [k, section({ sk: 'settings:' + k, key: k, title, sub, help, body, id })] as const;
   const kick = ENV === 'preview' ? `${PREVIEW_NAME} ${VERSION_LINE}` : '';
-  const meta = cloud.on
-    ? window.claude
-      ? 'Saved to your Claude account and this device'
-      : 'Saved to your account and on this device'
-    : 'Saved on this device';
+  const meta = cloud.on ? 'Saved to your account and on this device' : 'Saved on this device';
   const list = [
     G(
       'profile',
@@ -1317,7 +1302,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    sayWith('gymCleared', { lb: DEFAULT_STEP.lb, kg: DEFAULT_STEP.kg });
+    say('gymCleared');
   },
   // Your training: a tap on a choice sets it, a tap on the one set clears it.
   profSet(t) {
@@ -1355,7 +1340,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!list.length) return;
     confirmBox(
       `Apply to ${R.name}?`,
-      `${list.length} exercise${list.length === 1 ? '' : 's'}. ${profApplyWhat()} Sets and exercises stay as they are.`,
+      `${list.length} exercise${list.length === 1 ? '' : 's'}. ${profApplyWhat(list)} Sets and exercises stay as they are.`,
       'Apply',
       () => {
         const now = activeRoutine();
@@ -1429,7 +1414,7 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!cloud.on) return;
     cloud.retry = 0;
     setCloud('connecting');
-    void cq(cloudPull).then(() => {
+    void cq(cloudSync).then(() => {
       if (cloud.status === 'synced') say('savedToAccount');
     });
   },

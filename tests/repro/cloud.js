@@ -1,12 +1,8 @@
-// Shared mock cloud (same shape as tests/dataflow.js), with optional get delay.
-const store=new Map();let delay={get:0};
-const cloudSetup=async(ctx,page)=>{
-  await page.exposeFunction('__dbGet',async p=>{if(delay.get)await new Promise(r=>setTimeout(r,delay.get));return store.has(p)?store.get(p):null;});
-  await page.exposeFunction('__dbSet',(p,v)=>{store.set(p,v);return true;});
-  await page.exposeFunction('__dbList',p=>JSON.stringify([...store.entries()].filter(([k])=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(([k,v])=>[k.slice(p.length+1),v])));
-  await page.addInitScript(()=>{window.claude={use:async k=>{
-    if(k==='user')return {id:async()=>'u1'};
-    if(k==='db')return {doc:p=>({get:async()=>{const v=await window.__dbGet(p);return v==null?{exists:false,data:()=>null}:{exists:true,data:()=>JSON.parse(v)};},set:async o=>{await window.__dbSet(p,JSON.stringify(o));return true;}}),collection:p=>({get:async()=>{const l=JSON.parse(await window.__dbList(p));return {docs:l.map(([id,v])=>({id,exists:true,data:()=>JSON.parse(v)}))};}})};
-    return null;}};});
-};
-module.exports={store,delay,cloudSetup,wait:ms=>new Promise(r=>setTimeout(r,ms))};
+// The account the page scripts sign in to: its rows (tests/pageaccount.js), every page signed in as 'u1'.
+const { pageAccount } = require('../pageaccount');
+const account = pageAccount();
+/** The account's reads held for `ms`, from now. */
+const slowReads = ms => { account.holdReads(); setTimeout(account.releaseReads, ms); };
+/** Waits until each phone has finished its first sync, however slow the machine: an edit made before it is no edit on an account. */
+const ready = (...phones) => Promise.all(phones.map(P => P.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 30000 })));
+module.exports = { account, slowReads, ready, cloudSetup: account.setup('u1'), wait: ms => new Promise(r => setTimeout(r, ms)) };

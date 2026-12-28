@@ -30,10 +30,13 @@ import {
   injuredSetIn,
   deloadTodayIn,
   profIn,
-  sortedSessionsIn
+  sortedSessionsIn,
+  everySet
 } from './model';
 import type { Day, DraftBlock, Exercise, Plan, Routine } from './types';
 import type { DraftLike } from './session';
+import { cardsOf } from './session';
+import { lineOfBlock } from './lineasks';
 import { IDXIn, PICK_DAYS } from './logindex';
 import { daysOffIn } from './engine';
 import { planForIn } from './plans';
@@ -41,8 +44,8 @@ import { paceIn } from './time';
 import { priorityIn, STR_NEAR, STR_REST } from './profile';
 import { measureIn, targetNowIn } from './targets';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
-import { HELPER_CREDIT, LIGHTER_SET_SHARE, SESSION_CAP, SHORT_MIN_SETS, setSecs, setupSecs } from './formulas';
-import { dayParts, dayWorkout, itemsCreditIn, nextTrainIdx, partOf, sessDayIdx } from './routines';
+import { HELPER_CREDIT, leadOf, LIGHTER_SET_SHARE, SESSION_CAP, SHORT_MIN_SETS, setSecs, setupSecs } from './formulas';
+import { dayParts, dayWorkout, itemsCreditIn, nextTrainIdx, partOf, planSets, sessDayIdx } from './routines';
 import { sessCmp } from './records';
 import { addDays, andList, dayOfWeek, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
 import { agoTxt, min5 } from './format';
@@ -415,7 +418,7 @@ export function rankDaysIn(M: Model): {
           return !!j && !!JL[j];
         })
       : [];
-    for (const it of jHit) injS += (+it.sets || 0) * f;
+    for (const it of jHit) injS += planSets(it) * f;
     const last = lastDone[`${day.id}:${part}`];
     const since = last ? daysBetween(last, t) : null;
     const score =
@@ -681,7 +684,7 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
 /** Done before at the reps asked for, or within two of them: then a lift is not too hard for this lifter. */
 function canDoIn(M: Model, e: Pick<Exercise, 'id'>, repMin: number | string | undefined): boolean {
   const xs = IDXIn(M).byEx[e.id] || [];
-  return xs.some(x => x.pts.some(p => p.r >= Math.max(1, (+(repMin || 0) || 1) - 2)));
+  return xs.some(x => everySet(x).some(p => p.r >= Math.max(1, (+(repMin || 0) || 1) - 2)));
 }
 
 /* Closest same-muscle replacements, used by Swap and Limited equipment.
@@ -813,36 +816,45 @@ export function sessLeftMinIn(M: Model, d: { ex: readonly DraftBlock[] }, setsOf
     const b = d.ex[bi];
     return setsOf ? setsOf(bi) : b ? b.sets.filter(x => !x.done && !x.warm).length : 0;
   };
+  const cards = cardsOf(d.ex);
+  const left = (card: readonly DraftBlock[]): number => card.reduce((t, b) => t + n(d.ex.indexOf(b)), 0);
   let s = 0,
     cN = 0,
     lastRest = 0;
-  d.ex.forEach((b, bi) => {
-    const ex = EXIn(M, b.exId);
+  cards.forEach((card, ci) => {
+    const ex = EXIn(M, card[0].exId);
     const su = setupSecs(ex, cN);
-    const k = n(bi);
-    const done = b.sets.some(x => x.done);
+    const k = left(card);
+    const done = card.some(b => b.sets.some(x => x.done));
     // A compound done or still to do warms the lifter up for the next; one skipped does not.
     if (isCompound(ex) && (k > 0 || done)) cN++;
     if (!k) return;
-    let nx = -1;
-    for (let j = bi + 1; j < d.ex.length && nx < 0; j++) if (n(j) > 0) nx = j;
-    const next = nx >= 0 ? d.ex[nx] : undefined;
-    const r = b.plan.ss && next && next.plan.ss === b.plan.ss ? 0 : +b.plan.rest || 0;
-    s += k * (setSecs(ex, b.plan) + r) + (done ? 0 : su);
-    lastRest = r;
+    if (!done) s += su;
+    const { ss } = card[0].plan,
+      together = !!ss && cards.slice(ci + 1).find(left)?.[0].plan.ss === ss;
+    for (const b of card) {
+      const kb = n(d.ex.indexOf(b));
+      if (!kb) continue;
+      lastRest = together ? 0 : +b.plan.rest || 0;
+      s += kb * (setSecs(ex, b.plan) + lastRest);
+    }
   });
   return Math.round((Math.max(0, s - lastRest) * paceIn(M)) / MINUTE_S);
 }
 
-/** One exercise of a session as Short on time weighs it: its blank work rows (the ones a trim may take), the rows
-    of the lifter's (`done`, typed or ticked), of those the ones still to do (`typed`), whether it is under way, the
-    blank rows it keeps, and its rank. */
+/** A row of a session: its block's place, and its own in it. */
+type RowAt = readonly [bi: number, si: number];
+/** One exercise of a session as Short on time weighs it: its place and its blocks (one a line of its plan), its blank work rows (the
+    ones a trim may take, `cuts`, in the order they go), the rows of the lifter's (`done`, typed or ticked), of those
+    the ones still to do (`typed`), whether it is under way, the blank rows it keeps, and its rank. */
 interface TrimRow {
   bi: number;
+  card: readonly DraftBlock[];
   ex: ExerciseLike;
+  cuts: readonly RowAt[];
   undone: number;
   done: number;
-  typed: number;
+  typed: readonly RowAt[];
   started: boolean;
   keep: number;
   score: number;
@@ -859,7 +871,9 @@ interface TrimRow {
    while the session still fits, in the reverse of the cuts (V: "should not be irrational"): an exercise
    left out first, with SHORT_MIN_SETS sets, then single sets, the most important first. Done sets are never
    touched; a row typed but not ticked stays and its time counts, since trimming takes only blank rows (`blank`,
-   each block's rows as the session screen's rowBlank reads them, handed in as data). */
+   each block's rows as the session screen's rowBlank reads them, handed in as data). Of a lift with several kinds of
+   sets, the ones after its heaviest go first, then the ones on the way up to it, from the lightest: the heaviest is
+   what the day is for. */
 /** Short on time's trim of a session to so many minutes: each exercise's rows kept, the changes in words, the minutes after, and whether it is still over. */
 export function trimPlanIn(
   M: Model,
@@ -873,22 +887,39 @@ export function trimPlanIn(
       .scores.filter(behind)
       .map(x => x.m)
   );
-  const bl: TrimRow[] = d.ex.map((b, bi) => {
-    const ex = EXIn(M, b.exId);
-    const isBlank = (k: number): boolean => !!(blank[bi] && blank[bi][k]);
-    const undone = b.sets.filter((x, k) => !x.warm && isBlank(k)).length;
-    const done = b.sets.filter((x, k) => !x.warm && !isBlank(k)).length;
-    const typed = b.sets.filter((x, k) => !x.warm && !x.done && !isBlank(k)).length;
+  const isBlank = ([bi, si]: RowAt): boolean => !!blank[bi]?.[si];
+  const bl: TrimRow[] = cardsOf(d.ex).map((card, ci) => {
+    const ex = EXIn(M, card[0].exId);
+    const lead = leadOf(card.map(lineOfBlock));
+    const rowsOf = (b: DraftBlock): RowAt[] => b.sets.map((_, si) => [d.ex.indexOf(b), si]);
+    // The rows in the order they would go: after the heaviest line from the last, before it from the first, then its own.
+    const rows = [
+      ...card
+        .slice(lead + 1)
+        .flatMap(rowsOf)
+        .reverse(),
+      ...card.slice(0, lead).flatMap(rowsOf),
+      ...rowsOf(card[lead]).reverse()
+    ];
+    const work = rows.filter(([bi, si]) => !d.ex[bi].sets[si].warm),
+      cuts = work.filter(isBlank),
+      undone = cuts.length,
+      done = work.length - undone,
+      typed = work.filter(x => !isBlank(x) && !d.ex[x[0]].sets[x[1]].done);
     // Any row of the lifter's, a warm-up included, means the exercise is under way.
-    const started = b.sets.some((_, k) => !isBlank(k));
+    const started = !rows.every(isBlank);
     const score =
       (pri.has(ex.primary) ? TRIM.priority : 0) +
       (lag.has(ex.primary) ? TRIM.behind : 0) +
       (isCompound(ex) ? TRIM.compound : 0) -
-      bi * TRIM.order;
-    return { bi, ex, undone, done, typed, started, keep: undone, score };
+      ci * TRIM.order;
+    return { bi: d.ex.indexOf(card[0]), card, ex, cuts, undone, done, typed, started, keep: undone, score };
   });
-  const cost = (): number => sessLeftMinIn(M, d, bi => (bl[bi] ? bl[bi].typed + bl[bi].keep : 0));
+  const cost = (): number => {
+    const left = d.ex.map(() => 0);
+    for (const x of bl) for (const [bi] of [...x.typed, ...x.cuts.slice(x.undone - x.keep)]) left[bi]++;
+    return sessLeftMinIn(M, d, bi => left[bi]);
+  };
   const fits = (): boolean => min5(cost()) <= mins;
   const byLow = (arr: TrimRow[]): TrimRow[] => arr.slice().sort((a, b) => a.score - b.score);
   let guard = 0;
@@ -932,10 +963,11 @@ export function trimPlanIn(
   const changes: string[] = [];
   for (const x of bl) {
     if (x.keep === x.undone) continue;
-    if (x.keep === 0 && !x.started) changes.push(`Skip ${itemNameIn(M, d.ex[x.bi])}`);
+    const name = itemNameIn(M, x.card[0]);
+    if (x.keep === 0 && !x.started) changes.push(`Skip ${name}`);
     else
       changes.push(
-        `${itemNameIn(M, d.ex[x.bi])}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? ` (${x.done} done)` : ''}`
+        `${name}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? ` (${x.done} done)` : ''}`
       );
   }
   return { bl, changes, est: cost(), over: !fits() };

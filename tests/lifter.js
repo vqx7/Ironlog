@@ -140,7 +140,7 @@ const weekDays = (mon, weeks) => Array.from({ length: weeks }, (_, w) => [0, 1, 
       const atStop = Math.max(...s.filter(x => x.d < '2026-06-29').map(x => x.w));
       // Levelled off: in the last three weeks no load more than one of the lift's steps (or 5%) past the heaviest before
       // the gains stopped. The step is the app's for the lift (since r68 it depends on how the lift is loaded, 367).
-      const step = await P.ev(id => window.__ironlog.incOf(window.__ironlog.EX(id), null), id);
+      const step = await P.ev(([id, at]) => { const L = window.__ironlog; return L.usualStep(L.EX(id), L.planFor(id), at); }, [id, atStop]);
       for (const x of s.filter(x => x.d >= '2026-07-20')) if (x.w > Math.max(atStop * 1.05, atStop + step) + 1e-6) over.push([id, x.d, atStop, x.w, step]);
       for (const x of s) if (x.can < x.rmin - 1) impossible.push([id, x.d, x.w, x.can, x.rmin]);
     }

@@ -1,119 +1,44 @@
-// r22: body data syncing in yearly documents (item 19), checked with a real
-// r21 phone and r22 phones on one cloud, so no weigh-in is lost while phones
-// run different builds; Undo after a reload (item 20); the first-run pages;
+// r22: body data on two phones of one account (item 19); Undo after a reload
+// (item 20); the first-run pages;
 // the PR board and the PR moment (items 27, 28).
-const { open } = require('./h'); const { engine } = require('./h');
+const { open } = require('./h'); const { engine } = require('./h'); const { pageAccount } = require('./pageaccount');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
-const store = new Map();
-const cloudSetup = async (ctx, page) => {
-  await page.exposeFunction('__dbGet', p => store.has(p) ? store.get(p) : null);
-  await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-  await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-  await page.addInitScript(() => {
-    window.claude = { use: async k => {
-      if (k === 'user') return { id: async () => 'u1' };
-      if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }), collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-      return null;
-    } };
-  });
-};
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const doc = id => { const v = store.get('data/users/u1/' + id); return v ? JSON.parse(JSON.parse(v).json) : null; };
 const ids = list => (list || []).map(x => x.id).sort().join();
 (async () => {
   const browser = await engine.launch();
-  // ---- 19. Body data in yearly documents, across an r21 phone and r22 phones.
-  const O = await open('baselines/r21.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-  const oev = (f, a) => O.page.evaluate(f, a);
-  await wait(600);
-  await oev(() => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true;
-    s.bodyweights.push({ id: 'bw1', date: '2025-12-30', kg: 80 }, { id: 'bw2', date: '2026-09-20', kg: 81 });
-    s.measurements.push({ id: 'm1', date: '2026-09-20', waist: 84 }); L.saveNow(); });
-  await oev(() => window.__ironlog.flush()); await wait(400);
-  ok(ids(doc('core').bodyweights) === 'bw1,bw2' && !store.has('data/users/u1/b-2026'), 'r21 phone: weigh-ins sit in core, as before');
-  const N = await open('index.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-  const nev = (f, a) => N.page.evaluate(f, a);
-  await wait(1200); await nev(() => window.__ironlog.flush()); await wait(500);
-  ok(await nev(() => { const s = window.__ironlog.state; return s.bodyweights.map(x => x.id).sort().join() === 'bw1,bw2' && s.measurements.map(x => x.id).join() === 'm1'; }), 'r22 phone signs in: gets every weigh-in and measurement from the older core');
-  ok(!(doc('core').bodyweights || []).length && !(doc('core').measurements || []).length && ids(doc('b-2025').bodyweights) === 'bw1' && ids(doc('b-2026').bodyweights) === 'bw2' && ids(doc('b-2026').measurements) === 'm1', 'the cloud copy moves them into one document per year, and core no longer holds them', [...store.keys()]);
-  // The r21 phone syncs: its core has no weigh-ins now, but nothing is deleted from the cloud.
-  await oev(() => window.__ironlog.sync()); await wait(600);
-  ok(ids(doc('b-2026').bodyweights) === 'bw2' && ids(doc('b-2025').bodyweights) === 'bw1', 'an r21 phone syncing afterwards never touches the yearly documents');
-  // The r21 phone logs a weigh-in: it lands in core, and the r22 phone moves it.
-  await oev(() => { const L = window.__ironlog; L.state.bodyweights.push({ id: 'bw3', date: '2026-09-25', kg: 80.5 }); L.saveNow(); });
-  await oev(() => window.__ironlog.flush()); await wait(400);
-  ok(ids(doc('core').bodyweights) === 'bw3', 'r21 phone: a new weigh-in goes into core');
-  await nev(() => window.__ironlog.sync()); await wait(700); await nev(() => window.__ironlog.flush()); await wait(500);
-  ok(await nev(() => window.__ironlog.state.bodyweights.map(x => x.id).sort().join() === 'bw1,bw2,bw3'), 'r22 phone picks up the weigh-in the r21 phone wrote');
-  ok(ids(doc('b-2026').bodyweights) === 'bw2,bw3' && !(doc('core').bodyweights || []).length, 'and moves it into the 2026 document');
-  // Deleting on the r22 phone sticks, even after the r21 phone writes core again.
-  await nev(() => { const L = window.__ironlog; L.state.bodyweights = L.state.bodyweights.filter(x => x.id !== 'bw2'); L.saveNow(); });
-  await nev(() => window.__ironlog.flush()); await wait(500);
-  await oev(() => window.__ironlog.sync()); await wait(500);
-  await oev(() => { const L = window.__ironlog; L.state.settings.timeBudget = 70; L.saveNow(); }); await oev(() => window.__ironlog.flush()); await wait(500);
-  await nev(() => window.__ironlog.sync()); await wait(700);
-  ok(await nev(() => window.__ironlog.state.bodyweights.map(x => x.id).sort().join() === 'bw1,bw3' && window.__ironlog.state.settings.timeBudget === 70), 'a weigh-in deleted on the r22 phone stays deleted; the r21 phone\'s setting still syncs');
-  // Two r22 phones: a delete on one and an add on the other both survive.
-  const N2 = await open('index.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-  const n2 = (f, a) => N2.page.evaluate(f, a);
-  await wait(1200);
-  ok(await n2(() => window.__ironlog.state.bodyweights.map(x => x.id).sort().join() === 'bw1,bw3' && window.__ironlog.state.measurements.length === 1), 'a second r22 phone gets the same body data');
-  await n2(() => { const L = window.__ironlog; L.state.bodyweights = L.state.bodyweights.filter(x => x.id !== 'bw3'); L.saveNow(); }); await n2(() => window.__ironlog.flush()); await wait(500);
-  await nev(() => { const L = window.__ironlog; L.state.bodyweights.push({ id: 'bw4', date: '2026-09-26', kg: 80.2 }); L.saveNow(); }); await nev(() => window.__ironlog.flush()); await wait(600);
-  await n2(() => window.__ironlog.sync()); await wait(700); await nev(() => window.__ironlog.sync()); await wait(700);
-  const both = [await nev(() => window.__ironlog.state.bodyweights.map(x => x.id).sort().join()), await n2(() => window.__ironlog.state.bodyweights.map(x => x.id).sort().join())];
-  ok(both[0] === 'bw1,bw4' && both[1] === 'bw1,bw4' && ids(doc('b-2026').bodyweights) === 'bw4', 'delete on one r22 phone, add on the other: both phones and the cloud agree', both);
-  ok(await nev(() => window.__ironlog.state.sessions.length === 0) && !O.errors.length && !N.errors.length && !N2.errors.length, 'no console errors on any phone', [...O.errors, ...N.errors, ...N2.errors]);
-  await O.ctx.close(); await N.ctx.close(); await N2.ctx.close();
-
-  // ---- 19, found in review: phones updating one after another.
-  // Both on r21 and synced; B updates and deletes a weigh-in; then A updates. The delete must stick.
+  // ---- 19. Body data on two phones of one account, and on one that held only a measurement (it was lost before r22).
+  // What a build before 2.96 kept in the account is tests/old-accounts.js's.
   {
-    store.clear();
-    const path = require('path'); const NEW = 'file://' + path.resolve('index.html');
-    const A = await open('baselines/r21.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-    const B = await open('baselines/r21.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-    const a = (f, x) => A.page.evaluate(f, x), b = (f, x) => B.page.evaluate(f, x);
+    const cloud = pageAccount(), body = () => [...cloud.bwIn('u1').map(x => x.id)].sort().join(), clock = '2026-09-26T10:00:00';
+    const weighIns = P => P.page.evaluate(() => window.__ironlog.state.bodyweights.map(x => x.id).sort().join());
+    const flush = async P => { await P.page.evaluate(() => window.__ironlog.flush()); await wait(500); }, sync = async P => { await P.page.evaluate(() => window.__ironlog.sync()); await wait(700); };
+    const A = await open('index.html', { browser, clock, setup: cloud.setup('u1') });
     await wait(600);
-    await a(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.bodyweights.push({ id: 'x1', date: '2026-09-20', kg: 81 }, { id: 'x2', date: '2026-09-21', kg: 80.8 }); L.saveNow(); });
-    await a(() => window.__ironlog.flush()); await wait(400); await b(() => window.__ironlog.sync()); await wait(600); await a(() => window.__ironlog.sync()); await wait(400);
-    ok(await b(() => window.__ironlog.state.bodyweights.length === 2), 'two r21 phones in sync with two weigh-ins');
-    await B.page.goto(NEW); await B.page.waitForFunction(() => window.__ironlog && window.__ironlog.cloudState().on); await wait(1200);
-    await b(() => { const L = window.__ironlog; L.state.bodyweights = L.state.bodyweights.filter(x => x.id !== 'x1'); L.saveNow(); }); await b(() => window.__ironlog.flush()); await wait(600);
-    ok(ids(doc('b-2026').bodyweights) === 'x2', 'B updates to r22 and deletes one: the cloud holds the other');
-    await A.page.goto(NEW); await A.page.waitForFunction(() => window.__ironlog && window.__ironlog.cloudState().on); await wait(1500);
-    await a(() => window.__ironlog.flush()); await wait(600); await b(() => window.__ironlog.sync()); await wait(600);
-    const got = [await a(() => window.__ironlog.state.bodyweights.map(x => x.id).join()), await b(() => window.__ironlog.state.bodyweights.map(x => x.id).join()), ids(doc('b-2026').bodyweights)];
-    ok(got.every(g => g === 'x2'), 'A updates later: the deleted weigh-in stays deleted everywhere', got);
-    ok(!A.errors.length && !B.errors.length, 'no console errors (staggered update)', [...A.errors, ...B.errors]);
-    await A.ctx.close(); await B.ctx.close();
-  }
-  // An r21 phone and an r22 phone together: once in step, syncing again writes nothing.
-  {
-    store.clear();
-    const O2 = await open('baselines/r21.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-    const o = (f, x) => O2.page.evaluate(f, x);
-    await wait(600);
-    await o(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.bodyweights.push({ id: 'y1', date: '2026-09-20', kg: 81 }); L.saveNow(); }); await o(() => window.__ironlog.flush()); await wait(400);
-    const N3 = await open('index.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup });
-    const n = (f, x) => N3.page.evaluate(f, x);
+    await A.page.evaluate(() => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true;
+      s.bodyweights.push({ id: 'bw1', date: '2025-12-30', kg: 80 }, { id: 'bw2', date: '2026-09-20', kg: 81 }, { id: 'bw3', date: '2026-09-25', kg: 80.5 });
+      s.measurements.push({ id: 'm1', date: '2026-09-20', waist: 84 }); L.saveNow(); });
+    await flush(A);
+    const B = await open('index.html', { browser, clock, setup: cloud.setup('u1') });
     await wait(1200);
-    for (let i = 0; i < 2; i++) { await n(() => window.__ironlog.flush()); await wait(400); await o(() => window.__ironlog.sync()); await wait(500); await n(() => window.__ironlog.sync()); await wait(500); }
-    const at0 = JSON.parse(store.get('data/users/u1/core')).at;
-    for (let i = 0; i < 2; i++) { await o(() => window.__ironlog.sync()); await wait(500); await n(() => window.__ironlog.sync()); await wait(500); }
-    ok(JSON.parse(store.get('data/users/u1/core')).at === at0, 'r21 and r22 phones in step: further syncs do not rewrite core');
-    ok(ids(doc('b-2026').bodyweights) === 'y1', 'and the weigh-in is safe in its yearly document');
-    await O2.ctx.close(); await N3.ctx.close();
-  }
-  // A phone holding only tape measurements signs in to an account with a log: both kept (was lost before r22).
-  {
-    const M = await open('index.html', { browser, clock: '2026-09-26T10:00:00' });
+    ok((await weighIns(B)) === 'bw1,bw2,bw3' && (await B.page.evaluate(() => window.__ironlog.state.measurements.map(x => x.id).join())) === 'm1', 'a second phone gets the same body data, every year of it');
+    await B.page.evaluate(() => { const L = window.__ironlog; L.state.bodyweights = L.state.bodyweights.filter(x => x.id !== 'bw3'); L.saveNow(); }); await flush(B);
+    await A.page.evaluate(() => { const L = window.__ironlog; L.state.bodyweights.push({ id: 'bw4', date: '2026-09-26', kg: 80.2 }); L.saveNow(); }); await flush(A);
+    await sync(B); await sync(A);
+    const both = [await weighIns(A), await weighIns(B), body()];
+    ok(both.every(x => x === 'bw1,bw2,bw4'), 'delete on one phone, add on the other: both phones and the account agree', both);
+    const n0 = cloud.writes.length;
+    for (let i = 0; i < 2; i++) { await sync(A); await sync(B); }
+    ok(cloud.writes.length === n0, 'two phones in step: further syncs write nothing', cloud.writes.slice(n0));
+    // A phone holding only tape measurements signs in to that account: both kept.
+    const M = await open('index.html', { browser, clock });
     const raw = await M.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.measurements.push({ id: 'mm1', date: '2026-09-22', waist: 83 }); L.saveNow(); return __stored(); });
-    await M.ctx.close();
-    const M2 = await open('index.html', { browser, clock: '2026-09-26T10:00:00', setup: cloudSetup, state: JSON.parse(raw) });
+    const M2 = await open('index.html', { browser, clock, setup: cloud.setup('u1'), state: JSON.parse(raw) });
     await wait(1500);
-    ok(await M2.page.evaluate(() => { const s = window.__ironlog.state; return s.measurements.some(x => x.id === 'mm1') && s.bodyweights.some(x => x.id === 'y1'); }), 'measurements-only phone signing in: its measurement and the account\'s weigh-in are both kept');
-    await M2.ctx.close();
+    ok(await M2.page.evaluate(() => { const s = window.__ironlog.state; return s.measurements.some(x => x.id === 'mm1') && s.bodyweights.some(x => x.id === 'bw1'); }), 'measurements-only phone signing in: its measurement and the account\'s weigh-in are both kept');
+    const errors = [A, B, M, M2].flatMap(P => P.errors);
+    ok(!errors.length, 'no console errors on any phone', errors);
+    for (const P of [A, B, M, M2]) await P.ctx.close();
   }
 
   // ---- 20. Undo after a reload, and forgotten with a removed log.

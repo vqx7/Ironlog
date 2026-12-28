@@ -25,7 +25,7 @@ import {
 import type { StepDocs, UndoStep } from './storage';
 import { assemble, baseOf, mergeChunk, saveNow, saveSoon } from './sync';
 import { checkFrom, checkTouched, docsNow, kept } from './logstore';
-import { editsNoted, laterThanSeen, seenAsIs } from './edits';
+import { appSave, editsNoted, laterThanSeen, seenAsIs } from './edits';
 import { canon, mergeDraft } from './merge';
 import { CORE_ARR, CORE_FIELDS, chunkOf, chunksOf, emptyChunk, isChunkId } from './chunks';
 import { normChunk } from './syncnotes';
@@ -260,10 +260,10 @@ export function act(change: () => void, opts: ActOpts = {}): boolean {
     stepDocs(step, next, !only);
   }
   if (only) checkTouched(checkBase, state, only);
-  if (opts.soon && !opts.app) saveSoon(only);
+  // Saved, the app's own change is taken as seen: no edit time moves.
+  if (opts.app) appSave(() => saveNow(only, next));
+  else if (opts.soon) saveSoon(only);
   else saveNow(only, next);
-  // Saved, the app's own change is taken as seen: no edit time moves (seenAsIs).
-  if (opts.app) seenAsIs();
   return true;
 }
 
@@ -391,27 +391,23 @@ function clockAfter(before: { id: string; begun: boolean; lifted: number } | nul
 export function toTrash(kind: Trashed['kind'], data: { id: string }): void {
   if (kind === 'routine' && plainTemplate(data)) return;
   const copy = rec(parseJson(JSON.stringify(data))) ?? {};
-  const cutoff = trashCutoff();
   // In Recently deleted's one order and limits (trashKept), the order reading the log gives, so two tabs hold one list.
   /* Its moment is after every one the list holds, so a deletion here is the newest here whatever the clock did (a
      phone whose clock was set back), and after every time this phone has seen, as every time it writes is. */
   const at = Math.max(laterThanSeen(Date.now()), ...state.trash.map(t => (t.at || 0) + 1));
   state.trash = trashKept([
     { id: data.id, kind, date: today(), data: copy, at },
-    ...state.trash.filter(t => !(t.id === data.id && t.kind === kind) && (t.clash || t.date >= cutoff))
+    ...trashShown().filter(t => !(t.id === data.id && t.kind === kind))
   ]);
 }
 
 /* Recently deleted keeps a deletion TRASH_DAYS days by this phone's date. The days are counted where they are shown
-   (trashShown) and when something is deleted (toTrash, a change the lifter makes), never where the log is read
-   (normalize), which must read every log the same way on every phone, and never as a change the app makes by
-   itself: one at open would mark the whole core document as edited then, so an older edit kept on this phone would
-   beat a later one made on another. */
-/** The oldest date Recently deleted still keeps, by this phone's date. */
-const trashCutoff = (): string => addDays(today(), -TRASH_DAYS);
+   (trashShown), when something is deleted (toTrash) and as the app starts (trashTidy), never where the log is read
+   (normalize), which must read every log the same way on every phone. An entry past its days goes as the app's own
+   change (act's `app`): it moves no edit time, and an entry another phone brought back meanwhile stays. */
 /** Recently deleted as it is shown: the entries within its days, and every copy put aside from a session or cardio entry held twice (Trashed's clash, kept until the lifter acts on it), newest first. */
 export function trashShown(): Trashed[] {
-  const cutoff = trashCutoff();
+  const cutoff = addDays(today(), -TRASH_DAYS);
   return state.trash.filter(t => t.clash || t.date >= cutoff);
 }
 
@@ -664,7 +660,6 @@ export function undoStep(): 'none' | 'open' | 'failed' | 'unchanged' | { said: s
     setState(normalize(parseJson(was)));
     return 'unchanged';
   }
-  invalidate();
   saveNow();
   return { said: e.said || '' };
 }

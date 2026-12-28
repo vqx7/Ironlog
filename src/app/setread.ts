@@ -408,8 +408,8 @@ export function tonnageIn(M: Model, ex: ExerciseLike, s: LoadedSet, date?: strin
   /* Bodyweight known on or before the date only: a first weigh-in
      logged today, applied to every earlier session, would change weight
      lifted in past weeks after the fact (4,420 to 6,634 kg). */
-  const known = bwKnownAtIn(M, date || M.today());
-  const bl = ex && ex.bw && known != null ? known * bwShare(ex) : 0;
+  const known = ex?.bw ? bwKnownAtIn(M, date || M.today()) : null;
+  const bl = known != null ? known * bwShare(ex) : 0;
   const load = m === 'bw' ? Math.max(0, bl + w) : m === 'each' || m === 'side' ? w * 2 : w;
   return load * (Number(s.r) || 0) * (ex.perSide ? 2 : 1);
 }

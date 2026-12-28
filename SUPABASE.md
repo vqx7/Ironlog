@@ -913,10 +913,20 @@ where not exists (
 group by u.email order by last_write desc;
 ```
 
+6. Old errors deleted on the day (2.98, NEW-517, about 2 minutes; the live project only). New query, paste this and Run:
+
+```sql
+-- Once a day, the app's own errors older than 90 days are deleted, whether or not a new one arrives (2.98).
+create extension if not exists pg_cron;
+select cron.schedule('old-app-errors', '23 9 * * *', $$delete from public.app_errors where at < now() - interval '90 days'$$);
+```
+
+   To check: New query, `select jobname, schedule, active from cron.job;` answers one row, `old-app-errors`, active `true`. To take it back: `select cron.unschedule('old-app-errors');`.
+
 What each part does:
 - **The guard** (`docs_frozen`). A write to an account's documents is refused, with the name `docs_frozen`, while the account's layout says its rows decide, unless the write carries `back`. Another account, whose rows do not decide, writes as before. A layout that cannot be read refuses the write.
 - **The check** (`docs_guarded`). The app asks it before an account is moved: an account whose project has no guard is not moved.
-- **The error log.** A signed-in phone may only add rows, and only the columns listed: no account can set the time, the id or another account's id, and nobody reads, changes or deletes a row through the app. At most 50 rows an account a day, the rest dropped with no error; rows older than 90 days are deleted whenever a row is added. Deleting an account deletes its rows.
+- **The error log.** A signed-in phone may only add rows, and only the columns listed: no account can set the time, the id or another account's id, and nobody reads, changes or deletes a row through the app. At most 50 rows an account a day, the rest dropped with no error; rows older than 90 days are deleted whenever a row is added and, once step 6 is run, every day. Deleting an account deletes its rows.
 
 ## Who can see the data
 

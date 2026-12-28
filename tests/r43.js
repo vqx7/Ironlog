@@ -8,22 +8,9 @@
 //    unknown is byte for byte what r42 made of it.
 // 2. Estimated minutes follow your own sessions (item 279): the median of
 //    actual over model for up to 8 timed sessions in 84 days, from 3 on.
-const { open } = require('./h'); const { engine } = require('./h');
+const { open } = require('./h'); const { engine } = require('./h'); const { pageAccount } = require('./pageaccount');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } else console.log('ok  ', m); };
 const CLOCK = '2026-10-13T10:00:00';
-const store = new Map();
-const cloudSetup = async (ctx, page) => {
-  await page.exposeFunction('__dbGet', p => store.has(p) ? store.get(p) : null);
-  await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-  await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-  await page.addInitScript(() => {
-    window.claude = { use: async k => {
-      if (k === 'user') return { id: async () => 'u1' };
-      if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }),
-        collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-      return null; } };
-  });
-};
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const min5 = m => m >= 10 ? Math.round(m / 5) * 5 : Math.max(1, Math.round(m));
 const median = a => { const s = [...a].sort((x, y) => x - y); const k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
@@ -99,7 +86,7 @@ const PATHS = (s, k) => {
     const n = L.normalize(JSON.parse(raw)); const e = n.exercises.find(x => x.id === 'bench');
     L.state = n; L.invalidate(); const seen = [];
     for (const t of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = t; L.render(); seen.push(document.getElementById('view').innerHTML.includes('onerror')); }
-    return { polluted: ({}).polluted, proto: Object.getPrototypeOf(e) === Object.prototype, keys: Object.keys(e).filter(x => !['id', 'name', 'primary', 'secondary', 'equip', 'bw', 'rare', 'perSide', 'note', 'custom', 'archived', 'inc', 'plates', 'load', 'timed', 'kind', 'assist', 'bwf', 'maxLoad', 'barKg', 'goal', 'unit', 'machines', 'incU', 'maxLoadU', 'barU', 'goalU', 'machineU', 'equipOwn', 'machineSet', 'machineKind', 'of', 'from', 'hold', 'machineIs'].includes(x)), size: JSON.stringify(e).length, shown: seen.some(Boolean) }; });
+    return { polluted: ({}).polluted, proto: Object.getPrototypeOf(e) === Object.prototype, keys: Object.keys(e).filter(x => !['id', 'name', 'primary', 'secondary', 'equip', 'bw', 'rare', 'perSide', 'note', 'custom', 'archived', 'inc', 'plates', 'load', 'timed', 'kind', 'assist', 'bwf', 'maxLoad', 'barKg', 'goal', 'unit', 'machines', 'incU', 'maxLoadU', 'barU', 'goalU', 'machineU', 'equipOwn', 'machineSet', 'machineKind', 'of', 'from', 'hold', 'machineIs', 'pmax', 'pmaxU', 'pmaxOn', 'pmaxBy'].includes(x)), size: JSON.stringify(e).length, shown: seen.some(Boolean) }; });
   await wait(300);
   const pwn = await ev(() => window.__pwn);
   ok(hos.polluted === undefined && hos.proto, 'a "__proto__" field reaches no prototype', hos);
@@ -112,9 +99,9 @@ const PATHS = (s, k) => {
   await P.ctx.close();
 
   // ---------- 2. Through the cloud: a newer phone's fields survive this build's edits ----------
-  store.clear();
-  const A = await open('index.html', { browser, clock: CLOCK, setup: cloudSetup });
-  const B = await open('index.html', { browser, clock: CLOCK, setup: cloudSetup });
+  const cloud = pageAccount();
+  const A = await open('index.html', { browser, clock: CLOCK, setup: cloud.setup('u1') });
+  const B = await open('index.html', { browser, clock: CLOCK, setup: cloud.setup('u1') });
   await wait(800);
   const sid = await A.page.evaluate(() => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.settings.onboarded = true;
     const e = L.state.exercises.find(x => x.id === 'bench'); e.fut = { from: 'r44' };
@@ -139,7 +126,7 @@ const PATHS = (s, k) => {
   await A.ctx.close(); await B.ctx.close();
 
   // A simulated next build that adds a field in the middle of the exercise record (the r43 review:
-  // this build put it last, the next one put it back, and each pull rewrote the core document).
+  // this build put it last, the next one put it back, and each pull sent the record again).
   {
     const fs = require('fs'), os = require('os'), path = require('path');
     // Built as a real next build is (r49): the source changed, then bundled by scripts/join.js.
@@ -152,19 +139,19 @@ const PATHS = (s, k) => {
     // As the bundle prints it: the record's parameter may be renamed (e5 since r57, when lit-html's own one-letter names joined the page), and undefined is void 0.
     ok(/zz: typeof (\w+)\.zz === "string" \? \1\.zz : void 0/.test(nextHtml) && nextHtml !== fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), 'and the next build carries the new field');
     fs.writeFileSync(next, nextHtml);
-    store.clear(); const writes = {}; const set0 = store.set.bind(store); store.set = (k, v) => { const id = k.split('/').pop(); writes[id] = (writes[id] || 0) + 1; return set0(k, v); };
-    const X = await open('index.html', { browser, clock: CLOCK, setup: cloudSetup });
-    const N = await open(next, { browser, clock: CLOCK, setup: cloudSetup });
+    const cloud2 = pageAccount(), benchWrites = () => cloud2.writes.filter(w => w.keys.includes('exercise/bench')).length;
+    const X = await open('index.html', { browser, clock: CLOCK, setup: cloud2.setup('u1') });
+    const N = await open(next, { browser, clock: CLOCK, setup: cloud2.setup('u1') });
     await wait(800);
     await N.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.exercises.find(x => x.id === 'bench').zz = 'hello'; L.invalidate(); });
     await N.page.evaluate(() => window.__ironlog.flush()); await wait(400);
     await X.page.evaluate(() => window.__ironlog.sync()); await wait(600);
-    const w0 = writes.core || 0; const seen = [];
-    for (let i = 0; i < 4; i++) { await N.page.evaluate(() => window.__ironlog.sync()); await wait(500); await X.page.evaluate(() => window.__ironlog.sync()); await wait(500); seen.push(writes.core || 0); }
+    const w0 = benchWrites(); const seen = [];
+    for (let i = 0; i < 4; i++) { await N.page.evaluate(() => window.__ironlog.sync()); await wait(500); await X.page.evaluate(() => window.__ironlog.sync()); await wait(500); seen.push(benchWrites()); }
     const zz = await X.page.evaluate(() => window.__ironlog.state.exercises.find(x => x.id === 'bench').zz);
-    ok(seen[3] === seen[0] && seen[0] - w0 <= 1 && zz === 'hello', 'with a next build that orders the new field differently, the core document settles (no rewrite on every pull) and the field stays', { w0, seen, zz });
+    ok(seen[3] === seen[0] && seen[0] - w0 <= 1 && zz === 'hello', 'with a next build that orders the new field differently, the exercise settles (not sent again on every pull) and the field stays', { w0, seen, zz });
     ok(!X.errors.length && !N.errors.length, 'no console errors with the next build', [...X.errors, ...N.errors]);
-    await X.ctx.close(); await N.ctx.close(); store.set = set0; fs.unlinkSync(next);
+    await X.ctx.close(); await N.ctx.close(); fs.unlinkSync(next);
   }
 
   // ---------- 3. The app itself never writes a field it does not know ----------

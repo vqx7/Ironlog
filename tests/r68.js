@@ -287,7 +287,7 @@ const vLog = mon => {
     const own = await next('lb', 'bench', 135, [6, 10], { step: 5 });
     ok(own === 140, '4. a guard: a 5 lb step set on the bench still steps 135 to 140', { own });
     const gym = await next('lb', 'bench', 135, [6, 10], { gym: { u: 'lb', plates: [45, 35, 25, 10, 5, 2.5] } });
-    ok(gym === 140, "4. a guard: Your Gym with 2.5 lb plates still steps the bench 135 to 140", { gym });
+    ok(gym === 145, "4. a guard: Your Gym with 2.5 lb plates steps the bench 135 to 145, as with none set (2.98: the plates say which loads there are, the weight how far)", { gym });
     // Back after six weeks on the default 10 lb step.
     const climb = await P.page.evaluate(() => {
       const L = window.__ironlog; const S = L.state; const LB = 0.45359237;
@@ -472,18 +472,18 @@ const vLog = mon => {
         S.settings.onboarded = true; S.settings.unit = u; L.makeDemo(); L.invalidate(); L.ui.tab = 'today'; L.render();
         L.ACT.guideOpen(document.createElement('button'));
         const guide = (document.querySelector('#modal') || {}).textContent || '';
-        L.ui.modal = { kind: 'inc', exId: 'bench' }; L.render();
+        L.ui.modal = { kind: 'inc', exId: 'bench', plan: { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 150 } }; L.render();
         const inc = (document.querySelector('#modal') || {}).textContent || '';
         L.ui.modal = null; L.render();
         return { guide, inc };
       }, unit);
       const g = r.guide.replace(/\s+/g, ' ');
-      const steps = unit === 'lb' ? /Load Steps, with none set on the exercise: 10\slb on a barbell, a Smith machine, or a machine stack; 5\slb on a dumbbell; 5\slb on anything else/ : /Load Steps, with none set on the exercise: 5\skg on a barbell, a Smith machine, or a machine stack; 2\skg on a dumbbell; 2\.5\skg on anything else/;
+      const steps = unit === 'lb' ? /Load Steps: the target and the plus and minus buttons move a lift by the same step\..*Leg machines loaded with plates\s*5\slb; 10 from 100\slb; 20 from 300\slb; 40 from 1,000\slb\s*Barbell, Smith machine, and other machines loaded with plates\s*5\slb; 10 from 100\slb; 20 from 500\slb\s*Machine stack, cable, or assisted machine\s*10\slb; 20 from 500\slb\s*Dumbbells, each\s*5\slb/ : /Leg machines loaded with plates\s*2\.5\skg; 5 from 50\skg; 10 from 140\skg; 20 from 450\skg\s*Barbell, Smith machine, and other machines loaded with plates\s*2\.5\skg; 5 from 50\skg; 10 from 230\skg\s*Machine stack, cable, or assisted machine\s*5\skg; 10 from 230\skg\s*Dumbbells, each\s*2\skg/;
       ok(steps.test(g), `8. the Guide gives the load steps by equipment, in ${unit}`, g.match(/Load Steps[^.]*\./));
       if (unit === 'lb') {
         ok(/Fixed Weekdays: a workout done on another day counts for its own day/.test(g) && /Add a Second Workout/.test(g), '8. the Guide says how fixed weekdays adapt and where the second workout is added', g.match(/Fixed Weekdays[^<]{0,300}/));
         ok(/a plain day one done on another day/.test(g), '8. the Guide names the week bar\'s plain day, a workout done on another day', g.match(/a red ring[^.]*\./));
-        ok(/smallest jump the equipment allows/.test(r.inc) && !/machine or dumbbells/.test(r.inc), '8. the load step sheet fits a barbell lift, not only a machine or dumbbells', r.inc.replace(/\s+/g, ' '));
+        ok(/Your target weight and the plus and minus buttons move by this much\./.test(r.inc) && !/machine or dumbbells/.test(r.inc), '8. the load step sheet fits a barbell lift, not only a machine or dumbbells', r.inc.replace(/\s+/g, ' '));
       }
       await P.ctx.close();
     }

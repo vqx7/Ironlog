@@ -2,7 +2,9 @@
    accounts and sync (window.ironlogAuth) and problem reports
    (window.ironlogFeedback), which the Guide reads too. */
 
-import type { AcctUser, CloudDbIn } from './store';
+import { SECOND_MS } from './util';
+import { log } from './storage';
+import type { AcctUser, CloudDb } from './store';
 import type { FbItem } from './modals';
 
 /** The account service (window.ironlogAuth, scripts/cloud-supabase.js): who is signed in, the ways to sign in or out, the confirmation code, the password, deleting the account, and what an emailed link opened the page with. A request the account server checks for bots takes the bot check's token last (captcha.ts), absent when the check is off. */
@@ -48,16 +50,12 @@ interface ReportService {
 /* The codes the errors of the services carry and the app reads: the
    account's (scripts/cloud-supabase.js, its friendly() and its own throws,
    with Supabase's email_not_confirmed passed through as Supabase names it),
-   the sync's (the sync's reader of a refused write, cloudFail, and its own
-   timeout and too_big), and a save the downloads service declined. One
-   list, so a code the app compares against is one a service gives. */
+   and a request's own timeout. One list, so a code the app compares against
+   is one a service gives. */
 /** Every error code the app reads. */
 const SERVICE_CODES = [
   'bad_code',
   'breached',
-  'capability_disabled',
-  'capability_removed',
-  'declined',
   'denied',
   'email_not_confirmed',
   'error',
@@ -65,14 +63,11 @@ const SERVICE_CODES = [
   'limit',
   'no_code',
   'not_deployed',
-  'not_granted',
   'not_set_up',
   'offline',
-  'quota_exceeded',
   'revoked',
   'signin',
   'timeout',
-  'too_big',
   'wait'
 ] as const;
 /** An error code the app reads. */
@@ -82,6 +77,25 @@ const KNOWN: ReadonlySet<string> = new Set(SERVICE_CODES);
 export function codeOf(e: unknown): ServiceCode | null {
   const c = e && typeof e === 'object' && 'code' in e ? e.code : null;
   return typeof c === 'string' && KNOWN.has(c) ? SERVICE_CODES.find(k => k === c) || null : null;
+}
+/** A promise, or a timeout error after ms; a failure that comes after the timeout is logged under `area`, so a slow one keeps its own reason. */
+export function withTimeout<T>(pr: Promise<T>, ms: number, area: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    pr.finally(() => {
+      clearTimeout(t);
+    }),
+    new Promise<never>((_, rej) => {
+      t = setTimeout(() => {
+        /* What asked goes on as for a dropped connection, but the request may still fail with a reason of its own
+           (refused, the copy full), which a timeout alone would hide. */
+        pr.catch((e: unknown) => {
+          log(area, e);
+        });
+        rej({ code: 'timeout', message: `Timed out: no answer in ${ms / SECOND_MS} s` });
+      }, ms);
+    })
+  ]);
 }
 /** Whether an error says by itself that the network did not carry a request: no answer in time, or a request that
     could not be made (the account code's `offline`, the browser's own words). Read from the error alone, never from
@@ -111,32 +125,22 @@ export function said(e: unknown, or: string): string {
   return typeof m === 'string' && m ? m : or;
 }
 
-/** `window.claude.use`, where the page runs inside Claude (retired): the artifact's database, and the viewer. The sync suites inject a stand-in db through it. */
-interface ClaudeUse {
-  (what: 'db'): Promise<CloudDbIn | null | undefined>;
-  (what: 'user'): Promise<{ id(): Promise<unknown> } | null | undefined>;
-  /** The artifact's downloads: a saved file, confirmed (the export's). */
-  (what: 'downloads'): Promise<{ save(o: { filename: string; data: string }): Promise<unknown> } | null | undefined>;
-}
-
 declare global {
   interface Window {
     /** The account service, where the build has one. */
     ironlogAuth?: AuthService | undefined;
     /** The report service, where the build has one. */
     ironlogFeedback?: ReportService | undefined;
-    /** Claude's artifact services, where the page runs inside Claude (retired, OWNER.md); the sync suites use them as their stand-in cloud. */
-    claude?: { use?: ClaudeUse | undefined } | undefined;
-    /** The account backend's handle for the sync (scripts/cloud-supabase.js): the document store and who is signed in. */
+    /** The account backend's handle for the sync (scripts/cloud-supabase.js): the account's store and who is signed in; null when signed out. */
     ironlogCloud?:
-      | (() => Promise<{ db?: CloudDbIn | null | undefined; userId?: unknown } | null | undefined>)
+      | (() => Promise<{ db?: CloudDb | null | undefined; userId?: unknown } | null | undefined>)
       | undefined;
   }
 }
 
 /* The build's cloud script defines window.ironlogAuth when a backend is
-   configured; inside Claude and in the plain source file there is none, and
-   nothing below shows. An account is optional: without one the app works
+   configured; in the plain source file there is none, and nothing below
+   shows. An account is optional: without one the app works
    on this device alone. */
 /** The account service, or null where there is none. */
 export const AUTH = () =>

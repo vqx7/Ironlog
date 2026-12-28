@@ -1,8 +1,8 @@
 // The way back (PENDING 333): reverting a merge on GitHub republishes the
 // build before, so a phone that ran this build opens its own storage in the
 // older one (one page, its storage kept, reloaded to the other build, as a
-// phone reloads to a new version), signed in, with this build's sync notes (the agreed copy of the
-// workout kept in the draft's note since r56.1), its row ids on every set
+// phone reloads to a new version), signed in, with this build's sync notes (the copy of the
+// workout agreed with the account among them), its row ids on every set
 // (`rid`), and a log kept aside for another account. For each older build:
 //   (1) everything this build saved is there: every session and set, the
 //       workout in progress with its ticked sets, weigh-ins, cardio, a custom
@@ -12,41 +12,16 @@
 //   (3) a set ticked on the older build, then this build again (the revert
 //       undone): the set is there, every row keeps its id, and the log kept
 //       aside is still kept.
-// `node tests/wayback.js <older page> ...` runs it against other builds
-// (default: baselines/r131.html, the build a revert of 2.83 republishes, r130, which a revert of 2.82 would, r129,
-// which a revert of 2.81 would, r128,
-// which a revert of 2.80 would, r127,
-// then r69, the build a revert of r70
-// republished, r68, r67, r66, r65.2, r65,
-// r64, r63, r62, r61, r60, r59, r58, r57, r56.2, r56.1, r56 and r55; r55.1 and r56 went out inside r56.1's
-// merge and were never published on their own).
+// `node tests/wayback.js <older page> ...` runs it against other builds. By default: r156 (2.97.1), the build a revert of
+// this one republishes, then r155 (2.97) and r154 (2.96). A build before 2.96 kept the account in documents, which the
+// account no longer takes, so none is a way back.
 const { open, engine } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 800) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const OLDER = process.argv.length > 2 ? process.argv.slice(2) : ['baselines/r131.html', 'baselines/r130.html', 'baselines/r129.html', 'baselines/r128.html', 'baselines/r127.html', 'baselines/r69.html', 'baselines/r68.html', 'baselines/r67.html', 'baselines/r66.html', 'baselines/r65-2.html', 'baselines/r65.html', 'baselines/r64.html', 'baselines/r63.html', 'baselines/r62.html', 'baselines/r61.html', 'baselines/r60.html', 'baselines/r59.html', 'baselines/r58.html', 'baselines/r57.html', 'baselines/r56-2.html', 'baselines/r56-1.html', 'baselines/r56.html', 'baselines/r55.html'];
+const OLDER = process.argv.length > 2 ? process.argv.slice(2) : ['baselines/r156.html', 'baselines/r155.html', 'baselines/r154.html'];
 const CLOCK = '2026-10-21T10:00:00';
 
-// One stand-in cloud: documents by path, shared by every page opened with it, with a count of writes.
-function cloudOf() {
-  const store = new Map(); let writes = 0; const who = { now: null };
-  const setup = uid => async (ctx, page) => {
-    await page.exposeFunction('__dbGet', p => (store.has(p) ? store.get(p) : null));
-    await page.exposeFunction('__dbSet', (p, v) => { if (store.get(p) !== v) writes++; store.set(p, v); return true; });
-    await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-    // The account signed in survives a reload, as a real sign-in does: the page asks the suite which one it is.
-    who.now = uid;
-    await page.exposeFunction('__who', () => who.now);
-    await page.addInitScript(() => {
-      window.claude = { use: async k => {
-        if (k === 'user') return { id: async () => window.__who() };
-        if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }), collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-        return null;
-      } };
-    });
-  };
-  const content = () => JSON.stringify([...store.entries()].filter(([k]) => !k.endsWith('/lock')).sort().map(([k, v]) => [k, JSON.parse(v).json]));
-  return { store, setup, content, writes: () => writes, signIn: uid => { who.now = uid; } };
-}
 async function phone(browser, cloud, file, uid) {
   const P = await open(file, { browser, clock: CLOCK, realStarter: true, setup: cloud.setup(uid) });
   P.ev = (f, a) => P.page.evaluate(f, a);
@@ -75,14 +50,14 @@ async function phone(browser, cloud, file, uid) {
 (async () => {
   const browser = await engine.launch();
   const pages = [];
-  const cloud = cloudOf();
+  const cloud = pageAccount();
 
   // ---- This build: a log of another account kept aside, then the lifter's own log on account u1.
   const N = await phone(browser, cloud, 'index.html', 'z1'); pages.push(N);
   await wait(900);
   await N.ev(() => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.sessions.push({ id: 's-z1', date: '2026-10-12', dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', notes: '', free: true, ex: [{ exId: 'bench', note: '', rr: null, sets: [{ w: 60, r: 10, rir: 2, warm: false, drop: false }] }] }); L.state = L.normalize(S); L.invalidate(); L.saveNow(); });
   await N.settle();
-  await N.ev(() => window.__ironlog.cloudStop()); cloud.signIn('u1');
+  await N.ev(() => window.__ironlog.cloudStop()); await cloud.signIn(N, 'u1');
   N.ev(() => { window.__ironlog.cloudInit(); }); await wait(800);
   await N.page.click('#modal [data-act="mAlt"]'); await wait(1500);
   const kept = await N.ev(() => window.__ironlog.asideList());
@@ -102,8 +77,9 @@ async function phone(browser, cloud, file, uid) {
   });
   await N.settle();
   const mine = await N.log(), rids = await N.rids();
-  const notes = await N.ev(() => JSON.parse((localStorage.getItem('ironlog.v1.notes') ?? localStorage.getItem('ironlog.v1.sync')) || '{}'));
-  ok(mine.sessions.length === 1 && mine.draft && rids.every(r => typeof r === 'string') && notes.meta && notes.meta.draft && notes.meta.draft.b && notes.meta.draft.b.draft, 'set up: a session and a workout in progress with a row id on every set, and the draft\'s note holding the agreed copy', { mine, notes: Object.keys(notes.meta || {}) });
+  // The rows' small key: the workout as last agreed with the account, by which an older build tells a tick made on it from one it lacks.
+  const agreed = await N.ev(() => { const L = window.__ironlog; const n = JSON.parse(localStorage.getItem(L.KEY + '.rownow') || '{}'); return { id: n.draft && n.draft.copy && n.draft.copy.id, here: L.state.draft.id }; });
+  ok(mine.sessions.length === 1 && mine.draft && rids.every(r => typeof r === 'string') && agreed.id === agreed.here, 'set up: a session and a workout in progress with a row id on every set, and the copy of the workout agreed with the account kept in the notes', { mine, agreed });
 
   for (const OLD of OLDER) {
     const tag = OLD.replace(/^.*\//, '').replace(/\.html$/, '');
@@ -117,8 +93,8 @@ async function phone(browser, cloud, file, uid) {
     ok(!crash, `${tag}: every tab draws`, crash);
     await N.settle();
     ok(JSON.stringify(await N.log()) === JSON.stringify(mine) && (await N.ev(() => window.__ironlog.cloudState().status)) === 'synced', `${tag}: it syncs with the account this build left, nothing lost`, { log: await N.log(), status: await N.ev(() => window.__ironlog.cloudState()) });
-    const w1 = cloud.writes(); await N.settle();
-    ok(cloud.writes() === w1, `${tag}: and settles: two more rounds write nothing`, { writes: cloud.writes() - w1 });
+    const w1 = cloud.writes.length; await N.settle();
+    ok(cloud.writes.length === w1, `${tag}: and settles: two more rounds write nothing`, cloud.writes.slice(w1));
     // A set ticked on the older build, then this build again on the same storage (the revert undone).
     await N.ev(() => { const L = window.__ironlog; const s = L.state.draft.ex[0].sets[2]; s.w = 80; s.r = 8; s.done = true; L.saveNow(); });
     await N.settle();

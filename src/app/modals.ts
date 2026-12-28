@@ -224,9 +224,13 @@ export type Modal =
   | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
   // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
   | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })
-  | (SheetBase & { kind: 'inc'; exId: string; plan?: DraftBlock['plan'] | undefined; typed?: boolean | undefined })
+  | (SheetBase & { kind: 'inc'; exId: string; plan: DraftBlock['plan']; typed?: boolean | undefined })
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
   | (SheetBase & { kind: 'max'; exId: string; b?: number | undefined })
+  // What a planned exercise's sets can be filled in as, by its place in the routine.
+  | (SheetBase & { kind: 'setStyle'; uid: string })
+  // The plan max of a lift whose plan takes percents of one, from its card in a workout.
+  | (SheetBase & { kind: 'planMax'; exId: string; b: number })
   // What a session's exercise holds in its load column, and the unit its weights are marked in: the block it is on.
   | (SheetBase & { kind: 'unit'; b: number })
   /* The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.

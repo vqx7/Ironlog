@@ -6,8 +6,8 @@
    Install: Android and desktop Chrome offer a real install, which the build
    catches and Install uses. An iPhone has no install button for websites
    (Apple allows only Share > Add to Home Screen), so there Install opens a
-   short picture guide for the browser in use. Nothing shows once installed,
-   inside Claude, or in the plain source file. */
+   short picture guide for the browser in use. Nothing shows once installed
+   or in the plain source file. */
 
 import { html, nothing, svg } from 'lit-html';
 /* The date field follows the date in use even when the lifter's pick was refused (a future date): drawn again in place, an attribute would leave the refused date showing. */
@@ -99,7 +99,7 @@ export function installSheet(m: { how?: string | undefined }): TemplateResult {
   const hasLog = state.sessions.some(x => !x.demo) && !acct.user;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? 'Add to Home Screen' : `Install ${APP_NAME}`}</h3>${tipButton(tip, 'About installing')}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${
     hasLog
-      ? AUTH() && !window.claude
+      ? AUTH()
         ? html`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>`
         : html`<p class="small u-m10-0-0">Your log here does not move by itself: export a backup here and import it in the app.</p>`
       : ''

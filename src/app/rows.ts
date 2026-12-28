@@ -12,7 +12,7 @@ export const ROWS_UPDATE = 'Update the app to keep saving to your account. Your 
 
 /** How the account is saved, for Diagnostics: one line, and the findings kept. */
 export function rowsDiag(): { line: string; findings: Finding[] } | null {
-  if (!cloud.on || !cloud.db || !cloud.db.rows) return null;
+  if (!cloud.on || !cloud.db) return null;
   const notes = notesNow();
   if (blockedNow()) return { line: 'Saving: this account needs a newer version of the app', findings: [] };
   if (!notes || !rowsDecide()) return { line: 'Saving: not checked yet', findings: notes ? notes.find : [] };

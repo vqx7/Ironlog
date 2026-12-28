@@ -293,6 +293,7 @@ async function started() {
       ['Load Step', 'inc', TAP('bInc', { b: '0' }), '#incVal'],
       ['Type Sets', 'quick', TAP('bQuick', { b: '0' }), '#qTxt'],
       ['Heaviest Available', 'max', TAP('bMax', { b: '0' }), '#maxVal'],
+      ['Plan Max', 'planMax', TAP('bPlanMax', { b: '0' }), '#pmVal'],
       ['a machine named', 'machine', TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: 'new' }), '#mcName', 'machine'],
       ['Make a Variation', 'variation', TAP('varOpen', { b: '0' }), '#varName'],
       ['Calibration Set', 'cal', TAP('bCal', { b: '0' }), '#calAt'],

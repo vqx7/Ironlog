@@ -9,12 +9,12 @@ import { act } from './act';
 import { parkedHere, unpark } from './park';
 import { CARDIOL } from './library';
 import { linkToggle } from './routines';
-import { DROP_START, WARM_RAMP, LIGHT_SHARE } from './formulas';
+import { DROP_START, WARM_RAMP, LIGHT_SHARE, repStep } from './formulas';
 import { today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
 
 import { CHK_Q } from './coach';
-import { BWASK_KEY, prefSet } from './storage';
+import { BWASK_KEY, GRAYTIP_KEY, prefGet, prefSet } from './storage';
 import {
   effU,
   effW,
@@ -35,7 +35,7 @@ import {
   oddReps
 } from './live';
 import { state, ui } from './store';
-import { blockDone, newRow, editFp, madeLoad, setLoad } from './session';
+import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setsAbove } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit } from './types';
 import type { DraftBlock, DraftSet } from './types';
@@ -71,20 +71,23 @@ import {
   keepLiftMachine,
   takeBackMachine,
   mixCheck,
-  moveBlock,
+  cardIndex,
+  lineOut,
+  moveCard,
+  pairCards,
   refreshBlock,
   repairSupersets,
   rirClose,
   rirShowStrip,
   rowBlank,
   setDone,
+  stepCard,
   restNext,
   CAL_OFFER,
   doneChanged,
   onLiftDraw,
   prOfBatch,
   stepTo,
-  repStep,
   keepNext,
   toGray
 } from './worksets';
@@ -120,7 +123,9 @@ function setRemove(t: Tap): void {
   const bi = Number(t.dataset.b);
   const b = d && d.ex[bi];
   if (!d || !b || !b.sets.length) return;
-  if (b.sets.length === 1) {
+  // The last set of one line of a lift's plan takes that line with it, its others staying.
+  const lines = cardOf(d.ex, b).length > 1;
+  if (b.sets.length === 1 && !lines) {
     blockRemove(t);
     return;
   }
@@ -131,15 +136,10 @@ function setRemove(t: Tap): void {
       break;
     }
   if (i >= 0) {
-    const at = i;
-    act(
-      () => {
-        b.sets.splice(at, 1);
-        adjSync(b);
-      },
-      { inProgress: true }
-    );
+    const last = b.sets.length === 1;
+    act(() => setOut(b, i), { inProgress: true, undo: last });
     rerenderKeepScroll();
+    if (last) say('setRemoved');
     return;
   }
   for (let k = b.sets.length - 1; k >= 0; k--)
@@ -152,7 +152,7 @@ function setRemove(t: Tap): void {
     ex = EX(b.exId),
     did = d.id,
     exId = b.exId,
-    n = b.sets.slice(0, i + 1).filter(isMain).length;
+    n = setsAbove(cardOf(d.ex, b), b) + b.sets.slice(0, i + 1).filter(isMain).length;
   const what = `${x.warm ? 'Warm-up' : x.drop ? 'Drop set' : 'Set ' + n}`;
   // The load as the row shows it: typed, else the grey load the set would take, never 0.
   const shown = x.w ?? effW(b, i, d.date),
@@ -184,22 +184,18 @@ function setRemove(t: Tap): void {
         rerenderKeepScroll();
         return;
       }
-      act(
-        () => {
-          bb.sets.splice(at, 1);
-          adjSync(bb);
-        },
-        {
-          inProgress: true,
-          undo: () => {
+      act(() => setOut(bb, at), {
+        inProgress: true,
+        undo:
+          bb.sets.length === 1 ||
+          (() => {
             const d3 = state.draft;
             if (!d3 || d3.id !== did || !d3.ex.includes(bb)) return false;
             bb.sets.splice(Math.min(at, bb.sets.length), 0, xx);
             adjSync(bb);
             return true;
-          }
-        }
-      );
+          })
+      });
       rerenderKeepScroll();
       say(xx.done ? 'loggedSetRemoved' : 'setRemoved');
     },
@@ -207,22 +203,30 @@ function setRemove(t: Tap): void {
   );
 }
 
+/** A set taken out of a block, and with its last one the block, a line of its lift's plan. Called inside a change given to act. */
+function setOut(b: DraftBlock, at: number): void {
+  b.sets.splice(at, 1);
+  if (b.sets.length) adjSync(b);
+  else lineOut(b);
+}
+
 /* Removing an exercise: one with logged or typed sets asks
    first, naming how many; an untouched one goes, with an Undo. Back
    after the exercise it followed, which an automatic reorder may have moved. */
 function blockRemove(t: Tap): void {
   const d = state.draft;
-  const bi = Number(t.dataset.b);
-  const blk = d && d.ex[bi];
+  const blk = tapBlock(t);
   if (!d || !blk) return;
-  const did = d.id;
-  const loggedNow = (): number => blk.sets.filter(x => x.done).length;
-  const typedLeft = (): number => blk.sets.filter(x => !x.done && (+(x.r ?? 0) > 0 || x.rir != null)).length;
+  const did = d.id,
+    card = cardOf(d.ex, blk),
+    sets = (of: (x: DraftSet) => boolean): number => card.reduce((n, b) => n + b.sets.filter(of).length, 0);
+  const loggedNow = (): number => sets(x => !!x.done);
+  const typedLeft = (): number => sets(x => !x.done && (+(x.r ?? 0) > 0 || x.rir != null));
   const logged = loggedNow(),
     typed = typedLeft();
   const go = (): void => {
     const dd = state.draft;
-    const bi = dd && dd.id === did ? dd.ex.indexOf(blk) : -1;
+    const bi = dd && dd.id === did ? dd.ex.indexOf(card[0]) : -1;
     // Gone, or with other sets than the question named (another phone's): left as it is.
     if (!dd || bi < 0 || loggedNow() !== logged || typedLeft() !== typed) {
       if (ui.modal) closeModal();
@@ -235,8 +239,8 @@ function blockRemove(t: Tap): void {
     let paired = (): void => undefined;
     act(
       () => {
-        handed = keepLiftMachine(dd, [blk]);
-        keepOpen(() => dd.ex.splice(bi, 1));
+        handed = keepLiftMachine(dd, card);
+        keepOpen(() => dd.ex.splice(bi, card.length));
         paired = repairSupersets(dd);
       },
       {
@@ -245,7 +249,7 @@ function blockRemove(t: Tap): void {
           const d3 = state.draft;
           if (!d3 || d3.id !== did) return false;
           const k = prevBlk ? d3.ex.indexOf(prevBlk) : -1;
-          d3.ex.splice(prevBlk == null ? 0 : k >= 0 ? k + 1 : Math.min(bi, d3.ex.length), 0, blk);
+          d3.ex.splice(prevBlk == null ? 0 : k >= 0 ? k + 1 : Math.min(bi, d3.ex.length), 0, ...card);
           takeBackMachine(d3, handed);
           paired();
           return true;
@@ -364,6 +368,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     const was = !!s.done;
     W.onSet = was ? setRef(bi, si) : null;
+    // Storage that refuses the mark would say it at every workout, so it is not said at all.
+    W.grayAt = lr != null && b && !prefGet(GRAYTIP_KEY) && prefSet(GRAYTIP_KEY, '1') ? { b: blkRef(bi), s: si } : null;
     /* The whole tap is one change, saved once (act runs the changes made
        inside it as its own): the grey reps taken, the tick, and on an untick
        the numbers put back to grey and the exercise moved back. Written in
@@ -379,7 +385,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         const o = ordBack.get(b);
         if (o && !b.sets.some(x => x.done) && Date.now() - o.t < REORDER_BACK_MS) {
           ordBack.delete(b);
-          moveBlock(bi, Math.min(o.i, d.ex.length - 1));
+          moveCard(b, o.i);
         }
       },
       { inProgress: true }
@@ -524,7 +530,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const frac = WARM_RAMP[Math.min(n, WARM_RAMP.length - 1)];
     let at = 0;
     while (at < b.sets.length && b.sets[at].warm) at++;
-    let w = base > 0 ? lighterLoad(EX(b.exId), b.plan, base, base * frac, true) : null;
+    let w = base > 0 ? lighterLoad(EX(b.exId), b.plan, base, base * frac) : null;
     /* Each warm-up a step heavier than the one before where the loads allow: on a 10 lb step a 50 lb curl's
        third warm-up came out at 30 again, the second's load; it takes the next load up, at most the ramp's top share
        of the working load, so a warm-up never reaches it. Where no load fits there, it repeats the one before, never
@@ -532,7 +538,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const prev = at > 0 ? +(effW(b, at - 1, d.date) ?? 0) || 0 : 0;
     const top = WARM_RAMP[WARM_RAMP.length - 1] ?? frac;
     if (w != null && prev > 0 && w <= prev + EPS) {
-      const up = base * top > prev ? heavierLoad(EX(b.exId), b.plan, prev, base * top, true) : null;
+      const up = base * top > prev ? heavierLoad(EX(b.exId), b.plan, prev, base * top) : null;
       w = up != null && up < base - EPS ? up : prev;
     }
     act(
@@ -697,7 +703,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         break;
       }
     }
-    const w = base > 0 ? lighterLoad(EX(b.exId), b.plan, base, base * DROP_START, true) : null;
+    const w = base > 0 ? lighterLoad(EX(b.exId), b.plan, base, base * DROP_START) : null;
     // Attached to the last working set ticked: after it and any drops already under it, not at the end of the exercise.
     let at = -1;
     b.sets.forEach((x, i) => {
@@ -830,10 +836,10 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
   },
   bUp(t) {
-    if (moveBlock(Number(t.dataset.b), Number(t.dataset.b) - 1)) rerenderKeepScroll();
+    if (stepCard(Number(t.dataset.b), -1)) rerenderKeepScroll();
   },
   bDown(t) {
-    if (moveBlock(Number(t.dataset.b), Number(t.dataset.b) + 1)) rerenderKeepScroll();
+    if (stepCard(Number(t.dataset.b), 1)) rerenderKeepScroll();
   },
   bDel: blockRemove,
   // A superset made here is this session's; Finish offers to keep it in the plan, so it is not gone next time without a word.
@@ -841,13 +847,16 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     const bi = Number(t.dataset.b);
     if (!d || !d.ex[bi]) return;
+    const cards = cardsOf(d.ex),
+      at = cardIndex(d, d.ex[bi]);
     // linkToggle changes nothing when there is no exercise after this one to pair with.
     if (
       !act(
         () => {
-          linkToggle(d.ex, bi, x => x.plan);
+          linkToggle(cards, at, c => c[0].plan);
+          pairCards(d);
         },
-        { inProgress: true, check: () => !!d.ex[bi] && !!d.ex[bi + 1] }
+        { inProgress: true, check: () => !!cards[at + 1] }
       )
     )
       return;

@@ -21,12 +21,15 @@ import {
   EPS_SAME,
   HUNDREDTHS,
   PERCENT,
+  pctOf,
   WEEK_DAYS,
   SUNDAY,
   dayOfWeek,
   weekPlace
 } from './util';
 import { estSaid, loadNote } from './loads';
+import { MAX_START } from './lines';
+import { MAX_BLANK } from './linewords';
 import { goalOk } from './goals';
 import { avgWeeksTxt } from './weeks';
 import { undoNext } from './act';
@@ -56,6 +59,7 @@ import {
   listLabel,
   loadLabel,
   loadReadOf,
+  maxFill,
   logBack,
   muscleStatus,
   restDay,
@@ -71,9 +75,9 @@ import {
 import { state, ui } from './store';
 import { skipsIn } from './breaks';
 import { metSt } from './targets';
-import { NEW_MACHINE, machineOf } from './model';
+import { NEW_MACHINE, machineOf, everySet } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
-import type { Day, Exercise, LoggedSet, Measurement, PlanItem, Routine, Session, Unit } from './types';
+import type { Day, Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
 import { isMain } from './setkinds';
 
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
@@ -234,7 +238,7 @@ export const fmtDateLong = (s: string): string =>
 /** A session's best set, as a record is judged (bests.ts): the strongest by its score, or, where no score compares its loads, the heaviest, then the one of more reps. */
 export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
   const by = scored(ex) ? (p: ExPoint): number => scoreOf(p.load, p.r) : (p: ExPoint): number => p.w;
-  return x.pts.reduce<ExPoint | null>((a, p) => {
+  return everySet(x).reduce<ExPoint | null>((a, p) => {
     const d = a ? by(p) - by(a) : 1;
     return d > EPS_SAME || (a && d > -EPS_SAME && p.r > a.r) ? p : a;
   }, null);
@@ -265,9 +269,15 @@ export function chartReads(exId: string): { est: boolean; reads: { x: Exposure; 
 /** A lift's trend as said: "Up over 9 weeks: 185×8 to 195×9"; empty where nothing is said of it. */
 export function trendLine(exId: string): string {
   const t = IDX().exStats[exId]?.trend;
-  if (!t || !t.word) return '';
+  if (!t) return '';
   const ex = EX(exId),
     [a, z] = t.ends ?? [null, null];
+  if (!t.word) {
+    if (!t.max) return '';
+    const [from, now] = t.max.map(w => loadLabel(ex, w)),
+      unit = ex.bw ? '' : ` ${liftU(ex)}`;
+    return from === now ? `Plan max ${now}${unit}` : `Plan max ${from} to ${now}${unit} over ${t.weeks} weeks`;
+  }
   return a && z ? `${trendSaid(t)}: ${setShort(ex, a)} to ${setShort(ex, z)}` : trendSaid(t);
 }
 
@@ -399,9 +409,17 @@ export function findItem(uidv: string | undefined): { r: Routine; di: number; i:
     }
   return null;
 }
+/** What a lift's "Plan Max" is, by its field: every percent of its plan is of it, and about how much it is by the lift's best of late, or what to type where there is none. */
+export function maxFillSaid(ex: ExerciseLike, plan: Plan): string {
+  const fill = maxFill(ex.id, plan, today());
+  return fill
+    ? `Every percent is of this. About ${pctOf(MAX_START)}% of your best lately, ${fmtE(ex, fill.best)} ${liftU(ex)}.`
+    : MAX_BLANK;
+}
 /** A new plan item for an exercise, at its default plan, its fields in the order normalize() writes them (no superset). */
 export function newItem(exId: string): PlanItem {
-  return { uid: uid(), exId, ...defPlan(exId), ss: null };
+  const { uid: _none, ...plan } = defPlan(exId);
+  return { uid: uid(), exId, ...plan, ss: null };
 }
 /** Whether another routine already has this name, ignoring case and spaces at the ends. */
 export const nameTaken = (nm: string, exceptId?: string): boolean =>
@@ -521,7 +539,7 @@ export function goalState(exId: string): {
   const reach = Math.min(g0.w, g.w) - EPS_SAME;
   let hit: string | null = null;
   for (const x of exps) {
-    if (x.pts.some(p => p.w >= reach && p.r >= g.r)) {
+    if (everySet(x).some(p => p.w >= reach && p.r >= g.r)) {
       hit = x.date;
       break;
     }
@@ -529,10 +547,7 @@ export function goalState(exId: string): {
   const need = fitE(g.w + bw, g.r, 0);
   const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
   // Every set of the last BEST_WEEKS weeks, a lighter day's and a deload's too, by weight and reps alone as the bests read them.
-  const best = bestFit(
-    exps.filter(x => x.date >= from).flatMap(x => x.pts),
-    () => 0
-  );
+  const best = bestFit(exps.filter(x => x.date >= from).flatMap(everySet), () => 0);
   const cur = best?.est ?? null;
   const pct = !noBw && need && cur ? Math.min(PERCENT, (cur / need) * PERCENT) : null;
   return { g, hit, pct, cur, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };

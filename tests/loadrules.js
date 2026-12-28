@@ -70,7 +70,7 @@ const RIRS = [null, 0, 1, 2, 3, 4, 5];
     if (L.ui.modal) { const m = L.ui.modal; L.ACT.mClose(); return { skip: 'asked: ' + m.title }; }
     const b2 = L.state.draft.ex[0];
     const bw = ex.bw ? L.bwRefLoad(ex) : 0;
-    return { w0, adj: b2.adj || null, step: L.incOf(ex, b2.plan, w0), bar: L.exBarKg(ex), barbell: ex.equip === 'barbell', bw, preKg: kg(c.P), hint: b2.hint, next: L.heavierLoad(ex, b2.plan, w0, w0 + L.incOf(ex, b2.plan, w0) * 4) == null ? null : (() => { let t = w0 + L.incOf(ex, b2.plan, w0) * 0.5, h = null; for (let k = 0; k < 40 && h == null; k++, t += L.incOf(ex, b2.plan, w0) * 0.5) h = L.heavierLoad(ex, b2.plan, w0, t); return h; })() };
+    return { w0, adj: b2.adj || null, step: L.usualStep(ex, b2.plan, w0), bar: L.exBarKg(ex), barbell: ex.equip === 'barbell', bw, preKg: kg(c.P), hint: b2.hint, next: L.heavierLoad(ex, b2.plan, w0, w0 + L.usualStep(ex, b2.plan, w0) * 4) == null ? null : (() => { let t = w0 + L.usualStep(ex, b2.plan, w0) * 0.5, h = null; for (let k = 0; k < 40 && h == null; k++, t += L.usualStep(ex, b2.plan, w0) * 0.5) h = L.heavierLoad(ex, b2.plan, w0, t); return h; })() };
   }, c);
   const fitE = (load, t) => (t <= 10 ? load * 36 / (37 - t) : load * (1 + t / 30));
   const rtfAt = (est, load) => { const b = 37 - 36 * load / est; return b <= 10 ? b : 30 * (est / load - 1); };

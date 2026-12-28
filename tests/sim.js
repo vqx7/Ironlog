@@ -2,8 +2,9 @@
 // of a checkout (sync, storage, act, normalize, rows and what they import), bundled as the page's script is, each
 // phone with a storage, a clock, timers and random numbers of its own, against one stand-in account. No browser and
 // no screen: the lifter's changes go through `act` (the one way the app changes the log) and the sync's own
-// cloudPull and cloudFlush do the rest. The account's documents are a map written only over the copy read, as the
-// account's own conditional write is; the account's rows are the SQL of SUPABASE.md itself, on PGlite (rowsdb.js).
+// steps do the rest (cloudSync; cloudPull and cloudFlush in a build before the rows were the one way of saving, which
+// the suites on old accounts read). The account's rows are the SQL of SUPABASE.md itself, on PGlite (rowsdb.js); its
+// documents, as those builds wrote them, are a map written only over the copy read.
 // Each phone's storage has a database of its own (an in-memory IndexedDB), so a build that keeps the log in the
 // database (logstore.ts, 2.85) keeps it there here too, its tabs sharing it as a phone's tabs do.
 const fs = require('fs');
@@ -22,7 +23,9 @@ function bundleOf(dir) {
     const built = esbuild.buildSync({
       stdin: {
         contents: [
-          "export { cloudPull, cloudFlush, cq, saveNow, syncStart, cloudStop, hasUnsent, photoFlush } from './sync';",
+          // One step syncs since 2.98 (cloudSync): what was a pull, a send and the photo's own send in the builds before it.
+          fs.readFileSync(path.join(app, 'sync.ts'), 'utf8').includes('export async function cloudSync') ? "export { cloudSync, cloudSync as cloudPull, cloudSync as cloudFlush, cloudSync as photoFlush } from './sync';" : "export { cloudPull, cloudFlush, photoFlush } from './sync';",
+          "export { cq, saveNow, syncStart, cloudStop, hasUnsent } from './sync';",
           "export { photoPending, photoRemove } from './photo';",
           "export { state, setState, cloud, setFx } from './store';",
           "export { device, load, logBuf, KEY } from './storage';",

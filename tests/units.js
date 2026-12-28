@@ -105,7 +105,7 @@ const stream = seed => () => {
           const ses = (id, date, rs) => ({ id, date, dayIdx: 0, dayId: 'A', dayName: 'x', routineId: 'R1', notes: '', ex: [{ exId: c.id, rr: [c.lo, c.hi], ps: 3, sets: rs.map(r => ({ w: c.w * U, u: c.u, r, rir: null })) }] });
           L.state = L.normalize({ ...structuredClone(base), settings: { ...base.settings, unit: c.on }, sessions: [ses('k0', '2026-11-23', [c.lo, c.lo, c.lo]), ses('k1', '2026-11-30', c.rs)] });
           L.invalidate();
-          const q = L.askFor(c.id, { sets: 3, repMin: c.lo, repMax: c.hi, rir: 1, rest: 90 }, {}).sg;
+          const q = L.askLines(c.id, { sets: 3, repMin: c.lo, repMax: c.hi, rir: 1, rest: 90 }, {}).lines[0].sg;
           return { w: q.w == null ? null : Math.round((q.w / S) * 1e4) / 1e4, k: (q.why || {}).k, target: q.target, last: q.last };
         });
       },
@@ -180,7 +180,7 @@ const stream = seed => () => {
             const L = window.__ironlog;
             return Object.fromEntries(
               [...new Set(L.state.sessions.flatMap(s => s.ex.map(b => b.exId)))].map(id => {
-                const q = L.askFor(id, L.planFor(id)).sg;
+                const q = L.askLines(id, L.planFor(id)).lines[0].sg;
                 return [`${id}'s next target`, `${q.target} ${q.text} ${q.lastR.join(' ')} ${q.easier ?? ''}`];
               })
             );

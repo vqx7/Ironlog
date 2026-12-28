@@ -39,7 +39,7 @@ export const KEY = ENV === 'preview' ? `${STORAGE_ID}-preview.v1` : `${STORAGE_I
    moved in: a pair with the log's old text, which an older build (a merge reverted) reads as a log and notes that
    agree, so it syncs from where they stood and takes in what is newer, never reading what it lacks as deleted. They go
    together with that text (logstore.ts dropOld). */
-/** The document sync's notes, the rows' notes and the rows' small key, as an older build kept them (above). */
+/** The sync notes, the rows' notes and the rows' small key, as an older build kept them (above). */
 export const NOTES_BEFORE = { sync: KEY + '.sync', rows: KEY + '.rows', now: KEY + '.rows.now' } as const;
 /** The keys this build keeps the same notes under (syncnotes.ts SYNC_KEY, rowsnotes.ts ROWS_KEY and NOW_KEY). */
 export const NOTES_NOW = { sync: KEY + '.notes', rows: KEY + '.rownotes', now: KEY + '.rownow' } as const;
@@ -101,6 +101,8 @@ export const BWSNOOZE_KEY = KEY + '.bwSnooze',
   BWASK_KEY = KEY + '.bwAsk';
 /** The deload ask on Today put off (Not Now) on this device: the date, so it asks again only after the next break. */
 export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
+/** The line under the first set logged by a tap on its gray reps, said once on this device. */
+export const GRAYTIP_KEY = KEY + '.grayTip';
 /** The recap's line that reps in reserve can be turned on, said once on this device while it is off. */
 export const RIRTIP_KEY = KEY + '.rirTip';
 /** The recap's line that reps in reserve, on and left blank on nearly every set, can be turned off: said once on this device. */

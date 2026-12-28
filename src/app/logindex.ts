@@ -3,7 +3,7 @@
    neither reads the other. Each function that reads the log, the date or a cache takes the model as its first
    parameter (model.ts). */
 
-import type { Session, SessionEx, Unit } from './types';
+import type { Session, SessionEx, SetLine, Unit } from './types';
 import type {
   DateIndex,
   DayMeta,
@@ -21,10 +21,11 @@ import type {
   TrendWord
 } from './model';
 import { MK, SLOW_RECOVERY, onMachines } from './library';
-import { addDays, daysBetween, r1, EPS, EPS_SAME, MILLIONTHS, mean } from './util';
+import { addDays, daysBetween, lastThat, r1, removeWhere, EPS, EPS_SAME, MILLIONTHS, mean } from './util';
 import {
   EXIn,
   breakOnIn,
+  everySet,
   deloadDayIn,
   activeRoutineIn,
   exInjuryIn,
@@ -49,10 +50,13 @@ import {
   LIGHTER_READING,
   afterBreak,
   atLoad,
+  leadOf,
+  sourceOf,
   lighter,
   longBreak,
   LONG_BREAK_DAYS,
   repFloor,
+  sameAsked,
   sameRR,
   workLoad,
   HELPER_CREDIT,
@@ -64,7 +68,8 @@ import {
   scoreOf,
   statedE1
 } from './formulas';
-import { sameExOnce } from './machines';
+import type { Asked } from './formulas';
+import { onSameOne, sameExOnce } from './machines';
 import { liftTrendIn, wordOfLifts } from './trend';
 import { basePlanIn, routinePlanIn } from './routines';
 import { atCapOfIn, capOfIn } from './gym';
@@ -118,7 +123,12 @@ export function IDXIn(M: Model): Idx {
     const on = new Map((keys.get(id) || []).map(k => [k.sid, k.mk]));
     for (const x of byEx[id]) x.mk = on.get(x.sid) ?? FIRST_MACHINE;
     markBreaks(byEx[id]);
-    markBuilding(byEx[id]);
+    // A lift's other lines are of the same day: on its machine, and back from the same break.
+    for (const x of byEx[id])
+      for (const o of x.others ?? [])
+        Object.assign(o, { mk: x.mk, ...(x.br ? { br: true } : {}), ...(x.lbr ? { lbr: true } : {}) });
+    markIdle(everyLine(byEx[id]));
+    markBuilding(everyLine(byEx[id]));
   }
   // A workout with every set missed is on the machine it names, else on the one the lift was on by then.
   for (const id of Object.keys(V.missed)) {
@@ -130,13 +140,31 @@ export function IDXIn(M: Model): Idx {
     for (const k of at) if (!k.x.pts.length) k.x.mk = k.mk;
   }
   const anchor = sessions.length ? sessions[sessions.length - 1].date : M.today();
-  idxAutoLighter(byEx, d => weekStartIn(M, d));
+  const weeks = new Map<string, string>(),
+    // Every lift done on a day is in the same week.
+    weekOf = (d: string): string => {
+      const w = weeks.get(d) ?? weekStartIn(M, d);
+      weeks.set(d, w);
+      return w;
+    };
+  idxAutoLighter(byEx, weekOf);
+  // A day done lighter is lighter for every line of a lift.
+  for (const xs of Object.values(byEx))
+    for (const { others, auto, keep, tag, deload, light } of xs)
+      for (const o of others ?? [])
+        Object.assign(o, {
+          deload,
+          light,
+          ...(auto ? { auto } : {}),
+          ...(keep ? { keep } : {}),
+          ...(tag ? { tag } : {})
+        });
   // Each session's day, for the plan of a lift on it (idxShort's cap on its usual sets).
   const dayOf: Record<string, string | null | undefined> = {};
   for (const x of sessions) dayOf[x.id] = x.dayId;
-  idxShort(byEx, (id, x) => {
+  idxShort(Object.fromEntries(Object.entries(byEx).map(([id, xs]) => [id, everyLine(xs)])), (id, x) => {
     const p = routinePlanIn(M, id, null, dayOf[x.sid]);
-    return p ? +p.sets : null;
+    return p && !p.sp ? +p.sets : null;
   });
   const lightWk = idxLightWeeks(
     sessions,
@@ -145,7 +173,7 @@ export function IDXIn(M: Model): Idx {
       const b = breakOnIn(M, d);
       return b && b.k === 'deload' ? spanDays(b) : 0;
     },
-    d => weekStartIn(M, d)
+    weekOf
   );
   const prs: Pr[] = [];
   const exStats: Record<string, ExStat> = {};
@@ -247,7 +275,7 @@ export function loadUnitIn(M: Model, exId: string, w: number): Unit | null | und
   if (!m) {
     m = new Map();
     // Oldest first, so the newest set at a load is the one kept.
-    for (const x of IDXIn(M).byEx[exId] || []) for (const p of x.pts) m.set(loadKey(p.w), p.u);
+    for (const x of IDXIn(M).byEx[exId] || []) for (const p of everySet(x)) m.set(loadKey(p.w), p.u);
     M.c._units.set(exId, m);
   }
   const k = loadKey(w);
@@ -366,7 +394,7 @@ function judged(all: readonly SessionEx[], b: SessionEx): Pick<Exposure, 'goal' 
   const goal = b.goal;
   if (!goal) return {};
   const said = all
-    .filter(x => x.exId === b.exId && !!x.light === !!b.light && x.goal)
+    .filter(x => x.exId === b.exId && !!x.light === !!b.light && x.ln?.i === b.ln?.i && x.goal)
     .map(x => judge(x.goal ?? goal, x.sets, x.rr ? x.rr[1] : 0));
   return {
     goal,
@@ -374,6 +402,172 @@ function judged(all: readonly SessionEx[], b: SessionEx): Pick<Exposure, 'goal' 
     ...(said.some(v => v.raised) ? { raised: true as const } : {})
   };
 }
+
+/* A lift's sets in one session as its rules read them: of one line of its plan, or of a lift with no lines, all of them. */
+/** The reading of one lift's sets `b` in a session, or null with no working set done; and, where some were missed, what is left to say of a lift with none done. `share`, that they were asked at a share of another load. */
+function exposureIn(
+  M: Model,
+  ss: Session,
+  b: SessionEx,
+  ex: ReturnType<typeof exStoredIn>,
+  share = b.ln?.at != null
+): { x: Exposure | null; none: Worked | null } {
+  const work = b.sets.filter(isWork);
+  /* Drop sets are real work (they count toward hard sets and tonnage) but
+     they are done fatigued at a reduced load, so they never feed e1RM,
+     PRs, or next session's target. If a block is nothing but drop sets,
+     use them rather than have no exposure at all. */
+  const main = work.filter(s => countsOf(s)?.best);
+  const ptsSrc = main.length ? main : work;
+  /* On a bodyweight lift every reading is at the latest weigh-in (V: the right bodyweight pulled through everywhere): estimates, trends,
+     charts, the lighter-week check and the load engine (readLoadIn; a record is judged at its own day's, prs.ts). Read at each day's weigh-in, 8 kg lost
+     on the scale read as unchanged push-ups being 10% weaker, with
+     "look at recovery". Weight lifted (tonnage) keeps each day's weigh-in:
+     that is the work actually done. */
+  const point = (s: (typeof b.sets)[number]): ExPoint => ({
+    load: readLoadIn(M, ex, s),
+    r: +s.r,
+    w: +s.w || 0,
+    rir: rirEffIn(M, s, ex, ss.date),
+    rq: rirEstIn(M, s, ex, ss.date),
+    u: s.u ?? null
+  });
+  const pts = ptsSrc.map(point);
+  const scored = scoredIn(M, ex);
+  // What it was asked (formulas.ts sameAsked), and its machine, given by machineKeys once the lift's sessions are all in.
+  const asked = {
+    ...{ date: ss.date, sid: ss.id, mk: FIRST_MACHINE, day: ss.dayId, rr: b.rr || null },
+    ...(b.ps ? { ps: b.ps } : {}),
+    ...(b.ln?.out ? { out: true as const } : {}),
+    ...(share ? { share: true as const } : {}),
+    ...(b.ln ? { ln: b.ln } : {}),
+    ...(b.nw ? { nw: true as const } : {}),
+    ...(b.mc ? { named: b.mc } : {})
+  };
+  /* Missed sets (V): kept for the Last line, each with the number
+     of the session's sets read before it, so the line lists every set in
+     the order done; the next target reads them as sets short of the range
+     (triedAt) and a session's sets count them (setsAt).
+     No volume, PR, estimate or trend reads them, and the field is absent
+     when there are none. */
+  const miss: MissedPoint[] = [];
+  let seen = 0;
+  for (const s of b.sets)
+    if (ptsSrc.includes(s)) seen++;
+    else if (countsOf(s)?.target) miss.push({ ...point(s), at: seen });
+  if (!pts.length) return { x: null, none: miss.length ? { ...asked, pts, miss, ...judged(ss.ex, b) } : null };
+  // Mean logged RIR on the sets at this session's top load, or null if none was logged.
+  // The working load: a heavy top single is not where reps are built.
+  const topW = workLoad(pts);
+  const tr = pts.filter(p => Math.abs(p.w - topW) < EPS_SAME && p.rir != null);
+  const atTop = atLoad(pts, topW);
+  const x: Exposure = {
+    ...asked,
+    pts,
+    best: bestOf(pts, scored),
+    /* Timed holds count no weight lifted (their reps are seconds). Lifts with
+       no 1RM estimate but real reps (leg raises, Nordics, sissy squats) count
+       at their bodyweight share, as push-ups do (left out without a word, a
+       calisthenics day would read 3,500 lb light). */
+    vol: ex && ex.timed ? 0 : work.reduce((a, s) => a + tonnageIn(M, ex, s, ss.date), 0),
+    n: work.length,
+    topW,
+    // tr keeps only sets with a RIR, as the ! says.
+    topRir: tr.length ? tr.reduce((a, p) => a + p.rir!, 0) / tr.length : null,
+    topReps: atTop.reduce((a, p) => a + p.r, 0),
+    // Reps lost from the first to the last set at the top load, in set order.
+    drop: atTop.length >= 2 ? atTop[0].r - atTop[atTop.length - 1].r : null,
+    // A session on a deload day is one, marked before or after it was saved.
+    deload: !!ss.deload || deloadDayIn(M, ss.date),
+    light: !!ss.light || !!b.light,
+    held: !!b.inj,
+    // Read from its drop sets alone: neither the PR list nor the bests board reads it, as no drop set feeds a PR.
+    ...(main.length ? {} : { dropOnly: true as const }),
+    topN: atTop.length,
+    read: scored ? mean(atTop.map(p => scoreOf(p.load, p.r))) : null,
+    topL: Math.max(0, ...pts.map(p => p.load)),
+    ...(miss.length ? { miss } : {}),
+    ...judged(ss.ex, b)
+  };
+  return { x, none: null };
+}
+/** The best estimate among a session's sets, by weight and reps alone, of those a 1RM is stated from. */
+const bestOf = (pts: readonly ExPoint[], scored: boolean): number | null =>
+  scored
+    ? pts.reduce<number | null>((a, p) => {
+        const v = statedE1(p.load, p.r);
+        return v != null && (a == null || v > a) ? v : a;
+      }, null)
+    : null;
+
+/* A lift done in more than one line of sets is read by its heaviest (formulas.ts leadOf): its trend, its usual and its
+   lighter days are that line's, since the lines after it are tired by it and those at a share only copy it. Every set of
+   it still counts for its records, its volume and the week. Each other line on its own reps is a reading of its own, for
+   its own next target; two that ask the same are one. On percentages the all-out sets alone are read: read from every
+   set, more than a third of made-up lifters who gained nothing were told they had, because the plan itself goes up. */
+/** What one lift did in a session, `b` being every set of it: its reading, with its other lines', and the lines with every set missed. */
+function liftOfIn(
+  M: Model,
+  ss: Session,
+  b: SessionEx,
+  ex: ReturnType<typeof exStoredIn>
+): { x: Exposure | null; none: Worked[] } {
+  const parts = ss.ex.filter(y => y.exId === b.exId && !y.light === !b.light);
+  if (parts.length < 2 || !parts.some(y => y.ln)) {
+    const one = exposureIn(M, ss, b, ex);
+    return { x: one.x, none: one.none ? [one.none] : [] };
+  }
+  /* A line whose load follows another's says nothing of a number of its own, the first time too, when there was no load
+     to take a share of yet; but in the workout that finds the plan max, where each load was the lifter's to pick. */
+  const lines = parts.map(lineOf),
+    shares = new Set<SessionEx>(),
+    asks: SessionEx[] = [];
+  parts.forEach((y, i) => {
+    const share = y.ln?.at != null || (!y.ln?.find && sourceOf(lines, i) !== 'own'),
+      same = share ? undefined : asks.find(z => !shares.has(z) && sameAsked(askOf(ss, y), askOf(ss, z)));
+    if (same) {
+      same.sets = [...same.sets, ...y.sets];
+      if (same.ps && y.ps) same.ps += y.ps;
+      return;
+    }
+    const ask = onSameOne(y, b);
+    asks.push(ask);
+    if (share) shares.add(ask);
+  });
+  const done = asks.filter(y => y.sets.some(isWork)),
+    lead = done[leadOf(done.map(lineOf))],
+    outs = done.filter(y => y.ln?.pc != null && y.ln.out),
+    read = lead?.ln?.pc != null && outs.length ? outs[outs.length - 1] : lead;
+  const reads = asks.map(y => ({ y, ...exposureIn(M, ss, y, ex, shares.has(y)) })),
+    all = exposureIn(M, ss, b, ex).x;
+  // On percentages the all-out set, the last its plan has, is read alone.
+  const out = read && outs.includes(read) ? read.sets.filter(isWork)[(read.ps ?? read.sets.length) - 1] : undefined,
+    whole = reads.find(q => q.y === read)?.x,
+    main = read && out ? exposureIn(M, ss, { ...read, ps: 1, sets: [out] }, ex, shares.has(read)).x : whole;
+  return {
+    x:
+      main && all
+        ? {
+            ...main,
+            ...{ all: all.pts, best: all.best, vol: all.vol, n: all.n },
+            others: reads.flatMap(q => (q.x && (q.x !== whole || out) ? [q.x] : []))
+          }
+        : null,
+    none: reads.flatMap(q => (q.none && !q.none.share ? [q.none] : []))
+  };
+}
+/** What a saved exercise was asked, for whose weight it goes by. */
+const askOf = (ss: Session, y: SessionEx): Asked => ({ rr: y.rr, out: y.ln?.out, day: ss.dayId, ps: undefined });
+/** A saved exercise as a line of its lift's plan. */
+const lineOf = (y: SessionEx): SetLine => ({
+  ...y.ln,
+  n: y.ps ?? y.sets.length,
+  lo: y.rr?.[0] ?? 1,
+  hi: y.rr?.[1] ?? 1
+});
+/** A lift's readings, each session's main one and its other lines on their own numbers, in date order. */
+const everyLine = (xs: readonly Exposure[]): Exposure[] =>
+  xs.flatMap(x => [x, ...(x.others ?? []).filter(o => !o.share)]);
 
 /* Step 1: every session in date order. Hard sets per week, per day and per
    muscle, and each lift's exposure (its working sets read as loads, the
@@ -418,100 +612,12 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
       rirTotal += rc.total;
       hard += rc.hard;
       seenEx.add(b.exId);
-      const work = b.sets.filter(isWork);
-      /* Drop sets are real work (they count toward hard sets and tonnage) but
-         they are done fatigued at a reduced load, so they never feed e1RM,
-         PRs, or next session's target. If a block is nothing but drop sets,
-         use them rather than have no exposure at all. */
-      const main = work.filter(s => countsOf(s)?.best);
-      const ptsSrc = main.length ? main : work;
-      /* On a bodyweight lift every reading is at the latest weigh-in (V: the right bodyweight pulled through everywhere): estimates, trends,
-         charts, the lighter-week check and the load engine (readLoadIn; a record is judged at its own day's, prs.ts). Read at each day's weigh-in, 8 kg lost
-         on the scale read as unchanged push-ups being 10% weaker, with
-         "look at recovery". Weight lifted (tonnage) keeps each day's weigh-in:
-         that is the work actually done. */
-      const point = (s: (typeof b.sets)[number]): ExPoint => ({
-        load: readLoadIn(M, ex, s),
-        r: +s.r,
-        w: +s.w || 0,
-        rir: rirEffIn(M, s, ex, ss.date),
-        rq: rirEstIn(M, s, ex, ss.date),
-        u: s.u ?? null
-      });
-      const pts = ptsSrc.map(point);
-      const scored = scoredIn(M, ex);
-      const marks = { ...(b.nw ? { nw: true as const } : {}), ...(b.mc ? { named: b.mc } : {}) };
-      /* Missed sets (V): kept for the Last line, each with the number
-         of the session's sets read before it, so the line lists every set in
-         the order done; the next target reads them as sets short of the range
-         (triedAt) and a session's sets count them (setsAt).
-         No volume, PR, estimate or trend reads them, and the field is absent
-         when there are none. */
-      const miss: MissedPoint[] = [];
-      let seen = 0;
-      for (const s of b.sets)
-        if (ptsSrc.includes(s)) seen++;
-        else if (countsOf(s)?.target) miss.push({ ...point(s), at: seen });
-      if (!pts.length) {
-        const eased = ss.deload || deloadDayIn(M, ss.date) || ss.light || b.light || b.inj;
-        if (miss.length && !eased)
-          (missed[b.exId] || (missed[b.exId] = [])).push({
-            ...{ date: ss.date, sid: ss.id, mk: FIRST_MACHINE, pts, miss, rr: b.rr || null, ...marks },
-            ...judged(ss.ex, b)
-          });
-        continue;
-      }
-      // Mean logged RIR on the sets at this session's top load, or null if none was logged.
-      // The working load: a heavy top single is not where reps are built.
-      const topW = workLoad(pts);
-      const tr = pts.filter(p => Math.abs(p.w - topW) < EPS_SAME && p.rir != null);
-      const atTop = atLoad(pts, topW);
-      // tr keeps only sets with a RIR, as the ! says.
-      const topRir = tr.length ? tr.reduce((a, p) => a + p.rir!, 0) / tr.length : null;
-      const topReps = atTop.reduce((a, p) => a + p.r, 0);
-      // Reps lost from the first to the last set at the top load, in set order.
-      const drop = atTop.length >= 2 ? atTop[0].r - atTop[atTop.length - 1].r : null;
-      // The best estimate among its sets, by weight and reps alone, of those a 1RM is stated from.
-      const best = scored
-        ? pts.reduce<number | null>((a, p) => {
-            const v = statedE1(p.load, p.r);
-            return v != null && (a == null || v > a) ? v : a;
-          }, null)
-        : null;
-      /* Timed holds count no weight lifted (their reps are seconds). Lifts with
-         no 1RM estimate but real reps (leg raises, Nordics, sissy squats) count
-         at their bodyweight share, as push-ups do (left out without a word, a
-         calisthenics day would read 3,500 lb light). */
-      const v = ex && ex.timed ? 0 : work.reduce((a, s) => a + tonnageIn(M, ex, s, ss.date), 0);
-      vol += v;
-      (byEx[b.exId] || (byEx[b.exId] = [])).push({
-        date: ss.date,
-        sid: ss.id,
-        pts,
-        best,
-        vol: v,
-        n: work.length,
-        topW,
-        topRir,
-        topReps,
-        drop,
-        // A session on a deload day is one, marked before or after it was saved.
-        deload: !!ss.deload || deloadDayIn(M, ss.date),
-        light: !!ss.light || !!b.light,
-        held: !!b.inj,
-        rr: b.rr || null,
-        ...(b.ps ? { ps: b.ps } : {}),
-        ...marks,
-        // Its machine, given by machineKeys once the lift's sessions are all in.
-        mk: FIRST_MACHINE,
-        // Read from its drop sets alone: neither the PR list nor the bests board reads it, as no drop set feeds a PR.
-        ...(main.length ? {} : { dropOnly: true as const }),
-        topN: atTop.length,
-        read: scored ? mean(atTop.map(p => scoreOf(p.load, p.r))) : null,
-        topL: Math.max(0, ...pts.map(p => p.load)),
-        ...(miss.length ? { miss } : {}),
-        ...judged(ss.ex, b)
-      });
+      const { x, none } = liftOfIn(M, ss, b, ex);
+      vol += x ? x.vol : 0;
+      if (x) (byEx[b.exId] || (byEx[b.exId] = [])).push(x);
+      // One line of a lift with every set missed among others done, as a lift with every set missed.
+      const eased = ss.deload || deloadDayIn(M, ss.date) || ss.light || b.light || b.inj;
+      if (!eased) for (const m of none) (missed[b.exId] || (missed[b.exId] = [])).push(m);
     }
     sessVol.push({ date: ss.date, vol, hard, id: ss.id, day: ss.dayName });
   }
@@ -536,17 +642,30 @@ function markBreaks(xs: readonly Exposure[]): void {
   });
 }
 
+/* A lift trained every week in 8s and back at its 5s after six weeks is eased back into them like one off for six weeks
+   (brokeAfterIn reads the 5s alone), so its usual at 5s starts again there too: read against the 5s from before, the
+   lighter workout it was asked for would be a day done lighter, and it would be back after a break again at the next. */
+/** Marks each of a lift's sessions (in date order) back at what it was asked after a break of its own from it (above). */
+function markIdle(xs: readonly Exposure[]): void {
+  xs.forEach((x, i) => {
+    let j = i - 1;
+    while (j >= 0 && xs[j].mk === x.mk && !sameAsked(xs[j], x)) j--;
+    // Another machine's session fills the time, as it does for a break (liftOffIn).
+    if (afterBreak(xs[j], x.date)) x.idle = true;
+  });
+}
+
 /* A lift taken down to build back up (V, 2026-12-25): its workouts from the one asked about 10% lighter until it is back
    at the load it came down from. Lighter on purpose, they are no fall. A break starts it over. */
 /** Marks each of a lift's sessions on one machine (in date order) on the way back to the load it came down from (building). */
 function markBuilding(xs: readonly Exposure[]): void {
   for (const one of machinesOf(xs)) {
-    let to: { w: number; rr: Exposure['rr'] } | null = null;
+    let to: { w: number; x: Exposure } | null = null;
     for (const x of one) {
       if (x.br) to = null;
-      if (x.goal?.to != null) to = { w: x.goal.to, rr: x.rr };
+      if (x.goal?.to != null) to = { w: x.goal.to, x };
       // A lift's other days, in ranges of their own, go on as they were.
-      if (!to || !sameRR(x.rr, to.rr)) continue;
+      if (!to || !sameAsked(x, to.x)) continue;
       if (x.topW >= to.w - EPS_SAME) to = null;
       else x.building = true;
     }
@@ -558,19 +677,13 @@ function markBuilding(xs: readonly Exposure[]): void {
    week. */
 /* A lift done at the load the app itself asked for, on a day with something to beat, is never one done lighter: the app
    brings a load down when it was too heavy, and read as lighter, the workout done as asked would set no target, so the
-   same load would be asked again and again (V, 2026-12-25). Nor is one whose sets were lowered once the load asked for was
-   missed, with no reps or with fewer than the plan's: that is the day which says it is too heavy. */
-/** Whether a lift's session was done at the load it was asked for, or heavier, or missed there and brought down (above). */
+   same load would be asked again and again (V, 2026-12-25). Nor is one with a set tried there and the rest lighter: missed,
+   it is the day which says the load is too heavy; done, the sets after it are the lifter's choice (nextload.ts triesOf). */
+/** Whether a lift's session tried a set at the load it was asked for, or heavier (above). */
 const atAsked = (x: Exposure): boolean => {
-  const w = x.goal?.w,
-    there = (p: { w: number }): boolean => w != null && p.w >= w - EPS_SAME;
-  return there({ w: x.topW }) || (x.miss ?? []).some(there) || x.pts.some(p => there(p) && p.r < (x.rr?.[0] ?? 0));
+  const w = x.goal?.w;
+  return w != null && [...x.pts, ...(x.miss ?? [])].some(p => p.w >= w - EPS_SAME);
 };
-
-/* Removes in place the items of a list that match (the lighter reading's lists are read by reference). */
-function removeWhere<T>(a: T[], f: (x: T) => boolean): void {
-  for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) a.splice(i, 1);
-}
 
 function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) => string): Record<string, WeekCount> {
   /* Lighter sessions nobody tagged: an imported deload week, or one logged
@@ -613,8 +726,8 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
         if (x.br) {
           prev.length = 0;
           run = [];
-        }
-        const ref = prev.filter(q => sameRR(q.rr, x.rr)).slice(-LIGHTER_REF);
+        } else if (x.idle) removeWhere(prev, q => sameAsked(q, x));
+        const ref = lastThat(prev, LIGHTER_REF, q => sameAsked(q, x));
         const k = weekOf(x.date);
         if (x.deload || x.light) {
           /* Its usual is the one V's rule reads a labelled session against
@@ -671,14 +784,14 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
                 wkAuto[weekOf(q.date)].up++;
               }
               // What follows in their ranges is read against them now.
-              removeWhere(prev, q => inRun.some(m => sameRR(q.rr, m.rr)));
+              removeWhere(prev, q => inRun.some(m => sameAsked(q, m)));
               prev.push(...inRun);
               removeWhere(run, q => inRun.includes(q));
             }
             continue;
           }
         }
-        removeWhere(run, q => sameRR(q.rr, x.rr));
+        removeWhere(run, q => sameAsked(q, x));
         prev.push(x);
       }
     }
@@ -700,13 +813,14 @@ function idxAutoLighter(byEx: Record<string, Exposure[]>, weekOf: (d: string) =>
       const prev: Exposure[] = [];
       for (const x of exps) {
         if (x.br) prev.length = 0;
+        else if (x.idle) removeWhere(prev, q => sameAsked(q, x));
         if (x.deload || x.light) continue;
         if (x.auto || x.keep) {
           if (x.keep) prev.push(x);
           continue;
         }
         const o = wkAuto[weekOf(x.date)];
-        const ref = prev.filter(q => sameRR(q.rr, x.rr)).slice(-LIGHTER_REF);
+        const ref = lastThat(prev, LIGHTER_REF, q => sameAsked(q, x));
         if (o && o.l >= 2 && o.l * 2 >= o.n && ref.length && !atAsked(x) && !atUsualLoad(x, ref)) {
           x.auto = true;
           continue;
@@ -849,7 +963,7 @@ function idxLiftIn(M: Model, id: string, exps: Exposure[]): ExStat {
     (t.word === 'up' || !holdsIn(M, id));
   // Its workouts in the range it is in now, since its last break and not on the way back to a load, for the two signals below.
   const from = cur.reduce((d, x) => (x.br ? x.date : d), '');
-  const recent = real.filter(x => sameRR(x.rr, rr) && x.date >= from && !x.building).slice(-DRIFT_N);
+  const recent = real.filter(x => lastReal && sameAsked(x, lastReal) && x.date >= from && !x.building).slice(-DRIFT_N);
   const l3 =
     recent.length === DRIFT_N && recent.every(x => Math.abs(x.topW - recent[0].topW) < EPS_SAME) ? recent : null;
   const drift = (a: number, b: number): Drift | null =>

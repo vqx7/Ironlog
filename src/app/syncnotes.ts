@@ -1,14 +1,15 @@
-/* The sync notes on this phone: what was last agreed with the account, each record's and document's edit time,
-   the writes sent and not yet answered, and the rules under which two tabs keep one set of them. The tracker
-   (edits.ts) writes the times into them; both ways the account is kept read them. */
+/* The sync notes on this phone: each record's and document's edit time, what was deleted here and is still to be sent,
+   the documents a build before 2.96 last agreed with an account not yet moved to its rows (the base this phone crosses
+   to them by), and the rules under which two tabs keep one set of them. The tracker (edits.ts) writes the times into
+   them and the rows read them (rowsync.ts). */
 
 import { parseJson, rec } from './records';
 import type { Rec } from './records';
-import { chunksOf, isChunkId } from './chunks';
+import { chunksOf } from './chunks';
 import { normalize } from './normalize';
 import type { DraftLike } from './session';
 import { cloud } from './store';
-import type { Base, CloudSent, SyncNote } from './store';
+import type { Base, SyncNote } from './store';
 import { log, NOTES_NOW } from './storage';
 import { logOnPhone, storedElsewhere } from './save';
 import { rowsForget } from './rowsnotes';
@@ -74,26 +75,6 @@ const noteIn = (v: unknown): SyncNote | null => {
   if (!N || typeof N.h !== 'string' || typeof N.at !== 'number') return null;
   return { h: N.h, at: N.at, b: N.b == null ? null : baseIn(N.b) };
 };
-/** The unanswered writes as saved: each entry checked, its note through noteIn; anything else dropped. */
-export function sentIn(v: unknown): Record<string, CloudSent> {
-  const S = rec(v);
-  const out: Record<string, CloudSent> = {};
-  if (!S) return out;
-  for (const id of Object.keys(S)) {
-    const e = rec(S[id]);
-    const note = e ? noteIn(e.note) : null;
-    if (
-      e &&
-      note &&
-      isChunkId(id) &&
-      typeof e.w === 'string' &&
-      typeof e.uid === 'string' &&
-      typeof e.from === 'string'
-    )
-      out[id] = { w: e.w, uid: e.uid, from: e.from, note };
-  }
-  return out;
-}
 /** The notes of one log and account, as stored: each document's note as last agreed, when each document and record was last edited here, what was deleted here and not yet sent, and the last sync. */
 interface LogNotes {
   meta: Record<string, SyncNote> | null;
@@ -102,10 +83,9 @@ interface LogNotes {
   gone: Record<string, number> | null;
   last: number | null;
 }
-/** Makes `n` this tab's notes, whole, with no write in flight; none (null) for a log no account is known to hold. The one way the notes change to another log's, so no part of one log's notes is ever left beside another's. */
+/** Makes `n` this tab's notes, whole; none (null) for a log no account is known to hold. The one way the notes change to another log's, so no part of one log's notes is ever left beside another's. */
 export function notesPut(n: LogNotes | null): void {
   cloud.meta = (n && n.meta) || {};
-  cloud.sent = {};
   cloud.editAt = (n && n.editAt) || {};
   cloud.recAt = (n && n.recAt) || {};
   cloud.gone = (n && n.gone) || {};
@@ -183,19 +163,13 @@ export const newEp = (): void => {
 /** The moment stored notes last stopped describing the log before them; 0 when they say none. */
 export const epOf = (m: Rec | null): number => (m && typeof m.ep === 'number' ? m.ep : 0);
 /* Two tabs keep one set of notes for one log and account, and each changes them as it syncs. A tab takes in the
-   other's by joining them into its own, never by taking or writing either whole. Each document's note is
-   read against the notes this tab last saw: the one changed since, here or there, is kept; changed in both (both tabs
-   synced it), the later agreement, by the account's time for the copy agreed. An agreement older than this tab's is
-   never taken as a change there: it is the other tab writing back notes from before it caught up, their writes having
-   crossed, and the next sync, merging against it, would put back a set removed since. Edit times and the last sync are this
-   phone's clock, so the later of each; a write sent from either tab is kept until it is answered. A tab that had not
-   heard the other's notes wrote its own over them, so a session the other tab had synced lost its agreed copy, and
-   the next sync read the tab's copy against the account's as an edit on two devices. Notes for another log (a later
-   `ep`) or another account still replace these whole (onStorage, readStored). */
+   other's by joining them into its own, never by taking or writing either whole. Edit times and the last sync are this
+   phone's clock, so the later of each. A tab that had not heard the other's notes wrote its own over them, so what it
+   had noted was lost. Notes for another log (a later `ep`) or another account still replace these whole (onStorage,
+   readStored). */
 /** Takes notes another tab stored for another log or another account (`m`, its text `text`) whole, in place of this tab's: their records, their account and their moment (above). */
 export function takeNotes(m: Rec, text: string): void {
   notesPut(notesIn(m, 'tabs'));
-  cloud.sent = sentIn(m.sent);
   // The notes' account with them: a tab that kept the account it read before acted for it on another's log.
   cloud.acct = typeof m.acct === 'string' ? m.acct : null;
   notesAt(epOf(m));
@@ -209,35 +183,12 @@ export const notesSeenNow = (): string | null => notesSeen;
 export function notesRead(text: string | null): void {
   notesSeen = text;
 }
-/** Whether two notes for a document are one agreement (or both absent). */
-const sameNote = (a: SyncNote | undefined, b: SyncNote | undefined): boolean =>
-  a === b || (!!a && !!b && a.h === b.h && a.at === b.at);
 /** Joins notes another tab wrote for the same log and account into this tab's (above): whether this tab's held something theirs did not. */
 export function joinNotes(m: Rec, text: string | null): boolean {
   const { meta, editAt, recAt, gone, last } = notesIn(m, 'tabs');
-  const seenRec = rec(parseJson(notesSeen || 'null'));
-  const base: Record<string, SyncNote> = (seenRec && notesIn(seenRec, 'tabs').meta) || {};
-  const theirs = meta || {};
+  // The documents' notes are an older build's, which nothing here changes: one this tab lacks is taken.
+  cloud.meta = { ...meta, ...cloud.meta };
   let mine = false;
-  for (const k of new Set([...Object.keys(cloud.meta), ...Object.keys(theirs)])) {
-    const here = cloud.meta[k],
-      there = theirs[k];
-    const keep = !there
-      ? here
-      : !here
-        ? there
-        : sameNote(there, base[k])
-          ? here
-          : sameNote(here, base[k])
-            ? there.at >= here.at
-              ? there
-              : here
-            : there.at > here.at
-              ? there
-              : here;
-    if (keep) cloud.meta[k] = keep;
-    if (!sameNote(keep, there)) mine = true;
-  }
   const te = editAt || {};
   for (const k in cloud.editAt) if (!(k in te) || cloud.editAt[k] > te[k]) mine = true;
   for (const k in te) cloud.editAt[k] = Math.max(cloud.editAt[k] || 0, te[k]);
@@ -262,9 +213,6 @@ export function joinNotes(m: Rec, text: string | null): boolean {
   for (const k in tg) cloud.gone[k] = Math.max(cloud.gone[k] || 0, tg[k] || 0);
   if (cloud.last != null && (last == null || cloud.last > last)) mine = true;
   else cloud.last = last;
-  const sent = sentIn(m.sent);
-  for (const k in cloud.sent) if (!sent[k]) mine = true;
-  for (const k in sent) if (!cloud.sent[k]) cloud.sent[k] = sent[k];
   notesSeen = text;
   return mine;
 }
@@ -323,8 +271,6 @@ export function saveMeta(): boolean {
     notesCatchUp();
     const text = JSON.stringify({
       meta: cloud.meta,
-      // Writes sent and not yet answered, so a reload before the answer still knows its own.
-      sent: Object.keys(cloud.sent).length ? cloud.sent : undefined,
       last: cloud.last,
       editAt: cloud.editAt,
       recAt: cloud.recAt,
@@ -342,7 +288,6 @@ export function saveMeta(): boolean {
     return false;
   }
 }
-/** The workout in progress a draft document holds, as normalize() keeps it, or null. */
 /** A document as every build reads it: its records through normalize, so two copies are compared field by field. */
 export function normChunk(id: string, data: unknown): Rec | null {
   if (!data) return null;
@@ -360,6 +305,7 @@ export function normChunk(id: string, data: unknown): Rec | null {
     return D;
   }
 }
+/** The workout in progress a draft document holds, as normalize() keeps it, or null. */
 export const draftOf = (D: Rec | null): DraftLike | null => normalize({ draft: (D && D.draft) || null }).draft;
 /** Record times as stored or sent: each a number, by its key; null when there are none. */
 export function timesIn(v: unknown): Record<string, number> | null {

@@ -43,8 +43,8 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   (PENDING.md), and every problem raised is closed visibly: fixed, deferred or not a problem, with evidence.
 - A fault isn't recorded until the script that shows it is saved in `tests/repro` with a made-up lifter, or its row
   gives the exact steps (2026-12-23).
-- Before a push, the type check, `join:check`, hygiene and every suite the change touches, on both the source and the
-  standalone build. The full `npm test` on the laptop is no longer required. GitHub's full run in both browsers stays
+- Before a push, the type check, `join:check`, hygiene and every suite the change touches, once, on the packaged copy
+  lifters get (V, 2026-12-27; on the source as well before). The full `npm test` on the laptop is no longer required. GitHub's full run in both browsers stays
   the gate, and nothing goes live with a failing test (V, 2026-12-23, replacing the full local run before every push). A
   change to the tracker or a document alone is not pushed if it would restart GitHub's run; it goes with the next change
   to the code.

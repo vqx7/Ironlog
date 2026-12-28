@@ -6,9 +6,10 @@
 
 import { uid, numIn } from './util';
 import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode } from './library';
-import { dayLabel, fixSupersets, partOf, stepOnPlans, trainOn } from './routines';
+import { dayLabel, partOf, planOn, stepOnPlans, trainOn } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
-import { joinRows, joinable } from './session';
+import { cardOf, joinRows, joinable } from './session';
+import { lineOfBlock, linesElsewhere } from './lineasks';
 import { LIMITS } from './records';
 import {
   activeRoutine,
@@ -23,6 +24,7 @@ import {
   liftOf,
   liftU,
   planFor,
+  saidLoad,
   stepReadOf,
   typedBoundOf
 } from './live';
@@ -34,11 +36,9 @@ import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll, she
 import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
-import { keepLiftMachine, newBlock, refreshEx, repairSupersets, rowBlank, takeBackMachine } from './worksets';
+import { keepLiftMachine, newBlocks, pairCards, refreshEx, rowBlank } from './worksets';
 import { isMain } from './setkinds';
 
-/** The most sets an exercise added by Pick for me may take. */
-const MAX_SETS = 30;
 /** The heaviest load a lift's limit may be, by the unit typed in. */
 const MAX_LOAD = { lb: 4000, kg: 2000 } as const;
 /** A share of bodyweight typed, as a percent: the most, and how far from the lift's own it must be to be kept. */
@@ -75,6 +75,11 @@ export function swapPlan<P extends Partial<Plan>>(
   const o: P & Partial<Plan> = { ...p, repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc };
   if (q.jump != null) o.jump = q.jump;
   else delete o.jump;
+  // Sets of reps, their weeks and an all-out last set are nothing a hold can be done for, nor the other way round.
+  if (!!EX(fromId).timed !== !!EX(toId).timed) {
+    delete o.sp;
+    delete o.out;
+  }
   return o;
 }
 
@@ -144,12 +149,14 @@ function pickSwapItem(m: PickerModal, id: string): void {
     const day = f.r.days[f.di];
     // A variation that counts with another lift is planned as that lift, named by it (liftOf).
     const L = liftOf(id);
-    const q = swapPlan(f.it, f.it.exId, L.exId, f.r, day ? day.id : undefined);
+    const q = swapPlan(planOn(day, f.it), f.it.exId, L.exId, f.r, day.id);
     act(
       () => {
         Object.assign(f.it, { repMin: q.repMin, repMax: q.repMax, rir: q.rir, rest: q.rest, inc: q.inc });
         if (q.jump != null) f.it.jump = q.jump;
         else delete f.it.jump;
+        if (!q.sp) delete f.it.sp;
+        if (!q.out) delete f.it.out;
         f.it.exId = L.exId;
         if (L.vr) f.it.vr = L.vr;
         else delete f.it.vr;
@@ -164,268 +171,163 @@ function pickSwapItem(m: PickerModal, id: string): void {
 
 /** The lift picked added to the session, or joined to the same lift just above it. */
 function pickAddBlock(m: PickerModal, id: string, d: Draft): void {
-  // A plan's superset is null unless a routine item gave one (DEFAULT_PLAN's), as a session's block holds it.
-  const half = (p: Plan): DraftBlock['plan'] => ({
-    ...p,
-    ss: p.ss ?? null,
-    ...(d.deload || d.light ? { sets: Math.max(1, Math.ceil(p.sets / 2)) } : {})
-  });
-  // A variation that counts with another lift is planned as that lift (liftOf); the block is named by it (newBlock).
-  const p0 = planFor(liftOf(id).exId, null, d.dayId, false, d.date, partOf(d));
-  const nb = newBlock(id, half(p0), { deload: !!d.deload, light: !!d.light, before: d.date });
-  if (d.deload || d.light) nb.full = +p0.sets;
+  // A variation that counts with another lift is planned as that lift (liftOf); the block is named by it (newBlocks).
+  const p = planFor(liftOf(id).exId, null, d.dayId, false, d.date, partOf(d));
   // An old best is one set: the row left to type its load and reps, nothing more to skip at Finish.
-  if (m.one) nb.sets = nb.sets.slice(0, 1);
+  if (m.one) {
+    delete p.sp;
+    delete p.out;
+  }
+  const nb = newBlocks(id, p, { deload: !!d.deload, light: !!d.light, before: d.date });
+  if (m.one) nb[0].sets = nb[0].sets.slice(0, 1);
   const li = d.ex.length - 1;
   const last = d.ex[li];
-  if (last && joinable(last, nb)) {
-    const had = last.sets.length;
-    const plan = { ...last.plan },
-      did = d.id;
+  if (nb.length === 1 && joinable(last, nb[0])) {
     let added: ReturnType<typeof joinRows> = [];
     act(
       () => {
-        added = joinRows(last, nb);
+        added = joinRows(last, nb[0]);
       },
-      {
-        inProgress: true,
-        undo: () => {
-          const dd = state.draft;
-          if (!dd || dd.id !== did) return false;
-          const y = dd.ex.find(x => x === last);
-          if (!y || added.some(x => x.done)) return false;
-          y.sets = y.sets.filter(x => !added.includes(x));
-          y.plan = plan;
-          return y.sets.length === had;
-        }
-      }
+      { inProgress: true, undo: true }
     );
     afterAdd(li);
     sayWith('moreSets', { lift: EX(id).name, n: added.length });
     return;
   }
-  act(() => d.ex.push(nb), { inProgress: true });
+  act(() => d.ex.push(...nb), { inProgress: true });
   // No bodyweight note here: the line under the lift asks, in a saved session being edited too.
-  afterAdd(d.ex.length - 1);
-  return;
+  afterAdd(d.ex.length - nb.length);
 }
 
-/** A swap of a session's exercise as its parts read it: the draft, the block at bi and its copy before the swap (orig), the new block (nb), the sets done and the rows left, and the lift picked. */
-type SwapCtx = {
-  d: Draft;
-  bi: number;
-  b: DraftBlock;
-  nb: DraftBlock;
-  orig: DraftBlock;
-  did: string;
-  done: DraftBlock['sets'];
-  left: number;
-  id: string;
-};
+/** Exercise `card` of session `d` as lift `id` does it, `n[i]` sets of its line i: the same lines at that lift's own weights, or its plan where one is timed and the other isn't. */
+function swappedTo(d: Draft, card: readonly DraftBlock[], id: string, n: readonly number[]): DraftBlock[] {
+  const [b] = card,
+    { exId } = liftOf(id),
+    p = swapPlan(b.plan, b.exId, exId, null, d.dayId);
+  const lines = card.map((x, i) => ({ ...lineOfBlock(x), n: n[i] })).filter(x => x.n > 0);
+  const { out } = lines[0],
+    plain = !b.ln?.all || !!EX(b.exId).timed !== !!EX(exId).timed;
+  const sets = n.reduce((t, k) => t + k, 0);
+  const nb = newBlocks(
+    id,
+    { ...p, sets },
+    { deload: !!d.deload, light: !!d.light, before: d.date },
+    undefined,
+    plain
+      ? linesElsewhere([{ n: sets, lo: p.repMin, hi: p.repMax, ...(out && !EX(exId).timed ? { out } : {}) }])
+      : linesElsewhere(lines, b.ln?.less)
+  );
+  return nb;
+}
 
-/** Logged on the wrong exercise: every set moves to the one picked (Move the sets). */
-function swapMoveSets(sw: SwapCtx): void {
-  const { d, bi, b, nb, orig, did, id } = sw;
-  nb.sets = b.sets;
-  if (b.bid) nb.bid = b.bid;
+/** Logged on the wrong exercise: every set moves to the one picked (Move the Sets). */
+function swapMoveSets(d: Draft, card: readonly DraftBlock[], id: string): void {
+  const nb = swappedTo(
+    d,
+    card,
+    id,
+    card.map(x => Math.max(1, x.sets.filter(isMain).length))
+  );
+  nb.forEach((x, i) => {
+    // One line of the new lift takes the sets of every line of the old.
+    x.sets = nb.length === card.length ? card[i].sets : card.flatMap(y => y.sets);
+    if (card[i].bid) x.bid = card[i].bid;
+  });
   act(
     () => {
-      d.ex[bi] = nb;
-      fixSupersets(d.ex.map(x => x.plan));
+      d.ex.splice(d.ex.indexOf(card[0]), card.length, ...nb);
+      pairCards(d);
     },
-    {
-      inProgress: true,
-      undo: () => {
-        const dd = state.draft;
-        if (!dd || dd.id !== did) return false;
-        const i = dd.ex.indexOf(nb);
-        if (i < 0) return false;
-        dd.ex[i] = orig;
-        return true;
-      }
-    }
+    { inProgress: true, undo: true }
   );
   rerenderKeepScroll();
   sayWith('setsMoved', { lift: EX(id).name });
-  return;
-}
-
-/** The swap's sets join the same lift just after it (or just before it, when nothing stays behind), at index ni. */
-function swapJoin(sw: SwapCtx, ni: number, y: DraftBlock): void {
-  const { d, bi, b, nb, orig, did, done, id } = sw;
-  const plan = { ...y.plan };
-  let added: ReturnType<typeof joinRows> = [];
-  let handed: DraftBlock[] = [];
-  let paired = (): void => undefined;
-  act(
-    () => {
-      added = joinRows(y, nb);
-      if (done.length) {
-        b.sets = done;
-        b.plan = { ...b.plan, sets: done.filter(isMain).length || 1 };
-      } else {
-        handed = keepLiftMachine(d, [b]);
-        keepOpen(() => d.ex.splice(bi, 1));
-      }
-      paired = repairSupersets(d);
-    },
-    {
-      inProgress: true,
-      undo: () => {
-        const dd = state.draft;
-        if (!dd || dd.id !== did) return false;
-        const yy = dd.ex.find(x => x === y);
-        if (!yy || added.some(x => x.done)) return false;
-        yy.sets = yy.sets.filter(x => !added.includes(x));
-        yy.plan = plan;
-        if (done.length) {
-          const i = dd.ex.findIndex(x => x === b);
-          if (i < 0) return false;
-          dd.ex[i] = orig;
-        } else dd.ex.splice(dd.ex.indexOf(yy) + (ni < bi ? 1 : 0), 0, orig);
-        paired();
-        takeBackMachine(dd, handed);
-        return true;
-      }
-    }
-  );
-  rerenderKeepScroll();
-  if (done.length) sayWith('swapJoined', { lift: EX(id).name, was: itemName(orig) });
-  else sayWith('swapTogether', { lift: EX(id).name });
-  return;
-}
-
-/** The swap in place: the new lift takes the sets still to do, after the one they were done on, or in its place when none were. */
-function swapInPlace(sw: SwapCtx): void {
-  const { d, bi, b, nb, orig, did, done, left, id } = sw;
-  let handed: DraftBlock[] = [];
-  act(
-    () => {
-      if (done.length) {
-        b.sets = done;
-        b.plan = { ...b.plan, sets: done.filter(isMain).length || 1 };
-        keepOpen(() => d.ex.splice(bi + 1, 0, nb));
-      } else {
-        handed = keepLiftMachine(d, [b]);
-        d.ex[bi] = nb;
-      }
-      fixSupersets(d.ex.map(x => x.plan));
-    },
-    {
-      inProgress: true,
-      undo: () => {
-        const dd = state.draft;
-        if (!dd || dd.id !== did) return false;
-        const at = dd.ex.findIndex(x => x === nb);
-        if (at < 0 || nb.sets.some(x => x.done)) return false;
-        if (done.length) {
-          dd.ex.splice(at, 1);
-          const i = dd.ex.findIndex(x => x === b);
-          if (i >= 0) dd.ex[i] = orig;
-          else return false;
-        } else dd.ex[at] = orig;
-        takeBackMachine(dd, handed);
-        return true;
-      }
-    }
-  );
-  rerenderKeepScroll();
-  if (done.length && left) sayWith('swapAddedLeft', { lift: EX(id).name, was: itemName(orig) });
-  else if (done.length) sayWith('swapAddedAfter', { lift: EX(id).name, was: itemName(orig) });
-  else sayWith('swapped', { lift: EX(id).name });
-  return;
 }
 
 /** The session's exercise swapped for the one picked (below). */
 function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
-  const bi = m.b ?? -1;
-  const b = d.ex[bi];
+  const b = d.ex[m.b ?? -1];
   if (!b) {
     rerenderKeepScroll();
     return;
   }
-  const did = d.id;
+  const card = cardOf(d.ex, b),
+    was = itemName(card[0]),
+    lift = EX(id).name;
   /* A variation that counts with this lift, or the lift itself on a card done as one, only names the card: the same lift,
      its sets, target and loads as they are (liftOf). */
   const L = liftOf(id);
   if (L.exId === b.exId) {
-    const was = b.vr;
-    if ((L.vr || '') === (was || '')) {
+    if ((L.vr || '') !== (b.vr || '')) {
+      act(
+        () => {
+          for (const x of card)
+            if (L.vr) x.vr = L.vr;
+            else delete x.vr;
+        },
+        { inProgress: true, undo: true }
+      );
       rerenderKeepScroll();
-      return;
-    }
-    act(
-      () => {
-        if (L.vr) b.vr = L.vr;
-        else delete b.vr;
-      },
-      {
-        inProgress: true,
-        undo: () => {
-          const dd = state.draft;
-          if (!dd || dd.id !== did || !dd.ex.includes(b)) return false;
-          if (was) b.vr = was;
-          else delete b.vr;
-          return true;
-        }
-      }
-    );
-    rerenderKeepScroll();
-    sayWith('swapped', { lift: EX(id).name });
+      sayWith('swapped', { lift });
+    } else rerenderKeepScroll();
     return;
   }
-  const orig: DraftBlock = structuredClone(b);
   // Sets ticked or typed stay with the exercise they were done on, typed and not ticked too.
-  const done = b.sets.filter(x => !rowBlank(x));
-  const left = b.sets.filter(x => isMain(x) && rowBlank(x)).length;
-  const rows = b.sets.filter(isMain).length;
+  const kept = card.map(x => x.sets.filter(s => !rowBlank(s))),
+    mains = (sets: DraftBlock['sets']): number => sets.filter(isMain).length,
+    left = card.map(x => mains(x.sets.filter(rowBlank)));
+  const done = kept.some(x => x.length),
+    more = left.some(n => n > 0);
   // Not the new lift with one set "for the sets left", none being left.
-  if (done.length && !left && !m.all) {
-    const nn = EX(id).name;
+  if (done && !more && !m.all) {
     // Where the exercise is as the question is answered: another phone can move it, or take it off, meanwhile.
     const placeNow = (): number => (state.draft ? state.draft.ex.indexOf(b) : -1);
     confirmBox(
-      `Every set of ${itemName(b)} is logged.`,
-      `Logged on the wrong exercise? Move the sets to ${nn}. Or add ${nn} after it.`,
+      `Every set of ${was} is logged.`,
+      `Logged on the wrong exercise? Move the sets to ${lift}. Or add ${lift} after it.`,
       'Move the Sets',
       () => applyPick({ ...m, b: placeNow(), all: 'move' }, id),
       false,
-      { label: `Add ${nn}`, fn: () => applyPick({ ...m, b: placeNow(), all: 'add' }, id) }
+      { label: `Add ${lift}`, fn: () => applyPick({ ...m, b: placeNow(), all: 'add' }, id) }
     );
     return;
   }
-  const nb = newBlock(
-    id,
-    {
-      ...swapPlan(b.plan, b.exId, L.exId, null, d.dayId),
-      sets: done.length && left ? left : Math.max(1, rows || +b.plan.sets || 1)
-    },
-    { deload: !!d.deload, light: !!d.light, before: d.date }
-  );
-  const sw: SwapCtx = { d, bi, b, nb, orig, did, done, left, id };
   if (m.all === 'move') {
-    swapMoveSets(sw);
+    swapMoveSets(d, card, id);
     return;
   }
-  nb.swappedFrom = b.swappedFrom || b.exId;
-  if (nb.swappedFrom === nb.exId) nb.swappedFrom = null;
+  const nb = swappedTo(d, card, id, done && more ? left : card.map(x => mains(x.sets) || Math.max(1, +x.plan.sets)));
+  const from = card[0].swappedFrom || b.exId;
+  for (const x of nb) x.swappedFrom = from === x.exId ? null : from;
+  const gone = card.filter((_, i) => !kept[i].length),
+    at = d.ex.indexOf(card[0]);
   /* Swapped to the exercise just after it (or just before it, when nothing
      stays behind): the sets go to that one, so the lift is one exercise. */
-  const ni = done.length
-    ? joinable(d.ex[bi + 1], nb)
-      ? bi + 1
-      : -1
-    : joinable(d.ex[bi - 1], nb)
-      ? bi - 1
-      : joinable(d.ex[bi + 1], nb)
-        ? bi + 1
-        : -1;
-  const y = ni >= 0 ? d.ex[ni] : undefined;
-  if (y) {
-    swapJoin(sw, ni, y);
-    return;
-  }
-  swapInPlace(sw);
+  const next = [...(done ? [] : [d.ex[at - 1]]), d.ex[at + card.length]].find(
+    y => nb.length === 1 && joinable(y, nb[0])
+  );
+  act(
+    () => {
+      card.forEach((x, i) => {
+        x.sets = kept[i];
+        if (kept[i].length) x.plan = { ...x.plan, sets: mains(kept[i]) || 1 };
+      });
+      keepLiftMachine(d, gone);
+      keepOpen(() => {
+        d.ex.splice(at, card.length, ...card.filter(x => !gone.includes(x)), ...(next ? [] : nb));
+        if (next) joinRows(next, nb[0]);
+      });
+      pairCards(d);
+    },
+    { inProgress: true, undo: true }
+  );
+  rerenderKeepScroll();
+  const max = card.find(x => x.ln?.max)?.ln?.max;
+  if (max != null && nb.length === card.length)
+    sayWith('swapOwnLoads', { max: saidLoad(EX(b.exId), max, null), lift: was });
+  else if (next) sayWith(done ? 'swapJoined' : 'swapTogether', { lift, was });
+  else if (done) sayWith(more ? 'swapAddedLeft' : 'swapAddedAfter', { lift, was });
+  else sayWith('swapped', { lift });
 }
 
 /* One place that applies a choice from the exercise picker, or an exercise
@@ -585,15 +487,13 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const p = planFor(id, null, d.dayId, false, d.date, partOf(d));
-    const n = Math.round(+(t.dataset.sets ?? NaN)),
-      full = Math.round(+(t.dataset.full ?? NaN));
-    if (n >= 1 && n <= MAX_SETS) p.sets = n;
-    const nb = newBlock(id, { ...p, ss: p.ss ?? null }, { deload: !!d.deload, light: !!d.light, before: d.date });
-    if ((d.deload || d.light) && full >= 1 && full <= MAX_SETS) nb.full = full;
-    act(() => d.ex.push(nb), { inProgress: true });
+    const n = Math.round(+(t.dataset.full ?? t.dataset.sets ?? NaN));
+    if (n >= 1 && n <= LIMITS.sets) p.sets = n;
+    const nb = newBlocks(id, p, { deload: !!d.deload, light: !!d.light, before: d.date });
+    act(() => d.ex.push(...nb), { inProgress: true });
     closeModal();
-    afterAdd(d.ex.length - 1);
-    sayWith('addedWithSets', { lift: exName(id), n: p.sets });
+    afterAdd(d.ex.length - nb.length);
+    sayWith('addedWithSets', { lift: exName(id), n: nb.reduce((k, x) => k + x.sets.length, 0) });
   },
   exNew() {
     openModal({ kind: 'exEdit', isNew: true, e: newEx('', 'chest') });

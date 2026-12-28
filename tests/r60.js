@@ -48,7 +48,7 @@
 //      Chart.js, as its policy allows no other address (PENDING 346 c; read
 //      from the standalone build, IRONLOG_FILE=dist/index.html; fails on a
 //      build made before r60).
-const { open, tab, engine, screenOf, screenLeaks } = require('./h');
+const { open, tab, engine, screenOf, screenLeaks, SOURCE } = require('./h');
 const FILE = process.argv[2] || 'index.html';
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 900) : ''); } else console.log('ok  ', m); return !!c; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -117,10 +117,8 @@ const SCREENS = [
   // ---- 1. The session screen in each of these states, drawn on this build with no page error and nothing
   // undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this section compared r59 and r60 as published, so it read
   // no code of the build under test (docs/ARCHIVE.md).
-  if (!run(1));
-  else if (process.env.IRONLOG_FILE) console.log('note r60 section 1 reads the source build');
-  else for (const [name, seed, prep, want] of SCREENS) {
-    const b = await screenOf(FILE, { browser, seed, tab: 'today', prep, spaces: true });
+  if (run(1)) for (const [name, seed, prep, want] of SCREENS) {
+    const b = await screenOf(SOURCE, { browser, seed, tab: 'today', prep, spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
     ok(/Finish and Save|Save Changes/.test(b.text), `1. ${name}: the session screen drawn`, b.text.slice(0, 120));

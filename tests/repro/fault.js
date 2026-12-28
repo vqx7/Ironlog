@@ -1,44 +1,9 @@
 // The recheck's helpers for its reproductions (RC50, tests/integrity.js runs them): the phone of phone.js (the page
-// given as the script's first argument), a stand-in account whose signal can be cut, and a database whose open can be
+// given as the script's first argument), and a database whose open can be
 // made slow, fail or never answer for one visit (an init script; the flag is a localStorage key the script sets).
 const path = require('path');
 const STACK = path.join(__dirname, '..', '..');
 const PH = require('./phone.js');
-
-/* The account, as phone.js makes one (documents by path in this script's memory), with `off`: while true every request
-   fails as a request with no signal does. */
-function cloudOf() {
-  const store = new Map();
-  const writes = [];
-  const C = { store, writes, off: false };
-  const gate = () => { if (C.off) throw new Error('Failed to fetch'); };
-  C.setup = uid => async (ctx, page) => {
-    await page.exposeFunction('__dbGet', async p => { gate(); return store.has(p) ? store.get(p) : null; });
-    await page.exposeFunction('__dbSet', async (p, v) => { gate(); store.set(p, v); writes.push({ p, at: Date.now(), v }); return 'ok'; });
-    await page.exposeFunction('__dbList', async p => { gate(); return JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])); });
-    await page.addInitScript(u => {
-      if (window.__uid === undefined) window.__uid = u;
-      window.claude = {
-        use: async k => {
-          if (k === 'user') return window.__uid ? { id: async () => window.__uid } : null;
-          if (k === 'db')
-            return {
-              doc: p => ({
-                get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; },
-                set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; }
-              }),
-              collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } })
-            };
-          return null;
-        }
-      };
-    }, uid);
-  };
-  C.ids = uid => [...store.keys()].filter(k => k.startsWith(`data/users/${uid}/`)).map(k => k.slice(`data/users/${uid}/`.length)).sort();
-  C.doc = (uid, id) => { const v = store.get(`data/users/${uid}/${id}`); return v ? JSON.parse(JSON.parse(v).json) : null; };
-  C.sessionsIn = uid => C.ids(uid).filter(id => id.startsWith('s-')).flatMap(id => (C.doc(uid, id) || {}).sessions || []);
-  return C;
-}
 
 /* The log's database made slow, failing or silent for a visit: localStorage 'rc50.logdb' = a number (the open answers
    that many ms late, and then works), 'fail' (the open throws) or 'hang' (it never answers). Every other database, and
@@ -81,4 +46,4 @@ const closeSheets = async pg => {
     await PH.wait(250);
   }
 };
-module.exports = { ...PH, STACK, cloudOf, dbFault, sess, settle, menuOf, closeSheets };
+module.exports = { ...PH, STACK, dbFault, sess, settle, menuOf, closeSheets };

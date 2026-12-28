@@ -35,7 +35,7 @@
 //      a focus), which then counts on Stats, Plan and the map; Weekly set
 //      targets offers Set a target and Track only; Default targets takes them
 //      off, with Undo.
-const { open, engine, screenOf, screenLeaks, touchDriver } = require('./h');
+const { open, engine, screenOf, screenLeaks, touchDriver, SOURCE } = require('./h');
 const FILE = process.argv[2] || 'index.html';
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 700) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -99,10 +99,8 @@ const SCREENS = [
   // ---- 1. Plan, the library and Stats in each of these states, drawn on this build with no page error and nothing
   // undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this section held each screen to r57's,
   // pinned since r66 to r57 and r58 as published, so it read no code of the build under test (docs/ARCHIVE.md).
-  if (!run(1));
-  else if (process.env.IRONLOG_FILE) console.log('note r58 section 1 reads the source build');
-  else for (const [tab, name, seed, prep, env] of SCREENS) {
-    const b = await screenOf(FILE, { browser, seed: seed + FIX, tab, prep, env, spaces: true });
+  if (run(1)) for (const [tab, name, seed, prep, env] of SCREENS) {
+    const b = await screenOf(SOURCE, { browser, seed: seed + FIX, tab, prep, env, spaces: true });
     const leaks = screenLeaks(b);
     ok(!b.errors.length && b.tree.length > 0 && !leaks.length, `1. ${name}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
   }
@@ -172,11 +170,11 @@ const SCREENS = [
     const s1 = JSON.stringify(L.state);
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, undo, prep || '']);
-  const ITEM = OPEN + 'L.ui.openItem=d.items[0].uid;';
+  const ITEM = OPEN + 'L.ui.openItem=d.items[0].uid;', MORE = ITEM + 'L.ui.setsOpen={uid:d.items[0].uid,more:true};';
   for (const [name, sel, value, undo, prep] of [
     ['sets', '#view [data-it="sets"]', '5', 0, ITEM], ['rep min', '#view [data-it="repMin"]', '4', 0, ITEM], ['rep max', '#view [data-it="repMax"]', '15', 0, ITEM],
-    ['target RIR', '#view [data-it="rir"]', '3', 0, ITEM], ['rest', '#view [data-it="rest"]', '137', 0, ITEM], ['load step', '#view [data-it="inc"]', '2.5', 0, ITEM],
-    ['load jump', '#view [data-it="jump"]', '4', 0, ITEM], ['Move to', '#view [data-moveto]', '0', 0, OPEN.replace('R.days.find(d=>d.items.length>2)', 'R.days.filter(d=>d.items.length>2)[1]') + 'L.ui.openItem=d.items[0].uid;'],
+    ['target RIR', '#view [data-it="rir"]', '3', 0, MORE], ['rest', '#view [data-it="rest"]', '137', 0, ITEM], ['load step', '#view [data-it="inc"]', '2.5', 0, MORE],
+    ['load jump', '#view [data-it="jump"]', '4', 0, MORE], ['Move to', '#view [data-moveto]', '0', 0, OPEN.replace('R.days.find(d=>d.items.length>2)', 'R.days.filter(d=>d.items.length>2)[1]') + 'L.ui.openItem=d.items[0].uid;'],
     ['a day\'s name', '#view .dbody:not([hidden])', null, 0, null], ['the routine\'s name', '#view [data-bind="routineName"]', 'R58 plan', 0], ['Schedule', '#view [data-bind="rSchedule"]', 'weekly', 1, "L.state.settings.hidden=L.state.settings.hidden.filter(k=>k!=='program:schedule');const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);R.schedule='cycle';R.days=R.days.slice(0,6);"]
   ]) {
     // A day's name is the input in the open day's header.

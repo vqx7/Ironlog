@@ -472,7 +472,7 @@ const CASES = {
       await W.until(P, P.settle()); P.frozen = new Promise(() => {});
       const N = await W.phone('P', P.accts, { ls: P.ls, skew }); N.starting = N.E.cloudInit(); await W.until(N, N.starting); await W.round(N, O);
       const L1 = await layoutOf(C);
-      W.bad(row && L1.level === N.E.LEVEL && L1.decides === 'rows' && L1.made === L0.made, how + ': the account stands at', L1);
+      W.bad(row && L1.level === 4 && L1.decides === 'rows' && L1.made === L0.made, how + ': the account stands at', L1);
       W.bad(seen(N) === was && seen(O) === was, how + ': the log is not as it was', [sess(N), sess(O)]);
       N.edit(S => { S.sessions.push(mk('s9', '2026-12-08')); S.draft = null; }); await W.round(N, O, 3);
       const Q = await W.phone('Q', { u: C }); await W.signIn(Q);
@@ -816,7 +816,7 @@ const BROKEN = [
   ['the workout looked at too', [['rowsync', "if (!kept) draftRow = draftCrossed(D, frozen.get('draft') ?? null, rows.get(DRAFT_KEY), at, writer);", '']], 'a document an older phone saves in the middle'],
   ['of a workout held twice, the document listed first read', [['rowsread', 'if (!was || readOver(read, was)) out.copies.set(k, read);', "if (!was || (was.place !== 'log' && read.place === 'log')) out.copies.set(k, read);"]], 'a workout an older phone moves to another half-month'],
   ['of a workout held twice, the earlier copy read', [['rowsread', ' ? false : a.t > b.t;', ' ? false : a.t < b.t;']], 'a workout an older phone moves to another half-month'],
-  ['the level raised at a time later than the account\'s', [['rowsnotes', 'const t = Math.max(Date.now(), held ? held.t + 1 : 0);\n  const body = JSON.stringify({ ...L, level: LEVEL });', 'const t = Date.now();\n  const body = JSON.stringify({ ...L, level: LEVEL });']], 'an account already on its rows'],
+  ['the level raised at a time later than the account\'s', [['rowsnotes', 'const t = Math.max(Date.now(), held ? held.t + 1 : 0);\n  const body = JSON.stringify({ ...L, level });', 'const t = Date.now();\n  const body = JSON.stringify({ ...L, level });']], 'an account already on its rows'],
   ['a difference found before the move not counted', [['rows', 'notes.find.filter(f => Date.parse(f.at) >= since).length', 'notes.chk.diffs']], 'Diagnostics counts the differences'],
   ['differences dropped from the list said', [['rows', 'diffs === notes.find.length && notes.chk.diffs > notes.find.length', 'diffs < 0']], 'Diagnostics counts the differences'],
   ['the account told from the one the notes describe', [['rowsync', '  if (same) return false;', '  if (same || made !== null || got.top < N.n) return false;']], 'an account put back to an earlier day'],

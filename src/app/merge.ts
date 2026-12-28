@@ -25,9 +25,8 @@ export type Lost = { key: string; base: string | undefined; copy: unknown; is?: 
 type Stat = { conflicts: number; byTime?: number; lost?: Lost[] };
 
 /* Which copy a clash keeps (a record changed on both sides since the copy both agreed): the later edit. Where the sync
-   knows when each side last edited that record (sync.ts recAt, sent beside a document as `rt`), the record's own times
-   decide; else the document's (`doc`), as for a copy from a build that kept no record times. A boolean is a document's
-   rule alone (Undo, the workout open on two phones). */
+   knows when each side last edited that record (sync.ts recAt), the record's own times decide; else `doc`, as for a copy
+   from a build that kept no record times. A boolean is `doc` alone (Undo, the workout open on two phones). */
 /** The rule a merge keeps a clashed record by: the other side's copy when true (above). */
 export type Wins = boolean | { doc: boolean; rec: (key: string) => boolean | null };
 /** Whether the other side's copy of the record keyed `key` wins its clash, counted in `stat` when its times decided. */

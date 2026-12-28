@@ -33,6 +33,8 @@ interface WorkState {
   onLift: BlkRef | null;
   /** The set you last typed in, touched, stepped or unticked; null after a tick of yours. Read through heldAt alone, which says whether you are still on it. */
   onSet: SetRef | null;
+  /** The set whose gray reps were the first ever logged by a tap: a line under it says so, until the next tick. */
+  grayAt: { b: BlkRef | null; s: number } | null;
   /* A block done this visit folds a moment after its last tick (FOLD_MS.tick,
      or FOLD_MS.effort once its effort is picked), not on the tick: the lifter
      sees the tick and the effort strip first. Until then it is drawn open. */
@@ -58,6 +60,7 @@ export const W: WorkState = {
   stripAt: null,
   onLift: null,
   onSet: null,
+  grayAt: null,
   foldWait: new WeakSet<DraftBlock>(),
   selAgain: null,
   replaceNext: null

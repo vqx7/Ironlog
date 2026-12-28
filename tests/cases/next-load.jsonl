@@ -1,109 +1,109 @@
-{"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":5,"why":"beat"}}
 {"gear":"dumbbell_lb","w":5,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":10,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":10,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":10,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":10,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":10,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":10,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":15,"why":"beat"}}
 {"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":15,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":15,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":15,"why":"beat"}}
 {"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":15,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":15,"more":true,"next":20,"at":14,"workouts":4,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":15,"more":true,"next":20,"at":14,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":15,"more":true,"next":20,"at":14,"workouts":2,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":15,"more":true,"next":20,"at":14,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":15,"why":"beat"}}
 {"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":15,"more":true,"next":20,"at":15,"workouts":3,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":15,"more":true,"next":20,"at":15,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":20,"why":"up"}}
 {"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":15,"why":"beat"}}
 {"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":15,"more":true,"next":20,"at":20,"workouts":5,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":15,"more":true,"next":20,"at":20,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":15,"more":true,"next":20,"at":20,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":15,"why":"beat"}}
 {"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":15,"more":true,"next":20,"at":24,"workouts":4,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":15,"more":true,"next":20,"at":24,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":15,"more":true,"next":20,"at":24,"workouts":2,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":15,"more":true,"next":20,"at":24,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":15,"why":"beat"}}
 {"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":5,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":4,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":2,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":25,"why":"up"}}
 {"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":25,"why":"up"}}
 {"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":15,"why":"too heavy"}}
@@ -118,12 +118,12 @@
 {"gear":"dumbbell_lb","w":20,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_lb","w":20,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":20,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":9,"workouts":4,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":25,"more":true,"next":30,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":9,"workouts":2,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":25,"more":true,"next":30,"at":9,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":25,"why":"beat"}}
 {"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":8,"workouts":3,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":8,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":30,"why":"up"}}
 {"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":25,"why":"beat"}}
 {"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":20,"why":"too heavy"}}
@@ -148,7 +148,7 @@
 {"gear":"dumbbell_lb","w":25,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":25,"why":"beat"}}
 {"gear":"dumbbell_lb","w":25,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":25,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":35,"more":true,"next":40,"at":8,"workouts":3,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":35,"more":true,"next":40,"at":8,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":40,"why":"up"}}
 {"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":35,"why":"beat"}}
 {"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":30,"why":"too heavy"}}
@@ -178,7 +178,7 @@
 {"gear":"dumbbell_lb","w":35,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":35,"why":"beat"}}
 {"gear":"dumbbell_lb","w":35,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":30,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":35,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":60,"why":"up"}}
 {"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":55,"why":"beat"}}
 {"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":50,"why":"too heavy"}}
@@ -238,112 +238,112 @@
 {"gear":"dumbbell_lb","w":80,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":80,"why":"beat"}}
 {"gear":"dumbbell_lb","w":80,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":65,"why":"too heavy"}}
 {"gear":"dumbbell_lb","w":80,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":50,"why":"too heavy"}}
-{"gear":"stack_lb","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":10,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"beat"}}
-{"gear":"stack_lb","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":10,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"beat"}}
-{"gear":"stack_lb","w":10,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":10,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":10,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"beat"}}
-{"gear":"stack_lb","w":10,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":10,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":10,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"beat"}}
-{"gear":"stack_lb","w":10,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":10,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":10,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"beat"}}
-{"gear":"stack_lb","w":10,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":10,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":10,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":10,"more":true,"next":20,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":10,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_lb","w":10,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"beat"}}
-{"gear":"stack_lb","w":20,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":20,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":20,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_lb","w":20,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"stack_lb","w":20,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"stack_lb","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":20,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_lb","w":20,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"stack_lb","w":20,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"stack_lb","w":20,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":20,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":20,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_lb","w":20,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"stack_lb","w":20,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"stack_lb","w":20,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":20,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":20,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_lb","w":20,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"stack_lb","w":20,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"stack_lb","w":20,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":20,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":20,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_lb","w":20,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"stack_lb","w":20,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"stack_lb","w":20,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":20,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":20,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":20,"more":true,"next":30,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":20,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_lb","w":20,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":10,"why":"too heavy"}}
 {"gear":"stack_lb","w":20,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":10,"why":"too heavy"}}
-{"gear":"stack_lb","w":30,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":30,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":30,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":30,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":30,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":30,"why":"beat"}}
 {"gear":"stack_lb","w":30,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"stack_lb","w":30,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":30,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_lb","w":30,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_lb","w":30,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_lb","w":30,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":30,"more":true,"next":40,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_lb","w":30,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":30,"why":"beat"}}
 {"gear":"stack_lb","w":30,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"stack_lb","w":30,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":30,"more":true,"next":40,"at":14,"workouts":4,"why":"more reps"}}
-{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":30,"more":true,"next":40,"at":14,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":30,"more":true,"next":40,"at":14,"workouts":2,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":30,"more":true,"next":40,"at":14,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":30,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":30,"why":"beat"}}
 {"gear":"stack_lb","w":30,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"stack_lb","w":30,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":30,"more":true,"next":40,"at":15,"workouts":3,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":30,"more":true,"next":40,"at":15,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":40,"why":"up"}}
 {"gear":"stack_lb","w":30,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":30,"why":"beat"}}
 {"gear":"stack_lb","w":30,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"stack_lb","w":30,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":30,"more":true,"next":40,"at":20,"workouts":5,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":30,"more":true,"next":40,"at":20,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":30,"more":true,"next":40,"at":20,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":30,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":30,"why":"beat"}}
 {"gear":"stack_lb","w":30,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"stack_lb","w":30,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":30,"more":true,"next":40,"at":24,"workouts":4,"why":"more reps"}}
-{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":30,"more":true,"next":40,"at":24,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":30,"more":true,"next":40,"at":24,"workouts":2,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":30,"more":true,"next":40,"at":24,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":30,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":30,"why":"beat"}}
 {"gear":"stack_lb","w":30,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":20,"why":"too heavy"}}
 {"gear":"stack_lb","w":30,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":10,"workouts":5,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":40,"more":true,"next":50,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":40,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_lb","w":40,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":30,"why":"too heavy"}}
 {"gear":"stack_lb","w":40,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":30,"why":"too heavy"}}
-{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":9,"workouts":4,"why":"more reps"}}
-{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":40,"more":true,"next":50,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":9,"workouts":2,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":40,"more":true,"next":50,"at":9,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":40,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_lb","w":40,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":30,"why":"too heavy"}}
 {"gear":"stack_lb","w":40,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":30,"why":"too heavy"}}
-{"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":40,"more":true,"next":50,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":40,"more":true,"next":50,"at":11,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":50,"why":"up"}}
 {"gear":"stack_lb","w":40,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_lb","w":40,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":30,"why":"too heavy"}}
 {"gear":"stack_lb","w":40,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":30,"why":"too heavy"}}
-{"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":40,"more":true,"next":50,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":40,"more":true,"next":50,"at":13,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":50,"why":"up"}}
 {"gear":"stack_lb","w":40,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_lb","w":40,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":30,"why":"too heavy"}}
@@ -358,7 +358,7 @@
 {"gear":"stack_lb","w":40,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_lb","w":40,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":30,"why":"too heavy"}}
 {"gear":"stack_lb","w":40,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":60,"more":true,"next":70,"at":8,"workouts":3,"why":"more reps"}}
+{"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":60,"more":true,"next":70,"at":8,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":70,"why":"up"}}
 {"gear":"stack_lb","w":60,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":60,"why":"beat"}}
 {"gear":"stack_lb","w":60,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":50,"why":"too heavy"}}
@@ -393,7 +393,7 @@
 {"gear":"stack_lb","w":100,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":100,"why":"beat"}}
 {"gear":"stack_lb","w":100,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":90,"why":"too heavy"}}
 {"gear":"stack_lb","w":100,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":80,"why":"too heavy"}}
-{"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":100,"more":true,"next":110,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":100,"more":true,"next":110,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":110,"why":"up"}}
 {"gear":"stack_lb","w":100,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":100,"why":"beat"}}
 {"gear":"stack_lb","w":100,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":90,"why":"too heavy"}}
@@ -453,7 +453,7 @@
 {"gear":"bar_lb","w":45,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":45,"why":"beat"}}
 {"gear":"bar_lb","w":45,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":45,"why":"beat"}}
 {"gear":"bar_lb","w":45,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":45,"why":"beat"}}
-{"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":45,"more":true,"next":50,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":45,"more":true,"next":50,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":50,"why":"up"}}
 {"gear":"bar_lb","w":45,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":45,"why":"beat"}}
 {"gear":"bar_lb","w":45,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":45,"why":"beat"}}
@@ -478,7 +478,7 @@
 {"gear":"bar_lb","w":45,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":45,"why":"beat"}}
 {"gear":"bar_lb","w":45,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":45,"why":"beat"}}
 {"gear":"bar_lb","w":45,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":45,"why":"beat"}}
-{"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":60,"why":"up"}}
 {"gear":"bar_lb","w":55,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":55,"why":"beat"}}
 {"gear":"bar_lb","w":55,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":50,"why":"too heavy"}}
@@ -488,8 +488,8 @@
 {"gear":"bar_lb","w":55,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":55,"why":"beat"}}
 {"gear":"bar_lb","w":55,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":50,"why":"too heavy"}}
 {"gear":"bar_lb","w":55,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":50,"why":"too heavy"}}
-{"gear":"bar_lb","w":55,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":65,"why":"up"}}
-{"gear":"bar_lb","w":55,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":65,"why":"up"}}
+{"gear":"bar_lb","w":55,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":60,"why":"up"}}
+{"gear":"bar_lb","w":55,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":60,"why":"up"}}
 {"gear":"bar_lb","w":55,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":55,"why":"beat"}}
 {"gear":"bar_lb","w":55,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":50,"why":"too heavy"}}
 {"gear":"bar_lb","w":55,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":45,"why":"too heavy"}}
@@ -518,12 +518,12 @@
 {"gear":"bar_lb","w":95,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":95,"why":"beat"}}
 {"gear":"bar_lb","w":95,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":85,"why":"too heavy"}}
 {"gear":"bar_lb","w":95,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":85,"why":"too heavy"}}
-{"gear":"bar_lb","w":95,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":105,"why":"up"}}
+{"gear":"bar_lb","w":95,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":100,"why":"up"}}
 {"gear":"bar_lb","w":95,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":105,"why":"up"}}
 {"gear":"bar_lb","w":95,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":95,"why":"beat"}}
 {"gear":"bar_lb","w":95,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":85,"why":"too heavy"}}
 {"gear":"bar_lb","w":95,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":80,"why":"too heavy"}}
-{"gear":"bar_lb","w":95,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":105,"why":"up"}}
+{"gear":"bar_lb","w":95,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":100,"why":"up"}}
 {"gear":"bar_lb","w":95,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":105,"why":"up"}}
 {"gear":"bar_lb","w":95,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":95,"why":"beat"}}
 {"gear":"bar_lb","w":95,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":80,"why":"too heavy"}}
@@ -533,7 +533,7 @@
 {"gear":"bar_lb","w":95,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":95,"why":"beat"}}
 {"gear":"bar_lb","w":95,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":80,"why":"too heavy"}}
 {"gear":"bar_lb","w":95,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":65,"why":"too heavy"}}
-{"gear":"bar_lb","w":95,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":105,"why":"up"}}
+{"gear":"bar_lb","w":95,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":100,"why":"up"}}
 {"gear":"bar_lb","w":95,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":105,"why":"up"}}
 {"gear":"bar_lb","w":95,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":95,"why":"beat"}}
 {"gear":"bar_lb","w":95,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":80,"why":"too heavy"}}
@@ -693,7 +693,7 @@
 {"gear":"bar_kg","w":20,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"bar_kg","w":20,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":20,"why":"beat"}}
 {"gear":"bar_kg","w":20,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"beat"}}
-{"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":22.5,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":22.5,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":22.5,"why":"up"}}
 {"gear":"bar_kg","w":20,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"bar_kg","w":20,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":20,"why":"beat"}}
@@ -728,12 +728,12 @@
 {"gear":"bar_kg","w":40,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":40,"why":"beat"}}
 {"gear":"bar_kg","w":40,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":37.5,"why":"too heavy"}}
 {"gear":"bar_kg","w":40,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":37.5,"why":"too heavy"}}
-{"gear":"bar_kg","w":40,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":45,"why":"up"}}
+{"gear":"bar_kg","w":40,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":42.5,"why":"up"}}
 {"gear":"bar_kg","w":40,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":45,"why":"up"}}
 {"gear":"bar_kg","w":40,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":40,"why":"beat"}}
 {"gear":"bar_kg","w":40,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":35,"why":"too heavy"}}
 {"gear":"bar_kg","w":40,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":32.5,"why":"too heavy"}}
-{"gear":"bar_kg","w":40,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":45,"why":"up"}}
+{"gear":"bar_kg","w":40,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":42.5,"why":"up"}}
 {"gear":"bar_kg","w":40,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":45,"why":"up"}}
 {"gear":"bar_kg","w":40,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":40,"why":"beat"}}
 {"gear":"bar_kg","w":40,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":35,"why":"too heavy"}}
@@ -743,8 +743,8 @@
 {"gear":"bar_kg","w":40,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":40,"why":"beat"}}
 {"gear":"bar_kg","w":40,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":32.5,"why":"too heavy"}}
 {"gear":"bar_kg","w":40,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":27.5,"why":"too heavy"}}
-{"gear":"bar_kg","w":40,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":45,"why":"up"}}
-{"gear":"bar_kg","w":40,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":45,"why":"up"}}
+{"gear":"bar_kg","w":40,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":42.5,"why":"up"}}
+{"gear":"bar_kg","w":40,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":42.5,"why":"up"}}
 {"gear":"bar_kg","w":40,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":40,"why":"beat"}}
 {"gear":"bar_kg","w":40,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":32.5,"why":"too heavy"}}
 {"gear":"bar_kg","w":40,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":25,"why":"too heavy"}}
@@ -838,52 +838,52 @@
 {"gear":"bar_kg","w":140,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":140,"why":"beat"}}
 {"gear":"bar_kg","w":140,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":120,"why":"too heavy"}}
 {"gear":"bar_kg","w":140,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":92.5,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":4,"why":"beat"}}
 {"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":2,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":4,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":2,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":4,"why":"beat"}}
 {"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":2,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":4,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":2,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":4,"why":"beat"}}
 {"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":2,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":4,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":2,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":4,"why":"beat"}}
 {"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":2,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":4,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":2,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":4,"why":"beat"}}
 {"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":2,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":4,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":2,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":4,"more":true,"next":6,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":4,"why":"beat"}}
 {"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":2,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":4,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":2,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":10,"workouts":5,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":8,"more":true,"next":10,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":8,"why":"beat"}}
 {"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":6,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":6,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":9,"workouts":4,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":8,"more":true,"next":10,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":9,"workouts":2,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":8,"more":true,"next":10,"at":9,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":8,"why":"beat"}}
 {"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":6,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":6,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":8,"more":true,"next":10,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":8,"more":true,"next":10,"at":11,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"why":"up"}}
 {"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":8,"why":"beat"}}
 {"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":6,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":6,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":8,"more":true,"next":10,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":8,"more":true,"next":10,"at":13,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"why":"up"}}
 {"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":8,"why":"beat"}}
 {"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":6,"why":"too heavy"}}
@@ -898,12 +898,12 @@
 {"gear":"dumbbell_kg","w":8,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":8,"why":"beat"}}
 {"gear":"dumbbell_kg","w":8,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":6,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":8,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":4,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":9,"workouts":4,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":12,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":9,"workouts":2,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":12,"at":9,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":8,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":8,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":8,"workouts":3,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":8,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":12,"why":"up"}}
 {"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":8,"why":"too heavy"}}
@@ -933,7 +933,7 @@
 {"gear":"dumbbell_kg","w":20,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_kg","w":20,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":18,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":20,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":16,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":22,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":22,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":22,"why":"up"}}
 {"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":18,"why":"too heavy"}}
@@ -958,7 +958,7 @@
 {"gear":"dumbbell_kg","w":20,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":20,"why":"beat"}}
 {"gear":"dumbbell_kg","w":20,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":16,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":20,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":12,"why":"too heavy"}}
-{"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":30,"more":true,"next":32,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":30,"more":true,"next":32,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":32,"why":"up"}}
 {"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":30,"why":"beat"}}
 {"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":26,"why":"too heavy"}}
@@ -988,82 +988,82 @@
 {"gear":"dumbbell_kg","w":30,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":30,"why":"beat"}}
 {"gear":"dumbbell_kg","w":30,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":24,"why":"too heavy"}}
 {"gear":"dumbbell_kg","w":30,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":20,"why":"too heavy"}}
-{"gear":"stack_kg","w":5,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":5,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":5,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"stack_kg","w":5,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":5,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":5,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"stack_kg","w":5,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":5,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":5,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"stack_kg","w":5,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":5,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":5,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"stack_kg","w":5,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":5,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":5,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"stack_kg","w":5,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":5,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":5,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":5,"more":true,"next":10,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":5,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":5,"why":"beat"}}
 {"gear":"stack_kg","w":5,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"beat"}}
-{"gear":"stack_kg","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":10,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_kg","w":10,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"stack_kg","w":10,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"stack_kg","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":10,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_kg","w":10,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"stack_kg","w":10,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"stack_kg","w":10,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":10,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":10,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_kg","w":10,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"stack_kg","w":10,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"stack_kg","w":10,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":10,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":10,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_kg","w":10,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"stack_kg","w":10,"plan":[8,12],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"stack_kg","w":10,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":10,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[12,15],"what":"every set at the top","reps":[15,15,15],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[12,15],"what":"every set 3 past the top","reps":[18,18,18],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":10,"plan":[12,15],"what":"one rep short","reps":[15,15,14],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_kg","w":10,"plan":[12,15],"what":"under the floor","reps":[7,7,7],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"stack_kg","w":10,"plan":[12,15],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"stack_kg","w":10,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
-{"gear":"stack_kg","w":10,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":null,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[15,20],"what":"every set at the top","reps":[20,20,20],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
+{"gear":"stack_kg","w":10,"plan":[15,20],"what":"every set 3 past the top","reps":[23,23,23],"ask":{"w":10,"more":true,"next":15,"at":null,"workouts":2,"why":"big jump"}}
 {"gear":"stack_kg","w":10,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":10,"why":"beat"}}
 {"gear":"stack_kg","w":10,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":5,"why":"too heavy"}}
 {"gear":"stack_kg","w":10,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":5,"why":"too heavy"}}
-{"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":5,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":2,"why":"more reps"}}
 {"gear":"stack_kg","w":20,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_kg","w":20,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"stack_kg","w":20,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":4,"why":"more reps"}}
-{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":2,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":2,"why":"more reps"}}
 {"gear":"stack_kg","w":20,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_kg","w":20,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"stack_kg","w":20,"plan":[3,5],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set at the top","reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":2,"why":"more reps"}}
 {"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set 3 past the top","reps":[13,13,13],"ask":{"w":25,"why":"up"}}
 {"gear":"stack_kg","w":20,"plan":[6,10],"what":"one rep short","reps":[10,10,9],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_kg","w":20,"plan":[6,10],"what":"under the floor","reps":[3,3,3],"ask":{"w":15,"why":"too heavy"}}
 {"gear":"stack_kg","w":20,"plan":[6,10],"what":"no reps","reps":[0,0,0],"ask":{"w":15,"why":"too heavy"}}
-{"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set at the top","reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":2,"why":"more reps"}}
 {"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set 3 past the top","reps":[15,15,15],"ask":{"w":25,"why":"up"}}
 {"gear":"stack_kg","w":20,"plan":[8,12],"what":"one rep short","reps":[12,12,11],"ask":{"w":20,"why":"beat"}}
 {"gear":"stack_kg","w":20,"plan":[8,12],"what":"under the floor","reps":[4,4,4],"ask":{"w":15,"why":"too heavy"}}
@@ -1083,7 +1083,7 @@
 {"gear":"stack_kg","w":40,"plan":[5,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_kg","w":40,"plan":[5,5],"what":"under the floor","reps":[2,2,2],"ask":{"w":35,"why":"too heavy"}}
 {"gear":"stack_kg","w":40,"plan":[5,5],"what":"no reps","reps":[0,0,0],"ask":{"w":35,"why":"too heavy"}}
-{"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":40,"more":true,"next":45,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set at the top","reps":[5,5,5],"ask":{"w":40,"more":true,"next":45,"at":6,"workouts":2,"why":"more reps"}}
 {"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set 3 past the top","reps":[8,8,8],"ask":{"w":45,"why":"up"}}
 {"gear":"stack_kg","w":40,"plan":[3,5],"what":"one rep short","reps":[5,5,4],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_kg","w":40,"plan":[3,5],"what":"under the floor","reps":[1,1,1],"ask":{"w":35,"why":"too heavy"}}
@@ -1108,101 +1108,101 @@
 {"gear":"stack_kg","w":40,"plan":[15,20],"what":"one rep short","reps":[20,20,19],"ask":{"w":40,"why":"beat"}}
 {"gear":"stack_kg","w":40,"plan":[15,20],"what":"under the floor","reps":[9,9,9],"ask":{"w":30,"why":"too heavy"}}
 {"gear":"stack_kg","w":40,"plan":[15,20],"what":"no reps","reps":[0,0,0],"ask":{"w":25,"why":"too heavy"}}
-{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set at the top, workouts in a row","times":4,"reps":[10,10,10],"ask":{"w":15,"more":true,"next":20,"at":14,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set at the top, workouts in a row","times":5,"reps":[10,10,10],"ask":{"w":20,"why":"up"}}
-{"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":15,"more":true,"next":20,"at":15,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set at the top, workouts in a row","times":4,"reps":[12,12,12],"ask":{"w":20,"why":"up"}}
-{"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set at the top, workouts in a row","times":5,"reps":[15,15,15],"ask":{"w":15,"more":true,"next":20,"at":20,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set at the top, workouts in a row","times":6,"reps":[15,15,15],"ask":{"w":20,"why":"up"}}
-{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set at the top, workouts in a row","times":4,"reps":[20,20,20],"ask":{"w":15,"more":true,"next":20,"at":24,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set at the top, workouts in a row","times":5,"reps":[20,20,20],"ask":{"w":20,"why":"up"}}
-{"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":6,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
-{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
-{"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":1,"reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":25,"why":"up"}}
-{"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":1,"reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":25,"why":"up"}}
+{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":15,"more":true,"next":20,"at":14,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[6,10],"what":"every set at the top, workouts in a row","times":3,"reps":[10,10,10],"ask":{"w":20,"why":"up"}}
+{"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":15,"more":true,"next":20,"at":15,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":20,"why":"up"}}
+{"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set at the top, workouts in a row","times":2,"reps":[15,15,15],"ask":{"w":15,"more":true,"next":20,"at":20,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[12,15],"what":"every set at the top, workouts in a row","times":3,"reps":[15,15,15],"ask":{"w":20,"why":"up"}}
+{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set at the top, workouts in a row","times":2,"reps":[20,20,20],"ask":{"w":15,"more":true,"next":20,"at":24,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":15,"plan":[15,20],"what":"every set at the top, workouts in a row","times":3,"reps":[20,20,20],"ask":{"w":20,"why":"up"}}
+{"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
+{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
+{"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":3,"reps":[10,10,10],"ask":{"w":25,"why":"up"}}
+{"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":25,"why":"up"}}
 {"gear":"dumbbell_lb","w":20,"plan":[12,15],"what":"every set at the top, workouts in a row","times":2,"reps":[15,15,15],"ask":{"w":20,"more":true,"next":25,"at":17,"workouts":1,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":20,"plan":[12,15],"what":"every set at the top, workouts in a row","times":3,"reps":[15,15,15],"ask":{"w":25,"why":"up"}}
-{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":9,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":30,"why":"up"}}
-{"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":8,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":30,"why":"up"}}
-{"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":35,"more":true,"next":40,"at":8,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":40,"why":"up"}}
+{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":25,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":30,"why":"up"}}
+{"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":25,"more":true,"next":30,"at":8,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":25,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":30,"why":"up"}}
+{"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":35,"more":true,"next":40,"at":8,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":35,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":40,"why":"up"}}
 {"gear":"dumbbell_lb","w":35,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":35,"more":true,"next":40,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"dumbbell_lb","w":35,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":40,"why":"up"}}
-{"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":60,"why":"up"}}
-{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set at the top, workouts in a row","times":4,"reps":[10,10,10],"ask":{"w":30,"more":true,"next":40,"at":14,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set at the top, workouts in a row","times":5,"reps":[10,10,10],"ask":{"w":40,"why":"up"}}
-{"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":30,"more":true,"next":40,"at":15,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set at the top, workouts in a row","times":4,"reps":[12,12,12],"ask":{"w":40,"why":"up"}}
-{"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set at the top, workouts in a row","times":5,"reps":[15,15,15],"ask":{"w":30,"more":true,"next":40,"at":20,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set at the top, workouts in a row","times":6,"reps":[15,15,15],"ask":{"w":40,"why":"up"}}
-{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set at the top, workouts in a row","times":4,"reps":[20,20,20],"ask":{"w":30,"more":true,"next":40,"at":24,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set at the top, workouts in a row","times":5,"reps":[20,20,20],"ask":{"w":40,"why":"up"}}
-{"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":10,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set at the top, workouts in a row","times":6,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
-{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":9,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
-{"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set at the top, workouts in a row","times":1,"reps":[10,10,10],"ask":{"w":40,"more":true,"next":50,"at":11,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":50,"why":"up"}}
-{"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set at the top, workouts in a row","times":1,"reps":[12,12,12],"ask":{"w":40,"more":true,"next":50,"at":13,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":50,"why":"up"}}
+{"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":60,"why":"up"}}
+{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":30,"more":true,"next":40,"at":14,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[6,10],"what":"every set at the top, workouts in a row","times":3,"reps":[10,10,10],"ask":{"w":40,"why":"up"}}
+{"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":30,"more":true,"next":40,"at":15,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":40,"why":"up"}}
+{"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set at the top, workouts in a row","times":2,"reps":[15,15,15],"ask":{"w":30,"more":true,"next":40,"at":20,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[12,15],"what":"every set at the top, workouts in a row","times":3,"reps":[15,15,15],"ask":{"w":40,"why":"up"}}
+{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set at the top, workouts in a row","times":2,"reps":[20,20,20],"ask":{"w":30,"more":true,"next":40,"at":24,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":30,"plan":[15,20],"what":"every set at the top, workouts in a row","times":3,"reps":[20,20,20],"ask":{"w":40,"why":"up"}}
+{"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":10,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
+{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":50,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
+{"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":40,"more":true,"next":50,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[6,10],"what":"every set at the top, workouts in a row","times":3,"reps":[10,10,10],"ask":{"w":50,"why":"up"}}
+{"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":40,"more":true,"next":50,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":40,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":50,"why":"up"}}
 {"gear":"stack_lb","w":40,"plan":[12,15],"what":"every set at the top, workouts in a row","times":2,"reps":[15,15,15],"ask":{"w":40,"more":true,"next":50,"at":17,"workouts":1,"why":"more reps"}}
 {"gear":"stack_lb","w":40,"plan":[12,15],"what":"every set at the top, workouts in a row","times":3,"reps":[15,15,15],"ask":{"w":50,"why":"up"}}
-{"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":60,"more":true,"next":70,"at":8,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":70,"why":"up"}}
+{"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":60,"more":true,"next":70,"at":8,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":60,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":70,"why":"up"}}
 {"gear":"stack_lb","w":60,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":60,"more":true,"next":70,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"stack_lb","w":60,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":70,"why":"up"}}
 {"gear":"stack_lb","w":100,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":100,"more":true,"next":110,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"stack_lb","w":100,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":110,"why":"up"}}
-{"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":100,"more":true,"next":110,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":110,"why":"up"}}
+{"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":100,"more":true,"next":110,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"stack_lb","w":100,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":110,"why":"up"}}
 {"gear":"bar_lb","w":45,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":45,"more":true,"next":50,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"bar_lb","w":45,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
-{"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":45,"more":true,"next":50,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
-{"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":60,"why":"up"}}
+{"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":45,"more":true,"next":50,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"bar_lb","w":45,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":50,"why":"up"}}
+{"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":55,"more":true,"next":60,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"bar_lb","w":55,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":60,"why":"up"}}
 {"gear":"bar_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":22.5,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"bar_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":22.5,"why":"up"}}
-{"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":22.5,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":22.5,"why":"up"}}
-{"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":10,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set at the top, workouts in a row","times":6,"reps":[5,5,5],"ask":{"w":10,"why":"up"}}
-{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":9,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":10,"why":"up"}}
-{"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set at the top, workouts in a row","times":1,"reps":[10,10,10],"ask":{"w":8,"more":true,"next":10,"at":11,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":10,"why":"up"}}
-{"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set at the top, workouts in a row","times":1,"reps":[12,12,12],"ask":{"w":8,"more":true,"next":10,"at":13,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":10,"why":"up"}}
+{"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":22.5,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"bar_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":22.5,"why":"up"}}
+{"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":10,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":10,"why":"up"}}
+{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":8,"more":true,"next":10,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":10,"why":"up"}}
+{"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":8,"more":true,"next":10,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[6,10],"what":"every set at the top, workouts in a row","times":3,"reps":[10,10,10],"ask":{"w":10,"why":"up"}}
+{"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":8,"more":true,"next":10,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":8,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":10,"why":"up"}}
 {"gear":"dumbbell_kg","w":8,"plan":[12,15],"what":"every set at the top, workouts in a row","times":2,"reps":[15,15,15],"ask":{"w":8,"more":true,"next":10,"at":17,"workouts":1,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":8,"plan":[12,15],"what":"every set at the top, workouts in a row","times":3,"reps":[15,15,15],"ask":{"w":10,"why":"up"}}
-{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":9,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":12,"why":"up"}}
-{"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":8,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":12,"why":"up"}}
+{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":10,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":12,"why":"up"}}
+{"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":10,"more":true,"next":12,"at":8,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":10,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":12,"why":"up"}}
 {"gear":"dumbbell_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":22,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"dumbbell_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":22,"why":"up"}}
-{"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":22,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":22,"why":"up"}}
-{"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":30,"more":true,"next":32,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":32,"why":"up"}}
-{"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":1,"why":"more reps"}}
-{"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":6,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
-{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":4,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":1,"why":"more reps"}}
-{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":5,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
-{"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":1,"reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":1,"why":"more reps"}}
-{"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":25,"why":"up"}}
-{"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":1,"reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":1,"why":"more reps"}}
-{"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":25,"why":"up"}}
+{"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":22,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":22,"why":"up"}}
+{"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":30,"more":true,"next":32,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"dumbbell_kg","w":30,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":32,"why":"up"}}
+{"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":10,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
+{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":20,"more":true,"next":25,"at":9,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":25,"why":"up"}}
+{"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":2,"reps":[10,10,10],"ask":{"w":20,"more":true,"next":25,"at":11,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[6,10],"what":"every set at the top, workouts in a row","times":3,"reps":[10,10,10],"ask":{"w":25,"why":"up"}}
+{"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":2,"reps":[12,12,12],"ask":{"w":20,"more":true,"next":25,"at":13,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":20,"plan":[8,12],"what":"every set at the top, workouts in a row","times":3,"reps":[12,12,12],"ask":{"w":25,"why":"up"}}
 {"gear":"stack_kg","w":20,"plan":[12,15],"what":"every set at the top, workouts in a row","times":2,"reps":[15,15,15],"ask":{"w":20,"more":true,"next":25,"at":17,"workouts":1,"why":"more reps"}}
 {"gear":"stack_kg","w":20,"plan":[12,15],"what":"every set at the top, workouts in a row","times":3,"reps":[15,15,15],"ask":{"w":25,"why":"up"}}
 {"gear":"stack_kg","w":40,"plan":[5,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":45,"at":7,"workouts":1,"why":"more reps"}}
 {"gear":"stack_kg","w":40,"plan":[5,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":45,"why":"up"}}
-{"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":1,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":45,"at":6,"workouts":1,"why":"more reps"}}
-{"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":45,"why":"up"}}
+{"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":2,"reps":[5,5,5],"ask":{"w":40,"more":true,"next":45,"at":6,"workouts":1,"why":"more reps"}}
+{"gear":"stack_kg","w":40,"plan":[3,5],"what":"every set at the top, workouts in a row","times":3,"reps":[5,5,5],"ask":{"w":45,"why":"up"}}

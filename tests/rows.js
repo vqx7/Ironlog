@@ -12,7 +12,7 @@
 //      found by hand (tests/sim-cases.json keeps the shortest history of each), and because a copy of the rows
 //      module with one rule broken fails. The strict rules (simlib.js), which the rows must keep once they decide,
 //      find on the source of 2.78 the workout's losses no document sync can decide, by script and from seeds.
-//   ROWS_SEEDS=200 node tests/rows.js     more histories (default 40 with rows, 120 without)
+//   ROWS_SEEDS=200 node tests/rows.js     more histories (default 40)
 //   9. The reviews' probes and histories: the histories reviews of the sync wrote by hand (sim-probes.js) and the
 //      shortest failing ones their sweeps found (sim-histories.json), each held to the strict rules on the rows; those
 //      with a phone on 2.78.2 also beside it, which stops and says to update.
@@ -44,8 +44,9 @@ const ok = (c, m, x) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAI
 const OLD = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
 // The source of 2.78.2 (build r127), the last build on which the documents decide every account.
 const DOCS_DECIDE = '4094416377777222f458ddd4524b55980232eb19';
-// The level this build asks an account for (rowsnotes.ts LEVEL): a build below it stops and says to update.
-const LEVEL = 4;
+// The highest level this build syncs at (rowsnotes.ts LEVEL), and the one it asks an account for while no lift is planned as
+// more than one kind of set, or all-out (levelNeeded): a build below what is asked stops and says to update.
+const LEVEL = 5, PLAIN = 4;
 // The source of 2.95.9 (build r153), the build before 2.96: an account of it may still be in its documents, its rows copied beside them.
 const LAST = 'b30f55c4b23d8f5197dc610dbe8836ced615b4d4';
 /** A history whose account starts on the build before, still in its documents, and is moved to its rows by the action 'switch' (simlib.js o.from). */
@@ -172,7 +173,7 @@ const CASES = {
       if (d.findings.length) out.push(`${P.name} recorded ${d.findings.length} findings: ${d.findings[0].why}`);
     }
     const rows = await r.C.rows();
-    if (!rows.some(x => x.kind === 'meta' && x.id === 'layout' && /"decides":"rows"/.test(x.body) && x.body.includes('"level":' + LEVEL))) out.push('the account has no layout row that says its rows decide');
+    if (!rows.some(x => x.kind === 'meta' && x.id === 'layout' && /"decides":"rows"/.test(x.body) && x.body.includes('"level":' + PLAIN))) out.push('the account has no layout row that says its rows decide');
     for (const P of r.phones) if (!P.state().sessions.some(x => x.id === 'k1' && x.ex[0].sets.filter(q => q.done !== false).length === 2)) out.push(`${P.name} does not hold both phones' sets of the workout`);
     if (rows.some(x => x.kind === 'device')) out.push('a phone wrote a row about itself: nothing reads one since 2.96');
     return out;
@@ -407,10 +408,10 @@ const CASES = {
     await r.check(); out.push(...said(r));
     return out;
   },
-  /* A build writes an account's first layout at its own level, as it raises any layout below it (raiseLevel): a phone
-     on a build that would drop what this one keeps as records stops before it writes the account. */
+  /* A build writes an account's first layout at the level its log needs, as it raises any layout below it (levelRaised): a
+     phone on a build that would drop what this one keeps stops before it writes the account. */
   async 'the first layout says the level of the build that writes it'(dir, R) {
-    const lv7 = copyWith(dir, [[/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
+    const lv7 = copyWith(dir, [[/const LEVEL_PLAIN = \d+;/, 'const LEVEL_PLAIN = 7;'], [/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
     try {
       const name = acct(), r = await history({ dirs: [lv7, lv7], rows: R, name, script: [{ p: 0, op: 'check' }] });
       const L = JSON.parse(((await r.C.rows()).find(x => x.kind === 'meta' && x.id === 'layout') || { body: 'null' }).body);
@@ -834,21 +835,21 @@ const EDGE = {
      database will not open (iOS losing its connection to it, a full disk). That visit starts no further than one line
      saying the log did not open, so it writes nothing on the phone or to the account, and nothing can be done there;
      where a build lets the lifter act on that visit (a session added, one deleted), the phone holds it. The start
-     after, the database open again, holds every session the database held and the account every one it held, with no
-     account, the documents deciding and the rows (NEW-301: the notes of the log in the database read beside the older
+     after, the database open again, holds every session the database held and the account every one it held, with an
+     account and with none (NEW-301: the notes of the log in the database read beside the older
      copy took the session out of the account, and with the rows deciding out of the phone's log for good; RC50: a
      visit that saved took its older copy's records over the log's; RC51: a visit that showed the older copy kept a
      workout set aside and Undo's steps from it). */
   async 'a start with the log\'s database refused writes nothing and loses nothing'(dir, R) {
     const out = [];
-    for (const mode of ['no account', 'documents', 'rows']) {
-      const C = mode === 'no account' ? null : accountOf(mode === 'rows' ? { rows: { R, name: acct() } } : {});
+    for (const mode of ['no account', 'an account']) {
+      const C = mode === 'no account' ? null : accountOf({ rows: { R, name: acct() } });
       const clock = { t: Date.UTC(2026, 11, 1, 10) };
       const sync = async P => { for (let i = 0; i < 3; i++) { clock.t += 61000; await P.tick(); if (C) await P.sync(); } };
       const A = await phoneOf(dir, { name: 'A', clock, seed: 1 }).start(S => { S.sessions.push(mkSession('s1', '2026-11-20'), mkSession('s2', '2026-11-25')); S.settings.onboarded = true; });
       if (C) { A.signIn(C); await A.sync(); }
       clock.t += 2000; await A.tick();
-      if (mode === 'rows' && !A.E.rowsDecideHere()) out.push('rows: the account is not on its rows');
+      if (C && !A.E.rowsDecideHere()) out.push('the account is not on its rows');
       if (!A.inDb()) out.push(`${mode}: the log is not in the database`);
       A.edit(S => { S.sessions.push(mkSession('s9', '2026-12-01')); });
       await sync(A);
@@ -871,7 +872,7 @@ const EDGE = {
       const ids = A2.state().sessions.map(x => x.id).sort().join(), bin = A2.state().trash.map(x => x.id).join();
       if (ids !== 's1,s2,s9' || bin) out.push(`${mode}: the next start holds ${ids} and ${bin || 'nothing'} in Recently deleted, not s1, s2 and s9, and nothing`);
       if (C) {
-        const has = mode === 'rows' ? new Set((await C.rows()).filter(r => r.kind === 'session').map(r => r.id)) : new Set(Object.values(C.all('u')).flatMap(d => (d.sessions || []).map(x => x.id)));
+        const has = new Set((await C.rows()).filter(r => r.kind === 'session').map(r => r.id));
         for (const id of ['s1', 's2', 's9']) if (!has.has(id)) out.push(`${mode}: the account lost ${id}`);
       }
     }
@@ -880,27 +881,26 @@ const EDGE = {
   /* The log moved into the phone's database, a session logged and saved to the account since, then more written than
      the write-ahead copy keeps; then the database is gone and localStorage stays (a browser that dropped the one and
      not the other). The start moves the log's old text in again with the notes that pair with it: the session comes
-     back from the account, and the account keeps it, the documents deciding and the rows (NEW-302: with this build's
-     notes beside the old text, the session left the log, and with the documents deciding the account). */
+     back from the account, the account keeps it, and a note typed since on another stands in both (NEW-302: with this build's
+     notes beside the old text, the session left the log, and the older copy of the other went over the later one). */
   async 'a phone whose log\'s database is gone, localStorage kept, loses nothing the account holds'(dir, R) {
     const out = [];
-    for (const mode of ['documents', 'rows']) {
-      const C = accountOf(mode === 'rows' ? { rows: { R, name: acct() } } : {});
-      const clock = { t: Date.UTC(2026, 11, 1, 10) };
-      const sync = async P => { for (let i = 0; i < 3; i++) { clock.t += 61000; await P.tick(); await P.sync(); } };
-      const A = await phoneOf(dir, { name: 'A', clock, seed: 1 }).start(S => { S.sessions.push(mkSession('s1', '2026-11-20'), mkSession('s2', '2026-11-25')); S.settings.onboarded = true; });
-      A.signIn(C); await A.sync(); clock.t += 2000; await A.tick();
-      if (mode === 'rows' && !A.E.rowsDecideHere()) out.push('rows: the account is not on its rows');
-      A.edit(S => { S.sessions.push(mkSession('s9', '2026-12-01')); });
-      await sync(A);
-      for (let i = 0; i < 30; i++) { A.edit(S => { const x = mkSession('f' + i, '2025-' + String(1 + (i % 12)).padStart(2, '0') + '-0' + (1 + (i % 9))); x.notes = 'n'.repeat(12000); S.sessions.push(x); }); clock.t += 2000; await A.tick(); }
-      await sync(A);
-      const B = await phoneOf(dir, { name: 'A', clock, seed: 2, storage: A.ls, dbLost: true }).start();
-      B.signIn(C); await sync(B);
-      const has = mode === 'rows' ? new Set((await C.rows()).filter(r => r.kind === 'session').map(r => r.id)) : new Set(Object.values(C.all('u')).flatMap(d => (d.sessions || []).map(x => x.id)));
-      const log = new Set(B.state().sessions.map(x => x.id));
-      for (const id of ['s1', 's2', 's9', 'f0', 'f29']) { if (!log.has(id)) out.push(`${mode}: the phone's log lost ${id}`); if (!has.has(id)) out.push(`${mode}: the account lost ${id}`); }
-    }
+    const C = accountOf({ rows: { R, name: acct() } });
+    const clock = { t: Date.UTC(2026, 11, 1, 10) };
+    const sync = async P => { for (let i = 0; i < 3; i++) { clock.t += 61000; await P.tick(); await P.sync(); } };
+    const A = await phoneOf(dir, { name: 'A', clock, seed: 1 }).start(S => { S.sessions.push(mkSession('s1', '2026-11-20'), mkSession('s2', '2026-11-25')); S.settings.onboarded = true; });
+    A.signIn(C); await A.sync(); clock.t += 2000; await A.tick();
+    if (!A.E.rowsDecideHere()) out.push('the account is not on its rows');
+    A.edit(S => { S.sessions.push(mkSession('s9', '2026-12-01')); S.sessions.find(x => x.id === 's1').notes = 'typed since'; });
+    await sync(A);
+    for (let i = 0; i < 30; i++) { A.edit(S => { const x = mkSession('f' + i, '2025-' + String(1 + (i % 12)).padStart(2, '0') + '-0' + (1 + (i % 9))); x.notes = 'n'.repeat(12000); S.sessions.push(x); }); clock.t += 2000; await A.tick(); }
+    await sync(A);
+    const B = await phoneOf(dir, { name: 'A', clock, seed: 2, storage: A.ls, dbLost: true }).start();
+    B.signIn(C); await sync(B);
+    const has = new Map((await C.rows()).filter(r => r.kind === 'session').map(r => [r.id, r.body && JSON.parse(r.body)]));
+    const log = new Map(B.state().sessions.map(x => [x.id, x]));
+    for (const id of ['s1', 's2', 's9', 'f0', 'f29']) { if (!log.has(id)) out.push(`the phone's log lost ${id}`); if (!has.has(id)) out.push(`the account lost ${id}`); }
+    for (const [where, held] of [['the phone', log], ['the account', has]]) if (held.get('s1')?.notes !== 'typed since') out.push(`${where} holds s1's note as "${held.get('s1')?.notes}", not as typed since`);
     return out;
   },
   /* A phone of a switched account opened with its save unreadable starts from an empty log, its notes forgotten with
@@ -1003,13 +1003,13 @@ const EDGE = {
     }
     return out;
   },
-  /* The documents deciding: A's deletion of s4 lands half (Recently deleted written and answered, then no signal, the
-     half-month not written), and B, which had changed s4 and changed it back unseen (deleted it and tapped Undo, or
-     typed a note and typed it back), reads the account in that state: B's copy is the one it last agreed, so no
-     restore of B's, and the deletion stands on both phones (REV40-2). The same for a cardio entry. */
-  async 'a deletion half landed stands against a copy changed and changed back unseen'(dir, R) {
+  /* A's deletion of s4 reaches the account and its answer is lost, A with no signal after; B, which had changed s4 and
+     changed it back unseen (deleted it and tapped Undo, or typed a note and typed it back), then reads the account: B's
+     copy is the one it last agreed, so no restore of B's, and the deletion stands on both phones (REV40-2). The same for
+     a cardio entry. */
+  async 'a deletion whose answer was lost stands against a copy changed and changed back unseen'(dir, R) {
     const out = [];
-    const cut = p => S6(p, 'fn', { fn: P => { let n = 0; P.hook = async (kind, when) => { if (kind === 'set' && when === 'after') n++; else if (n >= 1 && when === 'before') { P.off = true; P.hook = null; } }; return true; } });
+    const cut = p => S6(p, 'fn', { fn: P => { P.hook = async (kind, when) => { if (kind === 'rows-push' && when === 'after') { P.off = true; P.hook = null; } }; return true; } });
     const undo = p => S6(p, 'fn', { fn: P => P.E.undoStep() !== 'unchanged' });
     const delCardio = (p, id) => S6(p, 'fn', { fn: P => { const c = P.state().cardio.find(x => x.id === id); if (!c) return false; P.E.act(() => { const St = P.state(); P.E.toTrash('cardio', c); St.cardio = St.cardio.filter(x => x.id !== id); }, { undo: true }); return true; } });
     const ways = {
@@ -1018,32 +1018,19 @@ const EDGE = {
       'a cardio entry deleted and Undo': ['c1', [delCardio(0, 'c1'), delCardio(1, 'c1'), undo(1)]]
     };
     for (const [way, [id, steps]] of Object.entries(ways)) {
-      const r = await history({ dirs: [dir, dir], strict: true, script: [S6(1, 'off'), cut(0), ...steps, S6(1, 'on'), S6(1, 'pull'), S6(0, 'check')] });
+      const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(1, 'off'), cut(0), ...steps, S6(1, 'on'), S6(1, 'pull'), S6(0, 'check')] });
       for (const P of r.phones) if (!P.state().trash.some(t => t.id === id)) out.push(`${way}: ${id} on ${P.name} is ${P.state().sessions.concat(P.state().cardio).some(x => x.id === id) ? 'in the log' : 'nowhere'}, not in Recently deleted`);
       out.push(...said(r).map(x => way + ': ' + x));
     }
     return out;
   },
-  /* NEW-241's actions, both phones then reading the account in the same moment (B's whole read falls just before A's
-     first write of what A read): every phone reading the same documents decides an entry beside its live copy alike,
-     so the restore stands on both and the session is never left in no place. */
-  async 'a restore and a deletion it undid, read by both phones at once, decided alike'(dir, R) {
-    const r = await history({ dirs: [dir, dir], strict: true, script: [S6(1, 'del', { id: 's2' }), S6(1, 'check'), S6(0, 'forgood', { id: 's2' }), S6(0, 'start', { id: 'k5', v: '2026-10-27' }), S6(1, 'undo'), S6(0, 'wnote', { v: 'w12' }), S6(0, 'undo')] });
-    const [A, B] = r.phones;
-    let once = true;
-    A.hook = async (kind, when) => { if (once && kind === 'set' && when === 'before') { once = false; A.hook = null; await B.sync(); } };
-    await r.run(S6(0, 'pull'));
-    if (once) return ['A wrote nothing'];
-    await r.run(S6(0, 'check'));
-    return [...said(r), ...holds(r, 's2', 'log')];
-  },
-  /* The documents deciding: A types a note on s4; B, not having seen it, deletes s4, the edit revives it on B (an edit
+  /* A types a note on s4; B, not having seen it, deletes s4, the edit revives it on B (an edit
      beats a deletion), and B loses its signal before its write of that. A then deletes s4 and deletes it for good.
      B, back online, never puts s4 back: it was no put-back of B's (REV40-3). */
   async 'a record deleted for good never comes back from a phone whose deletion met an edit'(dir, R) {
-    const noSignal = (p, nth) => S6(p, 'fn', { fn: P => { let n = 0; P.hook = async (kind, when) => { if (kind === 'set' && when === 'before' && ++n === nth) { P.off = true; P.hook = null; } }; return true; } });
+    const noSignal = (p, nth) => S6(p, 'fn', { fn: P => { let n = 0; P.hook = async (kind, when) => { if (kind === 'rows-push' && when === 'before' && ++n === nth) { P.off = true; P.hook = null; } }; return true; } });
     const online = p => S6(p, 'fn', { fn: P => { P.off = false; if (P.E.cloud.status === 'offline') { P.E.cloud.retry = 0; P.E.cq(P.E.cloudPull); } return true; } });
-    const r = await history({ dirs: [dir, dir], strict: true, script: [S6(0, 'note', { id: 's4', v: 'edited on A' }), noSignal(1, 2), S6(1, 'del', { id: 's4' }), S6(0, 'pull'), S6(0, 'del', { id: 's4' }), S6(0, 'forgood', { id: 's4' }), S6(0, 'sync'), online(1), S6(0, 'check')] });
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'note', { id: 's4', v: 'edited on A' }), noSignal(1, 2), S6(1, 'del', { id: 's4' }), S6(0, 'pull'), S6(0, 'del', { id: 's4' }), S6(0, 'forgood', { id: 's4' }), S6(0, 'sync'), online(1), S6(0, 'check')] });
     return [...said(r), ...holds(r, 's4', 'nowhere')];
   },
   /* Two tabs each save an edit of one session saved before sets had row ids, in the same moment, neither having heard
@@ -1062,12 +1049,10 @@ const EDGE = {
     if (!r.phones.some(P => P.toasts.some(t => /two tabs/.test(t)))) out.push('nothing was said of the edit made in two tabs at once');
     return [...out, ...r.errors];
   },
-  /* The documents deciding: B restores s2 by Undo of its delete while A, not yet having heard it, takes back its own
-     Delete for good of s2. The restore is later than the deletion it undid, so s2 stays in the log on both phones,
-     as the rows decide it (NEW-241; NEW-238's case). A deletion still landing across two documents is later than
-     its copy's last edit, and stands. */
-  async 'a restore stands against an older deletion its documents still hold'(dir, R) {
-    const r = await history({ dirs: [dir, dir], strict: true, script: [S6(1, 'del', { id: 's2' }), S6(1, 'check'), S6(0, 'forgood', { id: 's2' }), S6(0, 'start', { id: 'k5', v: '2026-10-27' }), S6(1, 'undo'), S6(0, 'wnote', { v: 'w12' }), S6(0, 'undo'), S6(0, 'check')] });
+  /* B restores s2 by Undo of its delete while A, not yet having heard it, takes back its own Delete for good of s2. The
+     restore is later than the deletion it undid, so s2 stays in the log on both phones (NEW-241; NEW-238's case). */
+  async 'a restore stands against the older deletion it undid'(dir, R) {
+    const r = await history({ dirs: [dir, dir], rows: R, name: acct(), strict: true, switched: true, script: [S6(1, 'del', { id: 's2' }), S6(1, 'check'), S6(0, 'forgood', { id: 's2' }), S6(0, 'start', { id: 'k5', v: '2026-10-27' }), S6(1, 'undo'), S6(0, 'wnote', { v: 'w12' }), S6(0, 'undo'), S6(0, 'check')] });
     return [...said(r), ...holds(r, 's2', 'log')];
   },
   /* Two tabs of a phone beside another phone, the documents deciding: once the log in a tab compares equal to what is
@@ -1415,11 +1400,11 @@ async function everyPart() {
     for (const name of Object.keys(CASES).filter(n => n.includes(process.env.ROWS_CASE || ''))) { const out = await CASES[name](ROOT, R); ok(out.length === 0, name, out.slice(0, 4)); }
 
     /* ---------- 2. what the rows never do ---------- */
-    const script = (await history({ dirs: [ROOT, ROOT], seed: 77, steps: 50 })).script;
     const runs = {}, away = { R, name: acct(), missing: true };
-    for (const [how, rows] of [['none', null], ['missing', away], ['rows', R]]) runs[how] = await history({ dirs: [ROOT, ROOT], rows, name: acct(), script, ...(how === 'rows' ? { strict: true, switched: true } : {}) });
+    runs.rows = await history({ dirs: [ROOT, ROOT], rows: R, name: acct(), strict: true, switched: true, seed: 77, steps: 50 });
+    runs.missing = await history({ dirs: [ROOT, ROOT], rows: away, name: acct(), script: runs.rows.script });
     const logs = r => JSON.stringify(r.phones.map(P => r.phones[0].E.canon({ ...P.state(), undo: null })));
-    ok(said(runs.rows).length === 0 && said(runs.none).length === 0, 'one history of 50 actions on two phones, with rows and without: the lifter\'s rules hold in both', [said(runs.rows), said(runs.none)]);
+    ok(said(runs.rows).length === 0, 'one history of 50 actions on two phones: the lifter\'s rules hold', said(runs.rows));
     ok(runs.rows.C.writes.length === 0, 'an account on its rows: the whole history writes no document', runs.rows.C.writes.length);
     {
       const r = runs.missing, [A, B] = r.phones, asked = r.C.calls, n = asked.length;
@@ -1433,7 +1418,6 @@ async function everyPart() {
       const kept = (await r.C.rows()).filter(x => x.kind === 'session' && x.body !== null && !(x.gone_saw !== null && x.gone_saw === x.t && x.gone_saw_dev === x.dev)).map(x => x.id).sort().join();
       ok(want.length > 3 && kept === ids(A).slice().sort().join() && want.every(x => ids(A).includes(x) && ids(B).includes(x)) && ids(A).slice().sort().join() === ids(B).slice().sort().join() && r.phones.every(P => P.E.cloud.status === 'synced') && r.C.writes.length === 0, 'once it finds them, every session either phone logged is on both and in the account, and still no document is written', { want: want.length, A: ids(A).length, B: ids(B).length, st: r.phones.map(P => P.E.cloud.status) });
     }
-    ok(runs.none.C.calls.length === 0 && runs.none.phones.every(P => P.E.rowsDiag() === null), 'a backend that knows no rows is never asked');
     {
       const r = runs.rows, [A, B] = r.phones, from = r.C.calls.length;
       r.clock.t += 5000; await A.pull(); await B.pull();
@@ -1503,23 +1487,19 @@ async function everyPart() {
 
   /* ---------- 4. histories from seeds ---------- */
   if (part('seeds')) {
-    const N = Number(process.env.ROWS_SEEDS || 40), plain = Number(process.env.ROWS_SEEDS || 40) * 3;
-    const tally = async (count, from, n, rows) => {
-      let bad = 0, first = null, hit = {}, acts = 0, rounds = 0;
+    const N = Number(process.env.ROWS_SEEDS || 40);
+    const tally = async (count, from, n) => {
+      let bad = 0, first = null, acts = 0, rounds = 0;
       for (let seed = from; seed < from + count; seed++) {
-        const r = await history({ dirs: Array(n).fill(ROOT), seed, steps: 60, rows, name: rows ? acct() : undefined, skews: seed % 3 === 0 ? [0, -40000, 90000] : [0, 0, 0], ...(rows ? { strict: true, switched: true } : {}) });
+        const r = await history({ dirs: Array(n).fill(ROOT), seed, steps: 60, rows: R, name: acct(), skews: seed % 3 === 0 ? [0, -40000, 90000] : [0, 0, 0], strict: true, switched: true });
         acts += r.script.length; rounds += r.counts.rounds;
-        for (const k of Object.keys(r.known)) hit[k] = (hit[k] || 0) + 1;
         if (said(r).length) { bad++; if (!first) first = { seed, n, said: said(r).slice(0, 2), script: told(r.script).slice(0, 500) }; }
       }
-      return { bad, first, hit, acts, rounds };
+      return { bad, first, acts, rounds };
     };
     const t0 = Date.now();
-    const a = await tally(N, 1, 2, R), b = await tally(Math.ceil(N / 2), 3001, 3, R);
-    ok(a.bad === 0 && b.bad === 0, `${N} histories on two phones and ${Math.ceil(N / 2)} on three, with rows, ${a.acts + b.acts} actions, checked ${a.rounds + b.rounds} times: the lifter's rules hold and the rows say what the log says (${Math.round((Date.now() - t0) / 1000)} s)`, a.first || b.first);
-    const t1 = Date.now();
-    const c = await tally(plain, 10001, 2, null), d = await tally(Math.ceil(plain / 2), 13001, 3, null);
-    ok(c.bad === 0 && d.bad === 0, `${plain} histories on two phones and ${Math.ceil(plain / 2)} on three, documents alone, ${c.acts + d.acts} actions: the lifter's rules hold (${Math.round((Date.now() - t1) / 1000)} s)`, c.first || d.first);
+    const a = await tally(N, 1, 2), b = await tally(Math.ceil(N / 2), 3001, 3);
+    ok(a.bad === 0 && b.bad === 0, `${N} histories on two phones and ${Math.ceil(N / 2)} on three, ${a.acts + b.acts} actions, checked ${a.rounds + b.rounds} times: the lifter's rules hold and the rows say what the log says (${Math.round((Date.now() - t0) / 1000)} s)`, a.first || b.first);
     /* Strict histories with the rows deciding, the lifter acting now and then inside one of the phone's own requests
        (before the account applies it or after): what was done while the account answered is never lost. */
     const t2 = Date.now();
@@ -1529,8 +1509,6 @@ async function everyPart() {
       if (said(r).length) { e++; if (!efirst) efirst = { seed, said: said(r).slice(0, 2), script: told(r.script).slice(0, 500) }; }
     }
     ok(e === 0, `${N} strict histories on two phones with the lifter acting while a request is on its way: the lifter's rules hold (${Math.round((Date.now() - t2) / 1000)} s)`, efirst);
-    const hit = {}; for (const t of [a, b, c, d]) for (const k of Object.keys(t.hit)) hit[k] = (hit[k] || 0) + t.hit[k];
-    console.log('     what the documents cannot decide, met and not failed: ' + (Object.keys(hit).map(k => `${k} (${hit[k]} histories)`).join('; ') || 'none'));
   }
 
   /* ---------- 5. the histories find what the reviews found, and fail on a rule broken ---------- */
@@ -1539,7 +1517,7 @@ async function everyPart() {
     let old = null;
     try { old = sourceAt(OLD); } catch (e) { ok(false, 'the source of 2.76 could not be read from git', String((e && e.message) || e).slice(0, 300)); }
     for (const c of cases.filter(x => !x.on)) {
-      const now = await history({ dirs: [ROOT, ROOT], script: c.script });
+      const now = await history({ dirs: [ROOT, ROOT], rows: R, name: acct(), strict: true, switched: true, script: c.script });
       ok(said(now).length === 0, `${c.name}: right on this build (${told(c.script)})`, said(now));
       if (!old) continue;
       const was = await history({ dirs: [old, old], script: c.script });
@@ -1622,8 +1600,6 @@ async function everyPart() {
     const BROKEN_EDGE = [
       ['a copy is sent with the time of the pass, not the time of the change', `  const t = cloud.recAt[m.doc]?.[m.rk];
   return t !== undefined && t > 0 ? t : 0;`, `  return Date.now();`, ['a row read in on the rows: the later of two edits stands, and is said']],
-      ['a copy the account holds as this phone does weighed by its time here', `    restoresKept(parts, (doc, list, x) => heldWith(remote[doc]?.data, remote[doc]?.rt ?? null, list, x));`, `    restoresKept(parts, () => undefined);`, ['a deletion half landed stands against a copy changed and changed back unseen']],
-      ['a put-back read from the Recently deleted agreed alone', `      return ids.has(id) && there.has(id);`, `      return ids.has(id);`, ['a record deleted for good never comes back from a phone whose deletion met an edit']],
       ['two tabs\' copies of a session with no row ids joined set by set', `    if (!o.ex.every(e => e.sets.every(x => typeof x.rid === 'string'))) continue;\n`, ``, ['two tabs editing a session from before row ids never hold its sets twice']],
       ['a Finish\'s session and workout row sent after the rest', `  return [...first, d, ...out.filter(r => keyOf(r.kind, r.id) !== closed)];`, `  return [...out.filter(r => keyOf(r.kind, r.id) !== closed), d, ...first];`, ['a workout finished with more than a push of rows waiting goes with its session in the first push']],
       ['two deletions of one record decided by its version alone, not by their marks', `    if (x.marks) return later(x.mineVer, x.theirsVer) || markLater(x.marks.mine, x.marks.theirs) ? KEEP : TAKE;`, ``, ['two deletions of one session on two days agree on one entry and stop writing']],
@@ -1644,7 +1620,6 @@ async function everyPart() {
       ['a rows pass that decides while the other tab\'s documents are being read', `  if (other === 'reading') return false;`, `  if (other === 'reading') return true;`, ['a tab behind as it comes back decides and sends nothing on its older log']],
       ['a start with the log\'s database refused read as any other start', `    device.away = inDbHere();`, `    device.away = false;`, ['a start with the log\'s database refused writes nothing and loses nothing']],
       ['the log moved in again after its database was gone, with the notes of the log it held', `        notesBack();\n`, ``, ['a phone whose log\'s database is gone, localStorage kept, loses nothing the account holds']],
-      ['an entry of Recently deleted beside its copy always read as the deletion', `    if (!c || c.t === undefined || typeof at !== 'number' || !(c.t > at)) return true;`, `    return true;`, ['a restore stands against an older deletion its documents still hold']],
       ['the moment of a deletion compared as an edit', `.filter(k => f[k] !== undefined && !givenUnit(f, k) && !deletedAt(f, k))`, `.filter(k => f[k] !== undefined && !givenUnit(f, k))`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['the account\'s moment of a deletion never taken by a phone in step with its row', `  if (!m || m.place !== 'trash' || placeOf(X) !== 'trash' || m.s !== X.s) return;`, `  return;`, ['the moment of a deletion is no edit, at a crossing and between two phones']],
       ['a write\'s answer that holds another copy only noted', `    if (g.X['took'] !== true || g.body !== undefined) {`, `    if (g.X['took'] !== true) {`, ['a delete written over an edit it had not seen keeps the edit']],
@@ -1789,11 +1764,11 @@ async function everyPart() {
       const script = (name, ...args) => [name, args];
       // [the source, the script and its arguments, whether it passes, what it says]
       const jobs = [
-        [ROOT, paced(80), true, "a tab frozen mid-pass keeps the other tab's rows' notes (walk seed 80)"],
+        [ROOT, paced(404), true, "a tab frozen mid-pass keeps the other tab's rows' notes (walk seed 404)"],
         [ROOT, paced(137), true, "a tab frozen mid-pass keeps the other tab's rows' notes (walk seed 137)"],
-        [broken.gate, paced(80), false, 'walk 80 fails with the gate off'],
+        [broken.gate, paced(404), false, 'walk 404 fails with the gate off'],
         [broken.gate, paced(137), false, 'walk 137 fails with the gate off'],
-        [broken.marks, paced(80), false, 'walk 80 fails with commits that move no mark'],
+        [broken.marks, paced(404), false, 'walk 404 fails with commits that move no mark'],
         [broken.marks, paced(137), false, 'walk 137 fails with commits that move no mark'],
         [ROOT, sign(38, 'lat=30', 'deaf=1'), true, 'a crossing another tab made while this one read stands (sign walk seed 38)'],
         [ROOT, script('rows_digest.js', 'what=del'), true, 'a deletion made in the later log stays deleted after a daily check answered late'],
@@ -1906,7 +1881,7 @@ async function everyPart() {
       ['a mark read by its time alone, not its device', `  if (h.saw === null || h.saw !== h.t || h.sawDev !== h.dev) return 'log';`, `  if (h.saw === null || h.saw !== h.t) return 'log';`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['the app\'s own write sent with its count unmoved', `  return { t: h.t, dev: h.dev, a: h.a + 1 };`, `  return { t: h.t, dev: h.dev, a: h.a };`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
       ['the photo has no row', `  if (ph !== null || photoPending())`, `  if (false)`, ['a mark of another copy, the app\'s own write, an account begun again, and the photo']],
-      ['the first layout written at level 1', [[`    level: LEVEL,\n`, `    level: 1,\n`], [`{ ...L, level: LEVEL }`, `{ ...L, level: 1 }`]], null, ['the first layout says the level of the build that writes it']],
+      ['the first layout written at level 1', [[`    level: levelNeeded(),\n`, `    level: 1,\n`], [`  const level = levelNeeded();\n`, `  const level = 1;\n`]], null, ['the first layout says the level of the build that writes it']],
       ['the rows\' notes are kept at "Sign out"', `  // Notes storage would not forget name the log they were for, and are not read for another.
   prefDel(ROWS_KEY);`, ``, ['"Sign out" then signed in again changes nothing in the account']]
     ];

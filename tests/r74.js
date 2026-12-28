@@ -246,7 +246,7 @@ async function finish(D, date) {
       const go = (id, unit, kgLoad, reps, lo, hi, gym) => {
         const S = L.state; S.settings.onboarded = true; S.settings.unit = unit;
         if (gym) S.settings.gym = gym; else delete S.settings.gym;
-        S.sessions = [0, 1, 2].map(i => ({ id: 'u' + i, date: ['2026-10-15', '2026-10-22', '2026-10-29'][i], dayIdx: 0, dayName: 'A', notes: '', ex: [{ exId: id, rr: [lo, hi], sets: [0, 1, 2].map(() => ({ w: kgLoad, r: reps, rir: 1, warm: false, drop: false })) }] }));
+        S.sessions = [0, 1].map(i => ({ id: 'u' + i, date: ['2026-10-22', '2026-10-29'][i], dayIdx: 0, dayName: 'A', notes: '', ex: [{ exId: id, rr: [lo, hi], sets: [0, 1, 2].map(() => ({ w: kgLoad, r: reps, rir: 1, warm: false, drop: false })) }] }));
         L.state = L.normalize(S); L.invalidate();
         const g = L.suggest(id, { sets: 3, repMin: lo, repMax: hi, rir: 1, rest: 120 }, {});
         return { lb: g.w == null ? null : Math.round((g.w / LB) * 1000) / 1000, kg: g.w == null ? null : Math.round(g.w * 1000) / 1000, kind: g.tgt && g.tgt.kind, repMin: g.tgt && g.tgt.repMin, target: g.target, text: g.text };
@@ -270,7 +270,7 @@ async function finish(D, date) {
     ok((dbLb.lb >= 54.6 - 0.05 || (dbLb.kind === 'reps' && /build every set to \d+ here first/.test(dbLb.text))) && !/add 0\.\d\slb/.test(dbLb.text), '2b. NEW-70: 22.5 kg dumbbells for 12, 12, 12 on 8 to 12, now in lb: a whole step up, 55 lb (or more reps first), never "add 0.4 lb" (2.28: 50 lb for 8+)', dbLb);
     ok((dbLbRack.lb >= 54.6 - 0.05 || (dbLbRack.kind === 'reps' && /build every set to \d+ here first/.test(dbLbRack.text))) && !/add 0\.\d\slb/.test(dbLbRack.text), '2b. NEW-70: the same on Your Gym\'s dumbbells in lb, 5 to 120 by 5', dbLbRack);
     ok(incDb.lb === 30 && incDb.kind === 'load' && incDb.repMin === 8, '2c. guard (r54): 12.5 kg dumbbells for 10s read in lb go to 30 lb, 9% heavier, for 8+ reps', incDb);
-    ok(JSON.stringify(r.same) === JSON.stringify(['195 lb for 6+ reps in every set', '25+ reps over 3 sets at 185 lb', '55 lb per dumbbell for 8+ reps in every set', '70 lb for 10+ reps in every set', '105 kg for 5+ reps in every set', '25 kg per dumbbell for 8+ reps in every set', '226 lb for 5+ reps in every set']), '2c. guard: lifts in one unit throughout, and a kg gym\'s plates shown in lb, answer as on 2.28', r.same);
+    ok(JSON.stringify(r.same) === JSON.stringify(['195 lb for 6+ reps in every set', '25+ reps over 3 sets at 185 lb', '55 lb per dumbbell for 8+ reps in every set', '70 lb for 10+ reps in every set', '105 kg for 5+ reps in every set', '25 kg per dumbbell for 8+ reps in every set', '231.5 lb for 5+ reps in every set']), '2c. guard: lifts in one unit throughout, and a kg gym\'s plates shown in lb, answer as on 2.28, a bar at 100 kg by 5 kg on Your Gym\'s plates too (2.98)', r.same);
     ok(!D.errors.length, '2. no page errors', D.errors);
     await D.browser.close();
   }

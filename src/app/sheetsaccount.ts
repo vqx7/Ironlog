@@ -20,9 +20,6 @@ import { closeX } from './sheetsmisc';
 import { captchaOn } from './captcha';
 import { marked } from './marks';
 
-/** The account service the menu offers: none inside Claude (retired), where the artifact keeps the log. */
-const menuAuth = () => (AUTH() && !(window.claude && typeof window.claude.use === 'function') ? AUTH() : null);
-
 /* The menu: one tap from every tab for the things people look for
    outside a workout: who is signed in, signing in or out, the save state,
    Report a problem and the Guide. Settings has a Help group near the
@@ -62,7 +59,7 @@ export function photoSheet(): TemplateResult {
 
 /** The menu; `first` when it is opened from the first pages. */
 export function menuSheet(m: { first?: true | undefined }): TemplateResult {
-  const A = menuAuth();
+  const A = AUTH();
   const u = A && acct.user;
   const st = saveStateNow();
   const dot = st.cls ? html`<span class=${'mdot ' + st.cls} aria-hidden="true"></span>` : nothing;

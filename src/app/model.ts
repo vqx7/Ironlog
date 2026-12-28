@@ -11,6 +11,8 @@ import type {
   Exercise,
   Goal,
   Gym,
+  LineMark,
+  Plan,
   Profile,
   Routine,
   Session,
@@ -94,6 +96,8 @@ export interface Exposure {
   /** Back from a break (BACK_DAYS) or a long one (LONG_BREAK_DAYS) since the lift's session before on its machine, read on every machine (markBreaks); absent when not. */
   br?: true;
   lbr?: true;
+  /** Back at what it was asked (Asked) after more than BACK_DAYS of the lift asked otherwise (markIdle); absent when not. */
+  idle?: true;
   /** What it was asked to beat, as saved with the workout, and the judge's answer (judge.ts): reached, and whether the app raised its sets above the goal's load. Absent when nothing was asked, and on workouts saved before it was kept, which are read by their sets alone. */
   goal?: Goal;
   reached?: true;
@@ -102,12 +106,40 @@ export interface Exposure {
   building?: true;
   /** Every working set a drop set, so its points are the drops: neither the PR list nor the bests board reads it. */
   dropOnly?: true;
+  /** The day of the routine it was a session of, or null. */
+  day: string | null;
+  /** Its last set was an all-out one; and what it was asked at a share of another load, so it says nothing of a number of its own. */
+  out?: true;
+  share?: true;
+  /** Which line of its plan it was (SessionEx's), for the Last line of the next time it comes. */
+  ln?: LineMark;
+  /** On a lift done in more than one line of sets, whose other fields are its heaviest line's: every set of it, and its other lines, one for each ask. Absent on any other. */
+  all?: ExPoint[];
+  others?: Exposure[];
 }
+
+/** Every set of a lift's session that counts for records and what was lifted: its other lines' too. */
+export const everySet = (x: Pick<Exposure, 'pts' | 'all'>): ExPoint[] => x.all ?? x.pts;
 
 /** A lift's workout as the next-load rule reads it: its sets, done and missed, and what it was asked. */
 export type Worked = Pick<
   Exposure,
-  'date' | 'sid' | 'mk' | 'pts' | 'miss' | 'rr' | 'goal' | 'raised' | 'short' | 'nw' | 'named'
+  | 'date'
+  | 'sid'
+  | 'mk'
+  | 'pts'
+  | 'miss'
+  | 'rr'
+  | 'goal'
+  | 'raised'
+  | 'short'
+  | 'nw'
+  | 'named'
+  | 'day'
+  | 'ps'
+  | 'out'
+  | 'share'
+  | 'ln'
 >;
 
 /* A lift's machines (390 C, V 2026-11-14). Each session of a lift was done on one machine, named by a key: the one
@@ -202,6 +234,8 @@ export interface Trend {
   line: number[];
   /** The sets a change is said in, the earlier and the later; null when they don't show it. */
   ends: [ExPoint, ExPoint] | null;
+  /** The plan max (kg) at the start and now, over `weeks`, of a lift done by percents of it with no all-out set: its sets follow the plan, so they say nothing of the lifter. */
+  max?: [number, number] | undefined;
 }
 
 /** What every PR keeps: its day and session, its lift, and whether it is
@@ -332,23 +366,92 @@ export type Why =
   | { k: 'returning'; reps: number; to: number }
   /** The next load, by sets rated easier than planned: the reps in reserve they were rated, on average. */
   | { k: 'easy'; rir: number }
-  /** A load up by more than a step, from sets well past the range: the fewest reps of them. */
-  | { k: 'past'; reps: number }
-  /** Too heavy for the plan, so down. */
-  | { k: 'heavy' }
+  /** A load up by more than a step, from sets well past the range: the fewest reps of them, or (`out`) the all-out set's. */
+  | { k: 'past'; reps: number; out?: true }
+  /** Too heavy for the plan, so down; `at`, the reps last time's sets were asked for, where those weren't the plan's. */
+  | { k: 'heavy'; at?: readonly [number, number] | undefined }
   /** Stuck: reps missed at one load three workouts in a row on one number of reps, so about 10% off (the target's `to` is that load). */
   | { k: 'stuck' }
   /** About 10% off a lift showing no gain or a fall, taken by the lifter (the target's `to` is the load to build back to). */
   | { k: 'back off' }
-  /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is. */
-  | { k: 'up'; cap: number | null }
+  /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is; `run`, that it comes
+      because they were three workouts in a row, though it may give only a few reps, with the reps of each where all three
+      were the same (else none); `big`, a jump a weight in between would ease; `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | { k: 'up'; cap: number | null; run: readonly number[] | null; big: boolean; rir: number | null }
   /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`
-      or after `left` more workouts like the last (null: only by reps), or is too big a jump to say (`at` null), or there is none (`end`); `rir`, the reserve the sets were rated where that, not their reps, says so. */
-  | { k: 'more'; next: number | null; at: number | null; left: number | null; end: End | null; rir: number | null }
+      (null: too big a jump to say), after `left` more workouts like the last, or, where it came back down, from the day
+      `until`; or there is none (`end`); `far`, one asked for by its reps alone; `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | {
+      k: 'more';
+      next: number | null;
+      at: number | null;
+      left: number | null;
+      until: string | null;
+      far: boolean;
+      end: End | null;
+      rir: number | null;
+    }
   /** Every set under the range at a load done in it before. */
   | { k: 'bad day' }
-  /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to go up to. */
-  | { k: 'beat'; over: boolean; end?: End | null };
+  /** Reps missed on a day under the lift's usual: the step up waits; `on`, that day, where the lift was done since. */
+  | { k: 'missed'; on: string | null }
+  /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to
+      go up to; `one`, one set asks for more (Target's `one`): the reps last time, and whether three workouts in a row were
+      the same or the last one got its rep more. */
+  | { k: 'beat'; over: boolean; end?: End | null; one?: { reps: readonly number[]; run: boolean } }
+  /** One line of a lift of several, or of weeks or percentages. */
+  | { k: 'line'; y: LineWhy };
+
+/** Why one line of a lift's sets is at its load, where that isn't its own reps' doing (lineasks.ts). Sets are counted from 1 over the whole lift: `of`, the first and the last of the line it is taken from. */
+export type LineWhy =
+  /** Lighter than the heaviest line by its own share (`by`), or by the nearest to it there is, clearly more or less (`near`), and lighter still where that share's load (`full`) is too heavy for its reps; or on the way up to it, at `to`; or at its load, with nothing lighter there. */
+  | { k: 'lighter'; by: number; of: SetSpan; near: boolean; full: number | null }
+  | { k: 'climb'; to: number; of: SetSpan }
+  | { k: 'level'; of: SetSpan }
+  /** The plan's percent (`pc`) of the lift's plan max; `now`, how that came to be, on the first set of a round alone. */
+  | { k: 'max'; pc: number; max: number; now: MaxNow | null }
+  /** A lighter week, by this share. */
+  | { k: 'week'; by: number }
+  /** Its own load is over the heaviest line's, so it is at that. */
+  | { k: 'under'; of: SetSpan }
+  /** On one number with other sets of the workout, which ask the same: with those of `of`, or, on the first of them, with later ones (null). */
+  | { k: 'shared'; of: SetSpan | null }
+  /** A deload, a lighter day or a lift eased back into, on a lift of more than one line, by its name. */
+  | { k: 'easy line'; name: string }
+  /** Less than the plan asked (`was`), after a set today: the heaviest one, `w`, came out too heavy; or one of `lo` got `r` reps at `w`. */
+  | { k: 'too heavy'; w: number; was: number }
+  | { k: 'fell short'; w: number; r: number; lo: number; was: number }
+  /** A guess on a lift never done before today, from the set done today, the `set`th; or with none done yet, nothing to say it by. */
+  | { k: 'guess'; set: number }
+  | { k: 'wait' }
+  /** The workout that finds a plan max, the `set`th of its `n` sets. */
+  | { k: 'find'; set: number; n: number };
+/** A set done: its load and reps. */
+export interface Done {
+  w: number;
+  r: number;
+}
+/** What a round was read by: its all-out sets (`out`) or every set; and whether one of them was left out (`cut`). */
+export interface CountedBy {
+  out: boolean;
+  cut: boolean;
+}
+
+/** Why a plan max is what it is: typed or filled in; the round it is for still open; a lift held at its weight; found by a first workout (from `set`); up, the same or down after a round that ended so (`short`, the set that fell short, of how many weeks); or lighter after `days` away. */
+type MaxWhy =
+  | { k: 'typed' | 'held' | 'open' }
+  | { k: 'found'; set: Done }
+  | ({ k: 'up' | 'just' | 'back'; from: number } & CountedBy)
+  | { k: 'again'; from: number; short: { week: number; of: number; r: number; lo: number } | null }
+  | { k: 'away'; from: number; days: number };
+/** A lift's plan max (kg) as its next workout takes it, why, and a higher one its all-out sets were strong enough for, or null. */
+export interface MaxNow {
+  w: number;
+  why: MaxWhy;
+  offer: number | null;
+}
+/** The first and the last of some sets of a lift, counted from 1. */
+export type SetSpan = readonly [number, number];
 
 /** Why a lift has no load to go up to: at the heaviest there is, a load that never changes (load step 0), an assisted lift with no
     help left, or bodyweight never loaded, where a load could be added (`bodyweight`) or not (`core`, ab work). */
@@ -388,12 +491,22 @@ export interface Ask {
   away?: number | undefined;
   /** Asked as done earlier the same day: the load stays as logged, never moved onto a grid. */
   same?: true | undefined;
+  /** The lift's sets planned before this ask's own, on a lift of several lines (lineasks.ts): its set 1 is the one after them. */
+  from?: number | undefined;
 }
 
+/** One line of a lift's sets as a workout holds it: its plan, its marks (none on a lift of plain sets), and what it is asked. */
+export interface LineAsk {
+  plan: Plan;
+  ln: LineMark | undefined;
+  sg: Suggestion;
+}
 /** An ask with its words (askwords.ts wordedIn), as every screen reads it: the whole sentence, and the target alone. */
 export interface Suggestion extends Ask {
   text: string;
   target: string;
+  /** The part of `text` the workout says under the target, not behind its i: a set that isn't asked as the ones before it were. */
+  reason?: string | undefined;
   /** The note under the target: harder reps to try, or reps getting easier. */
   easier?: string | null | undefined;
   /* The engine says its own short form rather than the screen reading its words for one: matched by a

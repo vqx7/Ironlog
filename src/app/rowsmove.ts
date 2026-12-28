@@ -23,7 +23,7 @@ import { bodyOf } from './rowslog';
 import { ORDER_ID, orderOf } from './rowsapply';
 import {
   LAYOUT_ROW,
-  LEVEL,
+  levelNeeded,
   MIRRORED,
   ORDER_ROW,
   ansNum,
@@ -108,7 +108,7 @@ function deciding(docs: Docs, rows: ReadonlyMap<string, Got>, L: Rec, top: numbe
     ...L,
     made: typeof L['made'] === 'string' ? L['made'] : uid(),
     decides: 'rows',
-    level: LEVEL,
+    level: levelNeeded(),
     gen: ansNum(L['gen']) + 1,
     at: top
   };
@@ -154,7 +154,7 @@ async function move(R: CloudRows): Promise<Settled | 'moved'> {
     if (!L) {
       const said = await layoutPut(
         R,
-        [layoutRow({ made: uid(), decides: 'docs', level: LEVEL, gen: 1, at: 0 }, laterThanSeen(Date.now()))],
+        [layoutRow({ made: uid(), decides: 'docs', level: levelNeeded(), gen: 1, at: 0 }, laterThanSeen(Date.now()))],
         got.top
       );
       if (!said || said === 'moved') return said || 'later';

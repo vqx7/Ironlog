@@ -349,7 +349,7 @@ async function engineRun(page, cases, gym) {
       // The top of the rack typed as shown is the heaviest available: more reps, not "add 0".
       set('kg', [mk('a', '2026-10-02', 'incDb', [[54.4, 10, 1], [54.4, 10, 1], [54.4, 10, 1]], [8, 10])], cross[1][1]);
       let x = L.suggest('incDb', P(8, 10), {}); o.top = [x.w, x.text, x.capped];
-      // 2. A two-sleeve plate machine with no 35s on hand: two 2.5s a step, 300 to 305.
+      // 2. A two-sleeve plate machine with no 35s on hand: 20 lb a step from 300 (2.98), to 320, three 45s and a 25 a side.
       set('lb', [mk('a', '2026-10-02', 'legPress', [[300 * LB, 15, 1], [300 * LB, 15, 1], [300 * LB, 15, 1]], [10, 15])], { u: 'lb', plates: [45, 25, 10, 5, 2.5] });
       x = L.suggest('legPress', P(10, 15), {}); o.legPress = Math.round(x.w / LB * 100) / 100;
       set('lb', [mk('a', '2026-10-02', 'landmineRow', [[70 * LB, 12, 1], [70 * LB, 12, 1], [70 * LB, 12, 1]], [8, 12])], { u: 'lb', plates: [45, 25, 10, 5, 2.5] });
@@ -374,7 +374,7 @@ async function engineRun(page, cases, gym) {
     });
     ok(!R.cross.length, 'a rack in the other unit, every bell typed back as shown: the next suggestion is the next bell, never "add 0"', R.cross.slice(0, 3));
     ok(R.top[0] === 54.4 && R.top[2] === true && /Nothing heavier here, so go for 10 or more\./.test(R.top[1]) && !/add 0/.test(R.top[1]), 'the top of a 120 lb rack typed as 54.4 kg is the heaviest available: more reps', R.top);
-    ok(R.legPress === 305 && R.landmine === 72.5, 'with no 35s on hand a leg press steps by two 2.5s (300 to 305), a landmine by one (70 to 72.5)', [R.legPress, R.landmine]);
+    ok(R.legPress === 320 && R.landmine === 75, 'with no 35s on hand a leg press at 300 goes to 320, a 25 for the 15 a side, and a landmine at 70 to 75, both loads the plates make', [R.legPress, R.landmine]);
     ok(R.rackTop.capped === true && R.rackTop.word !== 'flat' && R.noRack.capped === false && R.noRack.word === 'flat', 'nine weeks at the top of the rack, every set at the top of the range, read as at the most the gym has, never as no gain; with no rack set they show no gain', { rack: R.rackTop, none: R.noRack });
     ok(R.planCap === false && R.rackTop.capped === true, 'a lift whose plan sets its own step is not on the rack, so the rack top does not cap it', R.planCap);
     ok(R.above[0] === 115 && /add 5\slb/.test(R.above[1]) && !/heavier|heaviest/.test(R.above[1] + R.above[2]), 'a load logged above the top of the rack is not called the heaviest available: it steps on by the rack\'s spacing, 110 to 115', R.above);
@@ -438,7 +438,7 @@ async function engineRun(page, cases, gym) {
   }
 
   // ---------- Part 2 (once): the built app's first page and sign-out ----------
-  if (!process.env.IRONLOG_FILE) {
+  {
     const { start, quietHibp } = require('./fake-supabase');
     require('./h').build();
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-r33-'));

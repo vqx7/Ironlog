@@ -16,16 +16,16 @@
 
 import { APP_NAME, APP_VERSION, DISPLAY_VERSION, NET_MS } from './config';
 import { andList, uid } from './util';
+import { cardsOf } from './session';
 import { ACCENT0 } from './layout';
 import { FB_CATS, FB_CTX_MAX, FB_DAY, FB_IMG_MB, FB_MAX, FB_MIN, FB_TITLE } from './feedback';
 import { ENV, KEY, log, logBuf, prefGet, prefSet } from './storage';
 import type { LogEntry } from './types';
 import { arr, parseJson } from './records';
-import { withTimeout } from './sync';
 import { appU, itemName } from './live';
 import { acct, cloud, sessionShown, state, ui } from './store';
 import type { FeedbackModal, Modal } from './modals';
-import { FB, codeOf, said } from './providers';
+import { FB, codeOf, said, withTimeout } from './providers';
 import type { Report } from './providers';
 import { rowsDiag } from './rows';
 import { timings } from './timing';
@@ -136,7 +136,7 @@ export function fbContext(m: {
     unit: appU(),
     from: m.from || ui.tab,
     exercise: m.ex || undefined,
-    session: d ? { past: !!d.past, free: !!d.free, editing: !!d.editingId, exercises: d.ex.length } : null,
+    session: d ? { past: !!d.past, free: !!d.free, editing: !!d.editingId, exercises: cardsOf(d.ex).length } : null,
     signedIn: !!acct.user,
     sync: cloud.on ? cloud.status : 'off',
     crash: m.crash || undefined,

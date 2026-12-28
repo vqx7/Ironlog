@@ -1,12 +1,13 @@
 /* An exercise of the session dragged by its handle (from workout.ts):
    the page scrolled near the edges, a folded exercise opened under the
-   finger, and the order kept through act (moveBlock). */
+   finger, and the order kept through act (moveCard). */
 
 import { state } from './store';
 import { dragStart, dragDrop } from './view';
 import type { SortableEnd } from './view';
 import { W } from './workstate';
-import { moveBlock } from './worksets';
+import { moveCard } from './worksets';
+import { cardsOf } from './session';
 import { rerenderKeepScroll } from './page';
 import { sayWith } from './toast';
 import { bottomBarsTop } from './timer';
@@ -148,7 +149,8 @@ export function mountBlockDrag(): { destroy(): void } | null {
         rerenderKeepScroll();
         return;
       }
-      moveBlock(a, b);
+      const card = cardsOf(state.draft.ex)[a];
+      if (card) moveCard(card[0], b);
       rerenderKeepScroll();
       sayWith('movedTo', { pos: b + 1 });
     }

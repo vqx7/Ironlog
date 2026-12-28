@@ -165,9 +165,12 @@ export function lookAt(only: ReadonlySet<string> | null): void {
   else if (lookScope && only) for (const id of only) lookScope.add(id);
   else lookScope = null;
 }
+/** Whether the save being made is of the app's own change, which notes no edit (markEdit). */
+let appSaving = false;
 /** Notes that the log changed now (in documents `only`, where the save names them), and looks for the lifter's edits once the taps pause. */
 export function markEdit(only?: ReadonlySet<string> | null): void {
   lookAt(only ?? null);
+  if (appSaving) return;
   if (!cloud.pendAt) cloud.pendAt = Date.now();
   clearTimer(trackT);
   /* A deletion is noted with the save that makes it, not once the taps pause: an app closed in between, or another tab
@@ -249,8 +252,18 @@ export function resyncLocalH(): void {
    sent as any change is, but is no edit: the edit time it set was the moment the app made it, which outranked a
    lifter's edit made before it on another phone wherever the two clashed, and lost that edit. The lifter's
    edits made before it are noted first, with their own times; once it is saved, the log is taken as seen, so it moves
-   no document's edit time. A document it changed then differs from the copy last agreed, so the flush still sends it,
-   with the edit time the document had (cloudFlush). */
+   no document's edit time. A document it changed then differs from the copy last agreed, so the sync still sends it,
+   with the edit time the document had. */
+/** Saves a change the app made on its own by `save`, and takes the log as seen with it: also one that takes a record out, which a lifter's change notes at once (markEdit). */
+export function appSave(save: () => void): void {
+  appSaving = true;
+  try {
+    save();
+  } finally {
+    appSaving = false;
+  }
+  seenAsIs();
+}
 /** Notes the lifter's edits made so far, with their times: before a change the app makes on its own (act's `app`). */
 export function editsNoted(): void {
   trackEdits();

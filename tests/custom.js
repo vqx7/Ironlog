@@ -149,9 +149,9 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     window.__reset('kg', [window.__sess('2026-09-28', 'bench', 60, [10, 10, 10], { rr: [6, 10] })], null, null, true);
     const tpl = A.routineFromTemplate('ul4'); const it = tpl.days[0].items.find(i => i.exId === 'bench') || tpl.days.flatMap(d => d.items).find(i => i.exId === 'bench');
     const sg = A.suggest('bench', { ...it, repMin: 6, repMax: 10 });
-    const lbStep = A.incOf(A.EX('bench'), { inc: 5 * LB });
+    const lbStep = A.usualStep(A.EX('bench'), { ...it, inc: 5 * LB, repMin: 6, repMax: 10 }, 60);
     window.__reset('lb', [], null, null, true);
-    const lbBack = A.incOf(A.EX('bench'), { inc: 2.5 }) / LB;
+    const lbBack = A.usualStep(A.EX('bench'), { ...it, inc: 2.5, repMin: 6, repMax: 10 }, 135 * LB) / LB;
     return { item: it && it.inc, step: lbStep, w: sg.w, text: sg.text, lbBack };
   }, [LB]);
   ok(near(r4.step, 5) && near(r4.w, 65) && /add 5\skg/.test(r4.text), '4. in kg a barbell\'s default step reads 5 kg: 60 kg x 10 x 3 goes to 65 kg ("add 5 kg", never a step converted from lb)', r4);
@@ -217,11 +217,11 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   const r8 = await ev(([LB]) => {
     const A = window.__ironlog;
     const ex = { id: 'hsChest', name: 'Hammer Strength Chest', primary: 'chest', secondary: ['triceps'], equip: 'machine', custom: true };
-    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex }); });
+    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex }); }, true);
     const auto = A.isCompound(A.EX('hsChest'));
-    const autoStep = A.progStep(A.EX('hsChest'), { inc: 5 * LB }, 200 * LB) / LB;
-    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex, kind: 'compound' }); });
-    const set = A.isCompound(A.EX('hsChest')); const setStep = A.progStep(A.EX('hsChest'), { inc: 5 * LB }, 200 * LB) / LB;
+    const autoStep = A.usualStep(A.EX('hsChest'), { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * LB }, 200 * LB) / LB;
+    window.__reset('lb', [], null, s => { s.exercises.push({ ...ex, kind: 'compound' }); }, true);
+    const set = A.isCompound(A.EX('hsChest')); const setStep = A.usualStep(A.EX('hsChest'), { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * LB }, 200 * LB) / LB;
     const kept = A.normalize(JSON.parse(JSON.stringify(A.state))).exercises.find(e => e.id === 'hsChest').kind;
     window.__reset('lb', [], null, s => { s.exercises.push({ ...ex, name: 'Overhead Tricep Press', primary: 'triceps', kind: 'iso' }); });
     const iso = A.isCompound(A.EX('hsChest'));
@@ -230,8 +230,8 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     sel.value = 'compound'; sel.dispatchEvent(new Event('change', { bubbles: true })); A.ACT.exSave();
     return { auto, autoStep, set, setStep, kept, iso, opts, saved: A.EX('hsChest').kind };
   }, [LB]);
-  ok(r8.auto === false && near(r8.autoStep, 10), '8. "Hammer Strength Chest" reads as isolation from its name (5% step: 10 lb at 200)', r8);
-  ok(r8.set === true && near(r8.setStep, 5) && r8.kept === 'compound', '8. set to Compound, it is one (2.5% step: 5 lb at 200), and the choice is kept', r8);
+  ok(r8.auto === false && near(r8.autoStep, 10), '8. "Hammer Strength Chest" reads as isolation from its name, and goes up by a stack\'s 10 lb', r8);
+  ok(r8.set === true && near(r8.setStep, 10) && r8.kept === 'compound', '8. set to Compound, it is one, going up by the same 10 lb, and the choice is kept', r8);
   ok(r8.iso === false, '8. set to Isolation, a name that sounds compound is not', r8.iso);
   ok(r8.opts.length === 3 && /Automatic/.test(r8.opts[0]) && r8.saved === 'compound', '8. the editor has Movement: Automatic, Compound, Isolation, and saves it', r8.opts);
   await ev(() => window.__ironlog.ACT.mClose());
@@ -374,7 +374,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This load doesn't change/.test(g.text) }; }); };
     const out = {};
     // Plan: day A's step typed 0.
-    setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.render(); await wait(150);
+    setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.ui.setsOpen = { uid: 'p1', more: true }; A.render(); await wait(150);
     const f = document.querySelector('input[data-it="inc"][data-uid="p1"]');
     if (f) { f.value = '0'; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); await wait(1200); }
     out.plan = { field: !!f, inc: A.EX('bench').inc, days: both() };

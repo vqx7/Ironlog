@@ -5,7 +5,7 @@
 // script (r52's 74, routineUpdates since r53, and since r54 plannedSets,
 // avgFirstWeek, lastLighterWeek, muscleStatus,
 // weeksAvg, avgWait, sessionWords
-// and heavierLoad, since r55 oddLoad, since r55.1 lightZero (since 2.93 with a light 0 already logged, item 28), and since 2.80 greyW, effW, greyU, effU and tapStep, read from
+// and heavierLoad, since r55 oddLoad, since r55.1 lightZero (since 2.93 with a light 0 already logged, item 28), and since 2.80 greyW, effW, greyU and effU, read from
 // live.ts) is called with the page's own arguments
 // on a fresh model and must give the page's answer, then again on a second
 // fresh model; so is each of PLAIN, the engine's functions the legacy script
@@ -27,7 +27,7 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'); const APP = path.join(ROOT, 'src', 'app');
 // CL-1 (2.39) split engine.ts and analytics.ts (logindex.ts since 2.97) by job; the modules split out are measured as the ones they left were.
-const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'logindex', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'targets', 'formulas', 'bests', 'loadsteps', 'oddloads', 'adjust', 'askwords', 'rowask'];
+const MODULES = ['breaks', 'model', 'units', 'routines', 'gym', 'format', 'loads', 'logindex', 'time', 'weeks', 'coach', 'engine', 'plans', 'pick', 'setread', 'usual', 'judge', 'nextload', 'prs', 'trend', 'targets', 'formulas', 'bests', 'loadsteps', 'oddloads', 'lines', 'planmax', 'lineasks', 'linewords', 'adjust', 'askwords', 'rowask'];
 // The wide histories (tests/wide.js), in batches of 100 (each batch's calls are about 100 MB as text).
 const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // The engine's functions that take no model and that the digest calls (tests/wide.js), run in Node beside the adapters,
@@ -38,7 +38,7 @@ const K = +process.env.ENGINE_N || 1000, BATCH = 100;
 // 2.97: whether a routine's days are a week, where its workouts are, and those workouts on weekdays picked, the same share.
 // 2.75: a cycle's next training day (nextTrainIdx) and a day's second workout's name (pmNameOf), which keep routines.ts's share.
 // r64 (302): the rest a ready-made routine gives each lift, and the signatures the routines had up to r63.
-const PLAIN = ['spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'weekLong', 'workoutPlaces', 'onWeekdays', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
+const PLAIN = ['lighterItem', 'fillStyle', 'linesElsewhere', 'linesSaid', 'planSaid', 'outsSaid', 'spansOf', 'spanOn', 'spanDays', 'withoutDays', 'withSpan', 'withGaps', 'withEnded', 'withSkip', 'skipOf', 'sortedBreaks', 'skipsIn', 'avgWeeksTxt', 'dayLabel', 'daySets', 'ssLetters', 'routineSig', 'tplCountLine', 'pwOf', 'dropStarter', 'trainOn', 'planItemOf', 'nextTrainIdx', 'weekLong', 'workoutPlaces', 'onWeekdays', 'pmNameOf', 'platesPerSide', 'kindable', 'kindOf', 'kindFields', 'planSetsOf', 'withPlanSets', 'templateRest', 'templateSigsBefore', 'gymClean', 'onUnitSteps', 'loadWords', 'loadNote', 'estInLoad', 'goalOf', 'bodyRate', 'bodyGoal', 'ownBand'];
 // Every adapter live.ts gives the legacy script, read from live.ts itself, so a new one cannot go uncalled.
 const ADAPTERS = [...fs.readFileSync(path.join(APP, 'live.ts'), 'utf8').matchAll(/^export const (\w+) = live\(\w+In\);$/gm)].map(m => m[1]);
 // The adapters added since r53, and the plain functions above the digest does not call (tests/wide.js's digest is kept
@@ -133,9 +133,11 @@ const EXTRA = {
   scored: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat(s.exercises.slice(0, 8)).map(e => [e]),
   readLoad: (s, ids) => ids.map(id => window.__ironlog.EX(id)).concat([null]).flatMap(e => [[e, { w: 40, r: 5 }], [e, { w: null, r: 5 }]]),
   // 2.37 (ST-6): minus and plus, the next load down and up from on and off a lift's loads, with a step of its own, and from none.
-  stepLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20, 1], [e, null, 20, -1], [e, null, 5.443, 1], [e, { inc: 2.5 }, 50, -1], [e, null, 0, -1], [e, null, 0, 1]]),
-  // 2.80 (NEW-266): what one tap moves a load by, the step strip's number: from a load on the list, off it, none, and with a step of its own.
-  tapStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[e, null, 20], [e, null, 5.443], [e, { inc: 2.5 }, 50], [e, null, null], [e, null, 0], [e, null, 1000]]),
+  tapLoad: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[20, 1], [20, -1], [5.443, 1], [50, -1], [170, 1], [0, -1], [0, 1]].map(([w, dir], i) => [e, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, ...(i === 3 ? { inc: 2.5 } : {}), ...(i === 4 ? { jump: 5 } : {}) }, w, dir, window.__ironlog.today()])),
+  // 2.98: how far a lift goes up from a load, on its list, off it, none, and with a step of its own; and from the load it was last done at.
+  hasLoad: (s, ids) => { const L = window.__ironlog; return ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [20, 5.443, 61, -10, 0].map(w => [e, L.planFor(e.id), w])); },
+  usualStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [20, 5.443, 50, null, 0, 1000].map((w, i) => [e, { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, ...(i === 2 ? { inc: 2.5 } : {}) }, w])),
+  liftStep: (s, ids) => ids.map(id => s.exercises.find(e => e.id === id)).filter(Boolean).flatMap(e => [[8, 12], [5, 5]].map(([repMin, repMax]) => [e, { sets: 3, repMin, repMax, rir: 1, rest: 90 }])),
   // 2.83 (NEW-283): Take a Break's reads: the spans the log holds, the one a day is in and whether it is a rest day,
   // on the days around today, each break's first and last day and the day after; each lift easing back in after an
   // injury cleared, today, a month back and a month on.
@@ -172,7 +174,28 @@ const EXTRA = {
       [{ plan, sets: three, tgt: { kind: 'load', w: 82.5, repMin: 8, n: 2 } }], [{ plan: { ...plan, sets: 0 }, sets: three.slice(1, 3), tgt: { kind: 'load', w: 82.5, repMin: 8 } }], [{ plan, sets: [], tgt: { kind: 'reps', w: 80, total: 0 } }], [{ plan, sets: three, tgt: { kind: 'load' } }]]; },
   easesBack: (s, ids) => { const t = window.__ironlog.today(); return ids.flatMap(id => [[id], [id, { before: t }], [id, { before: t, deload: true }]]); },
   // (byEx is a plain object: an id such as "constructor" would find Object's, as wide.js says.)
-  askFor: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t, deload: true }], [id, L.planFor(id), { before: t, backOff: true }], [id, { ...L.planFor(id), sets: 5, repMin: 5, repMax: 5 }]]); },
+  askLines: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t, deload: true }], [id, L.planFor(id), { before: t, backOff: true }], [id, { ...L.planFor(id), sets: 5, repMin: 5, repMax: 5 }]]); },
+  // 2.98: a lift of several kinds of sets, weeks or percentages: its lines and week, now and on an easy day; what each asks,
+  // before the workout, after the heaviest set came short, made or much too heavy, and in an edit; the same from the cards of the
+  // workout in progress; the plan max, the one it fills in, and with one tried; and each week's words for Plan.
+  linesNow: (s, ids) => { const L = window.__ironlog, t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id), t, false], [id, L.planFor(id), t, true]]); },
+  askThem: (s, ids) => { const L = window.__ironlog, t = L.today(); return ids.filter(id => !(id in {})).slice(0, 4).flatMap(id => { const p = L.planFor(id), now = L.linesNow(id, p, t, false), a = L.askLines(id, p, { before: t }).lines, on = r => a.map((x, i) => (i < a.length - 1 && x.sg.w != null ? [{ w: x.sg.w, r }] : [])); return [[], on(1), on(+a[0].plan.repMin), on(+a[0].plan.repMin - 1), [[{ w: 60, r: 5 }]], [[{ w: 60, r: 0 }]]].flatMap(did => [[id, p, now, { before: t }, did], [id, p, now, { before: t }, did, true]]); }); },
+  leadAsk: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: L.today(), light: true }]]); },
+  linesAsk: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).map(id => [L.EX(id), L.askLines(id, L.planFor(id)).lines]); },
+  maxFill: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).map(id => [id, L.planFor(id), L.today()]); },
+  weekAsks: (s, ids) => { const L = window.__ironlog, t = L.today(); return ids.filter(id => !(id in {})).slice(0, 3).flatMap(id => [[id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t }, 90]]); },
+  weekSaid: (s, ids) => { const L = window.__ironlog, t = L.today(); return ids.filter(id => !(id in {})).slice(0, 3).flatMap(id => { const p = L.planFor(id), a = L.weekAsks(id, p, { before: t }).weeks; return (p.sp ? p.sp.weeks : []).flatMap((w, k) => [[L.EX(id), w.lines, w.lines.map((_, i) => a[k][i].sg.w)], [L.EX(id), w.lines, w.lines.map(() => null)]]); }); },
+  sameWeeksSaid: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).slice(0, 3).flatMap(id => { const p = L.planFor(id); if (!p.sp) return []; const of = w => p.sp.weeks.map(x => ({ lead: x.lines[x.lines.length - 1], off: x.off || 0, w })); return [[L.EX(id), of(60), 2.5], [L.EX(id), of(null), 2.5]]; }); },
+  lighterItem: (s) => s.routines.slice(0, 2).flatMap(r => r.days.flatMap(d => d.items.map(i => [i]))),
+  // The three styles filled in from a five, 8-10, 3 x 2 and 12-15; lines done on another lift; and a plan's sets in words.
+  fillStyle: () => ['heavy', 'pyramid', '531'].flatMap(k => [[5, 5], [8, 10], [2, 2], [12, 15]].map(([lo, hi]) => [k, { n: 3, lo, hi }])),
+  linesElsewhere: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).flatMap(id => { const p = L.planFor(id); return p.sp ? p.sp.weeks.map(w => [w.lines, w.off]) : []; }); },
+  linesSaid: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).flatMap(id => { const p = L.planFor(id), a = L.askLines(id, p).lines; return [[L.EX(id), a, '531', true], [L.EX(id), a, undefined, false]]; }); },
+  planSaid: (s, ids) => { const L = window.__ironlog, t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => { const p = L.planFor(id), w = p.sp ? p.sp.weeks.map(x => x.lines) : [[{ n: 3, lo: 8, hi: 10 }]], n = L.linesNow(id, p, t, false); return [[L.EX(id), p, w, null], [L.EX(id), { sp: { weeks: [], by: '531' } }, w, { week: 2, of: 3, begins: false, max: n.max }]]; }); },
+  outsSaid: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).map(id => { const p = L.planFor(id); return [p.sp ? p.sp.weeks.map(x => x.lines) : []]; }); },
+  ...Object.fromEntries(['askCard', 'cardMax'].map(n => [n, n === 'askCard'
+    ? s => { const L = window.__ironlog, d = s.draft; if (!d) return []; const at = []; for (const b of d.ex) { if (b.plan && at.length && at[at.length - 1][0].exId === b.exId && b.ln && b.ln.i) at[at.length - 1].push(b); else if (b.plan) at.push([b]); } return at.flatMap(c => [[c, { before: d.date }, false], [c, { before: d.date }, true]]); }
+    : s => { const d = s.draft; if (!d) return []; const at = []; for (const b of d.ex) { if (b.plan && at.length && at[at.length - 1][0].exId === b.exId && b.ln && b.ln.i) at[at.length - 1].push(b); else if (b.plan) at.push([b]); } return at.map(c => [c, d.date]); }])),
   easing: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.map(id => L.EX(id)).filter(e => e && e.id).flatMap(e => [[e, t], [e, L.addDays(t, -30)], [e, L.addDays(t, 30)]]); },
   // 2.37 (ST-6): This block vs last, by the log's own block length.
   blocks: () => [[]],
@@ -604,6 +627,43 @@ const VARIATION_SCENARIOS = [
       draft: c.open ? { id: 'wkd', date: day(wk(1), 3), dayIdx: 3, dayId: 'wk3', dayName: 'Lower', routineId: 'wkR', notes: '', ex: [{ exId: 'backSquat', sets: [{ w: 100, r: 8, done: true }] }] } : null } }; })
 ];
 
+/* 2.98: a lift of several kinds of sets, weeks and percentages, on one day a week. `t`, its plan (tests/h.js setPlan); `plain`,
+   weeks at one load before it; `log`, each workout on it: the reps of its sets by line, or [load, reps]; `gaps`, more days before each; `find`, its first finding the max; `w`, a line's load where no
+   percent says it; `max`, the plan max typed; `open`, a workout in progress with sets done in it, by line. */
+const { setPlan, P531 } = require('./h');
+const LINE_CASES = [
+  { ex: 'bench', t: '1x5, 3x8-10', plain: 3, w: [95, 80], log: [[5, 9], [5, 9], [4, 9]] },
+  { ex: 'bench', t: '1x5 top, 3x8-10 -10%', w: [95, 85], log: [[5, 10], [5, 10], [5, 10]], open: [[[95, 2]]] },
+  { ex: 'bench', t: '1x5, 3x5 -10%', plain: 2, w: [100, 90], log: [[2, 5]], open: [[[100, 1]]] },
+  { ex: 'bench', t: '1x5, 3x5 -10%', open: [[[60, 5]]] }, { ex: 'bench', t: '1x5, 3x8-10' }, { ex: 'bench', t: '1x5, 3x8-10', open: [[[60, 5]], [[50, 8]]] },
+  { ex: 'cableRow', t: '1x12, 1x10, 1x8, 1x6', plain: 3, w: [50, 55, 60, 70], log: [[12, 10, 8, 6], [12, 10, 5, 4]], open: [[[50, 12]], [[55, 6]]] },
+  { ex: 'backSquat', t: '1x5, 1x5, 3x5', plain: 3, w: [100, 100, 100], log: [[5, 5, 5], [5, 5, 5], [5, 5, 5]] },
+  { ex: 'backSquat', t: '2x8-10, 1x15, 2x8-10', w: [80, 60, 80], log: [[9, 15, 9], [9, 15, 9], [9, 15, 9]] },
+  { ex: 'backSquat', t: P531, max: 120, log: [] }, { ex: 'backSquat', t: P531, log: [] }, { ex: 'backSquat', t: P531, plain: 4 }, { ex: 'backSquat', t: P531, open: [[[60, 5]], [[80, 5]]] },
+  { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 7], [3, 3, 5], [5, 3, 3]] }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 7], [3, 3, 5], [5, 3, 3]], open: [[[80, 5]], [[90, 2]]] },
+  { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 14], [3, 3, 14], [5, 3, 12]] }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 4], [3, 3, 4], [5, 3, 1]] },
+  { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 4], [3, 3, 4], [5, 3, 1], [5, 5, 4], [3, 3, 3], [5, 3, 1]] }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 4], [3, 3, 2], [5, 3, 0]] },
+  { ex: 'backSquat', t: P531, find: true, log: [[5, 5, 5]] }, { ex: 'backSquat', t: P531, find: true, log: [[5, 5, 5], [5, 5, 7]] }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 7], [3, 3, 5], [5, 3, 3], [5, 5, 7]], gaps: [0, 40, 0, 0] }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, [90, 9]], [3, 3, [100, 1]], [5, 3, [110, 0]]] },
+  { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, null], [3, 3, 5], [5, 3, 3]] }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 7], [3, 3, 5]], away: 40 }, { ex: 'backSquat', t: P531, max: 120, log: [[5, 5, 7], [3, 3, 5], [5, 3, 3]], away: 200 },
+  { ex: 'backSquat', t: '1x5 75%, 1x3 85%, 1x1+ 95%', max: 120, log: [[5, 3, 1], [5, 3, 1], [5, 3, 1]] }, { ex: 'backSquat', t: '1x5 75%, 1x3 85%, 1x1+ 95%', max: 120, log: [[5, 3, 3], [5, 3, 3]] }, { ex: 'backSquat', t: '5x5 80%', max: 120, log: [[5], [5], [4]] }, { ex: 'backSquat', t: '5x5 80%', max: 120, log: [[5], [5]] },
+  { ex: 'bench', t: '3x5 / 4x5 / 5x5 / 2x5 ~20%', plain: 2, w: [90], log: [[5], [5], [5]] }, { ex: 'bench', t: '3x5 / 2x5 ~20% // 2x12 50%', w: [90, 50], log: [[5, 12]], max: 110, open: [[[70, 5]]] },
+  { ex: 'pullup', t: '1x5 80%, 3x5 60%', max: 30, log: [[5, 5], [5, 5]] }, { ex: 'pullup', t: '1x5, 3x8', plain: 3, w: [10, 0], log: [[5, 8], [5, 8]] }, { ex: 'assistPullup', t: '1x5, 3x8', plain: 3, w: [-15, -25], log: [[5, 8]] },
+  { ex: 'plank', t: '1x60, 2x30', w: [0, 0], log: [[60, 30], [60, 30]] }, { ex: 'dbBench', t: '1x5, 3x10 -10%', w: [30, 26], log: [[5, 10]], unit: 'kg' }, { ex: 'bench', t: '1x5, 3x8-10', w: [95, 80], log: [[5, 9]], hurt: 'chest' }, { ex: 'bench', t: '1x5, 3x8-10', w: [95, 80], log: [[5, 9], [5, 9]], ease: true, open: [] }
+];
+const LINE_SCENARIOS = LINE_CASES.map(c => (h, { LIB }) => {
+  const sp = setPlan(c.t), n = sp.weeks.length, log = c.log || [], plain = c.plain || 0, gap = c.away || 7, off = c.unit === 'kg' ? 'kg' : 'lb';
+  const linesOf = k => [...sp.weeks[k % n].lines, ...(sp.every || [])], near = x => Math.round(x / 2.5) * 2.5;
+  const block = (k, reps, date, at) => { const L = linesOf(k), all = [L.reduce((a, p) => a + p.n, 0), L.filter(p => p.out).length];
+    return L.map((p, i) => { const w = p.pc != null && c.max != null ? near(c.max * p.pc) : (c.w || [])[i] ?? null; return { exId: c.ex, rr: [p.lo, p.hi], ps: p.n, ln: { ...(i ? { i } : {}), ...(p.out ? { out: true } : {}), ...(p.top ? { top: true } : {}), ...(p.off != null ? { off: p.off } : {}), ...(p.pc != null ? { pc: p.pc, ...(c.max != null ? { max: c.max } : {}) } : {}), ...(c.find && !k ? { find: true } : n > 1 ? { wk: [((k - (c.find ? 1 : 0)) % n) + 1, n] } : {}), all, ...(p.pc != null || p.off != null ? { at: w } : {}) }, ...at(p, i, w, reps) }; }); };
+  const day0 = i => day(h.today, -gap - 7 * (log.length + plain - 1 - i) - (c.gaps || []).slice(i - plain + 1).reduce((a, x) => a + x, 0)), ses = (i, ex) => ({ id: 'ln' + i, date: day0(i), dayIdx: 0, dayId: 'ln0', dayName: 'Day', routineId: 'lnR', notes: '', ex });
+  const saved = (p, i, w, reps) => ({ sets: reps[i] == null ? [] : Array.from({ length: p.n }, () => ({ w: Array.isArray(reps[i]) ? reps[i][0] : (w ?? 60 + 10 * i), r: Array.isArray(reps[i]) ? reps[i][1] : reps[i], rir: null, done: true })) });
+  const R = { id: 'lnR', name: 'Lines', schedule: 'weekly', days: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: 'ln' + i, name: i ? 'Rest' : 'Day', rest: !!i, items: i ? [] : [{ uid: 'lnu', exId: c.ex, sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 120, ss: null, sp }] })) };
+  const open = c.open && block(log.length, [], h.today, (p, i, w) => ({ plan: { sets: p.n, repMin: p.lo, repMax: p.hi, rir: 2, rest: 120 }, sw: w, sets: Array.from({ length: p.n }, (_, j) => { const d = (c.open[i] || [])[j]; return d ? { w: d[0], r: d[1], done: true } : { w: null, r: null }; }) }));
+  return { ...h, ids: [c.ex, ...h.ids], raw: { ...h.raw, exercises: [...h.raw.exercises.filter(e => e.id !== c.ex), ...(c.max != null ? [{ ...LIB.find(e => e.id === c.ex), pmax: c.max, pmaxU: off, pmaxOn: day(h.today, log.length ? -400 : -3) }] : [])], routines: [R], activeRoutineId: 'lnR', injuries: c.hurt ? [{ id: 'lni', m: c.hurt, date: h.today, note: '' }] : [], deloadWeek: null, breaks: c.ease ? [{ k: 'deload', from: monday(h.today), to: day(monday(h.today), 6) }] : [], ease: [], weekPlans: [], gyms: undefined, settings: { ...h.raw.settings, unit: off, restWeeks: [], todayStart: 'plan' },
+    sessions: [...Array.from({ length: plain }, (_, i) => ses(i, [{ exId: c.ex, rr: [8, 10], ps: 3, sets: [10, 9, 9].map(r => ({ w: (c.w || [70]).slice(-1)[0], r, rir: null, done: true })) }])), ...log.map((reps, i) => ses(plain + i, block(i, reps, null, saved).filter(b => b.sets.length)))],
+    draft: open ? { id: 'lnd', date: h.today, dayIdx: 0, dayId: 'ln0', dayName: 'Day', routineId: 'lnR', notes: '', ...(c.ease ? { deload: true } : {}), ex: open } : null } };
+});
+
 (async () => {
   // The page's answers and its normalized logs, and its language and time zone.
   const browser = await engine.launch();
@@ -615,7 +675,7 @@ const VARIATION_SCENARIOS = [
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-engine-'));
   const histories = [], batches = [], made = [];
   // A hand-made history is laid over a wide one of a seed of its own, the same however many run.
-  const ALL = [...SCENARIOS, ...MACHINE_SCENARIOS, ...VARIATION_SCENARIOS];
+  const ALL = [...SCENARIOS, ...MACHINE_SCENARIOS, ...VARIATION_SCENARIOS, ...LINE_SCENARIOS];
   for (let i = 0; i < K + ALL.length; i++) {
     const seed = i < K ? 52000 + i : 53000 + i - K, h = i < K ? wide(seed, LIB) : ALL[i - K](wide(seed, LIB), { LIB, BANDS });
     await B.page.clock.setFixedTime(new Date(h.today + 'T12:00:00'));
@@ -677,7 +737,7 @@ const VARIATION_SCENARIOS = [
     ok(res.locale === intl.locale && res.timeZone === intl.timeZone, `Node read dates in the page's language and time zone (${intl.locale}, ${intl.timeZone})`, { node: [res.locale, res.timeZone], page: intl });
     const missing = ADAPTERS.filter(n => !(res.names[n] > 0));
     ok(ADAPTERS.length >= 79 && missing.length === 0 && Object.keys(res.names).length === ADAPTERS.length + PLAIN.length && PLAIN.every(n => res.names[n] > 0), `all ${ADAPTERS.length} adapters in live.ts and ${PLAIN.join(', ')} were called in Node (${Object.keys(res.names).length})`, { missing, names: Object.keys(res.names) });
-    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length + MACHINE_SCENARIOS.length + VARIATION_SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
+    ok(res.calls > K * 1000 && res.same === res.calls, `each of the ${ADAPTERS.length}, on a fresh model of a frozen log, and ${PLAIN.join(', ')}, gives the page's answer: ${res.same} of ${res.calls} calls over ${K} histories and ${SCENARIOS.length + MACHINE_SCENARIOS.length + VARIATION_SCENARIOS.length + LINE_SCENARIOS.length} made by hand (${Math.round((Date.now() - t0) / 1000)} s)`, res.first);
     ok(res.again === res.calls, `and gives it again on a second fresh model (${res.again} of ${res.calls})`);
     ok(res.tables > 40, `every table the modules keep was frozen for the run, so no write to one passes (${res.tables})`);
     ok(res.watched > 0 && !res.wroteAny, `no call tried to change the log, watched on every tenth history's second round, a caught error included (${res.watched} calls)`, res.writes);

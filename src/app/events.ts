@@ -30,6 +30,7 @@ import type { Tap } from './workstate';
 import { HISTORY_ACTS, HISTORY_BINDS } from './history';
 import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
 import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
+import { LINE_ACTS } from './planlines';
 import { DASH_ACTS, DASH_BINDS } from './stats';
 import { TODAY_ACTS, TODAY_BINDS, todayChange } from './today';
 import { BREAK_ACTS, BREAK_BINDS } from './actsbreak';
@@ -62,6 +63,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...HISTORY_ACTS,
   ...SETTINGS_ACTS,
   ...PLAN_ACTS,
+  ...LINE_ACTS,
   ...DASH_ACTS,
   ...TODAY_ACTS,
   ...MAP_ACTS,

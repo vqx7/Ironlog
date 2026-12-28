@@ -22,13 +22,11 @@ import {
   MUSCLES,
   commonFirst,
   isCommon,
-  isCompound,
   USUAL_RANGE,
   MAJOR_MIN
 } from './library';
 import {
   MAX_DAYS,
-  rirTgtTip,
   dayLabel,
   dayParts,
   dayWorkout,
@@ -46,9 +44,7 @@ import {
   routineEmpty,
   stepOnPlans
 } from './routines';
-import { ALL_HELD, HOLD_TELLS } from './askwords';
-import { marked } from './marks';
-import { JUMP_TIP, SESSION_CAP, HELPER_CREDIT } from './formulas';
+import { SESSION_CAP, HELPER_CREDIT } from './formulas';
 import { repSpan } from './format';
 import { ON_PLAN_TIP } from './weeks';
 import type { WeeklySets } from './weeks';
@@ -58,14 +54,13 @@ import { TRASH_DAYS, LIMITS, EFFORT_TOP, arr, rec, within } from './records';
 import type { Rec } from './records';
 import { count, andList, numIn, r1, uid, PERCENT, WEEK_DAYS } from './util';
 import { plainTemplate } from './normalize';
-import { effIn, effName, effShow, rirOff } from './effort';
+import { effIn, effName, rirOff } from './effort';
 import {
   dayMinutes,
   EX,
   exName,
   itemName,
   fmtWOf,
-  incOf,
   invalidate,
   liftMax,
   liftU,
@@ -76,12 +71,10 @@ import {
   plannedSets,
   sessionMuscleSets,
   shownEx,
-  holds,
-  pushes,
   priority
 } from './live';
 import { state, ui } from './store';
-import { curRoutineB, effTgt, findItem, libFiltered, nameTaken, newItem, rirShow, routineClutter } from './display';
+import { curRoutineB, findItem, libFiltered, nameTaken, newItem, routineClutter } from './display';
 import {
   dragDrop,
   fieldValue,
@@ -100,7 +93,8 @@ import type { Day, Exercise, MuscleKey, PlanItem, Routine } from './types';
 import { confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { bwWarn } from './bwnudge';
-import { refreshEx, syncDraftPlan, holdLift } from './worksets';
+import { refreshEx, syncDraftPlan } from './worksets';
+import { itemSaid, linesChange, linesInput, maxByTyped, setsPart } from './planlines';
 import { parkedNames } from './park';
 import { pageTo } from './frame';
 
@@ -232,18 +226,9 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
   const nx = items[ii + 1];
   const letters = ssLetters(items);
   const linked = !!(it.ss && nx && nx.ss === it.ss);
-  const held = holds(it.exId);
-  const editor = open
-    ? html`<div class="ied"><div class="grid3">
-    <label class="field">Sets<input type="text" inputmode="numeric" data-it="sets" data-uid=${it.uid} .value=${fieldValue(String(it.sets))}></label>
-    <label class="field">${ex.timed ? 'Min Seconds' : 'Rep Min'}<input type="text" inputmode="numeric" data-it="repMin" data-uid=${it.uid} .value=${fieldValue(String(it.repMin))}></label>
-    <label class="field">${ex.timed ? 'Max Seconds' : 'Rep Max'}<input type="text" inputmode="numeric" data-it="repMax" data-uid=${it.uid} .value=${fieldValue(String(it.repMax))}></label>
-    <label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to Spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>
-    <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label>
-    <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, incOf(ex, it)))} data-tip="Applies to this exercise on every day and routine"></label>
-    ${ex.timed ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder=${`auto ${isCompound(ex) ? '2.5' : '5'}`}></label>`}
-    <label class="field span2">Load<select data-loadby=${it.uid} ?disabled=${!pushes()}><option value="auto" .selected=${live(!held)}>Automatic</option><option value="hold" .selected=${live(held)}>Hold the Weight</option></select></label></div>
-    ${held ? html`<p class="small muted u-m6-0-0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : nothing}
+  const editor =
+    open && day
+      ? html`<div class="ied">${setsPart(day, it, ex)}
     <div class="row u-mt8"><label class="field u-f1">Move To<select data-moveto=${it.uid} data-day=${String(di)}>${R.days.map(
       (d, i) =>
         html`<option value=${String(i)} .selected=${live(i === di && !it.pm)}>${dayLabel(R, i)}: ${d.name}</option>${
@@ -255,11 +240,11 @@ function itemPart(R: Routine, di: number, it: PlanItem, ii: number): TemplateRes
     <button class="btn sm u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button><button class="btn sm danger u-asflex-end" data-act="iDel" data-day=${String(di)} data-i=${String(ii)}>Remove</button></div>
     ${nx ? html`<div class="row u-mt8"><button class=${linked ? 'btn sm noted' : 'btn sm '} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink Superset' : 'Superset with Next'}</button>${linked ? html`<span class="small muted">Paired with ${itemName(nx)}: alternate sets, rest once after the pair.</span>` : nothing}</div>` : nothing}
     ${ex.note ? html`<p class="small muted">${ex.note}</p>` : nothing}</div>`
-    : nothing;
+      : nothing;
   const letter = it.ss ? letters[it.ss] : undefined;
   // Bodyweight asked where it matters: under the day's first bodyweight lift, as in a session, never in a message.
   const bwFirst = items.findIndex(x => !!EX(x.exId).bw) === ii;
-  return html`<li class=${it.ss ? 'it ss' : 'it'} data-uid=${it.uid}><div class="ir"><span class="grip" aria-hidden="true">⠿</span><button class="imain" data-act="toggleItem" data-uid=${it.uid}><b>${ex.name}</b><span>${it.sets} × ${repSpan(it.repMin, it.repMax, '-')}${ex.timed ? 's' : ''}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ''}rest ${it.rest}s${it.ss ? ` · superset ${letter}` : ''}${it.pm ? ' · second workout' : ''}</span></button><button class="ib" aria-label=${`Move ${ex.name} up`} data-act="iUp" data-day=${String(di)} data-i=${String(ii)} ?disabled=${ii === 0}>↑</button><button class="ib" aria-label=${`Move ${ex.name} down`} data-act="iDown" data-day=${String(di)} data-i=${String(ii)} ?disabled=${ii === items.length - 1}>↓</button></div>
+  return html`<li class=${it.ss ? 'it ss' : 'it'} data-uid=${it.uid}><div class="ir"><span class="grip" aria-hidden="true">⠿</span><button class="imain" data-act="toggleItem" data-uid=${it.uid}><b>${ex.name}</b><span>${day ? itemSaid(day, it, ex) : ''}${it.ss ? ` · superset ${letter}` : ''}${it.pm ? ' · second workout' : ''}</span></button><button class="ib" aria-label=${`Move ${ex.name} up`} data-act="iUp" data-day=${String(di)} data-i=${String(ii)} ?disabled=${ii === 0}>↑</button><button class="ib" aria-label=${`Move ${ex.name} down`} data-act="iDown" data-day=${String(di)} data-i=${String(ii)} ?disabled=${ii === items.length - 1}>↓</button></div>
   ${editor}${bwFirst ? bwWarn(it.exId) : nothing}</li>`;
 }
 
@@ -755,6 +740,10 @@ function itemInput(t: Field): void {
     return;
   }
   const n = numIn(t.value);
+  if (k === 'maxBy') {
+    maxByTyped(f.it.exId, n);
+    return;
+  }
   if (n == null) return;
   act(
     () => {
@@ -819,6 +808,7 @@ export function planInput(t: Field): boolean {
     itemInput(t);
     return true;
   }
+  if (linesInput(t)) return true;
   if (t.dataset.dayname != null) {
     const d = curRoutineB().days[num(t.dataset.dayname)];
     if (d)
@@ -870,6 +860,7 @@ export function planChange(t: Field): boolean {
     itemChange(t);
     return true;
   }
+  if (linesChange(t)) return true;
   if (t.dataset.dayname != null) {
     const d = curRoutineB().days[num(t.dataset.dayname)];
     if (d)
@@ -899,13 +890,6 @@ export function planChange(t: Field): boolean {
     );
     rerenderKeepScroll();
     sayWith(on ? 'nowRestDay' : 'trainingAgain', { day: d.name || 'Day' });
-    return true;
-  }
-  // The lift's own, on every day and routine: Automatic, or Hold the Weight.
-  if (t.dataset.loadby) {
-    const f = findItem(t.dataset.loadby);
-    if (f) holdLift(f.it.exId, t.value === 'hold');
-    rerenderKeepScroll();
     return true;
   }
   if (t.dataset.moveto) {

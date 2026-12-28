@@ -5,6 +5,7 @@
 
 import { APP_VERSION, FILE_PREFIX, STORAGE_ID } from './config';
 import { today } from './util';
+import { cardsOf } from './session';
 import { CARDIOL, CWHENL, MK, ML, noE1 } from './library';
 import { DSEC_ALIAS, HIDEABLE, HIDEABLE_KEYS } from './layout';
 import { loadWords } from './loads';
@@ -16,7 +17,7 @@ import { appU, shownEx, fmtWApp, IDX, liftU, loadOf, noBody, sortedSessions } fr
 import { LB } from './units';
 import { statedE1 } from './formulas';
 import { state, ui } from './store';
-import { act, undoStep } from './act';
+import { act, trashShown, undoStep } from './act';
 import { draftBack } from './worksets';
 import { isStandalone, installKind } from './env';
 import { distShow, distU, machineLabels, machineName } from './display';
@@ -41,10 +42,10 @@ import { rirOff } from './effort';
 import type { FixedId } from './messages';
 import { isMain } from './setkinds';
 
-/** Clears what earlier builds put in Recently deleted: a ready-made routine removed unchanged is not kept. Once, at start. */
+/** Lets go of what Recently deleted no longer keeps: entries past their days, on this phone and in the account, and a ready-made routine an earlier build kept though it was removed unchanged. At start. */
 export function trashTidy(): void {
-  const tr = state.trash || [];
-  const keep = tr.filter(t => !(t.kind === 'routine' && plainTemplate(t.data)));
+  const tr = state.trash,
+    keep = trashShown().filter(t => !(t.kind === 'routine' && plainTemplate(t.data)));
   // The app's own bookkeeping, no edit (act's `app`).
   if (keep.length !== tr.length)
     act(
@@ -64,8 +65,6 @@ function markExported(): void {
   );
 }
 
-/** A code an error carries, else ''. */
-const codeIs = (e: unknown, c: string): boolean => !!e && typeof e === 'object' && 'code' in e && e.code === c;
 /** An error's name, else ''. */
 const nameIs = (e: unknown, n: string): boolean => e instanceof Error && e.name === n;
 
@@ -76,7 +75,7 @@ const LINK_MS = 1000;
    the save, so that path marks the export itself. The anchor fallback confirms
    nothing: it can be blocked silently by a sandboxed frame, and the old code
    still cleared the "Backup due" nag. So that path asks. */
-/** Saves a file the best way this browser allows (the downloads service, the share sheet in the installed app, a download link), or shows its text to copy. */
+/** Saves a file the best way this browser allows (the share sheet in the installed app, a download link), or shows its text to copy. */
 async function exportFile(
   data: string,
   filename: string,
@@ -86,29 +85,6 @@ async function exportFile(
   fallbackTitle: string,
   fallbackHelp: string
 ): Promise<void> {
-  /* The downloads service where the page runs inside Claude (retired), which
-     says when a file is saved. Waited for only there: everywhere else the
-     share sheet and the download link run in the tap itself, since a browser may refuse them once the tap has passed. */
-  try {
-    const c = window.claude;
-    const dl = c && typeof c.use === 'function' ? await c.use('downloads') : null;
-    if (dl) {
-      try {
-        await dl.save({ filename, data });
-        if (onSaved) onSaved();
-        say(okMsg);
-        return;
-      } catch (e) {
-        if (codeIs(e, 'declined')) {
-          say('saveCancelled');
-          return;
-        }
-        log('export', e);
-      }
-    }
-  } catch (e) {
-    log('export', e);
-  }
   /* The installed app on a phone: the share sheet is how a file reaches Files
      or iCloud Drive (a download link inside a home-screen app on iOS opens a
      preview with nowhere to save). A completed share is taken as saved. */
@@ -251,7 +227,11 @@ export function exportCSV(): Promise<void> | undefined {
     return [Math.round((u === 'lb' ? s.w / LB : s.w) * TYPED_CENTS) / TYPED_CENTS, u];
   };
   for (const ss of sortedSessions()) {
-    for (const b of ss.ex) {
+    // A lift's sets are numbered through all the lines of its plan.
+    const numbered = cardsOf(ss.ex).flatMap(c =>
+      c.map((b, k) => ({ b, above: c.slice(0, k).reduce((n, x) => n + x.sets.length, 0) }))
+    );
+    for (const { b, above } of numbered) {
       // A lift done as a variation that counts with it is named by the variation, so a file read back keeps it (importflow.ts).
       const ex = shownEx(b);
       b.sets.forEach((s, i) => {
@@ -263,7 +243,7 @@ export function exportCSV(): Promise<void> | undefined {
           ss.deload ? 'yes' : 'no',
           ex.name,
           ML[ex.primary] || ex.primary,
-          i + 1,
+          above + i + 1,
           s.warm ? 'yes' : 'no',
           s.drop ? 'yes' : 'no',
           ex.perSide ? 'yes' : 'no',

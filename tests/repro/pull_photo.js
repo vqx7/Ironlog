@@ -1,6 +1,6 @@
 // RC60: a pull whose read came back before the other tab's Sign Out, but whose profile photo write
-// (photoReconcile, between the read's check and the take-in) was still on its way.
-// The documents deciding. Tab A and tab B signed in and synced. In A the lifter picks a profile photo (kept on the phone,
+// was still on its way.
+// Tab A and tab B signed in and synced. In A the lifter picks a profile photo (kept on the phone,
 // to be sent: photo.ts photoSet), and A syncs: its read of the account comes back, then its photo write is on its way
 // when the lifter leaves A. In tab B (which hears all of it) the lifter taps Sign Out (the log removed): as account.ts
 // out() does, the log is sent, the photo change sent (photoFlush), then the sign-out. Back in A (hearing what it missed,
@@ -21,7 +21,7 @@ const LAT = Number(opt.lat || 60), DEAF = arg('deaf'), NODEL = arg('nodel'), INA
 const dir = L.sourceOf(src0, 262144);
 const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
 (async () => {
-  const C = L.accountOf({});
+  const C = await L.accountNew('rc60ph');
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
   const until = L.untilOf(clock, LAT);
   const G = L.tabGroup();
@@ -33,7 +33,7 @@ const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
   for (let i = 0; i < 2; i++) { clock.t += 61000; for (const T of [A, B]) { await until(T, T.tick()); await until(T, T.sync()); } await L.turns(30); }
   const slow = async () => { for (let i = 0; i < LAT; i++) await L.turn(); };
   for (const T of [A, B]) T.hook = slow;
-  const before = L.acctIds(C);
+  const before = await L.rowIds(C);
   L.note('build', A.E.DISPLAY_VERSION, DEAF ? 'A deaf' : 'A hears', 'lat', LAT, 'account', JSON.stringify(before));
   L.ok(before.length === 4, '(setup) the account holds s1..s4', before);
   // B in the background (frozen); in A the lifter picks a profile photo (photo.ts photoSet: kept, and noted to be sent).
@@ -43,7 +43,7 @@ const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
   A.localStorage.setItem(A.E.KEY + '.photoSync', JSON.stringify({ uid: 'u', et: clock.t, up: true }));
   // A syncs: its read comes back; its photo write (the first write after the read) is held on its way.
   let read = false, held = false, open; const gate = new Promise(r => { open = r; });
-  A.hook = async (kind, when) => { await slow(); if (kind === 'list' && when === 'after') read = true; if (read && !held && kind === 'set' && when === 'before') { held = true; await gate; } };
+  A.hook = async (kind, when) => { await slow(); if (kind === 'rows-pull' && when === 'after') read = true; if (read && !held && kind === 'rows-push' && when === 'before') { held = true; await gate; } };
   const pulling = A.E.cq(A.E.cloudPull);
   for (let i = 0; i < 3000 && !held; i++) { await L.turn(); if (i % 30 === 29) { clock.t += 1000; A.fire(); } }
   L.ok(held, "(setup) A's read came back and its photo write is on its way");
@@ -70,7 +70,7 @@ const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
     if (arg('note')) {
       B.edit(S => { const s = S.sessions.find(x => x.id === 's1'); if (s) s.notes = 'typed in B'; });
       clock.t += 3000; await until(B, B.tick()); await until(B, B.sync()); await until(B, B.settle());
-      L.note('B typed a note on s1:', JSON.stringify({ status: B.E.cloud.status, inAccount: ((Object.values(C.all('u')).flatMap(d => (d && Array.isArray(d.sessions) ? d.sessions : [])).find(x => x.id === 's1') || {}).notes) }));
+      L.note('B typed a note on s1:', JSON.stringify({ status: B.E.cloud.status, inAccount: (((await L.held(C))['s-2026-11-2'] || { sessions: [] }).sessions.find(x => x.id === 's1') || {}).notes }));
     }
   }
   // The lifter goes back to A: it hears what it missed (unless deaf); then the photo write's answer comes.
@@ -94,8 +94,8 @@ const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
   if (!INAGAIN) L.ok(L.ids(B).length === 0, "tab B, signed out with the log removed, holds none of the account's sessions", L.ids(B));
   if (INAGAIN) {
     for (let i = 0; i < 4; i++) { clock.t += 61000; for (const T of [A, B]) { T.thaw(); T.show(); await L.turns(30); if (T.starting) { await until(T, T.starting); T.starting = null; } await until(T, T.tick()); await until(T, T.sync()); await L.turns(40); } }
-    const end = L.acctIds(C);
-    const n1 = (Object.values(C.all('u')).flatMap(d => (d && Array.isArray(d.sessions) ? d.sessions : [])).find(x => x.id === 's1') || {}).notes;
+    const end = await L.rowIds(C);
+    const n1 = (((await L.held(C))['s-2026-11-2'] || { sessions: [] }).sessions.find(x => x.id === 's1') || {}).notes;
     L.note('the end:', JSON.stringify({ account: end, s1: n1, A: L.ids(A), B: L.ids(B), A1: (A.state().sessions.find(x => x.id === 's1') || {}).notes, B1: (B.state().sessions.find(x => x.id === 's1') || {}).notes, toastsA: A.toasts.slice(-3), toastsB: B.toasts.slice(-3) }));
     L.ok(JSON.stringify(end) === JSON.stringify(before), 'the account keeps s1..s4', end);
     if (arg('note')) L.ok(n1 === 'typed in B' && (A.state().sessions.find(x => x.id === 's1') || {}).notes === 'typed in B' && (B.state().sessions.find(x => x.id === 's1') || {}).notes === 'typed in B', "s1 keeps the note typed in B, in the account and both tabs", n1);
@@ -113,7 +113,7 @@ const PHOTO = 'data:image/jpeg;base64,' + 'QUJD'.repeat(40);
   clock.t += 60000;
   await until(B, L.signIn(B, 'u')); B.starting = null;
   for (let i = 0; i < 3; i++) { clock.t += 61000; await until(B, B.tick()); await until(B, B.sync()); await L.turns(40); }
-  const end = L.acctIds(C);
+  const end = await L.rowIds(C);
   L.note('signed in again in B:', JSON.stringify({ account: end, log: L.ids(B), trash: B.state().trash.map(t => t.id), toasts: B.toasts.slice(-3) }));
   if (deleted) L.ok(!end.includes('s3') && !L.ids(B).includes('s3'), 's3, deleted while signed out, stays deleted after signing in again', { account: end, log: L.ids(B) });
   console.log(L.failed() ? `${L.failed()} FAILED on ${src0}` : `ALL PASS on ${src0}`);

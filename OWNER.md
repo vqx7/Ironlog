@@ -10,7 +10,7 @@ Last updated: 2026-12-27. Live: version 2.96. You merged 2.97 (pull request #169
 2. **Done 2026-12-23: your private notes have their second copy** (NEW-430), in your private repository `ironlog-notes`. Claude on the laptop sends what changed at the end of each session.
 3. **Your project's other documents:** done, nothing to do. They came with the project when it was upgraded on 2026-12-26; your export stays on hold, on your word (2026-12-22).
 4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.
-5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. By 2027-01-05, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
+5. The backups are done: the first night's file was kept and opened with your passphrase on 2026-12-22. You showed four green nights on 2026-12-25. By 2027-01-08, show Claude the newest green run: Ironlog's daily check fails once no one has looked for 14 days.
 6. D5 below: tell Claude where each step of the lock-down stands (about 30 minutes, once, for what is left).
 7. When you want the sign-up bot check: E1 below (about 10 minutes). It is built and off today: `TURNSTILE_SITE_KEY` is empty in `src/app/config.ts`, so nothing checks a bot at sign-up yet.
 8. Supabase > **Authentication** > **Rate Limits** (read only, about 2 minutes): screenshot the page for Claude, so the sign-in and sign-up limits are checked against the threat model (item 145). Change nothing there.
@@ -220,6 +220,17 @@ What the right answer looks like, in short (the whole of it is `SUPABASE.md` Par
 - `app_errors` and `app_errors_preview`: one policy each, `add own`, cmd `INSERT`, with_check `(( SELECT auth.uid() AS uid) = user_id)`.
 - `feedback`: `signed-in people can add`, cmd `INSERT`, with_check `(user_id = ( SELECT auth.uid() AS uid))`, and `readers read feedback`, cmd `SELECT`. `feedback_readers`: `see own reader row`, cmd `SELECT`, using `(user_id = ( SELECT auth.uid() AS uid))`.
 - No other table in `public`; `storage`'s `objects` and `buckets` on, with no policy.
+
+### E4. Old app errors deleted on the day (2 minutes, before anyone new is invited)
+Status: to do, any time after 2.98 is live. The app's own errors are kept 90 days, but an old one goes only when a new one arrives (NEW-517). This has the database delete them once a day by itself. It deletes nothing of a lifter's log. Supabase, the live project > **SQL Editor** > **New query**, paste, **Run**.
+
+```sql
+-- Once a day, the app's own errors older than 90 days are deleted, whether or not a new one arrives (2.98).
+create extension if not exists pg_cron;
+select cron.schedule('old-app-errors', '23 9 * * *', $$delete from public.app_errors where at < now() - interval '90 days'$$);
+```
+
+To check, in a new query: `select jobname, schedule, active from cron.job;` shows one row, `old-app-errors`, with `active` true. Tell Claude what it shows.
 
 ### E3. Confirm how long a sign-in code and a reset link last (1 minute, read-only)
 Status: to do. The app says "1 hour" on the screens that send them (2.94); this checks that is the project's setting. Supabase, the live project > **Authentication** > **Sign In / Providers** > **Email** > **Email OTP Expiration**: it should read **3600** (seconds). If it reads another number, tell Claude the number; nothing needs changing in Supabase.

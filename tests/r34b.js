@@ -57,7 +57,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // 1d. A dumbbell typed in the other unit is that bell: 35 lb is the 16 kg dumbbell, so the next step is 18 kg, not 0.3 lb.
     await seed({ ss: [], gym: { u: 'kg', db: { lo: 2, hi: 40, st: 2 } } });
-    const step = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const ex = L.EX('dbRow'); const plan = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90 }; const at = 35 * LB; return { inc: L.incOf(ex, plan, at), tol: L.rackTol(L.gymRack(ex, plan), at) }; });
+    const step = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const ex = L.EX('dbRow'); const plan = { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90 }; const at = 35 * LB; return { inc: L.usualStep(ex, plan, at), tol: L.rackTol(L.gymRack(ex, plan), at) }; });
     ok(Math.abs(step.inc - (18 - 35 * LB)) < 0.01, '35 lb (15.88 kg) on a 2 kg rack steps to the 18 kg bell (+2.12 kg), not a 0.12 kg "step" to the same bell', step);
 
     // 1e. The plates line in the gym's unit, checked here since r34.2, is gone (2.42, NEW-103: V removed the plates line; tests/r88.js holds that it is not drawn).
@@ -520,7 +520,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
   }
 
   // ---------- 4. The built app's first page fits short phones (once) ----------
-  if (!process.env.IRONLOG_FILE) {
+  {
     const { start, quietHibp } = require('./fake-supabase');
     require('./h').build();
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-r34b-'));

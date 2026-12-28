@@ -27,6 +27,7 @@
 //      aside, Erase everything erases nothing and says why (2.38, REV7-2), and saving the edit brings the workout back.
 // R82_ONLY=1,2 runs some sections.
 const { open } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -60,24 +61,17 @@ const oldId = D => D.page.evaluate(() => { const L = window.__ironlog; const s =
 /** Answers the open question sheet with its main button, if one is open. */
 const answer = async D => { await D.page.click('#modal [data-act="mOk"]').catch(() => {}); await wait(300); };
 
-/* A stand-in account for sections 9 to 11 (the review of 2.36 and 2.37, REV6): the account's documents in Node, the sync
-   through Claude's db (cloudProvider takes it when window.claude exists), and the account service (ironlogAuth) for
-   signing out. The signed-in account is window.__uid, kept across a reload in sessionStorage. */
-function account(store, uid) {
+/* A stand-in account for sections 9 to 11 (the review of 2.36 and 2.37, REV6): its rows (tests/pageaccount.js), and the
+   account service (ironlogAuth) for signing out. Held on the window as the stand-in holds itself, so the built app's own
+   account script doesn't take its place. */
+function account(cloud, uid) {
   return async (ctx, page) => {
-    await page.exposeFunction('__dbGet', p => (store.has(p) ? store.get(p) : null));
-    await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-    await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-    await page.addInitScript(u => {
-      const kept = sessionStorage.getItem('t.uid');
-      window.__uid = kept === null ? u : kept || null;
-      window.claude = { use: async k => {
-        if (k === 'user') return window.__uid ? { id: async () => window.__uid } : null;
-        if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }), collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-        return null;
-      } };
-      window.ironlogAuth = { onChange() {}, user() { return Promise.resolve(window.__uid ? { id: window.__uid, email: 'v@example.com' } : null); }, signOut() { window.__uid = null; sessionStorage.setItem('t.uid', ''); return Promise.resolve(); }, deleteAccount() { window.__uid = null; sessionStorage.setItem('t.uid', ''); return Promise.resolve(); } };
-    }, uid);
+    await page.addInitScript(() => {
+      const out = () => { window.__uid = null; sessionStorage.setItem('t.uid', ''); return Promise.resolve(); };
+      const auth = { onChange() {}, user() { return Promise.resolve(window.__uid ? { id: window.__uid, email: 'v@example.com' } : null); }, signOut: out, deleteAccount: out };
+      Object.defineProperty(window, 'ironlogAuth', { configurable: true, get: () => auth, set: () => {} });
+    });
+    await cloud.setup(uid)(ctx, page);
   };
 }
 /** The set-aside workout's account tag as stored, or null with none set aside. */
@@ -247,8 +241,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
 
   if (run(9)) {
     // Signed in, a workout in progress, an earlier session opened to edit: the workout is set aside for this account.
-    const store = new Map();
-    const D = await withWorkout(account(store, 'u1'));
+    const D = await withWorkout(account(pageAccount(), 'u1'));
     ok(await syncing(D), '9. (setting up) signed in and syncing');
     await D.page.evaluate(() => window.__ironlog.flush()); await wait(300);
     const w0 = await live(D);
@@ -293,8 +286,7 @@ const modalKind = D => D.page.evaluate(() => (window.__ironlog.ui.modal || {}).k
 
   if (run(11)) {
     // Not signed in, a workout set aside for an edit, then the first sign-in: the phone's log goes to the account, and the workout with it.
-    const store = new Map();
-    const D = await withWorkout(account(store, ''));
+    const D = await withWorkout(account(pageAccount(), ''));
     const w0 = await live(D);
     await D.page.evaluate(id => window.__ironlog.ACT.histEdit({ dataset: { id } }), await oldId(D));
     await wait(400);

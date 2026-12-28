@@ -42,6 +42,7 @@
 //      3 lifts of a top set and 3 drops at 3 minutes' rest made 54 minutes
 //      and an honest 17 was saved untimed.
 const { open, engine, tab } = require('./h');
+const { pageAccount } = require('./pageaccount');
 let browser;
 const FILE = process.argv[2] || process.env.IRONLOG_FILE || 'index.html';
 const fails = [];
@@ -283,24 +284,6 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
   // ---- 5. R67-1: a past workout's typed minutes kept when the sync saves it.
   if (run(5)) {
     const CLOCK = '2026-10-21T10:00:00';
-    // A stand-in account (Claude's db, as tests/storage-sync.js uses it) that every phone signed in as one lifter shares.
-    const cloudOf = () => {
-      const store = new Map();
-      const setup = uid => async (ctx, page) => {
-        await page.exposeFunction('__dbGet', p => (store.has(p) ? store.get(p) : null));
-        await page.exposeFunction('__dbSet', (p, v) => { store.set(p, v); return true; });
-        await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-        await page.addInitScript(u => {
-          window.__uid = u;
-          window.claude = { use: async k => {
-            if (k === 'user') return { id: async () => window.__uid };
-            if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); return true; } }), collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-            return null;
-          } };
-        }, uid);
-      };
-      return { setup };
-    };
     const acct = async (cloud, opts = {}) => {
       const P = await open(FILE, { browser, clock: CLOCK, realStarter: true, setup: cloud.setup('u1'), ...opts });
       P.ev = (f, a) => P.page.evaluate(f, a);
@@ -322,7 +305,7 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       else await P.ev(m => { const L = window.__ironlog; L.state.draft.durMin = m; L.saveNow(); }, m);
     };
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await acct(cloud); await wait(900);
       await past(A); await typeMin(A, 55);
       await A.tick(0, 100, 8); await A.flush();
@@ -336,7 +319,7 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       await A.ctx.close(); await B.ctx.close();
     }
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await acct(cloud); await wait(900);
       await past(A); await typeMin(A, 48);
       await A.tick(0, 100, 8); await A.flush();
@@ -348,15 +331,16 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       await N.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; d.ex = d.ex.slice(0, 1); d._rampAsked = true; L.saveNow(); });
       await N.tick(0, 40, 15);
       await N.ev(() => window.__ironlog.cloudInit()); await wait(1500);
-      const s = await N.sess(id);
-      ok(s && s.durMin === 48, '5. a first sign-in on a phone with its own workout: the account\'s past workout is saved with the 48 minutes typed', s);
-      await N.flush(); await wait(300); await A.ev(() => window.__ironlog.sync()); await wait(1700);
-      const as = await A.sess(id), ad = await A.draft();
-      ok((as && as.durMin === 48) || (ad && ad.id === id && ad.durMin === 48), '5. ... and the phone it was typed on still holds them', { as, ad });
+      const own = await N.draft(), its = await A.draft();
+      ok(own && own.id !== id && its && its.id === id && its.durMin === 48, '5. a first sign-in on a phone with its own workout: each phone keeps its own open, the past workout with the 48 minutes typed', { own, its });
+      await A.tick(1, 100, 7); await A.ev(() => { const L = window.__ironlog; L.state.draft._leftAsked = true; L.ACT.finishNow(); }); await wait(300); await A.flush();
+      await N.ev(() => window.__ironlog.sync()); await wait(1200);
+      const saved = [await A.sess(id), await N.sess(id)];
+      ok(saved.every(x => x && x.durMin === 48), '5. ... and finished, it is saved with them on both', saved);
       await A.ctx.close(); await N.ctx.close();
     }
     {
-      const cloud = cloudOf();
+      const cloud = pageAccount();
       const A = await acct(cloud); await wait(900);
       await past(A);
       await A.tick(0, 100, 8); await A.flush();

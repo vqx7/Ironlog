@@ -17,7 +17,7 @@ import {
   EX,
   fmtWOf,
   fromDOf,
-  incOf,
+  liftStep,
   liftMachines,
   liftMax,
   liftU,
@@ -53,9 +53,13 @@ import {
   parseSets,
   refreshBlock,
   refreshEx,
-  holdLift
+  holdLift,
+  maxOffer,
+  putPlanMax,
+  typedMax
 } from './worksets';
 import { kindOf, kindable } from './library';
+import { planMaxShown } from './sheetslift';
 import { pickName, unname } from './machines';
 import { stepOnPlans } from './routines';
 
@@ -513,6 +517,35 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       sayWith('heaviestSet', { lift: now.name, load: `${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}` });
     else sayWith('heaviestNone', { lift: now.name });
   },
+  bPlanMax(t) {
+    const b = Number(t.dataset.b),
+      x = state.draft?.ex[b];
+    if (x) openModal({ kind: 'planMax', exId: x.exId, b });
+  },
+  planMaxSave() {
+    const m = ui.modal;
+    if (m?.kind !== 'planMax') return;
+    const e = EX(m.exId),
+      u = liftU(e),
+      typed = fieldText('pmVal').trim(),
+      w = typedMax(e, typed);
+    if (w === undefined) {
+      say('planMaxOver');
+      return;
+    }
+    closeModal();
+    // Saved as it was shown, it is not typed again: the max goes on from the rounds done at it.
+    if (typed !== (planMaxShown(m.b) ?? '')) putPlanMax(e.id, w, u);
+  },
+  maxUse(t) {
+    const d = state.draft,
+      b = d?.ex[Number(t.dataset.b)],
+      w = d && b ? maxOffer(d, b) : null;
+    if (!b || w == null) return;
+    const e = EX(b.exId),
+      u = liftU(e);
+    putPlanMax(e.id, w, u);
+  },
   goalOpen(t) {
     openModal({ kind: 'goal', exId: t.dataset.ex || '' });
   },
@@ -600,7 +633,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
     // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
     const sh = EX(e.id);
-    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, incOf(sh, sheet.plan)))) !== String(n);
+    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, liftStep(sh, sheet.plan)))) !== String(n);
     closeModal();
     const holdSet = holdLift(e.id, hold);
     if (!stepSet) {

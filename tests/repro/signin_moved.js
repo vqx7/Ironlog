@@ -15,7 +15,7 @@ const LAT = Number(opt.lat || 60);
 const CAP = MODE === 'quick' ? 262144 : 4096;
 const dir = L.sourceOf(src0, CAP);
 (async () => {
-  const C = L.accountOf({});
+  const C = await L.accountNew('rc58mv' + MODE);
   const clock = { t: Date.UTC(2026, 11, 8, 10) };
   const until = L.untilOf(clock, LAT);
   const G = L.tabGroup();
@@ -27,9 +27,9 @@ const dir = L.sourceOf(src0, CAP);
   for (let i = 0; i < 2; i++) { clock.t += 61000; for (const T of [A, B]) { await until(T, T.tick()); await until(T, T.sync()); } await L.turns(30); }
   const slow = async () => { for (let i = 0; i < LAT; i++) await L.turn(); };
   for (const T of [A, B]) T.hook = slow;
-  const routines = () => ((C.all('u').core || {}).routines || []).map(r => r.name + ' ' + r.id.slice(0, 6));
-  const before = routines();
-  L.note('build', A.E.DISPLAY_VERSION, MODE, 'the account holds the routines', JSON.stringify(before), 'sessions', JSON.stringify(L.acctIds(C)));
+  const routines = async () => ((await L.held(C)).core.routines || []).map(r => r.name + ' ' + r.id.slice(0, 6));
+  const before = await routines();
+  L.note('build', A.E.DISPLAY_VERSION, MODE, 'the account holds the routines', JSON.stringify(before), 'sessions', JSON.stringify(await L.rowIds(C)));
   // B pulls last, then the lifter goes to A (B hidden, frozen, deaf).
   await until(B, B.pull());
   B.vis('hidden'); await until(B, B.settle()); await L.turns(30); B.freeze();
@@ -44,7 +44,7 @@ const dir = L.sourceOf(src0, CAP);
   clock.t += MODE === 'quick' ? 5000 : 30000;
   // Sign In again in A; its first read held on its way.
   let held = false, open; const gate = new Promise(r => { open = r; });
-  A.hook = async (kind, when) => { await slow(); if (!held && kind === 'list' && when === 'before') { held = true; await gate; } };
+  A.hook = async (kind, when) => { await slow(); if (!held && kind === 'rows-pull' && when === 'before') { held = true; await gate; } };
   const signing = L.signIn(A, 'u');
   for (let i = 0; i < 2000 && !held; i++) { await L.turn(); if (i % 30 === 29) { clock.t += 1000; A.fire(); } }
   L.ok(held, "(setup) A's first read of the account is on its way");
@@ -59,17 +59,17 @@ const dir = L.sourceOf(src0, CAP);
   }
   for (let i = 0; i < 3; i++) { clock.t += 3000; await until(B, B.tick()); await L.turns(40); }
   await until(B, B.settle());
-  const shown = { status: B.E.cloud.status, log: L.ids(B), routines: B.state().routines.map(r => r.name + ' ' + r.id.slice(0, 6)), toasts: B.toasts.slice(), wrote: C.writes.filter(w => w.who === 'B').map(w => w.p.split('/').pop()) };
-  L.note('B shown and settled:', JSON.stringify(shown), 'account routines', JSON.stringify(routines()));
+  const shown = { status: B.E.cloud.status, log: L.ids(B), routines: B.state().routines.map(r => r.name + ' ' + r.id.slice(0, 6)), toasts: B.toasts.slice(), wrote: C.calls.filter(c => c.who === 'B' && c.name === 'push').flatMap(c => c.keys) };
+  L.note('B shown and settled:', JSON.stringify(shown), 'account routines', JSON.stringify(await routines()));
   L.ok(!(shown.status === 'synced' && shown.log.length === 0), 'B does not say synced while it shows none of the account\'s sessions', shown);
   // Back to A: its read comes back; then both tabs synced in turn.
   B.vis('hidden'); await until(B, B.settle()); await L.turns(30); B.freeze();
   clock.t += 5000; A.thaw(); open(); A.hook = slow; A.show(); await until(A, signing); await L.turns(60);
   B.thaw(); B.show(); await L.turns(60);
   for (let i = 0; i < 4; i++) { clock.t += 61000; for (const T of [A, B]) { await until(T, T.tick()); await until(T, T.sync()); await L.turns(40); } }
-  const after = routines();
-  L.note('the end:', JSON.stringify({ account: L.acctIds(C), A: L.ids(A), B: L.ids(B), routinesAccount: after, routinesA: A.state().routines.map(r => r.name + ' ' + r.id.slice(0, 6)), toastsA: A.toasts, toastsB: B.toasts }));
-  L.ok(JSON.stringify(L.acctIds(C)) === '["s1","s2","s3","s4"]', 'the account keeps s1..s4 (and holds no demo session)', L.acctIds(C));
+  const after = await routines();
+  L.note('the end:', JSON.stringify({ account: await L.rowIds(C), A: L.ids(A), B: L.ids(B), routinesAccount: after, routinesA: A.state().routines.map(r => r.name + ' ' + r.id.slice(0, 6)), toastsA: A.toasts, toastsB: B.toasts }));
+  L.ok(JSON.stringify(await L.rowIds(C)) === '["s1","s2","s3","s4"]', 'the account keeps s1..s4 (and holds no demo session)', await L.rowIds(C));
   L.ok(JSON.stringify(after) === JSON.stringify(before), 'the account holds its own routines and no copy of the starter the sign-out left', after);
   L.ok(!B.toasts.some(t => /two devices/.test(t)), 'B says nothing of edits made on two devices (one phone, nothing edited twice)', B.toasts);
   console.log(L.failed() ? `${L.failed()} FAILED on ${src0} (${MODE})` : `ALL PASS on ${src0} (${MODE})`);

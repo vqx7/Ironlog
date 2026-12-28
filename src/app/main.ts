@@ -55,13 +55,15 @@ import {
   weekLong,
   workoutPlaces,
   onWeekdays,
-  withPlanSets
+  withPlanSets,
+  lighterItem
 } from './routines';
 import {
   BACK_DAYS,
   e1inv,
   fitE,
   floorOf,
+  leadOf,
   lighter,
   offTarget,
   PACE_DAYS,
@@ -73,10 +75,12 @@ import {
   scoreOf,
   setSecs,
   setupSecs,
+  sourceOf,
   statedE1,
   workLoad
 } from './formulas';
-import { comeDown, expected, goOn, lands, setsLeft } from './nextload';
+import { comeDown, expected, goOn, lands, oneMore, setsLeft } from './nextload';
+import * as lines from './lines';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
 import { goalOf } from './judge';
@@ -148,6 +152,7 @@ import {
   gymOf,
   gymRack,
   hardCredit,
+  hasLoad,
   hasTarget,
   holds,
   measure,
@@ -166,7 +171,6 @@ import {
   priority,
   heavierLoad,
   IDX,
-  incOf,
   injuredSet,
   invalidate,
   isHard,
@@ -204,7 +208,7 @@ import {
   prof,
   profPlan,
   profRule,
-  progStep,
+  liftStep,
   rackStep,
   rackTol,
   rankDays,
@@ -230,15 +234,25 @@ import {
   sortedSessions,
   spans,
   statsUpTo,
-  stepLoad,
+  tapLoad,
   stepRead,
   stepReadOf,
   strengthPick,
   suggest,
-  askFor,
+  askLines,
+  askThem,
+  linesNow,
+  askCard,
+  linesAsk,
+  leadAsk,
+  cardMax,
+  maxFill,
+  weekAsks,
+  weekSaid,
+  sameWeeksSaid,
   suggestCore,
   swapCands,
-  tapStep,
+  usualStep,
   toDApp,
   toDBody,
   toDOf,
@@ -288,18 +302,18 @@ import {
 import {
   assemble,
   baseOf,
-  cloudFlush,
+  cloudSync,
+  syncNow,
   cloudInit,
-  cloudPull,
   cloudStop,
   cq,
   hasUnsent,
   mergeChunk,
   saveNow,
   syncStart,
-  takeOlder,
-  withTimeout
+  takeOlder
 } from './sync';
+import { withTimeout } from './providers';
 import { LOG_DB, kept, logBusy, onSlowOpen, openLog, storedIs, storedText, WAL_KEY } from './logstore';
 import { writeLocal } from './save';
 import { act, undoNext } from './act';
@@ -365,7 +379,7 @@ import {
   loadIn,
   mixCheck,
   moveBlock,
-  newBlock,
+  newBlocks,
   orderAt,
   orderRun,
   parseSets,
@@ -391,6 +405,9 @@ import type { State } from './store';
 import type { DraftBlock } from './types';
 import { workoutStart } from './workfields';
 import { onUnitSteps, unitOnGrid } from './units';
+import { fillStyle } from './lines';
+import { linesElsewhere } from './lineasks';
+import { linesSaid, outsSaid, planSaid } from './linewords';
 import {
   skipOf,
   skipsIn,
@@ -566,7 +583,9 @@ function exposeForTests(): void {
     noLog,
     adjOn,
     bwAt,
-    newBlock,
+    // The first block of a lift's card: the suites ask for lifts of plain sets, which have one.
+    newBlock: (...a: Parameters<typeof newBlocks>) => newBlocks(...a)[0],
+    newBlocks,
     cycleState,
     sortedSessions,
     addDays,
@@ -607,7 +626,6 @@ function exposeForTests(): void {
     asked,
     lighterLoad,
     heavierLoad,
-    incOf,
     swapPlan,
     planSetsPerWeek,
     weekNeed,
@@ -634,8 +652,9 @@ function exposeForTests(): void {
     loadMode,
     loadWords,
     loadNote,
-    progStep,
-    nextLoad: { comeDown, expected, floorOf, goOn, lands, setsLeft },
+    liftStep,
+    nextLoad: { comeDown, expected, floorOf, goOn, lands, oneMore, setsLeft },
+    planLines: { ...lines, leadOf, sourceOf },
     setSecs,
     setupSecs,
     recovery,
@@ -669,6 +688,7 @@ function exposeForTests(): void {
     assemble,
     sessionMuscles,
     TRACK_ONLY,
+    hasLoad,
     hasTarget,
     holds,
     measure,
@@ -692,7 +712,7 @@ function exposeForTests(): void {
     Hx,
     mergeChunk,
     baseOf,
-    sync: () => cq(cloudPull),
+    sync: () => cq(cloudSync),
     TEMPLATES,
     lastRFor,
     impDate,
@@ -740,7 +760,7 @@ function exposeForTests(): void {
     cloudState: () => ({ on: cloud.on, status: cloud.status, err: cloud.err, uid: cloud.uid, acct: cloud.acct }),
     acctUser: () => acct.user,
     acctWaiting: waiting,
-    flush: () => cq(cloudFlush),
+    flush: syncNow,
     cloudInit,
     cloudStop,
     asideList,
@@ -750,7 +770,24 @@ function exposeForTests(): void {
     platesMode,
     IDX,
     suggest,
-    askFor,
+    askLines,
+    askThem,
+    linesNow,
+    // Lines and their words, which the screens call themselves.
+    lighterItem,
+    fillStyle,
+    linesElsewhere,
+    linesSaid,
+    planSaid,
+    outsSaid,
+    askCard,
+    linesAsk,
+    leadAsk,
+    cardMax,
+    maxFill,
+    weekAsks,
+    weekSaid,
+    sameWeeksSaid,
     render,
     ACT,
     ui,
@@ -935,8 +972,8 @@ function exposeForTests(): void {
     // This block vs last, so tests/r83.js reads the blocks against a log worked out by hand, and the next
     // load minus and plus step to, so tests/engine.js compares the page's answer with Node's.
     blocks,
-    stepLoad,
-    tapStep
+    tapLoad,
+    usualStep
   };
 }
 

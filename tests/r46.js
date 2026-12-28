@@ -4,6 +4,7 @@
 // draft synced after the sessions, an edit replaced from another device said
 // so, and two speed-ups that must not change a thing (dates, week counts).
 const { open } = require('./h');
+const { pageAccount } = require('./pageaccount');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const CLOCK = '2026-10-14T10:00:00';
@@ -151,29 +152,17 @@ const CLOCK = '2026-10-14T10:00:00';
 
   // ---- 6. Sync: Finish sends the session before the emptied draft; an edit replaced from another device says so.
   {
-    const store = new Map(); const writes = []; let hold = false;
-    const cloudSetup = async (ctx, page) => {
-      await page.exposeFunction('__dbGet', p => store.has(p) ? store.get(p) : null);
-      await page.exposeFunction('__dbSet', (p, v) => { const id = p.split('/').pop(); writes.push(id); if (hold && /^s-/.test(id)) return true; store.set(p, v); return true; });
-      await page.exposeFunction('__dbList', p => JSON.stringify([...store.entries()].filter(([k]) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(([k, v]) => [k.slice(p.length + 1), v])));
-      await page.addInitScript(() => {
-        window.claude = { use: async k => {
-          if (k === 'user') return { id: async () => 'u1' };
-          if (k === 'db') return { doc: p => ({ get: async () => { const v = await window.__dbGet(p); return v == null ? { exists: false, data: () => null } : { exists: true, data: () => JSON.parse(v) }; }, set: async o => { await window.__dbSet(p, JSON.stringify(o)); } }),
-            collection: p => ({ get: async () => { const l = JSON.parse(await window.__dbList(p)); return { docs: l.map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(v) })) }; } }) };
-          return null; } };
-      });
-    };
-    const A = await open('index.html', { browser, clock: CLOCK, setup: cloudSetup });
-    const B = await open('index.html', { browser, clock: CLOCK, setup: cloudSetup });
+    const cloud = pageAccount();
+    const A = await open('index.html', { browser, clock: CLOCK, setup: cloud.setup('u1') });
+    const B = await open('index.html', { browser, clock: CLOCK, setup: cloud.setup('u1') });
     await wait(800);
     await A.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); document.querySelector('[data-act="startSession"]').click(); }); await wait(100);
     await A.page.evaluate(() => window.__ironlog.flush()); await wait(300);
-    writes.length = 0;
+    cloud.writes.length = 0;
     await A.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].w = 50; d.ex[0].sets[0].done = true; d._rampAsked = true; d._leftAsked = true; L.ACT.finishNow(); }); await wait(200);
     await A.page.evaluate(() => window.__ironlog.flush()); await wait(400);
-    const iS = writes.findIndex(w => /^s-/.test(w)), iD = writes.indexOf('draft');
-    ok(iS >= 0 && iD > iS, 'Finish: the session document goes up before the emptied draft', writes);
+    const sent = cloud.writes.map(w => w.keys), iS = sent.findIndex(k => k.some(x => x.startsWith('session/'))), iD = sent.findIndex(k => k.some(x => x.startsWith('draft/')));
+    ok(iS >= 0 && iD >= iS, 'Finish: the session goes up before its workout is closed in the account, or in the one write that closes it', sent);
     // What A said since a step began, every message in turn: news about the log never shows over a sheet, and a
     // message raised while earlier news is unread is said after it (2.78.1), so each is read wherever it falls. The
     // recap Finish opened on A is closed, as a lifter closes it.
@@ -190,17 +179,21 @@ const CLOCK = '2026-10-14T10:00:00';
     await A.page.evaluate(() => window.__ironlog.sync()); await wait(500);
     const t = { toast: await saidSince(A, m0), ed: await A.page.evaluate(() => !!(window.__ironlog.state.draft && window.__ironlog.state.draft.editingId)) };
     ok(/edit in progress was replaced by the workout on another device/.test(t.toast) && !t.ed, 'an edit replaced by a workout started on the other phone says so', t);
-    // A finished workout whose session document never arrives (a failed write): never called discarded.
+    // A workout finished on the other phone whose write never reached the account: it stays open here, and nothing is said of it.
     m0 = await mark(A);
     await A.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.ui.tab = 'today'; L.render(); document.querySelector('[data-act="startSession"]').click(); }); await wait(100);
     await A.page.evaluate(() => window.__ironlog.flush()); await wait(300); await B.page.evaluate(() => window.__ironlog.sync()); await wait(500);
-    hold = true;
+    const n0 = await A.page.evaluate(() => window.__ironlog.state.sessions.length);
+    cloud.fail('unavailable', /^s-/, true);
     await B.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].w = 50; d.ex[0].sets[0].done = true; d._rampAsked = true; d._leftAsked = true; L.ACT.finishNow(); }); await wait(200);
     await B.page.evaluate(() => window.__ironlog.flush()); await wait(400);
     await A.page.evaluate(() => window.__ironlog.sync()); await wait(500);
-    const t2 = { toast: await saidSince(A, m0), n: await A.page.evaluate(() => window.__ironlog.state.sessions.length) };
-    ok(/closed on another device/.test(t2.toast) && !/discarded|saved/.test(t2.toast), 'a workout finished on the other phone whose session document never arrived is called closed, never discarded or saved', t2);
-    hold = false;
+    const lost = { toast: await saidSince(A, m0), open: await A.page.evaluate(() => !!window.__ironlog.state.draft) };
+    ok(lost.open && !/another device/.test(lost.toast), 'a workout finished on the other phone, that write never reaching the account: it stays open here, never called closed, discarded or saved', lost);
+    cloud.clear(); m0 = await mark(A);
+    await B.page.evaluate(() => window.__ironlog.sync()); await wait(500); await A.page.evaluate(() => window.__ironlog.sync()); await wait(500);
+    const t2 = { toast: await saidSince(A, m0), open: await A.page.evaluate(() => !!window.__ironlog.state.draft), n: await A.page.evaluate(() => window.__ironlog.state.sessions.length) };
+    ok(/saved on another device/.test(t2.toast) && !t2.open && t2.n === n0 + 1, '... and once it arrives, it is said to be saved there, and is in History', { n0, ...t2 });
     ok(!A.errors.length && !B.errors.length, 'no page errors (two phones)', [...A.errors, ...B.errors]);
     await A.ctx.close(); await B.ctx.close();
   }

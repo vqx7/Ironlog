@@ -155,7 +155,8 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-8')) {
     // Otherwise the same load, and beat last time's total reps over the same sets.
-    const P = await lifter(DAY_BENCH, weeks('A', [[200, 8, 2], [200, 8, 2], [200, 8, 2]]));
+    // Two workouts of it: a third the same asks for one rep more on one set (tests/nextload.js).
+    const P = await lifter(DAY_BENCH, weeks('A', [[200, 8, 2], [200, 8, 2], [200, 8, 2]]).slice(-2));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
     ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 24, 'P-8 200 x 8 x 3 in 6-10: the same 200 lb, 24 reps over 3 sets to beat', s);
@@ -165,7 +166,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-9')) {
     // One set under the range among the others shows the bottom of the range as its grey reps.
-    const P = await lifter(DAY_BENCH, weeks('A', [[200, 9, 2], [200, 9, 2], [200, 4, 2]]));
+    const P = await lifter(DAY_BENCH, weeks('A', [[200, 9, 2], [200, 9, 2], [200, 4, 2]]).slice(-2));
     await startOn(P, 0);
     const s = await shows(P, 'bench');
     ok(s.rows.every(r => r.w === 200) && s.rows[2].r === 6 && s.rows[0].r === 9 && s.rows[1].r === 9, 'P-9 200 x 9, 9, 4: the same load, grey reps 9, 9 and the bottom of the range, 6, for the set that fell short', s);
@@ -287,17 +288,17 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let s = await shows(P, 'pullup');
     ok(s.rows.every(r => !(r.w > 0)) && s.tgt && s.tgt.repMin === 10 && /Go for 10 or more\./.test(s.hint), 'P-15 pull-ups at bodyweight, 10 x 3 at the top: no added load, 10 or more in every set', s);
     await P.ctx.close(); await P.browser.close();
-    /* Assisted: less help is progress. 50 lb of help, 10 x 3 at the top: one step of help off, so 45 lb of help (a
-       bodyweight lift's step is 5 lb, docs/EVIDENCE.md, load steps; 2.5% of the 130 lb lifted is under it). */
+    /* Assisted: less help is progress. 50 lb of help, 10 x 3 at the top: one plate of the machine's stack off, so 40 lb of
+       help (2.98: an assisted machine steps as a stack does, docs/EVIDENCE.md, load steps). */
     P = await lifter([{ id: 'A', name: 'Pull', items: [['assistPullup', 3, 6, 10, 2]] }], weeks('A', []).map(([d, k]) => [d, k, [['assistPullup', [[-50, 10, 2], [-50, 10, 2], [-50, 10, 2]]]]]), { bw: 180 });
     await startOn(P, 0);
     s = await shows(P, 'assistPullup');
-    ok(s.tgt && s.tgt.kind === 'load' && Math.round(s.tgt.w / 0.45359237) === -45 && s.rows.every(r => r.w === 45) && /help off/.test(s.hint), 'P-15 assisted pull-ups with 50 lb of help, 10 x 3 at the top: 45 lb of help next, one 5 lb step off', s);
+    ok(s.tgt && s.tgt.kind === 'load' && Math.round(s.tgt.w / 0.45359237) === -40 && s.rows.every(r => r.w === 40) && /take 10\slb of help off/.test(s.hint), 'P-15 assisted pull-ups with 50 lb of help, 10 x 3 at the top: 40 lb of help next, one plate of the stack off', s);
     const g15 = await guideRules(P);
-    ok(/5\slb on anything else, including the help on an assisted machine/.test(g15), 'P-15 the Guide says the help on an assisted machine moves 5 lb at a time (it said a machine stack moves 10)', g15.slice(g15.indexOf('Load Steps'), g15.indexOf('Load Steps') + 300));
+    ok(/Machine stack, cable, or assisted machine\s*10\slb/.test(g15), 'P-15 the Guide says the help on an assisted machine moves 10 lb at a time, as a stack does', g15.slice(g15.indexOf('Load Steps'), g15.indexOf('Load Steps') + 300));
     await P.ctx.close(); await P.browser.close();
     // Timed holds: add seconds, then load. A plank held 45 s x 3 on 30-60 s: beat 135 s, no load.
-    P = await lifter([{ id: 'A', name: 'Core', items: [['plank', 3, 30, 60, 0]] }], weeks('A', []).map(([d, k]) => [d, k, [['plank', [[0, 45, null], [0, 45, null], [0, 45, null]]]]]));
+    P = await lifter([{ id: 'A', name: 'Core', items: [['plank', 3, 30, 60, 0]] }], weeks('A', []).map(([d, k]) => [d, k, [['plank', [[0, 45, null], [0, 45, null], [0, 45, null]]]]]).slice(-2));
     await startOn(P, 0);
     s = await shows(P, 'plank');
     ok(s.tgt && s.tgt.kind === 'reps' && s.tgt.total === 135 && !(s.tgt.w > 0), 'P-15 a plank of 45 s x 3 on 30-60 s: 135 s to beat at bodyweight', s);
@@ -471,12 +472,13 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
   }
   if (run('P-6')) {
     /* A step that is large for the load (5 lb on 15 lb raises) waits until last time's reps give two thirds of the bottom of
-       the range at it, 7 of 10: 15 x 17 gives 6.5 at 20 (Epley 23.5, back by Brzycki), 15 x 18 gives 7. */
+       the range at it, 7 of 10: 15 x 17 gives 6.5 at 20 (Epley 23.5, back by Brzycki), 15 x 18 gives 7; or until the third
+       workout in a row at the top (here two so far). */
     const days = [{ id: 'A', name: 'Arms', items: [['dbLateral', 3, 10, 15, 2]] }];
-    const P = await lifter(days, weeks('A', []).map(([d, k]) => [d, k, [['dbLateral', [[15, 15, 2], [15, 15, 2], [15, 15, 2]]]]]));
+    const P = await lifter(days, weeks('A', []).map(([d, k], i) => [d, k, [['dbLateral', [[15, 15, 2], [15, 15, 2], [15, i ? 15 : 14, 2]]]]]));
     await startOn(P, 0);
     const s = await shows(P, 'dbLateral');
-    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18, or after one more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18 or, three workouts at the top so far, after a fourth', s);
+    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18, or after 1 more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15 twice, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18, or after a third workout like it', s);
     // The line before and after a set is removed: it holds for every set, so it stays.
     const before = await P.page.evaluate(() => { const h = document.querySelector('#blk-0 .hint b'); return h ? h.textContent.trim() : null; });
     const t6 = await restated(P, 'dbLateral');
@@ -1019,7 +1021,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
        lb, 107.5 kg (P-38's), last time quoted as typed. The raises beside it stay in lb. */
     const DAY2 = [{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2], ['dbLateral', 3, 12, 15, 2]] }];
     const two = (bench, raise) => Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [['bench', bench], ['dbLateral', raise]]]);
-    let P = await lifter(DAY2, two([[100 / LBK, 8, 2], [100 / LBK, 8, 2], [100 / LBK, 8, 2]], [[20, 13, 2], [20, 13, 2], [20, 13, 2]]), { exUnit: { bench: 'kg' } });
+    let P = await lifter(DAY2, two([[100 / LBK, 8, 2], [100 / LBK, 8, 2], [100 / LBK, 8, 2]], [[20, 13, 2], [20, 13, 2], [20, 13, 2]]).slice(-2), { exUnit: { bench: 'kg' } });
     await startOn(P, 0);
     let s = await shows(P, 'bench');
     const r = await shows(P, 'dbLateral');
@@ -1060,7 +1062,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const pick = async to => { await P.page.click('#view [data-act="unitOpen"][data-b="0"]'); await wait(200); await P.page.click(`#modal [data-act="liftUnit"][data-v="${to}"]`); await wait(300); };
     const mark = () => P.page.evaluate(() => window.__ironlog.state.exercises.find(e => e.id === 'bench').unit || null);
     s = await shows(P, 'bench');
-    ok(s.rows.every(x => Math.abs(x.w - 102.1) < 0.051) && (await mark()) === null, 'P-43 (guard) the app in kg, Your Gym in lb, bench unmarked: on the gym\'s lb plates, 225 lb shown as 102.1 kg', s);
+    ok(s.rows.every(x => Math.abs(x.w - 104.3) < 0.051) && (await mark()) === null, 'P-43 (guard) the app in kg, Your Gym in lb, bench unmarked: on the gym\'s lb plates, a step of 10 lb from 100 kg (220.5 lb), 230 lb shown as 104.3 kg', s);
     await pick('kg');
     const k1 = { s: await shows(P, 'bench'), unit: await mark() };
     await pick('kg');
@@ -1071,7 +1073,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const k3 = { s: await shows(P, 'bench'), unit: await mark() };
     ok(k1.unit === 'kg' && k1.s.rows.every(x => x.w === 105) && k1.s.hint.includes('add 5 kg'), 'P-43 kg picked on that bench with the app in kg: marked kg, on kg\'s own plates, 105 kg (NEW-151)', k1);
     ok(k2.unit === 'kg' && k2.s.rows.every(x => x.w === 105), 'P-43 kg picked again changes nothing', k2);
-    ok(l1.unit === 'lb' && l1.s.rows.every(x => x.w === 225) && k3.unit === 'kg' && k3.s.rows.every(x => x.w === 105), 'P-43 lb picked, it is on the gym\'s lb plates in lb (225); kg again, kg\'s plates (105)', { l1, k3 });
+    ok(l1.unit === 'lb' && l1.s.rows.every(x => x.w === 230) && k3.unit === 'kg' && k3.s.rows.every(x => x.w === 105), 'P-43 lb picked, it is on the gym\'s lb plates in lb (230); kg again, kg\'s plates (105)', { l1, k3 });
     await P.ctx.close(); await P.browser.close();
     /* A lift with no sessions borrows its start from a close variation (DB curl for a hammer curl); with the two in
        different units the start is put on the new lift's own equipment, as when every lift is in its unit: hammer curls
@@ -1110,7 +1112,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     /* A timed hold with weight is put on its unit's equipment too: farmer holds at 50 lb a hand, marked kg (or every
        lift in kg), hold 22.5 kg, never 22.7 (50 lb read as a mass), with last time's seconds to beat; quoted as typed. */
     const HOLD = [{ id: 'A', name: 'Hold', items: [['farmerHold', 3, 30, 60, 2]] }];
-    const holds = Array.from({ length: 3 }, (_, k) => [addD(DAY, -7 * (3 - k)), 'A', [['farmerHold', [[50, 45, 2], [50, 45, 2], [50, 40, 2]]]]]);
+    const holds = Array.from({ length: 2 }, (_, k) => [addD(DAY, -7 * (2 - k)), 'A', [['farmerHold', [[50, 45, 2], [50, 45, 2], [50, 40, 2]]]]]);
     const hl = [];
     for (const o of [{ exUnit: { farmerHold: 'kg' } }, { unit: 'kg' }]) {
       P = await lifter(HOLD, holds, { logUnit: 'lb', ...o });
@@ -1146,7 +1148,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const at = (w, rs) => rs.map(r => [w, r, 2]);
     for (const other of [140, 260]) {
       const log = [
-        [addD(DAY, -28), 'A', [['machPress', at(200, [11, 11, 10])]]],
+        [addD(DAY, -28), 'A', [['machPress', at(200, [11, 10, 10])]]],
         [addD(DAY, -21), 'A', [['machPress', at(200, [11, 11, 10])]]],
         [addD(DAY, -14), 'A', [['machPress', at(other, [12, 12, 12]), { nw: true }]]],
         [addD(DAY, -7), 'A', [['machPress', at(200, [11, 11, 10]), { mc: '0' }]]]

@@ -3,11 +3,11 @@
    blank session, the fingerprint an edit is compared by, and hints said once.
    What reads the log or the settings to fill a session (suggestions, adjustments) is the engine's. */
 
-import type { DraftBlock, DraftSet, Session, SessionEx, Target, Unit } from './types';
+import type { DraftBlock, DraftSet, LineMark, Session, SessionEx, Target, Unit } from './types';
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
-import { effAt, fmtDate, LIGHT_RIR } from './format';
+import { effAt, fmtDate, LIGHT_RIR, repsEach } from './format';
 import type { EffScale } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
 import { goalOf } from './judge';
@@ -29,7 +29,9 @@ export function effTarget(b: DraftBlock): Target | null | undefined {
   if (!t || t.kind !== 'reps') return t;
   const nw = b.sets.filter(isMain).length;
   if (!Array.isArray(t.rs) || !(nw > 0) || nw >= Number(t.n)) return t;
-  return { ...t, n: nw, total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0) };
+  const { one, ...all } = { ...t, n: nw, total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0) };
+  // With the set asked for one more taken off, what is asked is more than the others had together.
+  return one && one[0] < nw ? { ...all, one } : all;
 }
 
 /** What a target's reason is read from: a block in the session (its hint)
@@ -40,6 +42,7 @@ interface TargetReason {
   text?: string | undefined;
   last?: string | undefined;
   basis?: string | null | undefined;
+  reason?: string | undefined;
 }
 
 /** The reason behind a target, in the engine's own words. b.hint is the
@@ -49,13 +52,14 @@ interface TargetReason {
     of the rules would be a second thing to keep right. The note says what
     does not set a target, by V's one rule for every session: a
     session of the lift with fewer sets or reps than its usual, or done
-    lighter, whatever the day. */
+    lighter, whatever the day. What the card says under its target (reason)
+    comes off too. */
 export function whyTarget(b: TargetReason | null | undefined): string {
   if (!b) return '';
   // A session block renames the suggestion's text to hint, so take either.
   const h = (b.hint || b.text || '').trim(),
     l = (b.last || '').trim();
-  const reason = l && h.startsWith(l) ? h.slice(l.length).trim() : h;
+  const reason = (l && h.startsWith(l) ? h.slice(l.length) : h).replace(b.reason || '', '').trim();
   const basis = b.basis
     ? ` The target comes from your last full session, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
     : '';
@@ -82,16 +86,14 @@ export function targetText(b: DraftBlock, at?: string | null): string | undefine
   if (at)
     return e.kind === 'reps'
       ? `${Number(e.total) + 1}+ reps ${overSets(Number(e.n), t === e ? b.plan : null)}${at}`
-      : `${e.repMin}+ reps in every set${at}`;
+      : `${repsEach({ ...b.plan, out: b.ln?.out }, e.repMin ?? 0)}${at}`;
   if (t === e) return b.target;
-  const m = b.target.match(
-    /^(\d+)(s?)\+ (reps )?(?:in one set|over (?:your first )?\d+ sets|in one hold|over (?:your first )?\d+ holds)( at .*)$/
-  );
+  if (e.one) return b.target;
+  const m = / at (.+?)(?:, (?:one|\d+s) more)?$/.exec(b.target);
   if (!m) return b.target;
-  const [, , s, reps, load] = m;
-  const hold = s === 's';
-  const over = e.n === 1 ? (hold ? 'in one hold' : 'in one set') : `over ${e.n} ${hold ? 'holds' : 'sets'}`;
-  return `${Number(e.total) + 1}${s}+ ${reps || ''}${over}${load}`;
+  const hold = /^\d+s/.test(b.target),
+    n = Number(e.n);
+  return `${Number(e.total) + 1}${hold ? 's+' : '+ reps'} ${overSets(n, null, hold ? 'hold' : 'set')} at ${m[1]}`;
 }
 
 /* "Over your first 3 sets" only when the plan has more sets than that, so
@@ -169,9 +171,10 @@ export function sessProgress(d: { ex: DraftBlock[] }): { n: number; k: number; p
    not recorded, so the column cannot say which set this row repeats. The
    later block shows dashes and the whole Last line instead of a wrong row.
    Keyed like sameExOnce: the lift and a lighter block. */
-export function lastDup(d: { ex: readonly Pick<DraftBlock, 'exId' | 'light'>[] }, bi: number): boolean {
+export function lastDup(d: { ex: readonly Pick<DraftBlock, 'exId' | 'light' | 'ln'>[] }, bi: number): boolean {
   const b = d.ex[bi];
-  return !!b && d.ex.slice(0, bi).some(x => x.exId === b.exId && !!x.light === !!b.light);
+  // The lines of one card each keep their own last time.
+  return !!b && d.ex.slice(0, cardAt(d.ex, bi)[0]).some(x => x.exId === b.exId && !!x.light === !!b.light);
 }
 
 /** The Last column beside working row i (counted from 0): set i of last time,
@@ -189,6 +192,48 @@ export function lastHead(b: DraftBlock, dup?: boolean): string {
   return k > 0 ? t.slice(0, k + 1) : t;
 }
 
+/* ---------- a lift's lines of sets ---------- */
+
+/* A lift planned as more than one kind of set (one heavy, then three lighter) is a block for each line of them, side by
+   side, each after the first saying its place (LineMark's `i`): every line has a target, a load and sets of its own, as
+   a lift has. On screen, and to whatever moves, folds, swaps, removes or counts an exercise, they are one card. */
+interface InCard {
+  exId: string;
+  light?: boolean | undefined;
+  ln?: LineMark | undefined;
+}
+/** Whether `b` is the next line of the lift that `a`, just above it, is a line of. */
+const lineAfter = (a: InCard, b: InCard): boolean =>
+  a.exId === b.exId && !a.light === !b.light && b.ln?.i != null && (a.ln?.i ?? 0) < b.ln.i;
+/** Where the card block `i` is on begins, and where it ends (one past its last block). */
+export function cardAt(ex: readonly InCard[], i: number): [number, number] {
+  let a = i,
+    z = i + 1;
+  while (a > 0 && lineAfter(ex[a - 1], ex[a])) a--;
+  while (z < ex.length && lineAfter(ex[z - 1], ex[z])) z++;
+  return [a, z];
+}
+/** The blocks of the card `b` is on: its lift's lines, or itself alone. */
+export function cardOf<B extends InCard>(ex: readonly B[], b: B): B[] {
+  const i = ex.indexOf(b);
+  return i < 0 ? [b] : ex.slice(...cardAt(ex, i));
+}
+/** A workout's exercises as its cards. */
+export function cardsOf<B extends InCard>(ex: readonly B[]): B[][] {
+  const out: B[][] = [];
+  for (let i = 0; i < ex.length; i += out[out.length - 1].length) out.push(ex.slice(...cardAt(ex, i)));
+  return out;
+}
+
+/** The line of a card to do next: the first not done from the last one started on, else the first not done; null once all are done. */
+export function lineNow(card: readonly DraftBlock[]): DraftBlock | null {
+  const from = card.reduce((k, x, i) => (x.sets.some(s => s.done && notWarm(s)) ? i : k), 0);
+  return card.find((x, i) => i >= from && !blockDone(x)) ?? card.find(x => !blockDone(x)) ?? null;
+}
+/** How many of a lift's sets come before block `b`'s own on its card: a line's rows are numbered through the lift. */
+export const setsAbove = (card: readonly DraftBlock[], b: DraftBlock): number =>
+  card.slice(0, Math.max(0, card.indexOf(b))).reduce((t, x) => t + x.sets.filter(isMain).length, 0);
+
 /* ---------- the same lift twice ---------- */
 
 /* The same exercise twice in one session (V): sets done on one lift
@@ -198,9 +243,10 @@ export function lastHead(b: DraftBlock, dup?: boolean): string {
    were done, and the numbers read them together (sameExOnce in IDX). A
    lighter block and a normal one are different work and never join, and
    neither do a lift and a variation that counts with it (vr): each keeps
-   its own name, and the numbers read them together. */
+   its own name, and the numbers read them together. The lines of a lift's
+   plan never join: each was asked for something else. */
 export function joinable(a: Joinable | null | undefined, b: Joinable | null | undefined): boolean {
-  return !!a && !!b && a.exId === b.exId && (a.vr || '') === (b.vr || '') && !a.light === !b.light;
+  return !!a && !!b && a.exId === b.exId && (a.vr || '') === (b.vr || '') && !a.light === !b.light && !a.ln && !b.ln;
 }
 
 /* Rows of a block made for the same exercise, appended to the one already
@@ -250,18 +296,26 @@ export function savedEx(b: DraftBlock): SessionEx {
     // The note's pictures and the variation it was done as; put last by lastFields once the plan's sets and a new-machine mark are on.
     ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),
     ...(b.vr ? { vr: b.vr } : {}),
-    ...(goal ? { goal } : {})
+    ...(goal ? { goal } : {}),
+    // Which line of its lift's plan it is, and the sets that line was planned at: the plan's count is the whole lift's.
+    ...(b.ln ? { ps: b.full ?? b.plan.sets, ln: b.ln } : {})
   };
 }
 
 /* A saved exercise's pictures go last, then the variation it was done as,
-   then what it was asked, where normalize writes them, so a session saved by Finish is the same text
-   a reload reads. */
-/** The saved exercises with each one's pictures, its variation and what it was asked moved to the end of its fields. */
+   then what it was asked and which line of its plan it is, where normalize writes them, so a session saved by Finish is
+   the same text a reload reads. */
+/** The saved exercises with each one's pictures, its variation, what it was asked and its line moved to the end of its fields. */
 export function lastFields(ex: readonly SessionEx[]): SessionEx[] {
   return ex.map(b => {
-    const { pics, vr, goal, ...rest } = b;
-    return { ...rest, ...(pics ? { pics } : {}), ...(vr ? { vr } : {}), ...(goal ? { goal } : {}) };
+    const { pics, vr, goal, ln, ...rest } = b;
+    return {
+      ...rest,
+      ...(pics ? { pics } : {}),
+      ...(vr ? { vr } : {}),
+      ...(goal ? { goal } : {}),
+      ...(ln ? { ln } : {})
+    };
   });
 }
 
@@ -392,6 +446,8 @@ export function draftCardio<C extends DraftCardio>(d: {
   return (d.cardio || []).filter(c => (c.min || 0) > 0).map(c => ({ ...c, date: d.date }));
 }
 
+/** The saved lines of a lift as the one exercise they were: every set in order, the note and pictures of each. */
+export const joined = (card: readonly SessionEx[]): SessionEx => joinAdjacent(card.map(({ ln: _ln, ...b }) => b))[0];
 /* Saved exercises side by side on the same lift become one, sets in order. */
 export function joinAdjacent<X extends Joinable>(ex: readonly X[]): X[] {
   const out: X[] = [];

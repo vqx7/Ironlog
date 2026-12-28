@@ -12,6 +12,7 @@ import type { DbRack, EngineState, Measurement, Settings } from './types';
 import type { BlkRef, DraftLike } from './session';
 import type { Trashed } from './records';
 import type { Modal } from './modals';
+import type { SetsOpen } from './setplan';
 
 /** The whole log as normalize() returns it: the fields the engine and the
     analytics read, typed field by field since 3b (EngineState), the settings
@@ -173,6 +174,8 @@ interface Ui {
   bLibM: string;
   bTarget: number;
   openItem: unknown;
+  /** What of the exercise open in Plan is open (setplan.ts). */
+  setsOpen: SetsOpen | null;
   dashEx: unknown;
   dashMuscle: string;
   histOpen: unknown;
@@ -238,6 +241,7 @@ export const ui: Ui = {
   bLibM: '',
   bTarget: 0,
   openItem: null,
+  setsOpen: null,
   dashEx: null,
   dashMuscle: 'chest',
   histOpen: null,
@@ -260,29 +264,6 @@ export const awayFrom = (): boolean => !!state.draft && !!ui.away && ui.away ===
 interface CloudSnap {
   exists: boolean;
   data(): unknown;
-}
-/** What a write expects a document to hold, read just before it: nothing (the document is new), its write
-    mark (`w`, which every write since 2.28 carries), or, for a document a build before 2.28 wrote, which carries no mark, its write time (`at`, null when it has none). */
-export type CloudSeen = null | { w: string } | { at: number | null };
-/** A sync document as written: its format (1), when it was written and when its content was last edited (each by
-    the writing device's clock), its write mark, and its content as JSON. */
-export interface CloudDoc {
-  v: 1;
-  at: number;
-  et: number;
-  w: string;
-  json: string;
-  /** The time each of its records was last edited by the lifter, by the record's key, where a device knows it. */
-  rt?: Record<string, number>;
-  /** Written by "Switch Back", which older builds had: the one mark the documents guard lets through while the rows decide. */
-  back?: true;
-}
-/** One document in the account, by path: read whole, and written whole only while it still holds what was read. */
-export interface CloudRef {
-  get(): Promise<CloudSnap>;
-  /** Writes the document if it still holds what `seen` says, in one step on the server: true when written, false
-      when another device wrote it first (the caller reads it again, merges and tries again). */
-  setIf(doc: CloudDoc, seen: CloudSeen): Promise<boolean>;
 }
 /** One record's row as a phone sends it (SUPABASE.md, Part 8): the record's kind and id, its copy as text (null once
     deleted for good), the copy's version (when the lifter last edited it, on which device, and how many times the
@@ -323,15 +304,14 @@ export interface CloudRows {
 /** The documents under one path of the account. */
 interface CloudDocs {
   get(): Promise<{ docs: (CloudSnap & { id: string })[] }>;
-  /** Deletes them all in one step, or only the one named (rowsync.ts oldCopyOut, the one place that does). Absent on the suites' stand-in, which has no rows. */
+  /** Deletes them all in one step, or only the one named (rowsync.ts oldCopyOut, the one place that does). */
   remove?: ((only?: string) => Promise<unknown>) | undefined;
 }
-/** The account's document store the sync uses: documents by path, a listing of a collection's documents, and, where
-    the backend has them, the account's rows. */
+/** The account as a backend hands it over (scripts/cloud-supabase.js) and the sync uses it: its rows, its own error log,
+    and the documents an account not yet moved to its rows was saved in, which are read and deleted, never written. */
 export interface CloudDb {
-  doc(path: string): CloudRef;
   collection(path: string): CloudDocs;
-  rows?: CloudRows | undefined;
+  rows: CloudRows;
   /** The app's own error log in the account, where the backend has one (errlog.ts). */
   errors?: CloudErrors | undefined;
 }
@@ -347,20 +327,6 @@ interface CloudErrors {
     browser: string;
   }): Promise<unknown>;
 }
-/** A document store as a backend hands it over: scripts/cloud-supabase.js writes conditionally (`setIf`); the
-    suites' stand-in, Claude's db (`cloudProvider`, sync.ts), writes plainly (`set`), and the sync gives it a
-    read-and-compare `setIf` of its own. */
-export interface CloudDbIn {
-  doc(path: string): {
-    get(): Promise<CloudSnap>;
-    set?(doc: CloudDoc): Promise<unknown>;
-    setIf?(doc: CloudDoc, seen: CloudSeen): Promise<boolean>;
-  };
-  collection(path: string): CloudDocs;
-  rows?: CloudRows | undefined;
-  errors?: CloudErrors | undefined;
-}
-
 /** The merge base a sync note keeps for a document (baseOf, sync.ts): per
     record fingerprints by list (a), per field (f) and per setting (s) for
     core, or the session in progress's fingerprint (d) and, since r56.1, the
@@ -385,16 +351,6 @@ export interface SyncNote {
   b?: Base | null | undefined;
 }
 
-/** A write of a document this device sent and has not heard back about: its write mark, the account
-    and the note it was sent from, and the note it makes once the account is found holding it. A write the server
-    applies can lose its answer on the way back; read later with this mark, it is known as this device's own. */
-export interface CloudSent {
-  w: string;
-  uid: string;
-  from: string;
-  note: SyncNote;
-}
-
 /* Where the sync is: on or not, the provider (db, uid), its status, each
    document's last sync note (meta: its hash, when, and the merge base) and
    this device's hashes (localH), when each document and each record in it was last edited (editAt, recAt) and sent, the queue of writes (chain), and the last error, typed
@@ -406,8 +362,6 @@ interface Cloud {
   status: CloudStatus;
   last: number | null;
   meta: Record<string, SyncNote>;
-  /** Writes sent and not yet answered, by document (CloudSent). */
-  sent: Record<string, CloudSent>;
   editAt: Record<string, number>;
   /** When each record was last edited by the lifter, as far as this device knows: by document, then by the record's key
       in it (sync.ts recordKeys). */
@@ -422,8 +376,6 @@ interface Cloud {
   chain: Promise<unknown>;
   t: number | null;
   retry: number;
-  dirtyAt: number;
-  lastPull: number;
   err: string | null;
 }
 /** The sync with the account (the type above). */
@@ -434,7 +386,6 @@ export const cloud: Cloud = {
   status: 'local',
   last: null,
   meta: {},
-  sent: {},
   editAt: {},
   recAt: {},
   gone: {},
@@ -445,8 +396,6 @@ export const cloud: Cloud = {
   chain: Promise.resolve(),
   t: null,
   retry: 0,
-  dirtyAt: 0,
-  lastPull: 0,
   err: null
 };
 

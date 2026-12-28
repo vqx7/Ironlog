@@ -36,7 +36,7 @@
 //      session kept and counted; the log reopens as the same bytes, r60 keeps
 //      the mark it does not know, an edit from History can take it off, and
 //      normalize keeps it only as true (fails on r60: no such choice).
-const { open, engine, screenOf, screenLeaks } = require('./h');
+const { open, engine, screenOf, screenLeaks, SOURCE } = require('./h');
 const { wide } = require('./wide');
 const FILE = process.argv[2] || 'index.html';
 const OLD = 'baselines/r60.html';
@@ -59,19 +59,19 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
   // this build with no page error and nothing undefined, NaN or [object Object] on screen (CL-3, 2.40). Until 2.40 this
   // section held r61 to r60 call for call on the wide histories, and every tab and the Guide to r60's, pinned since r64 to
   // r60 and r61 as published, so it read no code of the build under test (docs/ARCHIVE.md).
-  if (run(1) && !process.env.IRONLOG_FILE) {
+  if (run(1)) {
     const T0 = new Date('2026-10-11T12:00:00');
     const setup = async (ctx, page) => { await page.clock.setFixedTime(T0); };
     for (const [vn, v] of VARIANTS) for (const tab of [...TABS, 'session']) {
       const seed = DEMO + SET(v) + (tab === 'session' ? START : '');
       const o = { browser, seed, tab: tab === 'session' ? 'today' : tab, spaces: true, prep: "document.querySelectorAll('#view details').forEach(d=>{d.open=true;});" };
-      const b = await screenOf(FILE, o);
+      const b = await screenOf(SOURCE, o);
       const leaks = screenLeaks(b);
       ok(!b.errors.length && b.tree.length > 0 && !leaks.length, `1. ${tab}, ${vn}: drawn, with no page error and no undefined, NaN or [object Object] on screen`, { errors: b.errors, leaks });
     }
     // The Guide, every topic open, in each unit with RIR on and off.
     for (const unit of ['lb', 'kg']) for (const rir of ['on', 'off']) {
-      const P = await open(FILE, { browser, setup });
+      const P = await open(SOURCE, { browser, setup });
       const g = await P.page.evaluate(([unit, rir]) => {
         const L = window.__ironlog, S = L.state.settings;
         S.onboarded = true; S.unit = unit;
@@ -132,7 +132,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       await typeIn(barQ, unit === 'lb' ? 120 : 60);
       const bar = { field: await fieldOf(barQ), kg: await ev(() => window.__ironlog.state.settings.barKg) };
       // The first lift's load step on Plan: 1200 lb or 600 kg typed; a step is kept up to 500 kg.
-      await ev(uid => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.openItem = uid; L.render(); }, R.uid);
+      await ev(uid => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.openItem = uid; L.ui.setsOpen = { uid, more: true }; L.render(); }, R.uid);
       await wait(150);
       const stepQ = `#view input[data-it="inc"][data-uid="${R.uid}"]`;
       await typeIn(stepQ, unit === 'lb' ? 1200 : 600);

@@ -4,8 +4,9 @@
    so a session the analytics read as done lighter, or short of its usual,
    set a lift's plan there). */
 
-import type { Plan, Routine } from './types';
-import type { Model } from './model';
+import type { LineMark, Plan, Routine } from './types';
+import { cardsOf } from './session';
+import type { Exposure, Model } from './model';
 import { EXIn, freeModeIn, itemNameIn } from './model';
 import { andList, isDate } from './util';
 import { offTarget } from './formulas';
@@ -48,8 +49,12 @@ export function planForIn(
   const xs = (IDXIn(M).byEx[exId] || []).filter(x => x.date <= T && !offTarget(x) && !demo.has(x.sid));
   const x = xs[xs.length - 1];
   if (!x) return base;
-  const range = x.rr && !profRuleIn(M, EXIn(M, exId)) ? { repMin: x.rr[0], repMax: x.rr[1] } : {};
-  return { ...base, ...range, sets: x.pts.length };
+  // Of a lift done in more than one line of sets, the line of the most: sets at a share of another load are none of its own.
+  const own = [x, ...(x.others ?? [])].filter(o => !o.share),
+    most = own.reduce<Exposure | null>((a, o) => (a && a.pts.length >= o.pts.length ? a : o), null);
+  if (!most) return base;
+  const range = most.rr && !profRuleIn(M, EXIn(M, exId)) ? { repMin: most.rr[0], repMax: most.rr[1] } : {};
+  return { ...base, ...range, sets: most.pts.length };
 }
 
 /** The parts of a finished session that Finish's offer reads: the routine day
@@ -68,6 +73,7 @@ interface FinishedDraft {
     swappedFrom?: string | null | undefined;
     full?: number | undefined;
     light?: boolean | undefined;
+    ln?: LineMark | undefined;
     plan: Partial<Plan> & { ss?: string | null | undefined };
     sets: { done?: boolean | undefined; warm?: boolean | undefined }[];
   }[];
@@ -111,8 +117,10 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
   const add: RoutineUpdate['add'] = [],
     swap: RoutineUpdate['swap'] = [];
   const seen = new Set<string>();
-  for (const b of d.ex) {
-    if (have.has(b.exId) || seen.has(b.exId) || !b.sets.some(s => s.done && !s.warm)) continue;
+  const done = (b: FinishedDraft['ex'][number]): boolean => b.sets.some(s => s.done && !s.warm);
+  for (const card of cardsOf(d.ex)) {
+    const [b] = card;
+    if (have.has(b.exId) || seen.has(b.exId) || !card.some(done)) continue;
     seen.add(b.exId);
     // Limited-equipment swaps are for that session only.
     if (d.limited && b.swappedFrom) continue;
@@ -121,18 +129,24 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
        plan, and the next session asks other reps than this one). */
     if (b.swappedFrom && have.has(b.swappedFrom)) {
       const plan: RoutineUpdate['swap'][number]['plan'] = {};
-      for (const k of ['repMin', 'repMax', 'rir', 'rest', 'inc', 'jump'] as const) {
+      // A plan of several lines keeps its lines, each at its own reps and rest.
+      for (const k of b.ln?.all
+        ? (['rir', 'inc', 'jump'] as const)
+        : (['repMin', 'repMax', 'rir', 'rest', 'inc', 'jump'] as const)) {
         const v = b.plan[k];
         if (v != null) plan[k] = v;
       }
       swap.push({ from: b.swappedFrom, to: b.exId, ...(b.vr ? { vr: b.vr } : {}), plan });
     } else {
-      const { ss: _s, ...p } = b.plan;
+      const asPlanned = planForIn(M, b.exId, R, d.dayId, false, d.date, d.part === 2 ? 2 : 1);
+      // A plan of several lines goes in whole, with the weeks it has; one line as it was done.
+      const {
+        ss: _s,
+        day: _d,
+        ...p
+      } = b.ln?.all ? { ...asPlanned, day: null } : { ...b.plan, ...(b.ln?.out ? { out: true as const } : {}) };
       // A lift done lighter (the session, or the lift easing back after an injury) goes in at its full count.
-      const sets =
-        d.deload || d.light || b.light
-          ? (b.full ?? planForIn(M, b.exId, R, d.dayId, false, d.date, d.part === 2 ? 2 : 1).sets)
-          : p.sets;
+      const sets = !b.ln?.all && (d.deload || d.light || b.light) ? (b.full ?? asPlanned.sets) : p.sets;
       // A lift done as a variation that counts with it goes in as the lift named by the variation, as it was done.
       add.push({
         exId: b.exId,
@@ -157,7 +171,7 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
   const groups = new Map<string, string[]>();
   for (const b of d.ex) {
     const g = b.plan && b.plan.ss;
-    if (!g || !b.sets.some(x => x.done && !x.warm)) continue;
+    if (!g || !done(b)) continue;
     let list = groups.get(g);
     if (!list) groups.set(g, (list = []));
     list.push(b.exId);

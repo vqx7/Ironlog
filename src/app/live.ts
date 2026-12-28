@@ -119,8 +119,10 @@ import {
   shortMusclesIn
 } from './coach';
 import { easierTextIn } from './askwords';
-import { askForIn, daysOffIn, easesBackIn, suggestCoreIn, suggestIn } from './engine';
-import { heavierLoadIn, stepLoadIn, tapStepIn, incOfIn, lighterLoadIn, progStepIn, rackStepIn } from './loadsteps';
+import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
+import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
+import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
+import { hasLoadIn, heavierLoadIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
@@ -369,12 +371,15 @@ export const musTrend = live(musTrendIn);
 export const behindNext = live(behindNextIn);
 export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
-export const incOf = live(incOfIn);
 export const heavierLoad = live(heavierLoadIn);
-/** The next load down or up on a lift's list, for minus and plus on a set. */
-export const stepLoad = live(stepLoadIn);
-/** What one tap of minus or plus moves a load by, as the step strip's pill says it. */
-export const tapStep = live(tapStepIn);
+/** Where minus or plus takes a set's load, one step a lift. */
+export const tapLoad = live(tapLoadIn);
+/** How far a lift goes up from the load it was last done at, for Load Step. */
+export const liftStep = live(liftStepIn);
+/** How far a lift goes up from a load, for the demo's log. */
+export const usualStep = live(usualStepIn);
+/** Whether a load is one the lift has. */
+export const hasLoad = live(hasLoadIn);
 export const oddLoad = live(oddLoadIn);
 export const oddReps = live(oddRepsIn);
 export const greyR = live(greyRIn);
@@ -390,9 +395,25 @@ export const effU = live(effUIn);
 export const nextSets = live(nextSetsIn);
 export const bwNoLoad = live(bwNoLoadIn);
 export const lighterLoad = live(lighterLoadIn);
-export const progStep = live(progStepIn);
 export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
 export const suggest = live(suggestIn);
 export const easesBack = live(easesBackIn);
-export const askFor = live(askForIn);
+/** What every line of a lift's plan is asked next, with where the plan stands (lineasks.ts); its next lines alone; and those lines asked again after the sets done today. */
+export const askLines = live(askLinesIn);
+export const linesNow = live(linesNowIn);
+export const askThem = live(askThemIn);
+/** What a card of the workout open is asked now, from the sets done on it. */
+export const askCard = live(askCardIn);
+/** What a lift of several lines is asked, in one line (linesAskIn). */
+export const linesAsk = live(linesAskIn);
+/** What every week of a lift's plan asks (weekAsksIn); a week in one line; and weeks that come out at one weight. */
+export const weekAsks = live(weekAsksIn);
+export const weekSaid = live(weekSaidIn);
+export const sameWeeksSaid = live(sameWeeksSaidIn);
+/** What a lift is asked by its leading line (leadAskIn). */
+export const leadAsk = live(leadAskIn);
+/** Where the plan of a card on percentages stands, or null on any other. */
+export const cardMax = live(cardMaxIn);
+/** The plan max a lift's own best of late fills in (lineasks.ts maxFillIn). */
+export const maxFill = live(maxFillIn);

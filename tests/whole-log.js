@@ -400,7 +400,7 @@ function lifter(seed) {
     // A pair of 1.25 kg plates is the least put on a bar. Dumbbells in kilograms come in steps of 2 kg or of 2.5.
     const asks = await ev(() => {
       const L = window.__ironlog;
-      return ['bench', 'ohp', 'bbRow', 'backSquat', 'rdl', 'dbCurl'].map(id => [id, L.askFor(id, L.planFor(id)).sg.w]);
+      return ['bench', 'ohp', 'bbRow', 'backSquat', 'rdl', 'dbCurl'].map(id => [id, L.askLines(id, L.planFor(id)).lines[0].sg.w]);
     });
     const off = asks.filter(([id, w]) => !(w > 0) || (id === 'dbCurl' ? [2, 2.5] : [2.5]).every(s => Math.abs(w / s - Math.round(w / s)) > 1e-6));
     ok(!off.length, `${at} ... and asks each barbell and dumbbell lift logged in pounds for a load made of kilogram plates and dumbbells`, off);

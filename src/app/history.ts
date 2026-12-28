@@ -17,6 +17,7 @@ import { fmtDate, fmtDateRow, sessTm, hardSets } from './format';
 import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
 import { CHK_Q, chkWord } from './coach';
 import { addDays, count, today, WEEK_DAYS } from './util';
+import { cardsOf, joined } from './session';
 import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart, shownEx } from './live';
 import { loadNote } from './loads';
 import { normalize } from './normalize';
@@ -251,7 +252,8 @@ function sessionRow(
   // A deload's name ends " (deload)", so beside its tag it would read "(deload) deload": the tag says it once.
   const name = s.deload ? String(s.dayName || 'Session').replace(/ \(deload\)$/i, '') : s.dayName || 'Session';
   const tm = (perDay[s.date] || 0) > 1 && sessTm(s) ? `, ${sessTm(s)}` : '';
-  const filtered = ui.histEx && !open ? s.ex.find(x => x.exId === ui.histEx) : undefined;
+  const of = ui.histEx && !open ? cardsOf(s.ex).find(c => c[0].exId === ui.histEx) : undefined;
+  const filtered = of && joined(of);
   const fex = filtered ? EX(filtered.exId) : null;
   return html`<div class=${open ? 'hitem open' : 'hitem'}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s.deload ? html` <span class="tag blue">Deload</span>` : nothing}${
     s.free && !/freestyle/i.test(s.dayName || '') ? html` <span class="tag">Freestyle</span>` : nothing
@@ -281,9 +283,11 @@ function sessionPanel(
           .join(', ')}</p>
 `
       : nothing
-  }${s.ex.map(b => {
+  }${cardsOf(s.ex).map(c => {
+    // A lift is one entry, whatever its plan's lines of sets.
+    const b = joined(c);
     const ex = shownEx(b);
-    const pr = prs.some(p => p.exId === b.exId && itemOfSet(s.ex, p.exId, p) === b);
+    const pr = prs.some(p => p.exId === b.exId && c.some(x => itemOfSet(s.ex, p.exId, p) === x));
     return html`<p class=${pr ? 'small u-m0-0-6 hpr' : 'small u-m0-0-6'}><b>${ex.name}</b>${pr ? html` <span class="tag gold">PR</span>` : nothing}${wTag(s, b.exId)}: ${b.sets.map(x => setStr(ex, x)).join(', ')}${histUnits(ex)}${askedLine(ex, b.sets)}${
       b.note ? html`<br /><span class="muted">${b.note}</span>` : nothing
     }</p>${picStripSaved(b.pics)}

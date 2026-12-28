@@ -12,8 +12,9 @@ const tickedOf = pg => pg.evaluate(() => { const d = window.__ironlog.state.draf
 (async () => {
   const C = cloudOf();
   const setup = async (ctx, page) => { await C.setup('u1')(ctx, page); };
-  // week1: the phone starts on 2.83 (the live build) and updates; later: more than a week after the update.
-  const P = await H.open(STATE === 'week1' ? FILES.before : FILE, { clock: '2026-12-08T10:00:00', check: false, setup: async (ctx, page) => { await dbFault(ctx); await setup(ctx, page); } });
+  // week1: the phone starts on 2.83, its log one text, updates and signs in; later: more than a week after the update.
+  const old = STATE === 'week1';
+  const P = await H.open(old ? FILES.before : FILE, { clock: '2026-12-08T10:00:00', check: false, setup: async (ctx, page) => { await dbFault(ctx); if (!old) await setup(ctx, page); } });
   const { browser, ctx } = P;
   let page = P.page;
   await page.evaluate(([list]) => {
@@ -23,13 +24,15 @@ const tickedOf = pg => pg.evaluate(() => { const d = window.__ironlog.state.draf
     L.act(() => { L.state.settings.onboarded = true; L.state.settings.lastExport = '2026-12-07'; for (const x of list) L.state.sessions.push(x); });
     L.ui.tab = 'today'; L.render();
   }, [[sess('m1', '2026-11-20'), sess('m2', '2026-11-24'), sess('m3', '2026-12-01')]]);
-  ok(await synced(page), '(setup) signed in and synced');
-  await settle(page);
-  if (STATE === 'week1') {
+  if (old) {
+    await wait(700);
     await page.close();
     page = (await H.tab(P, FILE, setup)).page;
     await wait(700);
-    await settle(page);
+  }
+  ok(await synced(page), '(setup) signed in and synced');
+  await settle(page);
+  if (old) {
     ok(await page.evaluate(() => !!window.__ironlog.logKept.db && localStorage.getItem(window.__ironlog.KEY) != null), '(setup) updated: the log is in the database, the old save kept beside it');
   } else if (await page.evaluate(() => !!(window.__ironlog.logKept && window.__ironlog.logKept.db))) {
     // Eight days since the log moved into the database: the move's date set back, as tests/repro/db_noopen.js does.

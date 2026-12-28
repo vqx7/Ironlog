@@ -92,8 +92,12 @@ function repsAtIn(M: Model, b: DraftBlock, si: number, w: number | null): number
         ? { from: 0, r: t.r }
         : null;
   const next = byApp ? (above(byApp.from, true) ?? byApp.r) : null;
+  // The one set asked for more than last time, the same three workouts running (nextload.ts oneMore).
+  if (t?.one && there && t.one[0] === b.sets.slice(0, si).filter(isMain).length) return t.one[1];
+  // On a jump taken for want of any other way up, a plan of one number is asked for the fewest reps fine there.
+  const few = next != null && toLoad && +(t.repMin ?? 0) < lo;
   // A hold with nothing to beat (a deload, a return) is asked for less than its plan says, which last time's seconds hold (suggestTimedIn).
-  if (lo > 0 && lo === +b.plan.repMax && (!ex.timed || t)) {
+  if (!few && lo > 0 && lo === +b.plan.repMax && (!ex.timed || t)) {
     return there && t && !byApp ? Math.max(lo, last) : lo;
   }
   if (next != null) return next;

@@ -20,7 +20,7 @@ import {
 import type { Routine } from './types';
 import type { NewRoutine } from './routines';
 import { starterSigs } from './normalize';
-import { activeRoutine } from './live';
+import { activeRoutine, EX } from './live';
 import { state, ui } from './store';
 import { act } from './act';
 import { nameTaken } from './display';
@@ -202,6 +202,11 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         for (const x of u.swap) {
           const it = day.items.find(i => i.exId === x.from && mine(i));
           if (it) {
+            // Lines of reps, and an all-out last set, are nothing a hold can be done for, nor the other way round.
+            if (!!EX(x.from).timed !== !!EX(x.to).timed) {
+              delete it.sp;
+              delete it.out;
+            }
             it.exId = x.to;
             if (x.vr) it.vr = x.vr;
             else delete it.vr;

@@ -5,15 +5,13 @@
    phone signed in to the account, goes from a phone that signs out,
    and is deleted with the account, whose documents all go with it
    (SUPABASE.md, on delete cascade). With no account there is no photo. It is
-   not part of the log: it is one document of its own beside the log's
-   (`photo`, sync.ts), which no build before 2.34 reads (they read only the
-   log's ids, chunks.ts isChunkId), and it never goes into a backup, an export
-   or a problem report.
+   not part of the log: it is one row of its own beside the log's (rowsync.ts),
+   and it never goes into a backup, an export or a problem report.
    The phone keeps a copy so the button shows it offline (PHOTO_KEY), with a
    note of where that copy stands against the account (PHOTO_SYNC): whose
    account it is, when it was last changed, and whether a change made here is
    still to be sent. Of the phone's change and the account's, the later one is
-   kept (sync.ts, photoReconcile).
+   kept (rowsync.ts, takePhoto).
    It is drawn again as a small square JPEG through the same redraw as a
    note's picture (pics.ts, jpegOf), so a photo's location and camera data
    never reach storage and SVG is refused. At PHOTO_EDGE pixels it is under a
@@ -171,7 +169,7 @@ export function photoSent(et: number, uid: string): void {
 /** Signing out: the photo goes from the phone, unless it holds a change the account has not taken and the
     lifter chose to keep this phone's copy. That change stays, with its note of the account,
     and is sent when that account signs in here again; another account signed in here takes its own instead
-    (photoReconcile). Signed out, the menu shows no photo (photoUrl), and Today's line is offered again either way. */
+    (rowsync.ts takePhoto). Signed out, the menu shows no photo (photoUrl), and Today's line is offered again either way. */
 export function photoSignOut(keepUnsent: boolean): void {
   if (keepUnsent) prefDel(PHOTO_ASKED);
   else photoForget();

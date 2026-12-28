@@ -676,12 +676,13 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
         n++;
         const lines = [...s.querySelectorAll('.bs')].map(x => x.textContent.trim());
         const a = L.allTimeBests(id), b = L.sinceBack(id);
-        const older = !!b && !!a.heavy && a.heavy.date < b.from;
+        // The bests its line says: the heaviest, and the best estimate or, where no 1RM is said of it, the best set.
+        const older = !!b && [a.heavy, /best est /.test(lines[0]) ? a.est : a.top].some(x => !!x && x.date < b.from);
         if (older) two++;
         const okFirst = !a.heavy || new RegExp(`heaviest [^·]*, ${yr(a.heavy.date)}$`).test(lines[0]);
         const okSecond = older
           ? lines.length === 2 && lines[1].startsWith(`Since you came back on ${yr(b.from)}: `) && new RegExp(`heaviest [^·]*, ${yr(b.heavy.date)}$`).test(lines[1])
-          : lines.length === 1 || (!!b && !!a.est && a.est.date < b.from);
+          : lines.length === 1;
         const line = L.bestLine(id);
         const okLine = !line || !a.heavy || line.endsWith(', ' + yr(a.heavy.date)) || line === line.replace(/, [A-Z][a-z]{2} \d.*$/, '');
         if (!(okFirst && okSecond && okLine) && out.length < 4) out.push({ id, lines, line, from: b && b.from, heavy: a.heavy && a.heavy.date });
@@ -787,7 +788,8 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
       ['225 x 8 with 1, 2, then 3 in reserve, 2 planned: the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [1, 2, 3])],
       ['225 x 8 with 2, 3, then 4 in reserve, 2 planned: two more than planned is not yet clearly easy, so the same weight again', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 4])],
       ['225 x 8 with 2, 3, then 5 in reserve, 2 planned: clearly easy, so more weight', 'bench', [3, 6, 10, 2], three(225, 8, [2, 3, 5])],
-      ['a lateral raise held at 10 lb x 15, the top of 12 to 15, where 5 lb more is too big a jump: more reps first', 'dbLateral', [3, 12, 15, 1], ten(10, [15, 15, 15])],
+      ['a lateral raise at 10 lb x 15, the top of 12 to 15, workout after workout, where 5 lb more is a big jump: the third brings it, so more weight', 'dbLateral', [3, 12, 15, 1], ten(10, [15, 15, 15])],
+      ['a lateral raise back at 10 lb x 15 after 15 lb came back down: more reps first', 'dbLateral', [3, 12, 15, 1], ten(10, [15, 15, 15]).map((s, i) => (i === 8 ? [[15, 5, null], [10, 15, null], [10, 15, null]] : s))],
       ['a bench press held at 200 lb x 10, the top of 6 to 10: more weight', 'bench', [3, 6, 10, 1], ten(200, [10, 10, 10])],
       ['a bench press held at its heaviest load, 200 lb x 10', 'bench', [3, 6, 10, 1], ten(200, [10, 10, 10]), { max: 200 }],
       ['a bench press held at 200 lb x 8, inside 6 to 10', 'bench', [3, 6, 10, 1], ten(200, [8, 8, 8])],
