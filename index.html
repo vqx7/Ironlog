@@ -27082,33 +27082,33 @@ ${months.map(
   // src/app/setrows.ts
   var held6 = (k2, then) => ({
     now: () => state.settings[k2] ? "on" : "",
-    keep(v3) {
-      state.settings[k2] = !!v3;
+    keep(set, v3) {
+      set[k2] = !!v3;
     },
     ...then ? { then } : {}
   });
   var offFirst = (k2, more = {}) => ({
     now: () => state.settings[k2] ? "on" : "",
-    keep(v3) {
-      if (v3) state.settings[k2] = true;
-      else delete state.settings[k2];
+    keep(set, v3) {
+      if (v3) set[k2] = true;
+      else delete set[k2];
     },
     ...more
   });
   var onFirst = (k2, now3, after2) => ({
     now: () => now3() ? "on" : "",
-    keep(v3) {
-      if (v3) delete state.settings[k2];
-      else state.settings[k2] = false;
+    keep(set, v3) {
+      if (v3) delete set[k2];
+      else set[k2] = false;
       after2?.();
     }
   });
   var training = (k2) => ({
     now: () => String(prof()[k2] ?? ""),
-    keep(v3) {
+    keep(set, v3) {
       const { [k2]: was, ...rest2 } = prof(), np = profClean({ ...rest2, ...v3 === String(was ?? "") ? {} : { [k2]: k2 === "days" ? Number(v3) : v3 } });
-      if (np) state.settings.profile = np;
-      else delete state.settings.profile;
+      if (np) set.profile = np;
+      else delete set.profile;
     },
     undo: true
   });
@@ -27124,55 +27124,55 @@ ${months.map(
     days: training("days"),
     timeBudget: {
       now: () => String(state.settings.timeBudget ?? ""),
-      keep(v3) {
+      keep(set, v3) {
         const [lo, hi] = LIMITS.budgetMin, n3 = numIn(v3);
-        state.settings.timeBudget = n3 == null || n3 < lo ? null : Math.min(Math.round(n3), hi);
+        set.timeBudget = n3 == null || n3 < lo ? null : Math.min(Math.round(n3), hi);
       }
     },
     weekFrom: {
       now: () => String(weekFrom()),
-      keep(v3) {
+      keep(set, v3) {
         const w2 = weekFromOf(Number(v3));
-        if (w2) state.settings.weekFrom = w2;
-        else delete state.settings.weekFrom;
+        if (w2) set.weekFrom = w2;
+        else delete set.weekFrom;
       }
     },
     push: onFirst("push", pushes, holdsChanged),
     bwGoalPct: {
       now: () => String(state.settings.bwGoalPct ?? ""),
-      keep(v3) {
-        state.settings.bwGoalPct = between2(v3, -LIMITS.bwRatePct, LIMITS.bwRatePct);
+      keep(set, v3) {
+        set.bwGoalPct = between2(v3, -LIMITS.bwRatePct, LIMITS.bwRatePct);
       }
     },
     bwEvery: {
       now: () => String(bwEvery()),
-      keep(v3) {
+      keep(set, v3) {
         const k2 = bwEveryKept(Number(v3));
-        if (k2 !== void 0) state.settings.bwEvery = k2;
-        else delete state.settings.bwEvery;
+        if (k2 !== void 0) set.bwEvery = k2;
+        else delete set.bwEvery;
       }
     },
     unit: {
       now: appU,
-      keep(v3) {
-        state.settings.unit = v3 === "kg" ? "kg" : "lb";
+      keep(set, v3) {
+        set.unit = v3 === "kg" ? "kg" : "lb";
       },
       then: unitWords
     },
     barKg: {
       now: () => fmtWApp(barKg()),
       // Within the bar's bound in kilograms, the one a save keeps, and with the unit its field shows it in, the app's.
-      keep(v3) {
+      keep(set, v3) {
         const n3 = numIn(v3);
-        state.settings.barKg = n3 == null || n3 <= 0 ? null : typedBoundApp(n3, LIMITS.barKg);
-        if (state.settings.barKg != null) state.settings.barU = appU();
-        else delete state.settings.barU;
+        set.barKg = n3 == null || n3 <= 0 ? null : typedBoundApp(n3, LIMITS.barKg);
+        if (set.barKg != null) set.barU = appU();
+        else delete set.barU;
       }
     },
     timerMode: {
       now: () => state.settings.timerMode,
-      keep(v3) {
-        state.settings.timerMode = v3 === "manual" || v3 === "off" ? v3 : "auto";
+      keep(set, v3) {
+        set.timerMode = v3 === "manual" || v3 === "off" ? v3 : "auto";
       },
       then(v3) {
         if (v3 === "off") stopTimer();
@@ -27191,16 +27191,16 @@ ${months.map(
     // The workout open follows it at once: a move the app made on its next sets is taken back.
     fillFrom: {
       now: () => state.settings.fillFrom ?? "asked",
-      keep(v3) {
-        if (v3 === "mine") state.settings.fillFrom = "mine";
-        else delete state.settings.fillFrom;
+      keep(set, v3) {
+        if (v3 === "mine") set.fillFrom = "mine";
+        else delete set.fillFrom;
         for (const b2 of state.draft?.ex ?? []) appAsk(b2);
       }
     },
     rirMode: {
       now: () => state.settings.rirMode,
-      keep(v3) {
-        state.settings.rirMode = v3 === "off" || v3 === "cal" ? v3 : "on";
+      keep(set, v3) {
+        set.rirMode = v3 === "off" || v3 === "cal" ? v3 : "on";
       },
       then(v3) {
         const id = RIR_SAID[v3];
@@ -27209,9 +27209,9 @@ ${months.map(
     },
     rirScale: {
       now: rirScale,
-      keep(v3) {
-        if (v3 === "half" || v3 === "rpe") state.settings.rirScale = v3;
-        else delete state.settings.rirScale;
+      keep(set, v3) {
+        if (v3 === "half" || v3 === "rpe") set.rirScale = v3;
+        else delete set.rirScale;
       }
     },
     rirAsk: offFirst("rirAsk"),
@@ -27227,39 +27227,39 @@ ${months.map(
     }),
     todayStart: {
       now: () => state.settings.todayStart ?? "plan",
-      keep(v3) {
-        if (v3 === "free") state.settings.todayStart = "free";
-        else delete state.settings.todayStart;
+      keep(set, v3) {
+        if (v3 === "free") set.todayStart = "free";
+        else delete set.todayStart;
       }
     },
     askedShow: offFirst("askedShow"),
     theme: {
       now: () => state.settings.theme,
-      keep(v3) {
-        state.settings.theme = v3 === "dark" || v3 === "light" ? v3 : "system";
+      keep(set, v3) {
+        set.theme = v3 === "dark" || v3 === "light" ? v3 : "system";
       }
     },
     // Standard takes the style off, so the accent stored under it shows again as it was.
     style: {
       now: () => styleNow(state.settings)?.[0] ?? "",
-      keep(v3) {
+      keep(set, v3) {
         const st = STYLES.find(([k2]) => k2 === v3);
-        if (st) state.settings.style = st[0];
-        else delete state.settings.style;
+        if (st) set.style = st[0];
+        else delete set.style;
       }
     },
     accent: {
       now: () => state.settings.accent ?? ACCENT0,
-      keep(v3) {
-        if (v3 === ACCENT0 || !isAccent(v3)) delete state.settings.accent;
-        else state.settings.accent = v3;
+      keep(set, v3) {
+        if (v3 === ACCENT0 || !isAccent(v3)) delete set.accent;
+        else set.accent = v3;
       }
     }
   };
   function setTo(k2, v3) {
     const s3 = SETTINGS[k2];
     if (!s3) return false;
-    act(() => s3.keep(v3), { core: true, ...s3.undo ? { undo: true } : {} });
+    act(() => s3.keep(state.settings, v3), { core: true, ...s3.undo ? { undo: true } : {} });
     s3.then?.(v3);
     rerenderKeepScroll();
     return true;
@@ -32904,10 +32904,10 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       )}`
     });
   }
-  function putMeas(date, m3) {
-    const was = state.measurements.find((x2) => x2.date === date);
+  function putMeas(log2, date, m3) {
+    const was = log2.measurements.find((x2) => x2.date === date);
     if (was) Object.assign(was, m3);
-    else state.measurements.push({ id: uid(), date, demo: false, ...m3 });
+    else log2.measurements.push({ id: uid(), date, demo: false, ...m3 });
   }
   function field(id) {
     const el = document.getElementById(id);
@@ -32964,7 +32964,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
             state.bodyweights = state.bodyweights.filter((b2) => b2.date !== date);
             state.bodyweights.push({ id: uid(), date, kg: kg2, demo: false });
           }
-          if (waist != null) putMeas(date, { waist });
+          if (waist != null) putMeas(state, date, { waist });
         },
         { undo: was || kg2 == null }
       );
@@ -33021,7 +33021,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         return;
       }
       const date = today();
-      act(() => putMeas(date, m3), { undo: true });
+      act(() => putMeas(state, date, m3), { undo: true });
       for (const [k2] of MEAS) {
         const inp = field("ms_" + k2);
         if (inp) inp.value = "";
@@ -37748,27 +37748,27 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     ...r4,
     days: r4.days.map((d3) => ({ ...d3, items: d3.items.map((it) => ({ ...it, ss: null })) }))
   });
-  function putRoutine(r4) {
-    const blank = state.routines.find(
-      (x2) => routineEmpty(x2) && x2.id !== state.activeRoutineId && !state.sessions.some((s3) => s3.routineId === x2.id)
+  function putRoutine(log2, r4) {
+    const blank = log2.routines.find(
+      (x2) => routineEmpty(x2) && x2.id !== log2.activeRoutineId && !log2.sessions.some((s3) => s3.routineId === x2.id)
     );
     if (blank) Object.assign(blank, r4, { id: blank.id });
-    else state.routines.push(r4);
+    else log2.routines.push(r4);
     ui.bRoutine = blank ? blank.id : r4.id;
   }
-  function useRoutine(id) {
-    state.activeRoutineId = id;
+  function useRoutine(log2, id) {
+    log2.activeRoutineId = id;
     ui.bRoutine = id;
     ui.dayFocus = void 0;
     ui.todayDay = null;
   }
-  function firstRoutine(r4, kept2) {
+  function firstRoutine(log2, r4, kept2) {
     if (!kept2) {
-      state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-      state.routines.push(r4);
+      log2.routines = dropStarter(log2.routines, log2.sessions, starterSigs());
+      log2.routines.push(r4);
     }
-    useRoutine(kept2 ? kept2.id : r4.id);
-    state.settings.onboarded = true;
+    useRoutine(log2, kept2 ? kept2.id : r4.id);
+    log2.settings.onboarded = true;
   }
   function useReady(r0, from) {
     const r4 = fullRoutine(r0), same3 = state.routines.find((x2) => routineSig(x2) === routineSig(r4)), first = from === "welcome";
@@ -37776,12 +37776,12 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     act(
       () => {
         if (first) {
-          firstRoutine(r4, same3);
+          firstRoutine(state, r4, same3);
           for (const x2 of profApplyList(activeRoutine())) Object.assign(x2.it, x2.ch);
           return;
         }
         if (!same3) state.routines.push(r4);
-        useRoutine(same3 ? same3.id : r4.id);
+        useRoutine(state, same3 ? same3.id : r4.id);
       },
       { core: true, undo: !first }
     );
@@ -37915,8 +37915,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       closeSheets();
       act(
         () => {
-          if (m3.from === "welcome") firstRoutine(r4);
-          else putRoutine(r4);
+          if (m3.from === "welcome") firstRoutine(state, r4);
+          else putRoutine(state, r4);
         },
         { core: true, undo: m3.from !== "welcome" }
       );
@@ -37940,7 +37940,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     rActive(t4) {
       const r4 = state.routines.find((x2) => x2.id === t4.dataset.id);
       if (!r4) return;
-      act(() => useRoutine(r4.id), { core: true, undo: true });
+      act(() => useRoutine(state, r4.id), { core: true, undo: true });
       closeSheets();
       pageTo(0);
       render();

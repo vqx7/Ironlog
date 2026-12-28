@@ -27,6 +27,7 @@ import type { NewRoutine } from './routines';
 import { profApplyList } from './settraining';
 import { dayAt, nameFor } from './sheetsplan';
 import { showTab, state, ui } from './store';
+import type { State } from './store';
 import { say, sayWith } from './toast';
 import type { Day, Routine } from './types';
 import { count, uid, WEEK_DAYS } from './util';
@@ -46,31 +47,33 @@ const fullRoutine = (r: NewRoutine): Routine => ({
   days: r.days.map(d => ({ ...d, items: d.items.map(it => ({ ...it, ss: null })) }))
 });
 
+/* The three changes below are made to the log they are given, inside `act` by their caller: one Undo step and one
+   save for whatever the tap changed with them. */
 /** Puts a routine in the log and shows it in Plan: in place of one still empty and never used, rather than stacking another blank one. */
-function putRoutine(r: Routine): void {
-  const blank = state.routines.find(
-    x => routineEmpty(x) && x.id !== state.activeRoutineId && !state.sessions.some(s => s.routineId === x.id)
+function putRoutine(log: State, r: Routine): void {
+  const blank = log.routines.find(
+    x => routineEmpty(x) && x.id !== log.activeRoutineId && !log.sessions.some(s => s.routineId === x.id)
   );
   if (blank) Object.assign(blank, r, { id: blank.id });
-  else state.routines.push(r);
+  else log.routines.push(r);
   ui.bRoutine = blank ? blank.id : r.id;
 }
 /** Puts the routine in use, and Today and Plan on it. */
-function useRoutine(id: string): void {
-  state.activeRoutineId = id;
+function useRoutine(log: State, id: string): void {
+  log.activeRoutineId = id;
   ui.bRoutine = id;
   ui.dayFocus = undefined;
   ui.todayDay = null;
 }
 
 /** On a first run, puts a routine in place of the starter nobody chose; one with workouts logged against it always stays. */
-function firstRoutine(r: Routine, kept?: Routine): void {
+function firstRoutine(log: State, r: Routine, kept?: Routine): void {
   if (!kept) {
-    state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-    state.routines.push(r);
+    log.routines = dropStarter(log.routines, log.sessions, starterSigs());
+    log.routines.push(r);
   }
-  useRoutine(kept ? kept.id : r.id);
-  state.settings.onboarded = true;
+  useRoutine(log, kept ? kept.id : r.id);
+  log.settings.onboarded = true;
 }
 /** Uses a ready-made routine: on a first run in the untouched starter's place; on Plan, the one before moves to the lifter's others. The same one picked again, unchanged, is used rather than kept twice. */
 function useReady(r0: NewRoutine, from: string | undefined): void {
@@ -81,13 +84,13 @@ function useReady(r0: NewRoutine, from: string | undefined): void {
   act(
     () => {
       if (first) {
-        firstRoutine(r, same);
+        firstRoutine(state, r, same);
         // Your training, where it is set, applied as its Apply does (else Strength set there leaves the pick's plans as they were, and Settings then offers to apply it).
         for (const x of profApplyList(activeRoutine())) Object.assign(x.it, x.ch);
         return;
       }
       if (!same) state.routines.push(r);
-      useRoutine(same ? same.id : r.id);
+      useRoutine(state, same ? same.id : r.id);
     },
     { core: true, undo: !first }
   );
@@ -247,8 +250,8 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     closeSheets();
     act(
       () => {
-        if (m.from === 'welcome') firstRoutine(r);
-        else putRoutine(r);
+        if (m.from === 'welcome') firstRoutine(state, r);
+        else putRoutine(state, r);
       },
       { core: true, undo: m.from !== 'welcome' }
     );
@@ -272,7 +275,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   rActive(t) {
     const r = state.routines.find(x => x.id === t.dataset.id);
     if (!r) return;
-    act(() => useRoutine(r.id), { core: true, undo: true });
+    act(() => useRoutine(state, r.id), { core: true, undo: true });
     closeSheets();
     pageTo(0);
     render();

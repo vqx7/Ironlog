@@ -16,6 +16,7 @@ import { PROF_DAYS, PROF_EXP, PROF_GOALS, profClean } from './profile';
 import { LIMITS } from './records';
 import { effName, effShow, halfLbl, rirScale } from './effort';
 import { state } from './store';
+import type { State } from './store';
 import { primeAudio, stopTimer, timerRefresh, wakeOff, wakeOn } from './timer';
 import { say, sayWith } from './toast';
 import type { FixedId } from './messages';
@@ -27,47 +28,48 @@ import { adjOn, appAsk, holdsChanged, unitWords } from './worksets';
 
 /* ---------- the settings ---------- */
 
-/** A setting: what is chosen now, as text ('on' or nothing for a switch), what a choice keeps, and what follows it. */
+/** A setting: what is chosen now, as text ('on' or nothing for a switch), what a choice keeps, in the settings it is
+    given (`setTo` hands it the log's, inside `act`), and what follows it. */
 interface Setting {
   now(): string;
-  keep(v: string): void;
+  keep(set: State['settings'], v: string): void;
   undo?: true;
   then?(v: string): void;
 }
 /** A switch the log always holds. */
 const held = (k: 'timerSound' | 'timerCompact' | 'autoDone' | 'wakeLock', then?: (v: string) => void): Setting => ({
   now: () => (state.settings[k] ? 'on' : ''),
-  keep(v) {
-    state.settings[k] = !!v;
+  keep(set, v) {
+    set[k] = !!v;
   },
   ...(then ? { then } : {})
 });
 /** A switch that is off until turned on, and kept only then. */
 const offFirst = (k: 'askedShow' | 'rirAsk' | 'rirHalf', more: Partial<Setting> = {}): Setting => ({
   now: () => (state.settings[k] ? 'on' : ''),
-  keep(v) {
-    if (v) state.settings[k] = true;
-    else delete state.settings[k];
+  keep(set, v) {
+    if (v) set[k] = true;
+    else delete set[k];
   },
   ...more
 });
 /** A switch that is on until turned off, and kept only then. */
 const onFirst = (k: 'push' | 'autoAdj', now: () => boolean, after?: () => void): Setting => ({
   now: () => (now() ? 'on' : ''),
-  keep(v) {
-    if (v) delete state.settings[k];
-    else state.settings[k] = false;
+  keep(set, v) {
+    if (v) delete set[k];
+    else set[k] = false;
     after?.();
   }
 });
 /** One of Your Training's three answers: the one chosen, tapped again, takes it back. */
 const training = (k: 'goal' | 'exp' | 'days'): Setting => ({
   now: () => String(prof()[k] ?? ''),
-  keep(v) {
+  keep(set, v) {
     const { [k]: was, ...rest } = prof(),
       np = profClean({ ...rest, ...(v === String(was ?? '') ? {} : { [k]: k === 'days' ? Number(v) : v }) });
-    if (np) state.settings.profile = np;
-    else delete state.settings.profile;
+    if (np) set.profile = np;
+    else delete set.profile;
   },
   undo: true
 });
@@ -87,56 +89,56 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
   days: training('days'),
   timeBudget: {
     now: () => String(state.settings.timeBudget ?? ''),
-    keep(v) {
+    keep(set, v) {
       const [lo, hi] = LIMITS.budgetMin,
         n = numIn(v);
-      state.settings.timeBudget = n == null || n < lo ? null : Math.min(Math.round(n), hi);
+      set.timeBudget = n == null || n < lo ? null : Math.min(Math.round(n), hi);
     }
   },
   weekFrom: {
     now: () => String(weekFrom()),
-    keep(v) {
+    keep(set, v) {
       const w = weekFromOf(Number(v));
-      if (w) state.settings.weekFrom = w;
-      else delete state.settings.weekFrom;
+      if (w) set.weekFrom = w;
+      else delete set.weekFrom;
     }
   },
   push: onFirst('push', pushes, holdsChanged),
   bwGoalPct: {
     now: () => String(state.settings.bwGoalPct ?? ''),
-    keep(v) {
-      state.settings.bwGoalPct = between(v, -LIMITS.bwRatePct, LIMITS.bwRatePct);
+    keep(set, v) {
+      set.bwGoalPct = between(v, -LIMITS.bwRatePct, LIMITS.bwRatePct);
     }
   },
   bwEvery: {
     now: () => String(bwEvery()),
-    keep(v) {
+    keep(set, v) {
       const k = bwEveryKept(Number(v));
-      if (k !== undefined) state.settings.bwEvery = k;
-      else delete state.settings.bwEvery;
+      if (k !== undefined) set.bwEvery = k;
+      else delete set.bwEvery;
     }
   },
   unit: {
     now: appU,
-    keep(v) {
-      state.settings.unit = v === 'kg' ? 'kg' : 'lb';
+    keep(set, v) {
+      set.unit = v === 'kg' ? 'kg' : 'lb';
     },
     then: unitWords
   },
   barKg: {
     now: () => fmtWApp(barKg()),
     // Within the bar's bound in kilograms, the one a save keeps, and with the unit its field shows it in, the app's.
-    keep(v) {
+    keep(set, v) {
       const n = numIn(v);
-      state.settings.barKg = n == null || n <= 0 ? null : typedBoundApp(n, LIMITS.barKg);
-      if (state.settings.barKg != null) state.settings.barU = appU();
-      else delete state.settings.barU;
+      set.barKg = n == null || n <= 0 ? null : typedBoundApp(n, LIMITS.barKg);
+      if (set.barKg != null) set.barU = appU();
+      else delete set.barU;
     }
   },
   timerMode: {
     now: () => state.settings.timerMode,
-    keep(v) {
-      state.settings.timerMode = v === 'manual' || v === 'off' ? v : 'auto';
+    keep(set, v) {
+      set.timerMode = v === 'manual' || v === 'off' ? v : 'auto';
     },
     then(v) {
       if (v === 'off') stopTimer();
@@ -155,16 +157,16 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
   // The workout open follows it at once: a move the app made on its next sets is taken back.
   fillFrom: {
     now: () => state.settings.fillFrom ?? 'asked',
-    keep(v) {
-      if (v === 'mine') state.settings.fillFrom = 'mine';
-      else delete state.settings.fillFrom;
+    keep(set, v) {
+      if (v === 'mine') set.fillFrom = 'mine';
+      else delete set.fillFrom;
       for (const b of state.draft?.ex ?? []) appAsk(b);
     }
   },
   rirMode: {
     now: () => state.settings.rirMode,
-    keep(v) {
-      state.settings.rirMode = v === 'off' || v === 'cal' ? v : 'on';
+    keep(set, v) {
+      set.rirMode = v === 'off' || v === 'cal' ? v : 'on';
     },
     then(v) {
       const id = RIR_SAID[v];
@@ -173,9 +175,9 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
   },
   rirScale: {
     now: rirScale,
-    keep(v) {
-      if (v === 'half' || v === 'rpe') state.settings.rirScale = v;
-      else delete state.settings.rirScale;
+    keep(set, v) {
+      if (v === 'half' || v === 'rpe') set.rirScale = v;
+      else delete set.rirScale;
     }
   },
   rirAsk: offFirst('rirAsk'),
@@ -191,32 +193,32 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
   }),
   todayStart: {
     now: () => state.settings.todayStart ?? 'plan',
-    keep(v) {
-      if (v === 'free') state.settings.todayStart = 'free';
-      else delete state.settings.todayStart;
+    keep(set, v) {
+      if (v === 'free') set.todayStart = 'free';
+      else delete set.todayStart;
     }
   },
   askedShow: offFirst('askedShow'),
   theme: {
     now: () => state.settings.theme,
-    keep(v) {
-      state.settings.theme = v === 'dark' || v === 'light' ? v : 'system';
+    keep(set, v) {
+      set.theme = v === 'dark' || v === 'light' ? v : 'system';
     }
   },
   // Standard takes the style off, so the accent stored under it shows again as it was.
   style: {
     now: () => styleNow(state.settings)?.[0] ?? '',
-    keep(v) {
+    keep(set, v) {
       const st = STYLES.find(([k]) => k === v);
-      if (st) state.settings.style = st[0];
-      else delete state.settings.style;
+      if (st) set.style = st[0];
+      else delete set.style;
     }
   },
   accent: {
     now: () => state.settings.accent ?? ACCENT0,
-    keep(v) {
-      if (v === ACCENT0 || !isAccent(v)) delete state.settings.accent;
-      else state.settings.accent = v;
+    keep(set, v) {
+      if (v === ACCENT0 || !isAccent(v)) delete set.accent;
+      else set.accent = v;
     }
   }
 };
@@ -225,7 +227,7 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
 export function setTo(k: string, v: string): boolean {
   const s = SETTINGS[k];
   if (!s) return false;
-  act(() => s.keep(v), { core: true, ...(s.undo ? { undo: true } : {}) });
+  act(() => s.keep(state.settings, v), { core: true, ...(s.undo ? { undo: true } : {}) });
   s.then?.(v);
   rerenderKeepScroll();
   return true;

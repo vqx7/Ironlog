@@ -11,6 +11,7 @@ import { LIMITS, BW_MIN_KG, BW_MAX_KG, MEAS_MAX_CM } from './records';
 import { fieldValue, section, subsection } from './view';
 import { heightTxt, noLog, bwRate, bwRateSaid, LU, lenD, measAt, lenFrom } from './display';
 import { state, ui } from './store';
+import type { State } from './store';
 import { fmtDate } from './format';
 import { bodyFieldKg, BW_SHEET, bwEvery, bwLift, bwRow, weighRow } from './bwnudge';
 import { BWSNOOZE_KEY, prefGet, prefSet } from './storage';
@@ -152,11 +153,11 @@ ${
 /* ---------- the taps and fields ---------- */
 
 type Tap = { dataset: DOMStringMap };
-/** Tape measurements put with a day's others. */
-function putMeas(date: string, m: Record<string, number>): void {
-  const was = state.measurements.find(x => x.date === date);
+/** Tape measurements put with a day's others, in the log given: a change its caller makes inside `act`. */
+function putMeas(log: State, date: string, m: Record<string, number>): void {
+  const was = log.measurements.find(x => x.date === date);
   if (was) Object.assign(was, m);
-  else state.measurements.push({ id: uid(), date, demo: false, ...m });
+  else log.measurements.push({ id: uid(), date, demo: false, ...m });
 }
 /** The field a tap's data-in names, or the one given. */
 function field(id: string): HTMLInputElement | null {
@@ -219,7 +220,7 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           state.bodyweights = state.bodyweights.filter(b => b.date !== date);
           state.bodyweights.push({ id: uid(), date, kg, demo: false });
         }
-        if (waist != null) putMeas(date, { waist });
+        if (waist != null) putMeas(state, date, { waist });
       },
       { undo: was || kg == null }
     );
@@ -278,7 +279,7 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const date = today();
-    act(() => putMeas(date, m), { undo: true });
+    act(() => putMeas(state, date, m), { undo: true });
     for (const [k] of MEAS) {
       const inp = field('ms_' + k);
       if (inp) inp.value = '';
