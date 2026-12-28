@@ -26,7 +26,7 @@
     "playwright": "1.64.0",
     "prettier": "3.3.3",
     "sortablejs": "1.15.2",
-    "three": "0.159.0",
+    "three": "0.187.0",
     "typescript": "6.0.3"
   }
 }
