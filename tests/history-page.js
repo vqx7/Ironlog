@@ -36,7 +36,7 @@ const sections = {
     const m = await text('#view .mh');
     ok(m.length === 3 && /^December 3 workouts · \d PRs? · 2 cardio$/i.test(m[0]) && /^November 1 workout/i.test(m[1]) && /^October 1 workout/i.test(m[2]), 'a head for each month with what it holds', m);
     const c = await text('#view .hch');
-    ok(c.length === 7 && /^Mon 21 Push 6|^Mon 21 Push 3 sets · 50 min/i.test(c[0]) && /Bike 20 min/.test(c[1]) && /Run 32 min · 3\.1\d? mi · 145 bpm/.test(c[2]), 'a card each, newest first, cardio after the workout of its day', c);
+    ok(c.length === 7 && /^Mon 21 Push 6|^Mon 21 Push 3 sets · 50\smin/i.test(c[0]) && /Bike 20\smin/.test(c[1]) && /Run 32\smin · 3\.1\d?\smi · 145 bpm/.test(c[2]), 'a card each, newest first, cardio after the workout of its day', c);
     // Two workouts of one day each say when.
     await seed([...LOG(), work('e2', 2, 'Pull', [row(100)], { t: Date.parse(day(2) + 'T23:30:00Z') })]);
     const two = (await text('#view .hch')).slice(0, 2);

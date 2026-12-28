@@ -240,10 +240,10 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await tap('[data-act="chartRange"][data-id="heat"][data-v="all"]');
     ok(await ev(() => document.querySelectorAll('.cwk i').length) === 49, '"All" shows every week logged');
     const body = await text('#sec-consistency');
-    ok(/This week 30 min/.test(body) && /45 min/.test(body), 'cardio in minutes a week', body.slice(-500));
+    ok(/This week 30\smin/.test(body) && /45\smin/.test(body), 'cardio in minutes a week', body.slice(-500));
     ok(/This Block/i.test(body) && /Average workout/.test(body), 'this block, with its average workout');
     const load = await ev(() => { const s = window.__ironlog.state.sessions.filter(x => x.date >= '2026-12-07' && x.date <= '2026-12-13'); return Math.round(s.flatMap(x => x.ex.flatMap(b => b.sets)).reduce((a, x) => a + x.w * x.r, 0) / 0.45359237); });
-    const shown = Number((body.match(/All of last week ([\d,]+) lb/) || [])[1]?.replace(/,/g, ''));
+    const shown = Number((body.match(/All of last week ([\d,]+)\slb/) || [])[1]?.replace(/,/g, ''));
     ok(Math.abs(shown - load) <= load * 0.01, 'weight lifted last week is load times reps', [shown, load]);
     await tap('[data-act="blockLenOpen"]'); ok(await kind() === 'blockLen', 'Block Length opens'); await fits('Block Length');
     await tap('#modal [data-act="blockLenSet"][data-v="4"]');
@@ -261,7 +261,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await fold('body');
     ok(/Bodyweight not logged yet/.test(await sum('body')) && !(await ev(() => !!document.getElementById('chBW'))), 'no weigh-in: said, with no empty chart', await sum('body'));
     await be(weeks(), { bw: [28, 21, 14, 7, 0].map((a, i) => ({ id: 'w' + i, date: day(a), kg: (180 + i) * LB, demo: false })) }); await fold('body');
-    ok(/184 lb/.test(await sum('body')) && await ev(() => !!window.Chart.getChart('chBW')), 'the latest weight on the fold, and its chart', await sum('body'));
+    ok(/184\slb/.test(await sum('body')) && await ev(() => !!window.Chart.getChart('chBW')), 'the latest weight on the fold, and its chart', await sum('body'));
   }
 
   if (run(8)) {

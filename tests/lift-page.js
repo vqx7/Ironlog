@@ -65,12 +65,12 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     ok(await text('#view .ph .meta') === 'Today: Full Body', 'when it comes next', await text('#view .ph .meta'));
     const next = await text('#liftNext b');
     ok(next === '195 lb for 27+ reps in 3 sets', 'what is next, in full', next);
-    await fold('Records'); const rec = await page(); ok(new RegExp(`Best Estimate Dec 9, from 195×9 · 1\\.\\d+× bodyweight ${got.est} lb`).test(rec) && /195 lb Dec 9 9 reps 185 lb Nov 18 10 reps/.test(rec), 'Records says the same best, and the most reps at each weight', rec.slice(rec.indexOf('Records'), rec.indexOf('Records') + 400));
+    await fold('Records'); const rec = await page(); ok(new RegExp(`Best Estimate Dec 9, from 195×9 · 1\\.\\d+× bodyweight ${got.est}\\slb`).test(rec) && /195\slb Dec 9 9 reps 185\slb Nov 18 10 reps/.test(rec), 'Records says the same best, and the most reps at each weight', rec.slice(rec.indexOf('Records'), rec.indexOf('Records') + 400));
     ok((await texts('#view .t2 button')).join('|') === 'Heaviest 195×9 Dec 9|PRs 4 last Dec 9' || /^Heaviest 195×9 Dec 9\|PRs \d last Dec 9$/.test((await texts('#view .t2 button')).join('|')), 'the two tiles', await texts('#view .t2 button'));
     await fits('the page, Records open');
     await tap('#view .bk'); await tap('#tabs button[data-tab="today"]');
     const row = (await texts('#view .nav')).find(t => /Bench Press/.test(t)) || (await page());
-    ok(/195 lb 27\+ total reps/.test(row), 'Today asks the same', row.slice(0, 300));
+    ok(/195\slb 27\+ total reps/.test(row), 'Today asks the same', row.slice(0, 300));
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); });
     // Every workout of it, the latest first, opens in History; Back.
     await lift('bench'); const rows = (await ev(() => [...document.querySelectorAll('#view [data-act="wkOpen"]')].map(e => e.innerText.replace(/\s+/g, ' ').trim()))).filter(t => /×.*,/.test(t));
@@ -134,7 +134,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     ok(/185×8, same as Dec 2/.test(await text('.lp-n .w')), 'the same twice is said as the same', await text('.lp-n .w'));
     // 195x6 then 175x10: the better set is the lighter one.
     await be([work(14, { bench: [[195, 6, 6]] }), work(7, { bench: [[175, 10, 10]] })]); await lift('bench');
-    ok(/^estimate \d+ to \d+ lb Best estimate/.test(await text('.lp-n .w')), 'a better set at less weight is said as what each is worth', await text('.lp-n .w'));
+    ok(/^estimate \d+ to \d+\slb Best estimate/.test(await text('.lp-n .w')), 'a better set at less weight is said as what each is worth', await text('.lp-n .w'));
     await be([work(14, { plank: [[0, 40, 35, 30]] }), work(7, { plank: [[0, 50, 40, 35]] })]); await lift('plank');
     t = await page(); ok(/BW for 40s to BW for 50s Longest hold/.test(await text('.lp-n .w')) && !/\breps?\b/.test(t.replace(/How-To.*/, '')), 'a hold is said in seconds, never reps', [await text('.lp-n'), t.slice(0, 700)]);
     await tap('#view [data-act="liftWhatOpen"]'); ok((await texts('#modal .nav .a')).join('|') === 'Longest Hold|Total Seconds', 'its chart too', await texts('#modal .nav')); await tap('#modal [data-act="mClose"]');
@@ -181,7 +181,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     await fold('Weight and Equipment'); await tap('#view [data-act="equipOpen"]'); ok(await kind() === 'equip' && !(await P.page.$('#modal [data-act="machineOpen"]')), 'its equipment, without the machine of a workout that is not open', await kind()); await fits('Weight and Equipment');
     const was = await ev(() => window.__ironlog.askLines('bench', { sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 120 }, {}).lines[0].sg.brings);
     await P.page.fill('#modal [data-lf="inc"]', '20'); await P.page.locator('#modal [data-lf="inc"]').blur(); await wait(200); await tap('#modal [data-act="mClose"]');
-    ok(/steps of 20 lb/.test(await page()) && /bring 215 lb/.test(await text('#liftNext')), 'a step changed here is the step the next target goes by', [was / LB, await text('#liftNext')]);
+    ok(/steps of 20\slb/.test(await page()) && /bring 215\slb/.test(await text('#liftNext')), 'a step changed here is the step the next target goes by', [was / LB, await text('#liftNext')]);
     await tap('#view [data-act="equipOpen"]'); await tap('#modal [data-act="liftUnit"][data-v="kg"]'); await tap('#modal [data-act="mClose"]');
     ok(/kg/.test(await text('.lp-n .b')) && /kg for/.test(await text('#liftNext b')), 'in kg, all of it is', [await text('.lp-n .b'), await text('#liftNext b')]); await undo(); ok(/lb/.test(await text('.lp-n .b')), 'with Undo', await text('.lp-n .b'));
   }

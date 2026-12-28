@@ -179,12 +179,12 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     ok(/Barbell Bench Press 185×8, 185×8, 185×7/.test(t) && /No PRs this time\./.test(t) && !/tag green/.test(await ev(() => document.querySelector('#modal .rcd').innerHTML)), 'with nothing won: the sets, and "No PRs this time."', t);
     // A heavier single under the plan's 8 to 10.
     await start(base()); await tick(0, 0, { w: 245, r: 4 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
-    ok(/4 reps, under your 8-10 range\. Next time: \d+ lb/.test(t || ''), 'a PR for fewer reps than the plan says so, with what is asked next', t);
+    ok(/4 reps, under your 8-10 range\. Next time: \d+\slb/.test(t || ''), 'a PR for fewer reps than the plan says so, with what is asked next', t);
     const next = await ev(() => { const L = window.__ironlog; const p = L.planFor('bench'); return Math.round(L.suggest('bench', p, {}).w / 0.45359237); });
-    ok(new RegExp(`Next time: ${next} lb`).test(t || ''), "the engine's own next weight", [next, t]);
+    ok(new RegExp(`Next time: ${next}\\slb`).test(t || ''), "the engine's own next weight", [next, t]);
     // On a lift held for an injury, what is asked next is its weight alone: the reason stands on its own row in the workout.
     await start(base(), { injuries: [{ id: 'i1', m: 'j_shoulder', note: '', date: '2026-12-10' }] }); await tick(0, 0, { w: 245, r: 4 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
-    ok(/under your 8-10 range\. Next time: \d+ lb 245×4$/.test((t || '').trim()) && !/Shoulder|last time/i.test(t || ''), 'with an injury open, the PR says the next weight and nothing after it', t);
+    ok(/under your 8-10 range\. Next time: \d+\slb 245×4$/.test((t || '').trim()) && !/Shoulder|last time/i.test(t || ''), 'with an injury open, the PR says the next weight and nothing after it', t);
     // A PR on a lift that did not beat its target is still a PR: nothing beside it says there was none.
     await start(base()); await tick(0, 0, { w: 185, r: 9 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
     ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×9/i.test(t) && !/No PRs/.test(t), 'a PR with no target beaten: the PR, and never "No PRs this time."', t);
