@@ -69,14 +69,15 @@ const CEIL = { tick: 90, stats: 300, today: 120, idx: 400 };   // milliseconds, 
     L.log('test', new Error('A planted error'));
     for (const t of ['today', 'dash', 'today']) { L.ui.tab = t; L.render(); await w(30); }
     L.ui.tab = 'settings'; L.render(); await w(50);
-    const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; await w(30);
+    // 3.0: More is a page of Settings.
+    L.ui.pages = []; L.ACT.setOpen({ dataset: { g: 'more' } }); const g = document.querySelector('#setPage'); await w(30);
     // On show: not inside a fold that is closed (a closed fold's content keeps its boxes in some engines).
     const shown = el => !!el && !el.closest('details:not([open])');
-    const body = g.querySelector('.sec-b');
-    const version = [...body.querySelectorAll('p')].find(p => /^Version /.test(p.textContent.trim()));
+    const body = g;
+    const version = [...body.querySelectorAll('p, .nav .v')].find(p => /^Version /.test(p.textContent.trim()));
     const diag = body.querySelector('#diag');
     const closed = { version: version ? version.textContent.trim() : null, diag: !!diag && diag.tagName === 'DETAILS' && !diag.open,
-      summary: diag ? diag.querySelector('summary').textContent.trim() : null,
+      summary: diag ? diag.querySelector('summary .a > b').textContent.trim() : null,
       seen: [...body.querySelectorAll('[data-act]')].filter(shown).map(b => b.dataset.act), text: body.innerText };
     if (diag) diag.open = true; await w(30);
     const line = document.getElementById('timingLine');
@@ -96,7 +97,7 @@ const CEIL = { tick: 90, stats: 300, today: 120, idx: 400 };   // milliseconds, 
   // A step of account work, timed as the gate times each (a pull, a send, the photo, the rows, a sign-out): the line
   // names it the last account step, not a save, since it times any of them (2.94; found by the check of 2.93's message).
   const step = await P.page.evaluate(async () => { const L = window.__ironlog; if (!L.timed) return null; L.timed('sync', 12); L.ui.tab = 'settings'; L.render(); await new Promise(r => setTimeout(r, 30));
-    const g = document.querySelector('#view [data-mkey="more"]'); g.open = true; const f = g.querySelector('#diag'); if (f) f.open = true; await new Promise(r => setTimeout(r, 30));
+    L.ui.pages = []; L.ACT.setOpen({ dataset: { g: 'more' } }); const g = document.querySelector('#setPage'); const f = g.querySelector('#diag'); if (f) f.open = true; await new Promise(r => setTimeout(r, 30));
     const l = document.getElementById('timingLine'); return l ? l.textContent.trim() : null; });
   ok(step && /last account step 12 ms/.test(step) && !/save/.test(step), 'the timing line names the last step of account work as such', step);
   await P.ctx.close(); await browser.close();
