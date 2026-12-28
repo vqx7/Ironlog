@@ -14,7 +14,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { parkedHeld } from './park';
-import { CARDIO, CWHEN, ML, gearWord, injLabel, kindOf, kindable } from './library';
+import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { ssLetters } from './routines';
 import { LIGHT_RIR, fmtDate, estMin } from './format';
 import { DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE, repStep } from './formulas';
@@ -71,7 +71,8 @@ import {
   machineName,
   machineSetup,
   setShort,
-  setsDone
+  setsDone,
+  extrasSaid
 } from './display';
 import { tipButton, fieldValue, drawing, drawScreen, markup } from './view';
 import type { Part } from './view';
@@ -380,14 +381,15 @@ function setRow(
   const wn = b.sets.slice(0, si + 1).filter(isMain).length;
   // Last time's set for this row, beside this time's (V): working sets only, by their order.
   const lt = !isMain(s) ? '' : lastCell(b, wn - 1, dupB);
-  const gw = s.w == null ? greyW(b, si, d.date) : null;
+  const gw = s.w == null ? greyW(b, si, d.date) : null,
+    more = extrasSaid(ex, s);
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
-  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`${called}: a ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${setNo(card, b, si) ?? (s.warm ? 'W' : '↳')}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
+  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`${called}: a ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="setOpen" data-b=${bi} data-s=${si}>${setNo(card, b, si) ?? (s.warm ? 'W' : '↳')}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
         <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
         ${nr ? '' : rirButton(s.rir, bi, si, p.rir, nth)}
-        <button class=${'cbtn ' + (s.done ? 'on' : next ? 'nx' : '')} aria-label=${`${called} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir), nth) : nothing}${grayAt(bi, si) && s.done ? html`<p class="small muted sgsaid">Saved as ${s.r}${ex.timed ? 's. Held less' : ' reps. Did fewer'}? Tap the number.</p>` : nothing}`;
+        <button class=${'cbtn ' + (s.done ? 'on' : next ? 'nx' : '')} aria-label=${`${called} ${s.done && isMissed(s) ? 'missed' : 'done'}`} aria-pressed=${s.done ? 'true' : 'false'} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s.rir == null ? '' : String(s.rir), nth) : nothing}${more ? html`<p class="small muted sgsaid">${more}</p>` : nothing}${grayAt(bi, si) && s.done ? html`<p class="small muted sgsaid">Saved as ${s.r}${ex.timed ? 's. Held less' : ' reps. Did fewer'}? Tap the number.</p>` : nothing}`;
 }
 
 /* Minus and plus (V, 2026-11-08: "stepping by the lift's load step and one rep"). The set row has no room
@@ -561,7 +563,7 @@ function headRow(ex: ExerciseLike): TemplateResult {
   const nr = !rirShow(ex),
     side = sideTip(ex),
     word = loadColWord(ex);
-  return html`<div class=${'sg head' + (nr ? ' norir' : '')}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${word === 'Per side' ? html`<span class="lhn">Per </span>side` : word}</span><span class=${side ? 'hastip' : nothing} data-tip=${side ?? nothing}>${ex.timed ? (ex.perSide ? 'Sec/side' : 'Sec') : ex.perSide ? 'Reps/side' : 'Reps'}</span>${nr ? '' : html`<span>${effName()}</span>`}<span>Done</span></div>`;
+  return html`<div class=${'sg head' + (nr ? ' norir' : '')}><span data-tip="Tap a set's number for its kind, partials or Remove Set">#</span><span class="lsh">Last</span><span class="lh">${word === 'Per side' ? html`<span class="lhn">Per </span>side` : word}</span><span class=${side ? 'hastip' : nothing} data-tip=${side ?? nothing}>${ex.timed ? (ex.perSide ? 'Sec/side' : 'Sec') : ex.perSide ? 'Reps/side' : 'Reps'}</span>${nr ? '' : html`<span>${effName()}</span>`}<span>Done</span></div>`;
 }
 
 /** What can be done with a lift's sets, or with a superset's under the last of its lifts open: a set or a drop set more, a set less, the rest timer; and all of them marked done, or the ones left skipped. */
@@ -620,7 +622,7 @@ function openPart(sc: Scene, card: DraftBlock[], g: Group | null): TemplateResul
   const lastOpen = !g || g.cards.every((c, k) => k <= g.k || isFolded(d, c, on));
   return html`<section class=${`block${groupCls(g)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g)}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
       <div class="bh-btns"><button type="button" class=${'ib' + (noted ? ' hasnote' : '')} aria-label=${noted ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">${markup(NOTE_ICON)}</button><button type="button" class="ib" aria-label=${`Options for ${ex.name}`} data-act="bMenu" data-b=${bi}>⋯</button></div>
-      <div class="bh-sub"><p class="small muted">${groupTag(g)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords(d, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? (kindOf(ex) === 'stack' ? ', on a stack' : ', on plates') : ''}. Change`}>${liftU(ex)}</button></div></div>
+      <div class="bh-sub"><p class="small muted">${groupTag(g)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords(d, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
       ${machineLine(b.exId, bi)}${d.editingId ? '' : stripPart(d, card, sc.seen)}${bi === sc.bwAt ? bwWarn(b.exId, d.date) : ''}${bi === sc.calAt ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${b.lastNote && !b.note ? html`<p class="small lnote">Your note from ${fmtDate(b.lastNote.date)}: ${b.lastNote.text}</p>` : ''}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b.note}>${b.note}</p>${picStrip(bi, false)}

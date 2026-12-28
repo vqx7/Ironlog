@@ -3,7 +3,7 @@
    kind says what it holds, and an action reads a sheet's fields only after
    checking its kind. */
 
-import type { DraftBlock, Exercise } from './types';
+import type { Exercise } from './types';
 import type { RoutineUpdate } from './plans';
 import type { ImpMap, ImpRead } from './importing';
 
@@ -228,15 +228,16 @@ export type Modal =
   | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
   // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
   | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })
-  | (SheetBase & { kind: 'inc'; exId: string; plan: DraftBlock['plan']; typed?: boolean | undefined })
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
-  | (SheetBase & { kind: 'max'; exId: string; b?: number | undefined })
   // What a planned exercise's sets can be filled in as, by its place in the routine.
   | (SheetBase & { kind: 'setStyle'; uid: string })
   // The plan max of a lift whose plan takes percents of one, from its card in a workout.
   | (SheetBase & { kind: 'planMax'; exId: string; b: number })
-  // What a session's exercise holds in its load column, and the unit its weights are marked in: the block it is on.
-  | (SheetBase & { kind: 'unit'; b: number })
+  // "Weight and Equipment": all that the weight of a workout's lift goes by, from the block it is on.
+  | (SheetBase & { kind: 'equip'; b: number })
+  | (SheetBase & { kind: 'set'; b: number; s: number })
+  // "Sets, Reps and Rest" of a workout's lift: its item in the routine.
+  | (SheetBase & { kind: 'sets'; uid: string })
   /* The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.
      While it is: whether the one it is the same as is being picked (`join`), and where the name typed is another machine's
      (`taken`, its key), what was typed. */

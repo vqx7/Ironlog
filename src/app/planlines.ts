@@ -10,7 +10,7 @@ import { act } from './act';
 import { ALL_HELD, HOLD_TELLS } from './askwords';
 import { curRoutineB, effTgt, findItem, maxFillSaid, rirShow } from './display';
 import { effName, effShow, rirOff } from './effort';
-import { JUMP_TIP, leadOf, sourceOf } from './formulas';
+import { leadOf, sourceOf } from './formulas';
 import { LINE_OFF } from './lines';
 import type { LinesNow } from './lineasks';
 import { outsSaid, planSaid, setsSaid, STYLE_NAMES } from './linewords';
@@ -31,7 +31,8 @@ import {
   sameWeeksSaid,
   saidLoad,
   weekAsks,
-  weekSaid
+  weekSaid,
+  liftJump
 } from './live';
 import { marked } from './marks';
 import type { ExerciseLike, LineAsk } from './model';
@@ -65,6 +66,7 @@ import { fieldValue } from './view';
 import type { Field, Part } from './view';
 import { holdLift, putPlanMax, refreshEx, syncDraftPlan, typedMax } from './worksets';
 import type { Tap } from './workstate';
+import { loadField } from './liftload';
 
 /** The styles as "Set Style" lists them. */
 const STYLES: Readonly<Record<StylePick, string>> = {
@@ -264,7 +266,7 @@ function moreSaid(d: Day, it: PlanItem, ex: ExerciseLike): { inside: string; cha
   const changed = [
     max && ex.pmaxBy != null && `plan max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
     ex.inc != null && `load step ${fmtWOf(ex, liftStep(ex, planOn(d, it)))} ${liftU(ex)}`,
-    it.jump != null && `load jump ${it.jump}%`,
+    liftJump(ex) != null && `load jump ${liftJump(ex)}%`,
     holds(it.exId) && 'weight held',
     !it.sp && !!it.out && 'all-out last set'
   ];
@@ -281,8 +283,7 @@ function morePart(d: Day, it: PlanItem, ex: ExerciseLike, on: boolean): Template
     on
       ? html`<div class="rwb"><div class="grid2">${pcOnly ? nothing : html`<label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to Spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>`}
     ${onMax(it.sp) ? html`<label class="field">Plan Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : '')} placeholder="auto"></label>` : nothing}
-    <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, liftStep(ex, planOn(d, it))))} data-tip="Applies to this exercise on every day and routine"></label>
-    ${ex.timed || pcOnly ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder="auto"></label>`}</div>
+    ${loadField('inc', ex, planOn(d, it))}${ex.timed || pcOnly ? nothing : loadField('jump', ex, planOn(d, it))}</div>
     <label class="check-inline"><input type="checkbox" data-holdit=${it.uid} .checked=${live(held)} ?disabled=${!pushes()}>Hold the Weight</label>${held ? html`<p class="small muted u-m0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : nothing}
     ${plain && !ex.timed ? html`<label class="check-inline"><input type="checkbox" data-outit=${it.uid} .checked=${live(!!it.out)}>All-Out Last Set</label>${it.out ? outsNote(weeksOf(it)) : nothing}` : nothing}</div>`
       : nothing

@@ -13,7 +13,6 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import { act, toTrash, trashShown } from './act';
 import { CARDIOL, CWHENL } from './library';
 import { fmtDate, fmtDateRow, sessTm, hardSets } from './format';
-
 import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
 import { CHK_Q, chkWord } from './coach';
 import { addDays, count, today, WEEK_DAYS } from './util';
@@ -32,7 +31,7 @@ import { UNDO_DAYS } from './storage';
 import { confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { unitOnGrid } from './units';
-import { isWork } from './setkinds';
+import { isDone } from './setkinds';
 
 /** The cardio entries History lists; older ones are in the CSV export. */
 const CARDIO_SHOWN = 40;
@@ -172,7 +171,7 @@ function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): Te
   // A session's counted PRs: the same PRs, counted the same way, as Today's and Stats' "PRs, last 4 weeks".
   const prs = new Map<string, Pr[]>();
   for (const p of I.prs) if (p.big) prs.set(p.sid, [...(prs.get(p.sid) || []), p]);
-  const nWork = (s: Session): number => s.ex.reduce((a, b) => a + b.sets.filter(isWork).length, 0);
+  const nWork = (s: Session): number => s.ex.reduce((a, b) => a + b.sets.filter(isDone).length, 0);
   /* Sessions sit under their week (Monday start), with the week's totals on
      the header, its sets counted as This Week counts them (setkinds.ts); the totals cover every session of that week in
      the filter, not only the rows drawn so far. */

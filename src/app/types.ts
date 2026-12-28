@@ -111,6 +111,8 @@ export interface Exercise {
   pmaxOn?: string | undefined;
   /** How far the plan max goes up after a good round (kg), as typed in `pmaxU`; absent, about 2.5%. */
   pmaxBy?: number | undefined;
+  /** The share its load goes up by, in percent ("Load Jump %"), on every day; absent until typed, when its plan's days say it (loadsteps.ts jumpOfIn). */
+  jump?: number | undefined;
 }
 
 /** One line of a lift's plan: `n` sets of `lo` to `hi` reps. Where its load comes from (formulas.ts `sourceOf`): `off`, a
@@ -234,7 +236,13 @@ export interface LoggedSet {
   /** The unit `w` was entered in; last, where a build before it keeps the unknown field. Saved only where the number
       does not give it (merge.ts storedJson); read with it always (normalize.ts unitField). */
   u?: Unit | undefined;
+  /** Partials done after its full reps. A set of partials alone has 0 reps. */
+  pt?: number | undefined;
+  /** The reps of each side, left first, where they differ on a lift done one side at a time: `r` is the weaker side's. */
+  lr?: Sides | undefined;
 }
+/** The reps of a set's two sides, left first. */
+export type Sides = [number, number];
 
 /** A set's load and reps as the app asked them (LoggedSet's sg). */
 export type Asked = [number | null, number | null];
@@ -618,6 +626,9 @@ export interface DraftSet {
   ap?: number | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u), absent with no load; last, as there. */
   u?: Unit | undefined;
+  /** Its partials and its two sides' reps (LoggedSet). */
+  pt?: number | undefined;
+  lr?: Sides | undefined;
 }
 
 /** One entry of the error log Settings can copy: when, the area, the message, the build, and the first lines of the stack. */

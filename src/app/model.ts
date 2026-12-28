@@ -299,6 +299,7 @@ export interface LighterWeek {
 
 /** Everything IDX() builds once per change. Three values are added after it is
     built, by the readers that need them: rack steps (`_rack`, rackStep), the
+    load jump each lift's days say (`_jump`, jumpOfDays), the
     routine each past week was trained on (`weekRid`, weekRoutine) and the
     sessions a week it planned then, where its sessions recorded it (`weekPw`). */
 export interface Idx {
@@ -319,6 +320,7 @@ export interface Idx {
   lightWk: Partial<Record<string, LighterWeek>>;
   rirCov: { logged: number; total: number };
   _rack?: Record<string, number | null>;
+  _jump?: Record<string, { at: number | null; all: readonly number[] }>;
   weekRid?: Record<string, string | null>;
   weekPw?: Record<string, number>;
 }

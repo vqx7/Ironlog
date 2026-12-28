@@ -395,7 +395,7 @@ import {
 import { readyCard } from './workout';
 import { fbContext, fbShrink } from './report';
 import { rowsBusy, rowsDiag } from './rows';
-import { LEVEL } from './rowsnotes';
+import { LEVEL, levelNeeded } from './rowsnotes';
 import { errlogStart } from './errlog';
 import { timed } from './timing';
 import { accountStart, acctInit, syncLine, waiting } from './account';
@@ -502,6 +502,7 @@ function exposeForTests(): void {
     rowsDiag,
     // The level of sync this build asks an account for (rowsnotes.ts LEVEL), which the suites write layouts around.
     rowsLevel: LEVEL,
+    levelNeeded,
     undoNext,
     liftRead,
     draftMachine,

@@ -30,6 +30,8 @@ import type { Tap } from './workstate';
 import { HISTORY_ACTS, HISTORY_BINDS } from './history';
 import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
 import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
+import { loadChange, loadInput } from './liftload';
+import { SET_ACTS, setChange, setInput } from './setsheet';
 import { LINE_ACTS } from './planlines';
 import { DASH_ACTS, DASH_BINDS } from './stats';
 import { SECTION_ACTS } from './editsections';
@@ -86,6 +88,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...PICK_ACTS,
   ...START_ACTS,
   ...LIFT_ACTS,
+  ...SET_ACTS,
   ...PIC_ACTS,
   ...BW_ACTS,
   ...BREAK_ACTS,
@@ -248,13 +251,14 @@ function onInput(e: Event): void {
   if (!t) return;
   const m = ui.modal;
   sheetTyped(t);
-  if (t.id === 'incVal' && m && m.kind === 'inc') m.typed = true;
   // A weigh-in typed over the number kept across a switch of the scale's unit is the lifter's own now (bodyField).
   if (ui.bwKept && t.id === ui.bwKept.id) ui.bwKept = undefined;
   // The session screen's: a set's load and reps, cardio, the name, the notes.
   if (workoutInput(t)) return;
   // Plan's fields: an exercise's numbers, a day's name, the routine's name, the searches.
   if (planInput(t)) return;
+  // A lift's load step, load jump and heaviest load, on whichever screen or sheet (src/app/liftload.ts).
+  if (loadInput(t) || setInput(t)) return;
   if (t.dataset.band) {
     bandInput(t);
     return;
@@ -296,6 +300,7 @@ function onChange(e: Event): void {
   if (importChange(t)) return;
   // Plan's fields: an exercise's numbers, a day's name and rest day, Move to.
   if (planChange(t)) return;
+  if (loadChange(t) || setChange(t)) return;
   if (t.dataset.gym) {
     gymField(t);
     return;

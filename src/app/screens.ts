@@ -47,14 +47,14 @@ import {
   bmenuSheet,
   calibrationSheet,
   goalSheet,
-  incSheet,
-  maxSheet,
+  equipSheet,
   planMaxSheet,
   machineSheet,
-  unitSheet,
+  setsSheet,
   noteSheet,
   quickSheet
 } from './sheetslift';
+import { setSheet } from './setsheet';
 
 /** The drag lists on the page now, taken down before each draw. */
 let sortables: { destroy(): void }[] = [];
@@ -277,13 +277,14 @@ export const SHEETS: Sheets = {
     }
   },
   goal: { draw: goalSheet, typed: true },
-  inc: { draw: incSheet, typed: true },
   cardio: { draw: cardioSheet, typed: true },
   quick: { draw: quickSheet, typed: true },
-  max: { draw: maxSheet, typed: true },
   setStyle: { draw: styleSheet, typed: false },
   planMax: { draw: planMaxSheet, typed: true },
-  unit: { draw: unitSheet, typed: false },
+  // Changed in place, on the log.
+  equip: { draw: equipSheet, typed: false, live: true },
+  set: { draw: setSheet, typed: false, live: true },
+  sets: { draw: setsSheet, typed: false, live: true },
   machine: { draw: machineSheet, typed: true },
   variation: { draw: variationSheet, typed: true },
   cal: { draw: calibrationSheet, typed: true },

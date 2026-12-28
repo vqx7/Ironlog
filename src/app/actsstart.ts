@@ -30,8 +30,8 @@ import { swapPlan } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
-import { isWork } from './setkinds';
 import { withSpan } from './breaks';
+import { isDone, extrasOf } from './setkinds';
 
 /** A swap in Limited equipment much harder than the lift it replaces is done for these. */
 const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
@@ -389,7 +389,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           p.repMin = b.rr[0];
           p.repMax = Math.max(b.rr[0], b.rr[1]);
         }
-        const n = b.sets.filter(isWork).length;
+        const n = b.sets.filter(isDone).length;
         return { ...p, ...(n ? { sets: n } : {}), ...(b.ln?.out ? { out: true } : {}) };
       };
       const cards = (): DraftBlock[] =>
@@ -669,7 +669,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
                 // What the app asked of it when it was first ticked (391): an edit keeps it.
                 ...(x.sg ? { sg: [...x.sg] } : {}),
                 // The unit its load was entered in: an edit keeps it.
-                ...(x.u ? { u: x.u } : {})
+                ...(x.u ? { u: x.u } : {}),
+                ...extrasOf(x)
               })
             ),
             ...(b.nw ? { nw: true as const } : {}),

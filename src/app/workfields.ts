@@ -5,14 +5,11 @@
 import { act } from './act';
 import { CARDIOL, CWHENL } from './library';
 import { today, numIn, isDate, EPS } from './util';
-
 import { log } from './storage';
 import { EX, fromDOf, liftU } from './live';
 import { state, ui } from './store';
-
 import { drawing, fieldShown } from './view';
 import type { Field } from './view';
-
 import { W, blkIdx, blkRef, setRef, draftSet, greyIn, needHere, onRedraw, redraw, unloaded } from './workstate';
 import {
   acceptGrey,
@@ -32,13 +29,12 @@ import {
   loadOut
 } from './worksets';
 import { LIMITS, within } from './records';
-
 import { rerenderKeepScroll } from './page';
-
 import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
-import { isMissed } from './setkinds';
+import { hasReps } from './setkinds';
+
 /** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
 const TOUCH_MS = 700;
 /** With the effort strip about to open, an auto-mark waits this long for it before it marks the set. */
@@ -190,7 +186,7 @@ export function workoutChange(t: Field): boolean {
     if (s.done && s.r == null) {
       setDone(bi, si, false);
       t.dataset.cleared = '1';
-    } else if ((state.settings.autoDone || d.past) && !s.done && (+(s.r ?? 0) > 0 || isMissed(s))) {
+    } else if ((state.settings.autoDone || d.past) && !s.done && hasReps(s)) {
       const toRir = near(`.rirb[data-b="${bi}"][data-s="${si}"]`);
       const toW = !toRir && near(`.sg input[data-f="w"][data-b="${bi}"][data-s="${si}"]`);
       /* Leaving the field for the set's own minus or plus ticks it, as leaving it any other way does: the pills stay on
@@ -244,7 +240,7 @@ export function workoutChange(t: Field): boolean {
        missed set the lifter never logged). */
     const typed = needHere(bi, si) && s.w != null;
     if (typed) W.needAt = null;
-    const need = typed && (+(s.r ?? 0) > 0 || isMissed(s));
+    const need = typed && hasReps(s);
     if (s.done) {
       if (doneChanged(bi, si, 'w')) return true;
     } else if (rf) setDone(bi, si, true, true);

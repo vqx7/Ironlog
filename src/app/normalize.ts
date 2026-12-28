@@ -37,7 +37,6 @@ import type {
   WeekPlan
 } from './types';
 import type { DraftLike } from './session';
-
 import { machineKeys } from './model';
 import type { State } from './store';
 import {
@@ -134,7 +133,7 @@ import {
   blockWeeksKept,
   styleKept
 } from './layout';
-import { isMain, isWork } from './setkinds';
+import { isMain, isWork, extrasOf } from './setkinds';
 
 declare global {
   interface Window {
@@ -194,7 +193,7 @@ function planNums(p: Rec): Pick<Plan, 'sets' | 'repMin' | 'repMax' | 'rir' | 're
   };
 }
 
-/** A plan's load jump in percent, within its bound, absent unless set, so older plans keep their hash. */
+/** The load jump of a plan or a lift in percent, within its bound, absent unless set, so older ones keep their hash. */
 function jumpOf(p: Rec): { jump?: number } {
   const jump = Number(p.jump);
   return p.jump != null && p.jump !== '' && isNum(jump) ? { jump: Math.min(Math.max(jump, 0), LIMITS.jumpPct) } : {};
@@ -479,7 +478,8 @@ export function cleanSess(raw: unknown, si: number): Session {
                         // What the app asked of it, after the id, where a build before 2.61 keeps it.
                         ...(sg ? { sg } : {}),
                         // The unit its load was entered in, last, where a build that stores none keeps it.
-                        ...unitField(clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u)
+                        ...unitField(clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
+                        ...extrasRead(x, Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
                       },
                       KNOWN_SETF
                     )
@@ -1008,7 +1008,9 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     pmax: maxP,
     pmaxU: unitField(maxP ?? null, e.pmaxU).u,
     pmaxOn: typeof e.pmaxOn === 'string' && isDate(e.pmaxOn) ? e.pmaxOn : undefined,
-    pmaxBy: upP
+    pmaxBy: upP,
+    // The share its load goes up by, last: absent until it is typed.
+    ...jumpOf(e)
   });
 }
 
@@ -1229,7 +1231,13 @@ function goalField(g: Rec | null): { goal?: Goal } {
   return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n, ...to } } : {};
 }
 /** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
-const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u']);
+const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u', 'pt', 'lr']);
+/** A set's partials and its two sides' reps as read (setkinds.ts extrasOf), nothing where it has none. */
+function extrasRead(x: Rec, r: number | null): ReturnType<typeof extrasOf> {
+  const n = (v: unknown): number => Math.round(clampN(v, 0, LIMITS.reps, 0)),
+    [a, b] = arr(x.lr) ?? [];
+  return extrasOf({ r, pt: n(x.pt), ...(isNum(a) && isNum(b) ? { lr: [n(a), n(b)] } : {}) });
+}
 
 /* The unit a load was entered in, kept beside it. A load of 0 (or none) has none. A number typed or made in a unit lies
    on that unit's 0.05 steps and on no other's (unitOnGrid), so its number gives its unit, and the log is saved and sent
@@ -1271,7 +1279,8 @@ function cleanDraftSet(x0: unknown): DraftSet[] {
         // The load the app put in it, null for one the lifter typed or emptied.
         ...(x.ap === null ? { ap: null } : isNum(x.ap) ? { ap: clampN(x.ap, LOAD_MIN, LOAD_MAX, 0) } : {}),
         // The unit its load was entered in, last.
-        ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u)
+        ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
+        ...extrasRead(x, x.r == null || x.r === '' ? null : Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
       },
       KNOWN_SETF
     )

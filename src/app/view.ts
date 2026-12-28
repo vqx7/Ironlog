@@ -434,6 +434,27 @@ interface RowOpts {
 export function navRow(name: Part, act: string, o: RowOpts = {}): TemplateResult {
   return html`<button type="button" class="nav" ?disabled=${!!o.off} ${tap(act, o.data)}><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>${o.value ? html`<span class="v">${o.value}</span>` : nothing}<i class="go"></i></button>`;
 }
+/** One of a few choices in a list of rows, each with a line under its name: the one in use has the tick. */
+export function pickRow(name: string, on: boolean, act: string, o: Omit<RowOpts, 'value'> = {}): TemplateResult {
+  return html`<button type="button" class="nav" aria-pressed=${String(on)} ?disabled=${!!o.off} ${tap(act, o.data)}><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>${on ? html`<span class="v tick" aria-hidden="true">✓</span>` : nothing}</button>`;
+}
+/** A row that switches something on or off, with a line under its name. */
+export function switchRow(name: string, on: boolean, act: string, o: Omit<RowOpts, 'value'> = {}): TemplateResult {
+  return html`<div class="nav"><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span><button type="button" class=${on ? 'swt on' : 'swt'} role="switch" aria-checked=${String(on)} aria-label=${name} ?disabled=${!!o.off} ${tap(act, o.data)}></button></div>`;
+}
+/** One of a few choices, the one in use on: its name, and each choice's value and words. */
+export function choiceRow(
+  name: string,
+  act: string,
+  list: readonly (readonly [string, string])[],
+  on: string,
+  data: TapData = {}
+): TemplateResult {
+  return html`<div class="stk"><b>${name}</b><div class="seg" role="group" aria-label=${name}>${list.map(
+    ([k, l]) =>
+      html`<button type="button" class=${k === on ? 'chip on' : 'chip'} aria-pressed=${String(k === on)} ${tap(act, { ...data, v: k })}>${l}</button>`
+  )}</div></div>`;
+}
 /** Rows on one surface, under a small heading where they have one. */
 export function group(rows: Part, title?: string): TemplateResult {
   return html`${title ? html`<h4 class="gl">${title}</h4>` : nothing}<div class="gp">${rows}</div>`;

@@ -6,26 +6,12 @@
 
 import type { Exercise, MachineKind } from './types';
 import { isDate, isNum, numIn, today, uid } from './util';
-import { onMachines } from './library';
+import { onMachines, kindOf, kindable } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
 import { rowForNew, setLoad } from './session';
 import { rirScale } from './effort';
-import {
-  appU,
-  draftMachine,
-  EX,
-  fmtWOf,
-  fromDOf,
-  liftStep,
-  liftMachines,
-  liftMax,
-  liftU,
-  listLabel,
-  loadReadOf,
-  typedBoundOf,
-  itemName
-} from './live';
+import { appU, draftMachine, EX, fmtWOf, fromDOf, liftMachines, liftU, listLabel, loadReadOf, itemName } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
 import { state, ui } from './store';
@@ -52,19 +38,14 @@ import {
   newSetLoad,
   parseSets,
   refreshBlock,
-  refreshEx,
   holdLift,
   maxOffer,
   putPlanMax,
   typedMax
 } from './worksets';
-import { kindOf, kindable } from './library';
 import { planMaxShown } from './sheetslift';
 import { pickName, unname } from './machines';
-import { stepOnPlans } from './routines';
 
-/** The heaviest load a lift's limit may be, by the unit typed in. */
-const MAX_LOAD = { lb: 4000, kg: 2000 } as const;
 /** The most reps a calibration set to failure may be. */
 const CAL_MOST = 100;
 /** The highest reps in reserve a calibration set's call opens on. */
@@ -327,15 +308,21 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      weights whatever the app's or Your gym's unit (liftModelIn): a kg machine in a gym in lb is marked kg with the app
      in kg. Taken off when it matched the app's unit, the mark put the lift back on Your gym's lb plates, and no pick
      put it on kg's. */
-  unitOpen(t) {
+  equipOpen(t) {
     const b = Number(t.dataset.b);
-    if (state.draft && state.draft.ex[b]) openModal({ kind: 'unit', b });
+    if (state.draft?.ex[b]) openModal({ kind: 'equip', b });
+  },
+  setsOpen(t) {
+    if (t.dataset.uid) openModal({ kind: 'sets', uid: t.dataset.uid });
+  },
+  holdTog(t) {
+    const e = state.exercises.find(x => x.id === t.dataset.ex);
+    if (e && holdLift(e.id, !e.hold)) rerenderKeepScroll();
   },
   liftUnit(t) {
     const d = state.draft;
     const b = d && d.ex[Number(t.dataset.b)];
     const e = b && state.exercises.find(x => x.id === b.exId);
-    if (ui.modal && ui.modal.kind === 'unit') closeModal();
     if (!d || !b || !e) return;
     // The unit picked in the exercise's sheet. One the lift's weights are in already changes nothing: the unit it is
     // marked in on the machine it is on (model.ts EXIn), or the app's for a lift following it, with Your gym in that
@@ -381,7 +368,6 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     const b = d && d.ex[Number(t.dataset.b)];
     const e = b && state.exercises.find(x => x.id === b.exId);
-    if (ui.modal && ui.modal.kind === 'unit') closeModal();
     if (!d || !b || !e || !kindable(e)) return;
     const to: MachineKind = t.dataset.v === 'plates' ? 'plates' : 'stack';
     if (to === kindOf(EX(b.exId))) return;
@@ -469,53 +455,6 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
     const left = tot - at;
     sayWith('calibrated', { left, called: pred });
-  },
-  bMax(t) {
-    const bi = Number(t.dataset.b);
-    const b = state.draft && state.draft.ex[bi];
-    if (!b) return;
-    openModal({ kind: 'max', exId: b.exId, b: bi });
-  },
-  maxSave() {
-    const m = ui.modal;
-    const e = m && m.kind === 'max' ? state.exercises.find(x => x.id === m.exId) : undefined;
-    if (!e) {
-      closeModal();
-      return;
-    }
-    const n = numIn(fieldText('maxVal'));
-    // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
-    const sh = EX(e.id);
-    /* Saved as it was shown, it is kept as set, with its unit: one set in the other unit is shown as its match on this
-       unit's equipment (liftMax), and saved as that match it would move with every switch of units. */
-    if (e.maxLoad != null && n != null && String(numIn(fmtWOf(sh, liftMax(sh) ?? 0))) === String(n)) {
-      closeModal();
-      return;
-    }
-    if (n != null && n < 0) {
-      say('loadZeroOrBlank');
-      return;
-    }
-    closeModal();
-    // Kept as entered, in the unit the field shows it in.
-    act(
-      () => {
-        if (n != null && n > 0) {
-          e.maxLoad = kg(sh, Math.min(n, liftU(sh) === 'lb' ? MAX_LOAD.lb : MAX_LOAD.kg));
-          e.maxLoadU = liftU(sh);
-        } else {
-          delete e.maxLoad;
-          delete e.maxLoadU;
-        }
-      },
-      { core: true }
-    );
-    refreshEx(e.id);
-    rerenderKeepScroll();
-    const now = EX(e.id);
-    if (now.maxLoad != null)
-      sayWith('heaviestSet', { lift: now.name, load: `${fmtWOf(now, liftMax(now) ?? 0)} ${liftU(now)}` });
-    else sayWith('heaviestNone', { lift: now.name });
   },
   bPlanMax(t) {
     const b = Number(t.dataset.b),
@@ -608,56 +547,6 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
     say('goalRemoved');
   },
-  bInc(t) {
-    const b = state.draft && state.draft.ex[Number(t.dataset.b)];
-    if (!b) return;
-    openModal({ kind: 'inc', exId: b.exId, plan: b.plan });
-  },
-  incSave() {
-    const m = ui.modal;
-    const n = numIn(fieldText('incVal'));
-    if (n == null || n < 0) {
-      say('enterStep');
-      return;
-    }
-    const sheet = m && m.kind === 'inc' ? m : null;
-    const e = sheet && state.exercises.find(x => x.id === sheet.exId);
-    if (!sheet || !e) {
-      closeModal();
-      return;
-    }
-    const box = document.getElementById('incHold');
-    const hold = box instanceof HTMLInputElement && !box.disabled ? box.checked : !!e.hold;
-    // Saved without typing, nothing changes: a lift with no step of its own keeps following its default (Your gym's rack,
-    // say), and its own step stays as set, one set in the other unit too, shown as its match (stepReadIn). A number typed
-    // is saved, even the one shown (review: typing 5 on a 5 and 2.5 rack did nothing); so is any other number.
-    // The lift as its sheet showed it: in the unit of the machine it is on (model.ts EXIn). The record is what is changed.
-    const sh = EX(e.id);
-    const stepSet = sheet.typed || String(numIn(fmtWOf(sh, liftStep(sh, sheet.plan)))) !== String(n);
-    closeModal();
-    const holdSet = holdLift(e.id, hold);
-    if (!stepSet) {
-      if (holdSet) {
-        rerenderKeepScroll();
-        sayWith('weightHeld', { lift: e.name, on: hold });
-      }
-      return;
-    }
-    const inc = typedBoundOf(sh, n, LIMITS.step);
-    // Kept as entered, in the unit the field shows it in; on every day of its plans (stepOnPlans).
-    act(
-      () => {
-        e.inc = inc;
-        if (inc > 0) e.incU = liftU(sh);
-        else delete e.incU;
-        stepOnPlans(state.routines, e.id, inc);
-      },
-      { core: true }
-    );
-    refreshEx(e.id);
-    rerenderKeepScroll();
-    sayWith('loadStep', { lift: e.name, step: `${fmtWOf(sh, inc)} ${liftU(sh)}` });
-  },
   cardioNew() {
     openModal({ kind: 'cardio' });
   },
@@ -695,10 +584,6 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   liftOpen(t) {
     const exId = t.dataset.ex;
     if (exId) openModal({ kind: 'exhist', exId });
-  },
-  bHist(t) {
-    const b = state.draft && state.draft.ex[Number(t.dataset.b)];
-    if (b) openModal({ kind: 'exhist', exId: b.exId });
   },
   // The editor's muscle pickers already name the muscles; the figure is there on request (V: not both at once).
   exBodyTog() {

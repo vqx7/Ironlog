@@ -12,11 +12,9 @@ import { linkToggle } from './routines';
 import { DROP_START, WARM_RAMP, LIGHT_SHARE, repStep } from './formulas';
 import { count, today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
-
 import { CHK_Q } from './coach';
 import { BWASK_KEY, GRAYTIP_KEY, prefGet, prefSet } from './storage';
 import {
-  effU,
   effW,
   EX,
   fromDOf,
@@ -25,7 +23,6 @@ import {
   lighterLoad,
   lightZero,
   oddLoad,
-  saidLoad,
   toDOf,
   itemName,
   greyR,
@@ -34,12 +31,9 @@ import {
 import { showTab, state, ui } from './store';
 import { blockDone, cardOf, cardsOf, lineNow, newRow, editFp, madeLoad, setLoad, setName } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
-import type { Unit } from './types';
-import type { DraftBlock, DraftSet } from './types';
-
+import type { Unit, DraftBlock, DraftSet } from './types';
 import { setShort } from './display';
 import { coarse } from './env';
-
 import {
   W,
   blkIdx,
@@ -67,7 +61,6 @@ import {
   liftsOn,
   pairOf,
   warmFolded,
-  appMade,
   freeLoad,
   draftEntered,
   keepLiftMachine,
@@ -96,14 +89,13 @@ import {
 } from './worksets';
 import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP } from './records';
-
 import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
-
 import { say, sayWith } from './toast';
 import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
 import { pageTo } from './frame';
-import { isMain, isMissed, isWork } from './setkinds';
+import { isMain, isMissed, isWork, hasReps } from './setkinds';
+
 /** After an auto-mark, a tap on that set's checkmark within this many milliseconds confirms it rather than undoing it. */
 const AUTO_CONFIRM_MS = 15000;
 /** An exercise a tick moved up goes back when its sets are all unticked within this many milliseconds. */
@@ -135,7 +127,7 @@ function unfit(d: Draft, b: DraftBlock, si: number): boolean {
     x = shownAs(d, b, si);
   return (
     (!ex.bw && !ex.timed && x.w == null) ||
-    (!isMissed(s) && !(Number(x.r) > 0)) ||
+    (!hasReps(s) && !(Number(x.r) > 0)) ||
     (isMissed(s) && isMain(s) && lightZero(b, si, d.date)) ||
     (s.w != null && isMain(s) && !!oddLoad(b, si, d.date)) ||
     !!oddReps(b, s)
@@ -174,15 +166,10 @@ function settled(d: Draft, b: DraftBlock, cards: readonly DraftBlock[][]): void 
   W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
 }
 
-/* − Set. It takes the last row that holds nothing of the
-   lifter's (no tick, no reps, no RIR, and a load that is only the app's
-   suggestion), quietly. When every row holds something, it no longer
-   removes the last one on a single tap: it asks first, naming the set, and
-   Undo still follows; the last row not ticked goes first, a logged set only
-   after. Found again when confirmed: a cloud refresh may have replaced the
-   session while the question was open. The last set takes the exercise with it (item 130): an exercise is never left
-   with no sets, so − Set on its one set removes it as Remove from Workout does, asking first if the set holds
-   anything, with Undo. */
+/* − Set. It takes the last row that holds nothing of the lifter's (no tick, no reps, no RIR, and a load that is only
+   the app's suggestion), quietly. When every row holds something, the last one not ticked goes, a logged set only after,
+   with Undo and no question (V, 2026-12-25). The last set takes the exercise with it (item 130): an exercise is never
+   left with no sets, so it is then removed as Remove from Today does, asking first if the set holds anything. */
 function setRemove(t: Tap): void {
   const d = state.draft;
   const bi = Number(t.dataset.b);
@@ -196,83 +183,27 @@ function setRemove(t: Tap): void {
     rerenderKeepScroll();
     return;
   }
-  // The last set of one line of a lift's plan takes that line with it, its others staying.
-  const lines = cardOf(d.ex, b).length > 1;
-  if (b.sets.length === 1 && !lines) {
-    blockRemove(t);
-    return;
-  }
-  let i = -1;
-  for (let k = b.sets.length - 1; k >= 0; k--)
-    if (rowBlank(b.sets[k])) {
-      i = k;
-      break;
-    }
-  if (i >= 0) {
-    const last = b.sets.length === 1;
-    act(() => setOut(b, i), { inProgress: true, undo: last });
+  const lastOf = (want: (x: DraftSet) => boolean): number => b.sets.reduce((k, x, i) => (want(x) ? i : k), -1);
+  const blank = lastOf(rowBlank),
+    open = lastOf(x => !x.done);
+  if (blank >= 0 && b.sets.length > 1) {
+    act(() => setOut(b, blank), { inProgress: true });
     rerenderKeepScroll();
-    if (last) say('setRemoved');
+  } else removeSet(b, blank >= 0 ? blank : open >= 0 ? open : b.sets.length - 1);
+}
+/** Takes one set out of a lift, with Undo: a lift's only one takes the lift with it. */
+export function removeSet(b: DraftBlock, si: number): void {
+  const d = state.draft,
+    x = b.sets[si];
+  if (!d || !x) return;
+  // The last set of one line of a lift's plan takes that line with it, its others staying.
+  if (b.sets.length === 1 && cardOf(d.ex, b).length === 1) {
+    blockRemove({ dataset: { b: String(d.ex.indexOf(b)) } });
     return;
   }
-  for (let k = b.sets.length - 1; k >= 0; k--)
-    if (!b.sets[k].done) {
-      i = k;
-      break;
-    }
-  if (i < 0) i = b.sets.length - 1;
-  const x = b.sets[i],
-    ex = EX(b.exId),
-    did = d.id,
-    exId = b.exId,
-    what = setName(cardOf(d.ex, b), b, i);
-  // The load as the row shows it: typed, else the grey load the set would take, never 0.
-  const shown = x.w ?? effW(b, i, d.date),
-    shownU = x.w != null ? (x.u ?? null) : effU(b, i, d.date);
-  const val =
-    +(x.r ?? 0) > 0
-      ? // No load anywhere on a loaded lift: the reps alone, never a 0 the row does not show.
-        shown == null && !ex.bw && !ex.timed
-        ? `${x.r} rep${Number(x.r) === 1 ? '' : 's'}`
-        : setShort(ex, { w: shown ?? 0, r: x.r, u: shownU })
-      : x.w != null
-        ? saidLoad(ex, x.w, x.u)
-        : '';
-  // What the question names, so a set another phone changed while it is open is left as it is now.
-  const asked = [x.done, x.r, x.w];
-  // A warm-up's or a drop set's load is typed only when the lifter put it there, not when the app gave it as it was added.
-  const typed = +(x.r ?? 0) > 0 || x.rir != null || (x.w != null && !appMade(x)) || isMain(x);
-  confirmBox(
-    `Remove ${what.toLowerCase()}?`,
-    `${itemName(b)}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
-    'Remove Set',
-    () => {
-      const dd = state.draft;
-      const bb = dd && dd.id === did && dd.ex.includes(b) ? b : null;
-      const at = bb ? bb.sets.indexOf(x) : -1;
-      const xx = bb && bb.exId === exId ? bb.sets[at] : null;
-      if (!bb || !xx || xx.done !== asked[0] || xx.r !== asked[1] || xx.w !== asked[2]) {
-        say('setChanged');
-        rerenderKeepScroll();
-        return;
-      }
-      act(() => setOut(bb, at), {
-        inProgress: true,
-        undo:
-          bb.sets.length === 1 ||
-          (() => {
-            const d3 = state.draft;
-            if (!d3 || d3.id !== did || !d3.ex.includes(bb)) return false;
-            bb.sets.splice(Math.min(at, bb.sets.length), 0, xx);
-            adjSync(bb);
-            return true;
-          })
-      });
-      rerenderKeepScroll();
-      say(xx.done ? 'loggedSetRemoved' : 'setRemoved');
-    },
-    true
-  );
+  act(() => setOut(b, si), { inProgress: true, undo: true });
+  rerenderKeepScroll();
+  say(x.done ? 'loggedSetRemoved' : 'setRemoved');
 }
 
 /** A set taken out of a block, and with its last one the block, a line of its lift's plan. Called inside a change given to act. */
@@ -432,7 +363,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const b = d.ex[bi];
-    const noReps = !s.done && !(+(s.r ?? 0) > 0) && !isMissed(s);
+    const noReps = !s.done && !hasReps(s);
     const lr = noReps && b ? greyR(b, si) : null;
     if (noReps && (lr == null || !(lr > 0))) {
       say('enterRepsFirst');
@@ -462,24 +393,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       { inProgress: true }
     );
     if (was) rerenderKeepScroll();
-  },
-  // Numbers, placeholders and the progress bar all depend on which rows are working sets, so the block is drawn again.
-  sWarm(t) {
-    const s = draftSet(t);
-    const b = tapBlock(t);
-    if (!s || !b) return;
-    act(
-      () => {
-        if (isMain(s)) s.warm = true;
-        else if (s.warm) {
-          s.warm = false;
-          s.drop = true;
-        } else s.drop = false;
-        adjSync(b);
-      },
-      { inProgress: true }
-    );
-    rerenderKeepScroll();
   },
   /* The new working set copies the last working set's load, not a drop set's
      (DROP_START) or a warm-up's. Grey by default: the new row shows the load above

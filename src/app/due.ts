@@ -9,9 +9,9 @@ import type { Day, Routine, Session } from './types';
 import { dateIndexIn } from './logindex';
 import { skipsIn, spanOn, spansOf } from './breaks';
 import { sessCmp } from './records';
-import { isWork } from './setkinds';
 import { dayParts, dayWorkout, daySets, nextTrainIdx, partOf, sessDayIdx } from './routines';
 import { addDays, dayOfWeek, daysBetween, SUNDAY, WEEK_DAYS, weekPlace } from './util';
+import { isDone } from './setkinds';
 
 /* ---------- where a rotation stands ---------- */
 
@@ -614,7 +614,7 @@ export function lapsedIn(M: Model): { di: number; part: 1 | 2; name: string; las
                     s.routineId === R.id &&
                     sessDayIdx(R, s) === di &&
                     partOf(s) === part &&
-                    s.ex.reduce((n, b) => n + b.sets.filter(isWork).length, 0) >= whole
+                    s.ex.reduce((n, b) => n + b.sets.filter(isDone).length, 0) >= whole
                 )
                 .reduce((a, s) => (s.date > a ? s.date : a), '');
               return last && since(last) >= LAPSE.days

@@ -45,15 +45,14 @@ export const MAX_DAYS = 14;
    read the plan's, so 0 is put on each of the lift's items too, and a step other than 0 takes a 0 left on them back
    to the plan's own default: a fixed load set once is fixed on every day and routine, and no 0 left on a day comes
    back when the lift's step is cleared. */
-/** Puts a lift's step on its plan items, in every routine, as the rule above has it (`inc` 0, other, or null cleared). */
-export function stepOnPlans(routines: readonly Routine[], exId: string, inc: number | null): void {
-  for (const r of routines)
-    for (const d of r.days)
-      for (const it of d.items)
-        if (it.exId === exId) {
-          if (inc === 0) it.inc = 0;
-          else if (it.inc === 0) it.inc = DEFAULT_PLAN.inc;
-        }
+/** A lift's plan items, in every routine. */
+export const itemsOf = (routines: readonly Routine[], exId: string): PlanItem[] =>
+  routines.flatMap(r => r.days.flatMap(d => d.items.filter(it => it.exId === exId)));
+/** Puts a lift's step on its plans, as the rule above has it (`inc` 0, other, or null cleared). */
+export function stepOnPlans(plans: readonly { inc: number }[], inc: number | null): void {
+  for (const p of plans)
+    if (inc === 0) p.inc = 0;
+    else if (p.inc === 0) p.inc = DEFAULT_PLAN.inc;
 }
 
 /** A routine day's label: the weekday on a weekly schedule, else its place in the cycle. */

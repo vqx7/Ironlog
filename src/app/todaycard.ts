@@ -28,7 +28,6 @@ import {
   spans
 } from './live';
 import { effTgt, noLog, rirShow, setShort } from './display';
-import { isWork } from './setkinds';
 import { linesSaid } from './linewords';
 import { noticePart, gapAsked } from './notices';
 import { keptUntil, parkedHere } from './park';
@@ -39,6 +38,7 @@ import { markup, minPart } from './view';
 import type { Part } from './view';
 import type { Brief } from './model';
 import type { Day, Session } from './types';
+import { isDone } from './setkinds';
 
 /* ---------- what the card shows ---------- */
 
@@ -178,7 +178,7 @@ function prLines(done: readonly Session[]): TemplateResult[] {
 /** Today's workout done: what it was, the way to it, and what comes next. No big button: today is done. */
 function doneCard(c: Card): TemplateResult {
   const { done } = c,
-    sets = done.reduce((n, s) => n + s.ex.reduce((m, b) => m + b.sets.filter(isWork).length, 0), 0),
+    sets = done.reduce((n, s) => n + s.ex.reduce((m, b) => m + b.sets.filter(isDone).length, 0), 0),
     min = done.reduce((n, s) => n + (s.durMin || 0), 0),
     on = done[0]?.date ?? today();
   return hero(

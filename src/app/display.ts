@@ -24,7 +24,8 @@ import {
   pctOf,
   WEEK_DAYS,
   SUNDAY,
-  dayOfWeek
+  dayOfWeek,
+  count
 } from './util';
 import { estSaid, loadNote } from './loads';
 import { MAX_START } from './lines';
@@ -75,7 +76,7 @@ import { metSt } from './targets';
 import { NEW_MACHINE, machineOf, everySet } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
-import { isMain } from './setkinds';
+import { isMain, sidesOf } from './setkinds';
 
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
 export function undoLabel(): string {
@@ -107,24 +108,44 @@ export const distU = (): 'km' | 'mi' => (appU() === 'kg' ? 'km' : 'mi');
 export const distShow = (km: number): number =>
   Math.round((appU() === 'kg' ? km : km / KM_MI) * HUNDREDTHS) / HUNDREDTHS;
 
-/** One set, short: the load and reps (185×8), or the hold (BW for 45s), its load as entered in its unit; with `named`, the load's unit said in any unit. */
+/** What a set can hold besides its load and reps (LoggedSet). */
+type Extras = Pick<LoggedSet, 'pt' | 'lr'>;
+/** One set, short: the load and reps (185×8), or the hold (BW for 45s), its load as entered in its unit, then its two sides where they differ (50×9 left and 8 right) and its partials (185×8 with 4 partials); with `named`, the load's unit said in any unit. */
 export function setShort(
   ex: Pick<Exercise, 'bw' | 'timed' | 'unit'>,
-  x: { w: number | string | null | undefined; r: number | string | null; u: Unit | null | undefined },
+  x: { w: number | string | null | undefined; r: number | string | null; u: Unit | null | undefined } & Extras,
   named?: boolean
 ): string {
   // A set is quoted as entered (225 lb), its unit named when it is not the app's (listLabelIn), in any screen's list.
-  const l = listLabel(ex, +(x.w ?? 0) || 0, x.u, named);
-  return ex.timed ? `${l} for ${x.r}s` : `${l}×${x.r}`;
+  const l = listLabel(ex, +(x.w ?? 0) || 0, x.u, named),
+    of = (r: number | string | null): string => (ex.timed ? `${r}s` : String(r)),
+    lr = sidesOf(x),
+    did = lr ? `${of(lr[0])} left and ${of(lr[1])} right` : of(x.r),
+    at = ex.timed ? ' for ' : '×';
+  if (!x.pt) return `${l}${at}${did}`;
+  return Number(x.r) > 0 ? `${l}${at}${did} with ${count(x.pt, 'partial')}` : `${l}${at}${count(x.pt, 'partial')}`;
+}
+/** A set's partials and sides as its row says them under it: "3 partials", "Left 9, right 8"; '' with neither. */
+export function extrasSaid(ex: Pick<Exercise, 'timed'>, x: { r: number | string | null } & Extras): string {
+  const lr = sidesOf(x),
+    s = ex.timed ? 's' : '';
+  return [lr ? `Left ${lr[0]}${s}, right ${lr[1]}${s}` : '', x.pt ? count(x.pt, 'partial') : '']
+    .filter(Boolean)
+    .join(' · ');
 }
 /** Sets as done, in a line: "200×5, 200×5", warm-ups left out. */
 export const setsDone = (
   ex: Pick<Exercise, 'bw' | 'timed' | 'unit'>,
-  sets: readonly { w: number | null; r: number | string | null; u?: Unit | undefined; warm?: boolean | undefined }[]
+  sets: readonly ({
+    w: number | null;
+    r: number | string | null;
+    u?: Unit | undefined;
+    warm?: boolean | undefined;
+  } & Extras)[]
 ): string =>
   sets
     .filter(x => !x.warm)
-    .map(x => setShort(ex, { w: x.w, r: x.r, u: x.u }) + missedTag(x))
+    .map(x => setShort(ex, { ...x, u: x.u }) + missedTag(x))
     .join(', ');
 
 /** The effort called on a set and whether it was a calibration set, after its reps; nothing while reps in reserve is off, the rating kept with the set for when it is on. */
@@ -140,12 +161,12 @@ function calledStr(
 /** One saved set as History lists it: its mark, load and reps, missed, the effort called and a calibration set. */
 export function setStr(
   ex: Pick<Exercise, 'bw' | 'timed'>,
-  x: Pick<LoggedSet, 'w' | 'warm' | 'drop' | 'cal' | 'u'> & {
+  x: Pick<LoggedSet, 'w' | 'warm' | 'drop' | 'cal' | 'u' | 'pt' | 'lr'> & {
     r: number | string | null;
     rir?: number | string | null | undefined;
   }
 ): string {
-  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { w: x.w, r: x.r, u: x.u })}${missedTag(x)}${calledStr(ex, x)}`;
+  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { ...x, u: x.u })}${missedTag(x)}${calledStr(ex, x)}`;
 }
 
 /* ---------- moved with Plan and Stats ---------- */

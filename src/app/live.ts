@@ -138,7 +138,7 @@ import { briefIn, easierTextIn, loadsSaidIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
 import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
 import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
-import { hasLoadIn, heavierLoadIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
+import { hasLoadIn, heavierLoadIn, jumpIn, jumpOfDaysIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
@@ -409,6 +409,8 @@ export const tapLoad = live(tapLoadIn);
 export const liftStep = live(liftStepIn);
 /** How far a lift goes up from a load, for the demo's log. */
 export const usualStep = live(usualStepIn);
+export const jumpOfDays = live(jumpOfDaysIn);
+export const liftJump = live(jumpIn);
 /** Whether a load is one the lift has. */
 export const hasLoad = live(hasLoadIn);
 export const oddLoad = live(oddLoadIn);

@@ -80,7 +80,7 @@ import { hardCreditIn, isHardIn, rirEffIn, rirEstIn, tonnageIn, scoredIn, readLo
 import { atUsualLoad, atUsualWork, builtOn, idxShort } from './usual';
 import { judge } from './judge';
 import { idxPRsIn } from './prs';
-import { countsOf, isWork, setCredit } from './setkinds';
+import { countsOf, isWork, setCredit, isDone } from './setkinds';
 
 /** The lifts done in a week with no label, those of them read lighter, and those of these read since as a new level (idxAutoLighter). */
 type WeekCount = { n: number; l: number; up: number };
@@ -354,7 +354,7 @@ function tallyIn(
     total = 0,
     sum = 0;
   for (const s of b.sets) {
-    if (!isWork(s)) continue;
+    if (!isDone(s)) continue;
     // A saved set's RIR is a number or null, never '' (normalize), so the
     // test for '' never passes here; it is the test written for rows of a
     // session too, read through String so it holds for any value.

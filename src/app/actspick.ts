@@ -6,7 +6,7 @@
 
 import { uid, numIn } from './util';
 import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode } from './library';
-import { dayLabel, partOf, planOn, stepOnPlans, trainOn } from './routines';
+import { dayLabel, itemsOf, partOf, planOn, stepOnPlans, trainOn } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
 import { cardOf, joinRows, joinable } from './session';
 import { lineOfBlock, linesElsewhere } from './lineasks';
@@ -732,7 +732,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           const i = state.exercises.findIndex(x => x.id === e.id);
           if (i >= 0) state.exercises[i] = saved;
         }
-        if (stepEntered) stepOnPlans(state.routines, saved.id, saved.inc ?? null);
+        if (stepEntered) stepOnPlans(itemsOf(state.routines, saved.id), saved.inc ?? null);
       },
       { core: true }
     );

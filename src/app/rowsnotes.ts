@@ -30,16 +30,22 @@ export const nowStored = (): string | null => prefGet(NOW_KEY);
     an account switches to them; 3 keeps breaks, eased areas and the plans weeks ended with as records of the log's own,
     which a build before it drops from the documents it writes; 4 keeps a week's plan by the first day of the lifter's
     week, any weekday, which a build before it drops; 5 keeps the sets of a lift planned as more than one kind, or
-    all-out, which a build before it drops from a workout in progress and never asks for. An account whose layout asks
+    all-out, which a build before it drops from a workout in progress and never asks for; 6 keeps a set's partials and
+    its two sides' reps, which a build before it drops as it edits a workout, reading a set of partials alone as missed. An account whose layout asks
     for more is one this build cannot sync; one it syncs asks for the level its log needs (levelNeeded). */
-export const LEVEL = 5;
-/** The level that keeps every log with no such plan in it. */
-const LEVEL_PLAIN = 4;
-/** The level the log here needs of every phone on its account: this build's from the first plan of its new kinds, so a phone on the build before is asked to update only once there is something it would lose. */
+export const LEVEL = 6;
+/** The level of a log with a plan of lines in it, and of one with neither. */
+const LEVEL_LINES = 5,
+  LEVEL_PLAIN = 4;
+const extras = (x: { sets: readonly { pt?: number | undefined; lr?: unknown }[] }): boolean =>
+  x.sets.some(s => s.pt || s.lr);
+/** The level the log here needs of every phone on its account: a later one from the first record that needs it, so a phone on the build before is asked to update only once there is something it would lose. */
 export const levelNeeded = (): number =>
-  state.routines.some(r => r.days.some(d => d.items.some(it => it.sp || it.out))) || state.draft?.ex.some(b => b.ln)
+  state.sessions.some(s => s.ex.some(extras)) || state.draft?.ex.some(extras)
     ? LEVEL
-    : LEVEL_PLAIN;
+    : state.routines.some(r => r.days.some(d => d.items.some(it => it.sp || it.out))) || state.draft?.ex.some(b => b.ln)
+      ? LEVEL_LINES
+      : LEVEL_PLAIN;
 /** The characters of the account's checksum the notes keep of each copy. */
 const SUM_LEN = 12;
 /** The findings kept for Diagnostics. */

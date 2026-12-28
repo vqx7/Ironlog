@@ -41,8 +41,7 @@ import {
   weekFactor,
   workoutsAWeek,
   linkToggle,
-  routineEmpty,
-  stepOnPlans
+  routineEmpty
 } from './routines';
 import { SESSION_CAP, HELPER_CREDIT } from './formulas';
 import { repSpan } from './format';
@@ -64,7 +63,6 @@ import {
   invalidate,
   liftMax,
   liftU,
-  typedBoundOf,
   muscleStatus,
   targetOn,
   underUsual,
@@ -87,13 +85,12 @@ import {
   tabFoot,
   tipButton
 } from './view';
-import type { Field } from './view';
-import type { Part } from './view';
+import type { Field, Part } from './view';
 import type { Day, Exercise, MuscleKey, PlanItem, Routine } from './types';
 import { confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { bwWarn } from './bwnudge';
-import { refreshEx, syncDraftPlan } from './worksets';
+import { syncDraftPlan } from './worksets';
 import { itemSaid, linesChange, linesInput, maxByTyped, setsPart } from './planlines';
 import { parkedNames } from './park';
 import { pageTo } from './frame';
@@ -723,22 +720,12 @@ const clamp = (x: number, lo: number, hi: number): number => Math.min(Math.max(x
 
 /* An exercise's numbers, typed (data-it): each keystroke that reads as a
    number is kept, within what the engine reads (1 to 30 sets, reps or
-   seconds 1 to 600, rest up to 30 minutes, a load step up to 500, a jump up
-   to 20%), and saved when the typing pauses. A load step is the exercise's
-   own, on every day and routine. An empty jump goes back to automatic. */
+   seconds 1 to 600, rest up to 30 minutes), and saved when the typing pauses.
+   Its load's are the lift's (liftload.ts). */
 function itemInput(t: Field): void {
   const f = findItem(t.dataset.uid);
   if (!f) return;
   const k = t.dataset.it;
-  if (k === 'jump' && !String(t.value).trim()) {
-    act(
-      () => {
-        delete f.it.jump;
-      },
-      { core: true, soon: true }
-    );
-    return;
-  }
   const n = numIn(t.value);
   if (k === 'maxBy') {
     maxByTyped(f.it.exId, n);
@@ -747,21 +734,7 @@ function itemInput(t: Field): void {
   if (n == null) return;
   act(
     () => {
-      if (k === 'jump') f.it.jump = r1(clamp(n, 0, LIMITS.jumpPct));
-      else if (k === 'inc') {
-        const e = state.exercises.find(x => x.id === f.it.exId);
-        // In the unit the field shows it in, the lift's on the machine it is on (model.ts EXIn), as the field draws it.
-        const shown = e ? EX(e.id) : null;
-        // Within the step's bound in kilograms, the one a save keeps, not 500 in the unit typed (typedBoundIn).
-        const v = typedBoundOf(shown, Math.max(n, 0), LIMITS.step);
-        // The lift's own step, 0 a fixed load, on every day and routine (routines.ts stepOnPlans), kept with the unit its field shows it in.
-        if (e) {
-          e.inc = v;
-          if (v > 0) e.incU = liftU(shown);
-          else delete e.incU;
-          stepOnPlans(state.routines, e.id, v);
-        } else f.it.inc = v;
-      } else if (k === 'rir') f.it.rir = clamp(effIn(n), 0, EFFORT_TOP);
+      if (k === 'rir') f.it.rir = clamp(effIn(n), 0, EFFORT_TOP);
       else if (k === 'sets') f.it.sets = clamp(Math.round(n), 1, LIMITS.sets);
       else if (k === 'rest') f.it.rest = clamp(Math.round(n), 0, LIMITS.restS);
       else if (k === 'repMin') f.it.repMin = clamp(Math.round(n), 1, LIMITS.repRange);
@@ -775,8 +748,7 @@ function itemInput(t: Field): void {
    nothing can read). The field just changed wins: a
    minimum typed above the maximum raises it, a maximum typed below the
    minimum lowers it, so typing 12 then 15 into a 6 to 10 range gives 12 to
-   15. A change other than the sets is carried into a workout in progress
-   (syncDraftPlan), and a load step into the session's loads (refreshEx). */
+   15. A change is carried into a workout in progress (syncDraftPlan). */
 function itemChange(t: Field): void {
   const f = findItem(t.dataset.uid);
   const k = t.dataset.it;
@@ -789,12 +761,9 @@ function itemChange(t: Field): void {
         else f.it.repMin = f.it.repMax;
         range = repSpan(f.it.repMin, f.it.repMax, '-');
       }
-      if (k !== 'sets') {
-        // The caches go first, so the workout in progress reads the plan as it now is.
-        invalidate();
-        syncDraftPlan(f);
-        if (k === 'inc') refreshEx(f.it.exId);
-      }
+      // The caches go first, so the workout in progress reads the plan as it now is.
+      invalidate();
+      syncDraftPlan(f);
     },
     { core: true }
   );

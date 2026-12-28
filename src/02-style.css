@@ -575,12 +575,16 @@ button.nav{cursor:pointer}
 /* The way back from a page inside a tab. */
 .bk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px 0 0;margin:8px 0 -14px;border:0;background:none;color:var(--muted);font:600 calc(14*var(--t)) var(--font);cursor:pointer}
 .bk::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 2px 0 3px}
+.stk{display:block;padding:10px 0 12px;border-bottom:1px solid var(--line)}.stk:last-child{border-bottom:0}
+.stk>b{display:block;font-size:calc(15.5*var(--t));font-weight:600}
+.stk>span{display:block;font-size:calc(13*var(--t));color:var(--muted);margin:1px 0 0}
+.stk .seg{margin-top:8px;width:100%}.stk .seg button{flex:1;padding:0 4px}
 /* A switch: 30 px tall to look at, 44 to press. */
 .swt{flex:none;width:50px;height:30px;border-radius:999px;background:var(--surface-3);position:relative;border:0;padding:0;cursor:pointer}
 .swt::before{content:"";position:absolute;inset:-7px}
 .swt::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
 .swt.on{background:var(--volt)}.swt.on::after{left:23px;background:var(--on-volt)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .panel{background:var(--surface);border-radius:var(--r-md);padding:13px 14px}
 /* The menu (r27): full-width rows, 48 px tall, with a chevron. */
 .gsec{border-bottom:1px solid var(--line-soft)}
@@ -723,6 +727,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .imain b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.25}
 .imain span{font-size:calc(13*var(--t));color:var(--muted);font-variant-numeric:tabular-nums}
 .ied{padding:8px 2px 12px 36px}
+.sheet .ied{padding:0}
 .ied .grid3{align-items:end}
 /* A lift's sets, opened (planlines.ts): a row that opens for each line of sets, each week and "More", one thin line
    between. A week's own rows stand in from the week's edge. */
@@ -923,7 +928,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 /* The first page (firstpage.ts). */
 .ob.f1{gap:0;min-height:0;padding:8px 0 30px}
 .f1h{font:800 calc(44*var(--t))/1 var(--display);text-transform:uppercase;margin:6px 0 16px;text-wrap:balance}
-.f1 .two .btn{min-height:50px}
+.f1 .pair .btn{min-height:50px}
 .f1l{justify-content:center;margin-top:8px}
 .f1c{text-align:center;margin-top:14px}
 .f1d{margin:18px 0 0}
@@ -1143,6 +1148,9 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .mg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .mg .btn{min-height:46px;padding:0 8px;font-size:calc(14*var(--t));line-height:1.15;text-align:center}
+.mg .btn.w,.mg:not(.three) .btn:last-child:nth-child(odd){grid-column:1/-1}
+.nav .tick{color:var(--volt-line);font-weight:700}
+.mg+.gp{margin-top:12px}.sheet .grid2+.gp,.sheet .field+.gp{margin-top:14px}
 .mg .btn.on{box-shadow:inset 0 0 0 2px var(--ink)}
 .dayh{margin:0 0 10px!important}
 .dayh b{color:var(--ink)}

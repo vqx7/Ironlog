@@ -111,6 +111,17 @@ import {
   openAhead
 } from './workstate';
 import type { Draft } from './workstate';
+import { LIMITS } from './records';
+import { readSets } from './importing';
+import type { TypedSet } from './importing';
+import { say, sayWith, toastTakeBack } from './toast';
+import { confirmBox, rerenderKeepScroll } from './page';
+import { bottomBarsTop, restSays, startTimer, stopTimer, timer } from './timer';
+import { copyName, unname } from './machines';
+import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
+import { wordsOf } from './messages';
+import type { MsgVals } from './messages';
+import { isMain, isMissed, hasReps, extrasOf, isAsked } from './setkinds';
 
 /** A remainder of plates this light, per unit of the gym's plates, is conversion dust when the app shows the other unit: not said. */
 /** The calibration set is offered once CAL_OFFER.sessions sessions have rated sets, and again CAL_OFFER.weeks weeks after the last (or after Later). */
@@ -123,17 +134,6 @@ const BAR_ROOM_PX = { edge: 8, gap: 16 } as const;
 const MIX_RANGE = [0.6, 1.4] as const;
 /** A ticked exercise moves up this many milliseconds after the tick, and tries again after ORDER_MS.again while something is being typed or open. */
 const ORDER_MS = { soon: 900, again: 1500 } as const;
-import { LIMITS } from './records';
-import { readSets } from './importing';
-import type { TypedSet } from './importing';
-import { say, sayWith, toastTakeBack } from './toast';
-import { confirmBox, rerenderKeepScroll } from './page';
-import { bottomBarsTop, restSays, startTimer, stopTimer, timer } from './timer';
-import { copyName, unname } from './machines';
-import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
-import { wordsOf } from './messages';
-import type { MsgVals } from './messages';
-import { isMain, isMissed } from './setkinds';
 
 /* ---------- rows and blocks ---------- */
 
@@ -158,7 +158,7 @@ export const appMade = (x: DraftSet): boolean => x.w != null && x.w === x.ap;
    takes only these, so typed work is never dropped as a side effect. */
 /** Whether a row holds nothing of the lifter's. */
 export function rowBlank(x: DraftSet): boolean {
-  return !x.done && x.r == null && x.rir == null && (x.w == null || appMade(x));
+  return !x.done && x.r == null && x.rir == null && !x.pt && (x.w == null || appMade(x));
 }
 
 /** Short on time's trim of the session in progress to so many minutes, taking only blank rows (pick.ts, trimPlanIn). */
@@ -823,7 +823,7 @@ function relayLift(exId: string): void {
   );
 }
 
-/** A plan item's change carried into the session in progress: the blocks of its lift not started yet take its range, effort, rest and step, when the item is the one the session's lift took its plan from (planFor's order, so a blank session's follows it too). */
+/** A plan item's change carried into the session in progress: the blocks of its lift not started yet take its range, effort, rest and step, and, with nothing typed in them, its sets, when the item is the one the session's lift took its plan from (planFor's order, so a blank session's follows it too). */
 export function syncDraftPlan(f: { r: Routine; di: number; it: PlanItem }): void {
   const d = state.draft;
   if (!d || !f || d.editingId) return;
@@ -833,12 +833,11 @@ export function syncDraftPlan(f: { r: Routine; di: number; it: PlanItem }): void
   )
     return;
   const it = f.it;
-  const todo = d.ex.filter(b => b.exId === it.exId && !b.sets.some(x => x.done));
+  const open = (): DraftBlock[] => d.ex.filter(b => b.exId === it.exId && !b.sets.some(x => x.done));
+  const lined = !!it.sp || !!it.out || open().some(b => b.ln);
+  if (lined || open().some(b => (b.full ?? b.plan.sets) !== it.sets)) relayLift(it.exId);
+  const todo = lined ? [] : open();
   if (!todo.length) return;
-  if (it.sp || it.out || todo.some(b => b.ln)) {
-    relayLift(it.exId);
-    return;
-  }
   act(
     () => {
       for (const b of todo) {
@@ -965,7 +964,7 @@ function judgeSet(bi: number, si: number): void {
     delete b.adj;
     adjSrc.delete(b);
   }
-  if (setsMove(d, b) && s.done && isMain(s) && rest) {
+  if (setsMove(d, b) && s.done && isAsked(s) && rest) {
     const a = nextSets(b, si, lastRFor(b, si));
     if (a) {
       b.adj = a;
@@ -1432,7 +1431,7 @@ export const shownAs = (
   return {
     w: s.w ?? greyW(b, si, d.date),
     u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date),
-    r: isMissed(s) || +(s.r ?? 0) > 0 ? Number(s.r) : gray == null ? null : Math.round(gray)
+    r: hasReps(s) ? Number(s.r) : gray == null ? null : Math.round(gray)
   };
 };
 /* The set to do next, one answer for the outlined checkmark and the rest card: the next of the lift you are on, and, in a
@@ -1521,7 +1520,7 @@ export function autoPending(): void {
   const bi = blkIdx(p.b);
   if (bi < 0) return;
   const s = d.ex[bi].sets[p.s];
-  if (!s || s.done || !(+(s.r ?? 0) > 0 || isMissed(s))) return;
+  if (!s || s.done || !hasReps(s)) return;
   W.lastAuto = { b: blkRef(bi), s: p.s, t: Date.now() };
   setDone(bi, p.s, true);
 }
@@ -1958,6 +1957,7 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
         else setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null), 'me');
         x.r = p.r;
         x.rir = p.rir;
+        Object.assign(x, extrasOf(p));
         x.done = !oddLoad(y, si, d.date) && !oddReps(y, x);
         // Ticked here by the app, it keeps what was asked of it, and is scored, as a set ticked by its button is; one
         // far off is ticked, and keeps it, when its question is answered (setDone).

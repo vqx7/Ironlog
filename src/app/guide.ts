@@ -107,6 +107,7 @@ const SET_ROWS: readonly (readonly [string, keyof typeof SET_COUNTS])[] = [
   ['Working', 'work'],
   ['Drop', 'drop'],
   ['Missed', 'missed'],
+  ['Partials Alone', 'partials'],
   ['Warm-up', 'warm']
 ];
 const setTable = (): string => {

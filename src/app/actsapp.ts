@@ -42,7 +42,7 @@ import { csvGuard } from './importing';
 import { pageTo } from './frame';
 import { rirOff } from './effort';
 import type { FixedId } from './messages';
-import { isMain } from './setkinds';
+import { isMain, sidesOf } from './setkinds';
 
 /** Lets go of what Recently deleted no longer keeps: entries past their days, on this phone and in the account, and a ready-made routine an earlier build kept though it was removed unchanged. At start. */
 export function trashTidy(): void {
@@ -210,7 +210,10 @@ export function exportCSV(): Promise<void> | undefined {
       'calibration',
       'typed_load',
       'typed_unit',
-      'machine'
+      'machine',
+      'partials',
+      'left',
+      'right'
     ]
   ];
   /* The machine a set was done on (390 C), the same on every row of it, so a file read back keeps each machine's sessions
@@ -263,7 +266,10 @@ export function exportCSV(): Promise<void> | undefined {
           ex.timed ? 'seconds' : 'reps',
           s.cal ? `stop at ${s.cal.at}, called ${s.cal.pred} left` : '',
           ...typed(ex, { w: +s.w || 0, u: s.u }),
-          machineOf.get(`${ss.id}|${b.exId}`) || ''
+          machineOf.get(`${ss.id}|${b.exId}`) || '',
+          s.pt || '',
+          // Both sides' reps, only where they differ: "reps" is the weaker side's.
+          ...(sidesOf(s) ?? ['', ''])
         ]);
       });
     }
@@ -291,10 +297,7 @@ export function exportCSV(): Promise<void> | undefined {
       c.min,
       c.hr == null ? '' : c.hr,
       'minutes',
-      '',
-      '',
-      '',
-      ''
+      ...['', '', '', '', '', '', '']
     ]);
   if (rows.length === 1) {
     say('noSessionsToExport');

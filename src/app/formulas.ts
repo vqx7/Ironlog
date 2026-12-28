@@ -4,7 +4,7 @@
    is said beside it; CLAUDE.md's Evidence base has the sources. */
 
 import type { Exercise, Plan, Point, Rir, SetLine } from './types';
-import { daysBetween, isNum, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
+import { daysBetween, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { LB, TYPED_STEP, onStep } from './units';
 import { LOAD_STEPS, isCompound } from './library';
 
@@ -342,11 +342,8 @@ const SLIVER_COMPOUND = 0.025,
 export const sliverOf = (ex: Parameters<typeof isCompound>[0]): number =>
   isCompound(ex) ? SLIVER_COMPOUND : SLIVER_ISOLATION;
 
-/** The share of the load a lift goes up by where its plan sets one ("Load Jump %", plan.jump; V: "the progression should be overridable in the planner"); null where it doesn't, or is 0: one step (loadsteps.ts sizesIn). */
-export function jumpOf(plan: { jump?: number | string | null | undefined } | null | undefined): number | null {
-  const v = plan?.jump;
-  return v != null && isNum(+v) && +v > 0 ? +v / PERCENT : null;
-}
+/** A load jump typed ("Load Jump %"; V: "the progression should be overridable in the planner") as a share of the load; null where none is, or it is 0: one step (loadsteps.ts sizesIn). */
+export const jumpOf = (pct: number | null | undefined): number | null => (pct ? pct / PERCENT : null);
 
 /* Back after more than 4 weeks off a lift (a convention; else after 6
    weeks away the app asks for the next load up, as if no time had passed). Strength falls the longer training stops (Bosquet

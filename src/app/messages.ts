@@ -309,23 +309,6 @@ const TABLE = {
     'a calibration set logged',
     { ms: STAY_MS.seven }
   ),
-  loadZeroOrBlank: fixed(
-    'tap',
-    'Enter a load of 0 or more, or leave it blank',
-    'Heaviest Available given a load below 0'
-  ),
-  heaviestSet: valued(
-    'tap',
-    (v: { lift: string; load: string }) => `Heaviest available for ${v.lift}: ${v.load}`,
-    { lift: 'Leg Press', load: '400 lb' },
-    'Heaviest Available saved'
-  ),
-  heaviestNone: valued(
-    'tap',
-    (v: { lift: string }) => `No limit for ${v.lift}`,
-    { lift: 'Leg Press' },
-    'Heaviest Available cleared'
-  ),
   planMaxOver: fixed('tap', 'Enter a plan max over 0, or leave it blank', 'a plan max typed that is no load'),
   planMaxSet: valued(
     'tap',
@@ -353,19 +336,6 @@ const TABLE = {
     undo: true
   }),
   goalRemoved: fixed('tap', 'Goal removed', 'a goal removed', { undo: true }),
-  enterStep: fixed('tap', 'Enter a step, or 0 to keep the load', 'a load step saved blank'),
-  loadStep: valued(
-    'tap',
-    (v: { lift: string; step: string }) => `Load step for ${v.lift}: ${v.step}`,
-    { lift: 'Bench Press', step: '5 lb' },
-    'a load step saved'
-  ),
-  weightHeld: valued(
-    'tap',
-    (v: { lift: string; on: boolean }) => `${v.lift}: ${v.on ? 'weight held' : 'weight no longer held'}`,
-    { lift: 'Bench Press', on: true },
-    'Hold the Weight ticked or unticked in Load Step'
-  ),
   enterMinutes: fixed('tap', 'Enter the minutes', 'Log Cardio with no minutes'),
   cardioLogged: fixed('tap', 'Cardio logged', 'Log Cardio saved'),
   setsFilledDone: valued(

@@ -113,7 +113,8 @@ export const hardSets = (n: number): string => `${r1(n)} hard set${r1(n) === 1 ?
 
 /** A missed set's mark after the set (V: "300 × 0, missed"), in
     History, the Last line and wherever a saved set is listed. */
-export const missedTag = (s: { r: number | string | null }): string => (isMissed(s) ? ' missed' : '');
+export const missedTag = (s: { r: number | string | null; pt?: number | undefined }): string =>
+  isMissed(s) ? ' missed' : '';
 
 /** A number to at most three decimals, without trailing zeros. */
 export const fmtG = (v: number): string => String(r3(v));

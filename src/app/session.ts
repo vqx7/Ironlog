@@ -14,7 +14,7 @@ import { goalOf } from './judge';
 import type { Suggestion } from './model';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
-import { isMain } from './setkinds';
+import { isMain, extrasOf } from './setkinds';
 
 /* ---------- loads and targets ---------- */
 
@@ -280,7 +280,8 @@ export function savedEx(b: DraftBlock): SessionEx {
         // What the app asked of it as it was ticked (391), after the id, as normalize writes it.
         ...(s.sg && isMain(s) && !s.cal ? { sg: [...s.sg] } : {}),
         // The unit its load was entered in, last, as normalize writes it.
-        ...(s.u && s.w ? { u: s.u } : {})
+        ...(s.u && s.w ? { u: s.u } : {}),
+        ...extrasOf(s)
       })),
     // The note's pictures and the variation it was done as; put last by lastFields once the plan's sets and a new-machine mark are on.
     ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),

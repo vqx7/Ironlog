@@ -53,7 +53,7 @@ import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
-import { isMain, isMissed, isWork } from './setkinds';
+import { isMain, isMissed, isWork, isDone, hasReps } from './setkinds';
 
 /** An unmarked set lighter than a session's first top set reads as a warm-up at Finish under this share of the top load, when neither its RIR nor the best estimate says (a convention). */
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
@@ -95,7 +95,7 @@ const RIR_BLANK = { workouts: 3, share: 0.9 } as const;
 /* ---------- Finish ---------- */
 
 /** A set with reps and no tick (a typed 0, a missed set, among them): kept only when marked done. */
-const typedNotDone = (s: DraftSet): boolean => !s.done && (+(s.r ?? 0) > 0 || isMissed(s));
+const typedNotDone = (s: DraftSet): boolean => !s.done && hasReps(s);
 
 /** Sets counted by lift, those of all its lines together, leaving out a lift with none: how Finish names them. */
 function setsBy<B extends { exId: string; ln?: LineMark | undefined }>(
@@ -461,7 +461,7 @@ export function finishNow(): void {
 
 /** The recap's counts: working sets (a drop set is none), missed sets and hard sets as the week counts them. */
 function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: number; miss: number; hard: number } {
-  const work = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isWork(q)).length, 0),
+  const work = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isDone(q)).length, 0),
     miss = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isMissed(q)).length, 0),
     hard = r1(
       ex.reduce((a, b) => {

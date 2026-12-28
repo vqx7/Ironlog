@@ -111,6 +111,7 @@ export function rerenderKeepScroll(): void {
   const se = sel && typeof sel.selectionEnd === 'number' ? sel.selectionEnd : null;
   render();
   pageTo(y);
+  if (isLive(ui.modal)) renderModal();
   if (!key) return;
   let next: Element | null = null;
   try {
@@ -282,10 +283,11 @@ export function pageStart(): void {
 
 /* ---------- the sheets ---------- */
 
-/** One kind of sheet: its draw (null when what it shows is gone, which closes it), whether its fields hold what a lifter types there until it is saved (false: it has none, or takes each as it is typed, or only searches), and what closing it does beyond hiding it. */
+/** One kind of sheet: its draw (null when what it shows is gone, which closes it), whether its fields hold what a lifter types there until it is saved (false: it has none, or takes each as it is typed, or only searches), what closing it does beyond hiding it, and whether it changes the log in place (`live`): it is drawn again with the page, and gone back to when a sheet opened over it closes. */
 interface SheetKind<K extends ModalKind> {
   draw(m: ModalOf<K>): TemplateResult | null;
   typed: boolean;
+  live?: true | undefined;
   closed?: ((m: ModalOf<K>) => void) | undefined;
 }
 /** Every kind of sheet. */
@@ -306,6 +308,9 @@ function kindOf<K extends ModalKind>(t: Sheets, m: ModalOf<K>): SheetKind<K> {
   const k: K = m.kind;
   return t[k];
 }
+
+/** Whether a sheet changes the log in place (SheetKind). */
+const isLive = (m: Modal | null | undefined): m is Modal => !!m && !!sheets && !!kindOf(sheets, m).live;
 
 /* Focus goes to the sheet, not left behind the overlay, so keyboard and
    screen-reader users cannot tab through the page underneath a modal
@@ -407,6 +412,7 @@ export function openModal(m: Modal): void {
     modalPush();
   }
   const was = ui.modal;
+  if (was !== m && isLive(was)) m.back ??= was;
   ui.modal = m;
   // A question replaced unanswered reads as Cancel, as closeModal reads it: the sync waiting on it must not wait forever.
   if (was && was.kind === 'confirm' && was.onClose && !was.answered) was.onClose();
@@ -431,8 +437,9 @@ export function openModal(m: Modal): void {
      A text field is preferred otherwise, the one a sheet marks to type in
      first (data-first) before the first; never the confirm button of a
      destructive question, or a stray Enter would carry out the deletion. A date or a choice is picked, not typed, so
-     none of them is focused; nor is Take a Break's note, which is for now and then. */
-  const noKb = (m.kind === 'picker' && coarse()) || m.kind === 'brk';
+     none of them is focused; nor is Take a Break's note, which is for now and then, nor a field of a sheet that shows
+     what is set and changes it in place. */
+  const noKb = (m.kind === 'picker' && coarse()) || m.kind === 'brk' || isLive(m);
   const target =
     (!noKb && (el.querySelector('[data-first]') || el.querySelector('input:not([type="date"]),textarea'))) ||
     el.querySelector('.sheet');
@@ -486,6 +493,13 @@ function sheetClosed(m: Modal): void {
 /** Closes the open sheet: what its kind does on closing, then the page drawn again if the day changed meanwhile, and the focus back where it was. */
 export function closeModal(): void {
   const was = ui.modal;
+  if (was && isLive(was.back)) {
+    sheetClosed(was);
+    if (was.kind === 'confirm' && was.onClose && !was.answered) was.onClose();
+    ui.modal = was.back;
+    renderModal();
+    return;
+  }
   ui.modal = null;
   if (was && was.kind === 'confirm' && was.onClose && !was.answered) was.onClose();
   const el = document.getElementById('modal');

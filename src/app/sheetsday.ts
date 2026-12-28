@@ -26,12 +26,12 @@ import {
 } from './live';
 import { daySaid, sessionsOn, setsDone } from './display';
 import { cardsOf } from './session';
-import { isWork } from './setkinds';
 import { SHORT_CHOICES } from './sheetspicker';
 import { liftRows } from './todaycard';
 import { group, markup, minPart, navRow, tipButton } from './view';
 import type { Part } from './view';
 import { closeX } from './sheetsmisc';
+import { isDone } from './setkinds';
 
 /** A sheet of rows: its title, what follows it, and its body. */
 const sheet = (id: string, title: string, body: Part): TemplateResult =>
@@ -46,7 +46,7 @@ function donePart(s: Session): TemplateResult {
       .prs.filter(p => p.big && p.sid === s.id)
       .map(p => p.exId)
   );
-  const sets = s.ex.reduce((n, b) => n + b.sets.filter(isWork).length, 0);
+  const sets = s.ex.reduce((n, b) => n + b.sets.filter(isDone).length, 0);
   return html`<p class="small muted dayh"><b>${s.dayName || 'Workout'}</b> · ${[sessTm(s), count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''].filter(Boolean).join(' · ')}</p>
 ${group(
   cardsOf(s.ex).map(([b, ...more]) =>

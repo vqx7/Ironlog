@@ -57,7 +57,7 @@ import { realCount } from './chunks';
 import { activeRoutine, appU, bodyU, EX, freeMode, IDX, saidLoad } from './live';
 import { cloud, setState, showTab, state, ui } from './store';
 import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
-import type { Bodyweight, CardioEntry, Exercise, Unit } from './types';
+import type { Bodyweight, CardioEntry, Exercise, Unit, Sides } from './types';
 import type { State } from './store';
 import { act } from './act';
 import { isDayLabel, machineLabels, newItem } from './display';
@@ -67,7 +67,7 @@ import { parkSettle } from './park';
 import type { Tap } from './workstate';
 import { pickName } from './machines';
 import { pageTo } from './frame';
-import { isMain } from './setkinds';
+import { isMain, extrasOf } from './setkinds';
 
 /** A name's match to the library: the share of words in common it needs to be picked, and what a word of equipment or of a variant that differs costs. */
 const MATCH = { pickAt: 0.6, eqOff: 0.5, modOff: 0.7, shown: 8 } as const;
@@ -316,6 +316,9 @@ interface BuiltSet {
   drop: boolean;
   /** The unit the file wrote its load in. */
   u?: Unit | undefined;
+  /** Its partials and its two sides' reps (LoggedSet). */
+  pt?: number;
+  lr?: Sides;
 }
 /** A session as an import would save it (normalize completes it). */
 interface BuiltSession {
@@ -511,7 +514,8 @@ export function impBuild(m: ImpPreviewModal): ImpBuilt {
               drop: s.drop && !s.warm,
               // The row's unit, else the file's: the unit the load was written in. A number no lifter types there (60 kg
               // written as 132.28 lb) was rounded from the other unit, so it is in neither (loadsteps.ts unitOfIn).
-              u: onStep(s.w, TYPED_STEP) ? (s.u ?? m.unit) : undefined
+              u: onStep(s.w, TYPED_STEP) ? (s.u ?? m.unit) : undefined,
+              ...extrasOf(s)
             }));
       if (!sets || !sets.length) {
         if (!bad.includes(it.name)) bad.push(it.name);
