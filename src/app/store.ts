@@ -10,6 +10,7 @@
 import type { FixedId, MsgVals, ValuedId } from './messages';
 import type { DbRack, EngineState, Measurement, Settings, MuscleKey } from './types';
 import type { BlkRef, DraftLike } from './session';
+import { rec } from './records';
 import type { Trashed } from './records';
 import type { Modal } from './modals';
 import type { SetsOpen } from './setplan';
@@ -155,21 +156,33 @@ export type Page =
   | { k: 'muscle'; tab: string; m: MuscleKey }
   | { k: 'rewards'; tab: string }
   | { k: 'set'; tab: string; g: SetKey; at?: string };
-const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift', 'muscle', 'rewards', 'set'] satisfies Page['k'][];
-/** The pages of Settings (settings.ts). */
-const SET_KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'] as const;
+/** The pages of Settings (settings.ts), in the order the tab lists them. */
+export const SET_KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'] as const;
+/** One of Settings' pages. */
 export type SetKey = (typeof SET_KEYS)[number];
-/** Whether something the browser kept for the app is a page this build has. */
-export const isPage = (v: unknown): v is Page =>
-  !!v &&
-  typeof v === 'object' &&
-  'k' in v &&
-  PAGE_KINDS.includes(String(v.k)) &&
-  'tab' in v &&
-  typeof v.tab === 'string' &&
-  (v.k !== 'lift' || ('ex' in v && typeof v.ex === 'string')) &&
-  (v.k !== 'muscle' || ('m' in v && MK.some(m => m === v.m))) &&
-  (v.k !== 'set' || ('g' in v && SET_KEYS.some(g => g === v.g)));
+/** Something the browser kept for the app, as the page of this build it is, made new field by field; null for anything else. */
+export function pageOf(v: unknown): Page | null {
+  const p = rec(v);
+  if (!p || typeof p.tab !== 'string') return null;
+  const tab = p.tab,
+    m = MK.find(x => x === p.m),
+    g = SET_KEYS.find(x => x === p.g);
+  switch (p.k) {
+    case 'sections':
+    case 'rewards':
+      return { k: p.k, tab };
+    case 'days':
+      return { k: 'days', tab, ...(typeof p.all === 'boolean' ? { all: p.all } : {}) };
+    case 'lift':
+      return typeof p.ex === 'string' ? { k: 'lift', tab, ex: p.ex } : null;
+    case 'muscle':
+      return m ? { k: 'muscle', tab, m } : null;
+    case 'set':
+      return g ? { k: 'set', tab, g, ...(typeof p.at === 'string' ? { at: p.at } : {}) } : null;
+    default:
+      return null;
+  }
+}
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;

@@ -23,7 +23,7 @@ import { setChoice, setRow, setSwitch, setTo } from './setrows';
 import type { SetList, SetRow } from './setrows';
 import { TARGETS_HOW, targetLists, youLists } from './settraining';
 import { ENV } from './storage';
-import { acct, state, ui } from './store';
+import { SET_KEYS, acct, state, ui } from './store';
 import type { Page, SetKey } from './store';
 import { say } from './toast';
 import { r1 } from './util';
@@ -247,7 +247,6 @@ const PAGES: Readonly<Record<SetKey, Sheaf>> = {
   more: { name: 'More', sub: 'Version, demo, privacy, erase', lists: moreLists },
   targets: { name: 'Weekly Set Targets', sub: '', lists: targetLists, how: TARGETS_HOW, inner: true }
 };
-const KEYS = Object.keys(PAGES).filter((k): k is SetKey => k in PAGES);
 
 /** Whether a row is put away with its section (Edit Sections), unless it is the one opened. */
 const away = (r: SetRow, at?: string): boolean =>
@@ -258,7 +257,7 @@ export function settingsPage(p: Extract<Page, { k: 'set' }>): TemplateResult {
   const P = PAGES[p.g];
   return html`<button type="button" class="bk" data-act="pageUp">Back</button>
 ${pageTitle('', P.name, nothing)}<div id="setPage" data-g=${p.g}>${P.lists().map(l => {
-    const rows = l.rows.filter((r): r is SetRow => !!r && !away(r, p.at));
+    const rows = l.rows.flatMap(r => (r && !away(r, p.at) ? [r] : []));
     return html`${l.before ?? nothing}${
       rows.length
         ? group(
@@ -273,7 +272,7 @@ ${pageTitle('', P.name, nothing)}<div id="setPage" data-g=${p.g}>${P.lists().map
 /** Every row a search finds: each word of it in the row's name, its name before, or its page's. */
 function found(q: string): { g: SetKey; row: SetRow }[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return KEYS.flatMap(g =>
+  return SET_KEYS.flatMap(g =>
     PAGES[g].lists().flatMap(l =>
       l.rows.flatMap(row => {
         if (!row) return [];
@@ -299,7 +298,7 @@ export function viewSettings(): TemplateResult {
   const q = ui.setQ.trim(),
     hits = q ? found(q) : [];
   const list: Part = !q
-    ? html`${group(accountRow())}${group(KEYS.filter(k => !PAGES[k].inner).map(k => navRow(PAGES[k].name, 'setOpen', { sub: PAGES[k].sub, data: { g: k } })))}`
+    ? html`${group(accountRow())}${group(SET_KEYS.filter(k => !PAGES[k].inner).map(k => navRow(PAGES[k].name, 'setOpen', { sub: PAGES[k].sub, data: { g: k } })))}`
     : hits.length
       ? group(hits.map(x => navRow(x.row.name, 'setOpen', { sub: PAGES[x.g].name, data: { g: x.g, at: x.row.id } })))
       : html`<p class="muted" id="setNone">No setting by that name.</p>`;
@@ -331,7 +330,7 @@ export function openSettings(g: SetKey, at?: string): void {
 /** The taps of the tab and of the pages it draws itself. */
 export const SETTINGS_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) => void>> = {
   setOpen(t) {
-    const g = KEYS.find(k => k === t.dataset.g);
+    const g = SET_KEYS.find(k => k === t.dataset.g);
     if (g) openSettings(g, t.dataset.at);
   },
   setTo(t) {

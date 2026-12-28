@@ -136,7 +136,7 @@ import {
   styleKept
 } from './layout';
 import { isMain, isWork, extrasOf } from './setkinds';
-import { LoadIn } from './types';
+import type { LoadIn } from './types';
 
 declare global {
   interface Window {

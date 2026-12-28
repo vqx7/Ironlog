@@ -20,7 +20,6 @@ import type { State } from './store';
 import { primeAudio, stopTimer, timerRefresh, wakeOff, wakeOn } from './timer';
 import { say, sayWith } from './toast';
 import type { FixedId } from './messages';
-import type { Settings } from './types';
 import { numIn, weekFromOf } from './util';
 import { choiceRow, fieldValue, rowHead, switchRow } from './view';
 import type { Part } from './view';
@@ -73,8 +72,6 @@ const training = (k: 'goal' | 'exp' | 'days'): Setting => ({
   },
   undo: true
 });
-/** Whether a word is an accent the app draws. */
-const isAccent = (v: string): v is NonNullable<Settings['accent']> => ACCENTS.some(([k]) => k === v);
 /** The number a field holds, between two bounds, or null where it is empty or no number. */
 const between = (v: string, lo: number, hi: number): number | null => {
   const n = numIn(v);
@@ -217,8 +214,9 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
   accent: {
     now: () => state.settings.accent ?? ACCENT0,
     keep(set, v) {
-      if (v === ACCENT0 || !isAccent(v)) delete set.accent;
-      else set.accent = v;
+      const a = ACCENTS.find(([k]) => k === v)?.[0];
+      if (!a || a === ACCENT0) delete set.accent;
+      else set.accent = a;
     }
   }
 };

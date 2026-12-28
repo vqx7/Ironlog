@@ -214,7 +214,6 @@ function lineOf(id: string, max: number): string {
   return f instanceof HTMLInputElement ? f.value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
-/** A lift's sheets and the log's smaller entries, by data-act. */
 /** A lift's goal as kept once it is replaced or removed, where the log reached it (goals.ts): what it earned stays (rewards.ts); null where it was not reached. */
 function goalMetOf(e: Exercise): GoalMet | null {
   const g = e.goal;
@@ -222,6 +221,7 @@ function goalMetOf(e: Exercise): GoalMet | null {
   const met: GoalMet = { w: g.w, r: g.r, ...(e.goalU ? { u: e.goalU } : {}), on: g.on || '' };
   return goalReachedIn(LIVE, e.id, met) ? met : null;
 }
+/** A lift's sheets and the log's smaller entries, by data-act. */
 export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // A machine lift's Machine sheet, from its card or its ⋯ menu.
   machineOpen(t) {

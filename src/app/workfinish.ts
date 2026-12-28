@@ -7,7 +7,7 @@ import { unpark } from './park';
 import { isCompound, noE1 } from './library';
 import { withPlanSets, pwOf } from './routines';
 import { rtfAt, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
-import { putById, today, iso, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
+import { putById, today, iso, uid, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
 import { cleanCardio, keepExtra } from './normalize';
 import { KNOWN_BLOCK, KNOWN_SESS, KNOWN_SET, cleanChk } from './records';
 import type { Rec } from './records';
@@ -51,6 +51,7 @@ import { blockProgress, calDueIdx, draftPlanMin, noteAsked, setDone, settleLoad 
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';
+import { keyed } from './plans';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
 import { isMain, hasReps } from './setkinds';
@@ -414,7 +415,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     if (!d.editingId) putById(state.cardio, cardio);
     if (!d.editingId && calDueIdx(d) >= 0 && !d.ex.some(b => b.sets.some(x => x.cal && x.done)))
       state.settings.calSnooze = today();
-    upd = d.editingId ? null : routineUpdates(d);
+    // Each lift added and each pairing gets its id here, once: the recap's choices then make the same day whichever are kept.
+    const read = d.editingId ? null : routineUpdates(d);
+    upd = read && keyed(read, uid);
     if (d.editingId) {
       const i = state.sessions.findIndex(s => s.id === d.editingId);
       if (i >= 0) {

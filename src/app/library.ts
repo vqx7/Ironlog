@@ -129,8 +129,9 @@ export const REGIONS: readonly (readonly [string, readonly MuscleKey[]])[] = [
   ['Posterior', ['hamstrings', 'glutes', 'abductors']],
   ['Calves', ['calves', 'tibialis']]
 ];
-/** The parts of the body lifters train together, each with its muscles: the regions, the legs as one. */
+/** The regions that are the legs. */
 const LEGS = ['Quads', 'Posterior', 'Calves'];
+/** The parts of the body lifters train together, each with its muscles: the regions, the legs as one. */
 export const PARTS: readonly (readonly [string, readonly MuscleKey[]])[] = [
   ...REGIONS.filter(r => !LEGS.includes(r[0]) && r[0] !== 'Core'),
   ['Legs', REGIONS.filter(r => LEGS.includes(r[0])).flatMap(r => r[1])],

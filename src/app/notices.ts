@@ -30,7 +30,7 @@ import { cloudChecked } from './sync';
 import { AUTH } from './providers';
 import { photoUrl } from './photo';
 import { canInstallHere, installKind, isStandalone } from './env';
-import { parseJson, rec } from './records';
+import { arr, parseJson, rec } from './records';
 import { rerenderKeepScroll } from './page';
 import { sayWith } from './toast';
 import { updateShowing } from './update';
@@ -55,8 +55,10 @@ const WAITS = [2 * WEEK_DAYS, 8 * WEEK_DAYS] as const;
 function putOffs(): Record<string, [number, string]> {
   const out: Record<string, [number, string]> = {};
   try {
-    for (const [k, v] of Object.entries(rec(parseJson(prefGet(NUDGE_KEY) || '{}')) ?? {}))
-      if (Array.isArray(v) && typeof v[0] === 'number' && typeof v[1] === 'string') out[k] = [v[0], v[1]];
+    for (const [k, v] of Object.entries(rec(parseJson(prefGet(NUDGE_KEY) || '{}')) ?? {})) {
+      const [n, on] = arr(v) ?? [];
+      if (typeof n === 'number' && typeof on === 'string') out[k] = [n, on];
+    }
   } catch (e) {
     // A damaged note puts nothing off.
   }

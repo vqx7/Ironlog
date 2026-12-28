@@ -27,15 +27,15 @@ export const V_PER_SIDE = 2,
 /** The effort scale's top: RIR is stored from 0 to EFFORT_TOP, and RPE is EFFORT_TOP less it (RPE 10 is RIR 0). */
 export const EFFORT_TOP = 10;
 
-/** The bounds a stored value is kept within, by the cleaners here and by
-    normalize(): past them a number is a slip or damage, not training, and is
-    brought back to the bound (or, where normalize says so, dropped). */
 /** The rests a lift can be given, in seconds: none, a quarter minute apart to three minutes, half a minute apart to six,
     then the long ones up to the most kept (LIMITS.restS). Picked as clock times, the way the timer counts them. */
 export const REST_CHOICES_S: readonly number[] = [
   0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240, 270, 300, 330, 360, 420, 480, 600, 900, 1200, 1800
 ];
 
+/** The bounds a stored value is kept within, by the cleaners here and by
+    normalize(): past them a number is a slip or damage, not training, and is
+    brought back to the bound (or, where normalize says so, dropped). */
 export const LIMITS = {
   /** Reps in a set, and the reps a calibration set stopped at. */
   reps: 1000,

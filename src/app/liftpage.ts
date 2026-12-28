@@ -42,18 +42,17 @@ import type { Exposure, ExerciseLike, Pr } from './model';
 import type { Records } from './bests';
 import { state, ui } from './store';
 import {
-  type LiftReads,
   liftWhatShown,
   whatWord,
   liftRange,
   LIFT_RANGES,
   LIFT_CHART,
   liftMachineShown,
-  type LiftWhat,
   liftWhats,
   chartReads,
   cameSaid
 } from './liftview';
+import type { LiftReads, LiftWhat } from './liftview';
 import { loadNote, estSaid, estInLoad } from './loads';
 import type { Part } from './view';
 import { BEST_WEEKS } from './formulas';

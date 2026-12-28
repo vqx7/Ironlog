@@ -258,11 +258,17 @@ export function logClean(t: unknown): string {
 /** An id or a code, as the app's own notes hold them: no space, quote mark or @ in it. */
 const NOTE_ID = /^[\w:./-]*$/;
 /** An error with no message, as JSON, whole or cut short: the app's own notes are ids and counts, so any other text in one is left out, whoever wrote it. */
-const noteClean = (note: string): string =>
-  note.replace(
-    /"((?:[^"\\]|\\.)*)("|$)/g,
-    (_, text: string, end: string) => `"${NOTE_ID.test(text) ? text : '...'}${end}`
-  );
+const noteClean = (note: string): string => {
+  let out = '',
+    at = 0;
+  // Each text between quote marks, and the last one where the note was cut before its closing mark.
+  for (const m of note.matchAll(/"((?:[^"\\]|\\.)*)("|$)/g)) {
+    const [whole, text = '', end = ''] = m;
+    out += `${note.slice(at, m.index)}"${NOTE_ID.test(text) ? text : '...'}${end}`;
+    at = m.index + whole.length;
+  }
+  return out + note.slice(at);
+};
 /** The places in the code of an error's stack, a line each, the first few. The rest of a stack is the message over again
     (Chrome and Android begin it so), and that can quote what the lifter typed over several lines. */
 export const framesOf = (stack: string): string =>

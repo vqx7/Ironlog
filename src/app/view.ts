@@ -433,7 +433,7 @@ interface RowOpts {
 }
 /** The left of a row: its name, the i that says more, and the line under it. */
 export function rowHead(name: Part, o: Pick<RowOpts, 'sub' | 'tip'>): TemplateResult {
-  return html`<span class="a"><b>${name}${o.tip ? html` ${tipButton(o.tip, typeof name === 'string' ? `About ${name}` : 'More')}` : nothing}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>`;
+  return html`<span class="a"><b>${name}${o.tip ? html` ${tipButton(o.tip, typeof name === 'string' ? 'About ' + name : 'More')}` : nothing}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>`;
 }
 /** A row that opens something: its name with a line under it, a value at its right and an arrow. */
 export function navRow(name: Part, act: string, o: Omit<RowOpts, 'tip'> = {}): TemplateResult {
@@ -591,11 +591,8 @@ export function rangeKey(id: string, def?: string): string {
 export function rangeChips(id: string, weeks: number, base: number = CHART_WEEKS, def?: string): Part {
   if (weeks <= base) return nothing;
   const on = rangeKey(id, def),
-    opts: [string, string][] = [
-      ['base', `${base} Weeks`],
-      ...(weeks > HALF_YEAR_WEEKS && base < HALF_YEAR_WEEKS ? ([['6m', '6 Months']] as [string, string][]) : []),
-      ['all', 'All']
-    ];
+    half: [string, string][] = weeks > HALF_YEAR_WEEKS && base < HALF_YEAR_WEEKS ? [['6m', '6 Months']] : [],
+    opts: [string, string][] = [['base', `${base} Weeks`], ...half, ['all', 'All']];
   return html`<div class="chips rng" role="group" aria-label="Range">${opts.map(
     ([k, l]) =>
       html`<button type="button" class=${k === on ? 'chip on' : 'chip'} aria-pressed=${String(k === on)} ${tap('chartRange', { id, v: k })}>${l}</button>`

@@ -226,12 +226,13 @@ function cardioCard(e: Entry & { c: CardioEntry }): TemplateResult {
 
 /** The chips: all of it, the workouts with a PR, each day of the plan done, the latest first, and cardio. */
 function chips(all: readonly Entry[]): [string, string][] {
-  const days = [...new Set(all.flatMap(e => (e.s && !e.s.free ? [nameOf(e.s)] : [])))];
+  const days = [...new Set(all.flatMap(e => (e.s && !e.s.free ? [nameOf(e.s)] : [])))],
+    cardio: [string, string][] = all.some(e => e.c) ? [['cardio', 'Cardio']] : [];
   return [
     ['', 'All'],
     ['prs', 'PRs Only'],
     ...days.slice(0, DAY_CHIPS).map((n): [string, string] => [DAY + n, n]),
-    ...(all.some(e => e.c) ? ([['cardio', 'Cardio']] as [string, string][]) : [])
+    ...cardio
   ];
 }
 

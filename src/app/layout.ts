@@ -82,7 +82,7 @@ function orderKeys(saved: readonly string[], present: readonly string[]): string
 
 /* The accents Settings > Appearance offers, as a key and a label.
    Violet, Cyan and Red among them (V). Ember is the default (V: "default to the orange ember one for now"): no accent stored reads as Ember. */
-export const ACCENTS: readonly (readonly [string, string])[] = [
+export const ACCENTS: readonly (readonly [NonNullable<Settings['accent']>, string])[] = [
   ['ember', 'Ember'],
   ['blue', 'Blue'],
   ['volt', 'Volt'],

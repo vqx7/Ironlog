@@ -3729,8 +3729,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const base = undoDraftOf(base0), cur2 = undoDraftOf(cur0), pre = undoDraftOf(pre0);
     if (pre && (!base || base.id !== pre.id) && canon(cur0) === canon(base0) && !saved(pre.id)) return pre0;
     if (!pre || !cur2 || !base || pre.id !== cur2.id || base.id !== cur2.id) return cur0 === void 0 ? null : cur0;
-    const keyed = (list) => blockKeys(list || []);
-    const B5 = new Map(keyed(base.ex)), C2 = keyed(cur2.ex), P2 = keyed(pre.ex);
+    const keyed2 = (list) => blockKeys(list || []);
+    const B5 = new Map(keyed2(base.ex)), C2 = keyed2(cur2.ex), P2 = keyed2(pre.ex);
     const Cm = new Map(C2);
     const pick2 = (k2) => {
       const b2 = B5.get(k2), c4 = Cm.get(k2), p3 = P2.find((x2) => x2[0] === k2);
@@ -3742,7 +3742,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
     const out = [];
     const ord = (l4) => l4.map((x2) => x2[0]).join("|");
-    const keep = ord(keyed(base.ex)) === ord(P2);
+    const keep = ord(keyed2(base.ex)) === ord(P2);
     for (const [k2] of keep ? C2 : P2) {
       const v3 = pick2(k2);
       if (v3) out.push(v3);
@@ -6300,9 +6300,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     else fx.closeModal();
   }
   var HIST_PAGE = 25;
-  var PAGE_KINDS = ["sections", "days", "lift", "muscle", "rewards", "set"];
   var SET_KEYS = ["you", "gym", "workout", "look", "data", "help", "more", "targets"];
-  var isPage = (v3) => !!v3 && typeof v3 === "object" && "k" in v3 && PAGE_KINDS.includes(String(v3.k)) && "tab" in v3 && typeof v3.tab === "string" && (v3.k !== "lift" || "ex" in v3 && typeof v3.ex === "string") && (v3.k !== "muscle" || "m" in v3 && MK.some((m3) => m3 === v3.m)) && (v3.k !== "set" || "g" in v3 && SET_KEYS.some((g2) => g2 === v3.g));
+  function pageOf(v3) {
+    const p3 = rec(v3);
+    if (!p3 || typeof p3.tab !== "string") return null;
+    const tab = p3.tab, m3 = MK.find((x2) => x2 === p3.m), g2 = SET_KEYS.find((x2) => x2 === p3.g);
+    switch (p3.k) {
+      case "sections":
+      case "rewards":
+        return { k: p3.k, tab };
+      case "days":
+        return { k: "days", tab, ...typeof p3.all === "boolean" ? { all: p3.all } : {} };
+      case "lift":
+        return typeof p3.ex === "string" ? { k: "lift", tab, ex: p3.ex } : null;
+      case "muscle":
+        return m3 ? { k: "muscle", tab, m: m3 } : null;
+      case "set":
+        return g2 ? { k: "set", tab, g: g2, ...typeof p3.at === "string" ? { at: p3.at } : {} } : null;
+      default:
+        return null;
+    }
+  }
   var ui = {
     blkOpen: /* @__PURE__ */ new Set(),
     blkShut: /* @__PURE__ */ new Set(),
@@ -6469,10 +6487,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return said5.replace(/[^\s@"/:]+@[^\s@"/:]+\.\p{L}{2,}/gu, "(email)");
   }
   var NOTE_ID = /^[\w:./-]*$/;
-  var noteClean = (note) => note.replace(
-    /"((?:[^"\\]|\\.)*)("|$)/g,
-    (_2, text, end) => `"${NOTE_ID.test(text) ? text : "..."}${end}`
-  );
+  var noteClean = (note) => {
+    let out = "", at2 = 0;
+    for (const m3 of note.matchAll(/"((?:[^"\\]|\\.)*)("|$)/g)) {
+      const [whole2, text = "", end = ""] = m3;
+      out += `${note.slice(at2, m3.index)}"${NOTE_ID.test(text) ? text : "..."}${end}`;
+      at2 = m3.index + whole2.length;
+    }
+    return out + note.slice(at2);
+  };
   var framesOf = (stack) => stack.split("\n").filter((l4) => /^\s*at \S|:\d+\)?$/.test(l4)).slice(0, LOG_LIMITS.stackLines).map((l4) => logClean(l4.trim())).join("\n").slice(0, LOG_LIMITS.stackChars);
   var logRead = false;
   function logLoad() {
@@ -10053,6 +10076,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const last = all.slice(first).slice(-SKIP_WINDOW), n3 = last.filter((s3) => !has(s3) && !s3.ex.some((b2) => !planned.has(b2.exId) && EXIn(M3, b2.exId).primary === muscle)).length;
     return n3 >= SKIP_LEAST ? { n: n3, of: last.length } : null;
   }
+  var keyed = (u4, id) => ({
+    ...u4,
+    add: u4.add.map((x2) => ({ ...x2, uid: id() })),
+    ss: u4.ss.map((x2) => ({ ...x2, uid: id() }))
+  });
   function changedDay(day, u4, timed3) {
     const pm = u4.part === 2, mine2 = (i5) => !!i5.pm === pm;
     let items = day.items.map((i5) => ({ ...i5 }));
@@ -10127,7 +10155,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const sets = !b2.ln?.all && (d3.deload || d3.light || b2.light) ? b2.full ?? asPlanned.sets : p3.sets;
         const n3 = Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets), { repMin: lo, repMax: hi } = { ...DEFAULT_PLAN, ...p3 };
         add.push({
-          ...{ exId: b2.exId, uid: uid(), ...b2.vr ? { vr: b2.vr } : {}, plan: { ...p3, sets: n3 } },
+          ...{ exId: b2.exId, ...b2.vr ? { vr: b2.vr } : {}, plan: { ...p3, sets: n3 } },
           said: `Added ${itemNameIn(M3, b2)}, ${b2.ln?.all ? count(n3, "set") : setsSaid(EXIn(M3, b2.exId), { n: n3, lo, hi })}`
         });
       }
@@ -10156,7 +10184,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (first && first.ss && its.every((i5) => !!i5 && i5.ss === first.ss)) continue;
       ss.push({
         ids: u4,
-        uid: uid(),
         // Each by the name it is on the day or in the session as: a variation that counts with a lift by its own.
         said: `Supersetted ${andList(u4.map((id) => itemNameIn(M3, d3.ex.find((b2) => b2.exId === id) ?? { exId: id })))}`
       });
@@ -12046,12 +12073,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return null;
   }
   function nextWithIn(M3, exId) {
-    const R2 = activeRoutineIn(M3), t4 = M3.today(), has = (day2) => !!day2?.items.some((it) => it.exId === exId);
+    const R2 = activeRoutineIn(M3), t4 = M3.today(), has = (day2) => day2.items.some((it) => it.exId === exId);
     if (!R2.days.some(has)) return null;
     for (const x2 of dayStatesIn(M3, t4, addDays(t4, NEXT_DAYS)))
       for (const p3 of x2.due) {
         const day2 = workoutOf(R2, p3.di, p3.part);
-        if (has(day2)) return { d: x2.d, day: day2 };
+        if (day2 && has(day2)) return { d: x2.d, day: day2 };
       }
     const day = R2.days.find(has);
     return day ? { d: null, day } : null;
@@ -20802,7 +20829,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   };
   var tap = e2(Tapped);
   function rowHead(name, o3) {
-    return b`<span class="a"><b>${name}${o3.tip ? b` ${tipButton(o3.tip, typeof name === "string" ? `About ${name}` : "More")}` : A}</b>${o3.sub ? b`<span>${o3.sub}</span>` : A}</span>`;
+    return b`<span class="a"><b>${name}${o3.tip ? b` ${tipButton(o3.tip, typeof name === "string" ? "About " + name : "More")}` : A}</b>${o3.sub ? b`<span>${o3.sub}</span>` : A}</span>`;
   }
   function navRow(name, act2, o3 = {}) {
     return b`<button type="button" class="nav" ?disabled=${!!o3.off} ${tap(act2, o3.data)}>${rowHead(name, { sub: o3.sub })}${o3.value ? b`<span class="v">${o3.value}</span>` : A}<i class="go"></i></button>`;
@@ -20838,13 +20865,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     return b`<span id=${id}>${words}</span> <button type="button" class="tipi" data-tip=${tip} aria-label=${"About " + words}>i</button>`;
   }
   function slotted(tab, parts) {
-    const keyed = parts.flatMap(([key, part]) => key == null ? [] : [[key, part]]);
+    const keyed2 = parts.flatMap(([key, part]) => key == null ? [] : [[key, part]]);
     const order = orderOf(
       tab,
       state.settings.secOrder,
-      keyed.map((x2) => x2[0])
+      keyed2.map((x2) => x2[0])
     );
-    const by = new Map(keyed);
+    const by = new Map(keyed2);
     const hidden = state.settings.hidden;
     let k2 = 0;
     const out = [];
@@ -20887,11 +20914,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function rangeChips(id, weeks, base = CHART_WEEKS, def) {
     if (weeks <= base) return A;
-    const on = rangeKey(id, def), opts = [
-      ["base", `${base} Weeks`],
-      ...weeks > HALF_YEAR_WEEKS && base < HALF_YEAR_WEEKS ? [["6m", "6 Months"]] : [],
-      ["all", "All"]
-    ];
+    const on = rangeKey(id, def), half = weeks > HALF_YEAR_WEEKS && base < HALF_YEAR_WEEKS ? [["6m", "6 Months"]] : [], opts = [["base", `${base} Weeks`], ...half, ["all", "All"]];
     return b`<div class="chips rng" role="group" aria-label="Range">${opts.map(
       ([k2, l4]) => b`<button type="button" class=${k2 === on ? "chip on" : "chip"} aria-pressed=${String(k2 === on)} ${tap("chartRange", { id, v: k2 })}>${l4}</button>`
     )}</div>`;
@@ -22925,7 +22948,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const se = sel && typeof sel.selectionEnd === "number" ? sel.selectionEnd : null;
     render();
     pageTo(y2);
-    if (isLive(ui.modal)) renderModal();
+    if (liveOf2(ui.modal)) renderModal();
     if (!key) return;
     let next2 = null;
     try {
@@ -22966,7 +22989,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     if (typeof tab !== "string" || !TABS_OK.has(tab) || typeof n3 !== "number") return null;
     return {
       ilTab: tab,
-      ilPages: "ilPages" in st && Array.isArray(st.ilPages) ? st.ilPages.filter(isPage) : [],
+      ilPages: "ilPages" in st ? (arr(st.ilPages) ?? []).flatMap((v3) => pageOf(v3) ?? []) : [],
       ilN: n3,
       ..."ilModal" in st && typeof st.ilModal === "number" ? { ilModal: st.ilModal } : {},
       ..."ilUp" in st ? { ilUp: 1 } : {}
@@ -23061,7 +23084,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const k2 = m3.kind;
     return t4[k2];
   }
-  var isLive = (m3) => !!m3 && !!sheets && !!kindOf3(sheets, m3).live;
+  var liveOf2 = (m3) => m3 && sheets && kindOf3(sheets, m3).live ? m3 : null;
   var modalReturn = null;
   function modalFocusables() {
     const el = document.getElementById("modal");
@@ -23081,8 +23104,9 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     }
     const h3 = sheets ? kindOf3(sheets, m3).draw(m3) : null;
     if (h3 === null) {
-      if (isLive(m3.back)) {
-        ui.modal = m3.back;
+      const back = liveOf2(m3.back);
+      if (back) {
+        ui.modal = back;
         renderModalBody(keep);
         return;
       }
@@ -23146,7 +23170,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       modalPush();
     }
     const was = ui.modal;
-    if (was !== m3 && isLive(was)) m3.back ??= was;
+    const under3 = was !== m3 ? liveOf2(was) : null;
+    if (under3) m3.back ??= under3;
     ui.modal = m3;
     if (was && was.kind === "confirm" && was.onClose && !was.answered) was.onClose();
     renderModal();
@@ -23161,7 +23186,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       return;
     }
     if (!fresh3) return;
-    const noKb = m3.kind === "picker" ? coarse() : m3.kind === "brk" || isLive(m3);
+    const noKb = m3.kind === "picker" ? coarse() : m3.kind === "brk" || !!liveOf2(m3);
     const target2 = !noKb && (el.querySelector("[data-first]") || el.querySelector('input:not([type="date"]),textarea')) || el.querySelector(".sheet");
     if (target2 instanceof HTMLElement)
       try {
@@ -23204,10 +23229,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function closeModal() {
     const was = ui.modal;
-    if (was && isLive(was.back)) {
+    const back = was && liveOf2(was.back);
+    if (was && back) {
       sheetClosed(was);
       if (was.kind === "confirm" && was.onClose && !was.answered) was.onClose();
-      ui.modal = was.back;
+      ui.modal = back;
       renderModal();
       return;
     }
@@ -24492,12 +24518,12 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     );
   }
   function chips(all) {
-    const days = [...new Set(all.flatMap((e5) => e5.s && !e5.s.free ? [nameOf(e5.s)] : []))];
+    const days = [...new Set(all.flatMap((e5) => e5.s && !e5.s.free ? [nameOf(e5.s)] : []))], cardio = all.some((e5) => e5.c) ? [["cardio", "Cardio"]] : [];
     return [
       ["", "All"],
       ["prs", "PRs Only"],
       ...days.slice(0, DAY_CHIPS).map((n3) => [DAY + n3, n3]),
-      ...all.some((e5) => e5.c) ? [["cardio", "Cardio"]] : []
+      ...cardio
     ];
   }
   function monthHead(ym, es, prs) {
@@ -27112,7 +27138,6 @@ ${months.map(
     },
     undo: true
   });
-  var isAccent = (v3) => ACCENTS.some(([k2]) => k2 === v3);
   var between2 = (v3, lo, hi) => {
     const n3 = numIn(v3);
     return n3 == null ? null : Math.min(Math.max(n3, lo), hi);
@@ -27251,8 +27276,9 @@ ${months.map(
     accent: {
       now: () => state.settings.accent ?? ACCENT0,
       keep(set, v3) {
-        if (v3 === ACCENT0 || !isAccent(v3)) delete set.accent;
-        else set.accent = v3;
+        const a2 = ACCENTS.find(([k2]) => k2 === v3)?.[0];
+        if (!a2 || a2 === ACCENT0) delete set.accent;
+        else set.accent = a2;
       }
     }
   };
@@ -28453,13 +28479,12 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
     more: { name: "More", sub: "Version, demo, privacy, erase", lists: moreLists },
     targets: { name: "Weekly Set Targets", sub: "", lists: targetLists, how: TARGETS_HOW, inner: true }
   };
-  var KEYS = Object.keys(PAGES).filter((k2) => k2 in PAGES);
   var away = (r4, at2) => !!r4.sec && r4.id !== at2 && state.settings.hidden.includes(`settings:${r4.sec}`);
   function settingsPage(p3) {
     const P2 = PAGES[p3.g];
     return b`<button type="button" class="bk" data-act="pageUp">Back</button>
 ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l4) => {
-      const rows3 = l4.rows.filter((r4) => !!r4 && !away(r4, p3.at));
+      const rows3 = l4.rows.flatMap((r4) => r4 && !away(r4, p3.at) ? [r4] : []);
       return b`${l4.before ?? A}${rows3.length ? group(
         rows3.map((r4) => b`<div class=${r4.id === p3.at ? "set here" : "set"} id=${`set-${r4.id}`}>${r4.draw}</div>`),
         l4.title
@@ -28468,7 +28493,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   }
   function found2(q) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return KEYS.flatMap(
+    return SET_KEYS.flatMap(
       (g2) => PAGES[g2].lists().flatMap(
         (l4) => l4.rows.flatMap((row) => {
           if (!row) return [];
@@ -28485,7 +28510,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   }
   function viewSettings() {
     const q = ui.setQ.trim(), hits = q ? found2(q) : [];
-    const list = !q ? b`${group(accountRow())}${group(KEYS.filter((k2) => !PAGES[k2].inner).map((k2) => navRow(PAGES[k2].name, "setOpen", { sub: PAGES[k2].sub, data: { g: k2 } })))}` : hits.length ? group(hits.map((x2) => navRow(x2.row.name, "setOpen", { sub: PAGES[x2.g].name, data: { g: x2.g, at: x2.row.id } }))) : b`<p class="muted" id="setNone">No setting by that name.</p>`;
+    const list = !q ? b`${group(accountRow())}${group(SET_KEYS.filter((k2) => !PAGES[k2].inner).map((k2) => navRow(PAGES[k2].name, "setOpen", { sub: PAGES[k2].sub, data: { g: k2 } })))}` : hits.length ? group(hits.map((x2) => navRow(x2.row.name, "setOpen", { sub: PAGES[x2.g].name, data: { g: x2.g, at: x2.row.id } }))) : b`<p class="muted" id="setNone">No setting by that name.</p>`;
     return b`${pageTitle(ENV === "preview" ? `${PREVIEW_NAME} ${VERSION_LINE}` : "", "Settings", A)}${searchBox(
       b`<input type="search" placeholder="Search settings" aria-label="Search settings" data-setq .value=${l3(ui.setQ)} enterkeyhint="search" autocomplete="off">`
     )}<div id="setTab">${list}</div>`;
@@ -28506,7 +28531,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   }
   var SETTINGS_ACTS = {
     setOpen(t4) {
-      const g2 = KEYS.find((k2) => k2 === t4.dataset.g);
+      const g2 = SET_KEYS.find((k2) => k2 === t4.dataset.g);
       if (g2) openSettings(g2, t4.dataset.at);
     },
     setTo(t4) {
@@ -28714,21 +28739,21 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
       }
     }
   };
-  var isKey = (k2) => k2 === "inc" || k2 === "jump" || k2 === "max";
+  var keyOf2 = (k2) => k2 === "inc" || k2 === "jump" || k2 === "max" ? k2 : null;
   function loadField(k2, ex, plan) {
     const f3 = FIELDS[k2], name = f3.label(liftU(ex));
     return b`<label class="field">${f3.tip ? b`<span class="hastip" data-tip=${f3.tip}>${name}</span>` : name}<input type="text" inputmode="decimal" data-lf=${k2} data-ex=${ex.id} .value=${fieldValue(f3.typed(ex, plan))} placeholder=${f3.blank(ex, plan)}></label>`;
   }
   function loadInput(t4) {
-    const k2 = t4.dataset.lf;
-    if (!isKey(k2)) return false;
+    const k2 = keyOf2(t4.dataset.lf);
+    if (!k2) return false;
     const e5 = state.exercises.find((x2) => x2.id === t4.dataset.ex), n3 = t4.value.trim() ? numIn(t4.value) : null;
     if (e5 && !(t4.value.trim() && (n3 == null || n3 < 0)))
       act(() => FIELDS[k2].keep(e5, EX(e5.id), n3), { core: true, soon: true });
     return true;
   }
   function loadChange(t4) {
-    if (!isKey(t4.dataset.lf)) return false;
+    if (!keyOf2(t4.dataset.lf)) return false;
     refreshEx(t4.dataset.ex ?? "");
     rerenderKeepScroll();
     return true;
@@ -29626,8 +29651,10 @@ ${group([
   function putOffs() {
     const out = {};
     try {
-      for (const [k2, v3] of Object.entries(rec(parseJson(prefGet(NUDGE_KEY) || "{}")) ?? {}))
-        if (Array.isArray(v3) && typeof v3[0] === "number" && typeof v3[1] === "string") out[k2] = [v3[0], v3[1]];
+      for (const [k2, v3] of Object.entries(rec(parseJson(prefGet(NUDGE_KEY) || "{}")) ?? {})) {
+        const [n3, on] = arr(v3) ?? [];
+        if (typeof n3 === "number" && typeof on === "string") out[k2] = [n3, on];
+      }
     } catch (e5) {
     }
     return out;
@@ -30909,7 +30936,8 @@ ${titlePart(r4.title)}
       if (!d3.editingId) putById(state.cardio, cardio);
       if (!d3.editingId && calDueIdx(d3) >= 0 && !d3.ex.some((b2) => b2.sets.some((x2) => x2.cal && x2.done)))
         state.settings.calSnooze = today();
-      upd2 = d3.editingId ? null : routineUpdates(d3);
+      const read = d3.editingId ? null : routineUpdates(d3);
+      upd2 = read && keyed(read, uid);
       if (d3.editingId) {
         const i5 = state.sessions.findIndex((s3) => s3.id === d3.editingId);
         if (i5 >= 0) {
@@ -32753,7 +32781,7 @@ ${group(
 <button class="btn sm" data-act="secDefault" data-v=${tab}>Default Layout</button>`;
   }
   var rows2 = () => [...document.querySelectorAll("#secList > [data-mkey]")];
-  var keyOf2 = (el) => el.dataset.mkey ?? "";
+  var keyOf3 = (el) => el.dataset.mkey ?? "";
   function saveOrder(tab, keys) {
     const out = [...new Set(keys)], old = state.settings.secOrder[tab] ?? [];
     old.forEach((k2, i5) => {
@@ -32780,7 +32808,7 @@ ${group(
       fallbackOnBody: true,
       onStart: (e5) => dragStart(e5.item),
       onEnd: (e5) => {
-        const keys = rows2().map(keyOf2), moved2 = e5.oldIndex !== e5.newIndex;
+        const keys = rows2().map(keyOf3), moved2 = e5.oldIndex !== e5.newIndex;
         setTimeout(() => {
           dragDrop();
           if (!moved2) return;
@@ -32793,7 +32821,7 @@ ${group(
   function moveSection(tab, handle, up) {
     const all = rows2(), i5 = all.findIndex((el2) => el2.contains(handle)), j3 = i5 + (up ? -1 : 1);
     if (i5 < 0 || j3 < 0 || j3 >= all.length) return;
-    const keys = all.map(keyOf2), [k2] = keys.splice(i5, 1);
+    const keys = all.map(keyOf3), [k2] = keys.splice(i5, 1);
     keys.splice(j3, 0, k2);
     saveOrder(tab, keys);
     rerenderKeepScroll();
@@ -37804,10 +37832,6 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const el = document.getElementById(id);
     return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value.trim() : "";
   };
-  var openOf2 = (kind) => {
-    const m3 = ui.modal;
-    return m3 && m3.kind === kind ? m3 : null;
-  };
   function newDay(d3, at2) {
     let i5 = -1;
     change((R2) => {
@@ -37828,13 +37852,13 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       openModal({ kind: "templates", from: "plan" });
     },
     tplDays(t4) {
-      const m3 = openOf2("templates");
+      const m3 = ui.modal?.kind === "templates" ? ui.modal : null;
       if (!m3) return;
       m3.days = Number(t4.dataset.n);
       renderModal();
     },
     tplPick(t4) {
-      const m3 = openOf2("templates"), k2 = t4.dataset.k || "", r4 = routineFromTemplate(k2);
+      const m3 = ui.modal?.kind === "templates" ? ui.modal : null, k2 = t4.dataset.k || "", r4 = routineFromTemplate(k2);
       if (r4)
         openModal({
           kind: "whenTrain",
@@ -37845,7 +37869,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         });
     },
     whenDay(t4) {
-      const d3 = Number(t4.dataset.d), own3 = openOf2("routineNew"), m3 = openOf2("whenTrain");
+      const d3 = Number(t4.dataset.d), own3 = ui.modal?.kind === "routineNew" ? ui.modal : null, m3 = ui.modal?.kind === "whenTrain" ? ui.modal : null;
       if (own3) {
         const names = keepNames(own3), k2 = own3.on.filter((x2) => x2 < d3).length;
         if (own3.on.includes(d3)) names.splice(k2, 1);
@@ -37858,16 +37882,16 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       renderModal();
     },
     whenSet() {
-      const m3 = openOf2("whenTrain"), r4 = m3 && routineFromTemplate(m3.k);
+      const m3 = ui.modal?.kind === "whenTrain" ? ui.modal : null, r4 = m3 && routineFromTemplate(m3.k);
       if (m3 && r4) useReady(onWeekdays(r4, m3.on), m3.from);
     },
     whenAny() {
-      const m3 = openOf2("whenTrain"), r4 = m3 && routineFromTemplate(m3.k);
+      const m3 = ui.modal?.kind === "whenTrain" ? ui.modal : null, r4 = m3 && routineFromTemplate(m3.k);
       if (m3 && r4) useReady(r4, m3.from);
     },
     /* ---------- building one ---------- */
     rNew() {
-      const m3 = openOf2("templates"), on = spread2(NEW_WORKOUTS);
+      const m3 = ui.modal?.kind === "templates" ? ui.modal : null, on = spread2(NEW_WORKOUTS);
       openModal({
         kind: "routineNew",
         from: m3 ? m3.from : "welcome",
@@ -37879,7 +37903,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       });
     },
     whenKind(t4) {
-      const m3 = openOf2("routineNew");
+      const m3 = ui.modal?.kind === "routineNew" ? ui.modal : null;
       if (!m3) return;
       const names = keepNames(m3);
       m3.weekly = t4.dataset.v === "weekly";
@@ -37888,7 +37912,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       renderModal();
     },
     whenCount(t4) {
-      const m3 = openOf2("routineNew"), n3 = Number(t4.dataset.n);
+      const m3 = ui.modal?.kind === "routineNew" ? ui.modal : null, n3 = Number(t4.dataset.n);
       if (!m3) return;
       const names = keepNames(m3);
       m3.names = Array.from({ length: n3 }, (_2, k2) => names[k2] ?? "");
@@ -37896,7 +37920,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       renderModal();
     },
     rNewSave() {
-      const m3 = openOf2("routineNew");
+      const m3 = ui.modal?.kind === "routineNew" ? ui.modal : null;
       if (!m3) return;
       const names = keepNames(m3).map((v3, k2) => v3.trim() || nameFor(k2)), name = m3.name.trim();
       if (name && nameTaken(name)) {
@@ -37951,7 +37975,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       if (of === "routine" || of === "day" || of === "pm") openModal({ kind: "rename", of, id: t4.dataset.id || "" });
     },
     renameSave() {
-      const m3 = openOf2("rename"), v3 = typed("rnmName").slice(0, LIMITS.name);
+      const m3 = ui.modal?.kind === "rename" ? ui.modal : null, v3 = typed("rnmName").slice(0, LIMITS.name);
       if (!m3) return;
       if (!v3 && m3.of !== "pm") {
         say("nameIt");
@@ -38068,7 +38092,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       openModal({ kind: "dayPlace", id: t4.dataset.id || "", ...t4.dataset.copy ? { copy: true } : {} });
     },
     dayPlaced(t4) {
-      const m3 = openOf2("dayPlace"), at2 = m3 && dayAt(m3.id), j3 = Number(t4.dataset.i);
+      const m3 = ui.modal?.kind === "dayPlace" ? ui.modal : null, at2 = m3 && dayAt(m3.id), j3 = Number(t4.dataset.i);
       if (!m3 || !at2) return;
       if (m3.copy) {
         newDay(copyDay(at2.d), j3);
@@ -38131,7 +38155,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       else newDay({ id: uid(), name: name || "Workout", rest: false, items: [] }, at2);
     },
     dayFromGo(t4) {
-      const m3 = openOf2("dayFrom"), i5 = Number(t4.dataset.i);
+      const m3 = ui.modal?.kind === "dayFrom" ? ui.modal : null, i5 = Number(t4.dataset.i);
       if (!m3) return;
       const src = m3.v === "ready" ? routineFromTemplate(t4.dataset.r || "")?.days[i5] : state.routines.find((r4) => r4.id === t4.dataset.r)?.days[i5];
       if (!src) return;
@@ -39726,7 +39750,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const d3 = state.draft, b2 = blockAt(m3.b);
     if (!d3 || !b2) return null;
     const ex = shownEx(b2), sc = rirScale(), got = typedSets(b2, d3.date, m3.text || ""), read = got && (ex.timed || !got.some((s3) => s3.alone && s3.r > TYPING_REPS)) ? typedInto(cardOf(d3.ex, b2), got, d3.date) : null;
-    const rate = sc === "spare" ? "" : ` Add **${sc === "rpe" ? "rpe 9" : "rir 1"}** at the end for every set, or **@${sc === "rpe" ? 9 : 1}** after one.`;
+    const one = effShow(1), rate = sc === "spare" ? "" : ` Add **${sc === "rpe" ? "rpe" : "rir"} ${one}** at the end for every set, or **@${one}** after one.`;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qkH"><div class="sheet-h"><h3 id="qkH">Type or Dictate</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${ex.name}, in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ", added to bodyweight" : ""}. ${tipButton(
       `Use the keyboard's microphone to say them. A number alone is reps at the weight before it.${ex.timed ? " For a hold the number after x is seconds." : " **50 x 8 plus 4 partials** and **50 x left 9 right 8** work too."}${rate}`,

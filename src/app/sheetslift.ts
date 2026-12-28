@@ -52,7 +52,7 @@ import type { DraftBlock, Plan } from './types';
 import { cardOf } from './session';
 import { isMain } from './setkinds';
 import { loadNote } from './loads';
-import { rirScale } from './effort';
+import { effShow, rirScale } from './effort';
 import { onPlanMax, stepAt, stepTo, typedSets, typedInto } from './worksets';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
@@ -357,10 +357,12 @@ export function quickSheet(m: {
       got && (ex.timed || !got.some(s => s.alone && s.r > TYPING_REPS))
         ? typedInto(cardOf(d.ex, b), got, d.date)
         : null;
-  const rate =
-    sc === 'spare'
-      ? ''
-      : ` Add **${sc === 'rpe' ? 'rpe 9' : 'rir 1'}** at the end for every set, or **@${sc === 'rpe' ? 9 : 1}** after one.`;
+  // One rep in reserve, as the scale in use writes it (9 on RPE).
+  const one = effShow(1),
+    rate =
+      sc === 'spare'
+        ? ''
+        : ` Add **${sc === 'rpe' ? 'rpe' : 'rir'} ${one}** at the end for every set, or **@${one}** after one.`;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qkH"><div class="sheet-h"><h3 id="qkH">Type or Dictate</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${ex.name}, in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight' : ''}. ${tipButton(
       `Use the keyboard's microphone to say them. A number alone is reps at the weight before it.${ex.timed ? ' For a hold the number after x is seconds.' : ' **50 x 8 plus 4 partials** and **50 x left 9 right 8** work too.'}${rate}`,

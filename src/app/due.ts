@@ -460,12 +460,12 @@ function nextDueIn(M: Model): NextDue | null {
 export function nextWithIn(M: Model, exId: string): { d: string | null; day: Day } | null {
   const R = activeRoutineIn(M),
     t = M.today(),
-    has = (day: Day | undefined): day is Day => !!day?.items.some(it => it.exId === exId);
+    has = (day: Day): boolean => day.items.some(it => it.exId === exId);
   if (!R.days.some(has)) return null;
   for (const x of dayStatesIn(M, t, addDays(t, NEXT_DAYS)))
     for (const p of x.due) {
       const day = workoutOf(R, p.di, p.part);
-      if (has(day)) return { d: x.d, day };
+      if (day && has(day)) return { d: x.d, day };
     }
   const day = R.days.find(has);
   return day ? { d: null, day } : null;

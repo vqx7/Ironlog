@@ -121,11 +121,6 @@ const typed = (id: string): string => {
   const el = document.getElementById(id);
   return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value.trim() : '';
 };
-/** The sheet open, where it is of this kind. */
-const openOf = <K extends Modal['kind']>(kind: K): Extract<Modal, { kind: K }> | null => {
-  const m = ui.modal;
-  return m && m.kind === kind ? (m as Extract<Modal, { kind: K }>) : null;
-};
 /** Puts a new day in the routine shown and opens it. */
 function newDay(d: Day, at: number): void {
   let i = -1;
@@ -153,13 +148,13 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     openModal({ kind: 'templates', from: 'plan' });
   },
   tplDays(t) {
-    const m = openOf('templates');
+    const m = ui.modal?.kind === 'templates' ? ui.modal : null;
     if (!m) return;
     m.days = Number(t.dataset.n);
     renderModal();
   },
   tplPick(t) {
-    const m = openOf('templates'),
+    const m = ui.modal?.kind === 'templates' ? ui.modal : null,
       k = t.dataset.k || '',
       r = routineFromTemplate(k);
     if (r)
@@ -173,8 +168,8 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   whenDay(t) {
     const d = Number(t.dataset.d),
-      own = openOf('routineNew'),
-      m = openOf('whenTrain');
+      own = ui.modal?.kind === 'routineNew' ? ui.modal : null,
+      m = ui.modal?.kind === 'whenTrain' ? ui.modal : null;
     if (own) {
       const names = keepNames(own),
         k = own.on.filter(x => x < d).length;
@@ -188,18 +183,18 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     renderModal();
   },
   whenSet() {
-    const m = openOf('whenTrain'),
+    const m = ui.modal?.kind === 'whenTrain' ? ui.modal : null,
       r = m && routineFromTemplate(m.k);
     if (m && r) useReady(onWeekdays(r, m.on), m.from);
   },
   whenAny() {
-    const m = openOf('whenTrain'),
+    const m = ui.modal?.kind === 'whenTrain' ? ui.modal : null,
       r = m && routineFromTemplate(m.k);
     if (m && r) useReady(r, m.from);
   },
   /* ---------- building one ---------- */
   rNew() {
-    const m = openOf('templates'),
+    const m = ui.modal?.kind === 'templates' ? ui.modal : null,
       on = spread(NEW_WORKOUTS);
     openModal({
       kind: 'routineNew',
@@ -212,7 +207,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
   },
   whenKind(t) {
-    const m = openOf('routineNew');
+    const m = ui.modal?.kind === 'routineNew' ? ui.modal : null;
     if (!m) return;
     const names = keepNames(m);
     m.weekly = t.dataset.v === 'weekly';
@@ -221,7 +216,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     renderModal();
   },
   whenCount(t) {
-    const m = openOf('routineNew'),
+    const m = ui.modal?.kind === 'routineNew' ? ui.modal : null,
       n = Number(t.dataset.n);
     if (!m) return;
     const names = keepNames(m);
@@ -230,7 +225,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     renderModal();
   },
   rNewSave() {
-    const m = openOf('routineNew');
+    const m = ui.modal?.kind === 'routineNew' ? ui.modal : null;
     if (!m) return;
     const names = keepNames(m).map((v, k) => v.trim() || nameFor(k)),
       name = m.name.trim();
@@ -286,7 +281,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (of === 'routine' || of === 'day' || of === 'pm') openModal({ kind: 'rename', of, id: t.dataset.id || '' });
   },
   renameSave() {
-    const m = openOf('rename'),
+    const m = ui.modal?.kind === 'rename' ? ui.modal : null,
       v = typed('rnmName').slice(0, LIMITS.name);
     if (!m) return;
     if (!v && m.of !== 'pm') {
@@ -410,7 +405,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     openModal({ kind: 'dayPlace', id: t.dataset.id || '', ...(t.dataset.copy ? { copy: true as const } : {}) });
   },
   dayPlaced(t) {
-    const m = openOf('dayPlace'),
+    const m = ui.modal?.kind === 'dayPlace' ? ui.modal : null,
       at = m && dayAt(m.id),
       j = Number(t.dataset.i);
     if (!m || !at) return;
@@ -480,7 +475,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     else newDay({ id: uid(), name: name || 'Workout', rest: false, items: [] }, at);
   },
   dayFromGo(t) {
-    const m = openOf('dayFrom'),
+    const m = ui.modal?.kind === 'dayFrom' ? ui.modal : null,
       i = Number(t.dataset.i);
     if (!m) return;
     const src =

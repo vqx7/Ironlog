@@ -11,10 +11,11 @@ import type { TemplateResult } from 'lit-html';
 import { APP_VERSION, DARK_BG, STORAGE_ID, VERSION_LINE } from './config';
 import { ACCENT0, styleNow } from './layout';
 import { numIn } from './util';
+import { arr } from './records';
 import { MENU_ICON } from './icons';
 import { LOST_LINE, PHOTO_TIP, device, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
 import { photoKeptSmall, photoUrl } from './photo';
-import { acct, isPage, showTab, state, ui } from './store';
+import { acct, pageOf, showTab, state, ui } from './store';
 import type { Page } from './store';
 import type { Modal, ModalKind, ModalOf } from './modals';
 import { coarse } from './env';
@@ -113,7 +114,7 @@ export function rerenderKeepScroll(): void {
   const se = sel && typeof sel.selectionEnd === 'number' ? sel.selectionEnd : null;
   render();
   pageTo(y);
-  if (isLive(ui.modal)) renderModal();
+  if (liveOf(ui.modal)) renderModal();
   if (!key) return;
   let next: Element | null = null;
   try {
@@ -174,7 +175,7 @@ function entryNow(): Entry | null {
   if (typeof tab !== 'string' || !TABS_OK.has(tab) || typeof n !== 'number') return null;
   return {
     ilTab: tab,
-    ilPages: 'ilPages' in st && Array.isArray(st.ilPages) ? st.ilPages.filter(isPage) : [],
+    ilPages: 'ilPages' in st ? (arr(st.ilPages) ?? []).flatMap(v => pageOf(v) ?? []) : [],
     ilN: n,
     ...('ilModal' in st && typeof st.ilModal === 'number' ? { ilModal: st.ilModal } : {}),
     ...('ilUp' in st ? { ilUp: 1 } : {})
@@ -322,8 +323,8 @@ function kindOf<K extends ModalKind>(t: Sheets, m: ModalOf<K>): SheetKind<K> {
   return t[k];
 }
 
-/** Whether a sheet changes the log in place (SheetKind). */
-const isLive = (m: Modal | null | undefined): m is Modal => !!m && !!sheets && !!kindOf(sheets, m).live;
+/** A sheet, where it is one that changes the log in place (SheetKind); null for any other, and for none. */
+const liveOf = (m: Modal | null | undefined): Modal | null => (m && sheets && kindOf(sheets, m).live ? m : null);
 
 /* Focus goes to the sheet, not left behind the overlay, so keyboard and
    screen-reader users cannot tab through the page underneath a modal
@@ -351,8 +352,9 @@ function renderModalBody(keep: boolean): void {
   const h = sheets ? kindOf(sheets, m).draw(m) : null;
   if (h === null) {
     // Nothing left of it to show: the sheet under it, where that is one kept as it was.
-    if (isLive(m.back)) {
-      ui.modal = m.back;
+    const back = liveOf(m.back);
+    if (back) {
+      ui.modal = back;
       renderModalBody(keep);
       return;
     }
@@ -431,7 +433,8 @@ export function openModal(m: Modal): void {
     modalPush();
   }
   const was = ui.modal;
-  if (was !== m && isLive(was)) m.back ??= was;
+  const under = was !== m ? liveOf(was) : null;
+  if (under) m.back ??= under;
   ui.modal = m;
   // A question replaced unanswered reads as Cancel, as closeModal reads it: the sync waiting on it must not wait forever.
   if (was && was.kind === 'confirm' && was.onClose && !was.answered) was.onClose();
@@ -458,7 +461,7 @@ export function openModal(m: Modal): void {
      destructive question, or a stray Enter would carry out the deletion. A date or a choice is picked, not typed, so
      none of them is focused; nor is Take a Break's note, which is for now and then, nor a field of a sheet that shows
      what is set and changes it in place. */
-  const noKb = m.kind === 'picker' ? coarse() : m.kind === 'brk' || isLive(m);
+  const noKb = m.kind === 'picker' ? coarse() : m.kind === 'brk' || !!liveOf(m);
   const target =
     (!noKb && (el.querySelector('[data-first]') || el.querySelector('input:not([type="date"]),textarea'))) ||
     el.querySelector('.sheet');
@@ -516,10 +519,11 @@ export function closeSheets(): void {
 /** Closes the open sheet: what its kind does on closing, then the page drawn again if the day changed meanwhile, and the focus back where it was. */
 export function closeModal(): void {
   const was = ui.modal;
-  if (was && isLive(was.back)) {
+  const back = was && liveOf(was.back);
+  if (was && back) {
     sheetClosed(was);
     if (was.kind === 'confirm' && was.onClose && !was.answered) was.onClose();
-    ui.modal = was.back;
+    ui.modal = back;
     renderModal();
     return;
   }

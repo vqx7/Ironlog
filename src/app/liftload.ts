@@ -72,7 +72,8 @@ const FIELDS: Readonly<Record<LoadKey, LoadField>> = {
     }
   }
 };
-const isKey = (k: string | undefined): k is LoadKey => k === 'inc' || k === 'jump' || k === 'max';
+/** The load field a name is, or null. */
+const keyOf = (k: string | undefined): LoadKey | null => (k === 'inc' || k === 'jump' || k === 'max' ? k : null);
 
 /** One of a lift's load fields. */
 export function loadField(k: LoadKey, ex: ExerciseLike, plan: Plan): TemplateResult {
@@ -83,8 +84,8 @@ export function loadField(k: LoadKey, ex: ExerciseLike, plan: Plan): TemplateRes
 
 /** A field of a lift's loads typed in (the input event), kept as it reads: whether it was one. */
 export function loadInput(t: Field): boolean {
-  const k = t.dataset.lf;
-  if (!isKey(k)) return false;
+  const k = keyOf(t.dataset.lf);
+  if (!k) return false;
   const e = state.exercises.find(x => x.id === t.dataset.ex),
     n = t.value.trim() ? numIn(t.value) : null;
   if (e && !(t.value.trim() && (n == null || n < 0)))
@@ -93,7 +94,7 @@ export function loadInput(t: Field): boolean {
 }
 /** One left: the workout open reads its lift again, and what shows it is drawn: whether it was one. */
 export function loadChange(t: Field): boolean {
-  if (!isKey(t.dataset.lf)) return false;
+  if (!keyOf(t.dataset.lf)) return false;
   refreshEx(t.dataset.ex ?? '');
   rerenderKeepScroll();
   return true;
