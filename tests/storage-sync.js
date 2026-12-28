@@ -110,6 +110,7 @@ async function phone(o = {}) {
   // o.check false: the app's own check of the saves made for the workout alone off (tests/h.js), to count a save as a phone makes it.
   const P = await open(FILE, { browser: o.browser, clock: o.clock || CLOCK, w: o.w, tz: o.tz, locale: o.locale, dark: o.dark, check: o.check, setup });
   P.ev = (f, a) => P.page.evaluate(f, a);
+  if (clockReadAt.has(o.clock)) await P.ev(t => window.__setClock(t), Date.parse(o.clock) + Date.now() - clockReadAt.get(o.clock));
   await P.ev(([seed, arg, fresh]) => {
     const L = window.__ironlog; const S = L.state;
     localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1');
@@ -134,9 +135,14 @@ async function phone(o = {}) {
   P.close = () => P.browser && !o.browser ? P.browser.close() : P.ctx.close();
   return P;
 }
-// A second phone's clock set to the first's, so the two read one time as the same moment (each page's clock starts at
-// the time it is given when it loads).
-const clockOf = async P => new Date(await P.ev(() => Date.now())).toISOString();
+// A second phone's clock set to the first's, so the two read one time as the same moment: `phone` adds the time its page
+// took to open, since a page's clock starts at the time it is given when it loads.
+const clockReadAt = new Map();
+const clockOf = async P => {
+  const t = new Date(await P.ev(() => Date.now())).toISOString();
+  clockReadAt.set(t, Date.now());
+  return t;
+};
 // The routine's first day started from Today's card, as a lifter starts it, and set i of exercise b ticked by its button.
 async function start(P) { await P.tabTo('today'); await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(250); if (await P.ev(() => !!window.__ironlog.ui.modal)) { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(100); } }
 const tickBtn = (b, s) => `#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`;
