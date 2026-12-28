@@ -660,12 +660,12 @@ const stored = H => H.ev(async secret => {
       { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 15], [1000, 15], [1000, 14]], beat: true, line: /^\[met\] Beaten i 44 of 37 reps \| Last, Oct 26 36 reps / },
       { name: 'leg press 990 x 13 x 3 after 990 x 12 x 3 (a guard)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 13], [990, 13], [990, 13]], beat: true, line: /^\[met\] Beaten i 39 of 37 reps \| Last, Oct 26 36 reps / },
       { name: 'bench 235 x 9 x 3 after 225 x 8 x 3', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 9], [235, 9], [235, 9]], beat: true, line: /^\[met\] Beaten i 27 of 25 reps \| Last, Oct 26 24 reps / },
-      { name: 'bench 235 x 6 x 3 after 225 x 8 x 3 (heavier, fewer reps, a lower estimate)', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 6], [235, 6], [235, 6]], beat: false, line: /^Target, 225 lb i 18 of 25 reps \| Last, Oct 26 24 reps / },
+      { name: 'bench 235 x 6 x 3 after 225 x 8 x 3 (heavier, fewer reps, a lower estimate)', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 6], [235, 6], [235, 6]], beat: false, line: /^Target, 225\slb i 18 of 25 reps \| Last, Oct 26 24 reps / },
       /* Loads mixed: the next target reads only the sets at the target's load (the review of r66), so the line and the
          recap do too, as r65.2 did; counting the heavier set said Beaten while the next target repeated. */
-      { name: 'leg press 1,000 x 13, then 990 x 12 twice, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 13], [990, 12], [990, 12]], beat: false, line: /^Target, 990 lb i 24 of 37 reps \| Last, Oct 26 36 reps / },
-      { name: 'leg press 990 x 12 twice, then 1,000 x 13, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 12], [990, 12], [1000, 13]], beat: false, line: /^Target, 990 lb i 24 of 37 reps \| Last, Oct 26 36 reps / },
-      { name: 'lateral raise 25 x 16, then 20 x 15 twice, after 20 x 15 x 3 (loads mixed)', ex: 'dbLateral', rr: [12, 20], step: 5, last: [20, 15], sets: [[25, 16], [20, 15], [20, 15]], beat: false, line: /^Target, 20 lb i 30 of 46 reps \| Last, Oct 26 45 reps / }
+      { name: 'leg press 1,000 x 13, then 990 x 12 twice, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 13], [990, 12], [990, 12]], beat: false, line: /^Target, 990\slb i 24 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'leg press 990 x 12 twice, then 1,000 x 13, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 12], [990, 12], [1000, 13]], beat: false, line: /^Target, 990\slb i 24 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'lateral raise 25 x 16, then 20 x 15 twice, after 20 x 15 x 3 (loads mixed)', ex: 'dbLateral', rr: [12, 20], step: 5, last: [20, 15], sets: [[25, 16], [20, 15], [20, 15]], beat: false, line: /^Target, 20\slb i 30 of 46 reps \| Last, Oct 26 45 reps / }
     ];
     for (const c of CASES) {
       const H = await phone(MON);

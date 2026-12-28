@@ -24,9 +24,9 @@ const READ=()=>{const L=window.__ironlog;const S=L.state;const r6=v=>v==null?nul
     for(let k=0;k<60&&view.querySelector('[data-act="histMore"]');k++)view.querySelector('[data-act="histMore"]').click();
     const history=[one(said(view.querySelector('.ph .meta')),/^(\d+) /),...[...view.querySelectorAll('[data-act="histToggle"]')].map(b=>[b.dataset.id,b.classList.contains('hch')]).map(([id,card])=>{
       if(card){L.ui.histOpen=id;L.render();const el=document.getElementById('h-'+id);
-        return [said(el.querySelector('.hch .d b')),one(said(el.querySelector('.hch .a')),/(\d+) sets?\b/),one(said(el.querySelector('.hcb')),/([\d,.]+) (?:lb|kg) lifted/)].join(' ');}
+        return [said(el.querySelector('.hch .d b')),one(said(el.querySelector('.hch .a')),/(\d+) sets?\b/),one(said(el.querySelector('.hcb')),/([\d,.]+)\s(?:lb|kg) lifted/)].join(' ');}
       const row=view.querySelector(`[data-act="histToggle"][data-id="${id}"]`);
-      return [one(said(row.querySelector('.small.muted')),/[A-Z][a-z]{2} (\d+)/),one(said(row.querySelector('.num')),/(\d+) sets?\b/),one(said(row.querySelector('.num')),/([\d,.]+) (?:lb|kg)\b/)].join(' ');})];
+      return [one(said(row.querySelector('.small.muted')),/[A-Z][a-z]{2} (\d+)/),one(said(row.querySelector('.num')),/(\d+) sets?\b/),one(said(row.querySelector('.num')),/([\d,.]+)\s(?:lb|kg)\b/)].join(' ');})];
     return {w:S.sessions.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(x=>[x.id,x.ex.map(b=>b.sets.map(q=>r6(q.w)))]),
       prs:[...new Set(L.IDX().prs.map(p=>p.exId+' '+p.sid))].sort(),bests,
       rolling:Object.fromEntries(['chest','triceps','biceps','quads','upperBack','lats'].map(m=>[m,L.rolling7(m)])),

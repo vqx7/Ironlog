@@ -682,7 +682,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .wkp-t h3{flex:1;min-width:0;font:700 calc(21*var(--t))/1.15 var(--font);letter-spacing:-.015em;overflow-wrap:anywhere}
 .wkp>p{margin:3px 0 0;font-size:calc(14*var(--t));color:var(--muted)}
 .w7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0 0}
-.w7 button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:62px;padding:8px 0 7px;border:0;border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;cursor:pointer}
+.w7 button{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:62px;padding:8px 0 7px;border:0;border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;cursor:pointer}
 .w7 i{font:600 calc(10.5*var(--t)) var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .w7 b{font:800 calc(22*var(--t))/1 var(--display)}
 .w7 .off{background:transparent}
@@ -1454,7 +1454,6 @@ button[data-tip]{-webkit-user-select:none;user-select:none}
 .grid2:has(.field .tipi),.field:has(.tipi):not(.grid2 *){margin-top:20px}
 .grid2:has(.field .tipi){row-gap:20px}
 /* Plan's days sit 5 px apart: each answers up to its neighbour. */
-.w7 button{position:relative}
 .w7 button::before{content:"";position:absolute;inset:0 -2.5px}
 /* Week days sit 3 px apart, so theirs only grows in height; wider would reach
    into the neighbouring day. */

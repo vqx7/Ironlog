@@ -578,7 +578,7 @@ const HEAVIEST = `window.__heaviest = ids => {
         const foot = !!document.querySelector('#moreLine [data-k="today:session"]');
         // 3.0: "Next" is a card on the lift's own page. It says a target load first, "185 lb for 25+ reps in 3 sets"; put
         // here in the engine's order, "25+ reps over 3 sets at 185 lb".
-        const next = window.__t.lift('bench').next.replace(/([\d.]+ lb) for (\d+\+ reps) in (\d+ sets)/, '$2 over $3 at $1').replace(/\u00a0/g, ' ');
+        const next = window.__t.lift('bench').next.replace(/([\d.]+\slb) for (\d+\+ reps) in (\d+ sets)/, '$2 over $3 at $1').replace(/\u00a0/g, ' ');
         const push = L.suggest('bench', R.days[0].items[0]).target, pull = L.suggest('bench', R.days[1].items[1]).target;
         return { card, foot, next, push, pull };
       }, [R, old, hide]);
@@ -878,7 +878,7 @@ const HEAVIEST = `window.__heaviest = ids => {
       ok(at(r.today) != null && r.next === r.today, `More load: ${name}: Stats' Next Session is Today's target`, r);
       ok(up || !Object.values(says).some(Boolean), `More load: ${name}: with the target at the same load or less, no screen says to add any`, { ...says, ...r });
       if (/more weight$/.test(name)) ok(up && (r.flat ? says.head : says.stats), `More load: ${name}: with the target at more load, the lift's page says so under it`, { ...says, ...r });
-      if (/more reps/.test(name)) ok(!up && r.flat && /^10 lb each for 15\+ reps a set$/.test(r.next) && !/weight|Back Off/.test(r.head) && !/weight|Back Off/.test(r.coach), `More load: ${name}: the target beside them asks for the reps, and neither Stats nor the coach says anything else`, { ...says, ...r });
+      if (/more reps/.test(name)) ok(!up && r.flat && /^10\slb each for 15\+ reps a set$/.test(r.next) && !/weight|Back Off/.test(r.head) && !/weight|Back Off/.test(r.coach), `More load: ${name}: the target beside them asks for the reps, and neither Stats nor the coach says anything else`, { ...says, ...r });
     }
     ok(!P.errors.length, 'no page errors (more load)', P.errors);
     await P.ctx.close();

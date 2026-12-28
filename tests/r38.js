@@ -83,7 +83,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     // Work Toward's row for it: the estimate, from sets of 8; from sets of 15 no estimated max is stated (NEW-526).
     const row = reps => ev(reps => { const L = window.__ironlog; const s = L.state; s.sessions.forEach(x => x.ex[0].sets.forEach(q => { if (reps) q.r = reps; })); L.invalidate(); L.ui.pages = []; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const r = [...document.querySelectorAll('#view [data-sk="dash:toward"] [data-act="liftOpen"][data-ex="bench"]')].find(x => x.querySelector('.tgbar')); return r ? r.textContent.replace(/\s+/g, ' ').trim() : null; }, reps);
     const at8 = await row(0), at15 = await row(15);
-    ok(/^Barbell Bench Press ?245 lb × 5 · Best estimate now \d+ lb ?\d+%$/.test(at8 || '') && /^Barbell Bench Press ?245 lb × 5 · By your best set ?\d+%$/.test(at15 || ''), 'Work Toward says the estimate from sets of 8, and from sets of 15 only how close, never a max' + T, [at8, at15]);
+    ok(/^Barbell Bench Press ?245\slb × 5 · Best estimate now \d+\slb ?\d+%$/.test(at8 || '') && /^Barbell Bench Press ?245\slb × 5 · By your best set ?\d+%$/.test(at15 || ''), 'Work Toward says the estimate from sets of 8, and from sets of 15 only how close, never a max' + T, [at8, at15]);
     await ev(() => { const L = window.__ironlog; L.EX('bench').goal = { w: 315 * 0.45359237, r: 5 }; L.invalidate(); });
     const line15 = (await lifts('bench')).line;
     ok(/% there/.test(line15 || '') && !/to go/.test(line15 || ''), 'the lift\'s goal line from sets of 15 says how close too, and no pounds to go, which only an estimate gives' + T, line15);
@@ -131,7 +131,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; L.invalidate(); L.render(); });
     // Since 2.65 (390's Release A) a goal set in lb reads in kg as a load kg plates make, the nearest 2.5 kg: 245 lb
     // (111.1 kg) is 110 kg (tests/progression.js P-42).
-    ok(/^Goal 110 kg × 5,/.test(kg.trim()), 'switched to kg, the goal reads in kg, on kg plates' + T, kg);
+    ok(/^Goal 110\skg × 5,/.test(kg.trim()), 'switched to kg, the goal reads in kg, on kg plates' + T, kg);
 
     // ---------- 6. Bodyweight lifts: added load, BW alone ----------
     const bw = await ev(async () => {
