@@ -88,7 +88,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     // A muscle's number is read through targets.ts alone; the log's stored bands by it, by the start, which puts back what an older build wrote, and by Settings, where they are typed.
     const reads = files.filter(f => /settings\.bands\b/.test(fs.readFileSync(path.join(SRCDIR, f), 'utf8'))).sort();
     const one = /export function targetOnIn\(M: Model, m: MuscleKey, planned/.test(fs.readFileSync(path.join(SRCDIR, 'targets.ts'), 'utf8'));
-    ok(one && reads.every(f => ['main.ts', 'settings.ts', 'targets.ts'].includes(f)), '2. a muscle\'s weekly number is one function of the model, targetOnIn, with no screen or engine reading the stored ones past it (r64: one copy in pick.ts, one in stats.ts)', { one, reads });
+    ok(one && reads.every(f => ['main.ts', 'settraining.ts', 'targets.ts'].includes(f)), '2. a muscle\'s weekly number is one function of the model, targetOnIn, with no screen or engine reading the stored ones past it (r64: one copy in pick.ts, one in stats.ts)', { one, reads });
   }
 
   // ---- 3. A-9: one source for each value the audit found typed in twice.
@@ -121,7 +121,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       L.ACT.guideOpen();
       const t = document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent.replace(/\s+/g, ' ');
       const low = m => String(L.ML[m]).toLowerCase();
-      const lists = [/train directly for size \(([^)]*)\)/, /Every other muscle \(([^)]*)\)/, /takes it off again\. ([^.]*) can't be raised there/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /).map(x => x.toLowerCase()));
+      const lists = [/train directly for size, (.*?), the number to reach/, /Every other muscle, (.*?), is tracked only/, /names the muscle\. ([^.]*) can't be raised/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /).map(x => x.toLowerCase()));
       // The muscles in their order (ML is built from the muscle table, as MK is).
       const MK = Object.keys(L.ML);
       return { lists, targeted: MK.filter(m => L.hasTarget(m)).map(low), rest: MK.filter(m => !L.hasTarget(m) && !L.TRACK_ONLY.has(m)).concat([...L.TRACK_ONLY]).map(low), never: [...L.TRACK_ONLY].map(low) };
@@ -172,9 +172,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const declared = k => new RegExp(`\\bvar ${k} =`).test(page);
     ok(buildOnly.length >= 10 && buildOnly.every(k => !declared(k)), `5. none of the ${buildOnly.length} values config.ts defines for the build and the markup alone is in the page's script (r64: all of them)`, buildOnly.filter(declared));
     ok(pageRead.length >= 10 && pageRead.every(declared), `5. (a guard) each of the ${pageRead.length} the page's modules read is in it`, pageRead.filter(k => !declared(k)));
+    // In 3.0 the gym's settings are setgym.ts's, read with the other Settings files.
     // The usual plates moved from gym.ts to settings.ts in 2.34 (NEW-76: the gym now takes any plate, and only Settings' chips read the usual list),
     // so the guard reads the file the list is built in, and still holds both files to no list of plates typed in place.
-    const gym = fs.readFileSync(path.join(app, 'gym.ts'), 'utf8'), setSrc = fs.readFileSync(path.join(app, 'settings.ts'), 'utf8');
+    const gym = fs.readFileSync(path.join(app, 'gym.ts'), 'utf8'), setSrc = ['settings.ts', 'setgym.ts', 'settraining.ts'].map(f => fs.readFileSync(path.join(app, f), 'utf8')).join('\n');
     const typedHere = t => /\[45, 35, 25/.test(t) || /\[25, 20, 15/.test(t);
     ok(/return \[\.\.\.\(u === 'kg' \? PLATES_KG : PLATES_LB\)\];/.test(setSrc) && !typedHere(gym) && !typedHere(setSrc), '5. (a guard) the gym\'s plate lists are the unit\'s own, PLATES_KG and PLATES_LB, typed once in units.ts (since r54)');
   }
