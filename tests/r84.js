@@ -260,7 +260,7 @@ const tick = async (D, bi, si) => { await D.page.click(`#view [data-act="sDone"]
     ok(is(await D.on(), 0, 'Warm-up'), '5. (a guard) a warm-up added before starting is the first set to do', await D.on());
     await D.check(1);
     const card = await D.page.evaluate(() => { const t = document.getElementById('timer'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; });
-    ok(is(await D.on(), 2, 'Set 2') && /next set 2/.test(card), '5. a warm-up left unticked above set 1, done: the buttons are on set 2, the set the rest card names (NEW-420)', { on: await D.on(), card });
+    ok(is(await D.on(), 2, 'Set 2') && /Next 135×10(?!\d)/.test(card), '5. a warm-up left unticked above set 1, done: the buttons are on set 2, the set the rest card names (NEW-420)', { on: await D.on(), card });
     await D.browser.close();
 
     // Sets logged another way move the buttons on too.
