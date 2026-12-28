@@ -41,7 +41,7 @@ const ses = (id, date, exId, rr, sets, x, bx) => Object.assign({ id, date, dayId
       s.sessions = out; Object.assign(s.settings.bands, { traps: [1, 16], forearms: [1, 12], obliques: [0, 10], abductors: [0, 12] });
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); const c = L.coach(); return { text: c.text, why: c.why, planned: L.plannedPerWeek ? L.plannedPerWeek(R) : null };
     });
-    ok(/^You made 2 of 4 planned workouts a week\./.test(out.text) && !/do every planned set/.test(out.text), 'two of the four planned sessions made each week: the coach says so, not "do every planned set" (r56.1 and r55: "Your plan has 10: do every planned set")', out);
+    ok(/^Get chest to 10 sets a week\. 5 lately\. Start with your planned workouts: 2 of 4 done a week\./.test(out.text) && !/do every planned set/.test(out.text), 'two of the four planned sessions made each week: the coach says so, not "do every planned set" (r56.1 and r55: "Your plan has 10: do every planned set")', out);
   }
 
   // ---- A: sets tried and missed. A 5 x 5 at 100, then 102.5 with sets 4 and 5 missed, once and twice running.
@@ -83,17 +83,19 @@ const ses = (id, date, exId, rr, sets, x, bx) => Object.assign({ id, date, dayId
   {
     await log([ses('a1', '2026-08-01', 'bench', [3, 5], [[120, 5, 0], [120, 5, 0], [120, 5, 0]]), ses('a2', '2026-08-08', 'bench', [3, 5], [[120, 5, 0], [120, 5, 0], [120, 4, 0]]),
       ses('b1', '2026-09-01', 'bench', [8, 12], [[90, 10, 1], [90, 10, 1], [90, 9, 1]]), ses('b2', '2026-09-08', 'bench', [8, 12], [[90, 11, 1], [90, 10, 1], [90, 10, 1]])]);
+    // The exercise sheet and Stats' tile are the lift's own page in 3.0: the number at its top, and the one in its Records.
     const read = () => ev(async () => {
       const L = window.__ironlog; const pause = () => new Promise(r => setTimeout(r, 250));
-      L.ui.tab = 'today'; L.render(); L.openModal({ kind: 'exhist', exId: 'bench' }); await pause();
-      const sheet = (document.querySelector('#modal .sheet') || {}).innerText || '';
-      L.ACT.mClose(); L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); await pause();
+      L.ui.tab = 'dash'; L.ui.pages = []; L.render(); L.ACT.liftOpen({ dataset: { ex: 'bench' } }); await pause();
       const view = document.getElementById('view');
-      const tile = [...view.querySelectorAll('.kpi')].find(k => /Best estimate/.test(k.textContent));
-      // A PR's tag is gold since 2.33 (green before), the colour kept for PRs on every screen.
-      const rows = [...view.querySelectorAll('table.t tr')].filter(tr => tr.querySelector('.tag.gold') && /PR/.test(tr.querySelector('.tag.gold').textContent)).map(tr => tr.cells[0].textContent.replace(/\s*PR.*$/s, '').trim());
+      const rec = [...view.querySelectorAll('#lift-records .nav')].find(n => n.querySelector('b').textContent === 'Best Estimate');
+      const tile = view.querySelector('.lp-n .b');
+      const rows = [...view.querySelectorAll('[data-sk="lift:workouts"] .nav')].filter(n => n.querySelector('[aria-label="PR"]')).map(n => n.querySelector('.a > b').textContent.trim());
       const listed = L.IDX().prs.filter(p => p.big && p.exId === 'bench').map(p => L.fmtDate(p.date));
-      return { sheet: (sheet.match(/Best estimate ([\d.]+)/) || [])[1] || null, tile: tile ? tile.querySelector('.v').textContent.replace(/[^\d.]/g, '') : null, board: (view.textContent.match(/best est ([\d.]+)/) || [])[1] || null, rows, listed };
+      const o = { sheet: rec ? rec.querySelector('.v').textContent.replace(/[^\d.]/g, '') : null, tile: tile ? tile.textContent.replace(/[^\d.]/g, '') : null, rows, listed };
+      L.ui.pages = []; L.render(); L.ACT.bestsOpen({ dataset: {} }); await pause();
+      o.board = ((document.querySelector('#modal .sheet') || {}).innerText.match(/best estimate ([\d.]+)/i) || [])[1] || null; L.ACT.mClose(); await pause();
+      return o;
     });
     const r = await read();
     ok(r.board === '135' && r.tile === r.board && r.sheet === r.board, 'one best estimate: Stats\' Best estimate, the exercise sheet and All-Time Bests all say 135 kg (r56.1 and r55: 126 on the tile and the sheet)', r);
