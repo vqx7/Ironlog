@@ -658,7 +658,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .tag.gold{background:var(--gold);color:var(--on-gold)}
 .prb{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--on-gold);vertical-align:-5px}
 .prb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.hpr{position:relative;padding-left:10px}
+.hl.hpr{position:relative;padding-left:10px}
 .hpr::before{content:'';position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--gold)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:40px;position:relative;padding:0 14px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);cursor:pointer;font-size:calc(14*var(--t));font-weight:600;color:var(--ink)}

@@ -228,7 +228,7 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
       'Add a Best from Before',
       html`${date('When You Lifted It')}
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
-  <p class="small muted u-m10-0-0">Then type the weight and reps and tap Finish. ${tipButton(
+  <p class="small muted u-m10-0-0">Then type the weight and reps and tap <b>Complete Workout</b>. ${tipButton(
     "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next weight starts from it, lighter for the time since; recent workouts take over once you have them. A later set is a PR only when it's stronger.",
     'About bests from before'
   )}</p>`

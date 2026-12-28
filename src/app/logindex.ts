@@ -20,6 +20,7 @@ import type {
   Drift,
   TrendWord
 } from './model';
+import { doneSaidIn } from './loads';
 import { MK, SLOW_RECOVERY, onMachines } from './library';
 import { addDays, daysBetween, lastThat, r1, removeWhere, EPS, EPS_SAME, MILLIONTHS, mean } from './util';
 import {
@@ -1053,10 +1054,12 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
    of a lift and its chart say it: short of its usual by its sets or
    its reading, lighter (tagged or read from its loads), a deload, or
    nothing for a full session. */
-/** A lift's session in a word or two: fewer sets, below usual, lighter, deload, or empty for a full one. */
-export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'deload'>): string {
+/** A lift's session in a word or two: fewer sets, lowered weight (every set its plan has done, the last of them at less), below usual, lighter, deload, or empty for a full one. */
+export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'deload' | 'ps' | 'pts' | 'all'>): string {
   return x.short === 'sets'
-    ? 'fewer sets'
+    ? x.ps && everySet(x).length >= x.ps
+      ? 'lowered weight'
+      : 'fewer sets'
     : x.short === 'reading'
       ? 'below usual'
       : x.light || x.auto
@@ -1066,9 +1069,15 @@ export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'delo
           : '';
 }
 
-/** A session's word as its tag says it, a name in title style: Fewer Sets, Below Usual, Lighter, Deload. */
+/** A session's word as its tag says it, a name in title style: Fewer Sets, Lowered Weight, Below Usual, Lighter, Deload. */
 export const sessionTag = (word: string): string =>
-  ({ 'fewer sets': 'Fewer Sets', 'below usual': 'Below Usual', lighter: 'Lighter', deload: 'Deload' })[word] ?? word;
+  ({
+    'fewer sets': 'Fewer Sets',
+    'lowered weight': 'Lowered Weight',
+    'below usual': 'Below Usual',
+    lighter: 'Lighter',
+    deload: 'Deload'
+  })[word] ?? word;
 
 /* Each lift's word in the sessions given (History: its row says fewer
    sets where a lift had fewer than its usual, and its open panel names each
@@ -1172,6 +1181,20 @@ export function lastOf(
     lastW: wl,
     basis: rec !== base ? base.date : null
   };
+}
+
+/** The sets a saved workout's lift followed, for the Last column as it is edited: the lift's workout before it on the same machine, a line of its plan that line's; null with none. */
+export function setsBeforeIn(M: Model, s: Session, b: Pick<SessionEx, 'exId' | 'ln'>): LastSets | null {
+  const every = IDXIn(M).byEx[b.exId] || [],
+    own = every.find(x => x.sid === s.id),
+    was = (own ? every.slice(0, every.indexOf(own)).filter(x => x.mk === own.mk) : every)
+      .filter(x => x.date <= s.date && x.sid !== s.id)
+      .pop();
+  if (!was) return null;
+  const line = b.ln && was.others?.find(x => x.ln?.i === b.ln?.i && x.ln?.pc === b.ln?.pc),
+    x = line || was,
+    ex = EXIn(M, b.exId);
+  return lastSets(lastOf([x], x, p => doneSaidIn(M, ex, p), M.today()));
 }
 
 // Sessions in the week, not days: two plan days done on one day are two of the week's sessions.

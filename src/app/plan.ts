@@ -106,7 +106,7 @@ function itemPart(R: Routine, day: Day, di: number, it: PlanItem, ii: number): T
         (d, i) =>
           html`<option value=${String(i)} .selected=${live(i === di && !it.pm)}>${dayLabel(R, i)}: ${d.name}</option>${
             R.schedule === 'weekly'
-              ? html`<option value=${`${i}:2`} .selected=${live(i === di && !!it.pm)}>${dayLabel(R, i)}: ${pmNameOf(d)} (second workout)</option>`
+              ? html`<option value=${`${i}:2`} .selected=${live(i === di && !!it.pm)}>${dayLabel(R, i)}: ${pmNameOf(d)}</option>`
               : nothing
           }`
       )}</select></label><button type="button" class="btn u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button></div>

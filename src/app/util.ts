@@ -70,6 +70,8 @@ export const uid = (): string =>
 
 /** A number as two digits, with a leading zero: a date's month and day, and the rest timer's seconds. */
 export const pad = (n: number): string => String(n).padStart(2, '0');
+/** Seconds as a timer shows them: "2:30". */
+export const clockOf = (s: number): string => `${Math.floor(s / MINUTE_S)}:${pad(s % MINUTE_S)}`;
 
 /** A Date as a date in the log's form, read in the phone's time zone. */
 export const iso = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

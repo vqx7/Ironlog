@@ -1491,7 +1491,7 @@ export function restNext(bi: number): string {
   const due = setDue(d);
   if (due && b && cardOf(d.ex, b).includes(due.b)) {
     const x = shownAs(d, due.b, due.si);
-    if (x.r != null) return `Next\u00a0${setShort(EX(due.b.exId), { ...x, w: x.w ?? 0 })}`;
+    if (x.r != null) return `Next ${setShort(EX(due.b.exId), { ...x, w: x.w ?? 0 })}`;
   }
   const nx = due ? due.b : d.ex[nextLift(d, bi)];
   return nx ? `Next: ${itemName(nx)}` : '';

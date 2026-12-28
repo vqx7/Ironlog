@@ -3,7 +3,7 @@
    screen starts it on a tick and stops it with the session. */
 
 import { html, render } from 'lit-html';
-import { pad, r1, PERCENT } from './util';
+import { clockOf, r1, PERCENT } from './util';
 import { KEY, log, prefDel, prefGet, prefSet } from './storage';
 import { state } from './store';
 import { say, sayOnce } from './toast';
@@ -16,8 +16,6 @@ const ADD_S = 15;
 const BEEP = { hz: [784, 1046], at: [0, 0.22], peak: 0.25, rise: 0.02, fall: 0.18, len: 0.2, quiet: 0.0001 } as const;
 /** The vibration when the rest is over, in milliseconds: on, off, on. */
 const BUZZ = [200, 100, 200] as const;
-/** The seconds in a minute. */
-const MINUTE_S = 60;
 
 /** The rest timer: when it ends (an absolute time, so a hidden tab comes back right), the interval drawing it, whether it has sounded, its full length, what comes after it, and the lift it was started on. */
 export const timer: {
@@ -257,7 +255,7 @@ export function tick(): void {
   document.body.classList.toggle('timer-on', !el.hidden);
   const v = el.querySelector('[data-t="v"]'),
     l = el.querySelector('[data-t="l"]');
-  const txt = Math.floor(left / MINUTE_S) + ':' + pad(left % MINUTE_S);
+  const txt = clockOf(left);
   if (v && el.dataset.mode === 'c') {
     const t = left ? txt : 'Go';
     if (v.textContent !== t) v.textContent = t;

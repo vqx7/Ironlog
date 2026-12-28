@@ -6,7 +6,6 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import type { Settings } from './types';
 import type { Draft, Tap } from './workstate';
-import { today } from './util';
 import { CHK_Q, chkWord } from './coach';
 import { bodyU, eqPlan, exName, fmtBody, itemName } from './live';
 import { state, ui } from './store';
@@ -71,13 +70,7 @@ export function wkmenuSheet(): TemplateResult | null {
     ${group(
       [
         live ? html`<label class="nav"><span class="a"><b>Date</b></span>${dateField(d)}</label>` : nothing,
-        row(
-          'bwOpen',
-          'Bodyweight',
-          undefined,
-          bw ? `${fmtBody(bw.kg)} ${bodyU()}` : d.date === today() ? 'Not Today' : 'Not That Day',
-          { date: d.date }
-        ),
+        row('bwOpen', 'Bodyweight', undefined, bw ? `${fmtBody(bw.kg)} ${bodyU()}` : 'Not Logged', { date: d.date }),
         switchRow('Reps in Reserve', S.rirMode !== 'off', 'wkRir', { sub: 'Rate the reps each set had left' }),
         live ? choiceRow('Rest Timer', 'wkTimer', TIMER_CHOICES, S.timerMode) : nothing
       ],

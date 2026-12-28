@@ -5,7 +5,7 @@
    todayEye) and so may never be reached from the engine (tests/hygiene.js). */
 
 import type { Plan } from './types';
-import { daysBetween, parse, today, yearOf, r1, r3 } from './util';
+import { WEEK_DAYS, dayOfWeek, daysBetween, parse, today, yearOf, r1, r3 } from './util';
 import { EFFORT_TOP } from './records';
 import { isMissed } from './setkinds';
 
@@ -232,3 +232,12 @@ export const effLeast = (scale: EffScale, rir: number): string =>
   scale === 'rpe'
     ? `RPE ${effAt(scale, rir)} or less`
     : `${effAt(scale, rir)} or more reps ${scale === 'spare' ? 'to spare' : 'in reserve'}`;
+
+/** A date ahead as a lifter says it: tomorrow, its weekday within the week, else written out. */
+export function whenWords(d: string): string {
+  const n = daysBetween(today(), d);
+  if (n === 1) return 'tomorrow';
+  return n < WEEK_DAYS
+    ? WEEKDAYS[dayOfWeek(d)]
+    : fmtWith('ahead', { weekday: 'long', month: 'long', day: 'numeric' }, d);
+}

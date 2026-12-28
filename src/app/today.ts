@@ -127,7 +127,8 @@ const SPARK = { w: 80, h: 24, pad: 2 },
 function movingCard(): TemplateResult | null {
   const all = liftsMoving();
   if (!all.length) return null;
-  const wk = all.every(x => x.wk === all[0].wk) ? all[0].wk : null;
+  const wk = all.every(x => x.wk === all[0].wk) ? all[0].wk : null,
+    ex0 = EX(all[0].id);
   const line = (v: readonly number[], at: typeof SPARK, id: string): TemplateResult =>
     html`<svg class="mvline" width=${at.w} height=${at.h} viewBox=${`0 0 ${at.w} ${at.h}`} aria-hidden="true">${holoLine(id, at.w)}<polyline points=${sparkPoints(v, at.w, at.h, at.pad)} stroke=${`url(#${id})`}></polyline></svg>`;
   const rows = all.slice(0, MOVING_ROWS).map((m, k) => {
@@ -139,7 +140,8 @@ function movingCard(): TemplateResult | null {
     sk: 'today:moving',
     key: 'moving',
     title: 'Lifts Moving',
-    sub: html`<b>${all.length} up</b>${wk ? ` in ${wk} weeks` : ''}`,
+    // The fastest, by its name: never a count of lifts (V, 2026-12-13).
+    sub: html`<b>${exName(all[0].id)}</b>${ex0 && all[0].top ? ` ${setShort(ex0, all[0].top)}` : ''}`,
     viz: all[0].line.length > 1 ? line(all[0].line, SPARK_TOP, 'mvgt') : nothing,
     help: 'moving',
     helpBody: `Lifts moving up, fastest first. Each line is the trend over ${wk ? `the ${wk} weeks` : 'the weeks'} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,

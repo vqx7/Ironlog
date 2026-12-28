@@ -177,7 +177,7 @@ const TABLE = {
   nothingToUndo: fixed('tap', 'Nothing left to undo', 'Undo with no step left'),
   undoAfterWorkout: fixed(
     'tap',
-    '**Finish** or **Discard** the open workout, then **Undo**.',
+    'Complete or discard the open workout, then **Undo**.',
     'Undo of a step that needs the open workout closed first'
   ),
   undoFailed: fixed('tap', 'Could not undo that', 'Undo that could not be done'),
@@ -197,12 +197,18 @@ const TABLE = {
   copyByHand: fixed('tap', 'Select the text and copy it manually', 'Copy refused by the browser'),
 
   // ---- Take a Break.
-  injuryFlagged: valued('tap', (v: { area: string }) => `${v.area} flagged`, { area: 'Lower back' }, 'an injury set', {
-    undo: true
-  }),
+  injuryFlagged: valued(
+    'tap',
+    (v: { area: string }) => `Injury added: ${v.area}`,
+    { area: 'Lower back' },
+    'an injury set',
+    {
+      undo: true
+    }
+  ),
   breakSet: valued(
     'tap',
-    (v: { kind: 'deload' | 'rest'; dates: string }) => `${v.kind === 'rest' ? 'Rest' : 'Deload'} set: ${v.dates}.`,
+    (v: { kind: 'deload' | 'rest'; dates: string }) => `${v.kind === 'rest' ? 'Rest' : 'Deload'}, ${v.dates}`,
     { kind: 'deload', dates: 'Mon Nov 9 to Sun Nov 15' },
     'a deload or rest set',
     { undo: true }
@@ -529,7 +535,7 @@ const TABLE = {
   // ---- Starting a workout.
   workoutOpenFirst: fixed(
     'tap',
-    'Your workout is open. **Finish** or **Discard** it first.',
+    'Your workout is open. Complete or discard it first.',
     'Start with a workout already open'
   ),
   workoutDiscarded: fixed('tap', 'Workout discarded', 'Discard on a workout, or Discard and Start', { undo: true }),
@@ -1127,7 +1133,7 @@ const TABLE = {
 
   supersetPlan: fixed(
     'tap',
-    'Superset. **Finish** offers to keep it in your plan.',
+    'Superset. **Complete Workout** offers to keep it in your plan.',
     'two exercises joined in a planned workout'
   ),
   supersetHere: fixed('tap', 'Superset for this workout', 'two exercises joined in a freestyle workout'),

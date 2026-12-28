@@ -22,7 +22,7 @@ import {
 } from './logindex';
 import { capOfIn, gymRackIn } from './gym';
 import { inUnitIn, kgOfIn, loadReadIn } from './units';
-import { typedLabelIn } from './loads';
+import { doneSaidIn } from './loads';
 import { addDays, daysBetween, isDate, r1, EPS, EPS_SAME, WEEK_DAYS } from './util';
 import {
   BACK_DAYS,
@@ -352,7 +352,7 @@ function sgSameDayIn(M: Model, C: SuggestCtx): Ask | null {
   /* Earlier that day in another rep range (a heavy morning, a light evening), or in one not on record (an import):
      that range's own rules read it. */
   if (!(last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))) return null;
-  const sets = last.pts.map(p => `${typedLabelIn(M, ex, p.w, p.u)}×${p.r}`).join(', ');
+  const sets = last.pts.map(p => doneSaidIn(M, ex, p)).join(', ');
   return { ...was, w: top, why: { k: 'same', sets, today: T === M.today() }, tgt: null, same: true };
 }
 
@@ -558,7 +558,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
      (tp, below): a set past the plan's count is left out (else 80 x 10 x 4
      and a fifth set of 8 hold the load and ask 41+ reps over 4). */
   const planPts = topPts.slice(0, Math.max(1, +plan.sets || topPts.length));
-  const L0 = lastOf(seen, last, p => `${typedLabelIn(M, ex, p.w, p.u)}×${p.r}`, M.today(), +plan.repMin);
+  const L0 = lastOf(seen, last, p => doneSaidIn(M, ex, p), M.today(), +plan.repMin);
   const was = { top, lastR: L0.lastR, basis: L0.basis, last: L0.line };
   /* Injured area: no target to chase, load capped at last time, and a reminder
      to stop short. No target is set, so nothing in this session reads as
@@ -1028,8 +1028,7 @@ function suggestTimedIn(
   /* The load held, read on the equipment of the lift's unit as any lift's is (P-42): 50 lb a hand held, the lift in
      kg, is 22.5 kg, never 22.7; typed in the lift's unit it is as typed. Last time is still quoted as typed. */
   const at = loadReadIn(M, top, unitOfIn(M, ex, top));
-  const held = (p: ExPoint): string => `${typedLabelIn(M, ex, p.w, p.u)} for ${p.r}s`;
-  const L0 = lastOf(all, last, held, M.today());
+  const L0 = lastOf(all, last, p => doneSaidIn(M, ex, p), M.today());
   // What every case of a hold done before says of last time, and the load it was held at.
   const was = {
     top,
@@ -1050,7 +1049,7 @@ function suggestTimedIn(
   if (opts.before && last.date === opts.before && last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))
     return {
       ...was,
-      why: { k: 'same', sets: ws.map(held).join(', '), today: opts.before === M.today() },
+      why: { k: 'same', sets: ws.map(p => doneSaidIn(M, ex, p)).join(', '), today: opts.before === M.today() },
       same: true
     };
   /* Back after a break, as any lift is (not a plank seven weeks off asked

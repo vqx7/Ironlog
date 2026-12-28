@@ -2,7 +2,7 @@
    stores the number as typed; its meaning is a property of the exercise
    (loadMode, in library.ts). */
 
-import type { Exercise } from './types';
+import type { Exercise, Unit } from './types';
 import type { ExerciseLike, Model } from './model';
 import { loadMode, PLATE_SIDE_IDS, isCompound, noE1 } from './library';
 import { r1, HUNDREDTHS } from './util';
@@ -103,6 +103,12 @@ export function typedLabelIn(
   const num = ex.bw ? (kg > 0 ? `BW+${n(kg)}` : `BW−${n(-kg)}`) : n(kg);
   return `${num} ${u}`;
 }
+/** A set done as the Last line and its column say it: "205×8", a hold "BW for 45s"; its load as typed (typedLabelIn). */
+export const doneSaidIn = (
+  M: Model,
+  ex: ExerciseLike,
+  p: { w: number; u?: Unit | null | undefined; r: number }
+): string => `${typedLabelIn(M, ex, p.w, p.u)}${ex.timed ? ` for ${p.r}s` : `×${p.r}`}`;
 
 /* A set's load as a line quotes it outside the lift's own column (History, the recap, All-time bests, the heaviest
    line, a close variation named in another lift's words): as entered, in its lift's unit when it was stored with none,

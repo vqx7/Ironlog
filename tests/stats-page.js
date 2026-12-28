@@ -67,12 +67,12 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
 
   if (run(1)) {
     await be(weeks());
-    const got = await ev(() => { const L = window.__ironlog, s = L.weekStreak(); return { w: L.sessionsOn ? L.dayStates('2026-12-14', '2026-12-20').filter(d => d.done.length).length : null, streak: s.weeks, best: s.best, prs: L.IDX().prs.filter(p => p.big).length }; });
+    const got = await ev(() => { const L = window.__ironlog, s = L.weekStreak(); return { w: L.sessionsOn ? L.dayStates('2026-12-14', '2026-12-20').filter(d => d.done.length).length : null, streak: s.weeks, best: s.best, prs: L.liftsWithPR ? L.liftsWithPR(L.recent4w().prs) : new Set(L.recent4w().prs.map(p => p.exId)).size }; });
     const t = await texts('.t3>*');
     ok(t.length === 3 && nums(t[0])[0] === got.w && nums(t[0])[1] === 3 && /workouts$/.test(t[0]), 'This Week: the workouts done of those planned', [t[0], got]);
     ok(nums(t[1])[0] === got.streak && got.streak >= 5, 'Streak: the weeks in a row', [t[1], got]);
-    ok(nums(t[2])[0] === got.prs && /since Nov 2$|since Oct|since Nov/.test(t[2]), 'PRs: how many, and since when', [t[2], got]);
-    ok(/^STATS .*\d+ workouts since/i.test(await text('.ph')), 'the page says how many workouts it reads', await text('.ph'));
+    ok(nums(t[2])[0] === got.prs && got.prs > 0 && /lifts?, 4 weeks$/.test(t[2]), 'PRs: the lifts with one in the last 4 weeks, the count Today gives', [t[2], got]);
+    ok(/^STATS$/i.test(await text('.ph')), 'its title counts no workouts', await text('.ph'));
     await tap('.t3>:nth-child(1)'); ok(await kind() === 'calendar', 'This Week opens the calendar'); await close();
     await tap('.t3>:nth-child(2)'); ok(await ev(() => document.getElementById('sec-consistency').open), 'Streak opens Consistency');
     ok((await text('#sec-consistency')).includes(`Streak ${got.streak} weeks`), 'and it says the same streak there', (await text('#sec-consistency')).slice(0, 300));

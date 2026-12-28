@@ -670,7 +670,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .tag.gold{background:var(--gold);color:var(--on-gold)}
 .prb{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--on-gold);vertical-align:-5px}
 .prb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.hpr{position:relative;padding-left:10px}
+.hl.hpr{position:relative;padding-left:10px}
 .hpr::before{content:'';position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--gold)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:40px;position:relative;padding:0 14px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);cursor:pointer;font-size:calc(14*var(--t));font-weight:600;color:var(--ink)}
@@ -1710,6 +1710,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var UID_LETTERS = "0123456789abcdefghijklmnopqrstuv", UID_MASK = UID_LETTERS.length - 1;
   var uid = () => Array.from(crypto.getRandomValues(new Uint8Array(UID_RANDOM)), (b2) => UID_LETTERS[b2 & UID_MASK]).join("") + Date.now().toString(ID_RADIX).slice(-UID_TIME);
   var pad = (n3) => String(n3).padStart(2, "0");
+  var clockOf = (s3) => `${Math.floor(s3 / MINUTE_S)}:${pad(s3 % MINUTE_S)}`;
   var iso = (d3) => `${d3.getFullYear()}-${pad(d3.getMonth() + 1)}-${pad(d3.getDate())}`;
   var ISO_YEAR_END = 4, ISO_MONTH_END = 7, ISO_DAY_AT = 8, ISO_END = 10;
   var yearOf = (s3) => s3.slice(0, ISO_YEAR_END);
@@ -7711,6 +7712,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var LIGHT_RIR = 3;
   var effLeast = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)} or more reps ${scale === "spare" ? "to spare" : "in reserve"}`;
+  function whenWords(d3) {
+    const n3 = daysBetween(today(), d3);
+    if (n3 === 1) return "tomorrow";
+    return n3 < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d3)] : fmtWith("ahead", { weekday: "long", month: "long", day: "numeric" }, d3);
+  }
 
   // src/app/judge.ts
   var loadOf = (x2) => Number(x2.w ?? 0) || 0;
@@ -8077,6 +8083,65 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         else seen.add(x2);
       }
     return out.trim();
+  }
+
+  // src/app/loads.ts
+  var LOAD_MODES = [
+    ["each", "Per Dumbbell (Two Dumbbells)"],
+    ["total", "Total on the Implement"],
+    ["side", "Plates on One Side"],
+    ["stack", "Stack Setting"]
+  ];
+  function loadWords(ex) {
+    const m3 = loadMode(ex);
+    if (ex && ex.assist) return "machine help";
+    if (m3 === "each") return "per dumbbell";
+    if (m3 === "side") return "plates per side";
+    if (m3 === "stack") return "stack setting";
+    if (m3 === "bw") return "added to bodyweight";
+    if (ex.equip === "dumbbell") return "one dumbbell";
+    if (ex.equip === "barbell") return "total, bar included";
+    if (ex.equip === "landmine") return "plates on the sleeve";
+    if (ex.equip === "smith") return "total on the bar";
+    if (PLATE_SIDE_IDS.includes(ex.id) || ex.equip === "machine") return "total plates";
+    return "total";
+  }
+  function loadNote(ex) {
+    const m3 = loadMode(ex);
+    return m3 === "each" ? " per dumbbell" : m3 === "side" ? " per side" : "";
+  }
+  var estSaid = (ex) => isCompound(ex) && !ex.bw && !noE1(ex);
+  var estInLoad = (ex) => estSaid(ex) && loadMode(ex) === "total";
+  var emptyLoad = (ex) => ex.bw && !ex.assist ? "0" : "";
+  var shownNum = (v3) => String(onStep(v3, TYPED_STEP) ? Math.round(v3 * HUNDREDTHS) / HUNDREDTHS : r1(v3));
+  var fmtWIn = (M3, kg2) => kg2 == null || isNaN(kg2) ? "" : shownNum(toDIn(M3, kg2));
+  var fmtWOfIn = (M3, ex, kg2) => fmtWIn(liftModelIn(M3, ex), kg2);
+  var fmtWAppIn = (M3, kg2) => fmtWIn(appModelIn(M3), kg2);
+  var fmtBodyIn = (M3, kg2) => fmtWOfIn(M3, bodyIn(M3), kg2);
+  function loadLabelIn(M3, ex, kg2) {
+    M3 = liftModelIn(M3, ex);
+    if (ex.bw) {
+      return kg2 > 0 ? `BW+${fmtWIn(M3, kg2)}` : kg2 < 0 ? `BW−${fmtWIn(M3, -kg2)}` : "BW";
+    }
+    return fmtWIn(M3, kg2);
+  }
+  function typedLabelIn(M3, ex, kg2, u4) {
+    M3 = liftModelIn(M3, ex);
+    if (u4 == null || u4 === UIn(M3)) return loadLabelIn(M3, ex, kg2);
+    const n3 = (v3) => shownNum(u4 === "lb" ? v3 / LB : v3);
+    const num4 = ex.bw ? kg2 > 0 ? `BW+${n3(kg2)}` : `BW−${n3(-kg2)}` : n3(kg2);
+    return `${num4} ${u4}`;
+  }
+  var doneSaidIn = (M3, ex, p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}${ex.timed ? ` for ${p3.r}s` : `×${p3.r}`}`;
+  function listLabelIn(M3, ex, kg2, t4, named2) {
+    const lift = liftUIn(M3, ex), u4 = t4 ?? lift;
+    const label = loadLabelIn(M3, { bw: ex.bw, unit: u4 }, kg2);
+    if (ex.bw && kg2 === 0) return label;
+    return named2 || u4 !== UIn(M3) || u4 !== lift || u4 !== appUIn(M3) ? `${label} ${u4}` : label;
+  }
+  function saidLoadIn(M3, ex, kg2, u4) {
+    M3 = liftModelIn(M3, ex);
+    return u4 != null && u4 !== UIn(M3) ? typedLabelIn(M3, ex, kg2, u4) : `${loadLabelIn(M3, ex, kg2)}${ex.bw ? "" : " " + UIn(M3)}`;
   }
 
   // src/app/setread.ts
@@ -9224,9 +9289,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out.sort((a2, b2) => ORDER4.indexOf(a2.word) - ORDER4.indexOf(b2.word));
   }
   function sessionWord(x2) {
-    return x2.short === "sets" ? "fewer sets" : x2.short === "reading" ? "below usual" : x2.light || x2.auto ? "lighter" : x2.deload ? "deload" : "";
+    return x2.short === "sets" ? x2.ps && everySet(x2).length >= x2.ps ? "lowered weight" : "fewer sets" : x2.short === "reading" ? "below usual" : x2.light || x2.auto ? "lighter" : x2.deload ? "deload" : "";
   }
-  var sessionTag = (word2) => ({ "fewer sets": "Fewer Sets", "below usual": "Below Usual", lighter: "Lighter", deload: "Deload" })[word2] ?? word2;
+  var sessionTag = (word2) => ({
+    "fewer sets": "Fewer Sets",
+    "lowered weight": "Lowered Weight",
+    "below usual": "Below Usual",
+    lighter: "Lighter",
+    deload: "Deload"
+  })[word2] ?? word2;
   function sessionWordsIn(M3, sids) {
     const want = new Set(sids);
     const out = {};
@@ -9275,66 +9346,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       basis: rec2 !== base ? base.date : null
     };
   }
+  function setsBeforeIn(M3, s3, b2) {
+    const every = IDXIn(M3).byEx[b2.exId] || [], own3 = every.find((x3) => x3.sid === s3.id), was = (own3 ? every.slice(0, every.indexOf(own3)).filter((x3) => x3.mk === own3.mk) : every).filter((x3) => x3.date <= s3.date && x3.sid !== s3.id).pop();
+    if (!was) return null;
+    const line = b2.ln && was.others?.find((x3) => x3.ln?.i === b2.ln?.i && x3.ln?.pc === b2.ln?.pc), x2 = line || was, ex = EXIn(M3, b2.exId);
+    return lastSets(lastOf([x2], x2, (p3) => doneSaidIn(M3, ex, p3), M3.today()));
+  }
   function weekSessionsIn(M3, ws) {
     return dateIndexIn(M3).weekN[ws] || 0;
-  }
-
-  // src/app/loads.ts
-  var LOAD_MODES = [
-    ["each", "Per Dumbbell (Two Dumbbells)"],
-    ["total", "Total on the Implement"],
-    ["side", "Plates on One Side"],
-    ["stack", "Stack Setting"]
-  ];
-  function loadWords(ex) {
-    const m3 = loadMode(ex);
-    if (ex && ex.assist) return "machine help";
-    if (m3 === "each") return "per dumbbell";
-    if (m3 === "side") return "plates per side";
-    if (m3 === "stack") return "stack setting";
-    if (m3 === "bw") return "added to bodyweight";
-    if (ex.equip === "dumbbell") return "one dumbbell";
-    if (ex.equip === "barbell") return "total, bar included";
-    if (ex.equip === "landmine") return "plates on the sleeve";
-    if (ex.equip === "smith") return "total on the bar";
-    if (PLATE_SIDE_IDS.includes(ex.id) || ex.equip === "machine") return "total plates";
-    return "total";
-  }
-  function loadNote(ex) {
-    const m3 = loadMode(ex);
-    return m3 === "each" ? " per dumbbell" : m3 === "side" ? " per side" : "";
-  }
-  var estSaid = (ex) => isCompound(ex) && !ex.bw && !noE1(ex);
-  var estInLoad = (ex) => estSaid(ex) && loadMode(ex) === "total";
-  var emptyLoad = (ex) => ex.bw && !ex.assist ? "0" : "";
-  var shownNum = (v3) => String(onStep(v3, TYPED_STEP) ? Math.round(v3 * HUNDREDTHS) / HUNDREDTHS : r1(v3));
-  var fmtWIn = (M3, kg2) => kg2 == null || isNaN(kg2) ? "" : shownNum(toDIn(M3, kg2));
-  var fmtWOfIn = (M3, ex, kg2) => fmtWIn(liftModelIn(M3, ex), kg2);
-  var fmtWAppIn = (M3, kg2) => fmtWIn(appModelIn(M3), kg2);
-  var fmtBodyIn = (M3, kg2) => fmtWOfIn(M3, bodyIn(M3), kg2);
-  function loadLabelIn(M3, ex, kg2) {
-    M3 = liftModelIn(M3, ex);
-    if (ex.bw) {
-      return kg2 > 0 ? `BW+${fmtWIn(M3, kg2)}` : kg2 < 0 ? `BW−${fmtWIn(M3, -kg2)}` : "BW";
-    }
-    return fmtWIn(M3, kg2);
-  }
-  function typedLabelIn(M3, ex, kg2, u4) {
-    M3 = liftModelIn(M3, ex);
-    if (u4 == null || u4 === UIn(M3)) return loadLabelIn(M3, ex, kg2);
-    const n3 = (v3) => shownNum(u4 === "lb" ? v3 / LB : v3);
-    const num4 = ex.bw ? kg2 > 0 ? `BW+${n3(kg2)}` : `BW−${n3(-kg2)}` : n3(kg2);
-    return `${num4} ${u4}`;
-  }
-  function listLabelIn(M3, ex, kg2, t4, named2) {
-    const lift = liftUIn(M3, ex), u4 = t4 ?? lift;
-    const label = loadLabelIn(M3, { bw: ex.bw, unit: u4 }, kg2);
-    if (ex.bw && kg2 === 0) return label;
-    return named2 || u4 !== UIn(M3) || u4 !== lift || u4 !== appUIn(M3) ? `${label} ${u4}` : label;
-  }
-  function saidLoadIn(M3, ex, kg2, u4) {
-    M3 = liftModelIn(M3, ex);
-    return u4 != null && u4 !== UIn(M3) ? typedLabelIn(M3, ex, kg2, u4) : `${loadLabelIn(M3, ex, kg2)}${ex.bw ? "" : " " + UIn(M3)}`;
   }
 
   // src/app/lines.ts
@@ -10447,7 +10466,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const n3 = Number(t4.n);
     return [
       `${Number(t4.total) + 1}${s3}+`,
-      n3 === 1 ? reps : n3 < +plan.sets ? `in ${n3} ${ex.timed ? "holds" : "sets"}` : "in all"
+      n3 === 1 ? reps : n3 < +plan.sets ? `in ${n3} ${ex.timed ? "holds" : "sets"}` : totalOf(ex)
     ];
   }
   function whyIn(M3, ex, plan, a2, target2) {
@@ -10486,8 +10505,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "first": {
         if (ex.timed)
           return `${a2.away ? `Back after ${awayWords(a2.away)}.` : "No history yet."} Hold for ${span} seconds${ex.perSide ? " per side" : ""} each set.`;
-        const lead = a2.away ? `Back after ${awayWords(a2.away)}` : y2.on ? `First time on ${y2.on}` : "First time";
-        return `${lead}: ${ex.assist ? "set the help for" : ex.bw ? "bodyweight only," : "pick a load for"} ${first}.`;
+        const lead = a2.away ? `Back after ${awayWords(a2.away)}: ` : y2.on ? `First time on ${y2.on}: ` : "", todo = `${ex.assist ? "set the help for" : ex.bw ? "bodyweight only," : "pick a weight for"} ${first}.`;
+        return lead ? lead + todo : upFirst(todo);
       }
       case "kin": {
         const lead = a2.away ? `Back after ${awayWords(a2.away)}. ` : y2.on ? `First time on ${y2.on}. ` : "";
@@ -10635,10 +10654,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return `${said5}${said5 ? more ? ", then " : ", " : ""}${n3}${more ? ` ${of}` : ""}`;
     }, "");
   }
+  var totalOf = (ex) => ex.timed ? "total" : "total reps";
   function askSaidIn(M3, ex, line) {
     const short = briefIn(M3, ex, [line]), { need } = line.sg;
     if (short.hurt || !need) return short;
-    const [n3, of] = need, sets = ex.timed ? "holds" : "sets", reps = ex.timed ? "" : " reps", said5 = of === "in all" ? `${n3}${reps} in ${+line.plan.sets} ${sets}` : of === "" || of === "reps" ? `${n3}${reps}` : of.startsWith("a ") || of.startsWith("in ") ? `${n3}${reps} ${of}` : null;
+    const [n3, of] = need, sets = ex.timed ? "holds" : "sets", reps = ex.timed ? "" : " reps", said5 = of === totalOf(ex) ? `${n3}${reps} in ${+line.plan.sets} ${sets}` : of === "" || of === "reps" ? `${n3}${reps}` : of.startsWith("a ") || of.startsWith("in ") ? `${n3}${reps} ${of}` : null;
     return said5 ? { load: `${ex.bw && line.sg.w === 0 ? "Bodyweight" : short.load} for ${said5}`, need: "" } : short;
   }
   function briefIn(M3, ex, lines) {
@@ -10800,7 +10820,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const { ex, last, T: T2, top, planPts, was, opts, plan } = C2;
     if (!opts.before || last.date !== T2 || !(planPts.length > 0)) return null;
     if (!(last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))) return null;
-    const sets = last.pts.map((p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}×${p3.r}`).join(", ");
+    const sets = last.pts.map((p3) => doneSaidIn(M3, ex, p3)).join(", ");
     return { ...was, w: top, why: { k: "same", sets, today: T2 === M3.today() }, tgt: null, same: true };
   }
   function repeatsIn(M3, ex, plan, all) {
@@ -10905,7 +10925,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const top = builtOn(last, +plan.repMin);
     const topPts = triedAt(last, top);
     const planPts = topPts.slice(0, Math.max(1, +plan.sets || topPts.length));
-    const L0 = lastOf(seen, last, (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)}×${p3.r}`, M3.today(), +plan.repMin);
+    const L0 = lastOf(seen, last, (p3) => doneSaidIn(M3, ex, p3), M3.today(), +plan.repMin);
     const was = { top, lastR: L0.lastR, basis: L0.basis, last: L0.line };
     if (injM)
       return {
@@ -11192,8 +11212,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const top = Math.max(...ws.map((p3) => p3.w));
     const topPts = ws.filter((p3) => Math.abs(p3.w - top) < EPS_SAME);
     const at2 = loadReadIn(M3, top, unitOfIn(M3, ex, top));
-    const held7 = (p3) => `${typedLabelIn(M3, ex, p3.w, p3.u)} for ${p3.r}s`;
-    const L0 = lastOf(all, last, held7, M3.today());
+    const L0 = lastOf(all, last, (p3) => doneSaidIn(M3, ex, p3), M3.today());
     const was = {
       top,
       ...lastSets(L0),
@@ -11211,7 +11230,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (opts.before && last.date === opts.before && last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))
       return {
         ...was,
-        why: { k: "same", sets: ws.map(held7).join(", "), today: opts.before === M3.today() },
+        why: { k: "same", sets: ws.map((p3) => doneSaidIn(M3, ex, p3)).join(", "), today: opts.before === M3.today() },
         same: true
       };
     const off = backDaysIn(M3, ex.id, plan, opts);
@@ -11490,7 +11509,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           return said6({ ...sg, tgt: { ...toBeat(sg.w), ...{ kind: "load", one: [one[0] - at2, one[1]] } } });
         if (!at2 && sg.why.k !== "beat") return said6({ ...sg, tgt: toBeat(sg.w) });
       }
-      const x2 = share ? lastLineIn(M3, exId, p3, i5, T2) : null, L0 = x2 && lastOf([x2], x2, (q) => `${typedLabelIn(M3, ex, q.w, q.u)}×${q.r}`, M3.today(), p3.lo);
+      const x2 = share ? lastLineIn(M3, exId, p3, i5, T2) : null, L0 = x2 && lastOf([x2], x2, (q) => doneSaidIn(M3, ex, q), M3.today(), p3.lo);
       const line = (() => {
         if (easy && !find && w2 != null) return { k: "easy line", name: lightWord(day) };
         if (said5[i5]) return said5[i5];
@@ -13485,7 +13504,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         act: { label: `See ${ML[over2]}`, sec: "volume", m: over2 }
       };
     }
-    const up = liftsAtIn(M3, "up").length, wins = up ? ` and ${count(up, "lift")} ${up === 1 ? "is" : "are"} going up` : "";
+    const [up] = liftsAtIn(M3, "up"), wins = up ? `, and ${exNameIn(M3, up.id)} is going up` : "";
     const onPlan = mst ? MK.filter((m3) => !inj.has(m3) && mst[m3].st === "plan") : [];
     if (onPlan.length)
       return {
@@ -14052,6 +14071,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var rirEst = live(rirEstIn);
   var rirUsual = live(rirUsualIn);
   var sessionWords = live(sessionWordsIn);
+  var setsBefore = live(setsBeforeIn);
   var statsUpTo = live(statsUpToIn);
   var tonnage = live(tonnageIn);
   var weekSessions = live(weekSessionsIn);
@@ -20788,7 +20808,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     nothingToUndo: fixed("tap", "Nothing left to undo", "Undo with no step left"),
     undoAfterWorkout: fixed(
       "tap",
-      "**Finish** or **Discard** the open workout, then **Undo**.",
+      "Complete or discard the open workout, then **Undo**.",
       "Undo of a step that needs the open workout closed first"
     ),
     undoFailed: fixed("tap", "Could not undo that", "Undo that could not be done"),
@@ -20807,12 +20827,18 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     copied: fixed("tap", "Copied", "Copy"),
     copyByHand: fixed("tap", "Select the text and copy it manually", "Copy refused by the browser"),
     // ---- Take a Break.
-    injuryFlagged: valued("tap", (v3) => `${v3.area} flagged`, { area: "Lower back" }, "an injury set", {
-      undo: true
-    }),
+    injuryFlagged: valued(
+      "tap",
+      (v3) => `Injury added: ${v3.area}`,
+      { area: "Lower back" },
+      "an injury set",
+      {
+        undo: true
+      }
+    ),
     breakSet: valued(
       "tap",
-      (v3) => `${v3.kind === "rest" ? "Rest" : "Deload"} set: ${v3.dates}.`,
+      (v3) => `${v3.kind === "rest" ? "Rest" : "Deload"}, ${v3.dates}`,
       { kind: "deload", dates: "Mon Nov 9 to Sun Nov 15" },
       "a deload or rest set",
       { undo: true }
@@ -21129,7 +21155,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     // ---- Starting a workout.
     workoutOpenFirst: fixed(
       "tap",
-      "Your workout is open. **Finish** or **Discard** it first.",
+      "Your workout is open. Complete or discard it first.",
       "Start with a workout already open"
     ),
     workoutDiscarded: fixed("tap", "Workout discarded", "Discard on a workout, or Discard and Start", { undo: true }),
@@ -21706,7 +21732,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     savedForLater: fixed("tap", "Saved. **Resume** it from Today.", "Save for Later"),
     supersetPlan: fixed(
       "tap",
-      "Superset. **Finish** offers to keep it in your plan.",
+      "Superset. **Complete Workout** offers to keep it in your plan.",
       "two exercises joined in a planned workout"
     ),
     supersetHere: fixed("tap", "Superset for this workout", "two exercises joined in a freestyle workout"),
@@ -21949,7 +21975,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   var ADD_S = 15;
   var BEEP = { hz: [784, 1046], at: [0, 0.22], peak: 0.25, rise: 0.02, fall: 0.18, len: 0.2, quiet: 1e-4 };
   var BUZZ = [200, 100, 200];
-  var MINUTE_S2 = 60;
   var timer = {
     end: 0,
     iv: null,
@@ -22123,7 +22148,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     timerBuild();
     document.body.classList.toggle("timer-on", !el.hidden);
     const v3 = el.querySelector('[data-t="v"]'), l4 = el.querySelector('[data-t="l"]');
-    const txt = Math.floor(left2 / MINUTE_S2) + ":" + pad(left2 % MINUTE_S2);
+    const txt = clockOf(left2);
     if (v3 && el.dataset.mode === "c") {
       const t4 = left2 ? txt : "Go";
       if (v3.textContent !== t4) v3.textContent = t4;
@@ -26187,7 +26212,7 @@ ${months.map(
     const due = setDue(d3);
     if (due && b2 && cardOf(d3.ex, b2).includes(due.b)) {
       const x2 = shownAs(d3, due.b, due.si);
-      if (x2.r != null) return `Next ${setShort(EX(due.b.exId), { ...x2, w: x2.w ?? 0 })}`;
+      if (x2.r != null) return `Next ${setShort(EX(due.b.exId), { ...x2, w: x2.w ?? 0 })}`;
     }
     const nx = due ? due.b : d3.ex[nextLift(d3, bi)];
     return nx ? `Next: ${itemName(nx)}` : "";
@@ -28237,7 +28262,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   function itemSaid(d3, it, ex) {
     const weeks = weeksOf(it), now3 = weeks.length > 1 ? linesNow(it.exId, planOn(d3, it), today(), false) : null;
     const said5 = planSaid(ex, it, weeks, now3);
-    return now3 ? said5 : `${said5}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ""}rest ${it.rest}s`;
+    return now3 ? said5 : `${said5}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ""}rest ${clockOf(+it.rest)}`;
   }
   var opener = (a2, d3, open, body) => b`<button type="button" data-act=${a2} data-uid=${d3["uid"]} data-w=${d3["w"] ?? A} data-i=${d3["i"] ?? A} aria-expanded=${String(open)}>${body}<span class="chev" aria-hidden="true"></span></button>`;
   var addButton = (a2, uid2, w2, on, label) => b`<button class="btn sm" data-act=${a2} data-uid=${uid2} data-w=${w2 ?? A} ?disabled=${!on}>${label}</button>`;
@@ -28633,8 +28658,8 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     ) : MK;
     const width = (v3, hi) => `width:${Math.min(PERCENT, v3 / hi * PERCENT)}%`;
     return b`${shown3.map((m3) => {
-      const x2 = st[m3], { v: v3, hi } = x2, aim = x2.st !== "track", rated = conf ? Math.min(conf[m3] || 0, v3) : null, tip = rowTip(m3, x2, rated);
-      const inner = b`<span>${ML[m3]}</span>${aim ? b`<div class="band"><div class=${`fill ${x2.st}${rated == null ? "" : " ghost"}`} style=${width(v3, hi)}></div>${rated ? b`<div class=${`fill ${x2.st}`} style=${width(rated, hi)}></div>` : A}<div class="zone" style=${`left:${x2.lo / hi * PERCENT}%`}></div></div>` : b`<span class="muted small">No target</span>`}<span class="r num">${r1(v3)}${aim ? b`<span class="muted small"> / ${r1(x2.lo)}-${hi}</span>` : A}</span>`;
+      const x2 = st[m3], { hi } = x2, v3 = x2.st === "in" ? Math.max(x2.v, x2.lo) : x2.v, aim = x2.st !== "track", rated = conf ? Math.min(conf[m3] || 0, x2.v) : null, tip = rowTip(m3, x2, rated);
+      const inner = b`<span>${ML[m3]}</span>${aim ? b`<div class="band"><div class=${`fill ${x2.st}${rated == null ? "" : " ghost"}`} style=${width(v3, hi)}></div>${rated ? b`<div class=${`fill ${x2.st}`} style=${width(rated, hi)}></div>` : A}<div class="zone" style=${`left:${x2.lo / hi * PERCENT}%`}></div></div>` : b`<span class="muted small">No target</span>`}<span class="r num">${r1(x2.v)}${aim ? b`<span class="muted small"> / ${r1(x2.lo)}-${hi}</span>` : A}</span>`;
       return open ? b`<button type="button" class="mrow" aria-label=${`${tip} Open`} ${tap("muscleOpen", { m: m3 })}>${inner}</button>` : b`<div class="mrow" data-tip=${tip}>${inner}</div>`;
     })}`;
   }
@@ -28669,7 +28694,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     const swap = b`<button type="button" class="btn sm" data-act="iSwap" data-uid=${it.uid}>Swap</button>`;
     const editor = open ? b`<div class="ied">${setsPart(day, it, ex)}
 <div class="row u-mt8"><label class="field u-f1">Move To<select data-moveto=${it.uid}>${R2.days.map(
-      (d3, i5) => b`<option value=${String(i5)} .selected=${l3(i5 === di && !it.pm)}>${dayLabel(R2, i5)}: ${d3.name}</option>${R2.schedule === "weekly" ? b`<option value=${`${i5}:2`} .selected=${l3(i5 === di && !!it.pm)}>${dayLabel(R2, i5)}: ${pmNameOf(d3)} (second workout)</option>` : A}`
+      (d3, i5) => b`<option value=${String(i5)} .selected=${l3(i5 === di && !it.pm)}>${dayLabel(R2, i5)}: ${d3.name}</option>${R2.schedule === "weekly" ? b`<option value=${`${i5}:2`} .selected=${l3(i5 === di && !!it.pm)}>${dayLabel(R2, i5)}: ${pmNameOf(d3)}</option>` : A}`
     )}</select></label><button type="button" class="btn u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button></div>
 <div class="row u-mt8">${nx ? b`<button type="button" class=${linked ? "btn sm noted" : "btn sm"} data-act="ssToggle" data-uid=${it.uid}>${linked ? "Unlink Superset" : "Superset with Next"}</button>` : A}<button type="button" class="btn sm danger u-mlauto" ${tap("iDel", at2)}>Remove</button></div>
 ${linked && nx ? b`<p class="small muted">Paired with ${itemName(nx)}: alternate sets, rest once after the pair.</p>` : A}${ex.note ? b`<p class="small muted">${ex.note}</p>` : A}</div>` : A;
@@ -29499,7 +29524,11 @@ ${group([
     }
     if (w2.rest) return card2("This Week", w2.doneDays ? `Rest week, ${done(w2.doneDays)}` : "Rest week");
     if (freeMode()) return card2("This Week", noLog() ? "Nothing logged yet" : done(w2.doneDays));
-    return card2("This Week", noLog() ? `${done(w2.planDays)} planned` : `${w2.doneDays} of ${done(w2.planDays)}`);
+    if (noLog()) return card2("This Week", `${done(w2.planDays)} planned`);
+    const next2 = dayStates(cur2, addDays(cur2, WEEK_DAYS - 1), putFirst()).find((x2) => x2.at === "ahead" && x2.due.length);
+    if (!next2) return card2("This Week", `${w2.doneDays} of ${done(w2.planDays)}`);
+    const when = whenWords(next2.d);
+    return card2("This Week", `${next2.due[0].name} ${when === "tomorrow" ? when : `on ${when}`}`);
   }
   var PULL = { claim: 4, start: 12, open: 70 };
   var topSheet = () => {
@@ -29640,11 +29669,6 @@ ${group([
       ...day,
       items: day.items.map((it) => light || easesBack(it.exId, { before: today() }) ? lighterItem(it) : it)
     };
-  }
-  function whenWords(d3) {
-    const n3 = daysBetween(today(), d3);
-    if (n3 === 1) return "tomorrow";
-    return n3 < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d3)] : fmtWith("ahead", { weekday: "long", month: "long", day: "numeric" }, d3);
   }
   var sizeLine = (day) => {
     const as = asStarted(day);
@@ -29793,12 +29817,12 @@ ${group([
     const { weeks } = weekStreak(), why = streakWhy(), b2 = breakOn(today()), w2 = weekStats(), more = Math.max(0, w2.planDays - w2.doneDays), first = !weeks && !state.sessions.some((x2) => !x2.demo && x2.date < weekStart(today()));
     const kept2 = !!weeks && restedSince();
     const title = kept2 ? `Your ${weeks}-week streak is kept` : weeks ? `${weeks}-week streak` : first ? "First week" : why && !why.open ? why.text : "No streak yet";
-    const line = why?.open ? why.text : b2 ? b2.k === "rest" ? "Safe while you rest" : "Safe this week" : kept2 ? "Rest never breaks it" : !more ? "This week is done" : weeks ? `${more} more this week ${more === 1 ? "makes" : "make"} it ${weeks + 1}` : `${more} more this week ${more === 1 ? "starts" : "start"} ${first ? "your streak" : "a new one"}`;
+    const line = why?.open ? why.text : b2?.k === "rest" ? "Paused while you rest" : !more ? "This week is done" : weeks ? `${more} more this week ${more === 1 ? "makes" : "make"} it ${weeks + 1}` : `${more} more this week ${more === 1 ? "starts" : "start"} ${first ? "your streak" : "a new one"}`;
     return { weeks, title, line };
   }
   function streakPart() {
     const s3 = streakSaid();
-    return s3 ? b`<button type="button" class="strk" data-act="goDash" data-sec="consistency"><span class="n">${s3.weeks}</span><span class="a"><b>${s3.title}</b><span>${s3.line}</span></span><i class="go"></i></button>` : A;
+    return s3 ? b`<button type="button" class="strk" data-act="goDash" data-sec="consistency">${s3.weeks ? b`<span class="n">${s3.weeks}</span>` : A}<span class="a"><b>${s3.title}</b><span>${s3.line}</span></span><i class="go"></i></button>` : A;
   }
   function liftRow(name, plan, ask2, exId) {
     return b`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}</span></span><span class="v"><b>${ask2.load}</b>${ask2.hurt ? b`<span class="ij">${ask2.need}</span>` : ask2.need}</span></button>`;
@@ -29840,7 +29864,8 @@ ${group([
     const work = main.filter((x2) => isDone(x2.q)), miss = main.filter((x2) => isMissed(x2.q)).length, drops = ex.reduce((n3, b2) => n3 + b2.sets.filter((q) => q.drop && isDone(q)).length, 0), hard = r1(work.reduce((n3, x2) => n3 + x2.c, 0));
     return [
       count(work.length, "set"),
-      !work.length ? "" : hard >= work.length ? "all hard" : `${hard} ${rirHalfOn() ? "counted toward the week" : "hard"}`,
+      // Said only where some set counts for less than one of the week's.
+      hard < work.length ? `${hard} toward the week` : "",
       miss ? `${miss} missed` : "",
       drops ? count(drops, "drop set") : ""
     ].filter(Boolean).join(", ");
@@ -29913,8 +29938,8 @@ ${group([
     const won = fresh3 ? [
       {
         n: ids.length,
-        title: ids.length === 1 ? "Lift to build on" : "Lifts to build on",
-        line: `Next time shows what to beat on ${ids.length === 1 ? "it" : "each"}`
+        title: ids.length === 1 ? "Lift done for the first time" : "Lifts done for the first time",
+        line: andList(ids.map((id) => EX(id).name))
       }
     ] : wonIn(ex, prAll, sess.id, x2.beaten);
     const min = sess.durMin, off = !!x2.planned && !!min && Math.abs(x2.planned - min) >= PLAN_OFF_MIN;
@@ -30353,14 +30378,21 @@ ${group([
   function needNow(b2, ex) {
     const t4 = effTarget(b2), s3 = ex.timed ? "s" : "";
     if (t4?.kind === "reps" && !t4.one && (t4 !== b2.tgt || !b2.need))
-      return [`${Number(t4.total) + 1}${s3}+`, Number(t4.n) !== 1 ? "in all" : ex.timed ? "" : "reps"];
+      return [`${Number(t4.total) + 1}${s3}+`, Number(t4.n) !== 1 ? totalOf(ex) : ex.timed ? "" : "reps"];
     return b2.need ?? [`${b2.plan.repMin}${s3}+`, ex.timed ? "a hold" : "a set"];
   }
   function targetCell(card2, b2, ex) {
     const load2 = (w3) => rowLoadBare(b2, w3);
     const [n3, of] = needNow(b2, ex);
     if (b2.inj && b2.head && b2.sw != null) return { l: b2.head, n: load2(b2.sw) };
-    if (b2.head) return { l: b2.head, n: n3, of: ex.timed ? of : `reps ${of}` };
+    if (b2.head) {
+      const at2 = setsAbove(card2, b2) + 1, k2 = b2.sets.filter(isMain).length, many = card2.length > 1;
+      return {
+        l: many ? `${b2.head}, ${k2 === 1 ? `set ${at2}` : `sets ${at2}-${at2 + k2 - 1}`}` : b2.head,
+        n: n3,
+        of: ex.timed ? many && k2 === 1 ? "" : of : many && k2 === 1 ? "reps" : of.includes("reps") ? of : `reps ${of}`
+      };
+    }
     const p3 = blockProgress(b2), tip = whyTarget(b2), first = setsAbove(card2, b2) + 1, sets = b2.sets.filter(isMain).length, one = card2.length > 1 && sets === 1, w2 = b2.tgt?.w ?? b2.sw;
     const low = loweredTo(b2), up = low == null && raisedByApp(b2) ? loadAhead(b2) : null, now3 = low ?? (up != null && w2 != null && up > w2 ? up : null);
     const l4 = card2.length > 1 ? `Target, ${one ? `set ${first}` : `sets ${first}-${first + sets - 1}`}` : now3 != null ? `Now, ${load2(now3)}` : w2 == null ? "Target" : `Target, ${load2(w2)}`;
@@ -30586,7 +30618,7 @@ ${group([
   var groupHead = (g2) => {
     if (!g2 || g2.k) return "";
     const rest2 = Number(g2.cards[g2.cards.length - 1][0].plan.rest);
-    return b`<p class="ssh">Superset ${g2.letter} <span class="sr">One set of each${rest2 > 0 ? `, then rest ${rest2}s` : ""}</span></p>`;
+    return b`<p class="ssh">Superset ${g2.letter} <span class="sr">One set of each${rest2 > 0 ? `, then rest ${clockOf(rest2)}` : ""}</span></p>`;
   };
   var groupTag = (g2) => g2 ? b`<span class="sslbl">${g2.letter}${g2.k + 1}</span> ` : "";
   function donePart(d3, card2, g2) {
@@ -31194,6 +31226,7 @@ ${group([
       });
       if (at2 < 0) at2 = b2.sets.length - 1;
       while (at2 + 1 < b2.sets.length && b2.sets[at2 + 1].drop) at2++;
+      if (timer.of === b2.bid) stopTimer();
       act(
         () => {
           const row = newRow({ drop: true });
@@ -31459,7 +31492,8 @@ ${group([
   function leftOut(card2) {
     const cut2 = card2.filter((b2) => b2.sets.some((s3) => !s3.done && !s3.warm));
     const stays = cut2.every((b2) => blockProgress({ ...b2, sets: b2.sets.filter((s3) => s3.done) })?.stays);
-    return `Still counts.${stays ? " Target stays the same." : ""}`;
+    const work = card2.flatMap((b2) => b2.sets.filter((s3) => !s3.warm));
+    return `${work.filter((s3) => s3.done).length} of ${count(work.length, "set")} done.${stays ? " Target stays the same." : ""}`;
   }
   function liftRow2(d3, card2) {
     const rows3 = rowsOf(d3, card2), left2 = rows3.filter((x2) => !x2.kept), typed2 = rows3.filter((x2) => x2.typed), begun = rows3.some((x2) => x2.kept), noLoad = rows3.filter((x2) => bare2(x2) && x2.kept === begun), ex = shownEx(card2[0]), b2 = String(d3.ex.indexOf(card2[0]));
@@ -31944,8 +31978,8 @@ ${group(
   }
 
   // src/app/stats.ts
-  function tilesPart(I2) {
-    const { weeks, best } = weekStreak(), w2 = weekStats(), prs = I2.prs.filter((p3) => p3.big).length, first = sortedSessions()[0];
+  function tilesPart() {
+    const { weeks, best } = weekStreak(), w2 = weekStats(), prs = liftsWithPR(recent4w().prs);
     const tile = (name, v3, under3, act2, data = {}, cls = "") => b`<button type="button" ${tap(act2, data)}><i>${name}</i><b class=${cls}>${v3}</b><span>${under3}</span></button>`;
     return b`<div class="t2 t3">${tile(
       "This Week",
@@ -31959,7 +31993,7 @@ ${group(
       "goDash",
       { sec: "consistency" },
       weeks ? "hol" : ""
-    )}${tile("PRs", String(prs), first ? `since ${fmtDate(first.date)}` : "", "goDash", { sec: "records" })}</div>`;
+    )}${tile("PRs", String(prs), `${liftWord(prs)}, ${RECENT_WEEKS} weeks`, "goDash", { sec: "records" })}</div>`;
   }
   var TOWARD_SHOWN = 3;
   var moreButton = (k2, label) => b`<button type="button" class="btn sm u-mt8" ${tap("dashMore", { k: k2 })}>${label}</button>`;
@@ -32046,15 +32080,12 @@ ${group(
     });
   }
   function viewDash() {
-    const I2 = IDX(), n3 = state.sessions.length, first = sortedSessions()[0];
+    const I2 = IDX(), n3 = state.sessions.length;
     return b`${slotted("dash", [
+      [null, pageTitle("", "Stats", n3 ? "" : "Nothing logged yet")],
       [
         null,
-        pageTitle("", "Stats", first ? `${count(n3, "workout")} since ${fmtDate(first.date)}` : "Nothing logged yet")
-      ],
-      [
-        null,
-        n3 ? b`${tilesPart(I2)}${changeCard()}` : b`<div class="card"><p class="u-m0"><b>No workouts yet.</b> Each section fills in as you log. ${tipButton("To see a full **Stats** page now, load demo data in **Settings**.", "About Stats")}</p></div>`
+        n3 ? b`${tilesPart()}${changeCard()}` : b`<div class="card"><p class="u-m0"><b>No workouts yet.</b> Each section fills in as you log. ${tipButton("To see a full **Stats** page now, load demo data in **Settings**.", "About Stats")}</p></div>`
       ],
       ["toward", towardSec()],
       ["exercise", strengthSec(I2)],
@@ -32465,8 +32496,8 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     return !state.draft && (obGate() || !state.settings.onboarded && !state.sessions.length);
   }
   var SHOWN = [
-    { name: "Bench Press", plan: "3 × 6 to 10", at: { lb: 185, kg: 85 }, need: "19+ in all" },
-    { name: "Lat Pulldown", plan: "3 × 8 to 12", at: { lb: 130, kg: 60 }, need: "25+ in all" }
+    { name: "Bench Press", plan: "3 × 6 to 10", at: { lb: 185, kg: 85 }, need: "19+ total reps" },
+    { name: "Lat Pulldown", plan: "3 × 8 to 12", at: { lb: 130, kg: 60 }, need: "25+ total reps" }
   ];
   function firstPage() {
     if (!cloudChecked || AUTH() && !acct.checked || cloudFirstPull())
@@ -32475,14 +32506,14 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
     const undo = undoStack.length ? b`<button type="button" class="linkbtn tall" data-act="undo">${undoLabel()}</button>` : A;
     const signIn = b`<button type="button" class=${back ? "btn primary big fullw" : "linkbtn tall"} data-act="acctOpen" data-mode="signin">Sign In</button>`;
     return b`<div class="ob f1" id="obPage" data-step=${back ? "back" : "start"}>
-<p class="kick">${APP_NAME}</p>
-<h1 class="f1h">Know what to lift today, and how heavy.</h1>
-<div class="f1p" aria-label="An example">${group(
+<h1 class="f1h">${APP_NAME}</h1>
+<div class="f1p">${group(
       SHOWN.map(
         (x2) => b`<div class="nav"><span class="a"><b>${x2.name}</b><span>${x2.plan}</span></span><span class="v"><b>${fmtWApp(fromDApp(x2.at[u4]))} ${u4}</b>${x2.need}</span></div>`
-      )
+      ),
+      "Today, for example"
     )}</div>
-<p class="small muted">Works in the browser and without internet. No account needed.</p>
+<p class="small muted">No account needed.</p>
 ${back ? b`${signIn}<button type="button" class="btn fullw u-mt8" data-act="obKept">Continue Without an Account</button>` : b`<button type="button" class="btn primary big fullw" data-act="obDays">Pick a Routine</button>
 <div class="pair"><button type="button" class="btn" data-act="rNew">Build Your Own</button><button type="button" class="btn" data-act="impOpen">Import</button></div>
 <button type="button" class="btn fullw u-mt8" data-act="obFree">Log a Workout Now</button>`}
@@ -33168,7 +33199,7 @@ ${p3.all ? group(readyRows()) : b`<div class="chips f1d" role="group" aria-label
       const tagCls = x2.st === "in" ? "green" : x2.st === "under" ? "yellow" : x2.st === "over" ? "blue" : x2.st === "plan" ? "hastip" : "";
       detail = b`<div class="bm-detail"><div class="row spread"><b>${ML[sel]}</b><span class=${`tag ${tagCls}`} data-tip=${x2.st === "plan" ? ON_PLAN_TIP : A}>${where}</span></div><p class="small u-m4-0-6">${src === "avg" && avg ? `${weeklySets(x2.v)}, ${avg._weeks}-week average` : `${count(r1(x2.v), "set")} so far this week`}${tgt(sel)}. ${tr}${src === "avg" && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, "The weeks averaged") : A}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
     } else {
-      const low = MK.filter((m3) => S4(m3).st === "under");
+      const low = avg ? shortMuscles(avg).map((x2) => x2.m) : [];
       detail = b`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
         `${mapView() === "3d" ? "Drag sideways to turn it. " : ""}Tap a muscle for its numbers.${src === "week" ? " This is the week so far, so most muscles read low early in the week." : ""}`,
         "About the map"
@@ -33304,7 +33335,7 @@ ${detail}`
   function movingCard() {
     const all = liftsMoving();
     if (!all.length) return null;
-    const wk = all.every((x2) => x2.wk === all[0].wk) ? all[0].wk : null;
+    const wk = all.every((x2) => x2.wk === all[0].wk) ? all[0].wk : null, ex0 = EX(all[0].id);
     const line = (v3, at2, id) => b`<svg class="mvline" width=${at2.w} height=${at2.h} viewBox=${`0 0 ${at2.w} ${at2.h}`} aria-hidden="true">${holoLine(id, at2.w)}<polyline points=${sparkPoints(v3, at2.w, at2.h, at2.pad)} stroke=${`url(#${id})`}></polyline></svg>`;
     const rows3 = all.slice(0, MOVING_ROWS).map((m3, k2) => {
       const ex = EX(m3.id), set = m3.top && ex ? setShort(ex, m3.top) : "";
@@ -33314,7 +33345,8 @@ ${detail}`
       sk: "today:moving",
       key: "moving",
       title: "Lifts Moving",
-      sub: b`<b>${all.length} up</b>${wk ? ` in ${wk} weeks` : ""}`,
+      // The fastest, by its name: never a count of lifts (V, 2026-12-13).
+      sub: b`<b>${exName(all[0].id)}</b>${ex0 && all[0].top ? ` ${setShort(ex0, all[0].top)}` : ""}`,
       viz: all[0].line.length > 1 ? line(all[0].line, SPARK_TOP, "mvgt") : A,
       help: "moving",
       helpBody: `Lifts moving up, fastest first. Each line is the trend over ${wk ? `the ${wk} weeks` : "the weeks"} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,
@@ -37560,13 +37592,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     ${group(
       [
         live2 ? b`<label class="nav"><span class="a"><b>Date</b></span>${dateField(d3)}</label>` : A,
-        row(
-          "bwOpen",
-          "Bodyweight",
-          void 0,
-          bw ? `${fmtBody(bw.kg)} ${bodyU()}` : d3.date === today() ? "Not Today" : "Not That Day",
-          { date: d3.date }
-        ),
+        row("bwOpen", "Bodyweight", void 0, bw ? `${fmtBody(bw.kg)} ${bodyU()}` : "Not Logged", { date: d3.date }),
         switchRow("Reps in Reserve", S4.rirMode !== "off", "wkRir", { sub: "Rate the reps each set had left" }),
         live2 ? choiceRow("Rest Timer", "wkTimer", TIMER_CHOICES, S4.timerMode) : A
       ],
@@ -38876,6 +38902,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
               keepRR: b2.rr || null,
               light: b2.light ? true : void 0,
               hint: "Editing saved sets.",
+              ...setsBefore(s3, b2),
               lastR: [],
               sets: b2.sets.map(
                 (x2) => newRow({
@@ -40707,7 +40734,7 @@ ${group(liftRows(day))}
         "Add a Best from Before",
         b`${date("When You Lifted It")}
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
-  <p class="small muted u-m10-0-0">Then type the weight and reps and tap Finish. ${tipButton(
+  <p class="small muted u-m10-0-0">Then type the weight and reps and tap <b>Complete Workout</b>. ${tipButton(
           "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next weight starts from it, lighter for the time since; recent workouts take over once you have them. A later set is a PR only when it's stronger.",
           "About bests from before"
         )}</p>`

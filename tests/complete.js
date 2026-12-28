@@ -75,7 +75,7 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     ok(s && s.reduce((n, x) => n + x.split(' ').length - 1, 0) === 8, 'and they are saved', s);
 
     await start(base()); await tick(0, 0, { r: 9 }); await tick(0, 1, { r: 9 }); await finish(); r = await rows();
-    ok(r[0].white.split(', ').length === 2 && r[0].gray.split(', ').length === 1 && r[0].rest.some(x => /^Still counts\./.test(x)), 'two of three done: two in white, one in gray, and it says the workout still counts', r[0]);
+    ok(r[0].white.split(', ').length === 2 && r[0].gray.split(', ').length === 1 && r[0].rest.some(x => /^2 of 3 sets done\./.test(x)), 'two of three done: two in white, one in gray, and it says how many are', r[0]);
     await tap('#modal .sheet-h button'); ok(await kind() === null && await ev(() => !!window.__ironlog.state.draft), 'its ✕ goes back to the workout, nothing saved');
   }
   if (run(2)) {
@@ -108,8 +108,10 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     if (two.length === 2) { const g = await gray(1); await tick(0, 0, { w: 225, r: 4 }); ok(!(await gray(1)).some(x => x === '225x4'), 'a heavy set never fills in the lighter sets after it', [g, await gray(1)]); }
     else ok(false, 'a plan of a heavy set and lighter ones is two kinds of set', two);
     await start(base()); await tick(1, 0, { w: 140, r: 5 }); const adj = await ev(() => !!window.__ironlog.state.draft.ex[1].adj);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); }); if (!await P.page.isVisible('[data-bind="fillFrom"]')) await P.page.click('#view details:has([data-bind="fillFrom"]) > summary'); await P.page.selectOption('[data-bind="fillFrom"]', 'mine'); await wait(150);
-    ok(adj && await ev(() => !window.__ironlog.state.draft.ex[1].adj) && (await gray(1))[1] === '140x5', 'turned on mid-workout, a move the app had made is taken back', [adj, await gray(1)]);
+    await tap('#tabs button[data-tab="settings"]'); await tap('#setTab [data-act="setOpen"][data-g="workout"]'); await tap('#setPage [data-act="setTo"][data-s="fillFrom"][data-v="mine"]');
+    // The lift begun out of turn has taken its place by now, so it is found by its name.
+    const row = await ev(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'cableRow'));
+    ok(adj && await ev(i => !window.__ironlog.state.draft.ex[i].adj, row) && (await gray(row))[1] === '140x5', 'turned on mid-workout, a move the app had made is taken back', [adj, row, await gray(row)]);
   }
   if (run(3)) {
     await start(base()); await tick(0, 0); await tick(0, 1, { r: 7, no: true }); await finish(); let r = await rows();
@@ -140,11 +142,11 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
   if (run(4)) {
     await start([], { items: [it('bench', 2, 8, 10), it('cableRow', 1, 8, 12)] }); await tick(0, 0, { w: 95, r: 8 }); await tick(0, 1, { w: 95, r: 8 }); await tick(1, 0, { w: 80, r: 10 }); await finish(); await ev(() => {});
     let t = await text('#modal .sheet');
-    ok(/^First Workout Saved/.test(t) && /3 sets, all hard/.test(t) && /2 Lifts to build on Next time shows what to beat on each/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words', t);
+    ok(/^First Workout Saved/.test(t) && /3 sets/.test(t) && !/hard/.test(t) && /2 Lifts done for the first time Barbell Bench Press and /i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words', t);
     await start(base()); await tick(0, 0, { w: 185, r: 10 }); await tick(0, 1, { w: 185, r: 10 }); await tick(0, 2, { w: 185, r: 10 });
     await ev(() => { const L = window.__ironlog; L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(200); await tick(0, 3, { w: 135, r: 8 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
-    ok(/3 sets, all hard, 1 drop set/.test(t), 'a drop set is not counted among the sets', await text('#rcMeta'));
+    ok(/3 sets, 1 drop set/.test(t), 'a drop set is not counted among the sets', await text('#rcMeta'));
     ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×10/i.test(t), 'a PR: the lift, what it was, what it is, and the set', t);
     ok(/1 Target beaten Barbell Bench Press/.test(t) && !/No PRs/.test(t), 'and the target it beat', t);
     // A heavier single under the plan's 8 to 10.

@@ -39,8 +39,8 @@ export function obActive(): boolean {
 
 /** The two lifts the first page shows, as Today asks them: what was done last time at the top of its range asks the next step up, for the least reps to beat. Kept in each unit's own round loads. */
 const SHOWN = [
-  { name: 'Bench Press', plan: '3 × 6 to 10', at: { lb: 185, kg: 85 }, need: '19+ in all' },
-  { name: 'Lat Pulldown', plan: '3 × 8 to 12', at: { lb: 130, kg: 60 }, need: '25+ in all' }
+  { name: 'Bench Press', plan: '3 × 6 to 10', at: { lb: 185, kg: 85 }, need: '19+ total reps' },
+  { name: 'Lat Pulldown', plan: '3 × 8 to 12', at: { lb: 130, kg: 60 }, need: '25+ total reps' }
 ] as const;
 
 /** The first page, or, while it is not yet known whether this phone is signed in, the app's name alone, so nothing flashes away. */
@@ -55,15 +55,15 @@ export function firstPage(): TemplateResult {
     : nothing;
   const signIn = html`<button type="button" class=${back ? 'btn primary big fullw' : 'linkbtn tall'} data-act="acctOpen" data-mode="signin">Sign In</button>`;
   return html`<div class="ob f1" id="obPage" data-step=${back ? 'back' : 'start'}>
-<p class="kick">${APP_NAME}</p>
-<h1 class="f1h">Know what to lift today, and how heavy.</h1>
-<div class="f1p" aria-label="An example">${group(
+<h1 class="f1h">${APP_NAME}</h1>
+<div class="f1p">${group(
     SHOWN.map(
       x =>
         html`<div class="nav"><span class="a"><b>${x.name}</b><span>${x.plan}</span></span><span class="v"><b>${fmtWApp(fromDApp(x.at[u]))} ${u}</b>${x.need}</span></div>`
-    )
+    ),
+    'Today, for example'
   )}</div>
-<p class="small muted">Works in the browser and without internet. No account needed.</p>
+<p class="small muted">No account needed.</p>
 ${
   back
     ? html`${signIn}<button type="button" class="btn fullw u-mt8" data-act="obKept">Continue Without an Account</button>`

@@ -1,0 +1,128 @@
+// What a screen says of the numbers under it is true, and said once (3.0).
+//   1  A lift done for the first time: what to do, said once; on a plan of several kinds of sets, of which of them.
+//   2  Reps of all the sets together never read as reps a set.
+//   3  A workout with every set done, the last at less, had no fewer sets; a past workout edited shows what was done before it.
+//   4  A drop set ends the rest; the rest card keeps the next set's reps on the smallest phone.
+//   5  Muscles: one an injury keeps from training is not asked for; one on target has its bar at the line.
+//   6  Today: a streak lost is no large 0; the week's line says what is still to come; a lift going up is named, never counted.
+// SAID_ONLY=1,3 runs some sections.
+const { open } = require('./h');
+const fails = [];
+const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 900) : ''); } else console.log('ok  ', m); return !!c; };
+const FILE = process.argv[2] || 'index.html';
+const ONLY = process.env.SAID_ONLY ? process.env.SAID_ONLY.split(',') : null;
+const run = n => !ONLY || ONLY.includes(String(n));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const LB = 0.45359237, TODAY = '2026-12-16'; // A Wednesday.
+const day = n => new Date(Date.parse(TODAY + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+const set = (w, r) => ({ w: w * LB, r, u: 'lb', rir: null, warm: false, drop: false });
+const wd = date => (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7;
+const NAMES = { 0: 'Push', 2: 'Pull', 4: 'Legs' };
+const work = (ago, did) => ({ id: 's' + ago, date: day(ago), t: Date.parse(day(ago) + 'T18:00:00Z'), dayName: NAMES[wd(day(ago))] || 'Extra', routineId: 'R', dayId: 'd' + wd(day(ago)), dayIdx: wd(day(ago)), pw: 3, durMin: 60, notes: '',
+  ex: Object.entries(did).map(([exId, sets]) => ({ exId, note: '', rr: [8, 10], ps: 3, sets: sets.map(([w, r]) => set(w, r)) })) });
+const PLAN = { 0: ['Push', [['bench', 3, 8, 10], ['ohp', 3, 8, 10]]], 2: ['Pull', [['latPulldown', 3, 8, 10]]], 4: ['Legs', [['backSquat', 3, 8, 10]]] };
+const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
+
+(async () => {
+  const P = await open(FILE, { w: 390, h: 844, touch: true, clock: TODAY + 'T10:00:00' });
+  P.page.setDefaultTimeout(6000);
+  const ev = (f, a) => P.page.evaluate(f, a);
+  const be = async (sessions, more = {}) => {
+    await ev(([PLAN, sessions, more]) => {
+      const L = window.__ironlog, st = L.state;
+      Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false, timerCompact: false, hidden: [], secOrder: {} }, more.settings || {});
+      const it = ([exId, sets, repMin, repMax, x]) => ({ uid: 'u' + exId, exId, sets, repMin, repMax, rir: 2, rest: 180, ss: null, ...x });
+      const plan = more.plan || PLAN;
+      const days = [0, 1, 2, 3, 4, 5, 6].map(i => (plan[i] ? { id: 'd' + i, name: plan[i][0], rest: false, items: plan[i][1].map(it) } : { id: 'd' + i, name: 'Rest', rest: true, items: [] }));
+      st.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); st.settings.ownTargets = Object.keys(more.bands || {}); Object.assign(st.settings.bands, more.bands || {});
+      Object.assign(st, { routines: [{ id: 'R', name: 'Three Days', schedule: 'weekly', days }], activeRoutineId: 'R', sessions, cardio: [], breaks: [], bodyweights: [], measurements: [], injuries: more.injuries || [], draft: null, trash: [] });
+      L.state = L.normalize(st); Object.assign(L.ui, { tab: more.tab || 'today', todayDay: null, away: null, modal: null, pages: [], folds: more.folds || {}, off: {} }); document.getElementById('modal').hidden = true; L.invalidate(); L.saveNow(); L.render();
+    }, [PLAN, sessions, more]);
+    await wait(150);
+  };
+  const text = sel => ev(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
+  const texts = sel => ev(s => [...document.querySelectorAll(s)].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sel);
+  const tap = async (sel, ms = 250) => { await P.page.locator(sel).first().click(); await wait(ms); };
+  const start = async (d = '2') => { await ev(d => window.__ironlog.ACT.startSession({ dataset: { day: d } }), d); await wait(300); };
+  const times = (s, re) => ((s || '').match(re) || []).length;
+
+  if (run(1)) {
+    const alone = x => ({ plan: { 2: ['Pull', [x]] } });
+    await be([], alone(['latPulldown', 3, 8, 10])); await start(); let t = await text('.block');
+    ok(times(t, /first time/gi) === 1 && /8\+ reps a set/.test(t) && /Pick a weight for 8 to 10 reps, about 2 to spare\./.test(t), 'a lift never done: "First time" once, the least a set, and what to do', t);
+    const sp = rows => ({ sp: { weeks: [{ lines: rows }] } });
+    await be([], alone(['ohp', 4, 3, 9, sp([{ n: 1, lo: 9, hi: 9 }, { n: 1, lo: 7, hi: 7, off: 0.1 }, { n: 1, lo: 5, hi: 5 }, { n: 1, lo: 3, hi: 3 }])])); await start(); t = await text('.block');
+    ok(/First time, set 1 9\+ reps(?! a set)/i.test(t) && !/9\+ reps a set/.test(t), 'a pyramid never done: its nine are of set 1, not of every set', t);
+    await be([], alone(['cableRow', 4, 8, 10, sp([{ n: 1, lo: 5, hi: 5 }, { n: 3, lo: 8, hi: 10, off: 0.15 }])])); await start(); t = await text('.block');
+    ok(/First time, set 1 5\+ reps(?! a set)/i.test(t), 'a heavy set first never done: its five are of set 1', t);
+  }
+  if (run(2)) {
+    await be([work(7, { latPulldown: same(120, 8) })], { plan: { 2: ['Pull', [['latPulldown', 3, 8, 10]]] } });
+    const t = await text('#view'); await start(); const s = await text('.block');
+    ok(/25\+ total reps/.test(t) && /25\+ total reps/.test(s) && !/in all/.test(t + s), 'one rep more than 24 over 3 sets is 25+ total reps, on Today and in the workout', [t.slice(0, 400), s.slice(0, 300)]);
+  }
+  if (run(3)) {
+    const low = work(5, { backSquat: [[225, 9], [225, 6], [185, 9], [185, 9]] }); low.ex[0].ps = 4;
+    const few = work(12, { backSquat: same(225, 8, 2) }); few.ex[0].ps = 4;
+    const full = work(19, { backSquat: same(225, 8, 4) }); full.ex[0].ps = 4;
+    await be([full, few, low], { plan: { ...PLAN, 4: ['Legs', [['backSquat', 4, 8, 10]]] } });
+    await ev(() => window.__ironlog.ACT.liftOpen({ dataset: { ex: 'backSquat' } })); await wait(250);
+    const t = await text('#view');
+    ok(!/Dec 11[^A-Z]*Fewer Sets/i.test(t) && /Nov 27|Dec 4/.test(t) && times(t, /Fewer Sets/gi) === 1, 'four of four sets done, two of them lighter, is not tagged as fewer sets; two of four is', t.slice(0, 1500));
+    await tap('#tabs button[data-tab="history"]');
+    const cards = await ev(() => [...document.querySelectorAll('#view .hcard, #view .hist-card, #view article, #view .hx')].map(e => e.innerText.replace(/\s+/g, ' ')));
+    const h = cards.length ? cards : [await text('#view')];
+    ok(times(h.join(' '), /Fewer Sets/gi) === 1, 'nor in History', h);
+    await ev(() => window.__ironlog.ACT.histEdit({ dataset: { id: 's5' } })); await wait(300);
+    const last = await texts('.sg:not(.head) .ls');
+    ok(last.length >= 2 && last.slice(0, 2).every(x => /225×8/.test(x)), 'a past workout edited shows, set by set, what was done the time before it', last);
+  }
+  if (run(4)) {
+    await be([work(7, { latPulldown: same(120, 8) })], { settings: { timerMode: 'auto' } }); await start();
+    await tap('[data-act="sDone"][data-b="0"][data-s="0"]', 300);
+    const on = await ev(() => !document.getElementById('timer').hidden);
+    await ev(() => window.__ironlog.ACT.dropAdd({ dataset: { b: '0' } })); await wait(200);
+    ok(on && await ev(() => document.getElementById('timer').hidden), 'a rest under way ends as a drop set is added under its set', on);
+    await P.page.setViewportSize({ width: 320, height: 568 });
+    const dip = { id: 's7', date: day(7), t: 1, dayName: 'Pull', routineId: 'R', dayId: 'd2', dayIdx: 2, pw: 3, durMin: 60, notes: '', ex: [{ exId: 'pullup', note: '', rr: [6, 8], ps: 3, sets: same(85, 8).map(([w, r]) => set(w, r)) }] };
+    await be([dip], { settings: { timerMode: 'auto' }, plan: { 2: ['Pull', [['pullup', 3, 6, 8]]] } }); await start();
+    await tap('[data-act="sDone"][data-b="0"][data-s="0"]', 300);
+    const bar = await ev(() => { const l = document.querySelector('#timer [data-t="l"]'), r = document.createRange(); r.selectNodeContents(l); const b = l.getBoundingClientRect(), i = r.getBoundingClientRect(); return { says: l.textContent, fits: i.right <= b.right + 1 && i.bottom <= b.bottom + 1 && l.scrollHeight <= l.clientHeight + 1, side: document.documentElement.scrollWidth - innerWidth }; });
+    ok(/^Next\sBW\+\d+×\d/.test(bar.says) && bar.fits && bar.side <= 0, 'at 320 wide the rest card shows the next set whole', bar);
+    await P.page.setViewportSize({ width: 390, height: 844 });
+  }
+  if (run(5)) {
+    const log = [28, 21, 14, 7].flatMap(w => [work(w + 2, { bench: same(185, 9), ohp: same(95, 9), cableLateral: same(15, 12, 2) }), work(w, { latPulldown: same(120, 8) }), work(w - 2, { backSquat: same(225, 8) })]);
+    const muscles = { folds: { 'today:map': true }, bands: { sideDelts: [6, 12], quads: [6, 12] }, plan: { ...PLAN, 0: ['Push', [...PLAN[0][1], ['cableLateral', 2, 12, 15]]] } };
+    await be(log, muscles); await ev(() => { window.__ironlog.ui.mapSrc = 'avg'; window.__ironlog.render(); }); await wait(200);
+    const chips = () => ev(() => [...document.querySelectorAll('#view [data-act="mapSel"].chip')].map(e => e.textContent.trim()));
+    const well = await chips();
+    await be(log, { ...muscles, injuries: [{ id: 'i1', m: 'j_shoulder', note: '', date: day(1) }] }); await wait(200);
+    const hurt = await chips(), delts = x => x.filter(m => /Delt/.test(m));
+    ok(delts(well).length === 1 && well.includes('Quads') && delts(hurt).length === 0 && hurt.includes('Quads'), 'with a shoulder injury, "Below Target" on the map leaves out side delts, whose every lift loads it, and still asks for quads', { well, hurt });
+    // Three sets of squats a week and one week of two: 2.8 a week, against a target of 3 to 10.
+    const short = log.filter(x => x.id !== 's5').concat(work(5, { backSquat: same(225, 8, 2) })).sort((a, b) => (a.date < b.date ? -1 : 1));
+    await be(short, { tab: 'dash', bands: { quads: [3, 10] }, folds: { 'dash:volume': true } });
+    const bar = await ev(() => { const r = [...document.querySelectorAll('#sec-volume .mrow')].find(e => /Quads/.test(e.textContent)), f = r.querySelector('.fill'); return { w: parseFloat(f.style.width), at: parseFloat(r.querySelector('.zone').style.left), cls: f.className, says: r.innerText.replace(/\s+/g, ' ') }; });
+    ok(/ in\b/.test(bar.cls) && /2\.\d \/ 3-10/.test(bar.says), 'a set short of a target now and then still counts as on it', bar);
+    ok(bar.w >= bar.at - 0.01, 'and its bar reaches the line that marks it', bar);
+  }
+  if (run(6)) {
+    const wk = w => [work(w * 7 + 2, { bench: same(155 + (6 - w) * 5, 9), ohp: same(95, 9) }), work(w * 7, { latPulldown: same(120, 8) }), work(w * 7 - 2, { backSquat: same(225, 8) })];
+    const full = [6, 5, 4, 3, 2].flatMap(wk);
+    await be([...full, work(9, { bench: same(185, 9), ohp: same(95, 9) }), work(7, { latPulldown: same(120, 8) })]);
+    let t = await text('.strk');
+    ok(t && !/^0\b/.test(t) && !await P.page.$('.strk .n') && /last week|missed/i.test(t) && /start a new one/.test(t), 'a workout missed last week: what happened and what starts a new one, no large 0', t);
+    await be([...full, ...wk(1), work(2, { bench: same(185, 9), ohp: same(95, 9) })]);
+    t = await text('.strk'); ok(/^\d+ /.test(t) && !await ev(() => /pares|never breaks|Safe/.test(document.querySelector('.strk').textContent)), 'a streak going has its number', t);
+    const week = await text('[data-sec="week"] summary, #sec-week summary, details:has(.wkdays) summary');
+    ok(/Legs on Friday/.test(week || ''), "This Week says what is still to come in it", [week, (await text('#view')).slice(0, 700)]);
+    const v = await text('#view'), coach = await ev(() => window.__ironlog.coach().said || '');
+    ok(!/\d+ (up|rising)\b/i.test(v) && !/\d+ lifts? (is|are) going up/i.test(v + coach), 'no lifts are counted up', [coach, v.slice(0, 900)]);
+    ok(/Lifts Moving\s+Barbell Bench Press \d+×\d/i.test(v), 'Lifts Moving names the fastest, with its set', v.slice(0, 1200));
+  }
+  ok(!P.errors.length, 'no page errors', P.errors);
+  await P.browser.close();
+  console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
+  process.exit(fails.length ? 1 : 0);
+})().catch(e => { console.log('FAIL suite stopped', e.message.slice(0, 600)); process.exit(1); });

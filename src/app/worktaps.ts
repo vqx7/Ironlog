@@ -90,7 +90,7 @@ import { finish, finishNow, letGo } from './workfinish';
 import { LIMITS, EFFORT_TOP, TRASH_DAYS } from './records';
 import { closeModal, confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
-import { startTimer, stopTimer, wakeOff } from './timer';
+import { startTimer, stopTimer, timer, wakeOff } from './timer';
 import { stripIs } from './workout';
 import { pageTo } from './frame';
 import { isMain, isMissed, isWork, hasReps } from './setkinds';
@@ -670,6 +670,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
     if (at < 0) at = b.sets.length - 1;
     while (at + 1 < b.sets.length && b.sets[at + 1].drop) at++;
+    // A drop set is done straight after its set, so the rest that set started ends.
+    if (timer.of === b.bid) stopTimer();
     act(
       () => {
         const row = newRow({ drop: true });

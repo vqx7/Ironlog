@@ -675,7 +675,7 @@ export interface LastSets {
   prevOff?: true | undefined;
 }
 
-/** A target beside its load: the number to reach, then what it is of ("18+", "in all"). */
+/** A target beside its load: the number to reach, then what it is of ("18+", "total reps"). */
 export type Need = readonly [string, string];
 
 /** One exercise in the session in progress: its plan, its rows, the target

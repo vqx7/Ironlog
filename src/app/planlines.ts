@@ -61,7 +61,7 @@ import { closeX } from './sheetsmisc';
 import { state, ui } from './store';
 import { say, sayWith } from './toast';
 import type { Day, PlanItem, SetLine } from './types';
-import { count, numIn, PERCENT, pctOf, r1, r3, today, upFirst } from './util';
+import { clockOf, count, numIn, PERCENT, pctOf, r1, r3, today, upFirst } from './util';
 import { fieldValue } from './view';
 import type { Field, Part } from './view';
 import { holdLift, putPlanMax, refreshEx, syncDraftPlan, typedMax } from './worksets';
@@ -105,7 +105,7 @@ export function itemSaid(d: Day, it: PlanItem, ex: ExerciseLike): string {
   const weeks = weeksOf(it),
     now = weeks.length > 1 ? linesNow(it.exId, planOn(d, it), today(), false) : null;
   const said = planSaid(ex, it, weeks, now);
-  return now ? said : `${said}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ''}rest ${it.rest}s`;
+  return now ? said : `${said}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ''}rest ${clockOf(+it.rest)}`;
 }
 
 /* ---------- drawing ---------- */

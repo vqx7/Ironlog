@@ -14,7 +14,7 @@ import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './s
 import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
 import { estMin, min5, fmtDate } from './format';
-import { activeRoutine, eqPlan, deloadToday, linesNow, planFor } from './live';
+import { activeRoutine, eqPlan, deloadToday, linesNow, planFor, setsBefore } from './live';
 import { showTab, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
@@ -650,6 +650,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             keepRR: b.rr || null,
             light: b.light ? true : undefined,
             hint: 'Editing saved sets.',
+            ...setsBefore(s, b),
             lastR: [],
             sets: b.sets.map(x =>
               newRow({

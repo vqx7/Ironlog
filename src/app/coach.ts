@@ -514,9 +514,9 @@ function lastWordIn(
       act: { label: `See ${ML[over]}`, sec: 'volume', m: over }
     };
   }
-  // The lifts going up are a win worth saying; no other count of lifts ever is (V, 2026-12-13).
-  const up = liftsAtIn(M, 'up').length,
-    wins = up ? ` and ${count(up, 'lift')} ${up === 1 ? 'is' : 'are'} going up` : '';
+  // A lift going up is a win worth saying, by its name: never a count of lifts (V, 2026-12-13).
+  const [up] = liftsAtIn(M, 'up'),
+    wins = up ? `, and ${exNameIn(M, up.id)} is going up` : '';
   /* Short only by which days of a cycle fell in the weeks averaged: on
      plan, so the line says that rather than at target. */
   const onPlan = mst ? MK.filter(m => !inj.has(m) && mst[m].st === 'plan') : [];

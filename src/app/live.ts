@@ -100,6 +100,7 @@ import {
   liftReadIn,
   machineToSaveIn,
   sessionWordsIn,
+  setsBeforeIn,
   weekSessionsIn
 } from './logindex';
 import { dayMinutesIn, paceIn, paceRatiosIn, sessModelMinIn } from './time';
@@ -367,6 +368,7 @@ export const rirEff = live(rirEffIn);
 export const rirEst = live(rirEstIn);
 export const rirUsual = live(rirUsualIn);
 export const sessionWords = live(sessionWordsIn);
+export const setsBefore = live(setsBeforeIn);
 export const statsUpTo = live(statsUpToIn);
 export const tonnage = live(tonnageIn);
 export const weekSessions = live(weekSessionsIn);

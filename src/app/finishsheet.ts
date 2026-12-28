@@ -61,11 +61,12 @@ function upFrom(card: readonly DraftBlock[], rows: readonly Row[]): string | nul
   }
   return null;
 }
-/** What leaving the sets left out does: the workout counts, and the target waits where the sets done each reached it (blockProgress). */
+/** What leaving the sets left out leaves: the sets done, which are saved, and the target, which waits where the sets done each reached it (blockProgress). */
 function leftOut(card: readonly DraftBlock[]): string {
   const cut = card.filter(b => b.sets.some(s => !s.done && !s.warm));
   const stays = cut.every(b => blockProgress({ ...b, sets: b.sets.filter(s => s.done) })?.stays);
-  return `Still counts.${stays ? ' Target stays the same.' : ''}`;
+  const work = card.flatMap(b => b.sets.filter(s => !s.warm));
+  return `${work.filter(s => s.done).length} of ${count(work.length, 'set')} done.${stays ? ' Target stays the same.' : ''}`;
 }
 
 /** A lift's row. */

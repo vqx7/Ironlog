@@ -27,7 +27,7 @@ import { STUCK_RUN } from './nextload';
 import { overSets } from './session';
 import { otherUnitIn } from './units';
 import { rackTolIn } from './gym';
-import { EPS_SAME, pctOf } from './util';
+import { EPS_SAME, pctOf, upFirst } from './util';
 
 /** The slower lowering suggested once reps are maxed, in seconds: a lifting convention, not a number the app reads back. */
 const SLOW_LOWER_S = [3, 4] as const;
@@ -55,7 +55,7 @@ function targetIn(M: Model, plan: Plan, ex: ExerciseLike, a: Ask, at: string): s
   return `${Number(t.total) + 1}${s}+${reps} ${overSets(Number(t.n), plan, ex.timed ? 'hold' : 'set')} at ${at}${top}`;
 }
 
-/** The same target in the fewest words, beside its load: the number to reach, then what it is of: "18+ in all", "8+ a set", "+1 on set 3"; nothing where there is nothing to beat. */
+/** The same target in the fewest words, beside its load: the number to reach, then what it is of: "18+ total reps", "8+ a set", "+1 on set 3"; nothing where there is nothing to beat. */
 function needIn(plan: Plan, ex: ExerciseLike, a: Ask): Need | null {
   const s = ex.timed ? 's' : '',
     each = ex.timed ? 'a hold' : 'a set',
@@ -87,7 +87,7 @@ function needIn(plan: Plan, ex: ExerciseLike, a: Ask): Need | null {
   const n = Number(t.n);
   return [
     `${Number(t.total) + 1}${s}+`,
-    n === 1 ? reps : n < +plan.sets ? `in ${n} ${ex.timed ? 'holds' : 'sets'}` : 'in all'
+    n === 1 ? reps : n < +plan.sets ? `in ${n} ${ex.timed ? 'holds' : 'sets'}` : totalOf(ex)
   ];
 }
 
@@ -151,8 +151,10 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     case 'first': {
       if (ex.timed)
         return `${a.away ? `Back after ${awayWords(a.away)}.` : 'No history yet.'} Hold for ${span} seconds${ex.perSide ? ' per side' : ''} each set.`;
-      const lead = a.away ? `Back after ${awayWords(a.away)}` : y.on ? `First time on ${y.on}` : 'First time';
-      return `${lead}: ${ex.assist ? 'set the help for' : ex.bw ? 'bodyweight only,' : 'pick a load for'} ${first}.`;
+      // Beside "First time", over the numbers, the line says only what to do.
+      const lead = a.away ? `Back after ${awayWords(a.away)}: ` : y.on ? `First time on ${y.on}: ` : '',
+        todo = `${ex.assist ? 'set the help for' : ex.bw ? 'bodyweight only,' : 'pick a weight for'} ${first}.`;
+      return lead ? lead + todo : upFirst(todo);
     }
     case 'kin': {
       const lead = a.away ? `Back after ${awayWords(a.away)}. ` : y.on ? `First time on ${y.on}. ` : '';
@@ -382,7 +384,7 @@ export function loadsSaidIn(M: Model, ex: ExerciseLike, ws: readonly (number | n
     ? `${said.join(', ')}${ex.bw ? '' : ` ${UIn(liftModelIn(M, ex))}`}${mode === 'each' ? ' each' : mode === 'side' ? ' a side' : ''}`
     : '';
 }
-/** What a lift's sets are to give, in the fewest words: "18+ in all", "6+, then 28+ in all". A set on its own is its number; sets asked together say what of. */
+/** What a lift's sets are to give, in the fewest words: "18+ total reps", "6+, then 28+ total reps". A set on its own is its number; sets asked together say what of. */
 export function needsSaid(needs: readonly Need[]): string {
   if (needs.length === 1) return needs[0].filter(Boolean).join(' ');
   return needs.reduce((said, [n, of]) => {
@@ -390,6 +392,8 @@ export function needsSaid(needs: readonly Need[]): string {
     return `${said}${said ? (more ? ', then ' : ', ') : ''}${n}${more ? ` ${of}` : ''}`;
   }, '');
 }
+/** What a number of all a line's sets together is of: never read as reps a set. */
+export const totalOf = (ex: Pick<ExerciseLike, 'timed'>): string => (ex.timed ? 'total' : 'total reps');
 /** What a line of sets is asked, in full: "205 lb for 6+ reps", "175 lb for 28+ reps in 3 sets", "40 lb each, +1 on set 3"; as its lines beside a name say it where there is nothing to beat (briefIn). */
 export function askSaidIn(M: Model, ex: ExerciseLike, line: Pick<LineAsk, 'sg' | 'plan'>): Brief {
   const short = briefIn(M, ex, [line]),
@@ -399,7 +403,7 @@ export function askSaidIn(M: Model, ex: ExerciseLike, line: Pick<LineAsk, 'sg' |
     sets = ex.timed ? 'holds' : 'sets',
     reps = ex.timed ? '' : ' reps',
     said =
-      of === 'in all'
+      of === totalOf(ex)
         ? `${n}${reps} in ${+line.plan.sets} ${sets}`
         : of === '' || of === 'reps'
           ? `${n}${reps}`
@@ -408,7 +412,7 @@ export function askSaidIn(M: Model, ex: ExerciseLike, line: Pick<LineAsk, 'sg' |
             : null;
   return said ? { load: `${ex.bw && line.sg.w === 0 ? 'Bodyweight' : short.load} for ${said}`, need: '' } : short;
 }
-/** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ in all", "6+, then 28+ in all"). Today's list, a day's lifts and the workout's strip all say it so. */
+/** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ total reps", "6+, then 28+ total reps"). Today's list, a day's lifts and the workout's strip all say it so. */
 export function briefIn(M: Model, ex: ExerciseLike, lines: readonly Pick<LineAsk, 'sg'>[]): Brief {
   const asks = lines.map(x => x.sg),
     lead = asks.find(a => a.need) ?? asks[0];

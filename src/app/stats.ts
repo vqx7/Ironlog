@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { ML } from './library';
 import { fmtDate } from './format';
-import { BEST_WEEKS } from './formulas';
+import { BEST_WEEKS, RECENT_WEEKS } from './formulas';
 import { RANGES } from './charts';
 import { goalOk } from './goals';
 import { LINE } from './trend';
@@ -17,30 +17,30 @@ import { PR_BEST } from './prs';
 import { estInLoad, estSaid } from './loads';
 import { REGION_KEY, prefSet } from './storage';
 import { REGION_WKS } from './layout';
-import { EX, exName, IDX, liftsMoving, liftU, sortedSessions, weekStats, weekStreak, withinReach } from './live';
+import { EX, exName, IDX, liftsMoving, liftU, weekStats, weekStreak, withinReach } from './live';
 import type { Idx, Score } from './model';
 import { state, ui } from './store';
-import { fmtE, goalState, goalWords, liftWord, noLog, setShort } from './display';
+import { fmtE, goalState, goalWords, liftWord, liftsWithPR, noLog, recent4w, setShort } from './display';
 import { cameSaid } from './liftview';
 import { changeCard } from './change';
 import { recordsSec } from './statsrecords';
 import { musclesSec } from './statsmuscles';
 import { blockLenPick, consistencySec } from './statsweeks';
 import { bodySec } from './statsbody';
-import { PERCENT, WEEK_DAYS, andList, count } from './util';
+import { PERCENT, WEEK_DAYS, andList } from './util';
 import { kv, navRow, pageTitle, section, slotted, sparkPoints, tabFoot, tap, tipButton } from './view';
 import type { Part } from './view';
 import { openModal, rerenderKeepScroll, openMuscle } from './page';
 
 /* ---------- the opening: three tiles and the one change ---------- */
 
-/** Stats' three tiles: workouts this week, the streak and the PRs since the first workout. */
-function tilesPart(I: Idx): TemplateResult {
+/** Stats' three tiles: workouts this week, the streak and the lifts with a PR lately. */
+function tilesPart(): TemplateResult {
   const { weeks, best } = weekStreak(),
     // This week's workouts are the ring's two numbers on Today (weekStats), so the two never disagree.
     w = weekStats(),
-    prs = I.prs.filter(p => p.big).length,
-    first = sortedSessions()[0];
+    // Lifts, not PRs, over the weeks Today and Records count: a lifter's total since the first workout says little.
+    prs = liftsWithPR(recent4w().prs);
   const tile = (name: string, v: Part, under: string, act: string, data = {}, cls = ''): TemplateResult =>
     html`<button type="button" ${tap(act, data)}><i>${name}</i><b class=${cls}>${v}</b><span>${under}</span></button>`;
   return html`<div class="t2 t3">${tile(
@@ -55,7 +55,7 @@ function tilesPart(I: Idx): TemplateResult {
     'goDash',
     { sec: 'consistency' },
     weeks ? 'hol' : ''
-  )}${tile('PRs', String(prs), first ? `since ${fmtDate(first.date)}` : '', 'goDash', { sec: 'records' })}</div>`;
+  )}${tile('PRs', String(prs), `${liftWord(prs)}, ${RECENT_WEEKS} weeks`, 'goDash', { sec: 'records' })}</div>`;
 }
 
 /* ---------- Work Toward: goals, and PRs the next workout can make ---------- */
@@ -209,17 +209,13 @@ function strengthSec(I: Idx): TemplateResult {
 /** Stats, as a template of the log and `ui`; its charts are drawn after it (graphs.ts, mountCharts). */
 export function viewDash(): TemplateResult {
   const I = IDX(),
-    n = state.sessions.length,
-    first = sortedSessions()[0];
+    n = state.sessions.length;
   return html`${slotted('dash', [
-    [
-      null,
-      pageTitle('', 'Stats', first ? `${count(n, 'workout')} since ${fmtDate(first.date)}` : 'Nothing logged yet')
-    ],
+    [null, pageTitle('', 'Stats', n ? '' : 'Nothing logged yet')],
     [
       null,
       n
-        ? html`${tilesPart(I)}${changeCard()}`
+        ? html`${tilesPart()}${changeCard()}`
         : html`<div class="card"><p class="u-m0"><b>No workouts yet.</b> Each section fills in as you log. ${tipButton('To see a full **Stats** page now, load demo data in **Settings**.', 'About Stats')}</p></div>`
     ],
     ['toward', towardSec()],

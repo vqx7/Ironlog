@@ -9,6 +9,7 @@ import type { ExerciseLike } from './model';
 import type { DraftBlock, Need } from './types';
 import { cardMax, fmtWOf, IDX, liftU, shownEx } from './live';
 import { heaviestSet, setShort } from './display';
+import { totalOf } from './askwords';
 import { fmtDayBrief } from './format';
 import { allOutWords } from './linewords';
 import { effTarget, hintBare, hintOnce, lastDup, lineNow, notWarm, setsAbove, whyTarget } from './session';
@@ -47,7 +48,7 @@ export function needNow(b: DraftBlock, ex: ExerciseLike): Need {
   const t = effTarget(b),
     s = ex.timed ? 's' : '';
   if (t?.kind === 'reps' && !t.one && (t !== b.tgt || !b.need))
-    return [`${Number(t.total) + 1}${s}+`, Number(t.n) !== 1 ? 'in all' : ex.timed ? '' : 'reps'];
+    return [`${Number(t.total) + 1}${s}+`, Number(t.n) !== 1 ? totalOf(ex) : ex.timed ? '' : 'reps'];
   return b.need ?? [`${b.plan.repMin}${s}+`, ex.timed ? 'a hold' : 'a set'];
 }
 
@@ -56,7 +57,17 @@ function targetCell(card: readonly DraftBlock[], b: DraftBlock, ex: ExerciseLike
   const load = (w: number): string => rowLoadBare(b, w);
   const [n, of] = needNow(b, ex);
   if (b.inj && b.head && b.sw != null) return { l: b.head, n: load(b.sw) };
-  if (b.head) return { l: b.head, n, of: ex.timed ? of : `reps ${of}` };
+  // Nothing to beat yet: the plan's least, and, on a card of several kinds of sets, which of them it is of.
+  if (b.head) {
+    const at = setsAbove(card, b) + 1,
+      k = b.sets.filter(isMain).length,
+      many = card.length > 1;
+    return {
+      l: many ? `${b.head}, ${k === 1 ? `set ${at}` : `sets ${at}-${at + k - 1}`}` : b.head,
+      n,
+      of: ex.timed ? (many && k === 1 ? '' : of) : many && k === 1 ? 'reps' : of.includes('reps') ? of : `reps ${of}`
+    };
+  }
   const p = blockProgress(b),
     tip = whyTarget(b),
     first = setsAbove(card, b) + 1,
@@ -82,7 +93,7 @@ function targetCell(card: readonly DraftBlock[], b: DraftBlock, ex: ExerciseLike
   return { ...beat, n, of: one && w != null && of === 'reps' ? `at ${load(w)}` : of, tip };
 }
 
-/** Last time: its day, over its one set or its reps in all; nothing before one. */
+/** Last time: its day, over its one set or all its reps; nothing before one. */
 function lastTime(b: DraftBlock, ex: ExerciseLike): Cell | null {
   const reps = b.prevR ?? [];
   if (!b.last) return null;

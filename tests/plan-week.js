@@ -92,7 +92,7 @@ const weeks = (n, over = {}) => Array.from({ length: n }, (_, k) => n - k).flatM
     await undo(); ok(await days() === START, 'Undo moves it back', await days());
     await opts(0); await row('Move to Another Day'); await row('Friday');
     ok(await days() === 'Pull:latPulldown+cableLateral - Legs:backSquat+rdl - Push:bench+cableRow - -', 'onto a workout, the two change places', await days());
-    const t = await done(); ok(/1 of 3 workouts/.test(t) && !/Push/i.test(t), "Monday's Push, done, isn't asked again on Friday; Pull, now Monday's, is", t.slice(0, 500));
+    const t = await done(); ok(/1\/3 WEEK/.test(t) && /This Week Legs on Friday/.test(t) && !/Push/i.test(t), "Monday's Push, done, isn't asked again on Friday; Pull, now Monday's, is", t.slice(0, 500));
     await undo();
     await opts(0); await row('Copy to Another Day'); ok((await texts('#modal .nav')).every(x => /Rest$/.test(x)), 'a copy goes only where no workout is', await texts('#modal .nav')); await row('Saturday');
     ok(await days() === START.replace(/ - -$/, ' Push:bench+cableRow -') && /Push added on Sat/.test(await toast()), 'copied', [await days(), await toast()]);

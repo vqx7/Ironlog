@@ -8,8 +8,8 @@ import { spanDays } from './breaks';
 import type { Card } from './due';
 import { PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
 import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
-import { fmtDate, fmtWith, todayEye, WEEKDAYS } from './format';
-import { count, daysBetween, dayOfWeek, pctOf, today, WEEK_DAYS } from './util';
+import { fmtDate, fmtWith, todayEye, whenWords, WEEKDAYS } from './format';
+import { count, dayOfWeek, pctOf, today } from './util';
 import { APP_NAME } from './config';
 import {
   activeRoutine,
@@ -55,14 +55,6 @@ function asStarted(day: Day): Day {
   };
 }
 
-/** A date ahead as a lifter says it: tomorrow, its weekday within the week, else written out. */
-function whenWords(d: string): string {
-  const n = daysBetween(today(), d);
-  if (n === 1) return 'tomorrow';
-  return n < WEEK_DAYS
-    ? WEEKDAYS[dayOfWeek(d)]
-    : fmtWith('ahead', { weekday: 'long', month: 'long', day: 'numeric' }, d);
-}
 /** A workout's size in a line: "4 exercises · 13 sets · ~75 min". */
 const sizeLine = (day: Day): TemplateResult => {
   const as = asStarted(day);
@@ -279,24 +271,20 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
           : 'No streak yet';
   const line = why?.open
     ? why.text
-    : b
-      ? b.k === 'rest'
-        ? 'Safe while you rest'
-        : 'Safe this week'
-      : kept
-        ? 'Rest never breaks it'
-        : !more
-          ? 'This week is done'
-          : weeks
-            ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${weeks + 1}`
-            : `${more} more this week ${more === 1 ? 'starts' : 'start'} ${first ? 'your streak' : 'a new one'}`;
+    : b?.k === 'rest'
+      ? 'Paused while you rest'
+      : !more
+        ? 'This week is done'
+        : weeks
+          ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${weeks + 1}`
+          : `${more} more this week ${more === 1 ? 'starts' : 'start'} ${first ? 'your streak' : 'a new one'}`;
   return { weeks, title, line };
 }
-/** The streak's line on Today (above). */
+/** The streak's line on Today (above): its number large, and with none the words alone, never a 0. */
 export function streakPart(): Part {
   const s = streakSaid();
   return s
-    ? html`<button type="button" class="strk" data-act="goDash" data-sec="consistency"><span class="n">${s.weeks}</span><span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
+    ? html`<button type="button" class="strk" data-act="goDash" data-sec="consistency">${s.weeks ? html`<span class="n">${s.weeks}</span>` : nothing}<span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
     : nothing;
 }
 

@@ -29,7 +29,6 @@ import {
   liftU,
   listLabel,
   planFor,
-  rirHalfOn,
   sinceBack,
   weekStart,
   weekStats
@@ -78,7 +77,7 @@ function backBests(ex: readonly SessionEx[], prAll: readonly Pr[], sid: string):
   });
 }
 
-/** The sets in a line: "16 sets, all hard, 1 missed, 1 drop set". A drop set is no working set. */
+/** The sets in a line: "16 sets, 12 toward the week, 1 missed, 1 drop set". A drop set is no working set. */
 function setsLine(ex: readonly SessionEx[], date: string): string {
   const main = ex.flatMap(b => b.sets.filter(isMain).map(q => ({ q, c: hardCredit(q, EX(b.exId), date) })));
   const work = main.filter(x => isDone(x.q)),
@@ -87,11 +86,8 @@ function setsLine(ex: readonly SessionEx[], date: string): string {
     hard = r1(work.reduce((n, x) => n + x.c, 0));
   return [
     count(work.length, 'set'),
-    !work.length
-      ? ''
-      : hard >= work.length
-        ? 'all hard'
-        : `${hard} ${rirHalfOn() ? 'counted toward the week' : 'hard'}`,
+    // Said only where some set counts for less than one of the week's.
+    hard < work.length ? `${hard} toward the week` : '',
     miss ? `${miss} missed` : '',
     drops ? count(drops, 'drop set') : ''
   ]
@@ -217,8 +213,8 @@ export function recapOf(
     ? [
         {
           n: ids.length,
-          title: ids.length === 1 ? 'Lift to build on' : 'Lifts to build on',
-          line: `Next time shows what to beat on ${ids.length === 1 ? 'it' : 'each'}`
+          title: ids.length === 1 ? 'Lift done for the first time' : 'Lifts done for the first time',
+          line: andList(ids.map(id => EX(id).name))
         }
       ]
     : wonIn(ex, prAll, sess.id, x.beaten);

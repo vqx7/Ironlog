@@ -18,7 +18,7 @@ import { CARDIO, CWHEN, ML, gearWord, injLabel } from './library';
 import { ssLetters } from './routines';
 import { LIGHT_RIR, fmtDate, estMin } from './format';
 import { DROP_START, LIGHTER_SET_SHARE, LIGHT_SHARE, repStep } from './formulas';
-import { today, EPS, pctOf, shareWords, iso, addDays } from './util';
+import { today, clockOf, EPS, pctOf, shareWords, iso, addDays } from './util';
 import { linesSaid } from './linewords';
 import { needsSaid } from './askwords';
 import { NOTE_ICON } from './icons';
@@ -469,7 +469,7 @@ const groupCls = (g: Group | null): string =>
 const groupHead = (g: Group | null): Part => {
   if (!g || g.k) return '';
   const rest = Number(g.cards[g.cards.length - 1][0].plan.rest);
-  return html`<p class="ssh">Superset ${g.letter} <span class="sr">One set of each${rest > 0 ? `, then rest ${rest}s` : ''}</span></p>`;
+  return html`<p class="ssh">Superset ${g.letter} <span class="sr">One set of each${rest > 0 ? `, then rest ${clockOf(rest)}` : ''}</span></p>`;
 };
 const groupTag = (g: Group | null): Part => (g ? html`<span class="sslbl">${g.letter}${g.k + 1}</span> ` : '');
 

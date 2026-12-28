@@ -91,15 +91,17 @@ export function volumeRows(sets: WeeklySets, { conf, soFar, open, all, targets }
   const width = (v: number, hi: number): string => `width:${Math.min(PERCENT, (v / hi) * PERCENT)}%`;
   return html`${shown.map(m => {
     const x = st[m],
-      { v, hi } = x,
+      { hi } = x,
+      // Close enough to count as on target reaches the line that marks it.
+      v = x.st === 'in' ? Math.max(x.v, x.lo) : x.v,
       aim = x.st !== 'track',
-      rated = conf ? Math.min(conf[m] || 0, v) : null,
+      rated = conf ? Math.min(conf[m] || 0, x.v) : null,
       tip = rowTip(m, x, rated);
     const inner = html`<span>${ML[m]}</span>${
       aim
         ? html`<div class="band"><div class=${`fill ${x.st}${rated == null ? '' : ' ghost'}`} style=${width(v, hi)}></div>${rated ? html`<div class=${`fill ${x.st}`} style=${width(rated, hi)}></div>` : nothing}<div class="zone" style=${`left:${(x.lo / hi) * PERCENT}%`}></div></div>`
         : html`<span class="muted small">No target</span>`
-    }<span class="r num">${r1(v)}${aim ? html`<span class="muted small"> / ${r1(x.lo)}-${hi}</span>` : nothing}</span>`;
+    }<span class="r num">${r1(x.v)}${aim ? html`<span class="muted small"> / ${r1(x.lo)}-${hi}</span>` : nothing}</span>`;
     return open
       ? html`<button type="button" class="mrow" aria-label=${`${tip} Open`} ${tap('muscleOpen', { m })}>${inner}</button>`
       : html`<div class="mrow" data-tip=${tip}>${inner}</div>`;

@@ -27,7 +27,7 @@ import type { MuscleStatus } from './weeks';
 import { metSt } from './targets';
 import { NIL, weeklySets } from './format';
 import { andList, r1, today, upFirst, count } from './util';
-import { actualAvg4, IDX, muscleStatus, musTrend, weekStart } from './live';
+import { actualAvg4, IDX, muscleStatus, musTrend, shortMuscles, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
 import { noLog, onTarget } from './display';
@@ -812,7 +812,8 @@ export function mapCard(): TemplateResult {
         : `${count(r1(x.v), 'set')} so far this week`
     }${tgt(sel)}. ${tr}${src === 'avg' && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged') : nothing}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
-    const low = MK.filter(m => S(m).st === 'under');
+    // The coach's own list, so a muscle whose every lift waits on an injury isn't asked for here either.
+    const low = avg ? shortMuscles(avg).map(x => x.m) : [];
     detail = html`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
       `${mapView() === '3d' ? 'Drag sideways to turn it. ' : ''}Tap a muscle for its numbers.${src === 'week' ? ' This is the week so far, so most muscles read low early in the week.' : ''}`,
       'About the map'

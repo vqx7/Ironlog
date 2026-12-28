@@ -7,7 +7,7 @@
 import { html, nothing, render, svg } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { DAYS, dayLabel } from './routines';
-import { NIL, WD2, fmtDate, fmtDateFrom } from './format';
+import { NIL, WD2, fmtDate, fmtDateFrom, whenWords } from './format';
 import { addDays, r1, today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS, count } from './util';
 import { firstDate } from './charts';
 import {
@@ -287,7 +287,12 @@ export function weekCard(): TemplateResult {
   }
   if (w.rest) return card('This Week', w.doneDays ? `Rest week, ${done(w.doneDays)}` : 'Rest week');
   if (freeMode()) return card('This Week', noLog() ? 'Nothing logged yet' : done(w.doneDays));
-  return card('This Week', noLog() ? `${done(w.planDays)} planned` : `${w.doneDays} of ${done(w.planDays)}`);
+  if (noLog()) return card('This Week', `${done(w.planDays)} planned`);
+  // The ring over it counts the week; the line says what is still to come in it, after today.
+  const next = dayStates(cur, addDays(cur, WEEK_DAYS - 1), putFirst()).find(x => x.at === 'ahead' && x.due.length);
+  if (!next) return card('This Week', `${w.doneDays} of ${done(w.planDays)}`);
+  const when = whenWords(next.d);
+  return card('This Week', `${next.due[0].name} ${when === 'tomorrow' ? when : `on ${when}`}`);
 }
 
 /* ---------- the pull-down ----------

@@ -37,8 +37,12 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
     Object.assign(st.settings, { onboarded: true, unit: 'lb' });
     L.state = L.normalize(st); L.invalidate(); L.saveNow(); L.render();
   });
+  // Each part starts from the log as it is here, so none reads what another left.
+  const START = await ev(() => JSON.stringify(window.__ironlog.state));
+  const fresh = () => ev(s => { const L = window.__ironlog; L.state = L.normalize(JSON.parse(s)); Object.assign(L.ui, { pages: [], modal: null, setQ: '', folds: {} }); document.getElementById('modal').hidden = true; L.invalidate(); L.saveNow(); L.render(); }, START);
 
   if (run(1)) {
+    await fresh();
     await tap('#tabs button[data-tab="settings"]');
     ok((await texts('#setTab [data-act="setOpen"]:not(#syncInfo) .a>b')).join('|') === PAGES.join('|'), 'the seven pages, in their order', await texts('#setTab .a>b'));
     await page.fill('[data-setq]', 'timer'); await wait(80);
@@ -57,6 +61,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   }
 
   if (run(2)) {
+    await fresh();
     const missed = [];
     for (const g of ['you', 'workout', 'look']) {
       // Reps in reserve on, so the settings it brings are on the page too; and the timer on, so its switches are.
@@ -95,6 +100,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   }
 
   if (run(3)) {
+    await fresh();
     await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.state.settings.unit = 'lb'; L.invalidate(); L.render(); });
     await go('gym');
     const on = () => ev(() => [...document.querySelectorAll('#setPage [data-act="gymPlate"]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.innerText.trim()).join());
@@ -118,6 +124,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   }
 
   if (run(4)) {
+    await fresh();
     await ev(() => { const L = window.__ironlog; L.state.settings.priorities = []; L.state.settings.ownTargets = []; delete L.state.settings.profile; L.state = L.normalize(L.state); L.invalidate(); L.render(); });
     await go('you');
     await tap('#setPage [data-act="bandsGo"]');
@@ -138,6 +145,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   }
 
   if (run(5)) {
+    await fresh();
     await ev(() => { for (const k of Object.keys(localStorage)) if (/grayTip|rirTip|rirBlank/.test(k)) localStorage.removeItem(k); });
     await go('help');
     await tap('#setPage [data-act="guideOpen"][data-g="words"]');
@@ -164,6 +172,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   }
 
   if (run(6)) {
+    await fresh();
     await go('look');
     await tap('#setPage [data-act="secEdit"][data-v="history"]');
     ok(await ev(() => !document.querySelector('#secList .sgrip')), "History's sections only hide: no grips");
@@ -180,6 +189,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   }
 
   if (run(7)) {
+    await fresh();
     await page.setViewportSize({ width: 320, height: 640 });
     await ev(() => { const L = window.__ironlog; L.state.settings.rirMode = 'cal'; L.state.settings.hidden = []; L.render(); });
     const small = [], wide = [];
@@ -202,4 +212,4 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
   await P.browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
-})();
+})().catch(e => { console.log('FAIL suite stopped', e.message.slice(0, 600)); process.exit(1); });

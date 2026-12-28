@@ -30,7 +30,7 @@ import { weeksOf } from './routines';
 import { ruleLiftIn } from './loadsteps';
 import { shareOf } from './nextload';
 import { isMain } from './setkinds';
-import { typedLabelIn } from './loads';
+import { doneSaidIn } from './loads';
 import { unitStepIn } from './units';
 import { daysBetween, EPS_SAME, HUNDREDTHS } from './util';
 
@@ -233,7 +233,7 @@ export function askThemIn(
       if (!at && sg.why.k !== 'beat') return said({ ...sg, tgt: toBeat(sg.w) });
     }
     const x = share ? lastLineIn(M, exId, p, i, T) : null,
-      L0 = x && lastOf([x], x, q => `${typedLabelIn(M, ex, q.w, q.u)}×${q.r}`, M.today(), p.lo);
+      L0 = x && lastOf([x], x, q => doneSaidIn(M, ex, q), M.today(), p.lo);
     const line = ((): LineWhy | null => {
       if (easy && !find && w != null) return { k: 'easy line', name: lightWord(day) };
       if (said[i]) return said[i];
