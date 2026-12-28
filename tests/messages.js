@@ -30,6 +30,9 @@
 //      with a log and an open workout, and signing in on a second phone with a log of its own, say each message once;
 //      reloading either phone, opening it again in a new tab, and going through every tab say nothing said before. A
 //      guard: 2.93 holds it (item 2's two offers on refresh were ended in 2.78.1), and the registry must keep it.
+//   9  Over a sheet a message covers nothing that is pressed (3.0; item 77): on every sheet, at 390 and 320 px, a short
+//      one is off every button and field, and off the title too where the sheet leaves room above it; a long one leaves
+//      Close alone, so a tap on it never meets the Undo (2.98: 5 px of it at 390 px, 13 at 320, after a lift's unit changed).
 // MESSAGES_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -441,6 +444,37 @@ const tapAway = P => P.page.mouse.click(195, 420);
     if (process.env.MSG8_SHOW) console.log(JSON.stringify({ aSign, aRe, aOpen, aTabs, bSign, bRe, q }, null, 1));
     ok(!errors.length, '8. no page errors', errors);
     await browser.close(); if (fake.close) fake.close();
+  }
+
+  if (run(9)) {
+    const { SHEETS } = require('./sheetstates');
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      const P = await open(FILE, { w, h, touch: true, clock: '2026-10-24T10:00:00' });
+      const S0 = await P.page.evaluate(() => JSON.stringify(window.__ironlog.state));
+      let seen = 0; const pressed = [], titled = [], closed = [];
+      for (const [name, seed, taps] of SHEETS) {
+        if (/3D/.test(name)) continue;
+        const r = await P.page.evaluate(async ([S0, seed, taps]) => {
+          const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms)), Run = Object.getPrototypeOf(async () => {}).constructor;
+          L.state = L.normalize(JSON.parse(S0)); Object.assign(L.ui, { pages: [], modal: null, tab: 'today' }); L.invalidate();
+          await new Run('L', seed + '\nL.render();')(L); await new Run('L', taps)(L); await w(120);
+          const sh = document.querySelector('#modal:not([hidden]) .sheet'); if (!sh) return null;
+          const t = document.getElementById('toast'), all = [...sh.querySelectorAll('button, input, select, textarea, a')], title = sh.querySelector('h3'), x = sh.querySelector('.sheet-h button');
+          const meets = (a, e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.left < a.right - 1 && b.right > a.left + 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1; };
+          const said = e => (e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 30);
+          L.toast('Set removed', true); await w(30); const a = t.getBoundingClientRect(), room = sh.getBoundingClientRect().top >= a.bottom;
+          const out = { hidden: t.hidden, press: all.filter(e => meets(a, e)).map(said), title: room && !!title && meets(a, title) };
+          L.toast('Incline Barbell Bench Press in kg, its weights and its next steps with it, on every day', true); await w(30);
+          out.close = !!x && meets(t.getBoundingClientRect(), x); t.hidden = true; return out;
+        }, [S0, seed, taps]);
+        if (!r) continue;
+        seen++; if (r.hidden || r.press.length) pressed.push([name, r]); if (r.title) titled.push(name); if (r.close) closed.push(name);
+      }
+      ok(seen > 80 && !pressed.length, `9. at ${w} px a message over a sheet is off everything pressed there`, { seen, pressed: pressed.slice(0, 6) });
+      ok(!titled.length, `9. at ${w} px it is off the title of every sheet with room above it`, titled);
+      ok(!closed.length, `9. at ${w} px a long one leaves Close alone`, closed);
+      await P.browser.close();
+    }
   }
 
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');

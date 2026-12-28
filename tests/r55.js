@@ -207,15 +207,15 @@ const LB = 0.45359237;
     await log([]);
     // What More shows: since 2.93 the version alone, with the rest behind its Diagnostics fold, opened only where a
     // check reads it (diag); a button inside the fold while it is closed is not on show.
-    const more = (diag = false) => ev(diag => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); const g = document.getElementById('setPage'); const f = g.querySelector('#diag'); if (f) f.open = diag; const acts = [...g.querySelectorAll('[data-act]')].filter(b => !b.closest('details:not([open])')).map(b => b.dataset.act); return { acts, text: g.innerText }; }, diag);
-    const a = await more();
-    ok(a.acts.includes('demoLoad') && !a.acts.includes('demoClear'), 'Settings > More with no demo data: Load Demo Data, and no Clear (r54 showed Clear, disabled)', a.acts);
+    const more = (diag = false, page = 'more') => ev(([diag, page]) => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: page } }); const g = document.getElementById('setPage'); const f = g.querySelector('#diag'); if (f) f.open = diag; const acts = [...g.querySelectorAll('[data-act]')].filter(b => !b.closest('details:not([open])')).map(b => b.dataset.act); return { acts, text: g.innerText }; }, [diag, page]);
+    const help = await more(false, 'help'), a = await more();
+    ok(help.acts.includes('demoLoad') && !help.acts.includes('demoClear') && !a.acts.some(x => /^demo/.test(x)), 'Settings > Help with no demo data: Load Demo Data, and no Clear (r54 showed Clear, disabled)', a.acts);
     ok(/Version \d/.test(a.text) && !/logged error|cloud|account off|Build r/i.test(a.text) && !a.acts.includes('diagCopy') && !a.acts.includes('diagClear'), 'no error logged: the version alone, with no cloud or error count and no Copy Diagnostics or Clear Log (r54 showed them all)', a);
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.saveNow(); });
-    const b = await more();
+    const b = await more(false, 'help');
     ok(b.acts.includes('demoClear') && !b.acts.includes('demoLoad') && /Clear Demo Data/.test(b.text) && !/Load Demo Data/.test(b.text), 'demo data loaded: Clear demo data in its place, and no Load (r54 kept Load beside it)', b);
     await page.click('#view [data-act="demoClear"]'); await wait(200);
-    const c = await more();
+    const c = await more(false, 'help');
     ok(c.acts.includes('demoLoad') && !c.acts.includes('demoClear'), 'cleared, Load Demo Data is back', c.acts);
     await ev(() => { window.__ironlog.log('test', new Error('A planted error')); });
     const d = await more(true);

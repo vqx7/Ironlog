@@ -274,6 +274,21 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // A different account on a phone that held another person's log starts over as a merge, never a continuation.
   ok((await C.ev(() => window.__ironlog.cloudState().acct)) === fake.users.get('friend@example.com').id, 'sync notes are tied to the signed-in account');
 
+  // Note pictures are in no account: Sign Out says so and offers to take them off this phone too, off unless picked (NEW-520).
+  const kept = () => C.ev(async () => { let n = 0; for (const { name } of await indexedDB.databases()) { const db = await new Promise((res, rej) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); if (db.objectStoreNames.contains('pics')) n += await new Promise(res => { const q = db.transaction('pics').objectStore('pics').count(); q.onsuccess = () => res(q.result); }); db.close(); } return n; });
+  await C.ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '0' } })); await wait(300);
+  await C.page.click('#view [data-act="bNote"][data-b="0"]'); await wait(150);
+  const seat = await C.ev(async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; c.getContext('2d').fillRect(0, 0, 400, 300); const b = await new Promise(r => c.toBlob(r, 'image/png')); return Array.from(new Uint8Array(await b.arrayBuffer())); });
+  await C.page.setInputFiles('#modal input[type="file"][data-pic="0"]', { name: 'seat.png', mimeType: 'image/png', buffer: Buffer.from(seat) });
+  await C.page.waitForFunction(() => (window.__ironlog.state.draft.ex[0].pics || []).length === 1, null, { timeout: 5000 });
+  await C.page.click('#modal [data-act="noteSave"]'); await wait(150);
+  await C.page.click('#view [data-act="discard"]'); await wait(150); if (await C.page.$('#modal [data-act="mOk"]')) { await C.page.click('#modal [data-act="mOk"]'); await wait(300); }
+  const out = async also => { await openData(C); await C.page.click('#setPage [data-act="acctSignOut"]'); await wait(100); const w = await C.ev(() => { const x = document.querySelector('#modal [data-act="mAlso"]'); return x && { on: x.getAttribute('aria-checked') || String(x.checked), text: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
+    if (also) await C.page.click('#modal [data-act="mAlso"]'); await C.page.click('#modal [data-act="mOk"]'); await wait(1000); return w; };
+  const back = async () => { await C.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100); await fill(C, 'signin', 'friend@example.com', 'another pass 2'); await synced(C); };
+  const had = await kept(), asked = await out(false), stay = await kept(); await back(); await out(true); const gone = await kept(); await back();
+  ok(had === 1 && asked && asked.on === 'false' && /Remove Note Pictures Too They are on this phone alone/.test(asked.text) && stay === 1 && gone === 0, 'Sign Out offers to remove note pictures, which are on this phone alone: left off they stay, picked they are gone from the phone', { had, asked, stay, gone });
+
   // ---- 8. A confirmation link opened in the browser (not the app) must not upload that browser's data.
   const sess = await (await fetch(fake.base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'v@example.com', password: 'correct horse 1' }) })).json();
   const D = await device();

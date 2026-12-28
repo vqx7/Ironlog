@@ -88,6 +88,8 @@ function hands(P) {
 async function start(P) { await P.page.click('#tabs [data-tab="today"]'); await wait(120); await P.tap('#view .hero [data-act="startSession"]:not([data-light])', 300); }
 // A lift further down the workout shows its next set alone until its name is tapped: opened as a lifter opens it.
 async function openLift(P, b) { if (await P.page.$(`#view [data-act="bOpen"][data-b="${b}"]`)) await P.tap(`#view [data-act="bOpen"][data-b="${b}"]`, 150); }
+// What Today's workout preview says is a lift's best set.
+const previewBest = (P, id) => P.page.evaluate(id => { const e = document.querySelector(`#view .pvw [data-act="liftOpen"][data-ex="${id}"] .pvbest`); return e && e.textContent.trim(); }, id);
 // The strip over lift b's sets: its Heaviest cell as read, "Heaviest, <its day>" then the set; '' with none.
 const heavyCell = (page, b) => page.evaluate(b => { const c = [...document.querySelectorAll(`#strip-${b} .sp2 > div`)].find(e => /^Heaviest/.test(e.querySelector('.l').innerText)); return c ? `${c.querySelector('.l').innerText.trim()} ${c.querySelector('.v').innerText.trim()}` : ''; }, b);
 const tickSel = (b, s) => `#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`;
@@ -824,12 +826,15 @@ async function stats(P) {
 
   if (run('B-16')) {
     /* The best set is the one with more reps at the load, whatever they were rated: five weeks of lat pulldown at 120 x 12
-       at 1 in reserve and one 120 x 11 to failure: the workout's strip and the board both name 120 x 12, never the weaker
-       120 x 11 (REV16-C6; by the ratings the two named different sets). */
+       at 1 in reserve and one 120 x 11 to failure: Today's preview, the workout's strip and the board all name 120 x 12, never
+       the weaker 120 x 11 (REV16-C6; by the ratings the two named different sets). */
     const log = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29'].map(d => [d, [['latPulldown', [[120, 12, 1], [120, 12, 1]]]]]).concat([['2026-11-05', [['latPulldown', [[120, 11, 0]]]]]]);
     const P = await lifter({ items: [['latPulldown', 2, 8, 12]], log });
+    await P.ev(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); }); await wait(200);
+    const pv = await previewBest(P, 'latPulldown');
     const st = await stats(P);
     const b = st.board.find(x => x.ex === 'latPulldown');
+    ok(pv === 'Best 120×12, Oct 1' && b && b.est === `Best Estimate ${lbE(e1(120, 12))} lb, Oct 1, from 120×12`, 'B-16: Today\'s preview names 120 x 12 Best, and the board says its estimate comes from that same set', { pv, est: b && b.est });
     await start(P);
     const best = await heavyCell(P.page, 0);
     ok(best === 'Heaviest, Oct 1 120×12' && b && b.top === '120×12' && b.est === `Best Estimate ${lbE(e1(120, 12))} lb, Oct 1, from 120×12`, 'B-16: the workout names 120 x 12 the heaviest, and the board and the lift\'s page say the heaviest and the best estimate are that same set', { best, top: b && b.top, est: b && b.est });
@@ -1013,7 +1018,8 @@ async function stats(P) {
       L.state = L.normalize(S); L.invalidate(); L.saveNow();
       L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.ui.todayDay = 0; L.render();
     }, LB);
-    // Today's workout preview: a tap on the lift opens its page, whose Records name its heaviest set.
+    // Today's workout preview: its best, and a tap on the lift opens its page, whose Records name its heaviest set.
+    const preview = await previewBest(P, 'bench');
     await P.tap('#view .pvw [data-act="liftOpen"][data-ex="bench"]', 250);
     const page = (await records(P)).page;
     await P.ev(() => window.__ironlog.ACT.pageUp({ dataset: {} }));
@@ -1021,9 +1027,10 @@ async function stats(P) {
     const b = (await stats(P)).board.find(x => x.ex === 'bench') || { lines: [], table: [] };
     // The workout, started: the strip over the lift's sets.
     await P.ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); }); await wait(200);
-    const r = { line: await heavyCell(P.page, 0), top: b.top, board: b.lines[0], table: b.table[0], page };
+    const r = { line: await heavyCell(P.page, 0), top: b.top, board: b.lines[0], table: b.table[0], page, preview };
     ok(r.line === 'Heaviest, 2016 315×1', 'B-17: the heaviest line in a session says the year of a 2016 record (2.46: "Mar 1")', r);
     ok(r.top === '315×1' && /^Heaviest and best estimate 315\slb, Mar 1, 2016$/.test(r.board) && JSON.stringify(r.table) === JSON.stringify(['315 lb', '1', 'Mar 1, 2016']), 'B-16: All-Time Bests says it, in the row, and the lift\'s page in its rows of rep records', r);
+    ok(/Mar 1, 2016$/.test(r.preview || ''), 'B-17: and Today\'s workout preview names the best with its year', r);
     ok(/^Heaviest Mar 1, 2016 315×1 /.test(r.page || ''), 'B-17: and the lift\'s page, opened from Today\'s workout preview, names the best with its year', r);
     ok(!P.errors.length, 'B-16, B-17: no page errors (years)', P.errors);
     await P.ctx.close();

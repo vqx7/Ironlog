@@ -4,7 +4,7 @@
 //   3  "Limited Equipment" in a workout: only lifts not begun change, for that workout alone, with Undo.
 //   4  A lift's note: how it is set up is kept with what it is done on, the day's own with the day.
 //   5  "Type or Dictate" shows what it reads before anything is logged.
-//   6  Discard: nothing done goes at once and comes back with Undo; sets done go to Recently Deleted, and out of there again
+//   6  Discard: nothing entered goes at once; typed reps ask first and come back with Undo; sets done go to Recently Deleted, and out of there again
 //      with Undo; an edit leaves its saved workout as it was; another workout started in its place keeps its sets too.
 // MENU_ONLY=1,3 runs some sections.
 const { open, setPlan } = require('./h');
@@ -125,7 +125,8 @@ const sess = (date, lifts) => ({ id: 's' + date, date, t: Date.parse(date + 'T18
     const D = '#view [data-act="discard"]', gone = () => draft(() => window.__ironlog.state.draft === null), trash = () => draft(() => window.__ironlog.state.trash.map(t => t.kind + ' ' + (t.kind === 'session' ? t.data.ex.map(b => b.exId + ' ' + b.sets.length).join(' ') : t.data.min)));
     await start(); await tap(D); ok(await gone() && await toast() === 'Workout discarded' && !(await trash()).length, 'nothing entered: it goes at once', await toast());
     await start(); await P.page.fill('.sg input[data-b="0"][data-s="0"][data-f="r"]', '7'); await wait(100); await tap(D);
-    ok(await gone() && /Undo/.test(await toast()) && !(await trash()).length, 'typed and not done: it goes at once too, with Undo'); await undo(); ok(await draft(() => window.__ironlog.state.draft && window.__ironlog.state.draft.ex[0].sets[0].r === 7), 'which brings it back as it was');
+    ok(!await gone() && await text('#modal h3') === 'Discard This Workout?', 'typed and not done: it asks first, since a tap never loses what the lifter put in', await text('#modal .sheet'));
+    await tap('#modal [data-act="mOk"]'); ok(await gone() && /Undo/.test(await toast()) && !(await trash()).length, 'then it goes, with Undo', await toast()); await undo(); ok(await draft(() => window.__ironlog.state.draft && window.__ironlog.state.draft.ex[0].sets[0].r === 7), 'which brings it back as it was');
     await start(); await tick(0, 0); await tick(0, 1); await tap(D); ok(await text('#modal h3') === 'Discard This Workout?' && /^Discard This Workout\? 2 sets go with it\. It stays in Recently Deleted for 30 days\./.test(await text('#modal .sheet')), 'with sets done it asks, and says where they go', await text('#modal .sheet'));
     await tap('#modal [data-act="mAlt"]'); ok(!await gone() && await kind() === null, '"Keep Going" goes back');
     await tap(D); await tap('#modal [data-act="mOk"]'); ok(await gone() && (await trash()).join() === 'session bench 2', 'discarded, its two sets are in Recently Deleted', await trash());

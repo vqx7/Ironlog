@@ -87,7 +87,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const help = await ev(() => [...document.querySelectorAll('#setPage [data-act]')].filter(b => b.querySelector('b')).map(b => b.dataset.act + ':' + (b.dataset.cat || '') + ':' + b.querySelector('b').textContent.trim()));
     // Since r41 one button: the sheet it opens asks Problem, Question or Suggestion, so three buttons for it were a repeat.
     // 3.0 adds the Guide's words as a row of their own, and "Show Tips Again" once a tip was shown (tests/settings-page.js holds both).
-    ok(help.filter(x => x !== 'tipsAgain::Show Tips Again').join('|') === 'guideOpen::Guide|guideOpen::What the Words Mean|fbOpen:bug:Report a Problem', 'Settings, Help: Guide and Report a Problem', help);
+    ok(help.filter(x => x !== 'tipsAgain::Show Tips Again').join('|') === 'guideOpen::Guide|guideOpen::What the Words Mean|demoLoad::Load Demo Data|fbOpen:bug:Report a Problem', 'Settings, Help: Guide and Report a Problem', help);
     const kinds = await ev(async () => { document.querySelector('#setPage [data-act="fbOpen"]').click(); await new Promise(r => setTimeout(r, 80)); const k = [...document.querySelectorAll('#modal .fbkind button')].map(b => b.textContent.trim()); window.__ironlog.ACT.mClose(); return k; });
     ok(kinds.join('|') === 'Problem|Question|Suggestion', 'its sheet still offers a problem, a question, or a suggestion', kinds);
     await page.locator('#setPage [data-act="guideOpen"]').first().click(); await wait(80);

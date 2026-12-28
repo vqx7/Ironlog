@@ -104,7 +104,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // A cardio entry deleted keeps an Undo step since 2.93 (V, walkthrough item 132: one Undo rule; r57 to 2.92 kept none).
     ['cardioDel', 'history', '[data-act="cardioDel"]', 1, "L.state.cardio.push({id:'cx1',date:'2026-10-22',kind:'walk',min:20,when:'solo',hr:null,dist:null,note:''});", "document.querySelector('[data-act=\"histToggle\"][data-id=\"cx1\"]').click();"],
     ['histDel', 'history', '[data-act="histDel"]', 1, "L.ui.histOpen=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0].id;"],
-    ['demoClear', 'settings', '[data-act="demoClear"]', 1, '', page('more')]
+    ['demoClear', 'settings', '[data-act="demoClear"]', 1, '', page('help')]
   ];
   for (const c of cases) {
     const r = await probe(...c);

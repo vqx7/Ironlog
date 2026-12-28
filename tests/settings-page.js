@@ -6,6 +6,7 @@
 //   5  Your Data, Help and More: what each row opens; diagnostics behind a tap; the tips shown again.
 //   6  The sections a tab shows: hidden, shown, back to how a new install starts, each with Undo.
 //   7  The smallest phone, with everything on: nothing sideways, every target 44 px, Back returns to the row left.
+//   8  Every setting the log keeps (docs/INVENTORY.md) has its place: a row on a page, or another screen, named here.
 // SET_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -225,7 +226,19 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
     ok(Math.abs((await ev(() => scrollY)) - y) < 3, 'Back returns to the place left', [y, await ev(() => scrollY)]);
   }
 
-  ok(!P.errors.length, 'no errors', P.errors);
+if (run(8)) {
+    // Its page and its row there; or the screen it is chosen on, or why there is nothing to choose.
+    const ROW = { bands: 'you bands', bwEvery: 'you bwEvery', bwGoalPct: 'you bwGoalPct', heightCm: 'you height', priorities: 'you priority', profile: 'you goal', push: 'you push', timeBudget: 'you timeBudget', weekFrom: 'you weekFrom', ownTargets: 'you bands',
+      barKg: 'gym barKg', barU: 'gym barKg', gym: 'gym plates', smallPlates: 'gym plates', unit: 'gym unit', askedShow: 'workout askedShow', autoAdj: 'workout autoAdj', autoDone: 'workout autoDone', fillFrom: 'workout fillFrom', rirAsk: 'workout rirAsk', rirHalf: 'workout rirHalf', rirMode: 'workout rirMode', rirScale: 'workout rirScale',
+      timerCompact: 'workout timerCompact', timerMode: 'workout timerMode', timerSound: 'workout timerSound', todayStart: 'workout todayStart', wakeLock: 'workout wakeLock', accent: 'look accent', style: 'look style', theme: 'look theme', hidden: 'look sections-today', secOrder: 'look sections-today', lastExport: 'data export' };
+    const ELSE = { blockWeeks: 'Stats, This Block vs Last', bwUnit: "the weigh-in's own lb or kg", calSnooze: "a set to failure's Not Now", dashFolded: 'a section folded', homeFolded: 'a section folded', folds: 'a section folded', loadFill: 'gone, kept for older builds', onboarded: 'the first page is behind', removedLib: "Plan's exercise list", tidyV: "the app's own", userName: 'gone, kept for older builds' };
+    const keys = [...require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', 'INVENTORY.md'), 'utf8').matchAll(/`setting:(\w+)`/g)].map(m => m[1]);
+    ok(keys.length > 40 && !keys.filter(k => !(k in ROW) === !(k in ELSE)).length && ![...Object.keys(ROW), ...Object.keys(ELSE)].filter(k => !keys.includes(k)).length, 'every setting the log keeps has one place named here, and none that is gone', keys.filter(k => !(k in ROW) === !(k in ELSE)));
+    await fresh(); await ev(() => { window.__ironlog.state.settings.rirMode = 'on'; window.__ironlog.render(); });
+    const lost = []; for (const k in ROW) { const [g, id] = ROW[k].split(' '); await go(g); if (!await page.$(`#setPage #set-${id}`)) lost.push(k); }
+    ok(!lost.length, 'and its row is on that page', lost);
+  }
+    ok(!P.errors.length, 'no errors', P.errors);
   await P.browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);

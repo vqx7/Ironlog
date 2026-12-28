@@ -322,7 +322,24 @@ export function dataLists(): SetList[] {
 const TIPS_ONCE = [GRAYTIP_KEY, RIRTIP_KEY, RIRBLANK_KEY];
 const tipsSeen = (): boolean => TIPS_ONCE.some(k => !!prefGet(k));
 
-/** "Help": the guide, the app on the home screen, and a word to the people who make it. */
+/** Demo data, to look around with: loaded beside the lifter's own log, and cleared from it. */
+function demoRow(): ReturnType<typeof setRow> {
+  return state.sessions.some(x => x.demo) || state.bodyweights.some(x => x.demo)
+    ? setRow(
+        'demo',
+        'Clear Demo Data',
+        navRow('Clear Demo Data', 'demoClear', { sub: 'Your own log stays' }),
+        'load demo data'
+      )
+    : setRow(
+        'demo',
+        'Load Demo Data',
+        navRow('Load Demo Data', 'demoLoad', { sub: `${DEMO_WEEKS} weeks of made-up workouts. Your own log stays` }),
+        'sample data'
+      );
+}
+
+/** "Help": the guide, demo data to look around with, the app on the home screen, and a word to the people who make it. */
 export const helpLists = (): SetList[] => [
   {
     rows: [
@@ -338,6 +355,7 @@ export const helpLists = (): SetList[] => [
         navRow('What the Words Mean', 'guideOpen', { sub: 'Target, deload, best estimate', data: { g: 'words' } }),
         'glossary'
       ),
+      demoRow(),
       tipsSeen()
         ? setRow('tips', 'Show Tips Again', navRow('Show Tips Again', 'tipsAgain', { sub: 'The ones shown once' }))
         : null,
@@ -405,9 +423,8 @@ ${
 `;
 }
 
-/** "More": the version, demo data, what is kept where, the licenses, and Erase Everything. */
+/** "More": the version, what is kept where, the licenses, and Erase Everything. */
 export function moreLists(): SetList[] {
-  const demo = state.sessions.some(x => x.demo) || state.bodyweights.some(x => x.demo);
   return [
     {
       rows: [
@@ -421,21 +438,6 @@ export function moreLists(): SetList[] {
           }),
           'version'
         ),
-        demo
-          ? setRow(
-              'demo',
-              'Clear Demo Data',
-              navRow('Clear Demo Data', 'demoClear', { sub: 'Your own log stays' }),
-              'load demo data'
-            )
-          : setRow(
-              'demo',
-              'Load Demo Data',
-              navRow('Load Demo Data', 'demoLoad', {
-                sub: `${DEMO_WEEKS} weeks of made-up workouts. Your own log stays`
-              }),
-              'sample data'
-            ),
         privacyLine(),
         safetyLine(),
         window.IRONLOG_APP

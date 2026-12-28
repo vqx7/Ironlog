@@ -1900,7 +1900,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
          few words, the unit, on a machine lift whether the machine is a stack or plates (L-48, 2.80), then the heaviest
          load, the load step and the load jump, and Hold the Weight; on the lift whose set has a load, the next step up. */
       const words = [['Barbell Bench Press', 'Equipment Total weight, bar included. Barbell'], ['DB Curl', 'Equipment Weight of one dumbbell. Dumbbell'], ['Lat Pulldown', 'Machine Weight on the stack. Cable'], ['Pull-Up', 'Equipment Weight you add. 0 for bodyweight. Bodyweight'], ['Assisted Pull-Up (Machine)', 'Machine Assistance on the machine. Machine']]
-        .map(([name, on], i) => `Weight and Equipment ✕ ${name}, on every day it's planned. ${on} Unit lb kg${i === 2 ? ' Loaded With Stack Plates' : ''} Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time's weight, on every day.${i ? '' : ' Next step up from 185 lb: 195 lb.'}`);
+        .map(([name, on], i) => `Weight and Equipment ✕ ${name}, on every day it's planned. ${on} Unit lb kg${i === 2 ? ' Loaded With Stack Plates' : ''} Heaviest ${i > 2 ? 'Added' : 'Available'} (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time's weight, on every day.${i ? '' : ' Next step up from 185 lb: 195 lb.'}`);
       ok(said.every((t, i) => t === words[i]) && !/\bhelp\b|comparable/i.test(said.join(' ')),
         'L-38: each kind of lift\'s "Weight and Equipment" says what to enter in a few words and its unit, and on a machine lift whether the machine is a stack or plates, then what its loads go by, word for word: total with the bar, one dumbbell, the stack, the weight you add, the assistance; never "help" or machines compared', said);
       for (const w of [390, 320]) {
@@ -2878,7 +2878,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     // The machine lift's note: the machine's two fields, then the day's note, which takes the typing.
     await P.tap(btn('bNote', 0), 250);
     const sheet = await P.ev(() => ({ name: !!document.getElementById('mcName'), set: !!document.getElementById('mcSet'), focus: document.activeElement && document.activeElement.id, text: document.querySelector('#modal .sheet').innerText.replace(/\s+/g, ' ') }));
-    ok47(!sheet.name && sheet.set && sheet.focus === 'mNote' && sheet.text.trim() === 'Note ✕ Lat Pulldown Every Time Only Today Shown next time too, until you write another. Pictures stay on this phone. + Picture Save', 'a machine lift\'s note sheet holds how its machine is set, "Every Time", above the day\'s note, "Only Today", which takes the typing; the machine\'s name is not typed there (2.78.2 as first built focused the name: a note typed at once became the machine\'s name)', sheet);
+    ok47(!sheet.name && sheet.set && sheet.focus === 'mNote' && sheet.text.trim() === 'Note ✕ Lat Pulldown Every Time Only Today Shown next time too, until you write another. Pictures stay on this phone. + Picture Save Cancel', 'a machine lift\'s note sheet holds how its machine is set, "Every Time", above the day\'s note, "Only Today", which takes the typing; the machine\'s name is not typed there (2.78.2 as first built focused the name: a note typed at once became the machine\'s name)', sheet);
     // A setup typed with no name: said on the card, and the message says what changed (REV34-2).
     await P.page.fill('#mcSet', 'Pin 7'); await P.tap('#modal [data-act="noteSave"]', 300);
     const setOnly = { line: await line(0), toast: await P.toast() };
@@ -4275,7 +4275,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
       ok67(said.timer === `Next: ${LEAN}`, `the rest timer after the bench: "Next: ${LEAN}"`, said.timer);
       // "− Set" asks nothing in 3.0 (L-9, L-64), so it has no question left to name the lift in.
       ok67(said.removeExercise.startsWith(`Remove ${LEAN}?`), '"Remove Exercise" too', said.removeExercise);
-      ok67(said.unit.startsWith(LEAN) && said.unitPicked.includes(LEAN) && !said.unitPicked.includes(RAISE), 'its unit sheet is titled by it, and the message of a unit picked says it', { sheet: said.unit.slice(0, 60), msg: said.unitPicked });
+      ok67(said.unit.startsWith(`Weight and Equipment ✕ ${LEAN}, on every day`) && said.unitPicked.includes(LEAN) && !said.unitPicked.includes(RAISE), 'its unit sheet is titled by it, and the message of a unit picked says it', { sheet: said.unit.slice(0, 60), msg: said.unitPicked });
       ok67(said.typeSets.startsWith(`Type or Dictate ✕ ${LEAN}, in lb per dumbbell.`), '"Type or Dictate" names it under its title, with what its weights are in', said.typeSets.slice(0, 60));
       ok67(said.swap.includes(LEAN) && !said.swap.includes(RAISE + ' '), 'swapped with a set done, the message names it as what the sets stay on', said.swap);
       ok67(!P.errors.length, 'no page errors (the variation alone)', P.errors);

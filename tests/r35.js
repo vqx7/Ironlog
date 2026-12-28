@@ -77,9 +77,9 @@ const FILE = 'index.html';
 
     // ---------- 4. Settings: Demo data, Diagnostics and Erase in one More group at the bottom ----------
     // 3.0: Settings is seven pages; More is the last of them.
-    const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); const keys = [...document.querySelectorAll('#setTab [data-act="setOpen"]:not(#syncInfo)')].map(d => d.dataset.g); L.ACT.setOpen({ dataset: { g: 'more' } }); const more = document.querySelector('#setPage'); return { keys, last: keys[keys.length - 1], has: more ? more.querySelectorAll('[data-act="demoLoad"],[data-act="demoClear"]').length === 1 && /Version \d/.test(more.textContent) && !!more.querySelector('[data-act="resetAll"]') : false, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth }; });
+    const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); const keys = [...document.querySelectorAll('#setTab [data-act="setOpen"]:not(#syncInfo)')].map(d => d.dataset.g); L.ACT.setOpen({ dataset: { g: 'more' } }); const more = document.querySelector('#setPage'); return { keys, last: keys[keys.length - 1], has: more ? !more.querySelector('[data-act="demoLoad"],[data-act="demoClear"]') && /Version \d/.test(more.textContent) && !!more.querySelector('[data-act="resetAll"]') : false, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth }; });
     // Since r55 (V, 2026-10-19) Demo data is one button, Load or Clear, and Diagnostics shows the version until an error is logged (tests/r55.js).
-    ok(st.last === 'more' && !st.keys.some(k => ['demo', 'reset', 'diag'].includes(k)) && st.has && st.wide, 'Settings ends with one More group holding Demo data, the version and Erase Everything' + T, st);
+    ok(st.last === 'more' && !st.keys.some(k => ['demo', 'reset', 'diag'].includes(k)) && st.has && st.wide, 'Settings ends with one More page holding the version and Erase Everything; demo data is under Help (tests/r28.js, tests/r55.js)' + T, st);
 
     // ---------- 5. An easy set with no heavier load that fits: more reps at the same load ----------
     const easy = await ev(async () => {

@@ -243,8 +243,8 @@ const PAGES: Readonly<Record<SetKey, Sheaf>> = {
   workout: { name: 'Workout', sub: 'Rest timer, sets, reps in reserve', lists: workoutLists },
   look: { name: 'Look', sub: 'Dark or light, style, color, sections', lists: lookLists },
   data: { name: 'Your Data', sub: 'Account, backup, import, spreadsheet', lists: dataLists },
-  help: { name: 'Help', sub: 'Guide, report a problem', lists: helpLists },
-  more: { name: 'More', sub: 'Version, demo, privacy, erase', lists: moreLists },
+  help: { name: 'Help', sub: 'Guide, demo, report a problem', lists: helpLists },
+  more: { name: 'More', sub: 'Version, privacy, erase', lists: moreLists },
   targets: { name: 'Weekly Set Targets', sub: '', lists: targetLists, how: TARGETS_HOW, inner: true }
 };
 
