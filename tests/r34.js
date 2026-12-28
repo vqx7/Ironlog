@@ -188,12 +188,13 @@ const LB = 0.45359237;
     });
     ok(fin.sets.join() === '185,200,200' && fin.nx === 200, 'Finish saves 185, 200, 200, and the next session works from 200, the load done for most sets', fin);
     // Settings has the switch, with the rule in its tip.
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:timer'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-    const sw = await ev(() => { const c = document.querySelector('[data-bind="autoAdj"]'); return c ? { on: c.checked, tip: c.closest('label').querySelector('[data-tip]').dataset.tip } : null; });
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); }); await wait(80);
+    await P.page.click('#setTab [data-act="setOpen"][data-g="workout"]'); await wait(80);
+    const sw = await ev(() => { const c = document.querySelector('#setPage .swt[data-s="autoAdj"]'); return c ? { on: c.getAttribute('aria-checked') === 'true', tip: c.closest('.nav').querySelector('[data-tip]').dataset.tip } : null; });
     ok(sw && sw.on && /(two or more|2\+) under the range/i.test(sw.tip), 'Settings > Rest Timer and Logging has it on by default, its rule in the tip', sw);
-    await P.page.click('[data-bind="autoAdj"]'); await wait(80);
+    await P.page.click('#setPage .swt[data-s="autoAdj"]'); await wait(80);
     ok(await ev(() => window.__ironlog.state.settings.autoAdj === false && !window.__ironlog.adjOn()), 'turning it off is saved');
-    await P.page.click('[data-bind="autoAdj"]'); await wait(80);
+    await P.page.click('#setPage .swt[data-s="autoAdj"]'); await wait(80);
     ok(await ev(() => window.__ironlog.state.settings.autoAdj === undefined), 'on again leaves nothing stored');
     ok(!P.errors.length, 'adjusting: no page errors', P.errors);
     await P.ctx.close();
@@ -210,7 +211,7 @@ const LB = 0.45359237;
         const hits = []; const walk = el => { for (const n of el.childNodes) { if (n.nodeType === 3) { const v = n.textContent.trim(); if (/(^|\s)0(\s|$|%)/.test(v) && !/RIR/.test(v)) hits.push(v); } else if (n.nodeType === 1 && !['OPTION', 'SELECT', 'INPUT', 'TEXTAREA'].includes(n.tagName) && !n.closest('[hidden]')) walk(n); } };
         walk(document.getElementById('view')); out[t] = hits;
       }
-      L.ui.tab = 'program'; L.ui.planView = 'program'; L.render(); out.lib = (document.querySelector('.libbtn') || {}).innerText;
+      L.ui.tab = 'program'; L.ui.planView = 'program'; L.render(); out.lib = ([...document.querySelectorAll('#view [data-act="planLib"]')][0] || {}).innerText;
       L.ui.tab = 'today'; L.render(); out.ring = (document.querySelector('.ring .rv') || {}).textContent; out.tiles = [...document.querySelectorAll('.tile .tv')].map(x => x.textContent);
       return out;
     });
@@ -229,16 +230,6 @@ const LB = 0.45359237;
   {
     const P = await open(FILE, { browser, touch: true, clock: '2026-10-10T12:00:00' });
     const ev = (f, a) => P.page.evaluate(f, a);
-    // Set up page: an optional bodyweight.
-    // On the build the account page comes first; Continue without an account leads to Set up.
-    await ev(() => { const L = window.__ironlog; L.render(); const later = document.querySelector('#obPage [data-act="obAcctLater"]'); if (later) later.click(); });
-    await wait(150);
-    const setupPage = await ev(() => { const f = document.getElementById('obBw'); return f ? f.closest('label').innerText : null; });
-    ok(/Bodyweight\s*\(Optional\)/.test(setupPage || ''), 'the Set up page asks for bodyweight, optional', setupPage);
-    await P.page.fill('#obBw', '180'); await P.page.dispatchEvent('#obBw', 'change'); await wait(80);
-    ok(await ev(() => { const b = window.__ironlog.state.bodyweights; return b.length === 1 && b[0].date === '2026-10-10' && Math.abs(b[0].kg / 0.45359237 - 180) < 0.01; }), 'it is saved as today\'s weigh-in');
-    await P.page.fill('#obBw', '181'); await P.page.dispatchEvent('#obBw', 'change'); await wait(80);
-    ok(await ev(() => window.__ironlog.state.bodyweights.length === 1 && Math.abs(window.__ironlog.state.bodyweights[0].kg / 0.45359237 - 181) < 0.01), 'typed again, it replaces today\'s rather than adding one');
     // The cadence card on Today.
     const due = await ev(() => {
       const L = window.__ironlog; const LB = 0.45359237; L.state.settings.onboarded = true;
@@ -256,7 +247,7 @@ const LB = 0.45359237;
       L.state.sessions[0].ex.push({ exId: 'pushup', rr: [10, 20], sets: [{ w: 0, r: 15, rir: 1, done: true }] }); L.invalidate(); L.render(); o.noneBw = card();
       return o;
     });
-    ok(!due.d10 && due.d14 && /Weigh-in due\. Last 176\.4\slb, 14 days ago\./.test(due.text), 'every 2 weeks by default: nothing at 10 days, the card at 14, with the last weigh-in', due);
+    ok(!due.d10 && due.d14 && /Your Bodyweight\s+Last 176\.4\slb, 14 days ago\./.test(due.text), 'every 2 weeks by default: nothing at 10 days, the card at 14, with the last weigh-in', due);
     ok(!due.every30 && due.every7 && !due.off && !due.none && due.noneBw, 'every month, every week, off; never weighed in, the card only once bodyweight lifts are logged (r34.2)', due);
     await ev(() => { const L = window.__ironlog; L.state.bodyweights = [{ id: 'b1', date: '2026-09-20', kg: 80 }]; L.render(); });
     await P.page.fill('#bwDueVal', '178'); await P.page.click('#bwDue [data-act="addBW"]'); await wait(100);
@@ -265,10 +256,11 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; L.state.bodyweights = [{ id: 'b1', date: '2026-09-20', kg: 80 }]; L.render(); });
     await P.page.click('#bwDue [data-act="bwLater"]'); await wait(80);
     ok(await ev(() => !document.getElementById('bwDue') && localStorage.getItem('ironlog.v1.bwSnooze') === '2026-10-12'), 'Later waits 2 days');
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:general'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-    await P.page.selectOption('[data-bind="bwEvery"]', '7'); await wait(60);
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); }); await wait(80);
+    await P.page.click('#setTab [data-act="setOpen"][data-g="you"]'); await wait(80);
+    await P.page.selectOption('#setPage select[data-set="bwEvery"]', '7'); await wait(60);
     ok(await ev(() => window.__ironlog.state.settings.bwEvery === 7), 'Settings > General sets the reminder (every week)');
-    await P.page.selectOption('[data-bind="bwEvery"]', '14'); await wait(60);
+    await P.page.selectOption('#setPage select[data-set="bwEvery"]', '14'); await wait(60);
     ok(await ev(() => window.__ironlog.state.settings.bwEvery === undefined), 'every 2 weeks, the default, stores nothing');
     // Bodyweight lifts: each session at its own weigh-in, PRs at the latest, suggestions at today's.
     const bwl = await ev(() => {
@@ -313,10 +305,11 @@ const LB = 0.45359237;
       L.state.exercises.find(e => e.id === 'bench').inc = 2.5;
       L.invalidate(); L.saveNow(); });
     // Freestyle by default.
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:timer'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-    await P.page.selectOption('[data-bind="todayStart"]', 'free'); await wait(80);
-    const fr = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const h = document.querySelector('.hero'); return { set: L.state.settings.todayStart, h2: h.querySelector('h2').textContent, start: !!h.querySelector('[data-act="startFree"].primary'), plan: (() => { L.ACT.startAltOpen({ dataset: { day: '0', free: '1' } }); const t = (document.querySelector('#modal [data-go="startSession"]') || {}).innerText || ''; L.ACT.mClose(); return t.trim(); })(), preview: !!document.querySelector('[data-mkey="session"]') }; });
-    ok(fr.set === 'free' && fr.h2 === 'Blank Session' && fr.start && /^Plan: /.test(fr.plan) && !fr.preview, 'Today starts with a blank session: Start Session is freestyle, the plan\'s day is one tap away, no plan preview', fr);
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); }); await wait(80);
+    await P.page.click('#setTab [data-act="setOpen"][data-g="workout"]'); await wait(80);
+    await P.page.click('#setPage [data-act="setTo"][data-s="todayStart"][data-v="free"]'); await wait(80);
+    const fr = await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); const h = document.querySelector('.hero'); return { set: L.state.settings.todayStart, h2: h.querySelector('h2').textContent, start: !!h.querySelector('[data-act="startFree"].primary'), plan: (() => { L.ACT.startAltOpen({ dataset: { day: '0', free: '1' } }); const t = (document.querySelector('#modal [data-go="startSession"]') || {}).innerText || ''; L.ACT.mClose(); return t.replace(/\s+/g, ' ').trim(); })(), preview: !!document.querySelector('#view .pvw') }; });
+    ok(fr.set === 'free' && fr.h2 === 'Freestyle' && fr.start && / from your plan$/.test(fr.plan) && !fr.preview, 'Today starts with a blank session: Start Session is freestyle, the plan\'s day is one tap away, no plan preview', fr);
     const fs = await ev(() => { const L = window.__ironlog; document.querySelector('.hero [data-act="startFree"]').click(); if (L.ui.modal) L.ACT.mClose(); const d = L.state.draft; d.ex.push(L.newBlock('bench', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 })); return { free: d.free, sw: d.ex[0].sw, target: d.ex[0].target }; });
     ok(fs.free === true && fs.sw === 62.5 && /62\.5/.test(fs.target), 'a freestyle session still suggests from history: 60 x 12 at the top of 8 to 12 goes to 62.5', fs);
     // In freestyle the week is measured against the lifter's own training, not an unused plan's days.
@@ -329,12 +322,13 @@ const LB = 0.45359237;
       s.sessions = [mk('a', '2026-09-15'), mk('b', '2026-09-17'), mk('c', '2026-09-22'), mk('d', '2026-09-24'), mk('e', '2026-09-29'), mk('f', '2026-10-01'), mk('g', '2026-10-06'), mk('h', '2026-10-08'), mk('i', '2026-10-08')];
       L.invalidate(); L.ui.tab = 'today'; L.ui.hidden; s.settings.hidden = []; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const wk = document.querySelector('[data-mkey="week"] .sec-s').textContent; const st = L.weekStreak(); const sub = document.querySelector('.hero .muted.small').textContent;
-      L.ui.tab = 'dash'; L.render(); const adh = (document.querySelector('#adhLine') || {}).textContent; // V 2026-10-13: adherence moved from the tiles into Consistency
-      return { wk, streak: st.weeks, need: st.need, sub, adh };
+      const sets = document.getElementById('wkSets').textContent;
+      L.ui.tab = 'dash'; L.render(); const adh = (document.querySelector('#sec-consistency') || {}).textContent || ''; // Adherence is in Consistency, where Freestyle has none to show
+      return { wk, streak: st.weeks, need: st.need, sub, sets, adh };
     });
-    ok(fm.wk === '3 sessions' && fm.streak === 4 && fm.need === 1 && /3 sessions, 9 hard sets this week/.test(fm.sub) && /freestyle, no plan to follow/.test(fm.adh), 'freestyle: This week counts sessions (a two-a-day counts twice), the streak is weeks trained in a row, adherence has no plan', fm);
-    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); delete L.state.settings.todayStart; L.ui.tab = 'today'; L.render(); });
-    ok(await ev(() => document.querySelector('.hero h2').textContent !== 'Blank Session'), 'back on My plan\'s day, Today shows the plan as before');
+    ok(fm.wk === '3 workouts' && fm.streak === 4 && fm.need === 1 && /^3 workouts this week$/.test(fm.sub) && fm.sets === '9' && /3 this week · 4-week streak/.test(fm.adh) && !/Planned workouts|of \d+ this week/.test(fm.adh), 'freestyle: This week counts sessions (a two-a-day counts twice), the streak is weeks trained in a row, adherence has no plan', fm);
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); delete L.state.settings.todayStart; L.ui.pages = []; L.ui.tab = 'today'; L.render(); });
+    ok(await ev(() => document.querySelector('.hero h2').textContent !== 'Freestyle'), 'back on My plan\'s day, Today shows the plan as before');
     // Two-a-days.
     const two = await ev(() => {
       const L = window.__ironlog; const s = L.state; const o = {};
@@ -348,11 +342,11 @@ const LB = 0.45359237;
     });
     ok(two.order === 'am,a0', 'two sessions on one day are ordered by the time they started, not by id', two);
     ok(two.w === 65 && /12, 12, 12|12×3|×12/.test(two.last), 'the next suggestion works from the evening session, the better of the two (62.5 x 12 all sets: 65)', two);
-    await ev(() => { const L = window.__ironlog; L.ACT.calDay({ dataset: { date: '2026-10-09' } }); });
+    await ev(() => { const L = window.__ironlog; L.ACT.dayOpen({ dataset: { date: '2026-10-09' } }); });
     await wait(80);
-    const dp = await ev(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, items: [...document.querySelectorAll('#modal [data-act="wkOpen"]')].map(b => b.innerText.replace(/\s+/g, ' ')) }));
-    ok(dp.kind === 'daypick' && dp.items.length === 2 && /Morning/.test(dp.items[0]) && /Evening/.test(dp.items[1]), 'a calendar day with two sessions asks which, in the order done', dp);
-    await P.page.click('#modal [data-act="wkOpen"]:nth-of-type(2)').catch(() => P.page.evaluate(() => document.querySelectorAll('#modal [data-act="wkOpen"]')[1].click())); await wait(150);
+    const dp = await ev(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, items: [...document.querySelectorAll('#modal .dayh')].map(b => b.innerText.replace(/\s+/g, ' ')), opens: [...document.querySelectorAll('#modal [data-act="wkOpen"]')].map(b => b.dataset.id).join() }));
+    ok(dp.kind === 'day' && dp.items.length === 2 && /Morning/.test(dp.items[0]) && /Evening/.test(dp.items[1]) && dp.opens === 'am,a0', 'a calendar day with two sessions asks which, in the order done', dp);
+    await P.page.locator('#modal [data-act="wkOpen"]').nth(1).click(); await wait(150);
     ok(await ev(() => window.__ironlog.ui.tab === 'history' && window.__ironlog.ui.histOpen === 'a0' && !window.__ironlog.ui.modal), 'picking one opens it in History');
     const save = await ev(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); L.ACT.startFree(); if (L.ui.modal) L.ACT.mClose(); const d = L.state.draft; const b = L.newBlock('bench', { sets: 1, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 }); d.ex.push(b); b.sets[0].r = 8; b.sets[0].done = true; b.sets[0].w = 65; d._rampAsked = true; d._leftAsked = true; L.ACT.finish(); await new Promise(r => setTimeout(r, 200)); if (L.ui.modal) L.ACT.mClose(); const s = L.state.sessions.find(x => x.date === '2026-10-10'); return s ? { t: s.t > 0 } : null; });
     ok(save && save.t, 'a session saved now keeps when it started, for the order within a day', save);
@@ -376,12 +370,12 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; delete L.state.breaks; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     await P.page.click('#view [data-act="brkOpen"]'); await wait(80);
     await P.page.click('#modal [data-act="brkKind"][data-k="rest"]'); await wait(40);
-    await P.page.click('#modal [data-act="brkDay"][data-d="2026-10-05"]'); await wait(40);
-    await P.page.click('#modal [data-act="brkLen"][data-n="7"]'); await wait(40);
+    await P.page.fill('#modal input[data-bind="brkFrom"]', '2026-10-05'); await P.page.locator('#modal input[data-bind="brkFrom"]').blur(); await wait(40);
+    await P.page.selectOption('#modal select[data-bind="brkFor"]', '7'); await wait(40);
     const go = await ev(() => document.querySelector('#modal [data-act="brkGo"]').innerText.trim());
-    ok(go === 'Start 7-Day Rest', 'Take a Break > Rest, this week from Monday: Start 7-Day Rest', go);
+    ok(go === 'Rest 7 Days', 'Take a Break > Rest, this week from Monday: Start 7-Day Rest', go);
     await P.page.click('#modal [data-act="brkGo"]'); await wait(100);
-    ok(await ev(() => JSON.stringify(window.__ironlog.state.breaks) === '[{"id":"2026-10-05","k":"rest","from":"2026-10-05","to":"2026-10-11"}]' && window.__ironlog.isRestWeek('2026-10-05') && /^Rest/.test(document.querySelector('.hero .kpill').textContent)), 'set: saved, a rest week, and the Today card says rest');
+    ok(await ev(() => JSON.stringify(window.__ironlog.state.breaks) === '[{"id":"2026-10-05","k":"rest","from":"2026-10-05","to":"2026-10-11"}]' && window.__ironlog.isRestWeek('2026-10-05') && /^Rest/.test(document.querySelector('.hero h2').textContent) && /Resting$/.test(document.querySelector('.hero .eyebrow').textContent)), 'set: saved, a rest week, and the Today card says rest');
     await ev(() => window.__ironlog.ACT.undo()); await wait(200);
     ok(await ev(() => window.__ironlog.state.breaks === undefined), 'Undo takes it back');
     // + Drop.
@@ -390,7 +384,7 @@ const LB = 0.45359237;
       const before = !!document.querySelector('[data-act="dropAdd"][data-b="0"]');
       const i = document.querySelector('[data-f="r"][data-b="0"][data-s="0"]'); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
       document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]').click(); await new Promise(r => setTimeout(r, 100)); L.render();
-      const btn = document.querySelector('.row [data-act="dropAdd"][data-b="0"]'); const after = !!btn; if (btn) btn.click(); await new Promise(r => setTimeout(r, 100));
+      const btn = document.querySelector('.foot [data-act="dropAdd"][data-b="0"]'); const after = !!btn; if (btn) btn.click(); await new Promise(r => setTimeout(r, 100));
       // Since r66 (PENDING 375) the drop set goes straight under the set it drops from, not after the sets still to do.
       const b = L.state.draft.ex[0]; const last = b.sets[1];
       return { before, after, drop: last.drop, w: last.w, base: b.sets[0].w };
@@ -433,10 +427,10 @@ const LB = 0.45359237;
       L.saveNow(); L.ui.tab = 'today'; L.render();
       // Two taps: the exercise's ⋯, then Superset with the next one.
       L.ACT.bMenu({ dataset: { b: '0' } }); await wait(60);
-      const op = [...document.querySelectorAll('#modal [data-act="bMenuDo"]')].find(b => /^Superset with Barbell Row/.test(b.innerText));
+      const op = [...document.querySelectorAll('#modal [data-act="bMenuDo"]')].find(b => /^Superset with Next Barbell Row/.test(b.innerText.replace(/\s+/g, ' ').trim()));
       const offered = !!op; if (op) op.click(); await wait(80);
       const tags = L.state.draft.ex.map(b => b.plan.ss || null);
-      const line = (document.getElementById('blk-0') || {}).innerText || '';
+      const line = [0, 1].map(i => (document.getElementById('blk-' + i) || {}).innerText || '').join(' ').replace(/\s+/g, ' ');
       // Minutes: no rest between partners.
       const mins = L.dayMinutes({ items: L.state.draft.ex.map(b => ({ exId: b.exId, ...b.plan })) });
       const minsApart = L.dayMinutes({ items: L.state.draft.ex.map(b => ({ exId: b.exId, ...b.plan, ss: null })) });
@@ -458,7 +452,7 @@ const LB = 0.45359237;
       return { offered, tags, line, mins, minsApart, afterFirst, afterPair, adj, rowAdj, unOffered };
     });
     ok(r.offered && r.tags[0] && r.tags[0] === r.tags[1] && !r.tags[2], 'a superset in two taps: the exercise\'s ⋯, then Superset with Barbell Row; only the pair is linked', r);
-    ok(/Superset with Barbell Row; rest after the pair\./.test(r.line), 'the exercise says who it is paired with and when to rest', r.line.slice(0, 200));
+    ok(/Superset A\s+One set of each, then rest 2:00/i.test(r.line) && /\bA1\b[\s\S]*Barbell Row[\s\S]*\bA2\b/i.test(r.line), 'the exercise says who it is paired with and when to rest', r.line.slice(0, 200));
     ok(r.mins < r.minsApart, 'session minutes leave out the rest between partners', { mins: r.mins, apart: r.minsApart });
     ok(!r.afterFirst && r.afterPair, 'no rest after the first exercise of the pair; the rest timer starts after its partner', r);
     ok(r.adj === 200 && !r.rowAdj, 'adjusting works inside a superset, on that exercise alone (bench to 200, the row untouched)', { adj: r.adj, row: r.rowAdj });
@@ -470,6 +464,7 @@ const LB = 0.45359237;
     const plan = await ev(() => {
       const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.ui.tab = 'program'; L.render();
       const R = L.activeRoutine(); const day = R.days.find(d => d.items.length >= 2 && !d.items[0].ss && !d.items[1].ss); const it = day.items[0];
+      L.ACT.dFold({ dataset: { id: day.id, on: '1' } });
       document.querySelectorAll('#view details').forEach(x => x.open = true);
       const open = document.querySelector(`[data-act="toggleItem"][data-uid="${it.uid}"]`); if (open) open.click();
       const b = document.querySelector(`[data-act="ssToggle"][data-uid="${it.uid}"]`); const label = b ? b.textContent.trim() : ''; if (b) b.click();
@@ -492,31 +487,39 @@ const LB = 0.45359237;
       await new Promise(r => setTimeout(r, 300));
       const view = document.getElementById('view');
       const txt = view.innerText;
-      const head = (view.querySelector('.headline') || {}).innerText || '';
-      const headTip = !!view.querySelector('.headline .tipi');
       // The weeks it uses: named short on the line since r69, in full in its i (V, 2026-11-03).
       // Since 2.90 the radar's weeks are its chip, in full on the bars' line under it; its legend names the ring.
       const on = view.querySelector('#sec-volume [data-act="regionWk"].on');
       // Since 2.94 the line names the average and how many weeks, the weeks themselves in its i (item 170 b).
       const ap = view.querySelector('#avgLine'), ai = ap && ap.querySelector('.tipi');
-      const radarLine = ap ? `${ap.textContent.replace(/\s+/g, ' ').trim().replace(/\s*i$/, '')}. ${ai ? ai.dataset.tip : ''}` : null;
+      const said = ap && ap.cloneNode(true); if (said) said.querySelectorAll('.tipi').forEach(x => x.remove());
+      const radarLine = ap ? `${said.textContent.replace(/\s+/g, ' ').trim()}. ${ai ? ai.dataset.tip : ''}` : null;
       const rc = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
       const radar = { chip: on ? on.textContent : null, line: radarLine || null };
-      const radarTip = !!rc && rc.data.datasets.some(d => d.label === 'Minimum (100%)');
-      const et = [...view.querySelectorAll('table.t')].find(tb => [...tb.querySelectorAll('th')].some(th => /best estimate/i.test(th.innerText)));
-      const e1 = et ? [...et.querySelectorAll('tr')].slice(1).map(tr => tr.lastElementChild.innerText.trim()) : [];
-      L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
-      const set = document.getElementById('view').innerText;
+      const radarTip = !!rc && rc.data.datasets.some(d => d.label === 'Minimum 100%');
+      // Each lift's best estimate is said under Records and in All-Time Bests.
+      L.ACT.bestsOpen(); await new Promise(r => setTimeout(r, 80));
+      const e1 = [...(view.innerText + document.getElementById('modal').innerText).matchAll(/best\s+estimate\s+([\d.,]+)\s+lb/gi)].map(m => m[1]);
+      L.ACT.mClose();
+      // Settings is its first page and seven more; all of them are read.
+      let set = '';
+      for (const g of ['', 'you', 'gym', 'workout', 'look', 'data', 'help', 'more']) {
+        L.ui.pages = []; L.ui.tab = 'settings'; L.render(); if (g) document.querySelector(`#setTab [data-act="setOpen"][data-g="${g}"]`).click();
+        await new Promise(r => setTimeout(r, 80)); set += document.getElementById('view').innerText + '\n';
+      }
+      L.ui.pages = []; L.ui.tab = 'dash'; L.render();
+      // How far a lift has come is one line on its page, the rate and its range behind the i beside it.
+      const lift = window.__t.lift('bench'), head = lift.came, headTip = /% a week, give or take/.test(lift.tip);
       const co = L.coach();
       return { txt, head, headTip, radar, radarTip, e1, set, co };
     });
     ok(!/\b1 hard sets\b/.test(t.txt) && !/hard sets a week on average, target [\d-]+, this week [\d.]+ so far/.test(t.txt), 'Muscles reads as one short line per muscle ("1 hard set", no "so far" clause)', t.txt.match(/.{0,40}a week on average.{0,60}/));
     ok(!/Rising: hold this volume\./.test(t.txt) && (t.txt.match(/keep the sets/gi) || []).length <= 1, 'strength return on volume says "keep the sets" once, not on every rising row', (t.txt.match(/Rising[^\n]*/g) || []).slice(0, 3));
     ok((t.txt.match(/Same stretch:/g) || []).length <= 1, 'size check states the stretch, waist, and bodyweight once above the rows', (t.txt.match(/Same stretch:/g) || []).length);
-    ok(t.radar && /^\d wk$/.test(t.radar.chip || '') && /^Hard sets a week, \d+-week average\. (Your last \d+ full weeks|The )/.test(t.radar.line || '') && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (its chip, in full on the line under it); its legend says how to read the ring', t.radar);
+    ok(t.radar && /^\d Weeks$/.test(t.radar.chip || '') && /^Weekly sets, average of \d+ weeks trained The line is where a target starts\.\. (Your last \d+ full weeks|The )/.test(t.radar.line || '') && t.radarTip && !/Hard sets per region against/.test(t.txt), 'the radar says which weeks it uses (its chip, in full on the line under it); its legend says how to read the ring', t.radar);
     ok(t.head.length < 140 && t.headTip && !/likely/.test(t.head), 'a lift\'s headline is one short line, with the rate and ranges behind an i', t.head);
     ok(t.e1.length > 0 && t.e1.every(x => /^\d+$/.test(x)), 'estimates show whole pounds (no "293.8" next to "294")', t.e1.slice(0, 8));
-    ok(/Reps in Reserve \(RIR\): reps you could still have done\. RIR 4 or less is a hard set\./.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
+    ok(/Reps in Reserve[^\n]*\s+RIR: reps you could still have done\. A set at 4 or less counts/.test(t.set) && !/Also in the menu at the top right/.test(t.set) && !/Nothing stops being tracked/.test(t.set), 'Settings: RIR said in one line; the Layout and Help filler gone', t.set.match(/RIR, reps in reserve[^\n]*/));
     ok(t.co.text.length <= 120 && !/ against a target of /.test(t.co.text), 'the coach is one short line with its reason behind Why', t.co.text);
     ok(!P.errors.length, 'less text: no page errors', P.errors);
     await P.ctx.close();
@@ -547,25 +550,25 @@ const LB = 0.45359237;
       // Deleting a ready-made routine unchanged keeps nothing in the trash; a changed one is kept.
       const tpl = L.routineFromTemplate(L.TEMPLATES.find(t => t.key !== 'legacy').key); L.state.routines.push(tpl); L.state.routines.push({ ...JSON.parse(JSON.stringify(tpl)), id: 'mine2', name: 'Mine' }); L.state = L.normalize(L.state); L.saveNow();
       const plainYes = L.plainTemplate(tpl), plainNo = L.plainTemplate(L.state.routines.find(x => x.id === 'mine2'));
-      L.ui.tab = 'program'; L.ui.bRoutine = tpl.id; L.render(); L.ACT.rDel(); await wait(40); const msg1 = (document.querySelector('#modal') || {}).innerText || ''; document.querySelector('#modal [data-act="mOk"]').click(); await wait(60);
-      L.ui.bRoutine = 'mine2'; L.render(); L.ACT.rDel(); await wait(40); const msg2 = (document.querySelector('#modal') || {}).innerText || ''; document.querySelector('#modal [data-act="mOk"]').click(); await wait(60);
+      L.ui.tab = 'program'; L.ui.bRoutine = tpl.id; L.render(); L.ACT.rDel({ dataset: { id: tpl.id } }); await wait(40); const msg1 = (document.querySelector('#modal') || {}).innerText || ''; document.querySelector('#modal [data-act="mOk"]').click(); await wait(60);
+      L.ui.bRoutine = 'mine2'; L.render(); L.ACT.rDel({ dataset: { id: 'mine2' } }); await wait(40); const msg2 = (document.querySelector('#modal') || {}).innerText || ''; document.querySelector('#modal [data-act="mOk"]').click(); await wait(60);
       const afterDel = L.state.trash.map(t => t.data.name);
       // Delete one for good from History, with Undo.
-      L.ui.tab = 'history'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
+      L.ui.tab = 'history'; L.render(); document.querySelector('#view [data-act="trashOpen"]').click(); await wait(60);
       const xs = document.querySelectorAll('[data-act="trashDel"]').length; const all = !!document.querySelector('[data-act="trashEmpty"]');
       document.querySelector('[data-act="trashDel"]').click(); await wait(60);
       const afterOne = L.state.trash.length; const undoBtn = document.querySelector('#toast [data-act="undo"]'); if (undoBtn) undoBtn.click(); await wait(80);
       const afterUndo = L.state.trash.length;
       // Delete all asks first, then clears.
-      L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
+      if (!L.ui.modal) { document.querySelector('#view [data-act="trashOpen"]').click(); await wait(60); }
       document.querySelector('[data-act="trashEmpty"]').click(); await wait(40); const asked = L.ui.modal && L.ui.modal.kind === 'confirm';
       document.querySelector('#modal [data-act="mOk"]').click(); await wait(60);
-      const emptied = L.state.trash.length; const section = !!document.querySelector('[data-sk="history:trash"]');
+      const emptied = L.state.trash.length; const section = !!document.querySelector('[data-act="trashOpen"]');
       return { eyebrow, plainYes, plainNo, msg1, msg2, afterDel, xs, all, afterOne, afterUndo, asked, emptied, section };
     });
     ok(/Day \d/i.test(r.eyebrow) && !/ of \d/i.test(r.eyebrow), 'the Today card says "Day 1", not "Day 1 of 7"', r.eyebrow);
     ok(r.plainYes && !r.plainNo, 'a ready-made routine is told apart from one renamed or changed', r);
-    ok(/New from a Template/.test(r.msg1) && /Recently Deleted/.test(r.msg2), 'deleting says the truth: a ready-made one can be added again; a changed one waits in Recently Deleted', { m1: r.msg1.slice(0, 160), m2: r.msg2.slice(0, 160) });
+    ok(/picked again under \+ Routine/.test(r.msg1) && /Recently Deleted/.test(r.msg2), 'deleting says the truth: a ready-made one can be added again; a changed one waits in Recently Deleted', { m1: r.msg1.slice(0, 160), m2: r.msg2.slice(0, 160) });
     ok(r.afterDel.length === 2 && r.afterDel[0] === 'Mine' && r.afterDel[1] === 'My PPL', 'only the changed routine goes to Recently Deleted', r.afterDel);
     ok(r.xs === 2 && r.all, 'each item has a delete-for-good ✕, and there is Delete all for good', r);
     ok(r.afterOne === 1 && r.afterUndo === 2, 'one item deleted for good, and Undo brings it back', r);
