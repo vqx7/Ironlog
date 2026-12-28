@@ -114,7 +114,8 @@ const halfName = () => { const b = document.querySelector('#set-rirHalf .a b'); 
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });
     ok(/With Count RIR 5 as Half a Set on in Settings, Workout, a working set past RIR 4 counts half/.test(guide), 'the Guide says what it does' + T);
     await P.page.setViewportSize({ width: 320, height: 640 });
-    ok(await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ACT.setOpen({ dataset: { g: 'workout' } }); L.render(); return (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth; }), 'Settings fits 320 px' + T);
+    // Since 3.0 Settings is a list and seven pages: each is opened and none scrolls sideways.
+    ok(await ev(() => { const L = window.__ironlog; const fits = () => (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); let all = fits(); for (const g of ['you', 'gym', 'workout', 'look', 'data', 'help', 'more']) { L.ui.pages = []; L.ACT.setOpen({ dataset: { g } }); L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); all = all && fits(); } return all; }), 'Settings fits 320 px' + T);
 
     const errs = P.errors.filter(e => !/favicon/.test(e));
     ok(!errs.length, 'no page errors' + T, errs);
