@@ -1,6 +1,6 @@
 // r33 (V, 2026-10-09): Your gym (item 207), effort in half points or RPE
 // (item 206), Most common from measured data with the library checked, and
-// on the built app the first page's tour and the new sign-out.
+// on the built app the first page and the new sign-out.
 // Part 1 runs on the source and again on dist/ (tests/run.js); Part 2 builds
 // dist/ and runs once, against the stand-in Supabase.
 const fs = require('fs'); const os = require('os'); const path = require('path');
@@ -188,19 +188,18 @@ async function engineRun(page, cases, gym) {
     });
     ok(prop.n === 1200 && prop.nb === 0, `400 random dumbbell histories, ${prop.n} suggestions: every load is a dumbbell on the rack or last time's (above the rack top, whole steps of its spacing), lighter days never heavier, no NaN`, prop);
 
-    // Settings > Your gym, as typed.
-    await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; delete L.state.settings.gym; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:gym'] = true; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }); });
-    const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; })); };
-    ok(await ev(() => /not set/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent) && !!document.querySelector('[data-bind="barKg"]')), 'Your Gym starts on the usual steps, with the bar weight moved into it (small plates went in 2.42, NEW-103)');
-    const help = await ev(() => { const b = document.querySelector('[data-sk="settings:gym"] .sec-b [data-act="help"]'); if (!b) return null; b.click(); const h = document.getElementById('help-gym'); return h && !h.hidden ? h.textContent : null; });
+    // Settings > Your Gym, a page of its own in 3.0, as typed.
+    await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; delete L.state.settings.gym; L.saveNow(); L.ui.modal = null; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); });
+    const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); };
+    ok(await ev(() => document.getElementById('gymDbList').textContent === 'From, to, step' && !document.querySelector('#view [data-act="gymClear"]') && !!document.querySelector('#view [data-set="barKg"]')), 'Your Gym starts on the usual steps, with the bar weight moved into it (small plates went in 2.42, NEW-103)');
+    const help = await ev(() => { const b = document.querySelector('#view [data-act="help"][data-h="gym"]'); if (!b) return null; b.click(); const h = document.getElementById('help-gym'); return h && !h.hidden ? h.textContent : null; });
     ok(help && /what your gym has/i.test(help), 'Your Gym has its How this works line', help);
-    await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }));
     await typeIn('[data-gym="db.lo"]', '5');
     const half = await ev(() => ({ g: window.__ironlog.state.settings.gym || null, lo: document.querySelector('[data-gym="db.lo"]').value, msg: document.getElementById('gymDbList').textContent }));
-    ok(half.g === null && half.lo === '5' && /Add From, To, and Step/.test(half.msg), 'a half-filled rack is kept on screen, not saved, and says what is missing', half);
+    ok(half.g === null && half.lo === '5' && /^Add from, to, and step to use these$/.test(half.msg), 'a half-filled rack is kept on screen, not saved, and says what is missing', half);
     await typeIn('[data-gym="db.hi"]', '100'); await typeIn('[data-gym="db.st"]', '5');
-    let g = await ev(() => ({ g: window.__ironlog.state.settings.gym, msg: document.getElementById('gymDbList').textContent, sub: document.querySelector('[data-sk="settings:gym"] .sec-s').textContent }));
-    ok(JSON.stringify(g.g) === JSON.stringify({ u: 'lb', db: { lo: 5, hi: 100, st: 5 } }) && /20 pairs: 5, 10, 15, 20, 25 … 95, 100\slb/.test(g.msg) && /dumbbells 5 to 100\slb/.test(g.sub), 'From, To, and Step make the rack, listed under it and in the section line', g);
+    let g = await ev(() => ({ g: window.__ironlog.state.settings.gym, msg: document.getElementById('gymDbList').textContent, clear: !!document.querySelector('#view [data-act="gymClear"]') }));
+    ok(JSON.stringify(g.g) === JSON.stringify({ u: 'lb', db: { lo: 5, hi: 100, st: 5 } }) && /^20 pairs: 5, 10, 15, 20, 25 … 95, 100\slb$/.test(g.msg) && g.clear, 'From, To, and Step make the rack, listed under it and in the section line', g);
     await typeIn('[data-gym="db.fine"]', '2,5'); await typeIn('[data-gym="db.fineTo"]', '25');
     g = await ev(() => ({ g: window.__ironlog.state.settings.gym, msg: document.getElementById('gymDbList').textContent }));
     ok(g.g.db.fine === 2.5 && g.g.db.fineTo === 25 && /24 pairs/.test(g.msg), 'smaller steps at the light end (a comma decimal too) add the 2.5s up to 25', g);
@@ -226,23 +225,24 @@ async function engineRun(page, cases, gym) {
       const d = L.state.draft; const plan = { sets: 3, repMin: 12, repMax: 15, rir: 1, rest: 90, inc: 5 * LB };
       d.ex.push({ exId: 'dbLateral', plan, sets: [0, 1, 2].map(() => ({ w: null, r: null, rir: null, warm: false, drop: false, done: false })), note: '', sw: null, light: true });
       L.refreshEx('dbLateral'); const before = d.ex[0].sw / LB;
-      L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(x => { x.open = true; });
+      L.ui.modal = null; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } });
       return before;
     });
     await typeIn('[data-gym="db.lo"]', '5'); await typeIn('[data-gym="db.hi"]', '50'); await typeIn('[data-gym="db.st"]', '2.5');
     const after = await ev(() => window.__ironlog.state.draft.ex[0].sw / 0.45359237);
     ok(Math.abs(live - 20) < 1e-6 && Math.abs(after - 17.5) < 1e-6, 'a lighter day in progress moves from 20 to 17.5 when a rack in 2.5s is set', [live, after]);
     // The step sheet says the lift follows the rack, and Save unchanged keeps it that way.
-    const sheet = await ev(() => { const L = window.__ironlog; L.ACT.mClose && L.ACT.mClose(); L.ui.modal = null; L.openModal ? L.openModal({ kind: 'inc', exId: 'dbLateral', plan: { inc: 5 * 0.45359237 } }) : null; return null; });
-    const hasOpen = await ev(() => typeof window.__ironlog.openModal === 'function');
+    // 3.0 has it in "Weight and Equipment", kept as it is typed; left as it was, nothing is kept.
+    await ev(() => window.__ironlog.ACT.equipOpen({ dataset: { b: '0' } })); await wait(100);
+    const hasOpen = await ev(() => !!document.querySelector('#modal [data-lf="inc"]'));
     if (hasOpen) {
       const t = await ev(() => document.getElementById('modal').innerText);
-      await ev(() => window.__ironlog.ACT.incSave()); await wait(50);
+      await P.page.focus('#modal [data-lf="inc"]'); await P.page.locator('#modal [data-lf="inc"]').blur(); await ev(() => window.__ironlog.ACT.mClose()); await wait(50);
       ok(/Following the dumbbells in Settings, Your Gym/.test(t) && await ev(() => window.__ironlog.EX('dbLateral').inc == null), 'the load step sheet says the lift follows Your Gym, and saving it unchanged keeps it so', t);
     }
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(x => { x.open = true; }); });
+    await ev(() => { const L = window.__ironlog; L.ui.modal = null; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); });
     await ev(() => document.querySelector('[data-act="gymClear"]').click()); await wait(80);
-    ok(await ev(() => window.__ironlog.state.settings.gym === undefined && /not set/.test(document.querySelector('[data-sk="settings:gym"] .sec-s').textContent)), 'Clear my gym goes back to the usual steps');
+    ok(await ev(() => window.__ironlog.state.settings.gym === undefined && document.getElementById('gymDbList').textContent === 'From, to, step' && !document.querySelector('#view [data-act="gymClear"]')), 'Clear my gym goes back to the usual steps');
     await ev(() => window.__ironlog.ACT.undo()); await wait(300);
     ok(await ev(() => !!window.__ironlog.state.settings.gym && window.__ironlog.state.settings.gym.db.hi === 50), 'and Undo brings the gym back');
     const wide = await ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= window.innerWidth + 1);
@@ -284,10 +284,10 @@ async function engineRun(page, cases, gym) {
     });
     ok(nums.hard === 2 && nums.ok, 'RIR 3.5 and 4 count as hard sets and 4.5 does not; the estimate is a number', nums);
     ok(await ev(() => window.__ironlog.normalize({ settings: { rirScale: 'tenths' } }).settings.rirScale === undefined && window.__ironlog.normalize({ settings: { rirScale: 'half' } }).settings.rirScale === 'half'), 'an unknown scale is dropped on load; half and RPE are kept');
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:rir'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-    await P.page.selectOption('[data-bind="rirScale"]', 'rpe'); await wait(80);
-    ok(await ev(() => window.__ironlog.state.settings.rirScale === 'rpe' && /Open the RPE Picker/.test(document.getElementById('view').innerText)), 'Settings > Effort sets RPE, and the picker setting says RPE');
-    await P.page.selectOption('[data-bind="rirScale"]', 'whole'); await wait(80);
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'workout' } }); });
+    await P.page.click('#view [data-act="setTo"][data-s="rirScale"][data-v="rpe"]'); await wait(80);
+    ok(await ev(() => window.__ironlog.state.settings.rirScale === 'rpe' && /Ask After Each Set\s+Off: tap a set's RPE box to rate it/.test(document.getElementById('view').innerText)), 'Settings > Effort sets RPE, and the picker setting says RPE');
+    await P.page.click('#view [data-act="setTo"][data-s="rirScale"][data-v="whole"]'); await wait(80);
     ok(await ev(() => window.__ironlog.state.settings.rirScale === undefined), 'choosing whole RIR removes the setting again');
     ok(!P.errors.length, 'effort settings: no page errors', P.errors);
     await P.ctx.close().catch(() => {});
@@ -386,25 +386,26 @@ async function engineRun(page, cases, gym) {
     const q = await ev(() => {
       const L = window.__ironlog; L.state.settings.rirScale = 'rpe'; L.state.settings.unit = 'lb'; delete L.state.settings.gym; L.state.sessions = []; L.ACT.startFree(); L.ACT.mClose();
       L.state.draft.ex.push({ exId: 'bench', plan: { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 90, inc: 5 * 0.45359237 }, sets: [0, 1].map(() => ({ w: null, r: null, rir: null, warm: false, drop: false, done: false })), note: '', sw: null });
-      L.render(); L.ACT.bQuick({ dataset: { b: '0' } }); const t = document.getElementById('modal').innerText; document.getElementById('qTxt').value = '185x8@8, 7@9.5'; L.ACT.qFill();
+      L.render(); L.ACT.bQuick({ dataset: { b: '0' } }); const t = document.querySelector('#modal .tipi').dataset.tip; document.getElementById('qTxt').value = '185x8@8, 7@9.5'; L.ACT.qFill();
       return { t, rir: L.state.draft.ex[0].sets.map(x => x.rir) };
     });
-    ok(/185x8@8/.test(q.t) && q.rir.join() === '2,0.5', 'Type sets in RPE mode shows RPE examples and saves @8 as RIR 2, @9.5 as RIR 0.5', q);
+    ok(/Add \*\*rpe 9\*\* at the end for every set, or \*\*@9\*\* after one\./.test(q.t) && q.rir.join() === '2,0.5', 'Type sets in RPE mode shows RPE examples and saves @8 as RIR 2, @9.5 as RIR 0.5', q);
 
     // 7. The step sheet saves a typed number, even the one it showed.
     const inc = await ev(() => {
       const L = window.__ironlog; delete L.state.settings.rirScale; L.state.settings.gym = { u: 'lb', db: { lo: 5, hi: 100, st: 5, fine: 2.5, fineTo: 25 } }; L.state = L.normalize(L.state); L.invalidate(); delete L.EX('dbLateral').inc;
-      L.openModal({ kind: 'inc', exId: 'dbLateral', plan: { inc: 5 * 0.45359237 } });
-      const f = document.getElementById('incVal'); const shown = f.value; f.value = shown; f.dispatchEvent(new Event('input', { bubbles: true })); L.ACT.incSave();
+      L.openModal({ kind: 'equip', exId: 'dbLateral' });
+      // Shown in gray until one is typed (3.0).
+      const f = document.querySelector('#modal [data-lf="inc"]'); const shown = f.value || f.placeholder; f.value = shown; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); L.ACT.mClose();
       return { shown, inc: L.EX('dbLateral').inc };
     });
     ok(inc.shown === '5' && Math.abs(inc.inc / 0.45359237 - 5) < 1e-6, 'typing the step the sheet showed (5 on a 5 and 2.5 rack) saves it', inc);
     await ev(() => { delete window.__ironlog.EX('dbLateral').inc; });
 
     // 8. The gym's own unit.
-    await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.settings.gym; L.state.settings.unit = 'kg'; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:gym'] = true; L.render(); document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }); });
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.settings.gym; L.state.settings.unit = 'kg'; L.saveNow(); L.ui.modal = null; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); });
     await ev(() => document.querySelector('[data-act="gymUnit"][data-v="lb"]').click()); await wait(80);
-    const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); await ev(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; })); };
+    const typeIn = async (sel, v) => { await P.page.fill(sel, v); await P.page.dispatchEvent(sel, 'change'); await wait(80); };
     await typeIn('[data-gym="db.lo"]', '5'); await typeIn('[data-gym="db.hi"]', '100'); await typeIn('[data-gym="db.st"]', '5');
     let gu = await ev(() => ({ g: window.__ironlog.state.settings.gym, note: document.getElementById('view').innerText.includes('Suggestions show in kg, on the lb weights below'), pressed: document.querySelector('[data-act="gymUnit"][data-v="lb"]').getAttribute('aria-pressed') }));
     ok(gu.g && gu.g.u === 'lb' && gu.g.db.hi === 100 && gu.note && gu.pressed === 'true', 'with the app in kg, Your Gym can be set in lb, as the dumbbells are labelled, and says so', gu);
@@ -447,64 +448,34 @@ async function engineRun(page, cases, gym) {
     const ip = path.join(tmp, 'index.html');
     fs.writeFileSync(ip, cspFix(fs.readFileSync(ip, 'utf8').replace(/"url":"https:\/\/[a-z0-9]+\.supabase\.co"/, `"url":"${fake.base}"`), fake.base));
     const APP = fake.base + '/ironlog/';
+    // Settings > Your Data, where the account and its "Sign Out" are (3.0).
+    const toData = D => D.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
     async function device(o) {
       const ctx = await browser.newContext({ viewport: { width: (o && o.w) || 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', reducedMotion: (o && o.reduce) ? 'reduce' : 'no-preference' });
-      await quietHibp(ctx); if (o && o.auto) await ctx.addInitScript('window.IRONLOG_TOUR_AUTO=1;');
+      await quietHibp(ctx);
       const page = await ctx.newPage(); const errors = [];
       page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status of 4\d\d/.test(m.text())) errors.push(m.text()); });
-      await page.goto(APP); await page.waitForFunction(() => window.__ironlog && document.getElementById('obTrack'), null, { timeout: 15000 });
+      await page.goto(APP); await page.waitForFunction(() => window.__ironlog && document.getElementById('obPage'), null, { timeout: 15000 });
       await page.evaluate(() => document.fonts.ready); await wait(300);
       return { ctx, page, errors, ev: (f, a) => page.evaluate(f, a) };
     }
     const W = await device();
     const tour = await W.ev(() => {
-      const sl = [...document.querySelectorAll('#obTrack .ob-slide')]; const vw = innerWidth;
-      const r = sl.map(e => e.getBoundingClientRect());
-      return { titles: sl.map(e => e.querySelector('h2').textContent), lines: sl.map(e => e.querySelectorAll('p').length), pics: sl.every(e => e.querySelector('.obv[aria-hidden="true"]')), pips: [...document.querySelectorAll('.ob-pips button')].map(b => b.getAttribute('aria-current')), first: r[0].left >= 0 && r[0].right <= vw, peek: r[1].left < vw && r[1].left > vw - 60, role: document.querySelector('.ob-tour').getAttribute('aria-roledescription'), label: sl[0].getAttribute('aria-label'), fits: (document.getElementById('page')||document.documentElement).scrollHeight <= innerHeight + 2, wide: (document.getElementById('page')||document.documentElement).scrollWidth <= vw, h44: [...document.querySelectorAll('.ob-pips button')].every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }),
-        log: sl[0].querySelector('.obv').innerText.replace(/\s+/g, ' ') };
+      const el = document.getElementById('page') || document.documentElement;
+      return { fits: el.scrollHeight <= innerHeight + 2, wide: el.scrollWidth <= innerWidth, h44: [...document.querySelectorAll('#obPage button')].every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }), buttons: [...document.querySelectorAll('#obPage button')].map(b => b.innerText.trim() + ' ' + Math.round(b.getBoundingClientRect().height)) };
     });
-    // r34 (V): the titles name what the app does for a lifter, with no line under each.
-    ok(tour.titles.join('|') === 'Log a set in one tap|Next weights, worked out|Adjusts as you lift|Your plan, or freestyle|See every lift progress' && tour.pics, 'the first page tours five things: logging, progressive overload, adjusting as you lift, a plan or freestyle, and progress, each with a picture of that screen', tour.titles);
-    ok(tour.lines.every(n => n === 0), 'no line of text under the titles', tour.lines);
-    ok(tour.first && tour.peek, 'the first slide shows whole, with the next one peeking in from the edge so it reads as swipeable', tour);
-    ok(tour.pips.join() === 'true,,,,' && tour.role === 'carousel' && tour.label === '1 of 5: Log a set in one tap', 'five pips with the first current; a labelled carousel for screen readers', tour);
     ok(tour.fits && tour.wide, 'the whole first page fits 390 x 844 without scrolling, and nothing spills sideways', tour);
-    ok(tour.h44, 'the pips are 44 px targets', tour);
-    ok(/Last 65 × 10, 10, 10/.test(tour.log) && /70/.test(tour.log), 'the log picture follows the app: every set at the top of the range last time, so the load goes up', tour.log);
-    // The calendar slide left the tour in r34 (V: tighter, the three promises); History keeps the calendar.
-    // A swipe moves the pips.
-    await W.ev(() => { const t = document.getElementById('obTrack'); t.scrollTo({ left: t.children[2].offsetLeft - t.children[0].offsetLeft }); }); await wait(400);
-    let st = await W.ev(() => ({ pip: [...document.querySelectorAll('.ob-pips button')].findIndex(b => b.getAttribute('aria-current') === 'true'), on: [...document.querySelectorAll('.ob-slide')].findIndex(e => e.classList.contains('on')) }));
-    ok(st.pip === 2 && st.on === 2, 'swiping to the third slide makes its pip current', st);
-    await W.page.click('.ob-pips button[data-i="4"]'); await wait(900);
-    st = await W.ev(() => { const s = document.querySelectorAll('.ob-slide')[4].getBoundingClientRect(); return { pip: [...document.querySelectorAll('.ob-pips button')].findIndex(b => b.getAttribute('aria-current') === 'true'), inView: s.left >= 0 && s.right <= innerWidth + 1 }; });
-    ok(st.pip === 4 && st.inView, 'tapping the last pip brings the last slide fully into view', st);
-    // A re-render keeps the slide.
-    await W.ev(() => window.__ironlog.render()); await wait(200);
-    ok(await W.ev(() => document.querySelectorAll('.ob-slide')[4].classList.contains('on') && document.getElementById('obTrack').scrollLeft > 0), 'a re-render of the page stays on the slide being read');
+    ok(tour.h44, 'the buttons of the first page are 44 px targets', tour);
     ok(!W.errors.length, 'first page: no page errors', W.errors);
-    // In kg, the pictures are in kg.
-    await W.ev(() => { const L = window.__ironlog; L.state.settings.unit = 'kg'; L.render(); });
-    ok(/est\. 1RM 102 to 110\skg/.test(await W.ev(() => document.querySelectorAll('.ob-slide')[4].innerText)), 'the pictures follow the unit');
-    // It moves on by itself until touched, and not at all with reduced motion.
-    // r37: every 4 seconds, so slide 2 is showing by 4.6 s (at 5.5 it was not yet).
-    const A = await device({ auto: true });
-    await wait(4600);
-    const a1 = await A.ev(() => window.__ironlog.obTour.i);
-    await A.page.dispatchEvent('#obTrack', 'pointerdown'); const a2 = await A.ev(() => window.__ironlog.obTour.i); await wait(6200);
-    const a3 = await A.ev(() => window.__ironlog.obTour.i);
-    ok(a1 === 1 && a3 === a2, 'it moves to the next slide on its own within 4.6 s (every 4 s), and stops for good once touched', [a1, a2, a3]);
-    const M = await device({ auto: true, reduce: true }); await wait(6200);
-    ok(await M.ev(() => window.__ironlog.obTour.i === 0 && !window.__ironlog.obTour.auto), 'with reduced motion it never moves on its own');
     const N = await device({ w: 320 });
-    ok(await N.ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= 320 && [...document.querySelectorAll('.ob-slide')][0].getBoundingClientRect().right <= 320), 'at 320 px the slide fits and nothing spills sideways');
-    // Done with the four first-page devices; left open they kept talking to the server until it closed.
-    for (const [d, n] of [[W, 'W'], [A, 'A'], [M, 'M'], [N, 'N']]) await settle(d.ctx.close(), `closing device ${n}`);
+    ok(await N.ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= 320 && [...document.querySelectorAll('#obPage *')].every(e => e.getBoundingClientRect().right <= 320)), 'at 320 px the slide fits and nothing spills sideways');
+    // Done with the two first-page devices; left open they kept talking to the server until it closed.
+    for (const [d, n] of [[W, 'W'], [N, 'N']]) await settle(d.ctx.close(), `closing device ${n}`);
 
     // Sign-out while changes have not reached the account: nothing is removed, and keeping them is offered.
     const S = await device();
     await S.ev(() => { localStorage.setItem('ironlog.v1.installLater', '1'); });
-    await S.page.click('#obPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+    await S.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100); await S.page.click('#modal [data-act="acctMode"][data-mode="signup"]'); await wait(100);
     await S.page.fill('#modal [data-abind="email"]', 'so@example.com'); await S.page.fill('#modal [data-abind="pw"]', 'a good pass 9');
     await S.page.click('#modal [data-act="acctSubmit"]'); await wait(800);
     fake.confirm('so@example.com');
@@ -517,32 +488,35 @@ async function engineRun(page, cases, gym) {
       await wait(1500);
       // r34.2 (A4): offline with a change not yet sent, Sign out says so at once, not "saved in your account" and a 15 s wait.
       await S.ctx.setOffline(true);
-      await S.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'so-off', date: '2026-10-08', dayIdx: 0, dayId: L.state.routines[0].days[0].id, dayName: 'Day', routineId: L.state.routines[0].id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 61, r: 8, rir: 1, done: true }] }] }); L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); });
+      await S.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'so-off', date: '2026-10-08', dayIdx: 0, dayId: L.state.routines[0].days[0].id, dayName: 'Day', routineId: L.state.routines[0].id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 61, r: 8, rir: 1, done: true }] }] }); L.saveNow(); });
+      await toData(S);
       await wait(600);
-      const t0 = Date.now(); await S.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150);
+      const t0 = Date.now(); await S.page.click('#view [data-act="acctSignOut"]'); await wait(150);
       const off = await S.ev(() => ({ t: (document.getElementById('modal') || {}).innerText || '', on: !!window.__ironlog.acctUser() }));
       ok(/Not in Your Account Yet/.test(off.t) && !/saved in your account/i.test(off.t) && off.on && Date.now() - t0 < 2000, 'offline with a change not sent: Sign Out says "Not in your account yet" at once', off);
       await S.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.sessions = L.state.sessions.filter(x => x.id !== 'so-off'); L.saveNow(); });
       await S.ctx.setOffline(false); await wait(2500);
       fake.setDeny(true);
-      await S.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'so-2', date: '2026-10-09', dayIdx: 0, dayId: L.state.routines[0].days[0].id, dayName: 'Day', routineId: L.state.routines[0].id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 62.5, r: 8, rir: 1, done: true }] }] }); L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+      await S.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'so-2', date: '2026-10-09', dayIdx: 0, dayId: L.state.routines[0].days[0].id, dayName: 'Day', routineId: L.state.routines[0].id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 62.5, r: 8, rir: 1, done: true }] }] }); L.saveNow(); });
+      await toData(S);
       await wait(800);
-      await S.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
+      await S.page.click('#view [data-act="acctSignOut"]'); await wait(100);
       await S.page.click('#modal [data-act="mOk"]'); await wait(2500);
       const un = await S.ev(() => ({ t: document.getElementById('modal').innerText.replace(/\s+/g, ' '), on: !!window.__ironlog.acctUser(), n: window.__ironlog.state.sessions.length }));
       ok(/Not in Your Account Yet/.test(un.t) && /Keep on This Phone and Sign Out/.test(un.t) && un.on && un.n === 2, 'with changes not yet in the account, Sign Out removes nothing and offers to keep them on the phone', un);
       await S.page.click('#modal [data-act="mOk"]'); await wait(1500);
       const kept = await S.ev(() => ({ on: !!window.__ironlog.acctUser(), n: window.__ironlog.state.sessions.map(s => s.id).join(), step: (document.getElementById('obPage') || {}).dataset && document.getElementById('obPage').dataset.step }));
-      ok(!kept.on && kept.n === 'so-1,so-2' && kept.step === 'acct', 'keeping them signs out with the whole log on the phone and opens the first page', kept);
+      ok(!kept.on && kept.n === 'so-1,so-2' && kept.step === 'back', 'keeping them signs out with the whole log on the phone and opens the first page', kept);
       fake.setDeny(false);
       // 3. Signing out with a session in progress and a copy kept: the session carries on, tabs and all.
       await S.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
       await S.page.fill('#modal [data-abind="email"]', 'so@example.com'); await S.page.fill('#modal [data-abind="pw"]', 'a good pass 9');
       await S.page.click('#modal [data-act="acctSubmit"]');
       await S.page.waitForFunction(() => { const L = window.__ironlog; return L.acctUser() && L.cloudState().on && L.cloudState().status === 'synced'; }, null, { timeout: 20000 }).catch(() => {});
-      await S.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startFree(); if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+      await S.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.startFree(); if (L.ui.modal) L.ACT.mClose(); });
+      await toData(S);
       await wait(1200);
-      await S.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
+      await S.page.click('#view [data-act="acctSignOut"]'); await wait(100);
       await S.page.click('#modal [data-act="mAlt"]'); await wait(1500);
       const mid = await S.ev(() => ({ out: !window.__ironlog.acctUser(), draft: !!window.__ironlog.state.draft, ob: document.body.classList.contains('obmode'), tabs: getComputedStyle(document.querySelector('.tabs')).display !== 'none', flag: localStorage.getItem('ironlog.v1.signedOut') }));
       ok(mid.out && mid.draft && !mid.ob && mid.tabs && mid.flag === null, 'signed out mid-session with a copy kept: the session and the tabs stay, and it does not end on the first page', mid);
@@ -559,7 +533,7 @@ async function engineRun(page, cases, gym) {
         await D.page.click('#modal [data-act="acctWhere"][data-v="app"]').catch(() => {}); await wait(800);
         await D.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.render(); }); await wait(200);
         const w = await D.ev(() => ({ out: !window.__ironlog.acctUser(), flag: localStorage.getItem('ironlog.v1.signedOut'), step: (document.getElementById('obPage') || { dataset: {} }).dataset.step }));
-        ok(w.out && w.flag === '1' && w.step === 'acct', 'a confirmation link in a signed-out browser, answered "the home-screen app": still signed out, still on the first page', w);
+        ok(w.out && w.flag === '1' && w.step === 'back', 'a confirmation link in a signed-out browser, answered "the home-screen app": still signed out, still on the first page', w);
         await settle(D.ctx.close(), 'closing device D');
       } else ok(false, 'the stand-in server gave a session for the confirmation-link check', sess);
     }

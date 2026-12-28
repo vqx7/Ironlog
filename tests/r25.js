@@ -50,7 +50,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 4. Finish: sets with reps but no tick take their grey load when saved.
   const fin = await ev(async () => { const L = window.__ironlog; const d = L.state.draft; const b = d.ex[3]; b.sets[0].r = 10; L.saveNow();
     const n0 = L.state.sessions.length; L.ACT.finish(); await new Promise(r => setTimeout(r, 150));
-    for (let k = 0; k < 4; k++) { const m = document.querySelector('#modal:not([hidden])'); if (!m) break; const btn = m.querySelector('[data-act="mOk"]'); if (!btn) break; btn.click(); await new Promise(r => setTimeout(r, 200)); }
+    for (let k = 0; k < 4; k++) { const m = document.querySelector('#modal:not([hidden])'); if (!m) break; const btn = m.querySelector('[data-act="finSave"],[data-act="mOk"]'); if (!btn) break; btn.click(); await new Promise(r => setTimeout(r, 200)); }
     const s = L.state.sessions[L.state.sessions.length - 1]; const x = s && s.ex.find(e => e.exId === b.exId); return { saved: L.state.sessions.length > n0, w: x ? x.sets[0].w : 'missing', sw: b.sw, weighted: !L.EX(b.exId).bw }; });
   ok(fin.saved && (!fin.weighted || fin.w === fin.sw), 'Finish, ticking the sets with reps, saves them at their grey load, never 0', fin);
 
@@ -83,8 +83,10 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await fresh();
   await ev(() => { const L = window.__ironlog; L.state.settings.loadFill = 'fill'; L.saveNow(); });
   await page.reload(); await page.waitForFunction(() => window.__libs && window.__libs.chart); await page.waitForTimeout(150);
-  await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
-  ok(await ev(() => !document.querySelector('[data-bind="loadFill"]') && !/Fill In Suggested/i.test(document.querySelector('#view').textContent)), 'Settings has no switch to fill the suggested loads in');
+  // Settings is pages (3.0): the list and every page of it are read.
+  const setPages = await ev(async () => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); const all = [...new Set([...document.querySelectorAll('#view [data-act="setOpen"]')].map(b => b.dataset.g))]; const read = () => ({ sw: !!document.querySelector('[data-bind="loadFill"],[data-s="loadFill"]'), txt: document.querySelector('#view').textContent }); const out = [read()];
+    for (const g of all) { L.ui.pages = []; L.ui.tab = 'settings'; L.render(); document.querySelector(`#view [data-act="setOpen"][data-g="${g}"]`).click(); await new Promise(r => setTimeout(r, 60)); out.push(read()); } L.ui.pages = []; L.render(); return { n: all.length, sw: out.some(x => x.sw), said: out.some(x => /Fill In Suggested/i.test(x.txt)), effort: out.some(x => /Effort/.test(x.txt)) }; });
+  ok(setPages.n >= 6 && setPages.effort && !setPages.sw && !setPages.said, 'Settings has no switch to fill the suggested loads in', setPages);
   await start();
   const fl = await ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0]; return { ws: b.sets.map(x => x.w), sw: b.sw, shown: [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].map(i => [i.value, i.placeholder]), want: L.fmtW(b.sw), kept: L.state.settings.loadFill }; });
   ok(fl.sw > 0 && fl.ws.every(w => w === null) && fl.shown.every(([v, p]) => v === '' && p === fl.want) && fl.kept === 'fill', 'a log that had it on shows the suggested load in grey on every row, and keeps the setting for the older builds that read it', fl);
@@ -93,7 +95,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 9. A swap in grey mode: the new exercise's rows are empty with its own grey load.
   await start();
   await ev(() => window.__ironlog.ACT.bSwap({ dataset: { b: '1' } })); await page.waitForTimeout(80);
-  await ev(() => { const inS = new Set(window.__ironlog.state.draft.ex.map(b => b.exId)); [...document.querySelectorAll('#pickList .pick[data-ex]')].find(p => !inS.has(p.dataset.ex)).click(); }); await page.waitForTimeout(150);
+  await ev(() => { const inS = new Set(window.__ironlog.state.draft.ex.map(b => b.exId)); [...document.querySelectorAll('#pickList [data-act="pickDo"][data-ex]')].find(p => !inS.has(p.dataset.ex)).click(); }); await page.waitForTimeout(150);
   const sw = await ev(() => { const b = window.__ironlog.state.draft.ex[1]; return { ws: b.sets.map(x => x.w), sw: b.sw, ph: document.querySelector('.sg input[data-f="w"][data-b="1"][data-s="0"]').placeholder }; });
   ok(sw.ws.every(w => w === null) && (sw.sw == null ? true : sw.ph === String(sw.sw) || sw.ph !== ''), 'a swapped-in exercise starts with grey loads', sw);
 
@@ -116,25 +118,27 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await N.ctx.close();
 
   // ---- 12. The new icon: a one-time note on an iPhone home-screen install that had a log before r25.
+  // Today says one thing at a time (3.0), so the day is the log's own (weeks later it asks about the gap first), and where no
+  // note is due the app has asked itself and noted it (the key), not another message standing in its place.
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
   const asApp = (ua) => async (ctx) => { await ctx.addInitScript(`window.IRONLOG_APP=true;Object.defineProperty(navigator,'standalone',{get:()=>true});${ua ? `Object.defineProperty(navigator,'userAgent',{get:()=>${JSON.stringify(ua)}});` : ''}`); };
   const seeded = await ev(() => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); s.draft = null; s.settings.onboarded = true; return s; });
-  const I1 = await open('index.html', { browser, touch: true, state: seeded, setup: asApp(IPHONE) });
+  const I1 = await open('index.html', { browser, touch: true, state: seeded, setup: asApp(IPHONE), clock: '2026-09-20T10:00:00' });
   await I1.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-  ok(await I1.page.evaluate(() => !!document.getElementById('iconBar')), 'an iPhone home-screen app with an older log is told about the new icon');
-  await I1.page.click('#iconBar [data-act="iconHow"]'); await I1.page.waitForTimeout(100);
+  ok(await I1.page.evaluate(() => !!document.querySelector('#notice[data-k="icon"]')), 'an iPhone home-screen app with an older log is told about the new icon');
+  await I1.page.click('#notice[data-k="icon"] [data-act="iconHow"]'); await I1.page.waitForTimeout(100);
   const ic = await I1.page.evaluate(() => { const m = document.getElementById('modal'); return { t: m.innerText, backup: !!m.querySelector('[data-act="export"]'), steps: m.querySelectorAll('ol.steps li').length }; });
   ok(/deletes the log on this phone/.test(ic.t) && ic.backup && ic.steps === 3, 'signed out, the steps come after a warning to sign in or save a backup first', ic);
   await I1.page.click('#modal [data-act="iconLater"]'); await I1.page.waitForTimeout(100);
-  ok(await I1.page.evaluate(() => !document.getElementById('iconBar') && !!localStorage.getItem('ironlog.v1.icon25')), 'Done hides the note for good');
+  ok(await I1.page.evaluate(() => !document.querySelector('#notice[data-k="icon"]') && !!localStorage.getItem('ironlog.v1.icon25')), 'Done hides the note for good');
   await I1.ctx.close();
-  const I2 = await open('index.html', { browser, touch: true, setup: asApp(IPHONE) });
+  const I2 = await open('index.html', { browser, touch: true, setup: asApp(IPHONE), clock: '2026-09-20T10:00:00' });
   await I2.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.ui.tab = 'today'; L.render(); });
-  ok(await I2.page.evaluate(() => !document.getElementById('iconBar')), 'a new install (no log before) already has the new icon: no note');
+  ok(await I2.page.evaluate(() => !document.querySelector('#notice[data-k="icon"]') && localStorage.getItem('ironlog.v1.icon25') === '1'), 'a new install (no log before) already has the new icon: no note');
   await I2.ctx.close();
-  const I3 = await open('index.html', { browser, touch: true, state: seeded, setup: asApp('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36') });
+  const I3 = await open('index.html', { browser, touch: true, state: seeded, setup: asApp('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36'), clock: '2026-09-20T10:00:00' });
   await I3.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-  ok(await I3.page.evaluate(() => !document.getElementById('iconBar')), 'Android refreshes the icon itself: no note');
+  ok(await I3.page.evaluate(() => !document.querySelector('#notice[data-k="icon"]') && localStorage.getItem('ironlog.v1.icon25') === '1'), 'Android refreshes the icon itself: no note');
   await I3.ctx.close();
 
   // ---- 13. The month calendar (item 74): from History, from Consistency, and by pulling the week bar down.
@@ -143,7 +147,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const cev = (f, a) => C.page.evaluate(f, a);
   await cev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); /* r30: history here, not sample data */ for (const k of ['sessions', 'bodyweights', 'measurements']) for (const x of (L.state[k] || [])) delete x.demo; L.invalidate && L.invalidate(); L.ui.tab = 'history'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
   const cal = () => cev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'calendar' ? { ym: m.ym, title: document.getElementById('calH').textContent, on: document.querySelectorAll('#modal .cd.on').length, fut: document.querySelectorAll('#modal span.cd.fut').length, futBtn: document.querySelectorAll('#modal button.cd.fut').length } : null; });
-  await C.page.click('#view .ph [data-act="calOpen"]'); await C.page.waitForTimeout(100);
+  await C.page.click('#view [data-act="calOpen"]'); await C.page.waitForTimeout(100);
   let c1 = await cal();
   ok(c1 && c1.ym === '2026-09' && c1.title === 'September 2026' && c1.on > 0 && c1.futBtn === 0, 'History > Calendar opens this month, lifted days marked, no day ahead to tap on its last day (days ahead with a workout planned are tappable since r59: tests/r59.js section 4)', c1);
   // Until r59 the months stopped at this one; since 329 (r59) they go on a year ahead, to the workouts planned (tests/r59.js section 4).
@@ -154,22 +158,27 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(c1.ym === min && await cev(() => document.querySelector('#modal [data-act="calMonth"][data-v="-1"]').disabled), 'back to the month of the first session, and no further', [c1.ym, min]);
   // The oldest session: past History's first page, and still opened in place.
   const oldest = await cev(() => [...window.__ironlog.state.sessions].sort((a, b) => a.date < b.date ? -1 : 1)[0]);
-  await C.page.click(`#modal [data-act="calDay"][data-date="${oldest.date}"]`); await C.page.waitForTimeout(150);
+  // The day opens first in 3.0 (its sets, in a sheet); "Open in History" there goes on to History.
+  const toHist = async id => { await C.page.click(`#modal [data-act="wkOpen"][data-id="${id}"]`); await C.page.waitForTimeout(150); };
+  await C.page.click(`#modal [data-act="dayOpen"][data-date="${oldest.date}"]`); await C.page.waitForTimeout(150); await toHist(oldest.id);
   ok(await cev((id) => { const L = window.__ironlog; const r = document.querySelector(`[data-act="histToggle"][data-id="${id}"]`); return !L.ui.modal && L.ui.tab === 'history' && L.ui.histOpen === id && !!r && L.ui.histLimit > 25; }, oldest.id), 'tapping a lifted day opens that session in History, even one past the first page');
   // An empty past day logs a workout for it; today opens Today.
   await cev(() => window.__ironlog.ACT.calOpen()); await C.page.waitForTimeout(80);
   const empty = await cev(() => { const b = [...document.querySelectorAll('#modal button.cd:not(.on)')].find(x => x.dataset.date < '2026-09-30'); return b && b.dataset.date; });
-  await C.page.click(`#modal [data-act="calDay"][data-date="${empty}"]`); await C.page.waitForTimeout(100);
+  await C.page.click(`#modal [data-act="dayOpen"][data-date="${empty}"]`); await C.page.waitForTimeout(100);
   ok(await cev((d) => { const m = window.__ironlog.ui.modal; return m && m.kind === 'past' && m.date === d; }, empty), 'an empty past day opens Log a Past Workout for that date');
   await cev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ACT.calOpen(); }); await C.page.waitForTimeout(80);
   const todayLifted = await cev(() => window.__ironlog.state.sessions.some(s => s.date === '2026-09-30'));
-  await C.page.click('#modal [data-act="calDay"][data-date="2026-09-30"]'); await C.page.waitForTimeout(100);
-  ok(await cev((l) => !window.__ironlog.ui.modal && window.__ironlog.ui.tab === (l ? 'history' : 'today'), todayLifted), 'today opens its session, or Today when nothing is logged yet');
+  await C.page.click('#modal [data-act="dayOpen"][data-date="2026-09-30"]'); await C.page.waitForTimeout(100);
+  // 3.0: today's own sheet, as any day's: its workout done, or the one due with the way to start it.
+  const td = await cev(() => { const m = window.__ironlog.ui.modal, q = s => !!document.querySelector('#modal ' + s); return { kind: m && m.kind, date: m && m.date, head: (document.querySelector('#modal h3') || {}).textContent, done: q('[data-act="wkOpen"]'), go: q('[data-act="altGo"][data-go="startSession"]') }; });
+  ok(td.kind === 'day' && td.date === '2026-09-30' && td.head === 'Today' && (todayLifted ? td.done : td.go && !td.done), 'today opens its session, or Today when nothing is logged yet', [todayLifted, td]);
+  await cev(() => window.__ironlog.ACT.mClose());
   // Consistency: a square opens its date.
   await cev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.state.settings.dashFolded = []; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
-  const sq = await cev(() => { const b = document.querySelector('.heat button.on'); const f = document.querySelector('.heat div.fut'); return { d: b && b.dataset.date, futDiv: !!f || true }; });
-  await cev((d) => document.querySelector(`.heat button[data-date="${d}"]`).click(), sq.d);
-  await C.page.waitForTimeout(120);
+  const sq = await cev(() => { const b = document.querySelector('#sec-consistency .cwk button:has(i.y)'); return { d: b && b.dataset.date }; });
+  await cev((d) => document.querySelector(`#sec-consistency .cwk button[data-date="${d}"]`).click(), sq.d);
+  await C.page.waitForTimeout(120); await toHist(await cev(d => window.__ironlog.state.sessions.find(s => s.date === d).id, sq.d));
   ok(await cev((d) => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.id === L.ui.histOpen); return L.ui.tab === 'history' && s && s.date === d; }, sq.d), 'a lifted square in Consistency opens that session', sq);
   // r26: no pull-down and no handle; the week bar is as it was, and This week on Today has Week and Month.
   await cev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.state.settings.homeFolded = []; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
@@ -182,15 +191,15 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(drag.modal !== 'calendar', 'a pull on the week bar no longer opens a calendar', drag);
   // This week starts folded (r28): open it.
   await cev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'today'; L.ui.folds['today:week'] = true; L.render(); });
-  const wk = await cev(() => { const v = document.querySelector('.wkview'); return v ? [...v.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')) : null; });
+  const wk = await cev(() => { const v = document.querySelector('#view .seg:has([data-act="wkView"])'); return v ? [...v.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')) : null; });
   ok(wk && wk.join() === 'Week*,Month', 'This week on Today offers Week and Month, Week first', wk);
-  await C.page.click('.wkview [data-v="month"]'); await C.page.waitForTimeout(100);
+  await C.page.click('#view [data-act="wkView"][data-v="month"]'); await C.page.waitForTimeout(100);
   const mo = await cev(() => { const c = document.querySelector('.cal-inline'); return c ? { title: c.querySelector('.cal-h h4').textContent, days: c.querySelectorAll('button.cd').length, on: c.querySelectorAll('.cd.on').length, modal: !!window.__ironlog.ui.modal } : null; });
   ok(mo && mo.title === 'September 2026' && mo.days === 30 && mo.on > 0 && !mo.modal, 'Month shows the month right there on Today, lifted days marked, no sheet', mo);
   await C.page.click('.cal-inline [data-act="calMonth"][data-v="-1"]'); await C.page.waitForTimeout(80);
   ok(await cev(() => document.querySelector('.cal-inline .cal-h h4').textContent === 'August 2026' && !!document.querySelector('.cal-inline [data-v="now"]')), 'it steps back a month, with a way back to this month');
   const ad = await cev(() => { const b = document.querySelector('.cal-inline button.cd.on'); return b && b.dataset.date; });
-  await C.page.click(`.cal-inline [data-act="calDay"][data-date="${ad}"]`); await C.page.waitForTimeout(150);
+  await C.page.click(`.cal-inline [data-act="dayOpen"][data-date="${ad}"]`); await C.page.waitForTimeout(150); await toHist(await cev(d => window.__ironlog.state.sessions.find(s => s.date === d).id, ad));
   ok(await cev((d) => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.id === L.ui.histOpen); return L.ui.tab === 'history' && s && s.date === d; }, ad), 'a lifted day in the month opens that session in History', ad);
   await cev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
   ok(await cev(() => !!document.querySelector('.cal-inline')), 'Month stays chosen when you come back to Today');
@@ -198,7 +207,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(await cev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return !!document.querySelector('.cal-inline'); }), 'and after the app is reopened');
   // Reopened, This week starts folded again (r28): open it.
   await cev(() => { const L = window.__ironlog; L.ui.folds['today:week'] = true; L.render(); });
-  await C.page.click('.wkview [data-v="week"]'); await C.page.waitForTimeout(80);
+  await C.page.click('#view [data-act="wkView"][data-v="week"]'); await C.page.waitForTimeout(80);
   ok(await cev(() => !document.querySelector('.cal-inline') && !!document.querySelector('#wkSets')), 'Week brings back the week as it was');
   for (const w of [320, 375, 390]) {
     await C.page.setViewportSize({ width: w, height: 700 });
@@ -238,7 +247,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // A swap keeps typed, unticked sets on the exercise they were typed on.
   await gstart();
   await gev(() => { const L = window.__ironlog; L.state.draft.ex[0].sets[0].r = 9; L.state.draft.ex[0].sets[0].w = 33; L.render(); L.ACT.bSwap({ dataset: { b: '0' } }); }); await G.page.waitForTimeout(80);
-  await gev(() => { const inS = new Set(window.__ironlog.state.draft.ex.map(b => b.exId)); [...document.querySelectorAll('#pickList .pick[data-ex]')].find(p => !inS.has(p.dataset.ex)).click(); }); await G.page.waitForTimeout(150);
+  await gev(() => { const inS = new Set(window.__ironlog.state.draft.ex.map(b => b.exId)); [...document.querySelectorAll('#pickList [data-act="pickDo"][data-ex]')].find(p => !inS.has(p.dataset.ex)).click(); }); await G.page.waitForTimeout(150);
   const t2 = await gev(() => { const d = window.__ironlog.state.draft; return { a: d.ex[0].sets.map(x => [x.w, x.r]), b: d.ex[1].sets.length }; });
   ok(t2.a.length === 1 && t2.a[0][1] === 9 && t2.b >= 1, 'a swap keeps a typed set on the old exercise; the new one takes the rest', t2);
   // An exercise opened again stays open when the one above it moves.
@@ -250,6 +259,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok((await modal() || {}).kind === 'confirm' && await gev(() => !!window.__ironlog.state.draft), 'Discard asks when a load was typed, even with no reps');
   await gev(() => window.__ironlog.ACT.mClose());
   // Removing an exercise with logged sets asks first.
+  await gstart();
   await gev(() => { const L = window.__ironlog; const b = L.state.draft.ex[1]; b.sets[0].w = 40; b.sets[0].r = 10; b.sets[0].done = true; L.render(); L.ACT.bDel({ dataset: { b: '1' } }); });
   let m14 = await modal();
   ok(m14 && m14.kind === 'confirm' && /1 logged set/.test(m14.t) && await gev(() => window.__ironlog.state.draft.ex[1].sets[0].done), 'removing an exercise with a logged set asks first, and says what goes', m14);
@@ -259,7 +269,8 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(!(await modal()) && await gev(() => window.__ironlog.state.draft.ex.length) === n14 - 1, 'an untouched exercise goes straight away, with Undo');
   // History, Body: entries ask before they go.
   await gev(() => { const L = window.__ironlog; L.state.draft = null; L.state.cardio.push({ id: 'cx1', date: '2026-09-19', kind: 'walk', when: 'solo', min: 25, hr: null, note: '' }); L.invalidate(); L.saveNow(); L.ui.tab = 'history'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
-  await gev(() => document.querySelector('[data-act="cardioDel"][data-id="cx1"]').click());
+  // Its card opens first (3.0), with "Delete" in it.
+  await gev(async () => { document.querySelector('#h-cx1 [data-act="histToggle"]').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('[data-act="cardioDel"][data-id="cx1"]').click(); });
   m14 = await modal();
   ok(m14 && m14.kind === 'confirm' && /25\smin/.test(m14.t) && await gev(() => window.__ironlog.state.cardio.some(c => c.id === 'cx1')), 'deleting a cardio entry in History asks first', m14);
   await gev(() => document.querySelector('#modal [data-act="mOk"]').click());

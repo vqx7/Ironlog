@@ -3,7 +3,7 @@
 //   node db-noopen.js stack|before fail     the open fails: what log does the app start from, and does it say so?
 //   node db-noopen.js stack|before hang     the open never answers: does the page say so, and does the next visit open?
 // The lifter: three sessions on 2.83; the phone updates (stack only); a workout done since.
-const { H, FILE, FILES, which, wait, ok, note, done } = require('./phone.js');
+const { H, FILE, FILES, which, wait, ok, note, done, closeSheets } = require('./phone.js');
 const OLD = FILES.before;
 const mode = process.argv[3] === 'hang' ? 'hang' : 'fail';
 // `fail-late`: the same failed open more than a week after the update, once the old one-text save is let go.
@@ -50,13 +50,7 @@ const sess = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Sessio
   await wait(200);
   await page.click('#view [data-act="finish"]');
   await wait(300);
-  for (let k = 0; k < 5; k++) {
-    const m = await page.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
-    if (!m) break;
-    if (m === 'confirm') await page.click('#modal [data-act="mOk"]');
-    else await page.evaluate(() => window.__ironlog.ACT.mClose());
-    await wait(250);
-  }
+  await closeSheets(page);
   await wait(800);
   ok((await page.evaluate(() => window.__ironlog.state.sessions.length)) === 4, '(setup) four sessions on the phone, the last done on the build under test');
   if (LATE && (await page.evaluate(() => !!(window.__ironlog.logKept && window.__ironlog.logKept.db)))) {
