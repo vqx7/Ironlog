@@ -519,6 +519,11 @@ function cloudSoon(): void {
   clearTimer(cloud.t);
   cloud.t = setTimeout(() => cq(cloudSync), SYNC_MS.flush);
 }
+/** Syncs at once, in the place of the sync that was due once the taps pause: leaving the page, and a test's flush. */
+export function syncNow(): Promise<unknown> {
+  clearTimer(cloud.t);
+  return cq(cloudSync);
+}
 /** Sends a change to the photo made here; nothing while not syncing. */
 export function photoSyncSoon(): void {
   if (cloud.on) void cq(cloudSync);
@@ -1373,10 +1378,7 @@ function onVisibility(): void {
   if (document.visibilityState === 'hidden') {
     if (saveT) saveNow();
     wholeOnHide();
-    if (cloud.on) {
-      clearTimer(cloud.t);
-      cq(cloudSync);
-    }
+    if (cloud.on) syncNow();
   } else {
     /* Shown again: what another tab saved meanwhile is taken in first, since a hidden page may hear none of it, so a
        change made here next is the later one and is kept (else it meets that save unheard, and loses to it). */

@@ -18278,6 +18278,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     clearTimer(cloud.t);
     cloud.t = setTimeout(() => cq(cloudSync), SYNC_MS.flush);
   }
+  function syncNow() {
+    clearTimer(cloud.t);
+    return cq(cloudSync);
+  }
   function photoSyncSoon() {
     if (cloud.on) void cq(cloudSync);
   }
@@ -18851,10 +18855,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (document.visibilityState === "hidden") {
       if (saveT) saveNow();
       wholeOnHide();
-      if (cloud.on) {
-        clearTimer(cloud.t);
-        cq(cloudSync);
-      }
+      if (cloud.on) syncNow();
     } else {
       const cur2 = storedElsewhere();
       if (cur2 != null && cur2 !== "reading") mergeIn(cur2, false);
@@ -40475,7 +40476,7 @@ ${group(liftRows(day))}
       cloudState: () => ({ on: cloud.on, status: cloud.status, err: cloud.err, uid: cloud.uid, acct: cloud.acct }),
       acctUser: () => acct.user,
       acctWaiting: waiting4,
-      flush: () => cq(cloudSync),
+      flush: syncNow,
       cloudInit,
       cloudStop,
       asideList,
