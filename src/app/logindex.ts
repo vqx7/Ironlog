@@ -3,7 +3,7 @@
    neither reads the other. Each function that reads the log, the date or a cache takes the model as its first
    parameter (model.ts). */
 
-import type { Session, SessionEx, SetLine, Unit } from './types';
+import type { LastSets, Session, SessionEx, SetLine, Unit } from './types';
 import type {
   DateIndex,
   DayMeta,
@@ -1090,6 +1090,9 @@ export function sessionWordsIn(M: Model, sids: readonly string[]): Record<string
 const atWorkLoad = (x: Exposure, w: number): ExPoint[] =>
   x.raised ? x.pts.filter(p => p.w > w - EPS_SAME) : atLoad(x.pts, w);
 
+/** Last time's sets alone, of anything that holds them. */
+export const lastSets = ({ prev, prevR, prevOn, prevOff }: LastSets): LastSets => ({ prev, prevR, prevOn, prevOff });
+
 /* "Last" is the most recent session of a lift, whatever kind (V's
    rule): a session short of its usual, lighter, or a deload is what you did
    last, so it is what you look back at, labelled for what it was (fewer
@@ -1108,10 +1111,8 @@ export function lastOf(
   fmt: (p: ExPoint) => string,
   now: string,
   repMin?: number
-): {
+): LastSets & {
   line: string;
-  prev: string[];
-  prevOff: true | undefined;
   lastR: number[];
   lastW: number;
   basis: string | null;
@@ -1150,13 +1151,15 @@ export function lastOf(
      Last is the set row n repeats: a top single or a pyramid's other loads
      would push every set down a row. prevOff says some sets
      are left out, a missed one too, so the line above the sets keeps
-     listing them. */
+     listing them. prevR and prevOn: their reps and their day, for the strip over the sets. */
   const rl = builtOn(rec, repMin || 0);
   const rp = atWorkLoad(rec, rl);
   const shown = rp.length ? rp : rec.pts;
   return {
     line,
     prev: shown.map(fmt).slice(0, LIMITS.sets),
+    prevR: shown.map(p => p.r).slice(0, LIMITS.sets),
+    prevOn: rec.date,
     prevOff: shown.length < rec.pts.length || miss.length > 0 || undefined,
     lastR: (wp.length ? wp : repsFrom.pts).map(p => fl(p.r)),
     lastW: wl,

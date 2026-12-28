@@ -10,7 +10,16 @@ import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
 import { EXIn, UIn, easingIn, exInjuryIn, holdsIn, liftModelIn, liftUIn, newMachineNameIn, pushesIn } from './model';
 import { behind } from './trend';
-import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, missedReadIn, sinceLongBreakOnIn } from './logindex';
+import {
+  IDXIn,
+  brokeAfterIn,
+  lastOf,
+  lastSets,
+  liftOffIn,
+  liftReadIn,
+  missedReadIn,
+  sinceLongBreakOnIn
+} from './logindex';
 import { capOfIn, gymRackIn } from './gym';
 import { inUnitIn, kgOfIn, loadReadIn } from './units';
 import { typedLabelIn } from './loads';
@@ -251,8 +260,7 @@ function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): A
     plan,
     {
       top: base.top,
-      prev: base.prev,
-      prevOff: base.prevOff,
+      ...lastSets(base),
       w,
       why: opts.deload || opts.light ? { k: 'light', name: lightWord(opts) } : { k: 'back' },
       lastR: Array<number>(n).fill(+plan.repMin),
@@ -558,8 +566,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   if (injM)
     return {
       ...was,
-      prev: L0.prev,
-      prevOff: L0.prevOff,
+      ...lastSets(L0),
       w: top,
       why: { k: 'injury' },
       lastW: L0.lastW,
@@ -603,7 +610,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   const res = (opts.backOff && sgBackOffIn(M, C, usual)) || usual;
   // A target for every set counts no fewer sets than last time's, as one of reps in total does.
   const tgt = res.tgt && res.tgt.kind === 'load' ? { ...res.tgt, n: tp.length } : res.tgt;
-  return res.last ? { ...res, tgt, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : { ...res, tgt };
+  return res.last ? { ...res, tgt, ...lastSets(L0), lastW: L0.lastW } : { ...res, tgt };
 }
 
 /* The way back after a break (V's decision 1 of 2026-10-27). The first session back
@@ -1025,8 +1032,7 @@ function suggestTimedIn(
   // What every case of a hold done before says of last time, and the load it was held at.
   const was = {
     top,
-    prev: L0.prev,
-    prevOff: L0.prevOff,
+    ...lastSets(L0),
     w: at,
     lastR: L0.lastR,
     lastW: Math.abs(L0.lastW - top) < EPS_SAME ? at : L0.lastW,

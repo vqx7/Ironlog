@@ -3,8 +3,8 @@
    else writes them and nothing changes them afterwards: a load is never swapped inside a finished sentence, where 1 to 5
    turned "12 to 20" into "52 to 20". Each function that reads the log, the date or a cache takes the model first (model.ts). */
 
-import type { Plan } from './types';
-import type { Ask, Brief, Drift, End, ExerciseLike, LineAsk, Model, Need, Suggestion } from './model';
+import type { Plan, Need } from './types';
+import type { Ask, Brief, Drift, End, ExerciseLike, LineAsk, Model, Suggestion } from './model';
 
 import { EXIn, UIn, holdsIn, liftModelIn } from './model';
 import { BACK_RIR, LIGHT_SHARE, fineAtFirst, repStep } from './formulas';
@@ -332,6 +332,13 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
   const at = a.w == null ? '' : `${loadLabelIn(M, ex, a.w)}${ex.bw ? '' : ' ' + UIn(M)}${loadNote(ex)}`;
   const target = y.k === 'line' ? lineTarget(plan, ex, y.y, at) : targetIn(M, plan, ex, a, at);
   const need = needIn(plan, ex, a);
+  const head = a.inj
+    ? `${injLabel(a.inj)} protected`
+    : a.away
+      ? 'Start light'
+      : y.k === 'first' || y.k === 'kin'
+        ? 'First time'
+        : '';
   const why = whyIn(M, ex, plan, a, target),
     said = (...x: (string | false)[]): string => x.filter(Boolean).join(' ');
   // What the lifter wouldn't expect from the workouts before is said openly; the rest waits behind the target's i.
@@ -345,6 +352,7 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
     text,
     target,
     ...(need ? { need } : {}),
+    ...(head ? { head } : {}),
     ...(reason ? { reason } : {}),
     easier: harder ?? (a.drift ? easierTextIn(M, ex, a.drift) : null),
     // The line is short enough to say on every exercise; a later one says it again (hintOnce).
@@ -367,26 +375,34 @@ function restIn(M: Model, ex: ExerciseLike, a: Suggestion): { need: string; hurt
   };
 }
 
+/** A lift's loads as its line in a list says them: each once, with their unit and what they cover, "205, 175 lb", "40 lb each", "BW+25"; empty with none. */
+export function loadsSaidIn(M: Model, ex: ExerciseLike, ws: readonly (number | null)[]): string {
+  const said = [...new Set(ws.flatMap(w => (w == null ? [] : [loadLabelIn(M, ex, w)])))],
+    mode = loadMode(ex);
+  return said.length
+    ? `${said.join(', ')}${ex.bw ? '' : ` ${UIn(M)}`}${mode === 'each' ? ' each' : mode === 'side' ? ' a side' : ''}`
+    : '';
+}
+/** What a lift's sets are to give, in the fewest words: "18+ in all", "6+, then 28+ in all". A set on its own is its number; sets asked together say what of. */
+export function needsSaid(needs: readonly Need[]): string {
+  if (needs.length === 1) return needs[0].filter(Boolean).join(' ');
+  return needs.reduce((said, [n, of]) => {
+    const more = of !== '' && of !== 'reps';
+    return `${said}${said ? (more ? ', then ' : ', ') : ''}${n}${more ? ` ${of}` : ''}`;
+  }, '');
+}
 /** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ in all", "6+, then 28+ in all"). Today's list, a day's lifts and the workout's strip all say it so. */
 export function briefIn(M: Model, ex: ExerciseLike, lines: readonly Pick<LineAsk, 'sg'>[]): Brief {
   const asks = lines.map(x => x.sg),
     lead = asks.find(a => a.need) ?? asks[0];
-  const loads = [...new Set(asks.flatMap(a => (a.w == null ? [] : [loadLabelIn(M, ex, a.w)])))],
-    mode = loadMode(ex);
-  const load = loads.length
-    ? `${loads.join(', ')}${ex.bw ? '' : ` ${UIn(M)}`}${mode === 'each' ? ' each' : mode === 'side' ? ' a side' : ''}`
-    : lead.away
-      ? 'Start light'
-      : 'First time';
-  const needs = asks.flatMap(a => (a.need ? [a.need] : []));
-  if (lead.inj || !needs.length) return { load, ...restIn(M, ex, lead) };
-  if (needs.length === 1) return { load, need: needs[0].filter(Boolean).join(' ') };
-  // A set on its own is its number; sets asked together say what of.
+  const load = loadsSaidIn(
+      M,
+      ex,
+      asks.map(a => a.w)
+    ),
+    needs = asks.flatMap(a => (a.need ? [a.need] : []));
   return {
-    load,
-    need: needs.reduce((said, [n, of]) => {
-      const more = of !== '' && of !== 'reps';
-      return `${said}${said ? (more ? ', then ' : ', ') : ''}${n}${more ? ` ${of}` : ''}`;
-    }, '')
+    load: load || (lead.away ? 'Start light' : 'First time'),
+    ...(lead.inj || !needs.length ? restIn(M, ex, lead) : { need: needsSaid(needs) })
   };
 }

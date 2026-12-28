@@ -266,7 +266,7 @@ export function tick(): void {
     const t = left ? txt : 'Go';
     if (v.textContent !== t) v.textContent = t;
     // Once the rest is over the line says only that (V, 2026-11-04: no next set on the time-up card).
-    const lt = left ? 'Rest' + (timer.next ? ' · ' + timer.next : '') : 'Rest done';
+    const lt = left ? timer.next || 'Rest' : 'Rest done';
     if (l.textContent !== lt) l.textContent = lt;
   }
   el.classList.toggle('done', !left);

@@ -716,12 +716,13 @@ ul.items:empty::before{content:"Drop or add exercises here";display:block;paddin
    gets 44 px: the invisible margin around it belongs to the handle. */
 .bgrip::before{content:'';position:absolute;top:0;bottom:0;left:-9px;right:-9px}
 .bh-m{min-width:0;align-self:center}
-.block.folded{display:flex;align-items:center;padding:0;overflow:hidden}
+.block.folded{padding:0;overflow:hidden}
+.fdr{display:flex;align-items:center}.block.folded .ssh{margin:12px 16px 0}
 .block.folded .bgrip{margin:0 -10px 0 6px}.block.folded .bgrip::before{left:-6px;right:-12px}
 /* During a drag every exercise is one line, so the list fits on the screen;
    the copy under the finger too (Sortable sizes it from the open block). */
 body.blkdrag #view section.block:not(.folded),body.blkdrag .sortable-fallback{padding:4px 12px 4px 16px;margin:6px 0;height:auto!important}
-body.blkdrag #view section.block:not(.folded)>:not(.bh),body.blkdrag .sortable-fallback>:not(.bh),body.blkdrag .block .bh>:not(.bgrip):not(.bh-m){display:none}
+body.blkdrag #view section.block:not(.folded)>:not(.bh),body.blkdrag .sortable-fallback>:not(.bh),body.blkdrag .block .bh>:not(.bgrip):not(.bh-m),body.blkdrag .block .ssh{display:none}
 body.blkdrag .block .bh{align-items:center}body.blkdrag .block .bgrip{margin:0 0 0 -8px}
 body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .block.folded .bfold{min-width:0;flex:1 1 auto;width:auto}
@@ -789,6 +790,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .block.ss:not(.ss-last){margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-width:0}
 .block.ss:not(.ss-first){margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:1px dashed var(--line)}
 .ssh{margin:0 0 8px;font:700 calc(12*var(--t))/1.2 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--blue)}
+.ssh .sr{margin-left:6px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
 .sslbl{display:inline-block;min-width:26px;margin-right:2px;padding:1px 6px;border-radius:999px;background:var(--blue-bg);color:var(--blue);font:700 calc(12*var(--t))/1.4 var(--font);text-align:center;vertical-align:middle}
 .it.ss .imain b::after{content:" · SS";color:var(--blue);font-size:calc(12*var(--t))}
 /* A lift card's head: the grip, the name and the three round buttons in the first row, a one-line name
@@ -797,14 +799,30 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    are, so the badge's touch area, 7 px above it, reaches the buttons' edge and no further. */
 .bh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:start}
 .bh h3{overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
+/* The name folds the card: its own text, nothing of a button about it, and 44 px to a finger. */
+.bh .nm{position:relative;display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
+.bh .nm::after{content:'';position:absolute;inset:-10px 0}
 /* A long name a size smaller, step by step to the smallest, to keep to two lines beside the three round buttons (fitLines). */
 .bh h3.fit1{font-size:calc(20*var(--t))}
 .bh h3.fit2{font-size:calc(17*var(--t));letter-spacing:0}
 .bh h3.fit3{font-size:calc(15*var(--t));letter-spacing:0}
 .bh-sub{grid-column:2/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
 .bh-sub p{margin:0;min-width:0}
-.hint{font-size:calc(14*var(--t));background:var(--surface-2);padding:10px 12px;border-radius:var(--r-md);margin:12px 0 6px;line-height:1.45}
-.hint b{font-weight:650}
+/* What a lift is asked, over its sets (workstrip.ts): the target, last time and the heaviest, side by side; the last two
+   go under the first where the three don't fit, by the space and the text's size alone, so nothing said changes it. */
+.strip{display:flex;flex-wrap:wrap;gap:4px 8px;margin:12px 0 0;padding:9px 12px 8px;border-radius:var(--r-md);background:var(--surface-2)}
+.strip>div{flex:1 1 calc(118*var(--t));min-width:0}
+.strip>.sp2{flex-basis:calc(158*var(--t));display:flex;gap:8px}
+.strip .sp2>div{flex:1 1 calc(68*var(--t));min-width:0}.strip .sp2>div+div{flex-basis:calc(82*var(--t))}
+.strip .l{display:flex;align-items:center;height:calc(20*var(--t));font:500 calc(12*var(--t))/1.2 var(--font);color:var(--muted);white-space:nowrap}
+.strip .l .tipi{flex:none;margin:0 0 0 5px;width:18px;height:18px;vertical-align:0}
+.strip .v{display:flex;align-items:baseline;height:calc(28*var(--t));font:650 calc(15*var(--t))/calc(28*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.strip .v b{margin-right:4px;font:700 calc(20.5*var(--t))/calc(28*var(--t)) var(--font);letter-spacing:-.01em}
+.strip .v::before{content:'\200b';width:0;font:700 calc(20.5*var(--t))/calc(28*var(--t)) var(--font)}
+.strip .met .l,.strip .met .v{color:var(--green)}
+.strip .x{flex:1 1 100%;margin:0;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted)}
+.strip div+.x{margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft)}
+.strip .x .ez{color:var(--blue)}
 .bnote{margin:6px 0 0;padding:6px 9px;background:var(--surface-2);border-radius:var(--r-sm);color:var(--ink)}
 .bwwarn{margin:6px 0 0;color:var(--muted)}
 .lnote{margin:6px 0 0;padding:6px 9px;border:1px dashed var(--line);border-radius:var(--r-sm);color:var(--muted)}
@@ -819,19 +837,6 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .linkbtn.bmus{position:relative;padding:0;color:inherit;font-weight:inherit;text-decoration-style:dotted}
 .linkbtn.alt-quiet{display:block;margin:12px auto 0;min-height:44px;padding:0 12px;color:var(--muted);font-weight:600;text-decoration-color:var(--line)}
 .flag{color:var(--yellow);font-weight:650}
-.tp,.hint .why{display:block;margin-top:3px;color:var(--muted)}
-.tp:empty{display:none}
-/* What is offered in the line kept for the reps done: exactly its height, so the sets under it stay put as it goes. */
-.tp.offer{height:1.45em;white-space:nowrap}
-.tp .linkbtn{position:relative;padding:0}
-.tp .linkbtn::before{content:"";position:absolute;inset:-12px -6px}
-.tp.beat{color:var(--green);font-weight:650}
-.tp.ez{color:var(--blue)}
-/* A line of facts (factsLine, workout.ts): each a flex item, whole while it fits the line; its dot sits in the gap
-   before it, so the dot of a fact that starts a line falls outside the line and is clipped. */
-.facts{display:flex;flex-wrap:wrap;column-gap:.9em;overflow:hidden}
-.facts>span{min-width:0}
-.fdot{display:inline-block;width:.9em;margin-left:-.9em;text-align:center}
 .trend{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* r44: a Last column (last time's set) beside the load, and the warm-up and
    drop marking on the set number instead of its own column, so the inputs
@@ -841,6 +846,9 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 /* The exercise's badge, at the end of the line under its name: its unit, a quiet button like the round ones above it,
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
 .bh-btns{display:flex;gap:3px;margin-bottom:4px}
+.ib .nic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bh-btns .hasnote{position:relative}
+.bh-btns .hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
 .ubadge{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 13px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);color:var(--ink);font:600 calc(13*var(--t))/1 var(--font);white-space:nowrap;cursor:pointer}
 .ubadge::after{content:'';width:6px;height:6px;margin:-3px 2px 0 1px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg)}
 .ubadge::before{content:'';position:absolute;left:50%;width:max(100%,44px);transform:translateX(-50%);top:-7px;bottom:-7px}
@@ -904,6 +912,8 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 /* The set minus and plus change (NEW-100): its number on a dot of their accent, drawn inside the button's own box, so nothing moves. */
 .cbtn{height:44px;width:44px;border-radius:50%;border:1px solid var(--field-b);background:var(--surface-2);cursor:pointer;font-weight:700;font-size:calc(17*var(--t));color:var(--muted)}
 .cbtn.on{background:var(--volt);color:var(--on-volt);border-color:transparent}
+/* The one to do next. */
+.cbtn.nx{border:1.5px solid var(--volt);background:color-mix(in srgb,var(--volt) 12%,transparent);color:var(--volt-line)}
 .sg.pr::before{content:'';position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--gold);pointer-events:none}
 .sg.pr::after{content:attr(data-pr);position:absolute;right:0;top:-9px;background:var(--gold);color:var(--on-gold);font:700 calc(10*var(--t))/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:6px;pointer-events:none}
 .ci-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -1076,7 +1086,8 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .rirstrip button.on{background:var(--volt);color:var(--on-volt);border-color:transparent}
 .rirstrip .rs-x{flex:0 0 40px;font:700 calc(14*var(--t)) var(--font);color:var(--muted)}
 /* The next sets adjusted from the last one (r34): one line under the rows, with Keep. */
-.adjline{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 6px 6px 12px;border-radius:var(--r-sm);background:var(--volt-soft);color:var(--ink);line-height:1.35}
+.adjline{display:flex;align-items:center;gap:10px;margin:8px 0 2px;color:var(--muted);line-height:1.35}
+.adjline b{color:var(--ink)}
 .adjline span{flex:1 1 auto;min-width:0}
 .adjline .linkbtn{flex:none;min-height:44px;padding:0 8px;white-space:nowrap}
 /* Wider than the block's padding by 10 px a side, so each button is 40 px or more at 320 px. */
@@ -1106,25 +1117,35 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .bfold{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;background:none;border:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
-.bf-ck{flex:none;width:30px;height:30px;border-radius:50%;background:var(--volt);color:var(--on-volt);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(15*var(--t))}
-.bf-ck.bf-todo{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+.bf-ck{flex:none;width:26px;height:26px;border-radius:50%;background:var(--green);color:#000;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(15*var(--t))}
 .bf-t{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
-.bf-t b{font:700 calc(18*var(--t))/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bf-t b{font:700 calc(16*var(--t))/1.25 var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bf-t span{font-size:calc(13*var(--t));color:var(--muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bf-pr{flex:none;background:var(--gold);color:var(--on-gold);font:800 calc(11*var(--t))/1 var(--font);letter-spacing:.08em;padding:4px 7px;border-radius:6px}
 .bfold .chev{flex:none}
-/* A lift of more than one kind of set, in its one card: each kind has its name over its target and its sets, or is a
-   folded row, done or still to come, with a thin line between two. */
-.lnb{margin-top:12px}
-.lnt{margin:0;padding-top:14px;border-top:1px solid var(--line);font-size:calc(15*var(--t));font-weight:650;font-variant-numeric:tabular-nums}
-.lnt+.hint{margin-top:8px}
-.hint .why{color:var(--ink)}
-/* The i takes no height of its own, so the sets under a target stay put where a new one has none. */
-.hint .tipi{margin-block:-4px}
-.lnf{border-top:1px solid var(--line)}
-:not(.lnf)+.lnf{margin-top:12px}
-.lnf .bfold{min-height:52px;padding:6px 0 6px 2px}
-.lnf .bf-t b{font:650 calc(15*var(--t))/1.2 var(--font);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+/* A lift ahead: its weight and what it is to give at the end of its row, as Today's list has them. */
+.bf-v{flex:none;max-width:48%;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);text-align:right}
+.bf-v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.bf-v .ij{color:var(--yellow)}
+/* A lift's warm-ups in one line, ticked in one tap, in the columns of its sets. */
+.wul{display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:6px}
+.wul .n{font:700 calc(15*var(--t)) var(--font);color:var(--yellow);text-align:center}
+.wul .wt{min-width:0;min-height:44px;padding:0 4px;border:0;background:none;font:600 calc(12*var(--t))/1.3 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);text-align:left;cursor:pointer}
+/* A line between a lift's kinds of sets: one heavy, then three lighter. */
+.lsep{height:1px;background:var(--line);margin:11px 0 5px}
+/* What is done to a lift's sets, under them. */
+.foot{display:flex;gap:8px;margin-top:8px}
+.foot .rest{width:44px;padding:0;margin-left:auto}
+.ss1{display:inline-flex;align-items:center;height:44px;border-radius:var(--r-sm);background:var(--surface-2);color:var(--ink);font:650 calc(14*var(--t))/1 var(--font)}
+.ss1 button{width:44px;height:44px;padding:0;border:0;background:none;color:inherit;font:700 calc(17*var(--t))/1 var(--font);cursor:pointer}
+.ss1 button:disabled{opacity:.35;cursor:default}
+.ss1 span{margin:0 -5px}
+.fin2{display:flex;gap:8px;margin-top:8px}
+.block .fin2 .skip{flex:none;padding:0 10px 0 4px;background:transparent;color:var(--muted);font-size:calc(13*var(--t));font-weight:500}
+.block .fin2 .log{flex:1 1 auto;gap:8px;padding:0 10px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 13%,var(--surface-2))}
+.fin3{display:flex;align-items:center;gap:8px;margin-top:14px}
+.fin3 .btn.primary{flex:1;min-width:0;min-height:54px;padding-inline:10px;font-size:calc(17*var(--t))}
+.fin3 .btn.danger{flex:none;min-height:54px;padding-inline:20px;border-radius:999px}
 /* The streak under the card, and what comes next at its foot (todaycard.ts). */
 .strk{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 14px;padding:8px 16px 8px 14px;border:1px solid var(--card-b);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .strk .n{font:800 calc(30*var(--t))/1 var(--display);font-variant-numeric:tabular-nums;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent;min-width:22px;text-align:center}
@@ -1460,8 +1481,6 @@ input.need{box-shadow:0 0 0 2px var(--yellow)}
 #timer .tpill{height:44px;min-width:50px;padding:0 10px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:calc(15*var(--t));color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 #timer .tskip{background:transparent;color:var(--volt-line);min-width:44px;padding:0 6px}
 body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
-/* An exercise's ✓ Done (r71, 385, V 2026-11-03: easy to miss): the accent's outline and colour, at the right of its row. */
-.btn.sm.bdone{border:1.5px solid var(--volt);color:var(--volt-line);background:color-mix(in srgb,var(--volt) 12%,transparent);margin-left:auto}
 .overb{color:var(--yellow);font-weight:650}
 .cgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr);gap:8px;margin-top:8px}
 .clist{list-style:none;margin:0;padding:0}
@@ -5542,6 +5561,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       )
     ];
   }
+  var repsOf = (v3) => arr(v3)?.slice(0, LIMITS.sets).map((x2) => {
+    const n3 = numOr(x2, NaN);
+    return isNum(n3) && n3 >= 0 ? Math.min(n3, LIMITS.reps) : null;
+  });
   function cleanDraftBlock(b0) {
     const b2 = rec(b0);
     if (!b2 || typeof b2.exId !== "string" || !arr(b2.sets)) return [];
@@ -5556,7 +5579,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (plan.repMax < plan.repMin) plan.repMax = plan.repMin;
     const adj = rec(b2.adj);
     const adjW = adj ? Number(adj.w) : NaN, adjFrom = adj ? Number(adj.from) : NaN, sw = Number(b2.sw), lastW = Number(b2.lastW);
-    const prev = arr(b2.prev), lastR = arr(b2.lastR), keepRR = arr(b2.keepRR), ln = rec(b2.lastNote);
+    const prev = arr(b2.prev), need = arr(b2.need) ?? [], keepRR = arr(b2.keepRR), ln = rec(b2.lastNote);
     return [
       keepExtra(
         b0,
@@ -5573,15 +5596,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           last: typeof b2.last === "string" ? b2.last : "",
           // Last time's sets as shown in the Last column: short strings, absent in older drafts.
           prev: prev ? strings(prev, () => true).slice(0, LIMITS.sets).map((x2) => x2.slice(0, LIMITS.lastText)) : void 0,
+          // Their reps and their day; absent in older drafts.
+          prevR: repsOf(b2.prevR)?.filter((r4) => r4 != null),
+          prevOn: typeof b2.prevOn === "string" && isDate(b2.prevOn) ? b2.prevOn : void 0,
           prevOff: b2.prevOff === true ? true : void 0,
           target: typeof b2.target === "string" ? b2.target : "",
+          // The target in the fewest words: its number and what it is of, or what stands over it.
+          ...typeof need[0] === "string" && typeof need[1] === "string" ? { need: [need[0], need[1]] } : {},
+          ...typeof b2.head === "string" && b2.head ? { head: b2.head } : {},
           easier: typeof b2.easier === "string" ? b2.easier : null,
           tgt: cleanTgt(rec(b2.tgt)),
           // Last time's reps per set: shown as placeholders, so numbers only.
-          lastR: lastR ? lastR.slice(0, LIMITS.sets).map((v3) => {
-            const n3 = numOr(v3, NaN);
-            return isNum(n3) && n3 >= 0 ? Math.min(n3, LIMITS.reps) : null;
-          }) : [],
+          lastR: repsOf(b2.lastR) ?? [],
           // The load they are for; absent in older drafts.
           lastW: b2.lastW == null || !isNum(lastW) ? void 0 : clampN(b2.lastW, LOAD_MIN, LOAD_MAX, 0),
           swappedFrom: typeof b2.swappedFrom === "string" ? fixId(b2.swappedFrom) : null,
@@ -7598,6 +7624,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   var fmtDay = (s3) => fmtWith("d", { month: "short", day: "numeric" }, s3);
   var fmtDateFrom = (s3, now3) => yearOf(s3) === yearOf(now3) ? fmtDay(s3) : fmtWith("dy", { month: "short", day: "numeric", year: "numeric" }, s3);
+  var DAY_ALONE_DAYS = 300;
+  var fmtDayBrief = (s3, now3) => daysBetween(s3, now3) > DAY_ALONE_DAYS ? String(yearOf(s3)) : fmtDay(s3);
   var fmtDate = (s3) => fmtDateFrom(s3, today());
   function effScale(v3) {
     return v3 === "half" || v3 === "rpe" ? v3 : "whole";
@@ -7611,7 +7639,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/judge.ts
   var loadOf = (x2) => Number(x2.w ?? 0) || 0;
-  var repsOf = (x2) => Number(x2.r ?? 0) || 0;
+  var repsOf2 = (x2) => Number(x2.r ?? 0) || 0;
   function goalOf(b2) {
     const t4 = b2.tgt;
     if (!t4) return null;
@@ -7633,15 +7661,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const work = sets.filter(isMain);
     const raised2 = over2(ahead) || work.some((x2) => over2(x2.sg?.[0]) && over2(x2.w));
     if (g2.kind === "load") {
-      const hit = work.slice(0, g2.n).filter((x2) => repsOf(x2) >= g2.r && repsOf(x2) > 0 && loadOf(x2) >= g2.w - EPS_SAME);
+      const hit = work.slice(0, g2.n).filter((x2) => repsOf2(x2) >= g2.r && repsOf2(x2) > 0 && loadOf(x2) >= g2.w - EPS_SAME);
       return { reached: g2.n > 0 && hit.length >= g2.n, got: hit.length, heavier: false, raised: raised2 };
     }
-    const did2 = work.filter((x2) => repsOf(x2) > 0), w0 = did2[0] ? loadOf(did2[0]) : 0;
+    const did2 = work.filter((x2) => repsOf2(x2) > 0), w0 = did2[0] ? loadOf(did2[0]) : 0;
     const oneUp = over2(w0) && did2.every((x2) => Math.abs(loadOf(x2) - w0) < EPS_SAME);
     const at2 = work.filter((x2) => raised2 || oneUp ? loadOf(x2) > g2.w - EPS_SAME : Math.abs(loadOf(x2) - g2.w) < EPS_SAME).slice(0, g2.n);
-    if (!at2.some((x2) => repsOf(x2) > 0)) return { reached: false, got: null, heavier: false, raised: raised2 };
+    if (!at2.some((x2) => repsOf2(x2) > 0)) return { reached: false, got: null, heavier: false, raised: raised2 };
     const cap = !raised2 && hi > 0 && g2.r - 1 < hi * g2.n ? hi : Infinity;
-    const got = at2.reduce((a2, x2) => a2 + Math.min(repsOf(x2), cap), 0);
+    const got = at2.reduce((a2, x2) => a2 + Math.min(repsOf2(x2), cap), 0);
     return { reached: got >= g2.r, got, heavier: at2.some((x2) => over2(loadOf(x2))), raised: raised2 };
   }
 
@@ -7656,26 +7684,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function whyTarget(b2) {
     if (!b2) return "";
-    const h3 = (b2.hint || b2.text || "").trim(), l4 = (b2.last || "").trim();
-    const reason = (l4 && h3.startsWith(l4) ? h3.slice(l4.length) : h3).replace(b2.reason || "", "").trim();
+    const reason = hintBare(b2).replace(b2.reason || "", "").trim();
     const basis = b2.basis ? ` The target comes from your last full session, ${fmtDate(b2.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.` : "";
     return (reason + basis).trim();
+  }
+  function hintBare(b2) {
+    const h3 = (b2.hint || b2.text || "").trim(), l4 = (b2.last || "").trim();
+    return (l4 && h3.startsWith(l4) ? h3.slice(l4.length) : h3).trim();
   }
   function askLine(sg) {
     if (sg.target) return sg.target;
     return sg.inj ? "Injury flagged: start light, stop on pain." : whyTarget({ text: sg.text, last: sg.last });
-  }
-  function targetText(b2, at2) {
-    const t4 = b2.tgt, e5 = effTarget(b2);
-    if (!t4 || !b2.target) return b2.target;
-    if (at2)
-      return e5.kind === "reps" ? `${Number(e5.total) + 1}+ reps ${overSets(Number(e5.n), t4 === e5 ? b2.plan : null)}${at2}` : `${repsEach({ ...b2.plan, out: b2.ln?.out }, e5.repMin ?? 0)}${at2}`;
-    if (t4 === e5) return b2.target;
-    if (e5.one) return b2.target;
-    const m3 = / at (.+?)(?:, (?:one|\d+s) more)?$/.exec(b2.target);
-    if (!m3) return b2.target;
-    const hold = /^\d+s/.test(b2.target), n3 = Number(e5.n);
-    return `${Number(e5.total) + 1}${hold ? "s+" : "+ reps"} ${overSets(n3, null, hold ? "hold" : "set")} at ${m3[1]}`;
   }
   function overSets(n3, plan, kind) {
     const w2 = kind === "hold" ? "hold" : "set";
@@ -7720,12 +7739,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function lastCell(b2, i5, dup) {
     return !dup && Array.isArray(b2.prev) && i5 >= 0 && i5 < b2.prev.length ? b2.prev[i5] : "";
-  }
-  function lastHead(b2, dup) {
-    const t4 = b2.last || "";
-    if (dup || !Array.isArray(b2.prev) || !b2.prev.length || b2.prevOff) return t4;
-    const k2 = t4.indexOf("):");
-    return k2 > 0 ? t4.slice(0, k2 + 1) : t4;
   }
   var lineAfter = (a2, b2) => a2.exId === b2.exId && !a2.light === !b2.light && b2.ln?.i != null && (a2.ln?.i ?? 0) < b2.ln.i;
   function cardAt(ex, i5) {
@@ -8404,7 +8417,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const at2 = triedAt(q, q.topW).slice(0, k2);
     return q.read != null && at2.length ? mean(at2.map((p3) => p3.missed ? 0 : scoreOf(p3.load, p3.r))) : q.read;
   }
-  function repsOf2(q, k2) {
+  function repsOf3(q, k2) {
     const at2 = triedAt(q, q.topW).slice(0, k2);
     return at2.length ? at2.reduce((a2, p3) => a2 + p3.r, 0) / at2.length : q.topReps / q.topN;
   }
@@ -8417,7 +8430,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!ref.length) return false;
     if (x2.read != null && ref.some((q) => q.read != null)) return atUsualLoad(x2, ref);
     const k2 = usualSets(ref);
-    return ref.every((q) => x2.topW >= q.topW - EPS_SAME && repsOf2(x2, k2) >= repsOf2(q, k2) * USUAL_SHARE);
+    return ref.every((q) => x2.topW >= q.topW - EPS_SAME && repsOf3(x2, k2) >= repsOf3(q, k2) * USUAL_SHARE);
   }
   function setsHeldTo(usualSets2, plan, saved, reached) {
     if (saved != null && reached) return saved;
@@ -8461,7 +8474,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const tr = (q) => readingOf(q, k2) ?? 0;
       if (x2.read != null && before2.every((q) => q.read != null))
         return tr(x2) < usual(before2.map(tr), tr(x2)) * USUAL_SHARE - EPS ? "reading" : void 0;
-      const per = (q) => repsOf2(q, k2);
+      const per = (q) => repsOf3(q, k2);
       const lighterW = x2.topW < usualW - EPS_SAME;
       return lighterW || per(x2) < usual(before2.map(per), per(x2)) * USUAL_SHARE - EPS ? "reading" : void 0;
     }
@@ -8539,8 +8552,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function prOfSet(ex, h3, read, before2, p3) {
     if (!(p3.r > 0)) return null;
-    const alone = (q, heaviest) => {
-      const pr2 = prJudge(ex, h3, read, [q], heaviest);
+    const alone = (q, heaviest2) => {
+      const pr2 = prJudge(ex, h3, read, [q], heaviest2);
       return pr2 && pr2.big ? pr2 : null;
     };
     const done = before2.filter((q) => q.r > 0);
@@ -9148,6 +9161,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return out;
   }
   var atWorkLoad = (x2, w2) => x2.raised ? x2.pts.filter((p3) => p3.w > w2 - EPS_SAME) : atLoad(x2.pts, w2);
+  var lastSets = ({ prev, prevR, prevOn, prevOff }) => ({ prev, prevR, prevOn, prevOff });
   function lastOf(all, base, fmt, now3, repMin) {
     const rec2 = all && all.length ? all[all.length - 1] : base;
     const kind = sessionWord(rec2);
@@ -9169,6 +9183,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return {
       line,
       prev: shown3.map(fmt).slice(0, LIMITS.sets),
+      prevR: shown3.map((p3) => p3.r).slice(0, LIMITS.sets),
+      prevOn: rec2.date,
       prevOff: shown3.length < rec2.pts.length || miss.length > 0 || void 0,
       lastR: (wp.length ? wp : repsFrom.pts).map((p3) => fl(p3.r)),
       lastW: wl,
@@ -9948,10 +9964,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     pyramid: "Pyramid",
     "531": "5/3/1"
   };
-  var repsOf3 = (ex, { lo, hi, out }) => `${out ? lo : repSpan(lo, hi, "-")}${ex.timed ? "s" : ""}${out ? "+" : ""}`;
-  var repsAsked = (ex, p3, out) => repsOf3(ex, { lo: +p3.repMin, hi: +p3.repMax, ...out ? { out } : {} });
-  var setsSaid = (ex, p3) => `${p3.n} × ${repsOf3(ex, p3)}`;
-  var listSaid = (ex, lines) => lines.map((p3) => lines.length > 2 && lines.every((q) => q.n === 1) ? repsOf3(ex, p3) : setsSaid(ex, p3)).join(", ");
+  var repsOf4 = (ex, { lo, hi, out }) => `${out ? lo : repSpan(lo, hi, "-")}${ex.timed ? "s" : ""}${out ? "+" : ""}`;
+  var repsAsked = (ex, p3, out) => repsOf4(ex, { lo: +p3.repMin, hi: +p3.repMax, ...out ? { out } : {} });
+  var setsSaid = (ex, p3) => `${p3.n} × ${repsOf4(ex, p3)}`;
+  var listSaid = (ex, lines) => lines.map((p3) => lines.length > 2 && lines.every((q) => q.n === 1) ? repsOf4(ex, p3) : setsSaid(ex, p3)).join(", ");
   function linesSaid(ex, lines, by, named2) {
     const { find, wk } = lines[0].ln ?? {}, style = by === "531" ? `${STYLE_NAMES[by]}, ` : "";
     if (find) return upFirst(`${style}first time`);
@@ -9971,7 +9987,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var weekSaidIn = (M3, ex, lines, loads) => lines.map((p3, i5) => {
     const w2 = loads[i5], at2 = w2 != null ? bareIn(M3, ex, w2) : p3.pc != null ? `${r1(p3.pc * PERCENT)}%` : "";
-    return p3.n === 1 && at2 ? `${at2}×${repsOf3(ex, p3)}` : `${setsSaid(ex, p3)}${at2 ? ` at ${at2}` : ""}`;
+    return p3.n === 1 && at2 ? `${at2}×${repsOf4(ex, p3)}` : `${setsSaid(ex, p3)}${at2 ? ` at ${at2}` : ""}`;
   }).join(", ");
   function planSaid(ex, it, weeks, now3) {
     const [lines] = weeks, { by } = it.sp ?? {};
@@ -10447,6 +10463,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const at2 = a2.w == null ? "" : `${loadLabelIn(M3, ex, a2.w)}${ex.bw ? "" : " " + UIn(M3)}${loadNote(ex)}`;
     const target2 = y2.k === "line" ? lineTarget(plan, ex, y2.y, at2) : targetIn(M3, plan, ex, a2, at2);
     const need = needIn(plan, ex, a2);
+    const head = a2.inj ? `${injLabel(a2.inj)} protected` : a2.away ? "Start light" : y2.k === "first" || y2.k === "kin" ? "First time" : "";
     const why = whyIn(M3, ex, plan, a2, target2), said4 = (...x2) => x2.filter(Boolean).join(" ");
     const open = DOWN.has(y2.k) || y2.k === "line" || y2.k === "beat" && !!y2.one || y2.k === "up" && !!y2.run, reason = open ? why : "";
     const text = said4(y2.k !== "same" && a2.last, why, ...allOutWords(ex, plan), open && ruleOfIn(M3, ex, plan, a2));
@@ -10456,6 +10473,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       text,
       target: target2,
       ...need ? { need } : {},
+      ...head ? { head } : {},
       ...reason ? { reason } : {},
       easier: harder ?? (a2.drift ? easierTextIn(M3, ex, a2.drift) : null),
       // The line is short enough to say on every exercise; a later one says it again (hintOnce).
@@ -10475,19 +10493,27 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       need: Math.abs(a2.top - a2.w) <= rackTolIn(M3) ? "same weight, fewer sets" : `was ${loadLabelIn(M3, ex, a2.top)}`
     };
   }
+  function loadsSaidIn(M3, ex, ws) {
+    const said4 = [...new Set(ws.flatMap((w2) => w2 == null ? [] : [loadLabelIn(M3, ex, w2)]))], mode = loadMode(ex);
+    return said4.length ? `${said4.join(", ")}${ex.bw ? "" : ` ${UIn(M3)}`}${mode === "each" ? " each" : mode === "side" ? " a side" : ""}` : "";
+  }
+  function needsSaid(needs) {
+    if (needs.length === 1) return needs[0].filter(Boolean).join(" ");
+    return needs.reduce((said4, [n3, of]) => {
+      const more = of !== "" && of !== "reps";
+      return `${said4}${said4 ? more ? ", then " : ", " : ""}${n3}${more ? ` ${of}` : ""}`;
+    }, "");
+  }
   function briefIn(M3, ex, lines) {
     const asks = lines.map((x2) => x2.sg), lead = asks.find((a2) => a2.need) ?? asks[0];
-    const loads = [...new Set(asks.flatMap((a2) => a2.w == null ? [] : [loadLabelIn(M3, ex, a2.w)]))], mode = loadMode(ex);
-    const load2 = loads.length ? `${loads.join(", ")}${ex.bw ? "" : ` ${UIn(M3)}`}${mode === "each" ? " each" : mode === "side" ? " a side" : ""}` : lead.away ? "Start light" : "First time";
-    const needs = asks.flatMap((a2) => a2.need ? [a2.need] : []);
-    if (lead.inj || !needs.length) return { load: load2, ...restIn(M3, ex, lead) };
-    if (needs.length === 1) return { load: load2, need: needs[0].filter(Boolean).join(" ") };
+    const load2 = loadsSaidIn(
+      M3,
+      ex,
+      asks.map((a2) => a2.w)
+    ), needs = asks.flatMap((a2) => a2.need ? [a2.need] : []);
     return {
-      load: load2,
-      need: needs.reduce((said4, [n3, of]) => {
-        const more = of !== "" && of !== "reps";
-        return `${said4}${said4 ? more ? ", then " : ", " : ""}${n3}${more ? ` ${of}` : ""}`;
-      }, "")
+      load: load2 || (lead.away ? "Start light" : "First time"),
+      ...lead.inj || !needs.length ? restIn(M3, ex, lead) : { need: needsSaid(needs) }
     };
   }
 
@@ -10580,8 +10606,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       plan,
       {
         top: base.top,
-        prev: base.prev,
-        prevOff: base.prevOff,
+        ...lastSets(base),
         w: w2,
         why: opts.deload || opts.light ? { k: "light", name: lightWord(opts) } : { k: "back" },
         lastR: Array(n3).fill(+plan.repMin),
@@ -10748,8 +10773,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (injM)
       return {
         ...was,
-        prev: L0.prev,
-        prevOff: L0.prevOff,
+        ...lastSets(L0),
         w: top,
         why: { k: "injury" },
         lastW: L0.lastW,
@@ -10783,7 +10807,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const usual = sgSameDayIn(M3, C2) || sgHeldIn(M3, C2) || sgAfterReturnIn(M3, C2) || sgNextIn(M3, C2);
     const res = opts.backOff && sgBackOffIn(M3, C2, usual) || usual;
     const tgt = res.tgt && res.tgt.kind === "load" ? { ...res.tgt, n: tp.length } : res.tgt;
-    return res.last ? { ...res, tgt, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : { ...res, tgt };
+    return res.last ? { ...res, tgt, ...lastSets(L0), lastW: L0.lastW } : { ...res, tgt };
   }
   function sgAfterReturnIn(M3, C2) {
     const { ex, plan, all, exps, last, top, cap, planPts, was, prevBest, spare } = C2;
@@ -11038,8 +11062,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const L0 = lastOf(all, last, held6, M3.today());
     const was = {
       top,
-      prev: L0.prev,
-      prevOff: L0.prevOff,
+      ...lastSets(L0),
       w: at2,
       lastR: L0.lastR,
       lastW: Math.abs(L0.lastW - top) < EPS_SAME ? at2 : L0.lastW,
@@ -11359,7 +11382,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return { k: "shared", of: alike2[0] === i5 ? null : span(alike2[0]) };
       })();
       const why = inj ? { k: "injury" } : line ? { k: "line", y: line } : { k: "first" };
-      const last = L0 ? { last: L0.line, prev: L0.prev, prevOff: L0.prevOff } : mine2 ? { last: mine2.sg.last, prev: mine2.sg.prev, prevOff: mine2.sg.prevOff } : { last: "" };
+      const last = L0 ? { last: L0.line, ...lastSets(L0) } : mine2 ? { last: mine2.sg.last, ...lastSets(mine2.sg) } : { last: "" };
       const held6 = inj && w2 != null ? Math.min(w2, before2?.topW ?? w2) : w2;
       return {
         plan: ask2,
@@ -11380,7 +11403,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var partOf2 = (sg, at2, n3) => ({
     ...sg,
     lastR: sg.lastR.slice(at2, at2 + n3),
-    prev: sg.prev?.slice(at2, at2 + n3)
+    prev: sg.prev?.slice(at2, at2 + n3),
+    prevR: sg.prevR?.slice(at2, at2 + n3)
   });
   function askLinesIn(M3, exId, plan, opts = {}, given) {
     const ease = easesBackIn(M3, exId, opts), now3 = given ? { ...given, lines: ease ? given.lines.map(easyLine) : given.lines } : linesNowIn(M3, exId, plan, opts.before || M3.today(), !!(opts.deload || opts.light || ease));
@@ -12830,8 +12854,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const need = planOf(M3.s).n;
     const cur2 = weekStartIn(M3, M3.today());
     const thisWeek = weekSessionsIn(M3, cur2);
-    const needNow = weekNeedIn(M3, cur2);
-    const done = needNow > 0 && thisWeek >= needNow;
+    const needNow2 = weekNeedIn(M3, cur2);
+    const done = needNow2 > 0 && thisWeek >= needNow2;
     if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
     const first = weekStartIn(M3, sortedSessionsIn(M3)[0].date);
     let run2 = null, cnt = 0, best = 0;
@@ -13866,6 +13890,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var askThem = live(askThemIn);
   var askCard = live(askCardIn);
   var brief = live(briefIn);
+  var loadsSaid = live(loadsSaidIn);
   var linesAsk = live(linesAskIn);
   var weekAsks = live(weekAsksIn);
   var weekSaid = live(weekSaidIn);
@@ -19523,14 +19548,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }).filter((x2) => x2 > 0);
     return { avg, n: ss.length, plan: pl.length ? Math.round(pl.reduce((a2, b2) => a2 + b2, 0) / pl.length) : null };
   }
-  function bestLine(exId, upTo2) {
-    const r4 = allTimeBests(exId, upTo2);
-    if (!r4 || !r4.heavy) return "";
-    const ex = r4.ex;
-    const exps = (IDX().byEx[exId] || []).filter((x2) => !upTo2 || x2.date <= upTo2);
-    const last = exps[exps.length - 1];
-    const when = last && r4.heavy.date === last.date ? "" : `, ${fmtDate(r4.heavy.date)}`;
-    return `Heaviest ${setShort(ex, r4.heavy.p)}${loadNote(ex)}${when}`;
+  function heaviestSet(exId, upTo2) {
+    const h3 = allTimeBests(exId, upTo2)?.heavy;
+    return h3 ? { set: h3.p, date: h3.date } : null;
   }
   function bestSetLine(exId) {
     const r4 = allTimeBests(exId);
@@ -19802,6 +19822,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var MARK_SVG = '<svg class="mark" viewBox="-242 -378 484 756" aria-hidden="true" focusable="false"><rect class="mk-h" x="-30" y="-300" width="60" height="600" rx="14"/><rect class="mk-h" x="-80" y="-192" width="160" height="32" rx="12"/><rect class="mk-h" x="-80" y="160" width="160" height="32" rx="12"/><rect class="mk-p" x="-240" y="-376" width="480" height="92" rx="30"/><rect class="mk-p" x="-190" y="-270" width="380" height="66" rx="26"/><rect class="mk-p" x="-190" y="204" width="380" height="66" rx="26"/><rect class="mk-p" x="-240" y="284" width="480" height="92" rx="30"/></svg>';
   var LOCKUP = `<span class="vh">${APP_NAME}</span>${MARK_SVG}<span class="rn" aria-hidden="true">${WORDMARK.strong}</span><span aria-hidden="true">${WORDMARK.light}</span>`;
   var PR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>';
+  var NOTE_ICON = '<svg class="nic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.6 3h10.8A1.6 1.6 0 0 1 17 4.6v7.2L11.8 17H4.6A1.6 1.6 0 0 1 3 15.4V4.6A1.6 1.6 0 0 1 4.6 3Z"/><path d="M11.8 17v-3.6a1.6 1.6 0 0 1 1.6-1.6H17M6.5 7h7M6.5 10.2h3.5"/></svg>';
   var CAMERA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
   var MENU_ICON = '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 19.6c1.3-3.7 4.1-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/></svg>';
   var SHARE_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
@@ -21372,7 +21393,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     doneChanged: fixed(
       "tap",
       "That exercise changed. Check its sets.",
-      "Done's question, or a set far off, answered on an exercise changed meanwhile"
+      "A set far off, its question answered on an exercise changed meanwhile"
     ),
     exerciseRemoved: fixed("tap", "Exercise removed", "Remove from Session, or − Set on the last set", { undo: true }),
     entryChanged: fixed("tap", "That entry changed. Nothing was removed.", "Remove on a cardio entry changed meanwhile"),
@@ -21384,27 +21405,21 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       { undo: true }
     ),
     enterRepsFirst: fixed("tap", "Enter reps first", "Fill with no reps typed"),
-    nothingToFill: fixed("tap", "Nothing to fill", "Fill with every set done"),
-    filledLastReps: valued(
+    markNeeds: valued(
       "tap",
-      (v3) => `${count(v3.n, "set")} filled with last time's reps`,
-      { n: 3 },
-      "Fill with last time's reps",
-      { undo: true }
+      (v3) => `${v3.set} needs its own weight and reps`,
+      { set: "Set 2" },
+      "Mark All Done with a set that has nothing to take, or a number far off"
     ),
     warmupAdded: fixed("tap", "Warm-up set added", "Add Warm-Up"),
-    setsSkipped: valued(
-      "tap",
-      (v3) => `${v3.sets} skipped`,
-      { sets: "2 sets" },
-      "Done with sets left, Skip the Rest",
-      { undo: true }
-    ),
+    setsSkipped: valued("tap", (v3) => `${v3.sets} skipped`, { sets: "2 sets" }, "Skip Remaining", {
+      undo: true
+    }),
     setsLogged: valued(
       "tap",
       (v3) => `${v3.sets} logged${v3.at ? ` at ${v3.at}` : ""}`,
       { sets: "2 sets", at: "185 × 8" },
-      "Done with sets left, Log",
+      "Mark All Done",
       { undo: true }
     ),
     dropAdded: fixed("tap", "Drop set added", "Add Drop Set"),
@@ -21836,7 +21851,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     } else if (v3 && l4) {
       const t4 = left2 ? txt : "Go";
       if (v3.textContent !== t4) v3.textContent = t4;
-      const lt = left2 ? "Rest" + (timer.next ? " · " + timer.next : "") : "Rest done";
+      const lt = left2 ? timer.next || "Rest" : "Rest done";
       if (l4.textContent !== lt) l4.textContent = lt;
     }
     el.classList.toggle("done", !left2);
@@ -24702,6 +24717,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     onSet: null,
     grayAt: null,
     foldWait: /* @__PURE__ */ new WeakSet(),
+    warmOpen: /* @__PURE__ */ new WeakSet(),
     selAgain: null,
     replaceNext: null
   };
@@ -24728,6 +24744,12 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     blkShutObj.add(b2);
     ui.blkOpen.delete(blkKey(bi, b2));
     blkOpenObj.delete(b2);
+  }
+  var openAhead = /* @__PURE__ */ new WeakSet();
+  function blkUnopen(bi, b2) {
+    ui.blkOpen.delete(blkKey(bi, b2));
+    blkOpenObj.delete(b2);
+    openAhead.delete(b2);
   }
   function blkOpen(bi, b2) {
     ui.blkOpen.add(blkKey(bi, b2));
@@ -24930,55 +24952,38 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     }
     return best ? best.i : -1;
   }
-  function blockProgress(b2) {
-    const t0 = b2.tgt;
-    const t4 = effTarget(b2);
-    if (!t0 || !t4) return null;
-    const ex = EX(b2.exId);
-    const bw = bwRefLoad(ex);
-    const done = b2.sets.filter((s3) => s3.done && isMain(s3) && +(s3.r ?? 0) > 0);
-    if (!done.length) return { text: "", beat: false };
-    const v3 = judged2(b2, t4), whole = judged2(b2);
-    if (!v3 || !whole) return null;
-    const tw = t4.w ?? 0, raised2 = v3.raised, rows3 = b2.sets.filter(isMain).length;
-    const fewer = rows3 < (t0.n ?? 0) && !whole.reached;
-    const stays = "Fewer sets than usual: the target stays for next time";
-    const heavier = done.filter((s3) => (+(s3.w ?? 0) || 0) > tw + EPS_SAME);
-    let heavyBeat = false, heavyTxt = "";
-    if (heavier.length && t4.prevBest != null && !ex.timed) {
-      let best = null, bs = null;
-      const seen = /* @__PURE__ */ new Map();
-      for (const x2 of liftRead(b2.exId)) seeLoads(seen, everySet(x2));
-      for (const s3 of heavier) {
-        const v4 = statedE1(bw + prSameLoad(+(s3.w ?? 0) || 0, s3.u ?? null, seen), +(s3.r ?? 0));
-        if (v4 != null && (best == null || v4 > best)) {
-          best = v4;
-          bs = s3;
-        }
-      }
-      if (best != null) {
-        heavyBeat = best > t4.prevBest + EPS_SAME;
-        const asSet = !estSaid(ex);
-        const setW = bs ? setShort(ex, { w: +(bs.w ?? 0) || 0, r: +(bs.r ?? 0), u: bs.u }) : "";
-        const yet = !!bs && !!rowPR(b2, b2.sets.indexOf(bs), state.draft || today());
-        heavyTxt = asSet ? heavyBeat ? `Beaten by load: ${setW}${yet ? ", your best yet" : ""}` : raised2 ? "" : `Heavier than target: ${setW}` : heavyBeat ? `Beaten by load: ${fmtE(ex, best)} ${liftU(ex)} estimated${wasE(ex, best, t4.prevBest) ? `, previous best ${wasE(ex, best, t4.prevBest)}` : ""}` : raised2 ? "" : `Heavier than target, ${fmtE(ex, best)} ${liftU(ex)} estimated against a best of ${fmtE(ex, t4.prevBest)}`;
+  function heavierBest(b2, done, t4) {
+    const ex = EX(b2.exId), bw = bwRefLoad(ex), over2 = done.filter((s3) => (+(s3.w ?? 0) || 0) > (t4.w ?? 0) + EPS_SAME);
+    if (!over2.length || t4.prevBest == null || ex.timed) return null;
+    const seen = /* @__PURE__ */ new Map();
+    for (const x2 of liftRead(b2.exId)) seeLoads(seen, everySet(x2));
+    let best = t4.prevBest + EPS_SAME, by = null;
+    for (const s3 of over2) {
+      const v3 = statedE1(bw + prSameLoad(+(s3.w ?? 0) || 0, s3.u ?? null, seen), +(s3.r ?? 0));
+      if (v3 != null && v3 > best) {
+        best = v3;
+        by = s3;
       }
     }
-    if (loweredTo(b2) != null) return { text: heavyBeat ? heavyTxt : "", beat: !fewer && heavyBeat };
-    if (t4.kind === "reps") {
-      const n3 = v3.got;
-      if (n3 == null) return { text: heavyTxt || `Nothing logged at ${loadLabel(ex, tw)} yet`, beat: !fewer && heavyBeat };
-      const tn = t4.n ?? 0, total = (whole.reached ? t0.total : t4.total) ?? 0;
-      const where = raised2 ? "" : v3.heavier ? " at that load or heavier" : " at that load";
-      const sx = ex.timed ? "s" : "", u4 = ex.timed ? "s" : " reps";
-      const base2 = fewer && v3.reached ? `${n3}${u4} over ${tn} set${tn === 1 ? "" : "s"}, last time ${total}${sx} over those. ${stays}` : v3.reached ? `Beaten: ${n3}${u4}${where}, last time ${total}${sx}` : `${n3}${sx} of ${total + 1}${u4} so far${where}`;
-      return { text: heavyTxt ? `${base2}. ${heavyTxt}` : base2, beat: whole.reached || !fewer && heavyBeat };
-    }
-    const planned = Math.min(rows3, +b2.plan.sets || rows3), hit = v3.got ?? 0;
-    const least2 = `${leastReps(b2.plan, t4.repMin ?? 0, ex.timed)}${raised2 ? "" : " at that load"}`, count3 = planned === 1 ? hit ? `You hit ${least2}` : `Not ${least2} yet` : `${hit} of ${planned} sets hit ${least2}`;
-    const base = `${count3}${fewer && planned > 0 && hit >= planned ? `. ${stays}` : ""}`;
-    return { text: heavyTxt ? `${base}. ${heavyTxt}` : base, beat: whole.reached || !fewer && heavyBeat };
+    return by;
   }
+  function blockProgress(b2) {
+    const all = b2.tgt, t4 = effTarget(b2), v3 = t4 && judged2(b2, t4), whole = judged2(b2);
+    if (!all || !t4 || !v3 || !whole) return null;
+    const rows3 = b2.sets.filter(isMain).length, by = heavierBest(
+      b2,
+      b2.sets.filter((s3) => s3.done && isMain(s3) && +(s3.r ?? 0) > 0),
+      t4
+    );
+    const fewer = rows3 < (all.n ?? 0) && !whole.reached, beat = whole.reached || !fewer && !!by;
+    const now3 = { beat, got: null, of: 0, by, stays: false };
+    if (loweredTo(b2) != null) return { ...now3, beat: !fewer && !!by };
+    if (t4.kind === "reps")
+      return { ...now3, got: v3.got, of: ((whole.reached ? all.total : t4.total) ?? 0) + 1, stays: fewer && v3.reached };
+    const planned = Math.min(rows3, +b2.plan.sets || rows3);
+    return { ...now3, stays: fewer && planned > 0 && (v3.got ?? 0) >= planned };
+  }
+  var rowLoadBare = (b2, w2) => saidLoad(EX(b2.exId), w2, b2.sets.find((x2) => x2.w != null && Math.abs(x2.w - w2) < EPS && x2.u)?.u);
   function remainMin(d3) {
     return sessLeftMin(d3);
   }
@@ -25035,9 +25040,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     hintAgain: sg.again || void 0,
     reason: sg.reason,
     last: sg.last,
-    prev: sg.prev || void 0,
-    prevOff: sg.prevOff || void 0,
+    ...lastSets(sg),
     target: sg.target,
+    need: sg.need,
+    head: sg.head,
     tgt: sg.tgt,
     easier: sg.easier || null,
     lastR: sg.lastR,
@@ -25279,9 +25285,10 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       hint: sg.text,
       hintAgain: sg.again || void 0,
       last: sg.last,
-      prev: sg.prev || void 0,
-      prevOff: sg.prevOff || void 0,
+      ...lastSets(sg),
       target: sg.target,
+      need: sg.need,
+      head: sg.head,
       reason: sg.reason,
       easier: sg.easier || null
     });
@@ -25449,24 +25456,35 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       { inProgress: true }
     );
     if (val && isMissed(s3) && isMain(s3)) say("loggedMissed");
-    if (val && !d3.editingId && blockDone(b2) && !blkIsOpen(bi, b2)) W.foldWait.add(b2);
-    onLiftDraw(bi, redraw);
+    const card = cardOf(d3.ex, b2), all = val && !d3.editingId && card.every(blockDone);
+    if (all) foldSoon(card);
+    onLiftDraw(bi, redraw, si);
     if (!wasPR) prMoment(bi, si);
     if (val && !again2) restAfter(bi, si);
     else if (!val && !again2) restEnded(s3);
     if (W.foldT) clearTimeout(W.foldT);
     W.foldT = null;
+    const line = lineNow(card);
     const askRir = val && state.settings.rirAsk === true && !s3.warm && s3.rir == null && rirShow(EX(b2.exId)) && !!document.querySelector(`.rirb[data-b="${bi}"][data-s="${si}"]`);
     if (askRir) rirShowStrip(bi, si);
     else if (!val) rirClose();
     const nx = b2.sets[si + 1];
     if (val && !again2 && !askRir && !d3.editingId && b2.plan.ss && !(nx && nx.drop && !nx.done)) ssNext(b2);
-    else if (val && !again2 && !askRir && !d3.editingId && !b2.plan.ss && !blockDone(b2)) nextSetClear(bi);
-    if (val && !askRir && !d3.editingId && blockDone(b2)) {
+    else if (val && !again2 && !askRir && !d3.editingId && !b2.plan.ss && line)
+      nextSetClear(blockDone(b2) ? d3.ex.indexOf(line) : bi);
+    if (all && !askRir) {
       const rf = blkRef(bi);
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
     }
-    if (val && cardOf(d3.ex, b2).flatMap((x2) => x2.sets.filter((y2) => y2.done)).length === 1 && orderAt(b2) >= 0) orderSoon(b2);
+    if (val && card.flatMap((x2) => x2.sets.filter((y2) => y2.done)).length === 1 && orderAt(b2) >= 0) orderSoon(b2);
+  }
+  function foldSoon(card) {
+    const d3 = state.draft;
+    if (!d3) return;
+    for (const x2 of card) {
+      if (openAhead.has(x2)) blkUnopen(d3.ex.indexOf(x2), x2);
+      if (!blkIsOpen(d3.ex.indexOf(x2), x2)) W.foldWait.add(x2);
+    }
   }
   var pairOf = (d3, b2) => cardsOf(d3.ex).filter((c4) => c4[0].plan.ss === b2.plan.ss);
   function restAfter(bi, si) {
@@ -25592,7 +25610,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       return j3 >= 0 && heldAt(j3) >= 0 && (W.foldWait.has(x2) || blkIsOpen(j3, x2));
     };
     const left2 = (x2) => (!blockDone(x2) || held6(x2)) && !cardShut(d3, x2);
-    const i5 = blkIdx(W.onLift);
+    const seen = blkIdx(W.onLift), i5 = seen >= 0 ? seen : d3.ex.reduce((k2, x2, j3) => x2.sets.some((y2) => y2.done && notWarm(y2)) ? j3 : k2, -1);
     const at2 = i5 >= 0 ? d3.ex[i5] : void 0;
     const nx = at2 && !left2(at2) ? nextLift(d3, i5) : -1;
     const b2 = at2 && left2(at2) ? at2 : nx >= 0 && left2(d3.ex[nx]) ? d3.ex[nx] : d3.ex.find(left2);
@@ -25601,43 +25619,59 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       b2.plan.ss ? pairOf(d3, b2).flatMap((c4) => (c4.includes(b2) ? b2 : lineNow(c4) ?? c4.find(left2)) ?? []).filter(left2) : [b2]
     );
   }
+  function warmFolded(d3, b2) {
+    const n3 = b2.sets.findIndex(notWarm), k2 = n3 < 0 ? b2.sets.length : n3, free = !!EX(b2.exId).bw;
+    const shown3 = (x2, i5) => (free || (x2.w ?? greyW(b2, i5, d3.date)) != null) && +(x2.r ?? greyR(b2, i5) ?? 0) > 0;
+    return !W.warmOpen.has(b2) && b2.sets.slice(0, k2).every(shown3) ? k2 : 0;
+  }
+  var dropLine = (card) => card.filter((x2) => x2.sets.some((y2) => y2.done && isMain(y2))).pop() ?? lineNow(card) ?? card[card.length - 1];
   function stepAt(b2, bi) {
     const i5 = heldAt(bi);
-    return i5 >= 0 ? i5 : nextSet(b2);
+    return i5 >= 0 ? i5 : nextSet(b2, state.draft && warmFolded(state.draft, b2) ? notWarm : void 0);
   }
-  function onLiftDraw(bi, draw2) {
-    const d3 = state.draft;
-    const was = d3 ? liftsOn(d3) : null;
+  function onLiftDraw(bi, draw2, si) {
     W.onLift = blkRef(bi);
     if (W.onSet && blkIdx(W.onSet.b) !== bi) W.onSet = null;
     const ref = W.onLift;
-    const el = document.getElementById("blk-" + bi);
-    const top = el ? el.getBoundingClientRect().top : null;
+    const topOf = (i5) => {
+      const el = si != null && document.querySelector(`.sg [data-act="sDone"][data-b="${i5}"][data-s="${si}"]`) || document.getElementById("blk-" + i5);
+      return el ? el.getBoundingClientRect().top : null;
+    };
+    const was = topOf(bi);
     draw2();
-    const now3 = state.draft ? liftsOn(state.draft) : null;
-    if (top == null || !was || !now3 || was.size === now3.size && [...was].every((x2) => now3.has(x2))) return;
-    const j3 = blkIdx(ref);
-    const el2 = j3 >= 0 ? document.getElementById("blk-" + j3) : null;
-    if (el2) pageBy(el2.getBoundingClientRect().top - top);
+    const j3 = blkIdx(ref), now3 = j3 >= 0 ? topOf(j3) : null;
+    if (was != null && now3 != null && now3 !== was) pageBy(now3 - was);
+  }
+  var shownAs = (d3, b2, si) => {
+    const s3 = b2.sets[si], gray = greyR(b2, si);
+    return {
+      w: s3.w ?? greyW(b2, si, d3.date),
+      u: s3.w != null ? s3.u ?? null : greyU(b2, si, d3.date),
+      r: isMissed(s3) || +(s3.r ?? 0) > 0 ? Number(s3.r) : gray == null ? null : Math.round(gray)
+    };
+  };
+  function setDue(d3) {
+    let due = null;
+    for (const b2 of liftsOn(d3)) {
+      const si = nextSet(b2, notWarm), done = cardOf(d3.ex, b2).reduce((t4, x2) => t4 + x2.sets.filter((y2) => y2.done && isMain(y2)).length, 0);
+      if (si >= 0 && (!due || done < due.done)) due = { b: b2, si, done };
+    }
+    return due && { b: due.b, si: due.si };
   }
   function restNext(bi) {
-    const d3 = state.draft;
-    const b2 = d3 && d3.ex[bi];
-    if (!d3 || !b2) return "";
-    const card = cardOf(d3.ex, b2), left2 = (x2) => nextSet(x2, isMain) >= 0;
-    const to = (b2.plan.ss ? d3.ex.find((x2) => x2.plan.ss === b2.plan.ss && left2(x2)) : left2(b2) ? b2 : card.find(left2)) || b2;
-    const si = nextSet(to, isMain);
-    if (si >= 0) return card.includes(to) ? `next set ${setNo(card, to, si)}` : `next: ${itemName(to)}`;
-    const i5 = d3.ex.indexOf(to);
-    const nx = nextLift(d3, i5);
-    return nx >= 0 && nx !== i5 ? `next: ${itemName(d3.ex[nx])}` : "";
+    const d3 = state.draft, b2 = d3?.ex[bi];
+    if (!d3) return "";
+    const due = setDue(d3);
+    if (due && b2 && cardOf(d3.ex, b2).includes(due.b)) {
+      const x2 = shownAs(d3, due.b, due.si);
+      if (x2.r != null) return `Next ${setShort(EX(due.b.exId), { ...x2, w: x2.w ?? 0 })}`;
+    }
+    const nx = due ? due.b : d3.ex[nextLift(d3, bi)];
+    return nx ? `Next: ${itemName(nx)}` : "";
   }
   function restFollow() {
     const d3 = state.draft;
-    if (!d3 || !timer.of) return;
-    const i5 = d3.ex.findIndex((b2) => b2.bid === timer.of);
-    const j3 = i5 >= 0 ? -1 : nextLift(d3, -1);
-    restSays(i5 >= 0 ? restNext(i5) : j3 >= 0 ? `next: ${itemName(d3.ex[j3])}` : "");
+    if (d3 && timer.of) restSays(restNext(d3.ex.findIndex((b2) => b2.bid === timer.of)));
   }
   function ssNext(b2) {
     const d3 = state.draft;
@@ -25734,12 +25768,12 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!d3 || d3.editingId || ui.modal || !sessionShown()) return;
     const bi = blkIdx(ref);
     const b2 = bi < 0 ? null : d3.ex[bi];
-    if (!b2 || !blockDone(b2) || blkIsOpen(bi, b2)) return;
+    if (!b2 || !cardOf(d3.ex, b2).every(blockDone) || blkIsOpen(bi, b2)) return;
     if (document.querySelector(".rirstrip")) {
       W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.strip);
       return;
     }
-    const nx = nextLift(d3, bi), head = nx >= 0 && cardOf(d3.ex, b2).includes(d3.ex[nx]) ? "blk-" + cardAt(d3.ex, bi)[0] : null;
+    const nx = nextLift(d3, bi);
     const a0 = nx >= 0 ? document.getElementById("blk-" + nx) : null;
     const top0 = a0 ? a0.getBoundingClientRect().top : null;
     rerenderKeepScroll();
@@ -25747,13 +25781,13 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!a1 || top0 == null) return;
     const ae = document.activeElement;
     if (ae && a1.contains(ae)) pageBy(a1.getBoundingClientRect().top - top0);
-    else foldGlide(a1, top0, head ? document.getElementById(head) : null);
+    else foldGlide(a1, top0);
   }
   var GLIDE_EASE = 3;
-  function foldGlide(a1, top0, head) {
-    const y0 = pageY(), r12 = a1.getBoundingClientRect(), a2 = r12.top, top = head?.getBoundingClientRect().top ?? a2, above = r12.bottom - top <= bottomBarsTop() - frameTop() ? a2 - top : 0;
+  function foldGlide(a1, top0) {
+    const y0 = pageY(), r12 = a1.getBoundingClientRect(), a2 = r12.top;
     const cs = getComputedStyle(a1);
-    const m0 = parseFloat(cs.marginTop) || 0, sm = (parseFloat(cs.scrollMarginTop) || 0) + above;
+    const m0 = parseFloat(cs.marginTop) || 0, sm = parseFloat(cs.scrollMarginTop) || 0;
     const most2 = pageMost();
     const y1 = Math.max(0, Math.min(most2, y0 + a2 - frameTop() - sm));
     const vEnd = y0 + a2 - y1;
@@ -31741,6 +31775,67 @@ ${group([
     }
   };
 
+  // src/app/workstrip.ts
+  var cellPart = (c4) => b`<div class=${c4.met ? "met" : A}><div class="l">${c4.l}${c4.tip ? tipButton(c4.tip, "Why this target") : ""}</div><div class="v">${c4.n ? b`<b>${c4.n}</b>` : ""}${c4.of}</div></div>`;
+  function needNow(b2, ex) {
+    const t4 = effTarget(b2), s3 = ex.timed ? "s" : "";
+    if (t4?.kind === "reps" && !t4.one && (t4 !== b2.tgt || !b2.need))
+      return [`${Number(t4.total) + 1}${s3}+`, Number(t4.n) !== 1 ? "in all" : ex.timed ? "" : "reps"];
+    return b2.need ?? [`${b2.plan.repMin}${s3}+`, ex.timed ? "a hold" : "a set"];
+  }
+  function targetCell(card, b2, ex) {
+    const load2 = (w3) => rowLoadBare(b2, w3);
+    const [n3, of] = needNow(b2, ex);
+    if (b2.inj && b2.head && b2.sw != null) return { l: b2.head, n: load2(b2.sw) };
+    if (b2.head) return { l: b2.head, n: n3, of: ex.timed ? of : `reps ${of}` };
+    const p3 = blockProgress(b2), tip = whyTarget(b2), first = setsAbove(card, b2) + 1, sets = b2.sets.filter(isMain).length, one = card.length > 1 && sets === 1, w2 = b2.tgt?.w ?? b2.sw;
+    const low = loweredTo(b2), up = low == null && raisedByApp(b2) ? loadAhead(b2) : null, now3 = low ?? (up != null && w2 != null && up > w2 ? up : null);
+    const l4 = card.length > 1 ? `Target, ${one ? `set ${first}` : `sets ${first}-${first + sets - 1}`}` : now3 != null ? `Now, ${load2(now3)}` : w2 == null ? "Target" : `Target, ${load2(w2)}`;
+    const beat = p3?.beat ? { l: "Beaten", met: true } : { l: l4 };
+    if (p3?.got != null) return { ...beat, n: String(p3.got), of: `of ${p3.of}${ex.timed ? "s" : " reps"}`, tip };
+    if (p3?.beat && p3.by) return { ...beat, n: setShort(ex, { w: p3.by.w, r: p3.by.r, u: p3.by.u }), tip };
+    if (low != null) return { l: l4, n: `${b2.plan.repMin}+`, of: "a set", tip };
+    return { ...beat, n: n3, of: one && w2 != null && of === "reps" ? `at ${load2(w2)}` : of, tip };
+  }
+  function lastTime(b2, ex) {
+    const reps = b2.prevR ?? [];
+    if (!b2.last) return null;
+    return {
+      l: b2.prevOn ? `Last, ${fmtDayBrief(b2.prevOn, today())}` : "Last",
+      of: reps.length > 1 ? `${reps.reduce((t4, r4) => t4 + r4, 0)}${ex.timed ? "s" : " reps"}` : b2.prev?.[0] ?? "–"
+    };
+  }
+  function heaviest(d3, card, ex) {
+    if (onPlanMax(card)) {
+      const w2 = cardMax(card, d3.date)?.max?.w;
+      return w2 == null ? null : { l: "Plan Max", of: `${fmtWOf(ex, w2)} ${liftU(ex)}` };
+    }
+    const h3 = heaviestSet(card[0].exId, d3.past ? d3.date : "");
+    return h3 && { l: `Heaviest, ${fmtDayBrief(h3.date, today())}`, of: setShort(ex, h3.set) };
+  }
+  function underPart(d3, card, b2, bi, seen) {
+    const ex = shownEx(b2), p3 = blockProgress(b2), kind = ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded";
+    const why = !b2.target ? hintOnce(hintBare(b2), b2.hintAgain, kind, seen) : b2.adj ? "" : b2.reason;
+    const how = b2.ln?.out && b2.sets.filter((s3) => isMain(s3) && !s3.done).length === 1 ? allOutWords(ex, { ...b2.plan, out: true, sets: 1 }) : [];
+    const off = card.length > 1 ? null : backOffAsk(d3, b2), word2 = off && IDX().exStats[b2.exId]?.trend.word;
+    const said4 = [
+      // The sets its Last column can't show, beside the ones it can.
+      b2.last && (b2.prevOff || lastDup(d3, bi)) ? b2.last : "",
+      why,
+      ...how,
+      p3?.stays ? "Fewer sets than usual: the target stays for next time." : "",
+      off?.w == null ? "" : b`${word2 ? `${TREND_SAID[word2]}. ` : ""}<button type="button" class="linkbtn tall" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, off.w)}</button> ${tipButton("A little lighter, then build back up. A rule of thumb.", "Why back off")}`,
+      b2.easier ? b`<span class="ez">${b2.easier}</span>` : ""
+    ];
+    return said4.flatMap((x2) => x2 == null || x2 === "" ? [] : [x2]);
+  }
+  function stripPart(d3, card, seen) {
+    const b2 = lineNow(card) ?? card[card.length - 1], bi = d3.ex.indexOf(b2), ex = shownEx(b2);
+    const first = targetCell(card, b2, ex), rest2 = [lastTime(b2, ex), heaviest(d3, card, ex)].filter((c4) => c4 !== null);
+    const offer = card.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))) ? null : maxOffer(d3, b2);
+    return b`<div class="strip" id=${`strip-${d3.ex.indexOf(card[0])}`}>${cellPart(first)}${rest2.length ? b`<div class="sp2">${rest2.map(cellPart)}</div>` : ""}${underPart(d3, card, b2, bi, seen).map((t4) => b`<p class="x">${t4}</p>`)}</div>${offer != null ? b`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
+  }
+
   // src/app/workout.ts
   function machineLine(exId, bi) {
     const ex = EX(exId);
@@ -31753,7 +31848,6 @@ ${group([
       return b`<p class="small mcline">Setup: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`${word2} setup: ${setup}. Change`}>${setup}</button></p>`;
     return b`<p class="small mcline">${word2}: <button type="button" class="tag mctag" data-act="machineOpen" data-b=${String(bi)} aria-label=${`${word2}: ${name}. Change`}>${name}</button>${setup ? b` · ${setup}` : A}</p>`;
   }
-  var CARDIO_ADD_GAP_PX = 10;
   var visitKeys = /* @__PURE__ */ new WeakMap();
   function repeatKeyed(xs, id, part) {
     const ks = keysOf(xs, id);
@@ -31777,23 +31871,7 @@ ${group([
     if (!ex.perSide) return null;
     return ex.timed ? "Seconds per side: seconds for one side; do the same on the other." : "Reps per side: reps for one side; do the same on the other. One set still counts as one set.";
   }
-  var rowLoadBare = (b2, w2) => saidLoad(EX(b2.exId), w2, b2.sets.find((x2) => x2.w != null && Math.abs(x2.w - w2) < EPS && x2.u)?.u);
   var rowLoad = (b2, w2) => `${rowLoadBare(b2, w2)}${loadNote(EX(b2.exId))}`;
-  var raisedAt = (b2) => {
-    if (!raisedByApp(b2)) return null;
-    const w2 = Number(b2.tgt?.w), next2 = loadAhead(b2);
-    return next2 != null && next2 > w2 + EPS_SAME ? `, now ${rowLoad(b2, next2)}` : ` at ${rowLoad(b2, w2)} or heavier`;
-  };
-  function askedNow(b2) {
-    const low = loweredTo(b2);
-    return low != null ? `down to ${rowLoad(b2, low)}` : targetText(b2, raisedAt(b2)) || "";
-  }
-  function backOffOffer(d3, b2, bi) {
-    const sg = backOffAsk(d3, b2);
-    if (sg?.w == null) return "";
-    const word2 = IDX().exStats[b2.exId]?.trend.word;
-    return b`${word2 ? `${TREND_SAID[word2]}. ` : ""}<button class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, sg.w)}</button> ${tipButton("A little lighter, then build back up. A rule of thumb.", "Why back off")}`;
-  }
   var showsLoad = (b2, i5, w2) => Math.abs((effW(b2, i5, state.draft?.date ?? today()) ?? NaN) - w2) < EPS;
   function adjLine(b2, bi) {
     const a2 = b2.adj;
@@ -31870,6 +31948,7 @@ ${group([
   }
   function cardioDraftCard(d3) {
     const list = d3.cardio || [];
+    if (!list.length) return "";
     const rows3 = list.map(
       (c4, ci) => b`<div class="cgrid"><label class="field">Type<select data-cf="kind" data-c=${ci}>${CARDIO.map(([k2, l4]) => b`<option value=${k2} .selected=${c4.kind === k2}>${l4}</option>`)}</select></label>
     <label class="field">Minutes<input type="text" inputmode="numeric" data-cf="min" data-c=${ci} .value=${fieldValue(c4.min == null ? "" : String(c4.min))}></label>
@@ -31877,15 +31956,7 @@ ${group([
     <label class="field u-mt6">Distance (${distU()})<input type="text" inputmode="decimal" data-cf="dist" data-c=${ci} .value=${fieldValue(c4.dist ? String(distShow(c4.dist)) : "")} placeholder="optional"></label>
     <div class="row u-mt6"><select data-cf="when" data-c=${ci} class="u-f1" aria-label="When">${CWHEN.map(([k2, l4]) => b`<option value=${k2} .selected=${c4.when === k2}>${l4}</option>`)}</select><button class="btn sm danger" data-act="cDraftDel" data-c=${ci}>Remove</button></div>`
     );
-    const n3 = list.length;
-    const mins = list.reduce((a2, c4) => a2 + (c4.min || 0), 0);
-    return section({
-      sk: "logger:cardio",
-      title: "Cardio and Mobility",
-      sub: n3 ? `${n3} entr${n3 === 1 ? "y" : "ies"}${mins ? `, ${mins} min` : ""}` : "optional",
-      body: b`${rows3}
-  <div class="row" style=${`margin-top:${n3 ? CARDIO_ADD_GAP_PX : 0}px`}><button class="btn sm" data-act="cDraftAdd" data-when="pre">+ Before Lifting</button><button class="btn sm" data-act="cDraftAdd" data-when="post">+ After Lifting</button></div>`
-    });
+    return b`<div class="card"><h3 class="gl">Cardio and Mobility</h3>${rows3}</div>`;
   }
   function bgrip(bi, name) {
     return b`<span class="bgrip" role="button" tabindex="0" data-b=${bi} aria-label=${`Move ${name}: drag, or use the arrow keys`} title="Drag to move">⠿</span>`;
@@ -31895,7 +31966,7 @@ ${group([
     return k2 < 0 ? lt : b`${lt.slice(0, k2)}<wbr>${lt.slice(k2)}`;
   }
   var grayAt = (bi, si) => !!W.grayAt && W.grayAt.s === si && blkIdx(W.grayAt.b) === bi;
-  function setRow(d3, b2, bi, si, ex, nr, dupB, extra) {
+  function setRow(d3, b2, bi, si, ex, nr, dupB, extra, next2) {
     const s3 = b2.sets[si], card = cardOf(d3.ex, b2), called = setName(card, b2, si), nth = called.toLowerCase();
     const p3 = b2.plan;
     const g2 = greyR(b2, si);
@@ -31908,7 +31979,7 @@ ${group([
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? "need" : A} .value=${fieldValue(loadIn2(ex, s3.w))} placeholder=${gw != null ? loadIn2(ex, gw) : emptyLoad(ex)}>
         <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} ${ex.timed ? "seconds" : "reps"}${ex.perSide ? " per side" : ""}${extra ? `, ${repStep(ex)} more reaches the target` : ""}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? "more" : A} .value=${fieldValue(s3.r == null ? "" : String(s3.r))} placeholder=${ph}>${extra ? b`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : A}
         ${nr ? "" : rirButton(s3.rir, bi, si, p3.rir, nth)}
-        <button class=${"cbtn " + (s3.done ? "on" : "")} aria-label=${`${called} ${s3.done && isMissed(s3) ? "missed" : "done"}`} aria-pressed=${s3.done ? "true" : "false"} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s3.rir == null ? "" : String(s3.rir), nth) : A}${grayAt(bi, si) && s3.done ? b`<p class="small muted sgsaid">Saved as ${s3.r}${ex.timed ? "s. Held less" : " reps. Did fewer"}? Tap the number.</p>` : A}`;
+        <button class=${"cbtn " + (s3.done ? "on" : next2 ? "nx" : "")} aria-label=${`${called} ${s3.done && isMissed(s3) ? "missed" : "done"}`} aria-pressed=${s3.done ? "true" : "false"} data-act="sDone" data-b=${bi} data-s=${si}>✓</button></div>${stripIs(bi, si) ? rirStrip(bi, si, s3.rir == null ? "" : String(s3.rir), nth) : A}${grayAt(bi, si) && s3.done ? b`<p class="small muted sgsaid">Saved as ${s3.r}${ex.timed ? "s. Held less" : " reps. Did fewer"}? Tap the number.</p>` : A}`;
   }
   function stepStrip(d3, b2, bi, ex) {
     const si = stepAt(b2, bi);
@@ -31935,88 +32006,85 @@ ${group([
       `${up || step2} ${liftU(ex)} heavier`
     )}${pill("r", by, ex.timed ? "sec" : by === "1" ? "rep" : "reps", r4 <= 0, r4 >= LIMITS.reps, ex.timed ? `${by} seconds fewer` : "one rep fewer", ex.timed ? `${by} seconds more` : "one rep more")}</div></div>`;
   }
-  function progressLine(d3, b2, bi) {
-    const p3 = blockProgress(b2);
-    if (!p3) return "";
-    const offer = p3.text ? "" : backOffOffer(d3, b2, bi), said4 = p3.text || offer;
-    return b`<span class=${"tp" + (p3.beat ? " beat" : "") + (offer ? " offer" : "")} id=${`tp-${bi}`} aria-hidden=${said4 ? A : "true"}>${said4 || " "}</span>`;
+  function isFolded(d3, card, on) {
+    const a2 = d3.ex.indexOf(card[0]);
+    if (blkIsShut(a2, card[0])) return true;
+    if (d3.editingId || card.some((b2, i5) => blkIsOpen(a2 + i5, b2) || W.foldWait.has(b2))) return false;
+    return card.every(blockDone) || !d3.past && !card.some((b2) => on.has(b2));
   }
-  function factsLine(cls, parts) {
-    const fs = parts.filter(Boolean);
-    return fs.length ? b`<span class=${cls + " facts"}>${fs.map((f3, i5) => b`<span>${i5 ? b`<span class="fdot"> · </span>` : ""}${f3}</span>`)}</span>` : "";
-  }
-  var isFolded = (d3, card, a2) => blkIsShut(a2, card[0]) || !d3.editingId && card.every((b2, i5) => blockDone(b2) && !blkIsOpen(a2 + i5, b2) && !W.foldWait.has(b2));
-  var lineFolded = (d3, card, b2, bi) => !d3.editingId && !blkIsOpen(bi, b2) && !W.foldWait.has(b2) && (blockDone(b2) || b2 !== lineNow(card) && b2.sets.every((x2) => !x2.done && rowBlank(x2)));
   var prsIn = (d3, b2) => b2.sets.filter((x2, si) => !x2.warm && rowPR(b2, si, d3)).length;
-  var repsAsked2 = (ex, { plan: p3, ln }) => `${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ln?.out ? "+" : ""}${ex.perSide ? "/side" : ""}`;
-  function lineRow2(d3, ex, b2, bi, i5, name) {
-    const done = blockDone(b2), w2 = effW(b2, 0, d3.date);
-    const find = b2.ln?.find ? (b2.target || "").replace(/ than .*/, "") : "";
-    const line = done ? setsDone(ex, b2.sets) : find || (w2 == null ? `${repsAsked2(ex, b2)}${ex.timed ? "" : " reps"}` : `${loadIn2(ex, w2)}×${repsAsked2(ex, b2)}`);
-    return b`<div class="lnf" id=${i5 ? `blk-${bi}` : A} data-bi=${bi}><button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, ${name.toLowerCase()}, ${done ? "done. Open to edit" : `${line}. Open`}`}><span class=${done ? "bf-ck" : "bf-ck bf-todo"} aria-hidden="true">${done ? "✓" : ""}</span><span class="bf-t"><b>${name}</b><span>${line}</span></span>${prsIn(d3, b2) ? b`<span class="bf-pr">PR</span>` : ""}<span class="chev" aria-hidden="true"></span></button></div>`;
-  }
   function planWords2(d3, card, ex) {
-    const [b2] = card, n3 = (x2) => x2.sets.filter(isMain).length || x2.plan.sets;
-    if (!b2.ln?.all) return `${n3(b2)}×${repsAsked2(ex, b2)}`;
-    const lines = card.map((x2) => ({ plan: { ...x2.plan, sets: n3(x2) }, ln: x2.ln }));
-    return linesSaid(ex, lines, planFor(b2.exId, null, d3.dayId).sp?.by, false);
+    const lines = card.map((x2) => ({ plan: { ...x2.plan, sets: x2.sets.filter(isMain).length || x2.plan.sets }, ln: x2.ln })), by = card[0].ln?.all ? planFor(card[0].exId, null, d3.dayId).sp?.by : void 0;
+    return `${linesSaid(ex, lines, by, true)}${ex.perSide ? " per side" : ""}`;
   }
-  function hintPart(d3, b2, bi, hintSeen) {
-    const ex = shownEx(b2);
-    if (!b2.target)
-      return b`<p class="hint">${hintOnce(b2.hint || "", b2.hintAgain, ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded", hintSeen)}</p>`;
-    const why = whyTarget(b2), lines = !!b2.ln?.all, bl = lines ? "" : bestLine(b2.exId, d3.past ? d3.date : ""), word2 = b2.ln?.find && !b2.ln.i ? "First time" : d3.date === today() ? "Today" : "Target";
-    const offer = lines && !b2.sets.some((x2) => x2.done) ? maxOffer(d3, b2) : null, how = b2.ln?.out && b2.sets.filter((s3) => isMain(s3) && !s3.done).length === 1 ? allOutWords(ex, { ...b2.plan, out: true, sets: 1 }) : [];
-    const reason = b2.reason && !b2.adj ? [b2.reason] : [];
-    return b`<p class="hint"><b>${word2}: ${askedNow(b2)}</b>${why ? b` ${tipButton(why, "Why this target")}` : ""}${[...reason, ...how].map((t4) => b`<span class="why">${t4}</span>`)}${factsLine("tp muted", [lastHead(b2, lastDup(d3, bi)), bl])}${b2.easier ? b`<span class="tp ez">${b2.easier}</span>` : ""}${progressLine(d3, b2, bi)}</p>${offer != null ? b`<div class="row u-mt8"><button class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
-  }
-  function setsPart2(d3, b2, bi) {
-    const ex = shownEx(b2), p3 = b2.plan, nr = !rirShow(ex), side = sideTip(ex), dupB = lastDup(d3, bi), extra = extraRepAt(d3, b2), colWord = loadColWord(ex);
-    const canFill = !b2.ln?.all && !!b2.lastR && b2.lastR.some((r4) => r4 != null) && b2.sets.some((s3, i5) => !s3.done && isMain(s3) && s3.r == null && lastRFor(b2, i5) != null);
-    return b`<div class=${"sg head" + (nr ? " norir" : "")}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${colWord === "Per side" ? b`<span class="lhn">Per </span>side` : colWord}</span><span class=${side ? "hastip" : A} data-tip=${side ?? A}>${ex.timed ? ex.perSide ? "Sec/side" : "Sec" : ex.perSide ? "Reps/side" : "Reps"}</span>${nr ? "" : b`<span>${effName()}</span>`}<span>Done</span></div>${repeatKeyed(
-      b2.sets,
-      (x2) => x2.rid,
-      (_2, si) => setRow(d3, b2, bi, si, ex, nr, dupB, si === extra)
-    )}${stepStrip(d3, b2, bi, ex)}${adjLine(b2, bi)}<div class="row u-mt8">${canFill ? b`<button class="btn sm" data-act="fillLast" data-b=${bi} aria-label="Copy last session's reps" data-tip="Fill empty rows with last session's reps">Copy Last</button>` : ""}<button class="btn sm" data-act="sAdd" data-b=${bi} aria-label="Add a set" data-tip="Add a working set at the last load">+ Set</button><button class="btn sm" data-act="sDel" data-b=${bi} aria-label="Remove a set" data-tip="Removes the last set not yet done" ?disabled=${!b2.sets.length}>− Set</button>${!ex.timed && b2.sets.some((x2) => x2.done && isMain(x2)) ? b`<button class="btn sm" data-act="dropAdd" data-b=${bi} aria-label="Add a drop set" data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>` : ""}${!d3.editingId && b2.sets.some((x2) => x2.done && !x2.warm) && b2.sets.some((x2) => !x2.done) ? b`<button class="btn sm bdone" data-act="bDoneAll" data-b=${bi} aria-label=${`Done with ${ex.name}`} data-tip="Skip the sets left, or log the numbers each one shows">✓ Done</button>` : ""}${state.settings.timerMode !== "off" && +p3.rest > 0 && !d3.past ? b`<button class="btn sm rest" data-act="tStart" data-b=${bi} aria-label=${`Start a ${p3.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div>`;
-  }
-  function cardPart2(d3, card, letters, hintSeen, calIdx, bwAt2) {
-    const [b2] = card, bi = d3.ex.indexOf(b2), ex = shownEx(b2), p3 = b2.plan, ss = p3.ss ? letters[p3.ss] : null, nr = !rirShow(ex);
-    const grp = ss ? cardsOf(d3.ex).filter((c4) => c4[0].plan.ss === p3.ss) : [];
-    const gk = grp.findIndex((c4) => c4[0] === b2);
-    const ssCls = ss ? ` ss${gk === 0 ? " ss-first" : ""}${gk === grp.length - 1 ? " ss-last" : ""}` : "";
-    const ssLbl = ss ? b`<span class="sslbl">${ss}${gk + 1}</span> ` : "";
-    if (isFolded(d3, card, bi)) {
-      const prs = card.reduce((t4, x2) => t4 + prsIn(d3, x2), 0);
-      const done = card.every(blockDone);
-      const work = card.flatMap((x2) => x2.sets.filter(isMain));
-      const line2 = done ? card.map((x2) => setsDone(ex, x2.sets)).join(", ") : `${work.filter((x2) => x2.done).length} of ${work.length} sets`;
-      return b`<section class=${"block folded" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${bgrip(bi, ex.name)}<button class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${done ? `${ex.name}, done. Open to edit` : `${ex.name}, ${line2} done. Open`}><span class=${done ? "bf-ck" : "bf-ck bf-todo"} aria-hidden="true">${done ? "✓" : ""}</span><span class="bf-t"><b>${ssLbl}${ex.name}</b><span>${line2}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}<span class="chev" aria-hidden="true"></span></button></section>`;
-    }
-    const partner = grp.filter((c4) => c4[0] !== b2).map((c4) => itemName(c4[0])).join(" + ");
-    const line = (x2, i5) => {
-      const above = setsAbove(card, x2), n3 = x2.sets.filter(isMain).length, name = n3 > 1 ? `Sets ${above + 1}-${above + n3}` : n3 ? `Set ${above + 1}` : "Warm-Up";
-      return lineFolded(d3, card, x2, bi + i5) ? lineRow2(d3, ex, x2, bi + i5, i5, name) : b`<div class="lnb" id=${i5 ? `blk-${bi + i5}` : A} data-bi=${bi + i5}><p class="lnt">${name}</p>${i5 && !x2.target && x2.hint === b2.hint ? "" : hintPart(d3, x2, bi + i5, hintSeen)}${setsPart2(d3, x2, bi + i5)}</div>`;
-    };
-    return b`<section class=${"block" + ssCls} id=${`blk-${bi}`} data-bi=${bi}>${ss && gk === 0 ? b`<p class="ssh">Superset ${ss}</p>` : ""}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2" aria-labelledby=${ex.note ? `bhn-${bi}` : A}><span id=${`bhn-${bi}`}>${ex.name}</span>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
-      <div class="bh-btns"><button class="ib" aria-label=${`Fold ${ex.name}`} data-act="bFold" data-b=${bi}>▴</button><button class=${"ib" + (b2.note || b2.pics && b2.pics.length ? " noted" : "")} aria-label=${b2.note || b2.pics && b2.pics.length ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">✎</button><button class="ib" aria-label="Exercise options" data-act="bMenu" data-b=${bi}>⋯</button></div>
-      <div class="bh-sub"><p class="small muted">${ssLbl}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card, ex)}</span>${nr ? "" : b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(p3.rir)}</span>`}${b2.inj ? b` <span class="tag red">Injury: ${injLabel(b2.inj)}</span>` : ""}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${card.length === 1 ? hintPart(d3, b2, bi, hintSeen) : ""}${bi === bwAt2 ? bwWarn(b2.exId, d3.date) : ""}${bi === calIdx ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
-      ${ss && partner && gk === 0 ? b`<p class="small muted u-m2-0-0">Superset with ${partner}; rest after the ${grp.length === 2 ? "pair" : "group"}.</p>` : ""}
-      ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
-      ${b2.note ? b`<p class="small bnote" id=${`bn-${bi}`}>${b2.note}</p>` : b`<p class="small bnote" id=${`bn-${bi}`} hidden></p>`}${picStrip(bi, false)}
-      ${card.length === 1 ? setsPart2(d3, b2, bi) : repeatKeyed(card, (x2) => x2.bid, line)}</section>`;
-  }
-  var LOG_HELP_ON = `RIR is reps left in the tank. At ${HARD_RIR} or less a set counts as hard; past that it's kept but not counted. Rating is optional: a set without one counts as hard. `;
-  var LOG_HELP = "W marks a warm-up: kept, not counted. Tap again for ↳, a drop set: it counts toward volume, never as a PR or target. + Drop adds one under your last ticked set; ⋯ adds a warm-up. A superset is one box: after A1 the screen moves to A2, and rest starts after the last. Change the date to log a past session.";
-  function logHelp(d3) {
-    const rest2 = marked(
-      LOG_HELP + (d3.past ? " Quick entry: no rest timer, and a set counts as done once its reps are typed." : state.settings.autoDone ? " Auto-mark is on: sets tick themselves when you leave the reps field." : "")
+  function askedPart(d3, card, ex) {
+    const [b2] = card, load2 = loadsSaid(
+      ex,
+      card.map((x2) => effW(x2, Math.max(0, x2.sets.findIndex(isMain)), d3.date))
     );
-    const off = rirOff();
-    return b`${off ? "Every working set counts as hard. " : marked(LOG_HELP_ON)}${rest2}<br />${off ? "To rate how many reps each set had left:" : "Rating sets is optional:"}
-    <button type="button" class="linkbtn tall" data-act="rirSwitch" data-v=${off ? "on" : "off"}>
-      ${marked(off ? "Turn On **Reps in Reserve**" : "Turn Off **Reps in Reserve**")}
-    </button>`;
+    const hurt = b2.inj ? injLabel(b2.inj) : "", need = hurt || (b2.head && load2 ? b2.head : needsSaid(card.map((x2) => needNow(x2, ex))));
+    return b`<span class="bf-v"><b>${load2 || b2.head || "First time"}</b>${hurt ? b`<span class="ij">${need}</span>` : need}</span>`;
+  }
+  var groupOf = (d3, card, letters) => {
+    const { ss } = card[0].plan;
+    if (!ss) return null;
+    const cards = cardsOf(d3.ex).filter((c4) => c4[0].plan.ss === ss);
+    return { letter: letters[ss], cards, k: cards.findIndex((c4) => c4[0] === card[0]) };
+  };
+  var groupCls = (g2) => g2 ? ` ss${g2.k === 0 ? " ss-first" : ""}${g2.k === g2.cards.length - 1 ? " ss-last" : ""}` : "";
+  var groupHead = (g2) => {
+    if (!g2 || g2.k) return "";
+    const rest2 = Number(g2.cards[g2.cards.length - 1][0].plan.rest);
+    return b`<p class="ssh">Superset ${g2.letter} <span class="sr">One set of each${rest2 > 0 ? `, then rest ${rest2}s` : ""}</span></p>`;
+  };
+  var groupTag = (g2) => g2 ? b`<span class="sslbl">${g2.letter}${g2.k + 1}</span> ` : "";
+  function foldedPart(d3, card, g2) {
+    const [b2] = card, bi = d3.ex.indexOf(b2), ex = shownEx(b2), done = card.every(blockDone), work = card.flatMap((x2) => x2.sets.filter(isMain)), did2 = work.filter((x2) => x2.done), prs = card.reduce((t4, x2) => t4 + prsIn(d3, x2), 0);
+    const line = done ? card.map((x2) => setsDone(ex, x2.sets)).join(", ") : did2.length ? `${setsDone(ex, did2)} · ${did2.length} of ${work.length} sets` : planWords2(d3, card, ex);
+    return b`<section class=${`block folded${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="fdr">${done ? "" : bgrip(bi, ex.name)}<button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, ${done ? `done, ${line}. Open to edit` : `${line}. Open`}`}>${done ? b`<span class="bf-ck" aria-hidden="true">✓</span>` : ""}<span class="bf-t"><b>${groupTag(g2)}${ex.name}</b><span>${line}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}${done ? "" : askedPart(d3, card, ex)}<span class="chev" aria-hidden="true"></span></button></div></section>`;
+  }
+  function warmLine(d3, b2, bi, ex, n3, next2) {
+    const warm = b2.sets.slice(0, n3), all = warm.every((x2) => x2.done);
+    const said4 = warm.map(
+      (x2, i5) => setShort(ex, {
+        w: x2.w ?? greyW(b2, i5, d3.date) ?? 0,
+        r: x2.r ?? greyR(b2, i5),
+        u: x2.w != null ? x2.u : greyU(b2, i5, d3.date)
+      })
+    );
+    return b`<div class="wul"><span class="n" aria-hidden="true">W</span><button type="button" class="wt" data-act="warmOpen" data-b=${bi} aria-label=${`${ex.name}, warm-ups: ${said4.join(", ")}. Change`}>${said4.join(", ")}</button><button type="button" class=${`cbtn ${all ? "on" : next2 ? "nx" : ""}`} data-act="warmDone" data-b=${bi} aria-pressed=${String(all)} aria-label=${`${ex.name}, warm-ups done`}>✓</button></div>`;
+  }
+  function linePart(d3, card, b2, bi, due) {
+    const ex = shownEx(b2), nr = !rirShow(ex), dup = lastDup(d3, bi), extra = extraRepAt(d3, b2), warm = warmFolded(d3, b2), warmNext = due >= 0 && b2.sets.slice(0, warm).some((x2) => !x2.done) && !card.some((x2) => x2.sets.some((y2) => y2.done && notWarm(y2)));
+    return b`${b2 === card[0] ? "" : b`<div class="lsep"></div>`}${warm ? warmLine(d3, b2, bi, ex, warm, warmNext) : ""}${repeatKeyed(
+      b2.sets.slice(warm),
+      (x2) => x2.rid,
+      (_2, i5) => setRow(d3, b2, bi, warm + i5, ex, nr, dup, warm + i5 === extra, !warmNext && warm + i5 === due)
+    )}${adjLine(b2, bi)}`;
+  }
+  function headRow(ex) {
+    const nr = !rirShow(ex), side = sideTip(ex), word2 = loadColWord(ex);
+    return b`<div class=${"sg head" + (nr ? " norir" : "")}><span data-tip="Tap a set's number to mark it a warm-up or a drop set">#</span><span class="lsh">Last</span><span class="lh">${word2 === "Per side" ? b`<span class="lhn">Per </span>side` : word2}</span><span class=${side ? "hastip" : A} data-tip=${side ?? A}>${ex.timed ? ex.perSide ? "Sec/side" : "Sec" : ex.perSide ? "Reps/side" : "Reps"}</span>${nr ? "" : b`<span>${effName()}</span>`}<span>Done</span></div>`;
+  }
+  function footPart(d3, card, g2) {
+    const cards = g2 ? g2.cards : [card], at2 = lineNow(card) ?? card[card.length - 1], b2 = d3.ex.indexOf(at2), all = cards.flat(), left2 = all.some((x2) => x2.sets.some((s3) => !s3.done)), some = all.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))), ex = shownEx(at2), of = g2 ? `superset ${g2.letter}` : ex.name;
+    return b`<div class="foot"><span class="ss1"><button type="button" data-act="sDel" data-b=${b2} aria-label=${`Remove a set of ${of}`} ?disabled=${!at2.sets.length}>−</button><span aria-hidden="true">Set</span><button type="button" data-act="sAdd" data-b=${b2} aria-label=${`Add a set to ${of}`}>+</button></span>${ex.timed || g2 ? "" : b`<button type="button" class="btn sm" data-act="dropAdd" data-b=${d3.ex.indexOf(dropLine(card))} aria-label=${`Add a drop set to ${ex.name}`} data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`}${state.settings.timerMode !== "off" && +at2.plan.rest > 0 && !d3.past && !d3.editingId ? b`<button type="button" class="btn sm rest" data-act="tStart" data-b=${b2} aria-label=${`Start a ${at2.plan.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div>${left2 && !d3.editingId ? b`<div class="fin2">${some ? b`<button type="button" class="btn sm skip" data-act="skipLeft" data-b=${b2} aria-label=${`Skip the remaining sets of ${of}`}>Skip Remaining</button>` : ""}<button type="button" class="btn sm log" data-act="markAll" data-b=${b2} aria-label=${`Mark all sets of ${of} done`}><span aria-hidden="true">✓</span>Mark All Done</button></div>` : ""}`;
+  }
+  function openPart(sc, card, g2) {
+    const { d: d3, on } = sc, [b2] = card, bi = d3.ex.indexOf(b2), ex = shownEx(b2), due = d3.editingId ? null : setDue(d3), noted = !!b2.note || !!b2.pics?.length;
+    const effort = rirShow(ex) ? b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(b2.plan.rir)}</span>` : "";
+    const lastOpen = !g2 || g2.cards.every((c4, k2) => k2 <= g2.k || isFolded(d3, c4, on));
+    return b`<section class=${`block${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
+      <div class="bh-btns"><button type="button" class=${"ib" + (noted ? " hasnote" : "")} aria-label=${noted ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">${markup(NOTE_ICON)}</button><button type="button" class="ib" aria-label=${`Options for ${ex.name}`} data-act="bMenu" data-b=${bi}>⋯</button></div>
+      <div class="bh-sub"><p class="small muted">${groupTag(g2)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="unitOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}${kindable(ex) ? kindOf(ex) === "stack" ? ", on a stack" : ", on plates" : ""}. Change`}>${liftU(ex)}</button></div></div>
+      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart(d3, card, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
+      <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b2.note}>${b2.note}</p>${picStrip(bi, false)}
+      ${headRow(ex)}${repeatKeyed(
+      card,
+      (x2) => x2.bid,
+      (x2, i5) => b`<div class="ln" id=${i5 ? `blk-${bi + i5}` : A} data-bi=${bi + i5}>${linePart(d3, card, x2, bi + i5, due && due.b === x2 ? due.si : -1)}</div>`
+    )}${card.map((x2, i5) => on.has(x2) ? stepStrip(d3, x2, bi + i5, ex) : "")}${lastOpen ? footPart(d3, card, g2) : ""}</section>`;
   }
   function startedWords(t4) {
     const began = iso(new Date(t4)), now3 = today();
@@ -32024,29 +32092,35 @@ ${group([
     return began === addDays(now3, -1) ? "yesterday" : fmtDate(began);
   }
   function viewWorkout(d3) {
-    const hintSeen = /* @__PURE__ */ new Set();
     const doneN = d3.ex.reduce((a2, b2) => a2 + b2.sets.filter((s3) => s3.done && !s3.warm).length, 0);
     const left2 = leftMin(d3);
     const sp = sessProgress(d3);
-    const calIdx = d3.editingId ? -1 : calDueIdx(d3);
-    const cards = cardsOf(d3.ex);
-    const bwOn = cards.find((c4) => !!EX(c4[0].exId).bw && !isFolded(d3, c4, d3.ex.indexOf(c4[0]))), bwAt2 = bwOn ? d3.ex.indexOf(bwOn[0]) : -1;
-    const letters = ssLetters(d3.ex.map((b2) => b2.plan));
+    const cards = cardsOf(d3.ex), on = d3.editingId ? /* @__PURE__ */ new Set() : liftsOn(d3), bwOn = cards.find((c4) => !!EX(c4[0].exId).bw && !isFolded(d3, c4, on));
+    const sc = {
+      d: d3,
+      on,
+      letters: ssLetters(d3.ex.map((b2) => b2.plan)),
+      seen: /* @__PURE__ */ new Set(),
+      calAt: d3.editingId ? -1 : calDueIdx(d3),
+      bwAt: bwOn ? d3.ex.indexOf(bwOn[0]) : -1
+    };
     const begun = begunIn(d3);
     const notYet = !d3.past && !d3.editingId && !begun;
     const began = d3.begunAt || (begun ? d3.startedAt : null);
     const when = d3.past ? `for ${fmtDateLong(d3.date)}` : notYet ? "not started" : began ? `started ${startedWords(began)}` : "";
     const meta = sp.n ? b`${when ? when.charAt(0).toUpperCase() + when.slice(1) : ""}<span id="sessLeft">${left2 > 0 ? `${when ? " · " : ""}${estMin(left2)} left` : ""}</span>` : notYet ? b`Not started<span id="sessLeft">${left2 > 0 ? ` · ${estMin(left2)} left` : ""}</span>` : b`<span id="doneCount">${doneN}</span> <span id="doneWord">${doneN === 1 ? "set" : "sets"}</span> done${when ? `, ${when}` : ""}<span id="sessLeft">${left2 > 0 ? `, ${estMin(left2)} left` : ""}</span>`;
-    return b`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d3.editingId ? "Editing a Saved Session" : d3.past ? "Past Workout" : "Session in Progress"}</p><div class="hrow"><h2 class="u-owany_minw0">${d3.dayName}</h2>${helpButton("log")}<button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? b`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ""}${sp.n ? b`<div class="sprog"><div class="band" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax=${sp.n} aria-valuenow=${sp.k} aria-valuetext=${`${sp.k} of ${sp.n} sets done`}><div class="fill prog" id="sessBar" style=${`width:${sp.pct}%;--pct:${sp.pct}`}></div></div><span id="sessOf" aria-hidden="true">${sp.k} of ${sp.n}</span></div>` : ""}
+    return b`<div class="ph"><div class="u-minw0_f1n1-auto"><p class="kick">${d3.editingId ? "Editing a Saved Workout" : d3.past ? "Past Workout" : "Workout in Progress"}</p><div class="hrow"><h2 class="u-owany_minw0">${d3.dayName}</h2><button class="btn sm u-mlauto_fnone" data-act="wkMenu" aria-label="Workout options">Workout <span aria-hidden="true">⋯</span></button></div><p class="meta">${meta}</p>${parkedHeld() ? b`<p class="small muted u-m4-0-0" id="parkedLine">Your workout in progress is set aside. It comes back when you save or discard this one.</p>` : ""}${sp.n ? b`<div class="sprog"><div class="band" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax=${sp.n} aria-valuenow=${sp.k} aria-valuetext=${`${sp.k} of ${sp.n} sets done`}><div class="fill prog" id="sessBar" style=${`width:${sp.pct}%;--pct:${sp.pct}`}></div></div><span id="sessOf" aria-hidden="true">${sp.k} of ${sp.n}</span></div>` : ""}
   ${d3.past || d3.editingId ? b`<div class="row lh-row">${dateField(d3)}${minField(d3)}</div>` : A}</div></div>
-  ${howText("log", logHelp(d3))}
   ${d3.free ? b`<label class="field u-mt8">Name<input type="text" data-bind="draftName" maxlength=${LIMITS.name} .value=${fieldValue(d3.dayName || "")}></label><p class="small muted u-m4-0-0">Not tied to a routine day, so your cycle stays put.</p>` : ""}
-  ${d3.past ? "" : readyCard2(d3, chkLow(d3))}${bwAskCard(d3)}${!d3.ex.length ? b`<div class="card"><p class="small u-m0">No exercises yet. Tap + Add exercise below${d3.editingId ? "" : `, or Pick for me for a suggestion based on your last ${PICK_DAYS} days,`} and log as you go.</p></div>` : ""}${repeatKeyed(
+  ${d3.past ? "" : readyCard2(d3, chkLow(d3))}${bwAskCard(d3)}${!d3.ex.length ? b`<div class="card"><p class="small u-m0">${marked(`No exercises yet. Tap **+ Exercise**${d3.editingId ? "" : `, or **Pick for Me** for one based on your last ${PICK_DAYS} days`}.`)}</p></div>` : ""}${repeatKeyed(
       cards,
       (c4) => c4[0].bid,
-      (c4) => cardPart2(d3, c4, letters, hintSeen, calIdx, bwAt2)
-    )}<div class="row"><button class="btn u-f1" data-act="pickSession">+ Add Exercise</button>${d3.editingId ? "" : b`<button class="btn" data-act="pickEx">Pick for Me</button>`}</div>${d3.editingId ? "" : cardioDraftCard(d3)}<label class="field u-mt12">Notes<textarea data-bind="draftNotes" maxlength=${LIMITS.note} .defaultValue=${d3.notes || ""} .value=${fieldValue(d3.notes || "")}></textarea></label>${picStrip(null)}
-  <div class="row fin-row u-mt12"><button class="btn danger" data-act="discard">${d3.editingId ? "Cancel Edit" : "Discard"}</button><button class="btn primary u-f1" data-act="finish" data-tip="Only sets marked done are saved; **Finish** asks about any with reps but no checkmark.">${d3.editingId ? "Save Changes" : "Finish and Save"}</button></div>`;
+      (c4) => {
+        const g2 = groupOf(d3, c4, sc.letters);
+        return isFolded(d3, c4, on) ? foldedPart(d3, c4, g2) : openPart(sc, c4, g2);
+      }
+    )}<div class="row u-mt12"><button type="button" class="btn sm" data-act="pickSession">+ Exercise</button>${d3.editingId ? "" : b`<button type="button" class="btn sm" data-act="pickEx">Pick for Me</button><button type="button" class="btn sm" data-act="cDraftAdd" data-when=${doneN ? "post" : "pre"}>+ Cardio</button>`}</div>${d3.editingId ? "" : cardioDraftCard(d3)}<label class="field u-mt12">Workout Note<textarea data-bind="draftNotes" maxlength=${LIMITS.note} placeholder="Anything about today" .defaultValue=${d3.notes || ""} .value=${fieldValue(d3.notes || "")}></textarea></label>${picStrip(null)}
+  <div class="fin3"><button type="button" class="btn danger" data-act="discard">${d3.editingId ? "Cancel Edit" : "Discard"}</button><button type="button" class="btn primary" data-act="finish">${d3.editingId ? "Save Changes" : d3.past ? "Save Workout" : "Complete Workout"}</button></div>`;
   }
   function workoutFullDraw() {
     W.needAt = null;
@@ -32566,7 +32640,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const crash = !!(t4 && t4.dataset && t4.dataset.crash);
       const last = crash ? logBuf.filter((x2) => x2.a === "render").slice(-1)[0] : null;
       const TABS2 = {
-        today: state.draft ? "Session" : "Today",
+        today: state.draft ? "Workout" : "Today",
         program: "Plan",
         dash: "Stats",
         history: "History",
@@ -37854,11 +37928,54 @@ ${JSON.stringify(ctx3, null, 1)}`;
   var AUTO_CONFIRM_MS = 15e3;
   var REORDER_BACK_MS = 3e4;
   var tapBlock = (t4) => state.draft && state.draft.ex[Number(t4.dataset.b)] || null;
+  var togetherWith = (d3, b2) => b2.plan.ss ? pairOf(d3, b2) : [cardOf(d3.ex, b2)];
+  var footLines = (d3, b2) => b2.plan.ss ? pairOf(d3, b2).map((c4) => lineNow(c4) ?? c4[c4.length - 1]) : [b2];
+  var leftIn = (blocks2) => blocks2.flatMap((b2) => b2.sets.flatMap((s3, si) => s3.done ? [] : [{ b: b2, si }]));
+  function unfit(d3, b2, si) {
+    const s3 = b2.sets[si], ex = EX(b2.exId), x2 = shownAs(d3, b2, si);
+    return !ex.bw && !ex.timed && x2.w == null || !isMissed(s3) && !(Number(x2.r) > 0) || isMissed(s3) && isMain(s3) && lightZero(b2, si, d3.date) || s3.w != null && isMain(s3) && !!oddLoad(b2, si, d3.date) || !!oddReps(b2, s3);
+  }
+  function logRows(d3, rows3) {
+    const shown3 = rows3.map((x2) => ({ ...x2, s: x2.b.sets[x2.si], as: shownAs(d3, x2.b, x2.si) }));
+    act(
+      () => {
+        for (const x2 of shown3) noteAsked(d3, x2.b, x2.si);
+        for (const { b: b2, si, s: s3, as } of shown3) {
+          setLoad(s3, as.w, as.u, s3.ap === null ? "me" : "app");
+          s3.r = as.r;
+          s3.done = true;
+          assessSet(d3.ex.indexOf(b2), si);
+        }
+      },
+      { inProgress: true, undo: true }
+    );
+    return shown3.map((x2) => x2.s);
+  }
+  function backToGray(d3, b2, si) {
+    const s3 = b2.sets[si];
+    if (s3.r != null && +s3.r === greyR(b2, si)) s3.r = null;
+    freeLoad(b2, si, d3.date);
+  }
+  function settled2(d3, b2, cards) {
+    W.onSet = null;
+    for (const c4 of cards) if (c4.every(blockDone)) foldSoon(c4);
+    onLiftDraw(d3.ex.indexOf(b2), redraw);
+    if (W.foldT) clearTimeout(W.foldT);
+    const ref = blkRef(d3.ex.indexOf(b2));
+    W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
+  }
   function setRemove(t4) {
     const d3 = state.draft;
     const bi = Number(t4.dataset.b);
     const b2 = d3 && d3.ex[bi];
     if (!d3 || !b2 || !b2.sets.length) return;
+    const blankOf = (x3) => x3.sets.reduce((k2, y2, i6) => rowBlank(y2) ? i6 : k2, -1);
+    const each = footLines(d3, b2);
+    if (each.length > 1 && each.every((x3) => x3.sets.length > 1 && blankOf(x3) >= 0)) {
+      act(() => each.forEach((x3) => setOut(x3, blankOf(x3))), { inProgress: true });
+      rerenderKeepScroll();
+      return;
+    }
     const lines = cardOf(d3.ex, b2).length > 1;
     if (b2.sets.length === 1 && !lines) {
       blockRemove(t4);
@@ -38074,8 +38191,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           if (lr != null) s3.r = Math.round(lr);
           setDone(bi, si, !was);
           if (!was || !b2) return;
-          if (s3.r != null && +s3.r === greyR(b2, si)) s3.r = null;
-          freeLoad(b2, si, d3.date);
+          backToGray(d3, b2, si);
           const o3 = ordBack.get(b2);
           if (o3 && !b2.sets.some((x2) => x2.done) && Date.now() - o3.t < REORDER_BACK_MS) {
             ordBack.delete(b2);
@@ -38104,39 +38220,22 @@ ${JSON.stringify(ctx3, null, 1)}`;
       );
       rerenderKeepScroll();
     },
-    fillLast(t4) {
-      const b2 = tapBlock(t4);
-      if (!b2) return;
-      const todo = b2.sets.map((s3, i5) => [s3, lastRFor(b2, i5)]).filter(([s3, lr]) => !s3.done && isMain(s3) && s3.r == null && lr != null);
-      if (!todo.length) {
-        say("nothingToFill");
-        return;
-      }
-      act(
-        () => {
-          for (const [s3, lr] of todo) s3.r = lr;
-        },
-        { inProgress: true, undo: true }
-      );
-      rerenderKeepScroll();
-      sayWith("filledLastReps", { n: todo.length });
-    },
     /* The new working set copies the last working set's load, not a drop set's
        (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
        it, or what the last set ticked asks for, as a planned row under it would
        have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is,
        so − Set takes the row back as it came and a load typed above moves it. */
     sAdd(t4) {
-      const bi = Number(t4.dataset.b);
       const d3 = state.draft;
       const b2 = tapBlock(t4);
       if (!d3 || !b2) return;
       act(
         () => {
-          const ld = b2.sets.reduce((k2, x2, i5) => x2.done && isWork(x2) && !x2.drop ? i5 : k2, -1);
-          const row = newRow();
-          b2.sets.push(row);
-          if (ld >= 0) assessSet(bi, ld);
+          for (const x2 of footLines(d3, b2)) {
+            const ld = x2.sets.reduce((k2, y2, i5) => y2.done && isWork(y2) && !y2.drop ? i5 : k2, -1);
+            x2.sets.push(newRow());
+            if (ld >= 0) assessSet(d3.ex.indexOf(x2), ld);
+          }
         },
         { inProgress: true }
       );
@@ -38234,120 +38333,88 @@ ${JSON.stringify(ctx3, null, 1)}`;
       say("warmupAdded");
     },
     // The load the last working set was, or will be (a grey load counts); a missed set's is passed over.
-    /* Done with an exercise that has sets left (V: "Ask:
-       log or skip"): one question, then every set left ticked as it shows (its
-       load and reps, typed or grey; a 0 typed is a missed set, as a tick logs
-       it), or every set left taken off. Either is one change with one Undo. A
-       warm-up or a drop set left is a set left like any other, logged as it
-       is; the target repeats only when a working set is skipped (V's one
-       rule), so the question says so only then (a warm-up alone is no set whose skip
-       repeats the target, and Log does not take it off).
-       Logging stops before anything is ticked when a set left has no weight
-       or reps to take, looks far off, or is a 0 at a weight well under the
-       working load (each is ticked on its own, where it is asked about). */
-    bDoneAll(t4) {
-      const bi = Number(t4.dataset.b);
-      const d3 = state.draft;
-      const b2 = d3 && d3.ex[bi];
+    /* One tap marks every set left of a lift done, as each row shows, or, under a superset, of its lifts, with Undo (V,
+       item 10). A set with no weight or reps to take, or one far off, stops it before anything is logged: its field is
+       marked, and the message names it. A warm-up with nothing to take is left as it is. */
+    markAll(t4) {
+      const d3 = state.draft, b2 = tapBlock(t4);
       if (!d3 || !b2) return;
-      const leftNow = () => b2.sets.map((s3, si) => ({ s: s3, si })).filter((x2) => !x2.s.done);
-      const left2 = leftNow();
-      if (!left2.length) return;
-      const ex = EX(b2.exId);
-      const n3 = left2.length;
-      const setsOf = (k2) => `${k2} set${k2 === 1 ? "" : "s"}`;
-      const sets = setsOf(n3);
-      const repeats = left2.some((x2) => isMain(x2.s)) ? " Skipped sets are fewer than usual, so the target repeats next time." : "";
-      const blocked2 = left2.find(
-        ({ s: s3, si }) => !ex.bw && !ex.timed && s3.w == null && greyW(b2, si, d3.date) == null || !(+(s3.r ?? 0) > 0) && !isMissed(s3) && !((greyR(b2, si) ?? 0) > 0) || isMissed(s3) && isMain(s3) && lightZero(b2, si, d3.date) || s3.w != null && isMain(s3) && oddLoad(b2, si, d3.date) || oddReps(b2, s3)
-      );
-      const saidOf = (rows3) => rows3.map(
-        ({ s: s3, si }) => setShort(ex, {
-          w: s3.w ?? greyW(b2, si, d3.date) ?? 0,
-          r: isMissed(s3) || +(s3.r ?? 0) > 0 ? s3.r : Math.round(greyR(b2, si) ?? 0),
-          u: s3.w != null ? s3.u ?? null : greyU(b2, si, d3.date)
-        })
-      );
-      const said4 = saidOf(left2);
-      const alike2 = said4.every((x2) => x2 === said4[0]) ? said4[0] : null;
-      const listed = said4.join(", ");
-      const ref = blkRef(bi);
-      const after3 = () => {
-        rerenderKeepScroll();
-        if (W.foldT) clearTimeout(W.foldT);
-        W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
-      };
-      const changed2 = () => {
-        rerenderKeepScroll();
-        say("doneChanged");
-      };
-      const placeNow = () => state.draft ? state.draft.ex.indexOf(b2) : -1;
-      const skip = () => {
-        const k2 = leftNow().length;
-        if (placeNow() < 0 || !k2) {
-          changed2();
-          return;
-        }
-        act(
-          () => {
-            b2.sets = b2.sets.filter((x2) => x2.done);
-          },
-          { inProgress: true, undo: true }
-        );
-        after3();
-        sayWith("setsSkipped", { sets: setsOf(k2) });
-      };
-      const log2 = () => {
-        const rows3 = leftNow(), at2 = placeNow();
-        if (at2 < 0 || saidOf(rows3).join(", ") !== listed) {
-          changed2();
-          return;
-        }
-        const shown3 = rows3.map(({ s: s3, si }) => ({
-          s: s3,
-          si,
-          w: s3.w ?? greyW(b2, si, d3.date),
-          u: s3.w != null ? s3.u ?? null : greyU(b2, si, d3.date),
-          r: isMissed(s3) || +(s3.r ?? 0) > 0 ? s3.r : Math.round(greyR(b2, si) ?? 0)
-        }));
-        act(
-          () => {
-            for (const x2 of shown3) noteAsked(d3, b2, x2.si);
-            for (const x2 of shown3) {
-              setLoad(x2.s, x2.w, x2.u, x2.s.ap === null ? "me" : "app");
-              x2.s.r = x2.r;
-              x2.s.done = true;
-              assessSet(at2, x2.si);
-            }
-            b2.sets = b2.sets.filter((x2) => x2.done);
-          },
-          { inProgress: true, undo: true }
-        );
-        after3();
-        sayWith("setsLogged", { sets, at: alike2 || null });
+      const cards = togetherWith(d3, b2), rows3 = leftIn(cards.flat()).filter(({ b: x2, si }) => !x2.sets[si].warm || !unfit(d3, x2, si));
+      const bad = rows3.find(({ b: x2, si }) => unfit(d3, x2, si));
+      if (bad) {
+        const bi = d3.ex.indexOf(bad.b), ex = EX(bad.b.exId);
+        W.needAt = { b: blkRef(bi), s: bad.si };
+        redraw();
+        const f3 = shownAs(d3, bad.b, bad.si).w == null && !ex.bw && !ex.timed ? "w" : "r";
+        document.querySelector(`.sg input[data-f="${f3}"][data-b="${bi}"][data-s="${bad.si}"]`)?.focus();
+        sayWith("markNeeds", { set: setName(cardOf(d3.ex, bad.b), bad.b, bad.si) });
+        return;
+      }
+      if (!rows3.length) return;
+      const said4 = rows3.map(({ b: x2, si }) => setShort(EX(x2.exId), shownAs(d3, x2, si))), alike2 = cards.length === 1 && said4.every((x2) => x2 === said4[0]);
+      const done = logRows(d3, rows3);
+      settled2(d3, b2, cards);
+      sayWith("setsLogged", { sets: count(rows3.length, "set"), at: alike2 ? said4[0] : null });
+      for (const c4 of cards)
         prOfBatch(
-          at2,
-          shown3.map((x2) => x2.s)
+          d3.ex.indexOf(c4[0]),
+          done.filter((x2) => c4.some((y2) => y2.sets.includes(x2)))
         );
-      };
-      if (blocked2)
-        confirmBox(
-          `${itemName(b2)}: ${sets} left`,
-          `${setName(cardOf(d3.ex, b2), b2, blocked2.si)} has no weight or reps to take, or looks far off, so tick it on its own.
-
-Or skip the rest.${repeats}`,
-          "Skip the Rest",
-          skip
+    },
+    // The sets not done go, with Undo; a line, or a superset's lift, with none done goes with them.
+    skipLeft(t4) {
+      const d3 = state.draft, b2 = tapBlock(t4);
+      if (!d3 || !b2) return;
+      const cards = togetherWith(d3, b2), n3 = leftIn(cards.flat()).filter(({ b: x2, si }) => !x2.sets[si].warm).length;
+      act(
+        () => {
+          for (const c4 of cards)
+            if (c4.every((x2) => !x2.sets.some((y2) => y2.done && !y2.warm))) {
+              keepLiftMachine(d3, c4);
+              keepOpen(() => d3.ex.splice(d3.ex.indexOf(c4[0]), c4.length));
+              repairSupersets(d3);
+            } else
+              for (const x2 of c4) {
+                x2.sets = x2.sets.filter((y2) => y2.done);
+                if (x2.sets.some((y2) => !y2.warm)) adjSync(x2);
+                else lineOut(x2);
+              }
+        },
+        { inProgress: true, undo: true }
+      );
+      const now3 = cards.map((c4) => c4.filter((x2) => d3.ex.includes(x2))).filter((c4) => c4.length);
+      settled2(d3, now3[0][0], now3);
+      sayWith("setsSkipped", { sets: count(n3, "set") });
+    },
+    // The one line of a lift's warm-ups ticked, or, all ticked, unticked.
+    warmDone(t4) {
+      const d3 = state.draft, b2 = tapBlock(t4);
+      if (!d3 || !b2) return;
+      const bi = d3.ex.indexOf(b2), n3 = warmFolded(d3, b2), warm = b2.sets.slice(0, n3);
+      if (warm.every((x2) => x2.done))
+        act(
+          () => {
+            warm.forEach((x2, i5) => {
+              x2.done = false;
+              backToGray(d3, b2, i5);
+            });
+          },
+          { inProgress: true }
         );
       else
-        confirmBox(
-          `${itemName(b2)}: ${sets} left`,
-          `${alike2 ? `Skip them, or log ${n3 === 1 ? "it" : "them"} at ${alike2}.` : `Skip them, or log them: ${listed}.`}${repeats}`,
-          "Skip the Rest",
-          skip,
-          false,
-          { label: alike2 ? `Log ${n3} at ${alike2}` : `Log These ${n3}`, fn: log2 }
+        logRows(
+          d3,
+          leftIn([b2]).filter((x2) => x2.si < n3)
         );
+      W.onSet = null;
+      onLiftDraw(bi, redraw, n3);
+    },
+    // The warm-ups as rows, a tap on their numbers' line away.
+    warmOpen(t4) {
+      const b2 = tapBlock(t4);
+      if (!b2) return;
+      W.warmOpen.add(b2);
+      redraw();
     },
     dropAdd(t4) {
       const d3 = state.draft;
@@ -38439,11 +38506,18 @@ Or skip the rest.${repeats}`,
         W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.effort);
       }
     },
+    /* Opened by a tap: one ahead is the lift you are on from then, with its superset, and the one that was open stays
+       open, so nothing moves under the finger. */
     bOpen(t4) {
       const bi = Number(t4.dataset.b);
-      const b2 = tapBlock(t4);
-      if (!b2) return;
-      blkOpen(bi, b2);
+      const d3 = state.draft, b2 = tapBlock(t4);
+      if (!d3 || !b2) return;
+      const ahead = !cardOf(d3.ex, b2).every(blockDone), open = [...ahead && !d3.past && !d3.editingId ? [...liftsOn(d3), ...togetherWith(d3, b2).flat()] : [], b2];
+      for (const x2 of new Set(open.flatMap((x3) => cardOf(d3.ex, x3)))) {
+        if (!cardOf(d3.ex, x2).every(blockDone)) openAhead.add(x2);
+        blkOpen(d3.ex.indexOf(x2), x2);
+      }
+      if (ahead) W.onLift = blkRef(bi);
       rerenderKeepScroll();
       const el = document.getElementById("blk-" + bi);
       if (el)
@@ -39986,8 +40060,8 @@ ${group(liftRows(day))}
         const d3 = state.draft;
         tb.classList.toggle("live", !!d3);
         const sp = tb.querySelector("span");
-        if (sp) sp.textContent = d3 ? "Session" : "Today";
-        tb.setAttribute("aria-label", d3 ? d3.editingId ? "Session Being Edited" : "Session in Progress" : "Today");
+        if (sp) sp.textContent = d3 ? "Workout" : "Today";
+        tb.setAttribute("aria-label", d3 ? d3.editingId ? "Workout Being Edited" : "Workout in Progress" : "Today");
       }
     }
     drawWeekBar();
@@ -40244,7 +40318,6 @@ ${group(liftRows(day))}
       log,
       dateIndex,
       sessionsOn,
-      bestLine,
       whyTarget,
       recent4w,
       weekSessions,

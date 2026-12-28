@@ -704,12 +704,13 @@ ul.items:empty::before{content:"Drop or add exercises here";display:block;paddin
    gets 44 px: the invisible margin around it belongs to the handle. */
 .bgrip::before{content:'';position:absolute;top:0;bottom:0;left:-9px;right:-9px}
 .bh-m{min-width:0;align-self:center}
-.block.folded{display:flex;align-items:center;padding:0;overflow:hidden}
+.block.folded{padding:0;overflow:hidden}
+.fdr{display:flex;align-items:center}.block.folded .ssh{margin:12px 16px 0}
 .block.folded .bgrip{margin:0 -10px 0 6px}.block.folded .bgrip::before{left:-6px;right:-12px}
 /* During a drag every exercise is one line, so the list fits on the screen;
    the copy under the finger too (Sortable sizes it from the open block). */
 body.blkdrag #view section.block:not(.folded),body.blkdrag .sortable-fallback{padding:4px 12px 4px 16px;margin:6px 0;height:auto!important}
-body.blkdrag #view section.block:not(.folded)>:not(.bh),body.blkdrag .sortable-fallback>:not(.bh),body.blkdrag .block .bh>:not(.bgrip):not(.bh-m){display:none}
+body.blkdrag #view section.block:not(.folded)>:not(.bh),body.blkdrag .sortable-fallback>:not(.bh),body.blkdrag .block .bh>:not(.bgrip):not(.bh-m),body.blkdrag .block .ssh{display:none}
 body.blkdrag .block .bh{align-items:center}body.blkdrag .block .bgrip{margin:0 0 0 -8px}
 body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .block.folded .bfold{min-width:0;flex:1 1 auto;width:auto}
@@ -777,6 +778,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .block.ss:not(.ss-last){margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-width:0}
 .block.ss:not(.ss-first){margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:1px dashed var(--line)}
 .ssh{margin:0 0 8px;font:700 calc(12*var(--t))/1.2 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--blue)}
+.ssh .sr{margin-left:6px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
 .sslbl{display:inline-block;min-width:26px;margin-right:2px;padding:1px 6px;border-radius:999px;background:var(--blue-bg);color:var(--blue);font:700 calc(12*var(--t))/1.4 var(--font);text-align:center;vertical-align:middle}
 .it.ss .imain b::after{content:" · SS";color:var(--blue);font-size:calc(12*var(--t))}
 /* A lift card's head: the grip, the name and the three round buttons in the first row, a one-line name
@@ -785,14 +787,30 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    are, so the badge's touch area, 7 px above it, reaches the buttons' edge and no further. */
 .bh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:start}
 .bh h3{overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
+/* The name folds the card: its own text, nothing of a button about it, and 44 px to a finger. */
+.bh .nm{position:relative;display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
+.bh .nm::after{content:'';position:absolute;inset:-10px 0}
 /* A long name a size smaller, step by step to the smallest, to keep to two lines beside the three round buttons (fitLines). */
 .bh h3.fit1{font-size:calc(20*var(--t))}
 .bh h3.fit2{font-size:calc(17*var(--t));letter-spacing:0}
 .bh h3.fit3{font-size:calc(15*var(--t));letter-spacing:0}
 .bh-sub{grid-column:2/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
 .bh-sub p{margin:0;min-width:0}
-.hint{font-size:calc(14*var(--t));background:var(--surface-2);padding:10px 12px;border-radius:var(--r-md);margin:12px 0 6px;line-height:1.45}
-.hint b{font-weight:650}
+/* What a lift is asked, over its sets (workstrip.ts): the target, last time and the heaviest, side by side; the last two
+   go under the first where the three don't fit, by the space and the text's size alone, so nothing said changes it. */
+.strip{display:flex;flex-wrap:wrap;gap:4px 8px;margin:12px 0 0;padding:9px 12px 8px;border-radius:var(--r-md);background:var(--surface-2)}
+.strip>div{flex:1 1 calc(118*var(--t));min-width:0}
+.strip>.sp2{flex-basis:calc(158*var(--t));display:flex;gap:8px}
+.strip .sp2>div{flex:1 1 calc(68*var(--t));min-width:0}.strip .sp2>div+div{flex-basis:calc(82*var(--t))}
+.strip .l{display:flex;align-items:center;height:calc(20*var(--t));font:500 calc(12*var(--t))/1.2 var(--font);color:var(--muted);white-space:nowrap}
+.strip .l .tipi{flex:none;margin:0 0 0 5px;width:18px;height:18px;vertical-align:0}
+.strip .v{display:flex;align-items:baseline;height:calc(28*var(--t));font:650 calc(15*var(--t))/calc(28*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.strip .v b{margin-right:4px;font:700 calc(20.5*var(--t))/calc(28*var(--t)) var(--font);letter-spacing:-.01em}
+.strip .v::before{content:'\200b';width:0;font:700 calc(20.5*var(--t))/calc(28*var(--t)) var(--font)}
+.strip .met .l,.strip .met .v{color:var(--green)}
+.strip .x{flex:1 1 100%;margin:0;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted)}
+.strip div+.x{margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft)}
+.strip .x .ez{color:var(--blue)}
 .bnote{margin:6px 0 0;padding:6px 9px;background:var(--surface-2);border-radius:var(--r-sm);color:var(--ink)}
 .bwwarn{margin:6px 0 0;color:var(--muted)}
 .lnote{margin:6px 0 0;padding:6px 9px;border:1px dashed var(--line);border-radius:var(--r-sm);color:var(--muted)}
@@ -807,19 +825,6 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .linkbtn.bmus{position:relative;padding:0;color:inherit;font-weight:inherit;text-decoration-style:dotted}
 .linkbtn.alt-quiet{display:block;margin:12px auto 0;min-height:44px;padding:0 12px;color:var(--muted);font-weight:600;text-decoration-color:var(--line)}
 .flag{color:var(--yellow);font-weight:650}
-.tp,.hint .why{display:block;margin-top:3px;color:var(--muted)}
-.tp:empty{display:none}
-/* What is offered in the line kept for the reps done: exactly its height, so the sets under it stay put as it goes. */
-.tp.offer{height:1.45em;white-space:nowrap}
-.tp .linkbtn{position:relative;padding:0}
-.tp .linkbtn::before{content:"";position:absolute;inset:-12px -6px}
-.tp.beat{color:var(--green);font-weight:650}
-.tp.ez{color:var(--blue)}
-/* A line of facts (factsLine, workout.ts): each a flex item, whole while it fits the line; its dot sits in the gap
-   before it, so the dot of a fact that starts a line falls outside the line and is clipped. */
-.facts{display:flex;flex-wrap:wrap;column-gap:.9em;overflow:hidden}
-.facts>span{min-width:0}
-.fdot{display:inline-block;width:.9em;margin-left:-.9em;text-align:center}
 .trend{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* r44: a Last column (last time's set) beside the load, and the warm-up and
    drop marking on the set number instead of its own column, so the inputs
@@ -829,6 +834,9 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 /* The exercise's badge, at the end of the line under its name: its unit, a quiet button like the round ones above it,
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
 .bh-btns{display:flex;gap:3px;margin-bottom:4px}
+.ib .nic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bh-btns .hasnote{position:relative}
+.bh-btns .hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
 .ubadge{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 13px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);color:var(--ink);font:600 calc(13*var(--t))/1 var(--font);white-space:nowrap;cursor:pointer}
 .ubadge::after{content:'';width:6px;height:6px;margin:-3px 2px 0 1px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg)}
 .ubadge::before{content:'';position:absolute;left:50%;width:max(100%,44px);transform:translateX(-50%);top:-7px;bottom:-7px}
@@ -892,6 +900,8 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 /* The set minus and plus change (NEW-100): its number on a dot of their accent, drawn inside the button's own box, so nothing moves. */
 .cbtn{height:44px;width:44px;border-radius:50%;border:1px solid var(--field-b);background:var(--surface-2);cursor:pointer;font-weight:700;font-size:calc(17*var(--t));color:var(--muted)}
 .cbtn.on{background:var(--volt);color:var(--on-volt);border-color:transparent}
+/* The one to do next. */
+.cbtn.nx{border:1.5px solid var(--volt);background:color-mix(in srgb,var(--volt) 12%,transparent);color:var(--volt-line)}
 .sg.pr::before{content:'';position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--gold);pointer-events:none}
 .sg.pr::after{content:attr(data-pr);position:absolute;right:0;top:-9px;background:var(--gold);color:var(--on-gold);font:700 calc(10*var(--t))/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:6px;pointer-events:none}
 .ci-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -1064,7 +1074,8 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .rirstrip button.on{background:var(--volt);color:var(--on-volt);border-color:transparent}
 .rirstrip .rs-x{flex:0 0 40px;font:700 calc(14*var(--t)) var(--font);color:var(--muted)}
 /* The next sets adjusted from the last one (r34): one line under the rows, with Keep. */
-.adjline{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 6px 6px 12px;border-radius:var(--r-sm);background:var(--volt-soft);color:var(--ink);line-height:1.35}
+.adjline{display:flex;align-items:center;gap:10px;margin:8px 0 2px;color:var(--muted);line-height:1.35}
+.adjline b{color:var(--ink)}
 .adjline span{flex:1 1 auto;min-width:0}
 .adjline .linkbtn{flex:none;min-height:44px;padding:0 8px;white-space:nowrap}
 /* Wider than the block's padding by 10 px a side, so each button is 40 px or more at 320 px. */
@@ -1094,25 +1105,35 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .bfold{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;background:none;border:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
-.bf-ck{flex:none;width:30px;height:30px;border-radius:50%;background:var(--volt);color:var(--on-volt);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(15*var(--t))}
-.bf-ck.bf-todo{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+.bf-ck{flex:none;width:26px;height:26px;border-radius:50%;background:var(--green);color:#000;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(15*var(--t))}
 .bf-t{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
-.bf-t b{font:700 calc(18*var(--t))/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bf-t b{font:700 calc(16*var(--t))/1.25 var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bf-t span{font-size:calc(13*var(--t));color:var(--muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bf-pr{flex:none;background:var(--gold);color:var(--on-gold);font:800 calc(11*var(--t))/1 var(--font);letter-spacing:.08em;padding:4px 7px;border-radius:6px}
 .bfold .chev{flex:none}
-/* A lift of more than one kind of set, in its one card: each kind has its name over its target and its sets, or is a
-   folded row, done or still to come, with a thin line between two. */
-.lnb{margin-top:12px}
-.lnt{margin:0;padding-top:14px;border-top:1px solid var(--line);font-size:calc(15*var(--t));font-weight:650;font-variant-numeric:tabular-nums}
-.lnt+.hint{margin-top:8px}
-.hint .why{color:var(--ink)}
-/* The i takes no height of its own, so the sets under a target stay put where a new one has none. */
-.hint .tipi{margin-block:-4px}
-.lnf{border-top:1px solid var(--line)}
-:not(.lnf)+.lnf{margin-top:12px}
-.lnf .bfold{min-height:52px;padding:6px 0 6px 2px}
-.lnf .bf-t b{font:650 calc(15*var(--t))/1.2 var(--font);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+/* A lift ahead: its weight and what it is to give at the end of its row, as Today's list has them. */
+.bf-v{flex:none;max-width:48%;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);text-align:right}
+.bf-v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.bf-v .ij{color:var(--yellow)}
+/* A lift's warm-ups in one line, ticked in one tap, in the columns of its sets. */
+.wul{display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:6px}
+.wul .n{font:700 calc(15*var(--t)) var(--font);color:var(--yellow);text-align:center}
+.wul .wt{min-width:0;min-height:44px;padding:0 4px;border:0;background:none;font:600 calc(12*var(--t))/1.3 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);text-align:left;cursor:pointer}
+/* A line between a lift's kinds of sets: one heavy, then three lighter. */
+.lsep{height:1px;background:var(--line);margin:11px 0 5px}
+/* What is done to a lift's sets, under them. */
+.foot{display:flex;gap:8px;margin-top:8px}
+.foot .rest{width:44px;padding:0;margin-left:auto}
+.ss1{display:inline-flex;align-items:center;height:44px;border-radius:var(--r-sm);background:var(--surface-2);color:var(--ink);font:650 calc(14*var(--t))/1 var(--font)}
+.ss1 button{width:44px;height:44px;padding:0;border:0;background:none;color:inherit;font:700 calc(17*var(--t))/1 var(--font);cursor:pointer}
+.ss1 button:disabled{opacity:.35;cursor:default}
+.ss1 span{margin:0 -5px}
+.fin2{display:flex;gap:8px;margin-top:8px}
+.block .fin2 .skip{flex:none;padding:0 10px 0 4px;background:transparent;color:var(--muted);font-size:calc(13*var(--t));font-weight:500}
+.block .fin2 .log{flex:1 1 auto;gap:8px;padding:0 10px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 13%,var(--surface-2))}
+.fin3{display:flex;align-items:center;gap:8px;margin-top:14px}
+.fin3 .btn.primary{flex:1;min-width:0;min-height:54px;padding-inline:10px;font-size:calc(17*var(--t))}
+.fin3 .btn.danger{flex:none;min-height:54px;padding-inline:20px;border-radius:999px}
 /* The streak under the card, and what comes next at its foot (todaycard.ts). */
 .strk{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 14px;padding:8px 16px 8px 14px;border:1px solid var(--card-b);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .strk .n{font:800 calc(30*var(--t))/1 var(--display);font-variant-numeric:tabular-nums;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent;min-width:22px;text-align:center}
@@ -1448,8 +1469,6 @@ input.need{box-shadow:0 0 0 2px var(--yellow)}
 #timer .tpill{height:44px;min-width:50px;padding:0 10px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:calc(15*var(--t));color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 #timer .tskip{background:transparent;color:var(--volt-line);min-width:44px;padding:0 6px}
 body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
-/* An exercise's ✓ Done (r71, 385, V 2026-11-03: easy to miss): the accent's outline and colour, at the right of its row. */
-.btn.sm.bdone{border:1.5px solid var(--volt);color:var(--volt-line);background:color-mix(in srgb,var(--volt) 12%,transparent);margin-left:auto}
 .overb{color:var(--yellow);font-weight:650}
 .cgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr);gap:8px;margin-top:8px}
 .clist{list-style:none;margin:0;padding:0}

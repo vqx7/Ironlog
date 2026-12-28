@@ -5,7 +5,7 @@
    todayEye) and so may never be reached from the engine (tests/hygiene.js). */
 
 import type { Plan } from './types';
-import { parse, today, yearOf, r1, r3 } from './util';
+import { daysBetween, parse, today, yearOf, r1, r3 } from './util';
 import { EFFORT_TOP } from './records';
 import { isMissed } from './setkinds';
 
@@ -179,6 +179,12 @@ const fmtDay = (s: string): string => fmtWith('d', { month: 'short', day: 'numer
 /** A date as "Oct 17", with its year when it is not the year of now ("Oct 20, 2025"), so a date a year away is not read as this year's. */
 export const fmtDateFrom = (s: string, now: string): string =>
   yearOf(s) === yearOf(now) ? fmtDay(s) : fmtWith('dy', { month: 'short', day: 'numeric', year: 'numeric' }, s);
+
+/** How long a day of the year names one day alone. */
+const DAY_ALONE_DAYS = 300;
+/** A date where a label holds one word of it: "Oct 17", or, too long ago for the day to say which year, the year alone. */
+export const fmtDayBrief = (s: string, now: string): string =>
+  daysBetween(s, now) > DAY_ALONE_DAYS ? String(yearOf(s)) : fmtDay(s);
 
 /* Every date on screen follows that one rule, not fifty places each writing a date
    without its year, which read last year's Dec 15 as this year's. It reads the clock, so a function of the model

@@ -39,6 +39,8 @@ interface WorkState {
      or FOLD_MS.effort once its effort is picked), not on the tick: the lifter
      sees the tick and the effort strip first. Until then it is drawn open. */
   foldWait: WeakSet<DraftBlock>;
+  /** The blocks whose warm-ups are shown as rows, not as one line (warmFolded). */
+  warmOpen: WeakSet<DraftBlock>;
   // The load field a tap just focused, whose selection is made again when the tap is released.
   selAgain: HTMLInputElement | null;
   // The load field just focused whose number the first key replaces (and backspace clears), until a key, a tap on it or leaving it.
@@ -62,6 +64,7 @@ export const W: WorkState = {
   onSet: null,
   grayAt: null,
   foldWait: new WeakSet<DraftBlock>(),
+  warmOpen: new WeakSet<DraftBlock>(),
   selAgain: null,
   replaceNext: null
 };
@@ -138,6 +141,15 @@ export function blkShut(bi: number, b: DraftBlock): void {
   blkShutObj.add(b);
   ui.blkOpen.delete(blkKey(bi, b));
   blkOpenObj.delete(b);
+}
+
+/** Blocks opened by hand while they had sets left: once done they fold as the others do. */
+export const openAhead = new WeakSet<DraftBlock>();
+/** Forgets that a block was opened by hand. */
+export function blkUnopen(bi: number, b: DraftBlock): void {
+  ui.blkOpen.delete(blkKey(bi, b));
+  blkOpenObj.delete(b);
+  openAhead.delete(b);
 }
 
 /** Opens a block again after it folded, by its place and the block itself. */

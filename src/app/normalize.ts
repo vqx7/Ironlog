@@ -1277,6 +1277,14 @@ function cleanDraftSet(x0: unknown): DraftSet[] {
     )
   ];
 }
+/** A list of reps, a row each, null where a row has none; undefined when it is no list. */
+const repsOf = (v: unknown): (number | null)[] | undefined =>
+  arr(v)
+    ?.slice(0, LIMITS.sets)
+    .map(x => {
+      const n = numOr(x, NaN);
+      return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
+    });
 
 /** A block of the workout in progress as normalize reads it, or none when it is not one. */
 function cleanDraftBlock(b0: unknown): DraftBlock[] {
@@ -1297,7 +1305,7 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
     sw = Number(b.sw),
     lastW = Number(b.lastW);
   const prev = arr(b.prev),
-    lastR = arr(b.lastR),
+    need = arr(b.need) ?? [],
     keepRR = arr(b.keepRR),
     ln = rec(b.lastNote);
   return [
@@ -1320,17 +1328,18 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
               .slice(0, LIMITS.sets)
               .map(x => x.slice(0, LIMITS.lastText))
           : undefined,
+        // Their reps and their day; absent in older drafts.
+        prevR: repsOf(b.prevR)?.filter(r => r != null),
+        prevOn: typeof b.prevOn === 'string' && isDate(b.prevOn) ? b.prevOn : undefined,
         prevOff: b.prevOff === true ? true : undefined,
         target: typeof b.target === 'string' ? b.target : '',
+        // The target in the fewest words: its number and what it is of, or what stands over it.
+        ...(typeof need[0] === 'string' && typeof need[1] === 'string' ? { need: [need[0], need[1]] } : {}),
+        ...(typeof b.head === 'string' && b.head ? { head: b.head } : {}),
         easier: typeof b.easier === 'string' ? b.easier : null,
         tgt: cleanTgt(rec(b.tgt)),
         // Last time's reps per set: shown as placeholders, so numbers only.
-        lastR: lastR
-          ? lastR.slice(0, LIMITS.sets).map(v => {
-              const n = numOr(v, NaN);
-              return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
-            })
-          : [],
+        lastR: repsOf(b.lastR) ?? [],
         // The load they are for; absent in older drafts.
         lastW: b.lastW == null || !isNum(lastW) ? undefined : clampN(b.lastW, LOAD_MIN, LOAD_MAX, 0),
         swappedFrom: typeof b.swappedFrom === 'string' ? fixId(b.swappedFrom) : null,

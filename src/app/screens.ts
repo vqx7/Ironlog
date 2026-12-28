@@ -117,8 +117,8 @@ export function renderInner(): void {
       const d = state.draft;
       tb.classList.toggle('live', !!d);
       const sp = tb.querySelector('span');
-      if (sp) sp.textContent = d ? 'Session' : 'Today';
-      tb.setAttribute('aria-label', d ? (d.editingId ? 'Session Being Edited' : 'Session in Progress') : 'Today');
+      if (sp) sp.textContent = d ? 'Workout' : 'Today';
+      tb.setAttribute('aria-label', d ? (d.editingId ? 'Workout Being Edited' : 'Workout in Progress') : 'Today');
     }
   }
   drawWeekBar();

@@ -239,7 +239,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const crash = !!(t && t.dataset && t.dataset.crash);
     const last = crash ? logBuf.filter(x => x.a === 'render').slice(-1)[0] : null;
     const TABS: Record<string, string> = {
-      today: state.draft ? 'Session' : 'Today',
+      today: state.draft ? 'Workout' : 'Today',
       program: 'Plan',
       dash: 'Stats',
       history: 'History',

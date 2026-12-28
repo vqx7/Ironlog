@@ -492,16 +492,10 @@ export function sessionLength(): { avg: number; n: number; plan: number | null }
    date is dropped when the heaviest set was the lift's last session, since
    the Last line beside it already carries that date. upTo reads it as of a
    past workout's date. */
-/** "Heaviest 225×5, Oct 3": a lift's heaviest set, or '' before one. */
-export function bestLine(exId: string, upTo?: string): string {
-  const r = allTimeBests(exId, upTo);
-  if (!r || !r.heavy) return '';
-  const ex = r.ex;
-  const exps = (IDX().byEx[exId] || []).filter(x => !upTo || x.date <= upTo);
-  const last = exps[exps.length - 1];
-  // Its year when not this one, as the board says it.
-  const when = last && r.heavy.date === last.date ? '' : `, ${fmtDate(r.heavy.date)}`;
-  return `Heaviest ${setShort(ex, r.heavy.p)}${loadNote(ex)}${when}`;
+/** A lift's heaviest set and its day, or null before one. */
+export function heaviestSet(exId: string, upTo?: string): { set: ExPoint; date: string } | null {
+  const h = allTimeBests(exId, upTo)?.heavy;
+  return h ? { set: h.p, date: h.date } : null;
 }
 
 /** "Best 230×8, Oct 20": a lift's best set, as All-Time Bests has it, with its date; empty with nothing logged. */

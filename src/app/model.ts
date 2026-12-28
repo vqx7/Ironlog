@@ -11,7 +11,9 @@ import type {
   Exercise,
   Goal,
   Gym,
+  LastSets,
   LineMark,
+  Need,
   Plan,
   Profile,
   Routine,
@@ -466,7 +468,7 @@ export type End = 'heaviest' | 'fixed' | 'unhelped' | 'bodyweight' | 'core';
     injury, a close variation started from (`kin`), a drop below the range
     (`down`), the heaviest load available (`capped`), and the weeks off for a
     lift back after a break. */
-export interface Ask {
+export interface Ask extends LastSets {
   w: number | null;
   lastR: number[];
   /** The load `lastR` were done at, or are asked at: reps for that load alone (rowask.ts greyRIn). */
@@ -477,8 +479,6 @@ export interface Ask {
   /** The load was moved off the one the case gave, to the nearest the lifter can make: on their plates, their rack, or in the unit on screen. */
   near?: 'plates' | 'rack' | 'unit' | undefined;
   top?: number | undefined;
-  prev?: string[] | undefined;
-  prevOff?: true | undefined;
   basis?: string | null | undefined;
   /** The reps are getting easier at this load (setread.ts), for the note under the target. */
   drift?: Drift | null | undefined;
@@ -501,8 +501,6 @@ export interface LineAsk {
   ln: LineMark | undefined;
   sg: Suggestion;
 }
-/** A target beside its load: the number to reach, then what it is of ("18+", "in all"). */
-export type Need = readonly [string, string];
 /** A lift's ask beside its name (askwords.ts briefIn): its loads, what its sets are to give, and whether that is about an injury. */
 export interface Brief {
   load: string;
@@ -513,6 +511,8 @@ export interface Brief {
 export interface Suggestion extends Ask {
   text: string;
   target: string;
+  /** What stands over it in the workout where it is no target: the first time, a start after a long time away, or the area an injury protects. */
+  head?: string | undefined;
   /** The same target in the fewest words, for the strip and Today's list. */
   need?: Need | undefined;
   /** The part of `text` the workout says under the target, not behind its i: a set that isn't asked as the ones before it were. */

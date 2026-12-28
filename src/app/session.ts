@@ -7,7 +7,7 @@ import type { DraftBlock, DraftSet, LineMark, Session, SessionEx, Target, Unit }
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
-import { effAt, fmtDate, LIGHT_RIR, repsEach } from './format';
+import { effAt, fmtDate, LIGHT_RIR } from './format';
 import type { EffScale } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
 import { goalOf } from './judge';
@@ -56,14 +56,21 @@ interface TargetReason {
     comes off too. */
 export function whyTarget(b: TargetReason | null | undefined): string {
   if (!b) return '';
-  // A session block renames the suggestion's text to hint, so take either.
-  const h = (b.hint || b.text || '').trim(),
-    l = (b.last || '').trim();
-  const reason = (l && h.startsWith(l) ? h.slice(l.length) : h).replace(b.reason || '', '').trim();
+  const reason = hintBare(b)
+    .replace(b.reason || '', '')
+    .trim();
   const basis = b.basis
     ? ` The target comes from your last full session, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
     : '';
   return (reason + basis).trim();
+}
+
+/** What the engine says of a lift today without last time's sets, which every screen shows on their own. */
+export function hintBare(b: TargetReason): string {
+  // A session block renames the suggestion's text to hint, so take either.
+  const h = (b.hint || b.text || '').trim(),
+    l = (b.last || '').trim();
+  return (l && h.startsWith(l) ? h.slice(l.length) : h).trim();
 }
 
 /** What a lift is asked, in one line: its target alone, else, with none (a deload, a lighter day, a way back, an injury),
@@ -71,29 +78,6 @@ export function whyTarget(b: TargetReason | null | undefined): string {
 export function askLine(sg: Suggestion): string {
   if (sg.target) return sg.target;
   return sg.inj ? 'Injury flagged: start light, stop on pain.' : whyTarget({ text: sg.text, last: sg.last });
-}
-
-/** The target as worded on the block, with the sets it counts brought down to today's (effTarget), and, once the app
-    has raised its sets (raisedByApp), the load its reps count at, `at`, in place of the one it was set at.
-    effTarget gives back a target whenever the block has one, and with none
-    the function returns before e is read, as the ! says. cleanTgt lets total
-    be null, which Number reads as 0, as JavaScript would add it. */
-export function targetText(b: DraftBlock, at?: string | null): string | undefined {
-  const t = b.tgt,
-    e = effTarget(b)!;
-  if (!t || !b.target) return b.target;
-  // Only a lift counted in reps is ever raised (nextSetsIn leaves a timed hold as it is).
-  if (at)
-    return e.kind === 'reps'
-      ? `${Number(e.total) + 1}+ reps ${overSets(Number(e.n), t === e ? b.plan : null)}${at}`
-      : `${repsEach({ ...b.plan, out: b.ln?.out }, e.repMin ?? 0)}${at}`;
-  if (t === e) return b.target;
-  if (e.one) return b.target;
-  const m = / at (.+?)(?:, (?:one|\d+s) more)?$/.exec(b.target);
-  if (!m) return b.target;
-  const hold = /^\d+s/.test(b.target),
-    n = Number(e.n);
-  return `${Number(e.total) + 1}${hold ? 's+' : '+ reps'} ${overSets(n, null, hold ? 'hold' : 'set')} at ${m[1]}`;
 }
 
 /* "Over your first 3 sets" only when the plan has more sets than that, so
@@ -181,15 +165,6 @@ export function lastDup(d: { ex: readonly Pick<DraftBlock, 'exId' | 'light' | 'l
     blank past the end of last time's sets, with no prev, or on a repeat of the lift (dup). */
 export function lastCell(b: DraftBlock, i: number, dup?: boolean): string {
   return !dup && Array.isArray(b.prev) && i >= 0 && i < b.prev.length ? b.prev[i] : '';
-}
-
-/** The Last line above the sets: shortened to the session's name and date (up
-    to the closing bracket) while the column shows the sets, else whole. */
-export function lastHead(b: DraftBlock, dup?: boolean): string {
-  const t = b.last || '';
-  if (dup || !Array.isArray(b.prev) || !b.prev.length || b.prevOff) return t;
-  const k = t.indexOf('):');
-  return k > 0 ? t.slice(0, k + 1) : t;
 }
 
 /* ---------- a lift's lines of sets ---------- */

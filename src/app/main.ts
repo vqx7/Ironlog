@@ -333,7 +333,6 @@ import { howToUrl } from './sheetslift';
 import { liftTrend } from './sheetsexercise';
 import { installSheet, siteHost } from './sheetsapp';
 import {
-  bestLine,
   effTgt,
   fmtDateLong,
   goalState,
@@ -531,7 +530,6 @@ function exposeForTests(): void {
     log,
     dateIndex,
     sessionsOn,
-    bestLine,
     whyTarget,
     recent4w,
     weekSessions,

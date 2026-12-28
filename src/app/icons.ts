@@ -14,6 +14,10 @@ export const LOCKUP = `<span class="vh">${APP_NAME}</span>${MARK_SVG}<span class
 export const PR_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>';
 
+/** A page with lines: a lift's note. */
+export const NOTE_ICON =
+  '<svg class="nic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.6 3h10.8A1.6 1.6 0 0 1 17 4.6v7.2L11.8 17H4.6A1.6 1.6 0 0 1 3 15.4V4.6A1.6 1.6 0 0 1 4.6 3Z"/><path d="M11.8 17v-3.6a1.6 1.6 0 0 1 1.6-1.6H17M6.5 7h7M6.5 10.2h3.5"/></svg>';
+
 /** A camera: the badge on the menu's profile photo, which picks one. */
 export const CAMERA_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';

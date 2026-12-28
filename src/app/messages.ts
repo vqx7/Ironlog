@@ -1084,7 +1084,7 @@ const TABLE = {
   doneChanged: fixed(
     'tap',
     'That exercise changed. Check its sets.',
-    "Done's question, or a set far off, answered on an exercise changed meanwhile"
+    'A set far off, its question answered on an exercise changed meanwhile'
   ),
   exerciseRemoved: fixed('tap', 'Exercise removed', 'Remove from Session, or − Set on the last set', { undo: true }),
   entryChanged: fixed('tap', 'That entry changed. Nothing was removed.', 'Remove on a cardio entry changed meanwhile'),
@@ -1096,27 +1096,21 @@ const TABLE = {
     { undo: true }
   ),
   enterRepsFirst: fixed('tap', 'Enter reps first', 'Fill with no reps typed'),
-  nothingToFill: fixed('tap', 'Nothing to fill', 'Fill with every set done'),
-  filledLastReps: valued(
+  markNeeds: valued(
     'tap',
-    (v: { n: number }) => `${count(v.n, 'set')} filled with last time's reps`,
-    { n: 3 },
-    "Fill with last time's reps",
-    { undo: true }
+    (v: { set: string }) => `${v.set} needs its own weight and reps`,
+    { set: 'Set 2' },
+    'Mark All Done with a set that has nothing to take, or a number far off'
   ),
   warmupAdded: fixed('tap', 'Warm-up set added', 'Add Warm-Up'),
-  setsSkipped: valued(
-    'tap',
-    (v: { sets: string }) => `${v.sets} skipped`,
-    { sets: '2 sets' },
-    'Done with sets left, Skip the Rest',
-    { undo: true }
-  ),
+  setsSkipped: valued('tap', (v: { sets: string }) => `${v.sets} skipped`, { sets: '2 sets' }, 'Skip Remaining', {
+    undo: true
+  }),
   setsLogged: valued(
     'tap',
     (v: { sets: string; at: string | null }) => `${v.sets} logged${v.at ? ` at ${v.at}` : ''}`,
     { sets: '2 sets', at: '185 × 8' },
-    'Done with sets left, Log',
+    'Mark All Done',
     { undo: true }
   ),
   dropAdded: fixed('tap', 'Drop set added', 'Add Drop Set'),

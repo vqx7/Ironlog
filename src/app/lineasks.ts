@@ -24,7 +24,7 @@ import {
   sameAsk
 } from './lines';
 import { LIGHT_SHARE, leadOf, lighterSets, sourceOf } from './formulas';
-import { lastOf, liftReadIn, sinceLongBreakOnIn } from './logindex';
+import { lastOf, lastSets, liftReadIn, sinceLongBreakOnIn } from './logindex';
 import { onMax, planNowIn } from './planmax';
 import { weeksOf } from './routines';
 import { ruleLiftIn } from './loadsteps';
@@ -266,9 +266,9 @@ export function askThemIn(
     })();
     const why: Why = inj ? { k: 'injury' } : line ? { k: 'line', y: line } : { k: 'first' };
     const last = L0
-      ? { last: L0.line, prev: L0.prev, prevOff: L0.prevOff }
+      ? { last: L0.line, ...lastSets(L0) }
       : mine
-        ? { last: mine.sg.last, prev: mine.sg.prev, prevOff: mine.sg.prevOff }
+        ? { last: mine.sg.last, ...lastSets(mine.sg) }
         : { last: '' };
     // An injury flag holds a line at or under what the lift was last done at.
     const held = inj && w != null ? Math.min(w, before?.topW ?? w) : w;
@@ -298,7 +298,8 @@ const topDone = (sets: readonly Done[] | undefined): number | null =>
 const partOf = (sg: Suggestion, at: number, n: number): Suggestion => ({
   ...sg,
   lastR: sg.lastR.slice(at, at + n),
-  prev: sg.prev?.slice(at, at + n)
+  prev: sg.prev?.slice(at, at + n),
+  prevR: sg.prevR?.slice(at, at + n)
 });
 
 /** What a lift is asked under its plan: whether it eases back, where the plan stands, and every line of it. Today, Plan, Stats, the coach and a workout's start all ask here, with the plan's own sets: those of an easy day are fewer (linesNowIn). `given`, the lines left of the lift it is done in place of today, as they are. */

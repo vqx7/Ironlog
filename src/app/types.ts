@@ -648,6 +648,18 @@ export interface Target {
   one?: [number, number] | undefined;
 }
 
+/** Last time's sets as a workout shows them: each as said ("260×6"), for the Last column, with their reps and their day,
+    and whether some of that day's are not among them. */
+export interface LastSets {
+  prev?: string[] | undefined;
+  prevR?: number[] | undefined;
+  prevOn?: string | undefined;
+  prevOff?: true | undefined;
+}
+
+/** A target beside its load: the number to reach, then what it is of ("18+", "in all"). */
+export type Need = readonly [string, string];
+
 /** One exercise in the session in progress: its plan, its rows, the target
     and suggestion it started with, an adjustment made mid-session,
     last time's sets for the Last column, and, for one added on a
@@ -656,7 +668,7 @@ export interface Target {
     trimmed on builds up to r53, and is neither written nor read now. An edit
     from History keeps the saved range (`keepRR`); an exercise held for an
     injury carries its key (`inj`). */
-export interface DraftBlock {
+export interface DraftBlock extends LastSets {
   /** The exercise's own id in this session, which a move or a merge keeps; absent on a session begun on a build before r46. */
   bid?: string | undefined;
   exId: string;
@@ -683,13 +695,15 @@ export interface DraftBlock {
   full?: number | undefined;
   tgt?: Target | null | undefined;
   target?: string | undefined;
+  /** What stands over the strip's number where it is no target (Suggestion's `head`). */
+  head?: string | undefined;
+  /** The same target in the fewest words, for the strip. */
+  need?: Need | undefined;
   /** The next sets adjusted from a set: at the row it came from, whose id (`rid`) keeps it on that row when rows are added above; the load they take and the one they had, the reps the estimate expects there, up or down, and why. */
   adj?: NextSetsAdj | null | undefined;
   /** Keep as it was: no adjustment for this exercise for the rest of the session. */
   adjOff?: boolean | undefined;
   sw?: number | null | undefined;
-  prev?: string[] | undefined;
-  prevOff?: boolean | undefined;
   last?: string | undefined;
   /** The suggestion's words, shown under the exercise when it has no target. */
   hint?: string | undefined;
