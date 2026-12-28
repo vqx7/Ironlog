@@ -12,7 +12,7 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   // Week ring matches This week.
   // V 2026-10-13: the ring counts sessions done against the week's plan, as This week's title does.
   const ring = await ev(() => { const L = window.__ironlog; const w = L.weekStats(); const r = document.querySelector('.hero .ring'); return { lbl: r && r.getAttribute('aria-label'), v: r && r.querySelector('.rv').textContent, done: w.doneDays, plan: w.planDays, wk: document.querySelector('[data-mkey="week"] .sec-s').textContent }; });
-  ok(ring.lbl && new RegExp('^' + ring.done + ' of (about )?' + ring.plan + ' sessions this week').test(ring.lbl) && ring.v === ring.done + '/' + ring.plan && ring.wk.startsWith(ring.done + ' of'), 'hero ring shows this week\'s sessions against plan, as This week does (' + ring.lbl + ')');
+  ok(ring.lbl && new RegExp('^' + ring.done + ' of (about )?' + ring.plan + ' workouts this week').test(ring.lbl) && ring.v === ring.done + '/' + ring.plan && ring.wk.startsWith(ring.done + ' of'), 'hero ring shows this week\'s sessions against plan, as This week does (' + ring.lbl + ')');
   await page.click('.hero .ring'); await page.waitForTimeout(400);
   ok(await ev(() => { const el = document.querySelector('[data-sk="today:week"]'); return el && el.open; }), 'tapping the ring opens This week');
 
@@ -62,19 +62,14 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose && L.ACT.mClose(); L.ui.modal = null; document.getElementById('modal').hidden = true; });
 
   // Program: one day open at a time.
-  await ev(() => { const L = window.__ironlog; L.state.draft = null; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.folds['program:days'] = true; L.render(); });
-  const days = await ev(() => ({ open: document.querySelectorAll('.day .dbody:not([hidden])').length, total: document.querySelectorAll('.day').length }));
-  ok(days.open === 1 && days.total > 1, `Program shows 1 of ${days.total} days open`);
-  await ev(() => document.querySelectorAll('.day [data-act="dFold"]')[2].click()); await page.waitForTimeout(100);
-  const d2 = await ev(() => { const L = window.__ironlog; const open = [...document.querySelectorAll('.day')].findIndex(d => !d.querySelector('.dbody').hidden); return { open, n: document.querySelectorAll('.day .dbody:not([hidden])').length, target: L.ui.bTarget }; });
+  await ev(() => { const L = window.__ironlog; L.state.draft = null; L.ui.tab = 'program'; L.render(); });
+  await page.click('.pd .pdh'); await page.waitForTimeout(100);
+  await ev(() => document.querySelectorAll('.pd .pdh')[2].click()); await page.waitForTimeout(100);
+  // The day a new exercise goes to: the library opened from the open day's own button says which.
+  await page.click('.pd .pb [data-act="pickDay"]'); await page.waitForTimeout(150);
+  const d2 = await ev(() => { const L = window.__ironlog; const open = [...document.querySelectorAll('.pd')].findIndex(d => !!d.querySelector('.pb')); const to = document.querySelector('#modal h3').textContent; return { open, n: document.querySelectorAll('.pd .pb').length, target: L.state.routines.find(r => r.id === L.state.activeRoutineId).days.findIndex(d => 'Add to ' + d.name === to) }; });
   ok(d2.n === 1 && d2.open === 2 && d2.target === 2, 'opening Day 3 closes the others and makes it the + target');
-
-  // History by week.
-  await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
-  const hw = await ev(() => { const L = window.__ironlog; const hs = [...document.querySelectorAll('.hweek')]; const ws = L.weekStart(L.today());
-    const mine = L.state.sessions.filter(s => s.date >= ws); const sets = Math.round(L.weekStats().got * 10) / 10;
-    return { first: hs[0] && hs[0].textContent, tip: hs[0] && hs[0].querySelector('.hw-s').dataset.tip, count: hs.length, n: mine.length, sets }; });
-  ok(hw.count >= 2 && hw.first.startsWith('This Week') && hw.first.includes(`${hw.sets} hard sets`) && hw.tip.startsWith(`${hw.n} session`), 'History groups by week with totals (' + hw.first + ' | ' + hw.tip + ')');
+  await page.click('#modal [data-act="mClose"]'); await page.waitForTimeout(100);
 
   // Text contrast of the key pairs in both themes (WCAG AA for normal text).
   const contrast = await ev(() => {

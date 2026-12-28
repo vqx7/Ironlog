@@ -15,7 +15,7 @@
 //      field, the text boxes (a backup shown to copy is one), and a load typed
 //      into a set is still typed and kept;
 //   4  three more accent colours (V, 2026-10-31: "Only add in the new colors
-//      now. Leave out gold"): Settings > General offers Ember, Blue, Volt, Pink,
+//      now. Leave out gold"): Settings > General (the Look page in 3.0) offers Ember, Blue, Volt, Pink,
 //      Violet, Cyan and Red; each new one colours the app in light and dark and
 //      is kept through a save and a reload; with Cyan, "above target" turns
 //      violet (as with Blue), and with Red, the red status colour (errors,
@@ -105,7 +105,7 @@ const run = n => !ONLY || ONLY.includes(n);
       ok(typed.field === '182.5' && typed.stored != null, '3. guard: a load typed into a set is still typed and kept', typed);
     }
     if (run(4)) {
-      const offered = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); return [...document.querySelectorAll('[data-act="accent"]')].map(b => b.dataset.v).join(); });
+      const offered = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'look' } }); return [...document.querySelectorAll('#setPage [data-act="setTo"][data-s="accent"]')].map(b => b.dataset.v).join(); });
       ok(offered === 'ember,blue,volt,pink,violet,cyan,red', '4. Settings offers Ember, Blue, Volt, Pink, Violet, Cyan and Red', offered);
       const tok = (acc, th) => ev(([acc, th]) => {
         const d = document.documentElement; d.dataset.accent = acc; d.dataset.theme = th;
@@ -133,11 +133,11 @@ const run = n => !ONLY || ONLY.includes(n);
       for (const acc of ['violet', 'cyan', 'red']) {
         const kept = await ev(async acc => {
           const L = window.__ironlog; document.documentElement.removeAttribute('data-theme');
-          L.ui.tab = 'settings'; L.render();
-          const b = document.querySelector(`[data-act="accent"][data-v="${acc}"]`); if (!b) return { missing: acc };
+          L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'look' } });
+          const b = document.querySelector(`#setPage [data-act="setTo"][data-s="accent"][data-v="${acc}"]`); if (!b) return { missing: acc };
           b.click();
           await new Promise(r => setTimeout(r, 150));
-          const on = document.querySelector(`[data-act="accent"][data-v="${acc}"]`);
+          const on = document.querySelector(`#setPage [data-act="setTo"][data-s="accent"][data-v="${acc}"]`);
           const n = L.normalize(JSON.parse(JSON.stringify(L.state)));
           return { set: L.state.settings.accent, page: document.documentElement.dataset.accent, pressed: on && on.getAttribute('aria-pressed'), normalized: n.settings.accent };
         }, acc);

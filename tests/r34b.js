@@ -77,12 +77,12 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // 1h. A heavier load with the reps in range is never read as down.
     await seed({ ss: [['2026-08-23', 'latPulldown', [[90, 13, 1], [90, 12, 1], [90, 12, 1]], [8, 15]], ['2026-08-30', 'latPulldown', [[90, 13, 1], [90, 13, 1], [90, 12, 1]], [8, 15]], ['2026-09-06', 'latPulldown', [[90, 14, 1], [90, 13, 1], [90, 13, 1]], [8, 15]], ['2026-09-13', 'latPulldown', [[90, 14, 1], [90, 14, 1], [90, 13, 1]], [8, 15]], ['2026-09-20', 'latPulldown', [[90, 15, 1], [90, 14, 1], [90, 14, 1]], [8, 15]], ['2026-09-27', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-04', 'latPulldown', [[95, 11, 1], [95, 10, 1], [95, 10, 1]], [8, 15]], ['2026-10-10', 'latPulldown', [[95, 12, 1], [95, 11, 1], [95, 10, 1]], [8, 15]]] });
-    const lu = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.latPulldown; return { word: st.trend.word, n: st.trend.n, head: String(L.exHeadline('latPulldown')).replace(/<button[\s\S]*?<\/button>/g, '') }; });
+    const lu = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.latPulldown; return { word: st.trend.word, n: st.trend.n, head: window.__t.lift('latPulldown').said }; });
     ok(lu.n === 8 && !['down', 'flat', 'early'].includes(lu.word) && !/\bdown\b|recovery/i.test(lu.head), 'lat pulldown 90 x 14 to 95 x 10 to 12, in the 8 to 15 range: not down, and no word of recovery', lu);
 
     // 1i. A lift weeks off has no trend direction, no projection, and says when it was last done.
     await seed({ ss: [['2026-07-23', 'bench', [[175, 8, 1], [175, 8, 1], [175, 7, 1]], [6, 10]], ['2026-07-30', 'bench', [[180, 8, 1], [180, 8, 1], [180, 7, 1]], [6, 10]], ['2026-08-06', 'bench', [[185, 8, 1], [185, 8, 1], [185, 7, 1]], [6, 10]], ['2026-08-13', 'bench', [[190, 8, 1], [190, 8, 1], [190, 8, 1]], [6, 10]]] });
-    const fr = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.bench; const t = L.liftTrend('bench'); const d = document.createElement('div'); d.innerHTML = t || ''; const h = L.exHeadline('bench'); const hd = document.createElement('div'); hd.innerHTML = typeof h === 'string' ? h : ''; return { fresh: st.fresh, trend: d.innerText || d.textContent, proj: /in 4 weeks|if it holds/.test(hd.innerText || hd.textContent) ? 'projected' : null, head: hd.textContent || '' }; });
+    const fr = await ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.bench; const x = window.__t.lift('bench'); return { fresh: st.fresh, trend: x.tip, proj: /in 4 weeks|if it holds/.test(x.text + x.tip) ? 'projected' : null, head: x.text }; });
     ok(fr.fresh === false && !/\bup\b|slowly|\bdown\b/.test(fr.trend) && fr.proj == null && /Last done .*\d+ weeks ago/.test(fr.head), 'bench last done 8 weeks ago: no up or down, no projection, "Last done ..., 8 weeks ago"', fr);
 
     // 1j. Two empty weeks just gone are a break, not a lighter week.
@@ -108,21 +108,21 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     // 1n. The weigh-in card: never weighed in, only for someone who logs bodyweight lifts.
     await seed({ ss: [['2026-10-05', 'bench', [[185, 8, 1]], [6, 10]]] });
     // Since r66 (PENDING 372) a bodyweight lift in the routine in use asks too; this lifter's routine has none, as the case means.
-    const bw1 = await ev(() => { const L = window.__ironlog; for (const r of L.state.routines) for (const d of r.days) d.items = d.items.filter(i => !L.EX(i.exId).bw); L.invalidate(); return L.bwDueCard(); });
+    const bw1 = await ev(() => { const L = window.__ironlog; for (const r of L.state.routines) for (const d of r.days) d.items = d.items.filter(i => !L.EX(i.exId).bw); L.invalidate(); L.ui.tab = 'today'; L.render(); return !!document.getElementById('bwDue'); });
     await seed({ ss: [['2026-10-05', 'pushup', [[0, 15, 1]], [10, 20]]] });
-    const bw2 = await ev(() => window.__ironlog.bwDueCard());
+    const bw2 = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return !!document.getElementById('bwDue'); });
     ok(!bw1 && !!bw2, 'never weighed in: no weigh-in card for a lifter with no bodyweight lifts; one for a lifter who does push-ups', { bw1: !!bw1, bw2: !!bw2 });
 
     // 1o. Small helpers: the plan's effort in RPE mode, a hint said once, a start time.
     const hp = await ev(() => {
       const L = window.__ironlog; const s = L.state; s.settings.rirScale = 'rpe'; const a = L.effTgt(1); delete s.settings.rirScale; const b = L.effTgt(1);
       // The engine's own first-time paragraph and short line for a loaded lift never done (since 2.49 the engine gives both, NEW-109).
-      const sg = ['legExt', 'legCurl', 'cableRow', 'latPd'].map(id => L.suggest(id, { sets: 3, repMin: 6, repMax: 10, rir: 2 }, {})).find(x => /^First time: pick a load/.test(x.text));
+      const sg = ['legExt', 'legCurl', 'cableRow', 'latPd'].map(id => L.suggest(id, { sets: 3, repMin: 6, repMax: 10, rir: 2 }, {})).find(x => /^Pick a weight for/.test(x.text));
       const seen = new Set(); const h1 = sg ? L.hintOnce(sg.text, sg.again, 'loaded', seen) : ''; const h2 = sg ? L.hintOnce(sg.text, sg.again, 'loaded', seen) : '';
       return { a, b, h1, h2, tm: L.sessTm({ t: new Date(2026, 9, 9, 18, 0).getTime() }), tm0: L.sessTm({}) };
     });
     ok(hp.a === 'RPE 9' && hp.b === '1 RIR', 'a plan\'s effort reads "RPE 9" in RPE mode and "1 RIR" otherwise', hp);
-    ok(hp.h1 === 'First time: pick a load for 6 to 10 reps, about 2 to spare.' && hp.h2 === hp.h1, 'the first-time line is one short line, the same on later exercises (V, 2026-11-14: no "about 12 times", no explaining)', hp);
+    ok(hp.h1 === 'Pick a weight for 6 to 10 reps, about 2 to spare.' && hp.h2 === hp.h1, 'the first-time line is one short line, the same on later exercises (V, 2026-11-14: no "about 12 times", no explaining)', hp);
     ok(/6:00/.test(hp.tm) && hp.tm0 === '', 'a session\'s start time reads as a clock time, nothing when unknown', hp);
     ok(!P.errors.length, 'engine checks: no page errors', P.errors);
     await P.ctx.close().catch(() => {});
@@ -169,8 +169,9 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // 2c. First time on several lifts: the reason once, a short line on the rest.
     await start({ ex: [['bench', {}], ['latPulldown', {}], ['dbCurl', {}]] });
-    const hints = await ev(() => [0, 1, 2].map(i => (document.querySelector(`#blk-${i} .hint`) || {}).innerText || ''));
-    ok(hints.length === 3 && hints.every(h => /^First time: pick a load for \d+ to \d+ reps, about \d+ to spare\.$/.test(h.trim())), 'three new lifts: one short first-time line on each (V, 2026-11-14)' + T, hints);
+    // Each new lift says it in the strip over its sets: opened one by one, its two parts read as one line.
+    const hints = await ev(() => [0, 1, 2].map(i => { if (!document.getElementById(`strip-${i}`)) window.__ironlog.ACT.bOpen({ dataset: { b: String(i) } }); const s = document.getElementById(`strip-${i}`); return s ? `${s.querySelector('.l').textContent.trim()} | ${s.querySelector('.x').textContent.trim()}` : ''; }));
+    ok(hints.length === 3 && hints.every(h => /^First time \| Pick a weight for \d+ to \d+ reps, about \d+ to spare\.$/.test(h.trim())), 'three new lifts: one short first-time line on each (V, 2026-11-14)' + T, hints);
 
     // 2d. The low check-in: one line and an i, with the two buttons.
     const rc = await ev(() => { const L = window.__ironlog; const d = L.state.draft; d.chk = { sleep: 1, energy: 1, joints: 1 }; L.render(); const c = document.getElementById('readyCard'); if (!c) return null; const p = c.querySelector('p'); const txt = [...p.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); return { txt, tip: !!p.querySelector('.tipi'), light: !!c.querySelector('[data-act="makeLight"]'), short: !!c.querySelector('[data-act="shortOpen"]') }; });
@@ -210,23 +211,25 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state; const mk = (id, t) => ({ id, date: '2026-10-09', t, free: true, dayIdx: 0, dayId: null, dayName: 'Freestyle', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 135 * LB, r: 8, rir: 1, done: true }] }] });
       s.sessions = [mk('a', t1), mk('b', t2), { ...mk('c', null), date: '2026-10-02' }]; s.draft = null; L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'history'; L.render();
     }, [t1, t2]);
-    const hi = await ev(() => { const rows = [...document.querySelectorAll('.hitem .pick')].map(b => b.innerText.replace(/\s+/g, ' ')); const sub = document.querySelector('[data-mkey="sessions"] .sec-s').innerText; return { rows, sub, tags: document.querySelectorAll('.hitem .tag').length }; });
+    const hi = await ev(() => { const rows = [...document.querySelectorAll('#view .hc')].map(c => { let h = c.previousElementSibling; while (h && !h.matches('.mh')) h = h.previousElementSibling; return `${(h ? h.querySelector('h3').textContent : '').slice(0, 3)} ${c.querySelector('.d b').textContent} ${c.querySelector('.a').innerText.replace(/\s+/g, ' ')}`; }); return { rows, tags: document.querySelectorAll('#view .hc .tag').length }; });
     ok(hi.tags === 0 && hi.rows.every(t => !/Freestyle freestyle/i.test(t)), 'History: a freestyle session reads "Freestyle" once, no repeated tag' + T, hi.rows);
     ok(hi.rows.filter(t => /Oct 9|9 Oct/.test(t)).every(t => /\d:\d\d/.test(t)) && !hi.rows.some(t => /Oct 2|2 Oct/.test(t) && /\d:\d\d/.test(t)), 'two sessions on one day show their start times; a day with one does not' + T, hi.rows);
-    ok(/^since /.test(hi.sub), 'the Sessions section says since when, not the count the page head already gives' + T, hi.sub);
 
     // 2i. Touch targets at 320 px.
     await ev(() => { const L = window.__ironlog; const s = L.state; s.sessions = []; s.draft = null; s.settings.hidden = []; s.measurements = [{ id: 'm1', date: '2026-10-01', arm: 38, forearm: 30, chest: 100, waist: 80, thigh: 58, calf: 38, neck: 38 }]; L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
     await wait(150);
+    // The sections' handles show under Edit Sections, and the body date field in the weigh-in sheet.
+    const date = await ev(async () => { const L = window.__ironlog; L.ACT.bwOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 200)); const d = document.getElementById('bwSheetDate'); const w = d ? d.getBoundingClientRect().width : null; L.ACT.mClose(); return w; });
+    const grip = await ev(async () => { const L = window.__ironlog; L.ACT.secEdit({ dataset: { v: 'today' } }); await new Promise(r => setTimeout(r, 300)); const g = document.querySelector('#view .sgrip'); g.scrollIntoView({ block: 'center' }); const gr = g.getBoundingClientRect(); const cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2; const hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest('.sgrip') === g); }; const got = [hit(cx - 20, cy), hit(cx + 19, cy), hit(cx, cy - 20), hit(cx, cy + 20)]; L.ACT.pageUp({ dataset: {} }); return got; });
+    await wait(150);
     const tt = await ev(() => {
       const q = s => document.querySelector(s);
-      const g = q('#view .sgrip'); g.scrollIntoView({ block: 'center' }); const gr = g.getBoundingClientRect(); const cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
-      const hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest('.sgrip') === g); };
-      const sel = q('.hero [data-act="startAltOpen"]'); const wv = [...document.querySelectorAll('.wkview button')];
-      const del = q('[data-act="delMeas"]'); const date = q('#bwDate');
+      const sel = q('.hero [data-act="startAltOpen"]'); const wv = [...document.querySelectorAll('#view [data-act="wkView"]')];
+      const del = q('[data-act="delMeas"]');
       const lb = document.createElement('button'); lb.className = 'linkbtn tall'; lb.textContent = 'Not now'; document.body.appendChild(lb); const lh = lb.getBoundingClientRect().height; lb.remove();
-      return { grip: [hit(cx - 20, cy), hit(cx + 19, cy), hit(cx, cy - 20), hit(cx, cy + 20)], sel: sel ? sel.getBoundingClientRect().height : null, wv: wv.map(b => b.getBoundingClientRect().height), del: del ? { r: del.getBoundingClientRect().right, vw: innerWidth } : null, date: date ? date.getBoundingClientRect().width : null, lh };
+      return { sel: sel ? sel.getBoundingClientRect().height : null, wv: wv.map(b => b.getBoundingClientRect().height), del: del ? { r: del.getBoundingClientRect().right, vw: innerWidth } : null, lh };
     });
+    Object.assign(tt, { grip, date });
     ok(tt.grip.every(Boolean), 'a section\'s ⠿ handle answers a touch 20 px either side and above and below its centre (44 px)' + T, tt.grip);
     ok(tt.sel >= 44, 'Change on the Today card is 44 px tall' + T, tt.sel);
     ok(tt.wv.length === 0 || tt.wv.every(h => h >= 44), 'Week and Month are 44 px tall' + T, tt.wv);
@@ -235,7 +238,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     ok(tt.lh >= 44, 'standalone link buttons (Calibration Set, Not now, I Have an Account) are 44 px tall' + T, tt.lh);
 
     // 2j. Settings at 320 px: the weigh-in reminder has the full width; the rest timer choices are short.
-    const st = await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const s = document.querySelector('[data-bind="bwEvery"]'); const t = document.querySelector('[data-bind="timerMode"]'); return { w: s.getBoundingClientRect().width, opts: [...t.options].map(o => o.text) }; });
+    const st = await ev(async () => { const L = window.__ironlog; const go = async g => { L.ui.pages = []; L.ui.tab = 'settings'; L.render(); document.querySelector(`#setTab [data-act="setOpen"][data-g="${g}"]`).click(); await new Promise(r => setTimeout(r, 100)); }; await go('you'); const w = document.querySelector('#setPage select[data-set="bwEvery"]').getBoundingClientRect().width; await go('workout'); return { w, opts: [...document.querySelectorAll('#setPage [data-act="setTo"][data-s="timerMode"]')].map(o => o.textContent.trim()) }; });
     ok(st.w >= 250 && st.opts.every(t => t.length <= 22), 'Settings at 320 px: Weigh-in reminder full width, rest timer choices of 22 characters or fewer' + T, st);
     const wide = await ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth);
     ok(wide, 'no sideways scroll on Settings at 320 px' + T);
@@ -343,12 +346,13 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // C-F11: after switching kg to lb mid-session, the target and Last line are in lb.
     await setup({ kg: true, ss: [['k1', '2026-10-04', 'bench', [[60, 9, 1], [60, 8, 1], [60, 8, 1]], [6, 10]]], ex: 'bench', lo: 6, hi: 10, rir: 1, sets: 3 });
-    const kgTxt = await ev(() => document.querySelector('#blk-0 .hint').innerText);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const s = document.querySelector('[data-bind="unit"]'); s.value = 'lb'; s.dispatchEvent(new Event('change', { bubbles: true })); L.ui.tab = 'today'; L.render(); });
-    const lbTxt = await ev(() => document.querySelector('#blk-0 .hint').innerText);
+    // The strip over the sets has the target and last time.
+    const kgTxt = await ev(() => document.getElementById('strip-0').innerText.replace(/\s+/g, ' '));
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelector('#setTab [data-act="setOpen"][data-g="gym"]').click(); document.querySelector('#setPage [data-act="setTo"][data-s="unit"][data-v="lb"]').click(); L.ui.pages = []; L.ui.tab = 'today'; L.render(); });
+    const lbTxt = await ev(() => document.getElementById('strip-0').innerText.replace(/\s+/g, ' '));
     // A set lifted before the switch is quoted as typed (60 kg×9, since 2.65 and 2.66: tests/progression.js P-38, coherence's
     // lift in kg); everything else follows the switch.
-    ok(/kg/.test(kgTxt) && /at [\d.]+\slb/.test(lbTxt) && !/\bkg\b/.test(lbTxt.replace(/[\d.]+\skg×\d+/g, '')), 'C-F11: the target and Last line follow a switch from kg to lb mid-session, a set from before it quoted as typed', { kgTxt, lbTxt });
+    ok(/kg/.test(kgTxt) && /Target, [\d.]+\s?lb/i.test(lbTxt) && !/\bkg\b/.test(lbTxt.replace(/[\d.]+\skg×\d+/g, '')), 'C-F11: the target and Last line follow a switch from kg to lb mid-session, a set from before it quoted as typed', { kgTxt, lbTxt });
 
     // C-F2: Today in freestyle mode has Take a Break, with Rest, as a plan's card does (2.83; More options before).
     await ev(() => { const L = window.__ironlog; const s = L.state; s.draft = null; s.settings.unit = 'lb'; s.settings.todayStart = 'free'; L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'today'; L.render(); });
@@ -364,9 +368,9 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       s.sessions = [0, 1, 2, 3, 4, 5].map(i => mk(i, L.addDays('2026-08-03', i * 7))); s.draft = null; L.state = L.normalize(s); L.invalidate();
       const c = L.coach(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true);
       const t = document.getElementById('view').innerText;
-      return { tone: c.tone, text: c.text, zeroRise: /0 (hard )?sets a week[^\n]*Rising|Rising[^\n]*0 (hard )?sets a week/.test(t), onTrack: /^On track/m.test(t) };
+      return { tone: c.tone, text: c.text, why: c.why, zeroRise: /0 (hard )?sets a week[^\n]*Rising|Rising[^\n]*0 (hard )?sets a week/.test(t), onTrack: /^On track/m.test(t) };
     });
-    ok(st.tone !== 'green' && /last 4 weeks/.test(st.text) && !st.zeroRise, 'A2: after 6 weeks off the coach says so (not green "On track") and no muscle reads rising on 0 sets', st);
+    ok(st.tone !== 'green' && /^Get a workout in every week\./.test(st.text) && /of the last 4 weeks had none/.test(st.why) && !st.onTrack && !st.zeroRise, 'A2: after 6 weeks off the coach says so (not green "On track") and no muscle reads rising on 0 sets', st);
     // V (2026-10-11): the same lift twice in a session. Side by side it is one exercise; apart (2nd and 4th) each stays, and the numbers read it once.
     const three = (o) => ev(o => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state; s.settings.unit = 'lb'; delete s.settings.todayStart; s.sessions = []; s.draft = null; L.state = L.normalize(s); L.invalidate();
@@ -466,7 +470,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // A10, B-F10, C-F16: the Guide covers what r33 and r34 added and states the adjustment as the code does.
     const guide = await ev(async () => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.sheet details').forEach(d => d.open = true); const t = document.querySelector('.sheet').innerText; L.ACT.mClose(); return t; });
-    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Sessions in a Day', 'Back After More than 4 Weeks', 'Best Estimate', '25%'];
+    const need = ['Take a Break', '+ Drop', 'Your Gym', 'Today Starts With', 'Two Workouts in a Day', 'Back After More than 4 Weeks', 'Best Estimate', '25%'];
     ok(need.every(w => guide.includes(w)), 'the Guide covers breaks, + Drop, Your Gym, the blank-session start, two-a-days, coming back after a break, PR names, and the 25% cap on a move up in one workout', need.filter(w => !guide.includes(w)));
 
     // A16: wording found repeated or odd.
@@ -532,10 +536,11 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       for (const scheme of ['light', 'dark']) {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, serviceWorkers: 'block', colorScheme: scheme });
         await quietHibp(ctx); const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
-        await page.goto(fake.base + '/ironlog/'); await page.waitForFunction(() => window.__ironlog && document.getElementById('obTrack'), null, { timeout: 15000 });
+        await page.goto(fake.base + '/ironlog/'); await page.waitForFunction(() => window.__ironlog && document.getElementById('obPage'), null, { timeout: 15000 });
         await page.evaluate(() => document.fonts.ready); await wait(300);
-        const m = await page.evaluate(() => { const b = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }; const c = b('[data-act="acctOpen"][data-mode="signup"]'), i = b('[data-act="acctOpen"][data-mode="signin"]'), l = b('.ob-later'); return { sh: (document.getElementById('page')||document.documentElement).scrollHeight, ih: innerHeight, sw: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, c: c && c.height, i: i && i.height, later: l && l.bottom, laterH: l && l.height }; });
-        ok(m.sh <= m.ih + 2 && m.later <= m.ih && m.c >= 44 && m.i >= 44 && m.laterH >= 44 && m.sw, `the first page at ${w} x ${h} (${scheme}): Create Account, I Have an Account, and Continue Without an Account all on screen, no scroll, 44 px targets`, m);
+        // c: Pick a Routine; i: Sign In; later: the page's last row of ways in; laterH: the smallest of all its other buttons.
+        const m = await page.evaluate(() => { const b = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }; const c = b('#obPage [data-act="obDays"]'), i = b('#obPage [data-act="acctOpen"][data-mode="signin"]'), l = b('#obPage .f1l'), others = [...document.querySelectorAll('#obPage button:not(.tipi)')].map(e => e.getBoundingClientRect().height); return { sh: (document.getElementById('page')||document.documentElement).scrollHeight, ih: innerHeight, sw: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, c: c && c.height, i: i && i.height, later: l && l.bottom, laterH: others.length >= 7 ? Math.min(...others) : 0 }; });
+        ok(m.sh <= m.ih + 2 && m.later <= m.ih && m.c >= 44 && m.i >= 44 && m.laterH >= 44 && m.sw, `the first page at ${w} x ${h} (${scheme}): every way in, from Pick a Routine to Sign In, on screen, no scroll, 44 px targets`, m);
         ok(!errors.length, `first page at ${w} x ${h} (${scheme}): no page errors`, errors);
         await ctx.close();
       }

@@ -23,7 +23,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // One session this week: the chart reads it, labelled as the week so far.
     await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const d = R.days.find(x => !x.rest); L.state.sessions.push({ id: 's1', date: '2026-10-01', dayIdx: 0, dayId: d.id, dayName: d.name, routineId: R.id, notes: '', ex: d.items.slice(0, 3).map(it => ({ exId: it.exId, sets: [{ w: 100, r: 8, rir: 2 }, { w: 100, r: 8, rir: 2 }] })) }); L.state = L.normalize(L.state); L.invalidate(); });
     const b = await vol();
-    ok(b.canvas && /[Tt]his week so far/.test(b.text) && b.label === 'Your Volume' && b.data.some(x => x > 0) && /This week so far\./.test(b.text) && !/Below target/.test(b.text), 'one session this week: the radar reads it, labelled as this week so far', b.text.slice(0, 220));
+    ok(b.canvas && /[Tt]his week so far/.test(b.text) && b.label === 'Your Sets' && b.data.some(x => x > 0) && /Weekly sets, this week so far\./.test(b.text) && !/Below target/.test(b.text), 'one session this week: the radar reads it, labelled as this week so far', b.text.slice(0, 220));
     ok(!/Planned (below|above)|routine's plan/.test(b.text), 'and the plan is not on it', b.text.slice(0, 220));
     // Only older training (nothing in the last 4 weeks or this week): the last trained weeks, dated, the log's first week left out as the averages leave it (r54).
     const old = await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const d = R.days.find(x => !x.rest); L.state.sessions = ['2026-07-06', '2026-07-08', '2026-07-14', '2026-07-21'].map((date, i) => ({ id: 'o' + i, date, dayIdx: 0, dayId: d.id, dayName: d.name, routineId: R.id, notes: '', ex: d.items.slice(0, 3).map(it => ({ exId: it.exId, sets: [{ w: 100, r: 8, rir: 2 }, { w: 100, r: 8, rir: 2 }] })) })); L.state = L.normalize(L.state); L.invalidate(); const rs = L.regionSrc(); return { label: rs.label, old: rs.old }; });
@@ -34,13 +34,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Weeks of data: the average.
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.makeDemo(); L.invalidate(); });
     const c = await vol();
-    ok(c.canvas && /Hard sets a week, \d+-week average/.test(c.text) && !/so far/.test(c.text), 'with full weeks logged it reads your average', c.text.slice(0, 200));
+    ok(c.canvas && /Weekly sets, average of \d+ weeks trained/.test(c.text) && !/so far/.test(c.text), 'with full weeks logged it reads your average', c.text.slice(0, 200));
     // Neck and tibialis: tracked only, never flagged, no target in their region.
-    const t = await ev(() => { const L = window.__ironlog; const reg = L.regionBalance({ abs: 6, obliques: 3, neck: 50, calves: 8, tibialis: 40 }); const core = reg.find(x => x.label === 'Core'), calves = reg.find(x => x.label === 'Calves'); const b = L.state.settings.bands; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); const w = (document.querySelector('#sec-volume .sactp') || {}).textContent || ''; /* Muscles' one action names a muscle short of its target (2.90) */ return { track: ['neck', 'tibialis', 'serratus', 'rotatorCuff'].every(m => L.TRACK_ONLY.has(m)), coreLo: core.lo, coreGot: core.got, want: b.abs[0], calvesLo: calves.lo, calvesWant: b.calves[0], calvesGot: calves.got, flagged: /\bNeck\b|\bTibialis\b/.test(w) }; });
+    const t = await ev(() => { const L = window.__ironlog; const reg = L.regionBalance({ abs: 6, obliques: 3, neck: 50, calves: 8, tibialis: 40 }); const core = reg.find(x => x.label === 'Core'), calves = reg.find(x => x.label === 'Calves'); const b = L.state.settings.bands; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); const w = (document.getElementById('dashSummary') || {}).textContent || ''; /* Where to Focus names a muscle short of its target */ return { track: ['neck', 'tibialis', 'serratus', 'rotatorCuff'].every(m => L.TRACK_ONLY.has(m)), coreLo: core.lo, coreGot: core.got, want: b.abs[0], calvesLo: calves.lo, calvesWant: b.calves[0], calvesGot: calves.got, flagged: /\bNeck\b|\bTibialis\b/.test(w) }; });
     ok(t.track && t.coreLo === t.want && t.coreGot === 6 && t.calvesLo === t.calvesWant && t.calvesGot === 8 && !t.flagged, 'neck and tibialis are tracked only: never flagged, and left out of their region on both sides (and obliques since r58, given no target)', t);
     await ev(() => { const L = window.__ironlog; L.ACT.guideOpen(); });
     const g = await ev(() => document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent);
-    ok(/Every other muscle \(traps[^)]*serratus, rotator cuff, neck, and tibialis\) is tracked only: counted and shown, with no target, until you give it one/.test(g) && /lifters train directly for size/.test(g), 'the Guide says which muscles are tracked only, and why', g.slice(g.indexOf('Every other muscle'), g.indexOf('Every other muscle') + 160));
+    ok(/Every other muscle, traps[^.]*serratus, rotator cuff, neck, and tibialis, is tracked only: counted and shown, with no target, until you type one/.test(g) && /lifters train directly for size/.test(g), 'the Guide says which muscles are tracked only, and why', g.slice(g.indexOf('Every other muscle'), g.indexOf('Every other muscle') + 160));
     await ev(() => window.__ironlog.ACT.mClose());
     ok(!P.errors.length, 'no page errors (radar)', P.errors);
     await P.browser.close();
@@ -244,27 +244,31 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Since r54 the weekly averages leave out a log's first week however it began (the week loads are found); adherence still counts it.
     ok(fw.two.ff === fw.two.wk1 && fw.two.weeks === 1, 'a log started on the first day of a week: adherence counts that week, and the weekly averages start the week after', fw.two);
     // Tracked-only muscles in the volume rows and the weekly trend: no target shown.
-    const tr = await ev(() => {
+    const tr = await ev(async () => {
       const L = window.__ironlog; L.state.sessions = []; L.makeDemo();
       // Nothing that trains the neck, so one tracked-only muscle has no sets.
       L.state.sessions.forEach(x => { x.ex = x.ex.filter(b => { const e = L.EX(b.exId); return e.primary !== 'neck' && !(e.secondary || []).includes('neck'); }); }); L.invalidate();
-      L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:sub:trend'] = true; L.render();
+      L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render();
       // Since 2.90 the muscles with no target wait behind Show N More: shut, none shows; opened, as a tap opens it, they do.
-      const shut = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].filter(r => / tracked$/.test(r.textContent)).length;
+      const shut = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].filter(r => /No target/.test(r.textContent)).length;
       const more = document.querySelector('#view [data-mkey="volume"] [data-act="dashMore"][data-k="tracked"]'); if (more) more.click();
       const rows = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')];
-      const row = n => rows.find(r => r.children[1] && r.children[1].textContent === n);
+      const row = n => rows.find(r => r.children[0] && r.children[0].textContent === n);
       // Stats leaves out a muscle with no target and nothing logged (2.90): traps, tracked only, has sets in the demo.
       const neck = row('Traps'), chest = row('Chest'), idle = !L.hasTarget('neck') && !row('Neck');
-      L.ui.dashMuscle = 'neck'; L.render();
-      const ch = window.Chart && window.Chart.getChart(document.getElementById('chMuscle'));
-      const neckLines = ch ? ch.data.datasets.filter(x => /_band/.test(x.label)).length : -1;
-      L.ui.dashMuscle = 'chest'; L.render();
-      const ch2 = window.Chart && window.Chart.getChart(document.getElementById('chMuscle'));
-      const chestLines = ch2 ? ch2.data.datasets.filter(x => /_band/.test(x.label)).length : -1;
-      return { shut, more: !!more, idle, neckTxt: neck && neck.textContent, neckZone: neck && !!neck.querySelector('.zone'), chestTxt: chest && chest.textContent, chestZone: chest && !!chest.querySelector('.zone'), neckLines, chestLines };
+      const neckTxt = neck && neck.textContent, neckZone = neck && !!neck.querySelector('.zone'), chestTxt = chest && chest.textContent.replace(/\/ /, '/'), chestZone = chest && !!chest.querySelector('.zone');
+      // A muscle's weekly trend is on its own page.
+      const bands = async m => {
+        L.ACT.muscleOpen({ dataset: { m } }); await new Promise(r => setTimeout(r, 400));
+        const c = document.getElementById('chMuscle'), ch = c && window.Chart && window.Chart.getChart(c);
+        const n = ch ? ch.data.datasets.filter(x => /_band/.test(x.label)).length : -1;
+        L.ACT.pageUp({ dataset: {} }); await new Promise(r => setTimeout(r, 200));
+        return n;
+      };
+      const neckLines = await bands('neck'), chestLines = await bands('chest');
+      return { shut, more: !!more, idle, neckTxt, neckZone, chestTxt, chestZone, neckLines, chestLines };
     });
-    ok(tr.shut === 0 && tr.more && tr.idle && /tracked/.test(tr.neckTxt) && !tr.neckZone && /\/\d+-\d+/.test(tr.chestTxt) && tr.chestZone, 'Muscles\' bars: a tracked-only muscle with sets is behind Show N More, then shows "tracked" and no target zone, one with none is left out; others keep theirs', tr);
+    ok(tr.shut === 0 && tr.more && tr.idle && /No target/.test(tr.neckTxt) && !tr.neckZone && /\/\d+-\d+/.test(tr.chestTxt) && tr.chestZone, 'Muscles\' bars: a tracked-only muscle with sets is behind Show N More, then shows "tracked" and no target zone, one with none is left out; others keep theirs', tr);
     ok(tr.neckLines === 0 && tr.chestLines > 0, 'the weekly trend draws target lines only for muscles with a target', tr);
     // Pick for me never chases a "deficit" on a muscle with no target; one the lifter gives a target counts there too (339 e, r58).
     const px = await ev(() => { const L = window.__ironlog; const s = L.state.settings; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const d = R.days.find(x => !x.rest); const pick = () => L.rankExercises({ ex: [], date: L.today(), dayId: d.id }).map(x => x.m);
@@ -280,8 +284,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   {
     const P = await open('index.html', { w: 390, h: 844, clock: '2026-10-02T12:00:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
-    await ev(() => window.__ironlog.ACT.obSample()); await wait(150);
-    await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
+    await page.click('[data-act="obDays"]'); await wait(150);
+    await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const fit = await ev(() => {
       const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const plan = L.plannedSets(R); const b = L.state.settings.bands;
       const T = Object.fromEntries(Object.keys(L.BANDS).map(m => [m, L.targetNow(m)])); const at = m => Math.min(L.BANDS[m][0], Math.floor(plan[m] || 0));

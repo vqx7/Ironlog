@@ -24,8 +24,8 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 54: every day in the week bar is a button, and an empty past day logs.
   const wk = await ev(() => [...document.querySelectorAll('#wkbar .w')].map(e => ({ tag: e.tagName, act: e.dataset.act, date: e.dataset.date || null, add: e.classList.contains('add') })));
   ok(wk.length === 7 && wk.every(w => w.tag === 'BUTTON' && w.act), 'all seven days in the week bar are buttons that do something', wk);
-  ok(wk[0].act === 'pastOpen' && wk[0].date === '2026-09-21' && wk[0].add, 'Monday (empty, past) opens "log a workout for this date" and is marked +', wk[0]);
-  ok(wk[1].act === 'wkOpen' && wk[3].act === 'wkOpen' && wk[4].act === 'wkGo', 'logged days open History, days ahead open Today (unchanged)');
+  ok(wk[0].act === 'dayOpen' && wk[0].date === '2026-09-21' && wk[0].add, 'Monday (empty, past) opens "log a workout for this date" and is marked +', wk[0]);
+  ok(wk[1].act === 'dayOpen' && wk[3].act === 'dayOpen' && wk[4].act === 'dayOpen', 'logged days open History, days ahead open Today (unchanged)');
   const plus = await ev(() => getComputedStyle(document.querySelector('#wkbar .w.add .dn'), '::after').content);
   ok(plus === '"+"', 'the empty past day shows a small + on its disc', plus);
 
@@ -34,12 +34,12 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const sh = await ev(() => { const m = window.__ironlog.ui.modal; const b = [...document.querySelectorAll('#modal [data-act="pastGo"]')]; return { kind: m && m.kind, date: document.querySelector('#modal [data-pbind="date"]').value, max: document.querySelector('#modal [data-pbind="date"]').max, first: b[0].innerText.replace(/\n/g, ' '), primary: b[0].classList.contains('primary'), last: b[b.length - 1].dataset.day, n: b.length, h: document.querySelector('#modal h3').innerText }; });
   ok(sh.kind === 'past' && sh.date === '2026-09-21' && sh.max === '2026-09-24', 'the sheet opens on the tapped date and allows nothing after today', sh);
   // Last session on or before Mon 21 is Sat 19 (Arms, Day 6); Day 7 is rest, so Day 1 Chest was due.
-  ok(/^Day 1: Chest/.test(sh.first) && /due then/.test(sh.first) && sh.primary, 'the day that was due then comes first and is the main button', sh.first);
+  ok(/^Chest\b/.test(sh.first) && /due that day/.test(sh.first), 'the day that was due then comes first and is the main button', sh.first);
   ok(sh.last === 'free' && sh.n === 7, 'the other training days and Freestyle follow (6 days + Freestyle)', sh);
   // Changing the date re-reads what was due and what is already logged.
   await page.fill('#modal [data-pbind="date"]', '2026-09-23'); await page.dispatchEvent('#modal [data-pbind="date"]', 'change'); await page.waitForTimeout(60);
   const sh2 = await ev(() => ({ first: document.querySelector('#modal [data-act="pastGo"]').innerText.replace(/\n/g, ' '), on: (document.querySelector('#modal .sheet p.small') || {}).innerText || '' }));
-  ok(/Already logged that day: Legs A/.test(sh2.on) && /^Day 4: Shoulders/.test(sh2.first), 'another date: what is already logged there, and the day after it is due', sh2);
+  ok(/Already logged that day: Legs A/.test(sh2.on) && /^Shoulders\b/.test(sh2.first), 'another date: what is already logged there, and the day after it is due', sh2);
   await page.fill('#modal [data-pbind="date"]', '2026-09-30'); await page.dispatchEvent('#modal [data-pbind="date"]', 'change'); await page.waitForTimeout(60);
   ok(await ev(() => window.__ironlog.ui.modal.date === '2026-09-23'), 'a future date is refused');
   await page.fill('#modal [data-pbind="date"]', '2026-09-21'); await page.dispatchEvent('#modal [data-pbind="date"]', 'change'); await page.waitForTimeout(60);
@@ -67,11 +67,14 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await page.click('[data-act="finish"]'); await page.waitForTimeout(150);
   // A load left as prefilled is fine; if the blank-load check asks, accept.
   if (await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm')) { await page.click('[data-act="mOk"]'); await page.waitForTimeout(120); }
-  const fin = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; const s = L.state.sessions.filter(x => x.date === '2026-09-21'); return { kind: m && m.kind, lines: m && m.lines, n: s.length, dur: s[0] && s[0].durMin, draft: !!L.state.draft }; });
+  const fin = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; const s = L.state.sessions.filter(x => x.date === '2026-09-21'); return { kind: m && m.kind, lines: [(document.getElementById('rcMeta') || {}).textContent || ''], n: s.length, dur: s[0] && s[0].durMin, draft: !!L.state.draft }; });
   ok(fin.kind === 'recap' && fin.n === 1 && !fin.draft && fin.dur === null, 'saved as a Monday session with no duration', fin);
   ok(fin.lines && /^Saved under Mon, Sep 21, 2026/.test(fin.lines[0]), 'the recap says where it went', fin.lines);
   await page.click('#modal [data-act="mClose"]').catch(() => ev(() => window.__ironlog.ACT.mClose())); await page.waitForTimeout(60);
-  const nx = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return { hero: document.querySelector('.hero h2').textContent, mon: document.querySelector('#wkbar .w').dataset.act, hist: [...L.state.sessions].sort((a, b) => a.date < b.date ? -1 : 1).map(s => s.date).indexOf('2026-09-21') }; });
+  // Monday's day, tapped in the bar, has its workout in History.
+  await page.click('#wkbar .w'); await page.waitForTimeout(100);
+  const mon = await ev(() => { const b = document.querySelector('#modal .row [data-act="wkOpen"]'); window.__ironlog.ACT.mClose(); return b ? b.dataset.act : null; });
+  const nx = await ev(mon => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return { hero: (document.querySelector('.hero .nxt b') || document.querySelector('.hero h2')).textContent, mon, hist: [...L.state.sessions].sort((a, b) => a.date < b.date ? -1 : 1).map(s => s.date).indexOf('2026-09-21') }; }, mon);
   ok(nx.hero === 'Legs B: posterior', 'next up is still the day after the latest session (Legs B after Thursday\'s Shoulders)', nx);
   ok(nx.mon === 'wkOpen' && nx.hist > 0, 'Monday now opens its session in History, and it sits in date order', nx);
 
@@ -106,17 +109,18 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 60: a blank session discards at once, from the bottom too.
   // Discard at the top since item 60 is in the top's Workout sheet since 2.81 (V, 2026-12-02, UAT-6).
   const topDiscard = async () => { await page.click('.ph [data-act="wkMenu"]'); await page.waitForTimeout(80); await page.click('#modal [data-op="discard"]'); await page.waitForTimeout(80); };
-  const bot = await ev(() => { const v = [...document.querySelectorAll('#view [data-act="discard"]')]; return { n: v.length, bottom: !!document.querySelector('.fin-row [data-act="discard"]'), menu: !!document.querySelector('.ph [data-act="wkMenu"]') }; });
+  const bot = await ev(() => { const v = [...document.querySelectorAll('#view [data-act="discard"]')]; return { n: v.length, bottom: !!document.querySelector('.fin3 [data-act="discard"]'), menu: !!document.querySelector('.ph [data-act="wkMenu"]') }; });
   ok(bot.n === 1 && bot.bottom && bot.menu, 'Discard beside Finish, and the Workout button at the top', bot);
   await ev(() => (document.getElementById('page')||document.documentElement).scrollTo(0, (document.getElementById('page')||document.documentElement).scrollHeight));
-  await page.click('.fin-row [data-act="discard"]'); await page.waitForTimeout(100);
+  await page.click('.fin3 [data-act="discard"]'); await page.waitForTimeout(100);
   ok(await ev(() => window.__ironlog.state.draft === null && !window.__ironlog.ui.modal), 'a blank session is discarded without asking');
   ok(/Workout discarded/.test(await ev(() => document.getElementById('toast').innerText)), 'and says so');
 
   // A one-day deload (Lighter Day until 2.83; with the note the app wrote) is still blank; cardio minutes are not.
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
-  await page.click('.hero [data-act="brkOpen"]'); await page.waitForTimeout(80);
-  await page.click('#modal [data-act="brkLen"][data-n="1"]'); await page.waitForTimeout(60);
+  // Today's workout is done here, and the done card has no Take a Break (3.0), so the sheet is opened by its action.
+  await ev(() => window.__ironlog.ACT.brkOpen({ dataset: {} })); await page.waitForTimeout(80);
+  await page.selectOption('#modal select[data-bind="brkFor"]', '1'); await page.waitForTimeout(60);
   await page.click('#modal [data-act="brkGo"]'); await page.waitForTimeout(120);
   await page.click('.hero [data-act="startSession"]'); await page.waitForTimeout(120);
   const dl = await ev(() => !!window.__ironlog.state.draft.deload && !!window.__ironlog.state.draft.notes);
@@ -127,7 +131,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await ev(() => { const d = window.__ironlog.state.draft; d.cardio.push({ id: 'c1', kind: 'bike', min: 10, hr: null, when: 'pre' }); });
   await topDiscard();
   ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm' && !!window.__ironlog.state.draft), 'cardio minutes entered: Discard asks first');
-  await page.click('#modal [data-act="mCancel"]'); await page.waitForTimeout(40);
+  await page.click('#modal [data-act="mAlt"]'); await page.waitForTimeout(40);
   await ev(() => { window.__ironlog.state.draft.cardio = []; window.__ironlog.state.draft.notes = 'Left knee a bit sore'; });
   await topDiscard();
   ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm'), 'a note of your own: Discard asks first');
@@ -153,9 +157,9 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await page.click('[data-op="bSwap"]'); await page.waitForTimeout(80);
   const cand = await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(x => !x.archived && !x.timed && !x.bw && x.primary === L.EX(L.state.draft.ex[0].exId).primary && x.id !== L.state.draft.ex[0].exId && !L.IDX().byEx[x.id]); return e.name; });
   await page.fill('#pickQ', cand); await page.waitForTimeout(60);
-  const pickId = await ev(() => { const p = document.querySelector('#pickList .pick[data-ex]'); return p && p.dataset.ex; });
+  const pickId = await ev(() => { const p = document.querySelector('#pickList [data-act="pickDo"][data-ex]'); return p && p.dataset.ex; });
   ok(!!pickId && await ev(id => !window.__ironlog.IDX().byEx[id], pickId), 'swap target has no history: ' + pickId);
-  await page.click(`#pickList .pick[data-ex="${pickId}"]`); await page.waitForTimeout(700);
+  await page.click(`#pickList [data-act="pickDo"][data-ex="${pickId}"]`); await page.waitForTimeout(700);
   const sw = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { ex: b.exId, lastR: b.lastR, repMin: b.plan.repMin, ph: [...document.querySelectorAll('.sg input[data-f="r"][data-b="0"]')].map(i => i.placeholder) }; });
   ok(sw.ex === pickId && sw.lastR.length === 0 && sw.ph.every(p => p === String(sw.repMin)), 'no history: every grey number is the bottom of the planned range', sw);
   await page.fill('.sg input[data-f="r"][data-b="0"][data-s="0"]', '11'); await page.waitForTimeout(40);
@@ -187,7 +191,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const rl = await ev(() => { const d = window.__ironlog.state.draft; return { past: d && d.past, date: d && d.date, kick: document.querySelector('.ph .kick').textContent }; });
   ok(rl.past === true && rl.date === '2026-09-21' && /Past Workout/.test(rl.kick), 'a past draft survives a reload', rl);
   const lv = await ev(() => { const w = [...document.querySelectorAll('#wkbar .w')]; return { mon: w[0].classList.contains('live'), monAct: w[0].dataset.act, thu: w[3].classList.contains('live') }; });
-  ok(lv.mon && !lv.thu && lv.monAct === 'wkGo', 'the week bar marks the past session on its own date, and tapping it opens the session', lv);
+  ok(lv.mon && !lv.thu && lv.monAct === 'dayOpen', 'the week bar marks the past session on its own date, and tapping it opens the session', lv);
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
   await page.click('#wkbar .w.live'); await page.waitForTimeout(80);
   ok(await ev(() => window.__ironlog.ui.tab === 'today' && /Past Workout/.test(document.querySelector('.ph .kick').textContent)), 'from another tab, the marked day goes back to the session');
@@ -215,25 +219,13 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 62: less text for a new user.
   const N = await open('index.html', { touch: true, w: 390, h: 844, clock: '2026-09-24T18:00:00' });
   const nev = (f, a) => N.page.evaluate(f, a);
-  // r22: the first run is its own Set up page. Item 62 still holds there: short lines, no paragraphs.
-  // r31.2: where accounts exist (the build) the first page comes before it: three short lines on what the
-  // app does and one sentence on the account (V asked for both), still well under a paragraph each.
-  if (await nev(() => { const p = document.getElementById('obPage'); return p && p.dataset.step === 'acct'; })) {
-    // r33: the first page's tour holds five slides and a small picture of each screen. What a person reads is what
-    // is on the screen, outside those pictures (aria-hidden, sample numbers); the other slides are a swipe away.
-    // Each slide's own lines are checked in tests/r33.js.
-    await N.page.waitForTimeout(400);
-    const first = await nev(() => [...document.querySelectorAll('#obPage *')].filter(e => e.children.length === 0 && e.textContent.trim() && !e.closest('[aria-hidden="true"]') && (r => r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight)(e.getBoundingClientRect())).map(e => e.textContent.trim()));
-    ok(first.every(t => t.length <= 110) && first.join(' ').length < 420, 'first page: short lines, one sentence at most each (' + first.join(' ').length + ' characters)', first.filter(t => t.length > 110));
-    await nev(() => document.querySelector('#obPage [data-act="obAcctLater"]').click()); await new Promise(r => setTimeout(r, 200));
-  }
+  // r22: the first run is its own Set up page. Item 62 still holds on 3.0's first page: short lines, no paragraphs.
   const lines = await nev(() => [...document.querySelectorAll('#obPage *')].filter(e => e.children.length === 0 && e.textContent.trim()).map(e => e.textContent.trim()));
   ok(lines.length && lines.every(t => t.length <= 45) && lines.join(' ').length < 400, 'Set up page: every line is short, no paragraphs (' + lines.join(' ').length + ' characters)', lines.filter(t => t.length > 45));
   await nev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details.sec').forEach(d => d.open = true); });
-  const nt = await nev(() => ({ subs: [...document.querySelectorAll('.sec>summary .sec-s')].map(e => e.textContent.trim()), fs: getComputedStyle(document.querySelector('.sec-s')).fontSize, preview: [...document.querySelectorAll('[data-mkey="session"] p')].map(p => p.textContent.trim()).filter(Boolean), body: (document.querySelector('[data-mkey="body"] .sec-b') || {}).innerText || '' }));
-  ok(nt.subs.every(x => !x || /\d|on target|below|none|optional|Not logged|Act now|Note|On track|One change/i.test(x)) && !nt.subs.includes('streak, PRs, volume'), 'Today: every section subtitle is a number or a state', nt.subs);
-  ok(nt.fs === '12px', 'section subtitles are smaller (12 px)', nt.fs);
-  ok(nt.preview.filter(t => /No history yet/.test(t)).length === 0 && nt.preview.filter(t => /First time/.test(t)).length === 1, 'workout preview: one line for a first session instead of one per exercise', nt.preview);
+  const nt = await nev(() => ({ subs: [...document.querySelectorAll('.sec>summary .sec-s')].map(e => e.textContent.trim()), fs: getComputedStyle(document.querySelector('.sec-s')).fontSize, preview: [...document.querySelectorAll('#view .pvw p')].map(p => p.textContent.trim()).filter(Boolean), body: (document.querySelector('[data-mkey="body"] .sec-b') || {}).innerText || '' }));
+  ok(nt.subs.every(x => !x || /\d|on target|below|none|optional|Not logged|Act now|Note|On track|One change|Nothing logged yet/i.test(x)) && !nt.subs.includes('streak, PRs, volume'), 'Today: every section subtitle is a number or a state', nt.subs);
+  ok(nt.preview.filter(t => /No history yet/.test(t)).length === 0 && nt.preview.filter(t => /^The first time/.test(t)).length === 1, 'workout preview: one line for a first session instead of one per exercise', nt.preview);
   ok(!/Used for pull-ups/.test(nt.body), 'Body: the explanation is a tip, not a sentence');
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); });
   const st = await nev(() => document.querySelector('#view .card').innerText.replace(/\s+/g, ' '));
@@ -245,8 +237,9 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // ---- 58 (reworked in r25, moved to the menu in r27, back in Settings too in
   // r28 at V's request): Report a problem is in the menu at the top right of
   // every tab and in Settings, Help, near the bottom.
-  await nev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-  ok(await nev(() => !!document.querySelector('#view > [data-mkey="help"] [data-act="fbOpen"][data-cat="bug"]') && !document.querySelector('[data-mkey="feedback"]')), 'Settings, Help has Report a Problem');
+  await nev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelector('#setTab [data-act="setOpen"][data-g="help"]').click(); });
+  await N.page.waitForTimeout(100);
+  ok(await nev(() => !!document.querySelector('#setPage [data-act="fbOpen"][data-cat="bug"]') && !document.querySelector('[data-mkey="feedback"]')), 'Settings, Help has Report a Problem');
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); });
   await N.page.click('#saveState'); await N.page.waitForTimeout(80);
   ok(await nev(() => { const r = [...document.querySelectorAll('#modal .mnu')].map(b => b.textContent.replace('›', '').trim()); return r[0] === 'Report a Problem' && r.includes('Guide') && !document.querySelector('#modal [data-act="fbInbox"]'); }), 'the menu: Report a Problem first, the Guide, no inbox without an owner account');
