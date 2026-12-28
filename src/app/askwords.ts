@@ -5,7 +5,6 @@
 
 import type { Plan, Need } from './types';
 import type { Ask, Brief, Drift, End, ExerciseLike, LineAsk, Model, Suggestion } from './model';
-
 import { EXIn, UIn, holdsIn, liftModelIn } from './model';
 import { BACK_RIR, LIGHT_SHARE, fineAtFirst, repStep } from './formulas';
 import {
@@ -380,7 +379,7 @@ export function loadsSaidIn(M: Model, ex: ExerciseLike, ws: readonly (number | n
   const said = [...new Set(ws.flatMap(w => (w == null ? [] : [loadLabelIn(M, ex, w)])))],
     mode = loadMode(ex);
   return said.length
-    ? `${said.join(', ')}${ex.bw ? '' : ` ${UIn(M)}`}${mode === 'each' ? ' each' : mode === 'side' ? ' a side' : ''}`
+    ? `${said.join(', ')}${ex.bw ? '' : ` ${UIn(liftModelIn(M, ex))}`}${mode === 'each' ? ' each' : mode === 'side' ? ' a side' : ''}`
     : '';
 }
 /** What a lift's sets are to give, in the fewest words: "18+ in all", "6+, then 28+ in all". A set on its own is its number; sets asked together say what of. */
@@ -390,6 +389,24 @@ export function needsSaid(needs: readonly Need[]): string {
     const more = of !== '' && of !== 'reps';
     return `${said}${said ? (more ? ', then ' : ', ') : ''}${n}${more ? ` ${of}` : ''}`;
   }, '');
+}
+/** What a line of sets is asked, in full: "205 lb for 6+ reps", "175 lb for 28+ reps in 3 sets", "40 lb each, +1 on set 3"; as its lines beside a name say it where there is nothing to beat (briefIn). */
+export function askSaidIn(M: Model, ex: ExerciseLike, line: Pick<LineAsk, 'sg' | 'plan'>): Brief {
+  const short = briefIn(M, ex, [line]),
+    { need } = line.sg;
+  if (short.hurt || !need) return short;
+  const [n, of] = need,
+    sets = ex.timed ? 'holds' : 'sets',
+    reps = ex.timed ? '' : ' reps',
+    said =
+      of === 'in all'
+        ? `${n}${reps} in ${+line.plan.sets} ${sets}`
+        : of === '' || of === 'reps'
+          ? `${n}${reps}`
+          : of.startsWith('a ') || of.startsWith('in ')
+            ? `${n}${reps} ${of}`
+            : null;
+  return said ? { load: `${ex.bw && line.sg.w === 0 ? 'Bodyweight' : short.load} for ${said}`, need: '' } : short;
 }
 /** What a lift is asked, short enough to sit beside its name: its loads ("260 lb", "205, 175 lb", "BW+25"), and under them what its sets are to give ("18+ in all", "6+, then 28+ in all"). Today's list, a day's lifts and the workout's strip all say it so. */
 export function briefIn(M: Model, ex: ExerciseLike, lines: readonly Pick<LineAsk, 'sg'>[]): Brief {

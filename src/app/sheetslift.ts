@@ -28,7 +28,9 @@ import {
   pushes,
   activeRoutine,
   jumpOfDays,
-  effW
+  effW,
+  machineKey,
+  planFor
 } from './live';
 import { NEW_MACHINE } from './model';
 import type { Modal } from './modals';
@@ -46,7 +48,7 @@ import {
   findItem,
   setShort
 } from './display';
-import type { DraftBlock } from './types';
+import type { DraftBlock, Plan } from './types';
 import { cardOf } from './session';
 import { isMain } from './setkinds';
 import { loadNote } from './loads';
@@ -60,6 +62,7 @@ import { navRow, group, choiceRow, switchRow, tipButton, fieldValue } from './vi
 import { itemSaid, setsPart } from './planlines';
 import { loadField } from './liftload';
 import { andList, count } from './util';
+import type { Part } from './view';
 
 /** The reps in reserve a calibration set's call can be: the whole points 0 to 5 (the action that opens it caps the plan's effort at 5). */
 const CAL_CALLS = [0, 1, 2, 3, 4, 5] as const;
@@ -85,10 +88,17 @@ function plannedAt(b: DraftBlock): ReturnType<typeof findItem> {
   return findItem(planItemOf(R, b.exId, d.dayId, partOf(d))?.uid);
 }
 /** What a lift is done on, in a few words: its equipment, or its machine by the name the lifter gave it. */
-function gearSaid(exId: string): string {
+export function gearSaid(exId: string): string {
   const e = EX(exId),
-    on = onMachines(e) ? machineName(exId, draftMachine(exId) ?? '') : null;
+    on = onMachines(e) ? machineName(exId, draftMachine(exId) ?? machineKey(exId) ?? '') : null;
   return on ?? EQL[e.equip] ?? e.equip;
+}
+/** The plan a lift goes by where no workout is open: its own in the routine in use, else the usual one. */
+const planOf = (exId: string): Plan => planFor(exId, activeRoutine());
+/** The step a lift moves by, and that its weight is held: "steps of 10 lb, weight held". */
+export function stepsSaid(exId: string, plan: Plan = planOf(exId)): string {
+  const e = EX(exId);
+  return `steps of ${fmtWOf(e, liftStep(e, plan))} ${liftU(e)}${holds(exId) ? ', weight held' : ''}`;
 }
 
 /** The menu of a lift in a workout ("⋯"): its sets today, what its weight goes by, and what can change. */
@@ -113,11 +123,7 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     <h4 class="gl">Today's Sets</h4>
     <div class="mg">${op('wAdd', '+ Warm-Up Set')}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('setOpen', '+ Partials', { at: after })}${e.perSide ? op('setOpen', 'Left and Right', { at: after }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
     ${group([
-      row(
-        'equipOpen',
-        'Weight and Equipment',
-        `${gearSaid(b.exId)}, steps of ${fmtWOf(e, liftStep(e, b.plan))} ${liftU(e)}${holds(e.id) ? ', weight held' : ''}`
-      ),
+      row('equipOpen', 'Weight and Equipment', `${gearSaid(b.exId)}, ${stepsSaid(b.exId, b.plan)}`),
       row('liftOpen', 'About This Lift', 'Chart, bests, every workout, how-to', { ex: b.exId })
     ])}
     <h4 class="gl">Change</h4>
@@ -184,31 +190,37 @@ const KIND_CHOICES: readonly (readonly [string, string])[] = [
 /* The lb or kg badge opens this: all that a lift's weight goes by (V, 2026-12-27: one sheet, where there were three).
    What it is done on, the unit its weights are marked in and, on a machine, whether that is a stack or plates, kept for
    the machine it is on (liftUnit, liftKind); its load step, load jump and heaviest load (liftload.ts); Hold the Weight,
-   and the plan max of a plan of percents. Each is kept as it is changed, on every day the lift is planned. */
-/** "Weight and Equipment" of a workout's lift. */
-export function equipSheet(m: { b: number }): TemplateResult | null {
+   and the plan max of a plan of percents. Each is kept as it is changed, on every day the lift is planned. From the
+   lift's own page it is the same sheet without what is the workout's: the machine picked for today. */
+/** "Weight and Equipment" of a lift, `b` its place in the workout open. */
+export function equipSheet(m: { exId: string; b?: number | undefined }): TemplateResult | null {
   const d = state.draft,
-    b = blockAt(m.b);
-  if (!d || !b) return null;
-  const ex = EX(b.exId),
+    b = m.b == null ? null : blockAt(m.b);
+  if (m.b != null && b?.exId !== m.exId) return null;
+  const ex = EX(m.exId),
+    plan = b ? b.plan : planOf(m.exId),
     u = liftU(ex),
-    at = String(m.b),
-    card = cardOf(d.ex, b),
-    max = planMaxShown(m.b),
+    data = { ex: m.exId, b: m.b },
+    max = m.b == null ? null : planMaxShown(m.b),
     all = !pushes(),
-    days = ex.jump == null ? jumpOfDays(ex.id).all : [],
-    si = Math.max(stepAt(b, m.b), 0),
-    now = effW(b, si, d.date),
-    up = now == null || ex.assist ? null : stepTo(b, si, 1, d.date);
+    days = ex.jump == null ? jumpOfDays(ex.id).all : [];
   const load = (w: number): string => `${fmtWOf(ex, w)} ${u}`;
+  // The set the lifter is on, and the next step up from it.
+  let next: Part = nothing;
+  if (d && b && !ex.assist) {
+    const si = Math.max(stepAt(b, m.b ?? 0), 0),
+      now = effW(b, si, d.date),
+      up = now == null ? null : stepTo(b, si, 1, d.date);
+    if (now && up != null) next = html`<p class="small muted">Next step up from ${load(now)}: ${load(up)}.</p>`;
+  }
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="eqH"><div class="sheet-h"><h3 id="eqH">Weight and Equipment</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${ex.name}, on every day it's planned.</p>
     ${group([
-      navRow(gearWord(ex), 'machineOpen', { value: gearSaid(b.exId), sub: loadLong(ex), data: { b: at } }),
-      choiceRow('Unit', 'liftUnit', UNIT_CHOICES, u, { b: at }),
-      kindable(ex) ? choiceRow('Loaded With', 'liftKind', KIND_CHOICES, kindOf(ex), { b: at }) : nothing
+      b ? navRow(gearWord(ex), 'machineOpen', { value: gearSaid(m.exId), sub: loadLong(ex), data }) : nothing,
+      choiceRow('Unit', 'liftUnit', UNIT_CHOICES, u, data),
+      kindable(ex) ? choiceRow('Loaded With', 'liftKind', KIND_CHOICES, kindOf(ex), data) : nothing
     ])}
-    <div class="grid2">${loadField('max', ex, b.plan)}${loadField('inc', ex, b.plan)}${ex.timed ? nothing : loadField('jump', ex, b.plan)}</div>
+    <div class="grid2">${loadField('max', ex, plan)}${loadField('inc', ex, plan)}${ex.timed ? nothing : loadField('jump', ex, plan)}</div>
     ${days.length > 1 ? html`<p class="small muted">Your days had ${andList(days.map(x => `${x}%`))}. It is one number for the lift now.</p>` : nothing}
     ${group([
       switchRow('Hold the Weight', holds(ex.id), 'holdTog', {
@@ -216,15 +228,15 @@ export function equipSheet(m: { b: number }): TemplateResult | null {
         off: all,
         data: { ex: ex.id }
       }),
-      onPlanMax(card)
+      d && b && onPlanMax(cardOf(d.ex, b))
         ? navRow('Plan Max', 'bPlanMax', {
             sub: 'What sets planned by % go by',
             value: max == null ? 'Not set' : `${max} ${u}`,
-            data: { b: at }
+            data
           })
         : nothing
     ])}
-    ${now && up != null ? html`<p class="small muted">Next step up from ${load(now)}: ${load(up)}.</p>` : nothing}</div>`;
+    ${next}</div>`;
 }
 
 /* A machine lift's machines (390 C), by the names the lifter gives them (V, 2026-11-15): the ones it was done on, the

@@ -1,0 +1,140 @@
+/* What a lift's own page shows of it: which of its machines, and what its chart draws there, a point a workout. Its page
+   (liftpage.ts) and its chart (graphs.ts) read this one reading, so a number on the page is the chart's. One line is one
+   machine's: a weight on another says nothing of this one. */
+
+import type { ExPoint, Exposure } from './model';
+import { onMachine } from './model';
+import { IDX, exOn, machineKey, fmtWOf, liftU, listLabel, scored, toDApp, tonnage } from './live';
+import { estSaid, loadNote } from './loads';
+import { scoreOf } from './formulas';
+import { ui, state } from './store';
+import { fmtE, setShort, topSetOf } from './display';
+import { isWork } from './setkinds';
+import { EPS_SAME, WEEK_DAYS, addDays, today } from './util';
+import { LINE } from './trend';
+import { rangeKey } from './charts';
+import type { LoggedSet } from './types';
+
+/** What a lift's chart can draw of each workout: its best set, its heaviest weight, all its reps, or all it lifted. */
+export type LiftWhat = 'best' | 'heavy' | 'reps' | 'lifted';
+/** A workout as a lift's chart draws it: its height, and the set that made it. */
+export interface LiftPoint {
+  x: Exposure;
+  set: ExPoint;
+  v: number;
+}
+/** What a lift's chart draws (chartReads): what its best set is read by, whether its heights are numbers a lifter knows, each workout's point, and a point in words. */
+export interface LiftReads {
+  by: 'estimate' | 'reps' | 'strength';
+  numbers: boolean;
+  points: LiftPoint[];
+  said(p: LiftPoint): string;
+}
+
+/** The machine of a lift its page shows: the one picked there, else the one it was last done on. */
+export function liftMachineShown(exId: string): string {
+  const all = IDX().byEx[exId] ?? [],
+    picked = ui.liftMk?.[exId];
+  return picked && all.some(x => x.mk === picked) ? picked : (all[all.length - 1]?.mk ?? machineKey(exId));
+}
+
+/** The sets of a workout that moved a lift, its drop sets too, as logged. */
+const workOf = (x: Exposure, exId: string): LoggedSet[] =>
+  (state.sessions.find(s => s.id === x.sid)?.ex ?? []).filter(b => b.exId === exId).flatMap(b => b.sets.filter(isWork));
+
+/* A workout's best set, by what says it best. Where a 1RM is said of the lift, and most of its workouts have one, its
+   height is that estimate. On the lifter's own body, or where no score compares its loads (a hold), it is the reps or
+   seconds, at the load it is on now. Else it is weight and reps as one score, which has no unit a lifter knows, so its
+   point is said as the set. */
+/** What a lift's chart draws on machine `mk` (above), each workout by `what`. */
+export function chartReads(exId: string, mk = liftMachineShown(exId), what: LiftWhat = 'best'): LiftReads {
+  const ex = exOn(exId, mk),
+    all = onMachine(IDX().byEx[exId] ?? [], mk),
+    own = !!ex.bw && all.every(x => Math.abs(x.topW) < EPS_SAME),
+    est = estSaid(ex) && all.filter(x => x.best != null).length * 2 >= all.length,
+    byScore = scored(ex) && !own,
+    now = all[all.length - 1]?.topW ?? 0,
+    by = est ? 'estimate' : byScore ? 'strength' : 'reps',
+    u = ` ${liftU(ex)}${loadNote(ex)}`,
+    s = ex.timed ? 's' : ' reps';
+  const at = (f: (x: Exposure, set: ExPoint) => number): LiftPoint[] =>
+    all.flatMap(x => {
+      const set = topSetOf(ex, x);
+      return set && set.r > 0 ? [{ x, set, v: f(x, set) }] : [];
+    });
+  switch (what) {
+    case 'heavy':
+      return {
+        by,
+        numbers: true,
+        points: at(x => +fmtWOf(ex, x.topW)),
+        said: p => listLabel(ex, p.x.topW, null, true)
+      };
+    case 'reps':
+      return {
+        by,
+        numbers: true,
+        points: at(x => workOf(x, exId).reduce((n, q) => n + Number(q.r), 0)),
+        said: p => `${p.v}${s}`
+      };
+    case 'lifted':
+      return {
+        by,
+        numbers: true,
+        points: at(x => Math.round(toDApp(workOf(x, exId).reduce((n, q) => n + tonnage(ex, q, x.date), 0)) ?? 0)),
+        said: p => `${p.v.toLocaleString()} ${state.settings.unit}`
+      };
+    default:
+      return {
+        by,
+        numbers: by !== 'strength',
+        points: at((x, set) =>
+          est ? +fmtE(ex, x.best ?? scoreOf(set.load, set.r)) : byScore ? scoreOf(set.load, set.r) : set.r
+        ).filter(p => byScore || est || Math.abs(p.x.topW - now) < EPS_SAME),
+        said: p => (est ? `${p.v}${u}` : setShort(ex, p.set))
+      };
+  }
+}
+
+/** What a lift's chart can show, in order: a weight only where one was ever used, and what was lifted only where it is a weight. */
+export function liftWhats(exId: string, mk = liftMachineShown(exId)): LiftWhat[] {
+  const ex = exOn(exId, mk),
+    loaded = onMachine(IDX().byEx[exId] ?? [], mk).some(x => Math.abs(x.topW) > EPS_SAME);
+  return [
+    'best',
+    ...(loaded ? (['heavy'] as const) : []),
+    'reps',
+    ...(ex.timed || !scored(ex) ? [] : (['lifted'] as const))
+  ];
+}
+/** What a lift's chart shows: the one picked this visit, where the lift has it. */
+export function liftWhatShown(exId: string, mk = liftMachineShown(exId)): LiftWhat {
+  return liftWhats(exId, mk).find(w => w === ui.liftWhat) ?? 'best';
+}
+/** What a lift's chart shows, by name. */
+export function whatWord(exId: string, mk: string, what: LiftWhat): string {
+  const ex = exOn(exId, mk);
+  if (what === 'heavy') return ex.assist ? 'Least Help' : 'Heaviest Weight';
+  if (what === 'reps') return ex.timed ? 'Total Seconds' : 'Total Reps';
+  if (what === 'lifted') return 'Weight Lifted';
+  const { by } = chartReads(exId, mk);
+  return by === 'estimate' ? 'Best Estimate' : by === 'strength' ? 'Best Set' : ex.timed ? 'Longest Hold' : 'Most Reps';
+}
+
+/** The chart of a lift's page, as its range is kept (rangeKey). */
+export const LIFT_CHART = 'ex';
+/** The ranges it can show, each its key, its name and its weeks. */
+export const LIFT_RANGES: readonly (readonly [string, string, number])[] = [
+  ['6w', '6 Weeks', 6],
+  ['3m', '3 Months', 13],
+  ['1y', 'Year', 52],
+  ['all', 'All', Infinity]
+];
+/** The range a lift's chart shows: the one picked this visit, else the shortest that holds the workouts a trend needs. */
+export function liftRange(dates: readonly string[]): string {
+  const holds = LIFT_RANGES.find(([, , w]) => {
+    const from = w === Infinity ? '' : addDays(today(), 1 - w * WEEK_DAYS);
+    return dates.filter(d => d >= from).length >= Math.min(LINE.workouts, dates.length);
+  });
+  return rangeKey(LIFT_CHART, holds?.[0]);
+}

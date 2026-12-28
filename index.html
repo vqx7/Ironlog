@@ -873,8 +873,8 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
 .bh-btns{display:flex;gap:3px;margin-bottom:4px}
 .ib .nic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.bh-btns .hasnote{position:relative}
-.bh-btns .hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
+.ib.hasnote{position:relative}
+.ib.hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
 .ubadge{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 13px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);color:var(--ink);font:600 calc(13*var(--t))/1 var(--font);white-space:nowrap;cursor:pointer}
 .ubadge::after{content:'';width:6px;height:6px;margin:-3px 2px 0 1px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg)}
 .ubadge::before{content:'';position:absolute;left:50%;width:max(100%,44px);transform:translateX(-50%);top:-7px;bottom:-7px}
@@ -1028,6 +1028,26 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:calc(12*var(--t));color:var(--muted);margin:0 0 6px}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px;font-style:normal}
 .chartbox{position:relative;height:220px;margin-top:10px}
+/* A lift's own page: its best number, its chart, what comes next, and the two numbers most looked for. */
+.lp-n{display:flex;align-items:flex-end;gap:12px;margin:14px 0 0}
+.lp-n .b{flex:none;font:800 calc(60*var(--t))/.9 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp-n .b small{font-size:calc(26*var(--t));margin-left:4px}
+.lp-n .b.set{font-size:calc(44*var(--t))}
+.lp-n .w{min-width:0;padding-bottom:4px;font-size:calc(13.5*var(--t));line-height:1.35;color:var(--muted)}
+.lp-n .w b{display:block;font-size:calc(14.5*var(--t));font-weight:650;color:var(--ink)}
+.up3{color:var(--green);font-weight:700}
+.nx3{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:14px 16px;margin:16px 0 0}
+.nx3 h3{font:600 calc(11.5*var(--t)) var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.nx3 b{display:block;font-size:calc(20.5*var(--t));font-weight:700;line-height:1.3;letter-spacing:-.01em;margin-top:2px}
+.nx3 span{display:block;font-size:calc(13.5*var(--t));line-height:1.4;color:var(--muted);margin-top:2px}
+.nx3 .ij{color:var(--red);font-weight:600}
+.t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.t2>*{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-md);padding:12px 14px;text-align:left;color:var(--ink);font:inherit;min-width:0;cursor:pointer}
+.t2 i{font:600 calc(12.5*var(--t)) var(--font);color:var(--muted)}
+.t2 b{font:800 calc(30*var(--t))/1.1 var(--display);margin:2px 0 0;overflow-wrap:anywhere}
+.t2 span{font-size:calc(12.5*var(--t));color:var(--muted)}
+.nav .v .est{margin-left:8px}
+@media (max-width:359px){.lp-n .b{font-size:calc(50*var(--t))}.lp-n .b.set{font-size:calc(38*var(--t))}}
 .chips.rng{justify-content:flex-end;margin:8px 0 0;gap:4px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:calc(13*var(--t))}
 .wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -6189,8 +6209,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     else fx.closeModal();
   }
   var HIST_PAGE = 25;
-  var PAGE_KINDS = ["sections", "days"];
-  var isPage = (v3) => !!v3 && typeof v3 === "object" && "k" in v3 && PAGE_KINDS.includes(String(v3.k)) && "tab" in v3 && typeof v3.tab === "string";
+  var PAGE_KINDS = ["sections", "days", "lift"];
+  var isPage = (v3) => !!v3 && typeof v3 === "object" && "k" in v3 && PAGE_KINDS.includes(String(v3.k)) && "tab" in v3 && typeof v3.tab === "string" && (v3.k !== "lift" || "ex" in v3 && typeof v3.ex === "string");
   var ui = {
     blkOpen: /* @__PURE__ */ new Set(),
     blkShut: /* @__PURE__ */ new Set(),
@@ -6207,7 +6227,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     bRoutine: null,
     openItem: null,
     setsOpen: null,
-    dashEx: null,
     dashMuscle: "chest",
     histOpen: null,
     modal: null,
@@ -10058,6 +10077,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const ex = EXIn(M3, id);
     return { ex, ...recordsOfIn(M3, ex, exps) };
   }
+  function bestsOnIn(M3, id, mk) {
+    const exps = onMachine(IDXIn(M3).byEx[id] || [], mk);
+    return exps.length ? recordsOfIn(M3, exOnIn(M3, id, mk), exps) : null;
+  }
   function sinceBackIn(M3, id) {
     const all = IDXIn(M3).byEx[id];
     const exps = all ? liftReadIn(M3, id) : [];
@@ -10632,7 +10655,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function loadsSaidIn(M3, ex, ws) {
     const said5 = [...new Set(ws.flatMap((w2) => w2 == null ? [] : [loadLabelIn(M3, ex, w2)]))], mode = loadMode(ex);
-    return said5.length ? `${said5.join(", ")}${ex.bw ? "" : ` ${UIn(M3)}`}${mode === "each" ? " each" : mode === "side" ? " a side" : ""}` : "";
+    return said5.length ? `${said5.join(", ")}${ex.bw ? "" : ` ${UIn(liftModelIn(M3, ex))}`}${mode === "each" ? " each" : mode === "side" ? " a side" : ""}` : "";
   }
   function needsSaid(needs) {
     if (needs.length === 1) return needs[0].filter(Boolean).join(" ");
@@ -10640,6 +10663,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const more = of !== "" && of !== "reps";
       return `${said5}${said5 ? more ? ", then " : ", " : ""}${n3}${more ? ` ${of}` : ""}`;
     }, "");
+  }
+  function askSaidIn(M3, ex, line) {
+    const short = briefIn(M3, ex, [line]), { need } = line.sg;
+    if (short.hurt || !need) return short;
+    const [n3, of] = need, sets = ex.timed ? "holds" : "sets", reps = ex.timed ? "" : " reps", said5 = of === "in all" ? `${n3}${reps} in ${+line.plan.sets} ${sets}` : of === "" || of === "reps" ? `${n3}${reps}` : of.startsWith("a ") || of.startsWith("in ") ? `${n3}${reps} ${of}` : null;
+    return said5 ? { load: `${ex.bw && line.sg.w === 0 ? "Bodyweight" : short.load} for ${said5}`, need: "" } : short;
   }
   function briefIn(M3, ex, lines) {
     const asks = lines.map((x2) => x2.sg), lead = asks.find((a2) => a2.need) ?? asks[0];
@@ -11049,11 +11078,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       hi
     ) : null;
     const L2 = liftAtIn(M3, C2, at2), felt = says?.out ? says.reps : planPts.map((p3) => feltOf(p3, spare)), least2 = Math.min(...says?.out ? says.reps : planPts.map((p3) => p3.r));
-    const to = buildingTo(tries), s3 = goOn(
-      L2,
-      { w: at2, felt: [...felt] },
-      { to, fails: failsOf(L2, tries, T2), row: rowAt(tries, at2, hi), out: says?.out ? spare : null }
-    );
+    const to = buildingTo(tries), fails = failsOf(L2, tries, T2), s3 = goOn(L2, { w: at2, felt: [...felt] }, { to, fails, row: rowAt(tries, at2, hi), out: says?.out ? spare : null });
     const down = sgDownIn(M3, C2, tries), repeats = down?.why.k === "bad day" && last !== a2?.x && s3.k !== "up" && Math.abs(at2 - (down.w ?? at2)) < EPS_SAME;
     if (down && !repeats) return down;
     const missed = a2 && a2.x.date > last.date && a2.over == null && !a2.early && !a2.other && endingOf(L2, a2) === "missed" ? a2 : null, again2 = missed == null ? null : Math.max(at2, missed.w);
@@ -11092,12 +11117,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         why: rir != null && !s3.run ? { k: "easy", rir } : s3.past && rir == null ? { k: "past", reps: least2, ...says?.out ? { out: true } : {} } : { k: "up", cap: capOfIn(M3, ex, plan, at2), run: s3.run ? sameThree(tries) ?? [] : null, big: s3.big, rir },
         tgt: atLoadOf(plan, s3.w, to != null ? lo : expected(L2, at2, Math.min(...felt), s3.w), prevBest, s3.run)
       };
-    const beat = beatIn(C2, L2.above(at2) == null ? endOfIn(M3, C2, at2) : null), capped = L2.above(at2) == null && !noAdd, set = oneMore(L2, tries);
-    if (set == null || !a2 || beat.why.k !== "beat") return { ...was, w: at2, ...beat, capped };
+    const beat = beatIn(C2, L2.above(at2) == null ? endOfIn(M3, C2, at2) : null), capped = L2.above(at2) == null && !noAdd, set = oneMore(L2, tries), full = goOn(L2, { w: at2, felt: Array.from({ length: +plan.sets }, () => hi) }, { to, fails }), brings = full.k === "up" ? { brings: full.w } : {};
+    if (set == null || !a2 || beat.why.k !== "beat") return { ...was, w: at2, ...beat, ...brings, capped };
     return {
       ...was,
       w: at2,
       ...beat,
+      ...brings,
       why: { ...beat.why, one: { reps: a2.reps, run: !!sameThree(tries) } },
       tgt: beat.tgt && { ...beat.tgt, one: [set, Math.min(a2.reps[set] + repStep(ex), hi)] },
       capped
@@ -11404,14 +11430,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function askThemIn(M3, exId, plan, now3, opts = {}, did2 = [], still = false) {
     const ex = EXIn(M3, exId), { lines, find, max } = now3, { sp: _sp, out: _out, full: _full, ...rest2 } = plan, ease = easesBackIn(M3, exId, opts), day = ease ? { ...opts, light: true, ease: true } : opts;
-    const planOf2 = (p3) => ({
+    const planOf3 = (p3) => ({
       ...rest2,
       ...{ sets: p3.n, repMin: p3.lo, repMax: p3.hi, rest: p3.rest ?? plan.rest },
       ...p3.full != null ? { full: p3.full } : {},
       ...p3.out ? { out: true } : {}
     });
     if (plainDay(now3)) {
-      const p3 = planOf2(lines[0]);
+      const p3 = planOf3(lines[0]);
       return [{ plan: p3, sg: suggestIn(M3, exId, p3, day), ln: p3.out ? { out: true } : void 0 }];
     }
     M3 = liftModelIn(M3, ex);
@@ -11421,9 +11447,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const alike2 = lines.flatMap((q, j3) => sourceOf(lines, j3) === "own" && sameAsk(p3, q) ? [j3] : []);
       const sum2 = (of) => alike2.reduce((t4, j3) => t4 + of(lines[j3]), 0);
       const all = { ...p3, n: sum2((q) => q.n), full: p3.full == null ? void 0 : sum2((q) => q.full ?? q.n) };
-      return { sg: suggestIn(M3, exId, planOf2(all), day), alike: alike2 };
+      return { sg: suggestIn(M3, exId, planOf3(all), day), alike: alike2 };
     });
-    const lift = (p3, at2) => ruleLiftIn(M3, ex, planOf2(p3), at2), before2 = liftReadIn(M3, exId, T2).pop(), L2 = lift(lines[lead], own3[lead]?.sg.w ?? before2?.topW ?? null), body = L2.body;
+    const lift = (p3, at2) => ruleLiftIn(M3, ex, planOf3(p3), at2), before2 = liftReadIn(M3, exId, T2).pop(), L2 = lift(lines[lead], own3[lead]?.sg.w ?? before2?.topW ?? null), body = L2.body;
     const base = find ? lines.map(() => null) : loadsOf2(L2, lines, {
       own: (i5) => own3[i5]?.sg.w ?? null,
       max: max && (easy ? shareOf(max.w, body, LIGHT_SHARE) : max.w),
@@ -11465,7 +11491,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return set(x2, why);
     });
     return lines.map((p3, i5) => {
-      const w2 = loads[i5], mine2 = own3[i5], ask2 = planOf2(p3), from = sourceOf(lines, i5), share = !find && !fresh3 && w2 != null && (from !== "own" || off > 0), lowered = !share && w2 != null && mine2?.sg.w != null && w2 < mine2.sg.w - EPS_SAME;
+      const w2 = loads[i5], mine2 = own3[i5], ask2 = planOf3(p3), from = sourceOf(lines, i5), share = !find && !fresh3 && w2 != null && (from !== "own" || off > 0), lowered = !share && w2 != null && mine2?.sg.w != null && w2 < mine2.sg.w - EPS_SAME;
       const ln = {
         ...i5 ? { i: i5 } : {},
         ...p3.top ? { top: true } : {},
@@ -11828,28 +11854,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const offer = isRestWeekIn(M3, weekStartIn(M3, M3.today())) ? null : weekOfferIn(M3, R2, wd);
     return { di: offer ? offer.di : wd, part: offer ? offer.part : 1, offer };
   }
-  function nextDueWithIn(M3, R2, exId) {
-    const has = (d3) => !!d3 && !d3.rest && d3.items.some((it) => it.exId === exId);
-    const n3 = R2.days.length;
-    if (!n3) return null;
-    if (R2.schedule === "weekly" && !isRestWeekIn(M3, weekStartIn(M3, M3.today()))) {
-      const from = weekFromIn(M3), at2 = (di) => weekPlace(di, from);
-      const todo = [
-        ...new Set(
-          weekSlotsIn(M3, R2).filter((x2) => !x2.doneOn).map((x2) => x2.di)
-        )
-      ].sort((a2, b2) => at2(a2) - at2(b2));
-      const due = todo.map((di) => R2.days[di]).find(has);
-      const first = R2.days.map((d3, di) => ({ d: d3, di })).sort((a2, b2) => at2(a2.di) - at2(b2.di)).find((x2) => has(x2.d));
-      return due || (first ? first.d : null);
-    }
-    const start2 = offeredDayIn(M3, R2).di;
-    for (let k2 = 0; k2 < n3; k2++) {
-      const d3 = R2.days[(start2 + k2) % n3];
-      if (has(d3)) return d3;
-    }
-    return null;
-  }
   function planAheadIn(M3, to) {
     const R2 = activeRoutineIn(M3);
     const t4 = M3.today();
@@ -11945,6 +11949,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (day) return { d: x2.d, di: due.di, part: due.part, day };
     }
     return null;
+  }
+  function nextWithIn(M3, exId) {
+    const R2 = activeRoutineIn(M3), t4 = M3.today(), has = (day2) => !!day2?.items.some((it) => it.exId === exId);
+    if (!R2.days.some(has)) return null;
+    for (const x2 of dayStatesIn(M3, t4, addDays(t4, NEXT_DAYS)))
+      for (const p3 of x2.due) {
+        const day2 = workoutOf(R2, p3.di, p3.part);
+        if (has(day2)) return { d: x2.d, day: day2 };
+      }
+    const day = R2.days.find(has);
+    return day ? { d: null, day } : null;
   }
   function cardIn(M3, picked2, free) {
     const R2 = activeRoutineIn(M3), t4 = M3.today(), weekly = R2.schedule === "weekly", wd = dayOfWeek(t4), [now3] = dayStatesIn(M3, t4, t4);
@@ -12558,9 +12573,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/charts.ts
   var RANGES = [
     ["base", 0],
+    ["6w", 6],
+    ["3m", 13],
     ["6m", 26],
+    ["1y", 52],
     ["all", Infinity]
   ];
+  function rangeKey(id, def) {
+    const k2 = ui.rng[id];
+    return RANGES.some((r4) => r4[0] === k2) && typeof k2 === "string" ? k2 : def || "base";
+  }
   function firstDate(list) {
     let f3 = null;
     for (const x2 of list) if (x2 && isDate(x2.date) && (!f3 || x2.date < f3)) f3 = x2.date;
@@ -12571,7 +12593,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var HALF_YEAR_WEEKS = 26, CHART_WEEKS = 8;
   function rangeWeeks(k2, base) {
-    return k2 === "all" ? Infinity : k2 === "6m" ? HALF_YEAR_WEEKS : base;
+    return k2 !== "base" && RANGES.find((r4) => r4[0] === k2)?.[1] || base;
   }
 
   // src/app/weeks.ts
@@ -13949,6 +13971,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var saidLoad = live(saidLoadIn);
   var IDX = live(IDXIn);
   var allTimeBests = live(allTimeBestsIn);
+  var bestsOn = live(bestsOnIn);
   var sinceBack = live(sinceBackIn);
   var bwAt = live(bwAtIn);
   var bwLoad = live(bwLoadIn);
@@ -13963,6 +13986,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var withinReach = live(withinReachIn);
   var draftMachine = live(draftMachineIn);
   var liftMachines = live(liftMachinesIn);
+  var exOn = live(exOnIn);
+  var machineKey = live(machineKeyIn);
   var machineToSave = live(machineToSaveIn);
   var cycleState = live(cycleStateIn);
   var cycleProjection = live(cycleProjectionIn);
@@ -13973,7 +13998,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var todayCard = live(cardIn);
   var logGap = live(gapIn);
   var lapsed = live(lapsedIn);
-  var nextDueWith = live(nextDueWithIn);
+  var nextWith = live(nextWithIn);
   var planAhead = live(planAheadIn);
   var dayStates = live(dayStatesIn);
   var dueThen = live(dueThenIn);
@@ -14069,6 +14094,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var askThem = live(askThemIn);
   var askCard = live(askCardIn);
   var brief = live(briefIn);
+  var askSaid = live(askSaidIn);
   var loadsSaid = live(loadsSaidIn);
   var linesAsk = live(linesAskIn);
   var weekAsks = live(weekAsksIn);
@@ -19541,6 +19567,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!x2.pt) return `${l4}${at2}${did2}`;
     return Number(x2.r) > 0 ? `${l4}${at2}${did2} with ${count(x2.pt, "partial")}` : `${l4}${at2}${count(x2.pt, "partial")}`;
   }
+  function setsFromTo(ex, [a2, z2]) {
+    const [from, to] = [a2, z2].map((p3) => scoreOf(p3.load, p3.r));
+    return estSaid(ex) && (z2.load - a2.load) * (to - from) < 0 ? `${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}` : `${setShort(ex, a2)} to ${setShort(ex, z2)}`;
+  }
   function extrasSaid(ex, x2) {
     const lr = sidesOf(x2), s3 = ex.timed ? "s" : "";
     return [lr ? `Left ${lr[0]}${s3}, right ${lr[1]}${s3}` : "", x2.pt ? count(x2.pt, "partial") : ""].filter(Boolean).join(" · ");
@@ -19599,14 +19629,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return d3 > EPS_SAME || a2 && d3 > -EPS_SAME && p3.r > a2.r ? p3 : a2;
     }, null);
   }
-  function chartReads(exId) {
-    const ex = EX(exId), all = IDX().byEx[exId] || [];
-    const est = estSaid(ex) && all.filter((x2) => x2.best != null).length * 2 >= all.length, byScore = scored(ex), now3 = all.length ? all[all.length - 1].topW : 0;
-    const reads = all.flatMap((x2) => {
-      const set = byScore || Math.abs(x2.topW - now3) < EPS_SAME ? topSetOf(ex, x2) : null;
-      return set && set.r > 0 ? [{ x: x2, set, v: byScore ? (est ? x2.best : null) ?? scoreOf(set.load, set.r) : set.r }] : [];
-    });
-    return { est, reads };
+  function prWords(p3) {
+    const ex = EX(p3.exId);
+    const best = p3.type === "e1RM" && estSaid(ex);
+    const tag = ex.timed && p3.type === "Rep PR" ? "Time PR" : p3.type === "e1RM" ? best ? PR_BEST : "PR" : p3.type;
+    const val = best ? `${fmtE(ex, p3.value)} ${liftU(ex)}` : setShort(ex, p3);
+    return { tag, val };
   }
   function trendLine(exId) {
     const t4 = IDX().exStats[exId]?.trend;
@@ -20411,6 +20439,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   function holoLine(id, w2) {
     return w`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w2)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
   }
+  var chartsLoading = () => window.__libs?.chart ? A : b`<p class="small muted">Charts are loading. Every number here works without them.</p>`;
   var searchBox = (input) => b`<label class="srch">${markup(SEARCH_ICON)}${input}</label>`;
 
   // src/app/frame.ts
@@ -22430,6 +22459,10 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     render();
     pageTo(0);
   }
+  function openLift(id) {
+    if (ui.modal) closeSheets();
+    openPage({ k: "lift", tab: ui.tab, ex: liftOf2(id).exId });
+  }
   function closePage() {
     if (!ui.pages.length) return;
     if (navAt?.ilModal != null) passed.add(navAt.ilModal);
@@ -22756,6 +22789,86 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     }
   };
 
+  // src/app/liftview.ts
+  function liftMachineShown(exId) {
+    const all = IDX().byEx[exId] ?? [], picked2 = ui.liftMk?.[exId];
+    return picked2 && all.some((x2) => x2.mk === picked2) ? picked2 : all[all.length - 1]?.mk ?? machineKey(exId);
+  }
+  var workOf = (x2, exId) => (state.sessions.find((s3) => s3.id === x2.sid)?.ex ?? []).filter((b2) => b2.exId === exId).flatMap((b2) => b2.sets.filter(isWork));
+  function chartReads(exId, mk = liftMachineShown(exId), what = "best") {
+    const ex = exOn(exId, mk), all = onMachine(IDX().byEx[exId] ?? [], mk), own3 = !!ex.bw && all.every((x2) => Math.abs(x2.topW) < EPS_SAME), est = estSaid(ex) && all.filter((x2) => x2.best != null).length * 2 >= all.length, byScore = scored(ex) && !own3, now3 = all[all.length - 1]?.topW ?? 0, by = est ? "estimate" : byScore ? "strength" : "reps", u4 = ` ${liftU(ex)}${loadNote(ex)}`, s3 = ex.timed ? "s" : " reps";
+    const at2 = (f3) => all.flatMap((x2) => {
+      const set = topSetOf(ex, x2);
+      return set && set.r > 0 ? [{ x: x2, set, v: f3(x2, set) }] : [];
+    });
+    switch (what) {
+      case "heavy":
+        return {
+          by,
+          numbers: true,
+          points: at2((x2) => +fmtWOf(ex, x2.topW)),
+          said: (p3) => listLabel(ex, p3.x.topW, null, true)
+        };
+      case "reps":
+        return {
+          by,
+          numbers: true,
+          points: at2((x2) => workOf(x2, exId).reduce((n3, q) => n3 + Number(q.r), 0)),
+          said: (p3) => `${p3.v}${s3}`
+        };
+      case "lifted":
+        return {
+          by,
+          numbers: true,
+          points: at2((x2) => Math.round(toDApp(workOf(x2, exId).reduce((n3, q) => n3 + tonnage(ex, q, x2.date), 0)) ?? 0)),
+          said: (p3) => `${p3.v.toLocaleString()} ${state.settings.unit}`
+        };
+      default:
+        return {
+          by,
+          numbers: by !== "strength",
+          points: at2(
+            (x2, set) => est ? +fmtE(ex, x2.best ?? scoreOf(set.load, set.r)) : byScore ? scoreOf(set.load, set.r) : set.r
+          ).filter((p3) => byScore || est || Math.abs(p3.x.topW - now3) < EPS_SAME),
+          said: (p3) => est ? `${p3.v}${u4}` : setShort(ex, p3.set)
+        };
+    }
+  }
+  function liftWhats(exId, mk = liftMachineShown(exId)) {
+    const ex = exOn(exId, mk), loaded = onMachine(IDX().byEx[exId] ?? [], mk).some((x2) => Math.abs(x2.topW) > EPS_SAME);
+    return [
+      "best",
+      ...loaded ? ["heavy"] : [],
+      "reps",
+      ...ex.timed || !scored(ex) ? [] : ["lifted"]
+    ];
+  }
+  function liftWhatShown(exId, mk = liftMachineShown(exId)) {
+    return liftWhats(exId, mk).find((w2) => w2 === ui.liftWhat) ?? "best";
+  }
+  function whatWord(exId, mk, what) {
+    const ex = exOn(exId, mk);
+    if (what === "heavy") return ex.assist ? "Least Help" : "Heaviest Weight";
+    if (what === "reps") return ex.timed ? "Total Seconds" : "Total Reps";
+    if (what === "lifted") return "Weight Lifted";
+    const { by } = chartReads(exId, mk);
+    return by === "estimate" ? "Best Estimate" : by === "strength" ? "Best Set" : ex.timed ? "Longest Hold" : "Most Reps";
+  }
+  var LIFT_CHART = "ex";
+  var LIFT_RANGES = [
+    ["6w", "6 Weeks", 6],
+    ["3m", "3 Months", 13],
+    ["1y", "Year", 52],
+    ["all", "All", Infinity]
+  ];
+  function liftRange(dates) {
+    const holds2 = LIFT_RANGES.find(([, , w2]) => {
+      const from = w2 === Infinity ? "" : addDays(today(), 1 - w2 * WEEK_DAYS);
+      return dates.filter((d3) => d3 >= from).length >= Math.min(LINE.workouts, dates.length);
+    });
+    return rangeKey(LIFT_CHART, holds2?.[0]);
+  }
+
   // src/app/graphs.ts
   var CS = {
     legendBox: 10,
@@ -22789,7 +22902,17 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     tension: 0.3,
     yHead: 1.1,
     yRound: 5,
-    exDays: 42,
+    exDays: 14,
+    /* A lift's own chart: its line, the most ticks up its side, the best point with its words and the room over them, the
+       points past which only PRs and the best are marked, the gradient's stops and its fill's alpha (about 20%). */
+    liftLine: 3,
+    liftTicks: 4,
+    bestRadius: 6,
+    bestFont: 13,
+    bestRoom: 20,
+    many: 40,
+    holoAt: [0, 0.4, 0.7, 1],
+    fillAlpha: "33",
     bwDays: 28,
     /* A break week's stripes: the tile in CSS pixels, the line a fraction of it, and the fill under the stripes (a hex
        alpha, about 18%); a session left out of a trend: its hollow point, its colour's alpha (about 55%). */
@@ -22800,10 +22923,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     // Under a faded bar's stripes, about 8%.
     stripeFaded: "14"
   };
-  function rangeKey(id, def) {
-    const k2 = ui.rng[id];
-    return RANGES.some((r4) => r4[0] === k2) && typeof k2 === "string" ? k2 : def || "base";
-  }
   function weekWindow(first, id, base) {
     const b2 = base || CHART_WEEKS;
     const cur2 = weekStart(today());
@@ -23221,117 +23340,141 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       plugins: [ringLabels()]
     });
   }
-  function liftChart(I2, { blue, green, yellow }) {
-    const exId = typeof ui.dashEx === "string" ? ui.dashEx : null;
-    const all = exId ? I2.byEx[exId] : void 0;
-    if (exId && all && !noE1(EX(exId)) && all.length) {
-      const exE = EX(exId);
-      const { est: e1Mode, reads } = chartReads(exId);
-      const exps = reads.map((q) => q.x);
-      const e0 = exps[0];
-      if (e0) {
-        const base = e0.date;
-        const xs = exps.map((x2) => daysBetween(base, x2.date));
-        const lastX = xs[xs.length - 1] ?? 0;
-        const vals = reads.map((q) => e1Mode ? +fmtE(exE, q.v) : q.v), setAt3 = reads.map((q) => setShort(exE, q.set));
-        const prOf = exps.map((x2) => I2.prs.find((q) => q.big && q.exId === exId && q.sid === x2.sid) || null);
-        const isPR = prOf.map((p3) => !!p3);
-        const prType = prOf.map((p3) => p3 ? p3.type === "Weight PR" && p3.value != null ? "WeightE1" : p3.type : null);
-        const surf = cssv("--surface");
-        const outOf2 = exps.map((x2) => x2.deload ? "Deload" : x2.light || x2.auto ? "Lighter" : null);
-        const red = cssv("--red");
-        const kept2 = (_2, i5) => !outOf2[i5];
-        const left2 = (_2, i5) => !!outOf2[i5];
-        const pts = vals.map((v3, i5) => ({ x: xs[i5], y: v3 }));
-        const outKinds = ["Deload", "Lighter"].filter((k2) => outOf2.includes(k2));
-        const held6 = exps.map((x2) => x2.held).filter(kept2);
-        const ds = [
-          {
-            label: e1Mode ? `Best estimate (${liftU(exE)}${loadNote(exE)})` : `Best set (${liftU(exE)}${loadNote(exE)})`,
-            data: pts.filter(kept2),
-            borderColor: blue,
-            backgroundColor: blue + "1f",
-            fill: "start",
-            cubicInterpolationMode: "monotone",
-            yAxisID: "y",
-            pointRadius: isPR.filter(kept2).map((x2) => x2 ? CS.prRadius : CS.pointRadius),
-            pointStyle: isPR.filter(kept2).map((x2) => x2 ? "rectRot" : "circle"),
-            pointBorderWidth: isPR.filter(kept2).map((x2) => x2 ? 2 : 1),
-            pointBackgroundColor: prType.filter(kept2).map((t4, i5) => held6[i5] ? surf : t4 === "e1RM" || t4 === "WeightE1" ? green : t4 ? surf : blue),
-            pointBorderColor: isPR.filter(kept2).map((x2, i5) => held6[i5] ? red : x2 ? green : blue)
-          },
-          ...outKinds.length ? [
-            {
-              label: outKinds.join(" or "),
-              data: pts.filter(left2),
-              showLine: false,
-              yAxisID: "y",
-              borderColor: blue + CS.outAlpha,
-              backgroundColor: surf,
-              pointRadius: CS.prRadius,
-              pointHoverRadius: CS.hoverRadius,
-              pointBorderWidth: 2,
-              pointStyle: isPR.filter(left2).map((x2) => x2 ? "rectRot" : "circle"),
-              pointBackgroundColor: surf,
-              pointBorderColor: isPR.filter(left2).map((x2) => x2 ? green + CS.outAlpha : blue + CS.outAlpha)
-            }
-          ] : []
-        ];
-        const outWord = outOf2.filter(left2), said5 = [setAt3.filter(kept2), setAt3.filter(left2)];
-        const eo = baseOpts();
-        if (!e1Mode) eo.scales.y = { ...eo.scales.y, ticks: { ...eo.scales.y.ticks, display: false } };
-        const win = dayWindow(base, lastX, "ex", CS.exDays, "all");
-        const ax = dayAxis(base, win);
-        eo.scales.x = { ...eo.scales.x, ...ax, ticks: { ...eo.scales.x.ticks, ...ax.ticks } };
-        eo.interaction = { mode: "nearest", axis: "x", intersect: false };
-        const prWords2 = {
-          e1RM: e1Mode ? "New best estimate" : "PR: your strongest set yet",
-          WeightE1: e1Mode ? "Weight PR and a new best estimate" : "Weight PR: more weight than ever before",
-          "Weight PR": "Weight PR: more weight than ever before"
-        };
-        eo.plugins.tooltip = {
-          callbacks: {
-            title: (its) => its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : "",
-            // The set itself; the estimate it gives beside it, where one is said.
-            label: (it) => {
-              const set = said5[it.datasetIndex]?.[it.dataIndex];
-              return set == null ? `${it.dataset.label ?? ""}: ${it.formattedValue}` : e1Mode ? `${set}, est. 1RM ${it.formattedValue}` : set;
-            },
-            afterLabel: (it) => {
-              if (it.datasetIndex === 1 && outKinds.length) return `${outWord[it.dataIndex] || ""}: not in the trend`;
-              if (it.datasetIndex === 0 && held6[it.dataIndex]) return "Injury: held at last time's load";
-              const t4 = prType.filter(kept2)[it.dataIndex];
-              return it.datasetIndex === 0 && t4 ? prWords2[t4] || "Rep PR: more reps at a load than ever before" : "";
-            }
-          }
-        };
-        if (state.settings.rirMode !== "off" && exps.some((x2) => x2.topRir != null)) {
-          ds.push({
-            label: "RIR at Top Load",
-            // The sessions the trend reads, as the line above: a deload's easy sets say nothing of effort at work.
-            data: exps.map((x2, i5) => ({ x: xs[i5], y: x2.topRir == null || outOf2[i5] ? null : r1(x2.topRir) })),
-            borderColor: yellow,
-            backgroundColor: yellow,
-            borderDash: CS.rirDash,
-            borderWidth: CS.rirWidth,
-            pointRadius: 2,
-            spanGaps: true,
-            fill: false,
-            yAxisID: "y1"
-          });
-          eo.scales.y1 = {
-            position: "right",
-            min: 0,
-            max: RIR_CALL_TOP,
-            ticks: { color: cssv("--muted"), stepSize: 1 },
-            grid: { drawOnChartArea: false },
-            border: { display: false },
-            title: { display: true, text: "RIR", color: cssv("--muted") }
-          };
-        }
-        mkChart("chEx", { type: "line", data: { datasets: ds }, options: eo });
+  function mountLiftChart(exId) {
+    const C2 = window.Chart;
+    if (!C2) return;
+    const mk = liftMachineShown(exId), ex = exOn(exId, mk), what = liftWhatShown(exId, mk), { points, numbers, said: said5 } = chartReads(exId, mk, what), base = points[0]?.x.date;
+    if (points.length < 2 || !base) return;
+    chartDefaults(C2, cssv("--muted"));
+    const I2 = IDX(), surf = cssv("--bg"), gold = cssv("--gold"), line = cssv("--holo-2"), red = cssv("--red"), ink = cssv("--muted");
+    const at2 = points.map((p3) => {
+      const pr = I2.prs.find((q) => q.big && q.exId === exId && q.sid === p3.x.sid) ?? null, out = p3.x.deload ? "Deload" : p3.x.light || p3.x.auto ? "Lighter" : null;
+      return {
+        p: p3,
+        x: daysBetween(base, p3.x.date),
+        y: p3.v,
+        pr,
+        out,
+        top: !!pr && (pr.type === "e1RM" || pr.type === "Weight PR" && pr.value != null)
+      };
+    });
+    const win = dayWindow(base, at2[at2.length - 1].x, LIFT_CHART, CS.exDays, liftRange(points.map((p3) => p3.x.date))), seen = at2.filter((q) => !q.out && q.x >= win.min), best = seen.reduce((a2, q) => !a2 || q.y > a2.y ? q : a2, null), many = seen.length > CS.many;
+    const on = at2.filter((q) => !q.out), off = at2.filter((q) => q.out);
+    const ds = [
+      {
+        data: on.map((q) => ({ x: q.x, y: q.y })),
+        borderColor: (c4) => sweep(c4.chart, false),
+        backgroundColor: (c4) => sweep(c4.chart, true),
+        borderWidth: CS.liftLine,
+        fill: "start",
+        // Monotone: a smoothed curve must never draw a value above or below what was logged between two workouts.
+        cubicInterpolationMode: "monotone",
+        yAxisID: "y",
+        pointRadius: on.map(
+          (q) => q === best ? CS.bestRadius : q.pr ? many ? CS.pointRadius : CS.prRadius : many ? 0 : CS.pointRadius
+        ),
+        pointStyle: on.map((q) => q.pr ? "rectRot" : "circle"),
+        pointBorderWidth: 2,
+        pointBackgroundColor: on.map((q) => q === best || q.top ? gold : surf),
+        pointBorderColor: on.map((q) => q.p.x.held ? red : q === best || q.pr ? gold : line)
+      },
+      {
+        data: off.map((q) => ({ x: q.x, y: q.y })),
+        showLine: false,
+        yAxisID: "y",
+        pointRadius: CS.pointRadius,
+        pointHoverRadius: CS.hoverRadius,
+        pointBorderWidth: 2,
+        pointStyle: off.map((q) => q.pr ? "rectRot" : "circle"),
+        pointBackgroundColor: surf,
+        pointBorderColor: off.map((q) => (q.pr ? gold : line) + CS.outAlpha)
       }
+    ];
+    const eo = baseOpts();
+    eo.plugins.legend.display = false;
+    eo.layout = { padding: { top: typePx(CS.bestRoom), right: CS.hoverRadius } };
+    eo.scales.y = {
+      ...eo.scales.y,
+      ticks: { ...eo.scales.y.ticks, maxTicksLimit: CS.liftTicks, display: numbers, precision: 0 }
+    };
+    const ax = dayAxis(base, win);
+    eo.scales.x = { ...eo.scales.x, ...ax, ticks: { ...eo.scales.x.ticks, ...ax.ticks } };
+    eo.interaction = { mode: "nearest", axis: "x", intersect: false };
+    const of = (it) => (it.datasetIndex === 0 ? on : off)[it.dataIndex];
+    eo.plugins.tooltip = {
+      filter: (it) => it.datasetIndex < 2,
+      callbacks: {
+        title: (its) => its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : "",
+        // The set itself; what the line says of it beside it.
+        label: (it) => {
+          const q = of(it), set = q ? setShort(ex, q.p.set) : "", y2 = q ? said5(q.p) : "";
+          return y2 === set ? set : `${y2}, best set ${set}`;
+        },
+        afterLabel: (it) => {
+          const q = of(it);
+          if (!q) return "";
+          return [
+            q.out ? `${q.out}: not in the trend` : q.p.x.held ? "Injury: held at last time's weight" : "",
+            q.pr ? prWords(q.pr).tag : ""
+          ].filter(Boolean).join("\n");
+        }
+      }
+    };
+    if (state.settings.rirMode !== "off" && on.some((q) => q.p.x.topRir != null)) {
+      ds.push({
+        // The workouts the trend reads, as the line: a deload's easy sets say nothing of effort at work.
+        data: on.map((q) => ({ x: q.x, y: q.p.x.topRir == null ? null : r1(q.p.x.topRir) })),
+        borderColor: ink,
+        borderDash: CS.rirDash,
+        borderWidth: CS.rirWidth,
+        pointRadius: 0,
+        spanGaps: true,
+        fill: false,
+        yAxisID: "y1"
+      });
+      eo.scales.y1 = {
+        position: "right",
+        min: 0,
+        max: RIR_CALL_TOP,
+        ticks: { color: ink, stepSize: 1 },
+        grid: { drawOnChartArea: false },
+        border: { display: false },
+        title: { display: true, text: "RIR", color: ink }
+      };
     }
+    mkChart("chEx", {
+      type: "line",
+      data: { datasets: ds },
+      options: eo,
+      plugins: best ? [bestSaid(on.indexOf(best), said5(best.p))] : []
+    });
+  }
+  function sweep(ch, under3) {
+    const a2 = ch.chartArea;
+    if (!a2) return cssv("--holo-2");
+    const g2 = under3 ? ch.ctx.createLinearGradient(0, a2.top, 0, a2.bottom) : ch.ctx.createLinearGradient(a2.left, 0, a2.right, 0);
+    if (under3) {
+      g2.addColorStop(0, cssv("--holo-2") + CS.fillAlpha);
+      g2.addColorStop(1, cssv("--holo-2") + "00");
+    } else CS.holoAt.forEach((x2, i5) => g2.addColorStop(x2, cssv(`--holo-${i5 + 1}`)));
+    return g2;
+  }
+  function bestSaid(i5, words) {
+    return {
+      id: "bestSaid",
+      afterDatasetsDraw: (ch) => {
+        const p3 = ch.getDatasetMeta(0).data[i5], a2 = ch.chartArea, g2 = ch.ctx;
+        if (!p3 || !a2) return;
+        g2.save();
+        g2.font = `700 ${typePx(CS.bestFont)}px ${window.Chart?.defaults.font.family ?? "sans-serif"}`;
+        g2.fillStyle = cssv("--ink");
+        g2.textBaseline = "bottom";
+        const half = g2.measureText(words).width / 2;
+        g2.textAlign = "center";
+        g2.fillText(words, Math.min(Math.max(p3.x, a2.left + half), a2.right - half), p3.y - CS.bestRadius - CS.tickPad);
+        g2.restore();
+      }
+    };
   }
   function volumeChart(I2, sFirst, { blue, green, muted, yellow }) {
     const win = weekWindow(sFirst, "vol", CHART_WEEKS);
@@ -23447,7 +23590,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const sFirst = firstDate(state.sessions);
     muscleChart(I2, sFirst, pal);
     radarChart(pal);
-    liftChart(I2, pal);
     volumeChart(I2, sFirst, pal);
     bodyweightChart(pal);
   }
@@ -30196,7 +30338,7 @@ ${group([
     );
     return shown3.map((x2) => x2.s);
   }
-  function openLift(bi) {
+  function openLift2(bi) {
     const d3 = state.draft, b2 = d3?.ex[bi];
     if (!d3 || !b2) return;
     const ahead = !cardOf(d3.ex, b2).every(blockDone), open = [...ahead && !d3.past && !d3.editingId ? [...liftsOn(d3), ...togetherWith(d3, b2).flat()] : [], b2];
@@ -30216,7 +30358,7 @@ ${group([
   function toField(d3, b2, si) {
     const bi = d3.ex.indexOf(b2), ex = EX(b2.exId);
     const f3 = !(Number(shownAs(d3, b2, si).w) > 0) && (ex.assist || !ex.bw && !ex.timed) ? "w" : "r", field2 = () => document.querySelector(`.sg input[data-f="${f3}"][data-b="${bi}"][data-s="${si}"]`);
-    if (!field2()) openLift(bi);
+    if (!field2()) openLift2(bi);
     W.needAt = { b: blkRef(bi), s: si };
     redraw();
     const el = field2();
@@ -30731,7 +30873,7 @@ ${group([
         W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.effort);
       }
     },
-    bOpen: (t4) => openLift(Number(t4.dataset.b)),
+    bOpen: (t4) => openLift2(Number(t4.dataset.b)),
     /* Save for later: the workout is saved as it goes, so this only
        steps away to Today, which offers it back; the tab, Back and opening the
        app again all open the workout. */
@@ -31089,8 +31231,7 @@ ${group([
   };
 
   // src/app/stats.ts
-  var PCT_SHOWN = 0.1;
-  var BESTS_SHOWN = 6, EX_ROWS = 8;
+  var BESTS_SHOWN = 6;
   var TAPE_NOISE_CM = { chest: 1.5, other: 1 };
   var BW_SAID = "Totals on bodyweight lifts count all of your bodyweight on pull-ups, chin-ups, and dips, and a share of it on the others.";
   var WHTR = [0.5, 0.6];
@@ -31100,9 +31241,9 @@ ${group([
   var RIR_COVER_PCT = 70;
   var chartNoticeUsed = false;
   function chartFallback() {
-    if (window.__libs && window.__libs.chart || chartNoticeUsed) return A;
+    if (chartNoticeUsed) return A;
     chartNoticeUsed = true;
-    return b`<p class="small muted">Charts are loading. Every number here works without them.</p>`;
+    return chartsLoading();
   }
   function rangeChips(id, n3, base, def) {
     const b2 = base || CHART_WEEKS;
@@ -31114,49 +31255,6 @@ ${group([
     return b`<div class="chips rng" role="group" aria-label="Range">${opts.map(
       ([k2, l4]) => b`<button class=${cur2 === k2 ? "chip on" : "chip "} data-act="chartRange" data-id=${id} data-v=${k2} aria-pressed=${String(cur2 === k2)}>${l4}</button>`
     )}</div>`;
-  }
-  function exHeadline(exId) {
-    const st = IDX().exStats[exId];
-    if (!st) return "";
-    const ex = EX(exId);
-    const line = (t5, tip) => b`<p class="headline">${t5}${tip ? b` ${tipButton(tip, "About this")}` : A}</p>`;
-    if (!st.fresh && st.last.date) {
-      const wk = Math.max(1, Math.round(daysBetween(st.last.date, today()) / WEEK_DAYS));
-      return line(
-        `Last done ${fmtDate(st.last.date)}, ${wk} week${wk === 1 ? "" : "s"} ago. Its trend picks up again after a few workouts.`
-      );
-    }
-    const t4 = st.trend, best = allTimeBests(exId);
-    const parts = [], more = [];
-    if (noE1(ex) && best?.top) parts.push(`Best ${ex.timed ? "hold" : "set"} ${setShort(ex, best.top.p)}.`);
-    const said5 = trendLine(exId);
-    if (t4.word === "early") {
-      parts.push(`${said5}.`);
-      if (!noE1(ex) && !scored(ex)) parts.push("Weigh in to compare sets at different weights.");
-      more.push(`A trend needs ${LINE.workouts} workouts of the lift over ${LINE.from / WEEK_DAYS} weeks.`);
-    } else if (t4.word) {
-      parts.push(`${said5}.`);
-      const next2 = behind(t4) ? behindNext(exId) : "";
-      if (next2) parts.push(next2);
-      if (t4.word === "flat") more.push(NO_GAIN_WHY);
-      if (t4.word === "unclear")
-        more.push("Any change is still smaller than one day's swing: the same strength reads a few percent up or down.");
-      const pct = (v3) => `${v3 > 0 ? "+" : ""}${r1(v3)}%`;
-      if (t4.week != null && t4.margin != null)
-        more.push(
-          `About ${pct(t4.week)} a week, give or take ${r1(Math.max(t4.margin, PCT_SHOWN))}%, going by weight and reps over ${t4.n} workouts.`
-        );
-    } else if (said5) parts.push(`${said5}.`);
-    else if (!st.current) {
-      const hurt = exInjury(ex);
-      parts.push(hurt ? `Not read for progress while ${injLabel(hurt)} is flagged.` : "Not in your routine now.");
-    } else if (st.last.building) parts.push("On its way back up after a drop in weight.");
-    else if (holds(exId))
-      parts.push(`${pushes() ? "Its weight is held" : "Every weight is held"}, so it isn't read for progress.`);
-    else parts.push(st.capped ? "At the heaviest load available: progress counts in reps." : `${TREND_SAID.early}.`);
-    const bw = state.bodyweights.length ? bwAt(today()) : null;
-    if (best?.est && bw && estInLoad(ex)) parts.push(`${(best.est.v / bw).toFixed(2)}× bodyweight.`);
-    return line(parts.join(" "), more.join(" "));
   }
   function standSaid(x2) {
     const goal = `your ${r1(x2.lo)} to ${x2.hi} target`;
@@ -31188,43 +31286,6 @@ ${group([
     return b`<div class="card"><p class="small muted u-m0-0-4">${rirOff() ? "Hard sets a week: every working set." : "Hard sets a week. Solid: RIR logged. Faded: RIR blank, counted as hard."}</p><select data-bind="dashMuscle">${MUSCLES.map(
       ([k2, l4]) => b`<option value=${k2} .selected=${l3(ui.dashMuscle === k2)}>${l4}</option>`
     )}</select>${muscleHeadline(ui.dashMuscle)}${f3 ? b`${rangeChips("muscle", weeksSpan(f3, weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chMuscle"></canvas></div>${chartFallback()}` : b`<p class="small muted">Log a session to start this chart.</p>`}</div>`;
-  }
-  function nextAsk(exId) {
-    if (EX(exId).archived) return null;
-    const R2 = activeRoutine();
-    const d3 = nextDueWith(R2, exId);
-    const plan = d3 ? planFor(exId, R2, d3.id) : planFor(exId, R2);
-    const deload = deloadToday();
-    return leadAsk(exId, plan, { deload });
-  }
-  function nextLine(sg) {
-    if (!sg || !(sg.target || sg.last)) return "";
-    const why = sg.target ? whyTarget(sg) : "";
-    return b`<p class="small u-m6-0-0" id="nextLine"><b>Next Session</b>: ${askLine(sg)}${why ? b` ${tipButton(why, "Why this target")}` : A}</p>`;
-  }
-  function goalLine(exId) {
-    const ex = EX(exId);
-    if (!goalOk(ex)) return "";
-    if (!ex.goal)
-      return b`<p class="small u-m6-0-0"><button class="linkbtn tall" data-act="goalOpen" data-ex=${exId}>Set a Goal</button></p>`;
-    const s3 = goalState(exId);
-    if (!s3) return "";
-    const gw = goalWords(ex, ex.goal);
-    const gap = s3.cur != null ? fmtE(ex, goalGap({ g: s3.g, cur: s3.cur })) : "";
-    const what = s3.hit ? `reached ${fmtDate(s3.hit)}` : s3.noBw ? "add a weigh-in to see how close" : s3.pct == null ? `no sets in the last ${BEST_WEEKS} weeks` : s3.pct >= PERCENT ? "within reach" : `${Math.floor(s3.pct)}% there${estInLoad(ex) && s3.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ""}`;
-    const tip = s3.hit ? "Reached: a working set at that load or more, for those reps or more." : s3.pct != null && s3.pct >= PERCENT ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${gw} done to failure is in you now. It counts as reached once a working set matches it.` : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${gw} takes done to failure. Your session targets are the steps toward it.`;
-    return b`<p class="small u-m6-0-0" id="goalLine"><b>Goal ${gw}</b>: ${what} ${tipButton(tip, "About this goal")} <button class="linkbtn tall" data-act="goalOpen" data-ex=${exId}>Change</button></p>`;
-  }
-  function bwBackfillNote(exId) {
-    const ex = EX(exId);
-    if (!ex.bw || !state.bodyweights.length) return "";
-    let first = null;
-    for (const b2 of state.bodyweights) if (!first || b2.date < first) first = b2.date;
-    if (!first) return "";
-    const f3 = first;
-    const n3 = (IDX().byEx[exId] || []).filter((x2) => x2.date < f3).length;
-    if (!n3) return "";
-    return b`<p class="small u-cyellow_mt6">${n3} session${n3 === 1 ? "" : "s"} here predate your first bodyweight entry (${fmtDate(f3)}), so ${n3 === 1 ? "it uses" : "they use"} that weight as an estimate rather than a measurement.</p>`;
   }
   function bestsBoard() {
     const I2 = IDX();
@@ -31377,7 +31438,7 @@ ${group([
     if (!s3 || !ex.goal) return A;
     const now3 = s3.hit ? `Reached ${fmtDate(s3.hit)}` : s3.noBw ? "Needs a weigh-in" : s3.cur == null ? `Nothing in ${BEST_WEEKS} weeks` : estInLoad(ex) && s3.stated ? `${fmtE(ex, s3.cur)} ${liftU(ex)} now` : `${Math.floor(s3.pct ?? 0)}% there`;
     const pct = s3.hit ? PERCENT : s3.pct ?? 0;
-    return b`<button type="button" class="tgrow" data-act="goDash" data-sec="lift" data-ex=${exId}><span class="tgn"><b>${ex.name}</b><span>${now3}</span></span><span class="tgw">Goal ${goalWords(ex, ex.goal)}</span><span class="tgbar" aria-hidden="true"><span class=${s3.hit ? "tgfill tgdone" : "tgfill"} style=${`width:${Math.max(2, Math.min(PERCENT, pct))}%`}></span></span></button>`;
+    return b`<button type="button" class="tgrow" data-act="liftOpen" data-ex=${exId}><span class="tgn"><b>${ex.name}</b><span>${now3}</span></span><span class="tgw">Goal ${goalWords(ex, ex.goal)}</span><span class="tgbar" aria-hidden="true"><span class=${s3.hit ? "tgfill tgdone" : "tgfill"} style=${`width:${Math.max(2, Math.min(PERCENT, pct))}%`}></span></span></button>`;
   }
   function towardSec() {
     const goals = Object.keys(IDX().byEx).concat(state.exercises.map((e5) => e5.id)).filter((id, i5, a2) => a2.indexOf(id) === i5).filter((id) => {
@@ -31388,7 +31449,7 @@ ${group([
     const reachRows = reach.map((r4) => {
       const ex = EX(r4.id);
       const kind = r4.type === "e1RM" ? estSaid(ex) ? "a new best estimate" : "a PR" : r4.type === "Weight PR" ? "a weight PR" : "a rep PR";
-      return b`<button type="button" class="tgrow" data-act="goDash" data-sec="lift" data-ex=${r4.id}><span class="tgn"><b>${ex.name}</b><span class="tgk">+${r4.k} rep${r4.k === 1 ? "" : "s"}</span></span><span class="tgw">${setShort(ex, r4.p)} last time. ${setShort(ex, { ...r4.p, r: r4.p.r + r4.k })} is ${kind}.</span></button>`;
+      return b`<button type="button" class="tgrow" data-act="liftOpen" data-ex=${r4.id}><span class="tgn"><b>${ex.name}</b><span class="tgk">+${r4.k} rep${r4.k === 1 ? "" : "s"}</span></span><span class="tgw">${setShort(ex, r4.p)} last time. ${setShort(ex, { ...r4.p, r: r4.p.r + r4.k })} is ${kind}.</span></button>`;
     });
     const body = !goals.length && !reach.length ? b`<p class="muted u-m0">${noLog() ? "Fills in after a few workouts." : b`No goal set, and no PR a rep or two away. Set a goal from a lift's card in <b>Strength</b>.`}</p>` : b`${goals.length ? b`<p class="sgrp">Your Goals</p>${goals.map(goalRow)}` : A}${reach.length ? b`<p class="sgrp">Within Reach</p>${reachRows}` : A}${goals.length ? A : b`<p class="small muted u-mt8">Set a goal from a lift's card in <b>Strength</b>.</p>`}`;
     const sub = [
@@ -31422,7 +31483,7 @@ ${group([
     return { main: top ? setShort(ex, top) : "", sub: `${st.trend.weeks} wk` };
   }
   function liftRow3(exId, line, tone, main, sub) {
-    return b`<button type="button" class="lrow" data-act="goDash" data-sec="lift" data-ex=${exId}><span class="lrn">${exName(exId)}</span>${spark(line, tone)}<span class=${`lrc ${tone}`}>${main}<small>${sub}</small></span></button>`;
+    return b`<button type="button" class="lrow" data-act="liftOpen" data-ex=${exId}><span class="lrn">${exName(exId)}</span>${spark(line, tone)}<span class=${`lrc ${tone}`}>${main}<small>${sub}</small></span></button>`;
   }
   function strengthSec(I2) {
     const up = liftsMoving();
@@ -31440,12 +31501,6 @@ ${group([
     const group2 = (title, xs) => xs.length ? b`<p class="small u-mt8"><b>${title}:</b> ${names(xs)}.</p>` : A;
     const muscles2 = weak.length || rising.length || mixed.length || same3.length ? b`<p class="sgrp">By Muscle</p>${weakRows.length ? b`<p class="small muted u-m0-0-4">Weak spots</p>${weakRows}` : A}${group2("Rising", rising)}${group2("Some Lifts Up, Some Down", mixed)}${group2("No Clear Change", same3)}` : A;
     const groups = upRows.length || muscles2 !== A ? b`${upRows.length ? b`<p class="sgrp">Moving Up</p>${upRows}${!upAll && up.length > UP_SHOWN ? moreButton("up", `Show ${up.length - UP_SHOWN} More`) : A}` : A}${muscles2}` : b`<p class="muted u-m0">Fills in after a few weeks: a trend needs ${LINE.workouts} workouts of a lift over ${LINE.from / WEEK_DAYS} weeks.</p>`;
-    const withData = Object.keys(I2.byEx).filter((id) => (I2.byEx[id] || []).length).sort((a2, b2) => exName(a2).localeCompare(exName(b2)));
-    const nOf = (id) => (I2.byEx[id] || []).length;
-    if (!ui.dashEx || typeof ui.dashEx !== "string" || !I2.byEx[ui.dashEx])
-      ui.dashEx = withData.length ? [...withData].sort((a2, b2) => nOf(b2) - nOf(a2) || exName(a2).localeCompare(exName(b2)))[0] : null;
-    const exId = typeof ui.dashEx === "string" ? ui.dashEx : null;
-    const card = b`<div class="card">${exId ? liftCard(exId, withData) : b`<p class="muted u-m0">Fills in after your first workout.</p>`}</div>`;
     const sub = [
       up.length ? `${up.length} moving up` : "",
       weak.length ? `${weak.length} weak spot${weak.length === 1 ? "" : "s"}` : ""
@@ -31458,17 +31513,10 @@ ${group([
       sub: noLog() ? "Nothing logged yet" : sub || (same3.length ? "no clear change" : "after a few weeks"),
       help: "sec-exercise",
       helpBody: `Moving up means a lift's line through its last ${LINE.days / WEEK_DAYS} weeks rises by more than one day's swing. A weak spot is a muscle whose lifts are falling, or show no gain in ${LINE.hold / WEEK_DAYS} weeks or more. Tap a lift for its chart, next target, and bests. The **Guide** has how it's worked out.`,
-      body: b`<div class="card">${groups}</div>${exId ? subsection("dash:sub:lift", "Any Lift", card, exName(exId), "sub-lift") : A}`
+      body: b`<div class="card">${groups}</div>`
     });
   }
   var PR_LIFTS_SHOWN = 8;
-  function prWords(p3) {
-    const ex = EX(p3.exId);
-    const best = p3.type === "e1RM" && estSaid(ex);
-    const tag = ex.timed && p3.type === "Rep PR" ? "Time PR" : p3.type === "e1RM" ? best ? PR_BEST : "PR" : p3.type;
-    const val = best ? `${fmtE(ex, p3.value)} ${liftU(ex)}` : setShort(ex, p3);
-    return { tag, val };
-  }
   function highlights(I2) {
     const out = [];
     const top = liftsMoving()[0];
@@ -31695,39 +31743,6 @@ ${group([
       ["body", bodySec()]
     ])}${tabFoot("dash")}`;
   }
-  var BEST_EST_TIP = "Best estimated one-rep max (e1RM): the most you could lift once going by the weight and reps of your strongest set. An estimate, not a tested max.";
-  function liftCard(exId, withData) {
-    const I2 = IDX();
-    const st = I2.exStats[exId];
-    const ex = EX(exId);
-    const exps = I2.byEx[exId] || [];
-    const e1Mode = chartReads(exId).est;
-    const n0 = noE1(ex);
-    const f0 = exps[0];
-    const sg = nextAsk(exId);
-    return b`<select data-bind="dashEx" aria-label="Exercise">${withData.map((id) => b`<option value=${id} .selected=${l3(id === exId)}>${exName(id)}</option>`)}</select>
-    <div class="u-mt8">${exHeadline(exId)}</div>${nextLine(sg)}${goalLine(exId)}${n0 ? A : liftTiles(exId, e1Mode)}
-    ${n0 || !f0 ? "" : b`${rangeChips("ex", weeksSpan(f0.date, weekStart), CHART_WEEKS, "all")}<div class="chartbox"><canvas id="chEx"></canvas></div>${chartFallback()}
-    <p class="small muted hastip u-m4-0-0" data-tip="${e1Mode ? "" : "Each point is a workout's best set, higher for more weight or more reps. Tap one to see it. "}Filled diamond: your strongest set yet. Hollow diamond: a rep PR or a weight PR that isn't your strongest set, which can sit below an earlier best.${rirOff() ? "" : " The thin dotted line is your RIR at the working weight."}">Reading the Chart</p>`}
-    ${st && st.easier ? b`<p class="small u-cblue_mt6"><b>${easierText(ex, st.easier, !!sg && raisesLoad(sg))}</b></p>` : ""}
-    ${st && st.fade ? b`<p class="small u-cyellow_mt6"><b>Drop-off growing at ${saidLoad(ex, st.fade.w, st.fade.u)}: ${st.fade.from} → ${st.fade.to} reps lost first set to last, last three sessions.</b> Likely fatigue or short rest, not lost strength.</p>` : ""}
-    ${ex.bw && !state.bodyweights.length ? b`<p class="small u-cyellow">Log your bodyweight to compare sets at different loads.</p>` : bwBackfillNote(exId)}
-    <div class="scroll-x"><table class="t u-mt8"><tr><th>Date</th><th>Sets</th>${e1Mode ? b`<th class="r">Best Estimate</th>` : A}</tr>${exps.slice(-EX_ROWS).reverse().map((x2) => {
-      const tag = sessionWord(x2);
-      return b`<tr><td>${fmtDate(x2.date)}${I2.prs.some((p3) => p3.big && p3.sid === x2.sid && p3.exId === exId) ? b` <span class="tag gold">PR</span>` : A}${tag ? b` <span class="tag">${sessionTag(tag)}</span>` : A}</td><td>${everySet(
-        x2
-      ).map((p3) => setShort(ex, p3)).join(", ")}</td>${e1Mode ? b`<td class="r num">${x2.best ? fmtE(ex, x2.best) : ""}</td>` : A}</tr>`;
-    })}</table></div>`;
-  }
-  function liftTiles(exId, e1Mode) {
-    const ex = EX(exId), last = IDX().exStats[exId]?.last, best = allTimeBests(exId);
-    const tile = (v3, l4) => b`<div class="kpi"><div class="v">${v3}</div><div class="l">${l4}</div></div>`;
-    if (!e1Mode) {
-      const top = last && topSetOf(ex, last);
-      return b`<div class="kpis u-mt8">${tile(best?.top ? setShort(ex, best.top.p) : "n/a", b`Best set${loadNote(ex)}`)}${tile(top ? setShort(ex, top) : "n/a", "Last time")}</div>`;
-    }
-    return b`<div class="kpis u-mt8">${tile(best?.est ? fmtE(ex, best.est.v) : "n/a", b`Best estimate (${liftU(ex)}${loadNote(ex)}) ${tipButton(BEST_EST_TIP, "About the best estimate")}`)}${tile(last?.best != null ? fmtE(ex, last.best) : "n/a", "Latest")}</div>`;
-  }
   var DASH_ACTS = {
     chartRange(t4) {
       const id = t4.dataset.id, v3 = t4.dataset.v;
@@ -31754,10 +31769,6 @@ ${group([
     }
   };
   var DASH_BINDS = {
-    dashEx(t4) {
-      ui.dashEx = t4.value;
-      rerenderKeepScroll();
-    },
     dashMuscle(t4) {
       ui.dashMuscle = t4.value;
       rerenderKeepScroll();
@@ -36396,6 +36407,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
     goDash(t4) {
       const el0 = t4 instanceof Element ? t4 : null;
       const raw = el0 ? el0.getAttribute("data-sec") : t4.dataset.sec || null, m3 = el0 ? el0.getAttribute("data-m") : t4.dataset.m || null, ex = el0 ? el0.getAttribute("data-ex") : t4.dataset.ex || null;
+      if (ex) {
+        openLift(ex);
+        return;
+      }
       const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
       if (sec && state.settings.hidden.includes("dash:" + sec)) {
         say("sectionHidden");
@@ -36404,7 +36419,6 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const muscle = m3 && MK.some((k2) => k2 === m3) ? m3 : null;
       if (muscle) ui.dashMuscle = muscle;
       const sub = raw !== sec ? raw : sec === "volume" && muscle ? "trend" : null;
-      if (ex) ui.dashEx = ex;
       if (sec) {
         ui.folds["dash:" + sec] = true;
         if (sub) ui.folds["dash:sub:" + sub] = true;
@@ -38593,8 +38607,13 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     return findItem(planItemOf(R2, b2.exId, d3.dayId, partOf(d3))?.uid);
   }
   function gearSaid(exId) {
-    const e5 = EX(exId), on = onMachines(e5) ? machineName(exId, draftMachine(exId) ?? "") : null;
+    const e5 = EX(exId), on = onMachines(e5) ? machineName(exId, draftMachine(exId) ?? machineKey(exId) ?? "") : null;
     return on ?? EQL[e5.equip] ?? e5.equip;
+  }
+  var planOf2 = (exId) => planFor(exId, activeRoutine());
+  function stepsSaid(exId, plan = planOf2(exId)) {
+    const e5 = EX(exId);
+    return `steps of ${fmtWOf(e5, liftStep(e5, plan))} ${liftU(e5)}${holds(exId) ? ", weight held" : ""}`;
   }
   function bmenuSheet(m3) {
     const d3 = state.draft, b2 = blockAt(m3.b);
@@ -38606,11 +38625,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     <h4 class="gl">Today's Sets</h4>
     <div class="mg">${op("wAdd", "+ Warm-Up Set")}${op("dropAdd", "+ Drop Set", { at: after2 })}${op("bQuick", "Type or Dictate")}${op("bNote", "Note or Picture")}${e5.timed ? A : op("setOpen", "+ Partials", { at: after2 })}${e5.perSide ? op("setOpen", "Left and Right", { at: after2 }) : A}${rirShow(e5) ? op("bCal", "RIR Check", { at: after2 }) : A}</div>
     ${group([
-      row(
-        "equipOpen",
-        "Weight and Equipment",
-        `${gearSaid(b2.exId)}, steps of ${fmtWOf(e5, liftStep(e5, b2.plan))} ${liftU(e5)}${holds(e5.id) ? ", weight held" : ""}`
-      ),
+      row("equipOpen", "Weight and Equipment", `${gearSaid(b2.exId)}, ${stepsSaid(b2.exId, b2.plan)}`),
       row("liftOpen", "About This Lift", "Chart, bests, every workout, how-to", { ex: b2.exId })
     ])}
     <h4 class="gl">Change</h4>
@@ -38661,18 +38676,23 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     ["plates", "Plates"]
   ];
   function equipSheet(m3) {
-    const d3 = state.draft, b2 = blockAt(m3.b);
-    if (!d3 || !b2) return null;
-    const ex = EX(b2.exId), u4 = liftU(ex), at2 = String(m3.b), card = cardOf(d3.ex, b2), max = planMaxShown(m3.b), all = !pushes(), days = ex.jump == null ? jumpOfDays(ex.id).all : [], si = Math.max(stepAt(b2, m3.b), 0), now3 = effW(b2, si, d3.date), up = now3 == null || ex.assist ? null : stepTo(b2, si, 1, d3.date);
+    const d3 = state.draft, b2 = m3.b == null ? null : blockAt(m3.b);
+    if (m3.b != null && b2?.exId !== m3.exId) return null;
+    const ex = EX(m3.exId), plan = b2 ? b2.plan : planOf2(m3.exId), u4 = liftU(ex), data = { ex: m3.exId, b: m3.b }, max = m3.b == null ? null : planMaxShown(m3.b), all = !pushes(), days = ex.jump == null ? jumpOfDays(ex.id).all : [];
     const load2 = (w2) => `${fmtWOf(ex, w2)} ${u4}`;
+    let next2 = A;
+    if (d3 && b2 && !ex.assist) {
+      const si = Math.max(stepAt(b2, m3.b ?? 0), 0), now3 = effW(b2, si, d3.date), up = now3 == null ? null : stepTo(b2, si, 1, d3.date);
+      if (now3 && up != null) next2 = b`<p class="small muted">Next step up from ${load2(now3)}: ${load2(up)}.</p>`;
+    }
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="eqH"><div class="sheet-h"><h3 id="eqH">Weight and Equipment</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${ex.name}, on every day it's planned.</p>
     ${group([
-      navRow(gearWord(ex), "machineOpen", { value: gearSaid(b2.exId), sub: loadLong(ex), data: { b: at2 } }),
-      choiceRow("Unit", "liftUnit", UNIT_CHOICES, u4, { b: at2 }),
-      kindable(ex) ? choiceRow("Loaded With", "liftKind", KIND_CHOICES, kindOf(ex), { b: at2 }) : A
+      b2 ? navRow(gearWord(ex), "machineOpen", { value: gearSaid(m3.exId), sub: loadLong(ex), data }) : A,
+      choiceRow("Unit", "liftUnit", UNIT_CHOICES, u4, data),
+      kindable(ex) ? choiceRow("Loaded With", "liftKind", KIND_CHOICES, kindOf(ex), data) : A
     ])}
-    <div class="grid2">${loadField("max", ex, b2.plan)}${loadField("inc", ex, b2.plan)}${ex.timed ? A : loadField("jump", ex, b2.plan)}</div>
+    <div class="grid2">${loadField("max", ex, plan)}${loadField("inc", ex, plan)}${ex.timed ? A : loadField("jump", ex, plan)}</div>
     ${days.length > 1 ? b`<p class="small muted">Your days had ${andList(days.map((x2) => `${x2}%`))}. It is one number for the lift now.</p>` : A}
     ${group([
       switchRow("Hold the Weight", holds(ex.id), "holdTog", {
@@ -38680,13 +38700,13 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         off: all,
         data: { ex: ex.id }
       }),
-      onPlanMax(card) ? navRow("Plan Max", "bPlanMax", {
+      d3 && b2 && onPlanMax(cardOf(d3.ex, b2)) ? navRow("Plan Max", "bPlanMax", {
         sub: "What sets planned by % go by",
         value: max == null ? "Not set" : `${max} ${u4}`,
-        data: { b: at2 }
+        data
       }) : A
     ])}
-    ${now3 && up != null ? b`<p class="small muted">Next step up from ${load2(now3)}: ${load2(up)}.</p>` : A}</div>`;
+    ${next2}</div>`;
   }
   function machineSheet(m3) {
     const b2 = blockAt(m3.b);
@@ -38787,6 +38807,21 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     return el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement ? el.value : "";
   }
   var kg = (ex, n3) => fromDOf(ex, n3) ?? 0;
+  function machineNow(exId) {
+    const on = draftMachine(exId) ?? machineKey(exId);
+    return on === NEW_MACHINE ? newMachineKey() : on;
+  }
+  function readAgain2(d3, exId) {
+    for (const x2 of d3?.ex ?? [])
+      if (x2.exId === exId) {
+        if (d3 && !d3.editingId && !x2.sets.some((s3) => s3.done)) refreshBlock(x2);
+        else blockWords(x2);
+      }
+  }
+  function liftSaid(t4, e5) {
+    const b2 = t4.dataset.b == null ? null : state.draft?.ex[Number(t4.dataset.b)];
+    return b2 ? itemName(b2) : e5.name;
+  }
   function pickMachine(bi, k2, name, setup = "") {
     const d3 = state.draft;
     const b0 = d3 && d3.ex[bi];
@@ -39005,8 +39040,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
        in kg. Taken off when it matched the app's unit, the mark put the lift back on Your gym's lb plates, and no pick
        put it on kg's. */
     equipOpen(t4) {
-      const b2 = Number(t4.dataset.b);
-      if (state.draft?.ex[b2]) openModal({ kind: "equip", b: b2 });
+      const { ex, b: b2 } = t4.dataset, at2 = b2 == null ? void 0 : Number(b2), exId = at2 == null ? ex : state.draft?.ex[at2]?.exId;
+      if (exId) openModal({ kind: "equip", exId, ...at2 == null ? {} : { b: at2 } });
     },
     setsOpen(t4) {
       if (t4.dataset.uid) openModal({ kind: "sets", uid: t4.dataset.uid });
@@ -39017,29 +39052,23 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     },
     liftUnit(t4) {
       const d3 = state.draft;
-      const b2 = d3 && d3.ex[Number(t4.dataset.b)];
-      const e5 = b2 && state.exercises.find((x2) => x2.id === b2.exId);
-      if (!d3 || !b2 || !e5) return;
-      const cur2 = EX(b2.exId);
+      const e5 = state.exercises.find((x2) => x2.id === t4.dataset.ex);
+      if (!e5) return;
+      const cur2 = EX(e5.id);
       const to = t4.dataset.v === "kg" || t4.dataset.v === "lb" ? t4.dataset.v : liftU(cur2) === "kg" ? "lb" : "kg";
       const g2 = state.settings.gym;
       if (to === cur2.unit || !cur2.unit && to === appU() && (!g2 || g2.u === to)) return;
-      const on = onMachines(e5) ? draftMachine(b2.exId) : null;
-      const key = on === NEW_MACHINE ? newMachineKey() : on;
+      const key = onMachines(e5) ? machineNow(e5.id) : null;
       act(
         () => {
           e5.unit = to;
           if (key) e5.machineU = { ...e5.machineU || {}, [key]: to };
-          for (const x2 of d3.ex)
-            if (x2.exId === b2.exId) {
-              if (!d3.editingId && !x2.sets.some((s3) => s3.done)) refreshBlock(x2);
-              else blockWords(x2);
-            }
+          readAgain2(d3, e5.id);
         },
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      sayWith("liftUnit", { lift: itemName(b2), unit: to });
+      sayWith("liftUnit", { lift: liftSaid(t4, e5), unit: to });
     },
     /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
        it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
@@ -39050,13 +39079,11 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
        words. */
     liftKind(t4) {
       const d3 = state.draft;
-      const b2 = d3 && d3.ex[Number(t4.dataset.b)];
-      const e5 = b2 && state.exercises.find((x2) => x2.id === b2.exId);
-      if (!d3 || !b2 || !e5 || !kindable(e5)) return;
+      const e5 = state.exercises.find((x2) => x2.id === t4.dataset.ex);
+      if (!e5 || !kindable(e5)) return;
       const to = t4.dataset.v === "plates" ? "plates" : "stack";
-      if (to === kindOf(EX(b2.exId))) return;
-      const on = draftMachine(b2.exId);
-      const key = on === NEW_MACHINE ? newMachineKey() : on;
+      if (to === kindOf(EX(e5.id))) return;
+      const key = machineNow(e5.id);
       if (!key) return;
       act(
         () => {
@@ -39065,16 +39092,12 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
           else delete next2[key];
           if (Object.keys(next2).length) e5.machineKind = next2;
           else delete e5.machineKind;
-          for (const x2 of d3.ex)
-            if (x2.exId === b2.exId) {
-              if (!d3.editingId && !x2.sets.some((s3) => s3.done)) refreshBlock(x2);
-              else blockWords(x2);
-            }
+          readAgain2(d3, e5.id);
         },
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      sayWith("liftLoading", { lift: itemName(b2), plates: to === "plates" });
+      sayWith("liftLoading", { lift: liftSaid(t4, e5), plates: to === "plates" });
     },
     bBackOff(t4) {
       const d3 = state.draft, b2 = d3?.ex[Number(t4.dataset.b)];
@@ -39250,8 +39273,42 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     },
     // A lift's name, wherever it is listed.
     liftOpen(t4) {
-      const exId = t4.dataset.ex;
-      if (exId) openModal({ kind: "exhist", exId });
+      if (t4.dataset.ex) openLift(t4.dataset.ex);
+    },
+    liftMachine(t4) {
+      const { ex, k: k2 } = t4.dataset;
+      if (!ex || !k2) return;
+      ui.liftMk = { ...ui.liftMk, [ex]: k2 };
+      rerenderKeepScroll();
+    },
+    liftWhatOpen(t4) {
+      if (t4.dataset.ex) openModal({ kind: "liftWhat", exId: t4.dataset.ex });
+    },
+    liftWhat(t4) {
+      ui.liftWhat = t4.dataset.v;
+      closeModal();
+      rerenderKeepScroll();
+    },
+    liftRecords() {
+      ui.folds["lift:records"] = true;
+      rerenderKeepScroll();
+      document.getElementById("lift-records")?.scrollIntoView({ block: "start" });
+    },
+    liftNotes(t4) {
+      const { ex } = t4.dataset;
+      if (ex) openModal({ kind: "liftNotes", exId: ex, mk: liftMachineShown(ex) });
+    },
+    liftNotesSave() {
+      const m3 = ui.modal, e5 = m3?.kind === "liftNotes" ? state.exercises.find((x2) => x2.id === m3.exId) : void 0;
+      if (m3?.kind !== "liftNotes" || !e5) {
+        closeModal();
+        return;
+      }
+      const was = e5.machineSet?.[m3.mk] || "", setup = within(fieldText("mcSet").replace(/\s+/g, " ").trim(), was, LIMITS.machineSet);
+      if (setup !== was) act(() => setMachine(e5, m3.mk, setup), { undo: true });
+      closeModal();
+      rerenderKeepScroll();
+      if (setup !== was) say(setup ? "setupSaved" : "setupOff");
     },
     // The editor's muscle pickers already name the muscles; the figure is there on request (V: not both at once).
     exBodyTog() {
@@ -40391,49 +40448,6 @@ ${group(liftRows(day))}
     ${v3 ? b`<div class="bm3d" id="bm3dx"><div class="bm3d-stage" role="img" aria-label=${`3D body with ${ML[pm.main] || pm.main} lit${pm.help.length ? ", helpers lighter" : ""}. Drag sideways to turn it.`}></div><p class="bm3d-msg small muted" hidden></p><div class="seg bm3d-turn" role="group" aria-label="Turn the body"><button class="chip" data-act="map3dTurn" data-v="0">Front</button><button class="chip" data-act="map3dTurn" data-v="1">Side</button><button class="chip" data-act="map3dTurn" data-v="2">Back</button></div></div>` : exBodyFlat(e5)}
     ${exMusLegend(e5)}</div>`;
   }
-  function liftTrend(exId) {
-    const said5 = trendLine(exId);
-    return said5 ? b`<p class="small muted u-m2-0"><span class="trend">${said5}</span></p>` : "";
-  }
-  var HIST_CHART = { w: 300, h: 64, pad: 6, sessions: 12, dot: 3 };
-  var FLAT_SPAN = 0.02;
-  var HIST_ROWS = 10;
-  function exHistSheet(m3) {
-    const exId = m3.exId;
-    const ex = EX(exId);
-    const all = IDX().byEx[exId] || [];
-    const bests = allTimeBests(exId);
-    const head = (body) => b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exhH"><div class="sheet-h"><h3 id="exhH">${ex.name}</h3>${closeX()}</div>${body}</div>`;
-    if (!all.length)
-      return head(b`<p class="muted">Not logged yet. Its history and chart start with this session.</p>`);
-    const { est, reads } = chartReads(exId);
-    const pts = reads.filter((q) => !lighter(q.x)).slice(-HIST_CHART.sessions);
-    let chart = "";
-    if (pts.length >= 2) {
-      const { w: W2, h: H2, pad: P2 } = HIST_CHART;
-      const v3 = pts.map((q) => q.v);
-      const lo = Math.min(...v3), hi = Math.max(...v3);
-      const span = hi - lo || hi * FLAT_SPAN || 1;
-      const xy = v3.map((y2, i5) => [P2 + i5 * (W2 - 2 * P2) / (pts.length - 1), H2 - P2 - (y2 - lo) / span * (H2 - 2 * P2)]);
-      const f3 = (n3) => (n3 || 0).toFixed(1);
-      chart = b`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W2} ${H2}`} width="100%" height=${String(H2)} role="img" aria-label=${`Best set of each of the last ${pts.length} full sessions`}>${holoLine("exhg", W2)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map((p3) => p3.map(f3).join(",")).join(" ")}></polyline>${xy.map((p3) => w`<circle cx=${f3(p3[0])} cy=${f3(p3[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
-      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].x.date)}</span><span class="hastip" data-tip="Higher is more weight or more reps. Lighter sessions are left out.">Best Set Each Session</span><span>${fmtDate(pts[pts.length - 1].x.date)}</span></figcaption></figure>`;
-    }
-    const best = est && bests?.est ? `Best estimate ${fmtE(ex, bests.est.v)} ${liftU(ex)}${loadNote(ex)}` : bests?.top ? `Best set ${setShort(ex, bests.top.p, !ex.bw)}` : "";
-    const setsOf = (x2) => {
-      const ss = state.sessions.find((q) => q.id === x2.sid);
-      const sets = ss?.ex.filter((q) => q.exId === exId).flatMap((q) => q.sets);
-      return sets?.length ? sets.map((q) => setStr(ex, q)).join(", ") : everySet(x2).map((q) => setShort(ex, q)).join(", ");
-    };
-    const rows3 = all.slice(-HIST_ROWS).reverse().map((x2) => {
-      const kind = sessionWord(x2);
-      return b`<li class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${fmtDate(x2.date)}</b>${kind ? b`<span class="tag">${sessionTag(kind)}</span>` : ""}</div><span class="small">${setsOf(x2)}</span></li>`;
-    });
-    return head(b`${best ? b`<p class="u-m0"><b>${best}</b></p>` : ""}${liftTrend(exId)}${chart}
-    <ul class="u-lsnone_m8-0-0_p0">${rows3}</ul>
-    ${all.length > HIST_ROWS ? b`<p class="small muted u-m6-0-0">The last ${HIST_ROWS} of ${all.length} sessions.</p>` : ""}
-    <button class="btn fullw u-mt10" data-act="goDash" data-sec="exercise" data-ex=${exId}>Open in Stats</button>`);
-  }
 
   // src/app/sheetsapp.ts
   function siteHost() {
@@ -40578,11 +40592,273 @@ ${m3.more ? b`<div class="grid2"><select data-mbind="m" aria-label="Muscle"><opt
 <p class="small muted u-m0-0-8">${[ML[e5.primary], ...e5.secondary.map((k2) => ML[k2])].join(", ")}<br>${facts.join(" · ")}${e5.custom ? " · yours" : ""}</p>${e5.note ? b`<p class="small">${e5.note}</p>` : A}
 ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>Add to ${to}</button>` : A}
 <div class="u-mt12">${group([
-      xs ? navRow("History", "exHist", { sub: `Last done ${fmtDate(xs[xs.length - 1]?.date ?? "")}`, data }) : A,
+      xs ? navRow("Chart, Bests and History", "liftOpen", {
+        sub: `Last done ${fmtDate(xs[xs.length - 1]?.date ?? "")}`,
+        data
+      }) : A,
       navRow("Muscles Worked", "bMus", { data }),
       howToRow(e5),
       navRow("Edit Exercise", "exEdit", { sub: "Name, muscles, equipment, load step", data })
     ])}</div><button type="button" class="btn danger fullw u-mt8" ${tap("exDel", data)}>${e5.custom ? "Delete" : "Hide from Library"}</button>${e5.custom ? b`<button type="button" class="linkbtn u-minh44" ${tap("exSuggest", data)} data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : A}</div>`;
+  }
+
+  // src/app/liftpage.ts
+  var WORKOUTS_SHOWN = 8, PRS_SHOWN = 5;
+  var LINES_SHOWN = 4;
+  var ESTIMATE_TIP = "Best estimated one-rep max (e1RM): the most you could lift once, going by the weight and reps of your strongest set. An estimate, not a tested max.";
+  function machineSaid(exId, mk) {
+    const first = onMachine(IDX().byEx[exId] ?? [], mk)[0];
+    return machineName(exId, mk) ?? (first ? `Since ${fmtDate(first.date)}` : gearWord(EX(exId)));
+  }
+  function whenSaid2(exId, last) {
+    const next2 = nextWith(exId);
+    if (next2) return next2.d ? `${dayWord(next2.d)}: ${next2.day.name}` : next2.day.name;
+    const gone2 = state.exercises.some((e5) => e5.id === exId && !e5.archived) ? "Not in your routine now" : "Not in your library now";
+    return last ? `${gone2} · Last done ${fmtDate(last.date)}` : gone2;
+  }
+  function bestWord(ex, by) {
+    if (by === "estimate") return `Best estimate for 1 rep${loadNote(ex)}`;
+    if (by === "strength") return `Best set${loadNote(ex)}`;
+    return ex.timed ? "Longest hold" : "Most reps in a set";
+  }
+  function bestNumber(ex, by, best) {
+    const { est, top } = best;
+    if (by === "estimate" && est) return b`${fmtE(ex, est.v)}<small>${liftU(ex)}</small>`;
+    return top ? setShort(ex, top.p) : A;
+  }
+  function comeSaid(exId, ex, reads, latest) {
+    const t4 = IDX().exStats[exId]?.trend;
+    if (latest && t4?.word === "up" && t4.ends) return b`<span class="up3">Up</span> · ${setsFromTo(ex, t4.ends)}`;
+    const all = reads.points, since = all.slice(Math.max(0, all.map((p3) => !!p3.x.lbr).lastIndexOf(true))), full = since.filter((p3) => !lighter(p3.x)), of = full.length ? full : since, a2 = of[0], z2 = of[of.length - 1];
+    if (!a2 || !z2) return A;
+    const to = setShort(ex, z2.set);
+    if (a2 === z2) return `${to} on ${fmtDate(z2.x.date)}`;
+    return setShort(ex, a2.set) === to ? `${to}, same as ${fmtDate(a2.x.date)}` : setsFromTo(ex, [a2.set, z2.set]);
+  }
+  function trendTip(exId) {
+    const t4 = IDX().exStats[exId]?.trend;
+    if (!t4) return "";
+    if (t4.word === "early")
+      return `"Up" shows once ${LINE.workouts} workouts over ${LINE.from / WEEK_DAYS} weeks show it and the next one still does. One good day isn't proof.`;
+    const said5 = trendLine(exId);
+    if (!t4.word && !said5) {
+      const hurt = exInjury(EX(exId)), st = IDX().exStats[exId];
+      return hurt ? `Not read for progress while ${injLabel(hurt)} is flagged.` : st?.last.building ? "On its way back up after a drop in weight." : holds(exId) ? `${pushes() ? "Its weight is held" : "Every weight is held"}, so it isn't read for progress.` : "";
+    }
+    if (t4.week == null || t4.margin == null) return said5 && `${said5}.`;
+    const pct = `${t4.week > 0 ? "+" : ""}${r1(t4.week)}%`;
+    return `${said5}. About ${pct} a week, give or take ${r1(Math.max(t4.margin, PCT_SHOWN))}%, by weight and reps over ${t4.n} workouts.${t4.word === "unclear" ? " Any change is still smaller than one day's swing." : ""}`;
+  }
+  function standPart(exId, mk) {
+    const all = IDX().byEx[exId] ?? [], best = bestsOn(exId, mk);
+    if (!all.length || !best) return A;
+    const ex = exOn(exId, mk), reads = chartReads(exId, mk), latest = all[all.length - 1]?.mk === mk, tip = [reads.by === "estimate" ? ESTIMATE_TIP : "", latest ? trendTip(exId) : ""].filter(Boolean).join(" ");
+    return b`<div class="lp-n"><div class=${reads.by === "estimate" ? "b" : "b set"}>${bestNumber(ex, reads.by, best)}</div><div class="w"><b>${comeSaid(exId, ex, reads, latest)}</b>${bestWord(ex, reads.by)}${tip ? b` ${tipButton(tip, "About these numbers")}` : A}</div></div>${chartPart(exId, mk)}`;
+  }
+  function machinesPart(exId, mk) {
+    const ms = liftMachines(exId);
+    return ms.length > 1 ? b`<div class="chips u-mt12" role="group" aria-label=${gearWord(EX(exId))}>${ms.map(
+      (m3) => b`<button type="button" class=${m3.key === mk ? "chip on" : "chip"} aria-pressed=${String(m3.key === mk)} ${tap("liftMachine", { ex: exId, k: m3.key })}>${machineSaid(exId, m3.key)}</button>`
+    )}</div>` : A;
+  }
+  function chartPart(exId, mk) {
+    const what = liftWhatShown(exId, mk), { points, said: said5 } = chartReads(exId, mk, what);
+    if (points.length < 2) return A;
+    const a2 = points[0], z2 = points[points.length - 1], word2 = whatWord(exId, mk, what), weeks = weeksSpan(a2.x.date, weekStart), on = liftRange(points.map((p3) => p3.x.date));
+    const ranges = LIFT_RANGES.filter((_2, i5) => i5 === 0 || weeks > LIFT_RANGES[i5 - 1][2]);
+    return b`<div class="chartbox lp-c"><canvas id="chEx" role="img" aria-label=${`${word2} by workout: ${said5(a2)} on ${fmtDate(a2.x.date)}, ${said5(z2)} on ${fmtDate(z2.x.date)}`}></canvas></div>${chartsLoading()}
+<div class="chips u-mt8">${ranges.length > 1 ? ranges.map(
+      ([k2, l4]) => b`<button type="button" class=${k2 === on ? "chip on" : "chip"} aria-pressed=${String(k2 === on)} ${tap("chartRange", { id: LIFT_CHART, v: k2 })}>${l4}</button>`
+    ) : A}<button type="button" class="chip" aria-haspopup="dialog" ${tap("liftWhatOpen", { ex: exId })}>${word2} ${markup(DD_ICON)}</button></div>`;
+  }
+  var PCT_SHOWN = 0.1;
+  var DAY_LETTERS = 3;
+  var dayWord = (d3) => d3 === today() ? "Today" : daysBetween(today(), d3) < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d3)].slice(0, DAY_LETTERS) : fmtDate(d3);
+  function nextPart2(exId) {
+    const next2 = nextWith(exId);
+    if (EX(exId).archived || !next2 && !IDX().byEx[exId]) return A;
+    const it = next2?.day.items.find((x2) => x2.exId === exId), plan = next2 && it ? planOn(next2.day, it) : planFor(exId, activeRoutine()), ex = it ? shownEx(it) : EX(exId), { lines } = askLines(exId, plan, { deload: deloadToday(), before: today() });
+    const rows3 = lines.length > LINES_SHOWN ? [brief(ex, lines)] : lines.map((l4) => askSaid(ex, l4)), lead = lines.find((l4) => l4.sg.brings != null) ?? lines[0], { sg } = lead, why = sg.target ? whyTarget(sg) : "", st = IDX().exStats[exId], down = st?.fresh && behind(st.trend) ? `${trendSaid(st.trend)}. ${behindNext(exId)}`.trim() : "";
+    const say2 = [
+      sg.brings != null ? bringsSaid(ex, lead.plan, sg.brings) : sg.reason ?? "",
+      down,
+      st?.easier ? easierText(ex, st.easier, raisesLoad(sg)) : "",
+      st?.fade ? `At ${saidLoad(ex, st.fade.w, st.fade.u)} your last set falls off more: ${st.fade.from} reps, then ${st.fade.to}. Rest longer between sets.` : ""
+    ].filter(Boolean);
+    return b`<section class="nx3" id="liftNext"><h3>${!next2 ? "Next Time" : next2.d ? `Next, ${dayWord(next2.d)}` : "Next"}${why ? b` ${tipButton(why, "Why this target")}` : A}</h3>${rows3.map(
+      (r4) => b`<b>${[r4.load, r4.hurt ? "" : r4.need].filter(Boolean).join(", ")}</b>${r4.hurt ? b`<span class="ij">${r4.need}</span>` : A}`
+    )}${say2.map((t4) => b`<span>${t4}</span>`)}</section>`;
+  }
+  function bringsSaid(ex, plan, w2) {
+    const n3 = +plan.sets;
+    return `${count(n3, ex.timed ? "hold" : "set")} of ${plan.repMax}${ex.timed ? "s" : ""} ${n3 === 1 ? "brings" : "bring"} ${loadLabel(ex, w2)}${ex.bw ? "" : ` ${liftU(ex)}${loadNote(ex)}`}`;
+  }
+  function prsOn(exId, mk) {
+    const on = new Set(onMachine(IDX().byEx[exId] ?? [], mk).map((x2) => x2.sid));
+    return IDX().prs.filter((p3) => p3.big && p3.exId === exId && p3.sid != null && on.has(p3.sid));
+  }
+  var prMark = b`<span class="prb" role="img" aria-label="PR">${markup(PR_ICON)}</span>`;
+  function tilesPart(exId, mk) {
+    const best = bestsOn(exId, mk), prs = prsOn(exId, mk);
+    if (!best?.heavy) return A;
+    const tile = (name, v3, sub) => b`<button type="button" data-act="liftRecords"><i>${name}</i><b>${v3}</b><span>${sub}</span></button>`;
+    return b`<div class="t2">${tile(EX(exId).assist ? "Least Help" : "Heaviest", setShort(exOn(exId, mk), best.heavy.p), fmtDate(best.heavy.date))}${tile("PRs", String(prs.length), prs.length ? `last ${fmtDate(prs[0].date)}` : "none yet")}</div>`;
+  }
+  function workoutsPart(exId) {
+    const all = [...IDX().byEx[exId] ?? []].reverse();
+    if (!all.length) return A;
+    const big = new Set(
+      IDX().prs.filter((p3) => p3.big && p3.exId === exId).map((p3) => p3.sid)
+    ), many = liftMachines(exId).length > 1, shown3 = ui.dashMore?.[`lift:${exId}`] ? all : all.slice(0, WORKOUTS_SHOWN);
+    const row = (x2) => {
+      const ex = exOn(exId, x2.mk), s3 = state.sessions.find((q) => q.id === x2.sid), sets = s3?.ex.filter((b2) => b2.exId === exId).flatMap((b2) => b2.sets) ?? [], word2 = sessionWord(x2), est = estSaid(ex) && x2.best != null ? `${fmtE(ex, x2.best)} ${liftU(ex)}` : "";
+      return navRow(
+        b`${fmtDate(x2.date)}${many ? b` <small class="muted">${machineSaid(exId, x2.mk)}</small>` : A}${word2 ? b` <span class="tag">${sessionTag(word2)}</span>` : A}`,
+        "wkOpen",
+        {
+          sub: sets.length ? setsDone(ex, sets) : everySet(x2).map((p3) => setShort(ex, p3)).join(", "),
+          value: big.has(x2.sid) || est ? b`${big.has(x2.sid) ? prMark : A}${est ? b`<span class="est">${est}</span>` : A}` : void 0,
+          data: { id: x2.sid }
+        }
+      );
+    };
+    return section({
+      sk: "lift:workouts",
+      title: "Every Workout",
+      sub: `${all.length} since ${fmtDate(all[all.length - 1].date)}`,
+      def: true,
+      body: b`${group(shown3.map(row))}${all.length > shown3.length ? b`<button type="button" class="btn sm" ${tap("dashMore", { k: `lift:${exId}` })}>Show All ${all.length}</button>` : A}${EX(exId).bw ? bodyPart(exId) : A}`
+    });
+  }
+  function ofBody(ex, est) {
+    const bw = state.bodyweights.length ? bwAt(today()) : null;
+    return bw && estInLoad(ex) ? ` · ${(est / bw).toFixed(2)}× bodyweight` : "";
+  }
+  function recordsPart(exId, mk) {
+    const r4 = bestsOn(exId, mk);
+    if (!r4?.heavy) return A;
+    const ex = exOn(exId, mk), said5 = estSaid(ex), many = liftMachines(exId).length > 1;
+    const at2 = (name, x2, value, note = "") => navRow(name, "wkOpen", { sub: `${fmtDate(x2.date)}${note}`, value: b`<b>${value}</b>`, data: { id: x2.sid } });
+    const bests = (b2) => [
+      b2.heavy ? at2(ex.assist ? "Least Help" : "Heaviest", b2.heavy, setShort(ex, b2.heavy.p)) : A,
+      said5 && b2.est ? at2(
+        "Best Estimate",
+        b2.est,
+        `${fmtE(ex, b2.est.v)} ${liftU(ex)}`,
+        `, from ${setShort(ex, b2.est.p)}${ofBody(ex, b2.est.v)}`
+      ) : b2.top && b2.heavy && b2.top.p !== b2.heavy.p ? at2("Best Set", b2.top, setShort(ex, b2.top.p)) : A
+    ];
+    const back = mk === machineKey(exId) ? sinceBack(exId) : null, older = !!back && [r4.heavy, said5 ? r4.est : r4.top].some((x2) => !!x2 && x2.date < back.from), prs = prsOn(exId, mk).slice(0, PRS_SHOWN);
+    return section({
+      sk: "lift:records",
+      id: "lift-records",
+      title: "Records",
+      sub: `${ex.assist ? "Least help" : "Heaviest"} ${setShort(ex, r4.heavy.p)}`,
+      body: b`${many ? b`<p class="small muted u-m0-0-8">${machineSaid(exId, mk)}. Each ${gearWord(ex).toLowerCase()} has its own.</p>` : A}
+${group(bests(r4))}
+${back && older ? group(bests(back), `Best Since Your Break, After ${awayWords(back.away)} Off`) : A}
+${group(
+        r4.front.map(
+          (f3) => at2(
+            ex.bw && !f3.p.w ? "Bodyweight" : `${listLabel(ex, f3.p.w, f3.p.u, true)}`,
+            f3,
+            `${f3.p.r}${ex.timed ? "s" : f3.p.r === 1 ? " rep" : " reps"}`
+          )
+        ),
+        ex.timed ? "Longest at Each Weight" : "Most Reps at Each Weight"
+      )}
+${prs.length ? group(
+        prs.map((p3) => {
+          const w2 = prWords(p3);
+          return navRow(w2.tag, "wkOpen", { sub: fmtDate(p3.date), value: b`<b>${w2.val}</b>`, data: { id: p3.sid } });
+        }),
+        "Latest PRs"
+      ) : A}
+<p class="small muted">Most reps at each weight, unless a heavier set matched it. Warm-ups and drop sets left out.</p>`
+    });
+  }
+  function goalSaid(exId) {
+    const ex = EX(exId), s3 = goalState(exId);
+    if (!ex.goal || !s3) return null;
+    const goal = goalWords(ex, ex.goal), near = s3.pct != null && s3.pct >= PERCENT, gap = s3.cur == null ? "" : fmtE(ex, goalGap({ g: s3.g, cur: s3.cur }));
+    const stands = s3.hit ? `reached ${fmtDate(s3.hit)}` : s3.noBw ? "add a weigh-in to see how close" : s3.pct == null ? `no sets in the last ${BEST_WEEKS} weeks` : near ? "within reach" : `${Math.floor(s3.pct)}% there${estInLoad(ex) && s3.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ""}`;
+    const tip = s3.hit ? "Reached: a working set at that load or more, for those reps or more." : near ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${goal} done to failure is in you now. It counts as reached once a working set matches it.` : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${goal} takes done to failure. Your targets are the steps toward it.`;
+    return { goal, stands, tip };
+  }
+  function goalPart(exId) {
+    const ex = EX(exId);
+    if (ex.archived || !goalOk(ex)) return A;
+    const g2 = goalSaid(exId);
+    return section({
+      sk: "lift:goal",
+      title: "Goal",
+      sub: g2 ? `${g2.goal}, ${g2.stands}` : "None set",
+      body: b`${g2 ? b`<p>${g2.stands.charAt(0).toUpperCase()}${g2.stands.slice(1)}. ${tipButton(g2.tip, "About this goal")}</p>` : A}<button type="button" class="btn sm" ${tap("goalOpen", { ex: exId })}>${g2 ? "Change Goal" : "Set a Goal"}</button>`
+    });
+  }
+  function gearPart(exId) {
+    const e5 = state.exercises.find((x2) => x2.id === exId && !x2.archived);
+    if (!e5) return A;
+    const ex = EX(exId);
+    return b`${section({
+      sk: "lift:gear",
+      title: "Weight and Equipment",
+      sub: `${gearSaid(exId)} · ${stepsSaid(exId)}`,
+      body: b`<button type="button" class="btn sm" ${tap("equipOpen", { ex: exId })}>Change</button>`
+    })}${section({
+      sk: "lift:how",
+      title: "Muscles and How-To",
+      sub: [ex.primary, ...ex.secondary].map((k2) => ML[k2]).join(", "),
+      body: group([
+        navRow("Muscles Worked", "bMus", { data: { ex: exId } }),
+        howToRow(ex),
+        navRow("Edit Exercise", "exEdit", { sub: "Name, muscles, equipment, load step", data: { ex: exId } })
+      ])
+    })}`;
+  }
+  function bodyPart(exId) {
+    const first = state.bodyweights.reduce((d3, b2) => d3 == null || b2.date < d3 ? b2.date : d3, null);
+    if (first == null)
+      return noE1(EX(exId)) ? A : b`<p class="small muted u-mt8">Log your bodyweight to compare sets at different weights. <button type="button" class="linkbtn tall" data-act="bwOpen" data-ex=${exId}>Add Bodyweight</button></p>`;
+    const n3 = (IDX().byEx[exId] ?? []).filter((x2) => x2.date < first).length;
+    return n3 ? b`<p class="small muted u-mt8">${count(n3, "workout")} came before your first weigh-in, ${fmtDate(first)}, and ${n3 === 1 ? "goes" : "go"} by it.</p>` : A;
+  }
+  function liftPage(p3) {
+    const exId = p3.ex, ex = EX(exId), all = IDX().byEx[exId] ?? [], mk = liftMachineShown(exId), noted = !!ex.note || !!machineSetup(exId, mk) || pastNotes(exId).length > 0;
+    return b`<button type="button" class="bk" data-act="pageUp">Back</button>
+<div class="ph q"><div><h2>${ex.name}</h2><p class="meta">${whenSaid2(exId, all[all.length - 1])}</p></div><div class="ph-a"><button type="button" class=${noted ? "ib hasnote" : "ib"} aria-label="Notes" ${tap("liftNotes", { ex: exId })}>${markup(NOTE_ICON)}</button></div></div>
+${machinesPart(exId, mk)}${all.length ? standPart(exId, mk) : b`<p class="muted u-mt12">Not logged yet. Its chart and records start with its first workout.</p>`}
+${nextPart2(exId)}${tilesPart(exId, mk)}
+<div class="u-mt12">${workoutsPart(exId)}${recordsPart(exId, mk)}${goalPart(exId)}${gearPart(exId)}</div>`;
+  }
+  var WHAT_SUB = { lifted: "Sets × reps × weight" };
+  function liftWhatSheet(m3) {
+    const mk = liftMachineShown(m3.exId), on = liftWhatShown(m3.exId, mk), byEst = chartReads(m3.exId, mk).by === "estimate";
+    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lwH"><div class="sheet-h"><h3 id="lwH">Show on the Chart</h3>${closeX()}</div>
+${group(
+      liftWhats(m3.exId, mk).map(
+        (w2) => pickRow(whatWord(m3.exId, mk, w2), w2 === on, "liftWhat", {
+          sub: w2 === "best" && byEst ? "What your best set is worth for 1 rep" : WHAT_SUB[w2],
+          data: { v: w2 }
+        })
+      )
+    )}
+${liftMachines(m3.exId).length > 1 ? b`<p class="small muted">Each ${gearWord(EX(m3.exId)).toLowerCase()} has its own line.</p>` : A}</div>`;
+  }
+  var pastNotes = (exId) => sortedSessions().flatMap(
+    (s3) => s3.ex.filter((b2) => b2.exId === exId && b2.note).map((b2) => ({ sid: s3.id, date: s3.date, note: b2.note ?? "" }))
+  ).reverse();
+  function liftNotesSheet(m3) {
+    const ex = EX(m3.exId), past = pastNotes(m3.exId);
+    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lnH"><div class="sheet-h"><h3 id="lnH">Notes</h3>${closeX()}</div>
+<p class="small muted u-m0-0-8">${liftMachines(m3.exId).length > 1 ? `${ex.name}, ${machineSaid(m3.exId, m3.mk)}` : ex.name}</p>
+${ex.note ? b`<p>${ex.note}</p>` : A}
+<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(ex) ? "Seat 4, narrow grip" : "Rack at 12, wide grip"} .value=${machineSetup(m3.exId, m3.mk) || ""}></textarea></label>
+<div class="row u-mt10"><button type="button" class="btn primary" data-act="liftNotesSave">Save</button><button type="button" class="btn" data-act="mCancel">Cancel</button></div>
+${past.length ? group(
+      past.map((n3) => navRow(n3.note, "wkOpen", { sub: fmtDate(n3.date), data: { id: n3.sid } })),
+      "From Your Workouts"
+    ) : A}</div>`;
   }
 
   // src/app/screens.ts
@@ -40615,6 +40891,8 @@ ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>
         return sectionsPage(p3.tab);
       case "days":
         return daysPage(p3);
+      case "lift":
+        return liftPage(p3);
     }
   }
   function renderInner() {
@@ -40653,6 +40931,7 @@ ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>
       if (s3) sortables.push(s3);
     }
     if (ui.modal) renderModal();
+    if (page?.k === "lift") mountLiftChart(page.ex);
     if (page) return;
     if (ui.tab === "program") mountSortable();
     if (ui.tab === "dash") mountCharts();
@@ -40723,7 +41002,8 @@ ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>
     picker: { draw: pickerSheet, typed: false, live: true },
     libOne: { draw: libOneSheet, typed: false, live: true },
     exEdit: { draw: exEditSheet, typed: true },
-    exhist: { draw: exHistSheet, typed: false },
+    liftWhat: { draw: liftWhatSheet, typed: false },
+    liftNotes: { draw: liftNotesSheet, typed: true },
     bmenu: { draw: bmenuSheet, typed: false },
     recap: { draw: recapSheet, typed: false },
     imp: { draw: impSheet, typed: true },
@@ -41020,7 +41300,6 @@ ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>
       patternOf,
       noE1,
       whtrLine: (p3) => markupOf(whtrLine(p3)),
-      exHeadline: (id) => markupOf(exHeadline(id)),
       remainMin,
       shortPlan,
       weekPlan,
@@ -41171,7 +41450,6 @@ ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>
       rowBlank: (_b, x2) => rowBlank(x2),
       dayWhy,
       impTextSets,
-      liftTrend: (id) => markupOf(liftTrend(id)),
       prsWithin,
       activeRoutine,
       rackStep,
@@ -41239,7 +41517,6 @@ ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>
       sameExOnce,
       savedEx,
       goalState,
-      goalLine: (id) => markupOf(goalLine(id)),
       bwRefLoad,
       ML,
       exMusParts,

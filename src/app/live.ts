@@ -14,6 +14,8 @@ import {
   pushesIn,
   holdsIn,
   EXIn,
+  exOnIn,
+  machineKeyIn,
   appUIn,
   bodyUIn,
   liftUIn,
@@ -82,7 +84,7 @@ import {
   dayStatesIn,
   gapIn,
   lapsedIn,
-  nextDueWithIn,
+  nextWithIn,
   offeredDayIn,
   planAheadIn,
   weekPlanIn,
@@ -135,7 +137,7 @@ import {
   setsAdviceIn,
   shortMusclesIn
 } from './coach';
-import { briefIn, easierTextIn, loadsSaidIn } from './askwords';
+import { askSaidIn, briefIn, easierTextIn, loadsSaidIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
 import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
 import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
@@ -160,7 +162,7 @@ import {
   rirUsualIn,
   tonnageIn
 } from './setread';
-import { allTimeBestsIn, prBeforeIn, sinceBackIn, statsUpToIn, withinReachIn } from './bests';
+import { allTimeBestsIn, bestsOnIn, prBeforeIn, sinceBackIn, statsUpToIn, withinReachIn } from './bests';
 import { prReadIn } from './prs';
 
 /** The one model the app runs on: the store's log, the phone's date, and the caches. */
@@ -302,6 +304,8 @@ export const listLabel = live(listLabelIn);
 export const saidLoad = live(saidLoadIn);
 export const IDX = live(IDXIn);
 export const allTimeBests = live(allTimeBestsIn);
+/** A lift's records on one of its machines, by its key. */
+export const bestsOn = live(bestsOnIn);
 export const sinceBack = live(sinceBackIn);
 export const bwAt = live(bwAtIn);
 export const bwLoad = live(bwLoadIn);
@@ -318,6 +322,9 @@ export const liftRead = live(liftReadIn);
 export const withinReach = live(withinReachIn);
 export const draftMachine = live(draftMachineIn);
 export const liftMachines = live(liftMachinesIn);
+/** A lift with one of its machines' settings, by its key; and the machine it is on now. */
+export const exOn = live(exOnIn);
+export const machineKey = live(machineKeyIn);
 export const machineToSave = live(machineToSaveIn);
 export const cycleState = live(cycleStateIn);
 export const cycleProjection = live(cycleProjectionIn);
@@ -330,7 +337,7 @@ export const offeredDay = live(offeredDayIn);
 export const todayCard = live(cardIn);
 export const logGap = live(gapIn);
 export const lapsed = live(lapsedIn);
-export const nextDueWith = live(nextDueWithIn);
+export const nextWith = live(nextWithIn);
 export const planAhead = live(planAheadIn);
 /** What each date was, is or will be: the one reading the week bar, This Week and the calendar draw. */
 export const dayStates = live(dayStatesIn);
@@ -445,6 +452,8 @@ export const askThem = live(askThemIn);
 export const askCard = live(askCardIn);
 /** What a lift is asked, short enough to stand beside its name (briefIn). */
 export const brief = live(briefIn);
+/** What a line of a lift's sets is asked, in full (askSaidIn). */
+export const askSaid = live(askSaidIn);
 /** A lift's loads as its line in a list says them (loadsSaidIn). */
 export const loadsSaid = live(loadsSaidIn);
 /** What a lift of several lines is asked, in one line (linesAskIn). */

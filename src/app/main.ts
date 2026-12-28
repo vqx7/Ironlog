@@ -31,7 +31,11 @@ import {
   noE1,
   patternOf,
   profHeavy,
-  TRACK_ONLY
+  TRACK_ONLY,
+  kindFields,
+  kindOf,
+  kindable,
+  platesMode
 } from './library';
 import {
   defaultRoutine,
@@ -80,11 +84,9 @@ import {
   workLoad
 } from './formulas';
 import { comeDown, expected, goOn, lands, oneMore, setsLeft } from './nextload';
-import * as lines from './lines';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
 import { goalOf } from './judge';
-import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { editFp, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
 import { sameExOnce } from './machines';
@@ -330,7 +332,6 @@ import { noteOnce, say, sayWith, toast, toastHide, toastPending, undoToastHide }
 import { timer, timerResume, wakeOn } from './timer';
 import { tipsStart } from './tips';
 import { howToUrl } from './sheetslift';
-import { liftTrend } from './sheetsexercise';
 import { installSheet, siteHost } from './sheetsapp';
 import {
   effTgt,
@@ -366,7 +367,7 @@ import {
 import { updateStart } from './update';
 import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
 import { planEvidenceNote, sessionCapNote } from './volume';
-import { bestsBoard, exHeadline, goalLine, whtrLine } from './stats';
+import { bestsBoard, whtrLine } from './stats';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
 import { parseHeight } from './body';
 import { obActive, obGate } from './firstpage';
@@ -426,6 +427,7 @@ import {
 } from './breaks';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
 import { setCredit } from './setkinds';
+import * as lines from './lines';
 
 declare global {
   interface Window {
@@ -672,7 +674,6 @@ function exposeForTests(): void {
     patternOf,
     noE1,
     whtrLine: (p: Parameters<typeof whtrLine>[0]) => markupOf(whtrLine(p)),
-    exHeadline: (id: string) => markupOf(exHeadline(id)),
     remainMin,
     shortPlan,
     weekPlan,
@@ -825,7 +826,6 @@ function exposeForTests(): void {
     rowBlank: (_b: DraftBlock, x: DraftBlock['sets'][number]) => rowBlank(x),
     dayWhy,
     impTextSets,
-    liftTrend: (id: string) => markupOf(liftTrend(id)),
     prsWithin,
     activeRoutine,
     rackStep,
@@ -893,7 +893,6 @@ function exposeForTests(): void {
     sameExOnce,
     savedEx,
     goalState,
-    goalLine: (id: string) => markupOf(goalLine(id)),
     bwRefLoad,
     ML,
     exMusParts,

@@ -815,11 +815,8 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     felt = says?.out ? says.reps : planPts.map(p => feltOf(p, spare)),
     least = Math.min(...(says?.out ? says.reps : planPts.map(p => p.r)));
   const to = buildingTo(tries),
-    s = goOn(
-      L,
-      { w: at, felt: [...felt] },
-      { to, fails: failsOf(L, tries, T), row: rowAt(tries, at, hi), out: says?.out ? spare : null }
-    );
+    fails = failsOf(L, tries, T),
+    s = goOn(L, { w: at, felt: [...felt] }, { to, fails, row: rowAt(tries, at, hi), out: says?.out ? spare : null });
   // A bad day that sets no target leaves the one before it to repeat, where that is at this load too.
   const down = sgDownIn(M, C, tries),
     repeats = down?.why.k === 'bad day' && last !== a?.x && s.k !== 'up' && Math.abs(at - (down.w ?? at)) < EPS_SAME;
@@ -872,12 +869,16 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     };
   const beat = beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
     capped = L.above(at) == null && !noAdd,
-    set = oneMore(L, tries);
-  if (set == null || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, capped };
+    set = oneMore(L, tries),
+    // What the same rule asks after a workout with every planned set at the top.
+    full = goOn(L, { w: at, felt: Array.from({ length: +plan.sets }, () => hi) }, { to, fails }),
+    brings = full.k === 'up' ? { brings: full.w } : {};
+  if (set == null || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, ...brings, capped };
   return {
     ...was,
     w: at,
     ...beat,
+    ...brings,
     why: { ...beat.why, one: { reps: a.reps, run: !!sameThree(tries) } },
     tgt: beat.tgt && { ...beat.tgt, one: [set, Math.min(a.reps[set] + repStep(ex), hi)] },
     capped

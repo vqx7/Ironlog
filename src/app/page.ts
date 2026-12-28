@@ -26,6 +26,7 @@ import { tipLabels } from './tips';
 import { pageTo, pageY, screenKey, screenPlace } from './frame';
 import { timed } from './timing';
 import type { TimedPart } from './timing';
+import { liftOf } from './live';
 
 /* ---------- the tabs ---------- */
 
@@ -260,6 +261,11 @@ export function openPage(p: Page): void {
   ui.pages = [...ui.pages, p];
   render();
   pageTo(0);
+}
+/** Opens a lift's own page over the screen shown, a variation as the lift it counts with. */
+export function openLift(id: string): void {
+  if (ui.modal) closeSheets();
+  openPage({ k: 'lift', tab: ui.tab, ex: liftOf(id).exId });
 }
 /** A page's own "Back": what it was opened from, where that was left. */
 export function closePage(): void {

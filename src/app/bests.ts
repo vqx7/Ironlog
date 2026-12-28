@@ -4,7 +4,7 @@
 
 import type { ExPoint, ExStat, Exposure, ExerciseLike, Model, Pr } from './model';
 import { EPS_SAME, daysBetween } from './util';
-import { EXIn, everySet } from './model';
+import { EXIn, everySet, onMachine, exOnIn } from './model';
 import { REACH_REPS, prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
 import { prAdd, prOfSet, prReadIn, prSoFar } from './prs';
@@ -61,7 +61,7 @@ type BestAt = { p: ExPoint; date: string; sid: string };
    on or before it only (a past workout's Heaviest line never names a set
    from after its day). */
 /** A lift's records: its best set by its score, the best a 1RM is stated from with that estimate (`v`), its heaviest set, its rep records and the newest of their dates. */
-interface Records {
+export interface Records {
   top: BestAt | null;
   est: (BestAt & { v: number }) | null;
   heavy: BestAt | null;
@@ -76,6 +76,12 @@ export function allTimeBestsIn(M: Model, id: string, upTo?: string): (Records & 
   if (!exps || !exps.length) return null;
   const ex = EXIn(M, id);
   return { ex, ...recordsOfIn(M, ex, exps) };
+}
+
+/** A lift's records on one of its machines, whichever is in use; null with nothing logged on it. */
+export function bestsOnIn(M: Model, id: string, mk: string): Records | null {
+  const exps = onMachine(IDXIn(M).byEx[id] || [], mk);
+  return exps.length ? recordsOfIn(M, exOnIn(M, id, mk), exps) : null;
 }
 
 /* The best since you came back (V 2026-11-10: an old best is never denied, never made a goal, and the

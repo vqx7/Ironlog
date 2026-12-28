@@ -484,6 +484,8 @@ export interface Ask extends LastSets {
   basis?: string | null | undefined;
   /** The reps are getting easier at this load (setread.ts), for the note under the target. */
   drift?: Drift | null | undefined;
+  /** The load every planned set at the top of the plan brings next, on a lift asked for more reps at the load it is on. */
+  brings?: number | undefined;
   inj?: string | undefined;
   kin?: string | undefined;
   down?: boolean | undefined;

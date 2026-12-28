@@ -588,6 +588,11 @@ export function sparkPoints(v: readonly number[], w: number, h: number, pad: num
 export function holoLine(id: string, w: number): TemplateResult {
   return svg`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
 }
+/** What stands under a chart while the library that draws it isn't there yet. */
+export const chartsLoading = (): Part =>
+  window.__libs?.chart
+    ? nothing
+    : html`<p class="small muted">Charts are loading. Every number here works without them.</p>`;
 /** A search field with the magnifier in it: the input is the caller's. */
 export const searchBox = (input: TemplateResult): TemplateResult =>
   html`<label class="srch">${markup(SEARCH_ICON)}${input}</label>`;

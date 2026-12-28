@@ -21,7 +21,8 @@ import {
   listLabel,
   loadReadOf,
   itemName,
-  shownEx
+  shownEx,
+  machineKey
 } from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
@@ -36,9 +37,9 @@ import {
   newMachineKey,
   pendingMachine
 } from './display';
-import { closeModal, openModal, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, openModal, renderModal, rerenderKeepScroll, openLift } from './page';
 import { say, sayWith } from './toast';
-import type { Tap } from './workstate';
+import type { Tap, Draft } from './workstate';
 import {
   backOffAsk,
   blockWords,
@@ -56,6 +57,7 @@ import {
 } from './worksets';
 import { planMaxShown, typedExample } from './sheetslift';
 import { pickName, unname } from './machines';
+import { liftMachineShown } from './liftview';
 
 /** The most reps a calibration set to failure may be. */
 const CAL_MOST = 100;
@@ -73,6 +75,24 @@ function fieldText(id: string): string {
 // A load typed for a lift, in its unit, in kilograms.
 const kg = (ex: Pick<Exercise, 'unit'> | null | undefined, n: number): number => fromDOf(ex, n) ?? 0;
 
+/** The key of the machine a lift is on: in the workout open, one added there by its key to come; else the one it was last done on. */
+function machineNow(exId: string): string | null {
+  const on = draftMachine(exId) ?? machineKey(exId);
+  return on === NEW_MACHINE ? newMachineKey() : on;
+}
+/** A lift's blocks in the workout open, once how its weights read has changed: one not started is asked again, one with a set done, or in an edit, keeps its target in the new words. */
+function readAgain(d: Draft | null | undefined, exId: string): void {
+  for (const x of d?.ex ?? [])
+    if (x.exId === exId) {
+      if (d && !d.editingId && !x.sets.some(s => s.done)) refreshBlock(x);
+      else blockWords(x);
+    }
+}
+/** The lift a sheet's tap is about, by its name in the workout where it is of one. */
+function liftSaid(t: Tap, e: Exercise): string {
+  const b = t.dataset.b == null ? null : state.draft?.ex[Number(t.dataset.b)];
+  return b ? itemName(b) : e.name;
+}
 /* A machine picked for a lift in a session (390 C): every block of it is on that machine, read from that machine's
    sessions alone. In a workout its target is read again, the sets done kept (a target from another machine is no
    target here), and a machine done on before brings its own kg or lb (model.ts EXIn); New machine marks
@@ -320,8 +340,10 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      in kg. Taken off when it matched the app's unit, the mark put the lift back on Your gym's lb plates, and no pick
      put it on kg's. */
   equipOpen(t) {
-    const b = Number(t.dataset.b);
-    if (state.draft?.ex[b]) openModal({ kind: 'equip', b });
+    const { ex, b } = t.dataset,
+      at = b == null ? undefined : Number(b),
+      exId = at == null ? ex : state.draft?.ex[at]?.exId;
+    if (exId) openModal({ kind: 'equip', exId, ...(at == null ? {} : { b: at }) });
   },
   setsOpen(t) {
     if (t.dataset.uid) openModal({ kind: 'sets', uid: t.dataset.uid });
@@ -332,13 +354,12 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   liftUnit(t) {
     const d = state.draft;
-    const b = d && d.ex[Number(t.dataset.b)];
-    const e = b && state.exercises.find(x => x.id === b.exId);
-    if (!d || !b || !e) return;
+    const e = state.exercises.find(x => x.id === t.dataset.ex);
+    if (!e) return;
     // The unit picked in the exercise's sheet. One the lift's weights are in already changes nothing: the unit it is
     // marked in on the machine it is on (model.ts EXIn), or the app's for a lift following it, with Your gym in that
     // unit or none set.
-    const cur = EX(b.exId);
+    const cur = EX(e.id);
     const to: 'kg' | 'lb' =
       t.dataset.v === 'kg' || t.dataset.v === 'lb' ? t.dataset.v : liftU(cur) === 'kg' ? 'lb' : 'kg';
     const g = state.settings.gym;
@@ -348,8 +369,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
        not a session is on it now, since a workout set aside, a session in Recently deleted or Undo can bring it back.
        The lift's own unit is set too, for a machine added after with none of its own, and for a phone not yet
        updated, which reads the lift's alone. */
-    const on = onMachines(e) ? draftMachine(b.exId) : null;
-    const key = on === NEW_MACHINE ? newMachineKey() : on;
+    const key = onMachines(e) ? machineNow(e.id) : null;
     act(
       () => {
         e.unit = to;
@@ -357,16 +377,12 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         /* A block not started reads its target again in the new unit; one with a set done keeps what it started
            with, as for a change of the app's unit, its words said again in the new unit, so the sets done at the
            load asked still count; an edit of a saved session reads nothing again of today's. */
-        for (const x of d.ex)
-          if (x.exId === b.exId) {
-            if (!d.editingId && !x.sets.some(s => s.done)) refreshBlock(x);
-            else blockWords(x);
-          }
+        readAgain(d, e.id);
       },
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    sayWith('liftUnit', { lift: itemName(b), unit: to });
+    sayWith('liftUnit', { lift: liftSaid(t, e), unit: to });
   },
   /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
      it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
@@ -377,13 +393,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      words. */
   liftKind(t) {
     const d = state.draft;
-    const b = d && d.ex[Number(t.dataset.b)];
-    const e = b && state.exercises.find(x => x.id === b.exId);
-    if (!d || !b || !e || !kindable(e)) return;
+    const e = state.exercises.find(x => x.id === t.dataset.ex);
+    if (!e || !kindable(e)) return;
     const to: MachineKind = t.dataset.v === 'plates' ? 'plates' : 'stack';
-    if (to === kindOf(EX(b.exId))) return;
-    const on = draftMachine(b.exId);
-    const key = on === NEW_MACHINE ? newMachineKey() : on;
+    if (to === kindOf(EX(e.id))) return;
+    const key = machineNow(e.id);
     if (!key) return;
     act(
       () => {
@@ -392,16 +406,12 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         else delete next[key];
         if (Object.keys(next).length) e.machineKind = next;
         else delete e.machineKind;
-        for (const x of d.ex)
-          if (x.exId === b.exId) {
-            if (!d.editingId && !x.sets.some(s => s.done)) refreshBlock(x);
-            else blockWords(x);
-          }
+        readAgain(d, e.id);
       },
       { core: true, undo: true }
     );
     rerenderKeepScroll();
-    sayWith('liftLoading', { lift: itemName(b), plates: to === 'plates' });
+    sayWith('liftLoading', { lift: liftSaid(t, e), plates: to === 'plates' });
   },
   bBackOff(t) {
     const d = state.draft,
@@ -593,8 +603,44 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   // A lift's name, wherever it is listed.
   liftOpen(t) {
-    const exId = t.dataset.ex;
-    if (exId) openModal({ kind: 'exhist', exId });
+    if (t.dataset.ex) openLift(t.dataset.ex);
+  },
+  liftMachine(t) {
+    const { ex, k } = t.dataset;
+    if (!ex || !k) return;
+    ui.liftMk = { ...ui.liftMk, [ex]: k };
+    rerenderKeepScroll();
+  },
+  liftWhatOpen(t) {
+    if (t.dataset.ex) openModal({ kind: 'liftWhat', exId: t.dataset.ex });
+  },
+  liftWhat(t) {
+    ui.liftWhat = t.dataset.v;
+    closeModal();
+    rerenderKeepScroll();
+  },
+  liftRecords() {
+    ui.folds['lift:records'] = true;
+    rerenderKeepScroll();
+    document.getElementById('lift-records')?.scrollIntoView({ block: 'start' });
+  },
+  liftNotes(t) {
+    const { ex } = t.dataset;
+    if (ex) openModal({ kind: 'liftNotes', exId: ex, mk: liftMachineShown(ex) });
+  },
+  liftNotesSave() {
+    const m = ui.modal,
+      e = m?.kind === 'liftNotes' ? state.exercises.find(x => x.id === m.exId) : undefined;
+    if (m?.kind !== 'liftNotes' || !e) {
+      closeModal();
+      return;
+    }
+    const was = e.machineSet?.[m.mk] || '',
+      setup = within(fieldText('mcSet').replace(/\s+/g, ' ').trim(), was, LIMITS.machineSet);
+    if (setup !== was) act(() => setMachine(e, m.mk, setup), { undo: true });
+    closeModal();
+    rerenderKeepScroll();
+    if (setup !== was) say(setup ? 'setupSaved' : 'setupOff');
   },
   // The editor's muscle pickers already name the muscles; the figure is there on request (V: not both at once).
   exBodyTog() {

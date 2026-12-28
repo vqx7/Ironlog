@@ -1,21 +1,21 @@
 /* Stats' charts: drawn with Chart.js after Stats is drawn,
-   into the canvases its template leaves (chMuscle, chRadar, chEx, chVol,
-   chBW), from the same readings the screen's numbers use, and taken down
+   into the canvases its template leaves (chMuscle, chRadar, chVol, chBW), and a lift's on its page (chEx), from the same readings the screen's numbers use, and taken down
    before every draw (killCharts). Moved from src/22-plan-stats.js with Stats,
    with the chart windows Stats and its charts share. Chart.js is loaded by
    the page (03-body.html); without it nothing is drawn and every number on
    the page still reads, as Stats says. */
 
-import { MK, noE1 } from './library';
-import { RANGES, firstDate, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
+import { MK } from './library';
+import { firstDate, rangeKey, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
 import { fmtDate } from './format';
-import { loadNote } from './loads';
 import { addDays, daysBetween, r1, today, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
-import { appU, bodyU, weekWord, EX, IDX, liftU, regionBalance, toDApp, targetNow, toDBody, weekStart } from './live';
+import { appU, bodyU, weekWord, IDX, regionBalance, toDApp, targetNow, toDBody, weekStart, exOn } from './live';
 import type { Idx } from './model';
 import { state, ui } from './store';
-import { chartReads, fmtDateLong, fmtE, regionSrc, setShort } from './display';
+import { fmtDateLong, regionSrc, setShort, prWords } from './display';
+import { RIR_CALL_TOP } from './formulas';
+import { liftMachineShown, liftWhatShown, LIFT_CHART, liftRange, chartReads } from './liftview';
 
 /** How Stats' charts are drawn (Chart.js settings, set by eye): the legend's
     boxes and gap, the most ticks on each axis, about how many ticks a day
@@ -57,7 +57,17 @@ const CS = {
   tension: 0.3,
   yHead: 1.1,
   yRound: 5,
-  exDays: 42,
+  exDays: 14,
+  /* A lift's own chart: its line, the most ticks up its side, the best point with its words and the room over them, the
+     points past which only PRs and the best are marked, the gradient's stops and its fill's alpha (about 20%). */
+  liftLine: 3,
+  liftTicks: 4,
+  bestRadius: 6,
+  bestFont: 13,
+  bestRoom: 20,
+  many: 40,
+  holoAt: [0, 0.4, 0.7, 1],
+  fillAlpha: '33',
   bwDays: 28,
   /* A break week's stripes: the tile in CSS pixels, the line a fraction of it, and the fill under the stripes (a hex
      alpha, about 18%); a session left out of a trend: its hollow point, its colour's alpha (about 55%). */
@@ -68,7 +78,6 @@ const CS = {
   // Under a faded bar's stripes, about 8%.
   stripeFaded: '14'
 };
-import { RIR_CALL_TOP } from './formulas';
 
 /* ---------- chart windows ----------
    Charts start where your data starts, not eight weeks back whatever you
@@ -82,11 +91,6 @@ import { RIR_CALL_TOP } from './formulas';
    so gaps between sessions look like gaps, and they leave room ahead in
    the same way until the data fills it. */
 
-/** The range a chart's chips have picked this visit, else its default. */
-export function rangeKey(id: string, def?: string): string {
-  const k = ui.rng[id];
-  return RANGES.some(r => r[0] === k) && typeof k === 'string' ? k : def || 'base';
-}
 /** A weekly chart's weeks, oldest first, each marked when it is still ahead. */
 function weekWindow(first: string | null, id: string, base?: number): { wk: string; fut: boolean }[] {
   const b = base || CHART_WEEKS;
@@ -130,6 +134,7 @@ interface TickCtx {
 /** An axis's ticks. */
 interface Ticks {
   display?: boolean | undefined;
+  precision?: number | undefined;
   color?: string | ((c: TickCtx) => string) | undefined;
   maxRotation?: number | undefined;
   autoSkip?: boolean | undefined;
@@ -184,6 +189,7 @@ interface Opts {
   interaction: { mode: string; intersect: boolean; axis?: string };
   plugins: {
     legend: {
+      display?: boolean;
       position?: string;
       labels: {
         color: string;
@@ -195,6 +201,7 @@ interface Opts {
     };
     tooltip?: Tooltip;
   };
+  layout?: { padding: { top: number; right: number } };
   scales: { x: Axis; y: Axis; y1?: Axis };
   datasets?: { line: { clip: number } };
 }
@@ -207,7 +214,7 @@ interface ChartCfg {
   type: string;
   data: unknown;
   options: unknown;
-  plugins?: readonly RadarPlugin[] | undefined;
+  plugins?: readonly (RadarPlugin | LinePlugin)[] | undefined;
 }
 /** The radar's scale, as the plugin that writes its ring labels reads it. */
 interface RadarScale {
@@ -227,6 +234,11 @@ interface RadarDrawn {
 interface RadarPlugin {
   id: string;
   afterDatasetsDraw(chart: RadarDrawn): void;
+}
+/** A plugin of a line chart's own. */
+interface LinePlugin {
+  id: string;
+  afterDatasetsDraw(chart: LineDrawn): void;
 }
 /** Chart.js's constructor and the defaults the page sets. */
 interface ChartLib {
@@ -747,142 +759,181 @@ function radarChart({ blue, green }: Pal): void {
   });
 }
 
-/** The lift picked on Stats: its best set each workout (display.ts chartReads), its PRs marked, and its RIR at the top load. */
-function liftChart(I: Idx, { blue, green, yellow }: Pal): void {
-  const exId = typeof ui.dashEx === 'string' ? ui.dashEx : null;
-  const all = exId ? I.byEx[exId] : undefined;
-  if (exId && all && !noE1(EX(exId)) && all.length) {
-    // The same choice as the section above: the 1RM estimate, or the best set itself.
-    const exE = EX(exId);
-    const { est: e1Mode, reads } = chartReads(exId);
-    const exps = reads.map(q => q.x);
-    const e0 = exps[0];
-    if (e0) {
-      // Real dates on the x axis, counted in days from the first session.
-      const base = e0.date;
-      const xs = exps.map(x => daysBetween(base, x.date));
-      const lastX = xs[xs.length - 1] ?? 0;
-      /* The line plots the same estimate as the tile, the table and All-time
-         bests, so their numbers agree. With no estimate said, its height has no unit a lifter knows, so the axis
-         shows no numbers and a point says its set. */
-      const vals = reads.map(q => (e1Mode ? +fmtE(exE, q.v) : q.v)),
-        setAt = reads.map(q => setShort(exE, q.set));
-      // A PR as Recent PRs counts it: a session with a set stronger than every earlier one.
-      const prOf = exps.map(x => I.prs.find(q => q.big && q.exId === exId && q.sid === x.sid) || null);
-      const isPR = prOf.map(p => !!p);
-      // A rep PR can land below an earlier best estimate, which read as a mistake
-      // when every PR looked the same. New-best sessions are filled, rep PRs hollow.
-      const prType = prOf.map(p => (p ? (p.type === 'Weight PR' && p.value != null ? 'WeightE1' : p.type) : null));
-      const surf = cssv('--surface');
-      /* A session its trend leaves out (V, 2026-12-07: a deload "can be a different looking" point, never pulling the
-         line down): a deload or lighter session, or one read lighter, is a hollow point the line passes by, said in its
-         tooltip; the line joins the sessions around it. A session held for an injury stays on the line, as its trend
-         reads it, in a ring of the injury's colour. */
-      const outOf: (string | null)[] = exps.map(x => (x.deload ? 'Deload' : x.light || x.auto ? 'Lighter' : null));
-      const red = cssv('--red');
-      const kept = (_: unknown, i: number): boolean => !outOf[i];
-      const left = (_: unknown, i: number): boolean => !!outOf[i];
-      const pts = vals.map((v, i) => ({ x: xs[i], y: v }));
-      const outKinds = ['Deload', 'Lighter'].filter(k => outOf.includes(k));
-      const held = exps.map(x => x.held).filter(kept);
-      // Monotone interpolation: a smoothed curve must never draw a value above or
-      // below what was actually logged between two sessions.
-      const ds: unknown[] = [
-        {
-          label: e1Mode ? `Best estimate (${liftU(exE)}${loadNote(exE)})` : `Best set (${liftU(exE)}${loadNote(exE)})`,
-          data: pts.filter(kept),
-          borderColor: blue,
-          backgroundColor: blue + '1f',
-          fill: 'start',
-          cubicInterpolationMode: 'monotone',
-          yAxisID: 'y',
-          pointRadius: isPR.filter(kept).map(x => (x ? CS.prRadius : CS.pointRadius)),
-          pointStyle: isPR.filter(kept).map(x => (x ? 'rectRot' : 'circle')),
-          pointBorderWidth: isPR.filter(kept).map(x => (x ? 2 : 1)),
-          pointBackgroundColor: prType
-            .filter(kept)
-            .map((t, i) => (held[i] ? surf : t === 'e1RM' || t === 'WeightE1' ? green : t ? surf : blue)),
-          pointBorderColor: isPR.filter(kept).map((x, i) => (held[i] ? red : x ? green : blue))
-        },
-        ...(outKinds.length
-          ? [
-              {
-                label: outKinds.join(' or '),
-                data: pts.filter(left),
-                showLine: false,
-                yAxisID: 'y',
-                borderColor: blue + CS.outAlpha,
-                backgroundColor: surf,
-                pointRadius: CS.prRadius,
-                pointHoverRadius: CS.hoverRadius,
-                pointBorderWidth: 2,
-                pointStyle: isPR.filter(left).map(x => (x ? 'rectRot' : 'circle')),
-                pointBackgroundColor: surf,
-                pointBorderColor: isPR.filter(left).map(x => (x ? green + CS.outAlpha : blue + CS.outAlpha))
-              }
-            ]
-          : [])
-      ];
-      const outWord = outOf.filter(left),
-        said = [setAt.filter(kept), setAt.filter(left)];
-      const eo = baseOpts();
-      if (!e1Mode) eo.scales.y = { ...eo.scales.y, ticks: { ...eo.scales.y.ticks, display: false } };
-      const win = dayWindow(base, lastX, 'ex', CS.exDays, 'all');
-      const ax = dayAxis(base, win);
-      eo.scales.x = { ...eo.scales.x, ...ax, ticks: { ...eo.scales.x.ticks, ...ax.ticks } };
-      eo.interaction = { mode: 'nearest', axis: 'x', intersect: false };
-      const prWords: Record<string, string> = {
-        e1RM: e1Mode ? 'New best estimate' : 'PR: your strongest set yet',
-        WeightE1: e1Mode ? 'Weight PR and a new best estimate' : 'Weight PR: more weight than ever before',
-        'Weight PR': 'Weight PR: more weight than ever before'
-      };
-      eo.plugins.tooltip = {
-        callbacks: {
-          title: its => (its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : ''),
-          // The set itself; the estimate it gives beside it, where one is said.
-          label: it => {
-            const set = said[it.datasetIndex]?.[it.dataIndex];
-            return set == null
-              ? `${it.dataset.label ?? ''}: ${it.formattedValue}`
-              : e1Mode
-                ? `${set}, est. 1RM ${it.formattedValue}`
-                : set;
-          },
-          afterLabel: it => {
-            if (it.datasetIndex === 1 && outKinds.length) return `${outWord[it.dataIndex] || ''}: not in the trend`;
-            if (it.datasetIndex === 0 && held[it.dataIndex]) return "Injury: held at last time's load";
-            const t = prType.filter(kept)[it.dataIndex];
-            return it.datasetIndex === 0 && t ? prWords[t] || 'Rep PR: more reps at a load than ever before' : '';
-          }
-        }
-      };
-      if (state.settings.rirMode !== 'off' && exps.some(x => x.topRir != null)) {
-        ds.push({
-          label: 'RIR at Top Load',
-          // The sessions the trend reads, as the line above: a deload's easy sets say nothing of effort at work.
-          data: exps.map((x, i) => ({ x: xs[i], y: x.topRir == null || outOf[i] ? null : r1(x.topRir) })),
-          borderColor: yellow,
-          backgroundColor: yellow,
-          borderDash: CS.rirDash,
-          borderWidth: CS.rirWidth,
-          pointRadius: 2,
-          spanGaps: true,
-          fill: false,
-          yAxisID: 'y1'
-        });
-        eo.scales.y1 = {
-          position: 'right',
-          min: 0,
-          max: RIR_CALL_TOP,
-          ticks: { color: cssv('--muted'), stepSize: 1 },
-          grid: { drawOnChartArea: false },
-          border: { display: false },
-          title: { display: true, text: 'RIR', color: cssv('--muted') }
-        };
-      }
-      mkChart('chEx', { type: 'line', data: { datasets: ds }, options: eo });
+/* A lift's chart, on its own page: a point a workout on one machine, by what the page shows (liftview.ts chartReads). The
+   line runs through the app's own gradient; the best point of those on show is gold and says its number. A PR is a
+   diamond, filled where it is the strongest set yet. A workout its trend leaves out (V, 2026-12-07: a deload "can be a
+   different looking" point, never pulling the line down) is a hollow, faded point the line passes by; one held for an
+   injury stays on the line, as its trend reads it, in a ring of the injury's colour. Touched, a point says its workout. */
+/** Draws a lift's chart into its page's canvas. */
+export function mountLiftChart(exId: string): void {
+  const C = window.Chart;
+  if (!C) return;
+  const mk = liftMachineShown(exId),
+    ex = exOn(exId, mk),
+    what = liftWhatShown(exId, mk),
+    { points, numbers, said } = chartReads(exId, mk, what),
+    base = points[0]?.x.date;
+  if (points.length < 2 || !base) return;
+  chartDefaults(C, cssv('--muted'));
+  const I = IDX(),
+    surf = cssv('--bg'),
+    gold = cssv('--gold'),
+    line = cssv('--holo-2'),
+    red = cssv('--red'),
+    ink = cssv('--muted');
+  const at = points.map(p => {
+    const pr = I.prs.find(q => q.big && q.exId === exId && q.sid === p.x.sid) ?? null,
+      out = p.x.deload ? 'Deload' : p.x.light || p.x.auto ? 'Lighter' : null;
+    return {
+      p,
+      x: daysBetween(base, p.x.date),
+      y: p.v,
+      pr,
+      out,
+      top: !!pr && (pr.type === 'e1RM' || (pr.type === 'Weight PR' && pr.value != null))
+    };
+  });
+  const win = dayWindow(base, at[at.length - 1].x, LIFT_CHART, CS.exDays, liftRange(points.map(p => p.x.date))),
+    seen = at.filter(q => !q.out && q.x >= win.min),
+    best = seen.reduce<(typeof at)[number] | null>((a, q) => (!a || q.y > a.y ? q : a), null),
+    many = seen.length > CS.many;
+  const on = at.filter(q => !q.out),
+    off = at.filter(q => q.out);
+  const ds: unknown[] = [
+    {
+      data: on.map(q => ({ x: q.x, y: q.y })),
+      borderColor: (c: DrawCtx) => sweep(c.chart, false),
+      backgroundColor: (c: DrawCtx) => sweep(c.chart, true),
+      borderWidth: CS.liftLine,
+      fill: 'start',
+      // Monotone: a smoothed curve must never draw a value above or below what was logged between two workouts.
+      cubicInterpolationMode: 'monotone',
+      yAxisID: 'y',
+      pointRadius: on.map(q =>
+        q === best ? CS.bestRadius : q.pr ? (many ? CS.pointRadius : CS.prRadius) : many ? 0 : CS.pointRadius
+      ),
+      pointStyle: on.map(q => (q.pr ? 'rectRot' : 'circle')),
+      pointBorderWidth: 2,
+      pointBackgroundColor: on.map(q => (q === best || q.top ? gold : surf)),
+      pointBorderColor: on.map(q => (q.p.x.held ? red : q === best || q.pr ? gold : line))
+    },
+    {
+      data: off.map(q => ({ x: q.x, y: q.y })),
+      showLine: false,
+      yAxisID: 'y',
+      pointRadius: CS.pointRadius,
+      pointHoverRadius: CS.hoverRadius,
+      pointBorderWidth: 2,
+      pointStyle: off.map(q => (q.pr ? 'rectRot' : 'circle')),
+      pointBackgroundColor: surf,
+      pointBorderColor: off.map(q => (q.pr ? gold : line) + CS.outAlpha)
     }
+  ];
+  const eo = baseOpts();
+  eo.plugins.legend.display = false;
+  eo.layout = { padding: { top: typePx(CS.bestRoom), right: CS.hoverRadius } };
+  eo.scales.y = {
+    ...eo.scales.y,
+    ticks: { ...eo.scales.y.ticks, maxTicksLimit: CS.liftTicks, display: numbers, precision: 0 }
+  };
+  const ax = dayAxis(base, win);
+  eo.scales.x = { ...eo.scales.x, ...ax, ticks: { ...eo.scales.x.ticks, ...ax.ticks } };
+  eo.interaction = { mode: 'nearest', axis: 'x', intersect: false };
+  const of = (it: TipItem): (typeof at)[number] | undefined => (it.datasetIndex === 0 ? on : off)[it.dataIndex];
+  eo.plugins.tooltip = {
+    filter: it => it.datasetIndex < 2,
+    callbacks: {
+      title: its => (its[0] ? fmtDateLong(addDays(base, Math.round(its[0].parsed.x))) : ''),
+      // The set itself; what the line says of it beside it.
+      label: it => {
+        const q = of(it),
+          set = q ? setShort(ex, q.p.set) : '',
+          y = q ? said(q.p) : '';
+        return y === set ? set : `${y}, best set ${set}`;
+      },
+      afterLabel: it => {
+        const q = of(it);
+        if (!q) return '';
+        return [
+          q.out ? `${q.out}: not in the trend` : q.p.x.held ? "Injury: held at last time's weight" : '',
+          q.pr ? prWords(q.pr).tag : ''
+        ]
+          .filter(Boolean)
+          .join('\n');
+      }
+    }
+  };
+  if (state.settings.rirMode !== 'off' && on.some(q => q.p.x.topRir != null)) {
+    ds.push({
+      // The workouts the trend reads, as the line: a deload's easy sets say nothing of effort at work.
+      data: on.map(q => ({ x: q.x, y: q.p.x.topRir == null ? null : r1(q.p.x.topRir) })),
+      borderColor: ink,
+      borderDash: CS.rirDash,
+      borderWidth: CS.rirWidth,
+      pointRadius: 0,
+      spanGaps: true,
+      fill: false,
+      yAxisID: 'y1'
+    });
+    eo.scales.y1 = {
+      position: 'right',
+      min: 0,
+      max: RIR_CALL_TOP,
+      ticks: { color: ink, stepSize: 1 },
+      grid: { drawOnChartArea: false },
+      border: { display: false },
+      title: { display: true, text: 'RIR', color: ink }
+    };
   }
+  mkChart('chEx', {
+    type: 'line',
+    data: { datasets: ds },
+    options: eo,
+    plugins: best ? [bestSaid(on.indexOf(best), said(best.p))] : []
+  });
+}
+/** A line chart as its colours and its own plugin read it: the box its line is drawn in, and where a point fell. */
+interface LineDrawn {
+  ctx: CanvasRenderingContext2D;
+  chartArea?: { left: number; right: number; top: number; bottom: number } | undefined;
+  getDatasetMeta(i: number): { data: readonly { x: number; y: number }[] };
+}
+/** What Chart.js hands a colour that is worked out as the chart is drawn. */
+interface DrawCtx {
+  chart: LineDrawn;
+}
+/** The app's gradient along a line chart, or, `under` it, its fill fading down. */
+function sweep(ch: LineDrawn, under: boolean): CanvasGradient | string {
+  const a = ch.chartArea;
+  if (!a) return cssv('--holo-2');
+  const g = under
+    ? ch.ctx.createLinearGradient(0, a.top, 0, a.bottom)
+    : ch.ctx.createLinearGradient(a.left, 0, a.right, 0);
+  if (under) {
+    g.addColorStop(0, cssv('--holo-2') + CS.fillAlpha);
+    g.addColorStop(1, cssv('--holo-2') + '00');
+  } else CS.holoAt.forEach((x, i) => g.addColorStop(x, cssv(`--holo-${i + 1}`)));
+  return g;
+}
+/** Writes the best point's own words over it, inside the chart. */
+function bestSaid(i: number, words: string): LinePlugin {
+  return {
+    id: 'bestSaid',
+    afterDatasetsDraw: ch => {
+      const p = ch.getDatasetMeta(0).data[i],
+        a = ch.chartArea,
+        g = ch.ctx;
+      if (!p || !a) return;
+      g.save();
+      g.font = `700 ${typePx(CS.bestFont)}px ${window.Chart?.defaults.font.family ?? 'sans-serif'}`;
+      g.fillStyle = cssv('--ink');
+      g.textBaseline = 'bottom';
+      const half = g.measureText(words).width / 2;
+      g.textAlign = 'center';
+      g.fillText(words, Math.min(Math.max(p.x, a.left + half), a.right - half), p.y - CS.bestRadius - CS.tickPad);
+      g.restore();
+    }
+  };
 }
 
 /* One bar per week, split by the session it came from. Session-by-session
@@ -1007,7 +1058,6 @@ export function mountCharts(): void {
   const sFirst = firstDate(state.sessions);
   muscleChart(I, sFirst, pal);
   radarChart(pal);
-  liftChart(I, pal);
   volumeChart(I, sFirst, pal);
   bodyweightChart(pal);
 }

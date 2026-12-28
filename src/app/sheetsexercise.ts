@@ -1,6 +1,5 @@
 /* The sheets of an exercise in the library: the editor,
-   new or saved, the muscles it works, flat or in 3D, and its history from
-   inside a session with the trend line. Each is drawn by
+   new or saved, and the muscles it works, flat or in 3D. Each is drawn by
    lit-html and answered by the editor's actions and listeners by their
    data-act and data-ebind (actspick.ts and events.ts). The editor is drawn again
    in place as its fields change (a helper muscle, bodyweight, timed, the
@@ -8,24 +7,19 @@
    the labels (labelTip), not added by the page's tip pass, which would
    leave a redrawn label's tip as it first was. */
 
-import { html, svg } from 'lit-html';
+import { html } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
 import { EQUIP, ML, MUSCLES, autoCompound, platesMode } from './library';
-import { allTimeBests, barKg, EX, fmtWOf, IDX, liftU } from './live';
-import { LOAD_MODES, loadNote, loadWords } from './loads';
-import { lighter } from './formulas';
-import { fmtDate } from './format';
-import { chartReads, fmtE, setShort, setStr, trendLine } from './display';
-import { sessionTag, sessionWord } from './logindex';
+import { barKg, EX, fmtWOf, liftU } from './live';
+import { LOAD_MODES, loadWords } from './loads';
 import { PLATE_MODES } from './gym';
 import { B3, exBodyFlat, exMusLegend, exMusParts, exMusWords, mapView } from './map';
 import { state, ui } from './store';
-import { holoLine, labelTip, tipButton, group } from './view';
+import { labelTip, tipButton, group } from './view';
 import { closeX } from './sheetsmisc';
 import { howToRow } from './sheetslift';
 import type { ExEditSheet, Modal } from './modals';
-import { everySet } from './model';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
 const SAVE_INTO: Readonly<Record<string, string>> = {
@@ -119,75 +113,4 @@ export function exMusSheet(m: { exId: string }): TemplateResult {
     <div class="seg u-mt8" role="group" aria-label="View"><button class=${'chip ' + (v3 ? '' : 'on')} data-act="mapView" data-v="flat" aria-pressed=${String(!v3)}>Flat</button><button class=${'chip ' + (v3 ? 'on' : '')} data-act="mapView" data-v="3d" aria-pressed=${String(v3)}>3D</button></div>
     ${v3 ? html`<div class="bm3d" id="bm3dx"><div class="bm3d-stage" role="img" aria-label=${`3D body with ${ML[pm.main] || pm.main} lit${pm.help.length ? ', helpers lighter' : ''}. Drag sideways to turn it.`}></div><p class="bm3d-msg small muted" hidden></p><div class="seg bm3d-turn" role="group" aria-label="Turn the body"><button class="chip" data-act="map3dTurn" data-v="0">Front</button><button class="chip" data-act="map3dTurn" data-v="1">Side</button><button class="chip" data-act="map3dTurn" data-v="2">Back</button></div></div>` : exBodyFlat(e)}
     ${exMusLegend(e)}</div>`;
-}
-
-/** The trend line of a lift's history sheet: its word and the sets that show it, as Stats says it; empty where nothing is said of it. */
-export function liftTrend(exId: string): TemplateResult | string {
-  const said = trendLine(exId);
-  return said ? html`<p class="small muted u-m2-0"><span class="trend">${said}</span></p>` : '';
-}
-
-/** The history sheet's chart: the best set of each of the last full sessions, in a box this wide and tall, inset this much. */
-const HIST_CHART = { w: 300, h: 64, pad: 6, sessions: 12, dot: 3 } as const;
-/** A flat line's span, as a share of its value, so it draws level in the middle. */
-const FLAT_SPAN = 0.02;
-/** The sessions the history lists, newest first. */
-const HIST_ROWS = 10;
-
-/* A lift's history from inside a session, a tap away, not only the Last
-   line. The
-   recent sessions as logged (warm-ups and drops marked, RIR as typed, from
-   the saved session), labelled as the Last line labels them (sessionWord),
-   its trend in words and the chart Stats draws of it (chartReads), its best as
-   All-Time Bests says it, and a link to the full view in Stats. */
-/** A lift's history sheet. */
-export function exHistSheet(m: { exId: string }): TemplateResult {
-  const exId = m.exId;
-  const ex = EX(exId);
-  const all = IDX().byEx[exId] || [];
-  const bests = allTimeBests(exId);
-  const head = (body: unknown): TemplateResult =>
-    html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exhH"><div class="sheet-h"><h3 id="exhH">${ex.name}</h3>${closeX()}</div>${body}</div>`;
-  if (!all.length)
-    return head(html`<p class="muted">Not logged yet. Its history and chart start with this session.</p>`);
-  const { est, reads } = chartReads(exId);
-  const pts = reads.filter(q => !lighter(q.x)).slice(-HIST_CHART.sessions);
-  let chart: TemplateResult | string = '';
-  if (pts.length >= 2) {
-    const { w: W, h: H, pad: P } = HIST_CHART;
-    const v = pts.map(q => q.v);
-    const lo = Math.min(...v),
-      hi = Math.max(...v);
-    const span = hi - lo || hi * FLAT_SPAN || 1;
-    const xy = v.map((y, i) => [P + (i * (W - 2 * P)) / (pts.length - 1), H - P - ((y - lo) / span) * (H - 2 * P)]);
-    const f = (n: number | undefined): string => (n || 0).toFixed(1);
-    chart = html`<figure class="exh-chart u-m4-0-0"><svg viewBox=${`0 0 ${W} ${H}`} width="100%" height=${String(H)} role="img" aria-label=${`Best set of each of the last ${pts.length} full sessions`}>${holoLine('exhg', W)}<polyline class="exh-ln" stroke="url(#exhg)" points=${xy.map(p => p.map(f).join(',')).join(' ')}></polyline>${xy.map(p => svg`<circle cx=${f(p[0])} cy=${f(p[1])} r=${String(HIST_CHART.dot)} fill="var(--volt)"></circle>`)}</svg>
-      <figcaption class="small muted row spread"><span>${fmtDate(pts[0].x.date)}</span><span class="hastip" data-tip="Higher is more weight or more reps. Lighter sessions are left out.">Best Set Each Session</span><span>${fmtDate(pts[pts.length - 1].x.date)}</span></figcaption></figure>`;
-  }
-  const best =
-    est && bests?.est
-      ? `Best estimate ${fmtE(ex, bests.est.v)} ${liftU(ex)}${loadNote(ex)}`
-      : bests?.top
-        ? `Best set ${setShort(ex, bests.top.p, !ex.bw)}`
-        : '';
-  const setsOf = (x: (typeof all)[number]): string => {
-    const ss = state.sessions.find(q => q.id === x.sid);
-    const sets = ss?.ex.filter(q => q.exId === exId).flatMap(q => q.sets);
-    return sets?.length
-      ? sets.map(q => setStr(ex, q)).join(', ')
-      : everySet(x)
-          .map(q => setShort(ex, q))
-          .join(', ');
-  };
-  const rows = all
-    .slice(-HIST_ROWS)
-    .reverse()
-    .map(x => {
-      const kind = sessionWord(x);
-      return html`<li class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${fmtDate(x.date)}</b>${kind ? html`<span class="tag">${sessionTag(kind)}</span>` : ''}</div><span class="small">${setsOf(x)}</span></li>`;
-    });
-  return head(html`${best ? html`<p class="u-m0"><b>${best}</b></p>` : ''}${liftTrend(exId)}${chart}
-    <ul class="u-lsnone_m8-0-0_p0">${rows}</ul>
-    ${all.length > HIST_ROWS ? html`<p class="small muted u-m6-0-0">The last ${HIST_ROWS} of ${all.length} sessions.</p>` : ''}
-    <button class="btn fullw u-mt10" data-act="goDash" data-sec="exercise" data-ex=${exId}>Open in Stats</button>`);
 }

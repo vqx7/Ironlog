@@ -191,7 +191,12 @@ export function libOneSheet(m: { exId: string; from: PickerSheet | null }): Temp
 <p class="small muted u-m0-0-8">${[ML[e.primary], ...e.secondary.map(k => ML[k])].join(', ')}<br>${facts.join(' · ')}${e.custom ? ' · yours' : ''}</p>${e.note ? html`<p class="small">${e.note}</p>` : nothing}
 ${to ? html`<button type="button" class="btn primary fullw" ${tap('pickDo', data)}>Add to ${to}</button>` : nothing}
 <div class="u-mt12">${group([
-    xs ? navRow('History', 'exHist', { sub: `Last done ${fmtDate(xs[xs.length - 1]?.date ?? '')}`, data }) : nothing,
+    xs
+      ? navRow('Chart, Bests and History', 'liftOpen', {
+          sub: `Last done ${fmtDate(xs[xs.length - 1]?.date ?? '')}`,
+          data
+        })
+      : nothing,
     navRow('Muscles Worked', 'bMus', { data }),
     howToRow(e),
     navRow('Edit Exercise', 'exEdit', { sub: 'Name, muscles, equipment, load step', data })

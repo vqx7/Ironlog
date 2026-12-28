@@ -861,8 +861,8 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
 .bh-btns{display:flex;gap:3px;margin-bottom:4px}
 .ib .nic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.bh-btns .hasnote{position:relative}
-.bh-btns .hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
+.ib.hasnote{position:relative}
+.ib.hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
 .ubadge{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 13px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);color:var(--ink);font:600 calc(13*var(--t))/1 var(--font);white-space:nowrap;cursor:pointer}
 .ubadge::after{content:'';width:6px;height:6px;margin:-3px 2px 0 1px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg)}
 .ubadge::before{content:'';position:absolute;left:50%;width:max(100%,44px);transform:translateX(-50%);top:-7px;bottom:-7px}
@@ -1016,6 +1016,26 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:calc(12*var(--t));color:var(--muted);margin:0 0 6px}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px;font-style:normal}
 .chartbox{position:relative;height:220px;margin-top:10px}
+/* A lift's own page: its best number, its chart, what comes next, and the two numbers most looked for. */
+.lp-n{display:flex;align-items:flex-end;gap:12px;margin:14px 0 0}
+.lp-n .b{flex:none;font:800 calc(60*var(--t))/.9 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp-n .b small{font-size:calc(26*var(--t));margin-left:4px}
+.lp-n .b.set{font-size:calc(44*var(--t))}
+.lp-n .w{min-width:0;padding-bottom:4px;font-size:calc(13.5*var(--t));line-height:1.35;color:var(--muted)}
+.lp-n .w b{display:block;font-size:calc(14.5*var(--t));font-weight:650;color:var(--ink)}
+.up3{color:var(--green);font-weight:700}
+.nx3{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:14px 16px;margin:16px 0 0}
+.nx3 h3{font:600 calc(11.5*var(--t)) var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.nx3 b{display:block;font-size:calc(20.5*var(--t));font-weight:700;line-height:1.3;letter-spacing:-.01em;margin-top:2px}
+.nx3 span{display:block;font-size:calc(13.5*var(--t));line-height:1.4;color:var(--muted);margin-top:2px}
+.nx3 .ij{color:var(--red);font-weight:600}
+.t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.t2>*{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-md);padding:12px 14px;text-align:left;color:var(--ink);font:inherit;min-width:0;cursor:pointer}
+.t2 i{font:600 calc(12.5*var(--t)) var(--font);color:var(--muted)}
+.t2 b{font:800 calc(30*var(--t))/1.1 var(--display);margin:2px 0 0;overflow-wrap:anywhere}
+.t2 span{font-size:calc(12.5*var(--t));color:var(--muted)}
+.nav .v .est{margin-left:8px}
+@media (max-width:359px){.lp-n .b{font-size:calc(50*var(--t))}.lp-n .b.set{font-size:calc(38*var(--t))}}
 .chips.rng{justify-content:flex-end;margin:8px 0 0;gap:4px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:calc(13*var(--t))}
 .wklift{min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}

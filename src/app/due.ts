@@ -262,39 +262,6 @@ export function offeredDayIn(M: Model, R: Routine): { di: number; part: 1 | 2; o
   return { di: offer ? offer.di : wd, part: offer ? offer.part : 1, offer };
 }
 
-/** The next day due that holds lift `exId`, in the order Today offers the days (offeredDay): on a fixed-weekday routine
-    outside a rest week, this week's workouts still to do, earliest first, then next week's from its first day; else from
-    the day Today offers, round the routine. */
-export function nextDueWithIn(M: Model, R: Routine, exId: string): Routine['days'][number] | null {
-  const has = (d: Routine['days'][number] | undefined): boolean =>
-    !!d && !d.rest && d.items.some(it => it.exId === exId);
-  const n = R.days.length;
-  if (!n) return null;
-  if (R.schedule === 'weekly' && !isRestWeekIn(M, weekStartIn(M, M.today()))) {
-    const from = weekFromIn(M),
-      at = (di: number): number => weekPlace(di, from);
-    const todo = [
-      ...new Set(
-        weekSlotsIn(M, R)
-          .filter(x => !x.doneOn)
-          .map(x => x.di)
-      )
-    ].sort((a, b) => at(a) - at(b));
-    const due = todo.map(di => R.days[di]).find(has);
-    const first = R.days
-      .map((d, di) => ({ d, di }))
-      .sort((a, b) => at(a.di) - at(b.di))
-      .find(x => has(x.d));
-    return due || (first ? first.d : null);
-  }
-  const start = offeredDayIn(M, R).di;
-  for (let k = 0; k < n; k++) {
-    const d = R.days[(start + k) % n];
-    if (has(d)) return d;
-  }
-  return null;
-}
-
 /* Looking ahead (329, V 2026-10-20: "future days, and the coming weeks and
    months, show the planned workout, and a tap opens it"): what the routine
    in use plans on each date after today up to a date, by weekday on a weekly
@@ -487,6 +454,21 @@ export function nextDueIn(M: Model): NextDue | null {
     if (day) return { d: x.d, di: due.di, part: due.part, day };
   }
   return null;
+}
+
+/** The next workout due, today's too, with lift `exId` in it: its date and its day of the routine; one no day of the next weeks trains, by the first day that plans it, with no date. Null where the routine doesn't plan the lift. */
+export function nextWithIn(M: Model, exId: string): { d: string | null; day: Day } | null {
+  const R = activeRoutineIn(M),
+    t = M.today(),
+    has = (day: Day | undefined): day is Day => !!day?.items.some(it => it.exId === exId);
+  if (!R.days.some(has)) return null;
+  for (const x of dayStatesIn(M, t, addDays(t, NEXT_DAYS)))
+    for (const p of x.due) {
+      const day = workoutOf(R, p.di, p.part);
+      if (has(day)) return { d: x.d, day };
+    }
+  const day = R.days.find(has);
+  return day ? { d: null, day } : null;
 }
 
 /** The day a lifter put on Today's card, from Change: its day of the routine and which of its workouts. */

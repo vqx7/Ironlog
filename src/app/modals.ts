@@ -244,7 +244,8 @@ export type Modal =
   | (SheetBase & { kind: 'past' | 'day'; date: string; old?: true | undefined })
   | (SheetBase & { kind: 'fbInbox'; items: FbItem[] | null; err?: string | undefined })
   | (SheetBase & ExEditSheet & { kind: 'exEdit' })
-  | (SheetBase & { kind: 'exhist' | 'exMus' | 'goal'; exId: string })
+  | (SheetBase & { kind: 'exMus' | 'goal' | 'liftWhat'; exId: string })
+  | (SheetBase & { kind: 'liftNotes'; exId: string; mk: string })
   | (SheetBase & { kind: 'libOne'; exId: string; from: PickerSheet | null })
   | (SheetBase & { kind: 'bmenu'; b: number })
   | (SheetBase & RecapSheet & { kind: 'recap'; sid: string })
@@ -280,7 +281,7 @@ export type Modal =
   // The plan max of a lift whose plan takes percents of one, from its card in a workout.
   | (SheetBase & { kind: 'planMax'; exId: string; b: number })
   // "Weight and Equipment": all that the weight of a workout's lift goes by, from the block it is on.
-  | (SheetBase & { kind: 'equip'; b: number })
+  | (SheetBase & { kind: 'equip'; exId: string; b?: number | undefined })
   | (SheetBase & { kind: 'set'; b: number; s: number })
   // "Sets, Reps and Rest" of a workout's lift: its item in the routine.
   | (SheetBase & { kind: 'sets'; uid: string })

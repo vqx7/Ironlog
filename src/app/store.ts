@@ -147,8 +147,11 @@ export const HIST_PAGE = 25;
 /** What the screens are showing, field by field: a field set only once
     a screen needs it is optional. */
 /** A page opened inside a tab, over the tab's own screen (page.ts openPage): its kind, and what it is of. */
-export type Page = { k: 'sections'; tab: string } | { k: 'days'; tab: string; all?: boolean | undefined };
-const PAGE_KINDS: readonly string[] = ['sections', 'days'] satisfies Page['k'][];
+export type Page =
+  | { k: 'sections'; tab: string }
+  | { k: 'days'; tab: string; all?: boolean | undefined }
+  | { k: 'lift'; tab: string; ex: string };
+const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift'] satisfies Page['k'][];
 /** Whether something the browser kept for the app is a page this build has. */
 export const isPage = (v: unknown): v is Page =>
   !!v &&
@@ -156,7 +159,8 @@ export const isPage = (v: unknown): v is Page =>
   'k' in v &&
   PAGE_KINDS.includes(String(v.k)) &&
   'tab' in v &&
-  typeof v.tab === 'string';
+  typeof v.tab === 'string' &&
+  (v.k !== 'lift' || ('ex' in v && typeof v.ex === 'string'));
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;
@@ -181,7 +185,6 @@ interface Ui {
   openItem: unknown;
   /** What of the exercise open in Plan is open (setplan.ts). */
   setsOpen: SetsOpen | null;
-  dashEx: unknown;
   dashMuscle: string;
   histOpen: unknown;
   modal: Modal | null;
@@ -217,7 +220,10 @@ interface Ui {
   dayFocus?: string | undefined;
   /** Stats' bests list shown whole. */
   bestsAll?: boolean | undefined;
-  /** Stats' lists shown whole this visit, by their key (the lifts up, the PRs of 4 weeks). */
+  /** The machine a lift's page shows, by lift, and what its chart does, as picked this visit. */
+  liftMk?: Partial<Record<string, string>> | undefined;
+  liftWhat?: string | undefined;
+  /** Lists shown whole this visit, by their key (Stats' lifts up and PRs of 4 weeks, a lift's workouts). */
   dashMore?: Partial<Record<string, boolean>> | undefined;
   /** The workout stepped away from to Today with Save for later, by its id, so a workout that replaces it (finished and another started elsewhere) opens as any does; any other way back to the tab clears it. */
   away?: string | null | undefined;
@@ -239,7 +245,6 @@ export const ui: Ui = {
   bRoutine: null,
   openItem: null,
   setsOpen: null,
-  dashEx: null,
   dashMuscle: 'chest',
   histOpen: null,
   modal: null,

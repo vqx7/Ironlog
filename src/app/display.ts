@@ -77,6 +77,7 @@ import { NEW_MACHINE, machineOf, everySet } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
 import { isMain, sidesOf } from './setkinds';
+import { PR_BEST } from './prs';
 
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
 export function undoLabel(): string {
@@ -124,6 +125,13 @@ export function setShort(
     at = ex.timed ? ' for ' : '×';
   if (!x.pt) return `${l}${at}${did}`;
   return Number(x.r) > 0 ? `${l}${at}${did} with ${count(x.pt, 'partial')}` : `${l}${at}${count(x.pt, 'partial')}`;
+}
+/** How far a lift has come, from one of its best sets to a later one: "195×6 to 205×5". Where the weight went one way and the set the other ("195×6 to 175×10", the better set), what each is worth for 1 rep says it, on a lift a 1RM is said of. */
+export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]): string {
+  const [from, to] = [a, z].map(p => scoreOf(p.load, p.r));
+  return estSaid(ex) && (z.load - a.load) * (to - from) < 0
+    ? `${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
+    : `${setShort(ex, a)} to ${setShort(ex, z)}`;
 }
 /** A set's partials and sides as its row says them under it: "3 partials", "Left 9, right 8"; '' with neither. */
 export function extrasSaid(ex: Pick<Exercise, 'timed'>, x: { r: number | string | null } & Extras): string {
@@ -271,24 +279,14 @@ export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
   }, null);
 }
 
-/* What a lift's charts draw, on Stats and in its history sheet: a point a workout, its best set. Where a 1RM is said of
-   the lift, and most of its workouts have one, the height is that estimate. Else it is weight and reps as one score,
-   which has no unit a lifter knows, so the chart says the set in its place; and where no score compares its loads, the
-   reps at the load it is on now. */
-/** What a lift's charts draw (above): each workout's best set and its height, and whether the heights are its estimated 1RM. */
-export function chartReads(exId: string): { est: boolean; reads: { x: Exposure; set: ExPoint; v: number }[] } {
-  const ex = EX(exId),
-    all = IDX().byEx[exId] || [];
-  const est = estSaid(ex) && all.filter(x => x.best != null).length * 2 >= all.length,
-    byScore = scored(ex),
-    now = all.length ? all[all.length - 1].topW : 0;
-  const reads = all.flatMap(x => {
-    const set = byScore || Math.abs(x.topW - now) < EPS_SAME ? topSetOf(ex, x) : null;
-    return set && set.r > 0
-      ? [{ x, set, v: byScore ? ((est ? x.best : null) ?? scoreOf(set.load, set.r)) : set.r }]
-      : [];
-  });
-  return { est, reads };
+/** A PR as its row says it: its kind and what was lifted. */
+export function prWords(p: Pr): { tag: string; val: string } {
+  const ex = EX(p.exId);
+  // A best estimate is said as one only where a 1RM is said of the lift (estSaid); on any other it is a PR, said as its set.
+  const best = p.type === 'e1RM' && estSaid(ex);
+  const tag = ex.timed && p.type === 'Rep PR' ? 'Time PR' : p.type === 'e1RM' ? (best ? PR_BEST : 'PR') : p.type;
+  const val = best ? `${fmtE(ex, p.value)} ${liftU(ex)}` : setShort(ex, p);
+  return { tag, val };
 }
 
 /* A lift's trend in words, the one line Stats, the coach, the workout and Pick for Me say it by (trend.ts): its word,

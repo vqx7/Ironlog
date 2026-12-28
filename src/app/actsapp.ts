@@ -32,7 +32,8 @@ import {
   renderModal,
   rerenderKeepScroll,
   setSaveState,
-  sheetBack
+  sheetBack,
+  openLift
 } from './page';
 import { stopTimer, timerAdd, timerSub } from './timer';
 import { say, sayWith, toastHide } from './toast';
@@ -481,6 +482,10 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const raw = el0 ? el0.getAttribute('data-sec') : t.dataset.sec || null,
       m = el0 ? el0.getAttribute('data-m') : t.dataset.m || null,
       ex = el0 ? el0.getAttribute('data-ex') : t.dataset.ex || null;
+    if (ex) {
+      openLift(ex);
+      return;
+    }
     const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
     if (sec && state.settings.hidden.includes('dash:' + sec)) {
       say('sectionHidden');
@@ -490,7 +495,6 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const muscle = m && MK.some(k => k === m) ? m : null;
     if (muscle) ui.dashMuscle = muscle;
     const sub = raw !== sec ? raw : sec === 'volume' && muscle ? 'trend' : null;
-    if (ex) ui.dashEx = ex;
     if (sec) {
       ui.folds['dash:' + sec] = true;
       if (sub) ui.folds['dash:sub:' + sub] = true;

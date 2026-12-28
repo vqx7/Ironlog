@@ -17,7 +17,7 @@ import { mountSections, moveSection, sectionsPage } from './editsections';
 import { applyTheme, render, renderModal, setSaveState } from './page';
 import type { Sheets } from './page';
 import { stopTimer, wakeOff } from './timer';
-import { killCharts, mountCharts } from './graphs';
+import { killCharts, mountCharts, mountLiftChart } from './graphs';
 import { drawWeekBar } from './week';
 import { B3, mount3D } from './map';
 import { viewToday } from './today';
@@ -38,7 +38,7 @@ import { impSheet } from './sheetsimport';
 import { changeSheet, daySheet, pastSheet, pickTodaySheet } from './sheetsday';
 import { cardioSheet, confirmSheet, textSheet } from './sheetsmisc';
 import { breakSheet, injBackSheet } from './sheetsbreak';
-import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsexercise';
+import { exEditSheet, exMusSheet, variationSheet } from './sheetsexercise';
 import { iconSheet, installSheet } from './sheetsapp';
 import { libOneSheet, pickerSheet } from './sheetslibrary';
 import { eqSheet, pickExSheet, shortSheet } from './sheetspicker';
@@ -72,6 +72,7 @@ import {
   quickSheet
 } from './sheetslift';
 import { setSheet } from './setsheet';
+import { liftPage, liftWhatSheet, liftNotesSheet } from './liftpage';
 
 /** The drag lists on the page now, taken down before each draw. */
 let sortables: { destroy(): void }[] = [];
@@ -111,6 +112,8 @@ function drawPage(p: Page): TemplateResult {
       return sectionsPage(p.tab);
     case 'days':
       return daysPage(p);
+    case 'lift':
+      return liftPage(p);
   }
 }
 
@@ -160,6 +163,7 @@ export function renderInner(): void {
     if (s) sortables.push(s);
   }
   if (ui.modal) renderModal();
+  if (page?.k === 'lift') mountLiftChart(page.ex);
   if (page) return;
   if (ui.tab === 'program') mountSortable();
   if (ui.tab === 'dash') mountCharts();
@@ -245,7 +249,8 @@ export const SHEETS: Sheets = {
   picker: { draw: pickerSheet, typed: false, live: true },
   libOne: { draw: libOneSheet, typed: false, live: true },
   exEdit: { draw: exEditSheet, typed: true },
-  exhist: { draw: exHistSheet, typed: false },
+  liftWhat: { draw: liftWhatSheet, typed: false },
+  liftNotes: { draw: liftNotesSheet, typed: true },
   bmenu: { draw: bmenuSheet, typed: false },
   recap: { draw: recapSheet, typed: false },
   imp: { draw: impSheet, typed: true },
