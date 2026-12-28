@@ -651,7 +651,7 @@ async function stats(P) {
       // A loaded lift is judged as before.
       L.state.sessions = [mk('b1', '2026-09-30', 'bench', [[100, 8, 1], [100, 8, 1]], [6, 10]), mk('b2', '2026-10-07', 'bench', [[100, 9, 1], [100, 8, 1]], [6, 10])]; L.invalidate();
       out.bench = L.IDX().prs.map(p => [p.date, p.type, p.big]);
-      out.guide = (() => { L.ACT.guideOpen({ dataset: {} }); L.state.modal = null; const t = document.querySelector('#modal').textContent.replace(/\s+/g, ' '); return /On a bodyweight lift a record is the set you did, judged at what you weighed that day, so a weigh-in never makes one or changes one\./.test(t) && /A bodyweight lift is read at your latest weigh-in for every workout, so the scale alone never moves it\./.test(t); })();
+      out.guide = (() => { L.ACT.guideOpen({ dataset: {} }); L.state.modal = null; const t = document.querySelector('#modal').textContent.replace(/\s+/g, ' '); return /On a bodyweight lift a record is the set you did, judged at what you weighed that day, so a weigh-in never makes one or changes one\./.test(t) && /A bodyweight lift is read at your latest weigh-in for every workout, so the scale alone never makes it go up\./.test(t); })();
       return out;
     }, [DATES, BW, seedBW.toString(), mk.toString()]);
     okR(r.prs.length === 0 && r.n30 === 0, 'eight identical weeks with weigh-ins going up: no PRs listed or counted (r32 had 10)', r);

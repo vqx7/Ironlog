@@ -110,6 +110,8 @@ export const PICK_DAYS = 7;
 
 /** Recovery's rule of thumb (used only for ranking, by Pick for me) takes a day off when every hard set of a muscle stopped at RECOVERY_EASY_RIR or more in reserve. */
 const RECOVERY_EASY_RIR = 3;
+/** How far the last set at a load falls under the first, as a share of it, before resting longer is said (a rule of thumb). */
+const FADE_SHARE = 0.25;
 
 /* IDX() is everything the screens read, built once per change, in steps,
    each below (tests/r36.js compares every number on random histories). */
@@ -988,11 +990,17 @@ function idxLiftIn(M: Model, id: string, exps: Exposure[]): ExStat {
     if (l3.every(x => x.topReps >= l3[0].topReps) && b >= a && c >= b && c - a >= 1) easier = drift(r1(a), r1(c));
   /* Widening set-to-set drop-off at an unchanged load: the top set still goes
      up but the back sets fall away. That is a fatigue or rest-length signal,
-     not lost strength, and no other number here shows it. */
+     not lost strength, and no other number here shows it. Said only once the last set is FADE_SHARE under the first:
+     14, 13, 12 is how sets go. */
   const first = l3 ? l3[0].drop : null,
     last = l3 ? l3[DRIFT_N - 1].drop : null;
   const fade =
-    l3 && l3.every(x => x.drop != null) && first != null && last != null && last - first >= 2
+    l3 &&
+    l3.every(x => x.drop != null) &&
+    first != null &&
+    last != null &&
+    last - first >= 2 &&
+    last >= FADE_SHARE * atLoad(l3[DRIFT_N - 1].pts, l3[0].topW)[0].r
       ? drift(first, last)
       : null;
   // best: the top estimate in the current rep range, which is what targets compare against. bestAll ignores rep range.

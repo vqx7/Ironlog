@@ -5,7 +5,7 @@
 import type { Exposure, ExerciseLike, ExPoint, Model, Trend, TrendWord } from './model';
 import { addDays, daysBetween, mean, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { BACK_DAYS, atLoad, lighter, scoreOf, sameAsked } from './formulas';
-import { scoredIn } from './setread';
+import { bwLoadIn, bwRefLoadIn, scoredIn } from './setread';
 
 /** A lift's line, in days and workouts (tried on lifters of known change; the exact numbers are choices): its last `days`
     (12 weeks; at 8 a lifter who gains reads up far less often, at 16 a turn shows later), a word from `workouts` over
@@ -175,32 +175,53 @@ function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   return real.filter(x => x.date >= since && (scored || Math.abs(x.topW - last.topW) < EPS_SAME));
 }
 
+/** How much more the reps or seconds of a lift with no estimate move than its load, percent for percent, a rule of thumb: by the formula of reps, 3 at 15 reps and 2.5 at 20; a hold's seconds, about 2 (Frey Law 2010: 1.6 for the grip, 2.3 for the trunk). */
+const REPS_PER_LOAD = 2.5;
 /** A lift's trend (Trend) from its sessions in date order. The index says its word only of a lift being trained now (logindex.ts idxLiftIn). */
 export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]): Trend {
   const scored = scoredIn(M, ex);
   const reads = workoutsRead(all, scored);
   const worth = (p: ExPoint): number => (scored ? scoreOf(p.load, p.r) : p.r);
-  /* A workout's reading is the average of its first planned sets at its working load, not its best set: a lifter who has
-     set 1 at the top of the range and keeps adding reps to the sets after it is getting stronger. Where the planned sets
-     changed, as many as the smaller plan, since a fourth or fifth set is done tired. A planned set left out is read at
-     what it usually is beside the sets done, for the same reason: skipping the last set is no rise. */
-  const did = reads.map(x => atLoad(x.pts, x.topW).map(worth));
-  const sets = Math.min(Math.max(...did.map(v => v.length)), ...reads.map(x => x.ps ?? x.topN)),
-    whole = did.flatMap(v => (v.length >= sets ? [v.slice(0, sets)] : []));
-  const ofWhole = (n: number): number => mean(whole.map(v => mean(v) / mean(v.slice(0, n))));
   // One level for each thing asked, on each machine (formulas.ts sameAsked).
   const levelOf = (x: Exposure): number =>
     reads.findIndex(
       y => y.mk === x.mk && ((!x.rr && !y.rr) || sameAsked({ ...y, share: undefined }, { ...x, share: undefined }))
     );
-  const dots = reads.flatMap((x, i) => {
-    const own = did[i].slice(0, sets),
-      v = own.length ? mean(own) * (own.length < sets ? ofWhole(own.length) : 1) : 0;
-    return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: String(levelOf(x)) }] : [];
-  });
-  if (!dots.length) return maxTrend(all);
-  // A reading by reps alone, or by seconds, swings by more than that from one day to the next: every workout stays.
-  const { word, f, use } = trendSays(scored ? steady(dots) : dots);
+  /* A workout's reading is the average of its first planned sets at its working load, not its best set: a lifter who has
+     set 1 at the top of the range and keeps adding reps to the sets after it is getting stronger. Where the planned sets
+     changed, as many as the smaller plan, since a fourth or fifth set is done tired. A planned set left out is read at
+     what it usually is beside the sets done, for the same reason: skipping the last set is no rise. */
+  const says = (of: (p: ExPoint, x: Exposure) => number): Said<Dot & { x: Exposure }> => {
+    const did = reads.map(x => atLoad(x.pts, x.topW).map(p => of(p, x)));
+    const sets = Math.min(Math.max(...did.map(v => v.length)), ...reads.map(x => x.ps ?? x.topN)),
+      whole = did.flatMap(v => (v.length >= sets ? [v.slice(0, sets)] : []));
+    const ofWhole = (n: number): number => mean(whole.map(v => mean(v) / mean(v.slice(0, n))));
+    const dots = reads.flatMap((x, i) => {
+      const own = did[i].slice(0, sets),
+        v = own.length ? mean(own) * (own.length < sets ? ofWhole(own.length) : 1) : 0;
+      return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: String(levelOf(x)) }] : [];
+    });
+    // A reading by reps alone, or by seconds, swings by more than that from one day to the next: every workout stays.
+    return trendSays(scored ? steady(dots) : dots);
+  };
+  const latest = says(worth),
+    ref = bwRefLoadIn(M, ex);
+  /* A bodyweight lift is read at the latest weigh-in, so the scale alone never makes it go up (V). Read so alone, a
+     lifter gaining weight at the same strength does fewer reps and is told it falls. So one not going up is read once
+     more, each workout at its own day's bodyweight, and the kinder of the two is said. */
+  const own =
+    ref > 0 && latest.word !== 'up'
+      ? says((p, x) => {
+          const share = p.load > 0 ? (p.load - ref + bwLoadIn(M, ex, x.date)) / p.load : 1;
+          return worth(p) * Math.max(share, 0) ** (scored ? 1 : REPS_PER_LOAD);
+        })
+      : latest;
+  const kinder = !!own.f && !!latest.f && own.f.week > latest.f.week,
+    word = kinder && own.word === 'up' ? 'unclear' : kinder ? own.word : latest.word,
+    { f, use } = kinder ? own : latest,
+    // Reps or seconds alone, by a rule of thumb, are at most level.
+    week = f && (kinder && !scored ? Math.min(f.week, Math.max(latest.f?.week ?? 0, 0)) : f.week);
+  if (!use.length) return maxTrend(all);
   /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated
      1RM, and only where the second is the better one of a rise, the lesser one of a fall, on one machine. */
   const best = (two: readonly (typeof use)[number][]): { p: ExPoint; mk: string } =>
@@ -212,7 +233,7 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   return {
     word,
     weeks: Math.round((use[use.length - 1].d - use[0].d) / WEEK_DAYS),
-    week: f && f.week,
+    week,
     margin: f && f.margin,
     n: use.length,
     line: f ? f.heights : [],

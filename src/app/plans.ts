@@ -41,7 +41,7 @@ export function planForIn(
   part?: 1 | 2
 ): Plan {
   // A freestyler follows no routine (freeModeIn), so on a workout of no routine day the one in use gives nothing.
-  const inR = R == null && !dayId && freeModeIn(M) ? null : routinePlanIn(M, exId, R, dayId, part);
+  const inR = !dayId && freeModeIn(M) ? null : routinePlanIn(M, exId, R, dayId, part);
   if (inR) return inR;
   const base = defPlanIn(M, exId, plain);
   if (plain) return base;

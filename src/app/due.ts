@@ -4,7 +4,7 @@
    itself. */
 
 import type { Model } from './model';
-import { activeRoutineIn, isRestWeekIn, restDayIn, weekFromIn, weekStartIn } from './model';
+import { activeRoutineIn, freeModeIn, isRestWeekIn, restDayIn, weekFromIn, weekStartIn } from './model';
 import type { Day, Routine, Session } from './types';
 import { dateIndexIn } from './logindex';
 import { skipsIn, spanOn, spansOf } from './breaks';
@@ -456,8 +456,9 @@ function nextDueIn(M: Model): NextDue | null {
   return null;
 }
 
-/** The next workout due, today's too, with lift `exId` in it: its date and its day of the routine; one no day of the next weeks trains, by the first day that plans it, with no date. Null where the routine doesn't plan the lift. */
+/** The next workout due, today's too, with lift `exId` in it: its date and its day of the routine; one no day of the next weeks trains, by the first day that plans it, with no date. Null where the routine doesn't plan the lift, and for one who follows none (freeModeIn). */
 export function nextWithIn(M: Model, exId: string): { d: string | null; day: Day } | null {
+  if (freeModeIn(M)) return null;
   const R = activeRoutineIn(M),
     t = M.today(),
     has = (day: Day): boolean => day.items.some(it => it.exId === exId);

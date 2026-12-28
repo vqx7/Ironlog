@@ -33,7 +33,8 @@ import {
   sinceBack,
   listLabel,
   sortedSessions,
-  goalState
+  goalState,
+  freeMode
 } from './live';
 import { machineName, fmtE, setShort, trendLine, setsDone, prWords, goalWords, machineSetup } from './display';
 import { fmtDate, WEEKDAYS, awayWords } from './format';
@@ -98,7 +99,9 @@ function whenSaid(exId: string, last: Exposure | undefined): string {
   const gone = state.exercises.some(e => e.id === exId && !e.archived)
     ? 'Not in your routine now'
     : 'Not in your library now';
-  return last ? `${gone} · Last done ${fmtDate(last.date)}` : gone;
+  const done = last && `Last done ${fmtDate(last.date)}`;
+  // One who follows no routine has none for a lift to be out of.
+  return done ? (freeMode() ? done : `${gone} · ${done}`) : gone;
 }
 
 /** What a lift's biggest number is of. */
@@ -147,7 +150,7 @@ function standPart(exId: string, mk: string): Part {
     reads = chartReads(exId, mk),
     latest = all[all.length - 1]?.mk === mk,
     tip = [reads.by === 'estimate' ? ESTIMATE_TIP : '', latest ? trendTip(exId) : ''].filter(Boolean).join(' ');
-  return html`<div class="lp-n"><div class=${reads.by === 'estimate' ? 'b' : 'b set'}>${bestNumber(ex, reads.by, best)}</div><div class="w"><b>${cameSaid(exId, mk)}</b>${bestWord(ex, reads.by)}${tip ? html` ${tipButton(tip, 'About these numbers')}` : nothing}</div></div>${chartPart(exId, mk)}`;
+  return html`<div class="lp-n"><div class=${reads.by === 'estimate' ? 'b' : 'b byset'}>${bestNumber(ex, reads.by, best)}</div><div class="w"><b>${cameSaid(exId, mk)}</b>${bestWord(ex, reads.by)}${tip ? html` ${tipButton(tip, 'About these numbers')}` : nothing}</div></div>${chartPart(exId, mk)}`;
 }
 /** The machines of a lift done on more than one, the one shown on. */
 function machinesPart(exId: string, mk: string): Part {
@@ -215,7 +218,7 @@ function nextPart(exId: string): Part {
     down,
     st?.easier ? easierText(ex, st.easier, raisesLoad(sg)) : '',
     st?.fade
-      ? `At ${saidLoad(ex, st.fade.w, st.fade.u)} your last set falls off more: ${st.fade.from} reps, then ${st.fade.to}. Rest longer between sets.`
+      ? `At ${saidLoad(ex, st.fade.w, st.fade.u)} your last set is now ${st.fade.to} ${ex.timed ? 'seconds' : 'reps'} under your first. Rest longer between sets.`
       : ''
   ].filter(Boolean);
   return html`<section class="nx3" id="liftNext"><h3>${!next ? 'Next Time' : next.d ? `Next, ${dayWord(next.d)}` : 'Next'}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</h3>${rows.map(

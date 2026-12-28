@@ -304,10 +304,19 @@ function endWords(end: End | null, plan: Plan, ex: ExerciseLike): string {
   return `${stays ? `${stays}, so go` : 'Go'} for ${top}.${next}`;
 }
 
-/** How to make each rep harder where the load can't go up, once every set is at the top of the range. */
-const HARDER = `To make it harder: lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch, go one side at a time, or add a drop set.`;
-/** The same of a hold on the body alone, whose load nothing else on the line names. */
-const HARDER_HOLD = 'To make it harder: add a plate or a vest and type it as the load, or do a harder version.';
+/* What makes a lift harder once every set is at the top of the range, by why its load doesn't go up. A pull-up at 12 reps
+   takes a little load next, not one arm; one with no help left on the machine, the lift itself. */
+const SLOW = `lower for ${SLOW_LOWER_S[0]} to ${SLOW_LOWER_S[1]} seconds with a pause at the stretch`,
+  CAN_LOAD = 'To make it harder: add a plate or a vest and type it as the load, or do a harder version.',
+  NO_MORE = `To make it harder: ${SLOW}, go one side at a time, or add a drop set.`;
+/** How to make each rep harder where the load doesn't go up by itself (above). */
+const HARDER: Record<End, string> = {
+  heaviest: NO_MORE,
+  fixed: NO_MORE,
+  unhelped: 'To make it harder: do the lift without the machine.',
+  bodyweight: `To make it harder: add a little load, a belt or a vest, and type it, or ${SLOW}.`,
+  core: CAN_LOAD
+};
 
 /** Words as a sentence of their own: a load of none ("BW") or a number stands as it is. */
 const sentence = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -347,7 +356,7 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
     reason = open ? why : '';
   // What was done earlier the same day is said in place of last time.
   const text = said(y.k !== 'same' && a.last, why, ...allOutWords(ex, plan), open && ruleOfIn(M, ex, plan, a));
-  const harder = y.k !== 'more' || y.end == null ? null : !ex.timed ? HARDER : y.end === 'core' ? HARDER_HOLD : null;
+  const harder = y.k !== 'more' || y.end == null || (ex.timed && y.end !== 'core') ? null : HARDER[y.end];
   return {
     ...a,
     text,
