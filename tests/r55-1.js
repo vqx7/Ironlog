@@ -42,17 +42,19 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
   const toastText = () => ev(() => { const el = document.getElementById('toast'); return el && !el.hidden ? el.innerText : ''; });
   const typ = async (sel, v) => { await page.fill(sel, String(v)); await page.dispatchEvent(sel, 'input'); await page.dispatchEvent(sel, 'change'); await wait(60); };
   const W = (b, s) => `.sg input[data-f="w"][data-b="${b}"][data-s="${s}"]`, R = (b, s) => `.sg input[data-f="r"][data-b="${b}"][data-s="${s}"]`;
-  const startDay = async di => { await ev(di => { const L = window.__ironlog; L.state.draft = null; L.ui.tab = 'today'; L.ui.todayDay = di; L.render(); }, di); await page.click('.hero [data-act="startSession"]:not([data-light])'); await wait(200); await ev(() => { window.__ironlog.state.draft._rampAsked = true; }); };
-  // Answers every question Finish asks until the recap shows; the recap's text.
-  const finishRecap = async () => { await ev(() => window.__ironlog.ACT.finish()); await wait(200); for (let k = 0; k < 5; k++) { const m = await modal(); if (!m) return ''; if (m.kind === 'recap') return m.text; await ev(() => window.__ironlog.ACT.mOk()); await wait(200); } return ''; };
+  const startDay = async di => { await ev(di => { const L = window.__ironlog; L.state.draft = null; L.ui.pages = []; L.ui.tab = 'today'; L.ui.todayDay = di; L.render(); }, di); await page.click('.hero [data-act="startSession"]:not([data-light])'); await wait(200); await ev(() => { window.__ironlog.state.draft._rampAsked = true; }); };
+  // In 3.0 each group of Settings is a page of its own, opened from the list.
+  const setPage = async g => { await ev(g => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g } }); }, g); await wait(200); };
+  // Answers every question Finish asks until the recap shows; the recap's text. Complete Workout's sheet, which 3.0 shows first
+  // where something is left, is answered with its own button.
+  const finishRecap = async () => { await ev(() => window.__ironlog.ACT.finish()); await wait(200); for (let k = 0; k < 5; k++) { const m = await modal(); if (!m) return ''; if (m.kind === 'recap') return m.text; if (m.kind === 'finish') await page.click('#modal [data-act="finSave"], #modal [data-act="finDone"]'); else await ev(() => window.__ironlog.ACT.mOk()); await wait(200); } return ''; };
 
   // ---- 327 b: a change of units is never a PR. Bench 100 kg x 8 x 4 twice, units set to lb in Settings, then the same load
   // typed as its conversion, 220.5 lb (100.017 kg), the Last column showing 100 kg as typed (2.65, P-38; it showed 220.5
   // before). r55 announced a Weight PR and saved one, made of the rounding.
   {
     await log([ses('u1', '2026-10-01', 'bench', [6, 10], Array(4).fill([100, 8])), ses('u2', '2026-10-08', 'bench', [6, 10], Array(4).fill([100, 8]))]);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:general'] = true; L.render(); });
-    await page.selectOption('select[data-bind="unit"]', 'lb'); await wait(150);
+    await setPage('gym'); await page.click('#setPage [data-act="setTo"][data-s="unit"][data-v="lb"]'); await wait(150);
     await startDay(0);
     await ev(() => { const L = window.__ironlog; const d = L.state.draft; d.ex = d.ex.filter(b => b.exId === 'bench'); L.saveNow(); L.render(); });
     const shown = await ev(() => String(window.__ironlog.state.draft.ex[0].last || ''));
@@ -108,8 +110,8 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const sig = () => ev(() => { const d = window.__ironlog.state.draft; return d.ex.map(b => `${b.exId}${b.light ? '(L)' : ''}:${b.sw}:${b.sets.length}`).join(' '); });
     const logSet = async (b, s, w, r) => { if (w != null) await typ(W(b, s), w); await typ(R(b, s), r); await page.click(`[data-act="sDone"][data-b="${b}"][data-s="${s}"]`); await wait(150); const m = await modal(); if (m && m.kind === 'confirm') { await ev(() => window.__ironlog.ACT.mOk()); await wait(100); } };
     const lighten = async () => {
-      // The check-in is a sheet behind its button since r69 (a fold at the top of the session until then); the third answer closes it.
-      if (!(await page.$('[data-act="makeLight"]'))) { await wkOp(page, 'chkOpen'); const ks = await ev(() => [...new Set([...document.querySelectorAll('#modal [data-act="chk"]')].map(b => b.dataset.k))]); for (const k of ks) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`); await wait(80); } }
+      // The check-in is a sheet behind its button since r69 (a fold at the top of the session until then); in 3.0 it stays open until Done (tests/workout-menu.js).
+      if (!(await page.$('[data-act="makeLight"]'))) { await wkOp(page, 'chkOpen'); const ks = await ev(() => [...new Set([...document.querySelectorAll('#modal [data-act="chk"]')].map(b => b.dataset.k))]); for (const k of ks) { await page.click(`#modal [data-act="chk"][data-k="${k}"][data-v="1"]`); await wait(80); } await page.click('#modal .btn.primary[data-act="mClose"]'); await wait(200); }
       await page.click('[data-act="makeLight"]'); await wait(200);
     };
     await startDay(0); await logSet(0, 0, 60, 8);
@@ -120,8 +122,8 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await startDay(0); await logSet(0, 0, 60, 8);
     const b0 = await sig(); await lighten(); await logSet(1, 0, null, 8);
     const b1 = await ev(() => window.__ironlog.state.draft.ex[1].sets[0].done);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); }); await page.click('#view [data-act="undo"]'); await wait(250);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+    await setPage('data'); await page.click('#setPage [data-act="undo"]'); await wait(250);
+    await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); });
     const b2 = await sig(), kept = await ev(() => window.__ironlog.state.draft.ex[1].sets[0].done);
     const rest = s => s.split(' ').filter((_, i) => i !== 1).join(' ');
     ok(b1 && rest(b2) === rest(b0) && kept, 'Make It Lighter, a set logged on a lightened exercise, then Undo from Settings: the others are back as they were and that exercise keeps the set logged since (r55 left all of them lighter)', { b0, b2, kept });
@@ -131,7 +133,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await page.reload(); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(800);
     const afterReload = await ev(() => { const L = window.__ironlog; return { undo: L.undoStack ? L.undoStack.length : null, draft: !!L.state.draft, modal: L.ui.modal && L.ui.modal.kind }; });
     await ev(() => window.__ironlog.ACT.undo()); await wait(300);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+    await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); });
     const c2 = await sig();
     ok(afterReload.undo > 0 && afterReload.draft && c2 === c0, 'a guard: Make It Lighter, the app reopened, then Undo: every exercise is back as it was (r55 did this; a fix comparing the raw copies would not, the spec review)', { afterReload, c0, c2 });
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
@@ -203,7 +205,7 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     // Finish's Mark them done and save asks about it too, rather than saving it as missed.
     await ev(() => window.__ironlog.ACT.finish()); await wait(200);
-    const f1 = await modal(); if (f1 && /no checkmark/.test(f1.text)) { await page.click('#modal [data-act="mOk"]'); await wait(200); }
+    const f1 = await modal(); if (f1 && f1.kind === 'finish' && /1 set filled in but not marked done/.test(f1.text)) { await page.click('#modal [data-act="finSave"]'); await wait(200); }
     const f2 = await modal();
     ok(f2 && f2.buttons.join('|') === 'Log It as Missed|Fix It', 'and at Finish, Mark it done and save asks the same before saving it', { f1: f1 && f1.text.slice(0, 80), f2 });
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.saveNow(); L.render(); });
@@ -253,8 +255,8 @@ const ses = (id, date, exId, rr, sets, extra) => Object.assign({ id, date, dayId
     const onLb = lb => { const k = (lb - 45) / 10; return Math.abs(k - Math.round(k)) < 1e-3 && lb >= 45 - 1e-6; };
     const onKg = kg => { const k = (kg - 20) / 5; return Math.abs(k - Math.round(k)) < 1e-3 && kg >= 20 - 1e-6; };
     const readBench = async (unit, plate) => {
-      await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.state.settings.barKg = undefined; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:gym'] = true; L.render(); });
-      await page.click(`[data-act="gymPlate"][data-v="${plate}"]`); await wait(120);
+      await ev(() => { const L = window.__ironlog; delete L.state.settings.gym; L.state.settings.barKg = undefined; L.saveNow(); }); await setPage('gym');
+      await page.click(`#setPage [data-act="gymPlate"][data-v="${plate}"]`); await wait(120);
       await startDay(0);
       const k = unit === 'lb' ? 1 / LB : 1;
       const b = await ev(() => { const L = window.__ironlog; const d = L.state.draft; const bi = d.ex.findIndex(x => x.exId === 'bench'); L.ACT.wAdd({ dataset: { b: String(bi) } }); L.ACT.wAdd({ dataset: { b: String(bi) } }); const b = d.ex[bi]; return { sw: b.sw, warm: b.sets.filter(x => x.warm).map(x => x.w), text: b.text || b.target }; });
