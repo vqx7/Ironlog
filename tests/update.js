@@ -55,15 +55,15 @@ const server = http.createServer((req, res) => {
   ok(!(await bar()), 'first install: no update prompt');
 
   // The privacy line.
-  const priv = await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render();
+  const priv = await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } });
     document.querySelectorAll('#view details').forEach(d => d.open = true); const p = document.getElementById('privacy'); return p ? { t: p.innerText, tip: (p.querySelector('.tipi') || {}).dataset } : null; });
-  // Since r69 the line is short and every word it said is in its i (V, 2026-11-03).
-  ok(priv && /nothing sent without an account/.test(priv.t) && priv.tip && /^No ads, no tracking, and nothing sent without an account\./.test(priv.tip.tip), 'Settings shows the privacy line for the app: ' + (priv && priv.t));
+  // Since r69 the line is short and every word it said is in its i (V, 2026-11-03); in 3.0 it is a row of Settings' "More", named "Privacy", its short words under the name.
+  ok(priv && /Nothing is sent without an account/.test(priv.t) && priv.tip && /^No ads, no tracking, and nothing sent without an account\./.test(priv.tip.tip), 'Settings shows the privacy line for the app: ' + (priv && priv.t));
   ok(priv && priv.tip && /GitHub Pages/.test(priv.tip.tip) && /app owner/.test(priv.tip.tip) && /keep a backup file or an account/.test(priv.tip.tip), 'the privacy tip explains the host, the account option and backups');
 
   // A session in progress with one logged set and its rating, kept across the update (reps in reserve on; a new
   // install starts with it off).
-  await page.evaluate(() => { const L = window.__ironlog; L.state.settings.rirMode = 'on'; L.makeDemo(); L.ui.tab = 'today'; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
+  await page.evaluate(() => { const L = window.__ironlog; L.state.settings.rirMode = 'on'; L.makeDemo(); L.ui.tab = 'today'; L.ui.pages = []; L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(150);
   await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await page.waitForTimeout(150);
   await page.click('.rirb[data-b="0"][data-s="0"]'); await page.waitForTimeout(100);

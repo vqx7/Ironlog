@@ -1,7 +1,7 @@
 // Two builds on one account (PENDING 333): phones update at different times, so for a while after a release one phone
 // runs a build before and another runs this one, both synced to one account (tests/pageaccount.js). An older build
 // keeps the fields it does not know (keepExtra) and never reads them. What must hold, for the build before this one
-// and for 2.96, the first whose account is its rows:
+// (2.98), for 2.97.1 and for 2.96, the first whose account is its rows:
 //   (1) a log made on this build reaches the older phone whole, each set's row id kept, and syncing it back and forth
 //       writes nothing more (the two builds read every record the same, so they never ping-pong);
 //   (2) an edit on either phone reaches the other, the row ids kept;
@@ -13,7 +13,10 @@
 //   (6) a lift's unit and the scale's (2.66), and the style (2.77.1), reach the older phone, are kept there through its
 //       own edits and come back, with nothing more written; Standard picked again reaches it too.
 //   (8) a lift planned as more than one kind of set (2.98), or with an all-out last set: from then on, and not before, the
-//       account asks for this build, so a phone on 2.97.1 stops, says to update, writes nothing and keeps its log.
+//       account asks for this build, so a phone on 2.97.1 stops, says to update, writes nothing and keeps its log. A phone
+//       on 2.98 reads such a plan and goes on saving;
+//   (9) beside a phone on 2.98: a goal set here (3.0 keeps the day it was set, which 2.98 drops): from then on, and not
+//       before, the account asks for this build, and the phone on 2.98 stops the same way.
 // And on one phone with no account:
 //   (7) the update from 2.69: a tab that takes it reads the log as it is and writes nothing it did not change, so a
 //       delete or an Undo made on 2.69 stands, in two tabs.
@@ -24,7 +27,9 @@ const { open, tab, engine } = require('./h');
 const { pageAccount } = require('./pageaccount');
 const fails = []; const check = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 800) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const OLDER = process.argv[2] ? [process.argv[2]] : ['baselines/r156.html', 'baselines/r154.html'];
+const OLDER = process.argv[2] ? [process.argv[2]] : ['baselines/r157.html', 'baselines/r156.html', 'baselines/r154.html'];
+// The first build that reads a plan of more than one kind of set (2.98): a phone on it goes on saving beside such a plan.
+const LINES_FROM = 157;
 const CLOCK = '2026-10-21T10:00:00';
 
 // A phone: a page of the given build, signed in to the account as uid (cloud null: no account), past the first page.
@@ -170,18 +175,49 @@ async function beside(browser, OLD) {
   const said8 = P => P.ev(() => { const c = window.__ironlog.cloudState(); return [c.status, c.err || '']; });
   const was8 = asks(), now8 = [await said8(N), await said8(O)];
   ok(was8 === 4 && now8.every(x => x[0] === 'synced'), 'while every lift has plain sets, the account asks for no newer build and both phones are saved', { was8, now8 });
-  const uid = await N.ev(() => { const L = window.__ironlog; const u = L.state.routines.find(r => r.id === L.state.activeRoutineId).days.flatMap(d => d.items)[0].uid; L.ui.tab = 'program'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; return u; });
+  // 3.0: Plan's days are folded, so the lift's day is opened by its head first.
+  const [uid, did] = await N.ev(() => { const L = window.__ironlog; const d = L.state.routines.find(r => r.id === L.state.activeRoutineId).days.find(d => d.items.length); L.ui.tab = 'program'; L.ui.pages = []; L.render(); return [d.items[0].uid, d.id]; });
+  await N.page.locator(`#view .pdh[data-act="dFold"][data-id="${did}"]`).click(); await wait(200);
   await N.page.locator(`#view [data-act="toggleItem"][data-uid="${uid}"]`).first().click(); await wait(200);
   await N.page.locator(`#view [data-act="styleOpen"][data-uid="${uid}"]`).click(); await wait(250);
   await N.page.locator('#modal [data-act="stylePick"][data-k="heavy"]').click(); await wait(250);
   await N.settle();
+  const reads = Number(said.slice(1)) >= LINES_FROM;
+  // What the older phone says and keeps once it has synced and something is typed on it.
+  const typed8 = async word => {
+    const w = cloud.writes.length, log = await O.ev(() => window.__ironlog.state.sessions.length);
+    await O.settle(); await O.ev(word => { const L = window.__ironlog; L.state.settings.userName = word; L.saveNow(); }, word); await O.settle();
+    return { w, log, o: { said: await said8(O), log: await O.ev(() => [window.__ironlog.state.sessions.length, window.__ironlog.state.settings.userName]) } };
+  };
+  if (!reads) {
   const w8 = cloud.writes.length, log8 = await O.ev(() => window.__ironlog.state.sessions.length);
   await O.settle(); await O.ev(() => { const L = window.__ironlog; L.state.settings.userName = 'typed after'; L.saveNow(); }); await O.settle();
   const o8 = { said: await said8(O), log: await O.ev(() => [window.__ironlog.state.sessions.length, window.__ironlog.state.settings.userName]) };
   ok(asks() === 5 && o8.said[0] === 'offline' && /^Update the app to keep saving to your account\. Your log stays on this phone\.$/.test(o8.said[1]) && cloud.writes.length === w8 && o8.log.join() === `${log8},typed after`, 'one lift set to "Heavy, Then Lighter" here: the older phone stops, says to update, writes nothing, and keeps its log and what is typed on it', { level: asks(), o8, wrote: cloud.writes.slice(w8) });
+  } else {
+    // A phone on 2.98 reads such a plan: it goes on saving, and what is typed on it reaches this phone.
+    const t = await typed8('typed after'); await N.settle();
+    const here = await N.ev(() => window.__ironlog.state.settings.userName);
+    ok(asks() === 5 && t.o.said[0] === 'synced' && cloud.writes.length > t.w && here === 'typed after', 'one lift set to "Heavy, Then Lighter" here: a phone on 2.98, which reads such a plan, goes on saving, and what is typed on it reaches this one', { level: asks(), t, here });
+  }
   // Back to plain sets, the account goes on asking: a workout done on the plan is in the log.
   await N.ev(uid => { const L = window.__ironlog; L.act(() => { const it = L.state.routines.flatMap(r => r.days).flatMap(d => d.items).find(i => i.uid === uid); delete it.sp; }); }, uid); await N.settle();
   ok(asks() === 5 && (await said8(N))[0] === 'synced', 'and it is never asked to take less again', { level: asks(), said: await said8(N) });
+  if (reads) {
+    /* ---- (9) What 3.0 keeps that 2.98 drops (the day a goal was set): a goal set by taps on this phone, and from then
+       on, not before, the account asks for this build, so the phone on 2.98 stops, says to update, writes nothing and
+       keeps its log. */
+    const ex9 = await N.ev(() => { const L = window.__ironlog; return L.state.routines.find(r => r.id === L.state.activeRoutineId).days.find(d => d.items.length).items[0].exId; });
+    await N.ev(ex => window.__ironlog.ACT.goalOpen({ dataset: { ex } }), ex9); await wait(250);
+    await N.page.fill('#goalW', '100'); await N.page.fill('#goalR', '5'); await N.page.click('#modal [data-act="goalSave"]'); await wait(250);
+    await N.settle();
+    const level9 = await N.ev(() => window.__ironlog.rowsLevel);
+    const t = await typed8('typed later');
+    ok(asks() === level9 && level9 > 5 && t.o.said[0] === 'offline' && /^Update the app to keep saving to your account\. Your log stays on this phone\.$/.test(t.o.said[1]) && cloud.writes.length === t.w && t.o.log.join() === `${t.log},typed later`, '(9) a goal set here, whose day 2.98 would drop: the phone on 2.98 stops, says to update, writes nothing, and keeps its log and what is typed on it', { level: asks(), level9, t, wrote: cloud.writes.slice(t.w) });
+    await N.ev(ex => { const L = window.__ironlog; L.ACT.goalOpen({ dataset: { ex } }); }, ex9); await wait(250);
+    await N.page.click('#modal [data-act="goalClear"]'); await wait(250); await N.settle();
+    ok(asks() === level9 && (await said8(N))[0] === 'synced', '(9) the goal removed, the account goes on asking for this build', { level: asks(), said: await said8(N) });
+  }
   return pages;
 }
 
@@ -227,8 +263,9 @@ async function beside(browser, OLD) {
     await wait(300);
     const U = await update(U0); pages.push(U);
     const before = await ids(U);
-    await U.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-    await wait(200); await U.ev(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; })); await wait(100);
+    // 3.0: Undo is on Settings' "Your Data" page.
+    await U.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
+    await wait(200);
     await U.page.click('#view [data-act="undo"]'); await wait(400);
     ok(before === 'i1 i2 i3 i4 i5' && (await ids(U)) === '', '(7) Undo of an import made on 2.69, after the update, takes back every session it brought in, the machine lifts\' too (REV24-5)', { before, after: await ids(U) });
     // (c) One phone, two tabs, both on this build after the update from 2.69; Erase everything in tab 2: no session
@@ -239,8 +276,8 @@ async function beside(browser, OLD) {
     const W2 = await tab(W1, 'index.html'); W2.ev = (f, a) => W2.page.evaluate(f, a); pages.push(W2);
     await wait(500);
     const both = [await ids(W1), await ids(W2)];
-    await W2.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); }); await wait(200);
-    await W2.ev(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; })); await wait(100);
+    // 3.0: "Erase Everything" is on Settings' "More" page.
+    await W2.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); }); await wait(200);
     await W2.page.click('#view [data-act="resetAll"]'); await wait(300); await W2.page.click('#modal [data-act="mOk"]'); await wait(1500);
     const erased = [await ids(W1), await ids(W2), await W1.ev(() => JSON.parse(__stored()).sessions.length)];
     ok(both[0] === 'f1 m1 m2 m3' && both[1] === both[0] && erased[0] === '' && erased[1] === '' && erased[2] === 0, '(7) two tabs on this build after the update: Erase Everything in one leaves no session in either, nor on the phone (REV24-3)', { both, erased });

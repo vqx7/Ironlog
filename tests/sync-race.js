@@ -57,8 +57,8 @@ fs.cpSync(DIST, tmp, { recursive: true });
   }
   const synced = D => D.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
   async function signIn(D, email) {
-    await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
-    await D.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+    await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
+    await D.page.click('#view [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
     await D.page.fill('#modal [data-abind="email"]', email); await D.page.fill('#modal [data-abind="pw"]', 'correct horse 1');
     await D.page.click('#modal [data-act="acctSubmit"]');
     await D.page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 });
@@ -162,8 +162,8 @@ fs.cpSync(DIST, tmp, { recursive: true });
   {
     fake.addUser('six@example.com', 'correct horse 1');
     const A = await device('A');
-    await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
-    await A.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+    await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
+    await A.page.click('#view [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
     fake.failOnce('/auth/v1/token', 500, { code: 500, error_code: 'unexpected_failure', msg: 'pq: relation "auth.refresh_tokens" does not exist' });
     await A.page.fill('#modal [data-abind="email"]', 'six@example.com'); await A.page.fill('#modal [data-abind="pw"]', 'correct horse 1');
     await A.page.click('#modal [data-act="acctSubmit"]');

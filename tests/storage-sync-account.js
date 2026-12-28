@@ -95,23 +95,33 @@ async function from_r55b() {
       await O.signIn(email);
       return O;
     }
-    // A new phone's first run: no account yet, a ready-made routine picked.
+    // A new phone's first run: no account yet (the first page asks for none), a ready-made routine picked.
     async function firstRun() {
       const A = await device(); await wait(600);
-      await A.page.click('#obPage [data-act="obAcctLater"]'); await wait(300);
       return A;
+    }
+    // A ready-made routine picked from the first page: "Pick a Routine", every one listed, the one named, "No Set Days".
+    async function pickReady(D, k) {
+      await D.page.click('#obPage [data-act="obDays"]'); await wait(300); await D.page.click('#obPage [data-act="obAll"]'); await wait(300);
+      await D.page.click(`#obPage [data-act="tplPick"][data-k="${k}"]`); await D.page.click('#modal [data-act="whenAny"]'); await wait(400);
+    }
+    // A weigh-in on a phone with nothing logged: the first page has no field for one, so it is typed on the bodyweight sheet.
+    async function weighIn(D, v) {
+      await D.ev(() => window.__ironlog.ACT.bwOpen({ dataset: {} })); await wait(200);
+      await D.page.fill('#bwSheetVal', v); await D.page.click('#modal [data-act="addBW"]'); await wait(300);
     }
 
     // ---- A workout finished on a new phone's first run, then a sign-in in the same run.
     {
       const O = await account('one@example.com', [mk('old1', '2026-10-01', 'Old phone day')]); await O.ctx.close();
       const A = await firstRun();
-      await A.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await A.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await A.page.click('#modal [data-act="whenAny"]'); await wait(400);
+      await pickReady(A, 'ul4');
       await A.page.click('#view [data-act="startSession"]'); await wait(400);
       await A.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '135'); await A.page.locator('#view .sg input[data-f="w"][data-b="0"][data-s="0"]').blur(); await wait(200);
       for (let s = 0; s < 3; s++) { await A.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(200); }
       await A.ev(() => window.__ironlog.ACT.finish()); await wait(300);
+      // With sets left "Complete Workout" opens its sheet: "Save 3 Sets" keeps what is done.
+      if (await A.ev(() => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'finish'; })) { await A.page.click('#modal [data-act="finSave"]'); await wait(400); }
       for (let k = 0; k < 4 && await A.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm'); k++) { await A.page.click('#modal [data-act="mOk"]'); await wait(400); }
       await A.ev(() => window.__ironlog.ACT.mClose()); await wait(200);
       const mine = await A.ev(() => window.__ironlog.state.sessions.map(s => s.id));
@@ -126,9 +136,8 @@ async function from_r55b() {
     {
       const O = await account('two@example.com', [mk('old2', '2026-10-01', 'Old phone day')]); await O.ctx.close();
       const A = await firstRun();
-      await A.page.fill('#obBw', '180'); await A.page.locator('#obBw').blur(); await wait(300);
-      await A.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await A.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await A.page.click('#modal [data-act="whenAny"]'); await wait(400);
+      await weighIn(A, '180');
+      await pickReady(A, 'ul4');
       await A.page.click('#view [data-act="startSession"]'); await wait(400);
       for (let s = 0; s < 2; s++) { await A.page.fill(`#view .sg input[data-f="w"][data-b="0"][data-s="${s}"]`, '135'); await A.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(200); }
       const bw0 = await A.ev(() => window.__ironlog.state.bodyweights.length);
@@ -156,7 +165,7 @@ async function from_r55b() {
     {
       const O = await account('four@example.com', [mk('real1', '2026-10-01', 'Real day')]); await O.ctx.close();
       const A = await firstRun();
-      await A.page.fill('#obBw', '180'); await A.page.locator('#obBw').blur(); await wait(300);
+      await weighIn(A, '180');
       await A.page.click('#obPage [data-act="demoLoad"]'); await wait(200); await A.page.click('#modal [data-act="mOk"]'); await wait(600);
       await A.reload();
       const demo0 = await A.ev(() => window.__ironlog.state.sessions.filter(s => s.demo).length);
@@ -169,7 +178,8 @@ async function from_r55b() {
 
     // The independent review of r55 (each found on r55 and on r54 too).
     const draftOf = D => D.ev(() => { const d = window.__ironlog.state.draft; return d ? { id: d.id, name: d.dayName, done: d.ex.reduce((a, b) => a + b.sets.filter(x => x.done).length, 0) } : null; });
-    const answer = async D => { for (let k = 0; k < 3 && await D.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm'); k++) { await D.page.click('#modal [data-act="mOk"]'); await wait(300); } };
+    // "Complete Workout" with sets left opens its sheet, where "Save N Sets" keeps what is done; any question after it is answered.
+    const answer = async D => { if (await D.ev(() => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'finish'; })) { await D.page.click('#modal [data-act="finSave"]'); await wait(300); } for (let k = 0; k < 3 && await D.ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm'); k++) { await D.page.click('#modal [data-act="mOk"]'); await wait(300); } };
     // ---- Demo data on a phone, then a sign-in to a new account with nothing in it: the demo stays out of it too.
     {
       fake.addUser('six@example.com', 'correct horse 9');
@@ -186,8 +196,10 @@ async function from_r55b() {
     {
       const O = await account('seven@example.com', [mk('acc7', '2026-10-01', 'Old phone day')]); await O.ctx.close();
       const A = await firstRun();
-      await A.page.click('#obPage [data-act="obOwn"]'); await wait(400);
-      await A.ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); R.name = 'My new plan'; L.ui.bRoutine = R.id; L.ui.bTarget = 0; L.render(); L.ACT.libAdd({ dataset: { ex: 'bench' } }); L.saveNow(); });
+      // "Build Your Own": named and made, then a lift added to its first workout from the library.
+      await A.page.click('#obPage [data-act="rNew"]'); await wait(300); await A.page.fill('#modal [data-nb="name"]', 'My new plan'); await A.page.click('#modal [data-act="rNewSave"]'); await wait(400);
+      await A.page.click('.pd .pb [data-act="pickDay"]'); await wait(300); await A.page.fill('#pickQ', 'bench'); await wait(200); await A.page.click('#modal .nav.lb .ib'); await wait(200); await A.page.click('#modal [data-act="mClose"]'); await wait(200);
+      await A.ev(() => window.__ironlog.saveNow());
       await A.signIn('seven@example.com');
       const after = await A.ev(() => { const s = window.__ironlog.state; return { routines: s.routines.map(r => r.name), sessions: s.sessions.map(x => x.id) }; });
       await A.ev(() => window.__ironlog.flush()); await wait(800);
@@ -198,14 +210,13 @@ async function from_r55b() {
     // ---- A workout in progress on each of two phones at a first sign-in: neither's ticked sets are lost.
     {
       const O = await account('eight@example.com', [mk('acc8', '2026-10-01', 'Old phone day')]);
-      await O.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+      await O.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
       await O.page.click('#view [data-act="startSession"]'); await wait(400);
       for (let s = 0; s < 2; s++) { await O.page.fill(`#view .sg input[data-f="w"][data-b="0"][data-s="${s}"]`, '225'); await O.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(200); await answer(O); }
       await O.ev(() => window.__ironlog.flush()); await wait(1200);
       const o0 = await draftOf(O);
       const B = await firstRun();
-      await B.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await B.page.click('#modal [data-act="tplPick"][data-k="full3"]'); await B.page.click('#modal [data-act="whenAny"]'); await wait(400);
+      await pickReady(B, 'full3');
       await B.page.click('#view [data-act="startSession"]'); await wait(400);
       await B.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '95'); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200); await answer(B);
       const b0 = await draftOf(B);
@@ -321,7 +332,7 @@ async function from_r55b() {
     // workout is in its History once, its cardio once (the reviewed r55 held it twice, under one id, until a reload).
     {
       const O = await account('thirteen@example.com', [mk('acc13', '2026-10-01', 'Old phone day')]);
-      await O.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+      await O.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
       await O.page.click('#view [data-act="startSession"]'); await wait(400);
       for (let s = 0; s < 2; s++) { await O.page.fill(`#view .sg input[data-f="w"][data-b="0"][data-s="${s}"]`, '225'); await O.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${s}"]`); await wait(200); await answer(O); }
       await O.ev(() => { const L = window.__ironlog; L.ACT.cDraftAdd({ dataset: { when: 'after' } }); L.state.draft.cardio[0].min = 20; L.state.draft.chk = { sleep: 1, energy: 2, joints: 3 }; L.saveNow(); });
@@ -329,8 +340,7 @@ async function from_r55b() {
       // Its start: when the lifting began (NEW-129), as Finish would save it.
       const o0 = await O.ev(() => { const d = window.__ironlog.state.draft; return { id: d.id, cardio: d.cardio[0].id, t: d.begunAt || d.startedAt }; });
       const B = await firstRun();
-      await B.page.click('#obPage [data-act="obSample"]'); await wait(300);
-      await B.page.click('#modal [data-act="tplPick"][data-k="full3"]'); await B.page.click('#modal [data-act="whenAny"]'); await wait(400);
+      await pickReady(B, 'full3');
       await B.page.click('#view [data-act="startSession"]'); await wait(400);
       await B.page.fill('#view .sg input[data-f="w"][data-b="0"][data-s="0"]', '95'); await B.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200); await answer(B);
       await B.signIn('thirteen@example.com');
@@ -1096,9 +1106,10 @@ async function from_r80b() {
     pa = await A.photo();
     ok(!pa.shown && !pa.held, '3. another account with no photo, signed in on that phone, shows none', pa);
     // An account with no log lands on Set up after a sign-out took the log off; set up, as the lifter would, then Today.
-    await A.ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'today'; L.render(); });
+    await A.ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
     await wait(300);
-    const line = await A.ev(() => !!document.getElementById('photoBar'));
+    // Today's card carries the line: the photo's is its message of kind "photo".
+    const line = await A.ev(() => !!document.querySelector('#notice[data-k="photo"]'));
     ok(line, "3. and Today's line offers a photo again");
     await A.signOut(true);
     pa = await A.photo();
@@ -1130,13 +1141,13 @@ async function from_r80b() {
 
     // 6. Erase everything while syncing removes the photo from the account; Delete my account takes it off the phone.
     ok = okAs('S-31');
-    await B.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
+    await B.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); });
     await B.ev(() => window.__ironlog.ui && document.querySelector('[data-act="resetAll"]') && document.querySelector('[data-act="resetAll"]').click());
     await wait(300);
     await B.page.click('#modal [data-act="mOk"]').catch(() => {});
     await wait(2500);
     ok(photoIn('a@example.com') === null, '6. Erase Everything while syncing removes the photo from the account', photoIn('a@example.com'));
-    await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+    await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
     await wait(300);
     fake.deployDelete(true);
     const delBtn = await C.page.$('[data-act="acctDelete"]');
@@ -1292,8 +1303,8 @@ async function phonesOn(src, tag) {
     };
     D.pull = async () => { await page.evaluate(() => window.__ironlog.sync()); await wait(800); await D.settled(); };
     D.edit = async (f, a, synced = true) => { await page.evaluate(([src, a]) => { const L = window.__ironlog, f = new Function('return ' + src)(); L.act(() => f(L.state, a, L)); L.render(); }, [String(f), a]); await wait(1800); if (synced) await D.settled(); };
-    /** Settings > "More", opened: what it says of the account, and which buttons it has. */
-    D.more = () => page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const line = document.getElementById('rowsLine'); const more = document.querySelector('#view [data-mkey="more"]'); return { line: line ? line.textContent : null, copy: !!(more && more.querySelector('[data-act="diagCopy"]')), text: more ? more.innerText : '', all: document.getElementById('view').innerText }; });
+    /** Settings, then its page "More", opened: what they say of the account (`all`: the tab, whose first row says how the log is saved, and the page), and which buttons "More" has. */
+    D.more = () => page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); const tab = document.getElementById('view').innerText; L.ACT.setOpen({ dataset: { g: 'more' } }); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const line = document.getElementById('rowsLine'); const more = document.getElementById('view'); return { line: line ? line.textContent : null, copy: !!(more && more.querySelector('[data-act="diagCopy"]')), text: more ? more.innerText : '', all: tab + '\n' + document.getElementById('view').innerText }; });
     /** The log a lifter sees, by session: its id and note. */
     D.log = () => page.evaluate(() => window.__ironlog.state.sessions.map(s => s.id + ':' + s.notes).sort().join());
     return D;
@@ -1339,15 +1350,17 @@ async function one_way() {
   let rows = await rowsOf(), more = await A.more();
   // The highest level this build syncs at; an account none of whose lifts is planned as more than one kind of set is asked for the one before.
   const LEVEL = await A.ev(() => window.__ironlog.rowsLevel);
-  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:typed meanwhile:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === LEVEL - 1, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
+  // The level a log with none of the newer kinds of record asks for: every build since the rows reads it.
+  const PLAIN = 4;
+  ok(rowSess(rows) === 'r1:edited before the tables:log,r2:typed meanwhile:log' && layoutRow(rows).decides === 'rows' && layoutRow(rows).level === PLAIN, 'an account saved in documents is moved to its rows at the next visit, every session a row', { sess: rowSess(rows), layout: layoutRow(rows) });
   ok(docsOf(fake, U) === docs, 'and its documents stay as they were');
   ok((await A.log()) === 'r1:edited before the tables,r2:typed meanwhile', 'the phone shows the same log', await A.log());
   ok(CLEAN.test(more.line) && more.copy && !/Switch Back|Forget It|clean days/i.test(more.text), 'Settings > "More" says "Saving by rows since ..., 0 differences", with "Copy Diagnostics" and no "Switch Back" or "Forget It"', more.text);
-  await A.ev(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await A.page.click('#view [data-mkey="more"] [data-act="diagCopy"]');
+  await A.ev(() => { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await A.page.click('#view [data-act="diagCopy"]');
   await wait(300);
   const sheet = await A.ev(() => { const t = document.querySelector('#modal textarea'); return t ? t.value : ''; });
   ok(/"rows": \{\s+"line": "Saving by rows since [^"]+, 0 differences"/.test(sheet), 'the "Diagnostics" sheet holds the same line', sheet.slice(0, 300));
-  await A.close(); await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+  await A.close(); await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
 
   // ---- An edit and a delete made in the app reach the rows, and no document.
   await A.edit(S => { S.sessions.find(s => s.id === 'r1').notes = 'edited with the tables'; });
@@ -1429,7 +1442,7 @@ async function real_update() {
   const more = await A.more();
   ok((await seen(A)) === was, 'updated: the same sessions, weigh-in, settings, photo and open workout, its set still ticked', { was: was.slice(0, 300), now: (await seen(A)).slice(0, 300) });
   ok(layoutRow(await rowsOf()).decides === 'rows' && docsOf(fake, U) === docs && CLEAN.test(more.line), 'the account is on its rows, its documents as they were', { layout: layoutRow(await rowsOf()), line: more.line });
-  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
+  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
   await A.edit(S => { S.sessions.find(s => s.id === 'u1').notes = 'typed on the new app'; S.draft.ex[0].sets[1].done = true; });
   await A.edit(S => { S.sessions = S.sessions.filter(s => s.id !== 'u3'); });
   await B.pull(); await B.pull();
@@ -1445,7 +1458,7 @@ async function real_update() {
   const n0 = paths().length;
   await A.close(); await A.page.click('#saveState'); await wait(300); await A.page.click('#modal [data-act="photoDel"]'); await wait(200); await A.page.click('#modal [data-act="mOk"]'); await wait(2500); await A.close();
   ok(docs.includes('/photo') && n0 > 3 && !paths().includes('photo') && paths().length === n0 - 1, '"Remove Photo": the photo kept in the account from before its move is gone too, the rest of that copy as it was', { n0, now: paths() });
-  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelector('#view [data-act="resetAll"]').click(); }); await wait(200);
+  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); document.querySelector('#view [data-act="resetAll"]').click(); }); await wait(200);
   await A.page.click('#modal [data-act="mOk"]'); await wait(3000);
   const texts = (await rowsOf()).map(r => r.body || '').join(' ') + docsOf(fake, U);
   ok(paths().length === 0 && !/typed on|made up|"u1"|"k1"/.test(texts), '"Erase Everything": nothing of the log is left in the account, the copy from before its move included', { now: paths(), rows: (await rowsOf()).filter(r => /typed on|made up|"u1"|"k1"/.test(r.body || '')).map(r => r.kind + '/' + r.id) });
@@ -1522,12 +1535,12 @@ async function from_screens() {
       await D.synced(); await wait(1200);
       if (await D.ev(() => !!window.__ironlog.ui.modal)) await D.ev(() => window.__ironlog.ACT.mClose());
     };
-    // What a lifter reads: Stats and Today by their tabs, and what the bench asks for next.
+    // What a lifter reads: Stats, Today and History by their tabs, and what the bench asks for next. The week's workouts are on Stats' "Consistency", and how many are logged heads History.
     D.reads = async () => {
       const out = {};
-      for (const t of ['dash', 'today']) { await page.click(`#tabs [data-tab="${t}"]`); await wait(250); out[t] = await D.ev(() => document.getElementById('view').innerText.replace(/\s+/g, ' ')); }
+      for (const t of ['dash', 'today', 'history']) { await page.click(`#tabs [data-tab="${t}"]`); await wait(250); out[t] = await D.ev(() => document.getElementById('view').innerText.replace(/\s+/g, ' ')); }
       out.bench = await D.ev(() => { const g = window.__ironlog.suggest('bench', { sets: 3, repMin: 8, repMax: 10, rir: 1, rest: 120 }); return { lb: g.w ? Math.round((g.w / 0.45359237) * 10) / 10 : 0, last: ((/^Last \(.*?\): [^.]*/.exec(g.text || '') || [''])[0]).replace(/\u00d7/g, 'x') }; });
-      out.week = Number((/(\d+)\/\d+ workouts this week/.exec(out.dash) || [0, 0])[1]); out.logged = Number((/(\d+) workouts? since/.exec(out.dash) || [0, 0])[1]);
+      out.week = Number((/Consistency (\d+)(?: of \d+)? this week/.exec(out.dash) || [0, 0])[1]); out.logged = Number((/(\d+) workouts? since/.exec(out.history) || [0, 0])[1]);
       return out;
     };
     D.log = more => D.ev(ss => { const L = window.__ironlog; L.act(() => { L.state.settings.onboarded = true; L.state.sessions.push(...ss); }); L.render(); }, more);
@@ -1579,8 +1592,8 @@ async function from_screens() {
 
   // A phone set up first, its screens looked at, then signed in; and one with a workout of its own.
   const N = await phone(); await wait(400);
-  await N.page.click('#obPage [data-act="obAcctLater"]'); await wait(300); await N.page.click('#obPage [data-act="obSample"]'); await wait(300);
-  await N.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await N.page.click('#modal [data-act="whenAny"]'); await wait(400);
+  await N.page.click('#obPage [data-act="obDays"]'); await wait(300); await N.page.click('#obPage [data-act="obAll"]'); await wait(300);
+  await N.page.click('#obPage [data-act="tplPick"][data-k="ul4"]'); await N.page.click('#modal [data-act="whenAny"]'); await wait(400);
   await N.reads(); await N.signIn('one@example.com');
   await right(N, 'signed in on a phone already set up', r => r.logged === 3 && r.week === thisWeek([-9, -5, -1]) && r.bench.lb > 185);
   await N.ctx.close();
