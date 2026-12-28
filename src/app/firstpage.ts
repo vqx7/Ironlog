@@ -17,7 +17,7 @@ import { AUTH } from './providers';
 import { PROF_DAYS } from './profile';
 import { demoRestore, OB_OUT, prefDel, prefGet, undoStack } from './storage';
 import { routineFromTemplate, TEMPLATES } from './routines';
-import { SAFETY_TXT } from './settings';
+import { SAFETY_TXT } from './setdata';
 import { acct, showTab, state, ui } from './store';
 import { cloudChecked, cloudFirstPull } from './sync';
 import { numWord, upFirst, WEEK_DAYS } from './util';

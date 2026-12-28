@@ -15,6 +15,9 @@ import { DRAG_MS, dragDrop, dragStart, grip } from './view';
 /** What a section's row says under its name, where the section doesn't always show. */
 const ROW_NOTES: Readonly<Record<string, string>> = { 'today:injuries': 'Shows only while you have one' };
 
+/** The tabs drawn in the lifter's own order. The others only hide: History is one list, and Settings' pages keep theirs. */
+const MOVES: readonly string[] = ['today', 'dash'];
+
 /** A tab's name, as its button has it. */
 const tabName = (tab: string): string => (HIDE_TABS.find(([t]) => t === tab) ?? ['', ''])[1];
 
@@ -26,11 +29,12 @@ function rowsOf(tab: string): (readonly [string, string])[] {
 
 /** The page: the tab's name, its sections in order, and the way back to the layout a new install starts with. */
 export function sectionsPage(tab: string): TemplateResult {
-  return html`<div class="ph q"><div><h2>${tabName(tab)}</h2><p class="meta">Drag to move. Switch off to hide.</p></div><div class="ph-a"><button class="btn primary sm" data-act="pageUp">Done</button></div></div>
+  const moves = MOVES.includes(tab);
+  return html`<div class="ph q"><div><h2>${tabName(tab)}</h2><p class="meta">${moves ? 'Drag to move. Switch off to hide.' : 'Switch off to hide.'}</p></div><div class="ph-a"><button class="btn primary sm" data-act="pageUp">Done</button></div></div>
 <div class="gp" id="secList">${rowsOf(tab).map(([k, name]) => {
     const on = !state.settings.hidden.includes(`${tab}:${k}`),
       note = ROW_NOTES[`${tab}:${k}`];
-    return html`<div class="nav" data-mkey=${k}>${grip(name)}<span class="a"><b>${name}</b>${note ? html`<span>${note}</span>` : nothing}</span><button type="button" class=${on ? 'swt on' : 'swt'} role="switch" aria-checked=${String(on)} aria-label=${name} data-act="secSwitch" data-k=${`${tab}:${k}`}></button></div>`;
+    return html`<div class="nav" data-mkey=${k}>${moves ? grip(name) : nothing}<span class="a"><b>${name}</b>${note ? html`<span>${note}</span>` : nothing}</span><button type="button" class=${on ? 'swt on' : 'swt'} role="switch" aria-checked=${String(on)} aria-label=${name} data-act="secSwitch" data-k=${`${tab}:${k}`}></button></div>`;
   })}</div>
 <button class="btn sm" data-act="secDefault" data-v=${tab}>Default Layout</button>`;
 }
@@ -64,7 +68,7 @@ function saveOrder(tab: string, keys: readonly string[]): void {
 export function mountSections(tab: string): { destroy(): void } | null {
   const S = window.Sortable,
     list = document.getElementById('secList');
-  if (!S || !list) return null;
+  if (!S || !list || !MOVES.includes(tab)) return null;
   return S.create(list, {
     // Its own group, closed both ways.
     group: { name: 'sections', pull: false, put: false },

@@ -217,7 +217,7 @@ export function acctSheet(m: AccountModal): TemplateResult {
     m.mode === 'signin'
       ? html`${email}${pw('Password', 'current-password', false)}${err}${m.needCode ? codeField(m) : nothing}${check}${go('Sign In')}<div class="row spread">${link('forgot', 'Forgot password?')}${link('signup', 'Create an Account')}</div>`
       : m.mode === 'signup'
-        ? html`${email}${pw('Password (8 or more characters)', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It is only used for signing in.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
+        ? html`${email}${pw('Password (8 or more characters)', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It signs you in, and gets the answer when you report a problem.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
         : m.mode === 'forgot'
           ? html`${email}${err}${check}${go('Email me a reset link')}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link('signin', 'Back to Sign In')}</div>`
           : m.mode === 'newpw'

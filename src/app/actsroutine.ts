@@ -24,13 +24,14 @@ import {
   workoutPlaces
 } from './routines';
 import type { NewRoutine } from './routines';
-import { profApplyList } from './settings';
+import { profApplyList } from './settraining';
 import { dayAt, nameFor } from './sheetsplan';
 import { showTab, state, ui } from './store';
 import { say, sayWith } from './toast';
 import type { Day, Routine } from './types';
 import { count, uid, WEEK_DAYS } from './util';
 import type { Tap } from './workstate';
+import { openSettings } from './settings';
 
 /** The workouts a week "Build Your Own" starts with. */
 const NEW_WORKOUTS = 3;
@@ -497,11 +498,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   bandsGo() {
     closeSheets();
-    showTab('settings');
-    ui.folds['settings:bands'] = true;
-    pageTo(0);
-    render();
-    document.querySelector('#view > [data-mkey="bands"]')?.scrollIntoView({ block: 'start' });
+    openSettings('targets');
   }
 };
 

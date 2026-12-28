@@ -152,8 +152,12 @@ export type Page =
   | { k: 'sections'; tab: string }
   | { k: 'days'; tab: string; all?: boolean | undefined }
   | { k: 'lift'; tab: string; ex: string }
-  | { k: 'muscle'; tab: string; m: MuscleKey };
-const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift', 'muscle'] satisfies Page['k'][];
+  | { k: 'muscle'; tab: string; m: MuscleKey }
+  | { k: 'set'; tab: string; g: SetKey; at?: string };
+const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift', 'muscle', 'set'] satisfies Page['k'][];
+/** The pages of Settings (settings.ts). */
+const SET_KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'] as const;
+export type SetKey = (typeof SET_KEYS)[number];
 /** Whether something the browser kept for the app is a page this build has. */
 export const isPage = (v: unknown): v is Page =>
   !!v &&
@@ -163,7 +167,8 @@ export const isPage = (v: unknown): v is Page =>
   'tab' in v &&
   typeof v.tab === 'string' &&
   (v.k !== 'lift' || ('ex' in v && typeof v.ex === 'string')) &&
-  (v.k !== 'muscle' || ('m' in v && MK.some(m => m === v.m)));
+  (v.k !== 'muscle' || ('m' in v && MK.some(m => m === v.m))) &&
+  (v.k !== 'set' || ('g' in v && SET_KEYS.some(g => g === v.g)));
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;
@@ -183,6 +188,8 @@ interface Ui {
   prevOpen: boolean;
   /** What is typed in History's search, and the chip that is on. */
   histQ: string;
+  /** What Settings' search holds. */
+  setQ: string;
   histChip: string;
   histLimit: number;
   wkOpen: boolean;
@@ -243,6 +250,7 @@ export const ui: Ui = {
   prevOpen: false,
   help: new Set(),
   histQ: '',
+  setQ: '',
   histChip: '',
   histLimit: HIST_PAGE,
   wkOpen: false,

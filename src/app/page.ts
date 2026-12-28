@@ -551,18 +551,30 @@ export function closeModal(): void {
    sheet closed without an answer, so a question the sync asked can read it
    as Cancel. Asked over a sheet with something typed in it, the question
    keeps that sheet, and Cancel goes back to it. */
-/** Asks before an action: the title, the question, the button's words, what it does, whether it deletes, a second answer, and what closing without an answer does. */
+/** Asks before an action: the title, the question, the button's words, what it does, whether it deletes, a second answer, what closing without an answer does, and what the first answer can also do. */
 export function confirmBox(
   title: string,
   body: string,
   okLabel: string,
-  fn: () => void,
+  fn: (also: boolean) => void,
   danger?: boolean | null,
   alt?: { label: string; fn: () => void; only?: boolean | undefined; quiet?: boolean | undefined } | null,
-  onClose?: () => void
+  onClose?: () => void,
+  also?: { label: string; sub: string }
 ): void {
   const back = ui.modal && ui.modal.dirty ? ui.modal : undefined;
-  openModal({ kind: 'confirm', title, body, okLabel, fn, danger: !!danger || undefined, alt, onClose, back });
+  openModal({
+    kind: 'confirm',
+    title,
+    body,
+    okLabel,
+    fn,
+    danger: !!danger || undefined,
+    alt,
+    onClose,
+    back,
+    also: also && { ...also, on: false }
+  });
 }
 /** Asks a question with two answers and Cancel: 'ok', 'alt', or 'cancel' when the sheet is closed without one. */
 export function ask(title: string, body: string, ok: string, alt: string): Promise<'ok' | 'alt' | 'cancel'> {

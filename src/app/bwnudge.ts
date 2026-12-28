@@ -12,13 +12,14 @@
        toast.ts);
      - a quiet line on the first bodyweight lift still open in a session
        (not on each one, which V found a wall of text), until one is logged, whose Add bodyweight opens a small sheet;
-     - a field in Settings, always there, beside the weigh-in reminder.
+     - a row in Settings, always there, above the weigh-in reminder.
    A weigh-in saved here is the same weigh-in as Today's. */
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 import type { DirectiveResult } from 'lit-html/directive.js';
+import { BW_EVERY_DEFAULT, bwEveryKept } from './layout';
 import { state, ui } from './store';
 import { EX, bodyU, fmtBody, fromDBody } from './live';
 import { closeX } from './sheetsmisc';
@@ -94,7 +95,7 @@ export function weighRow(): TemplateResult {
 }
 
 /** The latest weigh-in the lifter logged, if any. */
-const latestBw = (): { date: string; kg: number } | undefined =>
+export const latestBw = (): { date: string; kg: number } | undefined =>
   state.bodyweights.filter(b => !b.demo).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 
 /** A waist field's id in the bodyweight sheet, and its date's. */
@@ -111,10 +112,9 @@ export function bwSheet(m: { ex?: string | undefined; date?: string | undefined 
     <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
-/** Settings' bodyweight line: the latest weigh-in or none, and a field to log one. */
-export function bwSettings(): TemplateResult {
-  const last = latestBw();
-  return html`<div class="row bwrow u-mt8" id="bwSet"><label class="field u-f1_m0" for="bwSetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSetVal', { placeholder: last ? fmtBody(last.kg) : 'Not set', grey: last ? fmtBody(last.kg) : undefined })}</label>${bodyUnitTap('bwSetVal')}<button class="btn sm primary" data-act="addBW" data-in="bwSetVal">${last ? 'Log' : 'Set'}</button></div><p class="small muted u-m4-0-0">${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}. ` : 'Not set: bodyweight lifts count only the weight you add. '}Optional.</p>`;
+/** How often the weigh-in reminder asks, in days (0 never; BW_EVERY_DEFAULT when unset). */
+export function bwEvery(): 0 | 7 | 14 | 30 {
+  return bwEveryKept(state.settings.bwEvery) ?? BW_EVERY_DEFAULT;
 }
 
 /** The taps: open the bodyweight sheet from a lift's line. */

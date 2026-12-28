@@ -23,7 +23,7 @@ import { B3, mount3D } from './map';
 import { viewToday } from './today';
 import { daysPage, obActive } from './firstpage';
 import { trashSheet, viewHistory } from './history';
-import { viewSettings } from './settings';
+import { settingsPage, viewSettings } from './settings';
 import { dropItem, viewProgram } from './plan';
 import { viewDash } from './stats';
 import { viewWorkout, workoutFullDraw } from './workout';
@@ -119,6 +119,8 @@ function drawPage(p: Page): TemplateResult {
       return liftPage(p);
     case 'muscle':
       return musclePage(p);
+    case 'set':
+      return settingsPage(p);
   }
 }
 

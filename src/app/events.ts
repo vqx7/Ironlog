@@ -28,7 +28,11 @@ import { tick, wakeOn } from './timer';
 import { chartsResize } from './graphs';
 import type { Tap } from './workstate';
 import { HISTORY_ACTS, historyInput } from './history';
-import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
+import { DATA_ACTS } from './setdata';
+import { GYM_ACTS, gymField } from './setgym';
+import { setTo } from './setrows';
+import { SETTINGS_ACTS, setSearch } from './settings';
+import { TRAINING_ACTS, bandChange, bandInput } from './settraining';
 import { PLAN_ACTS, planChange, planInput } from './plan';
 import { loadChange, loadInput } from './liftload';
 import { EXTRA_ACTS, extraChange, extraInput } from './setextras';
@@ -72,6 +76,9 @@ type Act = (t: Tap) => void;
 export const ACT: Readonly<Record<string, Act>> = {
   ...HISTORY_ACTS,
   ...SETTINGS_ACTS,
+  ...TRAINING_ACTS,
+  ...GYM_ACTS,
+  ...DATA_ACTS,
   ...PLAN_ACTS,
   ...LINE_ACTS,
   ...DASH_ACTS,
@@ -266,6 +273,11 @@ function onInput(e: Event): void {
   if (planInput(t)) return;
   // History's search.
   if (historyInput(t)) return;
+  // Settings' search.
+  if (t.dataset.setq != null) {
+    setSearch(t);
+    return;
+  }
   // A lift's load step, load jump and heaviest load, on whichever screen or sheet (src/app/liftload.ts).
   if (loadInput(t) || extraInput(t)) return;
   if (t.dataset.band) {
@@ -315,6 +327,8 @@ function onChange(e: Event): void {
     gymField(t);
     return;
   }
+  // A setting typed or picked where it stands.
+  if (t.dataset.set && setTo(t.dataset.set, t.value)) return;
   if (t.dataset.band) {
     bandChange(t);
     return;
@@ -350,8 +364,8 @@ function onChange(e: Event): void {
     weekdayPicked(Number(t.dataset.i), t.value);
     return;
   }
-  // The moved screens' fields (Settings; Stats; Today): each change through act.
-  const own = SETTINGS_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
+  // The fields of the body and of a break: each change through act.
+  const own = BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 

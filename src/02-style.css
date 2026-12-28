@@ -537,8 +537,8 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .sheet .gp .nav{border-bottom-color:var(--line)}
 .sheet .gp .nav:last-child{border-bottom:0}
 .nav .a{flex:1 1 auto;min-width:0}
-.nav .a b{display:block;font-size:calc(15.5*var(--t));font-weight:600;line-height:1.25}
-.nav .a span{display:block;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
+:is(.nav,.stk) .a b{display:block;font-size:calc(15.5*var(--t));font-weight:600;line-height:1.25}
+:is(.nav,.stk) .a span{display:block;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
 .nav .v{flex:none;max-width:52%;text-align:right;font-size:calc(14*var(--t));color:var(--muted);font-variant-numeric:tabular-nums}
 .nav .v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink)}
 .nav .v b.fit{font-size:calc(14*var(--t));color:var(--green)}
@@ -553,14 +553,27 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .bk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px 0 0;margin:8px 0 -14px;border:0;background:none;color:var(--muted);font:600 calc(14*var(--t)) var(--font);cursor:pointer}
 .bk::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 2px 0 3px}
 .stk{display:block;padding:10px 0 12px;border-bottom:1px solid var(--line)}.stk:last-child{border-bottom:0}
-.stk>b{display:block;font-size:calc(15.5*var(--t));font-weight:600}
-.stk>span{display:block;font-size:calc(13*var(--t));color:var(--muted);margin:1px 0 0}
 .stk .seg{margin-top:8px;width:100%}.stk .seg button{flex:1;padding:0 4px}
 /* A switch: 30 px tall to look at, 44 to press. */
 .swt{flex:none;width:50px;height:30px;border-radius:999px;background:var(--surface-3);position:relative;border:0;padding:0;cursor:pointer}
 .swt::before{content:"";position:absolute;inset:-7px}
 .swt::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
 .swt.on{background:var(--volt)}.swt.on::after{left:23px;background:var(--on-volt)}
+.stk .a{display:block}
+/* Settings' rows: each its own box, so the search can bring one in view; the last of a list has no line under it. */
+.set{border-bottom:1px solid var(--line-soft);scroll-margin:120px 0}.set:last-child{border-bottom:0}
+.set>:is(.nav,.stk){border-bottom:0}
+.set.here{position:relative}.set.here::before{content:"";position:absolute;inset:4px -10px;border-radius:var(--r-md);background:var(--surface-2);z-index:0}.set.here>*{position:relative}
+.set2{margin:0;padding:10px 0 14px}
+.nav.red .a b{color:var(--red)}
+.nav.inr>select{flex:0 1 auto;width:auto;max-width:58%}
+.boxes{flex:none;display:flex;align-items:center;gap:6px}
+.boxes input[type]{width:56px;min-height:44px;padding:0 4px;text-align:center}
+.boxes em{font-style:normal;font-size:calc(13*var(--t));color:var(--muted)}
+.boxes input[type]:only-child{width:84px}
+.addone input{flex:1;min-width:0;min-height:44px}
+.avi{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--volt);color:var(--on-volt);display:grid;place-items:center}
+.avi img{width:100%;height:100%;object-fit:cover}.avi svg{width:22px;height:22px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .panel{background:var(--surface);border-radius:var(--r-md);padding:13px 14px}
 /* The menu (r27): full-width rows, 48 px tall, with a chevron. */
@@ -694,6 +707,7 @@ label.field.rnf{display:grid;grid-template-columns:calc(92*var(--t)) minmax(0,1f
 label.field.rnf>input{margin-top:0}
 /* The exercise library: its search, the row of chips that scrolls on its own, and a lift with its "+" beside it. */
 .srch{position:relative;display:block}
+.srch+div{margin-top:12px}
 .srch input{width:100%;min-height:48px;padding-left:42px;font-size:calc(16*var(--t))}
 .srch svg{position:absolute;left:13px;top:50%;width:18px;height:18px;margin-top:-9px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
 .flt{display:flex;flex:none;gap:8px;overflow-x:auto;margin:10px -16px;padding:0 16px 2px;scrollbar-width:none}
@@ -1390,6 +1404,11 @@ button[data-tip]{-webkit-user-select:none;user-select:none}
    into the neighbouring day. */
 .wkbar .w::before{width:100%}
 .tipi{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font:700 calc(11*var(--t))/1 var(--font);font-style:italic;padding:0;margin-left:4px;vertical-align:3px;cursor:help;letter-spacing:0;text-transform:none}
+/* A row that opens in place: Diagnostics in Settings. */
+.navd>summary{list-style:none;cursor:pointer}
+.navd>summary::-webkit-details-marker{display:none}
+.navd[open]>summary .go{transform:rotate(90deg)}
+.navd>div{padding:0 0 14px}
 details.more{border-top:1px solid var(--line-soft);padding-top:4px}
 details.more>summary{list-style:none;cursor:pointer;padding:8px 0;font-weight:650}
 details.more>summary::-webkit-details-marker{display:none}

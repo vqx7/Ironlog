@@ -358,6 +358,8 @@ export function tipButton(text: string, label?: string): TemplateResult {
   return html`<button type="button" class="tipi" data-tip=${text} aria-label=${label || 'More'}>i</button>`;
 }
 
+/** "How This Works" with its explanation under it, on a page of its own. */
+export const howLine = (key: string, text: Part): TemplateResult => html`${howLink(key)}${howText(key, text)}`;
 /** A section's "How This Works" line, which shows its explanation. */
 function howLink(key: string): TemplateResult {
   const on = ui.help.has(key);
@@ -366,7 +368,7 @@ function howLink(key: string): TemplateResult {
 }
 
 /** An explanation, hidden until its "How This Works" is tapped: words, or a part with the words it marks bold. */
-export function howText(key: string, text: Part): TemplateResult {
+function howText(key: string, text: Part): TemplateResult {
   return html`<p class="ht" id=${`help-${key}`} ?hidden=${live(!ui.help.has(key))}>${typeof text === 'string' ? marked(text) : text}</p>
 `;
 }
@@ -426,24 +428,34 @@ class Tapped extends Directive {
 /** A tap on an element: its action and the data it reads (`<button ${tap('liftOpen', { ex })}>`). */
 export const tap = directive(Tapped);
 
-/** What a row of a list says and does: the line under its name, what stands at its right, whether it is the lifter's to press now, and its action with the data it reads. */
+/** What a row of a list says and does: the line under its name, more behind its i, what stands at its right, whether it is the lifter's to press now, and its action with the data it reads. */
 interface RowOpts {
   sub?: Part | undefined;
+  tip?: string | undefined;
   value?: Part | undefined;
   off?: boolean | undefined;
   data?: TapData | undefined;
 }
+/** The left of a row: its name, the i that says more, and the line under it. */
+export function rowHead(name: Part, o: Pick<RowOpts, 'sub' | 'tip'>): TemplateResult {
+  return html`<span class="a"><b>${name}${o.tip ? html` ${tipButton(o.tip, typeof name === 'string' ? `About ${name}` : 'More')}` : nothing}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>`;
+}
 /** A row that opens something: its name with a line under it, a value at its right and an arrow. */
-export function navRow(name: Part, act: string, o: RowOpts = {}): TemplateResult {
-  return html`<button type="button" class="nav" ?disabled=${!!o.off} ${tap(act, o.data)}><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>${o.value ? html`<span class="v">${o.value}</span>` : nothing}<i class="go"></i></button>`;
+export function navRow(name: Part, act: string, o: Omit<RowOpts, 'tip'> = {}): TemplateResult {
+  return html`<button type="button" class="nav" ?disabled=${!!o.off} ${tap(act, o.data)}>${rowHead(name, { sub: o.sub })}${o.value ? html`<span class="v">${o.value}</span>` : nothing}<i class="go"></i></button>`;
 }
 /** One of a few choices in a list of rows, each with a line under its name: the one in use has the tick. */
-export function pickRow(name: string, on: boolean, act: string, o: Omit<RowOpts, 'value'> = {}): TemplateResult {
-  return html`<button type="button" class="nav" aria-pressed=${String(on)} ?disabled=${!!o.off} ${tap(act, o.data)}><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>${on ? html`<span class="v tick" aria-hidden="true">✓</span>` : nothing}</button>`;
+export function pickRow(
+  name: string,
+  on: boolean,
+  act: string,
+  o: Omit<RowOpts, 'value' | 'tip'> = {}
+): TemplateResult {
+  return html`<button type="button" class="nav" aria-pressed=${String(on)} ?disabled=${!!o.off} ${tap(act, o.data)}>${rowHead(name, { sub: o.sub })}${on ? html`<span class="v tick" aria-hidden="true">✓</span>` : nothing}</button>`;
 }
 /** A row that switches something on or off, with a line under its name. */
 export function switchRow(name: string, on: boolean, act: string, o: Omit<RowOpts, 'value'> = {}): TemplateResult {
-  return html`<div class="nav"><span class="a"><b>${name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span><button type="button" class=${on ? 'swt on' : 'swt'} role="switch" aria-checked=${String(on)} aria-label=${name} ?disabled=${!!o.off} ${tap(act, o.data)}></button></div>`;
+  return html`<div class="nav">${rowHead(name, o)}<button type="button" class=${on ? 'swt on' : 'swt'} role="switch" aria-checked=${String(on)} aria-label=${name} ?disabled=${!!o.off} ${tap(act, o.data)}></button></div>`;
 }
 /** One of a few choices, the one in use on: its name, and each choice's value and words. */
 export function choiceRow(
@@ -451,9 +463,10 @@ export function choiceRow(
   act: string,
   list: readonly (readonly [string, string])[],
   on: string,
-  data: TapData = {}
+  data: TapData = {},
+  o: Pick<RowOpts, 'sub' | 'tip'> = {}
 ): TemplateResult {
-  return html`<div class="stk"><b>${name}</b><div class="seg" role="group" aria-label=${name}>${list.map(
+  return html`<div class="stk">${rowHead(name, o)}<div class="seg" role="group" aria-label=${name}>${list.map(
     ([k, l]) =>
       html`<button type="button" class=${k === on ? 'chip on' : 'chip'} aria-pressed=${String(k === on)} ${tap(act, { ...data, v: k })}>${l}</button>`
   )}</div></div>`;

@@ -170,10 +170,8 @@ export const HIDEABLE: readonly (readonly [string, string, string])[] = [
   ['dash', 'body', 'Body'],
   ['history', 'cardio', 'Cardio and Mobility'],
   ['history', 'trash', 'Recently Deleted'],
-  ['settings', 'timer', 'Rest Timer and Logging'],
-  ['settings', 'rir', 'Effort (RIR)'],
-  ['settings', 'bands', 'Weekly Set Targets'],
-  ['settings', 'more', 'More']
+  ['settings', 'rir', 'Reps in Reserve'],
+  ['settings', 'bands', 'Weekly Set Targets']
 ];
 /** The hidden sections a tab's foot offers: its hideable ones that are hidden, each that would show nothing now left out (`live` says which have something to show). */
 export function moreList(

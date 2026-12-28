@@ -52,6 +52,9 @@ import { AVG_WEEKS, FIRST_WEEK_REASON, FULL_WEEK, LIGHTER_WEEK_WORDS } from './w
 import { BODY, LINE, ODD, REAL_PCT } from './trend';
 import { IN_USE_DAYS, KIN } from './engine';
 import { BACK_OFF, FAILED_DAYS, HELD_RUN, MOST_UP, PAST, STUCK_RUN, TIRED } from './nextload';
+import { MAX_START } from './lines';
+import { DISPLAY_VERSION } from './config';
+import { NEWS } from './news';
 import { state } from './store';
 import { appU } from './live';
 import { UNDO_DAYS } from './storage';
@@ -262,6 +265,22 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
    ${window.IRONLOG_APP ? '<p><b>Updates</b>: when "Update ready" shows, tap Update.</p>' : ''}
    ${report}`
     ],
+    [
+      'words',
+      'What the Words Mean',
+      `<p><b>Target</b>: what to beat today, a weight and the reps over its sets.</p>
+   <p><b>Gray Numbers</b>: what the app suggests for a set. The checkmark saves them; type over them if you did something else.</p>
+   <p><b>Working Set</b>: a set that counts, so not a warm-up, a drop set, or a missed one.</p>
+   <p><b>Weekly Sets</b>: the working sets a muscle got in a week. A muscle that only helps counts ${shareWords(HELPER_CREDIT)} a set.</p>
+   <p><b>PR</b>: a set better than every one before it: more weight, more reps at a weight, or a higher best estimate.</p>
+   <p><b>Best Estimate</b>: the most you could likely lift for 1 rep, worked out from your best set.</p>
+   <p><b>No Gain</b>: a lift you keep training that has not gone up in its last ${LINE.days / WEEK_DAYS} weeks.</p>
+   <p><b>Deload</b>: a planned lighter week, ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>
+   <p><b>Reps in Reserve</b>, or RIR: the reps you could still have done when a set ended.</p>
+   <p><b>Training Max</b>: the weight a plan's percentages are of, about ${pctOf(MAX_START)}% of your best.</p>
+   <p><b>Drop Set</b>: a lighter set straight after one, with no rest. <b>Superset</b>: two lifts done in turn, with the rest after both.</p>`
+    ],
+    ['new', `What's New in ${DISPLAY_VERSION}`, NEWS.map(x => `<p>${x}</p>`).join('')],
     /* The studies behind the app's numbers, in one place (V 2026-11-08: tips say "rule of thumb" and the
        references live in the Guide). docs/EVIDENCE.md has each in full and every rule of thumb beside them. */
     [

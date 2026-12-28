@@ -45,6 +45,7 @@ import { pageTo } from './frame';
 import { rirOff } from './effort';
 import type { FixedId } from './messages';
 import { isMain, sidesOf } from './setkinds';
+import { openSettings } from './settings';
 
 /** Lets go of what Recently deleted no longer keeps: entries past their days, on this phone and in the account, and a ready-made routine an earlier build kept though it was removed unchanged. At start. */
 export function trashTidy(): void {
@@ -382,6 +383,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const k = t && t.dataset && t.dataset.g;
     if (ui.modal) closeModal();
     openModal({ kind: 'guide', open: k || '' });
+    if (k) document.querySelector(`#modal .gsec[data-g="${k}"]`)?.scrollIntoView({ block: 'start' });
   },
   menuOpen() {
     if (ui.modal && ui.modal.kind === 'menu') {
@@ -435,12 +437,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   goLayout() {
     if (ui.modal) closeModal();
-    showTab('settings');
-    ui.folds['settings:layout'] = true;
-    pageTo(0);
-    render();
-    const el = document.querySelector('#view > [data-mkey="layout"]');
-    if (el) el.scrollIntoView({ block: 'start' });
+    openSettings('look', 'sections-today');
   },
   secEdit(t) {
     if (ui.modal) closeModal();
@@ -468,12 +465,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   goBackup() {
     if (ui.modal) closeModal();
-    showTab('settings');
-    ui.folds['settings:data'] = true;
-    pageTo(0);
-    render();
-    const el = document.getElementById('dataSec');
-    if (el) el.scrollIntoView({ block: 'start' });
+    openSettings('data');
   },
   /* Every tile, summary row and map detail lands on the matching dashboard
      section, opened even if you had folded it, with the relevant muscle or
@@ -571,10 +563,16 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   mOk() {
     const m = ui.modal;
-    const fn = m && m.kind === 'confirm' ? m.fn : null;
-    if (m && m.kind === 'confirm') m.answered = true;
+    if (m?.kind !== 'confirm') return;
+    m.answered = true;
     closeModal();
-    if (fn) fn();
+    m.fn(!!m.also?.on);
+  },
+  mAlso() {
+    const m = ui.modal;
+    if (m?.kind !== 'confirm' || !m.also) return;
+    m.also.on = !m.also.on;
+    renderModal();
   },
   mAlt() {
     const m = ui.modal;

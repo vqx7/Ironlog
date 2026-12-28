@@ -798,8 +798,8 @@ const TABLE = {
     { undo: true }
   ),
   layoutDefault: fixed('tap', 'Default layout on every tab', 'Default Layout', { undo: true }),
-  sectionsShown: fixed('tap', 'Every section shown', 'Show Every Section'),
-  orderReset: fixed('tap', 'Section order reset on every tab', 'Reset Section Order', { undo: true }),
+  sectionsShown: fixed('tap', 'Every section shown', 'Show Everything', { undo: true }),
+  orderReset: fixed('tap', 'Section order reset on every tab', 'Reset Order', { undo: true }),
   gymIn: valued('tap', (v: { unit: string }) => `Your gym in ${v.unit}`, { unit: 'kg' }, "Your Gym's unit changed", {
     undo: true
   }),
@@ -868,6 +868,7 @@ const TABLE = {
     { undo: true }
   ),
   forgotten: fixed('tap', 'Forgotten', 'Forget a log kept aside'),
+  tipsAgain: fixed('tap', 'Tips show again as you go', 'Show Tips Again'),
   logCleared: fixed('tap', 'Log cleared', 'Clear Log in Diagnostics'),
   savedToAccount: fixed('tap', 'Saved to your account', 'Save Now, saved'),
   demoCleared: fixed('tap', 'Demo data cleared', 'Clear Demo Data', { undo: true }),

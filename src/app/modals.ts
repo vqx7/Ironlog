@@ -21,12 +21,15 @@ export interface ConfirmSheet {
   okLabel: string;
   danger?: boolean | undefined;
   alt?: { label: string; quiet?: boolean | undefined; only?: boolean | undefined } | null | undefined;
+  /** Something the first answer can also do, off until switched on. */
+  also?: { label: string; sub: string; on: boolean } | undefined;
 }
 
 /** A question as it is open: what its answers do, and what closing it without one does (a question the sync asked reads that as Cancel). */
 interface ConfirmModal extends SheetBase, ConfirmSheet {
   kind: 'confirm';
-  fn: () => void;
+  /** The first answer, told whether "also" was switched on. */
+  fn: (also: boolean) => void;
   alt?: { label: string; fn: () => void; quiet?: boolean | undefined; only?: boolean | undefined } | null | undefined;
   onClose?: (() => void) | undefined;
   answered?: boolean | undefined;

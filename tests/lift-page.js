@@ -132,7 +132,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     ok(/185×8, same as Dec 2/.test(await text('.lp-n .w')), 'the same twice is said as the same', await text('.lp-n .w'));
     // 195x6 then 175x10: the better set is the lighter one.
     await be([work(14, { bench: [[195, 6, 6]] }), work(7, { bench: [[175, 10, 10]] })]); await lift('bench');
-    ok(/^\d+ to \d+ lb Best estimate/.test(await text('.lp-n .w')), 'a better set at less weight is said as what each is worth', await text('.lp-n .w'));
+    ok(/^estimate \d+ to \d+ lb Best estimate/.test(await text('.lp-n .w')), 'a better set at less weight is said as what each is worth', await text('.lp-n .w'));
     await be([work(14, { plank: [[0, 40, 35, 30]] }), work(7, { plank: [[0, 50, 40, 35]] })]); await lift('plank');
     t = await page(); ok(/BW for 40s to BW for 50s Longest hold/.test(await text('.lp-n .w')) && !/\breps?\b/.test(t.replace(/How-To.*/, '')), 'a hold is said in seconds, never reps', [await text('.lp-n'), t.slice(0, 700)]);
     await tap('#view [data-act="liftWhatOpen"]'); ok((await texts('#modal .nav .a')).join('|') === 'Longest Hold|Total Seconds', 'its chart too', await texts('#modal .nav')); await tap('#modal [data-act="mClose"]');

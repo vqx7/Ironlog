@@ -19,6 +19,7 @@ import { parseJson, rec } from './records';
 import { cloudDecided, cloudSync, cloudInit, cloudStop, cq, hasUnsent, signInAgain } from './sync';
 import { accountWork } from './gate';
 import { photoForget, photoPending, photoSignOut } from './photo';
+import { picsClear, picsKept } from './pics';
 import { parkSettle } from './park';
 import { normalize } from './normalize';
 import { unreadForget } from './logstore';
@@ -703,7 +704,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!parkSettle()) return;
     const NOT_IN =
       'Some changes have not reached your account. Connect to the internet and sign out again, or sign out and keep them on this phone.';
-    const out = async (remove: boolean): Promise<void> => {
+    const out = async (remove: boolean, pics = false): Promise<void> => {
       // Send anything not yet synced first, so signing out never loses work.
       // Offline there is nothing to wait for (not 15 s with no sign of anything happening).
       if (cloud.on && navigator.onLine !== false) {
@@ -765,6 +766,10 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           },
           { whole: true }
         );
+      if (gone && pics)
+        picsClear().catch((e: unknown) => {
+          log('pics-clear', e);
+        });
       if (!mid) {
         showTab('today');
         pageTo(0);
@@ -781,9 +786,14 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'Sign out?',
       'Your log is saved in your account. Sign in on any phone to pick it up again.',
       'Sign Out',
-      () => out(true),
+      also => out(true, also),
       false,
-      { label: 'Sign Out, Keep a Copy on This Phone', fn: () => out(false), quiet: true }
+      { label: 'Sign Out, Keep a Copy on This Phone', fn: () => out(false), quiet: true },
+      undefined,
+      // Pictures are in no account: they stay here for the next sign-in, unless the lifter says otherwise.
+      picsKept()
+        ? { label: 'Remove Note Pictures Too', sub: 'They are on this phone alone. Off: they stay here' }
+        : undefined
     );
   }
 };

@@ -804,7 +804,7 @@ export function canAddMachine(exId: string): boolean {
 
 /** The names of a lift's machines it has: those it was done on, and the one the session in progress marks new (a name
     kept from a workout discarded is no machine's, so it is never offered or said). */
-function machineNamesOf(e: Exercise): Record<string, string> {
+export function machineNamesOf(e: Exercise): Record<string, string> {
   if (!e.machines) return {};
   const has = new Set(liftMachines(e.id).map(x => x.key));
   const pend = newMachineKey();

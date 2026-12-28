@@ -345,7 +345,9 @@ function drop(id: string): void {
   urls.delete(id);
 }
 
-/** Drops every picture on this phone (Erase everything). */
+/** Whether any picture is kept on this phone. */
+export const picsKept = (): boolean => rows.size > 0;
+/** Drops every picture on this phone (Erase everything, and Sign Out where asked). */
 export async function picsClear(): Promise<void> {
   const ids = [...rows.keys()];
   await picRowsWrite([], [], true);

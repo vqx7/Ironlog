@@ -365,7 +365,9 @@ import {
   setSheets
 } from './page';
 import { updateStart } from './update';
-import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
+import { bwEvery } from './bwnudge';
+import { SAFETY_TXT } from './setdata';
+import { profApplyList } from './settraining';
 import { planEvidenceNote, sessionCapNote } from './volume';
 import { bestsBoard } from './statsrecords';
 import { whtrLine } from './statsbody';
