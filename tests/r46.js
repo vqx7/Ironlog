@@ -19,24 +19,24 @@ const CLOCK = '2026-10-14T10:00:00';
     const r = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = []; L.saveNow();
       L.ui.tab = 'today'; L.render(); const tile = [...document.querySelectorAll('.tile')].find(t => /with a PR/.test(t.textContent));
       const today = tile && { n: tile.querySelector('.tv').textContent, l: tile.querySelector('.tl').textContent };
-      L.ui.tab = 'dash'; L.render(); const kp = [...document.querySelectorAll('.stile')].map(k => ({ v: k.querySelector('.stv').textContent, l: k.querySelector('.stl').textContent + (k.querySelector('.sts') ? ' ' + k.querySelector('.sts').textContent : '') }));
-      const head = [...document.querySelectorAll('#sec-records .sgrp')].map(g => g.textContent).find(t => /^Last \d+ Weeks/.test(t)) || '';
-      const prsSub = (document.querySelector('[data-sk="dash:prs"] .sec-s, [data-sk="dash:prs"] summary') || {}).textContent || document.getElementById('view').textContent.match(/Recent PRs\s*([^A-Z]*?in 4 weeks)/)?.[1];
+      // Stats' opening row, "PRs on 13 lifts", and the line over Records' list.
+      L.ui.tab = 'dash'; L.render(); const row = [...document.querySelectorAll('#view .prog .nav')].pop();
+      const statsLifts = row && (row.textContent.match(/^PRs on (\d+) lifts?/) || [])[1];
+      const head = (document.querySelector('#sec-records .sec-b > p') || {}).textContent || '';
       const R4 = L.recent4w(); const first = L.sortedSessions()[0].date;
-      return { today, kp, prsSub, head, R4: { sess: R4.sess, prs: R4.prs.length, lifts: new Set(R4.prs.map(p => p.exId)).size, back: R4.back }, first, view: document.getElementById('view').textContent.replace(/\s+/g, ' ') }; });
-    const prT = r.kp.find(k => /with a PR/.test(k.l));
+      return { today, statsLifts, head, R4: { sess: R4.sess, prs: R4.prs.length, lifts: new Set(R4.prs.map(p => p.exId)).size, back: R4.back }, first, view: document.getElementById('view').textContent.replace(/\s+/g, ' ') }; });
+    const prT = r.head && { l: r.head };
     // Since 2.90 (NEW-317) both count the lifts with a PR, each lift once, over the same 4 weeks.
-    const prT2 = r.kp.find(k => /with a PR/.test(k.l));
+    const prT2 = r.statsLifts && { v: r.statsLifts };
     ok(r.today && /with a PR, 4\u00a0wk$/.test(r.today.l) && prT2 && r.today.n === prT2.v && +prT2.v === r.R4.lifts && r.R4.lifts < r.R4.prs, 'Today\'s PR tile and the Stats tile: the same 4 weeks, the same number of lifts', { today: r.today, prT2, R4: r.R4 });
-    ok(r.head === `Last 4 Weeks, ${r.R4.lifts} Lifts`, 'Records counts the same 4 weeks, the same lifts', r.head);
+    ok(r.head === `${r.R4.lifts} lifts with a PR in the last 4 weeks.`, 'Records counts the same 4 weeks, the same lifts', r.head);
     // The demo log starts 51 days back: under 8 weeks, so no "4 weeks before".
     ok(r.first > '2026-08-20' && !r.R4.back && prT && !/before/.test(prT.l), 'a log under 8 weeks old gives no 4 weeks before (it would compare against a part of a month)', { first: r.first, prT });
     const r2 = await P.page.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions; const o = JSON.parse(JSON.stringify(s[0])); o.id = 'old1'; o.date = '2026-08-19'; s.push(o); L.state = L.normalize(L.state); L.invalidate(); L.ui.tab = 'dash'; L.render();
       const R = L.recent4w(); const d56 = L.addDays(L.today(), -55), d28 = L.addDays(L.today(), -27);
       const was = new Set(L.IDX().prs.filter(p => p.big && p.date >= d56 && p.date < d28).map(p => p.exId)).size;
-      const t = [...document.querySelectorAll('.stile')].find(k => /with a PR/.test(k.textContent));
-      return { back: R.back, was, l: t && t.querySelector('.sts') ? t.querySelector('.sts').textContent : null, aria: t && t.getAttribute('aria-label') }; });
-    ok(r2.back && r2.l === `${r2.was} before` && new RegExp(`, ${r2.was} in the 4 weeks before\\.`).test(r2.aria), 'a log reaching back 8 weeks gives the 4 weeks before on the PR tile: the lifts with a PR then', r2);
+      return { back: R.back, was, lifts: new Set(R.prs.map(p => p.exId)).size, l: (document.querySelector('#sec-records .sec-b > p') || {}).textContent }; });
+    ok(r2.back && r2.l === `${r2.lifts} lifts with a PR in the last 4 weeks, ${r2.was} in the 4 before.`, 'a log reaching back 8 weeks gives the 4 weeks before on the PR tile: the lifts with a PR then', r2);
     ok(!P.errors.length, 'no page errors (counts)', P.errors);
     await P.ctx.close();
   }
@@ -53,8 +53,9 @@ const CLOCK = '2026-10-14T10:00:00';
       L.state = L.normalize(s); L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:consistency'] = true; L.render();
       const brute = ws => { const e = L.addDays(ws, 6); return L.state.sessions.filter(x => x.date >= ws && x.date <= e).length; };
       const wks = [0, 1, 2, 3, 4, 5].map(k => L.addDays(L.weekStart(L.today()), -7 * k));
-      return { per, adh: ((document.querySelector('#adhLine .tipi') || { getAttribute: () => '' }).getAttribute('data-tip') || ''), /* the sentence in full, in the line's i since r69 */ same: wks.every(w => L.weekSessions(w) === brute(w)), streak: L.weekStreak().weeks }; });
-    ok(/: 100% of planned sessions/.test(r.adh) && r.streak >= 4, 'a two-a-day counts as two sessions in adherence, as in the streak (100%, not short a day)', r);
+      const kv = [...document.querySelectorAll('#sec-consistency .kv')].find(e => /^Planned workouts, 4 weeks/.test(e.textContent));
+      return { per, adh: kv ? kv.querySelector('b').textContent : '', same: wks.every(w => L.weekSessions(w) === brute(w)), streak: L.weekStreak().weeks }; });
+    ok(r.adh === `${4 * r.per} of ${4 * r.per}` && r.streak >= 4, 'a two-a-day counts as two sessions in adherence, as in the streak (100%, not short a day)', r);
     ok(r.same, 'week session counts read from the cache equal a count of every session', r);
     // Random logs: the cached counts equal a count of every session, every week of two years.
     const rnd = await P.page.evaluate(() => { const L = window.__ironlog; let seed = 11; const q = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; let bad = 0;
@@ -77,10 +78,10 @@ const CLOCK = '2026-10-14T10:00:00';
   {
     const P = await open('index.html', { browser, clock: CLOCK });
     const r = await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.hidden = []; L.makeDemo();
-      L.ui.tab = 'today'; L.render(); const before = { ring: !!document.querySelector('.hero .ring'), wk: document.querySelector('[data-mkey="week"] .sec-s').textContent };
+      L.ui.tab = 'today'; L.render(); const before = { ring: !!document.querySelector('.hero .ring'), tip: (document.querySelector('.hero .ring') || { dataset: {} }).dataset.tip, wk: document.querySelector('[data-mkey="week"] .sec-s').textContent };
       L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'rest', from: L.weekStart(L.today()), to: L.addDays(L.weekStart(L.today()), 6) }); L.invalidate(); L.render();
       return { before, ring: !!document.querySelector('.hero .ring'), wk: document.querySelector('[data-mkey="week"] .sec-s').textContent }; });
-    ok(r.before.ring && /of/.test(r.before.wk) && !r.ring && /^Rest week/.test(r.wk), 'a rest week shows no ring and This week says Rest week (not 0 of 4)', r);
+    ok(r.before.ring && r.before.tip === '2 of 6 workouts this week' && r.before.wk === 'Shoulders tomorrow' && !r.ring && /^Rest week/.test(r.wk), 'a rest week shows no ring and This week says Rest week (not 0 of 4)', r);
     ok(!P.errors.length, 'no page errors (rest week)', P.errors);
     await P.ctx.close();
   }
