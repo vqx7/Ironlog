@@ -25,7 +25,7 @@ async function session(o = {}) {
   const T = await open(FILE, { touch: true, w: 390, h: 844, clock: TODAY + 'T18:00:00', dark: theme === 'dark' });
   const pg = T.page;
   await pg.evaluate(([c, th]) => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.theme = th; S.settings.timerCompact = c; S.settings.rirAsk = false; L.makeDemo(); for (const x of S.sessions) delete x.demo; localStorage.setItem('ironlog.v1.tipWake', '1'); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); }, [!!o.compact, theme]);
-  await pg.click('.hero [data-act="startSession"]:not([data-light])'); await wait(300);
+  await pg.click('.hero [data-act="startSession"]'); await wait(300);
   return T;
 }
 
@@ -44,7 +44,7 @@ async function session(o = {}) {
     const a = await card();
     ok(a.shown && !a.compact && a.left >= 10 && a.left <= 14 && a.right >= 10 && a.right <= 14 && a.gap >= 8 && a.gap <= 12 && a.h === 76 && a.radius >= 22, '1. 364 b-1: the rest is a card floating above the tabs, 12 px in from each edge, 76 px tall with round corners (r70: a bar across the screen)', a);
     ok(a.ring && !!a.dash && /^\d+:\d\d$/.test(a.time || ''), '1. it holds the ring, showing the share of the rest left, and the time', a);
-    ok(a.label === 'Rest · next set 2', '1. under the time it names what is next: "Rest · next set 2"', a);
+    ok(a.label === 'Next 170×8', '1. under the time it names what is next, by the next set\'s load and reps: "Next 170×8"', a);
     ok(!!a.sub && !!a.add && !!a.skip && a.sub.text === '−15' && a.add.text === '+15' && a.skip.text === 'Skip' && a.sub.h >= 44 && a.add.h >= 44 && a.skip.h >= 44 && a.sub.round && a.add.round && a.skip.color === a.accent, '1. round -15 and +15, 44 px tall, and Skip in the accent', a);
     const secs = t => { const [m, s2] = t.split(':').map(Number); return m * 60 + s2; };
     const t0 = secs(a.time);
@@ -61,7 +61,7 @@ async function session(o = {}) {
     for (let i = 1; i < n; i++) { const sel = `[data-act="sDone"][data-b="0"][data-s="${i}"]`; if (await pg.$(sel)) { await pg.tap(sel); await wait(150); } }
     await wait(300);
     const nx = await pg.evaluate(() => ({ label: document.querySelector('#timer [data-t="l"]').textContent, name: window.__ironlog.exName(window.__ironlog.state.draft.ex[1].exId) }));
-    ok(nx.label === 'Rest · next: ' + nx.name, '1. after a lift\'s last set it names the next lift', nx);
+    ok(nx.label === 'Next: ' + nx.name, '1. after a lift\'s last set it names the next lift', nx);
     // The foot of the session scrolls clear of the card.
     const foot = await pg.evaluate(async () => { (document.getElementById('page')||document.documentElement).scrollTo(0, (document.getElementById('page')||document.documentElement).scrollHeight); await new Promise(r => setTimeout(r, 300)); const els = [...document.querySelectorAll('#view button, #view .sg')].filter(e => e.getClientRects().length); const last = els[els.length - 1].getBoundingClientRect(); return { lastBottom: Math.round(last.bottom), cardTop: Math.round(document.getElementById('timer').getBoundingClientRect().top) }; });
     ok(foot.lastBottom <= foot.cardTop, '1. at the foot of the session the last control sits above the card, not under it', foot);
@@ -81,7 +81,7 @@ async function session(o = {}) {
       // Done shows once a set of the lift is ticked.
       await T.page.tap('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(400);
       const r = await T.page.evaluate(() => {
-        const b = document.querySelector('#view [data-act="bDoneAll"][data-b="0"]'), row = b.parentElement, br = b.getBoundingClientRect(), rr = row.getBoundingClientRect(), cs = getComputedStyle(b);
+        const b = document.querySelector('#view [data-act="markAll"][data-b="0"]'), row = b.parentElement, br = b.getBoundingClientRect(), rr = row.getBoundingClientRect(), cs = getComputedStyle(b);
         const probe = document.createElement('i'); probe.style.color = 'var(--volt)'; document.body.appendChild(probe); const volt = getComputedStyle(probe).color; probe.style.color = 'var(--volt-line)'; const line = getComputedStyle(probe).color; probe.remove();
         const others = [...row.children].filter(e => e !== b && e.getClientRects().length).map(e => getComputedStyle(e).borderTopColor);
         return { border: cs.borderTopColor, width: parseFloat(cs.borderTopWidth), color: cs.color, volt, line, h: Math.round(br.height), rightGap: Math.round(rr.right - br.right), afterIt: [...row.children].slice([...row.children].indexOf(b) + 1).filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().width)), others };
@@ -118,7 +118,7 @@ async function session(o = {}) {
     const before = await pg.evaluate(() => document.querySelector('#timer [data-t="l"]').textContent.replace(/\s/g, ' '));
     await pg.reload(); await pg.waitForFunction(() => window.__ironlog); await wait(800);
     const after = await pg.evaluate(() => { const t = document.getElementById('timer'); return { shown: !t.hidden, label: (t.querySelector('[data-t="l"]') || {}).textContent, time: (t.querySelector('[data-t="v"]') || {}).textContent }; });
-    ok(before === 'Rest · next set 2' && after.shown && (after.label || '').replace(/\s/g, ' ') === before && /^\d:\d\d$/.test(after.time || ''), '4. a reload mid-rest brings the card back with its time and "Rest · next set 2"', { before, after });
+    ok(before === 'Next 170×8' && after.shown && (after.label || '').replace(/\s/g, ' ') === before && /^\d:\d\d$/.test(after.time || ''), '4. a reload mid-rest brings the card back with its time and "Next 170×8"', { before, after });
     await pg.click('#timer [data-act="tStop"]'); await wait(200);
     const gone = await pg.evaluate(() => Object.keys(localStorage).filter(k => /timer/i.test(k)));
     ok(!gone.length, '4. Skip forgets the rest, its next included', gone);

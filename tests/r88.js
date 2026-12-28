@@ -67,15 +67,13 @@ const platesShown = D => D.page.evaluate(re => { const v = document.getElementBy
 
   if (run(2)) {
     const D = await app({ unit: 'lb' });
-    await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.smallPlates = true; L.saveNow(); L.ui.tab = 'settings'; L.render(); });
-    await wait(300);
-    await D.page.evaluate(() => { const s = document.querySelector('[data-sk="settings:gym"]'); if (s && !s.open) (s.querySelector('summary') || s).click(); });
+    await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.smallPlates = true; L.saveNow(); L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); });
     await wait(300);
     const ui = await D.page.evaluate(() => ({
-      gym: !!document.querySelector('[data-bind="barKg"]'),
-      toggle: !!document.querySelector('[data-bind="smallPlates"]'),
-      text: /Small plates/.test(document.getElementById('view').innerText),
-      barTip: (document.querySelector('#lt-barKg') || {}).getAttribute ? document.querySelector('#lt-barKg').closest('label').innerHTML : ''
+      gym: !!document.querySelector('#setPage [data-set="barKg"]'),
+      toggle: !!document.querySelector('[data-bind="smallPlates"], [data-set="smallPlates"], [data-s="smallPlates"]'),
+      text: /Small plates/i.test(document.getElementById('view').innerText),
+      barTip: (document.querySelector('#set-barKg') || { innerHTML: '' }).innerHTML
     }));
     ok(ui.gym && !ui.toggle && !ui.text, '2. Your Gym has no Small plates toggle', ui);
     ok(ui.gym && !/plates-per-side line/.test(ui.barTip), '2. the bar weight no longer says it is for the plates line', ui.barTip.slice(0, 400));
