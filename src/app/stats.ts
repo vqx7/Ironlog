@@ -8,7 +8,7 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { ML } from './library';
-import { NIL, fmtDate } from './format';
+import { fmtDate } from './format';
 import { BEST_WEEKS, RECENT_WEEKS } from './formulas';
 import { RANGES } from './charts';
 import { goalOk } from './goals';
@@ -17,12 +17,24 @@ import { PR_BEST } from './prs';
 import { estInLoad, estSaid } from './loads';
 import { REGION_KEY, prefSet } from './storage';
 import { REGION_WKS } from './layout';
-import { EX, exName, IDX, liftsMoving, liftU, weekStats, weekStreak, withinReach, goalState } from './live';
+import {
+  EX,
+  exName,
+  IDX,
+  liftsMoving,
+  liftU,
+  logBack,
+  losing,
+  newLift,
+  weakSpots,
+  withinReach,
+  goalState
+} from './live';
 import type { Idx, Score } from './model';
 import { state, ui } from './store';
 import { fmtE, goalWords, liftWord, liftsWithPR, noLog, recent4w, setShort } from './display';
 import { cameSaid } from './liftview';
-import { changeCard } from './change';
+import { focusCard, weakRow } from './change';
 import { recordsSec } from './statsrecords';
 import { musclesSec } from './statsmuscles';
 import { blockLenPick, consistencySec } from './statsweeks';
@@ -32,36 +44,43 @@ import { kv, navRow, pageTitle, section, slotted, sparkPoints, tabFoot, tap, tip
 import type { Part } from './view';
 import { openModal, rerenderKeepScroll, openMuscle } from './page';
 
-/* ---------- the opening: three tiles and the one change ---------- */
+/* ---------- the opening: how far the lifts have come, and where to focus ---------- */
 
-/** Stats' three tiles: workouts this week, the streak and the lifts with a PR lately. */
-function tilesPart(): TemplateResult {
-  const { weeks, best } = weekStreak(),
-    // This week's workouts are the ring's two numbers on Today (weekStats), so the two never disagree.
-    w = weekStats(),
-    // Lifts, not PRs, over the weeks Today and Records count: a lifter's total since the first workout says little.
+/** The lifts Progress names. */
+const PROGRESS_ROWS = 3;
+/* Results before attendance (V, 2026-12-27): the lifts going up by name, the fastest first, as Today's Lifts Moving has
+   them; with none clearly up, the ones done last, each from its first best set to its latest, and why nothing is said of
+   them yet. Never a count of lifts up, stuck or down (V, 2026-12-13). */
+/** Progress: three lifts, first to latest best set, and the lifts with a PR lately. */
+function progressCard(I: Idx): TemplateResult {
+  const up = liftsMoving().map(m => m.id),
+    ids = (up.length ? up : byLast(I)).slice(0, PROGRESS_ROWS),
     prs = liftsWithPR(recent4w().prs),
-    // Before any streak or any PR a tile says so, never a large 0: a first week has lost nothing.
-    ever = IDX().prs.some(p => p.big);
-  const tile = (name: string, v: Part, under: string, act: string, data = {}, cls = ''): TemplateResult =>
-    html`<button type="button" ${tap(act, data)}><i>${name}</i><b class=${cls}>${v}</b><span>${under}</span></button>`;
-  return html`<div class="t2 t3">${tile(
-    'This Week',
-    w.planDays > 0 ? html`${w.doneDays}<small>/${w.planDays}</small>` : String(w.doneDays),
-    (w.planDays || w.doneDays) === 1 ? 'workout' : 'workouts',
-    'calOpen'
-  )}${tile(
-    'Streak',
-    weeks ? String(weeks) : NIL,
-    weeks
-      ? `${weeks === 1 ? 'week' : 'weeks'}${best > weeks ? `, best ${best}` : ''}`
-      : best
-        ? `best ${best}`
-        : 'none yet',
-    'rewardsOpen',
-    {},
-    weeks ? 'hol' : ''
-  )}${tile('PRs', ever ? String(prs) : NIL, ever ? `${liftWord(prs)}, ${RECENT_WEEKS} weeks` : 'none yet', 'goDash', { sec: 'records' })}</div>`;
+    early = ids.every(id => ['early', null, undefined].includes(I.exStats[id]?.trend.word));
+  // Nothing in the last weeks is said once, by the card under this one.
+  const why =
+    up.length || !recent4w().sess
+      ? ''
+      : early
+        ? `Too soon ${logBack() ? 'since your break ' : ''}to say if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.`
+        : // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
+          losing() && ![...weakSpots(), ...ids.map(id => I.exStats[id]?.trend)].some(x => x?.word === 'down')
+          ? 'Holding while you lose weight.'
+          : 'No clear rise lately.';
+  return html`<section class="nx3 prog"><h3>Progress</h3>${why ? html`<p>${why}</p>` : nothing}${ids.map(id =>
+    navRow(exName(id), 'liftOpen', {
+      sub: cameSaid(id),
+      value: spark(I.exStats[id]?.trend.line ?? [], up.includes(id)),
+      data: { ex: id }
+    })
+  )}${up.length && ids.some(newLift) ? html`<p class="muted">New lifts rise fast at first, while you find the right weight.</p>` : nothing}${prs ? navRow(`PRs on ${prs} ${liftWord(prs)}`, 'goDash', { sub: `Last ${RECENT_WEEKS} weeks`, data: { sec: 'records' } }) : nothing}</section>`;
+}
+/** Every lift logged, the last done first. */
+function byLast(I: Idx): string[] {
+  const at = (id: string): string => I.byEx[id]?.at(-1)?.date ?? '';
+  return Object.keys(I.byEx).sort((a, b) =>
+    at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : exName(a).localeCompare(exName(b))
+  );
 }
 
 /* ---------- Work Toward: goals, and PRs the next workout can make ---------- */
@@ -174,34 +193,32 @@ function spark(v: readonly number[], up: boolean): Part {
 /** Strength: each lift and how far it has come, then the muscles by strength, the weak spots first. */
 function strengthSec(I: Idx): TemplateResult {
   const up = liftsMoving().map(m => m.id),
-    at = (id: string): string => I.byEx[id]?.at(-1)?.date ?? '',
-    all = [
-      ...up,
-      ...Object.keys(I.byEx)
-        .filter(id => !up.includes(id))
-        .sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : exName(a).localeCompare(exName(b))))
-    ],
+    all = [...up, ...byLast(I).filter(id => !up.includes(id))],
     shown = ui.dashMore?.['lifts'] ? all : all.slice(0, LIFTS_SHOWN);
   const line = (id: string): Part => spark(I.exStats[id]?.trend.line ?? [], up.includes(id));
   const of = (word: Score['word']): Score[] => I.scores.filter(sc => sc.word === word);
-  // Falling before no gain, each the longest first.
-  const weak = [of('down'), of('flat')].flatMap(xs => xs.sort((x, y) => y.weeks - x.weeks));
+  const weak = weakSpots(),
+    direct = of('up').filter(x => !x.indirect),
+    // No gain to see, yet not behind the others: a fact, not a weak spot.
+    steady = of('flat').filter(x => !weak.includes(x));
   const names = (label: string, xs: readonly Score[]): Part =>
     xs.length ? kv(label, andList(xs.map(x => ML[x.m] || x.m))) : nothing;
-  const muscles = html`${weak.map(sc =>
-    navRow(ML[sc.m], 'muscleOpen', {
-      sub: `${sc.word === 'down' ? 'Falling' : 'No gain'} over ${sc.weeks} weeks`,
-      data: { m: sc.m }
-    })
-  )}${names('Rising', of('up'))}${names('Some lifts up, some down', of('mixed'))}${names('No clear change', of('unclear'))}`;
+  const muscles = html`${weak.map(weakRow)}${names('Rising', of('up'))}${names(losing() ? 'Holding while you lose weight' : 'No gain to see yet', steady)}${names(
+    'Falling, not clearly yet',
+    of('down').filter(x => !weak.includes(x))
+  )}${names('Some lifts up, some down', of('mixed'))}${names('No clear change', of('unclear'))}`;
   const said = I.scores.some(sc => sc.word !== 'early');
   return section({
     sk: 'dash:exercise',
     key: 'exercise',
     id: 'sec-exercise',
     title: 'Strength',
-    sub: all.length ? html`<b>${exName(all[0])}</b> ${cameSaid(all[0])}` : 'Nothing logged yet',
-    viz: all.length ? line(all[0]) : nothing,
+    // The lifts are named above, in Progress; here, the muscles.
+    sub: !all.length
+      ? 'Nothing logged yet'
+      : direct.length
+        ? html`<b>${andList(direct.map(x => ML[x.m]))}</b> rising`
+        : 'Every lift, first to latest',
     help: 'sec-exercise',
     helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. A weak spot is a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks.`,
     body: all.length
@@ -223,15 +240,15 @@ export function viewDash(): TemplateResult {
     [
       null,
       n
-        ? html`${tilesPart()}${changeCard()}`
+        ? html`${progressCard(I)}${focusCard()}`
         : html`<div class="card"><p class="u-m0"><b>No workouts yet.</b> Each section fills in as you log. ${tipButton('To see a full **Stats** page now, load demo data in **Settings**.', 'About Stats')}</p></div>`
     ],
     ['toward', towardSec()],
     ['exercise', strengthSec(I)],
     ['records', recordsSec(I)],
     ['volume', musclesSec(I)],
-    ['consistency', consistencySec()],
-    ['body', bodySec()]
+    ['body', bodySec()],
+    ['consistency', consistencySec()]
   ])}${tabFoot('dash')}`;
 }
 

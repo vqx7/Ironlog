@@ -196,6 +196,7 @@ export function IDXIn(M: Model): Idx {
     sessVol: V.sessVol,
     weekSets: V.weekSets,
     weekConf: V.weekConf,
+    weekDone: V.weekDone,
     weekHard: V.weekHard,
     dayMus: V.dayMus,
     dayMeta: V.dayMeta,
@@ -329,10 +330,11 @@ export function sinceLongBreakOnIn(M: Model, exId: string, xs: readonly Exposure
   return xs.slice();
 }
 
-/** Where idxSessionsIn adds up a session's hard sets: its week's (ws, wc and weekHard), its day's (dm, dx), and the start of the recent weeks RIR is counted over. */
+/** Where idxSessionsIn adds up a session's hard sets: its week's (ws, wc, wa and weekHard), its day's (dm, dx), and the start of the recent weeks RIR is counted over. */
 type Tally = {
   ws: Record<string, number>;
   wc: Record<string, number>;
+  wa: Record<string, number>;
   dm: Record<string, number>;
   dx: Record<string, DayMeta>;
   weekHard: Record<string, number>;
@@ -349,7 +351,7 @@ function tallyIn(
   novel: boolean,
   T: Tally
 ): { logged: number; total: number; hard: number } {
-  const { ws, wc, dm, dx, weekHard, wk, recentFrom } = T;
+  const { ws, wc, wa, dm, dx, weekHard, wk, recentFrom } = T;
   const mus: [string, number][] = [[ex.primary, 1], ...ex.secondary.map((m): [string, number] => [m, HELPER_CREDIT])];
   let n = 0,
     total = 0,
@@ -364,6 +366,7 @@ function tallyIn(
       total++;
       if (logged) n++;
     }
+    for (const [m, f] of mus) wa[m] = (wa[m] || 0) + f * setCredit(s);
     const hard = isHardIn(M, s, ex, ss.date);
     const cr = hard ? setCredit(s) : hardCreditIn(M, s, ex, ss.date);
     if (!cr) continue;
@@ -580,6 +583,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
   // most working sets are, but guessing a value would be inventing data -- so
   // the two are tracked apart and the dashboard shows how much of your volume
   // is assumption rather than measurement.
+  // weekDone: every working set, however easy it was rated: what was done, beside what counts.
   // dayMus: hard sets per muscle per date, counted like weekSets. Pick for me
   // reads recovery and the last 7 days from it.
   // dayMeta: per date and muscle, what changes recovery time: sets taken to
@@ -589,6 +593,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     sessVol: Idx['sessVol'] = [],
     weekSets: Record<string, Record<string, number>> = {},
     weekConf: Record<string, Record<string, number>> = {},
+    weekDone: Record<string, Record<string, number>> = {},
     dayMus: Record<string, Record<string, number>> = {},
     dayMeta: Record<string, Record<string, DayMeta>> = {},
     weekHard: Record<string, number> = {};
@@ -602,13 +607,14 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     const wk = weekStartIn(M, ss.date);
     const ws = weekSets[wk] || (weekSets[wk] = {});
     const wc = weekConf[wk] || (weekConf[wk] = {});
+    const wa = weekDone[wk] || (weekDone[wk] = {});
     const dm = dayMus[ss.date] || (dayMus[ss.date] = {});
     const dx = dayMeta[ss.date] || (dayMeta[ss.date] = {});
     for (const b of sameExOnce(ss.ex)) {
       // The record as stored: each past session is read as logged, not as the machine in use now has its settings.
       const ex = exStoredIn(M, b.exId);
       const novel = !seenEx.has(b.exId);
-      const rc = tallyIn(M, ss, b, ex, novel, { ws, wc, dm, dx, weekHard, wk, recentFrom });
+      const rc = tallyIn(M, ss, b, ex, novel, { ws, wc, wa, dm, dx, weekHard, wk, recentFrom });
       rirLogged += rc.logged;
       rirTotal += rc.total;
       hard += rc.hard;
@@ -622,7 +628,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     }
     sessVol.push({ date: ss.date, vol, hard, id: ss.id, day: ss.dayName });
   }
-  return { byEx, missed, sessVol, weekSets, weekConf, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
+  return { byEx, missed, sessVol, weekSets, weekConf, weekDone, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
 }
 
 /* Each of a lift's sessions back from a break, read as liftOffIn reads it: more than BACK_DAYS (or LONG_BREAK_DAYS)

@@ -133,7 +133,12 @@ export function musclesSec(I: Idx): TemplateResult {
     key: 'volume',
     id: 'sec-volume',
     title: 'Muscles',
-    sub: noLog() ? 'Nothing logged yet' : html`<b>${on.n} of ${on.of}</b> on target${on.soFar ? ' so far' : ''}`,
+    sub: noLog()
+      ? 'Nothing logged yet'
+      : // With no workout planned and no target typed there is nothing to be on.
+        !on.of
+        ? 'No targets set'
+        : html`<b>${on.n} of ${on.of}</b> on target${on.soFar ? ' so far' : ''}`,
     help: 'sec-volume',
     helpBody:
       'A working set counts 1 for its main muscle and half for each helping muscle. Targets come from your plan until you type your own.',

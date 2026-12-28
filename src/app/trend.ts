@@ -220,6 +220,21 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   };
 }
 
+/** The least margin a line is read with, in percent a week, so that one with no swing at all is not all that counts. */
+const MARGIN_LEAST = 0.02;
+/** Several lifts' lines read as one: their rates, each counting by how sure it is, as one slope through all their workouts would; null where none has a line. */
+export function together(ts: readonly Trend[]): { week: number; margin: number } | null {
+  const of = ts.flatMap(t =>
+    t.word && t.word !== 'early' && t.week != null && t.margin != null
+      ? [{ week: t.week, by: 1 / Math.max(t.margin, MARGIN_LEAST) ** 2 }]
+      : []
+  );
+  const all = of.reduce((s, t) => s + t.by, 0);
+  return all > 0 ? { week: of.reduce((s, t) => s + t.week * t.by, 0) / all, margin: 1 / Math.sqrt(all) } : null;
+}
+/** How much wider than a lift's own margin a muscle must stand clear to be named at the top of Stats (a choice, tried on lifters of known change): a dozen muscles are read at once, and at the lift's margin one of them is always odd by chance. */
+export const STANDS_OUT = 1.5;
+
 /** Each word as the screens say it. */
 export const TREND_SAID: Readonly<Record<TrendWord, string>> = {
   up: 'Up',

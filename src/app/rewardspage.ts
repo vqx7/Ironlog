@@ -1,7 +1,7 @@
-/* Rewards: the page behind the streak. What the lifter's own training has earned (rewards.ts counts it from the log),
-   the three rewards closest, the title and the counts, each in the lifter's words. Opened from Today's streak, Stats'
-   Streak tile and the recap; a medal of a lift opens the lift. The words of a reward are said here once, for this
-   page, the recap and a lift's own page. */
+/* Rewards: what the lifter's own training has earned (rewards.ts counts it from the log). Results first (V, 2026-12-27):
+   what the lifts earned and the three rewards closest, then the streak with its own next step, the title and the
+   counts, each in the lifter's words. Opened from Today's streak, Stats' Records and the recap; a medal of a lift
+   opens the lift. The words of a reward are said here once, for this page, the recap and a lift's own page. */
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
@@ -15,6 +15,7 @@ import { PERCENT, count } from './util';
 import { ui } from './store';
 import { streakSaid } from './todaycard';
 import { group, kv, tap } from './view';
+import { STREAK_RULE } from './weeks';
 import type { Part } from './view';
 
 /** The medals shown before the rest are asked for: three rows of them. */
@@ -24,7 +25,7 @@ const NBSP = '\u00a0';
 /** The least of a bar drawn, in percent, so that a start still shows. */
 const BAR_LEAST = 3;
 
-/** A reward's name: "8-Week Streak", "First PR", "2 Plates a Side", "+25% Best Estimate", a goal as it was set, a title. */
+/** A reward's name: "8-Week Streak", "First PR", "2 Plates a Side", "Up 25% from Your Start", a goal as it was set, a title. */
 export function rewardName(e: Pick<Earned, 'kind' | 'n' | 'exId' | 'goal'>, title = ''): string {
   switch (e.kind) {
     case 'streak':
@@ -34,7 +35,7 @@ export function rewardName(e: Pick<Earned, 'kind' | 'n' | 'exId' | 'goal'>, titl
     case 'plates':
       return `${e.n} ${e.n === 1 ? 'Plate' : 'Plates'} a Side`;
     case 'up':
-      return `+${e.n}% Best Estimate`;
+      return `Up ${e.n}% from Your Start`;
     case 'goal':
       return e.exId && e.goal ? goalWords(EX(e.exId), e.goal, e.goal.u) : 'Goal';
     case 'title':
@@ -72,7 +73,7 @@ function medal(e: Earned): TemplateResult {
           ? 'Plate a Side'
           : 'Plates a Side'
         : e.kind === 'up'
-          ? 'Best Estimate'
+          ? 'from Your Start'
           : rewardName(e),
     // The day stays whole on its line.
     sub = `${e.exId ? `${exName(e.exId)}${e.kind === 'goal' ? ' goal' : ''}, ` : ''}${fmtDate(e.date).replace(' ', NBSP)}`,
@@ -107,22 +108,22 @@ function heroPart(r: Rewards): TemplateResult {
   const stands = best > weeks ? `Your best is ${best}.` : weeks > 1 ? 'Your best yet.' : '';
   return html`<section class="rwd"><div class="big">${weeks}</div><div class="a"><b>week streak</b><span>${stands} ${s ? `${s.line}.` : ''}</span></div></section>`;
 }
+/** A reward in sight and how far along it is; one of a lift opens the lift. */
+function sightRow(x: InSight): TemplateResult {
+  const pct = Math.max(BAR_LEAST, Math.min(PERCENT, Math.round(x.share * PERCENT))),
+    body = html`<b>${rewardSaid(x)}</b><span>${sightLeft(x)}</span><span class="bar"><i style=${`width:${pct}%`}></i></span>`;
+  return x.exId
+    ? html`<button type="button" class="ns" ${tap('liftOpen', { ex: x.exId })}>${body}</button>`
+    : html`<div class="ns">${body}</div>`;
+}
 /** The three rewards closest, each with how far along it is. */
 function sightPart(next: readonly InSight[]): Part {
   if (!next.length) return nothing;
-  const row = (x: InSight): TemplateResult => {
-    const pct = Math.max(BAR_LEAST, Math.min(PERCENT, Math.round(x.share * PERCENT))),
-      body = html`<b>${rewardSaid(x)}</b><span>${sightLeft(x)}</span><span class="bar"><i style=${`width:${pct}%`}></i></span>`;
-    return x.exId
-      ? html`<button type="button" class="ns" ${tap('liftOpen', { ex: x.exId })}>${body}</button>`
-      : html`<div class="ns">${body}</div>`;
-  };
-  return html`<h3 class="gl">Next in Sight</h3><div class="gp">${next.map(row)}</div>`;
+  return html`<h3 class="gl">Next</h3><div class="gp">${next.map(sightRow)}</div>`;
 }
 /** What was earned, the newest first, the rest a tap away. */
 function earnedPart(earned: readonly Earned[]): Part {
-  if (!earned.length)
-    return html`<h3 class="gl">Earned</h3><p class="muted small u-m0">Nothing yet. A first PR is often the first.</p>`;
+  if (!earned.length) return html`<h3 class="gl">Earned</h3><p class="muted small u-m0">Nothing yet.</p>`;
   const all = !!ui.dashMore?.['rewards'],
     shown = all ? earned : earned.slice(0, EARNED_SHOWN);
   return html`<h3 class="gl">Earned</h3><div class="bdg">${shown.map(medal)}</div>${
@@ -147,17 +148,22 @@ export function rewardsPage(): TemplateResult {
   const r = rewards();
   return html`<button type="button" class="bk" data-act="pageUp">Back</button>
 <div class="ph q"><div><h2>Rewards</h2></div></div>
+${earnedPart(r.earned.filter(e => e.kind !== 'streak'))}
+${sightPart(r.next)}
+<h3 class="gl">Streak</h3>
 ${heroPart(r)}
 ${stripPart(r.strip)}
-<p class="small muted u-m8-0-0">A week counts when every planned workout is done. Breaks, lighter weeks and injuries never end it.</p>
-${sightPart(r.next)}
-${earnedPart(r.earned)}
+<p class="small muted u-m8-0-0">${STREAK_RULE}</p>
+${r.nextStreak.now > 0 ? html`<div class="gp u-mt10">${sightRow(r.nextStreak)}</div>` : nothing}
+${medals(r.earned.filter(e => e.kind === 'streak'))}
 ${titlePart(r.title)}
 <h3 class="gl">So Far</h3>
-<div>${kv('PRs', r.prs ? String(r.prs) : 'None yet', 'goDash', { sec: 'records' })}${kv(
+<div>${kv('PRs', r.prs ? String(r.prs) : 'None yet', 'goDash', { sec: 'records' })}${kv('Goals reached', r.goals.set ? (r.goals.reached ? String(r.goals.reached) : 'None yet') : 'None set', 'goDash', { sec: 'toward' })}${kv(
     'Longest streak',
     r.streak.best ? count(r.streak.best, 'week') : 'None yet',
     'goDash',
     { sec: 'consistency' }
-  )}${kv('Goals reached', r.goals.set ? (r.goals.reached ? String(r.goals.reached) : 'None yet') : 'None set', 'goDash', { sec: 'toward' })}</div>`;
+  )}</div>`;
 }
+/** Medals in rows, or nothing with none. */
+const medals = (xs: readonly Earned[]): Part => (xs.length ? html`<div class="bdg">${xs.map(medal)}</div>` : nothing);

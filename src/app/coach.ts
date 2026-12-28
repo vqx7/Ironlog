@@ -14,12 +14,13 @@ import {
   isRestWeekIn,
   spansIn,
   weekStartIn,
+  profIn,
   pushesIn,
   everySet,
   sortedSessionsIn
 } from './model';
 import { IDXIn, liftReadIn } from './logindex';
-import { LINE, REAL_PCT, behind } from './trend';
+import { LINE, REAL_PCT, STANDS_OUT, bodyRate, together } from './trend';
 import type { MuscleStatus } from './weeks';
 import {
   ON_PLAN_TIP,
@@ -42,10 +43,10 @@ import {
   lighter
 } from './formulas';
 import { MK, ML, PARTS, USUAL_RANGE, isCompound, noE1 } from './library';
-import { EPS_SAME, andList, count, r1, pctOf, shareWords, upFirst, WEEK_DAYS, daysBetween } from './util';
+import { EPS_SAME, addDays, andList, count, r1, pctOf, shareWords, upFirst, WEEK_DAYS, daysBetween } from './util';
 import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR, weeklySets } from './format';
 import { EFFORT_TOP } from './records';
-import { FAR_ABOVE, targetNowIn } from './targets';
+import { FAR_ABOVE, isShort, planNowIn, raiseToIn, targetNowIn } from './targets';
 import { dayParts, dayWorkout, itemsCreditIn, planOn } from './routines';
 import { prNextIn } from './bests';
 import { nextWithIn } from './due';
@@ -62,6 +63,8 @@ export interface CoachLine {
   wait?: boolean;
   act: { label: string; deload?: boolean; sec?: string; m?: string; ex?: string } | null;
   add?: SetsToAdd | undefined;
+  /** The muscle one tap puts first with its weekly target raised, and the sets that target then starts at. */
+  raise?: { m: MuscleKey; to: number };
 }
 /** Sets one tap adds to the plan in use, for a muscle short of its target: of what lift, on which of its days, and whether that day already has it. */
 export interface SetsToAdd {
@@ -97,10 +100,19 @@ interface Mover {
 /* Today's Lifts Moving and Stats' Moving Up (V 2026-11-03: "if they're accurate and not distracting"): the lifts whose
    word is up, the fastest first, each with the line its word was read from (trend.ts), so the line rises where the word
    does. The number beside it is a set the lifter did, never an estimate: the latest session's heaviest working set. */
-/** The lifts moving up, each with its line and its latest heaviest set. */
+/* A lift's first 12 weeks climb fastest of all, much of it the weight being found (Rewards starts a lift's gain after the same 12
+   weeks): such a lift is named after those done longer, and no muscle is judged against the others by it. */
+/** Whether a lift is in its first 12 weeks. */
+export function newLiftIn(M: Model, id: string): boolean {
+  return (liftReadIn(M, id)[0]?.date ?? '') > addDays(M.today(), -LINE.days);
+}
+/** The lifts moving up, those done longer first, then the fastest, each with its line and its latest heaviest set. */
 export function liftsMovingIn(M: Model): Mover[] {
   return liftsAtIn(M, 'up')
-    .sort((a, b) => (b.st.trend.week ?? 0) - (a.st.trend.week ?? 0))
+    .sort(
+      (a, b) =>
+        Number(newLiftIn(M, a.id)) - Number(newLiftIn(M, b.id)) || (b.st.trend.week ?? 0) - (a.st.trend.week ?? 0)
+    )
     .map(({ id, st }) => {
       let top: Mover['top'] = null;
       for (const p of everySet(st.last))
@@ -307,8 +319,17 @@ export function shortMusclesIn(M: Model, avg: NonNullable<ReturnType<typeof actu
   const st = muscleStatusIn(M, avg);
   const inj = injuredSetIn(M);
   const pri = priorityIn(M);
-  const lag = new Set(IDXIn(M).scores.flatMap(x => (behind(x) ? [x.m] : [])));
-  return MK.filter(m => !inj.has(m) && st[m].st === 'under' && !liftForIn(M, m).blocked)
+  const lag = new Set(weakSpotsIn(M).map(x => x.m));
+  /* With an injury, a muscle fed by a planned lift that loads it, as the main muscle or a helper, is short because of the injury: never
+     something to catch up on (the triceps, while the presses are out). */
+  const hurtFeeds = (m: MuscleKey): boolean =>
+    activeRoutineIn(M).days.some(d =>
+      d.items.some(it => {
+        const ex = EXIn(M, it.exId);
+        return (ex.primary === m || ex.secondary.includes(m)) && !!exInjuryIn(M, ex);
+      })
+    );
+  return MK.filter(m => !inj.has(m) && st[m].st === 'under' && !liftForIn(M, m).blocked && !hurtFeeds(m))
     .map(m => ({
       m,
       got: avg[m] || 0,
@@ -329,12 +350,13 @@ export function shortMusclesIn(M: Model, avg: NonNullable<ReturnType<typeof actu
 const WORKOUTS_OFF = 0.5;
 /** The most sets a week the coach asks to add at a time. */
 export const SETS_ADDED = 2;
-/** What to do about a muscle short of its target: in a few words that name it, in the sentence said under its bars, and the sets one tap adds, where it can. */
+/** What to do about a muscle short of its target: in a few words that name it, and the sets one tap adds, where it can. */
 interface SetsAdvice {
-  k: 'workouts' | 'planned' | 'add';
+  k: 'workouts' | 'planned' | 'effort' | 'soon' | 'add';
   head: string;
-  said: string;
   add?: SetsToAdd | undefined;
+  /** The sets a week the plan holds for it, as Plan shows them. */
+  plan?: number;
 }
 /* Where a lift new to the plan goes: the workout that already trains the muscle's part of the body, the one with the
    fewest sets for it first, so that a hamstring lift joins a leg day and never an arm day. */
@@ -352,6 +374,10 @@ interface Workout {
   d: Day;
   p: 1 | 2;
 }
+/* The order: workouts being missed; then the plan's own sets, which come before more are offered, so that sets just
+   added are done before the next are asked for; then, where the target is over the plan, SETS_ADDED sets at a time.
+   Of the plan's sets not yet in the average: every one done and too few hard enough to count is effort, not sets (only
+   where sets are rated); the plan having held fewer in those weeks, all done, is an average that has to catch up. */
 /** The advice for one muscle an average leaves short of its target (above). */
 export function setsAdviceIn(
   M: Model,
@@ -359,17 +385,19 @@ export function setsAdviceIn(
   u: Pick<Under, 'm' | 'got'>
 ): SetsAdvice {
   const need = avg._need;
-  if (need != null && avg._sess < need - WORKOUTS_OFF)
-    return {
-      k: 'workouts',
-      head: 'Get every planned workout in',
-      said: `Get the planned workouts in first: ${r1(avg._sess)} of ${r1(need)} a week lately.`
-    };
+  if (need != null && avg._sess < need - WORKOUTS_OFF) return { k: 'workouts', head: 'Get every planned workout in' };
   const goal = targetNowIn(M, u.m)?.lo ?? 0,
     muscle = ML[u.m].toLowerCase();
-  if (planReachesIn(M, u.m, goal, avg._sess))
-    return { k: 'planned', head: `Do every planned set for ${muscle}`, said: 'Do every planned set.' };
-  const plan = planAtPaceIn(M, u.m, avg._sess);
+  const plan = planAtPaceIn(M, u.m, avg._sess),
+    reaches = planReachesIn(M, u.m, goal, avg._sess),
+    due = reaches ? goal : (plan ?? 0),
+    // The plan's number as Plan shows it, whatever pace it is trained at.
+    holds = planNowIn(M)?.[u.m] ?? 0;
+  if (isShort(u.got, due) && !isShort(avg._done[u.m] || 0, due))
+    return { k: 'effort', head: `Take ${muscle} closer to failure` };
+  if (isShort(u.got, due) && !isShort(u.got, Math.min(due, avg._held[u.m] || 0)))
+    return { k: 'soon', head: `Keep going with ${muscle}`, plan: holds };
+  if (reaches || isShort(u.got, due)) return { k: 'planned', head: `Do every planned set for ${muscle}`, plan: holds };
   const n = Math.min(SETS_ADDED, Math.max(1, Math.ceil(goal - (plan ?? u.got))));
   const sets = `${n} set${n > 1 ? 's' : ''} a week`;
   // With no plan followed there is no workout to be full.
@@ -385,7 +413,7 @@ export function setsAdviceIn(
     roomy.map(w => w.d)
   );
   const id = lift.id;
-  if (!id) return { k: 'add', head: `Add an exercise for ${muscle}`, said: 'Add an exercise for it.' };
+  if (!id) return { k: 'add', head: `Add an exercise for ${muscle}` };
   const name = exNameIn(M, id);
   // On a day that has the lift, its sets go up there, where its plan is one number of sets; else it joins a workout with room.
   const on = roomy
@@ -400,66 +428,177 @@ export function setsAdviceIn(
     n,
     there: lift.planned
   };
-  const said =
+  // With no day it can go on by one tap, the head says where the sets belong.
+  const byHand =
     lift.planned || plan == null
       ? `Add ${sets} to ${name}`
       : all.some(w => has(w, id))
         ? `Add ${sets} on another day: its workouts are full`
         : `Add ${name}, ${sets}`;
-  return { k: 'add', head: add ? `Add ${count(n, 'set')} for ${muscle}` : said, said: `${said}.`, add };
+  return { k: 'add', head: add ? `Add ${count(n, 'set')} for ${muscle}` : byHand, add };
 }
 
-/** The coach on a muscle short of its target (coachIn): what to do about the first of them, or null when none is. */
-function shortfallLineIn(
-  M: Model,
-  avg: NonNullable<ReturnType<typeof actualAvg4In>>,
-  under: readonly Under[]
-): CoachLine | null {
-  const u = under[0];
-  if (!u) return null;
+/** The coach on a muscle short of its target: what to do about it and what that goes by, the same on Stats, Today and the muscle's page. */
+function shortfallLineIn(M: Model, avg: NonNullable<ReturnType<typeof actualAvg4In>>, u: Under): CoachLine {
   const a = setsAdviceIn(M, avg, u);
   const made = r1(avg._sess),
     need = r1(avg._need ?? 0);
+  const weak = weakSpotsIn(M).find(x => x.m === u.m),
+    see = { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m };
   if (a.k === 'workouts')
     return {
-      head: a.head,
-      said: `${made} of ${need} a week lately. That matters more than adding sets.`,
+      // The muscle first, then the workouts its sets are in: what is missing is growth, never attendance (V, 2026-12-27).
+      head: `Get ${ML[u.m].toLowerCase()} to ${r1(u.lo)} sets a week`,
+      said: `${weak ? `${weakWord(weak)}. ` : ''}${r1(u.got)} lately. Start with your planned workouts: ${made} of ${need} done a week.`,
       why: "The plan's sets count on every planned workout being done. A routine with fewer days may fit better.",
       act: null
     };
-  const more = under.length > 1 ? ` ${under.length - 1} more below target.` : '';
   // Hard and not, in the lifter's effort scale, as the engine's sentences say effort (format.ts, effScaleOf).
   const rpe = effScaleOf(M.s.settings) === 'rpe';
   const hard = rpe ? `RPE ${EFFORT_TOP - HARD_RIR} or harder` : `${HARD_RIR} or fewer reps in reserve`;
   const off = M.s.settings.rirMode === 'off';
+  const weeks = 'Average over your recent full weeks';
+  if (a.k === 'effort')
+    return {
+      head: a.head,
+      said: `${weak ? `${weakWord(weak)}. ` : ''}${upFirst(weeklySets(avg._done[u.m] || 0))} done lately, ${r1(u.got)} hard enough to count.`,
+      why: `${weeks}. A set counts at ${hard}: sets that end closer to failure build more muscle.`,
+      act: see
+    };
+  // Sets just added and being done: nothing to change, so no "no gain" beside "keep going".
+  if (a.k === 'soon')
+    return {
+      head: a.head,
+      said: `${upFirst(weeklySets(u.got))} lately. Your plan has ${r1(a.plan ?? 0)} now.`,
+      why: `${weeks}, which sets added since take a few weeks to fill.`,
+      act: see
+    };
+  // The result first, then the sets behind it.
+  const fact = weak
+    ? `${weakWord(weak)}. ${upFirst(weeklySets(u.got))} lately`
+    : `${ML[u.m]}: ${weeklySets(u.got)} lately`;
   const why =
     a.k === 'planned'
-      ? `Average over your recent full weeks. The plan has enough sets, so the gap is sets ${off ? 'skipped' : `skipped or ended too easy. A set counts at ${hard}; a new lift's first workouts often end easier while its load is found`}.`
-      : 'Average over your recent full weeks. Biggest gap first, the muscles you put first before the rest.';
+      ? `${weeks}. The gap is sets ${off ? 'skipped' : `skipped or ended too easy. A set counts at ${hard}; a new lift's first workouts often end easier while its load is found`}.`
+      : `${weeks}. Biggest gap first, the muscles you put first before the rest.`;
   return {
     head: a.head,
-    said: `${ML[u.m]}: ${weeklySets(u.got)} lately. ${u.by === 'plan' ? `Your plan has ${r1(u.lo)}` : `Your target starts at ${r1(u.lo)}`}.${more}`,
+    said: `${fact}. ${a.plan != null ? `Your plan has ${r1(a.plan)}` : `Your target starts at ${r1(u.lo)}`}.`,
     why,
-    act: { label: `See ${ML[u.m]}`, sec: 'volume', m: u.m },
+    act: see,
     add: a.add
   };
+}
+
+/** What the coach says of one muscle an average leaves short of its target, or null where it isn't short: a muscle's own page says it as the coach does. */
+export function shortLineIn(M: Model, avg: NonNullable<ReturnType<typeof actualAvg4In>>, m: string): CoachLine | null {
+  const u = shortMusclesIn(M, avg).find(x => x.m === m);
+  return u ? shortfallLineIn(M, avg, u) : null;
+}
+
+/** The least loss of bodyweight, in percent a week, read as losing weight (a choice): about half a pound a week at 180 lb. */
+const LOSING_PCT = 0.25;
+/* While losing weight, holding a lift is the result to want, so "no gain" is then no weak spot and nothing to change
+   (docs/EVIDENCE.md). By the scale alone (trend.ts bodyRate): a goal says what a lifter wants, not what happens, and to
+   one who wants to gain, losing is no reason to be content. */
+/** Whether the lifter is losing weight, by the scale. */
+export function losingIn(M: Model): boolean {
+  const r = bodyRate(
+    [...M.s.bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1)),
+    M.today()
+  );
+  return !((M.s.settings.bwGoalPct ?? 0) > 0) && !!r && r.week <= -LOSING_PCT && r.week < -r.margin;
+}
+/* A PR is no proof: every set of a lift's first workouts is one. Nor is a muscle no lift of the plan trains directly:
+   rows going up say nothing of the rear delts by themselves. */
+/** The muscles getting stronger: the word of the lifts that train them directly is up. */
+function strongerIn(M: Model): Set<string> {
+  return new Set(IDXIn(M).scores.flatMap(x => (x.word === 'up' && !x.indirect ? [x.m] : [])));
+}
+/** What a weak spot's strength does: "No gain over 12 weeks". */
+export const weakWord = (x: Score): string => `${x.word === 'down' ? 'Falling' : 'No gain'} over ${x.weeks} weeks`;
+/* Where to focus is a comparison (V, 2026-12-27). A dozen muscles read at once always hold a few with no gain to see,
+   more so the longer someone has trained, so "no gain" names a muscle only where its lifts, read as one line, are
+   clearly behind the lifter's other lifts read as another; "falling", only where the whole of its line is clear under
+   zero. Both by STANDS_OUT margins (trend.ts). A lift in its first 12 weeks, or one that loads an open injury, is in
+   neither line. */
+/** The muscles to focus on: those whose strength clearly falls, then those with no gain clearly behind the others, each the longest first; no gain is none while losing weight. */
+export function weakSpotsIn(M: Model): Score[] {
+  const { scores, exStats } = IDXIn(M),
+    raised = profIn(M).focus || [];
+  const lines = (on: (m: string) => boolean): ReturnType<typeof together> =>
+    together(
+      Object.entries(exStats).flatMap(([id, st]) =>
+        st && on(EXIn(M, id).primary) && !newLiftIn(M, id) && !exInjuryIn(M, EXIn(M, id)) ? [st.trend] : []
+      )
+    );
+  const stands = (x: Score): boolean => {
+    const own = lines(m => m === x.m),
+      rest = lines(m => m !== x.m);
+    if (x.indirect || !own) return false;
+    if (x.word === 'down') return own.week + STANDS_OUT * own.margin < 0;
+    // With targets raised for some muscles the others are held on purpose: standing still there is the plan.
+    if (raised.length && !raised.some(m => m === x.m)) return false;
+    return !!rest && rest.week - own.week > STANDS_OUT * Math.hypot(own.margin, rest.margin);
+  };
+  const of = (word: Score['word']): Score[] =>
+    scores.filter(x => x.word === word && stands(x)).sort((a, b) => b.weeks - a.weeks);
+  return [...of('down'), ...(losingIn(M) ? [] : of('flat'))];
+}
+/* What to do for a muscle with no gain, clearly behind the others: more weekly sets first, the change with the best
+   evidence (docs/EVIDENCE.md). The pipe is the one the app has for a muscle to focus on: one tap puts it first with its
+   weekly target raised (raiseToIn), and the coach then finds the sets for that target, two at a time. Workouts being
+   missed come before that. At the top of the usual range already, or with its target raised and met, more sets are not
+   the thing to try, and its lift's own next step is said instead. */
+/** The coach's line for a muscle behind the others. */
+function behindLineIn(M: Model, avg: ReturnType<typeof actualAvg4In>, x: Score): CoachLine {
+  const m = MK.find(k => k === x.m),
+    st = avg && m ? muscleStatusIn(M, avg)[m] : undefined,
+    behind = 'Behind your other muscles.',
+    line = {
+      head: `${ML[x.m]}: ${weakWord(x).toLowerCase()}`,
+      why: NO_GAIN_WHY,
+      act: { label: `See ${ML[x.m]}`, sec: 'volume', ...(m ? { m } : {}) }
+    } satisfies Partial<CoachLine>;
+  if (avg && m && st && st.v < USUAL_RANGE[1] && st.by !== 'raised') {
+    const need = avg._need;
+    if (need != null && avg._sess < need - WORKOUTS_OFF)
+      return {
+        ...line,
+        said: `${behind} Start with your planned workouts: ${r1(avg._sess)} of ${r1(need)} done a week.`
+      };
+    const to = raiseToIn(M, m, st.v);
+    return {
+      ...line,
+      said: `${behind} More weekly sets is the first thing to try.`,
+      ...(to ? { raise: { m, to } } : {})
+    };
+  }
+  const own = liftsAtIn(M, 'flat')
+    .filter(l => EXIn(M, l.id).primary === x.m)
+    .sort((a, b) => b.st.trend.weeks - a.st.trend.weeks)[0];
+  return { ...line, said: own ? `${exNameIn(M, own.id)}: ${behindNextIn(M, own.id)}` : behind };
 }
 
 /** The coach with no shortfall (coachIn): a muscle whose strength falls, a lift that falls, one with no gain, the wait for a first average, every muscle on plan, or every muscle at target. */
 function lastWordIn(
   M: Model,
-  I: ReturnType<typeof IDXIn>,
   avg: ReturnType<typeof actualAvg4In>,
   mst: ReturnType<typeof muscleStatusIn> | null,
-  inj: ReturnType<typeof injuredSetIn>
+  inj: ReturnType<typeof injuredSetIn>,
+  short: readonly Under[]
 ): CoachLine {
   // Missing RIR is not coached: it is optional by design, and a set without it counts as hard.
-  const fell = I.scores.filter(x => x.word === 'down').sort((a, b) => b.down.length - a.down.length);
+  const weak = weakSpotsIn(M),
+    losing = losingIn(M),
+    fell = weak.filter(x => x.word === 'down').sort((a, b) => b.down.length - a.down.length);
   if (fell.length && !mostlyUpIn(M)) {
     const { m, weeks } = fell[0];
     return {
-      head: 'Check sleep and recovery first',
-      said: `${ML[m]} strength is down over ${weeks} weeks. Do that before adding sets.`,
+      head: losing ? 'Check food and sleep first' : 'Check sleep and recovery first',
+      said: losing
+        ? `${ML[m]} strength is down over ${weeks} weeks while you lose weight. Losing it more slowly tends to keep more.`
+        : `${ML[m]} strength is down over ${weeks} weeks. Do that before adding sets.`,
       act: { label: `See ${ML[m]}`, sec: 'volume', m }
     };
   }
@@ -475,7 +614,20 @@ function lastWordIn(
       act: see(id)
     };
   }
+  // A muscle with no gain, clearly behind the others, comes before any one lift.
+  const lag = weak.find(x => x.word === 'flat');
+  if (lag) return behindLineIn(M, avg, lag);
   const flat = liftsAtIn(M, 'flat').sort((a, b) => b.st.trend.weeks - a.st.trend.weeks);
+  if (flat.length && losing)
+    return {
+      head: NOTHING,
+      // No muscle clearly falls and no lift's word is down by here; some may be going up.
+      said: liftsAtIn(M, 'up').length
+        ? 'No lift is falling while you lose weight.'
+        : 'Your lifts are holding while you lose weight.',
+      why: 'Eating less slows muscle gain. As a rule of thumb, lifts that hold mean you are keeping what you have.',
+      act: null
+    };
   if (flat.length) {
     const { id, st } = flat[0];
     return {
@@ -514,6 +666,16 @@ function lastWordIn(
       act: { label: `See ${ML[over]}`, sec: 'volume', m: over }
     };
   }
+  // Short of sets, every one of them getting stronger (coachIn): said, with nothing to change.
+  if (short.length)
+    return {
+      head: NOTHING,
+      said: `Short of sets but still getting stronger: ${andList(
+        short.map(u => ML[u.m]),
+        ON_PLAN_SHOWN
+      )}.`,
+      act: null
+    };
   // A lift going up is a win worth saying, by its name: never a count of lifts (V, 2026-12-13).
   const [up] = liftsAtIn(M, 'up'),
     wins = up ? `, and ${exNameIn(M, up.id)} is going up` : '';
@@ -532,13 +694,12 @@ function lastWordIn(
     };
   return { head: NOTHING, said: `Every muscle is on target${wins}.`, act: null };
 }
-/** The coach with nothing to change. */
-const NOTHING = 'Nothing this week';
+/** The coach's headline with nothing to change. */
+export const NOTHING = 'Nothing stands out';
 
 /* The single most useful thing to change this week, in priority order. Each
    branch states the number it is based on, so the advice can be checked. */
 export function coachIn(M: Model): CoachLine {
-  const I = IDXIn(M);
   const quiet = quietWeekIn(M);
   if (quiet) return quiet;
   // With every lift held nothing asks for more, and neither does the coach.
@@ -546,7 +707,7 @@ export function coachIn(M: Model): CoachLine {
     return {
       head: 'Every weight stays where it is',
       said: '**Push Me to Progress** is off.',
-      why: 'It is in **Settings**, **Your Training**. Records and your streak still count.',
+      why: 'It is in **Settings**, **You**. Records and your streak still count.',
       act: null
     };
   const lighterWk = lighterOfferIn(M);
@@ -575,12 +736,19 @@ export function coachIn(M: Model): CoachLine {
   }
   // Each muscle's status as every screen reads it (muscleStatusIn), so a muscle on plan is not below target here either.
   const mst = avg ? muscleStatusIn(M, avg) : null;
+  let under: readonly Under[] = [];
   if (avg && mst) {
-    const under = shortMusclesIn(M, avg);
-    const line = shortfallLineIn(M, avg, under);
-    if (line) return line;
+    // Results first: a muscle getting stronger has nothing to fix, whatever its sets, unless the lifter put it first.
+    under = shortMusclesIn(M, avg);
+    const strong = strongerIn(M),
+      soon = (u: Under): boolean => setsAdviceIn(M, avg, u).k === 'soon',
+      // One the plan holds no lift for is never the headline: "every planned set for rear delts" names no set.
+      asks = under.filter(u => !!u.pri || (!strong.has(u.m) && (u.by !== 'plan' || liftForIn(M, u.m).planned))),
+      // One whose added sets are being done has nothing to change: another short of sets goes before it.
+      first = asks.find(u => !soon(u)) ?? asks[0];
+    if (first) return shortfallLineIn(M, avg, first);
   }
-  return lastWordIn(M, I, avg, mst, inj);
+  return lastWordIn(M, avg, mst, inj, under);
 }
 
 /** What each word says of a muscle's strength. */

@@ -111,8 +111,8 @@ export interface RecapSheet {
   /** What was done and how long it took, in a line. */
   meta: string;
   prs: readonly { name: string; was: string; what: string; more: readonly string[] }[];
-  /** What else was won, each a number, its name and its lifts. */
-  won: readonly { n: number; title: string; line: string }[];
+  /** Each lift done, its sets, and what it won, if anything. */
+  did: readonly { name: string; sets: string; got: string; pr?: string | undefined }[];
   /** The week against its plan, and the streak it makes; null where neither says anything. */
   week: { done: number; of: number; title: string; line: string } | null;
   /** What else there is to know. */

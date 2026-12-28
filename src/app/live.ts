@@ -134,11 +134,15 @@ import {
 import {
   coachIn,
   liftsMovingIn,
+  newLiftIn,
   lighterDoneIn,
   lighterOfferIn,
   musTrendIn,
   behindNextIn,
+  losingIn,
+  weakSpotsIn,
   setsAdviceIn,
+  shortLineIn,
   shortMusclesIn,
   withinReachIn
 } from './coach';
@@ -416,7 +420,9 @@ export const weeksAvg = live(weeksAvgIn);
 export const coach = live(coachIn);
 export const setsAdvice = live(setsAdviceIn);
 export const shortMuscles = live(shortMusclesIn);
+export const shortLine = live(shortLineIn);
 export const liftsMoving = live(liftsMovingIn);
+export const newLift = live(newLiftIn);
 /** The lighter week worth offering today, and why, or null (lighterOfferIn). */
 export const lighterOffer = live(lighterOfferIn);
 /** The days a workout may have been a lighter week's, never said (lighterDoneIn). */
@@ -425,6 +431,8 @@ export const lighterDone = live(lighterDoneIn);
 export const musTrend = live(musTrendIn);
 /** What to do next for a lift with no gain or going down (behindNextIn). */
 export const behindNext = live(behindNextIn);
+export const losing = live(losingIn);
+export const weakSpots = live(weakSpotsIn);
 export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
 export const heavierLoad = live(heavierLoadIn);

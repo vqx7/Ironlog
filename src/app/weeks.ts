@@ -68,6 +68,10 @@ interface AvgMeta {
   _ff: boolean;
   _back: boolean;
   _conf: Record<string, number>;
+  /** Every working set done, however easy it was rated. */
+  _done: Record<string, number>;
+  /** What the plan held in those weeks, as it was then. */
+  _held: Record<string, number>;
   _mix: Record<string, boolean>;
 }
 
@@ -231,7 +235,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   const cur = weekStartIn(M, M.today());
   let weeks = 0;
   const tot: Record<string, number> = {},
-    con: Record<string, number> = {};
+    con: Record<string, number> = {},
+    all: Record<string, number> = {};
   const ff = avgFirstWeekIn(M);
   const back = judgedFromIn(M, addDays(cur, -WEEK_DAYS * 2 * n));
   /* The last n weeks, but a lighter week among them is skipped and the
@@ -282,6 +287,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
     for (const m in ws) tot[m] = (tot[m] || 0) + ws[m];
     const wc = I.weekConf[wk] || {};
     for (const m in wc) con[m] = (con[m] || 0) + wc[m];
+    const wa = I.weekDone[wk] || {};
+    for (const m in wa) all[m] = (all[m] || 0) + wa[m];
   }
   // Only lighter weeks in reach: those, rather than nothing.
   if (!weeks && extra && !lightToo) return avgWeeksIn(M, n, true);
@@ -290,13 +297,18 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   // dividing by 4 when only 2 weeks were logged halved every muscle and
   // produced false "under band" flags after any break.
   const out: Record<string, number> = {},
-    conf: Record<string, number> = {};
+    conf: Record<string, number> = {},
+    done: Record<string, number> = {};
   for (const m in tot) out[m] = tot[m] / weeks;
   for (const m in con) conf[m] = con[m] / weeks;
+  for (const m in all) done[m] = all[m] / weeks;
   // Workouts a week over the same weeks, and those the weeks asked: read before how the sets were done (setsAdviceIn).
   const sess = used.reduce((a, wk) => a + weekSessionsIn(M, wk), 0) / weeks;
   const need = used.every(wk => weekPlanIn(M, wk).r) ? used.reduce((a, wk) => a + weekNeedIn(M, wk), 0) / weeks : null;
   const ask = weeksAskIn(M, used);
+  const held: Record<string, number> = {};
+  for (const m of MK)
+    held[m] = used.reduce((a, wk) => a + (weekPlannedIn(M, wk)?.[m] ?? 0) * weekShareIn(M, wk), 0) / weeks;
   Object.defineProperty(out, '_sess', { value: sess, enumerable: false });
   Object.defineProperty(out, '_need', { value: need, enumerable: false });
   Object.defineProperty(out, '_ask', { value: ask, enumerable: false });
@@ -312,8 +324,10 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   // Cut short by a first week back after a break, not the log's first.
   Object.defineProperty(out, '_back', { value: ffHit && logBackIn(M), enumerable: false });
   Object.defineProperty(out, '_conf', { value: conf, enumerable: false });
+  Object.defineProperty(out, '_done', { value: done, enumerable: false });
+  Object.defineProperty(out, '_held', { value: held, enumerable: false });
   Object.defineProperty(out, '_mix', { value: cycleMixIn(M, used, out, ask), enumerable: false });
-  // The thirteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
+  // The fifteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
   return out as WeeklyAvg;
 }
 
@@ -749,6 +763,9 @@ function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
 /* The streak forgives what adherence counts: a short week with a day the lifter set as lighter, or a day an injury was
    being looked after, neither adds to it nor ends it. A deload, a rest and an injury never count against a lifter there;
    how many planned workouts were done is still said as it was (adherenceIn). */
+/** What makes a week count, and what never ends the streak, as Rewards and Stats' Consistency both say it. */
+export const STREAK_RULE =
+  'A week counts with as many workouts as your plan has, of any kind. A deload, rest or injury never ends it.';
 /** The week starting `ws` as the streak reads it: weekDoneIn's answer, a short week with a lighter day or an injury looked after read as one that asked nothing. */
 function weekForStreakIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const was = weekDoneIn(M, ws);

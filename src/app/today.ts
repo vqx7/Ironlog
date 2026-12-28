@@ -57,10 +57,10 @@ function under(c: Card): Part[] {
   const parts: (readonly [string | null, Part])[] = [
     [null, bwDueCard()],
     ...(inj ? [['injuries', inj] as const] : []),
-    [null, streakPart()],
     ...(hasLifts(c) ? [['session', previewPart(c)] as const] : []),
     [null, preApp()],
     ...(mv ? [['moving', mv] as const] : []),
+    [null, streakPart()],
     ['map', mapCard()],
     ['week', weekCard()],
     ['tiles', glanceCard()],

@@ -1,12 +1,13 @@
 // Stats (3.0), as a lifter reads it.
-//   1  Its three tiles are the numbers the other screens give, and each leads to what it counts.
-//   2  "One Change to Make": a muscle short of sets gets them on the plan with one tap, with Undo; another lift; not now.
+//   1  It opens on results: Progress, then Where to Focus; attendance is in Consistency, last. Each row leads to what it says.
+//   2  "Where to Focus": a muscle short of sets gets them on the plan with one tap, with Undo; another lift; not now.
 //   3  Work Toward: a PR listed is one the next workout makes, at the weight it asks; a goal, from picking its lift on.
 //   4  Strength: every lift logged, the ones going up first; a weak spot opens its muscle.
 //   5  Records: a row a lift for the last 4 weeks; All-Time Bests says what each lift's page says.
 //   6  Muscles: the weeks averaged, the bars, Week by Week and a muscle's page say one thing.
 //   7  Consistency: the days, the streak, blocks, weight lifted, cardio. Body.
 //   8  A section put away, a log with nothing in it, the smallest phone.
+//   9  What is asked goes by results: a muscle getting stronger is never the change; losing weight, holding is no weak spot.
 // STATS_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -39,7 +40,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
   const be = async (sessions, more = {}) => {
     await ev(([PLAN, sessions, more]) => {
       const L = window.__ironlog, st = L.state;
-      Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false, push: undefined, hidden: ['today:coach'], secOrder: {}, blockWeeks: undefined }, more.settings || {});
+      Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false, push: undefined, hidden: ['today:coach'], secOrder: {}, blockWeeks: undefined, priorities: [], profile: undefined }, more.settings || {});
       for (const [m, b] of Object.entries(more.bands || {})) { st.settings.bands[m] = b; st.settings.ownTargets = [m]; }
       if (!more.bands) { st.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); st.settings.ownTargets = []; }
       const it = ([exId, sets, repMin, repMax]) => ({ uid: 'u' + exId, exId, sets, repMin, repMax, rir: 2, rest: 120, ss: null });
@@ -68,16 +69,23 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
   if (run(1)) {
     await be(weeks());
     const got = await ev(() => { const L = window.__ironlog, s = L.weekStreak(); return { w: L.sessionsOn ? L.dayStates('2026-12-14', '2026-12-20').filter(d => d.done.length).length : null, streak: s.weeks, best: s.best, prs: L.liftsWithPR ? L.liftsWithPR(L.recent4w().prs) : new Set(L.recent4w().prs.map(p => p.exId)).size }; });
-    const t = await texts('.t3>*');
-    ok(t.length === 3 && nums(t[0])[0] === got.w && nums(t[0])[1] === 3 && /workouts$/.test(t[0]), 'This Week: the workouts done of those planned', [t[0], got]);
-    ok(nums(t[1])[0] === got.streak && got.streak >= 5, 'Streak: the weeks in a row', [t[1], got]);
-    ok(nums(t[2])[0] === got.prs && got.prs > 0 && /lifts?, 4 weeks$/.test(t[2]), 'PRs: the lifts with one in the last 4 weeks, the count Today gives', [t[2], got]);
+    // Results first (V, 2026-12-27): Stats opens on what the lifts did, then where to focus. Attendance is lower down.
+    const prog = await text('#view .prog'), rows = await texts('#view .prog .nav'), up = await ev(() => window.__ironlog.liftsMoving().map(m => window.__ironlog.exName(m.id)));
+    ok(/^PROGRESS/i.test(prog) && up.length >= 1 && rows.length === Math.min(up.length, 3) + 1 && up.slice(0, 3).every((n, i) => rows[i].startsWith(n) && /Up · \d+×\d+ to \d+×\d+/.test(rows[i])), 'Stats opens on Progress: the lifts going up that Today names, each from where to where', [rows, up]);
+    ok(nums(rows.at(-1))[0] === got.prs && got.prs > 0 && /^PRs on \d+ lifts? Last 4 weeks$/.test(rows.at(-1)), 'PRs: the lifts with one in the last 4 weeks, the count Today gives', [rows.at(-1), got]);
+    const first = await ev(() => [...document.querySelectorAll('#view>*')].filter(e => e.matches('section,details')).slice(0, 2).map(e => e.id || e.className)), top = `${prog} ${await text('#dashSummary') || ''}`;
+    ok(/prog/.test(first[0]) && first[1] === 'dashSummary' && /WHERE TO FOCUS/i.test(await text('#dashSummary h3')), 'then Where to Focus', first);
+    ok(!/streak|planned workouts|\d+ of \d+ workouts|\d+ lifts? (going )?(up|down|stuck)/i.test(top), 'neither card says attendance or counts the lifts up or down', top);
     ok(/^STATS$/i.test(await text('.ph')), 'its title counts no workouts', await text('.ph'));
-    await tap('.t3>:nth-child(1)'); ok(await kind() === 'calendar', 'This Week opens the calendar'); await close();
-    await tap('.t3>:nth-child(2)'); ok(/^rewards$/i.test(await text('#view h2') || '') && nums(await text('.rwd .big'))[0] === got.streak, 'Streak opens Rewards, which says the same streak', [await text('#view h2'), await text('.rwd')]);
-    await tap('.bk'); await fold('consistency');
-    ok((await text('#sec-consistency')).includes(`Streak ${got.streak} weeks`), 'and Consistency says the same streak', (await text('#sec-consistency')).slice(0, 300));
-    await tap('.t3>:nth-child(3)'); ok(await ev(() => document.getElementById('sec-records').open), 'PRs opens Records');
+    const order = await ev(() => [...document.querySelectorAll('#view details[id^="sec-"]')].map(e => e.id.slice(4)));
+    ok(order.indexOf('consistency') === order.length - 1 && order.indexOf('exercise') < order.indexOf('volume'), 'Consistency is the last section, after strength, records, muscles and body', order);
+    ok(new RegExp(`^Consistency ${got.w} of 3 this week · ${got.streak}-week streak$`).test(await sum('consistency')) && got.streak >= 5, 'its fold says this week and the streak', [await sum('consistency'), got]);
+    await fold('consistency');
+    ok((await text('#sec-consistency')).includes(`Streak ${got.streak} weeks`), 'and inside, the same streak', (await text('#sec-consistency')).slice(0, 300));
+    await tap('#sec-consistency [data-act="calOpen"]'); ok(await kind() === 'calendar', '"Calendar" opens the calendar'); await close();
+    await tap('#view .prog [data-act="goDash"]'); ok(await ev(() => document.getElementById('sec-records').open), 'PRs opens Records');
+    await tap('#sec-records [data-act="rewardsOpen"]'); ok(/^rewards$/i.test(await text('#view h2') || '') && nums(await text('.rwd .big'))[0] === got.streak, '"Rewards" there opens Rewards, which says the same streak', [await text('#view h2'), await text('.rwd')]);
+    await tap('.bk');
     await ev(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); });
     const ring = await text('#view');
     ok(new RegExp(`${got.w} (of|/) ?3`).test(ring) || ring.includes(`${got.w}/3`), 'Today says the same of this week', ring.slice(0, 300));
@@ -89,7 +97,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     const short = { bands: { quads: [9, 14] } };
     await be(weeks(), short);
     const c = await text('#dashSummary'), b = await texts('#dashSummary button');
-    ok(/One Change to Make/i.test(c) && /for quads/.test(c), 'a muscle short of its target is the one change', [c, b]);
+    ok(/Where to Focus/i.test(c) && /for quads/.test(c), 'a muscle short of its target is where to focus', [c, b]);
     const btn = await ev(() => { const x = document.querySelector('[data-act="changeAdd"]'); return x && x.textContent; });
     ok(/^Add/.test(btn || '') && b.includes('Other Lifts') && b.includes('Not Now'), 'with a button that does it, another lift, and not now', b);
     const plan = () => ev(() => window.__ironlog.state.routines[0].days.map(d => d.items.map(i => i.exId + ':' + i.sets)));
@@ -108,6 +116,8 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     // The muscle's own page offers the same change.
     await be(weeks(), short); await fold('volume'); await tap('.mrow[data-m="quads"]');
     ok((await page())?.k === 'muscle' && /To Reach Your Target/i.test(await text('#view')), "the muscle's page has the change too", await page());
+    const mc = await text('#muscleChange');
+    ok(/Quads: [\d.]+ weekly sets lately\. Your target starts at 9\./.test(mc) && (mc.match(/Add \d sets?/g) || []).length === 1, 'said once, with the sets it goes by', mc);
     const pb = await plan(); await tap('[data-act="changeAdd"]'); ok(setsIn(await plan()) === setsIn(pb) + n, 'and its button does the same'); await undo();
     await tap('.bk'); ok(await page() === null, 'Back returns to Stats');
     await tap('[data-act="changeLater"]');
@@ -158,8 +168,8 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     ok(!/stuck|stall|\bdown on\b/i.test(t) && !/\d+ (lifts? )?(up|down|stuck)/i.test(t), 'no count of lifts up or down', t.slice(0, 500));
     await tap('#sec-exercise .nav[data-ex="bench"]'); ok((await page())?.ex === 'bench', 'a lift opens its page'); await tap('.bk');
     ok(await ev(() => document.getElementById('sec-exercise').open), 'and Back finds the section open');
-    // Squat, hinge and leg extension lower and lower for ten weeks.
-    const sink = weeks(10).map(s => ({ ...s, ex: s.ex.map(b => (['backSquat', 'rdl', 'legExt'].includes(b.exId) ? { ...b, sets: b.sets.map(x => ({ ...x, w: x.w * (1 - 0.03 * weeks(10).filter(q => q.date < s.date && q.dayName === 'Legs').length) })) } : b)) }));
+    // Squat, hinge and leg extension, done for eighteen weeks, lower and lower over the last ten: a lift's first 12 weeks are never read this way.
+    const sink = weeks(18).map(s => ({ ...s, ex: s.ex.map(b => (['backSquat', 'rdl', 'legExt'].includes(b.exId) ? { ...b, sets: b.sets.map(x => ({ ...x, w: x.w * (1 - 0.03 * weeks(18).filter(q => q.date < s.date && q.date >= day(72) && q.dayName === 'Legs').length) })) } : b)) }));
     await be(sink); await fold('exercise');
     const weak = await ev(() => [...document.querySelectorAll('#sec-exercise .nav[data-m]')].map(b => b.innerText.replace(/\s+/g, ' ')));
     ok(weak.some(x => /Quads.*Falling over \d+ weeks/.test(x)), 'a muscle whose lifts fall is a weak spot', weak);
@@ -224,7 +234,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await be(weeks(), { cardio: [{ id: 'c1', date: day(1), type: 'Run', min: 30 }, { id: 'c2', date: day(8), type: 'Run', min: 45 }] }); await fold('consistency');
     const sq = await ev(() => { const g = document.querySelector('.cwk'); return { y: g.querySelectorAll('i.y').length, p: g.querySelectorAll('i.p').length, now: g.querySelectorAll('i.now').length, all: g.querySelectorAll('i').length, days: g.querySelectorAll('button').length }; });
     ok(sq.all === 28 && sq.y === 10 && sq.p === 2 && sq.now === 1, 'the last 4 weeks day by day: ten workouts, two still to do, today ringed', sq);
-    ok(/18 of 18|12 of 12/.test(await sum('consistency')), 'the fold says the planned workouts done', await sum('consistency'));
+    ok(/Planned workouts, \d weeks (18 of 18|12 of 12)/.test(await text('#sec-consistency')), 'inside, the planned workouts done', (await text('#sec-consistency')).slice(0, 300));
     ok(await ev(() => [...document.querySelectorAll('.cwk button')].every(b => b.getBoundingClientRect().height >= 44)), 'each day is tall enough to tap');
     await tap(`.cwk button[data-date="${day(9)}"]`); ok(!!(await kind()), 'a day opens', await kind()); await close();
     await tap('[data-act="chartRange"][data-id="heat"][data-v="all"]');
@@ -256,10 +266,13 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
 
   if (run(8)) {
     await be(weeks(), { settings: { hidden: ['dash:records', 'dash:consistency'] } });
-    await tap('.t3>:nth-child(3)');
-    ok((await page())?.k === 'sections' && /Records is hidden/.test(await text('#toast')), 'a tile whose section is put away opens where it is switched on', [await page(), await text('#toast')]);
+    await tap('#view .prog [data-act="goDash"]');
+    ok((await page())?.k === 'sections' && /Records is hidden/.test(await text('#toast')), 'a row whose section is put away opens where it is switched on', [await page(), await text('#toast')]);
     await tap('.swt[data-k="dash:records"]'); await tap('[data-act="pageUp"]');
     ok(await ev(() => !!document.getElementById('sec-records')), 'and switched on, it is back');
+    // A routine with no workouts in it, and no target typed, has nothing to be on target with.
+    await be(weeks(), { plan: {} });
+    ok(/^Muscles No targets set$/.test(await sum('volume')) && !/0 of 0/.test(await text('#view')), 'with no workout planned, Muscles says no targets are set, never "0 of 0"', await sum('volume'));
     await be([]);
     const t = await text('#view');
     ok(/No workouts yet/.test(t) && !/NaN|undefined|null|Infinity/.test(t), 'with nothing logged, plain words and no broken numbers', t);
@@ -273,6 +286,77 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await fits('Every section open at 320 wide');
     await ev(() => window.__ironlog.ACT.muscleOpen({ dataset: { m: 'hamstrings' } })); await wait(300); await fits("A muscle's page at 320 wide");
     await ev(() => window.__ironlog.ACT.pageUp({ dataset: {} })); await ev(() => window.__ironlog.ACT.bestsOpen({ dataset: {} })); await wait(300); await fits('All-Time Bests at 320 wide');
+  }
+
+  if (run(9)) {
+    // Results before attendance in what is asked (V, 2026-12-27). Sixteen weeks: every lift level; all but bench rising; bench falling.
+    const log = (bench, up = () => 0) => Array.from({ length: 16 }, (_, k) => 16 - k).flatMap(w => { const u = up(16 - w); return [work(w * 7 + 2, { bench: [[bench(w), 8, 8, 8]], ohp: [[95 + u, 9, 9, 8]], pushdown: [[50 + u, 12, 12, 11]] }), work(w * 7, { latPulldown: [[120 + 2 * u, 10, 10, 10]], cableRow: [[120 + 2 * u, 10, 10, 10]], ezCurl: [[60 + u, 10, 10, 9]] }), work(w * 7 - 2, { backSquat: [[225 + 2 * u, 6, 6, 6]], rdl: [[185 + 2 * u, 9, 9, 9]], legExt: [[100 + 2 * u, 12]] })]; });
+    const level = log(() => 185), behind = log(() => 185, k => 5 * Math.floor(k / 3)), falling = log(w => 165 + 5 * Math.floor(w / 2)), steady = { settings: { bwGoalPct: null } };
+    const scale = (from, step) => [35, 28, 21, 14, 7, 0].map((a, i) => ({ id: 'w' + i, date: day(a), kg: (from + step * i) * LB, demo: false }));
+    const focus = async () => ({ card: await text('#dashSummary') || '', head: await text('#dashSummary>b') || '', rows: await texts('#dashSummary .nav'), prog: await text('#view .prog') || '', add: await text('#dashSummary [data-act="changeAdd"]'), raise: await text('#dashSummary [data-act="prioRaise"]') });
+    const benchSets = () => ev(() => window.__ironlog.state.routines[0].days[0].items.find(i => i.exId === 'bench').sets);
+    // A muscle short of its sets while its strength rises has nothing to fix.
+    await be(weeks(), { ...steady, bands: { chest: [12, 20] } }); let f = await focus();
+    ok(/Nothing stands out Short of sets but still getting stronger: Chest\./.test(f.card) && !/on target|Add \d/.test(f.card) && !f.add, 'a muscle short of sets but getting stronger is not the change, and is named', f.card);
+    await be(weeks(), { bands: { chest: [12, 20] }, settings: { bwGoalPct: null, priorities: ['chest'] } }); f = await focus();
+    ok(/^Add \d sets? for chest$/.test(f.head) && !!f.add, 'put first by the lifter, it is', f.card);
+    // A PR alone is no proof of getting stronger: every lift's first weeks make them.
+    await be(weeks(3), { ...steady, bands: { chest: [12, 20] } }); f = await focus();
+    ok(!/still getting stronger/.test(f.card), 'PRs in a lift\'s first weeks do not make a short muscle "getting stronger"', f.card);
+    // No gain, clearly behind the others: more weekly sets first, through the one way the app has to put a muscle first. A lift is never the headline.
+    await be(behind, steady); f = await focus();
+    ok(/^Chest: no gain over \d+ weeks$/.test(f.head) && /Behind your other muscles\. More weekly sets is the first thing to try\./.test(f.card) && /^Raise Its Target to 13$/.test(f.raise || '') && !f.add && !/Back Off/.test(f.card), 'a muscle with no gain, behind the others: more weekly sets, by raising its target', f);
+    const set9 = () => ev(() => { const L = window.__ironlog, s = L.state.settings; return { first: s.priorities, raised: (s.profile || {}).focus || [], lo: Object.fromEntries(Object.keys(L.BANDS).map(m => [m, (L.targetNow(m) || {}).lo ?? null])) }; });
+    const was9 = await set9(); await tap('#dashSummary [data-act="prioRaise"]');
+    let st9 = await set9();
+    ok(/^Chest first, at 13 sets a week\. The other targets go down\. Typed ones stay\.$/.test((await text('#toast .tmsg, #toast') || '').replace(/\s*Undo$/, '')) && st9.first.includes('chest') && st9.raised.includes('chest') && st9.lo.chest === 13 && Object.keys(st9.lo).some(m => m !== 'chest' && st9.lo[m] < was9.lo[m]) && !Object.keys(st9.lo).some(m => m !== 'chest' && st9.lo[m] > was9.lo[m]), 'one tap puts it first with its target raised, and says what else moved', [await text('#toast'), was9, st9]);
+    f = await focus();
+    ok(/^Add 2 sets for chest$/.test(f.head) && /^Add to Barbell Bench Press, Push$/.test(f.add || '') && !f.raise, 'the card then offers the sets, two at a time', f);
+    const had = await benchSets(); await tap('#dashSummary [data-act="changeAdd"]');
+    ok(await benchSets() === had + 2 && /added to/.test(await text('#toast') || ''), 'one tap puts them on the plan', [had, await benchSets(), await text('#toast')]);
+    f = await focus();
+    ok(/^Keep going with chest$/.test(f.head) && /[\d.]+ weekly sets lately\. Your plan has [\d.]+ now\./.test(f.card) && !/no gain/i.test(f.card) && !f.add && !f.raise, 'with those on the plan it asks for no more until they are done', f);
+    await undo(); ok(await benchSets() === had, 'and Undo takes them off');
+    // Raised from Stats, it is put back where any is: Settings' Priority Muscles.
+    await be(behind, steady); await tap('#dashSummary [data-act="prioRaise"]'); await undo(); st9 = await set9();
+    ok(JSON.stringify(st9) === JSON.stringify(was9), 'Undo puts the muscle and every target back', [was9, st9]);
+    // No raise where it would ask for nothing new: a target the lifter typed, or the sets already there.
+    await be(behind, { settings: { bwGoalPct: null }, bands: { chest: [3, 4] } }); f = await focus();
+    ok(/^Chest: no gain over \d+ weeks$/.test(f.head) && /More weekly sets is the first thing to try\./.test(f.card) && !f.raise && !f.add, 'a target the lifter typed is not raised for them', f);
+    // With a muscle raised, the others are held on purpose: standing still there is the plan, and none of them is named.
+    await be(behind, { settings: { bwGoalPct: null, priorities: ['lats'], profile: { focus: ['lats'] } } }); f = await focus();
+    ok(!/Chest: no gain|Behind your other muscles/.test(f.card) && !f.raise, 'with another muscle raised, one standing still is not named', f);
+    // Every set done but rated too easy to count: the sets are there, the effort isn't. Only where sets are rated.
+    const easy = weeks().map(x => ({ ...x, ex: x.ex.map(b => ({ ...b, sets: b.sets.map(q => ({ ...q, rir: b.exId === 'ezCurl' ? 5 : 1 })) })) }));
+    await be(easy, { settings: { bwGoalPct: null, rirMode: 'rir' } }); f = await focus();
+    ok(/^Take biceps closer to failure$/.test(f.head) && /6 weekly sets done lately, 3 hard enough to count\./.test(f.card) && !/Do every planned set/.test(f.card) && !f.add, 'every set done but rated too easy: effort is the change, not more sets', f);
+    // Every lift level: no muscle is behind the others, so none is named; Strength still lists them.
+    await be(level, steady); f = await focus();
+    ok(/^Nothing stands out$/.test(f.head) && /No muscle is clearly behind the others\. To get more from one, raise its weekly target\./.test(f.card) && f.rows.length === 0 && !/Back Off|no gain/i.test(f.card), 'with every lift level, no muscle is singled out', f);
+    await tap('#dashSummary [data-act="setOpen"]'); ok(/^YOU$/i.test(await text('#view h2') || '') && /Priority Muscles/.test(await text('#view') || ''), '"Pick a Muscle" opens Priority Muscles, where a weekly target is raised', await text('#view h2'));
+    await ev(() => { const L = window.__ironlog; Object.assign(L.ui, { tab: 'dash', pages: [] }); L.render(); }); await wait(200); f = await focus();
+    ok(/No clear rise lately\./.test(f.prog) && !/Holding/.test(f.prog), 'and Progress says no clear rise', f.prog);
+    await fold('exercise'); ok(/No gain to see yet Chest/.test(await text('#sec-exercise')), 'Strength still lists the muscles with no gain to see', (await text('#sec-exercise')).slice(0, 400));
+    // Losing weight, by the scale: holding is the result.
+    await be(level, { ...steady, bw: scale(200, -2) }); f = await focus();
+    ok(/^Nothing stands out$/.test(f.head) && /Your lifts are holding while you lose weight\./.test(f.card) && f.rows.length === 0 && !/Back Off|No gain/i.test(f.card), 'losing weight: no gain is no weak spot, and nothing backs off', f);
+    ok(/Holding while you lose weight\./.test(f.prog), 'and Progress says the lifts are holding', f.prog);
+    await fold('exercise'); ok(/Holding while you lose weight Chest/.test(await text('#sec-exercise')) && !/No gain/.test(await text('#sec-exercise')), 'Strength says holding, not no gain', (await text('#sec-exercise')).slice(0, 400));
+    await be(behind, { ...steady, bw: scale(200, -2) }); f = await focus();
+    ok(!/chest/i.test(f.card) && /No lift is falling while you lose weight\./.test(f.card), 'nor is the one muscle behind named while losing weight', f);
+    // A goal says what is wanted, not what happens: with no weigh-ins, or the scale going up, the lifter is not losing weight.
+    for (const [how, more] of [['no weigh-ins', {}], ['the scale going up', { bw: scale(200, 2) }]]) {
+      await be(behind, { ...more, settings: { bwGoalPct: -0.5 } }); f = await focus();
+      ok(/^Chest: no gain over \d+ weeks$/.test(f.head) && !/Holding|lose weight/.test(f.card + f.prog), `a goal to lose, with ${how}, is not read as losing weight`, f);
+    }
+    // Falling is still said while losing weight, with the scale's part in it.
+    await be(falling, { ...steady, bw: scale(200, -2) }); f = await focus();
+    ok(/^Check food and sleep first$/.test(f.head) && /Chest strength is down over \d+ weeks while you lose weight\. Losing it more slowly tends to keep more\./.test(f.card) && !/Holding/.test(f.prog), 'a muscle falling while losing weight is said, and nothing says holding', f);
+    await be(falling, steady); f = await focus();
+    ok(/^Check sleep and recovery first$/.test(f.head) && /Chest strength is down over \d+ weeks\./.test(f.card), 'at a steady weight it is sleep and recovery', f.card);
+    // A lift that loads an open injury is nobody's focus.
+    await be(behind, { ...steady, injuries: [{ id: 'i1', m: 'j_shoulder', note: '', date: day(10) }] }); f = await focus();
+    ok(!/Chest|Bench|Overhead|Delts/.test(f.card) && !f.add, 'a muscle whose lift loads an open injury is not where to focus', f.card);
   }
 
   ok(!P.errors.length, 'no error on the page', P.errors.slice(0, 3));

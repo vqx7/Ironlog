@@ -6,7 +6,7 @@ import type { TemplateResult } from 'lit-html';
 import { daysFrom } from './routines';
 import { fmtDate } from './format';
 import { CHART_WEEKS, firstDate, rangeKey, rangeWeeks, weeksSpan } from './charts';
-import { FULL_LOOK, LIGHTER_WEEK_TIP, leftOutTxt } from './weeks';
+import { FULL_LOOK, LIGHTER_WEEK_TIP, STREAK_RULE, leftOutTxt } from './weeks';
 import type { Block } from './weeks';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, blockWeeksKept } from './layout';
 import {
@@ -25,6 +25,7 @@ import {
   streakWhy,
   weekFrom,
   weekStart,
+  weekStats,
   weekStreak
 } from './live';
 import type { DayState } from './due';
@@ -208,12 +209,22 @@ function cardioPart(): Part {
 /** What stands beside Consistency's title: the planned workouts done over the last full weeks, or the best streak where none are planned. */
 function foldSaid(): Part {
   if (noLog()) return 'Nothing logged yet';
+  const w = weekStats(),
+    { weeks, best } = weekStreak();
+  return [
+    w.planDays > 0 ? `${w.doneDays} of ${w.planDays} this week` : `${w.doneDays} this week`,
+    weeks ? `${weeks}-week streak` : best ? `best streak ${count(best, 'week')}` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+/** The planned workouts done over the last full weeks. */
+function plannedPart(): Part {
   const { weeks, done, need } = adherence(),
     planned = !freeMode() && activeRoutine().days.some(d => !d.rest);
-  if (planned && weeks && need > 0)
-    return html`<b>${Math.round(done)} of ${Math.round(need)}</b> planned workouts in ${count(weeks, 'week')}`;
-  const { best } = weekStreak();
-  return best ? `Best streak ${count(best, 'week')}` : planned ? 'After your first full week' : 'No streak yet';
+  return planned && weeks && need > 0
+    ? kv(`Planned workouts, ${count(weeks, 'week')}`, `${Math.round(done)} of ${Math.round(need)}`)
+    : nothing;
 }
 /** Consistency. */
 export function consistencySec(): TemplateResult {
@@ -224,10 +235,10 @@ export function consistencySec(): TemplateResult {
     title: 'Consistency',
     sub: foldSaid(),
     help: 'sec-consistency',
-    helpBody: 'A week counts when every planned workout is done. A rest week neither adds to the streak nor ends it.',
+    helpBody: STREAK_RULE,
     body: noLog()
       ? html`<p class="muted u-m0">Fills in with your first workout.</p>`
-      : html`${gridPart()}${streakPart()}${lighterPart()}${blockPart()}${liftedPart()}${cardioPart()}<div class="row u-mt10"><button type="button" class="btn sm" data-act="calOpen">Calendar</button><button type="button" class="btn sm dd" data-act="blockLenOpen">Block Length</button></div>`
+      : html`${gridPart()}${plannedPart()}${streakPart()}${lighterPart()}${blockPart()}${liftedPart()}${cardioPart()}<div class="row u-mt10"><button type="button" class="btn sm" data-act="calOpen">Calendar</button><button type="button" class="btn sm dd" data-act="blockLenOpen">Block Length</button></div>`
   });
 }
 

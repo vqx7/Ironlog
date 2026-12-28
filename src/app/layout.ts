@@ -46,7 +46,7 @@ export const DSEC_ALIAS: Readonly<Record<string, string>> = {
 export const DEFAULT_HIDDEN: readonly string[] = ['today:tiles', 'today:coach', 'today:body'];
 const DEFAULT_ORDER: Readonly<Record<string, readonly string[]>> = {
   today: ['injuries', 'session', 'moving', 'map', 'week', 'tiles', 'coach', 'body'],
-  dash: ['toward', 'exercise', 'records', 'volume', 'consistency', 'body']
+  dash: ['toward', 'exercise', 'records', 'volume', 'body', 'consistency']
 };
 
 /** The sections of a tab hidden on a new install, as tab:key. */
@@ -59,7 +59,8 @@ export const defaultOrder = (): Record<string, string[]> =>
 
 /* The orders a new install started with before: a log that still holds one was never put in an order of the lifter's own. */
 const OLD_ORDERS: Readonly<Record<string, readonly string[]>> = {
-  today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body']
+  today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body'],
+  dash: ['toward', 'exercise', 'records', 'volume', 'consistency', 'body']
 };
 /** A tab's sections in the lifter's own order, or in the default one: `saved`, the orders kept (settings.secOrder). */
 export function orderOf(

@@ -7,7 +7,7 @@
 
 import type { Unit } from './types';
 import type { Earned, ExPoint, Exposure, ExerciseLike, InSight, LogRewards, Model } from './model';
-import { EXIn, UIn, everySet, exOnIn, liftModelIn, machinesOf, weekStartIn } from './model';
+import { EXIn, UIn, everySet, exInjuryIn, exOnIn, liftModelIn, machinesOf, weekStartIn } from './model';
 import { BEST_WEEKS, statedE1 } from './formulas';
 import { IDXIn, liftReadIn } from './logindex';
 import { LINE } from './trend';
@@ -78,6 +78,8 @@ export interface Rewards {
   /** What the page lists: every streak and PR step, each goal, and for a lift its highest step of each kind; the newest first. */
   earned: Earned[];
   next: InSight[];
+  /** The streak's own next step. */
+  nextStreak: InSight;
   title: { name: string | null; weeks: number; next: { name: string; at: number } | null };
   prs: number;
   goals: { reached: number; set: number };
@@ -206,7 +208,9 @@ function liftRewardsIn(M: Model, exId: string, since: string): LiftRewards {
     seen.add(key);
     all.push({ kind: 'goal', n: 0, exId, goal: { w: g.w, r: g.r, u: g.u }, date: by.date, sid: by.sid });
   }
-  const s = goalStateIn(M, exId);
+  // Nothing to work toward on a lift that loads an injury.
+  if (exInjuryIn(M, ex)) next.length = 0;
+  const s = exInjuryIn(M, ex) ? null : goalStateIn(M, exId);
   if (ex.goal && s && !s.hit && s.pct != null)
     next.push({
       kind: 'goal',
@@ -289,15 +293,13 @@ export function rewardsIn(M: Model): Rewards {
       e => e.kind !== 'title' && ((e.kind !== 'up' && e.kind !== 'plates') || top.get(`${e.kind}:${e.exId}`) === e)
     )
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.n - a.n));
-  // In sight: the closest of each kind, then the closest of those. A streak counts from 0, since each run starts again.
+  /* In sight: the closest of each kind, then the closest of those, results alone: the streak has its own bar under its
+     number, counted from 0 since each run starts again. A reward nothing was done toward yet is not in sight. */
   const afterBest = stepAfter(STREAK_STEPS, streak.best),
     pr = between(PR_STEPS, log.prs);
-  const kinds: InSight[] = [
-    { kind: 'streak', n: afterBest, share: streak.weeks / afterBest, now: streak.weeks },
-    { kind: 'prs', n: pr.next, share: pr.share, now: log.prs }
-  ];
+  const kinds: InSight[] = log.prs ? [{ kind: 'prs', n: pr.next, share: pr.share, now: log.prs }] : [];
   for (const kind of ['plates', 'up', 'goal'] as const) {
-    const best = log.next.filter(x => x.kind === kind).sort((a, b) => b.share - a.share)[0];
+    const best = log.next.filter(x => x.kind === kind && x.share > 0).sort((a, b) => b.share - a.share)[0];
     if (best) kinds.push(best);
   }
   const next = kinds
@@ -320,6 +322,7 @@ export function rewardsIn(M: Model): Rewards {
     all,
     earned,
     next,
+    nextStreak: { kind: 'streak', n: afterBest, share: streak.weeks / afterBest, now: streak.weeks },
     title: { name: title?.name ?? null, weeks: met, next: TITLES.find(t => t.at > met) ?? null },
     prs: log.prs,
     goals: { reached: all.filter(e => e.kind === 'goal').length, set: goalsSet }

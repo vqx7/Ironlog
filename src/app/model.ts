@@ -345,6 +345,7 @@ export interface Idx {
   sessVol: { date: string; vol: number; hard: number; id: string; day: string }[];
   weekSets: Partial<Record<string, Record<string, number>>>;
   weekConf: Partial<Record<string, Record<string, number>>>;
+  weekDone: Partial<Record<string, Record<string, number>>>;
   weekHard: Partial<Record<string, number>>;
   dayMus: Partial<Record<string, Record<string, number>>>;
   dayMeta: Partial<Record<string, Record<string, DayMeta>>>;

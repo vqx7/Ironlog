@@ -283,6 +283,7 @@ function setPriority(pri: readonly MuscleKey[], focus: readonly string[], up?: M
   const n = MK.filter((_, i) => now[i] !== was.read[i]).length;
   // A raised muscle with a target of the lifter's own keeps it; said, rather than nothing.
   if (up && ownTarget(up)) sayWith(n > 0 ? 'ownTargetKeptUndo' : 'ownTargetKept', { muscle: ML[up] });
+  else if (up) sayWith('targetRaised', { muscle: ML[up], sets: targetNow(up)?.lo ?? 0, others: n > 1 });
   else if (n) sayWith('targetsMoved', { n });
 }
 
@@ -354,10 +355,10 @@ export const TRAINING_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap 
       );
     else setPriority([...p, m], f);
   },
-  // A priority muscle's weekly target raised, or put back: a second yes, since it moves the other muscles' targets too.
+  // A muscle's weekly target raised, or put back; raised from Stats, it is put first too. A yes of its own, since it moves the other muscles' targets.
   prioRaise(t) {
     const m = MK.find(x => x === t.dataset.m);
-    if (!m || !priority().includes(m)) return;
+    if (!m) return;
     const f = prof().focus || [];
     if (f.includes(m))
       setPriority(
@@ -365,7 +366,7 @@ export const TRAINING_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap 
         f.filter(x => x !== m)
       );
     else if (f.length >= FOCUS_MAX) sayWith('focusMost', { most: upFirst(numWord(FOCUS_MAX)) });
-    else setPriority(priority(), [...f, m], m);
+    else setPriority([...priority(), m], [...f, m], m);
   },
   prioAll() {
     ui.folds[EVERY] = true;

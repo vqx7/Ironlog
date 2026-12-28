@@ -58,7 +58,7 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     const L = window.__ironlog;
     if (!L.rewards) return null;
     const r = L.rewards(), short = e => ({ kind: e.kind, n: e.n, ex: e.exId || '', date: e.date, sid: e.sid, first: !!e.first });
-    return { streak: r.streak, strip: r.strip.map(x => x.was), all: r.all.map(short), earned: r.earned.map(short), next: r.next.map(x => ({ kind: x.kind, n: x.n, ex: x.exId || '', share: x.share, now: x.now, load: x.load })), title: r.title, prs: r.prs, goals: r.goals };
+    return { streak: r.streak, strip: r.strip.map(x => x.was), all: r.all.map(short), earned: r.earned.map(short), next: r.next.map(x => ({ kind: x.kind, n: x.n, ex: x.exId || '', share: x.share, now: x.now, load: x.load })), nextStreak: r.nextStreak, title: r.title, prs: r.prs, goals: r.goals };
   });
   const of = (list, kind, ex) => (list || []).filter(e => e.kind === kind && (ex === undefined || e.ex === ex));
   const text = sel => ev(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
@@ -91,7 +91,7 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     ok(adh.streak === 7, '1. while the streak stands through those weeks', adh);
     await be(weeks(10, (w, d) => d < (did[w] || 3)), { injuries: [{ id: 'i1', m: 'j_knee', note: '', date: day(35) }], tab: 'dash' });
     await ev(() => { const e = document.getElementById('sec-consistency'); if (e && !e.open) e.querySelector('summary').click(); }); await wait(300);
-    ok(/8 of 12 planned workouts in 4 weeks/.test(await text('#sec-consistency') || ''), '1. and Stats says so', (await text('#sec-consistency') || '').slice(0, 200));
+    ok(/Planned workouts, 4 weeks 8 of 12/.test(await text('#sec-consistency') || ''), '1. and Stats says so', (await text('#sec-consistency') || '').slice(0, 200));
     // Cleared in the app: the record stays with its last day, nothing is looked after any more, and the streak is as it was.
     await be(ten, knee({}));
     const before = await ev(() => window.__ironlog.weekStreak().weeks);
@@ -203,7 +203,17 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     const kinds = (r ? r.next : []).map(x => x.kind);
     ok(r && r.next.length === 3 && new Set(kinds).size === 3 && r.next.every((x, i) => !i || r.next[i - 1].share >= x.share) && r.next.every(x => x.share >= 0 && x.share <= 1), '6. three in sight, one of each kind, the closest first', r && r.next);
     await be(weeks(30)); r = await R();
-    ok(r && r.next.find(x => x.kind === 'streak')?.n === 52 && near(r.next.find(x => x.kind === 'streak').share, 30 / 52), '6. a streak counts from 0 to the next step past its best', r && r.next);
+    ok(r && r.nextStreak && r.nextStreak.n === 52 && near(r.nextStreak.share, 30 / 52), '6. a streak counts from 0 to the next step past its best', r && r.nextStreak);
+    ok(r && !r.next.some(x => x.kind === 'streak'), '6. and is not among the rewards in sight, which are results alone', r && r.next);
+    // Nothing done toward it yet is not in sight: one workout of a lift far from a plate a side, and no PR yet.
+    await be([work(2, { [MON]: same(40, 8) })]); r = await R();
+    ok(r && r.next.every(x => x.share > 0) && !r.next.some(x => x.kind === 'prs'), '6. a reward nothing was done toward is not in sight', r && r.next);
+    // A lift that loads an open injury has nothing in sight; cleared, it has again.
+    const rising = weeks(30, () => true, w => ({ bench: same(135 + 5 * Math.floor((30 - w) / 3), 8) }));
+    await be(rising, { mon: 'bench' }); r = await R();
+    const benchIn = r ? r.next.filter(x => x.ex === 'bench').length : 0;
+    await be(rising, { mon: 'bench', injuries: [{ id: 'i1', m: 'j_shoulder', note: '', date: day(5) }] }); r = await R();
+    ok(benchIn > 0 && r && !r.next.some(x => x.ex === 'bench'), '6. a lift that loads an open injury has nothing in sight', [benchIn, r && r.next]);
   }
 
   if (run(7)) {
@@ -211,22 +221,33 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     await be(thirty, { mon: 'bench' });
     await tap('.strk'); let h = await text('#view h2');
     ok(/^rewards$/i.test(h || '') && await text('.rwd .big') === '30' && /week streak/.test(await text('.rwd') || ''), '7. Today\'s streak opens Rewards, the streak large', [h, await text('.rwd')]);
-    ok((await texts('.wks i')).length === 8 && (await texts('.ns')).length === 3, '7. the last weeks as eight cells, and three rewards in sight', [await texts('.wks i'), await texts('.ns')]);
-    const medals = await texts('.bdg > *');
-    ok(medals.length === 9 && /Show All \d+/.test(await text('#view') || '') && medals.some(m => /^\+10% Best Estimate Barbell Bench Press, \w+ \d+$/.test(m)) && medals.some(m => /^\d+ \d+ PRs \w+ \d+$/.test(m)), '7. nine medals first, each with what it is and its day', medals);
+    // Results first (V, 2026-12-27): what the lifts earned, what is next for them, then the streak with its own next step.
+    const heads = await texts('#view h3.gl');
+    ok(String(heads.map(x => x.toUpperCase())) === 'EARNED,NEXT,STREAK,TITLE,SO FAR', '7. in this order: Earned, Next, Streak, Title, So Far', heads);
+    const sight = await texts('h3.gl + .gp .ns'), own = await texts('.rwd ~ .gp .ns');
+    ok((await texts('.wks i')).length === 8 && sight.length === 3 && !sight.some(x => /Streak/.test(x)), '7. the last weeks as eight cells, and three rewards in sight, none a streak', [await texts('.wks i'), sight]);
+    ok(own.length === 1 && /^52-Week Streak 22 weeks to go$/.test(own[0]), "7. the streak's next step is under the streak", own);
+    const groups = await ev(() => [...document.querySelectorAll('.bdg')].map(g => [...g.children].map(e => e.innerText.replace(/\s+/g, ' ').trim())));
+    ok(groups.length === 2 && groups[0].length >= 5 && !groups[0].some(m => /Streak/.test(m)) && groups[1].length === 4 && groups[1].every(m => /^\d+ \d+-Week Streak \w+ \d+$/.test(m)), "7. what the lifts earned comes first; the streak's medals are with the streak", groups);
+    ok(groups[0].some(m => /^\+10% from Your Start Barbell Bench Press, \w+ \d+$/.test(m)) && groups[0].some(m => /^\d+ \d+ PRs \w+ \d+$/.test(m)), '7. each medal with what it is and its day', groups[0]);
+    // More than nine: nine first, the rest a tap away.
+    const k = w => 30 - w;
+    await be(weeks(30, () => true, w => ({ bench: same(135 + 5 * Math.floor(k(w) / 3), 8), ohp: same(65 + 5 * Math.floor(k(w) / 5), 8) }), w => ({ latPulldown: same(120 + 10 * Math.floor(k(w) / 6), 8), cableRow: same(100 + 10 * Math.floor(k(w) / 5), 8) }), w => ({ backSquat: same(185 + 10 * Math.floor(k(w) / 2), 6), legPress: same(300 + 20 * Math.floor(k(w) / 2), 8) })), { mon: 'bench' });
+    await tap('.strk');
+    const all = await ev(() => window.__ironlog.rewards().earned.filter(e => e.kind !== 'streak').length), first = () => ev(() => document.querySelector('.bdg').children.length);
+    ok(all > 9 && await first() === 9 && new RegExp(`Show All ${all}\\b`).test(await text('#view') || ''), '7. nine medals first', [all, await first()]);
     await tap('[data-act="dashMore"][data-k="rewards"]');
-    const all = await ev(() => window.__ironlog.rewards().earned.length);
-    ok((await texts('.bdg > *')).length === all && all > 9, '7. "Show All" shows every one', [all, (await texts('.bdg > *')).length]);
+    ok(await first() === all, '7. "Show All" shows every one', [all, await first()]);
     const small = await ev(() => [...document.querySelectorAll('#view button')].filter(b => b.offsetParent && (b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5)).map(b => b.innerText.slice(0, 30)));
     ok(small.length === 0, '7. everything to tap is 44 px or more', small);
     await P.page.reload(); await wait(700);
     ok(/^rewards$/i.test(await text('#view h2') || ''), '7. a reload opens the same page', await text('#view h2'));
     await tap('.bk'); ok(!!(await text('.strk')) && await ev(() => window.__ironlog.ui.pages.length === 0), '7. "Back" returns to Today');
-    await tap('#tabs [data-tab="dash"]'); await tap('.t3 button:nth-child(2)');
-    ok(/^rewards$/i.test(await text('#view h2') || ''), '7. Stats\' Streak tile opens it too', await text('#view h2'));
+    await tap('#tabs [data-tab="dash"]'); await tap('#sec-records summary'); await tap('#sec-records [data-act="rewardsOpen"]');
+    ok(/^rewards$/i.test(await text('#view h2') || ''), '7. Stats\' Records open it too', await text('#view h2'));
     await tap('.bdg button'); h = await text('#view h2');
     const earnedOnLift = await ev(() => { const L = window.__ironlog; L.ui.folds = { ...(L.ui.folds || {}) }; const d = document.querySelector('details[data-sk="lift:records"]'); if (d) d.open = true; return d ? d.innerText.replace(/\s+/g, ' ') : null; });
-    ok(/Bench Press|Lat Pulldown|Leg Press/i.test(h || '') && /Earned/i.test(earnedOnLift || ''), '7. a lift\'s medal opens the lift, whose Records list what it earned', [h, (earnedOnLift || '').slice(-300)]);
+    ok(/Bench Press|Lat Pulldown|Leg Press|Back Squat|Cable Row|Overhead Press/i.test(h || '') && /Earned/i.test(earnedOnLift || ''), '7. a lift\'s medal opens the lift, whose Records list what it earned', [h, (earnedOnLift || '').slice(-300)]);
     // A first week: words, never a large 0.
     await be([work(2, { [MON]: same(100, 8) })]);
     await tap('.strk');

@@ -6,7 +6,7 @@
 //   3  A set filled in and not marked, a set with no weight, a missed set, a past workout and an edit.
 //   4  The recap: a first workout, targets, a PR, drop sets and minutes; said once, never what was missed.
 //   5  A swap, an added lift and a superset are three questions, each answered alone, and an answer can be changed.
-//   6  "Was this a lighter week?", asked only where it may have been one.
+//   6  "Was this a deload week?", asked only where it may have been one.
 // COMPLETE_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -142,13 +142,22 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
   if (run(4)) {
     await start([], { items: [it('bench', 2, 8, 10), it('cableRow', 1, 8, 12)] }); await tick(0, 0, { w: 95, r: 8 }); await tick(0, 1, { w: 95, r: 8 }); await tick(1, 0, { w: 80, r: 10 }); await finish(); await ev(() => {});
     let t = await text('#modal .sheet');
-    ok(/^First Workout Saved/.test(t) && /3 sets/.test(t) && !/hard/.test(t) && /2 Lifts done for the first time Barbell Bench Press and /i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words', t);
+    ok(/^First Workout Saved/.test(t) && /3 sets/.test(t) && !/hard/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
     await start(base()); await tick(0, 0, { w: 185, r: 10 }); await tick(0, 1, { w: 185, r: 10 }); await tick(0, 2, { w: 185, r: 10 });
     await ev(() => { const L = window.__ironlog; L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(200); await tick(0, 3, { w: 135, r: 8 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
     ok(/3 sets, 1 drop set/.test(t), 'a drop set is not counted among the sets', await text('#rcMeta'));
     ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×10/i.test(t), 'a PR: the lift, what it was, what it is, and the set', t);
-    ok(/1 Target beaten Barbell Bench Press/.test(t) && !/No PRs/.test(t), 'and the target it beat', t);
+    ok(/185×10 185×10, 185×10, 185×10, \(D\) 135×8/.test(t) && (t.match(/Barbell Bench Press/g) || []).length === 1 && !/No PRs/.test(t), 'a lift with a PR is said once, with every set it did', t);
+    // What was done (V, 2026-12-27): every lift with its sets as History writes them, and the most it won; never what it missed.
+    await start(base()); await tick(0, 0, { w: 185, r: 8 }); await tick(0, 1, { w: 185, r: 8 }); await tick(0, 2, { w: 185, r: 7 }); await tick(2, 0, { w: 15, r: 15 }); await tick(2, 1, { w: 15, r: 15 });
+    await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
+    ok(/Barbell Bench Press 185×8, 185×8, 185×7 Cable Lateral Raise Target beaten 15×15, 15×15/.test(t) && !/New PR|No PRs/i.test(t), 'a lift that beat its target says so beside its sets; one that did not says its sets alone', t);
+    ok(!/missed|short|below|under/i.test((await text('#modal .rcd')) || ''), 'and nothing says what was missed', await text('#modal .rcd'));
+    ok(await ev(() => { const a = document.querySelector('#modal .rcd'), b = document.querySelector('#modal .rc'), c = document.querySelector('#modal [data-act="rewardsOpen"]'); return a && b && c && a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top && b.getBoundingClientRect().bottom + 8 <= c.getBoundingClientRect().top; }), 'what was done comes before the week and the streak, then Rewards, clear of the card above');
+    await start(base()); await tick(0, 0, { w: 185, r: 8 }); await tick(0, 1, { w: 185, r: 8 }); await tick(0, 2, { w: 185, r: 7 });
+    await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
+    ok(/Barbell Bench Press 185×8, 185×8, 185×7/.test(t) && /No PRs this time\./.test(t) && !/tag green/.test(await ev(() => document.querySelector('#modal .rcd').innerHTML)), 'with nothing won: the sets, and "No PRs this time."', t);
     // A heavier single under the plan's 8 to 10.
     await start(base()); await tick(0, 0, { w: 245, r: 4 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
     ok(/4 reps, under your 8-10 range\. Next time: \d+ lb/.test(t || ''), 'a PR for fewer reps than the plan says so, with what is asked next', t);
@@ -186,7 +195,7 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     const did = async (before, note) => { await start(before); if (note) await ev(n => { const L = window.__ironlog; L.act(() => { L.state.draft.notes = n; }, { inProgress: true }); }, note);
       for (const [b, x] of [[0, 140], [1, 100], [2, 10]]) for (let i = 0; i < (b < 2 ? 3 : 2); i++) await tick(b, i, { w: x, r: b === 1 ? 10 : b ? 12 : 8 });
       await ev(() => { window.__ironlog.state.draft._rampAsked = true; }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); };
-    const asks = async () => /Was this a lighter week\?/.test(await text('#modal .sheet') || '');
+    const asks = async () => /Was this a deload week\?/.test(await text('#modal .sheet') || '');
     await did([...hard, sess('2026-12-12', light)]); ok(await asks(), 'two workouts in a row done lighter, nothing set: it asks');
     await tap('#modal [data-act="recapLight"][data-v="1"]');
     ok(await ev(() => JSON.stringify((window.__ironlog.state.breaks || []).map(b => [b.k, b.from, b.to]))) === JSON.stringify([['deload', '2026-12-12', '2026-12-16']]) && !await asks(), 'Yes sets those days', await ev(() => window.__ironlog.state.breaks));

@@ -152,7 +152,7 @@ export function recordsSec(I: Idx): TemplateResult {
       'A weight PR is your heaviest set. A best estimate is what a set is worth for 1 rep. A rep PR is more reps than ever at a weight.',
     body: html`${list}${highlights(I)}<div class="row u-mt10">${
       sortedSessions().length
-        ? html`<button type="button" class="btn sm" data-act="bestsOpen">All-Time Bests</button>`
+        ? html`<button type="button" class="btn sm" data-act="bestsOpen">All-Time Bests</button><button type="button" class="btn sm" data-act="rewardsOpen">Rewards</button>`
         : nothing
     }<button type="button" class="btn sm" data-act="oldBestOpen">+ Best from Before</button></div>`
   });

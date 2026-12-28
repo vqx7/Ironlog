@@ -130,12 +130,12 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     const onToday = await ev(() => { const e = [...document.querySelectorAll('#view section, #view details')].find(x => /Muscle Map/i.test((x.querySelector('h2,h3,summary') || {}).textContent || '')); return e ? (e.querySelector('summary, h2, h3').parentElement.innerText || '').replace(/\s+/g, ' ') : null; });
     const n = ((onToday || '').match(/(\d+ of \d+) on target so far/) || [])[1];
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); }); await wait(250);
-    const stats = await text('#sec-volume summary'), tiles = await texts('.t3 button');
+    const stats = await text('#sec-volume summary'), top = [await text('#view .prog'), await text('#dashSummary'), ...(await texts('#view details[id^="sec-"] > summary'))];
     ok(n && new RegExp(n + ' on target so far').test(stats || ''), "Today's map and Stats' Muscles count the same muscles on target, so far", [onToday && onToday.slice(0, 200), stats]);
     await tap('#sec-volume summary');
     const body = await text('#sec-volume');
     ok(/this week so far/i.test(body) && /Chest/.test(body) && /An average starts after your second week/.test(body), 'and Stats shows the week they are counted from', (body || '').slice(0, 400));
-    ok(tiles.length === 3 && /Streak – none yet/.test(tiles[1]) && /PRs – none yet/.test(tiles[2]) && !tiles.some(x => /\b0\b/.test(x.replace(/\d+\/\d+/, ''))), 'a first week opens Stats on no large 0', tiles);
+    ok(/Too soon to say if a lift is going up/.test(top[0] || '') && /Barbell Bench Press 185×8/.test(top[0] || '') && /Nothing to change yet/.test(top[1] || '') && !top.some(x => /\b0\b/.test(x || '')), 'a first week opens Stats on what was done, and no 0 anywhere on its top or its folds', top);
     // A streak lost: what the week's workouts start is named.
     await be([work(16, { bench: same(185, 8) }), work(14, { latPulldown: same(120, 8) }), work(12, { backSquat: same(225, 8) }), work(9, { bench: same(185, 8) })], { tab: 'today' });
     const strk = await text('.strk');

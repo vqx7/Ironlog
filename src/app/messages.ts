@@ -858,6 +858,14 @@ const TABLE = {
     'a weekly target raised or put back',
     { undo: true }
   ),
+  targetRaised: valued(
+    'tap',
+    (v: { muscle: string; sets: number; others: boolean }) =>
+      `${v.muscle} first, at ${count(v.sets, 'set')} a week.${v.others ? ' The other targets go down. Typed ones stay.' : ''}`,
+    { muscle: 'Hamstrings', sets: 13, others: true },
+    'a weekly target raised',
+    { undo: true }
+  ),
   routineUpdated: valued(
     'tap',
     (v: { name: string; n: number }) => `${v.name}: ${count(v.n, 'exercise')} updated`,

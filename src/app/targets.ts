@@ -11,7 +11,7 @@ import { activeRoutineIn, freeModeIn, profIn } from './model';
 import { BANDS, MK, TARGETED, TRACK_ONLY } from './library';
 import { plannedSetsIn } from './routines';
 import type { NewRoutine } from './routines';
-import { FOCUS_UP, MAINT_SHARE } from './profile';
+import { FOCUS_MAX, FOCUS_UP, MAINT_SHARE } from './profile';
 import { rec } from './records';
 import { EPS, r1 } from './util';
 
@@ -45,6 +45,14 @@ const raised = (m: MuscleKey): [number, number] => [
   Math.round(BANDS[m][0] * FOCUS_UP),
   Math.round(BANDS[m][1] * FOCUS_UP)
 ];
+/** What raising a muscle's target would ask of it, or null where that asks for nothing new: the lifter typed its number, no more can be raised, or its sets are there already. */
+export function raiseToIn(M: Model, key: string, got: number): number | null {
+  const m = MK.find(x => x === key),
+    focus = profIn(M).focus || [];
+  if (!m || TRACK_ONLY.has(m) || ownTargetIn(M, m) || focus.includes(m) || focus.length >= FOCUS_MAX) return null;
+  const lo = raised(m)[0];
+  return isShort(got, lo) ? lo : null;
+}
 /** The most the app asks of a muscle by itself: the bottom of its usual range, or maintenance while others are raised. */
 const usualLo = (m: MuscleKey, focus: readonly string[]): number =>
   focus.length ? Math.ceil(BANDS[m][0] * MAINT_SHARE) : BANDS[m][0];

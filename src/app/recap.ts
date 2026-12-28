@@ -13,8 +13,8 @@ import { act } from './act';
 import { changedDay } from './plans';
 import { withSpan } from './breaks';
 import { trainOn } from './routines';
-import { EPS_SAME, andList, count, r1, today } from './util';
-import { awayWords, estMin, fmtDate, rangeWords } from './format';
+import { EPS_SAME, count, r1, today } from './util';
+import { estMin, fmtDate, rangeWords } from './format';
 import { estSaid, loadNote } from './loads';
 import { PR_BEST } from './prs';
 import { LIGHT_NO_KEY, RIRBLANK_KEY, RIRTIP_KEY, device, prefGet, prefSet } from './storage';
@@ -31,12 +31,14 @@ import {
   listLabel,
   planFor,
   rewards,
+  shownEx,
   sinceBack,
   weekStart,
   weekStats
 } from './live';
 import { state, ui } from './store';
-import { fmtDateLong, fmtE, itemOfSet, setShort, wasE } from './display';
+import { fmtDateLong, fmtE, itemOfSet, setShort, setStr, wasE } from './display';
+import { cardsOf, joined } from './session';
 import { rirOff } from './effort';
 import { closeX } from './sheetsmisc';
 import { renderModal, rerenderKeepScroll } from './page';
@@ -49,8 +51,6 @@ import { ringArt } from './week';
 import { isDone, isMain, isMissed, isWork } from './setkinds';
 import { marked } from './marks';
 
-/** The lifts a line of the recap names before "and N more". */
-const LIFTS_SHOWN = 4;
 /** The planned minutes are said once the workout took this many more or fewer (a convention). */
 const PLAN_OFF_MIN = 15;
 /** Reps in reserve left blank on nearly every set: at least this share of the working sets of the last this many
@@ -67,21 +67,6 @@ function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: num
   const b = itemOfSet(ex, id, set);
   return b ? itemName(b) : EX(id).name;
 }
-/* A lift back after a long break whose session beat every set since it came back, under its older best (V 2026-11-10: the lifter knows when they hit new numbers; an old best is never the goal). Said as
-   Heaviest yet is, not counted as a PR: the heaviest set since if this session made it, else the set behind the best
-   estimate since. The first session back has nothing since to beat; a lift with a PR or Heaviest yet this session
-   is named there already. Read by the session, not its date, so a second session the same day never claims the
-   first's set. */
-/** The recap's "Best since your break": each lift of the session that beat its sets since it came back, as "Bench 255×3, after 8 months off". */
-function backBests(ex: readonly SessionEx[], prAll: readonly Pr[], sid: string): string[] {
-  return [...new Set(ex.map(b => b.exId))].flatMap(id => {
-    const r = prAll.some(p => p.exId === id && (p.big || p.type === 'Weight PR')) ? null : sinceBack(id);
-    if (!r || r.first) return [];
-    const set = r.heavy && r.heavy.sid === sid ? r.heavy.p : r.est && r.est.sid === sid ? r.est.p : null;
-    return set ? [`${doneName(ex, id, set)} ${setShort(EX(id), set)}, after ${awayWords(r.away)} off`] : [];
-  });
-}
-
 /** The sets in a line: "16 sets, 12 toward the week, 1 missed, 1 drop set". A drop set is no working set. */
 function setsLine(ex: readonly SessionEx[], date: string): string {
   const main = ex.flatMap(b => b.sets.filter(isMain).map(q => ({ q, c: hardCredit(q, EX(b.exId), date) })));
@@ -171,28 +156,35 @@ function rirTipNow(): RecapSheet['rirTip'] {
   return 'blank';
 }
 
-/** What was won beside the PRs, each with how many and which (V, 2026-12-13: only what was beaten, never a count of what was not). */
-function wonIn(
-  ex: readonly SessionEx[],
-  prAll: readonly Pr[],
-  sid: string,
-  beaten: readonly string[]
-): RecapSheet['won'] {
-  // A heavier set than any before that is no PR: the session's own judgement, or one beside the PR counted.
-  const heavier = prAll.flatMap(p => {
-    const set = p.big ? p.heavy : p.type === 'Weight PR' ? p : null;
-    return set ? [`${doneName(ex, p.exId, set)} ${setShort(EX(p.exId), set)}`] : [];
+/* What was done and whether it was more than before, a lift a line (V, 2026-12-27: "What did I actually do?"): its sets as
+   History lists them, and the most it won. Only what was beaten is said, never what was not (V, 2026-12-13). */
+/** Each lift of the workout, its sets and what it won. */
+function didIn(sess: Session, prAll: readonly Pr[], beaten: readonly string[]): RecapSheet['did'] {
+  return cardsOf(sess.ex).map(c => {
+    const b = joined(c),
+      ex = shownEx(b),
+      name = itemName(c[0]),
+      prs = prAll.filter(p => p.exId === b.exId && c.some(x => itemOfSet(sess.ex, p.exId, p) === x)),
+      back = sinceBack(b.exId);
+    const got = (IDX().byEx[b.exId] || []).every(e => e.sid === sess.id)
+      ? 'First time'
+      : prs.some(p => p.type === 'Weight PR')
+        ? 'Heaviest yet'
+        : back && !back.first && (back.heavy?.sid === sess.id || back.est?.sid === sess.id)
+          ? 'Best since your break'
+          : beaten.includes(name)
+            ? 'Target beaten'
+            : '';
+    return {
+      name: ex.name,
+      sets: b.sets
+        .filter(isDone)
+        .map(q => setStr(ex, q))
+        .join(', '),
+      got,
+      pr: prs.some(p => p.big) ? b.exId : undefined
+    };
   });
-  const back = backBests(ex, prAll, sid);
-  const row = (list: readonly string[], one: string, many = one): RecapSheet['won'] =>
-    list.length
-      ? [{ n: list.length, title: list.length === 1 ? one : many, line: andList([...list], LIFTS_SHOWN) }]
-      : [];
-  return [
-    ...row(beaten, 'Target beaten', 'Targets beaten'),
-    ...row(heavier, 'Heaviest yet'),
-    ...row(back, 'Best since your break')
-  ];
 }
 
 /** The recap of a workout just saved: `beaten`, the lifts that beat their targets, read while its ticks existed; `planned`, the minutes it was planned at. */
@@ -211,18 +203,14 @@ export function recapOf(
   const { ex } = sess,
     ids = [...new Set(ex.map(b => b.exId))];
   const prAll = IDX().prs.filter(p => (p.sid ? p.sid === sess.id : p.date === sess.date) && ids.includes(p.exId));
-  const prs = prAll.filter(p => p.big).map(p => prSaid(p, d, ex));
-  // Nothing to beat before: every lift here for the first time, a first workout's or a new day's.
-  const fresh = ids.every(id => (IDX().byEx[id] || []).every(e => e.sid === sess.id));
-  const won = fresh
-    ? [
-        {
-          n: ids.length,
-          title: ids.length === 1 ? 'Lift done for the first time' : 'Lifts done for the first time',
-          line: andList(ids.map(id => EX(id).name))
-        }
-      ]
-    : wonIn(ex, prAll, sess.id, x.beaten);
+  const big = prAll.filter(p => p.big),
+    did = didIn(sess, prAll, x.beaten);
+  // A lift with a PR is said once, in the PRs, its sets with it.
+  const prs = big.map((p, i) => {
+    const said = prSaid(p, d, ex),
+      last = !big.slice(i + 1).some(q => q.exId === p.exId);
+    return last ? { ...said, more: [...said.more, ...did.flatMap(q => (q.pr === p.exId ? [q.sets] : []))] } : said;
+  });
   const min = sess.durMin,
     off = !!x.planned && !!min && Math.abs(x.planned - min) >= PLAN_OFF_MIN;
   const on = sess.date === today() ? '' : `Saved under ${fmtDateLong(sess.date)}`;
@@ -234,7 +222,7 @@ export function recapOf(
       ? 'Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.'
       : '',
     x.demoGone ? 'Demo data removed, so your stats show only your own workouts' : '',
-    !prs.length && !won.length ? 'No PRs this time.' : ''
+    !did.some(q => q.got) ? 'No PRs this time.' : ''
   ].filter(Boolean);
   const streak = sess.date >= weekStart(today()) ? streakSaid() : null,
     w = weekStats();
@@ -242,7 +230,9 @@ export function recapOf(
     no = prefGet(LIGHT_NO_KEY);
   // What this workout crossed, by name; with none, the reward closest. A first workout is where everything starts.
   const got = crossed(sess.id).map(e => rewardSaid(e, TITLES.find(t => t.at === e.n)?.name)),
-    near = rewards().next[0],
+    // What is next: a result where one is in sight, else the streak's own step once it is going.
+    rw = rewards(),
+    near = rw.next[0] ?? (rw.nextStreak.now > 0 ? rw.nextStreak : undefined),
     firstEver = state.sessions.filter(q => !q.demo).length === 1;
   return {
     kind: 'recap',
@@ -262,7 +252,7 @@ export function recapOf(
       .filter(Boolean)
       .join(' · '),
     prs,
-    won,
+    did: did.filter(q => !q.pr),
     week: streak && { done: w.doneDays, of: w.planDays, title: streak.title, line: streak.line },
     lines,
     rewards: firstEver
@@ -343,15 +333,12 @@ function rirPart(m: RecapSheet): TemplateResult | typeof nothing {
   }[m.rirTip];
   return html`<div class="hint" id="rirTip">${marked(said)}</div><button type="button" class="btn fullw" data-act="rirSwitch" data-v=${v}>${name}</button>`;
 }
-/** What was won and the week, each a row: a number, or the week's ring, and what it is. */
-function wonPart(m: RecapSheet): TemplateResult | typeof nothing {
-  const row = (k: TemplateResult, title: string, line: string): TemplateResult =>
-    html`<div class="r">${k}<div><b>${title}</b><span class="d">${line}</span></div></div>`;
+/** The week: its ring, the streak and what this week still takes. */
+function weekPart(m: RecapSheet): TemplateResult | typeof nothing {
   const w = m.week;
-  if (!m.won.length && !w) return nothing;
-  return html`<div class="rc">${m.won.map(x => row(html`<span class="k big">${x.n}</span>`, x.title, x.line))}${
-    w ? row(html`<span class="k ring">${w.of > 0 ? ringArt(w.done, w.of) : nothing}</span>`, w.title, w.line) : nothing
-  }</div>`;
+  return w
+    ? html`<div class="rc"><div class="r"><span class="k ring">${w.of > 0 ? ringArt(w.done, w.of) : nothing}</span><div><b>${w.title}</b><span class="d">${w.line}</span></div></div></div>`
+    : nothing;
 }
 
 /** The recap's sheet (above). */
@@ -364,7 +351,7 @@ export function recapSheet(m: RecapSheet): TemplateResult {
             html`<div class="p"><div class="l"><b>${p.name}</b><span class="was">${p.was}</span></div><div class="n">${p.what}</div>${p.more.map(x => html`<div class="was">${x}</div>`)}</div>`
         )}</div>`
       : nothing
-  }${wonPart(m)}${m.rewards !== undefined ? group(navRow('Rewards', 'rewardsOpen', { sub: m.rewards })) : nothing}${m.lines.map(l => html`<p class="small muted u-m8-0-0">${l}</p>`)}${
+  }<div class="rcd">${m.did.map(x => html`<div class="hl"><b class="n">${x.name}</b> ${x.got ? html`<span class="tag green">${x.got}</span> ` : nothing}<span class="s">${x.sets}</span></div>`)}</div>${weekPart(m)}${m.rewards !== undefined ? group(navRow('Rewards', 'rewardsOpen', { sub: m.rewards })) : nothing}${m.lines.map(l => html`<p class="small muted u-m8-0-0">${l}</p>`)}${
     lighter
       ? html`<p class="gl">This Week</p>${askRow('Was this a deload week?', ['Yes', false, '1'], ['No', false, '0'], 'recapLight', 'light')}`
       : nothing
