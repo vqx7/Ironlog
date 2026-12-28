@@ -41,11 +41,11 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   ok(r1.n2 === r1.n - 1 && r1.doneAfter === r1.doneBefore, '− Set removed a set that was not done (' + JSON.stringify(r1) + ')');
   const r2 = await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; L.ui.blkOpen.add(L.state.draft.id + ':0:' + b.exId); b.sets.forEach(s => { s.w = 50; s.r = 8; s.done = true; }); L.saveNow(); L.render();
     const n = b.sets.length; document.querySelector('[data-act="sDel"][data-b="0"]').click();
-    // r25: a logged set is never removed on one tap; − Set asks first.
-    const asked = L.ui.modal && L.ui.modal.kind === 'confirm' && /Remove set/.test(document.getElementById('modal').innerText) && /logged/.test(document.getElementById('modal').innerText); const n1 = L.state.draft.ex[0].sets.length;
-    document.querySelector('#modal [data-act="mOk"]').click(); const n2 = L.state.draft.ex[0].sets.length;
-    const undo = !!document.querySelector('#toast [data-act="undo"]'); L.ACT.undo(); return { n, asked, n1, n2, undo, n3: L.state.draft.ex[0].sets.length }; });
-  ok(r2.asked && r2.n1 === r2.n && r2.n2 === r2.n - 1 && r2.undo && r2.n3 === r2.n, 'removing a logged set asks first, then offers Undo, and Undo brings it back (' + JSON.stringify(r2) + ')');
+    // 3.0: − Set asks nothing; a logged set goes with its message and Undo (r25: it asked first).
+    const asked = !!L.ui.modal, n2 = L.state.draft.ex[0].sets.length, toast = document.getElementById('toast');
+    const said = toast.hidden ? '' : toast.innerText.replace(/\s+/g, ' ').trim(), undo = !!toast.querySelector('[data-act="undo"]'); toast.querySelector('[data-act="undo"]')?.click();
+    return { n, asked, n2, said, undo, back: L.state.draft.ex[0].sets.map(s => [s.w, s.r, s.done].join()) }; });
+  ok(!r2.asked && r2.n2 === r2.n - 1 && r2.said === 'Logged set removed Undo' && r2.undo && r2.back.length === r2.n && r2.back.every(x => x === '50,8,true'), 'a logged set removed is said, with Undo, and Undo brings it back as it was (' + JSON.stringify(r2) + ')');
 
   // 4. + Set after a drop set takes the working load, in grey (r25).
   const r3 = await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets.push({ w: 37.5, r: 10, rir: 0, warm: false, drop: true, done: true }); L.render();
@@ -82,7 +82,7 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   ok(await ev(() => document.getElementById('modal').hidden), 'a finger on the dimmed area outside a sheet closes it, as a click there does (NEW-144)');
   await page.click('[data-act="pickSession"]'); await page.waitForTimeout(150);
   await page.fill('#pickQ', 'Zercher Carry'); await page.waitForTimeout(60);
-  await page.click('#pickList .pick.new'); await page.waitForTimeout(150);
+  await page.click('#pickList [data-act="exNewFromPicker"]'); await page.waitForTimeout(150);
   await page.fill('[data-ebind="name"]', 'Zercher Carry 2'); await page.waitForTimeout(60);
   // Above the sheet: a sheet you type in opens tall, its top 12 px down here, so a tap at 12 px was on the sheet's own
   // edge and never outside it (NEW-144).
@@ -92,9 +92,13 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   await ev(() => { if (!document.getElementById('modal').hidden) document.querySelector('#modal [data-act="mClose"]').click(); });
 
   // 7. Program: move buttons disabled at the ends; touch targets.
-  await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.openItem = null; L.render(); });
-  const mv = await ev(() => { const ups = [...document.querySelectorAll('[data-act="iUp"]')]; const dns = [...document.querySelectorAll('[data-act="iDown"]')];
-    return { firstUp: ups.filter(b => b.dataset.i === '0').every(b => b.disabled), someEnabled: ups.some(b => !b.disabled), lastDown: dns.length > 0 }; });
+  await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
+  // 3.0: the arrows are in "Reorder Exercises", a row of a day's "Day Options"; every workout day's is read.
+  const mv = await ev(() => { const L = window.__ironlog, first = [], rest = [];
+    for (const d of L.activeRoutine().days.filter(x => !x.rest && x.items.length > 1)) { L.ACT.dayOpts({ dataset: { id: d.id } }); document.querySelector('#modal [data-act="dayOrder"]').click();
+      const ups = [...document.querySelectorAll('#modal [data-act="iMove"][data-by="-1"]')]; first.push(ups.find(b => b.dataset.i === '0')); rest.push(...ups.filter(b => b.dataset.i !== '0')); }
+    L.ACT.mClose(); if (L.ui.modal) L.ACT.mClose();
+    return { firstUp: first.length > 0 && first.every(b => b && b.disabled), someEnabled: rest.length > 0 && rest.every(b => !b.disabled) }; });
   ok(mv.firstUp && mv.someEnabled, 'first item cannot move up; others can');
   await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
   const small = await ev(() => { const out = []; for (const el of document.querySelectorAll('button,select,input:not([type=hidden])')) { if (!el.offsetParent) continue; const r = el.getBoundingClientRect();
@@ -114,12 +118,15 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
     await tp.goBack(); await tp.waitForTimeout(150);
     ok((await tab()) === 'dash', 'Back from History returns to Stats');
     await tp.click('#tabs [data-tab="settings"]'); await tp.waitForTimeout(80);
-    await tev(() => { document.querySelectorAll('#view details').forEach(d => d.open = true); document.querySelector('[data-act="showBackup"]').click(); }); await tp.waitForTimeout(150);
+    // 3.0: "Show Backup as Text" is on the page "Your Data" of Settings.
+    await tp.click('#setTab [data-act="setOpen"][data-g="data"]'); await tp.waitForTimeout(80);
+    await tev(() => document.querySelector('[data-act="showBackup"]').click()); await tp.waitForTimeout(150);
     ok(!(await tev(() => document.getElementById('modal').hidden)), 'a sheet is open on Settings');
     await tp.goBack(); await tp.waitForTimeout(150);
     ok((await tev(() => document.getElementById('modal').hidden)) && (await tab()) === 'settings', 'Back closes the sheet first and stays on Settings');
     await tev(() => document.querySelector('[data-act="showBackup"]').click()); await tp.waitForTimeout(150);
     await tev(() => document.querySelector('#modal [data-act="mClose"]').click()); await tp.waitForTimeout(100);
+    await tp.click('#view [data-act="pageUp"]'); await tp.waitForTimeout(80);
     await tp.click('#tabs [data-tab="today"]'); await tp.waitForTimeout(80);
     await tp.goBack(); await tp.waitForTimeout(150);
     ok((await tab()) === 'settings', 'after a sheet closed with its button, one Back still returns to the previous tab (' + (await tab()) + ')');
@@ -136,7 +143,7 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
 
   // NEW-108 (V, 2026-11-10: "drop it from the timer's button label"): the rest timer's button is its icon, its rest said to
   // a screen reader. Since 2.81 the line under the name does not say the rest either (V, 2026-12-02, UAT-15): the timer
-  // says it as it starts (session L-14, L-52).
+  // says it as it starts (session L-14, L-52), over what comes after it (3.0: "Next 185×8"). A rest is written "3:00" in 3.0.
   {
     const R = await open(process.env.IRONLOG_FILE || 'index.html', { touch: true, w: 390, h: 844, clock: '2026-09-20T10:00:00' });
     const r = await R.page.evaluate(async () => {
@@ -146,12 +153,12 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
       L.saveNow(); L.ui.tab = 'today'; L.render(); await new Promise(q => setTimeout(q, 150));
       const b = document.querySelector('[data-act="tStart"]');
       const card = b && b.closest('.blk, .ex, [data-bi], section, .card');
-      return { btn: b ? b.innerText.trim() : null, aria: b ? b.getAttribute('aria-label') : null, line: card ? (card.innerText.match(/180s/g) || []).length : -1 };
+      return { btn: b ? b.innerText.trim() : null, aria: b ? b.getAttribute('aria-label') : null, line: card ? (card.innerText.match(/180s|3:00/g) || []).length : -1 };
     });
     ok(r.btn === '⏱' && r.aria === 'Start a 180 second rest', 'NEW-108: the rest timer button is its icon, its rest said to a screen reader: ' + JSON.stringify(r));
     await R.page.click('[data-act="tStart"]'); await new Promise(q => setTimeout(q, 300));
     const t = await R.page.evaluate(() => { const el = document.getElementById('timer'); return el.hidden ? '' : el.innerText.replace(/\s+/g, ' ').trim(); });
-    ok(r.line === 0 && /^3:00 Rest\b/.test(t), 'UAT-15: the card does not say its rest in its text; the timer says it as it starts (3:00): ' + JSON.stringify({ ...r, timer: t }));
+    ok(r.line === 0 && /^3:00 Next\b/.test(t), 'UAT-15: the card does not say its rest in its text; the timer says it as it starts (3:00): ' + JSON.stringify({ ...r, timer: t }));
     await R.browser.close();
   }
 
