@@ -128,6 +128,7 @@ import {
 import {
   coachIn,
   liftsMovingIn,
+  lighterDoneIn,
   lighterOfferIn,
   musTrendIn,
   behindNextIn,
@@ -396,6 +397,8 @@ export const shortMuscles = live(shortMusclesIn);
 export const liftsMoving = live(liftsMovingIn);
 /** The lighter week worth offering today, and why, or null (lighterOfferIn). */
 export const lighterOffer = live(lighterOfferIn);
+/** The days a workout may have been a lighter week's, never said (lighterDoneIn). */
+export const lighterDone = live(lighterDoneIn);
 /** A muscle's strength in words (musTrendIn). */
 export const musTrend = live(musTrendIn);
 /** What to do next for a lift with no gain or going down (behindNextIn). */

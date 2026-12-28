@@ -1,7 +1,7 @@
 /* What the analytics tell the lifter: the lifts moving up, when a lighter week is worth offering, the coach's one line, a
    muscle's strength in words, the size check's sites, and the check-in's questions. */
 
-import type { MuscleKey, PlanItem } from './types';
+import type { MuscleKey, PlanItem, Session } from './types';
 import type { ExPoint, ExStat, Model, Score, TrendWord } from './model';
 import {
   EXIn,
@@ -15,7 +15,8 @@ import {
   spansIn,
   weekStartIn,
   pushesIn,
-  everySet
+  everySet,
+  sortedSessionsIn
 } from './model';
 import { IDXIn } from './logindex';
 import { LINE, REAL_PCT, behind } from './trend';
@@ -31,9 +32,9 @@ import {
   recentLighterIn,
   AVG_WEEKS
 } from './weeks';
-import { LIGHTER_SET_SHARE, LIGHT_SHARE, DELOAD_GAP_DAYS, HARD_RIR, SESSION_CAP } from './formulas';
+import { LIGHTER_SET_SHARE, LIGHT_SHARE, DELOAD_GAP_DAYS, HARD_RIR, SESSION_CAP, lighter } from './formulas';
 import { MK, ML, USUAL_RANGE, isCompound, noE1 } from './library';
-import { andList, r1, pctOf, shareWords, upFirst, WEEK_DAYS } from './util';
+import { andList, r1, pctOf, shareWords, upFirst, WEEK_DAYS, daysBetween } from './util';
 import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR, hardSets } from './format';
 import { EFFORT_TOP } from './records';
 import { FAR_ABOVE, targetNowIn } from './targets';
@@ -118,6 +119,26 @@ export function lighterOfferIn(M: Model): LighterOffer | null {
     return { k: 'lifts', ids: down.map(x => x.id), weeks: Math.max(...down.map(x => x.t.weeks)) };
   const n = fullWeeksIn(M);
   return n >= LIGHTER_ASK.weeks && up * 2 < main.length ? { k: 'weeks', n } : null;
+}
+/* A lighter week done and never said (V, 2026-12-22): two workouts in a row within a week, most lifts of each read as done
+   lighter, or a note that calls the workout one. The recap asks once, and Yes sets it, so its days count as what they
+   were. Never where a break or a lighter day is already on the workout. */
+const LIGHT_SAID = /\bdeload|\blighter week/i;
+/** The days workout `sid` may have been a lighter week's (above), or null. */
+export function lighterDoneIn(M: Model, sid: string): { from: string; to: string } | null {
+  const xs = sortedSessionsIn(M).filter(x => !x.demo),
+    i = xs.findIndex(x => x.id === sid);
+  const open = (x: Session): boolean => !x.deload && !x.light && !breakOnIn(M, x.date);
+  if (i < 0 || !open(xs[i])) return null;
+  const mostly = (x: Session): boolean => {
+    const ids = [...new Set(x.ex.map(b => b.exId))];
+    return ids.filter(id => lighter(IDXIn(M).byEx[id]?.find(e => e.sid === x.id))).length * 2 > ids.length;
+  };
+  const x = xs[i],
+    before = i ? xs[i - 1] : null;
+  if (before && open(before) && daysBetween(before.date, x.date) <= WEEK_DAYS && mostly(x) && mostly(before))
+    return { from: before.date, to: x.date };
+  return LIGHT_SAID.test([x.notes, ...x.ex.map(b => b.note)].join('\n')) ? { from: x.date, to: x.date } : null;
 }
 /** What "no gain" means, behind the word. */
 export const NO_GAIN_WHY = `A line through those weeks rules out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS}, the least that isn't one day to the next. Steady is normal the longer you train.`;

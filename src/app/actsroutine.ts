@@ -6,21 +6,18 @@
 import { LIMITS } from './records';
 import { uid } from './util';
 import {
-  DEFAULT_PLAN,
   dropStarter,
-  fixSupersets,
   onWeekdays,
   routineEmpty,
   routineFromTemplate,
   routineSig,
-  trainOn,
   weekLong,
   workoutPlaces
 } from './routines';
 import type { Routine } from './types';
 import type { NewRoutine } from './routines';
 import { starterSigs } from './normalize';
-import { activeRoutine, EX } from './live';
+import { activeRoutine } from './live';
 import { showTab, state, ui } from './store';
 import { act } from './act';
 import { nameTaken } from './display';
@@ -181,69 +178,5 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   rTemplate() {
     openModal({ kind: 'templates', from: 'plan' });
-  },
-  applyUpd() {
-    const m = ui.modal;
-    const u = m && m.kind === 'recap' ? m.upd : null;
-    closeModal();
-    if (!u) return;
-    const R = state.routines.find(r => r.id === u.rid);
-    const day = R && R.days.find(x => x.id === u.dayId);
-    if (!day) {
-      say('dayGone');
-      return;
-    }
-    // The workout it was done as: the day's second, or its first, so an exercise added in the second goes into the second.
-    const pm = u.part === 2;
-    const mine = (i: { pm?: true | undefined }): boolean => !!i.pm === pm;
-    act(
-      () => {
-        // At the plan it was done at.
-        for (const x of u.swap) {
-          const it = day.items.find(i => i.exId === x.from && mine(i));
-          if (it) {
-            // Lines of reps, and an all-out last set, are nothing a hold can be done for, nor the other way round.
-            if (!!EX(x.from).timed !== !!EX(x.to).timed) {
-              delete it.sp;
-              delete it.out;
-            }
-            it.exId = x.to;
-            if (x.vr) it.vr = x.vr;
-            else delete it.vr;
-            if (x.plan) {
-              Object.assign(it, x.plan);
-              if (x.plan.jump == null) delete it.jump;
-            }
-          }
-        }
-        // A session's plan is whole; the default under it only fills what the type allows to be missing, as normalize would.
-        for (const x of u.add)
-          if (!day.items.some(i => i.exId === x.exId && mine(i)))
-            day.items.push({
-              ...DEFAULT_PLAN,
-              ...x.plan,
-              uid: uid(),
-              exId: x.exId,
-              ss: null,
-              ...(pm ? { pm: true as const } : {}),
-              ...(x.vr ? { vr: x.vr } : {})
-            });
-        // Each superset kept: its exercises side by side, in the order done, under one link.
-        for (const ids of u.ss || []) {
-          const its = ids.flatMap(id => day.items.filter(i => i.exId === id && mine(i)).slice(0, 1));
-          if (its.length < 2) continue;
-          const at = Math.min(...its.map(i => day.items.indexOf(i)));
-          day.items = day.items.filter(i => !its.includes(i));
-          day.items.splice(at, 0, ...its);
-          const g = uid();
-          for (const i of its) i.ss = g;
-        }
-        fixSupersets(day.items);
-        if (day.items.length) Object.assign(day, trainOn(day));
-      },
-      { core: true, undo: true }
-    );
-    render();
-    sayWith('dayUpdated', { day: u.dayName });
   }
 };

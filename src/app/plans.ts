@@ -4,14 +4,15 @@
    so a session the analytics read as done lighter, or short of its usual,
    set a lift's plan there). */
 
-import type { LineMark, Plan, Routine } from './types';
+import type { LineMark, Plan, Routine, Day, PlanItem } from './types';
 import { cardsOf } from './session';
 import type { Exposure, Model } from './model';
 import { EXIn, freeModeIn, itemNameIn } from './model';
-import { andList, isDate } from './util';
+import { andList, isDate, uid, count } from './util';
 import { offTarget } from './formulas';
 import { IDXIn } from './logindex';
-import { dayWorkout, defPlanIn, profRuleIn, routinePlanIn, DEFAULT_PLAN } from './routines';
+import { dayWorkout, defPlanIn, profRuleIn, routinePlanIn, DEFAULT_PLAN, fixSupersets } from './routines';
+import { setsSaid } from './linewords';
 
 /* An exercise added mid-session borrows its settings from wherever it
    already sits in the routine (the active one unless given), the day being
@@ -79,22 +80,71 @@ interface FinishedDraft {
   }[];
 }
 
-/** Finish's offer to update the routine day: exercises to add, swaps, supersets, and the words for them. */
+/** What a workout changed of its routine day, each for the recap to ask about by itself: lifts added, swapped and supersetted, with what each did in words. */
 export interface RoutineUpdate {
   rid: string;
   dayId: string;
   /** The day's second workout, when the session was it: the change goes there. */
   part?: 2 | undefined;
   dayName: string;
-  add: { exId: string; vr?: string | undefined; plan: Partial<Plan> & { sets: number } }[];
+  add: { exId: string; vr?: string | undefined; plan: Partial<Plan> & { sets: number }; uid: string; said: string }[];
   swap: {
     from: string;
     to: string;
     vr?: string | undefined;
     plan: Partial<Pick<Plan, 'repMin' | 'repMax' | 'rir' | 'rest' | 'inc' | 'jump'>>;
+    said: string;
   }[];
-  ss: string[][];
-  text: string;
+  ss: { ids: string[]; uid: string; said: string }[];
+}
+/** A routine day's lifts with some of a workout's changes made to them, each lift added or paired under the id it was given, so the same changes make the same day. */
+export function changedDay(
+  day: Day,
+  u: Pick<RoutineUpdate, 'part' | 'add' | 'swap' | 'ss'>,
+  timed: (exId: string) => boolean
+): PlanItem[] {
+  // The workout it was done as: the day's second, or its first, so an exercise added in the second goes into the second.
+  const pm = u.part === 2,
+    mine = (i: PlanItem): boolean => !!i.pm === pm;
+  let items = day.items.map(i => ({ ...i }));
+  for (const x of u.swap) {
+    const it = items.find(i => i.exId === x.from && mine(i));
+    if (!it) continue;
+    // Lines of reps, and an all-out last set, are nothing a hold can be done for, nor the other way round.
+    if (timed(x.from) !== timed(x.to)) {
+      delete it.sp;
+      delete it.out;
+    }
+    it.exId = x.to;
+    if (x.vr) it.vr = x.vr;
+    else delete it.vr;
+    // At the plan it was done at.
+    Object.assign(it, x.plan);
+    if (x.plan.jump == null) delete it.jump;
+  }
+  // A session's plan is whole; the default under it only fills what the type allows to be missing, as normalize would.
+  for (const x of u.add)
+    if (!items.some(i => i.exId === x.exId && mine(i)))
+      items.push({
+        ...DEFAULT_PLAN,
+        ...x.plan,
+        uid: x.uid,
+        exId: x.exId,
+        ss: null,
+        ...(pm ? { pm: true as const } : {}),
+        ...(x.vr ? { vr: x.vr } : {})
+      });
+  // Each superset kept: its exercises side by side, in the order done, under one link.
+  for (const { ids, uid } of u.ss) {
+    const its = ids.flatMap(id => items.filter(i => i.exId === id && mine(i)).slice(0, 1));
+    if (its.length < 2) continue;
+    const at = Math.min(...its.map(i => items.indexOf(i)));
+    items = items.filter(i => !its.includes(i));
+    items.splice(at, 0, ...its);
+    for (const i of its) i.ss = uid;
+  }
+  fixSupersets(items);
+  return items;
 }
 
 /* Exercises added or swapped in a session, relative to the routine day it was
@@ -136,7 +186,11 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
         const v = b.plan[k];
         if (v != null) plan[k] = v;
       }
-      swap.push({ from: b.swappedFrom, to: b.exId, ...(b.vr ? { vr: b.vr } : {}), plan });
+      const was = day.items.find(i => i.exId === b.swappedFrom) ?? { exId: b.swappedFrom };
+      swap.push({
+        ...{ from: b.swappedFrom, to: b.exId, ...(b.vr ? { vr: b.vr } : {}), plan },
+        said: `Swapped ${itemNameIn(M, was)} for ${itemNameIn(M, b)}`
+      });
     } else {
       const asPlanned = planForIn(M, b.exId, R, d.dayId, false, d.date, d.part === 2 ? 2 : 1);
       // A plan of several lines goes in whole, with the weeks it has; one line as it was done.
@@ -148,10 +202,11 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
       // A lift done lighter (the session, or the lift easing back after an injury) goes in at its full count.
       const sets = !b.ln?.all && (d.deload || d.light || b.light) ? (b.full ?? asPlanned.sets) : p.sets;
       // A lift done as a variation that counts with it goes in as the lift named by the variation, as it was done.
+      const n = Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets),
+        { repMin: lo, repMax: hi } = { ...DEFAULT_PLAN, ...p };
       add.push({
-        exId: b.exId,
-        ...(b.vr ? { vr: b.vr } : {}),
-        plan: { ...p, sets: Math.max(1, +(sets || 0) || DEFAULT_PLAN.sets) }
+        ...{ exId: b.exId, uid: uid(), ...(b.vr ? { vr: b.vr } : {}), plan: { ...p, sets: n } },
+        said: `Added ${itemNameIn(M, b)}, ${b.ln?.all ? count(n, 'set') : setsSaid(EXIn(M, b.exId), { n, lo, hi })}`
       });
     }
   }
@@ -167,7 +222,7 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
       }),
     ...add.map(x => x.exId)
   ]);
-  const ss: string[][] = [];
+  const ss: RoutineUpdate['ss'] = [];
   const groups = new Map<string, string[]>();
   for (const b of d.ex) {
     const g = b.plan && b.plan.ss;
@@ -182,17 +237,14 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
     const its = u.map(id => day.items.find(i => i.exId === id));
     const first = its[0];
     if (first && first.ss && its.every(i => !!i && i.ss === first.ss)) continue;
-    ss.push(u);
+    ss.push({
+      ids: u,
+      uid: uid(),
+      // Each by the name it is on the day or in the session as: a variation that counts with a lift by its own.
+      said: `Supersetted ${andList(u.map(id => itemNameIn(M, d.ex.find(b => b.exId === id) ?? { exId: id })))}`
+    });
   }
   if (!add.length && !swap.length && !ss.length) return null;
-  // Each by the name it is on the day or in the session as: a variation that counts with a lift by its own.
-  const named = (list: readonly { exId: string; vr?: string | undefined }[], id: string): string =>
-    itemNameIn(M, list.find(x => x.exId === id) || { exId: id });
-  const bits = [
-    ...swap.map(x => `${named(day.items, x.from)} → ${itemNameIn(M, { exId: x.to, vr: x.vr })}`),
-    ...add.map(x => `add ${itemNameIn(M, x)}`),
-    ...ss.map(u => `superset ${andList(u.map(id => named(d.ex, id)))}`)
-  ];
   return {
     rid: R.id,
     dayId: day.id,
@@ -200,7 +252,6 @@ export function routineUpdatesIn(M: Model, d: FinishedDraft): RoutineUpdate | nu
     dayName: day.name,
     add,
     swap,
-    ss,
-    text: bits.join(', ')
+    ss
   };
 }

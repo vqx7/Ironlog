@@ -25,7 +25,8 @@ import {
   streakWhy,
   weekStats,
   weekStreak,
-  spans
+  spans,
+  weekStart
 } from './live';
 import { effTgt, noLog, rirShow, setShort } from './display';
 import { linesSaid } from './linewords';
@@ -256,23 +257,26 @@ function restedSince(): boolean {
   const last = state.sessions.reduce((d, x) => (x.date > d ? x.date : d), '');
   return spans().some(b => b.k === 'rest' && b.to < today() && b.to >= last);
 }
-/** The streak in a line: how many weeks, and what keeps it going; nothing before the first workout. */
-export function streakPart(): Part {
-  // Nothing before the first workout, nor while a gap in the log is asked about: the answer decides the streak.
-  if (noLog() || gapAsked()) return nothing;
-  const s = weekStreak(),
+/** The streak in words: how many weeks, and what keeps it going; null before the first workout, and while a gap in the log is asked about, whose answer decides it. */
+export function streakSaid(): { weeks: number; title: string; line: string } | null {
+  if (noLog() || gapAsked()) return null;
+  const { weeks } = weekStreak(),
     why = streakWhy(),
     b = breakOn(today()),
     w = weekStats(),
-    more = Math.max(0, w.planDays - w.doneDays);
-  const kept = !!s.weeks && restedSince();
+    more = Math.max(0, w.planDays - w.doneDays),
+    // Its first week, all of the log so far: nothing was ever lost.
+    first = !weeks && !state.sessions.some(x => !x.demo && x.date < weekStart(today()));
+  const kept = !!weeks && restedSince();
   const title = kept
-    ? `Your ${s.weeks}-week streak is kept`
-    : s.weeks
-      ? `${s.weeks}-week streak`
-      : why && !why.open
-        ? why.text
-        : 'No streak yet';
+    ? `Your ${weeks}-week streak is kept`
+    : weeks
+      ? `${weeks}-week streak`
+      : first
+        ? 'First week'
+        : why && !why.open
+          ? why.text
+          : 'No streak yet';
   const line = why?.open
     ? why.text
     : b
@@ -283,10 +287,17 @@ export function streakPart(): Part {
         ? 'Rest never breaks it'
         : !more
           ? 'This week is done'
-          : s.weeks
-            ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${s.weeks + 1}`
-            : `${more} more this week ${more === 1 ? 'starts' : 'start'} a new one`;
-  return html`<button type="button" class="strk" data-act="goDash" data-sec="consistency"><span class="n">${s.weeks}</span><span class="a"><b>${title}</b><span>${line}</span></span><i class="go"></i></button>`;
+          : weeks
+            ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${weeks + 1}`
+            : `${more} more this week ${more === 1 ? 'starts' : 'start'} ${first ? 'your streak' : 'a new one'}`;
+  return { weeks, title, line };
+}
+/** The streak's line on Today (above). */
+export function streakPart(): Part {
+  const s = streakSaid();
+  return s
+    ? html`<button type="button" class="strk" data-act="goDash" data-sec="consistency"><span class="n">${s.weeks}</span><span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
+    : nothing;
 }
 
 /* ---------- the workout's lifts ---------- */

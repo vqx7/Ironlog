@@ -358,7 +358,6 @@ export interface DraftLike {
   /** An edit's measured minutes, kept as the saved session had them. */
   durMin?: number | null | undefined;
   /** Finish has asked about the sets left, or the ramp-up sets, once (this visit). */
-  _leftAsked?: boolean | undefined;
   _rampAsked?: boolean | undefined;
 }
 

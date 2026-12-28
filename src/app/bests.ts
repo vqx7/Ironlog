@@ -1,13 +1,15 @@
 /* A lift's bests: its bests up to a date (a past session's, read as it was then),
    the sessions a set is judged a PR against, its all-time bests, and the lifts a new one is within reach of. Each takes
    the model first (model.ts) and reads the index of the log. */
+
 import type { ExPoint, ExStat, Exposure, ExerciseLike, Model, Pr } from './model';
-import { EPS_SAME } from './util';
+import { EPS_SAME, daysBetween } from './util';
 import { EXIn, everySet } from './model';
 import { REACH_REPS, prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
 import { prAdd, prOfSet, prReadIn, prSoFar } from './prs';
 import { IDXIn, liftReadIn } from './logindex';
+
 /* The bests a lift had up to a date, for a past session entered after later
    ones: the same fields exStats gives for the whole log. No "easier"
    read, since that is about the lift now. */
@@ -80,11 +82,11 @@ export function allTimeBestsIn(M: Model, id: string, upTo?: string): (Records & 
    lifter sees when they hit new numbers): a lift's records over its sessions since its last long break, read as the
    board reads them (since a new machine or gym too), with the day it came back. None when it has had no long break,
    so a lift trained on through deloads and short breaks shows its bests as before. */
-/** A lift's records since it came back from its last long break, and the day it came back; null with no long break. */
+/** A lift's records since it came back from its last long break, the day it came back and how many days it was away; null with no long break. */
 export function sinceBackIn(
   M: Model,
   id: string
-): (Pick<Records, 'top' | 'est' | 'heavy'> & { from: string; first: boolean }) | null {
+): (Pick<Records, 'top' | 'est' | 'heavy'> & { from: string; away: number; first: boolean }) | null {
   const all = IDXIn(M).byEx[id];
   const exps = all ? liftReadIn(M, id) : [];
   // Its last long break on the machine, read on every machine (markBreaks).
@@ -92,7 +94,14 @@ export function sinceBackIn(
   if (!i) return null;
   const back = exps.slice(i);
   const r = recordsOfIn(M, EXIn(M, id), back);
-  return { from: back[0].date, top: r.top, est: r.est, heavy: r.heavy, first: back.length === 1 };
+  return {
+    from: back[0].date,
+    away: daysBetween(exps[i - 1].date, back[0].date),
+    top: r.top,
+    est: r.est,
+    heavy: r.heavy,
+    first: back.length === 1
+  };
 }
 
 /** A lift's records over some of its sessions (in date order), each dated when first reached. */

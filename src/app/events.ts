@@ -32,6 +32,8 @@ import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from '
 import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
 import { loadChange, loadInput } from './liftload';
 import { SET_ACTS, setChange, setInput } from './setsheet';
+import { FINISH_ACTS } from './finishsheet';
+import { RECAP_ACTS } from './recap';
 import { LINE_ACTS } from './planlines';
 import { DASH_ACTS, DASH_BINDS } from './stats';
 import { SECTION_ACTS } from './editsections';
@@ -89,6 +91,8 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...START_ACTS,
   ...LIFT_ACTS,
   ...SET_ACTS,
+  ...FINISH_ACTS,
+  ...RECAP_ACTS,
   ...PIC_ACTS,
   ...BW_ACTS,
   ...BREAK_ACTS,

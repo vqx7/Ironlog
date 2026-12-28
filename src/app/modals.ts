@@ -3,7 +3,7 @@
    kind says what it holds, and an action reads a sheet's fields only after
    checking its kind. */
 
-import type { Exercise } from './types';
+import type { Exercise, Day } from './types';
 import type { RoutineUpdate } from './plans';
 import type { ImpMap, ImpRead } from './importing';
 
@@ -90,13 +90,27 @@ export interface ExEditSheet {
   moreOpen?: boolean | undefined;
 }
 
-/** What the recap after Finish shows: its lines, the PRs, a note, and the routine's update when the session changed the day. */
+/** What the recap of a workout just saved shows (recap.ts). */
 export interface RecapSheet {
   title: string;
+  /** The day it was saved under. */
+  on: string;
+  /** What was done and how long it took, in a line. */
+  meta: string;
+  prs: readonly { name: string; was: string; what: string; more: readonly string[] }[];
+  /** What else was won, each a number, its name and its lifts. */
+  won: readonly { n: number; title: string; line: string }[];
+  /** The week against its plan, and the streak it makes; null where neither says anything. */
+  week: { done: number; of: number; title: string; line: string } | null;
+  /** What else there is to know. */
   lines: readonly string[];
-  prs?: readonly { name: string; what: string; was?: string | undefined }[] | undefined;
-  note?: string | undefined;
-  upd?: RoutineUpdate | null | undefined;
+  /** The days it asks about: "Was this a lighter week?" */
+  lighter?: { from: string; to: string } | undefined;
+  /** What the workout changed of its day, each kept in the plan or not. */
+  upd: RoutineUpdate | null;
+  /** The ones kept so far, and the day as it was before. */
+  kept: string[];
+  was?: Day | undefined;
   /** Say, once on this phone, that reps in reserve can be switched: from 'off', turned on; from 'on', it is optional;
       'blank', on and left blank on nearly every set of the last workouts, it can be turned off. */
   rirTip?: 'on' | 'off' | 'blank' | undefined;
@@ -224,7 +238,8 @@ export type Modal =
   | (SheetBase & ExEditSheet & { kind: 'exEdit' })
   | (SheetBase & { kind: 'exhist' | 'exMus' | 'goal'; exId: string })
   | (SheetBase & { kind: 'bmenu'; b: number })
-  | (SheetBase & RecapSheet & { kind: 'recap'; sid?: string | undefined })
+  | (SheetBase & RecapSheet & { kind: 'recap'; sid: string })
+  | (SheetBase & { kind: 'finish' })
   | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
   // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
   | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })

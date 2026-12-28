@@ -657,7 +657,16 @@ const dayFor = (d: Draft, b: DraftBlock): { deload: boolean; light: boolean; bef
    its weight, on an easy day, or in a workout typed in afterwards. */
 /** Whether the sets of block `b` move the ones after them (above). */
 const setsMove = (d: Draft, b: DraftBlock): boolean =>
-  adjOn() && !b.adjOff && !d.past && !d.editingId && !d.deload && !d.light && !b.light && !holds(b.exId);
+  adjOn() &&
+  !b.adjOff &&
+  !b.same &&
+  state.settings.fillFrom !== 'mine' &&
+  !d.past &&
+  !d.editingId &&
+  !d.deload &&
+  !d.light &&
+  !b.light &&
+  !holds(b.exId);
 
 /** The plan the engine asks block `b` by: its own, with its all-out last set and, on an easy day, its ordinary count. */
 const planOfBlock = (b: DraftBlock): Plan => ({
@@ -987,6 +996,12 @@ function noLoadYet(b: DraftBlock, si: number, date: string): boolean {
   const s = b.sets[si];
   const ex = EX(b.exId);
   return !!s && !ex.bw && !ex.timed && s.w == null && greyW(b, si, date) == null;
+}
+
+/** The sets left of a block shown afresh: a move the app made on them is taken back, and its loads are gray again. Inside a change given to act. */
+export function appAsk(b: DraftBlock): void {
+  if (b.adj) keepNext(b);
+  toGray(b);
 }
 
 /* What the app asked of a set, kept with it as it is ticked (391; V 2026-11-12: kept, and shown only when asked for):

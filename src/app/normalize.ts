@@ -134,6 +134,7 @@ import {
   styleKept
 } from './layout';
 import { isMain, isWork, extrasOf } from './setkinds';
+import { LoadIn } from './types';
 
 declare global {
   interface Window {
@@ -838,6 +839,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.rirHalf === true ? { rirHalf: true } : {}),
     // Adjusting the next sets is on unless turned off; only false is stored, so older saves hash as before.
     ...(st.autoAdj === false ? { autoAdj: false } : {}),
+    ...(st.fillFrom === 'mine' ? { fillFrom: 'mine' as const } : {}),
     // Push Me to Progress is on unless turned off, stored as the one above.
     ...(st.push === false ? { push: false } : {}),
     // The weigh-in reminder in days (0 off); absent is every BW_EVERY_DEFAULT days.
@@ -903,6 +905,7 @@ export const OPTIONAL_SETTINGS = [
   'askedShow',
   'rirHalf',
   'autoAdj',
+  'fillFrom',
   'push',
   'bwEvery',
   'blockWeeks',
@@ -1295,6 +1298,17 @@ const repsOf = (v: unknown): (number | null)[] | undefined =>
       return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
     });
 
+/** A list of loads, each with the unit it was entered in; undefined when it is no list of them. */
+const loadsOf = (v: unknown): LoadIn[] | undefined => {
+  const a = arr(v)
+    ?.slice(0, LIMITS.sets)
+    .flatMap((x): LoadIn[] => {
+      const [w, u] = arr(x) ?? [];
+      return isNum(w) ? [[clampN(w, LOAD_MIN, LOAD_MAX, 0), u === 'kg' || u === 'lb' ? u : null]] : [];
+    });
+  return a?.length ? a : undefined;
+};
+
 /** A block of the workout in progress as normalize reads it, or none when it is not one. */
 function cleanDraftBlock(b0: unknown): DraftBlock[] {
   const b = rec(b0);
@@ -1339,6 +1353,7 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
           : undefined,
         // Their reps and their day; absent in older drafts.
         prevR: repsOf(b.prevR)?.filter(r => r != null),
+        prevL: loadsOf(b.prevL),
         prevOn: typeof b.prevOn === 'string' && isDate(b.prevOn) ? b.prevOn : undefined,
         prevOff: b.prevOff === true ? true : undefined,
         target: typeof b.target === 'string' ? b.target : '',
@@ -1378,6 +1393,7 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
               }
             : undefined,
         adjOff: b.adjOff === true ? true : undefined,
+        ...(b.same === true ? { same: true as const } : {}),
         // Editing a saved session keeps the rep range it was logged under.
         keepRR:
           b.keepRR === undefined
@@ -1460,7 +1476,6 @@ function cleanDraft(d: Rec, date: string): DraftLike {
     part: d.part === 2 ? (2 as const) : undefined,
     // Finish's two questions once answered (sets left, ramp-ups), kept as they came: builds up to 2.27 passed them
     // through with every field of the draft and write them still, so every build keeps them alike (tests/storage-sync.js, S-12).
-    _leftAsked: typeof d._leftAsked === 'boolean' ? d._leftAsked : undefined,
     _rampAsked: typeof d._rampAsked === 'boolean' ? d._rampAsked : undefined,
     // A past workout typed in after the fact: no rest timer, no clock, no check-in.
     past: d.past === true ? true : undefined,

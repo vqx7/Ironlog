@@ -42,7 +42,9 @@ import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsex
 import { iconSheet, installSheet } from './sheetsapp';
 import { eqSheet, pickExSheet, pickerSheet, shortSheet } from './sheetspicker';
 import { styleSheet } from './planlines';
-import { recapSheet, routineNewSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
+import { routineNewSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
+import { recapSheet } from './recap';
+import { finishSheet } from './finishsheet';
 import {
   bmenuSheet,
   calibrationSheet,
@@ -283,6 +285,7 @@ export const SHEETS: Sheets = {
   planMax: { draw: planMaxSheet, typed: true },
   // Changed in place, on the log.
   equip: { draw: equipSheet, typed: false, live: true },
+  finish: { draw: finishSheet, typed: false, live: true },
   set: { draw: setSheet, typed: false, live: true },
   sets: { draw: setsSheet, typed: false, live: true },
   machine: { draw: machineSheet, typed: true },

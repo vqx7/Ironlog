@@ -99,6 +99,15 @@ import { canInstallHere, coarse, installKind, isStandalone } from './env';
 import { drawScreen, fieldValue, howText, labelTip, pageTitle, placed, section, tabFoot, tipButton } from './view';
 import type { Field } from './view';
 import type { DbRack, Gym, MuscleKey, PlanItem, Profile, Routine, Settings } from './types';
+import { HARD_RIR } from './formulas';
+import { PROFILE_PLAN } from './routines';
+import { CHANGE_PLATES, PLATES_KG, PLATES_LB } from './units';
+import { DEMO_WEEKS } from './importing';
+import { adjOn, refreshEx, syncDraftPlan, unitWords, holdsChanged, appAsk } from './worksets';
+import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
+import { say, sayWith } from './toast';
+import { undoLabel } from './display';
+import { primeAudio, stopTimer, timerRefresh, wakeOff, wakeOn } from './timer';
 
 /** The example dumbbell rack Your gym's fields show, per unit: from, to, a step, and a finer step up to a weight. */
 const DB_EXAMPLE = {
@@ -109,15 +118,6 @@ const DB_EXAMPLE = {
 const RACK_LIST = { whole: 9, head: 5, tail: 2 } as const;
 /** The newest errors Settings lists. */
 const LOG_SHOWN = 5;
-import { HARD_RIR } from './formulas';
-import { PROFILE_PLAN } from './routines';
-import { CHANGE_PLATES, PLATES_KG, PLATES_LB } from './units';
-import { DEMO_WEEKS } from './importing';
-import { adjOn, refreshEx, syncDraftPlan, unitWords, holdsChanged } from './worksets';
-import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
-import { say, sayWith } from './toast';
-import { undoLabel } from './display';
-import { primeAudio, stopTimer, timerRefresh, wakeOff, wakeOn } from './timer';
 
 /* ---------- settings other screens read ---------- */
 
@@ -854,13 +854,20 @@ function timerBody(s: Settings): TemplateResult {
     'Auto-Mark a Set Done After Its Reps',
     'A mistyped rep count is then saved without a tap to confirm, so check the row. A tap on the checkmark right after only confirms it; tap again to undo.'
   )}</label> <label class="field">${labelTip(
+    'lt-fillFrom',
+    'Mark All Done Fills In',
+    'The gray numbers a checkmark or **Mark All Done** logs. Suggested: what the app asks for. My Last Set: what you did in the set before.'
+  )}<select data-bind="fillFrom" aria-labelledby="lt-fillFrom">
+<option value="asked" .selected=${live(s.fillFrom !== 'mine')}>Suggested</option>
+<option value="mine" .selected=${live(s.fillFrom === 'mine')}>My Last Set</option>
+</select></label> <label class="field">${labelTip(
     'lt-todayStart',
     'Today Starts With',
     "Blank: **Today** opens on an empty session and you add exercises as you go. Your plan's day is a tap away, and each exercise still gets a suggested weight."
   )}<select data-bind="todayStart" aria-labelledby="lt-todayStart">
 <option value="plan" .selected=${live(s.todayStart !== 'free')}>My plan's day</option>
 <option value="free" .selected=${live(s.todayStart === 'free')}>A blank session (freestyle)</option>
-</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())} ?disabled=${!pushes()}/>${labelTip(
+</select></label> <label class="check-inline"><input type="checkbox" data-bind="autoAdj" aria-labelledby="lt-autoAdj" .checked=${live(adjOn())} ?disabled=${!pushes() || s.fillFrom === 'mine'}/>${labelTip(
     'lt-autoAdj',
     'Adjust the Next Sets from the Last One',
     `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal. Not while **Push Me to Progress** is off.`
@@ -1616,6 +1623,19 @@ export const SETTINGS_BINDS: Readonly<Record<string, (t: Field) => void>> = {
         const k = bwEveryKept(v);
         if (k !== undefined) state.settings.bwEvery = k;
         else delete state.settings.bwEvery;
+      },
+      { core: true }
+    );
+    rerenderKeepScroll();
+  },
+  // The workout open follows it at once: a move the app made on its next sets is taken back.
+  fillFrom(t) {
+    const mine = t.value === 'mine';
+    act(
+      () => {
+        if (mine) state.settings.fillFrom = 'mine';
+        else delete state.settings.fillFrom;
+        for (const b of state.draft?.ex ?? []) appAsk(b);
       },
       { core: true }
     );

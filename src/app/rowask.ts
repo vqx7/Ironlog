@@ -5,9 +5,8 @@
 
 import type { DraftBlock, DraftSet, OpenWorkout, Session } from './types';
 import type { Model } from './model';
-
 import { EXIn, liftModelIn } from './model';
-import { effWIn, oddLoadIn, oddRepsIn } from './oddloads';
+import { effWIn, oddLoadIn, oddRepsIn, repeatedIn } from './oddloads';
 import { bwRefLoadIn, rirEstIn } from './setread';
 import type { ReadDay } from './setread';
 import { E1_MAX_REPS, E1_MAX_RIR, fitE, rtfAt } from './formulas';
@@ -61,7 +60,12 @@ const lastLoadOf = (b: DraftBlock): number | null =>
 export function greyRIn(M: Model, b: DraftBlock | null | undefined, si: number): number | null {
   const s = b && b.sets[si];
   if (!b || !s) return null;
-  return !isMain(s) ? warmDropRIn(M, b, si) : repsAtIn(M, b, si, effWIn(M, b, si, dateOf(M)));
+  if (!isMain(s)) return warmDropRIn(M, b, si);
+  const w = effWIn(M, b, si, dateOf(M)),
+    mine = repeatedIn(M, b, si);
+  // A load typed over the repeated one is read as any typed load is.
+  if (mine?.r != null && (w == null || mine.w == null || sameLoad(w, mine.w))) return mine.r;
+  return repsAtIn(M, b, si, w);
 }
 
 /** The reps asked of working row `si` at load `w` (above), whatever load the row holds. */

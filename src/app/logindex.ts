@@ -1091,7 +1091,13 @@ const atWorkLoad = (x: Exposure, w: number): ExPoint[] =>
   x.raised ? x.pts.filter(p => p.w > w - EPS_SAME) : atLoad(x.pts, w);
 
 /** Last time's sets alone, of anything that holds them. */
-export const lastSets = ({ prev, prevR, prevOn, prevOff }: LastSets): LastSets => ({ prev, prevR, prevOn, prevOff });
+export const lastSets = ({ prev, prevR, prevL, prevOn, prevOff }: LastSets): LastSets => ({
+  prev,
+  prevR,
+  prevL,
+  prevOn,
+  prevOff
+});
 
 /* "Last" is the most recent session of a lift, whatever kind (V's
    rule): a session short of its usual, lighter, or a deload is what you did
@@ -1159,6 +1165,7 @@ export function lastOf(
     line,
     prev: shown.map(fmt).slice(0, LIMITS.sets),
     prevR: shown.map(p => p.r).slice(0, LIMITS.sets),
+    prevL: shown.map(p => [p.w, p.u] as const).slice(0, LIMITS.sets),
     prevOn: rec.date,
     prevOff: shown.length < rec.pts.length || miss.length > 0 || undefined,
     lastR: (wp.length ? wp : repsFrom.pts).map(p => fl(p.r)),

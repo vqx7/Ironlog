@@ -100,6 +100,8 @@ export const BWSNOOZE_KEY = KEY + '.bwSnooze',
   BWASK_KEY = KEY + '.bwAsk';
 /** The deload ask on Today put off (Not Now) on this device: the date, so it asks again only after the next break. */
 export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
+/** The last day of a lighter spell the lifter said was no lighter week (recap.ts). */
+export const LIGHT_NO_KEY = KEY + '.lightNo';
 /** Today's messages put off (✕) that ask again after a wait: each by its name, with how often and until when (notices.ts). */
 export const NUDGE_KEY = KEY + '.nudge';
 /** The line under the first set logged by a tap on its gray reps, said once on this device. */

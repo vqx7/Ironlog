@@ -299,7 +299,8 @@ const partOf = (sg: Suggestion, at: number, n: number): Suggestion => ({
   ...sg,
   lastR: sg.lastR.slice(at, at + n),
   prev: sg.prev?.slice(at, at + n),
-  prevR: sg.prevR?.slice(at, at + n)
+  prevR: sg.prevR?.slice(at, at + n),
+  prevL: sg.prevL?.slice(at, at + n)
 });
 
 /** What a lift is asked under its plan: whether it eases back, where the plan stands, and every line of it. Today, Plan, Stats, the coach and a workout's start all ask here, with the plan's own sets: those of an easy day are fewer (linesNowIn). `given`, the lines left of the lift it is done in place of today, as they are. */

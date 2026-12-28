@@ -85,7 +85,8 @@ import {
   prOfBatch,
   stepTo,
   keepNext,
-  toGray
+  toGray,
+  appAsk
 } from './worksets';
 import { finish, finishNow } from './workfinish';
 import { LIMITS, EFFORT_TOP } from './records';
@@ -118,10 +119,10 @@ interface At {
   si: number;
 }
 /** The sets not done of some blocks, warm-ups and drop sets too. */
-const leftIn = (blocks: readonly DraftBlock[]): At[] =>
+export const leftIn = (blocks: readonly DraftBlock[]): At[] =>
   blocks.flatMap(b => b.sets.flatMap((s, si) => (s.done ? [] : [{ b, si }])));
 /** Whether a set is for a tap of its own: no weight or reps to take, or a number far off, asked about where it is. */
-function unfit(d: Draft, b: DraftBlock, si: number): boolean {
+export function unfit(d: Draft, b: DraftBlock, si: number): boolean {
   const s = b.sets[si],
     ex = EX(b.exId),
     x = shownAs(d, b, si);
@@ -134,7 +135,7 @@ function unfit(d: Draft, b: DraftBlock, si: number): boolean {
   );
 }
 /** Logs sets as their rows show them, in one change with Undo, and gives them. What each shows is read before any is ticked: a tick can move the gray numbers after it, and the lifter did what was on the screen at the tap. */
-function logRows(d: Draft, rows: readonly At[]): DraftSet[] {
+export function logRows(d: Draft, rows: readonly At[]): DraftSet[] {
   const shown = rows.map(x => ({ ...x, s: x.b.sets[x.si], as: shownAs(d, x.b, x.si) }));
   act(
     () => {
@@ -149,6 +150,63 @@ function logRows(d: Draft, rows: readonly At[]): DraftSet[] {
     { inProgress: true, undo: true }
   );
   return shown.map(x => x.s);
+}
+/* Opened by a tap: one ahead is the lift you are on from then, with its superset, and the one that was open stays
+   open, so nothing moves under the finger. */
+/** Opens lift bi of the workout (above). */
+function openLift(bi: number): void {
+  const d = state.draft,
+    b = d?.ex[bi];
+  if (!d || !b) return;
+  const ahead = !cardOf(d.ex, b).every(blockDone),
+    open = [...(ahead && !d.past && !d.editingId ? [...liftsOn(d), ...togetherWith(d, b).flat()] : []), b];
+  for (const x of new Set(open.flatMap(x => cardOf(d.ex, x)))) {
+    if (!cardOf(d.ex, x).every(blockDone)) openAhead.add(x);
+    blkOpen(d.ex.indexOf(x), x);
+  }
+  if (ahead) W.onLift = blkRef(bi);
+  rerenderKeepScroll();
+  const el = document.getElementById('blk-' + bi);
+  if (el)
+    try {
+      el.scrollIntoView({ block: 'nearest' });
+    } catch (e) {
+      // Scrolling is best effort; the exercise is open either way.
+    }
+}
+/** Goes to a set that needs a number of its own, its lift open and the field that lacks it marked and focused. */
+export function toField(d: Draft, b: DraftBlock, si: number): void {
+  const bi = d.ex.indexOf(b),
+    ex = EX(b.exId);
+  const f = !(Number(shownAs(d, b, si).w) > 0) && (ex.assist || (!ex.bw && !ex.timed)) ? 'w' : 'r',
+    field = (): HTMLInputElement | null =>
+      document.querySelector(`.sg input[data-f="${f}"][data-b="${bi}"][data-s="${si}"]`);
+  if (!field()) openLift(bi);
+  W.needAt = { b: blkRef(bi), s: si };
+  redraw();
+  const el = field();
+  el?.scrollIntoView({ block: 'center' });
+  el?.focus();
+}
+/** "Same as Last Time": the sets left of some blocks show last time's in gray, load and reps, with Undo. */
+export function sameAsLast(blocks: readonly DraftBlock[]): void {
+  const left = blocks.filter(b => b.prevL?.length && b.sets.some(s => !s.done && isMain(s)));
+  if (!left.length) {
+    say('noLastTime');
+    return;
+  }
+  act(
+    () => {
+      for (const b of left) {
+        b.same = true;
+        appAsk(b);
+      }
+    },
+    { inProgress: true, undo: true }
+  );
+  const days = [...new Set(left.map(b => b.prevOn))];
+  rerenderKeepScroll();
+  sayWith('filledSame', { day: days.length === 1 && days[0] ? days[0] : null });
 }
 /** Puts a set just unticked back to its gray numbers, where they are the ones it holds. */
 function backToGray(d: Draft, b: DraftBlock, si: number): void {
@@ -532,12 +590,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       rows = leftIn(cards.flat()).filter(({ b: x, si }) => !x.sets[si].warm || !unfit(d, x, si));
     const bad = rows.find(({ b: x, si }) => unfit(d, x, si));
     if (bad) {
-      const bi = d.ex.indexOf(bad.b),
-        ex = EX(bad.b.exId);
-      W.needAt = { b: blkRef(bi), s: bad.si };
-      redraw();
-      const f = shownAs(d, bad.b, bad.si).w == null && !ex.bw && !ex.timed ? 'w' : 'r';
-      document.querySelector<HTMLInputElement>(`.sg input[data-f="${f}"][data-b="${bi}"][data-s="${bad.si}"]`)?.focus();
+      toField(d, bad.b, bad.si);
       sayWith('markNeeds', { set: setName(cardOf(d.ex, bad.b), bad.b, bad.si) });
       return;
     }
@@ -713,29 +766,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.effort);
     }
   },
-  /* Opened by a tap: one ahead is the lift you are on from then, with its superset, and the one that was open stays
-     open, so nothing moves under the finger. */
-  bOpen(t) {
-    const bi = Number(t.dataset.b);
-    const d = state.draft,
-      b = tapBlock(t);
-    if (!d || !b) return;
-    const ahead = !cardOf(d.ex, b).every(blockDone),
-      open = [...(ahead && !d.past && !d.editingId ? [...liftsOn(d), ...togetherWith(d, b).flat()] : []), b];
-    for (const x of new Set(open.flatMap(x => cardOf(d.ex, x)))) {
-      if (!cardOf(d.ex, x).every(blockDone)) openAhead.add(x);
-      blkOpen(d.ex.indexOf(x), x);
-    }
-    if (ahead) W.onLift = blkRef(bi);
-    rerenderKeepScroll();
-    const el = document.getElementById('blk-' + bi);
-    if (el)
-      try {
-        el.scrollIntoView({ block: 'nearest' });
-      } catch (e) {
-        // Scrolling is best effort; the exercise is open either way.
-      }
-  },
+  bOpen: t => openLift(Number(t.dataset.b)),
   /* Save for later: the workout is saved as it goes, so this only
      steps away to Today, which offers it back; the tab, Back and opening the
      app again all open the workout. */

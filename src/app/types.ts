@@ -464,6 +464,8 @@ interface EngineSettings {
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;
   /** Push Me to Progress turned off: every lift is held (model.ts holdsIn), and the coach asks for nothing. Absent, on. */
   push?: false | undefined;
+  /** "Mark All Done Fills In": 'mine', the sets left show the last set done, its load and reps, in gray ("My Last Set"); absent, what the app suggests. */
+  fillFrom?: 'mine' | undefined;
 }
 
 /** Every setting as normalize() keeps it: the engine's, and the rest
@@ -659,11 +661,16 @@ export interface Target {
   one?: [number, number] | undefined;
 }
 
+/** A load in kg and the unit it was entered in, null with none stored. */
+export type LoadIn = readonly [number, Unit | null];
+
 /** Last time's sets as a workout shows them: each as said ("260×6"), for the Last column, with their reps and their day,
     and whether some of that day's are not among them. */
 export interface LastSets {
   prev?: string[] | undefined;
   prevR?: number[] | undefined;
+  /** The load of each, with the unit it was entered in. */
+  prevL?: LoadIn[] | undefined;
   prevOn?: string | undefined;
   prevOff?: true | undefined;
 }
@@ -714,6 +721,8 @@ export interface DraftBlock extends LastSets {
   adj?: NextSetsAdj | null | undefined;
   /** Keep as it was: no adjustment for this exercise for the rest of the session. */
   adjOff?: boolean | undefined;
+  /** "Same as Last Time": its sets left show last time's in gray, load and reps, in place of today's ask. */
+  same?: true | undefined;
   sw?: number | null | undefined;
   last?: string | undefined;
   /** The suggestion's words, shown under the exercise when it has no target. */

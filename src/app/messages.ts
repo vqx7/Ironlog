@@ -7,7 +7,8 @@
    tests/wording.js reads every one, a value-taking message through its example, so no message escapes the rules. */
 
 import { APP_NAME } from './config';
-import { count } from './util';
+import { count, today } from './util';
+import { fmtDateFrom } from './format';
 
 /** Whose a message is: an answer to the lifter's tap, news about the log from storage or sync, a note the app says
     once at a calm moment, or a PR just set. */
@@ -483,12 +484,10 @@ const TABLE = {
   nameTheRoutine: fixed('tap', 'Give the routine a name', 'a routine saved with no name'),
   routineNameTaken: fixed('tap', 'A routine already has that name. Pick another.', 'a routine given a name in use'),
   dayGone: fixed('tap', 'That routine day no longer exists', 'a routine change on a day removed meanwhile'),
-  dayUpdated: valued(
+  dayChanged: fixed(
     'tap',
-    (v: { day: string }) => `${v.day} updated`,
-    { day: 'Push' },
-    "Finish's plan changes saved to a day",
-    { undo: true }
+    'That day changed. Edit it in Plan.',
+    "a workout's change kept in the plan on a day changed meanwhile"
   ),
 
   // ---- Starting a workout.
@@ -1083,6 +1082,14 @@ const TABLE = {
     'Mark All Done',
     { undo: true }
   ),
+  filledSame: valued(
+    'tap',
+    (v: { day: string | null }) => `Filled in from ${v.day ? fmtDateFrom(v.day, today()) : 'last time'}`,
+    { day: '2026-12-16' },
+    'Same as Last Time',
+    { undo: true }
+  ),
+  noLastTime: fixed('tap', 'No last time to fill in from', 'Same as Last Time with no lift done before'),
   dropAdded: fixed('tap', 'Drop set added', 'Add Drop Set'),
   savedForLater: fixed('tap', 'Saved. **Resume** it from Today.', 'Save for Later'),
 

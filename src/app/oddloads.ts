@@ -38,9 +38,35 @@ export function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): n
   }
   return -1;
 }
+/* The lifter can have the gray repeat a set done instead of the app's ask, load and reps together: last time's, row by
+   row as the Last column shows them ("Same as Last Time", on the block), or the last set done above it ("Mark All Done
+   Fills In: My Last Set", a setting; V, 2026-12-25). What is seen is what a tap saves either way. A block is one kind of
+   set, so a heavy set never fills in the lighter ones after it; a missed set is no set to repeat. */
+/** The set whose numbers row `si` shows in gray by the lifter's choice, or null where it shows the app's (above). */
+export function repeatedIn(
+  M: Model,
+  b: DraftBlock,
+  si: number
+): { w: number | null; u: Unit | null; r: number | null } | null {
+  const s = b.sets[si];
+  if (!s || !isMain(s)) return null;
+  const past = b.prevL;
+  if (b.same && past?.length) {
+    const k = Math.min(b.sets.slice(0, si).filter(isMain).length, past.length - 1);
+    return { w: past[k][0], u: past[k][1], r: b.prevR?.[k] ?? null };
+  }
+  if (M.s.settings.fillFrom !== 'mine') return null;
+  for (let i = si - 1; i >= 0; i--) {
+    const x = b.sets[i];
+    if (x.done && isMain(x) && Number(x.r) > 0) return { w: x.w, u: x.u ?? null, r: Number(x.r) };
+  }
+  return null;
+}
 /** The load row `si` of block `b` shows in grey on a workout of `date` (above). */
 export function greyWIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): number | null {
   if (!b) return null;
+  const mine = repeatedIn(M, b, si);
+  if (mine) return mine.w;
   const i = greyFromIn(M, b, si, date);
   if (i == null) return null;
   if (i < 0) return b.sw == null ? null : b.sw;
@@ -57,6 +83,8 @@ export function effWIn(M: Model, b: DraftBlock | null | undefined, si: number, d
 /** The unit of a row's grey load (greyWIn): the unit stored with the row it is carried from, or the one the app made it in. */
 export function greyUIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): Unit | null {
   if (!b) return null;
+  const mine = repeatedIn(M, b, si);
+  if (mine) return mine.u;
   const i = greyFromIn(M, b, si, date);
   if (i == null) return null;
   if (i < 0) return b.sw == null ? null : unitOnGrid(b.sw);

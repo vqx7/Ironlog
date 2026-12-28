@@ -102,6 +102,7 @@ import { NEW_MACHINE } from './model';
 import { closeX } from './sheetsmisc';
 import { isMain, isMissed } from './setkinds';
 import { needNow, stripPart } from './workstrip';
+import { finishName } from './workfinish';
 
 /* A lift's own line of what it is done on (2026-11-25: gyms have several machines for one lift, and a
    lifter writes the machine into each session's note to tell them apart; item 171: every lift, a machine
@@ -710,7 +711,7 @@ export function viewWorkout(d: Draft): TemplateResult {
       return isFolded(d, c, on) ? foldedPart(d, c, g) : openPart(sc, c, g);
     }
   )}<div class="row u-mt12"><button type="button" class="btn sm" data-act="pickSession">+ Exercise</button>${d.editingId ? '' : html`<button type="button" class="btn sm" data-act="pickEx">Pick for Me</button><button type="button" class="btn sm" data-act="cDraftAdd" data-when=${doneN ? 'post' : 'pre'}>+ Cardio</button>`}</div>${d.editingId ? '' : cardioDraftCard(d)}<label class="field u-mt12">Workout Note<textarea data-bind="draftNotes" maxlength=${LIMITS.note} placeholder="Anything about today" .defaultValue=${d.notes || ''} .value=${fieldValue(d.notes || '')}></textarea></label>${picStrip(null)}
-  <div class="fin3"><button type="button" class="btn danger" data-act="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button><button type="button" class="btn primary" data-act="finish">${d.editingId ? 'Save Changes' : d.past ? 'Save Workout' : 'Complete Workout'}</button></div>`;
+  <div class="fin3"><button type="button" class="btn danger" data-act="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button><button type="button" class="btn primary" data-act="finish">${finishName(d)}</button></div>`;
 }
 
 /* ---------- drawing it again ---------- */
