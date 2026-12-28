@@ -82,7 +82,7 @@ const run = n => !ONLY || ONLY.includes(n);
     ok(same && /^Best Estimate 8\slb/.test(same.what) && same.was === '', '1. the recap: Best estimate 8 lb per dumbbell, with no "was 8" beside it (r63: "was 8")', r.same);
     ok(typeof r.same.live === 'string' && /estimated 1RM 8\slb/.test(r.same.live) && !/was 8/.test(r.same.live), '1. the toast as the set is ticked: the estimate with no "was 8" (r63: "; was 8")', r.same.live);
     const more = r.more.prs && r.more.prs[0];
-    ok(more && /^Best Estimate 9\slb/.test(more.what) && more.was === 'was 8' && /was 8/.test(r.more.live || ''), '1. (a guard) a best estimate one pound up still says what it was, in the recap and the toast', r.more);
+    ok(more && /^Best Estimate 9\slb/.test(more.what) && more.was === 'was 8 lb' && /was 8/.test(r.more.live || ''), '1. (a guard) a best estimate one pound up still says what it was, in the recap and the toast', r.more);
     ok(num(same && same.what) === '8', '1. (the case) the two estimates round to one number', r.same);
   }
 
@@ -178,20 +178,24 @@ const run = n => !ONLY || ONLY.includes(n);
         // One session, or several (r68: Monday done as well, so NEW-31's offer of a day still to do stays out of the case).
         s.sessions = [].concat(sess).filter(x => x.date).map((x, i) => { const d = R.days[x.di]; return { id: 'w' + (i + 1), date: x.date, dayIdx: x.di, dayId: d.id, dayName: d.name, routineId: R.id, free: false, notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 100, r: 8, rir: 2, warm: false, drop: false }] }] }; });
         L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.ui.todayDay = null; L.ui.tab = 'today'; L.render(); await new Promise(q => setTimeout(q, 150));
-        const h = document.querySelector('#view .hero'); const n = h && (h.querySelector('.hero-note') || h.querySelector('.kban'));
-        return { h2: h && h.querySelector('h2') && h.querySelector('h2').textContent.trim(), note: n ? n.textContent.trim() : '' };
+        // What the card says of the day is its line over the title since 3.0: the date, then Today, Planned or Done.
+        const h = document.querySelector('#view .hero'); const n = h && h.querySelector('.eyebrow');
+        const o = { h2: h && h.querySelector('h2') && h.querySelector('h2').textContent.trim(), note: n ? n.textContent.trim() : '' };
+        const change = h && h.querySelector('[data-act="startAltOpen"]');
+        if (change) { change.click(); await new Promise(q => setTimeout(q, 250)); o.offers = document.getElementById('modal').innerText.replace(/\s+/g, ' '); L.ACT.mClose(); await new Promise(q => setTimeout(q, 250)); }
+        return o;
       };
       const cycle = await note(false, { di: 0, date: '2026-10-27' }); // first: the weekly cases turn the routine weekly
       return { cycle, done: await note(true, [{ di: 0, date: '2026-10-26' }, { di: 1, date: '2026-10-27' }]), monday: await note(true, { di: 0, date: '2026-10-26' }), none: await note(true, {}), late: await note(true, [{ di: 0, date: '2026-10-19' }, { di: 1, date: '2026-10-20' }]) };
     });
-    ok(r.done.h2 === 'Pull' && r.done.note === 'Pull done today.', '5. a weekly routine\'s Tuesday done on Tuesday, Monday done too: Today says "Pull done today." (r63: nothing)', r.done);
-    ok(r.monday.h2 === 'Pull' && r.monday.note === '', '5. (a guard) yesterday\'s Monday done: Today offers Tuesday\'s Pull and says nothing', r.monday);
+    ok(r.done.h2 === 'Pull' && r.done.note === 'Tue Oct 27 · Done', '5. a weekly routine\'s Tuesday done on Tuesday, Monday done too: Today says "Pull done today." (r63: nothing)', r.done);
+    ok(r.monday.h2 === 'Pull' && r.monday.note === 'Tue Oct 27 · Today', '5. (a guard) yesterday\'s Monday done: Today offers Tuesday\'s Pull and says nothing', r.monday);
     // Since r68 (NEW-31, V's ruling of 2026-11-02) a fixed-weekday day not done is offered first, with a note; before, nothing logged said nothing.
     // Since 2.83 (NEW-283) the note is the card's banner, Carried over from Mon.
-    ok(r.late.h2 !== 'Pull' && /Carried over from Mon/.test(r.late.note), '5. nothing logged this week by Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.late);
+    ok(r.late.h2 !== 'Pull' && r.late.note === 'Tue Oct 27 · Planned Mon', '5. nothing logged this week by Tuesday: Monday\'s workout, still to do, is offered first (r68, NEW-31)', r.late);
     // A lifter who has logged nothing yet missed nothing: the routine's first workout is offered as the first, with no such note.
-    ok(r.none.h2 === r.late.h2 && r.none.note === 'Do Pull Instead', '5. nothing logged ever: the same workout is offered first, as the first, nothing is said to be carried over, and the day\'s own is a tap away', r.none);
-    ok(r.cycle.note === 'Day 1 done today.', '5. (a guard) a cycle still says its day is done today', r.cycle);
+    ok(r.none.h2 === r.late.h2 && r.none.note === 'Tue Oct 27 · Today' && /ANOTHER DAY Pull 6 exercises · planned Tuesday/.test(r.none.offers), '5. nothing logged ever: the same workout is offered first, as the first, nothing is said to be carried over, and the day\'s own is a tap away', r.none);
+    ok(r.cycle.note === 'Tue Oct 27 · Done', '5. (a guard) a cycle still says its day is done today', r.cycle);
   }
 
   // ---- 6. P-S4-9: Bench swapped to Hack Squat ("Swapped to Hack Squat", Undo), then its first set ticked. The toast's Undo stayed:
@@ -231,7 +235,7 @@ const run = n => !ONLY || ONLY.includes(n);
       L.state = L.normalize(s); L.invalidate(); L.saveNow();
       L.act(() => { L.state.sessions = L.state.sessions.filter(x => x.id !== 'k1'); }, { undo: true });
       L.act(() => { L.state.settings.timeBudget = 55; });
-      L.ui.tab = 'settings'; L.render(); await new Promise(q => setTimeout(q, 150));
+      L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); await new Promise(q => setTimeout(q, 150));
       const btn = [...document.querySelectorAll('#view [data-act="undo"]')][0]; if (btn) btn.click(); await new Promise(q => setTimeout(q, 200));
       return { back: L.state.sessions.some(x => x.id === 'k1'), budget: L.state.settings.timeBudget };
     });
@@ -253,6 +257,8 @@ const run = n => !ONLY || ONLY.includes(n);
       // Each block given two warm-up rows above its sets and a drop row below, as the set number's taps make them.
       for (const b of d.ex) { const t = b.sets[0]; const blank = k => ({ ...JSON.parse(JSON.stringify(t)), w: null, r: null, rir: null, done: false, warm: k === 'w', drop: k === 'd' }); b.sets = [blank('w'), blank('w'), ...b.sets, blank('d')]; }
       L.saveNow(); L.ui.tab = 'today'; L.render(); await new Promise(q => setTimeout(q, 150));
+      // A lift after the first is folded to one line since 3.0.
+      L.ACT.bOpen({ dataset: { b: '1' } }); await new Promise(q => setTimeout(q, 150));
       const ph = bi => [...document.querySelectorAll(`.sg input[data-f="r"][data-b="${bi}"]`)].map(x => x.placeholder);
       return { bench: ph(0), curl: ph(1), n: d.ex.map(b => b.sets.length) };
     });
@@ -347,7 +353,7 @@ const run = n => !ONLY || ONLY.includes(n);
   if (run(10)) {
     const P = await open(FILE, { browser, clock: '2026-10-25T10:00:00' }); pages.push(P);
     const imp = async (text, pick) => {
-      await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.modal = null; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb'; s.sessions = []; s.draft = null; L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); });
+      await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.modal = null; const s = L.state; s.settings.onboarded = true; s.settings.unit = 'lb'; s.sessions = []; s.draft = null; L.state = L.normalize(s); L.invalidate(); L.saveNow(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
       await P.page.click('#view [data-act="impOpen"]');
       await P.page.fill('#impText', text);
       await P.page.click('#modal [data-act="impRead"]');
@@ -383,7 +389,7 @@ const run = n => !ONLY || ONLY.includes(n);
         const keys = L.TEMPLATES.filter(t => !t.hidden).map(t => t.key);
         // The minutes each routine's line says on the templates sheet.
         L.state.settings.onboarded = true; L.openModal({ kind: 'templates', from: 'plan' });
-        const mins = Object.fromEntries([...document.querySelectorAll('#modal .tpl[data-k]')].map(b => [b.dataset.k, (((b.querySelector('.tpl-m') || b.querySelector('.tpl-w') || {}).textContent || '').split(' · ').pop()).match(/(\d+)(?: to (\d+))?\smin/)]).map(([k, m]) => [k, m ? +(m[2] || m[1]) : null]));
+        const mins = Object.fromEntries([...document.querySelectorAll('#modal [data-k][data-act="tplPick"], #modal .tpl[data-k]')].map(b => [b.dataset.k, (((b.querySelector('.tpl-m') || b.querySelector('.tpl-w') || b.querySelector('.a > span') || {}).textContent || '').split(' · ').pop()).match(/(\d+)(?: to (\d+))?\smin/)]).map(([k, m]) => [k, m ? +(m[2] || m[1]) : null]));
         return { keys, made: keys.map(k => L.routineFromTemplate(k)), iso: Object.fromEntries(L.libExercises().map(e => [e.id, !L.isCompound(e)])), mins };
       });
     };
