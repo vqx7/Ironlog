@@ -1062,7 +1062,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     await P.tap(tick(1, 0));
     ok(await P.ev(() => { const b = document.querySelector('#toast [data-act="undo"]'); return !b || b.hidden || b.offsetParent === null || document.getElementById('toast').hidden; }), 'L-28: a set ticked after the swap takes the swap\'s Undo off the message');
     const label = await settingsUndo(P);
-    ok(label === 'Undo the Last Change\nDB Bench Press added for the sets left. Sets done stay on Barbell Bench Press.', 'L-28: "Undo" in Settings names the swap', label);
+    ok(label === 'Undo the Last Change\nDB Bench Press added for the sets left. Sets done stay on Barbell Bench Press. Kept 7 days', 'L-28: "Undo" in Settings names the swap', label);
     const d = await P.draft();
     const bench = d.ex.find(b => b.exId === 'bench'), db = d.ex.find(b => b.exId === 'dbBench');
     ok(bench && bench.sets.length === 3 && bench.sets[0].done, 'L-28: it puts the bench back with its rows and the set ticked', bench && bench.sets.map(x => x.done));
