@@ -1,5 +1,6 @@
 // Isolate: (a) only session exId "constructor" (no __proto__ exercise); (b) only a "__proto__" exercise id.
 const {open}=require(require('path').join(__dirname,'..','h.js'));const P=require('path').join(__dirname,'..','..','index.html');
+const {overTabs}=require('./phone.js');
 (async()=>{
 for(const mode of ['ctorOnly','protoOnly','ctorViaUI']){
 const {browser,page}=await open(P,{clock:'2026-09-20T10:00:00'});
@@ -9,7 +10,9 @@ const txt=await page.evaluate(mode=>{const L=window.__ironlog;const s=JSON.parse
  return JSON.stringify({state:s});},mode);
 await page.evaluate(t=>window.__ironlog.importData(t),txt);await page.waitForTimeout(100);await page.click('[data-act="mOk"]');await page.waitForTimeout(200);
 const out=[];
-for(const tab of ['today','dash','history']){await page.evaluate(t=>{const L=window.__ironlog;L.ui.tab=t;L.render();},tab);await page.waitForTimeout(200);out.push(tab+':'+(await page.evaluate(()=>!!document.querySelector('[data-act="crashRetry"]'))));}
+const crashed=()=>page.evaluate(()=>!!document.querySelector('[data-act="crashRetry"]'));
+let over=false;for await(const _ of overTabs(page))over=(await crashed())||over;
+for(const tab of ['today','dash','history']){await page.evaluate(t=>{const L=window.__ironlog;L.ui.tab=t;L.render();},tab);await page.waitForTimeout(200);out.push(tab+':'+((await crashed())||(tab==='dash'&&over)));}
 const log=await page.evaluate(()=>JSON.parse(localStorage.getItem('ironlog.v1.log')||'[]').map(x=>x.a+': '+x.m).slice(-2));
 console.log(mode,out.join(' '),JSON.stringify(log));
 await browser.close();}

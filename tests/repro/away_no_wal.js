@@ -1,4 +1,4 @@
-// RC50, an edge seen while writing away_phantom_device.js: the log moved into the database and nothing saved since (no
+// RC50: the log moved into the database and nothing saved since (no
 // write-ahead copy yet), the old one-text save let go after its week, then a start on which the database does not
 // open. logstore.ts notOpened reads "no write-ahead copy" as "the log never moved in", so the visit is not marked as
 // one whose log did not open.

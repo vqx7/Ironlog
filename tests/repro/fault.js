@@ -37,13 +37,4 @@ const sess = (id, date, w = 60) => ({ id, date, dayIdx: 0, dayId: null, dayName:
 const settle = async pg => { await PH.synced(pg); await pg.evaluate(() => window.__ironlog.flush()); await PH.wait(2500); await PH.synced(pg); };
 /** The menu's save state as said. */
 const menuOf = pg => pg.evaluate(() => ((document.getElementById('saveState') || { getAttribute: () => '' }).getAttribute('aria-label') || '').replace(/^Menu\. /, ''));
-/** Closes whatever sheets are open. */
-const closeSheets = async pg => {
-  for (let k = 0; k < 5; k++) {
-    const m = await pg.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
-    if (!m) break;
-    if (m === 'confirm') await pg.click('#modal [data-act="mOk"]'); else await pg.evaluate(() => window.__ironlog.ACT.mClose());
-    await PH.wait(250);
-  }
-};
-module.exports = { ...PH, STACK, dbFault, sess, settle, menuOf, closeSheets };
+module.exports = { ...PH, STACK, dbFault, sess, settle, menuOf };

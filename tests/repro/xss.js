@@ -2,6 +2,7 @@
 // Import it, visit every tab, open sessions, a draft, modals; look for injected nodes.
 const {open}=require(require('path').join(__dirname,'..','h.js'));const P=require('path').join(__dirname,'..','..','index.html');
 const X=t=>`${t}"'><img src=x data-xss="${t}" onerror="window.__x=(window.__x||[]).concat('${t}')">`;
+const {overTabs}=require('./phone.js');
 (async()=>{
 const {browser,page,errors}=await open(P,{clock:'2026-09-20T10:00:00'});
 const txt=await page.evaluate(X=>{const X2=t=>eval('('+X+')')(t);const L=window.__ironlog;const s=JSON.parse(JSON.stringify(L.state));
@@ -21,6 +22,7 @@ const txt=await page.evaluate(X=>{const X2=t=>eval('('+X+')')(t);const L=window.
 await page.evaluate(t=>window.__ironlog.importData(t),txt);await page.waitForTimeout(100);await page.click('[data-act="mOk"]');await page.waitForTimeout(200);
 const check=async lab=>{const r=await page.evaluate(()=>({nodes:[...document.querySelectorAll('[data-xss]')].map(n=>n.getAttribute('data-xss')),fired:window.__x||[]}));console.log(lab.padEnd(14),JSON.stringify(r));};
 for(const tab of ['today','program','dash','history','settings']){await page.evaluate(t=>{const L=window.__ironlog;L.ui.tab=t;L.render();document.querySelectorAll('details').forEach(d=>d.open=true);},tab);await page.waitForTimeout(300);await check(tab);}
+for await(const at of overTabs(page))await check(at);
 // open each history session
 const ids=await page.evaluate(()=>window.__ironlog.state.sessions.map(s=>s.id));
 for(const id of ids.slice(0,2)){await page.evaluate(id=>{const L=window.__ironlog;L.ui.tab='history';L.ui.histOpen=id;L.render();document.querySelectorAll('details').forEach(d=>d.open=true);},id);await page.waitForTimeout(200);}

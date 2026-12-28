@@ -1,5 +1,6 @@
 // Unbounded numeric fields survive normalize(): bodyweight kg and tape measurements.
 const {open}=require(require('path').join(__dirname,'..','h.js'));const P=require('path').join(__dirname,'..','..','index.html');
+const {overTabs}=require('./phone.js');
 (async()=>{
 const {browser,page}=await open(P,{clock:'2026-09-20T10:00:00'});
 const txt=await page.evaluate(()=>{const L=window.__ironlog;const s=JSON.parse(JSON.stringify(L.state));s.settings.onboarded=true;const R=s.routines[0];
@@ -9,6 +10,8 @@ const txt=await page.evaluate(()=>{const L=window.__ironlog;const s=JSON.parse(J
  return JSON.stringify({state:s});});
 await page.evaluate(t=>window.__ironlog.importData(t),txt);await page.waitForTimeout(100);await page.click('[data-act="mOk"]');await page.waitForTimeout(200);
 console.log('stored bw:',await page.evaluate(()=>window.__ironlog.state.bodyweights.map(b=>b.kg)));
+const see=async at=>{const r=await page.evaluate(()=>({crash:!!document.querySelector('[data-act="crashRetry"]'),bad:[...new Set((document.getElementById('view').innerText+document.getElementById('modal').innerText).match(/[^\n]{0,30}(NaN|Infinity|e\+\d+|\d{12,})[^\n]{0,20}/g)||[])].slice(0,4)}));console.log(at,JSON.stringify(r));};
 for(const tab of ['today','dash','history','settings']){await page.evaluate(t=>{const L=window.__ironlog;L.ui.tab=t;L.render();document.querySelectorAll('details').forEach(d=>d.open=true);},tab);await page.waitForTimeout(300);
- const r=await page.evaluate(()=>({crash:!!document.querySelector('[data-act="crashRetry"]'),bad:[...new Set(document.getElementById('view').innerText.match(/[^\n]{0,30}(NaN|Infinity|e\+\d+|\d{12,})[^\n]{0,20}/g)||[])].slice(0,4)}));console.log(tab,JSON.stringify(r));}
+ await see(tab);}
+for await(const at of overTabs(page))await see(at);
 await browser.close();})();
