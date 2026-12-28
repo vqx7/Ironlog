@@ -4,6 +4,55 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 3.0
+
+Every screen drawn again as one app. The numbers and the training advice are 2.98's, but for what "Stats" says to focus on.
+
+- **"Today" shows the workout to do next**, with "Start Workout" and "Change" for the other ways to train: another day of your
+  plan, "Short on Time", "Limited Equipment", "Pick for Me", "Freestyle" and "Log Cardio". One message at a time sits above it, with its own buttons: weeks since your last workout,
+  a workout not done in full for a while, a deload worth taking, "Only on this phone". A day already trained says "Done".
+- **In a workout, the exercise you are on is open.** Each one ahead is a line with its target and next set, ready to tick, in
+  any order. A set's number marks it a warm-up in one tap. "Mark All Done" logs every set left of an exercise.
+- **"Complete Workout"** saves at once when every set is done. With sets left, it lists what is done and what is left first.
+  The recap then says what you did, each exercise once, and what you won: "16 sets, all hard, 1 missed" if you rated them,
+  "16 sets" if you didn't. A change you made to the workout is asked about once for your plan, each change by itself.
+- **"+ Partials" and "Left and Right"** are over the keypad while you type reps, and in the exercise's menu. Partials are
+  kept beside the set and never count toward a target, a PR or weight lifted. With two sides, the weaker one is the set's reps.
+- **Every exercise has a page**: its chart, its PRs, every workout, its notes and what to do next. On a machine exercise it
+  shows one machine at a time and says which. Tap its name in "Plan", "Stats" or "History". Muscles have a page too.
+- **"Stats" opens with "Progress"**, how far your lifts have come, and **"Where to Focus"**, a muscle that needs work, when
+  one does. A muscle is named only when it is clearly behind your others or clearly falling. One muscle falling is put
+  down to its own exercises, not to sleep. While you are losing weight, holding a lift counts as the result to want.
+  "Consistency", with this week and the streak, is now the last section.
+- **"Rewards"** keeps your PRs, each lift's gain since its start, plates on the bar, goals reached, your streak and a title by
+  weeks trained, with what comes next. Everything is counted from your log, so an edit or an import changes it.
+- **"Plan" is one page**: the week as seven tiles, each day opening to its exercises and weights, "Day Options" to move, copy,
+  rename or rest a day, and the library over the day it adds to.
+- **"History"** has a head for each month, chips to narrow it, and "Do Again", "Edit" and "Delete" on each workout. An edit
+  saved comes back to its workout.
+- **"Settings" is a search and seven pages**: "You", "Your Gym", "Workout", "Look", "Your Data", "Help" and "More". A setting
+  is found by the name it had before. None was removed.
+- **The first page** shows two example exercises and the ways to start: "Pick a Routine", "Build Your Own", "Import",
+  "Log a Workout Now" or the demo. It starts in lb or kg by your phone's region. An imported file that is one week of
+  named days becomes a routine.
+- **Text follows your phone's Text Size.**
+- If the app can't start, it says so, with "Try Again" and "Save My Log".
+- A second weigh-in on one day says it replaced the first, with "Undo". Saving the spreadsheet no longer says a backup was made.
+
+What is gone or moved:
+
+- The five pictures on the first page, and the three tiles at the top of "Stats". The week and the streak are in
+  "Consistency", the PRs under "Progress".
+- "Plan" has no sections to hide. "Weekly Set Targets" is a page under "You", and hiding a section is under "Look" or
+  "Edit Sections" at the foot of a tab.
+- Names: "Complete Workout" was "Finish", "Freestyle" was "Blank Session", "Straight Sets" and "Top Set + Back-Offs" were
+  "Same Every Set" and "Heavy, Then Lighter", "Training Max" was "Plan Max", "You" was "Your Training".
+- A phone still on 2.98 is asked to update once your log has partials, two sides, a goal's day or a cleared injury, so it
+  can't drop them.
+
+Nothing a lifter does in a workout, or on most training days, takes more taps than in 2.98, but for four things on an
+exercise further down that has nothing logged yet, which opens first.
+
 ## 2.98
 
 - **More kinds of plans.** Every exercise in "Plan" has a "Set Style": "Same Every Set", "Heavy, Then Lighter", "Pyramid", "5/3/1" or

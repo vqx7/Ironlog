@@ -13,7 +13,7 @@ date below is more than 14 days old, or when a line that is not OK names no row 
 Statuses: **OK** (in place, with its evidence), **GAP** (missing, placed in a release), **DECISION** (V's call, asked
 with a recommendation), **GATE** (placed before anyone new is invited).
 
-Last checked: 2026-12-27 (the day 2.97 was merged; every line read against GitHub and the code, what only V can see as he last showed it)
+Last checked: 2026-12-28 (on 3.0's branch, before its push; every line read against the code and against GitHub where GitHub shows it, what only V can see as he last showed it)
 Backup last seen: 2026-12-25
 
 | Area | What | Status | Evidence | Row |
@@ -25,10 +25,10 @@ Backup last seen: 2026-12-25
 | Data | A change to the live database only with V's go, its SQL in `SUPABASE.md` and run on real Postgres first | OK | CLAUDE.md; the `sqltwo` job | |
 | Data | A log deleted for good, and an old error, go when the app says they go | GAP | "Recently Deleted" says 30 days, and from 2.98 an old entry goes as the app opens, on the phone and in the account (`tests/storage-sync-account.js`, `kept`). Errors past 90 days still go only when a new one arrives, until V adds the daily job (OWNER.md, E4) | NEW-517 |
 | Data | A bad release can be taken back without losing what was logged on it | OK | A pull request that reverts it; `tests/wayback.js` opens this build's log on the builds before it | |
-| Data | A lifter can export a backup, and is nudged to | GAP | Export Backup exists in Settings; the nudge for a lifter with no account is placed | item 154 |
+| Data | A lifter can export a backup, and is nudged to | GAP | "Back Up to a File" is in Settings, "Your Data"; from 3.0 Today says "Only on this phone" with "Create Account" once there is a workout to keep. The once-only reminder to back up is V's to decide, not built | item 154 |
 | Environments | The preview has its own address, phone storage and accounts, and never touches the real log | OK | Address and phone storage since 2.95.4, accounts since 2.95.5: `tests/preview.js`, and `tests/supabase-real.js` part 11 on the real test project | item 23 |
-| Environments | The tests' account project is separate from live | OK | The `supabase` job on ironlog-test (OWNER.md G1), green on 2.97's commit | |
-| Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md`; 2.97's change read against it on 2026-12-26 by the security brief, on 8310e03: no log lost, nobody's data exposed. No file that saves or syncs changed after that commit. Read through again on 2026-12-27: one test it named had moved, and what Claude can reach on GitHub was out of date; both corrected | |
+| Environments | The tests' account project is separate from live | OK | The `supabase` job on ironlog-test (OWNER.md G1), green on 2.98's commit (main's run of 2026-12-28) | |
+| Security | The threats and what protects each are written down and current | OK | `docs/SECURITY.md`; 2.97's change read against it on 2026-12-26 by the security brief, on 8310e03: no log lost, nobody's data exposed. No file that saves or syncs changed after that commit. Read through again on 2026-12-27: one test it named had moved, and what Claude can reach on GitHub was out of date; both corrected. 3.0 changes no threat it lists; what it adds near saving (two more levels of sync, "Save My Log" on a start that fails, "Remove Note Pictures Too" on "Sign Out") is read by the security brief before its merge, not yet done on 2026-12-28 | |
 | Security | Every table's row level security runs on real Postgres in every GitHub run | OK | `tests/sql-rows.js`, `tests/sql-docs.js`, `tests/sql-two.js` | |
 | Security | Code scanning, its alerts read, and the outside actions pinned to their commits | GAP | `.github/workflows/codeql.yml`; a pull request that adds a high alert fails its own check (2.97's added none; 2.98's added one, a false alarm whose one cause is put right in 2.98, NEW-552). The 40 open on 2026-12-21 are read and the real faults fixed; the rest wait for V to see the list and dismiss them | NEW-391 |
 | Security | Someone who finds a security fault can tell V privately | GATE | Off, read on GitHub 2026-12-27: V turns it on before any public launch (OWNER.md) | NEW-392 |
@@ -43,16 +43,16 @@ Backup last seen: 2026-12-25
 | Legal and privacy | A privacy note that says exactly what the app keeps, where, and what it sends, matching the code | GAP | Settings has a short privacy line; the full page, the health data page and the terms are drafted since 2026-12-26 and wait on V's facts, then a lawyer | NEW-346 |
 | Legal and privacy | A written plan for a leak: who is told, what is done, how fast | GAP | Written in 2.95.1 (docs/SECURITY.md, "If data leaks"); OK once V has read it | NEW-347 |
 | Legal and privacy | An account can be deleted with its data | GAP | `supabase/functions/delete-account`; Settings. Problem reports already sent stay, with the email, and since 2.96 the question says so (NEW-451); that they go too is for the launch gate | NEW-521 |
-| Legal and privacy | Making an account asks for age and consent, and shows the terms | GATE | It asks for an email and a password; drawn with 3.0's first run, and before anyone new is invited | NEW-518 |
-| Legal and privacy | The app says every use of the email, and names every service that sees it | GAP | A reply to a problem report uses it too, and the service that sends the emails isn't named | NEW-519 |
-| Legal and privacy | "Sign Out" with the log cleared leaves nothing of the lifter's on the phone | GAP | Pictures on notes stay in the phone's storage | NEW-520 |
+| Legal and privacy | Making an account asks for age and consent, and shows the terms | GATE | It asks for an email and a password. Not built in 3.0: the lowest age and the terms are not decided. Before anyone new is invited | NEW-518 |
+| Legal and privacy | The app says every use of the email, and names every service that sees it | GAP | From 3.0 the account's line says the email also gets the answer to a problem report. Whether every service that sees it is named was not read again | NEW-519 |
+| Legal and privacy | "Sign Out" with the log cleared leaves nothing of the lifter's on the phone | GAP | From 3.0 "Sign Out" says note pictures are on this phone alone and offers "Remove Note Pictures Too"; built, its check still owed | NEW-520 |
 | Legal and privacy | The copyright line | GAP | Waiting on V's full legal name | item 94 |
 | Legal and privacy | Terms and privacy policy reviewed by a lawyer, including whether the FTC's health breach rule applies | GATE | Drafts before anyone new is invited | item 123 |
 | Monitoring | Errors kept on the phone and readable in Diagnostics; problem reports reach GitHub | OK | `storage.ts` (the error log), `report.ts`, `supabase/functions/feedback-to-issue` | |
-| Monitoring | The live site checked every day: it loads and runs the build main published | OK | `scripts/operations.js`, daily; first green run on main 2026-12-21, the newest 2026-12-26: 2.96, as main published it. 2.97 is merged and waits for V's approval | NEW-348 |
+| Monitoring | The live site checked every day: it loads and runs the build main published | OK | `scripts/operations.js`, daily; first green run on main 2026-12-21, the newest 2026-12-27, read on GitHub 2026-12-28. 2.98 is live since: main's run of 2026-12-28 passed and tagged it | NEW-348 |
 | Monitoring | A failed scheduled run emails V | OK | GitHub emails the person who set a schedule when its run fails; the daily operations run and the ping are scheduled here, the backup in V's private repository | |
 | Monitoring | Crash reports sent off the phone automatically | GATE | V's privacy call | item 44 |
-| Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md | |
+| Handover | The layers, the module map, every rule and its tests written in the repository | OK | `ARCHITECTURE.md`, `docs/RULES.md`, `docs/INVENTORY.md`, CLAUDE.md. 3.0 adds 33 modules: docs/RULES.md has its rules since 2026-12-28, and the module map and the inventory are written from the code in the same release (`tests/hygiene.js` fails until they are) | |
 | Handover | V's plan, notes and decisions on the computer that does the work, with a second copy kept somewhere private | OK | In `private/`, on V's laptop and, since 2026-12-26, in the cloud, never in this repository (`tests/hygiene.js` 17); both are copies of V's private repository `ironlog-notes`, sent at the end of each session | NEW-430 |
 | Handover | One page a human engineer can start from in a day | OK | `README.md`, written 2026-12-27 for 2.97: run it, how it is put together, the first change, where things are. Not yet tried by an engineer | NEW-352 |
 | Handover | Each release tagged in git, with a changelog | OK | main tags what it publishes, first `v2.95.1`; CHANGELOG.md from 2.92, held by tests/hygiene.js | |
@@ -65,5 +65,5 @@ Backup last seen: 2026-12-25
 | Process | Tests named by what they check, not by release | GAP | 70 suites named by release, a list `tests/hygiene.js` lets only shrink; what goes, what stays and what is joined is a list V sees before anything is cut (V, 2026-12-26) | CA-1 |
 | Process | Saving and sync compared with an off-the-shelf sync tool before more sync code is written | OK | Compared: docs/SYNC-CHOICE.md. Ours stays (V, 2026-12-22) | NEW-356 |
 | Accessibility | Contrast and tap sizes measured | OK | The design lead's checks; `tests/frame.js` | |
-| Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite | NEW-353 |
+| Accessibility | Screen reader labels, the phone's text size and reduced motion checked | GAP | Not checked by any suite. From 3.0 text follows the phone's Text Size, not yet seen on an iPhone at each step | NEW-353 |
 | Standing rules | V's standing rules read before work: CLAUDE.md, `docs/VISION.md`, `docs/STANDING.md`, and `private/DECISIONS.md` | OK | CLAUDE.md loads every session | |
