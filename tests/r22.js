@@ -56,7 +56,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); [...document.querySelectorAll('#setTab .nav[data-g="data"]')].pop().click(); }); await wait(150);
     // Since 2.30 the button names the change it takes back (RC-4; before, "1 available"), and the words come back with the step after the app is reopened.
     const un = await ev(() => { const b = document.querySelector('#view [data-act="undo"]'), row = b && (b.closest('.set') || b); return b ? { name: b.querySelector('b').textContent.trim(), what: b.querySelector('.a > span').textContent.trim(), tip: [b.dataset.tip || '', ...[...row.querySelectorAll('[data-tip]')].map(e => e.dataset.tip)].join(' ') } : null; });
-    ok(!!un && un.name === 'Undo the Last Change' && un.what === 'Workout deleted' && /last 7 days/.test(un.tip), 'Settings offers it, names the delete it takes back after a reopen, and says it keeps a week', un);
+    ok(!!un && un.name === 'Undo the Last Change' && un.what === 'Workout deleted. Kept 7 days', 'Settings offers it, names the delete it takes back after a reopen, and says it keeps a week', un);
     await ev(() => document.querySelector('#view [data-act="undo"]').click()); await wait(300);
     ok(await ev(([id, n]) => window.__ironlog.state.sessions.some(s => s.id === id) && window.__ironlog.state.sessions.length === n, [sid, n0]), 'Undo after the reload brings the session back');
     await ev(() => window.__ironlog.ACT.histDel({ dataset: { id: window.__ironlog.state.sessions[3].id } })); await wait(100);

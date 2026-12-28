@@ -762,7 +762,7 @@ async function finish() {
     /* 3.0's sheet is a list, best first: each day a row with when the plan has it and why it ranks where it does, the
        first marked "Best Fit"; 2.98 said the two days' order in a sentence above its cards. */
     const days = await ev(() => [...document.querySelectorAll('#modal [data-act="dayPick"]')].map(r => r.innerText.replace(/\s+/g, ' ').trim()));
-    ok(days.length === 2 && /^Pull Planned Tuesday\. .* Best Fit$/.test(days[0]) && /^Push Planned today\. Chest trained 2 days ago$/.test(days[1]), '10. Pick for Me: Pull fits today better than the plan\'s Push, whose chest is still recovering', pt.slice(0, 300));
+    ok(days.length === 2 && /^Pull Best Fit Planned Tuesday\. /.test(days[0]) && /^Push Planned today\. Chest trained 2 days ago$/.test(days[1]), '10. Pick for Me: Pull fits today better than the plan\'s Push, whose chest is still recovering', pt.slice(0, 300));
     const first = await ev(() => { const c = [...document.querySelectorAll('#modal [data-act="dayPick"]')].find(r => r.querySelector('.fit')); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Pull/.test(first) && /Best Fit/.test(first) && /not trained hard in 3 weeks|Last done 35 days ago/.test(first), '10. the best fit is Pull, and it says the back has had nothing for weeks', first.slice(0, 300));
     // Start from the Pull row: 3.0 puts the day on Today, whose "Start Workout" begins it (2.98: a Start button on the card). The session is the Pull day.
@@ -1407,7 +1407,7 @@ async function finish() {
     // under what it is asked next, its page says no gain, and over how long.
     await H.page.click('#sec-exercise .nav[data-ex="bbRow"]'); await wait(300);
     s = await stats();
-    ok(s.lift === 'Barbell Row' && /^No gain over 10 weeks\./.test(s.head), '20. the row picked in Any Lift: its card says no gain, and over how long', { lift: s.lift, head: s.head });
+    ok(s.lift === 'Barbell Row' && / No gain over 10 weeks\./.test(s.head), '20. the row picked in Any Lift: its card says no gain, and over how long', { lift: s.lift, head: s.head });
     await H.page.click('#view .bk'); await wait(250);
     // The leg press taken out of the routine on Plan: its row opened, then Remove.
     await H.page.click('#tabs [data-tab="program"]'); await wait(200);

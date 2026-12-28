@@ -433,7 +433,7 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     await P.page.click('#view .hero [data-act="startSession"]'); await wait(200); await finish(P); await wait(200);
     const c1 = await card(P);
     const strip = await ev(P, () => [...document.querySelectorAll('#view .cyc .c')].map(e => e.getAttribute('data-tip')));
-    ok(c0.h2 === 'Day B' && /Day 1 skipped today\./.test(c0.note) && c1.h2 === 'Day C' && /Day A, skipped this round/.test(strip.join('|')), '13. REV44-6: on a cycle, Skip It then the next workout done that day: Day C is next, and Day A reads skipped, not done', { c0, c1, strip });
+    ok(c0.h2 === 'Day B' && c0.start === 'START WORKOUT' && c1.h2 === 'Day B' && /· Done$/.test(c1.eye) && /^Next, Friday Day C /.test(c1.next) && /Day A, skipped this round/.test(strip.join('|')) && /Day B, done this round/.test(strip.join('|')), '13. REV44-6: on a cycle, Skip It then the next workout done that day: Day C is next, and Day A reads skipped, not done', { c0, c1, strip });
     await P.ctx.close();
     // REV44-7: Wed Dec 16 opened ahead; Skip It skips that day, not this week's Wednesday.
     P = await lifter({ sessions: [[MON, 0, 100, 8], ['2026-12-08', 1, 100, 8]] });

@@ -107,7 +107,7 @@ export function bwSheet(m: { ex?: string | undefined; date?: string | undefined 
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
     <p class="small">${m.ex ? `${m.ex} counts` : 'Pull-ups, dips and push-ups count'} it, plus any weight you add. In a workout, type only what you add.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSheetVal', { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap('bwSheetVal')}</div>
-    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} value=${m.date || t} max=${t}></label><label class="field">Waist (${LU()})${keyed(LU(), html`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
+    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} .value=${m.date || t} max=${t}></label><label class="field">Waist (${LU()})${keyed(LU(), html`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
     <p class="small muted">Optional.${last ? ` Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}.` : ''}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }

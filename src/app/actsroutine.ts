@@ -337,6 +337,8 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       next = state.routines.find(x => x.id !== R?.id);
     if (!R || !next) return;
     const used = R.id === state.activeRoutineId;
+    // The log may be read again while the question is open (another phone, another tab): the routine is found by its id.
+    const held = (): Routine | undefined => state.routines.find(r => r.id === R.id);
     confirmBox(
       `Delete ${R.name}?`,
       `${used ? `**${next.name}** takes its place. ` : ''}Your workouts are kept. ${plainTemplate(R) ? 'It can be picked again under **+ Routine**.' : `The routine stays in **Recently Deleted** for ${TRASH_DAYS} days.`}`,
@@ -344,11 +346,12 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         const done = act(
           () => {
-            toTrash('routine', R);
+            const at = held();
+            if (at) toTrash('routine', at);
             state.routines = state.routines.filter(r => r.id !== R.id);
             if (state.activeRoutineId === R.id) state.activeRoutineId = next.id;
           },
-          { core: true, check: () => state.routines.includes(R) && state.routines.length >= 2, undo: true }
+          { core: true, check: () => !!held() && state.routines.length >= 2, undo: true }
         );
         closeSheets();
         if (done && ui.bRoutine === R.id) ui.bRoutine = state.activeRoutineId;

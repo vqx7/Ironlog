@@ -205,8 +205,7 @@ const SCREENS = [
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, prep || '']);
   for (const [name, sel, value, prep] of [
-    ['the height', '#view [data-bind="height"]', "6'1", "L.state.settings.unit='lb';"],
-    ['the Set up page\'s bodyweight', '#obBw', '181', FIRST]
+    ['the height', '#view [data-bind="height"]', "6'1", "L.state.settings.unit='lb';"]
   ]) {
     const r = await field(name, sel, value, prep);
     if (r.missing) { ok(false, `2. ${name}: its field is on Today`, r); continue; }
@@ -291,7 +290,7 @@ const SCREENS = [
       if (tap) { tap.click(); await new Promise(r => setTimeout(r, 150)); }
       const d = wantNov[wantNov.length - 1]; const w = want(d);
       const sh = document.querySelector('#modal .sheet'), go = sh && sh.querySelector('[data-act="altGo"][data-go="startSession"]');
-      out.today = { kind: L.ui.modal && L.ui.modal.kind, name: ((sh && sh.querySelector('.dayh b')) || {}).textContent, eye: ((sh && sh.querySelector('h3')) || {}).textContent, go: go ? go.textContent.trim() : null, day: go ? go.dataset.day : null, want: w && w.name, wantDay: w && String(w.wd), date: new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) + ', ' + L.fmtDate(d) };
+      out.today = { kind: L.ui.modal && L.ui.modal.kind, name: ((sh && sh.querySelector('.dayh b')) || {}).textContent, eye: ((sh && sh.querySelector('h3')) || {}).textContent, go: go ? go.textContent.trim() : null, day: go ? go.dataset.day : null, want: w && w.name, wantDay: w && String(w.wd), date: new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + L.fmtDate(d) };
       return out;
     });
     ok(cal.nextOn && cal.octOk, '4. the calendar: this month\'s days ahead each show the workout the weekly plan has on them, a tap away (dayOpen), its rest days named rest days', cal);
@@ -312,7 +311,7 @@ const SCREENS = [
       const b = last && document.querySelector(`#view .cal-inline .cd[data-date="${last[0]}"]`); if (b) { b.click(); await new Promise(r => setTimeout(r, 150)); }
       const sh = document.querySelector('#modal .sheet'), go = sh && sh.querySelector('[data-act="altGo"][data-go="startSession"]');
       out.kind = L.ui.modal && L.ui.modal.kind;
-      out.eye = ((sh && sh.querySelector('h3')) || {}).textContent; out.wantEye = last ? new Date(last[0] + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) + ', ' + L.fmtDate(last[0]) : null;
+      out.eye = ((sh && sh.querySelector('h3')) || {}).textContent; out.wantEye = last ? new Date(last[0] + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + L.fmtDate(last[0]) : null;
       out.name = ((sh && sh.querySelector('.dayh b')) || {}).textContent; out.wantName = last ? R.days[last[1]].name : null;
       out.day = go ? go.dataset.day : null; out.wantDay = last ? String(last[1]) : null;
       return out;

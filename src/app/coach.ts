@@ -240,13 +240,13 @@ const allSlowIn = (M: Model): boolean => {
 };
 
 /* What comes after "no gain" or "down", one reading for the coach and the lift's card on Stats. A lift down while what
-   slows every muscle may be at work (allSlowIn): sleep and recovery. Else what the lift's next workout asks where that is
+   slows every muscle may be at work (allSlowIn): sleep and recovery, food first while losing weight. Else what the lift's next workout asks where that is
    more load, else Back Off where that workout offers it, else its own target, which stands beside it. Never another rep
    range or another lift: nothing shows that either brings the gain (docs/EVIDENCE.md, "Looking back"). */
 /** What to do next for a lift with no gain or going down, on the plan of the day it was last done on; empty where its target says it all. */
 export function behindNextIn(M: Model, id: string): string {
   if (IDXIn(M).exStats[id]?.trend.word === 'down' && allSlowIn(M))
-    return 'Check sleep and recovery before adding sets.';
+    return `Check ${losingIn(M) ? 'food and sleep' : 'sleep and recovery'} before adding sets.`;
   const x = IDXIn(M).exStats[id]?.last,
     rr = x?.rr,
     R = activeRoutineIn(M);

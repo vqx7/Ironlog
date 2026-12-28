@@ -88,7 +88,7 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
     ok(r.todayPR && /4\s?wk/.test(r.todayPR.label) && /^Last 4 weeks$/.test(prKpi.l) && /in the last 4 weeks\.$/.test(r.recHead),
       'and all three say the same window', { today: r.todayPR && r.todayPR.label, stats: prKpi && prKpi.l, records: r.recHead });
 
-    // 1b. History's "N PRs" on each workout (2.33; "N PRs smashed" until 3.0): over the same 4 weeks they add up to the PRs those weeks hold.
+    // 1b. History's "N PRs" on each workout (2.33, "N PRs smashed"): over the same 4 weeks they add up to the PRs those weeks hold.
     // History's title counts the workouts logged, as Stats' did until 3.0.
     const histPR = await P.page.evaluate(async () => {
       const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histLimit = 1000; L.render(); await new Promise(r => setTimeout(r, 200));
@@ -96,7 +96,7 @@ const clashes = r => r.flat.filter(st => r.prs.some(p => p.name === st.name && p
       let n = 0, rows = 0;
       for (const it of document.querySelectorAll('#view .hc')) {
         const id = it.querySelector('[data-act="histToggle"]').dataset.id, s = L.state.sessions.find(x => x.id === id); rows++;
-        const t = it.querySelector('.prb'), m = t && /^(\d+) PRs?$/.exec(t.getAttribute('aria-label') || '');
+        const t = it.querySelector('.prb'), m = t && /^(\d+) PRs? smashed$/.exec(t.getAttribute('aria-label') || '');
         if (s && s.date >= from && m) n += +m[1];
       }
       const head = (document.querySelector('#view .ph .meta') || {}).textContent || '';

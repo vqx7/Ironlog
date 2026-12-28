@@ -5,11 +5,11 @@
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import type { TemplateResult } from 'lit-html';
-import type { Session } from './types';
+import type { Day, Session } from './types';
 import type { DayState } from './due';
 import { PR_ICON } from './icons';
 import { addDays, count, dayOfWeek, today, upFirst, WEEK_DAYS } from './util';
-import { fmtDate, fmtWith, sessTm, WEEKDAYS, workoutName, easyTag } from './format';
+import { fmtDate, fmtDayDate, sessTm, WEEKDAYS, workoutName, easyTag } from './format';
 import { dayParts, dayWorkout, daySets, nextTrainIdx } from './routines';
 import {
   activeRoutine,
@@ -79,7 +79,7 @@ export function daySheet(m: { date: string }): TemplateResult {
   const body = [...s.done.map(donePart), ...s.due.map(x => duePart(x, s))];
   return sheet(
     'dayH',
-    s.at === 'today' ? 'Today' : fmtWith('dayS', { weekday: 'short', month: 'short', day: 'numeric' }, m.date),
+    s.at === 'today' ? 'Today' : fmtDayDate(m.date),
     body.length
       ? body
       : html`<p class="small muted">${daySaid(s) || 'Nothing planned'}</p><div class="row"><button type="button" class="btn sm" data-act="planDay">Open Plan</button></div>`
@@ -101,7 +101,8 @@ function whenSaid(di: number, part: 1 | 2): string {
     return x?.is === 'ahead' ? `planned ${WEEKDAYS[di]}` : (x?.is ?? '');
   }
   const cs = cycleState(R);
-  return di === cs.next ? 'next' : di === cs.last && cs.lastDate ? `done ${fmtDate(cs.lastDate)}` : '';
+  if (di === cs.next) return 'next';
+  return di === cs.last && cs.lastDate ? `${cs.skipped ? 'skipped' : 'done'} ${fmtDate(cs.lastDate)}` : '';
 }
 /** Change, on Today's card: every other way to train today, the routine's other workouts, and letting this one go. */
 export function changeSheet(m: {
@@ -178,7 +179,12 @@ const DAY_PICKS = 3;
 /** How rested a day's main muscles are, from 0 to 1 (rankDays' ready): under 0.5 a rest day is the better call, and under 0.85 a lighter start is offered. Conventions (docs/EVIDENCE.md). */
 const READY = { rest: 0.5, lighter: 0.85 } as const;
 
-/** Pick for Me before a workout: the routine's days that fit today best, each with why; a tap puts it on Today. */
+/** A workout of the plan in a list: a tap puts it on Today to look at first, and Start begins it. */
+function startRow(name: Part, sub: string, x: { i: number; part: 1 | 2; day: Day }, lead: boolean): TemplateResult {
+  const part = x.part === 2 ? '2' : nothing;
+  return html`<div class="nav lb"><button type="button" class="a" data-act="dayPick" data-i=${x.i} data-part=${part}><b>${name}</b><span>${sub}</span></button><button type="button" class=${lead ? 'btn sm primary' : 'btn sm'} data-act="altGo" data-go="startSession" data-day=${x.i} data-part=${part} aria-label=${`Start ${x.day.name}`}>Start</button></div>`;
+}
+/** Pick for Me before a workout: the routine's days that fit today best, each with why. */
 export function pickTodaySheet(): TemplateResult {
   const rk = rankDays(),
     top = rk.rows.slice(0, DAY_PICKS),
@@ -189,17 +195,17 @@ export function pickTodaySheet(): TemplateResult {
       'Pick for Me',
       html`<p class="small">Your routine has no exercises yet.</p>${group(navRow('Freestyle', 'altGo', { sub: 'Add exercises as you go', data: { go: 'startFree' } }))}`
     );
-  const data = (x: typeof best): Record<string, number | undefined> => ({ i: x.i, part: x.part === 2 ? 2 : undefined });
   return sheet(
     'ptH',
     'Pick for Me',
     html`${best.ready < READY.rest ? html`<p class="callout yellow u-m0">Every day left works muscles trained in the last day or two. Resting is fine. To train anyway, the first is the most rested.</p>` : nothing}${group(
       top.map((x, k) =>
-        navRow(x.day.name, 'dayPick', {
-          sub: [x.plan ? '' : upFirst(whenSaid(x.i, x.part)), ...dayWhy(x)].filter(Boolean).join('. '),
-          value: k ? undefined : html`<b class="fit">Best Fit</b>`,
-          data: data(x)
-        })
+        startRow(
+          k ? x.day.name : html`${x.day.name} <i class="fit">Best Fit</i>`,
+          [x.plan ? '' : upFirst(whenSaid(x.i, x.part)), ...dayWhy(x)].filter(Boolean).join('. '),
+          x,
+          !k
+        )
       )
     )}${
       !rk.deload && best.ready < READY.lighter

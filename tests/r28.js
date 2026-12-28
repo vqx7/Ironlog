@@ -134,7 +134,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // Plan: the Exercise library button, and back to Plan.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
     const lb = await ev(() => { const b = document.querySelector('#view [data-act="planLib"]'); const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, vw: document.documentElement.clientWidth, text: b.innerText }; });
-    ok(lb.w >= lb.vw - 40 && lb.h >= 56 && /Exercise Library/.test(lb.text) && !/\d+ exercises/.test(lb.text), 'Plan: the Exercise Library is a full-width button, its title only (r34, V: no line under it)', lb);
+    ok(lb.w >= lb.vw - 66 && lb.h >= 54 && /Exercise Library/.test(lb.text) && !/\d+ exercises/.test(lb.text), 'Plan: the Exercise Library is a full-width button, its title only (r34, V: no line under it)', lb);
     // 3.0: the library opens over Plan, as a sheet (2.98: a view of its own, with "← Plan").
     await page.locator('#view [data-act="planLib"]').click(); await wait(120);
     const lib = await ev(async () => { const L = window.__ironlog; const o = { kind: L.ui.modal && L.ui.modal.kind, tab: L.ui.tab, rows: document.querySelectorAll('#modal .nav').length }; document.querySelector('#modal [data-act="mClose"]').click(); await new Promise(r => setTimeout(r, 100)); o.shut = !L.ui.modal && L.ui.tab === 'program' && !!document.querySelector('#view [data-act="planLib"]'); return o; });

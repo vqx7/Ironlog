@@ -143,7 +143,7 @@ export function musclesSec(I: Idx): TemplateResult {
     helpBody:
       'A working set counts 1 for its main muscle and half for each helping muscle. Targets come from your plan until you type your own.',
     body: noLog()
-      ? html`<p class="muted u-m0">Fills in after a few workouts.</p>`
+      ? html`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartsLoading()}`
       : html`${bars}${hurt.length ? html`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : nothing}<div class="row u-mt10"><button type="button" class="btn sm" data-act="weekSetsOpen">Week by Week</button>${
           more
             ? html`<button type="button" class="btn sm" ${tap('dashMore', { k: 'tracked' })}>${more} More</button>`

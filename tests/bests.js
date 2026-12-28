@@ -421,7 +421,7 @@ async function stats(P) {
     ok(t.length === 1 && t[0].startsWith('Weight PR: Barbell Bench Press, 195×10 (heaviest before 185 lb') && marks[0] && !marks[1], 'B-7: 195 x 10 then 200 x 8, both at 2 in reserve: one message, the Weight PR 195 x 10, its row gold and 200 x 8\'s not (L4-1)', { t, marks });
     const rc = await finish(P);
     ok((cardOf(P, 'Barbell Bench Press') || {}).what === 'Weight PR, 195×10' && !/Weight PR, 200×8/.test(rc || ''), 'B-7: the recap\'s PR for the bench is the set said at the gym, 195 x 10, not the heavier and weaker 200 x 8 (L4-1)', rc);
-    ok((cardOf(P, 'Barbell Bench Press') || { more: [] }).more.slice(-1)[0] === '195×10 @2, 200×8 @2' && (rc.match(/200×8/g) || []).length === 1, 'B-7: and the recap says 200 x 8 once, quietly, among the lift\'s sets under its PR (V\'s decision 1)', rc);
+    ok((cardOf(P, 'Barbell Bench Press') || { more: [] }).more.includes('Heaviest yet: 200×8') && (rc.match(/Heaviest yet/g) || []).length === 1, 'B-7: and the recap says 200 x 8 once, quietly, as Heaviest yet (V\'s decision 1)', rc);
     const st = await stats(P);
     ok(st.prs.length === 1 && /^Barbell Bench Press Weight PR 195×10 Nov 11/.test(st.prs[0] || ''), 'B-7: Recent PRs counts that same one, Weight PR 195×10 (L4-1)', st.prs);
     await P.close();
@@ -750,7 +750,7 @@ async function stats(P) {
     ok(st.prs.length === 1 && /^Barbell Bench Press Weight PR 195×8 Oct 15$/.test(st.prs[0]), 'B-14: Records lists the lift once, by its PR in the window (2.90, NEW-317)', st.prs);
     await P.tap('#tabs [data-tab="history"]', 250);
     const hist = await P.ev(() => [...document.querySelectorAll('#view .prb')].map(b => b.getAttribute('aria-label')));
-    ok(hist.length === 2 && hist.every(a => a === '1 PR'), 'B-14: History marks each of the two sessions "1 PR"', hist);
+    ok(hist.length === 2 && hist.every(a => a === '1 PR smashed'), 'B-14: History marks each of the two sessions "1 PR smashed"', hist);
     // A PR today joins the count everywhere.
     await start(P);
     await logSet(P, 0, 0, 200, 8);
