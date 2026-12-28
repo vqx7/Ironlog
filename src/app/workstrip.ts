@@ -21,6 +21,7 @@ import type { Part } from './view';
 import type { Draft } from './workstate';
 import {
   backOffAsk,
+  backOffLine,
   blockProgress,
   loadAhead,
   loweredTo,
@@ -113,8 +114,14 @@ function heaviest(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): Cell
   return h && { l: `Heaviest, ${fmtDayBrief(h.date, today())}`, of: setShort(ex, h.set) };
 }
 
-/** What the strip says under its numbers: why a target isn't what the workouts before would lead to, what a day with nothing to beat is, how an all-out set is done as it comes up, and one tap to go lighter on a lift going nowhere. */
-function underPart(d: Draft, card: readonly DraftBlock[], b: DraftBlock, bi: number, seen: Set<string>): Part[] {
+/** The lines the strip says under its numbers: why a target isn't what the workouts before would lead to, what a day with nothing to beat is, how an all-out set is done as it comes up, and one tap to go lighter on a lift going nowhere. */
+function underPart(
+  d: Draft,
+  card: readonly DraftBlock[],
+  b: DraftBlock,
+  bi: number,
+  seen: Set<string>
+): TemplateResult[] {
   const ex = shownEx(b),
     p = blockProgress(b),
     kind = ex.assist ? 'assisted' : ex.bw ? 'bodyweight' : 'loaded';
@@ -133,12 +140,16 @@ function underPart(d: Draft, card: readonly DraftBlock[], b: DraftBlock, bi: num
     why,
     ...how,
     p?.stays ? 'Fewer sets than usual: the target stays for next time.' : '',
-    off?.w == null
-      ? ''
-      : html`${word ? `${TREND_SAID[word]}. ` : ''}<button type="button" class="linkbtn tall" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, off.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`,
     b.easier ? html`<span class="ez">${b.easier}</span>` : ''
   ];
-  return said.flatMap(x => (x == null || x === '' ? [] : [x]));
+  const lines = said.flatMap(x => (x == null || x === '' ? [] : [html`<p class="x">${x}</p>`]));
+  // The offer's line keeps its place, blank, once the offer is gone (worksets.ts backOffLine).
+  if (card.length > 1 || !backOffLine(d, b)) return lines;
+  const offer =
+    off?.w == null
+      ? '\u00a0'
+      : html`${word ? `${TREND_SAID[word]}. ` : ''}<button type="button" class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, off.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
+  return [...lines, html`<p class="x off" aria-hidden=${off?.w == null ? 'true' : nothing}>${offer}</p>`];
 }
 
 /** The strip of a lift's card, about the line of sets it is on. */
@@ -149,5 +160,5 @@ export function stripPart(d: Draft, card: readonly DraftBlock[], seen: Set<strin
   const first = targetCell(card, b, ex),
     rest = [lastTime(b, ex), heaviest(d, card, ex)].filter(c => c !== null);
   const offer = card.some(x => x.sets.some(s => s.done && notWarm(s))) ? null : maxOffer(d, b);
-  return html`<div class="strip" id=${`strip-${d.ex.indexOf(card[0])}`}>${cellPart(first)}${rest.length ? html`<div class="sp2">${rest.map(cellPart)}</div>` : ''}${underPart(d, card, b, bi, seen).map(t => html`<p class="x">${t}</p>`)}</div>${offer != null ? html`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b, offer)}</button></div>` : ''}`;
+  return html`<div class="strip" id=${`strip-${d.ex.indexOf(card[0])}`}>${cellPart(first)}${rest.length ? html`<div class="sp2">${rest.map(cellPart)}</div>` : ''}${underPart(d, card, b, bi, seen)}</div>${offer != null ? html`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b, offer)}</button></div>` : ''}`;
 }

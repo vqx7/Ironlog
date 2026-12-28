@@ -644,13 +644,23 @@ export function maxOffer(d: Draft, b: DraftBlock): number | null {
 }
 
 /** What "Back Off" would ask of a block instead, about 10% lighter: on a lift with no gain or a fall, asked for more reps at its load,
-    before its first set, in today's workout; null otherwise. */
-export function backOffAsk(d: Draft, b: DraftBlock): Suggestion | null {
+    in today's workout; null otherwise. */
+function backOffOf(d: Draft, b: DraftBlock): Suggestion | null {
   if (d.past || d.editingId || d.deload || d.light || b.light || b.inj || b.tgt?.kind !== 'reps' || ofLines(b))
     return null;
-  if (!behind(IDX().exStats[b.exId]?.trend) || b.sets.some(x => x.done && !x.warm)) return null;
+  if (!behind(IDX().exStats[b.exId]?.trend)) return null;
   const sg = suggest(b.exId, planOfBlock(b), { before: d.date, backOff: true });
   return sg.why.k === 'back off' ? sg : null;
+}
+/** What "Back Off" asks of a block (above), offered before its first set; null otherwise. */
+export function backOffAsk(d: Draft, b: DraftBlock): Suggestion | null {
+  return b.sets.some(x => x.done && !x.warm) ? null : backOffOf(d, b);
+}
+/* The offer goes with the first set done, or once it is taken. Its line stays, blank: the sets under it would move up
+   under the thumb as it went, and the next tap land on another row. */
+/** Whether a block's card keeps the line "Back Off" is offered in (above): offered today, taken or not, a set done or not. */
+export function backOffLine(d: Draft, b: DraftBlock): boolean {
+  return backedOff(b) || !!backOffOf(d, b);
 }
 
 /** The day a block of workout `d` is asked for. */

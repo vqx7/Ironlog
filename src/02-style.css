@@ -830,6 +830,10 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .strip .x{flex:1 1 100%;margin:0;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted)}
 .strip div+.x{margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft)}
 .strip .x .ez{color:var(--blue)}
+/* The line "Back Off" is offered in keeps one height, with the offer or blank, so the sets under it stay put; the button takes a thumb past the line (tests/nextload.js part 4). */
+.strip .x.off{height:1.7em;line-height:1.7em;white-space:nowrap}
+.strip .x.off .linkbtn{position:relative;padding:0}
+.strip .x.off .linkbtn::before{content:"";position:absolute;inset:-13px -6px}
 .bnote{margin:6px 0 0;padding:6px 9px;background:var(--surface-2);border-radius:var(--r-sm);color:var(--ink)}
 .bwwarn{margin:6px 0 0;color:var(--muted)}
 .lnote{margin:6px 0 0;padding:6px 9px;border:1px dashed var(--line);border-radius:var(--r-sm);color:var(--muted)}

@@ -842,6 +842,10 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .strip .x{flex:1 1 100%;margin:0;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted)}
 .strip div+.x{margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft)}
 .strip .x .ez{color:var(--blue)}
+/* The line "Back Off" is offered in keeps one height, with the offer or blank, so the sets under it stay put; the button takes a thumb past the line (tests/nextload.js part 4). */
+.strip .x.off{height:1.7em;line-height:1.7em;white-space:nowrap}
+.strip .x.off .linkbtn{position:relative;padding:0}
+.strip .x.off .linkbtn::before{content:"";position:absolute;inset:-13px -6px}
 .bnote{margin:6px 0 0;padding:6px 9px;background:var(--surface-2);border-radius:var(--r-sm);color:var(--ink)}
 .bwwarn{margin:6px 0 0;color:var(--muted)}
 .lnote{margin:6px 0 0;padding:6px 9px;border:1px dashed var(--line);border-radius:var(--r-sm);color:var(--muted)}
@@ -26146,12 +26150,18 @@ ${months.map(
     const now3 = cardMax(card2, d3.date);
     return now3?.begins ? now3.max?.offer ?? null : null;
   }
-  function backOffAsk(d3, b2) {
+  function backOffOf(d3, b2) {
     if (d3.past || d3.editingId || d3.deload || d3.light || b2.light || b2.inj || b2.tgt?.kind !== "reps" || ofLines(b2))
       return null;
-    if (!behind(IDX().exStats[b2.exId]?.trend) || b2.sets.some((x2) => x2.done && !x2.warm)) return null;
+    if (!behind(IDX().exStats[b2.exId]?.trend)) return null;
     const sg = suggest(b2.exId, planOfBlock(b2), { before: d3.date, backOff: true });
     return sg.why.k === "back off" ? sg : null;
+  }
+  function backOffAsk(d3, b2) {
+    return b2.sets.some((x2) => x2.done && !x2.warm) ? null : backOffOf(d3, b2);
+  }
+  function backOffLine(d3, b2) {
+    return backedOff(b2) || !!backOffOf(d3, b2);
   }
   var dayFor = (d3, b2) => ({
     ...{ deload: !!d3.deload, light: !!d3.light || !!b2.light, before: d3.date }
@@ -31038,16 +31048,18 @@ ${titlePart(r4.title)}
       why,
       ...how,
       p3?.stays ? "Fewer sets than usual: the target stays for next time." : "",
-      off?.w == null ? "" : b`${word2 ? `${TREND_SAID[word2]}. ` : ""}<button type="button" class="linkbtn tall" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, off.w)}</button> ${tipButton("A little lighter, then build back up. A rule of thumb.", "Why back off")}`,
       b2.easier ? b`<span class="ez">${b2.easier}</span>` : ""
     ];
-    return said5.flatMap((x2) => x2 == null || x2 === "" ? [] : [x2]);
+    const lines = said5.flatMap((x2) => x2 == null || x2 === "" ? [] : [b`<p class="x">${x2}</p>`]);
+    if (card2.length > 1 || !backOffLine(d3, b2)) return lines;
+    const offer = off?.w == null ? " " : b`${word2 ? `${TREND_SAID[word2]}. ` : ""}<button type="button" class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b2, off.w)}</button> ${tipButton("A little lighter, then build back up. A rule of thumb.", "Why back off")}`;
+    return [...lines, b`<p class="x off" aria-hidden=${off?.w == null ? "true" : A}>${offer}</p>`];
   }
   function stripPart2(d3, card2, seen) {
     const b2 = lineNow(card2) ?? card2[card2.length - 1], bi = d3.ex.indexOf(b2), ex = shownEx(b2);
     const first = targetCell(card2, b2, ex), rest2 = [lastTime(b2, ex), heaviest(d3, card2, ex)].filter((c4) => c4 !== null);
     const offer = card2.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))) ? null : maxOffer(d3, b2);
-    return b`<div class="strip" id=${`strip-${d3.ex.indexOf(card2[0])}`}>${cellPart(first)}${rest2.length ? b`<div class="sp2">${rest2.map(cellPart)}</div>` : ""}${underPart(d3, card2, b2, bi, seen).map((t4) => b`<p class="x">${t4}</p>`)}</div>${offer != null ? b`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
+    return b`<div class="strip" id=${`strip-${d3.ex.indexOf(card2[0])}`}>${cellPart(first)}${rest2.length ? b`<div class="sp2">${rest2.map(cellPart)}</div>` : ""}${underPart(d3, card2, b2, bi, seen)}</div>${offer != null ? b`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
   }
 
   // src/app/workout.ts
