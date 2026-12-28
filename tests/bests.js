@@ -1023,7 +1023,7 @@ async function stats(P) {
     await P.ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); }); await wait(200);
     const r = { line: await heavyCell(P.page, 0), top: b.top, board: b.lines[0], table: b.table[0], page };
     ok(r.line === 'Heaviest, 2016 315×1', 'B-17: the heaviest line in a session says the year of a 2016 record (2.46: "Mar 1")', r);
-    ok(r.top === '315×1' && /^Heaviest and best estimate 315 lb, Mar 1, 2016$/.test(r.board) && JSON.stringify(r.table) === JSON.stringify(['315 lb', '1', 'Mar 1, 2016']), 'B-16: All-Time Bests says it, in the row, and the lift\'s page in its rows of rep records', r);
+    ok(r.top === '315×1' && /^Heaviest and best estimate 315\slb, Mar 1, 2016$/.test(r.board) && JSON.stringify(r.table) === JSON.stringify(['315 lb', '1', 'Mar 1, 2016']), 'B-16: All-Time Bests says it, in the row, and the lift\'s page in its rows of rep records', r);
     ok(/^Heaviest Mar 1, 2016 315×1 /.test(r.page || ''), 'B-17: and the lift\'s page, opened from Today\'s workout preview, names the best with its year', r);
     ok(!P.errors.length, 'B-16, B-17: no page errors (years)', P.errors);
     await P.ctx.close();

@@ -217,7 +217,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     ok(!/Not in your routine|Full Body/i.test(f.when || '') && !/^Next, /i.test(f.next || ''), 'and names no day of a routine the lifter does not follow', f);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.settings.todayStart; });
     let t = await next('bench', 185, [12, 12, 12], [12, 11, 10]); ok(!!t && !/Rest longer/.test(t), '12, 11, 10 after 12, 12, 12 is how sets go: no word to rest longer', t);
-    t = await next('bench', 185, [10, 9, 9], [10, 8, 7]); ok(/At 185 lb your last set is now 3 reps under your first\. Rest longer between sets\./.test(t), '10, 8, 7 after 10, 9, 9: said, with how far', t);
+    t = await next('bench', 185, [10, 9, 9], [10, 8, 7]); ok(/At 185\slb your last set is now 3 reps under your first\. Rest longer between sets\./.test(t), '10, 8, 7 after 10, 9, 9: said, with how far', t);
     t = await next('plank', 0, [60, 58, 56], [60, 57, 52]); ok(!!t && !/Rest longer/.test(t), 'a hold a few seconds shorter by its last set: nothing said', t);
     // Past the range on bodyweight, in the workout: a little load, never one arm.
     await be(weeks('pullup', 0, () => [12, 11, 10]), { plan: [['pullup', 3, 5, 8]], bw: scale }); await ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '2' } })); await wait(250);
