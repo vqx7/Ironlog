@@ -30,8 +30,10 @@ const startDay=async name=>{await ev(n=>{const L=window.__ironlog;L.state.draft=
 // The load words were a line of chips under each exercise until r69, then the column headings' tips (V, 2026-11-03); since
 // 2.66 (V, 2026-11-14) the load column's heading says what the number is in one word, the exercise's badge is its unit, and
 // the badge's sheet says what to enter in a few words (V, 2026-11-14).
-const labels=async()=>ev(()=>[...document.querySelectorAll('section.block')].map(b=>{const hs=b.querySelectorAll('.sg.head > span');return {n:b.querySelector('h3').childNodes[0].textContent.trim(),head:b.querySelector('.sg.head .lh').innerText,badge:(b.querySelector('[data-act="unitOpen"]')||{}).textContent||'',chips:[...b.querySelectorAll('.lm')].map(x=>x.innerText),side:(hs[3]&&hs[3].getAttribute('data-tip'))||''};}));
-const sheetWords=async n=>{const bi=await ev(n=>[...document.querySelectorAll('section.block')].findIndex(b=>b.querySelector('h3').childNodes[0].textContent.trim().toUpperCase()===n.toUpperCase()),n);await page.$eval(`#view [data-act="unitOpen"][data-b="${bi}"]`,e=>e.scrollIntoView({block:'center'}));await page.click(`#view [data-act="unitOpen"][data-b="${bi}"]`);await page.waitForTimeout(150);const t=await ev(()=>{const p=document.querySelector('#modal .sheet > p');return p?p.textContent.trim():'';});await ev(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(100);return t;};
+// Since 3.0 the lift open is drawn in full and those ahead are a line each: each is opened to be read.
+const labels=async()=>{const n=await ev(()=>document.querySelectorAll('section.block').length);const out=[];for(let i=0;i<n;i++)out.push(await ev(i=>{if(!document.querySelector(`#blk-${i} .sg.head`))window.__ironlog.ACT.bOpen({dataset:{b:String(i)}});const b=document.getElementById(`blk-${i}`);const hs=b.querySelectorAll('.sg.head > span');return {i,n:b.querySelector('h3 .nm').textContent.trim(),head:b.querySelector('.sg.head .lh').innerText,badge:(b.querySelector('button.ubadge[data-act="equipOpen"]')||{}).textContent||'',chips:[...b.querySelectorAll('.lm')].map(x=>x.innerText),side:(hs[3]&&hs[3].getAttribute('data-tip'))||''};},i));return out;};
+// The lift's words are under its machine or equipment on "Weight and Equipment", which the unit beside its name opens.
+const sheetWords=async n=>{const bi=lb.find(x=>x.n.toUpperCase()===n.toUpperCase()).i;await ev(bi=>{if(!document.querySelector(`#blk-${bi} .sg.head`))window.__ironlog.ACT.bOpen({dataset:{b:String(bi)}});},bi);await page.click(`#view button.ubadge[data-act="equipOpen"][data-b="${bi}"]`);await page.waitForTimeout(150);const t=await ev(()=>{const p=document.querySelector('#modal [data-act="machineOpen"] .a > span');return p?p.textContent.trim():'';});await ev(()=>window.__ironlog.ACT.mClose());await page.waitForTimeout(100);return t;};
 await startDay('Arms');let lb=await labels();console.log(lb.map(x=>`${x.n}: [${x.badge} ${x.head}] | ${x.side}`).join('\n'));
 const f=n=>lb.find(x=>x.n.toUpperCase()===n.toUpperCase());
 ok(lb.every(x=>!x.chips.length),'no exercise has a line of load chips under it');
@@ -43,7 +45,7 @@ await startDay('Back');lb=await labels();
 ok(/^added$/i.test(f('Pull-up').head.trim())&&/^Weight you add\. 0 for bodyweight\.$/.test(await sheetWords('Pull-up')),'pull-up: an "Added" column, only what you add in its sheet');
 // mix-up warning: a load 1.8 times last time's, in the lift's own unit, is a per-dumbbell or per-side mix-up the tick takes
 // with no question, so the note says it; one past twice the heaviest is asked about at the tick, so no note says it first.
-const mix=await ev(()=>{const L=window.__ironlog;const b=L.state.draft.ex[1];const e=L.EX(b.exId);const top=L.IDX().exStats[b.exId].last.topW;const k=L.liftU(e)==='lb'?1/0.45359237:1;return {near:String(Math.round(top*k*1.8)),far:String(Math.round(top*k*2.6))};});
+const mix=await ev(()=>{const L=window.__ironlog;L.ACT.bOpen({dataset:{b:'1'}});const b=L.state.draft.ex[1];const e=L.EX(b.exId);const top=L.IDX().exStats[b.exId].last.topW;const k=L.liftU(e)==='lb'?1/0.45359237:1;return {near:String(Math.round(top*k*1.8)),far:String(Math.round(top*k*2.6))};});
 await page.fill('[data-f="w"][data-b="1"][data-s="0"]',mix.near);await page.locator('[data-f="w"][data-b="1"][data-s="0"]').blur();await page.waitForTimeout(150);
 const toast=await ev(()=>document.getElementById('toast').hidden?'':document.getElementById('toast').innerText);
 ok(/well above last time/.test(toast)&&/logged as/.test(toast),'a load 1.8 times last time\'s prompts a units check',{toast,mix});
@@ -53,13 +55,15 @@ await page.fill('[data-f="w"][data-b="1"][data-s="1"]',mix.far);await page.locat
 const toast2=await ev(()=>document.getElementById('toast').hidden?'':document.getElementById('toast').innerText);
 ok(!/well above last time/.test(toast2),'a load its tick will ask about is not told in a note first',{toast2,mix});
 // long press on a tip button: tip shows, action does not fire
-await ev(()=>(document.getElementById('page')||document.documentElement).scrollTo(0, 0));
-const lp=await ev(async()=>{const btn=document.querySelector('[data-act="sAdd"][data-b="0"]');const n0=window.__ironlog.state.draft.ex[0].sets.length;const r=btn.getBoundingClientRect();const o={bubbles:true,cancelable:true,pointerType:'touch',clientX:r.x+5,clientY:r.y+5,pointerId:7,isPrimary:true};
+await ev(()=>{window.__ironlog.ACT.bOpen({dataset:{b:'0'}});(document.getElementById('page')||document.documentElement).scrollTo(0, 0);});
+// Held: "+ Drop", the foot button with a tip that adds a set, offered once a working set is done.
+await page.click('[data-act="sDone"][data-b="0"][data-s="0"]');await page.waitForTimeout(150);
+const lp=await ev(async()=>{const btn=document.querySelector('[data-act="dropAdd"][data-b="0"]');const n0=window.__ironlog.state.draft.ex[0].sets.length;const r=btn.getBoundingClientRect();const o={bubbles:true,cancelable:true,pointerType:'touch',clientX:r.x+5,clientY:r.y+5,pointerId:7,isPrimary:true};
   btn.dispatchEvent(new PointerEvent('pointerdown',o));await new Promise(r=>setTimeout(r,650));const shown=!document.getElementById('tip').hidden&&document.getElementById('tip').innerText;
   btn.dispatchEvent(new PointerEvent('pointerup',o));btn.click();await new Promise(r=>setTimeout(r,50));
   const n1=window.__ironlog.state.draft.ex[0].sets.length;
   // a normal tap still works
-  document.dispatchEvent(new PointerEvent('pointerdown',{...o,clientX:1,clientY:1}));document.querySelector('[data-act="sAdd"][data-b="0"]').click();await new Promise(r=>setTimeout(r,50));
+  document.dispatchEvent(new PointerEvent('pointerdown',{...o,clientX:1,clientY:1}));document.querySelector('[data-act="dropAdd"][data-b="0"]').click();await new Promise(r=>setTimeout(r,50));
   return {shown,n0,n1,n2:window.__ironlog.state.draft.ex[0].sets.length};});
 ok(lp.shown&&lp.n1===lp.n0&&lp.n2===lp.n0+1,'hold shows the tip without firing; a tap still acts',lp);
 // i button tap
@@ -73,20 +77,21 @@ await page.waitForTimeout(200);
 const pr=await ev(()=>!!document.querySelector('.sg.pr'));ok(pr,'a heavier set shows a live PR badge');
 ok(await ev(()=>!document.getElementById('timer').hidden),'rest timer started on done');
 await ev(()=>window.__ironlog.ACT.finish());await page.waitForTimeout(200);
-// r30: finishing with sets left asks first ("2 of 4 sets not done"); Finish now goes on.
-const left=await ev(()=>{const m=window.__ironlog.ui.modal;return m&&m.kind==='confirm'?m.title:null;});
-ok(/sets not done/.test(left||''),'finishing with sets left asks first',left);
-await page.click('#modal [data-act="mOk"]');await page.waitForTimeout(250);
-const rc=await ev(()=>{const m=window.__ironlog.ui.modal;return m&&(m.kind==='recap'?m.lines:m.title);});
-ok(Array.isArray(rc)&&rc.some(l=>/2 working sets, 2 counted as hard/.test(l)),'recap counts the sets',rc);
+// r30: finishing with sets left asks first; since 3.0 it opens what is done and what is left, and saves from there.
+const left=await ev(()=>{const m=window.__ironlog.ui.modal;return m&&m.kind==='finish'?document.getElementById('finN').textContent:null;});
+ok(/^2 of 20 sets done$/.test(left||''),'finishing with sets left asks first',left);
+await page.click('#modal [data-act="finSave"]');await page.waitForTimeout(250);
+const rc=await ev(()=>{const m=window.__ironlog.ui.modal;const l=document.getElementById('rcMeta');return m&&m.kind==='recap'&&l?[l.textContent.trim()]:m&&m.title;});
+ok(Array.isArray(rc)&&rc.some(l=>/^2 sets, all hard$/.test(l)),'recap counts the sets',rc);
 await ev(()=>window.__ironlog.ACT.mClose&&window.__ironlog.ACT.mClose());
 // history shows units words for a DB lift
-await ev(()=>{const L=window.__ironlog;const s=L.state.sessions.find(x=>x.ex.some(b=>b.exId==='inclineCurl'));L.ui.tab='history';L.ui.histEx='inclineCurl';L.ui.histOpen=s.id;L.render();});
-const hs=await ev(()=>document.querySelector('.hitem.open .panel').innerText);ok(/per dumbbell/.test(hs),'History marks per-dumbbell loads');
+const hid=await ev(()=>{const L=window.__ironlog;const s=[...L.state.sessions].reverse().find(x=>x.ex.some(b=>b.exId==='inclineCurl'));L.ui.pages=[];L.ui.tab='history';L.ui.histOpen=null;L.render();return s.id;});
+await page.click(`[data-act="histToggle"][data-id="${hid}"]`);await page.waitForTimeout(100);
+const hs=await ev(id=>document.querySelector(`#h-${id}`).innerText,hid);ok(/per dumbbell/.test(hs),'History marks per-dumbbell loads');
 // kg switch: loads display converted
 await ev(()=>{const L=window.__ironlog;L.state.settings.unit='kg';L.ui.tab='today';L.render();});
 await page.click('.hero [data-act="startSession"]:not([data-light])');
-const kg=await ev(()=>({v:document.querySelector('[data-f="w"][data-b="0"][data-s="0"]').value,head:document.querySelector('[data-act="unitOpen"]').textContent}));
+const kg=await ev(()=>({v:document.querySelector('[data-f="w"][data-b="0"][data-s="0"]').value,head:document.querySelector('#view button.ubadge[data-act="equipOpen"]').textContent}));
 ok(kg.head.trim()==='kg','kg mode: each exercise\'s badge says kg',kg);
 // RIR off hides the picker
 await ev(()=>{const L=window.__ironlog;L.state.settings.rirMode='off';L.render();});
@@ -100,11 +105,12 @@ const {page,errors,ctx}=await open('index.html',{browser,w:1100,h:900,clock:'202
 const ev=(f,a)=>page.evaluate(f,a);
 await ev(()=>{const L=window.__ironlog;L.state.settings.onboarded=true;L.state.exercises.find(e=>e.id==='hackSquat').load='side';L.invalidate();const R=L.state.routines[0];L.ui.todayDay=2;L.render();});
 // r35: the card's start choices moved into Change; the routine line on the card keeps its tip.
-await page.hover('.hero p.muted[data-tip]');await page.waitForTimeout(500);
-ok(await ev(()=>!document.getElementById('tip').hidden&&/Routine:/.test(document.getElementById('tip').innerText)),'hover shows the tip on desktop');
-await page.mouse.move(1,1);await page.waitForTimeout(100);ok(await ev(()=>document.getElementById('tip').hidden),'tip hides when the pointer leaves');
+// Today's card carries no tip since 3.0: the hover is on the set table's heading in the workout.
 await page.click('.hero [data-act="startSession"]:not([data-light])');
-const hs=await ev(()=>{const i=window.__ironlog.state.draft.ex.findIndex(b=>b.exId==='hackSquat');const inp=document.querySelector(`[data-f="w"][data-b="${i}"][data-s="0"]`);return {i,head:document.querySelectorAll('.sg.head')[i].querySelector('.lh').innerText};});
+await page.hover('.sg.head > span[data-tip]');await page.waitForTimeout(500);
+ok(await ev(()=>!document.getElementById('tip').hidden&&/mark it a warm-up or a drop set/.test(document.getElementById('tip').innerText)),'hover shows the tip on desktop');
+await page.mouse.move(1,1);await page.waitForTimeout(100);ok(await ev(()=>document.getElementById('tip').hidden),'tip hides when the pointer leaves');
+const hs=await ev(()=>{const L=window.__ironlog;const i=L.state.draft.ex.findIndex(b=>b.exId==='hackSquat');if(!document.querySelector(`#blk-${i} .sg.head`))L.ACT.bOpen({dataset:{b:String(i)}});return {i,head:document.querySelector(`#blk-${i} .sg.head .lh`).innerText};});
 await page.fill(`[data-f="w"][data-b="${hs.i}"][data-s="0"]`,'90');await page.waitForTimeout(100);
 // The plate line it also checked is gone (2.42, NEW-103: V removed the plates line and its Small plates toggle; tests/r88.js holds that neither is drawn).
 ok(/side/i.test(hs.head),'hack squat logged per side: its load heading says per side',{head:hs.head});
