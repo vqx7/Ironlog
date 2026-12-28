@@ -13,7 +13,10 @@ const { World, seen, layoutOf, srcOf, DOCS_ONLY, useRows } = require('./saving')
 const { rowsDb } = require('./rowsdb');
 const DIR = path.join(__dirname, '..', 'baselines');
 const at = f => { const m = f.match(/^r(\d+)(?:-(\d+))?/); return m[1] * 10 + Number(m[2] || 0); };
-const ALL = fs.readdirSync(DIR).filter(f => /^r\d.*\.html$/.test(f)).map(f => f.replace('.html', '')).sort((a, b) => at(a) - at(b));
+/* The last build that saved an account in documents: 2.98 (r157) took that way of saving out, so a build from then on
+   leaves none to move, and what it and this build do beside each other on one account is tests/mixed.js's. */
+const LAST_DOCS = 'r156';
+const ALL = fs.readdirSync(DIR).filter(f => /^r\d.*\.html$/.test(f)).map(f => f.replace('.html', '')).filter(f => at(f) <= at(LAST_DOCS)).sort((a, b) => at(a) - at(b));
 /* What each first saved: r11 the first with an account; r19 no former bests; r22 weigh-ins in documents of their own; r23
    assisted lifts; r28 the order of sections; r30 a workout's deload; r63 its length, its lighter day and drop sets; r73
    who wrote a document; r122 and r123 each record's time. */
