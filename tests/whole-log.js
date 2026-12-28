@@ -4,7 +4,7 @@
 // and on again as before (4); sets ticked out of order or a superset's partner first, as the same sets in order (5); a
 // workout done as Freestyle, the same for every lift (6); a day of one set counts everywhere a workout does (7); kilograms
 // and back, as before (8). Random logs (WHOLELOG_LOGS, WHOLELOG_SEED, WHOLELOG_ONLY), every screen read (h.js everyScreen).
-const { open, everyScreen, screensApart } = require('./h');
+const { open, everyScreen: tabsAndTargets, screensApart } = require('./h');
 
 const fails = [];
 const ok = (c, m, x) => {
@@ -18,6 +18,17 @@ const SEED = +(process.env.WHOLELOG_SEED || 1);
 const T = '2026-12-18';
 const LB = 0.45359237;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/** Every screen read (h.js everyScreen), on 3.0's screens, which the harness still looks for by 2.98's names: a lift's
+    history is its own page where its sheet was (h.js READS, `__t.lift`), read under the same key, and History's row for
+    what was deleted is left out of the reading as its section was. */
+const everyScreen = async page => {
+  const out = await tabsAndTargets(page);
+  const ids = Object.keys(out).filter(k => / sheet$/.test(k));
+  const pages = await page.evaluate(ids => ids.map(k => window.__t.lift(k.replace(/'s sheet$/, '')).text), ids);
+  ids.forEach((k, i) => (out[k] = pages[i]));
+  out.history = out.history.replace(/ Recently Deleted \d+(?= Import Workouts )/, '');
+  return out;
+};
 /** A repeatable stream of numbers from 0 to 1. */
 const stream = seed => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -173,6 +184,8 @@ function lifter(seed) {
     const right = structuredClone(log);
     right.sessions[i].ex[b].sets[k].r = to;
     const edit = async r => {
+      // 3.0: an edit saved comes back to its card in History, open and in view. History is read as it was left before.
+      const left = await ev(() => [window.__ironlog.ui.histOpen, window.__ironlog.ui.histLimit]);
       await act('histEdit', { id: x.id });
       await wait(80);
       await ev(
@@ -182,6 +195,7 @@ function lifter(seed) {
         [b, k, r]
       );
       await finish();
+      await ev(([o, n]) => Object.assign(window.__ironlog.ui, { histOpen: o, histLimit: n }), left);
     };
     await load(right);
     const first = await everyScreen(page);
@@ -228,14 +242,14 @@ function lifter(seed) {
     const rirTo = v =>
       ev(v => {
         const L = window.__ironlog;
+        // 3.0: Settings' page "Workout", a chip for each choice.
         L.ui.tab = 'settings';
+        L.ui.pages = [];
         L.render();
-        const el = document.querySelector('#view select[data-bind="rirMode"], #view [data-bind="rirMode"]');
-        if (el) {
-          if (el.type === 'checkbox') el.checked = v === 'on';
-          else el.value = v;
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+        L.ACT.setOpen({ dataset: { g: 'workout' } });
+        const el = document.querySelector(`#view [data-act="setTo"][data-s="rirMode"][data-v="${v}"]`);
+        if (el) el.click();
+        L.ui.pages = [];
         return L.state.settings.rirMode;
       }, v);
     const off = await rirTo('off');
@@ -338,9 +352,9 @@ function lifter(seed) {
     const lifts = a => Object.fromEntries(Object.entries(a).filter(([k]) => / /.test(k)));
     ok(Object.keys(lifts(free)).length === 18, `${at} (nine lifts, each with its sheet and its next target)`, Object.keys(lifts(free)));
     same(lifts(planned), lifts(free), `${at} the workout of ${loose.sessions[i].date} as Freestyle: each lift's history and next target the same`);
-    const total = a => /LIFTED IN TOTAL ([\d,]+)/.exec(a.dash)?.[1];
+    const total = a => /Lifted in total ([\d,]+)/.exec(a.dash)?.[1];
     ok(total(planned) && total(planned) === total(free), `${at} ... the weight lifted in total the same`, [total(planned), total(free)]);
-    const muscles = a => /Hard sets a week, .*? (Chest [\d.]+ .*?) Show /.exec(a.dash)?.[1];
+    const muscles = a => /Weekly sets, .*? (Chest [\d.]+ .*?) Week by Week /.exec(a.dash)?.[1];
     ok(muscles(planned) && muscles(planned) === muscles(free), `${at} ... and each muscle's weekly sets the same`, [muscles(planned), muscles(free)]);
   });
 
@@ -354,16 +368,19 @@ function lifter(seed) {
     const withOne = await everyScreen(page);
     const n = (a, tab, re) => Number((re.exec(a[tab])?.[1] ?? 'NaN').replace(/,/g, ''));
     for (const [what, tab, re, by] of [
-      ['workouts in History', 'history', /HISTORY (\d+) sessions/, 1],
-      ['the week\u2019s hard sets', 'history', /THIS WEEK ([\d.]+) hard set/, 1],
-      ['workouts in Stats', 'dash', /STATS (\d+) workouts/, 1],
-      ['this week\u2019s workouts', 'dash', /(\d+)\/\d+ workouts this week/, 1],
-      ['the weight lifted', 'dash', /LIFTED IN TOTAL ([\d,]+)/, 205 * reps]
+      // 3.0: History's head counts the workouts, the one place that does (Stats' head counted them too); the week's
+      // sets are Today's "This Week" (History has a head for each month, not each week); this week's workouts are
+      // Consistency's, on Stats.
+      ['workouts in History', 'history', /HISTORY (\d+) workouts/, 1],
+      ['the week\u2019s hard sets', 'today', /Weekly Sets i ([\d.]+) of /, 1],
+      ['this week\u2019s workouts', 'dash', /Consistency (\d+) of \d+ this week/, 1],
+      ['the weight lifted', 'dash', /Lifted in total ([\d,]+)/, 205 * reps]
     ]) {
       const [a, b] = [n(without, tab, re) || 0, n(withOne, tab, re)];
       ok(Math.abs(b - a - by) <= 1, `${at} a day of one set adds ${by} to ${what}`, { a, b });
     }
-    ok(/Thu, Dec 17 1 set /.test(withOne.history), `${at} ... and is in History as a workout of one set`, withOne.history.slice(150, 420));
+    // 3.0: a workout's card is its day, its name with its tag, and its sets, under its month's head.
+    ok(/ DECEMBER \d+ workouts(?: · \d+ PRs?)? THU 17 Freestyle (?:Fewer Sets )?1 set · /.test(withOne.history), `${at} ... and is in History as a workout of one set`, withOne.history.slice(0, 420));
   });
   if (!ONLY || ONLY.includes('7')) {
     const once = [28, 21, 14, 7, 0].map(ago => ({ id: `w${ago}`, date: day(-ago), dayIdx: 0, dayId: 'd0', dayName: 'Push', routineId: 'R', notes: '', durMin: 5, ex: [{ exId: 'bench', rr: [8, 12], ps: 3, sets: [{ w: 185 * LB, r: 8, rir: null, u: 'lb' }] }] }));
@@ -375,8 +392,10 @@ function lifter(seed) {
       L.saveNow();
       L.invalidate();
     });
-    const said = (await everyScreen(page)).dash.slice(0, 200);
-    ok(/\b5 week streak/.test(said), '7. five weeks of one workout a week, each of one set, are a streak of five', said);
+    // 3.0: the streak is in Consistency, Stats' last section (it was one of the three tiles at its top).
+    const dash = (await everyScreen(page)).dash;
+    const said = dash.slice(dash.indexOf(' Consistency ')).slice(0, 200);
+    ok(/\b5-week streak/.test(said), '7. five weeks of one workout a week, each of one set, are a streak of five', said);
   }
 
   await part(8, async (log, rnd, at) => {
@@ -386,11 +405,13 @@ function lifter(seed) {
     const unitTo = v =>
       ev(v => {
         const L = window.__ironlog;
+        // 3.0: Settings' page "Your Gym", a chip for each unit.
         L.ui.tab = 'settings';
+        L.ui.pages = [];
         L.render();
-        const el = document.querySelector('#view select[data-bind="unit"]');
-        el.value = v;
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+        L.ACT.setOpen({ dataset: { g: 'gym' } });
+        document.querySelector(`#view [data-act="setTo"][data-s="unit"][data-v="${v}"]`).click();
+        L.ui.pages = [];
         L.render();
         return L.state.settings.unit;
       }, v);
