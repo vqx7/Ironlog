@@ -48,11 +48,14 @@ async function lift({ ex = 'bench', rr = [6, 10], last = [8, 8, 7, 6], w = 210, 
   await P.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(200);
   return { ...P, ev };
 }
-/** What the card shows: its target, its count, and each row's gray or typed reps with the mark beside it. */
+/** What the card shows: the strip over its sets (the target's label, its i left out, over what the sets are to give or
+    have given; whether it is marked reached; last time's), and each row's gray or typed reps with the mark beside it. */
 const card = P => P.ev(() => {
   const one = s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+  const cell = document.querySelector('#strip-0 > div'), last = [...document.querySelectorAll('#strip-0 .sp2 > div')].find(c => /^Last/.test(c.innerText));
   return {
-    target: one('#blk-0 .hint b'), count: one('#tp-0'),
+    target: cell ? [...cell.querySelector('.l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim() : '', count: one('#strip-0 > div .v'),
+    met: !!cell && cell.classList.contains('met'), last: last ? last.querySelector('.v').innerText.replace(/\s+/g, ' ').trim() : '', strip: one('#strip-0'), adj: one('#blk-0 .adjline'),
     rows: [...document.querySelectorAll('#blk-0 .sg:not(.head)')].map(r => { const i = r.querySelector('[data-f="r"]'), x = r.querySelector('.xrep'); return { w: r.querySelector('[data-f="w"]').value || r.querySelector('[data-f="w"]').placeholder, gray: i.value === '' ? i.placeholder : null, r: i.value, more: x ? x.textContent : '', said: i.getAttribute('aria-label') }; })
   };
 });
@@ -61,20 +64,22 @@ const tick = async (P, k) => { await P.page.click(`#view [data-act="sDone"][data
 const type = async (P, k, r) => { await P.page.fill(`#view input[data-f="r"][data-b="0"][data-s="${k}"]`, String(r)); await P.page.evaluate(() => document.activeElement && document.activeElement.blur()); await wait(120); };
 const typed = async (P, k, r) => { await type(P, k, r); await tick(P, k); };
 const plus = async P => { await P.page.click('#view [data-act="sStep"][data-sf="r"][data-d="1"]'); await wait(120); };
-/** Finish, past any question, and what the recap says beaten. */
+/** Finish, past any question, and what the recap says beaten: "Target beaten" and the lifts it is said beside, nothing where it is said of none. */
 async function recap(P) {
   await P.page.click('#view [data-act="finish"]');
-  for (let k = 0; k < 5; k++) { await wait(200); const q = await P.ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.title : null; }); if (!q) break; await P.page.click('#modal [data-act="mOk"]'); }
+  for (let k = 0; k < 5; k++) { await wait(200); const q = await P.ev(() => { const m = window.__ironlog.ui.modal; return m && (m.kind === 'confirm' || m.kind === 'finish') ? m.kind : null; }); if (!q) break; await P.page.click(q === 'finish' ? '#modal [data-act="finSave"]' : '#modal [data-act="mOk"]'); }
   await wait(200);
-  return P.ev(() => ((document.getElementById('modal') || {}).innerText || '').split('\n').find(l => /^Targets? beaten/.test(l)) || '');
+  return P.ev(() => { const won = [...document.querySelectorAll('#modal .rcd .hl')].filter(h => [...h.querySelectorAll('.tag')].some(t => t.innerText.trim() === 'Target beaten')).map(h => h.querySelector('.n').innerText.trim()); return won.length ? `Target beaten: ${won.join(', ')}` : ''; });
 }
+/** The lifts the recap of the workout just saved names under a PR. */
+const recapPRs = P => P.ev(() => [...document.querySelectorAll('#modal #recapPR .p .l b')].map(e => e.innerText.trim()));
 const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(-1)[0]; return s.ex[0].sets.map(x => +x.r); });
 
 (async () => {
   // ---- 1. The rows add up to the target.
   if (run(1)) {
     const P = await lift(); const c = await card(P);
-    ok(/30\+ reps over 4 sets at 210\slb/.test(c.target) && c.rows.map(r => r.gray).join() === '8,8,7,6', '1. the target is one more than last time, and the gray reps are last time\'s', c);
+    ok(/^Target, 210\slb$/.test(c.target) && c.count === '30+ total reps' && c.last === '29 reps' && c.rows.map(r => r.gray).join() === '8,8,7,6', '1. the target is one more than last time, and the gray reps are last time\'s', c);
     ok(marks(c) === '|||+1', '1. the rep past them is marked on the set with the fewest', marks(c));
     ok(/, 1 more reaches the target$/.test(c.rows[3].said) && !/reaches/.test(c.rows[0].said), '1. and a screen reader hears it on that set alone', c.rows.map(r => r.said));
     await P.ctx.close();
@@ -86,13 +91,13 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     const P = await lift(); const before = await card(P);
     for (const k of [0, 1, 2, 3]) await tick(P, k);
     const c = await card(P);
-    ok(marks(before) === '|||+1' && /^29 of 30 reps so far/.test(c.count), '2. checked as they stand, the sets come to 29 of 30', { before: marks(before), c: c.count });
+    ok(marks(before) === '|||+1' && c.count === '29 of 30 reps' && !c.met, '2. checked as they stand, the sets come to 29 of 30', { before: marks(before), c: c.count });
     const said = await recap(P); const s = await saved(P);
     ok(s.join() === '8,8,7,6' && said === '', '2. and save last time\'s reps, with no rep nobody did', { s, said }); await P.ctx.close();
     const Q = await lift(); for (const k of [0, 1, 2]) await tick(Q, k);
     const at3 = marks(await card(Q)); await plus(Q); const up = await card(Q); await tick(Q, 3); const done = await card(Q);
     ok(at3 === '|||+1' && up.rows[3].r === '7' && marks(up) === '|||', '2. one tap on plus takes the rep and the mark goes', { at3, up: up.rows[3] });
-    ok(/^Beaten: 30 reps at that load, last time 29/.test(done.count) && /^Target beaten: /.test(await recap(Q)) && (await saved(Q)).join() === '8,8,7,7', '2. and the target is beaten, on the card and in the recap', done.count); await Q.ctx.close();
+    ok(done.target === 'Beaten' && done.met && done.count === '30 of 30 reps' && done.last === '29 reps' && /^Target beaten: /.test(await recap(Q)) && (await saved(Q)).join() === '8,8,7,7', '2. and the target is beaten, on the card and in the recap', done); await Q.ctx.close();
   }
   // ---- 3. When there is nothing to mark.
   if (run(3)) {
@@ -102,14 +107,14 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     P = await lift(); on = marks(await card(P)); await type(P, 3, 6); let c = await card(P); ok(on === '|||+1' && marks(c) === '||+1|', '3. reps typed in the set are the lifter\'s, with no mark beside them: it moves to the next fewest', { on, now: marks(c) }); await P.ctx.close();
     P = await lift(); on = marks(await card(P)); await P.page.click('#view [data-act="sDel"][data-b="0"]'); await wait(150); await none(P, 'with a set taken off, the target counts fewer sets and nothing is asked past them', on);
     P = await lift({ last: [10, 10, 10, 9] }); c = await card(P); ok(marks(c) === '|||+1', '3. a set under the top of the range takes it', marks(c)); await P.ctx.close();
-    P = await lift({ last: [10, 10, 10, 10] }); c = await card(P); ok(marks(c) === '|||' && /6\+ reps in every set/.test(c.target), '3. every set at the top: a new load, whose gray reps already are the target', c); await P.ctx.close();
+    P = await lift({ last: [10, 10, 10, 10] }); c = await card(P); ok(marks(c) === '|||' && /^Target, 220\slb$/.test(c.target) && c.count === '6+ a set', '3. every set at the top: a new load, whose gray reps already are the target', c); await P.ctx.close();
     P = await lift(); on = marks(await card(P)); await P.ev(() => { window.__ironlog.state.draft.past = true; window.__ironlog.render(); }); await wait(100); await none(P, 'a past workout, typed in after, is asked nothing', on);
     P = await lift(); on = marks(await card(P)); await P.ev(() => { window.__ironlog.state.draft.editingId = 'h1'; window.__ironlog.render(); }); await wait(100); await none(P, 'nor is a saved one being edited', on);
   }
   // ---- 4. A hold and an assisted lift.
   if (run(4)) {
     const P = await lift({ ex: 'plank', rr: [30, 60], last: [45, 45, 40], w: 0 }); const c = await card(P);
-    ok(/131s\+/.test(c.target) && marks(c) === '||+5' && /, 5 more reaches the target$/.test(c.rows[2].said), '4. a hold is marked with the five seconds its plus adds', c);
+    ok(c.target === 'Target, BW' && c.count === '131s+ total' && marks(c) === '||+5' && /, 5 more reaches the target$/.test(c.rows[2].said), '4. a hold is marked with the five seconds its plus adds', c);
     for (const k of [0, 1]) await tick(P, k); await plus(P); const u = await card(P);
     ok(u.rows[2].r === '45' && marks(u) === '||', '4. and one tap on plus is that', u.rows[2]); await P.ctx.close();
     const Q = await lift({ ex: 'assistPullup', last: [8, 7, 6], w: -40 }); const q = await card(Q);
@@ -120,41 +125,41 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     const calf = { ex: 'standCalf', rr: [10, 15], last: [11, 11, 10, 10], w: 190 };
     const P = await lift(calf); await typed(P, 0, 19); const a = await card(P);
     const to = +a.rows[1].w;
-    ok(to > 190 && new RegExp(`43\\+ reps over 4 sets, now ${to}\\slb$`).test(a.target), '5. the target names the load the rows are at now', a);
-    ok(a.count === '19 of 43 reps so far', '5. every rep of the set that went past the range counts', a.count);
+    ok(to > 190 && new RegExp(`^Now, ${to}\\slb$`).test(a.target), '5. the target names the load the rows are at now', a);
+    ok(a.count === '19 of 43 reps', '5. every rep of the set that went past the range counts', a.count);
     for (const k of [1, 2, 3]) await tick(P, k); const b = await card(P); const sum = b.rows.reduce((n, r) => n + +r.r, 0);
-    ok(b.count.startsWith(`Beaten: ${sum} reps, last time 42`) && !/Heavier than target/.test(b.count), '5. and so does every rep at the raised load', { sum, count: b.count });
-    const said = await recap(P); ok(/^Target beaten: /.test(said), '5. the recap says the target was beaten', said);
+    ok(b.target === 'Beaten' && b.met && b.count === `${sum} of 43 reps` && b.last === '42 reps' && !/Heavier than target/.test(b.strip), '5. and so does every rep at the raised load', { sum, b });
+    const said = await recap(P), prs = await recapPRs(P); ok(prs.join() === 'Standing Calf Raise' && !/Standing Calf Raise/.test(said), '5. the recap names the lift once, under its PR, the most it won', { said, prs });
     const next = await P.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); window.__setClock('2026-11-09T09:00:00'); L.invalidate(); const s = L.suggest(L.state.routines[0].days[0].items[0].exId, L.state.routines[0].days[0].items[0], {}); return s.target; });
     ok(next.length > 0 && !next.startsWith('43+'), '5. and the next workout asks for something new', next); await P.ctx.close();
     const Q = await lift(calf); await typed(Q, 0, 19); const on = await card(Q); await Q.page.click('#view [data-act="adjKeep"]'); await wait(150); const k = await card(Q);
-    ok(/now \d+\slb$/.test(on.target) && /43\+ reps over 4 sets at 190\slb$/.test(k.target) && k.count === '15 of 43 reps so far at that load', '5. kept at the old load, the target and its count are the old one\'s again', { on: on.target, k }); await Q.ctx.close();
+    ok(/^Now, \d+\slb$/.test(on.target) && /^Target, 190\slb$/.test(k.target) && k.count === '15 of 43 reps', '5. kept at the old load, the target and its count are the old one\'s again', { on: on.target, k }); await Q.ctx.close();
     // A target of a load (every set at the top last time), and the first set far past the range.
     const R = await lift({ last: [10, 10, 10, 10] }); await typed(R, 0, 14); const r = await card(R);
-    ok(new RegExp(`6\\+ reps in every set, now ${r.rows[1].w}\\slb$`).test(r.target) && r.count === '1 of 4 sets hit 6+', '5. a target of a load names the raised one too', r);
-    for (const i of [1, 2, 3]) await tick(R, i); const r2 = await card(R); ok(r2.count.startsWith('4 of 4 sets hit 6+') && /^Target beaten: /.test(await recap(R)), '5. and its sets count at it', r2.count); await R.ctx.close();
+    ok(new RegExp(`^Now, ${r.rows[1].w}\\slb$`).test(r.target) && r.count === '6+ a set', '5. a target of a load names the raised one too', r);
+    for (const i of [1, 2, 3]) await tick(R, i); const r2 = await card(R); await recap(R); const rp = await recapPRs(R); ok(r2.target === 'Beaten' && r2.met && r2.count === `${r.rows[1].w}×8` && rp.join() === 'Barbell Bench Press', '5. and its sets count at it', { r2, rp }); await R.ctx.close();
   }
   // ---- 5, on. What the app raised is read from the sets done, not from what the next ones are asked.
   if (run(5)) {
-    const calf = { ex: 'standCalf', rr: [10, 15], last: [11, 11, 10, 10], w: 190 }, OR = /at 190\slb or heavier$/;
+    const calf = { ex: 'standCalf', rr: [10, 15], last: [11, 11, 10, 10], w: 190 };
     const sum = c => c.rows.reduce((n, r) => n + +r.r, 0);
     const P = await lift(calf); await typed(P, 0, 19); for (const k of [1, 2, 3]) await tick(P, k);
     await P.page.click('#view [data-act="rirOpen"][data-b="0"][data-s="0"]'); await wait(150); await P.page.click('#view [data-act="rirPick"][data-b="0"][data-s="0"][data-v="2"]'); await wait(150);
-    const a = await card(P); ok(a.count.startsWith(`Beaten: ${sum(a)} reps, last time 42`) && OR.test(a.target), '5. the first set rated after the last one: still beaten', a);
-    await type(P, 0, 18); const b = await card(P); ok(b.count.startsWith(`Beaten: ${sum(b)} reps, last time 42`), '5. and corrected by a rep: still beaten', b.count);
-    const said = await recap(P); ok(/^Target beaten: /.test(said), '5. and the recap says so', said); await P.ctx.close();
+    const a = await card(P); ok(a.target === 'Beaten' && a.met && a.count === `${sum(a)} of 43 reps` && a.last === '42 reps', '5. the first set rated after the last one: still beaten', a);
+    await type(P, 0, 18); const b = await card(P); ok(b.target === 'Beaten' && b.met && b.count === `${sum(b)} of 43 reps` && b.last === '42 reps', '5. and corrected by a rep: still beaten', b);
+    const said = await recap(P), prs = await recapPRs(P); ok(prs.join() === 'Standing Calf Raise' && !/Standing Calf Raise/.test(said), '5. and the recap names the lift once, under its PR', { said, prs }); await P.ctx.close();
     // The raise not taken: the old load typed on every set after it.
     const Q = await lift({ ...calf, last: [12, 12, 12, 12] }); await typed(Q, 0, 21);
     for (const k of [1, 2, 3]) { await Q.page.fill(`#view input[data-f="w"][data-b="0"][data-s="${k}"]`, '190'); await typed(Q, k, 10); }
-    const q = await card(Q); ok(/49\+ reps over 4 sets at 190\slb$/.test(q.target) && q.count === '45 of 49 reps so far at that load', '5. the old load typed over the raise: the target and its count are as they were', q);
+    const q = await card(Q); ok(/^Target, 190\slb$/.test(q.target) && q.count === '45 of 49 reps' && !q.met, '5. the old load typed over the raise: the target and its count are as they were', q);
     ok((await recap(Q)) === '', '5. and the recap claims nothing', ''); await Q.ctx.close();
     // Raised, then brought down by a poor set.
     const R = await lift({ ...calf, last: [10, 10, 10, 10, 10] }); await typed(R, 0, 19); await typed(R, 1, 16); await typed(R, 2, 16); const r1 = await card(R); await typed(R, 3, 6); const r = await card(R);
-    ok(r1.count === 'Beaten: 51 reps, last time 50' && +r.rows[4].w < +r.rows[3].w, '5. three sets reach the target, then the app brings the last one down', { r1: r1.count, r });
-    ok(r.count === 'Beaten: 57 reps, last time 50' && /51\+ reps over 5 sets at 190\slb or heavier$/.test(r.target), '5. and no rep already counted is taken back', r); await R.ctx.close();
+    ok(r1.target === 'Beaten' && r1.met && r1.count === '51 of 51 reps' && r1.last === '50 reps' && +r.rows[4].w < +r.rows[3].w, '5. three sets reach the target, then the app brings the last one down', { r1, r });
+    ok(r.target === 'Beaten' && r.met && r.count === '57 of 51 reps' && r.last === '50 reps', '5. and no rep already counted is taken back', r); await R.ctx.close();
     // Kept at the old load after one set at the new one.
     const K = await lift(calf); await typed(K, 0, 19); await tick(K, 1); await K.page.click('#view [data-act="adjKeep"]'); await wait(150); const k = await card(K);
-    ok(k.count === `${19 + +k.rows[1].r} of 43 reps so far` && OR.test(k.target) && k.rows.slice(2).every(r => +r.w === 190), '5. the rest kept at the old load: the set done at the new one still counts', k);
+    ok(k.count === `${19 + +k.rows[1].r} of 43 reps` && /^Target, 190\slb$/.test(k.target) && k.rows.slice(2).every(r => +r.w === 190), '5. the rest kept at the old load: the set done at the new one still counts', k);
     await tick(K, 2); const k2 = await card(K); ok(await K.ev(() => Math.round(window.__ironlog.state.draft.ex[0].sets[2].w / 0.45359237)) === 190 && +k2.rows[3].w === 190, '5. and the checkmark saves the old load', k2);
     await K.page.fill('#view input[data-f="w"][data-b="0"][data-s="2"]', '200'); await type(K, 2, 10); ok(+(await card(K)).rows[3].w === 200, '5. the new load typed by the lifter afterwards is theirs, and carries down', (await card(K)).rows); await K.ctx.close();
     // Keep names the load before its own raise: raised twice, it goes back one step, with a set done at the second or none.
@@ -219,36 +224,36 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     ok(a[1] > a[0] && a[2] > a[1] && b.join() === a.join(), '5. raised twice, then the first set rated again: the second raise stands', { a, b });
     await P.ctx.close();
     const E = await lift(bench); await rated(E, 0, 10, 5); await rated(E, 1, 10, 5); await typed(E, 2, 7); await typed(E, 3, 6); await rate(E, 0, 4); await rate(E, 1, 5); const q = await asks(E);
-    ok(!/ramp-up/.test(q) && /Session Saved/.test(q), '5. Finish never calls a set the app raised a ramp-up', q); await E.ctx.close();
+    ok(!/warm-up/i.test(q) && /Workout Saved/.test(q), '5. Finish never calls a set the app raised a ramp-up', q); await E.ctx.close();
     const G = await lift(bench); for (const [k, w, r, v] of [[0, 135, 8, 5], [1, 210, 8, 2], [2, 210, 7, 2], [3, 210, 7, 2]]) { await G.page.fill(`#view input[data-f="w"][data-b="0"][data-s="${k}"]`, String(w)); await rated(G, k, r, v); }
-    const g = await asks(G); ok(/ramp-up/.test(g) && /135×8/.test(g) && !/210×/.test(g), '5. a light set the lifter typed before the top ones is asked about, a raise offered after it or not', g); await G.ctx.close();
+    const g = await asks(G); ok(/These look like warm-up sets/.test(g) && /135×8/.test(g) && !/210×/.test(g), '5. a light set the lifter typed before the top ones is asked about, a raise offered after it or not', g); await G.ctx.close();
   }
   // ---- 6. Guards.
   if (run(6)) {
     const P = await lift({ ex: 'legPress', rr: [10, 15], last: [12, 12, 12], w: 400 });
     await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '410'); await typed(P, 0, 13);
     for (const k of [1, 2]) { await P.page.fill(`#view input[data-f="w"][data-b="0"][data-s="${k}"]`, '400'); await typed(P, k, 12); }
-    const c = await card(P); ok(/^24 of 37 reps so far at that load/.test(c.count) && /at 400\slb$/.test(c.target), '6. a heavier set the lifter chose, the rest at the target\'s load, counts as before', c); await P.ctx.close();
+    const c = await card(P); ok(c.count === '24 of 37 reps' && /^Target, 400\slb$/.test(c.target) && !c.met, '6. a heavier set the lifter chose, the rest at the target\'s load, counts as before', c); await P.ctx.close();
     // A load the lifter goes down to alone is theirs: the target stays, and its count.
     const R = await lift(); await R.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '180'); await typed(R, 0, 8); const r = await card(R);
-    ok(/30\+ reps over 4 sets at 210\slb$/.test(r.target) && /^Nothing logged at 210/.test(r.count), '6. a set the lifter did lighter by choice leaves the target as it was', r); await R.ctx.close();
+    ok(/^Target, 210\slb$/.test(r.target) && r.count === '30+ total reps' && !r.met, '6. a set the lifter did lighter by choice leaves the target as it was', r); await R.ctx.close();
   }
   // ---- 9. Sets the app brought down (2.97): the target says the load they are at, and nothing counts toward the one they left.
   if (run(9)) {
     const Q = await lift(); await typed(Q, 0, 3); const q = await card(Q), low = +q.rows[1].w;
-    ok(low < 210 && new RegExp(`^Today: down to ${low}\\slb$`).test(q.target) && marks(q) === '|||' && !q.count, '9. a first set too heavy: the target says the load the next sets are brought down to, with no count toward the one it left', q);
+    ok(low < 210 && new RegExp(`^Now, ${low}\\slb$`).test(q.target) && marks(q) === '|||' && q.count === '6+ a set', '9. a first set too heavy: the target says the load the next sets are brought down to, with no count toward the one it left', q);
     await Q.page.click('#view [data-act="adjKeep"]'); await wait(150); const k = await card(Q);
-    ok(/30\+ reps over 4 sets at 210\slb$/.test(k.target) && /^3 of 30/.test(k.count) && k.rows.slice(1).every(x => +x.w === 210), '9. "Keep 210 lb" brings the target and its count back', k); await Q.ctx.close();
+    ok(/^Target, 210\slb$/.test(k.target) && k.count === '3 of 30 reps' && k.rows.slice(1).every(x => +x.w === 210), '9. "Keep 210 lb" brings the target and its count back', k); await Q.ctx.close();
     const S = await lift(); await typed(S, 0, 3); for (const i of [1, 2, 3]) await typed(S, i, 8);
     await S.page.evaluate(() => { const o = document.querySelector('#blk-0 [data-act="bOpen"]'); if (o) o.click(); }); await wait(150);
-    const e = await card(S); ok(/^Today: down to \d+\slb$/.test(e.target) && !e.count, '9. every set done there: it still says so, never "of 30"', e);
+    const e = await card(S); ok(/^Now, \d+\slb$/.test(e.target) && e.count === '6+ a set', '9. every set done there: it still says so, never "of 30"', e);
     const g = await S.ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0]; return L.savedEx(b).goal; });
     ok(g && g.kind === 'reps' && g.r === 30, '9. a guard: what was asked is saved as it was, so next time reads it', g); await S.ctx.close();
     const D = await lift({ ex: 'dbBench', w: 80, width: 320 }); await typed(D, 0, 3); const c = await card(D);
     const fits = await D.ev(() => document.documentElement.scrollWidth <= innerWidth);
-    ok(/^Today: down to \d+\slb per dumbbell$/.test(c.target) && fits, '9. dumbbells, at 320 px: "down to" with what the load covers, and the page fits', { ...c, fits }); await D.ctx.close();
+    ok(/^Now, \d+\slb$/.test(c.target) && /^Next sets: \d+\slb per dumbbell, down because /.test(c.adj) && fits, '9. dumbbells, at 320 px: "down to" with what the load covers, and the page fits', { ...c, fits }); await D.ctx.close();
     const Z = await lift({ ex: 'ohCableExt', w: 10 }); await typed(Z, 0, 1); const z = await card(Z);
-    ok(z.rows.slice(1).every(x => +x.w === 10) && !/down to/.test(z.target), '9. a cable at its first pin, 10 lb, and one rep done: the next sets stay at 10, never 0 lb', z); await Z.ctx.close();
+    ok(z.rows.slice(1).every(x => +x.w === 10) && !/^Now,/.test(z.target) && !/down/.test(z.adj), '9. a cable at its first pin, 10 lb, and one rep done: the next sets stay at 10, never 0 lb', z); await Z.ctx.close();
   }
   // ---- 7. Seen in every look.
   if (run(7)) {
@@ -302,7 +307,7 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
       const look = () => {
         tap('#blk-0 [data-act="bOpen"]'); // every set ticked closes the exercise; a tap opens it, as a lifter's would
         const b = L.state.draft.ex[0], line = ($('#blk-0 .adjline') || {}).innerText || '';
-        return { rows: b.sets.map((x, k) => { const i = cell('w', k); return { w: num(i.value || i.placeholder), done: !!x.done, typed: i.value !== '' }; }), target: $('#blk-0 .hint b').innerText, next: line ? num(/Next sets: (?:\d+ reps or more at )?([\d.]+)/.exec(line)[1]) : null, keep: /Keep ([\d.]+)/.test(line) ? num(/Keep ([\d.]+)/.exec(line)[1]) : null, count: ($('#tp-0') || {}).innerText || '' };
+        return { rows: b.sets.map((x, k) => { const i = cell('w', k); return { w: num(i.value || i.placeholder), done: !!x.done, typed: i.value !== '' }; }), target: [...$('#strip-0 > div .l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(), met: $('#strip-0 > div').classList.contains('met'), next: line ? num(/Next sets: (?:\d+ reps or more at )?([\d.]+)/.exec(line)[1]) : null, keep: /Keep ([\d.]+)/.test(line) ? num(/Keep ([\d.]+)/.exec(line)[1]) : null, count: $('#strip-0 > div .v').innerText.replace(/\s+/g, ' ').trim() };
       };
       const walk = async seed => {
         let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -329,14 +334,15 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
           // The rows still to come are at one load, but where the lifter typed one: it is theirs, and the rows under it follow.
           if (/^Keep/.test(what)) { let want = before.keep; c.rows.forEach((r, k) => { if (r.done) return; if (mine.has(B().sets[k].rid)) want = r.w; else if (r.w !== want) note('Keep puts every set still to come at the load it names', say()); }); }
           if (c.next != null && !c.rows.some(r => !r.done && r.w === c.next)) note('the next sets\' line names a load a set to come is at', say());
-          const now = /, now ([\d.]+)/.exec(c.target); if (now && +now[1] !== next) note('the target names the load the next set is at', say());
-          const down = /down to ([\d.]+)/.exec(c.target), lastDone = c.rows.filter(r => r.done).slice(-1)[0];
+          // The strip's label is "Now, <load>" once the app moved the next sets, up or down; "Target, <load>" otherwise, and "Beaten" once it is.
+          const moved = /^Now, ([\d.]+)/.exec(c.target), now = moved && +moved[1] > w ? moved : null; if (now && +now[1] !== next) note('the target names the load the next set is at', say());
+          const down = moved && !now ? moved : null, lastDone = c.rows.filter(r => r.done).slice(-1)[0];
           if (down && !(+down[1] < w && +down[1] === (next ?? lastDone.w) && !c.count.trim().match(/^\d+ of/))) note('a target brought down names the load the sets are at, under its own, and counts nothing toward that', say());
-          if (!down && !now && !/or heavier$/.test(c.target) && !new RegExp(`${w}\\s?lb`).test(c.target)) note('the target names its own load otherwise', say());
-          const reps = t => (/^(?:Beaten: )?(\d+)/.exec(t) ? +/^(?:Beaten: )?(\d+)/.exec(t)[1] : 0);
+          if (!down && !now && !(c.target === 'Beaten' && c.met) && !new RegExp(`^Target, ${w}\\s?lb$`).test(c.target)) note('the target names its own load otherwise', say());
+          const reps = t => (/^(\d+) of \d+ reps$/.exec(t) ? +/^(\d+) of /.exec(t)[1] : 0);
           // Once a set is done at a load the app raised it to: before that, a raise turned down leaves the target as it was, its range's top and all.
           const took = B().sets.some(x => x.done && x.sg && x.sg[0] > w * LB + 0.01 && x.w > w * LB + 0.01);
-          if (took && /^(Keep|rate|untick)/.test(what) && reps(c.count) < reps(before.count)) note('with a set done at a raised load, rating a set, ticking it again or Keep takes back no rep already counted', { ...say(), was: before.count });
+          if (took && /^(Keep|rate|untick)/.test(what) && (reps(c.count) < reps(before.count) || (before.met && !c.met))) note('with a set done at a raised load, rating a set, ticking it again or Keep takes back no rep already counted', { ...say(), was: before.count });
         }
         const rows = look().rows, stored = B().sets.map(x => x.done && Math.round(x.w / LB * 100) / 100);
         rows.forEach((r, k) => { if (r.done && Math.abs(stored[k] - r.w) > 0.02) note('a set is saved at the load its row shows', { seed, k, r, stored }); });
