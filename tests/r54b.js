@@ -356,7 +356,7 @@ const FILE = process.argv[2] || 'index.html';
     const pre = ['2026-07-13', '2026-07-20', '2026-07-27', '2026-08-03', '2026-08-10', '2026-08-17', '2026-08-24', '2026-08-31', '2026-09-07'], held = ['2026-09-21', '2026-09-24', '2026-09-28', '2026-10-01', '2026-10-05', '2026-10-08'];
     await log([...pre.map((dd, i) => ses('rg' + i, dd, 'bench', [6, 10], x(100, [8, 8, 8], 2))), ...held.map((dd, i) => ses('rh' + i, dd, 'bench', [6, 10], x(100, [8, 8, 8], 2), { ex: { inj: 'chest' } }))]);
     const g = await ev(() => { const L = window.__ironlog; return { word: L.IDX().exStats.bench.trend.word, head: window.__t.lift('bench').next }; });
-    ok(g.word === 'flat' && /\bNo gain over 8 weeks\./.test(g.head), 'bench flat for eight weeks, then held for an injury since cleared: no gain over those 8 weeks, the held workouts left out (it said the last 4, counting them)', g);
+    ok(g.word === 'flat' && /No gain over 8 weeks\./.test(g.head), 'bench flat for eight weeks, then held for an injury since cleared: no gain over those 8 weeks, the held workouts left out (it said the last 4, counting them)', g);
   }
 
   // ---- A blank session in a week marked as a deload is a deload (PENDING 311 c: r53 started it untagged, at full sets).
@@ -374,7 +374,7 @@ const FILE = process.argv[2] || 'index.html';
   {
     await log([ses('ga1', '2026-09-24', 'bench', [6, 10], x(90, [8, 8, 8])), ses('ga2', '2026-10-01', 'bench', [6, 10], x(90, [8, 8, 8])), ses('ga3', '2026-10-08', 'bench', [6, 10], [[120, 2, 1], [85, 8, 1], [85, 8, 1]], { light: true })]);
     const g = await ev(() => { const L = window.__ironlog; L.state.exercises.find(e => e.id === 'bench').goal = { w: 105, r: 5 }; L.invalidate(); const s = L.goalState('bench'); const q = L.IDX().byEx.bench.find(e => e.sid === 'ga3'); return { cur: s.cur, pct: s.pct, light: q.light, best: q.best, line: window.__t.lift('bench').goal }; });
-    ok(g.light === true && Math.abs(g.cur - g.best) < 1e-9 && g.pct === 100 && /within reach/i.test(g.line), 'bench 90 x 8 twice, then a Lighter Day at 85 kg opened with 120 x 2: a goal of 105 x 5 reads that 120 x 2, as the bests do, so it is within reach (90 x 8 alone would be 94% there)', g);
+    ok(g.light === true && Math.abs(g.cur - g.best) < 1e-9 && g.pct === 100 && /within reach/.test(g.line), 'bench 90 x 8 twice, then a Lighter Day at 85 kg opened with 120 x 2: a goal of 105 x 5 reads that 120 x 2, as the bests do, so it is within reach (90 x 8 alone would be 94% there)', g);
     await ev(() => { const L = window.__ironlog; delete L.state.exercises.find(e => e.id === 'bench').goal; L.invalidate(); L.saveNow(); });
   }
 
