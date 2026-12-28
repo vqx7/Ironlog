@@ -1161,6 +1161,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .mg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .mg .btn{min-height:46px;padding:0 8px;font-size:calc(14*var(--t));line-height:1.15;text-align:center}
 .mg .btn.w,.mg:not(.three) .btn:last-child:nth-child(odd){grid-column:1/-1}
+.nav input[type=date]{flex:none;width:auto;min-height:44px;margin:-6px 0;text-align:right}
 .nav .tick{color:var(--volt-line);font-weight:700}
 .mg+.gp{margin-top:12px}.sheet .grid2+.gp,.sheet .field+.gp{margin-top:14px}
 .mg .btn.on{box-shadow:inset 0 0 0 2px var(--ink)}
@@ -3652,10 +3653,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (const f3 of ["notes", "dayName", "deload", "light", "limited", "cardio", "chk"]) {
       if (canon(cur2[f3]) === canon(base[f3])) res[f3] = pre[f3];
     }
-    if (canon(cur2.pics) === canon(base.pics)) {
-      if (pre.pics === void 0) delete res.pics;
-      else res.pics = pre.pics;
-    }
+    for (const f3 of ["pics", "equip"])
+      if (canon(cur2[f3]) === canon(base[f3])) {
+        if (pre[f3] === void 0) delete res[f3];
+        else res[f3] = pre[f3];
+      }
     return res;
   }
 
@@ -25118,7 +25120,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   }
   function extraRepAt(d3, b2) {
     const t4 = b2.tgt;
-    if (!t4 || t4.kind !== "reps" || d3.editingId || d3.past || effTarget(b2) !== t4) return -1;
+    if (!t4 || b2.same || t4.kind !== "reps" || d3.editingId || d3.past || effTarget(b2) !== t4) return -1;
     const step2 = repStep(EX(b2.exId)), hi = +b2.plan.repMax;
     const rows3 = b2.sets.flatMap(
       (x2, i5) => !isMain(x2) ? [] : [{ i: i5, open: !x2.done && x2.r == null, done: x2.done, sg: x2.sg, w: effW(b2, i5, d3.date), r: x2.r ?? greyR(b2, i5) }]
@@ -38585,9 +38587,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
     if (!b2) return null;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ntH"><div class="sheet-h"><h3 id="ntH">Note</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${m3.title}</p>
-    ${k2 ? b`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b2.exId)) ? "Seat 4, narrow grip" : "Feet flat, pause on the chest"} .value=${machineSetup(b2.exId, k2) || ""}></textarea></label>` : A}
+    ${k2 ? b`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b2.exId)) ? "Seat 4, narrow grip" : "Rack at 12, wide grip"} .value=${machineSetup(b2.exId, k2) || ""}></textarea></label>` : A}
     <label class="field u-mt10">Only Today<textarea rows="3" id="mNote" maxlength=${LIMITS.note} placeholder="Left shoulder a bit tight" data-first .value=${m3.text || ""}></textarea></label>
-    <p class="small muted">Shown once more next time. Pictures stay on this phone.</p>${picStrip(m3.bi)}
+    <p class="small muted">Shown next time too, until you write another. Pictures stay on this phone.</p>${picStrip(m3.bi)}
     <button type="button" class="btn primary fullw u-mt12" data-act="noteSave">Save</button></div>`;
   }
   var TYPING_REPS = 50;

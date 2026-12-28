@@ -314,9 +314,9 @@ export function noteSheet(m: { bi: number; title: string; text?: string | undefi
   if (!b) return null;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ntH"><div class="sheet-h"><h3 id="ntH">Note</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${m.title}</p>
-    ${k ? html`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b.exId)) ? 'Seat 4, narrow grip' : 'Feet flat, pause on the chest'} .value=${machineSetup(b.exId, k) || ''}></textarea></label>` : nothing}
+    ${k ? html`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b.exId)) ? 'Seat 4, narrow grip' : 'Rack at 12, wide grip'} .value=${machineSetup(b.exId, k) || ''}></textarea></label>` : nothing}
     <label class="field u-mt10">Only Today<textarea rows="3" id="mNote" maxlength=${LIMITS.note} placeholder="Left shoulder a bit tight" data-first .value=${m.text || ''}></textarea></label>
-    <p class="small muted">Shown once more next time. Pictures stay on this phone.</p>${picStrip(m.bi)}
+    <p class="small muted">Shown next time too, until you write another. Pictures stay on this phone.</p>${picStrip(m.bi)}
     <button type="button" class="btn primary fullw u-mt12" data-act="noteSave">Save</button></div>`;
 }
 

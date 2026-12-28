@@ -359,8 +359,8 @@ export function loweredTo(b: DraftBlock): number | null {
 /** The row where one more rep (or a hold's step) reaches the block's target, or -1 with none to mark. */
 export function extraRepAt(d: Pick<Draft, 'date' | 'editingId' | 'past'>, b: DraftBlock): number {
   const t = b.tgt;
-  // Trimmed to fewer sets than the target counts, nothing is beaten (blockProgress), so nothing is asked past them.
-  if (!t || t.kind !== 'reps' || d.editingId || d.past || effTarget(b) !== t) return -1;
+  // Trimmed to fewer sets than the target counts, nothing is beaten (blockProgress), so nothing is asked past them; nor past last time's where the lifter asked for those.
+  if (!t || b.same || t.kind !== 'reps' || d.editingId || d.past || effTarget(b) !== t) return -1;
   const step = repStep(EX(b.exId)),
     hi = +b.plan.repMax;
   const rows = b.sets.flatMap((x, i) =>

@@ -623,11 +623,12 @@ export function mergeDraft(base0: unknown, cur0: unknown, pre0: unknown, saved: 
   for (const f of ['notes', 'dayName', 'deload', 'light', 'limited', 'cardio', 'chk']) {
     if (canon(cur[f]) === canon(base[f])) res[f] = pre[f];
   }
-  // The workout's pictures go back the same way, absent where they were, so one taken off comes back.
-  if (canon(cur.pics) === canon(base.pics)) {
-    if (pre.pics === undefined) delete res.pics;
-    else res.pics = pre.pics;
-  }
+  // Its pictures and its limited equipment go back the same way, absent where they were, so one taken off comes back.
+  for (const f of ['pics', 'equip'] as const)
+    if (canon(cur[f]) === canon(base[f])) {
+      if (pre[f] === undefined) delete res[f];
+      else res[f] = pre[f];
+    }
   // The same session with each exercise and field taken from one of its versions.
   return res;
 }
