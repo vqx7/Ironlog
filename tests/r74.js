@@ -108,10 +108,10 @@ async function startPast(D, date, exId, { old = false } = {}) {
 
 // Adds a lift from the open picker (or opens the picker first), then closes it.
 async function addLift(D, exId) {
-  let pick = await D.page.$(`#modal .pick[data-ex="${exId}"]`);
+  let pick = await D.page.$(`#modal [data-act="pickDo"][data-ex="${exId}"]`);
   if (!pick) {
     await D.ev(() => { const L = window.__ironlog; if (L.ui.modal && L.ui.modal.kind === 'picker') { L.ui.modal.q = ''; L.render(); } });
-    pick = await D.page.$(`#modal [data-ex="${exId}"]`);
+    pick = await D.page.$(`#modal [data-act="pickDo"][data-ex="${exId}"]`);
   }
   if (pick) await pick.click();
   else throw new Error('no picker row for ' + exId);
@@ -292,7 +292,7 @@ async function finish(D, date) {
     ok(r.none.prs.includes('2026-10-29 Weight PR') && /BW\+22\.5/.test(r.none.next), '6. guard: their weight PR and next target are as before', r.none);
     ok(r.weighed.bests.filter((v, i) => i !== 2).every(v => v != null && v > 100) && r.weighed.atb > 100, '6. guard: once a weigh-in is logged, estimates read the body and the load (over 100 kg at 80 kg; the session of 12 with none added is past the estimate\'s reps either way)', r.weighed);
     const guide = await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); return document.querySelector('#modal').textContent.replace(/\s+/g, ' '); });
-    ok(guide.split('With no weigh-in they count only the weight you add.').length === 2 && guide.includes('a bodyweight lift with no weigh-in yet by its reps, at the load you use now'), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
+    ok(guide.split('With no weigh-in they count only the weight you add.').length === 2 && guide.includes('a leg raise, or a bodyweight lift with no weigh-in yet, by its reps, at the load you use now'), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
     ok(!D.errors.length, '6. no page errors', D.errors);
     await D.browser.close();
   }
@@ -349,8 +349,7 @@ async function finish(D, date) {
     const go = await page.$('#modal [data-act="pastGo"][data-day="free"]');
     if (go) await go.click(); else await ev(() => window.__ironlog.ACT.pastGo({ dataset: { day: 'free' } }));
     await wait(300);
-    const pick = await page.$('#modal .pick[data-ex="bench"]');
-    if (pick) await pick.click(); else await ev(() => { const el = document.querySelector('#modal [data-ex="bench"]'); if (el) el.click(); });
+    await page.click('#modal [data-act="pickDo"][data-ex="bench"]');
     await wait(300);
     const bi = await ev(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'bench'));
     await page.fill(`input[data-b="${bi}"][data-s="0"][data-f="w"]`, '100');

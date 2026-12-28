@@ -211,22 +211,21 @@ async function shortAt(page, v) {
     // e. Settings: add a plate, see it, take it off; a bad entry and a repeat say why.
     const E = await open(FILE, { w: 390, h: 844, clock: DAY + 'T10:00:00' });
     const pg = E.page;
-    const gymOpen = () => pg.evaluate(() => document.querySelectorAll('#view details[data-sk="settings:gym"]').forEach(d => { d.open = true; }));
-    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'kg'; L.state.settings.gym = { u: 'kg', plates: [25, 20, 15, 10, 5, 2.5, 1.25] }; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:gym'] = true; L.render(); });
+    // Your Gym is a page of Settings, open over the tab: nothing to unfold.
+    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'kg'; L.state.settings.gym = { u: 'kg', plates: [25, 20, 15, 10, 5, 2.5, 1.25] }; L.saveNow(); L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); });
     await wait(300);
-    await gymOpen();
     await wait(200);
     const has = await pg.$('#gymPlateNew');
     ok(!!has, '2e. Settings has a field for another plate');
     if (has) {
-      const add = async v => { await gymOpen(); await pg.fill('#gymPlateNew', v); await pg.evaluate(() => document.querySelector('[data-act="gymPlateAdd"]').click()); await wait(350); return pg.evaluate(() => ({ plates: (window.__ironlog.state.settings.gym || {}).plates || null, toast: (document.getElementById('toast') || {}).innerText || '', chip: !!document.querySelector('[data-act="gymPlate"][data-v="1"][aria-pressed="true"]') })); };
+      const add = async v => { await pg.fill('#gymPlateNew', v); await pg.evaluate(() => document.querySelector('[data-act="gymPlateAdd"]').click()); await wait(350); return pg.evaluate(() => ({ plates: (window.__ironlog.state.settings.gym || {}).plates || null, toast: (document.getElementById('toast') || {}).innerText || '', chip: !!document.querySelector('[data-act="gymPlate"][data-v="1"][aria-pressed="true"]') })); };
       const a = await add('1');
       ok(JSON.stringify(a.plates) === JSON.stringify([25, 20, 15, 10, 5, 2.5, 1.25, 1]) && a.chip, '2e. 1 kg added: saved heaviest first and shown as a chip that is on', a);
       const rep = await add('1,0');
       ok(/already/.test(rep.toast) && rep.plates.length === 8, '2e. the same plate again says it is already there and adds nothing', rep);
       const bad = await add('70');
       ok(/printed on the plate/.test(bad.toast) && bad.plates.length === 8, '2e. 70 kg says what to type and adds nothing', bad);
-      await gymOpen(); await pg.evaluate(() => document.querySelector('[data-act="gymPlate"][data-v="1"]').click()); await wait(350);
+      await pg.evaluate(() => document.querySelector('[data-act="gymPlate"][data-v="1"]').click()); await wait(350);
       // Since 2.37 (NEW-87) 1 kg is one of the change plates Your gym always offers as a button, off until tapped, so
       // the plate going reads as its button off; a plate outside the usual and change plates goes from the list too.
       const off = await pg.evaluate(() => { const c = document.querySelector('[data-act="gymPlate"][data-v="1"]'); return { plates: (window.__ironlog.state.settings.gym || {}).plates || null, chip: !!c && c.getAttribute('aria-pressed') !== 'false' }; });
@@ -240,28 +239,28 @@ async function shortAt(page, v) {
   if (run(3)) {
     const D = await open(FILE, { w: 320, h: 700, clock: DAY + 'T10:00:00' });
     const pg = D.page;
-    const read = () => pg.evaluate(() => [...document.querySelectorAll('#view > [data-mkey]')].map(x => x.dataset.mkey));
-    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:general'] = true; L.ui.folds['settings:look'] = true; L.render(); });
-    await pg.waitForTimeout(300);
-    const r = await pg.evaluate(() => {
-      const sec = k => document.querySelector(`#view > [data-mkey="${k}"]`);
-      const title = k => (sec(k) && (sec(k).querySelector('h2, h3, .sec-t') || {}).textContent || '').trim();
-      const has = (k, sel) => !!(sec(k) && sec(k).querySelector(sel));
+    // Since 3.0 Settings is pages: the units are on Your Gym, the bodyweight's settings on You, the theme and the accent on Look.
+    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); });
+    const page = g => pg.evaluate(g => {
+      const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g } });
+      const has = sel => !!document.querySelector(`#setPage ${sel}`);
       return {
-        mTitle: title('general'), aTitle: title('look'),
-        m: ['[data-bind="unit"]', '[data-bind="bwGoalPct"]', '[data-bind="bwEvery"]'].every(q => has('general', q)) && !has('general', '[data-bind="theme"]') && !has('general', '[data-act="accent"]'),
-        a: has('look', '[data-bind="theme"]') && has('look', '[data-act="accent"]') && !has('look', '[data-bind="unit"]'),
+        title: (document.querySelector('#view h2') || {}).textContent.trim(),
+        unit: has('#set-unit'), goal: has('[data-set="bwGoalPct"]'), every: has('#set-bwEvery'),
+        theme: has('#set-theme'), accent: has('#set-accent'),
         wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth
       };
-    });
-    ok(/Measurements/.test(r.mTitle) && r.m, '3. Measurements holds units, the bodyweight goal and the weigh-in reminder', r);
-    ok(/Appearance/.test(r.aTitle) && r.a, '3. Appearance holds the theme and the accent', r);
-    const order = await read();
-    ok(order.indexOf('look') === order.indexOf('general') + 1, '3. Appearance sits right after Measurements', order);
-    await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.secOrder.settings = ['data', 'general', 'profile']; L.render(); });
-    await pg.waitForTimeout(200);
-    const saved = await read();
-    ok(saved.indexOf('data') < saved.indexOf('general') && saved.indexOf('general') < saved.indexOf('profile') && saved.indexOf('look') === saved.indexOf('general') + 1, '3. a saved order with General keeps Measurements where General was against the others, Appearance right after it', saved);
+    }, g);
+    const you = await page('you'), gym = await page('gym'), look = await page('look');
+    const r = {
+      mTitle: you.title, aTitle: look.title,
+      m: you.goal && you.every && !you.theme && !you.accent && !you.unit && gym.unit,
+      a: look.theme && look.accent && !look.unit,
+      wide: you.wide && gym.wide && look.wide,
+      you, gym, look
+    };
+    ok(/^You$/.test(r.mTitle) && r.m, '3. You holds the bodyweight goal and the weigh-in reminder, Your Gym the units', r);
+    ok(/^Look$/.test(r.aTitle) && r.a, '3. Look holds the theme and the accent', r);
     ok(r.wide, '3. guard: no sideways scroll at 320 px', r);
     await D.browser.close();
   }
@@ -273,7 +272,8 @@ async function shortAt(page, v) {
       const D = await open(FILE, { w: 390, h: 844, clock: DAY + 'T10:00:00', setup: ctx => ctx.addInitScript(init) });
       await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'today'; L.render(); });
       await D.page.waitForTimeout(300);
-      const shown = await D.page.evaluate(() => !!document.getElementById('installBar'));
+      // Since 3.0 the offer is Today's one message.
+      const shown = await D.page.evaluate(() => { const n = document.querySelector('#view #notice[data-k="install"]'); return !!n && /Get the app/.test(n.textContent); });
       await D.browser.close();
       return shown;
     };

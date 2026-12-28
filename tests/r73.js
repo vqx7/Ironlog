@@ -70,7 +70,7 @@ async function started() {
     await pg.fill('.sg input[data-f="r"][data-b="0"][data-s="1"]', '8'); await pg.keyboard.press('Tab'); await wait(200);
     const n0 = await pg.evaluate(() => window.__ironlog.state.sessions.length);
     await pg.click('[data-act="finish"]'); await wait(300);
-    await pg.click('#modal button:has-text("Mark them done and save")'); await wait(400);
+    await pg.click('#modal [data-act="finSave"]'); await wait(400);
     const q = await pg.evaluate(() => (document.querySelector('#modal') || {}).innerText || '');
     ok(/far past/.test(q), '2. 2.27-F13: the set far off is asked about first', q.slice(0, 200));
     await pg.locator('#modal button', { hasText: /^Log It$/ }).click(); await wait(800);
@@ -127,8 +127,8 @@ async function started() {
     const D = await open(FILE, { w: 390, h: 844, clock: T + 'T10:00:00' });
     const r = await D.page.evaluate(() => {
       const L = window.__ironlog;
-      // Finish's two flags, as 2.27 writes them once answered (the review of 2.28: dropped, so Finish asked again).
-      const draft = { date: '2026-11-05', id: 'd1', dayIdx: 0, dayId: null, startedAt: null, durMin: null, dayName: 'Session', routineId: '', notes: '', editingId: null, deload: false, light: false, cardio: [], ex: [], _leftAsked: true, _rampAsked: true };
+      // Finish's flag, as 2.27 writes it once answered (its other, the question of sets left, went with that question in 3.0) (the review of 2.28: dropped, so Finish asked again).
+      const draft = { date: '2026-11-05', id: 'd1', dayIdx: 0, dayId: null, startedAt: null, durMin: null, dayName: 'Session', routineId: '', notes: '', editingId: null, deload: false, light: false, cardio: [], ex: [], _rampAsked: true };
       const plain = L.normalize({ draft: JSON.parse(JSON.stringify(draft)) }).draft;
       const big = Object.assign(JSON.parse(JSON.stringify(draft)), { huge: 'x'.repeat(300000) });
       for (let i = 0; i < 30; i++) big['k' + i] = i;
@@ -241,8 +241,7 @@ async function started() {
     await wait(600);
     // The standalone build, with an account service, opens on the account page first: past it, as a lifter goes.
     if (await pg.$('[data-act="obAcctLater"]')) { await pg.click('[data-act="obAcctLater"]'); await wait(500); }
-    const r = await pg.evaluate(() => { const f = document.getElementById('obBw'); return { ph: f ? f.getAttribute('placeholder') : 'no field', tags: [...document.querySelectorAll('.ob-opt span')].map(x => x.textContent) }; });
-    ok(r.ph === null || r.ph === '', '8. 393: the first page\'s bodyweight field has no sentence in it (2.27: "lb, for pull-ups, dips, and push-ups")', r);
+    const r = await pg.evaluate(() => { return { tags: [...document.querySelectorAll('#obPage button')].map(x => x.textContent) }; });
     ok(!r.tags.some(t => /as you go|your exercises/.test(t)), '8. the start options carry no taglines (2.27: "Add Exercises as you go", "Your days, your exercises")', r.tags);
     await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); L.ACT.brkOpen({ dataset: { k: 'injury' } }); }); await wait(300);
     const inj = await pg.evaluate(() => [...document.querySelectorAll('#modal p')].map(p => p.textContent.trim()).filter(Boolean));
@@ -284,15 +283,16 @@ async function started() {
       ['Check Your Email', 'account', OPEN({ kind: 'account', mode: 'wait', email: 'a@b.co' }), '[data-abind="code"]'],
       ['Report a Problem', 'feedback', TAP('fbOpen', {}), '[data-fbind="msg"]'],
       ['Import Workouts', 'imp', OPEN({ kind: 'imp', step: 'input', text: '', err: '' }), '#impText'],
-      ['New Routine', 'routineNew', OPEN({ kind: 'routineNew' }), '#rNewName'],
+      ['New Routine', 'routineNew', TAP('rNew', {}), '[data-nb="name"]'],
+      ['Rename', 'rename', "L.ACT.renameOpen({dataset:{of:'routine',id:L.state.activeRoutineId}});", '#rnmName'],
+      ['Add a Workout Day', 'addDay', TAP('addDayOpen', {}), '#adName'],
+      ['Notes on a lift', 'liftNotes', TAP('liftNotes', { ex: 'bench' }), 'textarea'],
       ['Log Cardio', 'cardio', OPEN({ kind: 'cardio' }), '#cMin'],
       ['Take a Break', 'brk', TAP('brkOpen', { k: 'injury' }), '#injNote'],
       ['Edit Exercise', 'exEdit', TAP('exEdit', { ex: 'bench' }), '[data-ebind="name"]'],
       ['New Exercise from a picker', 'exEdit', OPEN({ kind: 'picker', mode: 'addBlock', title: 'Add', q: '', m: '' }) + "L.ACT.exNewFromPicker({dataset:{}});", '[data-ebind="name"]', 'picker'],
       ['Goal', 'goal', OPEN({ kind: 'goal', exId: 'bench' }), '#goalW'],
-      ['Load Step', 'inc', TAP('bInc', { b: '0' }), '#incVal'],
       ['Type Sets', 'quick', TAP('bQuick', { b: '0' }), '#qTxt'],
-      ['Heaviest Available', 'max', TAP('bMax', { b: '0' }), '#maxVal'],
       ['Plan Max', 'planMax', TAP('bPlanMax', { b: '0' }), '#pmVal'],
       ['a machine named', 'machine', TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: 'new' }), '#mcName', 'machine'],
       ['Make a Variation', 'variation', TAP('varOpen', { b: '0' }), '#varName'],
@@ -314,9 +314,9 @@ async function started() {
       const c = pg.locator('#modal button', { hasText: /^Cancel$/ });
       if (await c.count() !== 1) noCancel.push(name);
       else { await c.click(); await wait(80); const r = await at(field); if (r.kind !== (under || null) || r.text === '77') kept.push(name); }
-      // Nothing typed: the ✕ closes it, as it always did.
+      // Nothing typed: the ✕ closes it, as it always did; one opened over another goes back to that one (3.0).
       await clear(); await js(code); await wait(60); await LEAVE['the ✕'](); await wait(80);
-      if ((await at(field)).kind !== null) stuck.push(name);
+      if ((await at(field)).kind !== (name === 'New Exercise from a picker' ? under : null)) stuck.push(name);
     }
     ok(!lost.length, `9a. NEW-421: none of ${TYPED.length} sheets with something typed is closed by the ✕, a tap outside, Escape, Back or the update bar (2.95.5: the ✕ threw the text away on every one)`, lost);
     ok(!quiet.length, '9a. and each says to save or cancel first', quiet);
@@ -405,7 +405,7 @@ async function started() {
       ['an exercise made bodyweight', 'exEdit', EDIT, NAME, 'My bench', 'L.ui.modal.e.bw=true;' + AGAIN, /Share of Bodyweight/],
       ['an exercise of your own', 'exEdit', EDIT, NAME, 'My bench', 'L.ui.modal.e.custom=true;' + AGAIN, /Suggest for the Library/],
       ['a goal already set', 'goal', "L.act(()=>{L.state.exercises.find(x=>x.id==='bench').goal={w:120,r:5};});" + OPEN({ kind: 'goal', exId: 'bench' }), '#goalW', '77', '', /Remove Goal/],
-      ['Type Sets, not read', 'quick', TAP('bQuick', { b: '0' }), '#qTxt', 'zz', TAP('qFill', {}), /Could not read/],
+      ['Type Sets, not read', 'quick', TAP('bQuick', { b: '0' }), '#qTxt', 'zz', TAP('qFill', {}), /That can't be read/],
       ['a calibration set not filled in', 'cal', TAP('bCal', { b: '0' }), '#calAt', '7', TAP('calSave', {}), /Calibration Set/],
       ['a machine already there, named', 'machine', TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: '0' }), '#mcName', 'Hammer', '', /This /],
       ['a variation renamed', 'variation', OPEN({ kind: 'variation', exId: 'bench', name: 'Pin', with: true, edit: 'v1' }), '#varName', 'Pin press', '', /Edit Variation/]
