@@ -8,6 +8,7 @@ import { EXIn, everySet, onMachine, exOnIn } from './model';
 import { prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
 import { prAdd, prOfSet, prReadIn, prSoFar } from './prs';
+import { bwLoadIn, scoredIn } from './setread';
 import { IDXIn, liftReadIn } from './logindex';
 
 /* The bests a lift had up to a date, for a past session entered after later
@@ -121,7 +122,11 @@ function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Rec
   for (const x of exps) {
     // Drop sets are left out, as the board's help says, a block of drop sets alone too.
     if (x.dropOnly) continue;
-    const { scored, base } = prReadIn(M, ex, x.date);
+    /* A standing record is read at the bodyweight of its day, and a day before the first weigh-in at that first one, the
+       nearest known: an old set keeps its place and its estimate. (The PRs listed for such a day stay as judged then:
+       prs.ts prReadIn.) */
+    const scored = scoredIn(M, ex),
+      base = bwLoadIn(M, ex, x.date);
     const at = { date: x.date, sid: x.sid };
     // Judged at the load it stands for (`j`): the same weight in the other unit is no heavier.
     const sets = everySet(x).map(p => ({ p, j: prSameLoad(p.w, p.u ?? null, seen), ...at }));

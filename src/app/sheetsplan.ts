@@ -69,7 +69,7 @@ export function templatesSheet(m: {
   return sheet(
     'tplH',
     'Choose a Routine',
-    html`${m.imported ? html`<p class="small muted u-m0-0-8">Your workouts are in. The file didn't say which day each was, so pick the routine you follow, or the closest.</p>` : nothing}<p class="gl">Days a Week</p><div class="chips u-mb10" role="group" aria-label="Days a week">${[0, ...PROF_DAYS].map(d => html`<button type="button" class=${d === n ? 'chip on' : 'chip'} data-act="tplDays" data-n=${String(d)} aria-pressed=${String(d === n)}>${d || 'Any'}</button>`)}</div>
+    html`${m.imported ? html`<p class="small muted u-m0-0-8">Your workouts are in. They don't repeat enough to tell your routine, so pick the one you follow, or the closest.</p>` : nothing}<p class="gl">Days a Week</p><div class="chips u-mb10" role="group" aria-label="Days a week">${[0, ...PROF_DAYS].map(d => html`<button type="button" class=${d === n ? 'chip on' : 'chip'} data-act="tplDays" data-n=${String(d)} aria-pressed=${String(d === n)}>${d || 'Any'}</button>`)}</div>
 ${group(n ? readyRows(n) : readyRows())}${group([
       navRow('Build Your Own', 'rNew', { sub: 'Name your workouts, then add exercises' }),
       m.imported ? nothing : navRow('Import', 'impOpen', { sub: 'From another app or a spreadsheet' })

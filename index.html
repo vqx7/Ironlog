@@ -371,7 +371,7 @@ b,strong{font-weight:650}
 body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:25;pointer-events:none}
 @media (display-mode:standalone){:root[data-theme="light"] body::before{background:#0b0c0e}}
 @media (display-mode:standalone) and (prefers-color-scheme:light){:root:not([data-theme="dark"]) body::before{background:#0b0c0e}}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vh{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* The month calendar sheet. */
 .cal-h{display:flex;align-items:center;gap:6px}
 .cal-h h3,.cal-h h4{flex:1;text-align:center;margin:0;font:800 calc(24*var(--t))/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
@@ -1634,6 +1634,9 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 
 /* A tab that cannot reach its log (page.ts lostShow): one line over everything, taking every tap. */
 .lost{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--ink);font:600 calc(17*var(--t))/1.4 var(--font);text-align:center}
+.lost.failed{flex-direction:column;gap:12px}
+.lost.failed p{margin:0 0 8px}
+.lost.failed .btn{min-width:200px}
 </style>
 </head>
 <body>
@@ -2697,6 +2700,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var TURNSTILE_SITE_KEY = "";
   var TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
   var TURNSTILE_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`;
+
+  // src/app/region.ts
+  var LB_REGIONS = ["US", "CA", "LR", "MM"];
+  function regionUnit() {
+    try {
+      const { region } = new Intl.Locale(navigator.language).maximize();
+      return region ? LB_REGIONS.includes(region) ? "lb" : "kg" : null;
+    } catch (e5) {
+      return null;
+    }
+  }
 
   // src/app/chunks.ts
   var CHUNK_HALF_DAY = 15;
@@ -7045,7 +7059,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     logLoad();
     window.addEventListener("error", (e5) => log("uncaught", e5.error || e5.message));
     window.addEventListener("unhandledrejection", (e5) => log("promise", e5.reason));
-    setState(fromDb ? opened(fromDb.log) : load());
+    const st = fromDb ? opened(fromDb.log) : load();
+    if (!device.hadLocal && device.ok) st.settings.unit = regionUnit() ?? st.settings.unit;
+    setState(st);
     asideStart().catch((e5) => {
       log("aside", e5);
     });
@@ -8624,10 +8640,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
 
   // src/app/prs.ts
   var PR_BEST = "Best Estimate";
-  var prReadIn = (M3, ex, date) => ({
-    scored: scoredIn(M3, ex),
-    base: bwLoadIn(M3, ex, date)
-  });
+  function prReadIn(M3, ex, date) {
+    const weighed = !ex.bw || bwKnownAtIn(M3, date) != null;
+    return { scored: weighed && scoredIn(M3, ex), base: weighed ? bwLoadIn(M3, ex, date) : 0 };
+  }
   function prSoFar() {
     return { front: [], prevMaxW: -Infinity, prevMaxU: null, seen: /* @__PURE__ */ new Map(), none: true };
   }
@@ -10116,7 +10132,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const seen = /* @__PURE__ */ new Map();
     for (const x2 of exps) {
       if (x2.dropOnly) continue;
-      const { scored: scored2, base } = prReadIn(M3, ex, x2.date);
+      const scored2 = scoredIn(M3, ex), base = bwLoadIn(M3, ex, x2.date);
       const at2 = { date: x2.date, sid: x2.sid };
       const sets = everySet(x2).map((p3) => ({ p: p3, j: prSameLoad(p3.w, p3.u ?? null, seen), ...at2 }));
       const beats = (a2, b2) => {
@@ -14899,11 +14915,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   function publishAgain() {
     try {
-      const heard2 = localStorage.getItem(WAL_KEY) === walSeen;
+      const heard3 = localStorage.getItem(WAL_KEY) === walSeen;
       const w2 = walRead();
       const top = Math.max(w2.n, kept.n) + 1;
       const nw = { n: top, b: TAB, from: top, d: w2.d };
-      if (!heard2) localStorage.setItem(WAL_KEY, JSON.stringify(nw));
+      if (!heard3) localStorage.setItem(WAL_KEY, JSON.stringify(nw));
       else {
         walWrite(nw);
         kept.n = top;
@@ -19709,9 +19725,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return IDX().prs.filter((x2) => x2.date >= from && x2.big);
   }
   function onTarget(avg) {
-    const tg = Object.values(muscleStatus(avg)).filter((x2) => x2.st !== "track");
-    return { n: tg.filter(metSt).length, of: tg.length };
+    const sets = avg ?? IDX().weekSets[weekStart(today())] ?? {};
+    const tg = Object.values(muscleStatus(sets, !avg)).filter((x2) => x2.st !== "track");
+    return { n: tg.filter(metSt).length, of: tg.length, soFar: !avg, sets };
   }
+  var onTargetSaid = (t4) => `${t4.n} of ${t4.of} on target${t4.soFar ? " so far" : ""}`;
   var liftsWithPR = (prs) => new Set(prs.map((p3) => p3.exId)).size;
   var liftWord = (n3) => n3 === 1 ? "lift" : "lifts";
   function recent4w() {
@@ -22908,6 +22926,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       openModal({ kind: "bw", ex: id ? EX(id).name : void 0, date: d3 && isDate(d3) && d3 <= today() ? d3 : void 0 });
     }
   };
+  function bwLift() {
+    const R2 = activeRoutine();
+    const planned = freeMode() ? null : R2.days.flatMap((d3, i5) => d3.items.flatMap((it) => EX(it.exId).bw ? [{ id: it.exId, i: i5 }] : []))[0] ?? null;
+    const id = planned?.id ?? state.sessions.flatMap((s3) => s3.demo ? [] : s3.ex).find((b2) => EX(b2.exId).bw)?.exId;
+    return id ? { id, on: planned && R2.schedule === "weekly" ? ` on ${WEEKDAYS[planned.i]}` : "" } : null;
+  }
+  var bwFirstOnToday = () => !!bwEvery() && !state.bodyweights.length && !!bwLift();
 
   // src/app/liftview.ts
   function liftMachineShown(exId) {
@@ -26781,17 +26806,23 @@ ${months.map(
   }
   var nowOf = (k2) => SETTINGS[k2]?.now() ?? "";
   var setRow = (id, name, draw2, was = "") => ({ id, name, was, draw: draw2 });
+  var heard2 = (o3, list = []) => [o3.was ?? "", typeof o3.sub === "string" ? o3.sub : "", ...list.map(([, l4]) => l4)].join(" ");
   function setSwitch(k2, name, o3 = {}) {
     const on = !!nowOf(k2);
     return setRow(
       k2,
       name,
       switchRow(name, on, "setTo", { sub: o3.sub, tip: o3.tip, off: o3.off, data: { s: k2, v: on ? "" : "on" } }),
-      o3.was
+      heard2(o3)
     );
   }
   function setChoice(k2, name, list, o3 = {}) {
-    return setRow(k2, name, choiceRow(name, "setTo", list, nowOf(k2), { s: k2 }, { sub: o3.sub, tip: o3.tip }), o3.was);
+    return setRow(
+      k2,
+      name,
+      choiceRow(name, "setTo", list, nowOf(k2), { s: k2 }, { sub: o3.sub, tip: o3.tip }),
+      heard2(o3, list)
+    );
   }
   function setMenu(k2, name, list, o3 = {}) {
     const now3 = nowOf(k2);
@@ -26801,7 +26832,7 @@ ${months.map(
       b`<div class="nav inr">${rowHead(name, o3)}<select data-set=${k2} aria-label=${name}>${list.map(
         ([v3, l4]) => b`<option value=${v3} .selected=${l3(v3 === now3)}>${l4}</option>`
       )}</select></div>`,
-      o3.was
+      heard2(o3, list)
     );
   }
   function smallBox(name, value, empty, at2) {
@@ -26893,7 +26924,7 @@ ${months.map(
         sub: now3.sub,
         tip: cloud.on ? `A new phone or a cleared browser loses nothing: sign in and your log comes back. Deleted items wait in **Recently Deleted** for ${TRASH_DAYS} days, and **Undo** covers the last ${UNDO_DAYS} days.` : isStandalone() ? "Deleting the app from the home screen deletes the log on this phone. An account keeps it, or save a backup file below." : "Clearing this browser's data deletes the log here. An account keeps it, or save a backup file below."
       })}${go}</div>`,
-      "sign in sign out sync save now"
+      "sign in sign out log in login password sync save now"
     );
     if (!u4)
       return [
@@ -26902,7 +26933,7 @@ ${months.map(
           "signIn",
           "Sign In",
           b`<div class="pair set2"><button type="button" class="btn primary" data-act="acctOpen" data-mode="signup">Create Account</button><button type="button" class="btn" data-act="acctOpen" data-mode="signin">Sign In</button></div>`,
-          "create account"
+          "create account sign up log in login password"
         ) : null
       ];
     return [
@@ -26962,7 +26993,8 @@ ${months.map(
           setRow(
             "impOpen",
             "Import Workouts",
-            navRow("Import Workouts", "impOpen", { sub: "Notes, a spreadsheet or another app" })
+            navRow("Import Workouts", "impOpen", { sub: "Notes, a spreadsheet or another app" }),
+            "notes spreadsheet csv another app hevy strong fitnotes"
           ),
           setRow(
             "exportCsv",
@@ -27026,7 +27058,7 @@ ${months.map(
           "report",
           "Report a Problem",
           navRow("Report a Problem", "fbOpen", { sub: "Or ask a question, or send an idea", data: { cat: "bug" } }),
-          "tell us feedback contact"
+          "tell us feedback contact bug question idea"
         ),
         acct.reader && FB() ? setRow("inbox", "Reports Inbox", navRow("Reports Inbox", "fbInbox")) : null
       ]
@@ -27266,7 +27298,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
               ["lb", "lb and Inches"],
               ["kg", "kg and cm"]
             ],
-            { sub: "Everywhere in the app", was: "measurements" }
+            { sub: "Everywhere in the app", was: "measurements pounds lbs kilograms metric imperial" }
           ),
           setRow(
             "gymUnit",
@@ -27847,7 +27879,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
             ["manual", "By Hand"],
             ["off", "Off"]
           ]),
-          setSwitch("timerSound", "Sound and Vibration", { sub: "When rest ends", off }),
+          setSwitch("timerSound", "Sound and Vibration", { sub: "When rest ends", off, was: "beep vibrate buzz alarm" }),
           setSwitch("timerCompact", "Compact Timer", { sub: "A small pill in the corner", off }),
           setSwitch("wakeLock", "Keep the Screen On", {
             sub: "During a workout",
@@ -27926,7 +27958,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
               ["dark", "Dark"],
               ["light", "Light"]
             ],
-            { was: "appearance" }
+            { was: "appearance mode night" }
           ),
           setChoice("style", "Style", [["", "Standard"], ...STYLES]),
           styleNow(state.settings) ? null : setRow("accent", "Accent Color", accentPart(), "accent colour")
@@ -29817,7 +29849,7 @@ ${group([
     const { weeks } = weekStreak(), why = streakWhy(), b2 = breakOn(today()), w2 = weekStats(), more = Math.max(0, w2.planDays - w2.doneDays), first = !weeks && !state.sessions.some((x2) => !x2.demo && x2.date < weekStart(today()));
     const kept2 = !!weeks && restedSince();
     const title = kept2 ? `Your ${weeks}-week streak is kept` : weeks ? `${weeks}-week streak` : first ? "First week" : why && !why.open ? why.text : "No streak yet";
-    const line = why?.open ? why.text : b2?.k === "rest" ? "Paused while you rest" : !more ? "This week is done" : weeks ? `${more} more this week ${more === 1 ? "makes" : "make"} it ${weeks + 1}` : `${more} more this week ${more === 1 ? "starts" : "start"} ${first ? "your streak" : "a new one"}`;
+    const line = why?.open ? why.text : b2?.k === "rest" ? "Paused while you rest" : !more ? "This week is done" : weeks ? `${more} more this week ${more === 1 ? "makes" : "make"} it ${weeks + 1}` : `${more} more this week ${more === 1 ? "starts" : "start"} ${first ? "your streak" : "a new streak"}`;
     return { weeks, title, line };
   }
   function streakPart() {
@@ -30526,7 +30558,7 @@ ${group([
   }
   function bwAskCard(d3) {
     if (d3.editingId || d3.past || state.bodyweights.length || !d3.ex.some((b2) => EX(b2.exId).bw)) return "";
-    if (prefGet(BWASK_KEY)) return "";
+    if (prefGet(BWASK_KEY) || bwFirstOnToday()) return "";
     return b`<div class="card" id="bwAsk"><p class="small u-m0-0-8"><b>Your Bodyweight</b>, for bodyweight lifts ${tipButton("It counts in bodyweight lifts, for weight lifted and estimates. Logged as a weigh-in for today; add more on Today, under Body.", "About bodyweight")}</p>
   <div class="row"><label class="field u-f1_m0" for="bwVal"><span class="vh">Bodyweight (${bodyU()})</span>${bodyField("bwVal", { placeholder: `Weight (${bodyU()})`, label: `Bodyweight (${bodyU()})` })}</label>${bodyUnitTap("bwVal")}<button class="btn sm primary" data-act="addBW">Save</button><button class="btn sm" data-act="bwAskNo">Not Now</button></div></div>`;
   }
@@ -31774,8 +31806,8 @@ ${group([
     return pct == null || pct >= RIR_COVER_PCT ? A : b`<p class="small muted hastip u-m8-0-0" data-tip="A set without RIR counts in full. The lighter shading shows those sets.">RIR on ${pct}% of recent sets. The lighter part of each bar is assumed.</p>`;
   }
   function musclesSec(I2) {
-    const avg = avgWeeks(regionWk()), rs = regionSrc(), on = avg ? onTarget(avg) : null, w2 = avgWait(), all = !!ui.dashMore?.["tracked"];
-    const bars = avg ? b`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)} The line is where a target starts.</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I2)}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>`;
+    const avg = avgWeeks(regionWk()), rs = regionSrc(), on = onTarget(avg), w2 = avgWait(), all = !!ui.dashMore?.["tracked"];
+    const bars = avg ? b`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)} The line is where a target starts.</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I2)}` : b`<p class="muted u-m0">${w2.lead}An average ${w2.kind === "back" ? "comes back" : "starts"} after ${w2.after}.</p>${Object.values(on.sets).some((v3) => v3 > 0) ? b`<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, this week so far. The line is where a target starts.</p>${volumeRows(on.sets, { soFar: true, open: true, all })}` : A}`;
     const st = avg ? muscleStatus(avg) : null, more = st && avg && !all ? MK.filter((m3) => st[m3].st === "track" && (avg[m3] || 0) > 0).length : 0;
     const hurt = [...injuredSet()].map(injLabel);
     return section({
@@ -31783,7 +31815,7 @@ ${group([
       key: "volume",
       id: "sec-volume",
       title: "Muscles",
-      sub: noLog() ? "Nothing logged yet" : on ? b`<b>${on.n} of ${on.of}</b> on target` : "After your first full week",
+      sub: noLog() ? "Nothing logged yet" : b`<b>${on.n} of ${on.of}</b> on target${on.soFar ? " so far" : ""}`,
       help: "sec-volume",
       helpBody: "A working set counts 1 for its main muscle and half for each helping muscle. Targets come from your plan until you type your own.",
       body: noLog() ? b`<p class="muted u-m0">Fills in after a few workouts.</p>` : b`${bars}${hurt.length ? b`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : A}<div class="row u-mt10"><button type="button" class="btn sm" data-act="weekSetsOpen">Week by Week</button>${more ? b`<button type="button" class="btn sm" ${tap("dashMore", { k: "tracked" })}>${more} More</button>` : A}<button type="button" class="btn sm" data-act="bandsGo">Targets</button></div>
@@ -31979,7 +32011,7 @@ ${group(
 
   // src/app/stats.ts
   function tilesPart() {
-    const { weeks, best } = weekStreak(), w2 = weekStats(), prs = liftsWithPR(recent4w().prs);
+    const { weeks, best } = weekStreak(), w2 = weekStats(), prs = liftsWithPR(recent4w().prs), ever = IDX().prs.some((p3) => p3.big);
     const tile = (name, v3, under3, act2, data = {}, cls = "") => b`<button type="button" ${tap(act2, data)}><i>${name}</i><b class=${cls}>${v3}</b><span>${under3}</span></button>`;
     return b`<div class="t2 t3">${tile(
       "This Week",
@@ -31988,12 +32020,12 @@ ${group(
       "calOpen"
     )}${tile(
       "Streak",
-      String(weeks),
-      `${weeks === 1 ? "week" : "weeks"}${best > weeks ? `, best ${best}` : ""}`,
+      weeks ? String(weeks) : NIL,
+      weeks ? `${weeks === 1 ? "week" : "weeks"}${best > weeks ? `, best ${best}` : ""}` : best ? `best ${best}` : "none yet",
       "goDash",
       { sec: "consistency" },
       weeks ? "hol" : ""
-    )}${tile("PRs", String(prs), `${liftWord(prs)}, ${RECENT_WEEKS} weeks`, "goDash", { sec: "records" })}</div>`;
+    )}${tile("PRs", ever ? String(prs) : NIL, ever ? `${liftWord(prs)}, ${RECENT_WEEKS} weeks` : "none yet", "goDash", { sec: "records" })}</div>`;
   }
   var TOWARD_SHOWN = 3;
   var moreButton = (k2, label) => b`<button type="button" class="btn sm u-mt8" ${tap("dashMore", { k: k2 })}>${label}</button>`;
@@ -32267,12 +32299,8 @@ ${group(
       const ago = daysBetween(last.date, t4), kg2 = fmtBody(last.kg);
       return ago >= n3 && !noLog() ? card2(`Last ${kg2} ${bodyU()}, ${ago} days ago.`, kg2) : A;
     }
-    const R2 = activeRoutine();
-    const planned = freeMode() ? null : R2.days.flatMap((d3, i5) => d3.items.flatMap((it) => EX(it.exId).bw ? [{ id: it.exId, i: i5 }] : []))[0] ?? null;
-    const id = planned?.id ?? state.sessions.flatMap((s3) => s3.demo ? [] : s3.ex).find((b2) => EX(b2.exId).bw)?.exId;
-    if (!id) return A;
-    const on = planned && R2.schedule === "weekly" ? ` on ${WEEKDAYS[planned.i]}` : "";
-    return card2(`${exName(id)}${on} counts it.`);
+    const lift = bwLift();
+    return lift ? card2(`${exName(lift.id)}${lift.on} counts it.`) : A;
   }
   function bodyCard() {
     const bws = [...state.bodyweights].sort((a2, b2) => a2.date < b2.date ? 1 : -1);
@@ -33205,15 +33233,9 @@ ${p3.all ? group(readyRows()) : b`<div class="chips f1d" role="group" aria-label
         "About the map"
       )}</p>${low.length && src === "avg" ? b`<div class="row u-mt6_g4"><span class="small muted">Below Target:</span>${low.slice(0, LOW_SHOWN).map((m3) => b`<button class="chip" data-act="mapSel" data-m=${m3}>${ML[m3]}</button>`)}</div>` : A}`;
     }
-    const N2 = MK.filter((m3) => S4(m3).st !== "track").length;
     const msub = (() => {
-      if (!avg) {
-        if (!state.sessions.length) return "none logged yet";
-        const n3 = MK.filter((m3) => metSt(S4(m3))).length;
-        return `${n3} of ${N2} on target so far`;
-      }
-      const t4 = onTarget(avg);
-      return `${t4.n} of ${t4.of} on target`;
+      if (!avg && !state.sessions.length) return "Nothing logged yet";
+      return onTargetSaid(onTarget(avg));
     })();
     const v3 = mapView() === "3d";
     B3.status = st;
@@ -35834,7 +35856,8 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const grouped = groupSessions(rec2, named2, offS);
     let groups = grouped.groups;
     const pop = grouped.pop;
-    groups = groups.filter((g2) => g2.list.length >= IMPORT_REPEATS);
+    const once = named2 && groups.length > 1 && groups.every((g2) => g2.list.length === 1);
+    if (!once) groups = groups.filter((g2) => g2.list.length >= IMPORT_REPEATS);
     if (!groups.length || groups.length > FROM_LOG.days || groups.reduce((a2, g2) => a2 + g2.list.length, 0) < pop.length * FROM_LOG.cover)
       return null;
     const lastOf2 = (g2) => g2.list[g2.list.length - 1] || first;
@@ -36404,6 +36427,40 @@ ${JSON.stringify(ctx3, null, 1)}`;
     }
   };
 
+  // src/app/fileout.ts
+  var LINK_MS = 1e3;
+  async function fileOut(data, filename, mime) {
+    try {
+      const file = typeof File === "function" ? new File([data], filename, { type: mime }) : null;
+      if (file && isStandalone() && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename });
+          return "shared";
+        } catch (e5) {
+          if (e5 instanceof Error && e5.name === "AbortError") return "cancelled";
+          log("export", e5);
+        }
+      }
+    } catch (e5) {
+      log("export", e5);
+    }
+    try {
+      const a2 = document.createElement("a");
+      a2.href = URL.createObjectURL(new Blob([data], { type: mime }));
+      a2.download = filename;
+      document.body.appendChild(a2);
+      a2.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a2.href);
+        a2.remove();
+      }, LINK_MS);
+      return "clicked";
+    } catch (e5) {
+      log("export", e5);
+      return "failed";
+    }
+  }
+
   // src/app/actsapp.ts
   function trashTidy() {
     const tr = state.trash, keep = trashShown().filter((t4) => !(t4.kind === "routine" && plainTemplate(t4.data)));
@@ -36423,43 +36480,18 @@ ${JSON.stringify(ctx3, null, 1)}`;
       { core: true }
     );
   }
-  var nameIs = (e5, n3) => e5 instanceof Error && e5.name === n3;
-  var LINK_MS = 1e3;
   async function exportFile(data, filename, mime, okMsg, onSaved2, fallbackTitle, fallbackHelp) {
-    try {
-      const file = typeof File === "function" ? new File([data], filename, { type: mime }) : null;
-      if (file && isStandalone() && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: filename });
-          if (onSaved2) onSaved2();
-          say(okMsg);
-          return;
-        } catch (e5) {
-          if (nameIs(e5, "AbortError")) {
-            say("saveCancelled");
-            return;
-          }
-          log("export", e5);
-        }
-      }
-    } catch (e5) {
-      log("export", e5);
+    const went = await fileOut(data, filename, mime);
+    if (went === "shared") {
+      if (onSaved2) onSaved2();
+      say(okMsg);
+      return;
     }
-    let clicked = false;
-    try {
-      const a2 = document.createElement("a");
-      a2.href = URL.createObjectURL(new Blob([data], { type: mime }));
-      a2.download = filename;
-      document.body.appendChild(a2);
-      a2.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a2.href);
-        a2.remove();
-      }, LINK_MS);
-      clicked = true;
-    } catch (e5) {
-      log("export", e5);
+    if (went === "cancelled") {
+      say("saveCancelled");
+      return;
     }
+    const clicked = went === "clicked";
     const asText2 = () => openModal({
       kind: "text",
       title: fallbackTitle,
@@ -36940,7 +36972,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     return sheet2(
       "tplH",
       "Choose a Routine",
-      b`${m3.imported ? b`<p class="small muted u-m0-0-8">Your workouts are in. The file didn't say which day each was, so pick the routine you follow, or the closest.</p>` : A}<p class="gl">Days a Week</p><div class="chips u-mb10" role="group" aria-label="Days a week">${[0, ...PROF_DAYS].map((d3) => b`<button type="button" class=${d3 === n3 ? "chip on" : "chip"} data-act="tplDays" data-n=${String(d3)} aria-pressed=${String(d3 === n3)}>${d3 || "Any"}</button>`)}</div>
+      b`${m3.imported ? b`<p class="small muted u-m0-0-8">Your workouts are in. They don't repeat enough to tell your routine, so pick the one you follow, or the closest.</p>` : A}<p class="gl">Days a Week</p><div class="chips u-mb10" role="group" aria-label="Days a week">${[0, ...PROF_DAYS].map((d3) => b`<button type="button" class=${d3 === n3 ? "chip on" : "chip"} data-act="tplDays" data-n=${String(d3)} aria-pressed=${String(d3 === n3)}>${d3 || "Any"}</button>`)}</div>
 ${group(n3 ? readyRows(n3) : readyRows())}${group([
         navRow("Build Your Own", "rNew", { sub: "Name your workouts, then add exercises" }),
         m3.imported ? A : navRow("Import", "impOpen", { sub: "From another app or a spreadsheet" })
@@ -41526,6 +41558,47 @@ ${past.length ? group(
     captchaMount();
   }
 
+  // src/app/startfail.ts
+  function storedBackup() {
+    try {
+      const text = storedText();
+      return text && `{"app":${JSON.stringify(STORAGE_ID)},"version":${JSON.stringify(APP_VERSION)},"exported":${JSON.stringify((/* @__PURE__ */ new Date()).toISOString())},"state":${text}}`;
+    } catch (e5) {
+      log("start", e5);
+      return null;
+    }
+  }
+  function startFailed() {
+    if (document.getElementById("lost")) return;
+    for (const c4 of Array.from(document.body.children)) c4.setAttribute("inert", "");
+    const el = document.createElement("div");
+    el.id = "lost";
+    el.className = "lost failed";
+    el.setAttribute("role", "alert");
+    const backup = storedBackup();
+    const said5 = document.createElement("p");
+    said5.textContent = `${APP_NAME} couldn't start.${backup ? " Your log is still on this phone." : ""}`;
+    const button2 = (name, cls, on) => {
+      const b2 = document.createElement("button");
+      b2.type = "button";
+      b2.className = cls;
+      b2.textContent = name;
+      b2.addEventListener("click", on);
+      return b2;
+    };
+    el.append(
+      said5,
+      button2("Try Again", "btn primary", () => location.reload())
+    );
+    if (backup)
+      el.append(
+        button2("Save My Log", "btn", () => {
+          void fileOut(backup, `${FILE_PREFIX}-log-${today()}.json`, "application/json");
+        })
+      );
+    document.body.appendChild(el);
+  }
+
   // src/app/main.ts
   function framed() {
     try {
@@ -42142,6 +42215,7 @@ ${past.length ? group(
   else
     start().catch((e5) => {
       log("start", e5);
+      startFailed();
     });
 })();
 </script>

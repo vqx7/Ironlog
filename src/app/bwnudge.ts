@@ -21,10 +21,10 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import type { DirectiveResult } from 'lit-html/directive.js';
 import { BW_EVERY_DEFAULT, bwEveryKept } from './layout';
 import { state, ui } from './store';
-import { EX, bodyU, fmtBody, fromDBody } from './live';
+import { EX, activeRoutine, bodyU, fmtBody, freeMode, fromDBody } from './live';
 import { closeX } from './sheetsmisc';
 import { openModal } from './page';
-import { fmtDate } from './format';
+import { WEEKDAYS, fmtDate } from './format';
 import { LU } from './display';
 import { isDate, numIn, today } from './util';
 
@@ -126,3 +126,15 @@ export const BW_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) => 
     openModal({ kind: 'bw', ex: id ? EX(id).name : undefined, date: d && isDate(d) && d <= today() ? d : undefined });
   }
 };
+
+/** The first lift that counts the lifter's bodyweight: one the routine plans, with its weekday where the week has them, else one already logged; null with neither. */
+export function bwLift(): { id: string; on: string } | null {
+  const R = activeRoutine();
+  const planned = freeMode()
+    ? null
+    : (R.days.flatMap((d, i) => d.items.flatMap(it => (EX(it.exId).bw ? [{ id: it.exId, i }] : [])))[0] ?? null);
+  const id = planned?.id ?? state.sessions.flatMap(s => (s.demo ? [] : s.ex)).find(b => EX(b.exId).bw)?.exId;
+  return id ? { id, on: planned && R.schedule === 'weekly' ? ` on ${WEEKDAYS[planned.i]}` : '' } : null;
+}
+/** Whether Today is where a first weigh-in is asked for (body.ts bwDueCard), put off or not: the workout then opens without asking the same again. */
+export const bwFirstOnToday = (): boolean => !!bwEvery() && !state.bodyweights.length && !!bwLift();

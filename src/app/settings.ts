@@ -114,7 +114,7 @@ function workoutLists(): SetList[] {
           ['manual', 'By Hand'],
           ['off', 'Off']
         ]),
-        setSwitch('timerSound', 'Sound and Vibration', { sub: 'When rest ends', off }),
+        setSwitch('timerSound', 'Sound and Vibration', { sub: 'When rest ends', off, was: 'beep vibrate buzz alarm' }),
         setSwitch('timerCompact', 'Compact Timer', { sub: 'A small pill in the corner', off }),
         setSwitch('wakeLock', 'Keep the Screen On', {
           sub: 'During a workout',
@@ -200,7 +200,7 @@ function lookLists(): SetList[] {
             ['dark', 'Dark'],
             ['light', 'Light']
           ],
-          { was: 'appearance' }
+          { was: 'appearance mode night' }
         ),
         setChoice('style', 'Style', [['', 'Standard'], ...STYLES]),
         styleNow(state.settings) ? null : setRow('accent', 'Accent Color', accentPart(), 'accent colour')

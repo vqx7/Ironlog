@@ -400,7 +400,9 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
           const plain = see(false, bw);
           const dated = JSON.parse(see(false, [...bw, late])),
             was = JSON.parse(plain);
-          return { rated: see(true, bw) === plain, prs: was.prs.length, weighed: JSON.stringify([dated.prs, dated.best]) === JSON.stringify([was.prs, was.best]) };
+          // A first weigh-in too: the PRs of the days before it stay as judged then, with no bodyweight known.
+          const old = t => JSON.stringify(JSON.parse(t).prs.filter(p => p[1] < late.date));
+          return { rated: see(true, bw) === plain, prs: was.prs.length, weighed: JSON.stringify([dated.prs, dated.best]) === JSON.stringify([was.prs, was.best]), first: old(see(false, [late])) === old(see(false, [])) };
         });
       },
       [
@@ -424,6 +426,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     );
     ok(res.every(r => r.rated) && res.reduce((a, r) => a + r.prs, 0) > 200, '3. rating the sets, or not, gives the same PRs, the same best sets and the same word on every lift', res.filter(r => !r.rated).length);
     ok(res.every(r => r.weighed), '3. a new weigh-in changes no PR and no record already dated', res.filter(r => !r.weighed).length);
+    ok(res.every(r => r.first), '3. nor does a first weigh-in change a PR of a day before it', res.filter(r => !r.first).length);
     // The two cases V decided on (2026-12-26): weight and reps make a PR, a rating never does.
     const two = await ev(() => {
       const L = window.__ironlog,

@@ -908,7 +908,10 @@ export function routineFromLog(
   const grouped = groupSessions(rec, named, offS);
   let groups = grouped.groups;
   const pop = grouped.pop;
-  groups = groups.filter(g => g.list.length >= IMPORT_REPEATS);
+  /* A file too short for anything to come twice, a week of notes headed Push, Pull and Legs, names its days itself:
+     each is a day, by its name. Where some come again, those are the routine and a workout done once is not. */
+  const once = named && groups.length > 1 && groups.every(g => g.list.length === 1);
+  if (!once) groups = groups.filter(g => g.list.length >= IMPORT_REPEATS);
   if (
     !groups.length ||
     groups.length > FROM_LOG.days ||

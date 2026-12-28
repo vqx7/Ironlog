@@ -19,7 +19,8 @@ import { statedE1 } from './formulas';
 import { showTab, state, ui } from './store';
 import { act, trashShown, undoStep } from './act';
 import { draftBack } from './worksets';
-import { isStandalone, installKind } from './env';
+import { installKind } from './env';
+import { fileOut } from './fileout';
 import { distShow, distU, machineLabels, machineName } from './display';
 import {
   closeModal,
@@ -71,10 +72,7 @@ function markExported(): void {
 }
 
 /** An error's name, else ''. */
-const nameIs = (e: unknown, n: string): boolean => e instanceof Error && e.name === n;
 
-/** How long after a download link is clicked its address is let go, in milliseconds. */
-const LINK_MS = 1000;
 /* Everything in this app lives in one browser, so "did the backup actually
    land" is the single question that matters. The downloads capability confirms
    the save, so that path marks the export itself. The anchor fallback confirms
@@ -90,43 +88,17 @@ async function exportFile(
   fallbackTitle: string,
   fallbackHelp: string
 ): Promise<void> {
-  /* The installed app on a phone: the share sheet is how a file reaches Files
-     or iCloud Drive (a download link inside a home-screen app on iOS opens a
-     preview with nowhere to save). A completed share is taken as saved. */
-  try {
-    const file = typeof File === 'function' ? new File([data], filename, { type: mime }) : null;
-    if (file && isStandalone() && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: filename });
-        if (onSaved) onSaved();
-        say(okMsg);
-        return;
-      } catch (e) {
-        if (nameIs(e, 'AbortError')) {
-          say('saveCancelled');
-          return;
-        }
-        log('export', e);
-      }
-    }
-  } catch (e) {
-    log('export', e);
+  const went = await fileOut(data, filename, mime);
+  if (went === 'shared') {
+    if (onSaved) onSaved();
+    say(okMsg);
+    return;
   }
-  let clicked = false;
-  try {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data], { type: mime }));
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(a.href);
-      a.remove();
-    }, LINK_MS);
-    clicked = true;
-  } catch (e) {
-    log('export', e);
+  if (went === 'cancelled') {
+    say('saveCancelled');
+    return;
   }
+  const clicked = went === 'clicked';
   // Shown as text instead, a backup's copy records the backup as its download would (onSaved), and no other text's does.
   const asText = (): void =>
     openModal({

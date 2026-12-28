@@ -49,6 +49,23 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
     ok((await texts('#setTab .nav')).join('|') === 'Rest Timer Workout|Compact Timer Workout', 'a search names the settings and the page each is on', await texts('#setTab .nav'));
     await page.fill('[data-setq]', 'rpe'); await wait(80);
     ok((await texts('#setTab .nav')).includes('Reps in Reserve Workout'), 'a setting is found by the name it had before');
+    // The words a lifter would type, not only the row's name: what it offers, and what other apps call it.
+    for (const [q, row] of [['kg', 'Units'], ['pounds', 'Units'], ['dark', 'Theme'], ['vibrate', 'Sound and Vibration'], ['beep', 'Sound and Vibration'], ['password', 'Account'], ['hevy', 'Import Workouts'], ['bug', 'Report a Problem'], ['backup', 'Back Up to a File'], ['plates', 'Plates on Hand']]) {
+      await page.fill('[data-setq]', q); await wait(60);
+      const got = await texts('#setTab .nav .a>b');
+      ok(got.includes(row), `"${q}" finds "${row}"`, got);
+    }
+    // No page is wider than the phone, at 390 and at 320: a hidden file box once made Your Data slide sideways.
+    for (const w of [320, 390]) {
+      await page.setViewportSize({ width: w, height: 844 });
+      const wide = [];
+      for (const g of KEYS) { await go(g); const sw = await ev(() => document.documentElement.scrollWidth); if (sw > w) wide.push([g, sw]); }
+      ok(!wide.length, `at ${w} px no Settings page is wider than the phone`, wide);
+    }
+    await go('data'); await page.reload(); await page.waitForFunction(() => window.__ironlog && document.querySelector('#tabs button[data-tab="settings"]')); await wait(300);
+    await tap('#tabs button[data-tab="today"]'); await tap('#tabs button[data-tab="settings"]');
+    ok(await ev(() => window.__ironlog.ui.tab === 'settings'), 'opened again on Your Data, the tabs still take a tap');
+    await tab();
     await page.fill('[data-setq]', 'zzz'); await wait(80);
     ok((await text('#setNone')) === 'No setting by that name.', 'a word on no page says so');
     await page.fill('[data-setq]', 'show what was asked'); await wait(80);

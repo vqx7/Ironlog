@@ -114,12 +114,16 @@ function rirCoverLine(I: Idx): Part {
 export function musclesSec(I: Idx): TemplateResult {
   const avg = avgWeeks(regionWk()),
     rs = regionSrc(),
-    on = avg ? onTarget(avg) : null,
+    on = onTarget(avg),
     w = avgWait(),
     all = !!ui.dashMore?.['tracked'];
   const bars = avg
     ? html`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)} The line is where a target starts.</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I)}`
-    : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
+    : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>${
+        Object.values(on.sets).some(v => v > 0)
+          ? html`<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, this week so far. The line is where a target starts.</p>${volumeRows(on.sets, { soFar: true, open: true, all })}`
+          : nothing
+      }`;
   const st = avg ? muscleStatus(avg) : null,
     more = st && avg && !all ? MK.filter(m => st[m].st === 'track' && (avg[m] || 0) > 0).length : 0;
   // An area flagged injured asks for no sets: said once here, so a bar under its target reads as paused, not missed.
@@ -129,11 +133,7 @@ export function musclesSec(I: Idx): TemplateResult {
     key: 'volume',
     id: 'sec-volume',
     title: 'Muscles',
-    sub: noLog()
-      ? 'Nothing logged yet'
-      : on
-        ? html`<b>${on.n} of ${on.of}</b> on target`
-        : 'After your first full week',
+    sub: noLog() ? 'Nothing logged yet' : html`<b>${on.n} of ${on.of}</b> on target${on.soFar ? ' so far' : ''}`,
     help: 'sec-volume',
     helpBody:
       'A working set counts 1 for its main muscle and half for each helping muscle. Targets come from your plan until you type your own.',

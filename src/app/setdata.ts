@@ -169,7 +169,7 @@ function accountRows(): SetList['rows'] {
             ? 'Deleting the app from the home screen deletes the log on this phone. An account keeps it, or save a backup file below.'
             : "Clearing this browser's data deletes the log here. An account keeps it, or save a backup file below."
       })}${go}</div>`,
-      'sign in sign out sync save now'
+      'sign in sign out log in login password sync save now'
     );
   if (!u)
     return [
@@ -179,7 +179,7 @@ function accountRows(): SetList['rows'] {
             'signIn',
             'Sign In',
             html`<div class="pair set2"><button type="button" class="btn primary" data-act="acctOpen" data-mode="signup">Create Account</button><button type="button" class="btn" data-act="acctOpen" data-mode="signin">Sign In</button></div>`,
-            'create account'
+            'create account sign up log in login password'
           )
         : null
     ];
@@ -271,7 +271,8 @@ export function dataLists(): SetList[] {
         setRow(
           'impOpen',
           'Import Workouts',
-          navRow('Import Workouts', 'impOpen', { sub: 'Notes, a spreadsheet or another app' })
+          navRow('Import Workouts', 'impOpen', { sub: 'Notes, a spreadsheet or another app' }),
+          'notes spreadsheet csv another app hevy strong fitnotes'
         ),
         setRow(
           'exportCsv',
@@ -347,7 +348,7 @@ export const helpLists = (): SetList[] => [
         'report',
         'Report a Problem',
         navRow('Report a Problem', 'fbOpen', { sub: 'Or ask a question, or send an idea', data: { cat: 'bug' } }),
-        'tell us feedback contact'
+        'tell us feedback contact bug question idea'
       ),
       acct.reader && FB() ? setRow('inbox', 'Reports Inbox', navRow('Reports Inbox', 'fbInbox')) : null
     ]

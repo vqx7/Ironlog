@@ -4,15 +4,15 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 import type { DirectiveResult } from 'lit-html/directive.js';
-import { activeRoutine, appU, bodyU, EX, exName, fmtBody, freeMode } from './live';
+import { appU, bodyU, exName, fmtBody } from './live';
 import { FT_IN, IN } from './units';
 import { addDays, daysBetween, numIn, r1, today, isDate, uid } from './util';
 import { LIMITS, BW_MIN_KG, BW_MAX_KG, MEAS_MAX_CM } from './records';
 import { fieldValue, section, subsection } from './view';
 import { heightTxt, noLog, bwRate, bwRateSaid, LU, lenD, measAt, lenFrom } from './display';
 import { state, ui } from './store';
-import { fmtDate, WEEKDAYS } from './format';
-import { bodyFieldKg, BW_SHEET, bwEvery, bwRow, weighRow } from './bwnudge';
+import { fmtDate } from './format';
+import { bodyFieldKg, BW_SHEET, bwEvery, bwLift, bwRow, weighRow } from './bwnudge';
 import { BWSNOOZE_KEY, prefGet, prefSet } from './storage';
 import { MEAS } from './library';
 import { whtrLine } from './statsbody';
@@ -81,14 +81,8 @@ export function bwDueCard(): Part {
       kg = fmtBody(last.kg);
     return ago >= n && !noLog() ? card(`Last ${kg} ${bodyU()}, ${ago} days ago.`, kg) : nothing;
   }
-  const R = activeRoutine();
-  const planned = freeMode()
-    ? null
-    : (R.days.flatMap((d, i) => d.items.flatMap(it => (EX(it.exId).bw ? [{ id: it.exId, i }] : [])))[0] ?? null);
-  const id = planned?.id ?? state.sessions.flatMap(s => (s.demo ? [] : s.ex)).find(b => EX(b.exId).bw)?.exId;
-  if (!id) return nothing;
-  const on = planned && R.schedule === 'weekly' ? ` on ${WEEKDAYS[planned.i]}` : '';
-  return card(`${exName(id)}${on} counts it.`);
+  const lift = bwLift();
+  return lift ? card(`${exName(lift.id)}${lift.on} counts it.`) : nothing;
 }
 
 /* The body: the latest weigh-in and the weekly change, a weigh-in

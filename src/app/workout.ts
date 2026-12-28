@@ -8,7 +8,7 @@
    changes only what differs, nothing patched by hand; the numbers a row shows are read from the session each draw, so the screen
    cannot say what the log does not. */
 
-import { bodyField, bodyUnitTap, bwWarn } from './bwnudge';
+import { bodyField, bodyUnitTap, bwFirstOnToday, bwWarn } from './bwnudge';
 import { picStrip } from './notepics';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
@@ -278,11 +278,11 @@ export function readyCard(d: Draft, low: number): Part {
 
 /* Bodyweight, asked once in the first session with a bodyweight lift when
    none is logged (with no weigh-in, pull-ups and leg raises add nothing to
-   weight lifted, and have no estimate). Saved
-   like a weigh-in on Today; Not now is kept per device. */
+   weight lifted, and have no estimate), where Today is not asking already (body.ts bwDueCard): a lift added on
+   the day, or Today's reminders off. Saved like a weigh-in on Today; Not now is kept per device. */
 function bwAskCard(d: Draft): Part {
   if (d.editingId || d.past || state.bodyweights.length || !d.ex.some(b => EX(b.exId).bw)) return '';
-  if (prefGet(BWASK_KEY)) return '';
+  if (prefGet(BWASK_KEY) || bwFirstOnToday()) return '';
   return html`<div class="card" id="bwAsk"><p class="small u-m0-0-8"><b>Your Bodyweight</b>, for bodyweight lifts ${tipButton('It counts in bodyweight lifts, for weight lifted and estimates. Logged as a weigh-in for today; add more on Today, under Body.', 'About bodyweight')}</p>
   <div class="row"><label class="field u-f1_m0" for="bwVal"><span class="vh">Bodyweight (${bodyU()})</span>${bodyField('bwVal', { placeholder: `Weight (${bodyU()})`, label: `Bodyweight (${bodyU()})` })}</label>${bodyUnitTap('bwVal')}<button class="btn sm primary" data-act="addBW">Save</button><button class="btn sm" data-act="bwAskNo">Not Now</button></div></div>`;
 }

@@ -5,6 +5,8 @@
 //   4  A drop set ends the rest; the rest card keeps the next set's reps on the smallest phone.
 //   5  Muscles: one an injury keeps from training is not asked for; one on target has its bar at the line.
 //   6  Today: a streak lost is no large 0; the week's line says what is still to come; a lift going up is named, never counted.
+//   7  A first week: Today and Stats count the same muscles on target, and no tile is a large 0; a streak lost says what starts a new one.
+//   8  A first weigh-in is asked for once a day, and takes no PR of an earlier day away.
 // SAID_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -120,6 +122,45 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     const v = await text('#view'), coach = await ev(() => window.__ironlog.coach().said || '');
     ok(!/\d+ (up|rising)\b/i.test(v) && !/\d+ lifts? (is|are) going up/i.test(v + coach), 'no lifts are counted up', [coach, v.slice(0, 900)]);
     ok(/Lifts Moving\s+Barbell Bench Press \d+×\d/i.test(v), 'Lifts Moving names the fastest, with its set', v.slice(0, 1200));
+  }
+  if (run(7)) {
+    // One workout in a lifter's first week: every screen counts the same muscles, and nothing opens on a large 0.
+    await be([work(2, { bench: same(185, 8, 4), ohp: same(95, 8, 4) })]);
+    const onToday = await ev(() => { const e = [...document.querySelectorAll('#view section, #view details')].find(x => /Muscle Map/i.test((x.querySelector('h2,h3,summary') || {}).textContent || '')); return e ? (e.querySelector('summary, h2, h3').parentElement.innerText || '').replace(/\s+/g, ' ') : null; });
+    const n = ((onToday || '').match(/(\d+ of \d+) on target so far/) || [])[1];
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); }); await wait(250);
+    const stats = await text('#sec-volume summary'), tiles = await texts('.t3 button');
+    ok(n && new RegExp(n + ' on target so far').test(stats || ''), "Today's map and Stats' Muscles count the same muscles on target, so far", [onToday && onToday.slice(0, 200), stats]);
+    await tap('#sec-volume summary');
+    const body = await text('#sec-volume');
+    ok(/this week so far/i.test(body) && /Chest/.test(body) && /An average starts after your second week/.test(body), 'and Stats shows the week they are counted from', (body || '').slice(0, 400));
+    ok(tiles.length === 3 && /Streak – none yet/.test(tiles[1]) && /PRs – none yet/.test(tiles[2]) && !tiles.some(x => /\b0\b/.test(x.replace(/\d+\/\d+/, ''))), 'a first week opens Stats on no large 0', tiles);
+    // A streak lost: what the week's workouts start is named.
+    await be([work(16, { bench: same(185, 8) }), work(14, { latPulldown: same(120, 8) }), work(12, { backSquat: same(225, 8) }), work(9, { bench: same(185, 8) })], { tab: 'today' });
+    const strk = await text('.strk');
+    ok(/3 more this week start a new streak/.test(strk || ''), 'a streak lost: the workouts left this week start a new streak, said so', strk);
+  }
+  if (run(8)) {
+    // A first weigh-in: asked for once a day, and it takes no PR of an earlier day away.
+    const pull = { 2: ['Pull', [['pullup', 3, 5, 8], ['latPulldown', 3, 8, 10]]] };
+    const did = [9, 7, 5, 3].map((w, i) => work(w * 7, { pullup: [[i * 10, 6 + (i % 2)], [i * 10, 5], [0, 12 - i]], latPulldown: same(120 + 5 * i, 8) }));
+    await be(did, { plan: pull });
+    ok(/Your Bodyweight/.test((await text('#bwDue')) || ''), 'with a pull-up planned and no weigh-in, Today asks for the bodyweight', await text('#bwDue'));
+    await start();
+    ok(!(await ev(() => !!document.getElementById('bwAsk'))) && /Pull-Up/i.test(await text('#view')), 'and the workout opened right after does not ask the same again', [await ev(() => !!document.getElementById('bwAsk')), (await text('#view')).slice(0, 300)]);
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
+    await be(did.map(s => ({ ...s, ex: s.ex.filter(b => b.exId !== 'pullup') })), { plan: { 2: ['Pull', [['latPulldown', 3, 8, 10]]] } });
+    ok(!(await ev(() => !!document.getElementById('bwDue'))), '(no bodyweight lift planned or logged: Today has nothing to ask)');
+    await start(); await ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.ex.push({ bid: 'bx', exId: 'pullup', note: '', plan: { sets: 3, repMin: 5, repMax: 8, rir: 2, rest: 120 }, sets: [{ w: '', r: '', rir: null, done: false, warm: false, drop: false }] }); }); L.render(); }); await wait(200);
+    ok(await ev(() => !!document.getElementById('bwAsk')), 'a pull-up added on the day, which Today could not know of: the workout asks');
+    await ev(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
+    await be(did, { plan: pull });
+    const prs = () => ev(() => window.__ironlog.IDX().prs.filter(p => p.exId === 'pullup').map(p => [p.date, p.type, p.w, p.r, !!p.big].join()));
+    const before = await prs();
+    await ev(d => { const L = window.__ironlog; L.act(() => { L.state.bodyweights.push({ id: 'b1', date: d, kg: 82, demo: false }); }); L.invalidate(); L.render(); }, TODAY);
+    const after = await prs();
+    ok(before.length >= 2 && JSON.stringify(before) === JSON.stringify(after), 'a first weigh-in, made today, changes no PR of the weeks before it', { before, after });
+    ok(await ev(() => { const b = window.__ironlog.allTimeBests('pullup'); return !!(b && b.est && b.est.v > 82); }), 'and the lift now has a best estimate, with the bodyweight in it');
   }
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.browser.close();

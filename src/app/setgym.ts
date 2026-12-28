@@ -144,7 +144,7 @@ export function gymLists(): SetList[] {
             ['lb', 'lb and Inches'],
             ['kg', 'kg and cm']
           ],
-          { sub: 'Everywhere in the app', was: 'measurements' }
+          { sub: 'Everywhere in the app', was: 'measurements pounds lbs kilograms metric imperial' }
         ),
         setRow(
           'gymUnit',

@@ -6,7 +6,7 @@ import type { ExPoint, Exposure, ExerciseLike, Model, Pr } from './model';
 import type { Unit } from './types';
 import { EXIn, everySet } from './model';
 import { EPS_SAME, EPS } from './util';
-import { bwLoadIn, scoredIn } from './setread';
+import { bwKnownAtIn, bwLoadIn, scoredIn } from './setread';
 
 /** What a best estimate is called, in the list and in the recap. */
 export const PR_BEST = 'Best Estimate';
@@ -19,16 +19,18 @@ export const PR_BEST = 'Best Estimate';
 
 /** How a lift's sets are judged on a day: whether a score compares its loads (setread.ts scoredIn), and the part of its
     lifter's bodyweight they move, as weighed by that day (0 on any other lift). The sets before are read at the same
-    bodyweight, so a kilogram gained is no PR; and a weigh-in made since changes no record. */
+    bodyweight, so a kilogram gained is no PR; and a weigh-in made since changes no record. A day before the lifter's
+    first weigh-in was judged with no bodyweight known, on weight added and reps alone, and stays so: the first weigh-in
+    takes no PR of an earlier day away. */
 interface PrRead {
   scored: boolean;
   base: number;
 }
 /** How lift `ex`'s sets of `date` are judged (above). */
-export const prReadIn = (M: Model, ex: ExerciseLike, date: string): PrRead => ({
-  scored: scoredIn(M, ex),
-  base: bwLoadIn(M, ex, date)
-});
+export function prReadIn(M: Model, ex: ExerciseLike, date: string): PrRead {
+  const weighed = !ex.bw || bwKnownAtIn(M, date) != null;
+  return { scored: weighed && scoredIn(M, ex), base: weighed ? bwLoadIn(M, ex, date) : 0 };
+}
 
 /** What a lift's sessions so far are, as the next session's sets are judged against them. */
 interface PrSoFar {

@@ -263,6 +263,9 @@ type Choices = readonly (readonly [string, string])[];
 
 /** Any drawing as a row the search finds. */
 export const setRow = (id: string, name: string, draw: Part, was = ''): SetRow => ({ id, name, was, draw });
+/** What the search hears of a row besides its name: the line under it, its choices, and the everyday words for it. */
+const heard = (o: Said, list: Choices = []): string =>
+  [o.was ?? '', typeof o.sub === 'string' ? o.sub : '', ...list.map(([, l]) => l)].join(' ');
 /** A setting switched on or off. */
 export function setSwitch(k: string, name: string, o: Said = {}): SetRow {
   const on = !!nowOf(k);
@@ -270,12 +273,17 @@ export function setSwitch(k: string, name: string, o: Said = {}): SetRow {
     k,
     name,
     switchRow(name, on, 'setTo', { sub: o.sub, tip: o.tip, off: o.off, data: { s: k, v: on ? '' : 'on' } }),
-    o.was
+    heard(o)
   );
 }
 /** A setting that is one of a few, all in sight. */
 export function setChoice(k: string, name: string, list: Choices, o: Said = {}): SetRow {
-  return setRow(k, name, choiceRow(name, 'setTo', list, nowOf(k), { s: k }, { sub: o.sub, tip: o.tip }), o.was);
+  return setRow(
+    k,
+    name,
+    choiceRow(name, 'setTo', list, nowOf(k), { s: k }, { sub: o.sub, tip: o.tip }),
+    heard(o, list)
+  );
 }
 /** A setting picked from the phone's own menu. */
 export function setMenu(k: string, name: string, list: Choices, o: Said = {}): SetRow {
@@ -286,7 +294,7 @@ export function setMenu(k: string, name: string, list: Choices, o: Said = {}): S
     html`<div class="nav inr">${rowHead(name, o)}<select data-set=${k} aria-label=${name}>${list.map(
       ([v, l]) => html`<option value=${v} .selected=${live(v === now)}>${l}</option>`
     )}</select></div>`,
-    o.was
+    heard(o, list)
   );
 }
 /** One small field of a row: its name to a screen reader, what it holds, what shows while it is empty, and the attribute its change is read by. */

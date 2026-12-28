@@ -10,6 +10,7 @@
 import { picsStart, picsTidy } from './pics';
 import { ACT, eventListeners, pageListeners } from './events';
 import { afterSheet, renderInner, sectionsStart, SHEETS } from './screens';
+import { startFailed } from './startfail';
 import { pullStart } from './week';
 import { APP_NAME, SITE_HOST, THREE_URLS } from './config';
 import { html, render as drawLine } from 'lit-html';
@@ -1114,6 +1115,7 @@ async function start(): Promise<void> {
 if (framed()) refuseFramed();
 else
   start().catch((e: unknown) => {
-    // A start that failed part way is in the error log, which Settings shows once the page can draw.
+    // A start that failed part way is in the error log, and the page says so, with a way to try again and to keep the log.
     log('start', e);
+    startFailed();
   });

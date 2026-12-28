@@ -8,7 +8,7 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { ML } from './library';
-import { fmtDate } from './format';
+import { NIL, fmtDate } from './format';
 import { BEST_WEEKS, RECENT_WEEKS } from './formulas';
 import { RANGES } from './charts';
 import { goalOk } from './goals';
@@ -40,7 +40,9 @@ function tilesPart(): TemplateResult {
     // This week's workouts are the ring's two numbers on Today (weekStats), so the two never disagree.
     w = weekStats(),
     // Lifts, not PRs, over the weeks Today and Records count: a lifter's total since the first workout says little.
-    prs = liftsWithPR(recent4w().prs);
+    prs = liftsWithPR(recent4w().prs),
+    // Before any streak or any PR a tile says so, never a large 0: a first week has lost nothing.
+    ever = IDX().prs.some(p => p.big);
   const tile = (name: string, v: Part, under: string, act: string, data = {}, cls = ''): TemplateResult =>
     html`<button type="button" ${tap(act, data)}><i>${name}</i><b class=${cls}>${v}</b><span>${under}</span></button>`;
   return html`<div class="t2 t3">${tile(
@@ -50,12 +52,16 @@ function tilesPart(): TemplateResult {
     'calOpen'
   )}${tile(
     'Streak',
-    String(weeks),
-    `${weeks === 1 ? 'week' : 'weeks'}${best > weeks ? `, best ${best}` : ''}`,
+    weeks ? String(weeks) : NIL,
+    weeks
+      ? `${weeks === 1 ? 'week' : 'weeks'}${best > weeks ? `, best ${best}` : ''}`
+      : best
+        ? `best ${best}`
+        : 'none yet',
     'goDash',
     { sec: 'consistency' },
     weeks ? 'hol' : ''
-  )}${tile('PRs', String(prs), `${liftWord(prs)}, ${RECENT_WEEKS} weeks`, 'goDash', { sec: 'records' })}</div>`;
+  )}${tile('PRs', ever ? String(prs) : NIL, ever ? `${liftWord(prs)}, ${RECENT_WEEKS} weeks` : 'none yet', 'goDash', { sec: 'records' })}</div>`;
 }
 
 /* ---------- Work Toward: goals, and PRs the next workout can make ---------- */

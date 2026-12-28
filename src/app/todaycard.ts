@@ -277,7 +277,7 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
         ? 'This week is done'
         : weeks
           ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${weeks + 1}`
-          : `${more} more this week ${more === 1 ? 'starts' : 'start'} ${first ? 'your streak' : 'a new one'}`;
+          : `${more} more this week ${more === 1 ? 'starts' : 'start'} ${first ? 'your streak' : 'a new streak'}`;
   return { weeks, title, line };
 }
 /** The streak's line on Today (above): its number large, and with none the words alone, never a 0. */

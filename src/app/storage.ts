@@ -10,6 +10,7 @@
 
 import { APP_VERSION, STORAGE_ID } from './config';
 import { daysBetween, today, uid, DAY_MS } from './util';
+import { regionUnit } from './region';
 import { arr, fixId, parseJson, rec } from './records';
 import type { Rec } from './records';
 import type { LogEntry } from './types';
@@ -1246,7 +1247,10 @@ export function storageStart(fromDb: { log: Rec | null } | null): void {
   window.addEventListener('error', e => log('uncaught', (e.error as unknown) || e.message));
   // The reason a promise was rejected with: the same cast.
   window.addEventListener('unhandledrejection', e => log('promise', e.reason as unknown));
-  setState(fromDb ? opened(fromDb.log) : load());
+  const st = fromDb ? opened(fromDb.log) : load();
+  // A new install, with nothing saved on this phone yet, starts in its region's unit (region.ts).
+  if (!device.hadLocal && device.ok) st.settings.unit = regionUnit() ?? st.settings.unit;
+  setState(st);
   // The logs kept aside for other accounts, listed once read (Your data).
   asideStart().catch((e: unknown) => {
     log('aside', e);

@@ -32,7 +32,7 @@ type LoadedSet = {
 };
 
 /** The bodyweight logged on or before a date, or null. */
-function bwKnownAtIn(M: Model, date: string): number | null {
+export function bwKnownAtIn(M: Model, date: string): number | null {
   let best: Bodyweight | null = null;
   for (const b of M.s.bodyweights) if (b.date <= date && (!best || b.date >= best.date)) best = b;
   return best ? best.kg : null;

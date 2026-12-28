@@ -24,13 +24,12 @@ import { rec } from './records';
 import { MK, ML } from './library';
 import { ON_PLAN_TIP, avgWeeksTxt } from './weeks';
 import type { MuscleStatus } from './weeks';
-import { metSt } from './targets';
 import { NIL, weeklySets } from './format';
 import { andList, r1, today, upFirst, count } from './util';
 import { actualAvg4, IDX, muscleStatus, musTrend, shortMuscles, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
-import { noLog, onTarget } from './display';
+import { noLog, onTarget, onTargetSaid } from './display';
 import { section, tipButton } from './view';
 import { sayWith } from './toast';
 import { rerenderKeepScroll } from './page';
@@ -824,15 +823,9 @@ export function mapCard(): TemplateResult {
     }`;
   }
   /* The summary is a count out of the muscles with a target (V): "15 of 19 on target". Tracked-only muscles have no target, so they are in neither number. */
-  const N = MK.filter(m => S(m).st !== 'track').length;
   const msub = ((): string => {
-    if (!avg) {
-      if (!state.sessions.length) return 'none logged yet';
-      const n = MK.filter(m => metSt(S(m))).length;
-      return `${n} of ${N} on target so far`;
-    }
-    const t = onTarget(avg);
-    return `${t.n} of ${t.of} on target`;
+    if (!avg && !state.sessions.length) return 'Nothing logged yet';
+    return onTargetSaid(onTarget(avg));
   })();
   const v3 = mapView() === '3d';
   B3.status = st;
