@@ -65,6 +65,11 @@ function startsOn(page) {
 }
 /** The page's reading of the log as stored (open, above), for every page of a context. */
 const STORED = `window.__stored=()=>{const L=window.__ironlog;return L&&L.storedText?L.storedText():localStorage.getItem(L&&L.KEY?L.KEY:'ironlog.v1');};`;
+/* What the app says of a lift, read off the lift's own page: the page is opened over the screen shown, read and closed
+   again, with the screen as it was. `when` is the line under its name, `came` how far it has come, `tip` what is behind
+   the i beside it (how its trend was read), `next` the card of what is next with `why` behind its i, `goal` its goal
+   with `goalTip`, `records` its records, both read whether folded or open, and `said` the first four in one text, for a check that asks only that a lifter is told. */
+const READS = `window.__t={lift(id){const L=window.__ironlog,ui=L.ui,was={pages:(ui.pages||[]).slice(),modal:ui.modal};L.ACT.liftOpen({dataset:{ex:id}});const v=document.getElementById('view'),t=s=>{const e=v.querySelector(s);return e?e.innerText.replace(/\\s+/g,' ').trim():'';},tips=s=>[...v.querySelectorAll(s)].map(e=>e.getAttribute('data-tip')||'').join(' ');const all=s=>{const e=v.querySelector(s);return e?e.textContent.replace(/\\s+/g,' ').trim():'';};const o={when:t('.ph .meta'),came:t('.lp-n .w b'),stand:t('.lp-n'),tip:tips('.lp-n .tipi'),next:t('#liftNext'),why:tips('#liftNext .tipi'),goal:all('[data-sk="lift:goal"]'),goalTip:tips('[data-sk="lift:goal"] .tipi'),records:all('#lift-records'),text:v.innerText.replace(/\\s+/g,' ').trim()};o.said=[o.when,o.came,o.tip,o.next].filter(Boolean).join(' ');ui.pages=was.pages;L.render();return o;}};`;
 /* Each suite runs once (tests/run.js), most of them on the app as it ships, dist/index.html, which IRONLOG_FILE names. A
    section that needs the page as src/ builds it, with its stand-in account service, opens this one, or the old build named
    on the command line. */
@@ -81,6 +86,7 @@ async function open(file, opts = {}) {
   /* The log as stored on the phone, what a reload reads: from 2.85 the database's documents with the write-ahead copy on
      top (logstore.ts storedText), and on a build before it, or one with no database, its one text in localStorage. */
   await ctx.addInitScript(STORED);
+  await ctx.addInitScript(READS);
   /* Every save the app names as touching only some documents (a change to the workout alone writes its document alone)
      is checked against all of them, a miss said as a page error (logstore.ts CHECK); opts.check false leaves it off, to
      time a save as a phone makes it. */
