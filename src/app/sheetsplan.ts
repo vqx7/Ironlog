@@ -9,7 +9,7 @@ import { hasWorkout } from './days';
 import { curRoutineB } from './display';
 import { readyRows } from './firstpage';
 import { estMin, min5, WEEKDAYS } from './format';
-import { dayMinutes, exName, itemName, prof } from './live';
+import { dayMinutes, itemName, prof } from './live';
 import { routineSaid } from './plan';
 import { PROF_DAYS } from './profile';
 import { LIMITS } from './records';
@@ -40,8 +40,8 @@ const sheet = (id: string, title: string, body: Part): TemplateResult =>
 const seg = (label: string, act: string, list: readonly (readonly [string, string])[], on: string): TemplateResult =>
   html`<div class="seg fill" role="group" aria-label=${label}>${list.map(([k, l]) => html`<button type="button" class=${k === on ? 'on' : nothing} aria-pressed=${String(k === on)} ${tap(act, { v: k })}>${l}</button>`)}</div>`;
 /** A day's exercises by name, one after another. */
-const lifts = (d: { items: readonly { exId: string }[] }): string =>
-  d.items.length ? d.items.map(it => exName(it.exId)).join(', ') : 'No exercises yet';
+const lifts = (d: { items: readonly { exId: string; vr?: string | undefined }[] }): string =>
+  d.items.length ? d.items.map(it => itemName(it)).join(', ') : 'No exercises yet';
 /** A day's place in full: its weekday, or its number in a cycle. */
 const dayFull = (R: Routine, i: number): string => (R.schedule === 'weekly' ? (WEEKDAYS[i] ?? '') : dayLabel(R, i));
 /** The routine and its day with this id, wherever it is; null once it is gone. */

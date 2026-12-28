@@ -18,7 +18,7 @@ import {
   dayStates,
   dayWhy,
   dueThen,
-  exName,
+  itemName,
   IDX,
   rankDays,
   shownEx,
@@ -50,7 +50,7 @@ function donePart(s: Session): TemplateResult {
   return html`<p class="small muted dayh"><b>${workoutName(s)}</b>${easyTag(s) ? html` <span class="tag">${easyTag(s)}</span>` : nothing} · ${[sessTm(s), count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''].filter(Boolean).join(' · ')}</p>
 ${group(
   cardsOf(s.ex).map(([b, ...more]) =>
-    navRow(exName(b.exId), 'liftOpen', {
+    navRow(itemName(b), 'liftOpen', {
       sub: setsDone(
         shownEx(b),
         [b, ...more].flatMap(x => x.sets)

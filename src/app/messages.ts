@@ -265,13 +265,6 @@ const TABLE = {
     'a machine named',
     { undo: true }
   ),
-  machineMachineNamed: valued(
-    'tap',
-    (v: { name: string }) => `Machine: ${v.name}`,
-    { name: 'Hammer Strength' },
-    'a machine named from the workout',
-    { undo: true }
-  ),
   machinesJoined: valued(
     'tap',
     (v: { name: string | null; gear: 'machine' | 'equipment'; n: number }) =>
@@ -1094,7 +1087,6 @@ const TABLE = {
     "a load far from last time's, in another unit",
     { ms: STAY_MS.seven }
   ),
-  setChanged: fixed('tap', 'That set changed. Nothing was removed.', '− Set on a set changed meanwhile'),
   loggedSetRemoved: fixed('tap', 'Logged set removed', '− Set on a logged set', { undo: true }),
   setRemoved: fixed('tap', 'Set removed', '− Set', { undo: true }),
   exerciseChanged: fixed(

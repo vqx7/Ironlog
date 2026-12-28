@@ -41,9 +41,8 @@
    the largest of the iPhone's seven usual sizes (23 px for 17): the five accessibility sizes past it stay there, since
    a set's row holds a weight, reps and a checkmark side by side. */
 @property --t{syntax:'<length>';inherits:true;initial-value:1px}
-:root{--t:clamp(1px,calc(1rem/16),1.35px)}
-@supports (font:-apple-system-body){@media (pointer:coarse){:root{font:-apple-system-body;--t:clamp(1px,calc(1rem/17),1.35px)}}}
 :root{
+  --t:clamp(1px,calc(1rem/16),1.35px);
   --bg:#f2f3f5; --surface:#ffffff; --surface-2:#eceef1; --surface-3:#e0e3e8;
   --ink:#0d0f12; --ink-2:#23272d; --muted:#565e69; --line:#d8dce2; --line-soft:#e3e6ea;
   --btn:#ffffff; --btn-b:#dcdfe4; --field:#ffffff; --field-b:#d3d7dd; --card-b:#e3e6ea;
@@ -91,6 +90,7 @@
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
+@supports (font:-apple-system-body){@media (pointer:coarse){:root{font:-apple-system-body;--t:clamp(1px,calc(1rem/17),1.35px)}}}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#08090b; --surface:#131518; --surface-2:#1c1f23; --surface-3:#272b30;
@@ -240,18 +240,14 @@
    tests/hygiene.js refuses a style attribute with fixed text in src/app/. */
 .u-aiend{align-items:end!important}
 .u-asflex-end{align-self:flex-end!important}
-.u-b0_p0{border:0!important;padding:0!important}
 .u-cred{color:var(--red)!important}
 .u-cred_m0{color:var(--red)!important;margin:0!important}
 .u-cred_m8-0-0{color:var(--red)!important;margin:8px 0 0!important}
 .u-cyellow{color:var(--yellow)!important}
-.u-diflex_aicenter_minh44{display:inline-flex!important;align-items:center!important;min-height:44px!important}
 .u-f1{flex:1!important}
 .u-f1_m0{flex:1!important;margin:0!important}
-.u-fw400{font-weight:400!important}
 .u-fwrnw_aistart{flex-wrap:nowrap!important;align-items:flex-start!important}
 .u-fwrnw_g10{flex-wrap:nowrap!important;gap:10px!important}
-.u-g6_fnone{gap:6px!important;flex:none!important}
 .u-m0{margin:0!important}
 .u-m0-0-4{margin:0 0 4px!important}
 .u-m0-0-6{margin:0 0 6px!important}
@@ -259,15 +255,12 @@
 .u-m0-0-8{margin:0 0 8px!important}
 .u-m0-0n10{margin:0 0 10px!important}
 .u-m0-0n12{margin:0 0 12px!important}
-.u-m0_cyellow{margin:0!important;color:var(--yellow)!important}
 .u-m0_f1n1n180{margin:0!important;flex:1 1 180px!important}
-.u-m0_minw0_owany{margin:0!important;min-width:0!important;overflow-wrap:anywhere!important}
 .u-m10-0{margin:10px 0!important}
 .u-m10-0-0{margin:10px 0 0!important}
 .u-m10-0-4{margin:10px 0 4px!important}
 .u-m12-0-0{margin:12px 0 0!important}
 .u-m12-0-4_fw650{margin:12px 0 4px!important;font-weight:650!important}
-.u-m14-0-0{margin:14px 0 0!important}
 .u-m2-0-0{margin:2px 0 0!important}
 .u-m2-0-0_owany{margin:2px 0 0!important;overflow-wrap:anywhere!important}
 .u-m4-0-0{margin:4px 0 0!important}
@@ -293,16 +286,12 @@
 .u-mt12{margin-top:12px!important}
 .u-mt14{margin-top:14px!important}
 .u-mt6{margin-top:6px!important}
-.u-mt6_aiend{margin-top:6px!important;align-items:end!important}
 .u-mt6_g4{margin-top:6px!important;gap:4px!important}
 .u-mt8{margin-top:8px!important}
-.u-mt8_cred{margin-top:8px!important;color:var(--red)!important}
 .u-owany_minw0{overflow-wrap:anywhere!important;min-width:0!important}
 .u-p6-0_bb1-solid-line{padding:6px 0!important;border-bottom:1px solid var(--line)!important}
 .u-posabs_w1_h1_o0{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important}
 .u-posrel{position:relative!important}
-.u-taright_fnone{text-align:right!important;flex:none!important}
-.u-w70{width:70px!important}
 .u-wsnw{white-space:nowrap!important}
 .u-tc{text-align:center!important}
 [hidden]{display:none!important}
@@ -20221,6 +20210,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const did2 = set ? of.find((x2) => x2.sets.some((s3) => isMain(s3) && Math.abs((+(s3.w ?? 0) || 0) - set.w) < EPS && +(s3.r ?? 0) === set.r)) : void 0;
     return did2 || of[0];
   }
+  function doneName(ex, id, set) {
+    const b2 = itemOfSet(ex, id, set);
+    return b2 ? itemName(b2) : EX(id).name;
+  }
   function prsWithin(days) {
     const from = addDays(today(), -days);
     return IDX().prs.filter((x2) => x2.date >= from && x2.big);
@@ -21371,13 +21364,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "a machine named",
       { undo: true }
     ),
-    machineMachineNamed: valued(
-      "tap",
-      (v3) => `Machine: ${v3.name}`,
-      { name: "Hammer Strength" },
-      "a machine named from the workout",
-      { undo: true }
-    ),
     machinesJoined: valued(
       "tap",
       (v3) => `Joined: ${v3.name ?? `this ${v3.gear}`} has ${v3.n} workout${v3.n === 1 ? "" : "s"}`,
@@ -22172,7 +22158,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "a load far from last time's, in another unit",
       { ms: STAY_MS.seven }
     ),
-    setChanged: fixed("tap", "That set changed. Nothing was removed.", "− Set on a set changed meanwhile"),
     loggedSetRemoved: fixed("tap", "Logged set removed", "− Set on a logged set", { undo: true }),
     setRemoved: fixed("tap", "Set removed", "− Set", { undo: true }),
     exerciseChanged: fixed(
@@ -27142,7 +27127,6 @@ ${months.map(
     const n3 = numIn(v3);
     return n3 == null ? null : Math.min(Math.max(n3, lo), hi);
   };
-  var RIR_SAID = { on: "rirModeOn", cal: "rirModeCal", off: "rirModeOff" };
   var SETTINGS = {
     goal: training("goal"),
     exp: training("exp"),
@@ -27228,8 +27212,7 @@ ${months.map(
         set.rirMode = v3 === "off" || v3 === "cal" ? v3 : "on";
       },
       then(v3) {
-        const id = RIR_SAID[v3];
-        if (id) say(id);
+        say(v3 === "off" ? "rirModeOff" : v3 === "cal" ? "rirModeCal" : "rirModeOn");
       }
     },
     rirScale: {
@@ -30274,7 +30257,7 @@ ${group([
   function prLines(done) {
     const ids = new Set(done.map((s3) => s3.id)), prs = IDX().prs.filter((p3) => p3.big && ids.has(p3.sid));
     return [...new Map(prs.map((p3) => [p3.exId, p3])).values()].map(
-      (p3) => b`<p class="prl"><span class="prb" role="img" aria-label="PR">${markup(PR_ICON)}</span>${exName(p3.exId)}, ${setShort(shownEx(p3), p3)}</p>`
+      (p3) => b`<p class="prl"><span class="prb" role="img" aria-label="PR">${markup(PR_ICON)}</span>${doneName(done.find((s3) => s3.id === p3.sid)?.ex ?? [], p3.exId, p3)}, ${setShort(shownEx(p3), p3)}</p>`
     );
   }
   function doneCard(c4) {
@@ -30471,10 +30454,6 @@ ${titlePart(r4.title)}
   // src/app/recap.ts
   var PLAN_OFF_MIN = 15;
   var RIR_BLANK = { workouts: 3, share: 0.9 };
-  function doneName(ex, id, set) {
-    const b2 = itemOfSet(ex, id, set);
-    return b2 ? itemName(b2) : EX(id).name;
-  }
   function setsLine2(ex, date, easy) {
     const main = ex.flatMap((b2) => b2.sets.filter(isMain).map((q) => ({ q, c: hardCredit(q, EX(b2.exId), date) })));
     const done = main.filter((x2) => isDone(x2.q)), work = done.length, miss = main.filter((x2) => isMissed(x2.q)).length, drops = ex.reduce((n3, b2) => n3 + b2.sets.filter((q) => q.drop && isDone(q)).length, 0), hard = r1(done.reduce((n3, x2) => n3 + x2.c, 0)), rated = work > 0 && done.every((x2) => x2.q.rir != null);
@@ -32184,6 +32163,8 @@ ${titlePart(r4.title)}
   var LATER_WEEKS = 4;
   var laterKey = (a2) => `sets:${a2.m}`;
   var dayOf3 = (a2) => activeRoutine().days.find((x2) => x2.id === a2.day);
+  var itemOf = (a2) => a2.there ? dayOf3(a2)?.items.find((x2) => x2.exId === a2.exId && !!x2.pm === !!a2.pm) : void 0;
+  var liftSaid = (a2) => itemName(itemOf(a2) ?? a2);
   function dayName(a2) {
     const d3 = dayOf3(a2);
     return !d3 ? "" : a2.pm ? pmNameOf(d3) : d3.name;
@@ -32195,7 +32176,7 @@ ${titlePart(r4.title)}
     if (up)
       return b`<button type="button" class="btn sm" ${tap("prioRaise", { m: up.m })}>Raise Its Target to ${up.to}</button>${go ? b`<button type="button" class="btn sm" ${tap("goDash", { sec: go.sec, m: go.m })}>${go.label}</button>` : A}`;
     if (a2)
-      return b`<button type="button" class="btn sm" ${tap("changeAdd", { m: a2.m })}>${a2.there ? "Add to" : "Add"} ${exName(a2.exId)}, ${dayName(a2)}</button><button type="button" class="btn sm" ${tap("changeOther", { m: a2.m })}>Other Lifts</button>${later2 ? b`<button type="button" class="btn sm" data-act="changeLater">Not Now</button>` : A}`;
+      return b`<button type="button" class="btn sm" ${tap("changeAdd", { m: a2.m })}>${a2.there ? "Add to" : "Add"} ${liftSaid(a2)}, ${dayName(a2)}</button><button type="button" class="btn sm" ${tap("changeOther", { m: a2.m })}>Other Lifts</button>${later2 ? b`<button type="button" class="btn sm" data-act="changeLater">Not Now</button>` : A}`;
     if (!go) return A;
     return go.deload ? b`<button type="button" class="btn sm" data-act="brkOpen" data-k="deload">${go.label}</button>` : b`<button type="button" class="btn sm" ${tap("goDash", { sec: go.sec, m: go.m, ex: go.ex })}>${go.label}</button>`;
   }
@@ -32226,10 +32207,10 @@ ${titlePart(r4.title)}
     changeAdd(t4) {
       const a2 = setsOf(t4), d3 = a2 && dayOf3(a2);
       if (!a2 || !d3) return;
-      const it = d3.items.find((x2) => x2.exId === a2.exId && !!x2.pm === !!a2.pm), made = { ...newItem(a2.exId), sets: a2.n, ...a2.pm ? { pm: true } : {} }, day = dayName(a2);
+      const it = itemOf(a2), made = { ...newItem(a2.exId), sets: a2.n, ...a2.pm ? { pm: true } : {} }, day = dayName(a2), lift = liftSaid(a2);
       act(
         () => {
-          if (a2.there && it) it.sets = +it.sets + a2.n;
+          if (it) it.sets = +it.sets + a2.n;
           else d3.items.push(made);
           Object.assign(d3, trainOn(d3));
         },
@@ -32237,10 +32218,10 @@ ${titlePart(r4.title)}
       );
       ui.todayDay = null;
       rerenderKeepScroll();
-      if (a2.there) sayWith("setsToDay", { sets: count(a2.n, "set"), lift: exName(a2.exId), day });
+      if (a2.there) sayWith("setsToDay", { sets: count(a2.n, "set"), lift, day });
       else
         sayWith("addedToDay", {
-          lift: exName(a2.exId),
+          lift,
           day: `${day}, ${setsSaid(EX(a2.exId), { n: a2.n, lo: +made.repMin, hi: +made.repMax })}`
         });
     },
@@ -37559,7 +37540,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
   // src/app/sheetsplan.ts
   var sheet2 = (id, title, body) => b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby=${id}><div class="sheet-h"><h3 id=${id}>${title}</h3>${closeX()}</div>${body}</div>`;
   var seg = (label, act2, list, on) => b`<div class="seg fill" role="group" aria-label=${label}>${list.map(([k2, l4]) => b`<button type="button" class=${k2 === on ? "on" : A} aria-pressed=${String(k2 === on)} ${tap(act2, { v: k2 })}>${l4}</button>`)}</div>`;
-  var lifts = (d3) => d3.items.length ? d3.items.map((it) => exName(it.exId)).join(", ") : "No exercises yet";
+  var lifts = (d3) => d3.items.length ? d3.items.map((it) => itemName(it)).join(", ") : "No exercises yet";
   var dayFull = (R2, i5) => R2.schedule === "weekly" ? WEEKDAYS[i5] ?? "" : dayLabel(R2, i5);
   function dayAt(id) {
     const R2 = curRoutineB(), i5 = R2.days.findIndex((d4) => d4.id === id), d3 = R2.days[i5];
@@ -39795,7 +39776,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         else blockWords(x2);
       }
   }
-  function liftSaid(t4, e5) {
+  function liftSaid2(t4, e5) {
     const b2 = t4.dataset.b == null ? null : state.draft?.ex[Number(t4.dataset.b)];
     return b2 ? itemName(b2) : e5.name;
   }
@@ -40051,7 +40032,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      sayWith("liftUnit", { lift: liftSaid(t4, e5), unit: to });
+      sayWith("liftUnit", { lift: liftSaid2(t4, e5), unit: to });
     },
     /* A machine or cable lift's machine said to be loaded with a stack or plates, in the lift's sheet: kept for the machine
        it is on (Exercise.machineKind), read wherever that machine is in use (model.ts EXIn), never copied onto the lift.
@@ -40080,7 +40061,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         { core: true, undo: true }
       );
       rerenderKeepScroll();
-      sayWith("liftLoading", { lift: liftSaid(t4, e5), plates: to === "plates" });
+      sayWith("liftLoading", { lift: liftSaid2(t4, e5), plates: to === "plates" });
     },
     bBackOff(t4) {
       const d3 = state.draft, b2 = d3?.ex[Number(t4.dataset.b)];
@@ -41266,7 +41247,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     return b`<p class="small muted dayh"><b>${workoutName(s3)}</b>${easyTag(s3) ? b` <span class="tag">${easyTag(s3)}</span>` : A} · ${[sessTm(s3), count(sets, "set"), s3.durMin ? `${s3.durMin} min` : ""].filter(Boolean).join(" · ")}</p>
 ${group(
       cardsOf(s3.ex).map(
-        ([b2, ...more]) => navRow(exName(b2.exId), "liftOpen", {
+        ([b2, ...more]) => navRow(itemName(b2), "liftOpen", {
           sub: setsDone(
             shownEx(b2),
             [b2, ...more].flatMap((x2) => x2.sets)

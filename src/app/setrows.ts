@@ -19,7 +19,6 @@ import { state } from './store';
 import type { State } from './store';
 import { primeAudio, stopTimer, timerRefresh, wakeOff, wakeOn } from './timer';
 import { say, sayWith } from './toast';
-import type { FixedId } from './messages';
 import { numIn, weekFromOf } from './util';
 import { choiceRow, fieldValue, rowHead, switchRow } from './view';
 import type { Part } from './view';
@@ -77,8 +76,6 @@ const between = (v: string, lo: number, hi: number): number | null => {
   const n = numIn(v);
   return n == null ? null : Math.min(Math.max(n, lo), hi);
 };
-const RIR_SAID: Readonly<Record<string, FixedId>> = { on: 'rirModeOn', cal: 'rirModeCal', off: 'rirModeOff' };
-
 /** Every setting changed where it stands, by the name its row carries. */
 const SETTINGS: Readonly<Record<string, Setting>> = {
   goal: training('goal'),
@@ -166,8 +163,7 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
       set.rirMode = v === 'off' || v === 'cal' ? v : 'on';
     },
     then(v) {
-      const id = RIR_SAID[v];
-      if (id) say(id);
+      say(v === 'off' ? 'rirModeOff' : v === 'cal' ? 'rirModeCal' : 'rirModeOn');
     }
   },
   rirScale: {

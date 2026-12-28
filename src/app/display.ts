@@ -50,6 +50,7 @@ import {
   draftMachine,
   EX,
   IDX,
+  itemName,
   liftMachines,
   liftU,
   listLabel,
@@ -72,7 +73,7 @@ import type { DayState, Picked, Card } from './due';
 import { metSt } from './targets';
 import { NEW_MACHINE, machineOf, everySet } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
-import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
+import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, SessionEx, Unit } from './types';
 import { isMain, sidesOf } from './setkinds';
 import { PR_BEST } from './prs';
 
@@ -320,6 +321,11 @@ export function itemOfSet<
     ? of.find(x => x.sets.some(s => isMain(s) && Math.abs((+(s.w ?? 0) || 0) - set.w) < EPS && +(s.r ?? 0) === set.r))
     : undefined;
   return did || of[0];
+}
+/** The name a workout's exercises `ex` did lift `id` as in that set: the item's whose set it is (itemOfSet), else the lift's. */
+export function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: number } | null): string {
+  const b = itemOfSet(ex, id, set);
+  return b ? itemName(b) : EX(id).name;
 }
 
 /* The last 28 days, today included, and the 28 before: the one window for

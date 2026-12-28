@@ -9,7 +9,7 @@ import type { CoachLine, SetsToAdd } from './coach';
 import { NONE_BEHIND, NOTHING, weakWord } from './coach';
 import { ML } from './library';
 import type { Score } from './model';
-import { activeRoutine, coach, EX, exName, pushes, avgWeeks, shortLine, weakLineOf, weakSpots } from './live';
+import { activeRoutine, coach, EX, itemName, pushes, avgWeeks, shortLine, weakLineOf, weakSpots } from './live';
 import { newItem, regionWk } from './display';
 import { setsSaid } from './linewords';
 import { marked } from './marks';
@@ -18,7 +18,7 @@ import { openModal, rerenderKeepScroll } from './page';
 import { pmNameOf, trainOn } from './routines';
 import { state, ui } from './store';
 import { sayWith } from './toast';
-import type { Day } from './types';
+import type { Day, PlanItem } from './types';
 import { WEEK_DAYS, count } from './util';
 import { navRow, tap, tipButton } from './view';
 import type { Part } from './view';
@@ -31,6 +31,11 @@ const laterKey = (a: SetsToAdd): string => `sets:${a.m}`;
 
 /** The day of the plan sets are added to. */
 const dayOf = (a: SetsToAdd): Day | undefined => activeRoutine().days.find(x => x.id === a.day);
+/** The exercise of that day whose sets go up, where the day has the lift. */
+const itemOf = (a: SetsToAdd): PlanItem | undefined =>
+  a.there ? dayOf(a)?.items.find(x => x.exId === a.exId && !!x.pm === !!a.pm) : undefined;
+/** The lift as that day does it, a variation by its own name; one the day doesn't have yet, by the lift's. */
+const liftSaid = (a: SetsToAdd): string => itemName(itemOf(a) ?? a);
 /** The name of the workout they are added to. */
 function dayName(a: SetsToAdd): string {
   const d = dayOf(a);
@@ -49,7 +54,7 @@ function buttons(c: CoachLine, later: boolean): Part {
         : nothing
     }`;
   if (a)
-    return html`<button type="button" class="btn sm" ${tap('changeAdd', { m: a.m })}>${a.there ? 'Add to' : 'Add'} ${exName(a.exId)}, ${dayName(a)}</button><button type="button" class="btn sm" ${tap('changeOther', { m: a.m })}>Other Lifts</button>${
+    return html`<button type="button" class="btn sm" ${tap('changeAdd', { m: a.m })}>${a.there ? 'Add to' : 'Add'} ${liftSaid(a)}, ${dayName(a)}</button><button type="button" class="btn sm" ${tap('changeOther', { m: a.m })}>Other Lifts</button>${
       later ? html`<button type="button" class="btn sm" data-act="changeLater">Not Now</button>` : nothing
     }`;
   if (!go) return nothing;
@@ -111,12 +116,13 @@ export const CHANGE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const a = setsOf(t),
       d = a && dayOf(a);
     if (!a || !d) return;
-    const it = d.items.find(x => x.exId === a.exId && !!x.pm === !!a.pm),
+    const it = itemOf(a),
       made = { ...newItem(a.exId), sets: a.n, ...(a.pm ? { pm: true as const } : {}) },
-      day = dayName(a);
+      day = dayName(a),
+      lift = liftSaid(a);
     act(
       () => {
-        if (a.there && it) it.sets = +it.sets + a.n;
+        if (it) it.sets = +it.sets + a.n;
         else d.items.push(made);
         Object.assign(d, trainOn(d));
       },
@@ -124,10 +130,10 @@ export const CHANGE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     ui.todayDay = null;
     rerenderKeepScroll();
-    if (a.there) sayWith('setsToDay', { sets: count(a.n, 'set'), lift: exName(a.exId), day });
+    if (a.there) sayWith('setsToDay', { sets: count(a.n, 'set'), lift, day });
     else
       sayWith('addedToDay', {
-        lift: exName(a.exId),
+        lift,
         day: `${day}, ${setsSaid(EX(a.exId), { n: a.n, lo: +made.repMin, hi: +made.repMax })}`
       });
   },

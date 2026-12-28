@@ -1389,8 +1389,9 @@ const MSGS = (() => {
 // 13. A modifier is never a layout class by accident (2.95.1, NEW-357): the menu button's mark for a photo was "ph",
 // also the page headings' class, so the button took their margins and bottom alignment and sat out of line on every
 // wide screen. A class that modifies another (".ssb.ph") and is also a rule of its own that lays a box out (".ph", with
-// display, margin, padding, position, alignment, flex, size, grid or gap) brings that layout with it. The two that do
-// it on purpose, each extending the layout it names, are listed with why; any other fails.
+// display, margin, padding, position, alignment, flex, size, grid or gap) brings that layout with it. What does it on
+// purpose, extending the layout it names, is listed with why; any other fails. One is listed since 3.0: the other was
+// the meta line of a day's card in Plan, which the new Plan doesn't have.
 {
   const css = require('../scripts/join').fill(fs.readFileSync(path.join(ROOT, 'src/02-style.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
@@ -1398,7 +1399,6 @@ const MSGS = (() => {
   const own = new Set();
   for (const [, sel, body] of rules) for (const one of sel.split(',')) if (/^\s*\.[\w-]+\s*$/.test(one) && LAYOUT.test(body)) own.add(one.trim().slice(1));
   const MEANT = new Map([
-    ['dmeta.row', 'a day card\'s meta line is laid out as a row, and its rule only keeps it on one line'],
     ['btn.dd', 'the "Change" button on Today is a dropdown button, and .dd is that component\'s own class']
   ]);
   const found = new Set();
@@ -1452,12 +1452,13 @@ const MSGS = (() => {
 // 15. An exercise of a workout or a plan is named as it is done (NEW-377): a variation that counts with another lift is
 // held as that lift (exId) named by the variation (vr), so a line that reads the name from the item's exId says the
 // wrong one, as 2.95 to 2.95.2 did in many places. The item's name is itemName's or shownEx's; what is about the lift
-// itself, across workouts, is named by the lift: the two listed here, and the sheets of a lift's own settings, which
-// hold its id and no item (`m.exId`).
+// itself, across workouts, is named by the lift: the places listed here, and the sheets of a lift's own settings, which
+// hold its id and no item (`m.exId`). Since 3.0 the PRs' rows are in statsrecords.ts, and a reward is a third.
 {
   const LIFTS = new Map([
-    ['stats.ts', 'a row of Recent PRs, a record the lift holds'],
-    ['today.ts', 'the latest PR on Today, a record the lift holds']
+    ['statsrecords.ts', 'a row of Recent PRs and the latest one in the section\'s line, a record the lift holds'],
+    ['today.ts', 'the latest PR on Today, a record the lift holds'],
+    ['rewardspage.ts', 'a reward of a lift (plates a side, up from its start, a goal reached), earned across its workouts']
   ]);
   const bad = [], used = new Set();
   const dir = path.join(ROOT, 'src', 'app');

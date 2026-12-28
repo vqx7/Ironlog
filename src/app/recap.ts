@@ -38,7 +38,7 @@ import {
   weekStats
 } from './live';
 import { state, ui } from './store';
-import { fmtDateLong, fmtE, itemOfSet, setShort, setStr, wasE } from './display';
+import { doneName, fmtDateLong, fmtE, itemOfSet, setShort, setStr, wasE } from './display';
 import { cardsOf, joined } from './session';
 import { rirOff } from './effort';
 import { closeX } from './sheetsmisc';
@@ -63,11 +63,6 @@ const RIR_BLANK = { workouts: 3, share: 0.9 } as const;
 /* The recap is the session's own: each of its lines names a lift as the session did it, a counted variation by its
    own name ("Lean Lateral Raise: Rep PR" beside "Target beaten: Lean Lateral Raise"). Records across
    time, in Stats, keep the lift's name, since the lift holds them. */
-/** The name the session `ex` did lift `id` as in that set: the item's whose set it is (itemOfSet), else the lift's. */
-function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: number } | null): string {
-  const b = itemOfSet(ex, id, set);
-  return b ? itemName(b) : EX(id).name;
-}
 /* How many sets, and how many of them were hard, where the lifter's own ratings say so (V, 2026-12-25): "all hard" where
    every set was rated and every one counts, the number where some do not. A set never rated counts as hard by rule, which
    is no claim that it was, so nothing is said of it; nor on a deload or a lighter workout, where nothing is meant to be hard. */

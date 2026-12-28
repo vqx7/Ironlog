@@ -18,7 +18,6 @@ import {
   dayMinutes,
   deloadToday,
   easesBack,
-  exName,
   IDX,
   shownEx,
   streakWhy,
@@ -27,7 +26,7 @@ import {
   spans,
   weekStart
 } from './live';
-import { effTgt, noLog, rirShow, setShort } from './display';
+import { doneName, effTgt, noLog, rirShow, setShort } from './display';
 import { linesSaid } from './linewords';
 import { noticePart, gapAsked } from './notices';
 import { keptUntil, parkedHere } from './park';
@@ -164,7 +163,7 @@ function prLines(done: readonly Session[]): TemplateResult[] {
     prs = IDX().prs.filter(p => p.big && ids.has(p.sid));
   return [...new Map(prs.map(p => [p.exId, p])).values()].map(
     p =>
-      html`<p class="prl"><span class="prb" role="img" aria-label="PR">${markup(PR_ICON)}</span>${exName(p.exId)}, ${setShort(shownEx(p), p)}</p>`
+      html`<p class="prl"><span class="prb" role="img" aria-label="PR">${markup(PR_ICON)}</span>${doneName(done.find(s => s.id === p.sid)?.ex ?? [], p.exId, p)}, ${setShort(shownEx(p), p)}</p>`
   );
 }
 /** Today's workout done: what it was, the way to it, and what comes next. No big button: today is done. */
