@@ -60,6 +60,8 @@ async function finish(page) {
   for (let k = 0; k < 6; k++) {
     await wait(120);
     const q = await page.evaluate(() => { const m = window.__ironlog.ui.modal; return m ? { kind: m.kind, title: m.title || '' } : null; });
+    // "Complete Workout" asks about the sets left in one sheet (3.0): saved as it is.
+    if (q && q.kind === 'finish') { await page.click('#modal [data-act="finSave"]'); continue; }
     if (!q || q.kind !== 'confirm') break;
     await page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]');
   }
@@ -78,16 +80,16 @@ async function logSet(page, b, s, w, r) {
 
 (async () => {
   if (run(1)) {
-    // An old best entered as a lift's only history, at five distances from today.
+    // An old best entered as a lift's only history, at five distances from today. 3.0 says "pick a weight" ("pick a load" before).
     const cases = [
-      ['2016-03-01', /^Back after 10 years: pick a load for \d+ to \d+ reps, about 2 to spare\.$/],
-      ['2024-03-01', /^Back after 2 years: pick a load/],
-      ['2026-04-01', /^Back after 7 months: pick a load/],
-      [addD(DAY, -183), /^Back after 6 months: pick a load/],
+      ['2016-03-01', /^Back after 10 years: pick a weight for \d+ to \d+ reps, about 2 to spare\.$/],
+      ['2024-03-01', /^Back after 2 years: pick a weight/],
+      ['2026-04-01', /^Back after 7 months: pick a weight/],
+      [addD(DAY, -183), /^Back after 6 months: pick a weight/],
       // REV10-1, the review of 2.47: 716 to 730 days read "1 years"; months stop at 23, then whole years from 2.
-      [addD(DAY, -714), /^Back after 23 months: pick a load/],
-      [addD(DAY, -716), /^Back after 2 years: pick a load/],
-      [addD(DAY, -730), /^Back after 2 years: pick a load/]
+      [addD(DAY, -714), /^Back after 23 months: pick a weight/],
+      [addD(DAY, -716), /^Back after 2 years: pick a weight/],
+      [addD(DAY, -730), /^Back after 2 years: pick a weight/]
     ];
     for (const [date, want] of cases) {
       const P = await lifter([[date, 'bench', [[315, 1, 0]]]]);
@@ -110,7 +112,7 @@ async function logSet(page, b, s, w, r) {
   if (run(2)) {
     let P = await lifter(OLD);
     const g = await sug(P, 'bench');
-    ok(g.w == null && /^Back after 2 years: pick a load/.test(g.text) && !/225|195/.test(g.text), '2. two years after real sessions, the first session back starts fresh (2.46: 195 lb, from 225)', g);
+    ok(g.w == null && /^Back after 2 years: pick a weight/.test(g.text) && !/225|195/.test(g.text), '2. two years after real sessions, the first session back starts fresh (2.46: 195 lb, from 225)', g);
     // The next sets after a first set of 135 x 15 at 4 in reserve: the usual caps, not a re-approach to 225.
     const ns = await P.page.evaluate(plan => { const L = window.__ironlog; const LB = 0.45359237;
       const b = { exId: 'bench', plan, sets: [{ w: 135 * LB, r: 15, rir: 4, done: true }, { w: 135 * LB, r: null, rir: null }, { w: 135 * LB, r: null, rir: null }] };
@@ -145,9 +147,15 @@ async function logSet(page, b, s, w, r) {
   }
 
   if (run(5)) {
+    /* A lift's row in All-Time Bests (3.0): its heaviest set at the right, and under its name one line, or two where the
+       best since a long break stands beside the best ever. The lines, then the set at the right. */
+    const board = async P => { const got = await P.page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const r = d.querySelector('.nav[data-ex="bench"]'); if (!r) return null;
+      const sub = r.querySelector('.a > span'), v = r.querySelector('.v');
+      return { lines: sub ? sub.innerHTML.replace(/<!--[\s\S]*?-->/g, '').split(/<br\s*\/?>/).map(x => x.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean) : [], v: v ? v.textContent.trim() : '' }; });
+      return got && Object.assign(got.lines, { v: got.v }); };
     let P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-10-20', 'bench', [[245, 3, 1]]], ['2026-11-03', 'bench', [[225, 5, 2]]]]);
-    let b = await P.page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const s = d.querySelector('.bx[data-ex="bench"] summary'); return s ? [...s.querySelectorAll('.bs')].map(x => x.textContent.trim()) : null; });
-    ok(b && b.length === 2 && /^All time: .*heaviest 315×1, Mar 1, 2016$/.test(b[0]) && /^Since you came back on Oct 20: .*heaviest 245×3, Oct 20$/.test(b[1]), '5. All-Time Bests: the best ever, and the best since you came back beside it (2.46: the 2016 best alone)', b);
+    let b = await board(P);
+    ok(b && b.length === 2 && b.v === '315×1' && /^Heaviest .*315\slb, Mar 1, 2016$/.test(b[0]) && /^Since your break: 245×3\. .*, Oct 20$/.test(b[1]), '5. All-Time Bests: the best ever, and the best since your break beside it (2.46: the 2016 best alone)', b && [...b, b.v]);
     await P.ctx.close(); await P.browser.close();
     // Guards: no long break, or a best ever made since coming back, shows one line as before.
     for (const [why, sessions] of [
@@ -155,8 +163,8 @@ async function logSet(page, b, s, w, r) {
       ['the best ever made since coming back', [['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-10-20', 'bench', [[245, 3, 1]]], ['2026-11-03', 'bench', [[325, 1, 0]]]]]
     ]) {
       P = await lifter(sessions);
-      b = await P.page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const s = d.querySelector('.bx[data-ex="bench"] summary'); return s ? [...s.querySelectorAll('.bs')].map(x => x.textContent.trim()) : null; });
-      ok(b && b.length === 1 && !/All time|came back/.test(b[0]), `5. a guard: ${why}, one line as before`, b);
+      b = await board(P);
+      ok(b && b.length === 1 && !/All time|came back|break/i.test(b[0]), `5. a guard: ${why}, one line as before`, b && [...b, b.v]);
       await P.ctx.close(); await P.browser.close();
     }
   }
@@ -165,28 +173,28 @@ async function logSet(page, b, s, w, r) {
     const name = 'Barbell Bench Press';
     // The second session back beats the first's 245 x 3, under the old 315: said in the recap, counted as no PR.
     let P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-11-03', 'bench', [[245, 3, 1]]]]);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     await logSet(P.page, 0, 0, 255, 3);
     let fin = await finish(P.page);
     const big = await P.page.evaluate(d => window.__ironlog.IDX().prs.filter(p => p.date === d && p.big).length, DAY);
-    ok(fin.kind === 'recap' && new RegExp(`Best since you came back: ${name} 255×3`).test(fin.text) && big === 0, '6. the recap says 255 x 3 is the best since you came back, and no PR is counted (2.46: nothing said)', { fin, big });
+    ok(fin.kind === 'recap' && new RegExp(`${name} Best since your break\\s+255×3`).test(fin.text) && big === 0, '6. the recap says 255 x 3 is the best since your break, and no PR is counted (2.46: nothing said)', { fin, big });
     await P.ctx.close(); await P.browser.close();
     // A guard: the first session back has nothing since to beat, so it says none.
     P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]]]);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     await logSet(P.page, 0, 0, 225, 5);
     fin = await finish(P.page);
-    ok(fin.kind === 'recap' && !/came back/.test(fin.text), '6. a guard: the first session back says no best since you came back', fin);
+    ok(fin.kind === 'recap' && !/came back|since your break/i.test(fin.text), '6. a guard: the first session back says no best since you came back', fin);
     await P.ctx.close(); await P.browser.close();
   }
 
   if (run(7)) {
     const P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]]]);
     const today = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); return document.getElementById('view').innerText; });
-    ok(/Back after 10 years: pick a load/.test(today) && !/First time|1 new/.test(today) && !/215/.test(today), '7. Today\'s workout says the bench is back after 10 years, not new and not a load (2.46: "Back after 558 weeks: about 215 lb")', today.slice(0, 900));
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR\s+Start light\s+10 years away\s/.test(today) && !/First time|1 new/.test(today) && !/215/.test(today), '7. Today\'s workout says the bench is back after 10 years, not new and not a load (2.46: "Back after 558 weeks: about 215 lb")', today.slice(0, 900));
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     const sess = await P.page.evaluate(() => document.getElementById('view').innerText);
-    ok(/Back after 10 years: pick a load/.test(sess) && !/about 215/.test(sess), '7. the session screen says it too', sess.slice(0, 900));
+    ok(/Back after 10 years: pick a weight/.test(sess) && !/about 215/.test(sess), '7. the session screen says it too', sess.slice(0, 900));
     await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '135'); await P.page.dispatchEvent('#view input[data-f="w"][data-b="0"][data-s="0"]', 'change'); await wait(100);
     await P.page.evaluate(() => window.__ironlog.mixCheck(0, 0)); await wait(100);
     const toast = await P.page.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; });
@@ -198,7 +206,7 @@ async function logSet(page, b, s, w, r) {
     // The session's sets typed, ticked unrated, and Finish's first question, if any.
     const firstAsk = async (hist, sets) => {
       const P = await lifter(hist);
-      await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+      await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
       for (const [s, w, r] of sets) await logSet(P.page, 0, s, w, r);
       await P.page.click('#view [data-act="finish"]'); await wait(250);
       const m = await P.page.evaluate(() => { const m = window.__ironlog.ui.modal; return m ? { kind: m.kind, title: m.title || '' } : null; });
@@ -209,11 +217,11 @@ async function logSet(page, b, s, w, r) {
     let m = await firstAsk([['2016-03-01', 'bench', [[315, 1, 1]]]], ramp);
     ok(m && m.kind !== 'confirm', '9. 115 x 10 before 135 x 10, ten years after a 315 x 1: Finish does not call it a ramp-up set, as on a lift never done (2.47 before this fix asked; 2.46 did not, reading the blank efforts as a return\'s 2 in reserve)', m);
     m = await firstAsk([['2026-10-20', 'bench', [[315, 1, 1]]]], ramp);
-    ok(m && m.kind === 'confirm' && /ramp-up/.test(m.title), '9. a guard: three weeks after a 315 x 1 it still asks, 115 x 10 being easy for that lifter', m);
+    ok(m && m.kind === 'confirm' && /look like warm-up sets/.test(m.title), '9. a guard: three weeks after a 315 x 1 it still asks, 115 x 10 being easy for that lifter', m);
     // The load typed on a block, as Log it or Fix it reads it.
     const odd = async hist => {
       const P = await lifter(hist);
-      await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+      await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
       await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '225'); await P.page.dispatchEvent('#view input[data-f="w"][data-b="0"][data-s="0"]', 'change'); await wait(100);
       const o = await P.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; return L.oddLoad(d.ex[0], 0, d.date); });
       await P.ctx.close(); await P.browser.close();
@@ -228,14 +236,14 @@ async function logSet(page, b, s, w, r) {
   if (run(10)) {
     // REV10-2: a second bench session today, 185 x 5, after the morning's 255 x 3 (the best since coming back).
     let P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-11-03', 'bench', [[245, 3, 1]]], [DAY, 'bench', [[255, 3, 1]]]]);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     await logSet(P.page, 0, 0, 185, 5);
     let fin = await finish(P.page);
-    ok(fin.kind === 'recap' && !/came back/.test(fin.text), '10. REV10-2: a second session the same day, 185 x 5, does not claim the morning\'s 255 x 3 as its best since you came back', fin);
+    ok(fin.kind === 'recap' && !/came back|since your break/i.test(fin.text), '10. REV10-2: a second session the same day, 185 x 5, does not claim the morning\'s 255 x 3 as its best since you came back', fin);
     await P.ctx.close(); await P.browser.close();
     // REV10-3: 315 in 2016, back last week at 135 x 8: 285 is no slipped digit, 315 having been logged.
     P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-11-03', 'bench', [[135, 8, 2]]]]);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '285'); await P.page.dispatchEvent('#view input[data-f="w"][data-b="0"][data-s="0"]', 'change'); await wait(100);
     let o = await P.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; return L.oddLoad(d.ex[0], 0, d.date); });
     ok(!o, '10. REV10-3: back at 135 after a 315 x 1 of 2016, 285 is not asked about as more than twice the heaviest logged', o);
@@ -264,28 +272,29 @@ async function logSet(page, b, s, w, r) {
     // load), then a break: no Load due on Today, nor its line on Stats.
     const easy = async (start, more = []) => {
       const Q = await lifter(/* The last one rated clearly easy: 5, or 3 more than planned. */ [...[2, 3, 5].map((q, i) => [addD(start, 7 * i), 'bench', [[225, 8, q], [225, 8, q], [225, 8, q]]]), ...more]);
-      const r = await Q.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render();
-        const t = document.getElementById('view').innerText;
-        return { today: /Load Due/.test(t), easier: !!(L.IDX().exStats.bench || {}).easier }; });
+      /* 3.0 says it on the lift's own page, under what it is asked next: "Getting easier at 225 lb ... Room to add load."
+         ("Load Due" on the lift's line of Today's preview before). */
+      const r = await Q.page.evaluate(() => { const L = window.__ironlog; const pg = window.__t.lift('bench');
+        return { said: /Getting easier at 225\slb: .*Room to add load\./.test(pg.next), next: pg.next, easier: !!(L.IDX().exStats.bench || {}).easier }; });
       await Q.ctx.close(); await Q.browser.close();
       return r;
     };
     let e = await easy('2024-10-01');
-    ok(!e.today && !e.easier, '10. REV10-5: two years after three easier sessions, no Load due on Today and no getting-easier line (2.46 and 2.47 showed both)', e);
+    ok(!e.said && !/easier|add load/i.test(e.next) && !e.easier, '10. REV10-5: two years after three easier sessions, the lift\'s page says no room to add load and no getting-easier line (2.46 and 2.47 showed both)', e);
     e = await easy(addD(DAY, -64));
-    ok(!e.today && !e.easier, '10. REV10-5: back after six weeks, no Load due either: the way back sets the load', e);
+    ok(!e.said && !/easier|add load/i.test(e.next) && !e.easier, '10. REV10-5: back after six weeks, no room to add load either: the way back sets the load', e);
     e = await easy(addD(DAY, -15));
-    ok(e.today && e.easier, '10. a guard: trained last week, the Load due stays', e);
+    ok(e.said && e.easier, '10. a guard: trained last week, the room to add load stays', e);
     /* REV11-1: a deload ten days ago is training, so the lift is not on a break (the engine reads a break from a
        session of any kind, backDaysIn), and the Load due from the three sessions before it stays, as in 2.46. */
     e = await easy(addD(DAY, -50), [[addD(DAY, -10), 'bench', [[195, 8, 3], [195, 8, 3], [195, 8, 3]], { deload: true }]]);
-    ok(e.today && e.easier, '10. REV11-1: three easier sessions, then a deload ten days ago: the Load due stays, as the lift is not on a break (2.47: gone)', e);
+    ok(e.said && e.easier, '10. REV11-1: three easier sessions, then a deload ten days ago: the room to add load stays, as the lift is not on a break (2.47: gone)', e);
   }
 
   if (run(8)) {
     const P = await lifter([]);
     const g = await P.page.evaluate(() => { window.__ironlog.ACT.guideOpen({ dataset: { topic: 'rules' } }); return (document.getElementById('modal') || {}).textContent.replace(/\s+/g, ' '); });
-    ok(/more than 6 months off a lift/i.test(g) && /starts fresh/.test(g) && /best since you came back/i.test(g), '8. the Guide says a lift more than 6 months off starts fresh, and where the best since you came back is shown', g.slice(0, 200));
+    ok(/more than 6 months off a lift/i.test(g) && /starts fresh/.test(g) && /All-Time Bests keeps the best you ever did and, beside it, your best since your break/.test(g), '8. the Guide says a lift more than 6 months off starts fresh, and where the best since your break is shown', g.slice(0, 200));
     await P.ctx.close(); await P.browser.close();
   }
 
