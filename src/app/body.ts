@@ -4,21 +4,23 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 import type { DirectiveResult } from 'lit-html/directive.js';
-import { appU, fmtBody, bodyU } from './live';
+import { activeRoutine, appU, bodyU, EX, exName, fmtBody, freeMode } from './live';
 import { FT_IN, IN } from './units';
-import { numIn, r1, today, isDate, uid } from './util';
+import { addDays, daysBetween, numIn, r1, today, isDate, uid } from './util';
 import { LIMITS, BW_MIN_KG, BW_MAX_KG, MEAS_MAX_CM } from './records';
 import { fieldValue, section, subsection } from './view';
-import { heightTxt, bwRate, bwRateSaid, LU, lenD, measAt, lenFrom } from './display';
+import { heightTxt, noLog, bwRate, bwRateSaid, LU, lenD, measAt, lenFrom } from './display';
 import { state, ui } from './store';
-import { fmtDate } from './format';
-import { bodyField, bodyUnitTap, bodyFieldKg } from './bwnudge';
+import { fmtDate, WEEKDAYS } from './format';
+import { bodyFieldKg, BW_SHEET, bwRow, weighRow } from './bwnudge';
+import { bwEvery } from './settings';
+import { BWSNOOZE_KEY, prefGet, prefSet } from './storage';
 import { MEAS } from './library';
 import { whtrLine } from './statsbody';
 import { act } from './act';
 import { rerenderKeepScroll, closeModal, confirmBox } from './page';
 import { sayWith, say } from './toast';
-import type { Field } from './view';
+import type { Field, Part } from './view';
 
 /** The body card lists the newest BODY_SHOWN.weights weigh-ins and BODY_SHOWN.tape tape entries. */
 const BODY_SHOWN = { weights: 5, tape: 3 } as const;
@@ -32,11 +34,6 @@ const CM_M = 100;
    would be saved as that (180 lb as 180 kg). Typed in the unit shown, it goes
    with it. */
 const inUnit = (u: string, field: TemplateResult): DirectiveResult => keyed(u, field);
-/* Body's weigh-in date (bodyCard) is keyed by the day, for the same reason:
-   a date field the lifter or a save has set no longer follows its value
-   attribute, so kept from one day into the next it would say yesterday, and a
-   morning weigh-in would go over the evening's. Within
-   a day it keeps the date chosen through a draw. */
 
 /* Height parses 5'10, 5 10, 70 (inches) or 5.9 (feet) in lb mode, and cm or
    metres in kg mode. Stored in cm. */
@@ -67,8 +64,36 @@ function heightField(): TemplateResult {
     heightTxt(state.settings.heightCm)
   )} placeholder=${appU() === 'lb' ? "e.g. 5'10" : 'e.g. 178'} autocomplete="off"></label>`;
 }
+/* A weigh-in, as often as Settings asks; and a first one where a lift that counts it is planned or was done, for without it
+   such a lift counts the weight added alone. A card of its own under Today's, whatever Today's says: a morning weigh-in is
+   two taps. Later puts it off two days. */
+/** The card that asks for a bodyweight due, or nothing. */
+export function bwDueCard(): Part {
+  const n = bwEvery(),
+    t = today(),
+    z = prefGet(BWSNOOZE_KEY);
+  if (!n || (z && z > t)) return nothing;
+  const card = (why: string, gray?: string): TemplateResult =>
+    html`<section class="card bwdue" id="bwDue"><h3>Your Bodyweight</h3><p class="small muted">${why}</p>${bwRow('bwDueVal', html`<button type="button" class="btn sm primary" data-act="addBW" data-in="bwDueVal">Save</button><button type="button" class="btn sm" data-act="bwLater">Later</button>`, gray)}</section>`;
+  let last: (typeof state.bodyweights)[number] | null = null;
+  for (const x of state.bodyweights) if (!last || x.date > last.date) last = x;
+  if (last) {
+    const ago = daysBetween(last.date, t),
+      kg = fmtBody(last.kg);
+    return ago >= n && !noLog() ? card(`Last ${kg} ${bodyU()}, ${ago} days ago.`, kg) : nothing;
+  }
+  const R = activeRoutine();
+  const planned = freeMode()
+    ? null
+    : (R.days.flatMap((d, i) => d.items.flatMap(it => (EX(it.exId).bw ? [{ id: it.exId, i }] : [])))[0] ?? null);
+  const id = planned?.id ?? state.sessions.flatMap(s => (s.demo ? [] : s.ex)).find(b => EX(b.exId).bw)?.exId;
+  if (!id) return nothing;
+  const on = planned && R.schedule === 'weekly' ? ` on ${WEEKDAYS[planned.i]}` : '';
+  return card(`${exName(id)}${on} counts it.`);
+}
+
 /* The body: the latest weigh-in and the weekly change, a weigh-in
-   to log for a date, the last five, and the tape measurements. "−0 vs
+   to log, the last five, and the tape measurements. "−0 vs
    previous" read as a loss; a change that rounds to nothing says so. */
 export function bodyCard(): TemplateResult {
   const bws = [...state.bodyweights].sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -78,7 +103,6 @@ export function bodyCard(): TemplateResult {
   const bw = bwRate(),
     rate = bw && bw !== 'early' ? bwRateSaid(bw) : null;
   const t = today();
-  const loggedToday = !!last && last.date === t;
   const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${rate ? ` · ${rate.rate}` : ''}` : 'Not logged yet';
   const chg = last && prev ? last.kg - prev.kg : null;
   const chgTxt =
@@ -102,7 +126,7 @@ export function bodyCard(): TemplateResult {
           }</div>`
         : nothing
     }
-<div class="bw-entry"><label class="field">Date${keyed(t, html`<input type="date" id="bwDate" value=${t} max=${t}>`)}</label><div class="bw-w"><label class="field u-f1_m0" for="bwVal"><span>Weight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwVal', { placeholder: last ? fmtBody(last.kg) : '' })}</label>${bodyUnitTap('bwVal')}</div><button class="btn primary" data-act="addBW" data-tip="Also used for pull-ups, dips, and other bodyweight lifts">${loggedToday ? 'Update' : 'Log'}</button></div>
+${weighRow()}
 ${
   bws.length
     ? html`<ul class="bw-list" aria-label="Recent bodyweights">${bws
@@ -135,6 +159,12 @@ ${
 /* ---------- the taps and fields ---------- */
 
 type Tap = { dataset: DOMStringMap };
+/** Tape measurements put with a day's others. */
+function putMeas(date: string, m: Record<string, number>): void {
+  const was = state.measurements.find(x => x.date === date);
+  if (was) Object.assign(was, m);
+  else state.measurements.push({ id: uid(), date, demo: false, ...m });
+}
 /** The field a tap's data-in names, or the one given. */
 function field(id: string): HTMLInputElement | null {
   const el = document.getElementById(id);
@@ -162,44 +192,54 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
     sayWith('bodyweightIn', { unit: to });
   },
-  /* A weigh-in for the date given (Today's Body), or for today (the weigh-in
-     due card, data-in). A grey number in the field is what Save takes, as
-     everywhere in the app (not the last weight shown and then refused). One weigh-in a date: a second replaces it. */
+  /* A weigh-in for today, or for the sheet's date, with the waist typed there. A grey number in the field is what Save
+     takes, as everywhere in the app (not the last weight shown and then refused). One weigh-in a date: a second replaces
+     it. A waist goes with that day's tape measurements. */
   addBW(t) {
-    const own = t && t.dataset && t.dataset['in'];
-    const inp = field(own || 'bwVal');
+    const inp = field(t.dataset['in'] || 'bwVal');
     const text = inp ? inp.value || inp.dataset['grey'] || '' : '';
     const v = numIn(text);
-    const de = own ? null : field('bwDate');
-    // The sheet opened from a session names the session's day; else the date field, else today.
-    const at = t && t.dataset && t.dataset['date'];
-    const date = (at && isDate(at) && at <= today() ? at : null) || (de && de.value) || today();
-    if (v == null || v <= 0) {
+    const sheet = ui.modal?.kind === 'bw',
+      at = sheet ? field(BW_SHEET.date)?.value : null;
+    const date = at && isDate(at) && at <= today() ? at : today();
+    const waistV = sheet ? numIn(field(BW_SHEET.waist)?.value ?? '') : null,
+      waist = waistV != null && waistV > 0 ? lenFrom(waistV) : null;
+    if ((v == null || v <= 0) && (waist == null || (inp && inp.value))) {
       say('enterBodyweight');
       return;
     }
-    const kg = bodyFieldKg((inp && inp.id) || '', text);
-    if (kg == null || kg < BW_MIN_KG || kg > BW_MAX_KG) {
+    if (waist != null && !(waist <= MEAS_MAX_CM)) {
+      sayWith('tooLarge', { what: 'Waist' });
+      return;
+    }
+    const kg = v == null || v <= 0 ? null : bodyFieldKg((inp && inp.id) || '', text);
+    if (v != null && v > 0 && (kg == null || kg < BW_MIN_KG || kg > BW_MAX_KG)) {
       sayWith('bodyweightRange', { least: fmtBody(BW_MIN_KG), most: `${fmtBody(BW_MAX_KG)} ${bodyU()}` });
       return;
     }
     ui.bwKept = undefined;
     // A second weigh-in on a day takes the first one's place, and says so with the way back.
-    const was = state.bodyweights.some(b => b.date === date);
+    const was = kg != null && state.bodyweights.some(b => b.date === date);
     act(
       () => {
-        state.bodyweights = state.bodyweights.filter(b => b.date !== date);
-        state.bodyweights.push({ id: uid(), date, kg, demo: false });
+        if (kg != null) {
+          state.bodyweights = state.bodyweights.filter(b => b.date !== date);
+          state.bodyweights.push({ id: uid(), date, kg, demo: false });
+        }
+        if (waist != null) putMeas(date, { waist });
       },
-      { undo: was }
+      { undo: was || kg == null }
     );
     // The fields are kept between draws now (lit-html): the weigh-in logged leaves them as a fresh card shows them.
     if (inp) inp.value = '';
-    if (de) de.value = today();
     // Saved from the bodyweight sheet: the sheet has done its job.
-    if (ui.modal && ui.modal.kind === 'bw') closeModal();
+    if (sheet) closeModal();
     rerenderKeepScroll();
-    say(was ? 'bodyweightReplaced' : 'bodyweightLogged');
+    say(was ? 'bodyweightReplaced' : kg == null ? 'measurementsSaved' : 'bodyweightLogged');
+  },
+  bwLater() {
+    prefSet(BWSNOOZE_KEY, addDays(today(), 2));
+    rerenderKeepScroll();
   },
   delBW(t) {
     const id = t.dataset['id'];
@@ -245,14 +285,7 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     const date = today();
-    act(
-      () => {
-        const was = state.measurements.find(x => x.date === date);
-        if (was) Object.assign(was, m);
-        else state.measurements.push({ id: uid(), date, demo: false, ...m });
-      },
-      { undo: true }
-    );
+    act(() => putMeas(date, m), { undo: true });
     for (const [k] of MEAS) {
       const inp = field('ms_' + k);
       if (inp) inp.value = '';

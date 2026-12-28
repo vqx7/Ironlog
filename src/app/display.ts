@@ -6,7 +6,7 @@ import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets } from './format
 import { bestFit, fitE, scoreOf, E1_MAX_REPS, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
-import { MK, ML, isCommon, loadMode, nameMatch } from './library';
+import { MK, ML, isCommon, loadMode, nameMatch, EASIER } from './library';
 import { routineEmpty, routineSig, sessDayIdx } from './routines';
 import { rec } from './records';
 import { REGION_WKS, REGION_WK_DEFAULT } from './layout';
@@ -132,6 +132,15 @@ export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]
   return estSaid(ex) && (z.load - a.load) * (to - from) < 0
     ? `estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
     : `${setShort(ex, a)} to ${setShort(ex, z)}`;
+}
+/** The easier version of a lift not one rep of which was ever logged, in the workout open too; '' for any other. */
+export function easierOf(exId: string): string {
+  const did = (b: {
+    exId: string;
+    sets: readonly { r: number | string | null; done?: boolean | undefined }[];
+  }): boolean => b.exId === exId && b.sets.some(x => x.done !== false && Number(x.r) > 0);
+  const id = EASIER[exId] ?? '';
+  return id && !state.draft?.ex.some(did) && !state.sessions.some(s => s.ex.some(did)) ? id : '';
 }
 /** A set's partials and sides as its row says them under it: "3 partials", "Left 9, right 8"; '' with neither. */
 export function extrasSaid(ex: Pick<Exercise, 'timed'>, x: { r: number | string | null } & Extras): string {

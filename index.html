@@ -623,8 +623,7 @@ button.mph{-webkit-appearance:none;appearance:none;border:0;padding:0;margin:0;b
 /* The scale's unit beside a weigh-in field (bodyUnitTap): a button 44 px each way, the field's row aligned on the field. */
 .btn.bunit{min-width:44px;padding:0 8px}
 .bwrow{align-items:flex-end;flex-wrap:nowrap}
-.bw-w{display:flex;gap:8px;align-items:flex-end;min-width:0}
-.bwrow>label.field,.bw-w>label.field{min-width:0}
+.bwrow>label.field{min-width:0}
 /* A full-width button (r66, PENDING 368): fullw, never block, which is a session exercise's card. */
 .btn.fullw{width:100%}
 .btn:disabled{opacity:.4;cursor:default}
@@ -815,9 +814,9 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    the line has the card's width less the badge rather than less the buttons. The buttons' row is 4 px taller than they
    are, so the badge's touch area, 7 px above it, reaches the buttons' edge and no further. */
 .bh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:start}
-.bh h3{overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
+.bh h3{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
 /* The name folds the card: its own text, nothing of a button about it, and 44 px to a finger. */
-.bh .nm{position:relative;display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
+.bh .nm{position:relative;flex:0 1 auto;min-width:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
 .bh .nm::after{content:'';position:absolute;inset:-10px 0}
 /* A long name a size smaller, step by step to the smallest, to keep to two lines beside the three round buttons (fitLines). */
 .bh h3.fit1{font-size:calc(20*var(--t))}
@@ -933,6 +932,10 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .cbtn.nx{border:1.5px solid var(--volt);background:color-mix(in srgb,var(--volt) 12%,transparent);color:var(--volt-line)}
 .sg.pr::before{content:'';position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--gold);pointer-events:none}
 .sg.pr::after{content:attr(data-pr);position:absolute;right:0;top:-9px;background:var(--gold);color:var(--on-gold);font:700 calc(10*var(--t))/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:6px;pointer-events:none}
+.eznote{display:flex;align-items:center;gap:12px;margin:8px 0 0;color:var(--muted)}
+.eznote p{margin:0;flex:1}
+.eznote .btn{flex:none}
+.eznote b{color:var(--ink)}
 .caldue{margin:6px 0 0;color:var(--blue)}
 /* The last weeks day by day: a square a day, tall enough to tap. */
 .cwk{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));align-items:center;margin:0 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:center}
@@ -1069,10 +1072,12 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
 .sec[id^="sec-"]{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
-.bw-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
-.bw-entry .btn{min-height:44px}
-/* Under 390 px the date takes its own row; beside the weight it showed 08/31/20 at 320 px. */
-@media (max-width:389px){.bw-entry{grid-template-columns:minmax(0,1fr) auto}.bw-entry>label:first-child{grid-column:1 / -1}}
+.bwdue{padding:14px 16px}
+.bwdue h3{margin:0;font-size:calc(15.5*var(--t))}
+.bwdue p{margin:2px 0 0}
+.bwr{display:flex;align-items:center;gap:8px;margin-top:12px}
+.bwr input{flex:1 1 0;min-width:0;width:0;min-height:44px}
+.bwr .btn,.bwr .linkbtn{flex:none;min-height:44px}
 .bw-list{list-style:none;margin:10px 0 0;padding:0}
 .bw-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line-soft);font-size:calc(15*var(--t))}
 .bw-list li:last-child{border-bottom:0}
@@ -1994,6 +1999,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     crunch: 0.3,
     russianTwist: 0.4,
     copenhagen: 0.5
+  };
+  var EASIER = {
+    pullup: "assistPullup",
+    chinup: "assistPullup",
+    dips: "assistDip",
+    triDips: "assistDip"
   };
   var LIB = [
     ["bench", "Barbell Bench Press", "chest", "frontDelts triceps", "barbell", "", "", "press", "shoulder wrist"],
@@ -19568,6 +19579,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const [from, to] = [a2, z2].map((p3) => scoreOf(p3.load, p3.r));
     return estSaid(ex) && (z2.load - a2.load) * (to - from) < 0 ? `estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}` : `${setShort(ex, a2)} to ${setShort(ex, z2)}`;
   }
+  function easierOf(exId) {
+    const did2 = (b2) => b2.exId === exId && b2.sets.some((x2) => x2.done !== false && Number(x2.r) > 0);
+    const id = EASIER[exId] ?? "";
+    return id && !state.draft?.ex.some(did2) && !state.sessions.some((s3) => s3.ex.some(did2)) ? id : "";
+  }
   function extrasSaid(ex, x2) {
     const lr = sidesOf(x2), s3 = ex.timed ? "s" : "", full = lr ? `Left ${lr[0]}${s3}, right ${lr[1]}${s3}` : x2.pt && Number(x2.r) > 0 ? count(Number(x2.r), "rep") : "";
     return [full, x2.pt ? count(x2.pt, "partial") : ""].filter(Boolean).join(", ");
@@ -22797,15 +22813,28 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       b`<input type="text" inputmode="decimal" id=${id} value=${bodyKept(id)} placeholder=${attrs.placeholder} data-grey=${attrs.grey ?? A} aria-label=${attrs.label ?? A} enterkeyhint="done">`
     );
   }
+  function bwRow(id, buttons2, grey) {
+    const last = latestBw();
+    return b`<div class="bwr">${bodyField(id, { placeholder: last ? fmtBody(last.kg) : "Weight", grey, label: `Bodyweight (${bodyU()})` })}${bodyUnitTap(id)}${buttons2}</div>`;
+  }
+  function weighRow() {
+    const now3 = state.bodyweights.some((b2) => b2.date === today());
+    return bwRow(
+      "bwVal",
+      b`<button type="button" class="btn sm primary" data-act="addBW">${now3 ? "Update" : "Log"}</button><button type="button" class="linkbtn tall" data-act="bwOpen">Date, Waist</button>`
+    );
+  }
   var latestBw = () => state.bodyweights.filter((b2) => !b2.demo).sort((a2, b2) => a2.date < b2.date ? 1 : -1)[0];
+  var BW_SHEET = { date: "bwSheetDate", waist: "bwSheetWaist" };
   function bwSheet(m3) {
     const last = latestBw();
-    const on = m3.date && m3.date !== today() ? `the weigh-in for ${fmtDate(m3.date)}` : "today's weigh-in";
+    const t4 = today();
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
-    <p class="small">${m3.ex ? `${m3.ex} counts` : "Pull-ups, dips, and push-ups count"} your bodyweight, plus any weight you add on a belt or vest; you type only what you add. Without a bodyweight, they count only the added load.</p>
+    <p class="small">${m3.ex ? `${m3.ex} counts` : "Pull-ups, dips and push-ups count"} it, plus any weight you add. In a workout, type only what you add.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField("bwSheetVal", { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap("bwSheetVal")}</div>
-    <p class="small muted">Optional. ${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}. ` : ""}Saved as ${on}.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m3.date || A}>Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} value=${m3.date || t4} max=${t4}></label><label class="field">Waist (${LU()})${i4(LU(), b`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
+    <p class="small muted">Optional.${last ? ` Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}.` : ""}</p>
+    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function bwSettings() {
     const last = latestBw();
@@ -29028,33 +29057,6 @@ ${group([
       x: "deloadAskNo"
     };
   }
-  function weighIn(c4) {
-    if (c4.k === "resting") return null;
-    const n3 = bwEvery(), t4 = today(), z2 = prefGet(BWSNOOZE_KEY);
-    if (!n3 || z2 && z2 > t4) return null;
-    const ask2 = (title, sub, ex) => ({
-      k: "weight",
-      cls: "k-time",
-      icon: CLOCK_ICON,
-      title,
-      sub,
-      go: [button("bwOpen", "Add", { ex })],
-      x: "bwLater"
-    });
-    let last = null;
-    for (const x2 of state.bodyweights) if (!last || x2.date > last.date) last = x2;
-    if (last) {
-      const ago = daysBetween(last.date, t4);
-      return ago >= n3 && !noLog() ? ask2("Weigh-in due", `Last ${fmtBody(last.kg)} ${bodyU()}, ${ago} days ago.`) : null;
-    }
-    const R2 = activeRoutine();
-    const planned = freeMode() ? null : R2.days.flatMap((d3, i5) => d3.items.flatMap((it) => EX(it.exId).bw ? [{ id: it.exId, i: i5 }] : []))[0] ?? null;
-    const done = state.sessions.flatMap((s3) => s3.demo ? [] : s3.ex).find((b2) => EX(b2.exId).bw)?.exId;
-    const id = planned?.id ?? done;
-    if (!id) return null;
-    const on = planned && R2.schedule === "weekly" ? ` on ${WEEKDAYS[planned.i]}` : "";
-    return ask2("Your bodyweight?", `${exName(id)}${on} counts it.`, id);
-  }
   function newIcon() {
     if (!window.IRONLOG_APP || prefGet(ICON_NOTE)) return null;
     if (!device.hadLog || !isStandalone() || !/^ios/.test(installKind())) {
@@ -29117,7 +29119,7 @@ ${group([
     }
     return null;
   }
-  var NOTICES = [trouble, demo, away, moved, left, lighter2, weighIn, rest];
+  var NOTICES = [trouble, demo, away, moved, left, lighter2, rest];
   function noticePart(c4) {
     for (const read of NOTICES) {
       const n3 = read(c4);
@@ -29147,10 +29149,6 @@ ${group([
     },
     nudgeNo(t4) {
       putOff(t4.dataset.k ?? "");
-      rerenderKeepScroll();
-    },
-    bwLater() {
-      prefSet(BWSNOOZE_KEY, addDays(today(), 2));
       rerenderKeepScroll();
     }
   };
@@ -30481,7 +30479,7 @@ ${group([
     return b`<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns">${headBtns(b2, bi, ex.name)}</div>
       <div class="bh-sub"><p class="small muted">${groupTag(g2)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card2, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${!d3.editingId && easierOf(b2.exId) ? b`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Easier Version</button></div>` : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b2.note}>${b2.note}</p>${picStrip(bi, false)}
       ${headRow(ex)}`;
@@ -31783,7 +31781,7 @@ ${group(
         help: "sec-body",
         helpBody: `The line is a ${WEEK_DAYS}-day average of your weigh-ins, so one heavy or light day doesn't swing it.`
       } : {},
-      body: b`${state.bodyweights.length > 1 ? b`<div class="chartbox"><canvas id="chBW" role="img" aria-label=${`Bodyweight, ${count(state.bodyweights.length, "weigh-in")}`}></canvas></div>${chartsLoading()}${rangeChips("bw", weeksSpan(firstDate(state.bodyweights), weekStart), CHART_WEEKS, "all")}` : A}${last ? bwRateText() : A}${last || state.measurements.length ? measTable() : A}<button type="button" class="btn sm u-mt8" data-act="bwOpen">Log Weight</button>`
+      body: b`${state.bodyweights.length > 1 ? b`<div class="chartbox"><canvas id="chBW" role="img" aria-label=${`Bodyweight, ${count(state.bodyweights.length, "weigh-in")}`}></canvas></div>${chartsLoading()}${rangeChips("bw", weeksSpan(firstDate(state.bodyweights), weekStart), CHART_WEEKS, "all")}` : A}${last ? bwRateText() : A}${last || state.measurements.length ? measTable() : A}${weighRow()}`
     });
   }
 
@@ -32068,6 +32066,23 @@ ${group(
       heightTxt(state.settings.heightCm)
     )} placeholder=${appU() === "lb" ? "e.g. 5'10" : "e.g. 178"} autocomplete="off"></label>`;
   }
+  function bwDueCard() {
+    const n3 = bwEvery(), t4 = today(), z2 = prefGet(BWSNOOZE_KEY);
+    if (!n3 || z2 && z2 > t4) return A;
+    const card2 = (why, gray) => b`<section class="card bwdue" id="bwDue"><h3>Your Bodyweight</h3><p class="small muted">${why}</p>${bwRow("bwDueVal", b`<button type="button" class="btn sm primary" data-act="addBW" data-in="bwDueVal">Save</button><button type="button" class="btn sm" data-act="bwLater">Later</button>`, gray)}</section>`;
+    let last = null;
+    for (const x2 of state.bodyweights) if (!last || x2.date > last.date) last = x2;
+    if (last) {
+      const ago = daysBetween(last.date, t4), kg2 = fmtBody(last.kg);
+      return ago >= n3 && !noLog() ? card2(`Last ${kg2} ${bodyU()}, ${ago} days ago.`, kg2) : A;
+    }
+    const R2 = activeRoutine();
+    const planned = freeMode() ? null : R2.days.flatMap((d3, i5) => d3.items.flatMap((it) => EX(it.exId).bw ? [{ id: it.exId, i: i5 }] : []))[0] ?? null;
+    const id = planned?.id ?? state.sessions.flatMap((s3) => s3.demo ? [] : s3.ex).find((b2) => EX(b2.exId).bw)?.exId;
+    if (!id) return A;
+    const on = planned && R2.schedule === "weekly" ? ` on ${WEEKDAYS[planned.i]}` : "";
+    return card2(`${exName(id)}${on} counts it.`);
+  }
   function bodyCard() {
     const bws = [...state.bodyweights].sort((a2, b2) => a2.date < b2.date ? 1 : -1);
     const ms = [...state.measurements].sort((a2, b2) => a2.date < b2.date ? 1 : -1).slice(0, BODY_SHOWN.tape);
@@ -32075,7 +32090,6 @@ ${group(
     const prev = bws[1];
     const bw = bwRate(), rate = bw && bw !== "early" ? bwRateSaid(bw) : null;
     const t4 = today();
-    const loggedToday = !!last && last.date === t4;
     const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${rate ? ` · ${rate.rate}` : ""}` : "Not logged yet";
     const chg = last && prev ? last.kg - prev.kg : null;
     const chgTxt = chg == null ? "" : +fmtBody(Math.abs(chg)) === 0 ? ", same as previous" : `, ${chg > 0 ? "+" : "−"}${fmtBody(Math.abs(chg))} vs previous`;
@@ -32086,7 +32100,7 @@ ${group(
       title: "Body",
       sub,
       body: b`${last ? b`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${rate ? b`<div><div class="v">${rate.rate.replace(" a week", "")}</div><div class="l">${rate.rate.endsWith(" a week") ? "a week, " : ""}${rate.margin}</div></div>` : A}</div>` : A}
-<div class="bw-entry"><label class="field">Date${i4(t4, b`<input type="date" id="bwDate" value=${t4} max=${t4}>`)}</label><div class="bw-w"><label class="field u-f1_m0" for="bwVal"><span>Weight<span class="vh"> (${bodyU()})</span></span>${bodyField("bwVal", { placeholder: last ? fmtBody(last.kg) : "" })}</label>${bodyUnitTap("bwVal")}</div><button class="btn primary" data-act="addBW" data-tip="Also used for pull-ups, dips, and other bodyweight lifts">${loggedToday ? "Update" : "Log"}</button></div>
+${weighRow()}
 ${bws.length ? b`<ul class="bw-list" aria-label="Recent bodyweights">${bws.slice(0, BODY_SHOWN.weights).map(
         (b2) => b`<li><span class="d">${fmtDate(b2.date)}</span><span class="num">${fmtBody(b2.kg)} ${bodyU()}</span><button class="ib sm" data-act="delBW" data-id=${b2.id} aria-label=${`Delete ${fmtDate(b2.date)} entry`}>✕</button></li>`
       )}</ul>${bws.length > BODY_SHOWN.weights ? b`<p class="small muted u-m4-0-0">${bws.length - BODY_SHOWN.weights} older on Stats.</p>` : A}` : A}
@@ -32103,6 +32117,11 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         m0 ? `last ${fmtDate(m0.date)}` : ""
       )}`
     });
+  }
+  function putMeas(date, m3) {
+    const was = state.measurements.find((x2) => x2.date === date);
+    if (was) Object.assign(was, m3);
+    else state.measurements.push({ id: uid(), date, demo: false, ...m3 });
   }
   function field(id) {
     const el = document.getElementById(id);
@@ -32128,40 +32147,49 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       rerenderKeepScroll();
       sayWith("bodyweightIn", { unit: to });
     },
-    /* A weigh-in for the date given (Today's Body), or for today (the weigh-in
-       due card, data-in). A grey number in the field is what Save takes, as
-       everywhere in the app (not the last weight shown and then refused). One weigh-in a date: a second replaces it. */
+    /* A weigh-in for today, or for the sheet's date, with the waist typed there. A grey number in the field is what Save
+       takes, as everywhere in the app (not the last weight shown and then refused). One weigh-in a date: a second replaces
+       it. A waist goes with that day's tape measurements. */
     addBW(t4) {
-      const own3 = t4 && t4.dataset && t4.dataset["in"];
-      const inp = field(own3 || "bwVal");
+      const inp = field(t4.dataset["in"] || "bwVal");
       const text = inp ? inp.value || inp.dataset["grey"] || "" : "";
       const v3 = numIn(text);
-      const de = own3 ? null : field("bwDate");
-      const at2 = t4 && t4.dataset && t4.dataset["date"];
-      const date = (at2 && isDate(at2) && at2 <= today() ? at2 : null) || de && de.value || today();
-      if (v3 == null || v3 <= 0) {
+      const sheet4 = ui.modal?.kind === "bw", at2 = sheet4 ? field(BW_SHEET.date)?.value : null;
+      const date = at2 && isDate(at2) && at2 <= today() ? at2 : today();
+      const waistV = sheet4 ? numIn(field(BW_SHEET.waist)?.value ?? "") : null, waist = waistV != null && waistV > 0 ? lenFrom(waistV) : null;
+      if ((v3 == null || v3 <= 0) && (waist == null || inp && inp.value)) {
         say("enterBodyweight");
         return;
       }
-      const kg2 = bodyFieldKg(inp && inp.id || "", text);
-      if (kg2 == null || kg2 < BW_MIN_KG || kg2 > BW_MAX_KG) {
+      if (waist != null && !(waist <= MEAS_MAX_CM)) {
+        sayWith("tooLarge", { what: "Waist" });
+        return;
+      }
+      const kg2 = v3 == null || v3 <= 0 ? null : bodyFieldKg(inp && inp.id || "", text);
+      if (v3 != null && v3 > 0 && (kg2 == null || kg2 < BW_MIN_KG || kg2 > BW_MAX_KG)) {
         sayWith("bodyweightRange", { least: fmtBody(BW_MIN_KG), most: `${fmtBody(BW_MAX_KG)} ${bodyU()}` });
         return;
       }
       ui.bwKept = void 0;
-      const was = state.bodyweights.some((b2) => b2.date === date);
+      const was = kg2 != null && state.bodyweights.some((b2) => b2.date === date);
       act(
         () => {
-          state.bodyweights = state.bodyweights.filter((b2) => b2.date !== date);
-          state.bodyweights.push({ id: uid(), date, kg: kg2, demo: false });
+          if (kg2 != null) {
+            state.bodyweights = state.bodyweights.filter((b2) => b2.date !== date);
+            state.bodyweights.push({ id: uid(), date, kg: kg2, demo: false });
+          }
+          if (waist != null) putMeas(date, { waist });
         },
-        { undo: was }
+        { undo: was || kg2 == null }
       );
       if (inp) inp.value = "";
-      if (de) de.value = today();
-      if (ui.modal && ui.modal.kind === "bw") closeModal();
+      if (sheet4) closeModal();
       rerenderKeepScroll();
-      say(was ? "bodyweightReplaced" : "bodyweightLogged");
+      say(was ? "bodyweightReplaced" : kg2 == null ? "measurementsSaved" : "bodyweightLogged");
+    },
+    bwLater() {
+      prefSet(BWSNOOZE_KEY, addDays(today(), 2));
+      rerenderKeepScroll();
     },
     delBW(t4) {
       const id = t4.dataset["id"];
@@ -32207,14 +32235,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
         return;
       }
       const date = today();
-      act(
-        () => {
-          const was = state.measurements.find((x2) => x2.date === date);
-          if (was) Object.assign(was, m3);
-          else state.measurements.push({ id: uid(), date, demo: false, ...m3 });
-        },
-        { undo: true }
-      );
+      act(() => putMeas(date, m3), { undo: true });
       for (const [k2] of MEAS) {
         const inp = field("ms_" + k2);
         if (inp) inp.value = "";
@@ -33073,6 +33094,7 @@ ${detail}`
   function under2(c4) {
     const inj = injuryCard(), mv = movingCard();
     const parts = [
+      [null, bwDueCard()],
       ...inj ? [["injuries", inj]] : [],
       [null, streakPart()],
       ...hasLifts(c4) ? [["session", previewPart(c4)]] : [],
@@ -40677,7 +40699,7 @@ ${group(liftRows(day))}
     const part = (title, xs, skip) => xs.length ? group(skip ? xs.map((e5) => liftLine(m3, e5, used, skip)) : xs.map(row), title) : A;
     const sb = m3.mode === "swapBlock" && d3 && m3.b != null ? d3.ex[m3.b] : void 0, fi = m3.mode === "swapItem" ? findItem(m3.uid) : null, swapId = sb ? sb.exId : fi ? fi.it.exId : null;
     if (q || m3.m || m3.part || m3.e || m3.common) {
-      const list = listed(m3), best = !q && swapId && m3.m === EX(swapId).primary ? swapCands(swapId, sb && d3 && d3.equip ? new Set(d3.equip) : null, used.set).slice(0, SWAP_PICKS).map((x2) => x2.e) : [];
+      const list = listed(m3), easier = swapId && easierOf(swapId) || "", cands = !q && swapId && m3.m === EX(swapId).primary ? swapCands(swapId, sb && d3 && d3.equip ? new Set(d3.equip) : null, used.set).map((x2) => x2.e) : [], best = [...cands.filter((e5) => e5.id === easier), ...cands.filter((e5) => e5.id !== easier)].slice(0, SWAP_PICKS);
       return b`${part("Closest Matches", best)}${list.length ? group(list.map(row), best.length && m3.m ? `All ${ML[m3.m]}` : void 0) : b`<p class="muted">No matches.</p>`}${m3.mode !== "goal" && q && !list.some((e5) => e5.name.trim().toLowerCase() === q.toLowerCase()) ? group(
         navRow(`+ Create “${q}”`, "exNewFromPicker", {
           sub: m3.mode === "addBlock" ? "Added to this workout" : m3.mode === "addDay" ? "Added to this day" : "A new exercise"

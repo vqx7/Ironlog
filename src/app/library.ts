@@ -318,6 +318,13 @@ export const BWF: Readonly<Record<string, number>> = {
   russianTwist: 0.4,
   copenhagen: 0.5
 };
+/** The machine that builds up to a lift many can't do once at first: offered under it until a first rep is logged. */
+export const EASIER: Readonly<Record<string, string>> = {
+  pullup: 'assistPullup',
+  chinup: 'assistPullup',
+  dips: 'assistDip',
+  triDips: 'assistDip'
+};
 
 // id, name, primary, secondary, equipment, flags (b = bodyweight plus added load, r = less common), note
 // (also s = one side at a time, t = timed, a = assisted; the type checks that each row's main muscle

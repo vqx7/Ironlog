@@ -68,6 +68,7 @@ const ACTIONS = [
   { n: 'a workout discarded', was: 2, before: [`[data-act="sDone"]${S(0, 0)}`], go: ['#view [data-act="discard"]', '#modal [data-act="mOk"]'], done: `!${D}` },
   // ---- Today
   { n: 'bodyweight logged on Today', was: 3, start: false, shown: true, go: ['summary:has-text("Body")', ['#bwVal', '181'], '#view [data-act="addBW"]'], done: `window.__ironlog.state.bodyweights.some(b => b.date === '${TODAY}')` },
+  { n: 'a weigh-in due answered on Today', was: 2, start: false, noBw: true, go: [['#bwDueVal', '181'], '#bwDue [data-act="addBW"]'], done: `window.__ironlog.state.bodyweights.some(b => b.date === '${TODAY}')` },
   { n: "what today's workout asks, read", was: 1, start: false, go98: ['summary:has-text("Workout Preview")'], go: [], done: `/Bench Press/.test(document.getElementById('view').innerText)` },
   { n: 'another workout of the plan started', was: 3, start: false, go: ['[data-act="startAltOpen"]', '#modal [data-act="dayPick"][data-i="4"]', '[data-act="altGo"][data-go="startSession"], [data-act="startSession"]'], done: `${D} && ${D}.dayId === 'd4'` },
   { n: 'a blank workout started', was: 2, start: false, go: ['[data-act="startAltOpen"]', '#modal [data-act="altGo"][data-go="startFree"]'], done: `${D} && !${D}.ex.length` },
@@ -84,16 +85,16 @@ const ACTIONS = [
   P.page.setDefaultTimeout(2500);
   const ev = (f, a) => P.page.evaluate(f, a);
   for (const a of mine) {
-    await ev(([sessions, shown]) => {
+    await ev(([sessions, shown, noBw]) => {
       const L = window.__ironlog, st = L.state;
       Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'auto', autoDone: false, hidden: shown ? [] : ['today:glance', 'today:coach', 'today:body'] });
       const it = (exId, sets, repMin, repMax) => ({ uid: 'u' + exId, exId, sets, repMin, repMax, rir: 2, rest: 120, ss: null });
       const items = [it('bench', 3, 8, 10), it('latPulldown', 3, 8, 12), it('backSquat', 3, 5, 8), it('pullup', 3, 6, 10)];
       const days = [0, 1, 2, 3, 4, 5, 6].map(i => (i === 2 || i === 4 ? { id: 'd' + i, name: i === 2 ? 'Full Body' : 'Other Day', rest: false, items: items.map(x => ({ ...x, uid: x.uid + i })) } : { id: 'd' + i, name: 'Rest', rest: true, items: [] }));
       st.exercises.forEach(e => { delete e.inc; delete e.unit; });
-      Object.assign(st, { routines: [{ id: 'R', name: 'Two Days', schedule: 'weekly', days }], activeRoutineId: 'R', sessions, cardio: [], breaks: [], bodyweights: [{ id: 'w', date: '2026-12-10', kg: 82, demo: false }], measurements: [], injuries: [], draft: null, trash: [] });
+      Object.assign(st, { routines: [{ id: 'R', name: 'Two Days', schedule: 'weekly', days }], activeRoutineId: 'R', sessions, cardio: [], breaks: [], bodyweights: noBw ? [] : [{ id: 'w', date: '2026-12-10', kg: 82, demo: false }], measurements: [], injuries: [], draft: null, trash: [] });
       L.state = L.normalize(st); Object.assign(L.ui, { tab: 'today', todayDay: null, away: null, modal: null, pages: [], folds: {} }); document.getElementById('modal').hidden = true; L.invalidate(); L.saveNow(); L.render();
-    }, [SESSIONS, !!a.shown]);
+    }, [SESSIONS, !!a.shown, !!a.noBw]);
     await wait(120);
     const press = async x => {
       const [sel, txt] = Array.isArray(x) ? x : [x];

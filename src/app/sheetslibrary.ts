@@ -8,7 +8,7 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { curRoutineB, findItem, libFiltered, setShort } from './display';
+import { curRoutineB, findItem, libFiltered, setShort, easierOf } from './display';
 import { fmtDate } from './format';
 import { goalOk } from './goals';
 import { COMMON_TIP, commonFirst, EQL, EQUIP, injLabel, isCommon, ML, MUSCLES, PARTS } from './library';
@@ -95,12 +95,13 @@ function listPart(m: PickerSheet): Part {
   if (q || m.m || m.part || m.e || m.common) {
     const list = listed(m),
       // In a Limited Equipment workout, only what the gym has.
-      best =
+      easier = (swapId && easierOf(swapId)) || '',
+      cands =
         !q && swapId && m.m === EX(swapId).primary
-          ? swapCands(swapId, sb && d && d.equip ? new Set(d.equip) : null, used.set)
-              .slice(0, SWAP_PICKS)
-              .map(x => x.e)
-          : [];
+          ? swapCands(swapId, sb && d && d.equip ? new Set(d.equip) : null, used.set).map(x => x.e)
+          : [],
+      // Not one rep of it yet: the version that builds up to it comes first.
+      best = [...cands.filter(e => e.id === easier), ...cands.filter(e => e.id !== easier)].slice(0, SWAP_PICKS);
     return html`${part('Closest Matches', best)}${
       list.length
         ? group(list.map(row), best.length && m.m ? `All ${ML[m.m]}` : undefined)

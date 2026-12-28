@@ -5,7 +5,7 @@
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { bodyCard } from './body';
+import { bodyCard, bwDueCard } from './body';
 import { cardNow, noLog, liftsWithPR, liftWord, nz, recent4w, setShort } from './display';
 import { cardPart, hasLifts, previewPart, streakPart } from './todaycard';
 import type { Card } from './due';
@@ -54,6 +54,7 @@ function under(c: Card): Part[] {
   const inj = injuryCard(),
     mv = movingCard();
   const parts: (readonly [string | null, Part])[] = [
+    [null, bwDueCard()],
     ...(inj ? [['injuries', inj] as const] : []),
     [null, streakPart()],
     ...(hasLifts(c) ? [['session', previewPart(c)] as const] : []),

@@ -10,6 +10,7 @@ import { BODY, bodyGoal } from './trend';
 import { bodyU, fmtBody, weekStart } from './live';
 import { LU, bwRate, bwRateSaid, heightTxt, lenD, measAt } from './display';
 import { state } from './store';
+import { weighRow } from './bwnudge';
 import { count, HUNDREDTHS, r1, WEEK_DAYS } from './util';
 import { chartsLoading, rangeChips, section, tipButton } from './view';
 import type { Part } from './view';
@@ -104,6 +105,6 @@ export function bodySec(): TemplateResult {
       state.bodyweights.length > 1
         ? html`<div class="chartbox"><canvas id="chBW" role="img" aria-label=${`Bodyweight, ${count(state.bodyweights.length, 'weigh-in')}`}></canvas></div>${chartsLoading()}${rangeChips('bw', weeksSpan(firstDate(state.bodyweights), weekStart), CHART_WEEKS, 'all')}`
         : nothing
-    }${last ? bwRateText() : nothing}${last || state.measurements.length ? measTable() : nothing}<button type="button" class="btn sm u-mt8" data-act="bwOpen">Log Weight</button>`
+    }${last ? bwRateText() : nothing}${last || state.measurements.length ? measTable() : nothing}${weighRow()}`
   });
 }

@@ -611,8 +611,7 @@ button.mph{-webkit-appearance:none;appearance:none;border:0;padding:0;margin:0;b
 /* The scale's unit beside a weigh-in field (bodyUnitTap): a button 44 px each way, the field's row aligned on the field. */
 .btn.bunit{min-width:44px;padding:0 8px}
 .bwrow{align-items:flex-end;flex-wrap:nowrap}
-.bw-w{display:flex;gap:8px;align-items:flex-end;min-width:0}
-.bwrow>label.field,.bw-w>label.field{min-width:0}
+.bwrow>label.field{min-width:0}
 /* A full-width button (r66, PENDING 368): fullw, never block, which is a session exercise's card. */
 .btn.fullw{width:100%}
 .btn:disabled{opacity:.4;cursor:default}
@@ -803,9 +802,9 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    the line has the card's width less the badge rather than less the buttons. The buttons' row is 4 px taller than they
    are, so the badge's touch area, 7 px above it, reaches the buttons' edge and no further. */
 .bh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:start}
-.bh h3{overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
+.bh h3{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
 /* The name folds the card: its own text, nothing of a button about it, and 44 px to a finger. */
-.bh .nm{position:relative;display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
+.bh .nm{position:relative;flex:0 1 auto;min-width:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
 .bh .nm::after{content:'';position:absolute;inset:-10px 0}
 /* A long name a size smaller, step by step to the smallest, to keep to two lines beside the three round buttons (fitLines). */
 .bh h3.fit1{font-size:calc(20*var(--t))}
@@ -921,6 +920,10 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .cbtn.nx{border:1.5px solid var(--volt);background:color-mix(in srgb,var(--volt) 12%,transparent);color:var(--volt-line)}
 .sg.pr::before{content:'';position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--gold);pointer-events:none}
 .sg.pr::after{content:attr(data-pr);position:absolute;right:0;top:-9px;background:var(--gold);color:var(--on-gold);font:700 calc(10*var(--t))/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:6px;pointer-events:none}
+.eznote{display:flex;align-items:center;gap:12px;margin:8px 0 0;color:var(--muted)}
+.eznote p{margin:0;flex:1}
+.eznote .btn{flex:none}
+.eznote b{color:var(--ink)}
 .caldue{margin:6px 0 0;color:var(--blue)}
 /* The last weeks day by day: a square a day, tall enough to tap. */
 .cwk{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));align-items:center;margin:0 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:center}
@@ -1057,10 +1060,12 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
 .sec[id^="sec-"]{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
-.bw-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
-.bw-entry .btn{min-height:44px}
-/* Under 390 px the date takes its own row; beside the weight it showed 08/31/20 at 320 px. */
-@media (max-width:389px){.bw-entry{grid-template-columns:minmax(0,1fr) auto}.bw-entry>label:first-child{grid-column:1 / -1}}
+.bwdue{padding:14px 16px}
+.bwdue h3{margin:0;font-size:calc(15.5*var(--t))}
+.bwdue p{margin:2px 0 0}
+.bwr{display:flex;align-items:center;gap:8px;margin-top:12px}
+.bwr input{flex:1 1 0;min-width:0;width:0;min-height:44px}
+.bwr .btn,.bwr .linkbtn{flex:none;min-height:44px}
 .bw-list{list-style:none;margin:10px 0 0;padding:0}
 .bw-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line-soft);font-size:calc(15*var(--t))}
 .bw-list li:last-child{border-bottom:0}

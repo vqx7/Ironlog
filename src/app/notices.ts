@@ -6,33 +6,17 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { APP_NAME } from './config';
 import { act } from './act';
-import {
-  activeRoutine,
-  bodyU,
-  EX,
-  exName,
-  fmtBody,
-  freeMode,
-  lapsed,
-  lighterOffer,
-  logGap,
-  todayCard,
-  weekSlots,
-  weekStart
-} from './live';
-import { bwEvery } from './settings';
+import { activeRoutine, lapsed, lighterOffer, logGap, todayCard, weekSlots, weekStart } from './live';
 import { DEMO_WEEKS } from './importing';
 import { FULL_LOOK } from './weeks';
-import { addDays, daysBetween, dayOfWeek, today, WEEK_DAYS } from './util';
+import { addDays, dayOfWeek, today, WEEK_DAYS } from './util';
 import { fmtDate, WEEKDAYS } from './format';
-import { noLog } from './display';
 import { withSpan } from './breaks';
 import type { Card } from './due';
 import { CARRY_ICON, CLOCK_ICON, DELOAD_ICON, PERSON_ICON, WARN_ICON, X_ICON } from './icons';
 import { acct, cloud, state } from './store';
 import {
   ACCT_LATER,
-  BWSNOOZE_KEY,
   DELOAD_ASK_KEY,
   ICON_NOTE,
   INSTALL_LATER,
@@ -219,41 +203,6 @@ function lighter(c: Card): Notice | null {
   };
 }
 
-/* A weigh-in, as often as Settings asks; and a first one where a lift that counts it is planned or was done, for without it
-   such a lift counts the weight added alone. */
-/** A bodyweight due, or null. */
-function weighIn(c: Card): Notice | null {
-  if (c.k === 'resting') return null;
-  const n = bwEvery(),
-    t = today(),
-    z = prefGet(BWSNOOZE_KEY);
-  if (!n || (z && z > t)) return null;
-  const ask = (title: string, sub: string, ex?: string): Notice => ({
-    k: 'weight',
-    cls: 'k-time',
-    icon: CLOCK_ICON,
-    title,
-    sub,
-    go: [button('bwOpen', 'Add', { ex })],
-    x: 'bwLater'
-  });
-  let last: (typeof state.bodyweights)[number] | null = null;
-  for (const x of state.bodyweights) if (!last || x.date > last.date) last = x;
-  if (last) {
-    const ago = daysBetween(last.date, t);
-    return ago >= n && !noLog() ? ask('Weigh-in due', `Last ${fmtBody(last.kg)} ${bodyU()}, ${ago} days ago.`) : null;
-  }
-  const R = activeRoutine();
-  const planned = freeMode()
-    ? null
-    : (R.days.flatMap((d, i) => d.items.flatMap(it => (EX(it.exId).bw ? [{ id: it.exId, i }] : [])))[0] ?? null);
-  const done = state.sessions.flatMap(s => (s.demo ? [] : s.ex)).find(b => EX(b.exId).bw)?.exId;
-  const id = planned?.id ?? done;
-  if (!id) return null;
-  const on = planned && R.schedule === 'weekly' ? ` on ${WEEKDAYS[planned.i]}` : '';
-  return ask('Your bodyweight?', `${exName(id)}${on} counts it.`, id);
-}
-
 /* The rest, one line each, once a log or an account makes it worth a word: the new icon (an iPhone keeps the one it was
    added with, and taking the app off to add it again takes the log with it, so it is said once with the safe steps), an
    account, the app itself in a browser, and a photo. In a browser the app comes before the account until the tab holds a
@@ -329,7 +278,7 @@ function rest(): Notice | null {
 }
 
 /** Every message, the most pressing first: time away before a moved workout, since what the gap was decides whether anything was missed. */
-const NOTICES: readonly ((c: Card) => Notice | null)[] = [trouble, demo, away, moved, left, lighter, weighIn, rest];
+const NOTICES: readonly ((c: Card) => Notice | null)[] = [trouble, demo, away, moved, left, lighter, rest];
 
 /** The message on Today's card, or nothing. */
 export function noticePart(c: Card): TemplateResult | typeof nothing {
@@ -368,10 +317,6 @@ export const NOTICE_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap })
   },
   nudgeNo(t) {
     putOff(t.dataset.k ?? '');
-    rerenderKeepScroll();
-  },
-  bwLater() {
-    prefSet(BWSNOOZE_KEY, addDays(today(), 2));
     rerenderKeepScroll();
   }
 };

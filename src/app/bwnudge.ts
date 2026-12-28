@@ -24,6 +24,7 @@ import { EX, bodyU, fmtBody, fromDBody } from './live';
 import { closeX } from './sheetsmisc';
 import { openModal } from './page';
 import { fmtDate } from './format';
+import { LU } from './display';
 import { isDate, numIn, today } from './util';
 
 /** The weigh-ins that count: a demo's are not the lifter's. */
@@ -77,19 +78,37 @@ export function bodyField(
   );
 }
 
+/** A weigh-in's own line: its field, its unit, and the buttons after it. */
+export function bwRow(id: string, buttons: TemplateResult, grey?: string): TemplateResult {
+  const last = latestBw();
+  return html`<div class="bwr">${bodyField(id, { placeholder: last ? fmtBody(last.kg) : 'Weight', grey, label: `Bodyweight (${bodyU()})` })}${bodyUnitTap(id)}${buttons}</div>`;
+}
+
+/** The body's own row on Today and on Stats: a weight to log for today, and the sheet for another day or a waist. */
+export function weighRow(): TemplateResult {
+  const now = state.bodyweights.some(b => b.date === today());
+  return bwRow(
+    'bwVal',
+    html`<button type="button" class="btn sm primary" data-act="addBW">${now ? 'Update' : 'Log'}</button><button type="button" class="linkbtn tall" data-act="bwOpen">Date, Waist</button>`
+  );
+}
+
 /** The latest weigh-in the lifter logged, if any. */
 const latestBw = (): { date: string; kg: number } | undefined =>
   state.bodyweights.filter(b => !b.demo).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 
-/** The bodyweight sheet: what it is for, the latest weigh-in, the field, Save and Cancel; from a session, dated the session's day. */
+/** A waist field's id in the bodyweight sheet, and its date's. */
+export const BW_SHEET = { date: 'bwSheetDate', waist: 'bwSheetWaist' } as const;
+/** The bodyweight sheet: what it is for, the weight, its date and a waist, Save and Cancel; from a workout, dated the workout's day. */
 export function bwSheet(m: { ex?: string | undefined; date?: string | undefined }): TemplateResult {
   const last = latestBw();
-  const on = m.date && m.date !== today() ? `the weigh-in for ${fmtDate(m.date)}` : "today's weigh-in";
+  const t = today();
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
-    <p class="small">${m.ex ? `${m.ex} counts` : 'Pull-ups, dips, and push-ups count'} your bodyweight, plus any weight you add on a belt or vest; you type only what you add. Without a bodyweight, they count only the added load.</p>
+    <p class="small">${m.ex ? `${m.ex} counts` : 'Pull-ups, dips and push-ups count'} it, plus any weight you add. In a workout, type only what you add.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSheetVal', { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap('bwSheetVal')}</div>
-    <p class="small muted">Optional. ${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}. ` : ''}Saved as ${on}.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m.date || nothing}>Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} value=${m.date || t} max=${t}></label><label class="field">Waist (${LU()})${keyed(LU(), html`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
+    <p class="small muted">Optional.${last ? ` Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}.` : ''}</p>
+    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** Settings' bodyweight line: the latest weigh-in or none, and a field to log one. */
