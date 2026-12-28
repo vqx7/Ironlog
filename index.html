@@ -1684,7 +1684,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return a2.length <= 2 ? a2.join(" and ") : a2.slice(0, -1).join(", ") + ", and " + a2[a2.length - 1];
   }
   var UID_RANDOM = 7, UID_TIME = 4;
-  var uid = () => Math.random().toString(ID_RADIX).slice(2, 2 + UID_RANDOM) + Date.now().toString(ID_RADIX).slice(-UID_TIME);
+  var UID_LETTERS = "0123456789abcdefghijklmnopqrstuv", UID_MASK = UID_LETTERS.length - 1;
+  var uid = () => Array.from(crypto.getRandomValues(new Uint8Array(UID_RANDOM)), (b2) => UID_LETTERS[b2 & UID_MASK]).join("") + Date.now().toString(ID_RADIX).slice(-UID_TIME);
   var pad = (n3) => String(n3).padStart(2, "0");
   var iso = (d3) => `${d3.getFullYear()}-${pad(d3.getMonth() + 1)}-${pad(d3.getDate())}`;
   var ISO_YEAR_END = 4, ISO_MONTH_END = 7, ISO_DAY_AT = 8, ISO_END = 10;
