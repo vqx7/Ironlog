@@ -84,13 +84,16 @@ const same = (a, b) => near(a.w, b.w) && a.r === b.r && near(a.rir, b.rir) && a.
     await wait(150);
     const got = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d && { ex: d.ex.map(b => ({ exId: b.exId, sets: b.sets.map(s => ({ w: s.w, r: s.r, rir: s.rir, warm: !!s.warm, drop: !!s.drop, done: !!s.done })) })), notes: d.notes, cardio: (d.cardio || []).map(c => c.min), text: document.getElementById('view').innerText }; });
     if (!ok(!!got, `${label}: this build opens the session in progress`)) { await N.ctx.close(); continue; }
-    ok(/Finish and Save/.test(got.text), `${label}: the session screen is drawn`, got.text.slice(0, 200));
+    // 3.0: the button that ends a workout is "Complete Workout" ("Finish and Save" before).
+    ok(/Complete Workout/.test(got.text), `${label}: the session screen is drawn`, got.text.slice(0, 200));
     ok(got.ex.length === od.ex.length && got.ex.every((b, i) => b.exId === od.ex[i].exId), `${label}: every exercise kept, in order`, got.ex.map(b => b.exId));
     const lost = [];
     od.ex.forEach((b, bi) => b.sets.forEach((s, si) => { const g = got.ex[bi] && got.ex[bi].sets[si]; if (!g || !same(pick(s), g)) lost.push({ bi, si, was: pick(s), now: g }); }));
     ok(!lost.length && got.ex.every((b, i) => b.sets.length === od.ex[i].sets.length), `${label}: every set kept as typed (load, reps, RIR, warm-up, drop, ticked)`, lost.slice(0, 3));
     ok(got.notes === 'carried over' && (od.cardio && od.cardio.length ? got.cardio[0] === 12 : true), `${label}: notes and cardio kept`, [got.notes, got.cardio]);
-    // What the screen shows is what was typed: each row's load and reps fields.
+    // What the screen shows is what was typed: each row's load and reps fields. 3.0: the warm-ups are one line over the
+    // sets, and a tap on it opens them as rows.
+    if (await ev(() => !!document.querySelector('#view [data-act="warmOpen"][data-b="0"]'))) { await N.page.click('#view [data-act="warmOpen"][data-b="0"]'); await wait(150); }
     const shown = await ev(() => [...document.querySelectorAll('#view .sg input[data-f="w"][data-b="0"]')].map(f => ({ s: +f.dataset.s, w: f.value, ph: f.placeholder, r: (document.querySelector(`#view .sg input[data-f="r"][data-b="0"][data-s="${f.dataset.s}"]`) || {}).value })));
     const want = oldSets[0].map(s => ({ w: s.w == null ? '' : String(Math.round(s.w / LB)), r: s.r == null ? '' : String(s.r) }));
     const off = want.map((w, i) => ({ i, want: w, shown: shown[i] })).filter(x => !x.shown || x.shown.w !== x.want.w || x.shown.r !== x.want.r);
@@ -115,6 +118,9 @@ const same = (a, b) => near(a.w, b.w) && a.r === b.r && near(a.rir, b.rir) && a.
     for (let k = 0; k < 6; k++) {
       await wait(120);
       const q = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; return m ? { kind: m.kind, title: m.title || '' } : null; });
+      // 3.0: sets left, or one filled in and not ticked, are settled on "Complete Workout"'s one sheet: "Save Only What's
+      // Done" where it is offered, "Save N Sets" otherwise.
+      if (q && q.kind === 'finish') { await N.page.click((await ev(() => !!document.querySelector('#modal [data-act="finDone"]'))) ? '#modal [data-act="finDone"]' : '#modal [data-act="finSave"]'); continue; }
       if (!q || q.kind !== 'confirm') break;
       if (/sets not done/.test(q.title)) await N.page.click('#modal [data-act="mOk"]');
       else await N.page.click('#modal [data-act="mAlt"]');
