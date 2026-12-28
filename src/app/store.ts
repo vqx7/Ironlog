@@ -200,6 +200,8 @@ interface Ui {
   rng: Partial<Record<string, string>>;
   /** The equipment Limited equipment last started with, which it opens on next. */
   eqLast: string[] | null;
+  /** How reps in reserve were used before the workout's switch turned them off, this visit. */
+  rirWas?: Settings['rirMode'] | undefined;
   /** Your gym's dumbbell fields as typed, until they make a rack. */
   gymDb?: Partial<DbRack> | null | undefined;
   /** The unit Your gym is labelled in, chosen before anything is saved there. */

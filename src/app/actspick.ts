@@ -5,10 +5,10 @@
    (inProgress). */
 
 import { uid, numIn } from './util';
-import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode } from './library';
+import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode, EQUIP } from './library';
 import { dayLabel, itemsOf, partOf, planOn, stepOnPlans, trainOn } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
-import { cardOf, joinRows, joinable } from './session';
+import { cardOf, joinRows, joinable, cardsOf } from './session';
 import { lineOfBlock, linesElsewhere } from './lineasks';
 import { LIMITS } from './records';
 import {
@@ -38,6 +38,8 @@ import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
 import { keepLiftMachine, newBlocks, pairCards, refreshEx, rowBlank } from './worksets';
 import { isMain } from './setkinds';
+import { HARD_SWAP } from './pick';
+import { eqNowPlan, eqSaid } from './workmenu';
 
 /** The heaviest load a lift's limit may be, by the unit typed in. */
 const MAX_LOAD = { lb: 4000, kg: 2000 } as const;
@@ -200,13 +202,19 @@ function pickAddBlock(m: PickerModal, id: string, d: Draft): void {
 }
 
 /** Exercise `card` of session `d` as lift `id` does it, `n[i]` sets of its line i: the same lines at that lift's own weights, or its plan where one is timed and the other isn't. */
-function swappedTo(d: Draft, card: readonly DraftBlock[], id: string, n: readonly number[]): DraftBlock[] {
+function swappedTo(
+  d: Draft,
+  card: readonly DraftBlock[],
+  id: string,
+  n: readonly number[],
+  hard = false
+): DraftBlock[] {
   const [b] = card,
     { exId } = liftOf(id),
-    p = swapPlan(b.plan, b.exId, exId, null, d.dayId);
+    p = { ...swapPlan(b.plan, b.exId, exId, null, d.dayId), ...(hard ? HARD_SWAP : {}) };
   const lines = card.map((x, i) => ({ ...lineOfBlock(x), n: n[i] })).filter(x => x.n > 0);
   const { out } = lines[0],
-    plain = !b.ln?.all || !!EX(b.exId).timed !== !!EX(exId).timed;
+    plain = hard || !b.ln?.all || !!EX(b.exId).timed !== !!EX(exId).timed;
   const sets = n.reduce((t, k) => t + k, 0);
   const nb = newBlocks(
     id,
@@ -218,6 +226,40 @@ function swappedTo(d: Draft, card: readonly DraftBlock[], id: string, n: readonl
       : linesElsewhere(lines, b.ln?.less)
   );
   return nb;
+}
+
+/* Limited equipment in the workout open: each lift not begun that this gym lacks the equipment for goes to its closest
+   match, or out with none, in one change with Undo. What the gym has is kept with the workout, for Pick for Me and Swap. */
+/** Changes the lifts not begun to what this equipment allows (above). */
+export function eqNow(d: Draft, equip: readonly string[]): void {
+  const out = eqNowPlan(d, equip).filter(x => x.from);
+  act(
+    () => {
+      d.limited = true;
+      if (equip.length < EQUIP.length) d.equip = [...equip];
+      else delete d.equip;
+      for (const x of out) {
+        const card = cardsOf(d.ex).find(c => c[0].exId === x.from && c.every(b => b.sets.every(rowBlank)));
+        if (!card) continue;
+        const nb = x.to
+          ? swappedTo(
+              d,
+              card,
+              x.to,
+              card.map(b => b.sets.filter(isMain).length || Math.max(1, +b.plan.sets)),
+              x.hard
+            )
+          : [];
+        for (const b of nb) b.swappedFrom = card[0].swappedFrom || x.from;
+        keepLiftMachine(d, card);
+        d.ex.splice(d.ex.indexOf(card[0]), card.length, ...nb);
+      }
+      pairCards(d);
+    },
+    { inProgress: true, undo: true }
+  );
+  rerenderKeepScroll();
+  if (out.length) sayWith('equipChanged', { said: out.map(eqSaid) });
 }
 
 /** Logged on the wrong exercise: every set moves to the one picked (Move the Sets). */

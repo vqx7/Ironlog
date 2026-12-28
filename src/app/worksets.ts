@@ -122,6 +122,7 @@ import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
 import { wordsOf } from './messages';
 import type { MsgVals } from './messages';
 import { isMain, isMissed, hasReps, extrasOf, isAsked } from './setkinds';
+import { rirScale } from './effort';
 
 /** A remainder of plates this light, per unit of the gym's plates, is conversion dust when the app shows the other unit: not said. */
 /** The calibration set is offered once CAL_OFFER.sessions sessions have rated sets, and again CAL_OFFER.weeks weeks after the last (or after Later). */
@@ -1942,6 +1943,30 @@ export function newSetLoad(b: DraftBlock, date: string): { w: number | null; u: 
   const to = at < b.sets.length ? b : { ...b, sets: [...b.sets, newRow()] };
   return { w: effW(to, at, date), u: effU(to, at, date) };
 }
+/** The sets a text typed or said for a lift reads as (importing.ts readSets), a line break a comma; null when it can't be read. Reps alone take the load the row they go in shows, one to be added included. */
+export function typedSets(b: DraftBlock, date: string, text: string): TypedSet[] | null {
+  const to = newSetLoad(b, date);
+  const one = text.replace(/\s*\n\s*/g, ', ').replace(/[,\s]+$/, '');
+  return one ? parseSets(one, EX(b.exId), to.w, null, rirScale() === 'rpe', to.u) : null;
+}
+/** Where typed sets go, in order: each in the next line of the lift's plan with a row free, else one more of the last, at its load; reps alone on a plan of several lines take the load their row shows. */
+export function typedInto(
+  card: readonly DraftBlock[],
+  list: readonly TypedSet[],
+  date: string
+): { b: DraftBlock; w: number | null; u: Unit | null; set: TypedSet }[] {
+  // What each line showed as the sets were typed, before one of them moves it.
+  const lines = card.map(b => ({ b, sets: [...b.sets], shown: newSetLoad(b, date) })),
+    ex = EX(card[0].exId);
+  return list.map(set => {
+    const y = lines.find(c => newSetAt(c) < c.sets.length) ?? lines[lines.length - 1];
+    y.sets[newSetAt(y)] = { ...newRow(), done: true };
+    // With the unit it was typed in (parseSets), else the one the app made it in.
+    return set.alone && card.length > 1
+      ? { b: y.b, ...y.shown, set }
+      : { b: y.b, w: loadOut(ex, set.w), u: set.u ?? (set.w ? unitOnGrid(set.w) : null), set };
+  });
+}
 /* Sets typed for a lift each go in the row a new set goes in (rowForNew),
    ticked; a set far off is left for setDone's question, as a tick asks it
    (not 1000x8 saved as typed, a 1285 kg PR). On an
@@ -1951,25 +1976,16 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
   const d = state.draft;
   const b = d && d.ex[bi];
   if (!d || !b) return { n: 0, added: 0 };
-  const ex = EX(b.exId),
-    card = cardOf(d.ex, b);
-  // What each line of the lift's plan showed as the sets were typed, before one of them moves it.
-  const shown = new Map(card.map(x => [x, newSetLoad(x, d.date)]));
+  const card = cardOf(d.ex, b);
   let far: [DraftBlock, number] | null = null,
     added = 0;
   const ticked: DraftSet[] = [];
   act(
     () => {
-      for (const p of list) {
-        // The next line with a row free, else one more set of the last.
-        const y = card.find(c => newSetAt(c) < c.sets.length) ?? card[card.length - 1],
-          bi = d.ex.indexOf(y),
-          own = p.alone && card.length > 1 ? shown.get(y) : null;
+      for (const { b: y, w, u, set: p } of typedInto(card, list, d.date)) {
         const { at: si, row: x, added: isNew } = rowForNew(y);
         if (isNew) added++;
-        // With the unit it was typed in (parseSets), else the one the app made it in.
-        if (own) setLoad(x, own.w, own.u, 'me');
-        else setLoad(x, loadOut(ex, p.w), p.u ?? (p.w ? unitOnGrid(p.w) : null), 'me');
+        setLoad(x, w, u, 'me');
         x.r = p.r;
         x.rir = p.rir;
         Object.assign(x, extrasOf(p));
@@ -1978,7 +1994,7 @@ export function fillSets(bi: number, list: TypedSet[]): { n: number; added: numb
         // far off is ticked, and keeps it, when its question is answered (setDone).
         if (x.done) {
           noteAsked(d, y, si);
-          assessSet(bi, si);
+          assessSet(d.ex.indexOf(y), si);
           ticked.push(x);
         }
         if (!x.done) far ??= [y, si];

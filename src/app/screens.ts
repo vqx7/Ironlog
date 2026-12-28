@@ -26,7 +26,8 @@ import { viewHistory } from './history';
 import { viewSettings } from './settings';
 import { dayKey, dropDay, dropItem, dropLib, viewLibrary, viewProgram } from './plan';
 import { viewDash } from './stats';
-import { checkinSheet, viewWorkout, wkmenuSheet, workoutFullDraw } from './workout';
+import { viewWorkout, workoutFullDraw } from './workout';
+import { checkinSheet, wkmenuSheet } from './workmenu';
 import { blockDragStop, mountBlockDrag } from './workdrag';
 import { curRoutineB } from './display';
 import { calSheet } from './calendar';
@@ -315,8 +316,8 @@ export const SHEETS: Sheets = {
   note: { draw: noteSheet, typed: true },
   pic: { draw: picSheet, typed: false },
   bw: { draw: bwSheet, typed: true },
-  checkin: { draw: checkinSheet, typed: false },
-  wkmenu: { draw: wkmenuSheet, typed: false },
+  checkin: { draw: checkinSheet, typed: false, live: true },
+  wkmenu: { draw: wkmenuSheet, typed: false, live: true },
   startAlt: { draw: changeSheet, typed: false },
   pickToday: { draw: pickTodaySheet, typed: false },
   pickEx: { draw: pickExSheet, typed: false },

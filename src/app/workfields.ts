@@ -29,7 +29,7 @@ import {
   loadOut
 } from './worksets';
 import { LIMITS, within } from './records';
-import { rerenderKeepScroll } from './page';
+import { rerenderKeepScroll, renderModal } from './page';
 import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
@@ -62,6 +62,14 @@ function noteDown(e: Event): void {
 export function workoutInput(t: Field): boolean {
   const d = state.draft;
   if (!d) return false;
+  // "Type or Dictate" shows what it reads as it is typed.
+  const m = ui.modal;
+  if (t.id === 'qTxt' && m?.kind === 'quick') {
+    m.text = t.value;
+    m.err = undefined;
+    renderModal();
+    return true;
+  }
   if (t.dataset.cf && d.cardio) {
     const c = d.cardio[Number(t.dataset.c)];
     if (!c) return true;

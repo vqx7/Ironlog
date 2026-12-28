@@ -507,6 +507,14 @@ const TABLE = {
     'Do Again on a past workout of a plan day'
   ),
   startedFreestyle: fixed('tap', 'Started as a Freestyle workout', 'Do Again on a past freestyle workout'),
+  equipChanged: valued(
+    'tap',
+    (v: { said: readonly string[] }) =>
+      v.said.length === 1 ? v.said[0] : `${v.said.length} exercises changed to fit your equipment`,
+    { said: ['Barbell Bench Press → Dumbbell Bench Press'] },
+    'Limited Equipment in a workout in progress',
+    { undo: true }
+  ),
   nothingFits: fixed('tap', 'Nothing in this workout fits that equipment', 'Limited Equipment with nothing left'),
 
   // ---- Demo data.

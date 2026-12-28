@@ -677,16 +677,24 @@ interface EqSwap {
   hard?: boolean;
 }
 
+/** A swap in Limited equipment much harder than the lift it replaces is done for these. */
+export const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
+
 /* Limited equipment: the day's plan with each exercise whose equipment is
    off swapped for its closest match that is on, or left out when none is. */
-/** A day's plan with only this equipment. */
-export function eqPlanIn(M: Model, day: Day, equip: ReadonlySet<string>): EqSwap[] {
-  const keep = new Set(day.items.filter(it => equip.has(EXIn(M, it.exId).equip)).map(it => it.exId));
+/** A day's plan with only this equipment; `begun`, lifts that stay whatever they need. */
+export function eqPlanIn(
+  M: Model,
+  day: Pick<Day, 'items'>,
+  equip: ReadonlySet<string>,
+  begun: ReadonlySet<string> = new Set()
+): EqSwap[] {
+  const fits = (id: string): boolean => begun.has(id) || equip.has(EXIn(M, id).equip);
+  const keep = new Set(day.items.filter(it => fits(it.exId)).map(it => it.exId));
   const used = new Set(keep);
   const out: EqSwap[] = [];
   for (const it of day.items) {
-    const ex = EXIn(M, it.exId);
-    if (equip.has(ex.equip)) {
+    if (fits(it.exId)) {
       out.push({ it, to: it.exId, from: null });
       continue;
     }

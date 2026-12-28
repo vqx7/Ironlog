@@ -8,13 +8,13 @@
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
 import { dayWorkout, planOn, sessDayIdx } from './routines';
-import { sessCmp } from './records';
+import { sessCmp, TRASH_DAYS } from './records';
 import type { DraftBlock, Plan, SessionEx } from './types';
 import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
 import { estMin, min5, fmtDate } from './format';
-import { activeRoutine, eqPlan, exName, deloadToday, itemName, linesNow, planFor } from './live';
+import { activeRoutine, eqPlan, deloadToday, linesNow, planFor } from './live';
 import { HIST_PAGE, showTab, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
@@ -24,17 +24,18 @@ import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScr
 import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
-import type { Tap } from './workstate';
+import type { Tap, Draft } from './workstate';
 import { draftEntered, keepLiftMachine, newBlocks, repairSupersets, shortPlan, takeBackMachine } from './worksets';
-import { swapPlan } from './actspick';
+import { swapPlan, eqNow } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
 import { withSpan } from './breaks';
 import { isDone, extrasOf } from './setkinds';
+import { letGo } from './workfinish';
+import { HARD_SWAP } from './pick';
+import { eqSaid } from './workmenu';
 
-/** A swap in Limited equipment much harder than the lift it replaces is done for these. */
-const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
 /** The longest name Do again gives a blank session. */
 const AGAIN_CHARS = 40;
 /** A month as the calendar keys it (YYYY-MM). */
@@ -210,22 +211,24 @@ function wkOpen(t: Tap): void {
 function oldBestOpen(): void {
   openModal({ kind: 'past', date: today(), old: true });
 }
-/* A workout open discarded for another started in its place (Discard and Start, Discard and Edit): a new workout goes
-   with an Undo step, as Discard keeps one, said once the other is open; with that one open, Undo asks for it to be
-   finished or discarded first and keeps the step. An edit's changes go with none: its saved session stays as
-   it was (docs/RULES.md U). */
+/** The workout open discarded for another started or edited in its place, said once the other is open; with that one open, Undo asks for it to be finished or discarded first and keeps the step. */
 function discardFor(go: () => void): void {
-  const d = state.draft;
-  const keep = !!d && !d.editingId;
-  if (keep)
-    act(
-      () => {
-        state.draft = null;
-      },
-      { inProgress: true, undo: true }
-    );
+  const keep = !state.draft?.editingId;
+  letGo();
   go();
   if (keep) say('workoutDiscarded');
+}
+/** Asks before the workout open is discarded for another. */
+function askReplace(d: Draft, ok: string, go: () => void): void {
+  confirmBox(
+    d.editingId ? 'Discard Your Changes?' : 'Discard the Workout in Progress?',
+    d.editingId
+      ? 'The saved workout stays as it was.'
+      : `Its sets done stay in Recently Deleted for ${TRASH_DAYS} days.`,
+    ok,
+    () => discardFor(go),
+    true
+  );
 }
 
 function pastOpen(t: Tap | null | undefined): void {
@@ -466,6 +469,19 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       ...(t.dataset.part === '2' ? { part: 2 as const } : {})
     });
   },
+  // From the "Workout" menu: for the workout open.
+  eqNow() {
+    const d = state.draft;
+    if (d) openModal({ kind: 'eq', day: -1, now: true, equip: (d.equip ?? ui.eqLast ?? EQUIP.map(x => x[0])).slice() });
+  },
+  eqUse() {
+    const m = ui.modal,
+      d = state.draft;
+    if (!m || m.kind !== 'eq' || !d) return;
+    ui.eqLast = m.equip.slice();
+    closeModal();
+    eqNow(d, m.equip);
+  },
   eqToggle(t) {
     const m = ui.modal;
     if (!m || m.kind !== 'eq') return;
@@ -517,9 +533,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         return nb;
       });
     const sw = eqPlan(day, eq).filter(x => x.from);
-    const note = sw.length
-      ? 'Limited equipment: ' + sw.map(x => `${itemName(x.it)} → ${x.to ? exName(x.to) : 'left out'}`).join('; ') + '.'
-      : '';
+    const note = sw.length ? 'Limited equipment: ' + sw.map(eqSaid).join('; ') + '.' : '';
     begin(
       {
         id: uid(),
@@ -597,16 +611,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     // The workout open is set aside and comes back when this one is saved or discarded; else asked, as before.
     if (d && parkDraft()) go();
-    else if (d && (d.editingId || draftEntered(d)))
-      confirmBox(
-        'Replace the session in progress?',
-        d.editingId
-          ? 'Editing a saved session. The edits will be lost.'
-          : 'An unsaved session is open. Starting this one discards it.',
-        'Discard and Start',
-        () => discardFor(go),
-        true
-      );
+    else if (d && (d.editingId || draftEntered(d))) askReplace(d, 'Discard and Start', go);
     else go();
   },
   dayOpen,
@@ -688,16 +693,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     };
     // The workout open is set aside and comes back when the edit is saved or cancelled; else asked, as before.
     if (state.draft && parkDraft()) go();
-    else if (state.draft)
-      confirmBox(
-        'Replace the session in progress?',
-        state.draft.editingId
-          ? 'Editing a saved session. The edits will be lost.'
-          : 'An unsaved session is open. Editing this one discards it.',
-        'Discard and Edit',
-        () => discardFor(go),
-        true
-      );
+    else if (state.draft) askReplace(state.draft, 'Discard and Edit', go);
     else go();
   }
 };

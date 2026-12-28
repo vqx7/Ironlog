@@ -29,7 +29,7 @@ import {
 import { dayWorkout } from './routines';
 import { estMin, min5, repSpan } from './format';
 import { setSecs, setupSecs } from './formulas';
-import { MINUTE_S } from './util';
+import { MINUTE_S, count } from './util';
 import { remainMin, shortPlan } from './worksets';
 import { curRoutineB, findItem, libFiltered } from './display';
 import { exTagParts } from './plan';
@@ -37,6 +37,7 @@ import type { ExerciseLike } from './model';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import type { PickerSheet } from './modals';
+import { eqNowPlan } from './workmenu';
 
 /** The lifts logged last the picker lists, newest first. */
 const RECENT_PICKS = 8;
@@ -168,21 +169,31 @@ export function pickExSheet(): TemplateResult | null {
 /* A fixed-height sheet with the chips at the top: the sheet grew
    upward as swaps were listed, so the chips moved under the finger and the
    next tap landed on the wrong one. */
-/** Limited equipment for a day: the equipment on, each exercise's swap, and Start; null when the day is gone. */
-export function eqSheet(m: { day: number; equip: readonly string[]; part?: 2 | undefined }): TemplateResult | null {
+/** Limited equipment for a day: or the lifts of the workout open not begun: the equipment on, each exercise's swap, and what does it; null when the day or the workout is gone. */
+export function eqSheet(m: {
+  day: number;
+  equip: readonly string[];
+  part?: 2 | undefined;
+  now?: true;
+}): TemplateResult | null {
   const R = activeRoutine();
-  const day0 = R.days[m.day];
-  if (!day0) return null;
-  const day = R.schedule === 'weekly' ? dayWorkout(day0, m.part === 2 ? 2 : 1) : day0;
+  const day0 = m.now ? null : R.days[m.day],
+    d = m.now ? state.draft : null;
+  if (!day0 && !d) return null;
+  const day = day0 && (R.schedule === 'weekly' ? dayWorkout(day0, m.part === 2 ? 2 : 1) : day0);
   const eq = new Set(m.equip);
-  const pl = eqPlan(day, eq);
+  const pl = day ? eqPlan(day, eq) : d ? eqNowPlan(d, m.equip) : [];
   const sw = pl.filter(x => x.from);
   return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Limited Equipment</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
     <div class="chips">${EQUIP.map(([k, l]) => html`<button class=${'chip ' + (eq.has(k) ? 'on' : '')} data-act="eqToggle" data-k=${k} aria-pressed=${String(eq.has(k))}>${l}</button>`)}</div>
     <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${itemName(x.it)} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ''}` : html`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
-    <div class="row u-mt12"><button class="btn primary" data-act="eqStart" ?disabled=${!pl.some(x => x.to)}>Start ${day.name}</button><button class="btn" data-act="mCancel">Cancel</button></div>
-    <p class="small muted u-m8-0-0">Swaps are for this session only.</p></div></div>`;
+    <div class="row u-mt12">${
+      day
+        ? html`<button class="btn primary" data-act="eqStart" ?disabled=${!pl.some(x => x.to)}>Start ${day.name}</button>`
+        : html`<button class="btn primary" data-act="eqUse">${sw.length ? `Change ${count(sw.length, 'Exercise')}` : 'Done'}</button>`
+    }<button class="btn" data-act="mCancel">Cancel</button></div>
+    <p class="small muted u-m8-0-0">Swaps are for this workout only.</p></div></div>`;
 }
 
 /* ---------- Short on time ---------- */

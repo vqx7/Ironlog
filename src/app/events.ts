@@ -57,6 +57,7 @@ import { LIFT_ACTS } from './actslift';
 import { PIC_ACTS, picChange } from './notepics';
 import { WORKOUT_ACTS } from './worktaps';
 import { justScrolled, pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
+import { WKMENU_ACTS } from './workmenu';
 
 /** How often a page on the screen checks whether the day has turned, in milliseconds. */
 const NEW_DAY_MS = 30000;
@@ -93,6 +94,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...SET_ACTS,
   ...FINISH_ACTS,
   ...RECAP_ACTS,
+  ...WKMENU_ACTS,
   ...PIC_ACTS,
   ...BW_ACTS,
   ...BREAK_ACTS,

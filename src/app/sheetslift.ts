@@ -43,22 +43,23 @@ import {
   machinesJoined,
   pendingMachine,
   rirShow,
-  findItem
+  findItem,
+  setShort
 } from './display';
 import type { DraftBlock } from './types';
 import { cardOf } from './session';
 import { isMain } from './setkinds';
 import { loadNote } from './loads';
-import { effName, rirScale } from './effort';
-import { onPlanMax, stepAt, stepTo } from './worksets';
+import { rirScale } from './effort';
+import { onPlanMax, stepAt, stepTo, typedSets, typedInto } from './worksets';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { HOWTO_SEARCH } from './config';
 import { planItemOf, partOf } from './routines';
-import { navRow, group, choiceRow, switchRow } from './view';
+import { navRow, group, choiceRow, switchRow, tipButton, fieldValue } from './view';
 import { itemSaid, setsPart } from './planlines';
 import { loadField } from './liftload';
-import { andList } from './util';
+import { andList, count } from './util';
 
 /** The reps in reserve a calibration set's call can be: the whole points 0 to 5 (the action that opens it caps the plan's effort at 5). */
 const CAL_CALLS = [0, 1, 2, 3, 4, 5] as const;
@@ -303,63 +304,61 @@ function machineNameSheet(m: Extract<Modal, { kind: 'machine' }>, exId: string, 
     <div class="row u-mt10">${m.taken ? html`<button class="btn primary" data-act="machineTaken">${fresh ? 'Use It' : 'Join Them'}</button>` : nothing}<button class=${m.taken ? 'btn' : 'btn primary'} data-act="machineNameSave" data-b=${b} data-k=${key}>${adding ? 'Add' : 'Save'}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
-/** A note on a lift in a session, saved with it and shown next time, with its pictures. */
-/* On a machine, cable or Smith lift the note's sheet holds the machine's name and how it is set above the note
-   (2026-11-25: lifters write the machine into the note to tell a gym's machines apart). Those two are kept
-   with the machine and filled in at the next session on it; the note is the day's own, and takes the typing, since
-   the sheet opens from the note's button. */
-export function noteSheet(m: { bi: number; title: string; text?: string | undefined }): TemplateResult {
-  const b = blockAt(m.bi);
-  const k = b && onMachines(EX(b.exId)) ? draftMachine(b.exId) : null;
-  const mc =
-    b && k
-      ? html`<p class="mc-h">Machine <span class="muted">(kept for next time)</span></p>
-    <label class="field">Name<input type="text" id="mcName" aria-label="Machine name" maxlength=${LIMITS.name} autocomplete="off" placeholder="Hammer Strength" .value=${machineName(b.exId, k) || ''} enterkeyhint="next"></label>
-    <label class="field u-mt8">How You Set It<input type="text" id="mcSet" aria-label="How you set the machine" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${machineSetup(b.exId, k) || ''} enterkeyhint="next"></label>
-    <p class="mc-h u-mt10">Today's note</p>`
-      : nothing;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>${mc}
-    <p class="small muted">Shown next time. Pictures stay on this phone.</p>
-    <textarea id="mNote" aria-label="Note" maxlength=${LIMITS.note} class="u-minh110" data-first>${m.text || ''}</textarea>${picStrip(m.bi)}
-    <div class="row u-mt10"><button class="btn primary" data-act="noteSave">Save Note</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+/* Two notes, and which is which said by their names (V, 2026-12-27): how the lift is set up, kept with the machine or
+   equipment it is on and shown every time, and the day's own, saved with the workout. The machine's name is in "Weight and
+   Equipment". */
+/** A lift's notes in a workout, and its pictures. */
+export function noteSheet(m: { bi: number; title: string; text?: string | undefined }): TemplateResult | null {
+  const b = blockAt(m.bi),
+    k = b && draftMachine(b.exId);
+  if (!b) return null;
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ntH"><div class="sheet-h"><h3 id="ntH">Note</h3>${closeX()}</div>
+    <p class="small muted u-m0-0-8">${m.title}</p>
+    ${k ? html`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b.exId)) ? 'Seat 4, narrow grip' : 'Feet flat, pause on the chest'} .value=${machineSetup(b.exId, k) || ''}></textarea></label>` : nothing}
+    <label class="field u-mt10">Only Today<textarea rows="3" id="mNote" maxlength=${LIMITS.note} placeholder="Left shoulder a bit tight" data-first .value=${m.text || ''}></textarea></label>
+    <p class="small muted">Shown once more next time. Pictures stay on this phone.</p>${picStrip(m.bi)}
+    <button type="button" class="btn primary fullw u-mt12" data-act="noteSave">Save</button></div>`;
 }
 
-/* Sets typed or dictated (the examples in the unit in use; RPE when effort is
-   entered as RPE, the examples and @ following it). */
-/** Type or dictate a lift's sets. */
+/** Reps alone past this many are a load still being typed. */
+const TYPING_REPS = 50;
+/** What a set typed for a lift looks like, in the unit it is typed in. */
+export function typedExample(ex: ReturnType<typeof shownEx>): string {
+  if (ex.timed) return ex.bw ? 'bw x 60, 50' : '25 x 45, 40';
+  if (ex.bw) return 'bw x 10, 8, 7';
+  return liftU(ex) === 'kg' ? '100 x 5, 80 x 10, 10, 9' : '205 x 5, 175 x 10, 10, 9';
+}
+/* Typed, or said with the keyboard's microphone. What it reads as shows under it as it is typed, a set at the load it goes
+   in with; "Fill In" logs it, with Undo. */
+/** "Type or Dictate" for a lift of a workout. */
 export function quickSheet(m: {
   b: number;
   text?: string | undefined;
   err?: string | undefined;
 }): TemplateResult | null {
-  const b = blockAt(m.b);
-  if (!b) return null;
-  const ex = shownEx(b);
-  const kg = liftU(ex) === 'kg';
-  const sc = rirScale();
-  const rp = sc === 'rpe';
-  // With reps in reserve off the examples carry no effort, since nothing asks for it.
-  const off = sc === 'spare';
-  const tail = off ? '' : rp ? ' rpe 9' : ' rir 1';
-  const eg1 = kg ? `100x5, 5, 4${tail}` : `235x5, 5, 4${tail}`;
-  const eg2 = off
-    ? kg
-      ? '80x8 90x6'
-      : '185x8 205x6'
-    : rp
-      ? kg
-        ? '80x8@8 90x6@9'
-        : '185x8@8 205x6@9'
-      : kg
-        ? '80x8@2 90x6@1'
-        : '185x8@2 205x6@1';
-  const ph = kg ? `100x5, 5, 4${tail}` : `225x5, 5, 4${tail}`;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${ex.name}: Type Sets</h3>${closeX()}</div>
-    ${ex.timed ? html`<p class="small muted u-m0">Timed hold: the number after x is seconds, for example <b>25x45, 40</b> or <b>bw x 60, 50</b>.</p>` : ''}
-    <p class="small muted">Loads in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight (bw or bw+25)' : ''}. <b>${eg1}</b> or <b>${eg2}</b>. <span class="hastip" data-tip=${`Type or use the keyboard's dictation mic. ${off ? '' : `${rp ? 'rpe' : 'rir'} at the end applies to every set; @ gives ${effName()} per set. `}A bare number repeats the last load. Sets fill from the next one to do and are marked done.`}>More</span></p>
-    <input type="text" id="qTxt" autocomplete="off" autocapitalize="off" spellcheck="false" value=${m.text || ''} placeholder=${ex.bw ? 'bw x 10, 8, 7' : ph} enterkeyhint="done">
-    ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : ''}
-    <div class="row u-mt10"><button class="btn primary" data-act="qFill">Fill Sets</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+  const d = state.draft,
+    b = blockAt(m.b);
+  if (!d || !b) return null;
+  const ex = shownEx(b),
+    sc = rirScale(),
+    got = typedSets(b, d.date, m.text || ''),
+    // A load typed so far ("205") would read as that many reps.
+    read =
+      got && (ex.timed || !got.some(s => s.alone && s.r > TYPING_REPS))
+        ? typedInto(cardOf(d.ex, b), got, d.date)
+        : null;
+  const rate =
+    sc === 'spare'
+      ? ''
+      : ` Add **${sc === 'rpe' ? 'rpe 9' : 'rir 1'}** at the end for every set, or **@${sc === 'rpe' ? 9 : 1}** after one.`;
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qkH"><div class="sheet-h"><h3 id="qkH">Type or Dictate</h3>${closeX()}</div>
+    <p class="small muted u-m0-0-8">${ex.name}, in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight' : ''}. ${tipButton(
+      `Use the keyboard's microphone to say them. A number alone is reps at the weight before it.${ex.timed ? ' For a hold the number after x is seconds.' : ' **50 x 8 plus 4 partials** and **50 x left 9 right 8** work too.'}${rate}`,
+      'What can be typed'
+    )}</p>
+    <label class="field">Sets<textarea rows="3" id="qTxt" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder=${typedExample(ex)} data-first .value=${fieldValue(m.text || '')}></textarea></label>
+    ${read ? html`<p class="small" id="qRead" role="status"><b>${count(read.length, 'set')}:</b> ${read.map(x => setShort(ex, { ...x.set, w: x.w, u: x.u })).join(', ')}</p>` : m.err ? html`<p class="small u-cred_m8-0-0" role="alert">${m.err}</p>` : html`<p class="small muted">Shows the sets first. Nothing is saved until you say so.</p>`}
+    <button type="button" class="btn primary fullw u-mt8" data-act="qFill">Fill In</button></div>`;
 }
 
 /** A calibration set: one set taken to failure to check the reps in reserve called. */

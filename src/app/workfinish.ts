@@ -2,7 +2,7 @@
    (sets not done, ramp-up sets, reps with no checkmark, loads or help
    missing), the session saved as the log keeps it, and the recap. */
 
-import { act, liftedAt } from './act';
+import { act, liftedAt, toTrash } from './act';
 import { unpark } from './park';
 import { isCompound, noE1 } from './library';
 import { withPlanSets, pwOf } from './routines';
@@ -33,7 +33,17 @@ import {
   oddReps
 } from './live';
 import { state, ui } from './store';
-import { cardsOf, joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
+import {
+  cardsOf,
+  joinAdjacent,
+  savedEx,
+  draftCardio,
+  withNew,
+  lastFields,
+  setLoad,
+  typedMin,
+  draftSession
+} from './session';
 import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
 import { setShort } from './display';
 import type { Draft } from './workstate';
@@ -236,6 +246,42 @@ export function finish(): void {
   else saveAfterRamps();
 }
 
+/** The lifts of the workout as they are saved: the sets done, each lift with its plan's sets, machine and place. */
+const liftsSaved = (d: Draft): ReturnType<typeof savedEx>[] =>
+  lastFields(
+    withNew(
+      withPlanSets(joinAdjacent(d.ex.map(savedEx).filter(b => b.sets.length)), d, state.routines, {
+        routineId: activeRoutine().id,
+        freestyle: freeMode()
+      }),
+      d,
+      machineToSave
+    )
+  );
+
+/* A workout discarded, or replaced by another started or edited. Its sets done go to Recently Deleted as the workout they
+   were, and its cardio as its entries, so no tap on Discard loses a set; Undo brings the workout back open, and takes
+   them out of there again. An edit's changes go with none of this: its saved workout stays as it was. No Undo while a
+   workout set aside waits to come back in its place (`undo` false): a step taken before it would put this one back
+   over it. */
+/** Takes the workout in progress off the log (above). */
+export function letGo(undo = true): void {
+  const d = state.draft;
+  if (!d) return;
+  act(
+    () => {
+      if (!d.editingId) {
+        for (const c of draftCardio(d)) toTrash('cardio', cleanCardio(c));
+        const s = draftSession(d);
+        const it = s && { ...s, ex: liftsSaved(d), durMin: minutesOf(d).kept };
+        if (it) toTrash('session', it);
+      }
+      state.draft = null;
+    },
+    { undo: undo && !d.editingId }
+  );
+}
+
 /* Nothing is marked trimmed (V's one rule): an
    exercise with fewer sets than usual, stopped early, Short on time, typed
    in afterwards or edited, is read so from the log (logindex.ts, idxShort),
@@ -248,16 +294,7 @@ export function finish(): void {
 export function finishNow(): void {
   const d = state.draft;
   if (!d) return;
-  const ex = lastFields(
-    withNew(
-      withPlanSets(joinAdjacent(d.ex.map(savedEx).filter(b => b.sets.length)), d, state.routines, {
-        routineId: activeRoutine().id,
-        freestyle: freeMode()
-      }),
-      d,
-      machineToSave
-    )
-  );
+  const ex = liftsSaved(d);
   const cardio = draftCardio(d).map(c => cleanCardio(c));
   if (!ex.length) {
     if (cardio.length && !d.editingId) {
@@ -280,6 +317,23 @@ export function finishNow(): void {
   }
   saveSession(d, ex, cardio);
 }
+
+/* Timed by the clock from when the lifting began (begunAt), or, begun on a build that keeps no begunAt, from
+   when it was opened, as that build times it, to its last set ticked or entered (act.ts liftedAt); kept when it began on
+   the day it is saved on (one set up the day before is moved to the day it begins, session.ts clockStart), so one that
+   runs past midnight keeps its minutes, while a past workout logged later, or one moved to another date by hand, is not
+   timed by it. A past workout and an edit from History take the minutes typed beside the date. */
+/** A workout's minutes: `raw`, by the clock, whole, 0 when its sets went in within a minute, null when it is not timed or was left open; `kept`, those to save. */
+function minutesOf(d: Draft): { raw: number | null; kept: number | null } {
+  if (d.editingId || d.past) return { raw: null, kept: typedMin(d) };
+  const began = beganAt(d);
+  if (!d.startedAt || !began || iso(new Date(began)) !== d.date) return { raw: null, kept: null };
+  const m = Math.round(((liftedAt(d.id) ?? Date.now()) - began) / (MINUTE_S * SECOND_MS)),
+    raw = m >= 0 && m <= TIMED_MAX_MIN ? m : null;
+  return { raw, kept: raw || null };
+}
+/** When a workout's lifting began, or when it was opened; 0 when neither is known. */
+const beganAt = (d: Draft): number => d.begunAt || d.startedAt || 0;
 
 /* The session saved, then the recap. Timed only when started and finished
    today in this app; an edit keeps whatever the original session measured.
@@ -304,24 +358,7 @@ export function finishNow(): void {
    moment is its own gold block, each with what it beat. */
 
 function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioEntry[]): void {
-  /* Timed by the clock from when the lifting began (begunAt), or, begun on a build that keeps no begunAt, from
-     when it was opened, as that build times it, to its last set ticked or entered; kept when it began on the day it is saved on (one set up the
-     day before is moved to the day it begins, session.ts clockStart), so one that runs past
-     midnight keeps its minutes, while a past workout logged later, or one moved to another date by hand, is not timed
-     by it. A past workout and an edit from History take the minutes typed beside the date. */
-  const began = d.begunAt || d.startedAt || 0;
-  // It ends at its last set ticked or entered on this phone (act.ts liftedAt), else now, as before that was kept.
-  const ended = liftedAt(d.id) ?? Date.now();
-  // The minutes by the clock, whole, and none past TIMED_MAX_MIN (left open); 0 when the sets went in within a minute.
-  const rawMin =
-    d.editingId || d.past || !d.startedAt || !began || iso(new Date(began)) !== d.date
-      ? null
-      : ((): number | null => {
-          const m = Math.round((ended - began) / (MINUTE_S * SECOND_MS));
-          return m >= 0 && m <= TIMED_MAX_MIN ? m : null;
-        })();
-  const clockMin = rawMin != null && rawMin >= 1 ? rawMin : null;
-  const durMin = d.editingId || d.past ? typedMin(d) : clockMin;
+  const { raw: rawMin, kept: durMin } = minutesOf(d);
   // Records carrying fields a newer build stored (keepExtra) are plain objects of their fields, as normalize builds them.
   const exR: (SessionEx & Rec)[] = ex.map(b => ({ ...b }));
   const sess: Session & Rec = {
@@ -366,7 +403,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   const editing = !!d.editingId;
   act(() => {
     const was = d.editingId ? state.sessions.find(x => x.id === d.editingId) : null;
-    const t0 = was ? was.t : began || Date.now();
+    const t0 = was ? was.t : beganAt(d) || Date.now();
     if (t0) sess.t = t0;
     const pw = d.editingId || d.free ? undefined : pwOf(state.routines, d.routineId);
     if (pw) sess.pw = pw;

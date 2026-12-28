@@ -488,7 +488,7 @@ export const chkWord = (n: string): string => (n === 'OK' ? 'OK' : n.toLowerCase
 
 /** The check-in's three questions: the key it is kept under, its label, and its answers from worst to best. */
 export const CHK_Q: readonly (readonly [string, string, readonly string[]])[] = [
-  ['sleep', 'Sleep', ['Poor', 'OK', 'Good']],
-  ['energy', 'Energy', ['Low', 'OK', 'High']],
-  ['joints', 'Aches', ['Sore', 'A Little', 'None']]
+  ['sleep', 'Sleep', ['Low', 'OK', 'Good']],
+  ['joints', 'Soreness', ['Sore', 'OK', 'Fresh']],
+  ['energy', 'Energy', ['Low', 'OK', 'Good']]
 ];

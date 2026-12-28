@@ -23,7 +23,7 @@ import { linesSaid } from './linewords';
 import { needsSaid } from './askwords';
 import { NOTE_ICON } from './icons';
 import { loadNote, emptyLoad } from './loads';
-import { CHK_Q, chkWord } from './coach';
+import { CHK_Q } from './coach';
 import { rirScale, rirOff, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
 import {
@@ -99,7 +99,6 @@ import {
 import { LIMITS } from './records';
 import { PICK_DAYS } from './logindex';
 import { NEW_MACHINE } from './model';
-import { closeX } from './sheetsmisc';
 import { isMain, isMissed } from './setkinds';
 import { needNow, stripPart } from './workstrip';
 import { finishName } from './workfinish';
@@ -244,65 +243,22 @@ function rirStrip(bi: number, si: number, cur: string, nth: string): TemplateRes
   return html`<div class=${'rirstrip' + (two ? ' two' : '')} role="group" aria-label=${effAria(nth)} data-b=${bi} data-s=${si}><span class="rs-l">${effName()}</span>${body}<button type="button" class="rs-x" data-act="rirPick" data-b=${bi} data-s=${si} data-v="" aria-label=${`Clear ${effName()}`}>✕</button></div>`;
 }
 
-/* The check-in: three taps, behind the Check-in button beside the date, not a fold at the top of the session (V, 2026-11-03: the top of
+/* The check-in: three taps, "How Do You Feel?" in the "Workout" menu (workmenu.ts), not a fold at the top of the session (V, 2026-11-03: the top of
    the session was text before the first exercise), and saved on the session.
    What it offers stays at the top of the session, with the two changes
    that answer it: two or more low answers, a lighter session first; one, a
    note to keep a rep more in reserve. Already made lighter: said instead of
    offered again. */
-/** The check-in's answers in words ("sleep good, energy low"), or empty when none is given. */
-function chkSum(d: Draft): string {
-  const c = d.chk || {};
-  return CHK_Q.filter(([k]) => c[k])
-    .map(([k, l, n]) => `${l.toLowerCase()} ${chkWord(n[(c[k] || 1) - 1])}`)
-    .join(', ');
-}
-
 /** The workout's date: today's for one in progress, changed to log it as a past one. */
-const dateField = (d: Draft): TemplateResult =>
-  html`<input type="date" data-bind="draftDate" .value=${fieldValue(d.date)} max=${today()} aria-label="Session date" data-tip="Change to log a past session">`;
+export const dateField = (d: Draft): TemplateResult =>
+  html`<input type="date" data-bind="draftDate" .value=${fieldValue(d.date)} max=${today()} aria-label="Workout date" data-tip="Change to log a past workout">`;
+
 /** How long a past workout or an edited one took. */
 const minField = (d: Draft): TemplateResult =>
   html`<input type="text" inputmode="numeric" class="minf" data-bind="draftMin" .value=${fieldValue(d.durMin ? String(d.durMin) : '')} placeholder="Minutes" aria-label="Minutes the workout took" data-tip="How long the workout took. Optional." enterkeyhint="done">`;
 
-/* The Workout sheet: what a workout needs now and then, kept off the screen used on every set (V, 2026-12-02). The
-   date of one in progress, the check-in, Short on time while minutes are left, the weigh-in, Save for later and
-   Discard, each doing what its button did; Discard is also beside Finish, and asks first once anything is entered. A
-   past workout or an edit shows its date and minutes on the screen itself, since they are what it records. */
-/** The Workout sheet of the workout open. */
-export function wkmenuSheet(): TemplateResult | null {
-  const d = state.draft;
-  if (!d) return null;
-  const op = (
-    o: string,
-    l: string,
-    more?: { cls?: string; label?: string; date?: string; tip?: string }
-  ): TemplateResult =>
-    html`<button class=${'btn fullw u-mt6 ' + (more?.cls || '')} data-act="bMenuDo" data-op=${o} data-date=${more?.date ?? nothing} aria-label=${more?.label ?? nothing} data-tip=${more?.tip ?? nothing}>${l}</button>`;
-  const live = !d.past && !d.editingId;
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wkmH"><div class="sheet-h"><h3 id="wkmH">Workout</h3>${closeX()}</div>
-    ${live ? html`<label class="field">Date${dateField(d)}</label>` : nothing}${d.past ? '' : op('chkOpen', 'Check-In', { label: chkSum(d) ? `Check-in: ${chkSum(d)}` : 'Check-in, optional' })}${leftMin(d) > 0 ? op('shortOpen', 'Short on Time') : ''}${op('bwOpen', 'Bodyweight', { date: d.date, tip: 'Log or update your weigh-in without leaving the workout' })}${op('wkAway', 'Save for Later', { tip: 'Everything is saved as you go. Today shows the workout to resume.' })}${op('discard', d.editingId ? 'Cancel Edit' : 'Discard', { cls: 'danger' })}</div>`;
-}
-
 /** The low answers of a session's check-in. */
 const chkLow = (d: Draft): number => CHK_Q.filter(([k]) => (d.chk || {})[k] === 1).length;
-
-/** The check-in sheet: the three questions of the session in progress, each one tap. */
-export function checkinSheet(): TemplateResult {
-  const d = state.draft;
-  const c = (d && d.chk) || {};
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chkH"><div class="sheet-h"><h3 id="chkH">Check-In</h3>${closeX()}</div>${
-    d
-      ? CHK_Q.map(
-          ([k, l, names]) =>
-            html`<div class="ci-row"><span class="small">${l}</span><div class="seg" role="group" aria-label=${l}>${names.map(
-              (n, i) =>
-                html`<button class=${'chip ' + (c[k] === i + 1 ? 'on' : '')} data-act="chk" data-k=${k} data-v=${i + 1} aria-pressed=${String(c[k] === i + 1)}>${n}</button>`
-            )}</div></div>`
-        )
-      : nothing
-  }</div>`;
-}
 
 /** What the check-in offers under it, or nothing (above). */
 export function readyCard(d: Draft, low: number): Part {

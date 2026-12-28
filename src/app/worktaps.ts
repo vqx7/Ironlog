@@ -12,7 +12,6 @@ import { linkToggle } from './routines';
 import { DROP_START, WARM_RAMP, LIGHT_SHARE, repStep } from './formulas';
 import { count, today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
-import { CHK_Q } from './coach';
 import { BWASK_KEY, GRAYTIP_KEY, prefGet, prefSet } from './storage';
 import {
   effW,
@@ -29,7 +28,18 @@ import {
   oddReps
 } from './live';
 import { showTab, state, ui } from './store';
-import { blockDone, cardOf, cardsOf, lineNow, newRow, editFp, madeLoad, setLoad, setName } from './session';
+import {
+  blockDone,
+  cardOf,
+  cardsOf,
+  lineNow,
+  newRow,
+  editFp,
+  madeLoad,
+  setLoad,
+  setName,
+  draftCardio
+} from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit, DraftBlock, DraftSet } from './types';
 import { setShort } from './display';
@@ -88,9 +98,9 @@ import {
   toGray,
   appAsk
 } from './worksets';
-import { finish, finishNow } from './workfinish';
-import { LIMITS, EFFORT_TOP } from './records';
-import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
+import { finish, finishNow, letGo } from './workfinish';
+import { LIMITS, EFFORT_TOP, TRASH_DAYS } from './records';
+import { closeModal, confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
@@ -841,37 +851,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
   },
   cDraftDel: cardioRemove,
-  // The Workout sheet, from its button beside the workout's name.
-  wkMenu() {
-    if (state.draft) openModal({ kind: 'wkmenu' });
-  },
-  // The check-in's sheet, from the Workout sheet.
-  chkOpen() {
-    if (state.draft) openModal({ kind: 'checkin' });
-  },
-  /* The check-in: answering the last of the three closes its sheet, as it
-     folded the check-in away when it was on the session. */
-  chk(t) {
-    const d = state.draft;
-    if (!d) return;
-    const k = t.dataset.k || '',
-      v = Number(t.dataset.v);
-    const c: Record<string, number> = Object.assign({}, d.chk || {});
-    const was = CHK_Q.every(([q]) => c[q]);
-    if (c[k] === v) delete c[k];
-    else c[k] = v;
-    act(
-      () => {
-        d.chk = Object.keys(c).length ? c : undefined;
-      },
-      { inProgress: true }
-    );
-    if (ui.modal && ui.modal.kind === 'checkin') {
-      if (!was && CHK_Q.every(([q]) => c[q])) closeModal();
-      else renderModal();
-    }
-    rerenderKeepScroll();
-  },
   /* The check-in's lighter session: only the exercises not
      started become lighter (b.light: half their sets, about 90% loads, 3+
      RIR, no target); the session itself is not marked, so work already done
@@ -927,53 +906,48 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     if (b && d && +b.plan.rest > 0) startTimer(+b.plan.rest, restNext(d.ex.indexOf(b)), b.bid);
   },
-  /* A session with nothing in it goes at once; one with anything entered
-     (sets, reps, cardio, a note) asks first. An edit always asks, since the
-     saved sets are already in it. */
+  /* With no set done and no cardio it goes at once, what was typed coming back with Undo; else it asks, and its sets go to
+     Recently Deleted (letGo, workfinish.ts). With a workout set aside there is no Undo (letGo), so anything typed asks
+     too. An edit asks once something is changed: its saved workout stays as it was. */
   discard() {
     const d = state.draft;
     if (!d) return;
-    /* What was entered in a workout and then discarded comes back with Undo. Not while a workout set aside waits to
-       come back in its place: a step taken before it would put this one back over it, and its copy is let go once it
-       is saved. Nor for an edit: its saved session stays as it was, and a step would bring the old edit back after a
-       newer edit of the session is saved, and write over it, as a set-aside edit would (park.ts). */
-    const out = (keep = false): void => {
-      act(
-        () => {
-          state.draft = null;
-        },
-        { inProgress: true, undo: keep }
-      );
+    const parked = parkedHere(),
+      done = d.ex.reduce((n, b) => n + b.sets.filter(s => s.done).length, 0),
+      cardio = !d.editingId && draftCardio(d).length > 0,
+      edited = !!d.editingId && editFp0.get(d.id) !== editFp(d),
+      empty = !d.editingId && !draftEntered(d);
+    const out = (): void => {
+      letGo(!parked);
       stopTimer();
       wakeOff();
-      // A workout set aside for this one comes back, offered on Today.
-      if (unpark()) setTimeout(() => say('workoutBack'), 0);
       pageTo(0);
+      // A workout set aside for this one comes back in its place, offered on Today, and says so: one message.
+      const back = unpark();
       render();
+      if (back) say('workoutBack');
+      else say(d.editingId ? (edited ? 'editsDiscarded' : 'noChanges') : empty ? 'discardedEmpty' : 'workoutDiscarded');
     };
-    if (!d.editingId && !draftEntered(d)) {
+    if (d.editingId ? !edited : empty || (!done && !cardio && !parked)) {
       out();
-      say('discardedEmpty');
       return;
     }
-    if (d.editingId && editFp0.get(d.id) === editFp(d)) {
-      out();
-      say('noChanges');
-      return;
-    }
+    const goes = done
+      ? `${count(done, 'set')} ${done === 1 ? 'goes' : 'go'} with it. `
+      : cardio
+        ? 'Its cardio goes with it. '
+        : '';
     confirmBox(
-      'Discard this session?',
+      d.editingId ? 'Discard Your Changes?' : 'Discard This Workout?',
       d.editingId
-        ? 'Your edits will be lost. The saved session stays as it was.'
-        : 'Sets and cardio logged in this session will not be saved.',
+        ? 'The saved workout stays as it was.'
+        : done || cardio
+          ? `${goes}It stays in Recently Deleted for ${TRASH_DAYS} days.`
+          : 'What you typed goes with it.',
       'Discard',
-      () => {
-        // A workout set aside comes back in its place and says so (out), which is then the one message.
-        const parked = parkedHere();
-        out(!parked && !d.editingId);
-        if (!parked) say(d.editingId ? 'editsDiscarded' : 'workoutDiscarded');
-      },
-      true
+      out,
+      true,
+      { label: 'Keep Going', fn: () => {}, only: true }
     );
   },
   finish: () => finish(),

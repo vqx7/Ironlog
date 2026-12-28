@@ -10,8 +10,19 @@ import { onMachines, kindOf, kindable } from './library';
 import { LIMITS, within } from './records';
 import { cleanCardio } from './normalize';
 import { rowForNew, setLoad } from './session';
-import { rirScale } from './effort';
-import { appU, draftMachine, EX, fmtWOf, fromDOf, liftMachines, liftU, listLabel, loadReadOf, itemName } from './live';
+import {
+  appU,
+  draftMachine,
+  EX,
+  fmtWOf,
+  fromDOf,
+  liftMachines,
+  liftU,
+  listLabel,
+  loadReadOf,
+  itemName,
+  shownEx
+} from './live';
 import { NEW_MACHINE } from './model';
 import { fmtDate } from './format';
 import { state, ui } from './store';
@@ -36,14 +47,14 @@ import {
   loadIn,
   loadOut,
   newSetLoad,
-  parseSets,
   refreshBlock,
   holdLift,
   maxOffer,
   putPlanMax,
-  typedMax
+  typedMax,
+  typedSets
 } from './worksets';
-import { planMaxShown } from './sheetslift';
+import { planMaxShown, typedExample } from './sheetslift';
 import { pickName, unname } from './machines';
 
 /** The most reps a calibration set to failure may be. */
@@ -607,9 +618,7 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       renderModal();
       return;
     }
-    // Reps typed alone take the load the row they go in shows, one to be added included.
-    const to = newSetLoad(b, d.date);
-    const got = parseSets(txt, EX(b.exId), to.w, null, rirScale() === 'rpe', to.u);
+    const got = typedSets(b, d.date, txt);
     if (got) {
       // The text is the rows' now, so a question about one of them keeps no sheet under it.
       m.dirty = false;
@@ -622,61 +631,39 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       }
       return;
     }
-    m.err = `Could not read that. Try the pattern 225x5, 5, 4${rirScale() === 'spare' ? '' : rirScale() === 'rpe' ? ' rpe 9' : ' rir 1'}.`;
+    m.err = `That can't be read. Try it like this: ${typedExample(shownEx(b))}`;
     renderModal();
   },
   bNote(t) {
     const bi = Number(t.dataset.b);
     const b = state.draft && state.draft.ex[bi];
     if (!b) return;
-    openModal({ kind: 'note', bi, title: `Note: ${itemName(b)}`, text: b.note || '' });
+    openModal({ kind: 'note', bi, title: itemName(b), text: b.note || '' });
   },
   noteSave() {
-    const m = ui.modal;
-    const ta = document.getElementById('mNote');
-    const d = state.draft;
+    const m = ui.modal,
+      ta = document.getElementById('mNote'),
+      every = document.getElementById('mcSet'),
+      d = state.draft;
     if (!m || m.kind !== 'note' || !(ta instanceof HTMLTextAreaElement) || !d) return;
     const b = d.ex[m.bi];
-    // Read before the sheet closes: the machine's fields, on a machine lift's note.
-    const named = document.getElementById('mcName') ? lineOf('mcName', LIMITS.name) : null;
-    const setup = lineOf('mcSet', LIMITS.machineSet);
+    if (!b) return;
+    // How it is set up is kept with the machine or equipment the lift is on (one added in this workout by its key to come).
+    const e = state.exercises.find(x => x.id === b.exId),
+      k = draftMachine(b.exId),
+      key = k === NEW_MACHINE ? newMachineKey() : k,
+      setup = every instanceof HTMLTextAreaElement && key ? every.value.replace(/\s+/g, ' ').trim() : null,
+      note = within(ta.value, b.note || '', LIMITS.note).trim();
+    const reset = !!e && !!key && setup != null && (e.machineSet?.[key] || '') !== setup;
     act(
       () => {
-        if (b) b.note = within(ta.value, b.note || '', LIMITS.note).trim();
+        b.note = note;
+        if (reset) setMachine(e, key, within(setup, e.machineSet?.[key] || '', LIMITS.machineSet));
       },
-      { inProgress: true }
+      reset ? { undo: true } : { inProgress: true }
     );
     closeModal();
-    // The machine named or set here is kept with the machine, an Undo step of its own, as the Machine sheet keeps it.
-    const e = b && state.exercises.find(x => x.id === b.exId);
-    const k = b && named != null ? draftMachine(b.exId) : null;
-    const key = k === NEW_MACHINE ? newMachineKey() : k;
-    if (e && b && k && key && named != null) {
-      // Another machine's name: asked in the machine's own sheet, the note saved.
-      const taken =
-        named.toLowerCase() === (machineName(e.id, k) || '').toLowerCase() ? null : machineNamed(e.id, named, k);
-      if (taken) {
-        rerenderKeepScroll();
-        openModal({ kind: 'machine', b: m.bi, naming: k, taken, name: named, setup });
-        return;
-      }
-      const renamed = ((e.machines && e.machines[key]) || '') !== named,
-        reset = ((e.machineSet && e.machineSet[key]) || '') !== setup;
-      if (renamed || reset) {
-        act(
-          () => {
-            if (renamed) nameMachine(e, key, named);
-            if (reset) setMachine(e, key, setup);
-          },
-          { core: true, undo: true }
-        );
-        rerenderKeepScroll();
-        // Says what changed: the name, or else the setup alone.
-        if (renamed && named) sayWith('machineMachineNamed', { name: named });
-        else say(renamed ? 'machineNameOff' : setup ? 'setupSaved' : 'setupOff');
-        return;
-      }
-    }
     rerenderKeepScroll();
+    if (reset) say(setup ? 'setupSaved' : 'setupOff');
   }
 };
