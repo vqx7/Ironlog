@@ -5,6 +5,8 @@
 //   2  Pick for Me calls the workout Today offers the planned one, one that moved on included.
 //   3  Random weeks: the three screens agree, no workout is lost, doubled or moved to a day before its own, and today's is the
 //      one Today offers.
+//   4  Today's messages (notices.ts): a workout not done in full for three weeks, back after weeks away, and a day already
+//      trained, each with its buttons.
 // DAYS_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -123,6 +125,63 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
       if (due.length < st.todo.length && st.days.some((s, i) => i > day && s.rest === 'plan' && !st.days.slice(i + 1).some(z => z.due.length) && st.todo.some(t => t[0] <= i && !due.some(x => x[0] === t[0] && x[1] === t[1])))) bad.push(['one left out with a free day after', what, due, st.todo]);
     }
     ok(!bad.length && weeks > 100, `3. ${weeks} random weeks: the screens agree, and every workout still to do falls once, on or after its own day`, bad.slice(0, 2));
+  }
+  if (run(4)) {
+    // The calendar the parts above read is closed, as a tap on its X closes it.
+    await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'menu' }); L.ACT.mClose(); });
+    const text = sel => P.page.evaluate(s => { const e = document.querySelector(s); return e && e.innerText.replace(/\s+/g, ' ').trim(); }, sel);
+    const tap = async sel => { await P.page.click(sel); await P.page.waitForTimeout(120); };
+    // The card's message; the one-line offers (an account, the app, a photo) are tests/accounts.js's.
+    const msg = () => P.page.evaluate(() => { const n = document.querySelector('#notice:not(.one)'); return n && { title: n.querySelector('.t b').textContent, line: n.querySelector('.t').innerText.replace(/\s+/g, ' ').trim(), go: [...n.querySelectorAll('.bs button')].map(b => b.textContent.trim()) }; });
+    const card = () => P.page.evaluate(() => { const h = document.querySelector('.hero'), t = s => { const e = h.querySelector(s); return e && e.innerText.replace(/\s+/g, ' ').trim(); }; return { eye: t('.eyebrow').toLowerCase(), title: t('h2').toLowerCase(), said: t('p.muted'), next: t('.nxt'), go: [...h.querySelectorAll('.btn')].filter(b => !b.closest('.nxt, #notice')).map(b => b.textContent.trim()) }; });
+    // A workout of the week not done in full for three weeks, on another workout's day.
+    const UL = routine(['Upper A', 'Lower A', null, 'Upper B', 'Lower B', null, null]);
+    const weeks = (lastB, more = []) => [...[-28, -21, -14, -7].flatMap(w => [0, 1, 4].map(i => sess(UL, i, W(w + i)))), sess(UL, 3, W(lastB)), ...more];
+    const cut = on => { const s = sess(UL, 3, on); s.ex[0].sets = s.ex[0].sets.slice(0, 1); return s; };
+    await be(P, UL, W(0), { sessions: weeks(-21, [cut(W(-4))]) });
+    const said = await msg(), before = await card();
+    ok(before.title === 'upper a' && said && said.line === 'Last full Upper B: 3 weeks ago Do it today?' && said.go.join() === 'Do Upper B', "4. a workout not done in full for three weeks, once cut short since: said on another's day, with its button", { before, said });
+    await tap('#notice [data-act="todayOwn"]');
+    const its = await card();
+    ok(its.title === 'upper b' && its.go.includes('Start Workout') && !(await msg()), "4. its button puts it on today's card, ready to start", { its, msg: await msg() });
+    await be(P, UL, W(0), { sessions: weeks(-20, [cut(W(-4))]) });
+    ok(!(await msg()), '4. a day short of three weeks, nothing is said', await msg());
+    await be(P, UL, W(0), { sessions: weeks(-21, [sess(UL, 3, W(-4))]) });
+    ok(!(await msg()), '4. nor once it was done in full', await msg());
+    // Put off with its X: two weeks.
+    const LEFT = { sessions: weeks(-21) };
+    await be(P, UL, W(0), LEFT);
+    await tap('#notice [aria-label="Not Now"]');
+    const off = [await msg()];
+    await be(P, UL, W(7), { sessions: [...LEFT.sessions, ...[0, 1, 4].map(i => sess(UL, i, W(i)))] }); off.push(await msg());
+    await be(P, UL, W(14), { sessions: [...LEFT.sessions, ...[0, 1, 4, 7, 8, 11].map(i => sess(UL, i % 7, W(i)))] });
+    const again = await msg();
+    ok(!off[0] && !off[1] && again && again.title === 'Last full Upper B: 5 weeks ago', '4. put off, it is quiet for two weeks and then says so again', { off, again });
+
+    // Back after four weeks: how long it was, and one tap that marks it as rest.
+    const AWAY = { sessions: [-49, -42, -35].flatMap(w => [0, 2, 4].map(i => sess(FB, i, W(w + i)))).concat(sess(FB, 0, W(-28))) };
+    await be(P, FB, W(0), AWAY);
+    const gap = await msg();
+    ok(gap && gap.line === '4 weeks since your last workout Did you train and not log it?' && gap.go.join() === 'I Rested,Log a Workout', '4. back after four weeks, Today says how many, and asks', gap);
+    ok(!(await text('.strk')), '4. and says nothing of the streak until that is answered', await text('.strk'));
+    const breaks = () => P.page.evaluate(() => (window.__ironlog.state.breaks || []).map(b => [b.k, b.from, b.to]));
+    await tap('#notice [data-act="gapRested"]');
+    const rested = { breaks: await breaks(), msg: await msg(), streak: await text('.strk') };
+    ok(JSON.stringify(rested.breaks) === JSON.stringify([['rest', W(-27), W(-1)]]) && !rested.msg && /streak is kept/.test(rested.streak), '4. "I Rested" marks every day since as rest in one tap, and the streak is kept', rested);
+    await tap('#toast [data-act="undo"]');
+    ok(!(await breaks()).length && JSON.stringify(await msg()) === JSON.stringify(gap), '4. Undo takes it back, and Today asks again', { breaks: await breaks(), msg: await msg() });
+
+    // Trained today: the day's own card, and the next workout under its own day.
+    await be(P, FB, W(0), { sessions: [...BEFORE(FB), sess(FB, 0, W(0))] });
+    const done = await card();
+    ok(/^mon.*· done$/.test(done.eye) && done.title === 'full body a' && done.said === '3 sets' && done.go.join() === 'See Workout,Train Again', "4. a day already trained has its own card: what was done, \"See Workout\" and \"Train Again\"", done);
+    ok(/^next, wednesday full body b .*start now$/i.test(done.next), '4. the next workout is a line under it with its own day, not under today\'s date', done.next);
+    await tap('.hero [data-act="wkOpen"]');
+    ok(/Full Body A/i.test(await text('#view')) && /60/.test(await text('#view')), '4. "See Workout" opens it', (await text('#view')).slice(0, 200));
+    await be(P, FB, W(0), { sessions: [...BEFORE(FB), sess(FB, 0, W(0))] });
+    await tap('.hero [data-act="startAltOpen"]');
+    ok(/Full Body A/.test(await text('#modal')) && !(await P.page.evaluate(() => window.__ironlog.state.draft)), '4. "Train Again" asks what to train, and starts nothing by itself', (await text('#modal') || '').slice(0, 300));
+    await P.page.evaluate(() => window.__ironlog.ACT.mClose());
   }
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.browser.close();
