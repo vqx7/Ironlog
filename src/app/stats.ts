@@ -62,7 +62,7 @@ function progressCard(I: Idx): TemplateResult {
     up.length || !recent4w().sess
       ? ''
       : early
-        ? `Too soon ${logBack() ? 'since your break ' : ''}to say if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.`
+        ? `Too early ${logBack() ? 'since your break ' : ''}to tell if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.`
         : // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
           losing() && ![...weakSpots(), ...ids.map(id => I.exStats[id]?.trend)].some(x => x?.word === 'down')
           ? 'Holding while you lose weight.'

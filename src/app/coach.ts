@@ -809,7 +809,7 @@ const STRENGTH_SAID: Readonly<Record<Score['word'], string>> = {
   mixed: 'Strength mixed',
   flat: 'No gain in strength',
   unclear: 'No clear change in strength',
-  early: "Too early to say how it's going"
+  early: 'Too early to tell'
 };
 /** A muscle's strength in words, with the weeks it covers, and its lifts named where they go both ways. */
 export function musTrendIn(M: Model, sc: Score): string {

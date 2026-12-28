@@ -98,7 +98,7 @@ function trouble(): Notice | null {
       icon,
       title: 'Not saving on this phone',
       sub: 'Save a copy now, then free up space.',
-      go: [button('export', 'Export Backup')]
+      go: [button('export', 'Back Up to a File')]
     };
   if (!cloud.on || cloud.status !== 'offline' || !cloud.err) return null;
   return {

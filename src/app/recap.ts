@@ -68,8 +68,11 @@ function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: num
   const b = itemOfSet(ex, id, set);
   return b ? itemName(b) : EX(id).name;
 }
-/** The sets in a line: "16 sets, all hard, 1 missed", "12 sets, 10 hard", or, with sets far from failure counted as half, "16 sets, 14.5 toward the week". A drop set is no working set. */
-function setsLine(ex: readonly SessionEx[], date: string): string {
+/* How many sets, and how many of them were hard only where the lifter's own ratings say some were not (V, 2026-12-25): a
+   set never rated counts as hard by rule, which is no claim that it was, so it is not said; nor on a deload or a
+   lighter workout, where nothing is meant to be hard. */
+/** The sets in a line: "16 sets, 1 missed"; with some rated far from failure, "12 sets, 10 hard", or "16 sets, 14.5 toward the week" where those count as half; on a deload or a lighter workout (`easy`) the sets alone. A drop set is no working set. */
+function setsLine(ex: readonly SessionEx[], date: string, easy: boolean): string {
   const main = ex.flatMap(b => b.sets.filter(isMain).map(q => ({ q, c: hardCredit(q, EX(b.exId), date) })));
   const work = main.filter(x => isDone(x.q)).length,
     miss = main.filter(x => isMissed(x.q)).length,
@@ -77,13 +80,7 @@ function setsLine(ex: readonly SessionEx[], date: string): string {
     hard = r1(main.reduce((n, x) => n + (isDone(x.q) ? x.c : 0), 0));
   return [
     count(work, 'set'),
-    !work
-      ? ''
-      : hard >= work
-        ? work > 1
-          ? 'all hard'
-          : 'hard'
-        : `${hard} ${rirHalfOn() ? 'toward the week' : 'hard'}`,
+    easy || hard >= work ? '' : `${hard} ${rirHalfOn() ? 'toward the week' : 'hard'}`,
     miss ? `${miss} missed` : '',
     drops ? count(drops, 'drop set') : ''
   ]
@@ -231,7 +228,7 @@ export function recapOf(
   const cardio = x.cardio.reduce((a, c) => a + c.min, 0);
   const lines = [
     // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.
-    device.ok ? '' : 'Export a backup from the menu.',
+    device.ok ? '' : 'Back up to a file from the menu.',
     x.untimed
       ? 'Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.'
       : '',
@@ -259,7 +256,7 @@ export function recapOf(
     on: sess.date,
     meta: [
       on,
-      setsLine(ex, sess.date),
+      setsLine(ex, sess.date, !!(sess.deload || sess.light)),
       cardio ? `${cardio} min cardio` : '',
       min ? `${min} min${off ? `, ${estMin(x.planned).replace('~', 'about ')} planned` : ''}` : ''
     ]

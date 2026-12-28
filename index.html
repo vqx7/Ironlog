@@ -4710,9 +4710,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var STR_REST = 5, STR_NEAR = 0.97;
   var S = PROFILE_PLAN.strength, B = PROFILE_PLAN.both, F = PROFILE_PLAN.first;
-  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
+  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength favors heavy compounds with no gain, or near your best, in **Pick for Me**. Nothing changes until **Apply**.`;
   var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges.`;
-  var PRIORITY_TIP = "The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favours them, and **Coach** and **Stats** name them first.";
+  var PRIORITY_TIP = "The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favors them, and **Coach** and **Stats** name them first.";
   var RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the others then ask for maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum at most (in a study, younger adults kept their size on a third of their sets; sources in the **Guide**). Targets you typed stay put; tap it again to put them back.`;
 
   // src/app/targets.ts
@@ -10799,7 +10799,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/engine.ts
   var LIGHT_HOLD = 2 / 3;
   var KIN = { days: 120, compound: 0.8, isolation: 0.9 };
-  var lightWord = (o3) => o3.deload ? "Deload" : o3.ease ? "Ease Back In" : "Lighter Day";
+  var lightWord = (o3) => o3.deload ? "Deload" : o3.ease ? "Ease Back In" : "Lighter Workout";
   function daysOffIn(M3, exId, opts) {
     const T2 = opts && opts.before && isDate(opts.before) ? opts.before : M3.today();
     const xs = (IDXIn(M3).byEx[exId] || []).filter((x2) => x2.date <= T2);
@@ -14082,7 +14082,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     mixed: "Strength mixed",
     flat: "No gain in strength",
     unclear: "No clear change in strength",
-    early: "Too early to say how it's going"
+    early: "Too early to tell"
   };
   function musTrendIn(M3, sc) {
     const said5 = STRENGTH_SAID[sc.word];
@@ -17916,7 +17916,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     } catch (e5) {
       if (!isMoved(e5)) log("rows-sync", e5);
       if (/rows_limit/.test(said3(e5)))
-        S4.status("offline", "Your account is full. Export a backup and delete old demo data.");
+        S4.status("offline", "Your account is full. Back up to a file and delete old demo data.");
       else S4.fail(e5);
     }
   }
@@ -21248,7 +21248,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     noRoomOther: fixed(
       "news",
-      "No room on this phone for the other log. Export a backup first.",
+      "No room on this phone for the other log. Back up to a file first.",
       "switching accounts with no room to keep the other log"
     ),
     accountNotSaved: fixed(
@@ -21268,11 +21268,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "the phone stops saving; the menu button's own words for it (storage.ts saveStateNow)"
     ),
     // ---- Backups, export, the profile photo and install.
-    backupSaved: fixed("tap", "Backup saved", "Export Backup, the file saved"),
-    csvSaved: fixed("tap", "Spreadsheet saved", "Export a Spreadsheet, the file saved"),
+    backupSaved: fixed("tap", "Backup saved", "Back Up to a File, the file saved"),
+    csvSaved: fixed("tap", "Spreadsheet saved", "Save as a Spreadsheet, the file saved"),
     saveCancelled: fixed("tap", "Save cancelled", "the save sheet closed without saving"),
     backupRecorded: fixed("tap", "Backup recorded", "a backup shared to another app"),
-    noSessionsToExport: fixed("tap", "No workouts to export", "Export a Spreadsheet with nothing logged"),
+    noSessionsToExport: fixed("tap", "No workouts to save yet", "Save as a Spreadsheet with nothing logged"),
     photoRefused: valued(
       "tap",
       (v3) => v3.why,
@@ -22249,11 +22249,17 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     everyStarted: fixed(
       "tap",
       "Every exercise is started, so nothing changed",
-      "Lighter Day with every exercise started"
+      "Make It Lighter with every exercise started"
     ),
-    madeLighter: valued("tap", (v3) => `Made ${count(v3.n, "exercise")} lighter`, { n: 4 }, "Lighter Day", {
-      undo: true
-    }),
+    madeLighter: valued(
+      "tap",
+      (v3) => `Made ${count(v3.n, "exercise")} lighter`,
+      { n: 4 },
+      "Make It Lighter",
+      {
+        undo: true
+      }
+    ),
     calBackIn: valued(
       "tap",
       (v3) => `The RIR check will come back in ${v3.weeks} weeks`,
@@ -27809,7 +27815,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
               {},
               {
                 sub: u4 === appU() ? "At your gym" : `Suggestions show in ${appU()}, on the ${u4} weights below`,
-                tip: "Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights. One lift can differ, from the unit beside its weight."
+                tip: "Type the weights as they are labeled in your gym. Suggestions show in the app's unit and land on these weights. One lift can differ, from the unit beside its weight."
               }
             )
           )
@@ -29686,7 +29692,7 @@ ${group([
         icon,
         title: "Not saving on this phone",
         sub: "Save a copy now, then free up space.",
-        go: [button("export", "Export Backup")]
+        go: [button("export", "Back Up to a File")]
       };
     if (!cloud.on || cloud.status !== "offline" || !cloud.err) return null;
     return {
@@ -30483,12 +30489,12 @@ ${titlePart(r4.title)}
     const b2 = itemOfSet(ex, id, set);
     return b2 ? itemName(b2) : EX(id).name;
   }
-  function setsLine2(ex, date) {
+  function setsLine2(ex, date, easy) {
     const main = ex.flatMap((b2) => b2.sets.filter(isMain).map((q) => ({ q, c: hardCredit(q, EX(b2.exId), date) })));
     const work = main.filter((x2) => isDone(x2.q)).length, miss = main.filter((x2) => isMissed(x2.q)).length, drops = ex.reduce((n3, b2) => n3 + b2.sets.filter((q) => q.drop && isDone(q)).length, 0), hard = r1(main.reduce((n3, x2) => n3 + (isDone(x2.q) ? x2.c : 0), 0));
     return [
       count(work, "set"),
-      !work ? "" : hard >= work ? work > 1 ? "all hard" : "hard" : `${hard} ${rirHalfOn() ? "toward the week" : "hard"}`,
+      easy || hard >= work ? "" : `${hard} ${rirHalfOn() ? "toward the week" : "hard"}`,
       miss ? `${miss} missed` : "",
       drops ? count(drops, "drop set") : ""
     ].filter(Boolean).join(", ");
@@ -30571,7 +30577,7 @@ ${titlePart(r4.title)}
     const cardio = x2.cardio.reduce((a2, c4) => a2 + c4.min, 0);
     const lines = [
       // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.
-      device.ok ? "" : "Export a backup from the menu.",
+      device.ok ? "" : "Back up to a file from the menu.",
       x2.untimed ? "Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History." : "",
       x2.demoGone ? "Demo data removed, so your stats show only your own workouts" : "",
       !prAll.length && !did2.some((q) => q.got) ? "No PRs this time." : ""
@@ -30586,7 +30592,7 @@ ${titlePart(r4.title)}
       on: sess.date,
       meta: [
         on,
-        setsLine2(ex, sess.date),
+        setsLine2(ex, sess.date, !!(sess.deload || sess.light)),
         cardio ? `${cardio} min cardio` : "",
         min ? `${min} min${off ? `, ${estMin(x2.planned).replace("~", "about ")} planned` : ""}` : ""
       ].filter(Boolean).join(" · "),
@@ -32620,7 +32626,7 @@ ${group(
   var PROGRESS_ROWS = 3;
   function progressCard(I2) {
     const up = liftsMoving().map((m3) => m3.id), ids = (up.length ? up : byLast(I2)).slice(0, PROGRESS_ROWS), prs = liftsWithPR(recent4w().prs), early = ids.every((id) => ["early", null, void 0].includes(I2.exStats[id]?.trend.word));
-    const why = up.length || !recent4w().sess ? "" : early ? `Too soon ${logBack() ? "since your break " : ""}to say if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.` : (
+    const why = up.length || !recent4w().sess ? "" : early ? `Too early ${logBack() ? "since your break " : ""}to tell if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.` : (
       // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
       losing() && ![...weakSpots(), ...ids.map((id) => I2.exStats[id]?.trend)].some((x2) => x2?.word === "down") ? "Holding while you lose weight." : "No clear rise lately."
     );
@@ -40803,7 +40809,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const acc = u4 ? b`<div class="row spread u-fwrnw_g10"><div class="u-minw0"><p class="small muted u-m0">Signed in as</p><p class="u-m2-0-0_owany"><b>${u4.email}</b></p></div><button class="btn sm" data-act="acctSignOut">Sign Out</button></div>
     <p class="small u-m8-0-0">${dot}${cloud.on ? st.txt : "Not saving to your account right now."}${cloud.on ? A : b` <button class="linkbtn" data-act="acctRetry">Try Again</button>`}</p>` : A2 ? b`<p class="u-m0"><b>Not signed in.</b> Your log is on this phone only.</p><div class="row u-mt10"><button class="btn primary" data-act="acctOpen" data-mode="signin">Sign In</button><button class="btn" data-act="acctOpen" data-mode="signup">Create Account</button></div>` : b`<p class="small u-m0">${dot}${st.txt}</p>`;
     const notSaving = st.cls === "bad";
-    const due = notSaving || backupDue() ? b`<div class="callout yellow row spread u-m10-0-0"><span class="small"><b>${notSaving ? "Not saving." : "Backup due."}</b></span><button class="btn sm" data-act="export">Export Backup</button></div>` : A;
+    const due = notSaving || backupDue() ? b`<div class="callout yellow row spread u-m10-0-0"><span class="small"><b>${notSaving ? "Not saving." : "Backup due."}</b></span><button class="btn sm" data-act="export">Back Up to a File</button></div>` : A;
     const item = (act2, label, cat) => b`<button type="button" class="mnu" data-act=${act2} data-cat=${cat || A}><span>${label}</span><span aria-hidden="true">›</span></button>`;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuH"><div class="sheet-h">${photoHead()}<h3 id="menuH" class="u-f1">${ENV === "preview" ? PREVIEW_NAME : APP_NAME}</h3>${photoUrl() ? b`<button type="button" class="linkbtn u-minh44" data-act="photoDel">Remove Photo</button>` : A}${closeX()}</div>
   <div class="panel" id="menuAcct">${acc}</div>${due}
@@ -40888,12 +40894,13 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   // src/app/news.ts
   var NEWS = [
     "<b>Today</b> shows the workout to do next. <b>Change</b> has every other way to train.",
-    "<b>In a workout</b>, the exercise you are on is open and the others are one line each. Do them in any order.",
+    "<b>In a workout</b>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.",
     "<b>Complete Workout</b> lists what is done and what is left before it saves. The recap then says what you did and what you won.",
-    "<b>Every exercise and muscle has a page</b>: its chart, its PRs, and every set. Tap a name in <b>Plan</b>, <b>Stats</b> or <b>History</b>.",
-    "<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, the one thing to change.",
+    "<b>+ Partials</b> and <b>Left and Right</b> are over the keypad while you type reps.",
+    "<b>Every exercise has a page</b>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.",
+    "<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, a muscle that needs work, when one does.",
     "<b>Rewards</b> keeps your PRs, your streak, and what comes next in one place.",
-    "<b>Settings</b> are seven pages, with a search."
+    "<b>Settings</b> is seven pages, with a search."
   ];
 
   // src/app/guide.ts
@@ -40962,9 +40969,10 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Auto-Mark Sets</b> (<b>Settings</b>, <b>Workout</b>): a set ticks itself when you leave its reps box.</p>
    <p><b>A Missed Set</b>: type 0 reps and tick it (<b>Auto-Mark Sets</b> ticks it too). It is kept and shown as missed. The next target reads it as a set short of the range, so it never earns a step up, and as 0 reps, so the last target repeats. The next set's gray numbers come from the last set you completed.</p>
    <p><b>A Number Far Off</b> asks before the set is logged, <b>Log It</b> or <b>Fix It</b>: reps over ${ODD_REPS} and more than ${timesWord(ODD_REPS_TIMES)} the top of your range or your most ever, whichever is more, or a load more than ${timesWord(ODD_SESSION)}, or under ${shareWords(1 / ODD_SESSION)} of, the heaviest set you ticked today, or more than ${timesWord(ODD_BEST)} the heaviest you have logged on the exercise (rules of thumb, to catch a slipped digit or the other unit). On a bodyweight lift, so does added load of ${pctOf(ODD_ADDED_BW)}% or more of your bodyweight, or more than ${timesWord(ODD_ADDED_BEST)} the most you have added (rules of thumb too). So does a load under the empty bar, on any set of a lift on the full bar typed as the total (the bar in <b>Settings</b>, or the exercise's own).</p>
-   <p><b>RIR</b>, reps in reserve: how many more reps you could have done. Tap a set's RIR box for 0 to ${RIR_CALL_TOP} (Settings can switch it to half reps or RPE; RPE ${effAt("rpe", 2)} is RIR 2). ${off ? "RIR is off in <b>Settings</b>, so every working set counts as hard." : `It is optional: a set without one counts as hard, and no PR, trend, or target needs it. Where effort is read, as in the grey reps at a new weight, a blank reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks, and until then as 0.`}</p>
+   <p><b>RIR</b>, reps in reserve: how many more reps you could have done. Tap a set's RIR box for 0 to ${RIR_CALL_TOP} (Settings can switch it to half reps or RPE; RPE ${effAt("rpe", 2)} is RIR 2). ${off ? "RIR is off in <b>Settings</b>, so every working set counts as hard." : `It is optional: a set without one counts as hard, and no PR, trend, or target needs it. Where effort is read, as in the gray reps at a new weight, a blank reads as your usual RIR on that lift once you have rated ${RIR_USUAL_MIN} of its sets in ${CAL_WEEKS} weeks, and until then as 0.`}</p>
    <p><b>RIR Check</b>: once you have rated your sets in ${CAL_OFFER.sessions} workouts, one machine or cable exercise may ask for one set to failure, to see how far your RIR calls are off. <b>Not Now</b>, or finishing without it, waits ${CAL_OFFER.weeks} weeks.</p>
    <p><b>Last</b>, beside each set, is what you did on that set last time at your working weight; a top single or lighter sets stay in that line. <b>W and D</b>: tap a set's number once for a warm-up, twice for a drop set. <b>+ Drop</b> adds a drop set at about ${pctOf(DROP_START)}% once a set is done; <b>+ Warm-Up Set</b> is in the exercise's ⋯ menu.</p>
+   <p><b>+ Partials</b> and <b>Left and Right</b> are over the keypad while you type a set's reps, and in the exercise's ⋯ menu; <b>Left and Right</b> on a lift done one side at a time. Partials never count toward a target, a PR, or weight lifted. With two sides, the weaker one is the set's reps, and weight lifted counts what each side did. Sides 20% apart or more do better with a weight each: <b>Make a Variation</b> for one side, a rule of thumb.</p>
    <p><b>What Each Set Counts Toward</b></p>
    ${setTable()}
    <p><b>Supersets</b>: <b>Superset with Next</b>, in an exercise's ⋯ menu (<b>Complete Workout</b> then asks whether to keep it in your plan) or in <b>Plan</b>. The rest timer waits until the partners are done, and workout minutes leave out the rest between them.</p>
@@ -41026,17 +41034,18 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: past about that, an analysis of many studies could no longer detect extra growth (rule of thumb).</p>
    <p><b>Three different numbers.</b> The <strong>target</strong> at the top of a lift is what to beat today, from your last full workout by the rules above; the load it asks for is gray in each row. The <b>Estimated 1RM</b> (best estimate) is what one all-out rep would be. It comes from a set's weight and reps: Brzycki up to ${BRZYCKI_TOP} reps, Epley at ${BRZYCKI_TOP + 1} to ${E1_MAX_REPS}, and none above. It is a gauge of strength that moves a few percent from one test to the next, never a load to try. It is shown for compound lifts with a weight of their own; isolation and bodyweight lifts show their best set. A rating never changes it, a PR, or a trend.</p>
-   <p><b>Which Way a Lift Is Going</b> is one word, the same on <b>Stats</b>, on Today, in the workout, and from the Coach. A straight line is drawn through the lift's last ${LINE.days / WEEK_DAYS} weeks, each workout read as the average of its planned sets at its working weight. Only weight and reps count: you never have to rate a set. Each rep range and each machine is read at its own level: a heavy day and a light day, or a month of 10s then 5s, is not a change. <b>Up</b>: the line rises by more than its margin. <b>Down</b>: it falls by more than its margin, and by ${REAL_PCT}% or more. <b>No Gain</b>: ${LINE.hold / WEEK_DAYS} weeks or more that rule out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS} weeks, about the least that isn't one day to the next. <b>No Clear Change</b>: none of these. <b>Too Early to Tell</b>: under ${LINE.workouts} workouts, or under ${LINE.from / WEEK_DAYS} weeks. Up and Down last only while the last ${LINE.hold / WEEK_DAYS} weeks go on at half that pace or more. When they don't, those weeks are read alone: a lift that climbed, then stood still, isn't still up. One odd day isn't on the line: a workout ${pctOf(ODD)}% or more off the one before it and the one after. The word also has to hold without the latest workout, so one good or bad day never decides it. No gain is a fact, not a fault: the longer you train, the slower gains come. The margin is a 90% range; the weeks and percentages are rules of thumb.</p>
+   <p><b>Which Way a Lift Is Going</b> is one word, the same on <b>Stats</b>, on Today, in the workout, and from the Coach. A straight line is drawn through the lift's last ${LINE.days / WEEK_DAYS} weeks, each workout read as the average of its planned sets at its working weight. Only weight and reps count: you never have to rate a set. Each rep range and each machine is read at its own level: a heavy day and a light day, or a month of 10s then 5s, is not a change. <b>Up</b>: the line rises by more than its margin. <b>Down</b>: it falls by more than its margin, and by ${REAL_PCT}% or more. <b>No Gain</b>: ${LINE.hold / WEEK_DAYS} weeks or more that rule out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS} weeks, about the least that isn't one day to the next. <b>No Clear Change</b>: none of these. <b>Too Early to Tell</b>: under ${LINE.workouts} workouts, or under ${LINE.from / WEEK_DAYS} weeks. Up and Down last only while the last ${LINE.hold / WEEK_DAYS} weeks go on at half that pace or more. When they don't, those weeks are read alone: a lift that climbed, then stood still, isn't still up. One odd day isn't on the line: a workout ${pctOf(ODD)}% or more off the one before it and the one after. The word also has to hold without the latest workout, so one good or bad day never decides it, and Up or Down takes ${LINE.workouts + 1} workouts. No gain is a fact, not a fault: the longer you train, the slower gains come. The margin is a 90% range; the weeks and percentages are rules of thumb.</p>
    <p><b>What the Line Reads</b>: every workout since the last break of more than ${BACK_DAYS / WEEK_DAYS} weeks, one with fewer sets included. Left out are lighter days, deloads, a workout held for an injury, the way back up after <b>Back Off</b>, and drop sets. A bodyweight lift is read at your latest weigh-in for every workout, so the scale alone never moves it. A timed hold is read by its seconds, and a bodyweight lift with no weigh-in yet by its reps, at the load you use now. Nothing is said of a lift out of your routine, one with its weight held unless it is up, or one at its heaviest load with every set at the top of the range. <b>Weight Lifted</b> is load times reps; it falls when the load goes up and reps come down, so it is shown as a number, not as progress.</p>
    <p><b>A Lift on Stats</b> says its word and the sets that show it: the better set of its first two workouts and of its last two. When those two don't show the rise, it says the weeks instead. Any other lift shows its first best set and its latest, with no word. Tap one for its page: the chart, its bests, every workout, and the percentages behind the word. After no gain, or down, comes what to do next: more weight where the next target has it, else <b>Back Off</b> where it is offered. When more than one muscle is falling and no more are rising, a lift that is down says to check sleep and recovery instead: tiredness shows in every muscle, not in one. <b>Next Time</b> is the target its next workout will show; there are no predictions of where a lift will be.</p>
    <p><b>Goals</b>: <b>+ Goal</b> under <b>Work Toward</b> on <b>Stats</b>, or <b>Set a Goal</b> on a lift's page, sets one as a load for a number of reps (100 x 5). It is reached when a working set matches it, that load or more for those reps or more. Until then it shows how close your best estimate from the last ${BEST_WEEKS} weeks is to what the goal takes done to failure, and, on a compound lift you load as a total, about how much load is left for those reps. It gives no date: your workout targets are the steps toward it. On a bodyweight lift the load is the added load.</p>
    <p><b>PRs</b> come from weight and reps alone: a rating never makes one or takes one away. A <b>Weight PR</b> is more weight than any earlier set of the lift (less help on an assisted one); a <b>Best Estimate</b> is a set of ${E1_MAX_REPS} reps or fewer stronger than every set before it, called just a PR on a lift that shows no estimate; a <b>Rep PR</b> is more reps at a load than ever before, counted only when the set is at least ${pctOf(REP_PR_SHARE)}% as strong as your strongest before it (a rule of thumb: 40 x 10 after 95 x 5 is not a PR). A set that is more than one shows the first of these. A load in the other unit, after a change of units or gyms, is read as the earlier load it stands for when it is the nearest load over it on its own spacing (a rule of thumb: 155 lb after 70 kg, which is 154.3 lb, is not a weight PR; 157.5 lb is). PRs count on any day, a lighter day, a deload, and an exercise made lighter included, and are announced as you log the set. Only a set stronger than every earlier one, this workout's sets included, is announced. The formulas of the estimate compare them, at any number of reps; beside a set of ${E1_MAX_REPS} or fewer, a longer one counts as ${E1_MAX_REPS}. On a hold, a core lift, or a bodyweight lift with no weigh-in, no formula compares two loads, so more weight or more reps is enough. A heavier set that is not stronger is named in the recap as heaviest yet. Counting them all made each load step a PR. On a bodyweight lift a record is the set you did, judged at what you weighed that day, so a weigh-in never makes one or changes one.</p>
    <p><b>When a Deload Is Offered</b>: it is never due. When ${numWord(LIGHTER_ASK.lifts)} or more main lifts (compound lifts with an estimate) are down at once, and more are down than up, the Coach names them: check sleep and food first, and a deload is an option. While the scale shows you losing weight, food comes first. Not when your bodyweight goal is to lose. After ${LIGHTER_ASK.weeks} full weeks in a row, with fewer than half your main lifts up, Today offers one: a full week is ${FULL_WEEK.workouts} workouts or more, no more than ${numWord(FULL_WEEK.short)} short of your plan, and not a deload week. Neither comes within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of a deload week (${LIGHTER_WEEK_WORDS}), a rest week, or a week with nothing trained in it. Lifts that hold still are no reason for one. The counts are rules of thumb.</p>
    <p><b>Strength</b> on <b>Stats</b> lists every lift from its first best set to its latest, the ones going up first, and never a count of lifts with no gain: no one beats every lift every month, and most lifts hold for weeks between steps. <b>By Muscle</b> reads a muscle from its lifts: rising if a lift is up with none down; falling if one is down with none up; some up, some down if it has both; no gain if none has moved but one shows no gain. A muscle no lift trains directly is read from ${numWord(HELPER_LIFTS)} lifts or more that help train it, and says so. A lift with no gain is said on its own page and in its workout.</p>
-   <p><b>Where to Focus</b> names a muscle only when it stands clearly apart from the day-to-day swing of its lifts: falling, or with no gain while your other muscles gain clearly more. The one that has gone longest comes first. While the scale shows you losing weight, holding is the result to want, so no gain is nothing to fix; and with targets raised for some muscles, the others standing still is the plan. For a muscle behind, more sets is the first thing to try: <b>Raise Its Target</b> puts it first, which lowers what is asked of the others, and Undo takes it back. One muscle falling alone names its lift that is down the most; more than one falling, with no more rising, says to check sleep and recovery first. How far apart counts as clearly is a rule of thumb.</p>
+   <p><b>Where to Focus</b> first names a muscle short of its sets (<b>Below Target</b>, above). With none, it names a muscle only when it stands clearly apart from the day-to-day swing of its lifts: falling, or with no gain while your other muscles gain clearly more. The one that has gone longest comes first. While the scale shows you losing weight, holding is the result to want, so no gain is nothing to fix; and with targets raised for some muscles, the others standing still is the plan. For a muscle behind, more sets is the first thing to try: <b>Raise Its Target</b> puts it first, which lowers what is asked of the others, and Undo takes it back. One muscle falling alone names its lift that is down the most; more than one falling, with no more rising, says to check sleep and recovery first. Otherwise it says <b>Nothing stands out</b>. How far apart counts as clearly is a rule of thumb.</p>
    <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off (${FIRST_WEEK_REASON}). After two weeks or more with nothing logged, weeks are judged from the one you came back in, so the time away is not counted as missed. A deload week (${LIGHTER_WEEK_WORDS}), a rest week, or a week with a break is swapped for an earlier one. A break is a workout skipped with <b>Skip It</b>, or a rest day where one was planned. <b>This Block vs Last</b> leaves the same weeks out and names them; with no other week to read, both average the deload weeks. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
    <p><b>Consistency</b>: weeks with at least as many workouts as the routine you trained that week planned (one workout, with <b>Today Starts With</b> on <b>Freestyle</b>), of any kind. Each workout records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; workouts from before that record began read the routine as it is now. A cycle that is not a week long asks for the fewest workouts any 7 days of it hold: every other day is 3 in some weeks and 4 in others, so 3, for the streak and <b>This Week</b> alike. Rest weeks are skipped, and a week cut short by a deload or an injury you flagged never ends the streak. A workout of last week still open makes that week wait until this one ends, when finishing it is all the week needs. At 0, the line under the streak says what was missed; marked as a rest day, the week counts again.</p>
-   <p><b>Stats</b> opens with <b>Progress</b>: the lifts going up, the fastest first, each from its first best set to its latest. With none clearly up it shows the lifts you did last, and says why nothing is said of them yet. Under them is how many lifts set a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many it set. Then <b>Where to Focus</b>. <b>Work Toward</b> lists <b>PRs in Reach</b>, then <b>Your Goals</b>: a PR is in reach where your next workout can make it, at the weight it asks or with ${numWord(REACH_REPS)} more reps or fewer (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks, with none your latest ever, since most weeks set none; then <b>All-Time Bests</b>, <b>Rewards</b>, and <b>Highlights</b>. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; <b>Targets</b>, <b>Balance</b>, and the muscle it names read the same weeks, and <b>Week by Week</b> shows each one. <b>Targets</b> lists the muscles with a target; the rest are one tap under them. <b>Consistency</b> has your week, your streak, your last deload or rest week, and <b>This Block vs Last</b>, which compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a deload, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
+   <p><b>Stats</b> opens with <b>Progress</b>: the lifts going up, those you have done for ${LINE.days / WEEK_DAYS} weeks or more first, then the fastest, each from its first best set to its latest. With none clearly up it shows the lifts you did last, and says why nothing is said of them yet. Under them is how many lifts set a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many it set. Then <b>Where to Focus</b>. <b>Work Toward</b> lists <b>PRs in Reach</b>, then <b>Your Goals</b>: a PR is in reach where your next workout can make it, at the weight it asks or with ${numWord(REACH_REPS)} more reps or fewer (rule of thumb). <b>Records</b> lists each lift's latest PR of those weeks, with none your latest ever, since most weeks set none; then <b>All-Time Bests</b>, <b>Rewards</b>, and <b>Highlights</b>. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; <b>Targets</b>, <b>Balance</b>, and the muscle it names read the same weeks, and <b>Week by Week</b> shows each one. <b>Targets</b> lists the muscles with a target; the rest are one tap under them. <b>Consistency</b> has your week, your streak, your last deload or rest week, and <b>This Block vs Last</b>, which compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a deload, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
+   <p><b>Rewards</b> opens from <b>Records</b>, from the recap, and from Today's streak line. It keeps what you have earned and what comes next, all of it from weight, reps, and weeks trained. A streak of weeks trained to plan: ${STREAK_STEPS.at.join(", ")}, then every ${STREAK_STEPS.then} more. PRs counted: ${PR_STEPS.at.join(", ")}, then every ${PR_STEPS.then} more. Plates a side, on the lift's own bar. A goal reached. A lift's best estimate up ${UP_STEPS.join(", ")}% from its start, which is its first ${LINE.days / WEEK_DAYS} weeks, ${LINE.workouts} workouts at least: a new lift climbs fastest while you find its weight, so that climb isn't counted. What is reached stays reached. Your title goes by the weeks you trained to plan in all, not in a row: ${TITLES.map((t4) => `${t4.name} at ${t4.at}`).join(", ")}. The steps are choices, not from a study.</p>
    <p><b>Bodyweight Lifts in Totals</b>: weight lifted counts your bodyweight at that day's weigh-in; trends and charts count it at your latest. That is all of it on pull-ups, chin-ups, and dips, as lifting studies count them; ${pctOf(BWF.pushup)}% on a push-up and ${pctOf(BWF.declinePushup)}% with the feet raised, measured on force plates; on the rest an estimate from body-segment weights, which <b>Your Own Exercise</b> can change. With no weigh-in they count only the weight you add. The workout shows your sets as you did them.</p>
    <p><b>Bodyweight</b>: the chart draws a ${WEEK_DAYS}-day average. The rate a week is one line through your weigh-ins of the last ${BODY.days / WEEK_DAYS} weeks, with its margin, once ${BODY.least} of them over ${BODY.over / WEEK_DAYS} weeks or more agree closely enough to say one. <b>Waist to Height</b>: ${whtrBands(String)}.</p>`
       ],
@@ -41044,6 +41053,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         "plan",
         "Plan and Your Own Exercises",
         `<p>A routine has days, and each exercise has sets, a rep range, a target RIR, rest, and a load step. The <b>Target RIR</b> is ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2. A <b>Numbered Cycle</b> runs Day 1, 2, 3 in order, so a missed day waits; <b>Fixed Weekdays</b> pin each day to a weekday. A ready-made routine a week long asks <b>When Do You Train?</b> The weekdays you pick pin its days; <b>No Set Days</b> makes it a cycle. <b>Plan</b>, <b>Schedule</b> changes it.</p>
+   <p><b>Set Style</b>, on an exercise in <b>Plan</b>, fills in its sets, and every set can still be changed. <b>Straight Sets</b>: the same reps on every set. <b>Top Set + Back-Offs</b>: one heavy set first, then your usual sets, lighter. <b>Pyramid</b>: four sets, heavier and two reps fewer each time. <b>5/3/1</b>: three weeks, of 5s, of 3s, then 5, 3, and 1, each set a share of your <b>Training Max</b>, the last one all-out. <b>Custom</b>: your own lines of sets and weeks, each line's weight automatic, the heaviest, lighter by a percent, or a percent of your Training Max. <b>All-Out Last Set</b>, under <b>More</b>: the last set asks at least its reps, then as many more good ones as you can, written 5+. The <b>Training Max</b> starts at about ${pctOf(MAX_START)}% of your best and moves by itself: up when your all-out sets beat their number, down when they fall short.</p>
    <p><b>Your Own Exercise</b>: <b>Plan</b>, <b>Exercise Library</b>, <b>+ Create Exercise</b>, which is also there whenever you add an exercise. Set the primary and helper muscles, the equipment, what the number you type means (per dumbbell, total, per side, or stack), bodyweight or assisted, one side at a time, timed, Movement (compound or isolation), the load step, and the heaviest load available. Every number above uses them.</p>
    <p><b>You</b>, in <b>Settings</b>, is optional: your goal, years lifting, days a week, and time budget. Strength starts new barbell, Smith, and machine compounds at ${S3.repMin} to ${S3.repMax} reps, ${S3.rir} in reserve, ${S3.rest / MINUTE_S} minutes' rest: heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1. Both starts them at ${B4.repMin} to ${B4.repMax}; that and the ${B4.rir} in reserve are rules of thumb. Under 1 year, whatever the goal, new exercises start at ${F2.repMin} to ${F2.repMax} reps; compounds stop ${F2.rirCompound} reps short and isolation lifts ${F2.rirIsolation}, a rule of thumb. Size keeps the defaults. Your routine changes only when you tap Apply, which raises rest but never turns a timer of 0 on; under 1 year it raises reps in reserve and keeps your ranges. <b>Priority Muscles</b> are kept longest by <b>Short on Time</b>, favored by <b>Pick for Me</b>, and come first in advice; no target moves. <b>Raise Weekly Targets</b>, for up to ${numWord(FOCUS_MAX)} of them, sets theirs about ${pctOf(FOCUS_UP - 1)}% higher and asks no more than maintenance of the others, ${shareWords(MAINT_SHARE)} of the usual minimum; ${pctOf(FOCUS_UP - 1)}% is a rule of thumb, and targets you typed stay. With Strength, <b>Pick for Me</b> favors a heavy compound that shows no gain, is down, or is within ${pctOf(1 - STR_NEAR)}% of your best, rested, and not done for ${STR_REST} days (both numbers rules of thumb). <b>Days a Week</b> marks the ready-made routines that fit; every other day fits 3 or 4.</p>
    <p>Drag ⠿ to reorder exercises or move them between days, and to reorder days.</p>`

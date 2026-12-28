@@ -160,7 +160,7 @@ export function gymLists(): SetList[] {
             {},
             {
               sub: u === appU() ? 'At your gym' : `Suggestions show in ${appU()}, on the ${u} weights below`,
-              tip: "Type the weights as they are labelled in your gym. Suggestions show in the app's unit and land on these weights. One lift can differ, from the unit beside its weight."
+              tip: "Type the weights as they are labeled in your gym. Suggestions show in the app's unit and land on these weights. One lift can differ, from the unit beside its weight."
             }
           )
         )

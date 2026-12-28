@@ -143,11 +143,11 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
   if (run(4)) {
     await start([], { items: [it('bench', 2, 8, 10), it('cableRow', 1, 8, 12)] }); await tick(0, 0, { w: 95, r: 8 }); await tick(0, 1, { w: 95, r: 8 }); await tick(1, 0, { w: 80, r: 10 }); await finish(); await ev(() => {});
     let t = await text('#modal .sheet');
-    ok(/^First Workout Saved/.test(t) && /3 sets, all hard/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
+    ok(/^First Workout Saved/.test(t) && /\b3 sets\b/.test(t) && !/\bhard\b/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
     await start(base()); await tick(0, 0, { w: 185, r: 10 }); await tick(0, 1, { w: 185, r: 10 }); await tick(0, 2, { w: 185, r: 10 });
     await ev(() => { const L = window.__ironlog; L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(200); await tick(0, 3, { w: 135, r: 8 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
-    ok(/3 sets, all hard, 1 drop set/.test(t), 'the first line: the sets and how many were hard; a drop set is not counted among them', await text('#rcMeta'));
+    ok(/3 sets, 1 drop set/.test(t) && !/\bhard\b/.test(await text('#rcMeta')), 'the first line: the sets, a drop set not counted among them, and nothing said of effort nobody rated', await text('#rcMeta'));
     ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×10, 185×10, 185×10, \(D\) 135×8/i.test(t), 'a PR: the lift, what it was, what it is, and its sets', t);
     ok(!/185×10 185×10/.test(t) && (t.match(/Barbell Bench Press/g) || []).length === 1 && !/No PRs/.test(t), 'a lift with a PR is said once, with every set it did, and no set twice', t);
     // Sets at two weights: which one made the estimate is said, since the list alone does not show it.
@@ -227,6 +227,12 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     const head = await ev(() => { const h = document.querySelector('#view .ph h2'); return { name: [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), tag: (h.querySelector('.tag') || {}).textContent || '', stored: window.__ironlog.state.draft.dayName, deload: window.__ironlog.state.draft.deload }; });
     ok(head.name === 'Upper' && head.tag === 'Deload' && head.stored === 'Upper' && head.deload === true, 'a deload workout is titled by its day, with a "Deload" tag', head);
     await tick(0, 0, { w: 165, r: 8 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]');
+    // A deload's sets are not meant to be hard: its first line counts them and says no more, rated or not.
+    ok(/\b1 set\b/.test(await text('#rcMeta')) && !/hard|toward/.test(await text('#rcMeta')), "a deload's recap counts its sets and says nothing of hard", await text('#rcMeta'));
+    await start(base(), { breaks: week, settings: { rirMode: 'on' } }); await tick(0, 0, { w: 165, r: 8 }); await tick(0, 1, { w: 165, r: 8 });
+    await tap('.sg [data-act="rirOpen"][data-b="0"][data-s="1"]'); await tap('[data-act="rirPick"][data-b="0"][data-s="1"][data-v="5"]');
+    await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]');
+    ok(/\b2 sets\b/.test(await text('#rcMeta')) && !/hard|toward/.test(await text('#rcMeta')), 'nor with its sets rated far from failure', await text('#rcMeta'));
     await ev(() => { const L = window.__ironlog; L.ui.modal = null; document.getElementById('modal').hidden = true; L.state.sessions[0].dayName = 'Upper (deload)'; L.state.sessions[0].deload = true; L.invalidate(); Object.assign(L.ui, { tab: 'history' }); L.render(); }); await wait(300);
     const hist = await ev(() => [...document.querySelectorAll('#view .hc .hch')].map(h => h.innerText.replace(/\s+/g, ' ').trim()));
     ok(hist.length >= 2 && hist.filter(h => /Upper Deload/.test(h)).length === 2 && !hist.some(h => /\(|\)/.test(h)), 'History says the same, also of a workout an older build named "(deload)"', hist);

@@ -109,8 +109,9 @@ export type SuggestOpts = {
   ease?: boolean | undefined;
   backOff?: boolean | undefined;
 };
-/** A lighter session's name in the engine's lines: a deload, a lift easing back after an injury, else a lighter day. */
-export const lightWord = (o: SuggestOpts): string => (o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Day');
+/** A lighter workout's name in the engine's lines: a deload, a lift easing back after an injury, else a workout made lighter. */
+export const lightWord = (o: SuggestOpts): string =>
+  o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Workout';
 
 /** What coreAskIn works out once for a lift and hands to each of its cases in turn. */
 interface SuggestCtx extends NextCtx {

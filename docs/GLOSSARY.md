@@ -16,7 +16,8 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | workout | session (on screen) | One visit's lifting, planned or not, from its first set to **Complete Workout** | `startSession`, `finishNow` |
 | Complete Workout | finish, done (for a workout) | The button that saves a workout: at once with every set ticked, else after its list of what is done and what is left | `finishNow` |
 | set | | One go at an exercise: a load and the reps done | `prOfSet` |
-| working set | hard set (on screen) | A set that counts toward the numbers: not a warm-up, drop or missed set | `isHardIn` |
+| working set | | A set that counts toward the numbers: not a warm-up, drop or missed set | `isHardIn` |
+| hard set | | A working set within 4 reps of failure; every working set, where sets aren't rated. Said only where a rating says a set was not one | `hardCredit` |
 | warm-up set | ramp-up (on screen) | A lighter set before the working sets; counts nowhere | `isHardIn` |
 | drop set | | A set at about 75% straight after one, half a weekly set; never a PR or target | `isHardIn` |
 | missed set | failed set, 0-rep set | A set ticked at 0 reps: kept and shown, counts toward no volume, PR or target | `setsHeldTo` |
@@ -49,7 +50,7 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | Reps in Reserve | RIR (outside its own setting) | Reps left in the tank at the end of a set | `rirEffIn` |
 | no gain | stalled, stuck, plateaued | A lift being trained whose line over its last weeks rules out a gain of 3% | `TREND_SAID`, `LINE` |
 | Progress | | Stats' opening: the lifts going up, each from its first best set to its latest | `liftsMovingIn`, `cameSaid` |
-| Where to Focus | lagging muscle, weak point | The one thing to change: a muscle falling, or with no gain while the others gain clearly more | `weakSpotsIn`, `weakLineOfIn` |
+| Where to Focus | lagging muscle, weak point | A muscle that needs work, when one does: short of its sets, falling, or with no gain while the others gain clearly more | `weakSpotsIn`, `weakLineOfIn` |
 | Rewards | achievements, badges, trophies | What a lifter has earned and what comes next: PRs, bests and the streak | `rewardsIn`, `crossedIn` |
 | page (a lift's, a muscle's) | card (for these), detail | Everything about one lift or one muscle: its chart, bests, every workout, what to do | `liftPage`, `musclePage` |
 | your account | cloud, sync | Where a signed-in lifter's log is saved beside the phone | `acct`, `acctSheet` |

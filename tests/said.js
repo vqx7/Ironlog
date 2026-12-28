@@ -135,7 +135,7 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     await tap('#sec-volume summary');
     const body = await text('#sec-volume');
     ok(/this week so far/i.test(body) && /Chest/.test(body) && /An average starts after your second week/.test(body), 'and Stats shows the week they are counted from', (body || '').slice(0, 400));
-    ok(/Too soon to say if a lift is going up/.test(top[0] || '') && /Barbell Bench Press 185×8/.test(top[0] || '') && /Nothing to change yet/.test(top[1] || '') && !top.some(x => /\b0\b/.test(x || '')), 'a first week opens Stats on what was done, and no 0 anywhere on its top or its folds', top);
+    ok(/Too early to tell if a lift is going up/.test(top[0] || '') && /Barbell Bench Press 185×8/.test(top[0] || '') && /Nothing to change yet/.test(top[1] || '') && !top.some(x => /\b0\b/.test(x || '')), 'a first week opens Stats on what was done, and no 0 anywhere on its top or its folds', top);
     // A streak lost: what the week's workouts start is named.
     await be([work(16, { bench: same(185, 8) }), work(14, { latPulldown: same(120, 8) }), work(12, { backSquat: same(225, 8) }), work(9, { bench: same(185, 8) })], { tab: 'today' });
     const strk = await text('.strk');

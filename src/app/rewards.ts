@@ -28,11 +28,11 @@ interface Ladder {
   then: number;
 }
 /** Weeks in a row trained to plan. */
-const STREAK_STEPS: Ladder = { at: [4, 8, 12, 26, 52], then: 52 };
+export const STREAK_STEPS: Ladder = { at: [4, 8, 12, 26, 52], then: 52 };
 /** Counted PRs. */
-const PR_STEPS: Ladder = { at: [1, 10, 25, 50, 100], then: 100 };
+export const PR_STEPS: Ladder = { at: [1, 10, 25, 50, 100], then: 100 };
 /** A lift's best estimate over its start's, in percent: none past the last. */
-const UP_STEPS: readonly number[] = [10, 25, 50, 100];
+export const UP_STEPS: readonly number[] = [10, 25, 50, 100];
 /** The titles, by the weeks trained to plan in all, not in a row: a gap never takes one away. Three years for the last, since a year of training makes nobody a veteran. */
 export const TITLES: readonly { name: string; at: number }[] = [
   { name: 'Regular', at: 4 },

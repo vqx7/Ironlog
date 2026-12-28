@@ -598,7 +598,7 @@ export async function rowSync(): Promise<void> {
     // Stopped at the gate: no fault, started again by the queue (sync.ts step, through S.fail).
     if (!isMoved(e)) log('rows-sync', e);
     if (/rows_limit/.test(said(e)))
-      S.status('offline', 'Your account is full. Export a backup and delete old demo data.');
+      S.status('offline', 'Your account is full. Back up to a file and delete old demo data.');
     else S.fail(e);
   }
 }

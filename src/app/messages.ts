@@ -119,7 +119,7 @@ const TABLE = {
   ),
   noRoomOther: fixed(
     'news',
-    'No room on this phone for the other log. Export a backup first.',
+    'No room on this phone for the other log. Back up to a file first.',
     'switching accounts with no room to keep the other log'
   ),
   accountNotSaved: fixed(
@@ -140,11 +140,11 @@ const TABLE = {
   ),
 
   // ---- Backups, export, the profile photo and install.
-  backupSaved: fixed('tap', 'Backup saved', 'Export Backup, the file saved'),
-  csvSaved: fixed('tap', 'Spreadsheet saved', 'Export a Spreadsheet, the file saved'),
+  backupSaved: fixed('tap', 'Backup saved', 'Back Up to a File, the file saved'),
+  csvSaved: fixed('tap', 'Spreadsheet saved', 'Save as a Spreadsheet, the file saved'),
   saveCancelled: fixed('tap', 'Save cancelled', 'the save sheet closed without saving'),
   backupRecorded: fixed('tap', 'Backup recorded', 'a backup shared to another app'),
-  noSessionsToExport: fixed('tap', 'No workouts to export', 'Export a Spreadsheet with nothing logged'),
+  noSessionsToExport: fixed('tap', 'No workouts to save yet', 'Save as a Spreadsheet with nothing logged'),
   photoRefused: valued(
     'tap',
     (v: { why: string }) => v.why,
@@ -1155,11 +1155,17 @@ const TABLE = {
   everyStarted: fixed(
     'tap',
     'Every exercise is started, so nothing changed',
-    'Lighter Day with every exercise started'
+    'Make It Lighter with every exercise started'
   ),
-  madeLighter: valued('tap', (v: { n: number }) => `Made ${count(v.n, 'exercise')} lighter`, { n: 4 }, 'Lighter Day', {
-    undo: true
-  }),
+  madeLighter: valued(
+    'tap',
+    (v: { n: number }) => `Made ${count(v.n, 'exercise')} lighter`,
+    { n: 4 },
+    'Make It Lighter',
+    {
+      undo: true
+    }
+  ),
   calBackIn: valued(
     'tap',
     (v: { weeks: number }) => `The RIR check will come back in ${v.weeks} weeks`,

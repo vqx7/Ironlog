@@ -73,7 +73,7 @@ export function menuSheet(m: { first?: true | undefined }): TemplateResult {
   const notSaving = st.cls === 'bad';
   const due =
     notSaving || backupDue()
-      ? html`<div class="callout yellow row spread u-m10-0-0"><span class="small"><b>${notSaving ? 'Not saving.' : 'Backup due.'}</b></span><button class="btn sm" data-act="export">Export Backup</button></div>`
+      ? html`<div class="callout yellow row spread u-m10-0-0"><span class="small"><b>${notSaving ? 'Not saving.' : 'Backup due.'}</b></span><button class="btn sm" data-act="export">Back Up to a File</button></div>`
       : nothing;
   const item = (act: string, label: string, cat?: string) =>
     html`<button type="button" class="mnu" data-act=${act} data-cat=${cat || nothing}><span>${label}</span><span aria-hidden="true">›</span></button>`;
