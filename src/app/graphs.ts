@@ -6,7 +6,7 @@
    the page still reads, as Stats says. */
 
 import type { MuscleKey } from './types';
-import { firstDate, rangeKey, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
+import { firstDate, rangeWeeks, weeksSpan, CHART_WEEKS } from './charts';
 import { fmtDate, workoutName } from './format';
 import { addDays, daysBetween, r1, today, WEEK_DAYS, PERCENT } from './util';
 import { log } from './storage';
@@ -14,6 +14,7 @@ import { appU, bodyU, weekWord, IDX, regionBalance, toDApp, targetNow, toDBody, 
 import type { Idx } from './model';
 import { state } from './store';
 import { fmtDateLong, regionSrc, setShort, prWords } from './display';
+import { rangeKey } from './view';
 import { RIR_CALL_TOP } from './formulas';
 import { liftMachineShown, liftWhatShown, LIFT_CHART, liftRange, chartReads } from './liftview';
 

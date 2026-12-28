@@ -147,7 +147,7 @@ import {
   shortMusclesIn,
   withinReachIn
 } from './coach';
-import { askSaidIn, briefIn, easierTextIn, loadsSaidIn } from './askwords';
+import { askSaidIn, briefIn, easierTextIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
 import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
 import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
@@ -477,8 +477,6 @@ export const askCard = live(askCardIn);
 export const brief = live(briefIn);
 /** What a line of a lift's sets is asked, in full (askSaidIn). */
 export const askSaid = live(askSaidIn);
-/** A lift's loads as its line in a list says them (loadsSaidIn). */
-export const loadsSaid = live(loadsSaidIn);
 /** What a lift of several lines is asked, in one line (linesAskIn). */
 export const linesAsk = live(linesAskIn);
 /** What every week of a lift's plan asks (weekAsksIn); a week in one line; and weeks that come out at one weight. */

@@ -66,7 +66,7 @@ export function orderOf(
 }
 
 /** A saved order kept for the sections still present, each missing one placed after the one it follows. */
-export function orderKeys(saved: readonly string[], present: readonly string[]): string[] {
+function orderKeys(saved: readonly string[], present: readonly string[]): string[] {
   // Each key once, at its first place, so none is saved twice.
   const order = saved.filter((k, i) => present.includes(k) && saved.indexOf(k) === i);
   present.forEach((k, i) => {

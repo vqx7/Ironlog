@@ -20,15 +20,6 @@ export const easyTag = (s: { deload?: boolean | undefined; light?: boolean | und
 
 /* ---------- dates and times ---------- */
 
-// History rows sit under a week header, so the year only shows when it is not this one.
-export const fmtDateRow = (s: string): string =>
-  parse(s).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    ...(yearOf(s) === yearOf(today()) ? {} : { year: 'numeric' })
-  });
-
 /* Today's date without the comma (V): "Mon Oct 12". Built from two
    parts so every locale keeps its own day and month words. */
 export function todayEye(): string {

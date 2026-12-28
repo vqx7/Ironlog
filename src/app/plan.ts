@@ -51,7 +51,7 @@ const num = (v: string | undefined): number => +(v ?? NaN);
 /* ---------- the week ---------- */
 
 /** What a routine asks of a week, in a line: its workouts and its sets, a cycle of another length said as its days. */
-export function weekSaid(R: Routine): string {
+function weekSaid(R: Routine): string {
   const n = trainDaysOf(R);
   if (!n) return 'No exercises yet';
   const sets = Math.round(R.days.reduce((a, d) => a + (d.rest ? 0 : daySets(d)), 0) * weekFactor(R)),

@@ -2,7 +2,6 @@
    starts; the window chips widen them. */
 
 import { isDate, daysBetween, today, WEEK_DAYS } from './util';
-import { ui } from './store';
 
 /* The windows a chart's chips can pick, with their weeks. A saved choice is
    checked against these keys; rangeWeeks gives the weeks.
@@ -15,11 +14,6 @@ export const RANGES: readonly (readonly [string, number])[] = [
   ['1y', 52],
   ['all', Infinity]
 ];
-/** The range a chart's chips have picked this visit, else its default. */
-export function rangeKey(id: string, def?: string): string {
-  const k = ui.rng[id];
-  return RANGES.some(r => r[0] === k) && typeof k === 'string' ? k : def || 'base';
-}
 
 /** The earliest date in a list of dated records (sessions, cardio, weigh-ins), or null. */
 export function firstDate(list: readonly ({ date?: string | undefined } | null | undefined)[]): string | null {

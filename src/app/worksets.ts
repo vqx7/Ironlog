@@ -154,7 +154,7 @@ export function adjOn(): boolean {
 }
 
 /** Whether a row's load is one the app put there (a warm-up's or a drop set's, or one an older build filled in), not the lifter's: any other load is theirs, whatever its number. */
-export const appMade = (x: DraftSet): boolean => x.w != null && x.w === x.ap;
+const appMade = (x: DraftSet): boolean => x.w != null && x.w === x.ap;
 
 /* A row that holds nothing of the lifter's: not ticked, no reps, no RIR, and
    a load that is empty or only the app's (the suggestion, or carried down).
@@ -403,7 +403,7 @@ export function extraRepAt(d: Pick<Draft, 'date' | 'editingId' | 'past'>, b: Dra
    the whole of it: the one rule repeats the target. Drop sets are extra work after the working sets,
    never part of the target; nor a set past the plan's count. */
 /** How a block stands against its target. */
-export interface Standing {
+interface Standing {
   /** Beaten: reached, or by a heavier set (`by`). */
   beat: boolean;
   /** The reps given toward a target of reps in all, and the reps that reach it; null until a set counts toward one. */
@@ -1190,8 +1190,7 @@ export function foldSoon(card: readonly DraftBlock[]): void {
 }
 
 /** The cards of the superset block `b` is in, in order. */
-export const pairOf = (d: Draft, b: DraftBlock): DraftBlock[][] =>
-  cardsOf(d.ex).filter(c => c[0].plan.ss === b.plan.ss);
+const pairOf = (d: Draft, b: DraftBlock): DraftBlock[][] => cardsOf(d.ex).filter(c => c[0].plan.ss === b.plan.ss);
 
 /* The rest a set starts, one rule for every way a set is logged in a workout in progress: the checkmark, reps typed,
    Type Sets. None after a warm-up, with the timer not on Auto, before a drop set waiting under it, or in a superset while

@@ -14,14 +14,14 @@ import { fmtDate } from './format';
 import { isWork } from './setkinds';
 import { EPS_SAME, WEEK_DAYS, addDays, today } from './util';
 import { LINE } from './trend';
-import { rangeKey } from './charts';
 import type { LoggedSet } from './types';
+import { rangeKey } from './view';
 import type { Part } from './view';
 
 /** What a lift's chart can draw of each workout: its best set, its heaviest weight, all its reps, or all it lifted. */
 export type LiftWhat = 'best' | 'heavy' | 'reps' | 'lifted';
 /** A workout as a lift's chart draws it: its height, and the set that made it. */
-export interface LiftPoint {
+interface LiftPoint {
   x: Exposure;
   set: ExPoint;
   v: number;

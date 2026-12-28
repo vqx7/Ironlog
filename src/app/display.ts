@@ -90,15 +90,6 @@ export function noLog(): boolean {
 /** The sessions logged on a date, in the order done. */
 export const sessionsOn = (d: string): Session[] => dateIndex().byDate[d] || [];
 
-/** A load lifted is written in thousands (12k) from K_FROM, whole below it. */
-const K_FROM = 10000,
-  K = 1000;
-/** A load lifted, in the unit on screen: whole, and in thousands from K_FROM. */
-export function fmtK(kg: number): string {
-  const v = Math.round(toDApp(kg) ?? 0);
-  return v >= K_FROM ? Math.round(v / K) + 'k' : v.toLocaleString();
-}
-
 /** The unit cardio distances are shown in: km with kg, miles with lb. */
 export const distU = (): 'km' | 'mi' => (appU() === 'kg' ? 'km' : 'mi');
 
@@ -529,12 +520,6 @@ export function sessionLength(): { avg: number; n: number; plan: number | null }
 export function heaviestSet(exId: string, upTo?: string): { set: ExPoint; date: string } | null {
   const h = allTimeBests(exId, upTo)?.heavy;
   return h ? { set: h.p, date: h.date } : null;
-}
-
-/** "Best 230×8, Oct 20": a lift's best set, as All-Time Bests has it, with its date; empty with nothing logged. */
-export function bestSetLine(exId: string): string {
-  const r = allTimeBests(exId);
-  return r && r.top ? `Best ${setShort(r.ex, r.top.p)}${loadNote(r.ex)}, ${fmtDate(r.top.date)}` : '';
 }
 
 /** A goal in words: "225 lb × 5", in the lift's own frame (its load entered in `u`, the lift's goal's unit unless given). */

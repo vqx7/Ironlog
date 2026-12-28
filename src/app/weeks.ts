@@ -810,7 +810,7 @@ export function weekStreakIn(M: Model): { weeks: number; best: number; need: num
 }
 
 /** A week of the log as the streak reads it (weekForStreakIn). */
-export interface WeekWas {
+interface WeekWas {
   ws: string;
   was: 'met' | 'none' | 'short' | 'waits';
 }

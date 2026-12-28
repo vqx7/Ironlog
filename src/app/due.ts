@@ -140,7 +140,7 @@ export function cycleProjectionIn(M: Model, R: Routine, days?: number): Record<s
 }
 
 /** A routine's day planned on a date: its index and the day. */
-export interface PlannedDay {
+interface PlannedDay {
   di: number;
   day: Day;
 }
@@ -443,7 +443,7 @@ const workoutOf = (R: Routine, di: number, part: 1 | 2): Day | undefined => {
   return d && R.schedule === 'weekly' ? dayWorkout(d, part) : d;
 };
 /** The next workout due after today, a rest the lifter took passed over, or null when the routine plans none. */
-export function nextDueIn(M: Model): NextDue | null {
+function nextDueIn(M: Model): NextDue | null {
   const R = activeRoutineIn(M),
     t = M.today(),
     rest = spanOn(spansOf(M.s.breaks), t),

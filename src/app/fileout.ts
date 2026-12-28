@@ -7,7 +7,7 @@ import { log } from './storage';
 /** How long after a download link is clicked its address is let go, in milliseconds. */
 const LINK_MS = 1000;
 /** How a file went out: by the share sheet, given up there, by a download link clicked, which confirms nothing, or not at all. */
-export type FileWent = 'shared' | 'cancelled' | 'clicked' | 'failed';
+type FileWent = 'shared' | 'cancelled' | 'clicked' | 'failed';
 
 /** Hands over a file: the share sheet in the installed app, else a download link. */
 export async function fileOut(data: string, filename: string, mime: string): Promise<FileWent> {

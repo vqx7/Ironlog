@@ -377,7 +377,7 @@ function restIn(M: Model, ex: ExerciseLike, a: Suggestion): { need: string; hurt
 }
 
 /** A lift's loads as its line in a list says them: each once, with their unit and what they cover, "205, 175 lb", "40 lb each", "BW+25"; empty with none. */
-export function loadsSaidIn(M: Model, ex: ExerciseLike, ws: readonly (number | null)[]): string {
+function loadsSaidIn(M: Model, ex: ExerciseLike, ws: readonly (number | null)[]): string {
   const said = [...new Set(ws.flatMap(w => (w == null ? [] : [loadLabelIn(M, ex, w)])))],
     mode = loadMode(ex);
   return said.length

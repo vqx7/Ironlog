@@ -7,8 +7,7 @@
    tests/wording.js reads every one, a value-taking message through its example, so no message escapes the rules. */
 
 import { APP_NAME } from './config';
-import { count, today } from './util';
-import { fmtDateFrom } from './format';
+import { count } from './util';
 
 /** Whose a message is: an answer to the lifter's tap, news about the log from storage or sync, a note the app says
     once at a calm moment, or a PR just set. */
@@ -1137,8 +1136,8 @@ const TABLE = {
   ),
   filledSame: valued(
     'tap',
-    (v: { day: string | null }) => `Filled in from ${v.day ? fmtDateFrom(v.day, today()) : 'last time'}`,
-    { day: '2026-12-16' },
+    (v: { from: string | null }) => `Filled in from ${v.from ?? 'last time'}`,
+    { from: 'Dec 16' },
     'Same as Last Time',
     { undo: true }
   ),

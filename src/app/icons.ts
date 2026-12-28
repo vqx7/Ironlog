@@ -73,12 +73,6 @@ export const PERSON_ICON =
 /** Something wrong: an exclamation mark in a circle. */
 export const WARN_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></svg>';
-/** Picking up where you left off: an arrow up and on. */
-export const UP_ICON =
-  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg>';
-/** Done right: a tick. */
-export const TICK_ICON =
-  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
 /** Close or Not Now: a cross. */
 export const X_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>';

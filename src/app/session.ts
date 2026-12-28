@@ -11,7 +11,6 @@ import { effAt, fmtDate, LIGHT_RIR } from './format';
 import type { EffScale } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
 import { goalOf } from './judge';
-import type { Suggestion } from './model';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
 import { isMain, extrasOf } from './setkinds';
@@ -71,13 +70,6 @@ export function hintBare(b: TargetReason): string {
   const h = (b.hint || b.text || '').trim(),
     l = (b.last || '').trim();
   return (l && h.startsWith(l) ? h.slice(l.length) : h).trim();
-}
-
-/** What a lift is asked, in one line: its target alone, else, with none (a deload, a lighter day, a way back, an injury),
-    its reason. Today's Workout Preview and Stats' Next Session both say it. */
-export function askLine(sg: Suggestion): string {
-  if (sg.target) return sg.target;
-  return sg.inj ? 'Injury flagged: start light, stop on pain.' : whyTarget({ text: sg.text, last: sg.last });
 }
 
 /* "Over your first 3 sets" only when the plan has more sets than that, so

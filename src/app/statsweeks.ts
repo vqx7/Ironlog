@@ -5,7 +5,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { daysFrom } from './routines';
 import { fmtDate } from './format';
-import { CHART_WEEKS, firstDate, rangeKey, rangeWeeks, weeksSpan } from './charts';
+import { CHART_WEEKS, firstDate, rangeWeeks, weeksSpan } from './charts';
 import { FULL_LOOK, LIGHTER_WEEK_TIP, STREAK_RULE, leftOutTxt } from './weeks';
 import type { Block } from './weeks';
 import { BLOCK_WEEKS, BLOCK_WEEKS_DEFAULT, blockWeeksKept } from './layout';
@@ -35,7 +35,7 @@ import { state } from './store';
 import { act } from './act';
 import { closeModal, rerenderKeepScroll } from './page';
 import { addDays, count, PERCENT, r1, SUNDAY, today, WEEK_DAYS } from './util';
-import { chartsLoading, group, kv, pickRow, rangeChips, section, tap, tipButton } from './view';
+import { chartsLoading, group, kv, pickRow, rangeChips, rangeKey, section, tap, tipButton } from './view';
 import type { Part } from './view';
 
 /** The weeks of days shown until a range is picked, this one last. */

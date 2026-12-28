@@ -202,7 +202,7 @@ interface Ui {
   modal: Modal | null;
   /** Which sections are open this visit, by their key (view.ts's isOpen). */
   folds: Partial<Record<string, boolean>>;
-  /** The range each chart's chips picked this visit, by the chart's id (graphs.ts's rangeKey). */
+  /** The range each chart's chips picked this visit, by the chart's id (view.ts's rangeKey). */
   rng: Partial<Record<string, string>>;
   /** The equipment Limited equipment last started with, which it opens on next. */
   eqLast: string[] | null;

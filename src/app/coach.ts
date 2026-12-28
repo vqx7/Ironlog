@@ -227,7 +227,7 @@ export function lighterDoneIn(M: Model, sid: string): { from: string; to: string
   return LIGHT_SAID.test([x.notes, ...x.ex.map(b => b.note)].join('\n')) ? { from: x.date, to: x.date } : null;
 }
 /** What "no gain" means, behind the word. */
-export const NO_GAIN_WHY = `A line through those weeks rules out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS}, the least that isn't one day to the next. Steady is normal the longer you train.`;
+const NO_GAIN_WHY = `A line through those weeks rules out a gain of ${REAL_PCT}% in ${LINE.days / WEEK_DAYS}, the least that isn't one day to the next. Steady is normal the longer you train.`;
 /** The muscles the on-plan line names before "and N more". */
 const ON_PLAN_SHOWN = 4;
 /** Weeks of the last AVG_WEEKS with no training at which the Coach says so first, before any set count (a convention). */

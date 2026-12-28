@@ -11,6 +11,7 @@ import { CARDIOL } from './library';
 import { linkToggle } from './routines';
 import { DROP_START, WARM_RAMP, LIGHT_SHARE, repStep } from './formulas';
 import { count, today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
+import { fmtDateFrom } from './format';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
 import { BWASK_KEY, GRAYTIP_KEY, prefGet, prefSet } from './storage';
 import {
@@ -187,7 +188,7 @@ export function sameAsLast(blocks: readonly DraftBlock[]): void {
   );
   const days = [...new Set(left.map(b => b.prevOn))];
   rerenderKeepScroll();
-  sayWith('filledSame', { day: days.length === 1 && days[0] ? days[0] : null });
+  sayWith('filledSame', { from: days.length === 1 && days[0] ? fmtDateFrom(days[0], today()) : null });
 }
 /** Puts a set just unticked back to its gray numbers, where they are the ones it holds. */
 function backToGray(d: Draft, b: DraftBlock, si: number): void {

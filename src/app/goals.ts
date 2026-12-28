@@ -32,7 +32,7 @@ export function goalGap(s: { g: { w: number; r: number }; cur: number }): number
    is a load anyone lifts, the gap is said as a load as well (goalLine). A goal a set had matched before it was set is
    said as done already, and earns nothing until a set matches it again. */
 /** Where a lift's goal stands. */
-export interface GoalState {
+interface GoalState {
   g: { w: number; r: number };
   /** The day a set reached it, on or after the day it was set. */
   hit: string | null;

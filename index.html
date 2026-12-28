@@ -7725,12 +7725,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   // src/app/format.ts
   var workoutName = (s3, none = "Workout") => (s3.dayName || none).replace(/ \((?:lighter|deload)\)$/i, "");
   var easyTag = (s3) => s3.deload ? "Deload" : s3.light ? "Lighter" : "";
-  var fmtDateRow = (s3) => parse(s3).toLocaleDateString(void 0, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...yearOf(s3) === yearOf(today()) ? {} : { year: "numeric" }
-  });
   function todayEye() {
     const d3 = /* @__PURE__ */ new Date();
     return d3.toLocaleDateString(void 0, { weekday: "short" }) + " " + d3.toLocaleDateString(void 0, { month: "short", day: "numeric" });
@@ -7875,10 +7869,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function hintBare(b2) {
     const h3 = (b2.hint || b2.text || "").trim(), l4 = (b2.last || "").trim();
     return (l4 && h3.startsWith(l4) ? h3.slice(l4.length) : h3).trim();
-  }
-  function askLine(sg) {
-    if (sg.target) return sg.target;
-    return sg.inj ? "Injury flagged: start light, stop on pain." : whyTarget({ text: sg.text, last: sg.last });
   }
   function overSets(n3, plan, kind) {
     const w2 = kind === "hold" ? "hold" : "set";
@@ -12724,10 +12714,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     ["1y", 52],
     ["all", Infinity]
   ];
-  function rangeKey(id, def) {
-    const k2 = ui.rng[id];
-    return RANGES.some((r4) => r4[0] === k2) && typeof k2 === "string" ? k2 : def || "base";
-  }
   function firstDate(list) {
     let f3 = null;
     for (const x2 of list) if (x2 && isDate(x2.date) && (!f3 || x2.date < f3)) f3 = x2.date;
@@ -14661,7 +14647,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var askCard = live(askCardIn);
   var brief = live(briefIn);
   var askSaid = live(askSaidIn);
-  var loadsSaid = live(loadsSaidIn);
   var linesAsk = live(linesAskIn);
   var weekAsks = live(weekAsksIn);
   var weekSaid = live(weekSaidIn);
@@ -16073,13 +16058,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return { rows: its(rowsStored()), now: its(nowStored()) };
   }
   function rowsPut(kept2, acct2, ep) {
-    const K2 = rec(kept2);
+    const K = rec(kept2);
     const put = (key, v3) => {
       const m3 = rec(v3);
       if (m3 && m3["acct"] === acct2) prefSet(key, JSON.stringify({ ...m3, ep }));
     };
-    put(ROWS_KEY, K2?.["rows"]);
-    put(NOW_KEY, K2?.["now"]);
+    put(ROWS_KEY, K?.["rows"]);
+    put(NOW_KEY, K?.["now"]);
   }
   function found(N2, key, why, mine2, theirs) {
     N2.find.push({ at: (/* @__PURE__ */ new Date()).toISOString(), key, why, mine: mine2, theirs });
@@ -20002,7 +19987,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return t4 && typeof t4["id"] === "string" && typeof t4["kind"] === "string" ? [{ id: t4["id"], kind: t4["kind"] }] : [];
     });
     const binned = new Set([...trashOf(P2), ...trashOf(Q)].map((t4) => t4.kind + " " + t4.id));
-    const placed2 = (side) => {
+    const placed = (side) => {
       const dated = (k2) => [
         ...days.flatMap((id) => idsIn2(side[id]?.[k2])),
         ...state[k2].filter(
@@ -20017,7 +20002,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         trash: core ? trashOf(side) : state.trash
       };
     };
-    return { ids, P: P2, Q, pre: placed2(P2), post: placed2(Q) };
+    return { ids, P: P2, Q, pre: placed(P2), post: placed(Q) };
   }
   function sidesOf2(e5, C2) {
     if ("pre" in e5) {
@@ -20113,11 +20098,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return !state.sessions.length;
   }
   var sessionsOn = (d3) => dateIndex().byDate[d3] || [];
-  var K_FROM = 1e4, K = 1e3;
-  function fmtK(kg2) {
-    const v3 = Math.round(toDApp(kg2) ?? 0);
-    return v3 >= K_FROM ? Math.round(v3 / K) + "k" : v3.toLocaleString();
-  }
   var distU = () => appU() === "kg" ? "km" : "mi";
   var distShow = (km) => Math.round((appU() === "kg" ? km : km / KM_MI) * HUNDREDTHS) / HUNDREDTHS;
   function setShort(ex, x2, named2) {
@@ -20328,10 +20308,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function heaviestSet(exId, upTo2) {
     const h3 = allTimeBests(exId, upTo2)?.heavy;
     return h3 ? { set: h3.p, date: h3.date } : null;
-  }
-  function bestSetLine(exId) {
-    const r4 = allTimeBests(exId);
-    return r4 && r4.top ? `Best ${setShort(r4.ex, r4.top.p)}${loadNote(r4.ex)}, ${fmtDate(r4.top.date)}` : "";
   }
   function goalWords(ex, g2, u4 = ex.goalU) {
     return `${loadLabel(ex, loadReadOf(ex, g2.w, u4))}${ex.bw ? "" : " " + liftU(ex)}${loadNote(ex)} × ${g2.r}`;
@@ -20610,8 +20586,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var CLOCK_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
   var PERSON_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 19.6c1.3-3.7 4.1-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/></svg>';
   var WARN_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></svg>';
-  var UP_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg>';
-  var TICK_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
   var X_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   var PREV_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>';
   var NEXT_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>';
@@ -20807,9 +20781,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
 ` : A}</div>
 `;
   }
-  function helpButton(key) {
-    return b`<button type="button" class="hb" data-act="help" data-h=${key} aria-expanded=${l3(String(ui.help.has(key)))} aria-controls=${`help-${key}`} aria-label="What this shows">?</button>`;
-  }
   var Tapped = class extends i2 {
     had = [];
     constructor(info) {
@@ -20866,15 +20837,6 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   function labelTip(id, words, tip) {
     return b`<span id=${id}>${words}</span> <button type="button" class="tipi" data-tip=${tip} aria-label=${"About " + words}>i</button>`;
   }
-  function placed(tab, list) {
-    const order = orderOf(
-      tab,
-      state.settings.secOrder,
-      list.map((x2) => x2[0])
-    );
-    const hidden = state.settings.hidden;
-    return order.flatMap((k2) => list.filter((x2) => x2[0] === k2 && !hidden.includes(tab + ":" + k2)));
-  }
   function slotted(tab, parts) {
     const keyed = parts.flatMap(([key, part]) => key == null ? [] : [[key, part]]);
     const order = orderOf(
@@ -20918,6 +20880,10 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
   function holoLine(id, w2) {
     return w`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w2)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
+  }
+  function rangeKey(id, def) {
+    const k2 = ui.rng[id];
+    return RANGES.some((r4) => r4[0] === k2) && typeof k2 === "string" ? k2 : def || "base";
   }
   function rangeChips(id, weeks, base = CHART_WEEKS, def) {
     if (weeks <= base) return A;
@@ -22225,8 +22191,8 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     filledSame: valued(
       "tap",
-      (v3) => `Filled in from ${v3.day ? fmtDateFrom(v3.day, today()) : "last time"}`,
-      { day: "2026-12-16" },
+      (v3) => `Filled in from ${v3.from ?? "last time"}`,
+      { from: "Dec 16" },
       "Same as Last Time",
       { undo: true }
     ),
@@ -23758,16 +23724,16 @@ ${actions ? b`<div class="ph-a">${actions}</div>
           return { x: x2, y: y2, q: { l: x2 - hw, t: y2 - hh, r: x2 + hw, b: y2 + hh } };
         };
         const ticks = sc.ticks.filter((t4) => t4.value > 0);
-        const placed2 = (k2) => ticks.map((t4) => {
+        const placed = (k2) => ticks.map((t4) => {
           for (const f3 of CS.ringLabelAt) {
             const sp = spot(t4.label, t4.value, k2, f3);
             if (!meets(sp.q)) return sp;
           }
           return null;
         });
-        let best = placed2(0);
+        let best = placed(0);
         for (let k2 = 1; k2 < n3 && best.some((p3) => !p3); k2++) {
-          const here = placed2(k2);
+          const here = placed(k2);
           if (here.filter(Boolean).length > best.filter(Boolean).length) best = here;
         }
         g2.textAlign = "center";
@@ -31421,7 +31387,7 @@ ${titlePart(r4.title)}
     );
     const days = [...new Set(left2.map((b2) => b2.prevOn))];
     rerenderKeepScroll();
-    sayWith("filledSame", { day: days.length === 1 && days[0] ? days[0] : null });
+    sayWith("filledSame", { from: days.length === 1 && days[0] ? fmtDateFrom(days[0], today()) : null });
   }
   function backToGray(d3, b2, si) {
     const s3 = b2.sets[si];
@@ -34166,8 +34132,8 @@ ${m3.body || !isJoint ? body : b`<button type="button" class="linkbtn tall" data
     const inj = openInjuries(state.injuries);
     if (!sp.length && !inj.length && !ended2.length) return A;
     const row = (s3, go, small) => {
-      const K2 = breakKind(s3.k);
-      return b`<li class=${K2.cls}><span class="kic">${markup(K2.icon)}</span><span class="t"><b>${K2.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === "End" ? "end" : "remove"} data-k=${s3.k} data-from=${s3.from} data-to=${s3.to}>${go}</button></li>`;
+      const K = breakKind(s3.k);
+      return b`<li class=${K.cls}><span class="kic">${markup(K.icon)}</span><span class="t"><b>${K.name}</b><small>${small}</small></span><button type="button" class="btn sm" data-act="brkEnd" data-go=${go === "End" ? "end" : "remove"} data-k=${s3.k} data-from=${s3.from} data-to=${s3.to}>${go}</button></li>`;
     };
     const onNow = sp.length || inj.length ? b`<p class="brk-lab">On and Planned</p><ul class="brk-rows">${sp.map((s3) => {
       const now3 = s3.from <= t4;
@@ -36392,9 +36358,9 @@ ${JSON.stringify(ctx3, null, 1)}`;
       days.forEach(
         (d3) => seq.push(r4 ? { ...d3.day, id: uid(), items: d3.day.items.map((it) => ({ ...it, uid: uid() })) } : d3.day)
       );
-    const K2 = seq.length;
-    const L2 = Math.min(FROM_LOG.cycle, Math.max(K2, Math.round(WEEK_DAYS * K2 / perWeek)));
-    let rest2 = L2 - K2;
+    const K = seq.length;
+    const L2 = Math.min(FROM_LOG.cycle, Math.max(K, Math.round(WEEK_DAYS * K / perWeek)));
+    let rest2 = L2 - K;
     const cyc = [];
     const restDay3 = () => ({ id: uid(), name: "Rest", rest: true, items: [] });
     const K0 = days.length;
@@ -36407,7 +36373,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
           k2 = Math.floor(rest2 / roundsLeft);
         }
       } else {
-        const left2 = K2 - i5 - 1;
+        const left2 = K - i5 - 1;
         k2 = left2 ? Math.floor(rest2 / (left2 + 1)) : rest2;
       }
       for (let j3 = 0; j3 < k2; j3++) cyc.push(restDay3());

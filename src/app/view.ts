@@ -4,7 +4,7 @@
    state and `ui`, updated in place on each draw, so its elements, the field
    being typed in and its focus stay. The parts every screen shares are here. */
 
-import { CHART_WEEKS, HALF_YEAR_WEEKS, rangeKey } from './charts';
+import { CHART_WEEKS, HALF_YEAR_WEEKS, RANGES } from './charts';
 import { html, nothing, render, noChange, svg } from 'lit-html';
 import type { TemplateResult, AttributePart, ElementPart } from 'lit-html';
 import { Directive, directive, PartType } from 'lit-html/directive.js';
@@ -398,13 +398,8 @@ ${
 `;
 }
 
-/** The ? beside a tab's title that shows its explanation. */
-export function helpButton(key: string): TemplateResult {
-  return html`<button type="button" class="hb" data-act="help" data-h=${key} aria-expanded=${live(String(ui.help.has(key)))} aria-controls=${`help-${key}`} aria-label="What this shows">?</button>`;
-}
-
 /** The data a tap's action reads, by name as the element's dataset has it; one with no value is left off. */
-export type TapData = Readonly<Record<string, string | number | null | undefined>>;
+type TapData = Readonly<Record<string, string | number | null | undefined>>;
 /** Gives an element its tap: its action (`data-act`) and the data the action reads. */
 class Tapped extends Directive {
   private had: string[] = [];
@@ -514,20 +509,6 @@ export function labelTip(id: string, words: string, tip: string): TemplateResult
   return html`<span id=${id}>${words}</span> <button type="button" class="tipi" data-tip=${tip} aria-label=${'About ' + words}>i</button>`;
 }
 
-/** A tab's movable sections in the order saved for it, the hidden ones left out: each [key, section] as the code lists them (applySecOrder, then applyHidden, for a drawn screen). */
-export function placed(
-  tab: string,
-  list: readonly (readonly [string, TemplateResult])[]
-): (readonly [string, TemplateResult])[] {
-  const order = orderOf(
-    tab,
-    state.settings.secOrder,
-    list.map(x => x[0])
-  );
-  const hidden = state.settings.hidden;
-  return order.flatMap(k => list.filter(x => x[0] === k && !hidden.includes(tab + ':' + k)));
-}
-
 /* A tab whose movable sections have other elements between them (Plan's
    note about routines to remove sits between Routine and Add exercises):
    the sections take, in their saved order, the places sections hold in the
@@ -600,6 +581,11 @@ export function sparkPoints(v: readonly number[], w: number, h: number, pad: num
 /** A line chart's gradient, `id` unique on the page, spanning 0 to `w` of the chart's own units; the line strokes url(#id). */
 export function holoLine(id: string, w: number): TemplateResult {
   return svg`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
+}
+/** The range a chart's chips have picked this visit, else its default. */
+export function rangeKey(id: string, def?: string): string {
+  const k = ui.rng[id];
+  return RANGES.some(r => r[0] === k) && typeof k === 'string' ? k : def || 'base';
 }
 /** The range chips of a chart, shown only once the log is longer than its own first window of `base` weeks. */
 export function rangeChips(id: string, weeks: number, base: number = CHART_WEEKS, def?: string): Part {

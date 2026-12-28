@@ -270,7 +270,7 @@ export type Pr =
   | (PrBase & { type: 'Rep PR'; w: number; u: Unit | null; r: number; prevR: number });
 
 /** What a reward is of. */
-export type RewardKind = 'streak' | 'prs' | 'up' | 'plates' | 'goal' | 'title';
+type RewardKind = 'streak' | 'prs' | 'up' | 'plates' | 'goal' | 'title';
 /** A reward reached: its kind and step (weeks, PRs, percent, plates a side, a title's weeks; 0 for a goal), the lift it is of, the goal, and the workout that reached it. */
 export interface Earned {
   kind: RewardKind;

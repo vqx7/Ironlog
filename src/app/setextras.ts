@@ -149,7 +149,7 @@ export function extraBlur(t: HTMLElement, to: EventTarget | null): boolean {
 /* Shown while the reps of a working or drop set, or a field under it, are typed, between the page and the keypad: the
    page is fitted above it (frame.ts). With a keyboard attached there is no keypad and no bar; the lift's menu has both. */
 /** Draws the bar over the keypad for the field that has focus, or takes it away. */
-export function keyBar(): void {
+function keyBar(): void {
   const box = document.getElementById('kbar'),
     f = document.activeElement;
   if (!box) return;
