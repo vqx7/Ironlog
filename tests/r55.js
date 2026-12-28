@@ -568,7 +568,7 @@ const LB = 0.45359237;
     await ev(() => { window.__ironlog.ui.tab = 'program'; }); await openAll();
     const c1 = await ev(() => { const L = window.__ironlog; /* 3.0: the routine's card, and the sheet Weekly Sets opens */ const head = document.querySelector('#view .wkp').innerText.replace(/\s+/g, ' '); L.ACT.pvolOpen(); const help = document.getElementById('modal').textContent + ' ' + [...document.querySelectorAll('#modal .tipi')].map(e => e.dataset.tip).join(' '); L.ACT.mClose();
       L.ui.tab = 'today'; L.render(); const wk = document.getElementById('wkSets'); return { head, help, today: wk ? wk.textContent : '' }; });
-    const c1n = (/2 workouts every 4 days · about (\d+) sets a week/.exec(c1.head) || [])[1], c1t = (/^0 of (\d+)$/.exec(c1.today.trim()) || [])[1];
+    const c1n = (/2 workouts every 4 days · about (\d+) sets a week/.exec(c1.head) || [])[1], c1t = (/^(\d+) planned$/.exec(c1.today.trim()) || [])[1];
     // Its two days hold 13 sets each on average, every other day: 3.5 workouts a week on average, and a week asks for the 3 any seven days hold at the least.
     ok(+c1n === 46 && +c1t === 39 && /3\.5 workouts a week on average from its 2 workout days/.test(c1.help), 'Strength 5 x 5 made active: Plan\'s header says its sets a week are an average (' + c1n + '), Today asks this week for its 3 workouts\' (' + c1t + '), and Weekly Volume says the average is of 3.5 workouts a week', c1);
     await back();

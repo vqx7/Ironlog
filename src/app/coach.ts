@@ -2,7 +2,7 @@
    muscle's strength in words, the size check's sites, and the check-in's questions. */
 
 import type { Day, MuscleKey, PlanItem, Session } from './types';
-import type { ExPoint, ExStat, Model, Pr, Score, TrendWord } from './model';
+import type { Ask, ExPoint, ExStat, Model, Pr, Score, TrendWord } from './model';
 import {
   EXIn,
   activeRoutineIn,
@@ -40,6 +40,7 @@ import {
   DELOAD_GAP_DAYS,
   HARD_RIR,
   SESSION_CAP,
+  leadOf,
   lighter
 } from './formulas';
 import { MK, ML, PARTS, USUAL_RANGE, isCompound, noE1 } from './library';
@@ -53,7 +54,7 @@ import { nextWithIn } from './due';
 import { planForIn } from './plans';
 import { priorityIn } from './profile';
 import { raisesLoad } from './engine';
-import { leadAskIn } from './lineasks';
+import { askLinesIn, leadAskIn } from './lineasks';
 
 /** The coach's one change: what to do, or that nothing is to be done (`head`), what that goes by (`said`), the reason behind an i, whether it says why no weekly average shows yet (`wait`), the way there, and the sets one tap adds to the plan. */
 export interface CoachLine {
@@ -122,7 +123,7 @@ export function liftsMovingIn(M: Model): Mover[] {
       return { id, wk: st.trend.weeks, line: st.trend.line, top };
     });
 }
-/** A lift a PR is near on (withinReachIn): its last top set, the set that would be one next time, how many reps more that is, none where it is the next weight, and the PR's kind. */
+/** A lift a PR is near on (withinReachIn): its best set last time, the set that would be one next time, how many reps more that is, none where the weight is another, and the PR's kind. */
 interface Reach {
   id: string;
   last: ExPoint;
@@ -130,47 +131,50 @@ interface Reach {
   k: number;
   type: Pr['type'];
 }
-/* The lifts trained now whose next workout can set a PR: with the weight it asks where that is more, done for the fewest
-   reps the plan takes; else with a rep or two more than the last top set at its weight, never past the plan's top, where
-   the next weight is asked instead. So what Stats says to work toward is what the workout will ask, and a set in it makes
-   it: never a prediction. A last workout done lighter, a timed hold, an injured lift, a lift with no reps logged and one
-   of fewer workouts than set a record to be near are left out. Fewest reps first, then by name. */
+/* The lifts trained now whose next workout can set a PR, at the weight it asks of their heaviest sets: with a rep or two
+   more than that weight was last done for, never past the plan's top, where the next weight is asked instead; at any
+   other weight than last time's, with the reps asked. So what Stats says to work toward is what the workout will ask, and
+   a set in it makes it: never a prediction. Only a lift with a target has one near, so an injury, a deload, a lighter day,
+   the way back after a break and a lift held at its weight need no rule of their own. A last workout done lighter, a timed
+   hold, a lift with no reps logged and one of fewer workouts than set a record to be near are left out. Fewest reps first,
+   then by name. */
 /** The workouts of a lift before a PR is said to be near: its first ones set the record, every set a PR (a convention). */
 const REACH_FROM = 3;
+/** The PR near on a lift at what line `a` of its plan asks, `top` its most reps, or null (above). */
+function prNearIn(M: Model, id: string, a: Ask, top: number): Reach | null {
+  const st = IDXIn(M).exStats[id],
+    xs = st?.current && st.fresh && !EXIn(M, id).timed ? liftReadIn(M, id) : [],
+    x = xs[xs.length - 1];
+  if (!x || xs.length < REACH_FROM || x.light || x.deload || !a.tgt || a.w == null || a.lastW == null) return null;
+  const like = everySet(x).find(q => q.r > 0),
+    was = Math.max(0, ...a.lastR);
+  if (!like || !was) return null;
+  /** A set as the last workout's, at another weight. */
+  const at = (w: number, r: number): ExPoint => ({ ...like, w, load: like.load + w - like.w, r }),
+    again = Math.abs(a.lastW - a.w) <= EPS_SAME,
+    last = at(a.lastW, was);
+  for (let k = again ? 1 : 0; k <= (again ? REACH_REPS : 0); k++) {
+    const to = at(a.w, again ? was + k : (a.tgt.r ?? a.tgt.repMin ?? 0)),
+      type = to.r > 0 && to.r <= top ? prNextIn(M, id, to) : null;
+    if (type) return { id, last, to, k, type };
+  }
+  return null;
+}
 /** The lifts a PR is near on (above), as Stats' Work Toward lists them. */
 export function withinReachIn(M: Model): Reach[] {
-  const deload = deloadTodayIn(M),
-    before = M.today();
-  return Object.entries(IDXIn(M).exStats)
-    .flatMap(([id, st]): Reach[] => {
-      const ex = EXIn(M, id),
-        xs = st?.current && st.fresh && !ex.timed && !exInjuryIn(M, ex) ? liftReadIn(M, id) : [],
-        x = xs[xs.length - 1];
-      if (!x || xs.length < REACH_FROM || x.light || x.deload) return [];
-      // The top set: the heaviest, then the most reps at it.
-      const last = everySet(x)
-        .filter(q => q.r > 0)
-        .reduce<ExPoint | null>(
-          (a, q) => (!a || q.w > a.w + EPS_SAME || (Math.abs(q.w - a.w) <= EPS_SAME && q.r > a.r) ? q : a),
-          null
-        );
-      if (!last) return [];
+  const opts = { deload: deloadTodayIn(M), before: M.today() };
+  return Object.keys(IDXIn(M).exStats)
+    .flatMap(id => {
       const next = nextWithIn(M, id),
         it = next?.day.items.find(q => q.exId === id),
-        plan = next && it ? planOn(next.day, it) : planForIn(M, id, activeRoutineIn(M)),
-        ask = leadAskIn(M, id, plan, { deload, before });
-      const near = (k: number, to: ExPoint): Reach[] => {
-        const type = prNextIn(M, id, to);
-        return type ? [{ id, last, to, k, type }] : [];
-      };
-      if (raisesLoad(ask) && ask.w != null)
-        return near(0, { ...last, w: ask.w, load: last.load + ask.w - last.w, r: +plan.repMin });
-      const top = it ? +plan.repMax : Infinity;
-      for (let k = 1; k <= REACH_REPS && last.r + k <= top; k++) {
-        const got = near(k, { ...last, r: last.r + k });
-        if (got.length) return got;
-      }
-      return [];
+        { now, lines } = askLinesIn(
+          M,
+          id,
+          next && it ? planOn(next.day, it) : planForIn(M, id, activeRoutineIn(M)),
+          opts
+        ),
+        { ln, plan, sg } = lines[leadOf(now.lines)];
+      return prNearIn(M, id, sg, it && !ln?.out ? +plan.repMax : Infinity) ?? [];
     })
     .sort((a, b) => a.k - b.k || exNameIn(M, a.id).localeCompare(exNameIn(M, b.id)));
 }

@@ -544,7 +544,8 @@ then the offer of a lighter week
 2026-12-13, NEW-322), and from 3.0 by results before attendance (V, 2026-12-27; section A, below): it opens on
 **Progress** and **Where to Focus**, which took the place of the three tiles (this week's workouts, the streak, the
 lifts with a PR in 4 weeks, a lift counted once: `liftsWithPR`, as Today counts them; NEW-559), then a
-section a question, Work Toward (goals and the PRs a rep or two away, `withinReachIn`), Strength, Records, Muscles,
+section a question, Work Toward (goals, and the PRs the next workout can set at the weight it asks: with a rep or two
+more where that is last time's weight, with the reps asked at any other; `withinReachIn`), Strength, Records, Muscles,
 Body and, last, Consistency, whose fold says this week and the streak. No word or count is read from the lifts up, stuck and down, on Stats, Today's Coach or the
 title of Today's Workout Preview (V,
 2026-12-13: a lifter is not expected to beat every lift every month, and a count of stuck lifts only discourages):

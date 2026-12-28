@@ -13718,29 +13718,23 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     });
   }
   var REACH_FROM = 3;
+  function prNearIn(M3, id, a2, top) {
+    const st = IDXIn(M3).exStats[id], xs = st?.current && st.fresh && !EXIn(M3, id).timed ? liftReadIn(M3, id) : [], x2 = xs[xs.length - 1];
+    if (!x2 || xs.length < REACH_FROM || x2.light || x2.deload || !a2.tgt || a2.w == null || a2.lastW == null) return null;
+    const like = everySet(x2).find((q) => q.r > 0), was = Math.max(0, ...a2.lastR);
+    if (!like || !was) return null;
+    const at2 = (w2, r4) => ({ ...like, w: w2, load: like.load + w2 - like.w, r: r4 }), again2 = Math.abs(a2.lastW - a2.w) <= EPS_SAME, last = at2(a2.lastW, was);
+    for (let k2 = again2 ? 1 : 0; k2 <= (again2 ? REACH_REPS : 0); k2++) {
+      const to = at2(a2.w, again2 ? was + k2 : a2.tgt.r ?? a2.tgt.repMin ?? 0), type = to.r > 0 && to.r <= top ? prNextIn(M3, id, to) : null;
+      if (type) return { id, last, to, k: k2, type };
+    }
+    return null;
+  }
   function withinReachIn(M3) {
-    const deload = deloadTodayIn(M3), before2 = M3.today();
-    return Object.entries(IDXIn(M3).exStats).flatMap(([id, st]) => {
-      const ex = EXIn(M3, id), xs = st?.current && st.fresh && !ex.timed && !exInjuryIn(M3, ex) ? liftReadIn(M3, id) : [], x2 = xs[xs.length - 1];
-      if (!x2 || xs.length < REACH_FROM || x2.light || x2.deload) return [];
-      const last = everySet(x2).filter((q) => q.r > 0).reduce(
-        (a2, q) => !a2 || q.w > a2.w + EPS_SAME || Math.abs(q.w - a2.w) <= EPS_SAME && q.r > a2.r ? q : a2,
-        null
-      );
-      if (!last) return [];
-      const next2 = nextWithIn(M3, id), it = next2?.day.items.find((q) => q.exId === id), plan = next2 && it ? planOn(next2.day, it) : planForIn(M3, id, activeRoutineIn(M3)), ask2 = leadAskIn(M3, id, plan, { deload, before: before2 });
-      const near = (k2, to) => {
-        const type = prNextIn(M3, id, to);
-        return type ? [{ id, last, to, k: k2, type }] : [];
-      };
-      if (raisesLoad(ask2) && ask2.w != null)
-        return near(0, { ...last, w: ask2.w, load: last.load + ask2.w - last.w, r: +plan.repMin });
-      const top = it ? +plan.repMax : Infinity;
-      for (let k2 = 1; k2 <= REACH_REPS && last.r + k2 <= top; k2++) {
-        const got = near(k2, { ...last, r: last.r + k2 });
-        if (got.length) return got;
-      }
-      return [];
+    const opts = { deload: deloadTodayIn(M3), before: M3.today() };
+    return Object.keys(IDXIn(M3).exStats).flatMap((id) => {
+      const next2 = nextWithIn(M3, id), it = next2?.day.items.find((q) => q.exId === id), { now: now3, lines } = askLinesIn(M3, id, next2 && it ? planOn(next2.day, it) : planForIn(M3, id, activeRoutineIn(M3)), opts), { ln, plan, sg } = lines[leadOf(now3.lines)];
+      return prNearIn(M3, id, sg, it && !ln?.out ? +plan.repMax : Infinity) ?? [];
     }).sort((a2, b2) => a2.k - b2.k || exNameIn(M3, a2.id).localeCompare(exNameIn(M3, b2.id)));
   }
   function liftsAtIn(M3, word2) {

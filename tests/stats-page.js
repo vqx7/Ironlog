@@ -138,6 +138,45 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     const asks = await ev(near => { const L = window.__ironlog; return near.map(n => { const r = L.nextSets ? null : null; const d = L.state.routines[0].days.find(d => d.items.some(i => i.exId === n.id)), it = d.items.find(i => i.exId === n.id); return { id: n.id, max: it.repMax, min: it.repMin }; }); }, near);
     ok(near.every((n, i) => n.k === 0 ? n.r === asks[i].min : n.r <= asks[i].max), "none asks more reps than the plan's top", [near, asks]);
     ok(/PR/.test(await sum('toward')), 'the fold says how near', await sum('toward'));
+    /* The weight is the one the workout asks, never the heaviest set of last time: bench done for 235 x 7 and then
+       sets of 9 at 205 is asked 205 next, so 235 x 8 is no PR of that workout. */
+    const heavy = weeks().map(s => ({ ...s, ex: s.ex.map(b => (b.exId === 'bench' ? { ...b, sets: [set(s.date === day(2) ? 235 : 225, s.date === day(2) ? 7 : 5), set(205, 9), set(205, 9), set(205, 9)] } : b)) }));
+    await be(heavy); await fold('toward');
+    const row = await ev(() => { const r = [...document.querySelectorAll('#sec-toward .nav')].find(b => /Bench/.test(b.innerText)), L = window.__ironlog, n = L.nextWith('bench'); return { row: r && r.innerText.replace(/\s+/g, ' '), ask: Math.round(L.leadAsk('bench', L.planFor('bench', L.state.routines[0], n.day.id), { before: L.today() }).w / 0.45359237) }; });
+    ok(row.row == null || row.row.includes(`${row.ask}×`), 'one heavy set last time: the PR said is at the weight asked', row);
+    /* The same of made-up lifters: whatever they did last, each PR listed is at the weight their next workout asks, for no more
+       reps than the plan's top, is a PR once done, and "last time" is a set they did. */
+    const odd = await ev(([plan, LB]) => {
+      const L = window.__ironlog, bad = [], seen = { rows: 0, up: 0, more: 0 };
+      let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+      const day = k => new Date(Date.parse('2026-12-16T12:00:00Z') - k * 864e5).toISOString().slice(0, 10), keep = L.state.sessions;
+      const lifts = Object.entries(plan).flatMap(([d, [name, items]]) => items.map(i => ({ d: +d, name, id: i[0], n: i[1], lo: i[2], hi: i[3] })));
+      for (let t = 0; t < 120; t++) {
+        const at = {}, sessions = [];
+        for (let w = 4 + (t % 5); w >= 0; w--) for (const d of [0, 2, 4]) {
+          const ago = w * 7 + 2 - d; if (ago <= 0) continue;
+          sessions.push({ id: `r${t}-${ago}`, date: day(ago), t: Date.parse(day(ago) + 'T18:00:00Z'), dayName: plan[d][0], routineId: 'R', dayId: 'd' + d, dayIdx: d, pw: 3, durMin: 60, notes: '', ex: lifts.filter(l => l.d === d).map(l => {
+            // A load that mostly climbs or stays, a bad day now and then, every set at the top now and then, and often one heavier set of fewer reps first.
+            const load = (at[l.id] = Math.max(20, (at[l.id] ?? pick([50, 95, 135, 185, 225])) + pick([0, 0, 0, 5, 10, 10, -20]))), top = rnd() < 0.3, reps = () => (top ? l.hi : l.lo - 1 + Math.floor(rnd() * (l.hi - l.lo + 3)));
+            const one = rnd() < 0.35 ? [[load + pick([10, 20, 30]), Math.max(1, l.lo - 1 - Math.floor(rnd() * 3))]] : [];
+            return { exId: l.id, note: '', rr: [l.lo, l.hi], ps: l.n, sets: [...one, ...Array.from({ length: l.n }, () => [load, reps()])].map(([w, r]) => ({ w: w * LB, r, u: 'lb', rir: null, warm: false, drop: false })) };
+          }) });
+        }
+        L.state.sessions = sessions; L.invalidate();
+        for (const r of L.withinReach()) {
+          const nx = L.nextWith(r.id), it = nx.day.items.find(i => i.exId === r.id), a = L.leadAsk(r.id, L.planFor(r.id, L.state.routines[0], nx.day.id), { before: L.today() }), same = (x, y) => Math.abs(x - y) < 0.01;
+          const did = sessions.flatMap(s => s.ex.filter(b => b.exId === r.id).flatMap(b => b.sets));
+          L.state.sessions = [...sessions, { ...sessions[0], id: 'try', date: '2026-12-16', t: Date.parse('2026-12-16T18:00:00Z'), ex: [{ exId: r.id, note: '', rr: [it.repMin, it.repMax], ps: 1, sets: [{ w: r.to.w, r: r.to.r, u: 'lb', rir: null, warm: false, drop: false }] }] }]; L.invalidate();
+          const made = L.IDX().prs.some(p => p.sid === 'try' && p.big); L.state.sessions = sessions; L.invalidate();
+          const more = same(r.last.w, r.to.w);
+          seen.rows++; seen[more ? 'more' : 'up']++;
+          if (!same(r.to.w, a.w) || r.to.r > it.repMax || r.to.r < 1 || !made || !did.some(s => same(s.w, r.last.w) && s.r === r.last.r) || r.k !== (more ? r.to.r - r.last.r : 0)) bad.push([t, r.id, `${Math.round(r.last.w / LB)}x${r.last.r} last`, `${Math.round(r.to.w / LB)}x${r.to.r}`, `asks ${Math.round(a.w / LB)}`, made]);
+        }
+      }
+      L.state.sessions = keep; L.invalidate(); return { n: bad.length, seen, bad: bad.slice(0, 6) };
+    }, [PLAN, LB]);
+    ok(odd.seen.up > 20 && odd.seen.more > 50 && !odd.n, 'on 120 made-up logs every PR listed is at the weight the next workout asks, and is one once done', odd);
+    await be(weeks()); await fold('toward');
     // A goal, from here.
     await tap('[data-act="goalPick"]');
     ok(await kind() === 'picker', '"+ Goal" asks which lift');
