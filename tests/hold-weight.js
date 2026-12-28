@@ -44,32 +44,48 @@ async function lifter({ logs, rr = [6, 10], sets = 3, two = false, w = 390, dark
   }, [logs, rr, sets, two, TODAY, ago, rir, settings, inj]);
   return Q;
 }
-const openItem = async (Q, uid) => { const b = await Q.page.$(`#view [data-act="toggleItem"][data-uid="${uid}"]`); if (b && !(await b.isVisible())) { await Q.page.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = true; }); await wait(120); } await Q.page.click(`#view [data-act="toggleItem"][data-uid="${uid}"]`); await wait(150); };
+/** An exercise of the plan opened (3.0): its day first, since one day of a plan is open at a time, then the exercise. */
+const openItem = async (Q, uid) => {
+  const day = await Q.page.evaluate(uid => { const L = window.__ironlog, r = L.state.routines.find(x => x.id === L.state.activeRoutineId); return (r.days.find(d => d.items.some(i => i.uid === uid)) || {}).id; }, uid), head = `#view .pdh[data-act="dFold"][data-id="${day}"]`;
+  if ((await Q.page.getAttribute(head, 'aria-expanded')) === 'false') { await Q.page.click(head); await wait(150); }
+  const b = `#view [data-act="toggleItem"][data-uid="${uid}"]`;
+  if ((await Q.page.getAttribute(b, 'aria-expanded')) !== 'true') { await Q.page.click(b); await wait(150); }
+};
 /** "More" of a lift open in Plan, where "Hold the Weight" is. */
 const openMore = async (Q, uid) => { const b = `#view [data-act="moreOpen"][data-uid="${uid}"]`; if ((await Q.page.getAttribute(b, 'aria-expanded').catch(() => null)) === 'false') { await Q.page.click(b); await wait(120); } };
-const tab = async (Q, t) => { await Q.page.evaluate(t => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = t; L.render(); }, t); await wait(120); };
+const tab = async (Q, t) => { await Q.page.evaluate(t => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = t; L.render(); }, t); await wait(120); };
 const start = async (Q, light) => {
   await tab(Q, 'today');
   if (light) await Q.page.evaluate(() => window.__ironlog.ACT.startSession({ dataset: { day: '0', light: '1' } })); else await Q.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])');
   await wait(200);
 };
+/* A lift's card in the workout (3.0): the strip over its sets, whose first cell is the target ("Target, 185 lb" over what
+   the sets are to give, its i left out of `target` and read as `why`), all the strip says, the "+1" on a rep, the line
+   of the next sets moved, the line that offers "Back Off", the message showing, and the rows' loads and reps. */
 const card = (Q, b = 0) => Q.page.evaluate(b => {
   const one = s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, blk = document.querySelector('#blk-' + b);
-  return { target: one(`#blk-${b} .hint b`), said: one(`#blk-${b} .hint`), plus: !!(blk && blk.querySelector('.xrep')), adj: one('#adj-' + b), offer: one('#tp-' + b), toast: one('#toast'),
+  const cell = document.querySelector(`#strip-${b} > div`), lab = cell ? [...cell.querySelector('.l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('') : '', tip = cell && cell.querySelector('.tipi');
+  const off = blk && blk.querySelector('[data-act="bBackOff"]');
+  return { target: `${lab} ${cell ? cell.querySelector('.v').innerText : ''}`.replace(/\s+/g, ' ').trim(), why: tip ? tip.getAttribute('data-tip') : '', said: one(`#strip-${b}`), plus: !!(blk && blk.querySelector('.xrep')), adj: one('#adj-' + b), offer: off ? off.closest('p').innerText.replace(/\s+/g, ' ').trim() : '', toast: one('#toast'),
     w: [...document.querySelectorAll(`#blk-${b} input[data-f="w"]`)].map(i => i.value || i.placeholder).join(), r: [...document.querySelectorAll(`#blk-${b} input[data-f="r"]`)].map(i => i.value || i.placeholder).join() };
 }, b);
 const text = (Q, sel) => Q.page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
 const doSet = async (Q, k, r, b = 0) => { await Q.page.fill(`#view input[data-f="r"][data-b="${b}"][data-s="${k}"]`, String(r)); await Q.page.evaluate(() => document.activeElement && document.activeElement.blur()); await wait(80); await Q.page.click(`#view [data-act="sDone"][data-b="${b}"][data-s="${k}"]`); await wait(140); };
 const finish = async (Q, date) => {
-  await Q.page.click('#view [data-act="finish"]');
-  for (let k = 0; k < 6; k++) { await wait(200); if (!(await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await Q.page.click('#modal [data-act="mOk"]'); }
+  await Q.page.click('#view [data-act="finish"]'); await wait(250);
+  // "Complete Workout" asks once where sets are left: saved with what is done.
+  if (await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'finish'); })) { await Q.page.click('#modal [data-act="finSave"]'); await wait(250); }
   const recap = await text(Q, '#modal');
   if (date) await Q.page.evaluate(d => window.__setClock(d + 'T10:00:00'), date);
   return recap;
 };
-/** The hold set or let go by taps, from the workout's ⋯ menu and "Load Step". */
-const stepSheet = async (Q, b = 0) => { await Q.page.click(`#blk-${b} [data-act="bMenu"]`); await wait(150); const row = await text(Q, '#modal [data-op="bInc"]'); await Q.page.click('#modal [data-op="bInc"]'); await wait(150); return row; };
-const holdBy = async (Q, on, b = 0) => { const row = await stepSheet(Q, b); if (!(await Q.page.$('#incHold'))) return null; const said = await text(Q, '#modal .sheet'); await Q.page.setChecked('#incHold', on); await Q.page.click('#modal [data-act="incSave"]'); await wait(200); return { row, said }; };
+/** The hold set or let go by taps, from the workout's ⋯ menu and "Weight and Equipment" (3.0: its switch, kept as it is tapped). */
+const HOLD = '#modal [data-act="holdTog"]';
+const shutSheet = async Q => { await Q.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150); };
+/** A lift of the workout opened (3.0: one is open at a time, the others a line each). */
+const openLift = async (Q, b = 0) => { const f = `#view [data-act="bOpen"][data-b="${b}"]`; if (await Q.page.$(f)) { await Q.page.click(f); await wait(150); } };
+const stepSheet = async (Q, b = 0) => { await openLift(Q, b); await Q.page.click(`#blk-${b} [data-act="bMenu"]`); await wait(150); const row = await text(Q, '#modal [data-op="equipOpen"]'); await Q.page.click('#modal [data-op="equipOpen"]'); await wait(150); return row; };
+const holdBy = async (Q, on, b = 0) => { const row = await stepSheet(Q, b); if (!(await Q.page.$(HOLD))) return null; const said = await text(Q, '#modal .sheet'); if ((await Q.page.getAttribute(HOLD, 'aria-checked')) !== String(on)) { await Q.page.click(HOLD); await wait(200); } const now = await Q.page.getAttribute(HOLD, 'aria-checked'); await shutSheet(Q); return { row, said, now }; };
 const stored = Q => Q.page.evaluate(async () => { const L = window.__ironlog; L.saveNow(); await new Promise(r => setTimeout(r, 250)); return JSON.parse(await window.__stored()); });
 const shot = async (Q, name) => { if (process.env.SHOTS) await Q.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 const shut = async Q => { ok(!Q.errors.length, 'no page error', Q.errors); await Q.ctx.close(); await Q.browser.close(); };
@@ -83,19 +99,16 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
 (async () => {
   if (run(1)) {
     const Q = await lifter({ logs: { bench: DUE } }); await start(Q); const a = await card(Q);
-    ok(/^(Today: )?195\slb/.test(a.target) && a.w === '195,195,195', '1. a guard: 185 lb for 10, 10, 10 on 6 to 10 goes up to 195', a);
+    ok(/^Target, 195\slb 6\+ a set$/.test(a.target) && a.w === '195,195,195', '1. a guard: 185 lb for 10, 10, 10 on 6 to 10 goes up to 195', a);
     const h = await holdBy(Q, true); await wait(100); const b = await card(Q);
-    if (ok(!!h, '1. "Load Step" has "Hold the Weight"')) {
-      ok(/Hold the Weight Stays at last time's weight, on every day\./.test(h.said) && !/Held/.test(h.row), '1. with one line under it', h);
-      ok(b.w === '185,185,185' && b.r === '10,10,10' && /^(Today: )?185\slb, same as last time$/.test(b.target) && !/195|Beat|\+ reps/.test(b.said) && !b.plus, '1. held: last time\'s sets at 185, nothing to beat', b);
-      ok(/Bench Press: weight held/.test(b.toast), '1. and it says so', b.toast);
+    if (ok(!!h && /^Weight and Equipment /.test(h.said), '1. "Weight and Equipment" has "Hold the Weight"', h)) {
+      ok(/Hold the Weight Stays at last time's weight, on every day\./.test(h.said) && !/held/i.test(h.row), '1. with one line under it', h);
+      ok(b.w === '185,185,185' && b.r === '10,10,10' && /^Target, 185\slb Same as last time$/.test(b.target) && !/195|Beat|\d\+/.test(b.said) && !b.plus, '1. held: last time\'s sets at 185, nothing to beat', b);
+      ok(h.now === 'true' && b.why === 'Held at last time\'s weight, so nothing asks for more.', '1. and it says so: the switch is on, and the i beside the target says why', { now: h.now, why: b.why });
       const kept = await Q.page.evaluate(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); return { hold: e.hold, inc: e.inc ?? null }; });
       ok(kept.hold === true && kept.inc === null, '1. the load step not typed stays as it was', kept);
       const back = await holdBy(Q, false), c = await card(Q);
-      ok(/, Weight Held$/.test(back.row) && c.w === '195,195,195' && c.target === a.target, '1. the menu says "Weight Held"; let go, the target is as it was', { row: back.row, c });
-      // Cancel changes nothing, and a tick waits for Save like anything typed.
-      await stepSheet(Q); await Q.page.setChecked('#incHold', true); await Q.page.click('#modal [data-act="mCancel"]'); await wait(150);
-      ok((await card(Q)).w === '195,195,195', '1. ticked, then "Cancel": nothing changes');
+      ok(/, weight held$/.test(back.row) && back.now === 'false' && c.w === '195,195,195' && c.target === a.target, '1. the menu says "weight held"; let go, the target is as it was', { row: back.row, c });
     }
     await shut(Q);
   }
@@ -146,7 +159,8 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     }, [cases.map(([, id, log]) => [id, log]), TODAY]);
     cases.forEach(([what, , , want], i) => ok(!got[i].none && got[i].k === 'held' && want(got[i]), '3. held, ' + what, got[i])); await shut(N);
     const I = await lifter({ logs: { bench: DUE }, inj: 'j_shoulder' }); await hold(I); await start(I);
-    ok(/Injury: /.test(await text(I, '#blk-0 .bh-sub')) && +(await card(I)).w.split(',')[0] <= 185, '3. a shoulder flagged is said as on any lift', await card(I)); await shut(I);
+    const hurt = await card(I);
+    ok(/^Shoulder protected 185\slb$/.test(hurt.target) && /Injury flagged \(Shoulder\): stay at or below 185\slb, keep 3 or more reps to spare, stop on pain\./.test(hurt.said) && +hurt.w.split(',')[0] <= 185, '3. a shoulder flagged is said as on any lift', hurt); await shut(I);
   }
   if (run(4)) {
     const Q = await lifter({ logs: { bench: FLAT } }); await start(Q); const a = await card(Q);
@@ -165,8 +179,8 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     const f0 = await say(); ok(f0.falling.join() === 'bench' && f0.weak.includes('chest'), '4. a guard: a bench going down week by week is falling, and chest a weak spot', f0);
     await start(F); if (await holdBy(F, true)) {
       const f1 = await say(); ok(!/down|sleep/i.test(f1.coach) && !f1.falling.length && !f1.weak.length, '4. held: neither, the lifter took it down', f1);
-      await F.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.invalidate(); L.ACT.goDash({ dataset: { sec: 'lift', ex: 'bench' } }); }); await wait(250);
-      const h = await text(F, '.headline'); ok(/Its weight is held, so it isn't read for progress\./.test(h) && !/down|sleep/i.test(h), '4. its card on Stats says why no word is said of it, with no advice', h);
+      // The lift's own page: how far it has come, how its trend was read behind the i, and the card of what is next.
+      const h = await F.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.invalidate(); L.ui.tab = 'dash'; L.render(); return window.__t.lift('bench').said; }); ok(/Its weight is held, so it isn't read for progress\./.test(h) && !/down|sleep/i.test(h), '4. its card on Stats says why no word is said of it, with no advice', h);
     }
     await shut(F);
   }
@@ -174,8 +188,12 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     const Q = await lifter({ logs: { bench: DUE, backSquat: DUE }, two: true }); await tab(Q, 'program');
     await openItem(Q, 'u0'); await openMore(Q, 'u0'); const sel = '#view input[data-holdit="u0"]';
     if (ok(!!(await Q.page.$(sel)), '5. an exercise open in Plan has "Hold the Weight", under "More"')) {
-      const meta = await text(Q, '#view .day .dmeta span'); ok(/^2 exercises, 6 sets/.test(meta), '5. a guard: a day of two says "2 exercises"', meta);
-      const two = await Q.page.evaluate(() => [...document.querySelectorAll('#view .day .dmeta span')].map(e => e.innerText).filter(t => /^1 /.test(t))); ok(two.length === 1 && /^1 exercise, 3 sets/.test(two[0]), '5. and a day of one, "1 exercise"', two);
+      // One day of a plan is open at a time (3.0), and an open day says its exercises, sets and minutes under its name.
+      const dayLine = () => Q.page.evaluate(() => [...document.querySelectorAll('#view .pd .pdh[aria-expanded="true"] .a > span')].map(e => e.innerText.trim()));
+      const meta = (await dayLine())[0] || ''; ok(/^2 exercises · 6 sets/.test(meta), '5. a guard: a day of two says "2 exercises"', meta);
+      await Q.page.click('#view .pdh[data-act="dFold"][data-id="D2"]'); await wait(150);
+      const two = (await dayLine()).filter(t => /^1 /.test(t)); ok(two.length === 1 && /^1 exercise · 3 sets/.test(two[0]), '5. and a day of one, "1 exercise"', two);
+      await openItem(Q, 'u0'); await openMore(Q, 'u0');
       const opts = await Q.page.evaluate(s => { const e = document.querySelector(s); return { on: e.checked, label: e.closest('label').innerText.trim() }; }, sel);
       ok(!opts.on && opts.label === 'Hold the Weight', '5. not ticked until it is changed', opts);
       await Q.page.setChecked(sel, true); await wait(200);
@@ -188,7 +206,7 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
       await Q.page.evaluate(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench', id: 'bench' } })); await wait(250);
       const has = await Q.page.$('#modal [data-act="exSave"]'); if (ok(!!has, '5. a guard: the exercise\'s editor opens')) { await Q.page.click('#modal [data-act="exSave"]'); await wait(200); ok(await Q.page.evaluate(() => window.__ironlog.state.exercises.find(e => e.id === 'bench').hold === true), '5. saved from its editor, it is still held'); }
       // A workout on the way takes it, and the tick taken off lets it go.
-      await start(Q); ok((await card(Q)).w === '185,185,185', '5. the workout starts at 185', await card(Q)); await tab(Q, 'program'); if (!(await Q.page.$(sel))) { if (!(await Q.page.$('#view .ied'))) await openItem(Q, 'u0'); await openMore(Q, 'u0'); }
+      await start(Q); ok((await card(Q)).w === '185,185,185', '5. the workout starts at 185', await card(Q)); await tab(Q, 'program'); await openItem(Q, 'u0'); await openMore(Q, 'u0');
       await Q.page.setChecked(sel, false); await wait(200); await tab(Q, 'workout');
       ok((await card(Q)).w === '195,195,195' && !(await Q.page.evaluate(() => 'hold' in window.__ironlog.state.exercises.find(e => e.id === 'bench'))), '5. not held any more while the workout is open: 195, and nothing kept', await card(Q));
     }
@@ -196,24 +214,27 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
   }
   if (run(6)) {
     const WEEKS = { bench: FLAT, backSquat: FLAT, ohp: same(10, 95, [8, 7, 7]), bbRow: FLAT.map(([w, r]) => [w - 40, r]) };
-    const Q = await lifter({ logs: WEEKS }); const read = () => Q.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, why: L.coach().why || '', still: Object.values(L.IDX().exStats).filter(s => s.trend.word === 'flat').length, due: !!L.lighterOffer() }; });
-    const a = await read(); ok(a.still >= 3 && /no gain over \d+ weeks/.test(a.coach) && !a.due, '6. a guard: four lifts with no gain over ten weeks, said by the coach; one workout a week, so no lighter week is offered', a);
-    const open6 = async () => { await tab(Q, 'settings'); await Q.page.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = true; }); await wait(150); };
-    await open6(); const box = '#view [data-bind="push"]';
+    const Q = await lifter({ logs: WEEKS }); const read = () => Q.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, why: L.coach().why || '', still: Object.values(L.IDX().exStats).filter(s => s.trend.word === 'flat').length, due: !!L.lighterOffer(), page: window.__t.lift('bench').said }; });
+    // A lift with no gain is said on its own page (3.0): the coach names a muscle only where it is clearly behind the others.
+    const a = await read(); ok(a.still >= 3 && /No gain over \d+ weeks/.test(a.page) && !a.due, '6. a guard: four lifts with no gain over ten weeks, said on the lift\'s own page; one workout a week, so no lighter week is offered', a);
+    // Settings is a list of pages (3.0): "Push Me to Progress" is on You, "Adjust the Next Sets" on Workout, each a switch.
+    const setPage = async g => { await tab(Q, 'settings'); await Q.page.click(`#setTab [data-act="setOpen"][data-g="${g}"]`); await wait(200); };
+    const box = '#setPage .swt[data-s="push"]', adjOff = async () => { await setPage('workout'); const off = await Q.page.isDisabled('#setPage .swt[data-s="autoAdj"]'); await setPage('you'); return off; };
+    await setPage('you');
     if (ok(!!(await Q.page.$(box)), '6. Settings has "Push Me to Progress"')) {
-      ok(await Q.page.isChecked(box) && !(await Q.page.isDisabled('#view [data-bind="autoAdj"]')), '6. on for every lifter until it is turned off'); await Q.page.setChecked(box, false); await wait(250);
-      const b = await read(); ok(b.coach === 'Every weight stays where it is.' && /Push Me to Progress.*off in.*Settings/.test(b.why) && !b.still && !b.due, '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
-      ok(await Q.page.isDisabled('#view [data-bind="autoAdj"]'), '6. and "Adjust the Next Sets" can\'t be turned on or off'); await shot(Q, 'push-settings-390');
+      ok(await Q.page.isChecked(box) && !(await adjOff()), '6. on for every lifter until it is turned off'); await Q.page.click(box); await wait(250);
+      const b = await read(); ok(b.coach === 'Every weight stays where it is. **Push Me to Progress** is off.' && b.why === 'It is in **Settings**, **You**. Records and your streak still count.' && !b.still && !b.due && /Every weight is held, so it isn't read for progress\./.test(b.page) && !/no gain/i.test(b.page), '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
+      ok(await adjOff(), '6. and "Adjust the Next Sets" can\'t be turned on or off'); await shot(Q, 'push-settings-390');
       await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/no gain|lighter week|deload/i.test(t), '6. Today says neither "no gain" nor "lighter week"', (t.match(/.{40}(no gain|lighter week|deload).{40}/i) || [])[0]); await shot(Q, 'push-today-390');
       await tab(Q, 'dash'); ok(!(await Q.page.$('#dashSummary')), '6. Stats has no advice of the coach\'s at its head');
       await tab(Q, 'program'); await openItem(Q, 'u0'); await openMore(Q, 'u0');
       ok(await Q.page.isDisabled('#view input[data-holdit="u0"]') && /Push Me to Progress is off in Settings/.test(await text(Q, '#view .ied')), '6. Plan shows every lift held, and why', await text(Q, '#view .ied'));
-      await start(Q); const c = await Promise.all([0, 1, 2, 3].map(k => card(Q, k))); ok(c.every((x, k) => x.w === Array(3).fill([185, 185, 95, 145][k]).join() && x.r === '8,7,7' && !x.offer && !x.plus), '6. every lift asks for last time\'s sets', c.map(x => [x.w, x.r, x.offer]));
-      await doSet(Q, 0, 16); ok((await card(Q)).w === '185,185,185' && !(await card(Q)).adj, '6. and moves no set after one far easier than planned', await card(Q));
-      await stepSheet(Q, 1); ok(await Q.page.isDisabled('#incHold') && await Q.page.isChecked('#incHold'), '6. "Load Step" shows it held, not to be changed there');
-      await Q.page.click('#modal [data-act="mCancel"]'); await wait(100); await Q.page.evaluate(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'backSquat'); if (e.hold) throw new Error('a lift was marked held by the setting'); });
+      await start(Q); const c = []; for (const k of [0, 1, 2, 3]) { await openLift(Q, k); c.push(await card(Q, k)); } ok(c.every((x, k) => x.w === Array(3).fill([185, 185, 95, 145][k]).join() && x.r === '8,7,7' && !x.offer && !x.plus), '6. every lift asks for last time\'s sets', c.map(x => [x.w, x.r, x.offer]));
+      await openLift(Q, 0); await doSet(Q, 0, 16); ok((await card(Q)).w === '185,185,185' && !(await card(Q)).adj, '6. and moves no set after one far easier than planned', await card(Q));
+      await stepSheet(Q, 1); ok(await Q.page.isDisabled(HOLD) && await Q.page.isChecked(HOLD), '6. "Weight and Equipment" shows it held, not to be changed there');
+      await shutSheet(Q); await Q.page.evaluate(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'backSquat'); if (e.hold) throw new Error('a lift was marked held by the setting'); });
       // On again, everything is as it was; a lift held by itself stays held.
-      await Q.page.evaluate(() => window.__ironlog.state.exercises.find(x => x.id === 'ohp').hold = true); await open6(); await Q.page.setChecked(box, true); await wait(250);
+      await Q.page.evaluate(() => window.__ironlog.state.exercises.find(x => x.id === 'ohp').hold = true); await setPage('you'); await Q.page.click(box); await wait(250);
       const d = await read(); ok(d.still === a.still - 1, '6. on again: the three others show no gain as before, the one held by itself doesn\'t', d); const st = await stored(Q); ok(!('push' in st.settings), '6. on, nothing is kept in the log');
     }
     await shut(Q);
@@ -224,8 +245,10 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     await tab(Q, 'program'); await openItem(Q, 'u0'); await openMore(Q, 'u0'); const sel = '#view input[data-holdit="u0"]'; if (!(await Q.page.$(sel))) { ok(false, at + 'Plan has "Hold the Weight"'); await shut(Q); continue; }
     await Q.page.setChecked(sel, true); await wait(150); const p = await look(), box = await (await Q.page.$(`#view label:has([data-holdit="u0"])`)).boundingBox();
     ok(p.page <= p.screen && box.height >= 44, at + 'Plan fits, "Hold the Weight" 44 px tall', { p, box }); await Q.page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await shot(Q, `hold-plan-${w}-${dark ? 'dark' : 'light'}`);
-    await start(Q); await shot(Q, `hold-card-${w}-${dark ? 'dark' : 'light'}`); await stepSheet(Q); const s = await look(), lab = await (await Q.page.$('#modal label:has(#incHold)')).boundingBox();
-    ok(s.page <= s.screen && lab.height >= 44, at + '"Load Step" fits, its tick 44 px tall', { s, lab }); await shot(Q, `hold-sheet-${w}-${dark ? 'dark' : 'light'}`); await shut(Q);
+    await start(Q); await shot(Q, `hold-card-${w}-${dark ? 'dark' : 'light'}`); await stepSheet(Q);
+    // The switch's height to a thumb: every point up and down its middle where a tap lands on it (it is drawn 30 px tall, and takes a tap from 7 px above to 7 px below).
+    const s = await look(), lab = await Q.page.evaluate(sel => { const e = document.querySelector(sel), q = e.getBoundingClientRect(), x = q.left + q.width / 2, mid = Math.round(q.top + q.height / 2); let height = 0; for (let y = mid - 40; y <= mid + 40; y++) if (document.elementFromPoint(x, y) === e) height++; return { drawn: q.height, height }; }, HOLD);
+    ok(s.page <= s.screen && lab.height >= 44, at + '"Weight and Equipment" fits, its switch 44 px tall', { s, lab }); await shot(Q, `hold-sheet-${w}-${dark ? 'dark' : 'light'}`); await shut(Q);
   }
   if (run(8)) {
     // Random lifters, asked by this build with nothing held and again with a hold set and let go: the same words and numbers.
