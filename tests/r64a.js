@@ -201,7 +201,7 @@ const TODAY = '2026-10-26';
     const g = await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; L.render(); L.openModal({ kind: 'guide', open: '' }); const m = document.getElementById('modal'); m.querySelectorAll('details').forEach(d => { d.open = true; }); const t = m.innerText; L.ACT.mClose(); return t; });
     ok(!/strength holds for about 4 weeks/.test(g) && /The 4 weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left/.test(g) && /Bosquet 2013/.test(g), 'R-5. the Guide\'s break sentence: the 4 weeks is the app\'s convention, strength falling the longer a lift is left (Bosquet 2013), no figure the study does not give', (g.match(/Back after more than[^\n]*/) || [''])[0]);
     ok(/at most 25% more/.test(g) && /never past the load from before the break/.test(g), 'R-5. the next sets: at most 25% up, and after a break never past the load from before it, as the rule is', (g.match(/The Next Sets Adjust[^\n]*/) || [''])[0]);
-    ok(/Until the lift is back at its load from before the break, each full session sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load \(rule of thumb\)/.test(g), 'R-5. the Guide states decision 1\'s way back', (g.match(/Back after more than[^\n]*/) || [''])[0]);
+    ok(/Until the lift is back at its load from before the break, each full workout sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load, a rule of thumb\./.test(g), 'R-5. the Guide states decision 1\'s way back', (g.match(/Back after more than[^\n]*/) || [''])[0]);
   }
 
   // ---- P-S2-1: an injury flag and the break, Lighter day and deload rules (5 lb a step set on the bench, as by hand below).
@@ -228,7 +228,8 @@ const TODAY = '2026-10-26';
     const list = [];
     for (let i = 0; i < 9; i++) list.push(ses('p' + i, add('2026-07-23', 7 * i), 'pullup', [6, 10], [[0, 8, 1], [0, 8, 1], [0, 8, 1]]));
     for (let i = 0; i < 4; i++) list.push(ses('q' + i, add('2026-10-05', 5 * i), 'bench', [6, 10], [[135 + 5 * i, 8, 1], [135 + 5 * i, 8, 1], [135 + 5 * i, 8, 1]]));
-    const read = () => ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.pullup || {}; const t = document.createElement('div'); t.innerHTML = L.exHeadline('pullup'); return { word: st.trend && st.trend.word, head: t.innerText, coach: L.coach().text }; });
+    const read = () => ev(() => { const L = window.__ironlog; const st = L.IDX().exStats.pullup || {}; // The lift's own page: when it was last done first, then how it went and what comes next.
+      const x = window.__t.lift('pullup'); const t = { innerText: [x.when.split(' · ').pop(), x.came, x.tip, x.next, x.text].join(' ') }; return { word: st.trend && st.trend.word, head: t.innerText, coach: L.coach().text }; });
     await log(list, { bw: [{ id: 'w1', date: '2026-07-20', kg: 80 }] });
     const r = await read();
     ok(r.word === null && /^Last done Thu Sep 17|^Last done Sep 17/.test(r.head) && !/no gain/i.test(r.head + r.coach), 'P-S2-2. a pull-up last done Sep 17, today Oct 26 (39 days, a break): no word for it, on Stats or by the coach (r63: stalled)', r);

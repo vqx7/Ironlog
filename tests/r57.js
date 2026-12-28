@@ -67,11 +67,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   // ---- 2. Every action of the two screens that changes the log, from a tap.
   // probe: runs a tap, answers a question if one opens, and reads what was done.
-  const probe = (name, tab, sel, undo, prep) => ev(async ([name, tab, sel, undo, prep]) => {
+  const probe = (name, tab, sel, undo, prep, open) => ev(async ([name, tab, sel, undo, prep, open]) => {
     const L = window.__ironlog; const KEY = L.KEY;
+    // Made before the first await: the built app's content policy refuses it after one.
+    const step = open ? new Function('L', open) : null;
     // What a case starts from is saved and seen by the sync first, so the tap's own change is what is read.
     if (prep) { (new Function('L', prep))(L); L.saveNow(); await new Promise(r => setTimeout(r, 950)); }
-    L.ui.tab = tab; L.render(); await new Promise(r => setTimeout(r, 60));
+    if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = tab; L.render(); await new Promise(r => setTimeout(r, 60));
+    if (step) { step(L); await new Promise(r => setTimeout(r, 200)); }
     document.querySelectorAll('#view details').forEach(d => { d.open = true; });
     await new Promise(r => setTimeout(r, 60));
     const el = document.querySelector(sel); if (!el) return { name, missing: sel };
@@ -81,26 +84,27 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
-  }, [name, tab, sel, undo, prep || '']);
+  }, [name, tab, sel, undo, prep || '', open || '']);
+  const page = g => `L.ACT.setOpen({ dataset: { g: '${g}' } });`, trash = "L.ACT.trashOpen({ dataset: {} });";
   const cases = [
-    ['accent', 'settings', '[data-act="accent"][data-v="volt"]', 0],
-    ['prio', 'settings', '[data-act="prio"][data-m="glutes"]', 1],
-    ['hideToggle', 'settings', '[data-act="hideToggle"][data-k="dash:body"]', 0],
-    ['layoutAll', 'settings', '[data-act="layoutAll"]', 0, "L.state.settings.hidden=['dash:body'];"],
-    ['layoutDefault', 'settings', '[data-act="layoutDefault"]', 1, "L.state.settings.hidden=[];"],
-    ['layoutReset', 'settings', '[data-act="layoutReset"]', 1, "L.state.settings.secOrder={settings:['more','help']};"],
-    ['profSet', 'settings', '[data-act="profSet"][data-k="goal"][data-v="strength"]', 1],
-    ['bandsDefault', 'settings', '[data-act="bandsDefault"]', 1, "L.state.settings.bands.chest=[3,30];"],
-    ['gymPlate', 'settings', '[data-act="gymPlate"][data-v="45"]', 1],
-    ['gymClear', 'settings', '[data-act="gymClear"]', 1],
-    ['trashDel', 'history', '[data-act="trashDel"]', 1, "L.state.trash=[{id:'tx1',kind:'cardio',date:'2026-10-23',data:{id:'tx1',date:'2026-10-20',kind:'walk',min:30,when:'solo'}}];"],
-    ['trashEmpty', 'history', '[data-act="trashEmpty"]', 1, "L.state.trash=[{id:'tx2',kind:'cardio',date:'2026-10-23',data:{id:'tx2',date:'2026-10-20',kind:'walk',min:30,when:'solo'}}];"],
+    ['accent', 'settings', '[data-act="setTo"][data-s="accent"][data-v="volt"]', 0, '', page('look')],
+    ['prio', 'settings', '[data-act="prio"][data-m="glutes"]', 1, '', page('you')],
+    ['hideToggle', 'settings', '[data-act="secSwitch"][data-k="dash:body"]', 0, '', page('look') + "L.ACT.secEdit({ dataset: { v: 'dash' } });"],
+    ['layoutAll', 'settings', '[data-act="layoutAll"]', 1, "L.state.settings.hidden=['dash:body'];", page('look')],
+    ['layoutDefault', 'settings', '[data-act="layoutDefault"]', 1, "L.state.settings.hidden=[];", page('look')],
+    ['layoutReset', 'settings', '[data-act="layoutReset"]', 1, "L.state.settings.secOrder={dash:['body','toward']};", page('look')],
+    ['profSet', 'settings', '[data-act="setTo"][data-s="goal"][data-v="strength"]', 1, '', page('you')],
+    ['bandsDefault', 'settings', '[data-act="bandsDefault"]', 1, "L.state.settings.bands.chest=[3,30];", page('you') + "L.ACT.bandsGo({ dataset: {} });"],
+    ['gymPlate', 'settings', '[data-act="gymPlate"][data-v="45"]', 1, '', page('gym')],
+    ['gymClear', 'settings', '[data-act="gymClear"]', 1, '', page('gym')],
+    ['trashDel', 'history', '[data-act="trashDel"]', 1, "L.state.trash=[{id:'tx1',kind:'cardio',date:'2026-10-23',data:{id:'tx1',date:'2026-10-20',kind:'walk',min:30,when:'solo'}}];", trash],
+    ['trashEmpty', 'history', '[data-act="trashEmpty"]', 1, "L.state.trash=[{id:'tx2',kind:'cardio',date:'2026-10-23',data:{id:'tx2',date:'2026-10-20',kind:'walk',min:30,when:'solo'}}];", trash],
     // Restore keeps an Undo step since 2.30 (RC-4, NEW-73: Undo and Recently deleted are one history; r57 to 2.29 kept none).
-    ['restore', 'history', '[data-act="restore"]', 1, "L.state.trash=[{id:'tx3',kind:'cardio',date:'2026-10-23',data:{id:'tx3',date:'2026-10-20',kind:'walk',min:30,when:'solo',hr:null,dist:null,note:''}}];"],
+    ['restore', 'history', '[data-act="restore"]', 1, "L.state.trash=[{id:'tx3',kind:'cardio',date:'2026-10-23',data:{id:'tx3',date:'2026-10-20',kind:'walk',min:30,when:'solo',hr:null,dist:null,note:''}}];", trash],
     // A cardio entry deleted keeps an Undo step since 2.93 (V, walkthrough item 132: one Undo rule; r57 to 2.92 kept none).
-    ['cardioDel', 'history', '[data-act="cardioDel"]', 1, "L.state.cardio.push({id:'cx1',date:'2026-10-22',kind:'walk',min:20,when:'solo',hr:null,dist:null,note:''});"],
+    ['cardioDel', 'history', '[data-act="cardioDel"]', 1, "L.state.cardio.push({id:'cx1',date:'2026-10-22',kind:'walk',min:20,when:'solo',hr:null,dist:null,note:''});", "document.querySelector('[data-act=\"histToggle\"][data-id=\"cx1\"]').click();"],
     ['histDel', 'history', '[data-act="histDel"]', 1, "L.ui.histOpen=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0].id;"],
-    ['demoClear', 'settings', '[data-act="demoClear"]', 1]
+    ['demoClear', 'settings', '[data-act="demoClear"]', 1, '', page('more')]
   ];
   for (const c of cases) {
     const r = await probe(...c);
@@ -111,12 +115,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const bind = (key, value, tab, prep) => ev(async ([key, value, tab, prep]) => {
     const L = window.__ironlog; const KEY = L.KEY;
     if (prep) { (new Function('L', prep))(L); L.saveNow(); await new Promise(r => setTimeout(r, 950)); }
-    L.ui.tab = tab || 'settings'; L.render(); await new Promise(r => setTimeout(r, 60));
-    document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-    const el = document.querySelector(`#view [data-bind="${key}"]`); if (!el) return { key, missing: true };
+    if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = tab || 'settings'; L.render(); await new Promise(r => setTimeout(r, 60));
+    // Each setting is on one of Settings' pages (3.0): the page is opened, and the field or the choice there is used.
+    const PAGE = { unit: 'gym', barKg: 'gym', theme: 'look', bwGoalPct: 'you', bwEvery: 'you', timeBudget: 'you' };
+    L.ACT.setOpen({ dataset: { g: PAGE[key] || 'workout' } }); await new Promise(r => setTimeout(r, 60));
+    const el = document.querySelector(`#view [data-set="${key}"]`) || document.querySelector(value == null ? `#view [data-act="setTo"][data-s="${key}"]` : `#view [data-act="setTo"][data-s="${key}"][data-v="${value}"]`); if (!el) return { key, missing: true };
     const idx0 = L.IDX(); const s0 = JSON.stringify(L.state); const e0 = JSON.stringify(L.cloud.editAt);
-    if (el.type === 'checkbox') el.checked = !el.checked; else el.value = value;
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+    if (el.dataset.act === 'setTo') el.click(); else { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }
     await new Promise(r => setTimeout(r, 950));
     const s1 = JSON.stringify(L.state);
     return { key, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
@@ -132,11 +137,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // ---- 3. Drawn by lit-html and kept between draws.
   for (const tab of ['settings', 'history']) {
     const r = await ev(async tab => {
-      const L = window.__ironlog; L.ui.tab = tab; L.render(); await new Promise(r => setTimeout(r, 60));
+      const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = tab; L.render(); if (tab === 'settings') L.ACT.setOpen({ dataset: { g: 'you' } }); await new Promise(r => setTimeout(r, 60));
       // A text field on each: the bodyweight goal on Settings since r69, when the Name field it used went.
-      const sel = tab === 'settings' ? '#view [data-bind="bwGoalPct"]' : '#view [data-bind="histEx"]';
+      const sel = tab === 'settings' ? '#view [data-set="bwGoalPct"]' : '#view [data-hq]';
       const first = document.querySelector(sel); const head = document.querySelector('#view .ph');
-      if (tab === 'settings') { first.closest('details').open = true; first.focus(); first.value = '0.'; first.dispatchEvent(new Event('input', { bubbles: true })); }
+      if (tab === 'settings') { first.focus(); first.value = '0.'; first.dispatchEvent(new Event('input', { bubbles: true })); }
       L.render(); await new Promise(r => setTimeout(r, 60));
       const again = document.querySelector(sel);
       return { same: again === first && document.querySelector('#view .ph') === head, focus: tab !== 'settings' || document.activeElement === again, text: tab !== 'settings' || again.value === '0.' };
@@ -190,10 +195,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const Q = await open(SOURCE, { browser, clock: '2026-10-24T10:00:00' });
     const r = await Q.page.evaluate(seed => {
       const L = window.__ironlog; new Function('L', seed)(L); L.ui.tab = 'settings'; L.render();
-      const val = b => { const e = document.querySelector(`#view [data-bind="${b}"]`); return e ? e.value : null; };
-      const set = { timeBudget: val('timeBudget'), barKg: val('barKg') };
-      L.ui.tab = 'history'; L.ui.histOpen = null; L.render();
-      const shown = [...document.querySelectorAll('#view [data-act="histToggle"]')].map(e => e.dataset.id);
+      const val = (g, b) => { L.ACT.setOpen({ dataset: { g } }); const e = document.querySelector(`#view [data-set="${b}"]`); return e ? e.value : null; };
+      const set = { timeBudget: val('you', 'timeBudget'), barKg: val('gym', 'barKg') };
+      L.ui.pages = []; L.ui.tab = 'history'; L.ui.histOpen = null; L.render();
+      // History lists cardio among the sessions since 3.0: the sessions' rows are read.
+      const cardio = new Set(L.state.cardio.map(c => c.id));
+      const shown = [...document.querySelectorAll('#view [data-act="histToggle"]')].map(e => e.dataset.id).filter(id => !cardio.has(id));
       const want = [...L.state.sessions].sort((a, b) => (a.date === b.date ? (b.t || 0) - (a.t || 0) : a.date < b.date ? 1 : -1)).map(x => x.id);
       return { set, shown, want, unit: L.state.settings.unit };
     }, SEEDS[2][1]);
@@ -209,20 +216,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // ghost left, nothing saved, and later moves save each section once. r57 as first built left the
   // dragged section where the finger had it, outside what lit-html drew, and the next taps saved
   // Effort (RIR) three times in the order.
-  for (const tab of ['settings', 'history']) {
+  // Since 3.0 Today's and Stats' sections are the ones that move, on their Edit Sections page; History's and Settings' only hide.
+  for (const tab of ['today', 'dash']) {
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00', touch: true });
     const { touchDriver } = require('./h'); const tp = await touchDriver(Q.page);
     const q = (f, a) => Q.page.evaluate(f, a);
     await q(tab => { const L = window.__ironlog; const s = L.state; s.settings.onboarded = true; L.makeDemo();
       s.cardio.push({ id: 'c1', date: '2026-10-20', kind: 'walk', min: 30, hr: null, when: 'solo', note: '', demo: false });
       s.trash = [{ id: 't1', kind: 'cardio', date: '2026-10-22', data: { id: 't1', date: '2026-10-18', kind: 'walk' } }];
-      L.saveNow(); L.ui.tab = tab; L.render(); }, tab);
+      L.saveNow(); L.ui.tab = tab; L.render(); L.ACT.secEdit({ dataset: { v: tab } }); }, tab);
     await wait(300);
-    const read = () => q(tab => ({ dom: [...document.querySelectorAll('#view > [data-mkey]')].map(e => e.dataset.mkey), saved: (window.__ironlog.state.settings.secOrder[tab] || []).slice(), ghost: document.querySelectorAll('#view .sortable-ghost,#view .sortable-chosen').length }), tab);
+    const read = () => q(tab => ({ dom: [...document.querySelectorAll('#secList > [data-mkey]')].map(e => e.dataset.mkey), saved: (window.__ironlog.state.settings.secOrder[tab] || []).slice(), ghost: document.querySelectorAll('#secList .sortable-ghost,#secList .sortable-chosen').length }), tab);
     const before = await read();
-    const [a, b] = tab === 'settings' ? ['rir', 'general'] : [before.dom[before.dom.length - 1], before.dom[0]];
-    const gb = await Q.page.locator(`#view > [data-mkey="${a}"] .sgrip`).boundingBox();
-    const tb = await Q.page.locator(`#view > [data-mkey="${b}"]`).boundingBox();
+    const [a, b] = [before.dom[before.dom.length - 1], before.dom[0]];
+    const gb = await Q.page.locator(`#secList > [data-mkey="${a}"] .sgrip`).boundingBox();
+    const tb = await Q.page.locator(`#secList > [data-mkey="${b}"]`).boundingBox();
     const x0 = gb.x + gb.width / 2, y0 = gb.y + gb.height / 2, y1 = tb.y + 5;
     await tp('touchStart', x0, y0); await wait(50);
     for (let k = 1; k <= 14; k++) { await tp('touchMove', x0, y0 + (y1 - y0) * k / 20); await wait(25); }
@@ -234,7 +242,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(after.dom.join() === before.dom.join() && !after.ghost && after.saved.join() === before.saved.join(), `5a. ${tab}: a draw mid-drag puts the section back where it was drawn, with no ghost and nothing saved`, { before, after });
     // Then a move by the arrow keys saves each section once.
     const k0 = after.dom[1];
-    await Q.page.locator(`#view > [data-mkey="${k0}"] .sgrip`).focus(); await Q.page.keyboard.press('ArrowUp'); await wait(250);
+    await Q.page.locator(`#secList > [data-mkey="${k0}"] .sgrip`).focus(); await Q.page.keyboard.press('ArrowUp'); await wait(250);
     const moved = await read();
     ok(new Set(moved.saved).size === moved.saved.length && moved.dom.length === before.dom.length && moved.dom[0] === k0, `5a. ${tab}: a move after it saves and shows each section once`, moved);
     ok(!Q.errors.length, `5a. ${tab}: no page errors`, Q.errors);
@@ -244,10 +252,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   {
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
     const dom = await Q.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo();
-      L.state.settings.secOrder.settings = ['general', 'profile', 'rir', 'timer', 'rir', 'gym', 'rir', 'layout', 'prio', 'bands', 'data', 'help', 'more'];
-      L.saveNow(); L.ui.tab = 'settings'; L.render(); return [...document.querySelectorAll('#view > [data-mkey]')].map(e => e.dataset.mkey); });
-    // Appearance (2.34, tests/r80.js section 3) is new, so it takes its place after General, as orderKeys places a new key.
-    ok(dom.join() === 'general,look,profile,rir,timer,gym,layout,bands,data,help,more', '5b. a saved order with a section twice shows it once, at its first place', dom);
+      L.state.settings.secOrder.dash = ['volume', 'toward', 'volume', 'exercise', 'volume', 'records', 'body', 'consistency'];
+      L.saveNow(); L.ui.tab = 'dash'; L.render(); return [...document.querySelectorAll('#view > [data-mkey]')].map(e => e.dataset.mkey); });
+    ok(dom.join() === 'volume,toward,exercise,records,body,consistency', '5b. a saved order with a section twice shows it once, at its first place', dom);
     await Q.page.context().close();
   }
   // 5c. A number typed out of range and confirmed with Enter shows the number saved, at once and after
@@ -256,10 +263,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   {
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
     const q = (f, a) => Q.page.evaluate(f, a);
-    await q(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+    await q(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.ui.tab = 'settings'; L.render(); });
     await wait(300);
     // The bar's bound is 50 kg whatever the unit since r61 (PENDING 354, tests/r61.js section 3), 110.2 in pounds; it was 110 lb before.
-    for (const [name, sel, typed, want] of [['chest max', 'input[data-band="chest"][data-bi="1"]', '150', '100'], ['bar weight', 'input[data-bind="barKg"]', '500', '110.2']]) { // the name case went with the Name field in r69
+    for (const [name, sel, typed, want] of [['chest max', 'input[data-band="chest"][data-bi="1"]', '150', '100'], ['bar weight', 'input[data-set="barKg"]', '500', '110.2']]) { // the name case went with the Name field in r69
+      await q(name => { const L = window.__ironlog; L.ui.pages = []; L.render(); if (name === 'bar weight') L.ACT.setOpen({ dataset: { g: 'gym' } }); else { L.ACT.setOpen({ dataset: { g: 'you' } }); L.ACT.bandsGo({ dataset: {} }); } }, name);
+      await wait(200);
       const loc = Q.page.locator(sel).first(); await loc.click(); await loc.fill(typed); await loc.press('Enter'); await wait(300);
       const now = await q(sel => document.querySelector(sel).value, sel);
       await Q.page.locator('#view h2').first().click(); await wait(300);
