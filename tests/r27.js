@@ -5,6 +5,10 @@
 // and moves, and keeps its order after a reload; the install steps name the
 // address the app is really on. The second half runs the real build against
 // the stand-in Supabase: signing in and out from the menu.
+// Since 3.0 (every screen drawn again): Settings is seven pages, a setting a
+// row with its i and its switch; the sections that fold are Today's and
+// Stats', and one is moved on the list "Edit Sections" opens, by its handle
+// there (a finger drag or the arrow keys); the Guide has ten topics.
 const { open } = require('./h');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };

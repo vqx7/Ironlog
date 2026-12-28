@@ -10,6 +10,12 @@
 // This month in Month view; the Exercise library has its own button; demo
 // data looked at before setting up leaves no settings behind; sections still
 // drag after being hidden and shown; the status bar strip; 320 px.
+// Since 3.0 (every screen drawn again): a new install hides At a Glance, Coach
+// and Body, and Plan is one page with nothing to hide; a tab's foot has "Edit
+// Sections", the list where a section is switched off and dragged (Today and
+// Stats); the menu's "Show, Hide, or Reorder Sections" opens Settings' page
+// "Look"; Settings is seven pages, "Help" one of them; Stats ends with
+// Consistency; a lift has its own page, so Strength opens on none.
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
