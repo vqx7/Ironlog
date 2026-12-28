@@ -126,8 +126,8 @@ const hero = page => page.evaluate(() => document.querySelector('#view .hero').i
     await page.waitForTimeout(80);
     const asked = await step(page);
     ok(p.len === 7 ? !!asked : !asked, p.len === 7 ? `3. ${p.k} asks` : `3. ${p.k}, every other day, has no weekdays to keep and doesn't ask`, asked);
-    // 3.0: a routine with no weekdays to keep shows what it is, with "Use This Routine", the same button as "No Set Days".
-    if (asked || (await page.$('#modal [data-act="whenAny"]'))) await page.click('#modal [data-act="whenAny"]');
+    // 3.0: one with no weekdays to keep shows what it is, with "Use This Routine", the same button as "No Set Days".
+    await page.click('#modal [data-act="whenAny"]');
     await page.waitForTimeout(120);
     const r = await routine(page);
     ok(r.schedule === 'cycle' && r.days.length === p.len && r.days.filter(d => !d[1]).map(d => d[0]).join() === p.work.join(), `3. ${p.k} with no set days: the rotation as it was, the next workout waiting`, r);
@@ -170,15 +170,15 @@ const hero = page => page.evaluate(() => document.querySelector('#view .hero').i
     await browser.close();
   }
 
-  // ---- 6. From Plan: added beside the active one, on the days chosen.
+  // ---- 6. From Plan: used at once (3.0), on the days chosen, the one before kept, with Undo.
   {
     const { browser, page, errors } = await open(file, { clock: `${MONDAY}T10:00:00`, touch: true });
     const before = await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'program'; L.render(); L.ACT.rTemplate(); return L.activeRoutine().id; });
     await page.click('#modal [data-act="tplPick"][data-k="full3"]');
     await page.click('#modal [data-act="whenSet"]', { timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(120);
-    const a = await page.evaluate(() => { const L = window.__ironlog, R = L.state.routines[L.state.routines.length - 1]; return { active: L.activeRoutine().id, name: R.name, schedule: R.schedule, toast: document.getElementById('toast').innerText }; });
-    ok(a.active === before && a.name === 'Full body, 3 days' && a.schedule === 'weekly' && /Make Active/.test(a.toast), '6. from Plan it is added on its days, and the active routine stays', a);
+    const a = await page.evaluate(() => { const L = window.__ironlog, R = L.state.routines[L.state.routines.length - 1]; return { active: L.activeRoutine().id, id: R.id, all: L.state.routines.map(x => x.id), name: R.name, schedule: R.schedule, toast: document.getElementById('toast').innerText }; });
+    ok(a.active === a.id && a.id !== before && a.all.includes(before) && a.name === 'Full body, 3 days' && a.schedule === 'weekly' && a.toast === 'Full body, 3 days is your routine now.\nUndo', '6. from Plan it is added on its days and used, the one before kept, with Undo', a);
     ok(!errors.length, '6. no page errors', errors);
     await browser.close();
   }
