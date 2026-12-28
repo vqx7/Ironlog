@@ -44,9 +44,6 @@ export const SUN_ART =
 
 /* Take a Break (V 2026-12-07: "a little downward triangle on it ... to denote a drop-down", and an icon and a
    colour for each kind of break so the choices differ at a glance). Stroked in the text's colour (.bi). */
-/** A button that opens a sheet of choices: its small down triangle. */
-export const DD_ICON =
-  '<svg class="ddt" viewBox="0 0 10 6" aria-hidden="true" focusable="false"><path d="M0 0h10L5 6z"/></svg>';
 /** Change: two arrows passing. */
 export const SWAP_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';

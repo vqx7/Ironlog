@@ -656,7 +656,6 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .wkp-t{display:flex;align-items:center;gap:10px}
 .wkp-t h3{flex:1;min-width:0;font:700 calc(21*var(--t))/1.15 var(--font);letter-spacing:-.015em;overflow-wrap:anywhere}
 .wkp>p{margin:3px 0 0;font-size:calc(14*var(--t));color:var(--muted)}
-.btn.dd::after{content:"";width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 .w7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0 0}
 .w7 button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:62px;padding:8px 0 7px;border:0;border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;cursor:pointer}
 .w7 i{font:600 calc(10.5*var(--t)) var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -743,7 +742,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .rw{border-bottom:1px solid var(--line)}
 .rw>button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:4px 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
 .rw>button>.chev::before{transition:none}
-.rw>button[aria-expanded="true"]>.chev::before,.pdh[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
+.rw>button[aria-expanded="true"]>.chev::before,.pdh[aria-expanded="true"]>.chev::before,.hch[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
 .rw .a{flex:1;min-width:0;font-size:calc(15*var(--t));font-weight:600;font-variant-numeric:tabular-nums}
 .rw .a small{margin-left:4px;font-size:calc(13*var(--t));font-weight:450;color:var(--muted)}
 .rw .a small.in,.rw .a small i{display:block;margin-left:0;font-style:normal}
@@ -1130,10 +1129,27 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .rirstrip:not(.two) button:not(.rs-x){order:2;flex:1 1 calc((100% - 20px) / 6);border-radius:12px}
 }
 @media (prefers-reduced-motion:reduce){.rirstrip{animation:none}}
-.hweek{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:16px 0 2px;padding:0 0 6px;border-bottom:2px solid var(--volt-line)}
-.hweek:first-child{margin-top:4px}
-.hw-t{font:800 calc(18*var(--t))/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em}
-.hw-s{font-size:calc(13*var(--t));color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.hfind{display:flex;gap:8px;align-items:stretch}
+.hfind .srch{flex:1;min-width:0}
+.hfind .btn{flex:none;min-height:48px}
+.mh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 0 10px}
+.mh h3{font:800 calc(24*var(--t))/1 var(--display);text-transform:uppercase;margin:0}
+.mh span{font-size:calc(13.5*var(--t));color:var(--muted);text-align:right}
+.hc{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);margin:0 0 10px}
+.hch{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.hch .d{flex:none;width:40px;text-align:center}
+.hch .d i{display:block;font:600 calc(10.5*var(--t))/1.2 var(--font);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.hch .d b{font:800 calc(27*var(--t))/1 var(--display)}
+.hch .a{flex:1;min-width:0;overflow-wrap:anywhere}
+.hch .a>b{display:block;font-size:calc(16*var(--t));font-weight:650;line-height:1.3}
+.hch .a>span{display:block;font-size:calc(13*var(--t));color:var(--muted);line-height:1.35;margin-top:1px}
+.hcb{padding:0 14px 14px}
+.hl{padding:11px 0;border-top:1px solid var(--line-soft)}
+.hl .n{font-size:calc(15*var(--t));font-weight:650;color:var(--ink);text-decoration:none;text-align:left}
+.hl .s{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.45;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hl .prb{margin-left:6px}
+.hdel{margin-left:auto}
+.gp .btn.sm{background:var(--surface)}
 .sprog{display:flex;align-items:center;gap:10px;margin:8px 0 2px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
@@ -1308,10 +1324,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .dot.green{background:var(--green)}.dot.yellow{background:var(--yellow)}.dot.red{background:var(--red)}.dot.blue{background:var(--blue)}
 
 /* ---------- history list ---------- */
-.hitem{border-bottom:1px solid var(--line-soft);padding:10px 0}
-.hitem:first-of-type{padding-top:4px}
-.hitem:last-of-type{border-bottom:0}
-.hitem.open{background:none}
 
 /* ---------- modal, toast, timer ---------- */
 /* Sheets do not follow the on-screen keyboard: iOS scrolls the field being
@@ -1364,7 +1376,7 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"+ ";}
 details.more[open]>summary::before{content:"− ";}
 details.more>summary .small{display:block;font-weight:400}
-.block,.pd,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
+.block,.pd,.hc,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 @keyframes flashIn{0%{box-shadow:0 0 0 3px var(--volt-line)}100%{box-shadow:0 0 0 0 transparent}}
 .block.flash{animation:flashIn 1.4s ease-out}
 .sheet h3{font:700 calc(22*var(--t))/1.15 var(--font);letter-spacing:-.015em}
@@ -1480,7 +1492,8 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .k-time,.k-deload,.k-rest,.k-inj,.k-volt{--kt:color-mix(in srgb,var(--k) 18%,var(--surface))}
 .bi{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dd{display:inline-flex;align-items:center;gap:7px}
-.ddt{width:9px;height:6px;flex:none;fill:currentColor;opacity:.7}
+/* A button that opens a sheet of choices ends in a small down triangle (V, 2026-12-07). */
+.dd::after{content:"";width:9px;height:6px;flex:none;background:currentColor;clip-path:polygon(0 0,100% 0,50% 100%);opacity:.7}
 .hero .btn.dd.on{box-shadow:inset 0 0 0 1.5px var(--k)}
 .kic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--k);color:var(--surface)}
 .kic .bi{width:19px;height:19px}

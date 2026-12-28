@@ -1,54 +1,107 @@
-/* History: the sessions by week, cardio and mobility, and
-   Recently deleted, drawn by lit-html as src/23-history-settings.js drew
-   them, and the actions that change what it shows, each change to the log
-   through `act`. Starting a workout from a session (Edit, Do again) and the
-   sheets it opens (the calendar, a past workout, an import) are the session
-   and sheet modules' actions (actsstart.ts, the sheets*.ts modules),
-   reached by the button's data-act through events.ts's table. */
+/* History: every workout and every cardio entry, newest first under its month, as cards (V's yes to the drawing,
+   2026-12-27). A search finds a lift, a workout or a kind of cardio, and the chips leave the workouts with a PR, those of
+   one day of the plan, or cardio. A card opened has each lift's sets, and Do Again, Edit and Delete. Recently Deleted and
+   Import Workouts stand under the list. Starting a workout from a card (Edit, Do Again) and the sheets opened from here
+   (the calendar, a past workout, an import) are the workout's and the sheets' own actions (actsstart.ts, the sheets*.ts
+   modules), reached by the button's data-act through events.ts's table. */
 
 import { picStripSaved } from './notepics';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { act, toTrash, trashShown } from './act';
-import { CARDIOL, CWHENL } from './library';
-import { fmtDate, fmtDateRow, sessTm } from './format';
+import { CARDIOL, CWHENL, ML, nameMatch } from './library';
+import { MONTHS, WEEKDAYS, fmtDate, sessTm } from './format';
 import { TRASH_DAYS, TRASH_MAX, sessCmp } from './records';
 import { CHK_Q, chkWord } from './coach';
-import { addDays, count, today, WEEK_DAYS, r1 } from './util';
+import { count, dayOfMonth, dayOfWeek, monthOf, today, yearOf } from './util';
 import { cardsOf, joined } from './session';
-import { appU, EX, exName, IDX, listLabel, sessionWords, toDApp, weekStart, shownEx } from './live';
+import { appU, EX, IDX, listLabel, sessionWords, shownEx, toDApp } from './live';
+import { sessionTag } from './logindex';
 import { loadNote } from './loads';
 import { normalize } from './normalize';
 import { HIST_PAGE, setState, state, ui } from './store';
-import { distShow, distU, fmtK, itemOfSet, noLog, setShort, setStr } from './display';
-import { markup, pageTitle, placed, section, tabFoot } from './view';
+import { distShow, distU, itemOfSet, setShort, setStr } from './display';
+import { group, markup, navRow, pageTitle, searchBox, tabFoot } from './view';
 import { PR_ICON } from './icons';
-import type { Field } from './view';
-import type { CardioEntry, LoggedSet, Session } from './types';
+import type { Part } from './view';
+import type { CardioEntry, LoggedSet, Session, SessionEx } from './types';
 import type { ExerciseLike, Pr } from './model';
 import { UNDO_DAYS } from './storage';
-import { confirmBox, render, rerenderKeepScroll } from './page';
+import { pageTo } from './frame';
+import { confirmBox, openModal, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
+import { closeX } from './sheetsmisc';
 import { unitOnGrid } from './units';
 import { isDone } from './setkinds';
 
-/** The cardio entries History lists; older ones are in the CSV export. */
-const CARDIO_SHOWN = 40;
+/* ---------- what the list holds ---------- */
+
+/** One card of the list: a workout, or a cardio entry. */
+type Entry =
+  | { id: string; date: string; s: Session; c?: undefined }
+  | { id: string; date: string; c: CardioEntry; s?: undefined };
+
+/** The chips kept to the days of the plan done last; a workout of any other is found by its name in the search. */
+const DAY_CHIPS = 12;
+/** What stands before a day's name in the chip that is on (ui.histChip), so a day named "prs" is a day. */
+const DAY = 'day:';
+
+/** Whether a section of History is hidden (Edit Sections). */
+const hid = (k: string): boolean => state.settings.hidden.includes(`history:${k}`);
+/** What a workout is called: a lighter week's name without its ending, which its tag says. */
+const nameOf = (s: Session): string => (s.dayName || 'Workout').replace(/ \(deload\)$/i, '');
+
+/** Every card, newest first: the workouts, and cardio after the workouts of its day. */
+function entries(): Entry[] {
+  const all: Entry[] = [
+    ...[...state.sessions].sort((a, b) => sessCmp(b, a)).map(s => ({ id: s.id, date: s.date, s })),
+    ...(hid('cardio') ? [] : state.cardio.map(c => ({ id: c.id, date: c.date, c })))
+  ];
+  return all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(!!a.c) - Number(!!b.c)));
+}
+
+/** Which lifts a search finds, each looked up once. */
+function liftFinder(q: string): (b: SessionEx) => boolean {
+  const seen = new Map<string, boolean>();
+  return b => {
+    const ex = shownEx(b),
+      k = `${b.exId} ${ex.name}`,
+      was = seen.get(k);
+    if (was != null) return was;
+    const hit = nameMatch(ex.name, q, ML[EX(b.exId).primary]);
+    seen.set(k, hit);
+    return hit;
+  };
+}
+const cardioName = (c: CardioEntry): string => CARDIOL[c.kind] || 'Cardio';
+/** The PRs counted (as Today and Stats count them), by workout. */
+function prsBy(): Map<string, Pr[]> {
+  const by = new Map<string, Pr[]>();
+  for (const p of IDX().prs) if (p.big) by.set(p.sid, [...(by.get(p.sid) || []), p]);
+  return by;
+}
+
+/* ---------- a card ---------- */
+
+/** The letters of a weekday's name a card shows over the date. */
+const DAY_LETTERS = 3;
+const dayName3 = (d: string): string => (WEEKDAYS[dayOfWeek(d)] ?? '').slice(0, DAY_LETTERS);
 
 /** After a list of sets: what the load and reps mean, when not a plain total. */
-function histUnits(ex: ExerciseLike): TemplateResult | typeof nothing {
+function histUnits(ex: ExerciseLike): Part {
   const bits: string[] = [];
   const n = loadNote(ex).trim();
   if (n) bits.push(n);
   if (ex.perSide) bits.push(ex.timed ? 'seconds per side' : 'reps per side');
-  return bits.length ? html` <span class="muted">(${bits.join(', ')})</span>` : nothing;
+  return bits.length ? ` · ${bits.join(', ')}` : nothing;
 }
 
 /* What the app asked of each set as it was ticked (391), listed under what was done when Settings asks for it (off
    by default, V 2026-11-12: kept, not in the way): a load and reps as a set reads, or the one of them asked. */
 /** The asked line of an exercise in History, or nothing: the setting off, or no set kept what was asked. */
-function askedLine(ex: ExerciseLike, sets: readonly LoggedSet[]): TemplateResult | typeof nothing {
+function askedLine(ex: ExerciseLike, sets: readonly LoggedSet[]): Part {
   if (!state.settings.askedShow) return nothing;
   const said = sets.flatMap(x =>
     !x.sg
@@ -62,244 +115,264 @@ function askedLine(ex: ExerciseLike, sets: readonly LoggedSet[]): TemplateResult
               : listLabel(ex, x.sg[0] ?? 0, unitOnGrid(x.sg[0] ?? 0))
         ]
   );
-  return said.length ? html`<br /><span class="muted">Asked: ${said.join(', ')}</span>` : nothing;
+  return said.length ? html`<span class="s">Asked: ${said.join(', ')}</span>` : nothing;
 }
 
-const IMPORT_TIP = 'From notes, a spreadsheet, or an export from another app. You check it before anything is saved.';
+/** The gold cup beside a workout or a lift with `n` counted PRs. */
+function prBadge(n: number): TemplateResult {
+  const said = count(n, 'PR');
+  return html`<span class="prb" role="img" aria-label=${said} data-tip=${said}>${markup(PR_ICON)}</span>`;
+}
+
+/** A lift's sets, each in full, with what its load and reps mean. */
+const setsLine = (ex: ExerciseLike, sets: readonly LoggedSet[]): TemplateResult =>
+  html`<span class="s">${sets.map(x => setStr(ex, x)).join(', ')}${histUnits(ex)}</span>`;
+
+/** What a card is drawn with beside its own workout. */
+interface Around {
+  /** The workouts sharing its day, so each says its start time. */
+  many: ReadonlySet<string>;
+  prs: ReadonlyMap<string, Pr[]>;
+  words: Readonly<Record<string, Record<string, string>>>;
+  vol: ReadonlyMap<string, number>;
+  /** Whether a search finds a lift, or null with none typed. */
+  finds: ((b: SessionEx) => boolean) | null;
+}
+
+/** A card: its day and date, what it was and its size, and its body once opened. */
+function card(
+  e: Entry,
+  name: string,
+  tags: Part,
+  meta: string,
+  badge: Part,
+  under: Part,
+  body: () => Part
+): TemplateResult {
+  const open = ui.histOpen === e.id;
+  return html`<section class="hc" id=${`h-${e.id}`}><button type="button" class="hch" data-act="histToggle" data-id=${e.id} aria-expanded=${String(open)}><span class="d"><i>${dayName3(e.date)}</i><b>${dayOfMonth(e.date)}</b></span><span class="a"><b>${name}${tags}</b><span>${meta}</span></span>${badge}<span class="chev" aria-hidden="true"></span></button>${open ? html`<div class="hcb">${body()}</div>` : under}</section>`;
+}
+const tag = (t: string): TemplateResult => html` <span class="tag">${t}</span>`;
+
+function workoutCard(e: Entry & { s: Session }, x: Around): TemplateResult {
+  const { s } = e,
+    prs = x.prs.get(s.id) ?? [],
+    words = x.words[s.id] ?? {},
+    sets = s.ex.reduce((a, b) => a + b.sets.filter(isDone).length, 0);
+  const tags = html`${s.deload ? html` <span class="tag blue">Lighter Week</span>` : nothing}${s.free && !/freestyle/i.test(s.dayName || '') ? tag('Freestyle') : nothing}${Object.values(words).includes('fewer sets') ? tag('Fewer Sets') : nothing}${s.demo ? tag('Demo') : nothing}`;
+  const meta = [x.many.has(s.date) ? sessTm(s) : '', count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''];
+  // The lifts a search found, each with its sets, so what was done is read without opening the card.
+  const found = x.finds ? cardsOf(s.ex).filter(c => x.finds?.(c[0])) : [];
+  const under = found.length
+    ? html`<div class="hcb">${found.map(c => {
+        const b = joined(c);
+        return html`<div class="hl"><b class="n">${shownEx(b).name}</b>${setsLine(shownEx(b), b.sets)}</div>`;
+      })}</div>`
+    : nothing;
+  return card(
+    e,
+    nameOf(s),
+    tags,
+    meta.filter(Boolean).join(' · '),
+    prs.length ? prBadge(prs.length) : nothing,
+    under,
+    () => workoutBody(s, words, prs, x.vol.get(s.id) ?? 0)
+  );
+}
+
+/** A workout opened: how it felt, each lift with its sets, the weight lifted, its notes, and what can be done with it. */
+function workoutBody(
+  s: Session,
+  words: Readonly<Record<string, string>>,
+  prs: readonly Pr[],
+  vol: number
+): TemplateResult {
+  const chk = s.chk,
+    felt = chk
+      ? CHK_Q.filter(([k]) => chk[k])
+          .map(([k, l, n]) => `${l.toLowerCase()} ${chkWord(n[(chk[k] || 1) - 1] || '')}`)
+          .join(', ')
+      : '';
+  return html`${felt ? html`<div class="hl"><span class="s">Felt: ${felt}</span></div>` : nothing}${cardsOf(s.ex).map(
+    c => {
+      // A lift is one entry, whatever its plan's lines of sets.
+      const b = joined(c),
+        ex = shownEx(b),
+        n = prs.filter(p => p.exId === b.exId && c.some(x => itemOfSet(s.ex, p.exId, p) === x)).length,
+        w = words[b.exId];
+      return html`<div class=${n ? 'hl hpr' : 'hl'}><button type="button" class="linkbtn n" data-act="liftOpen" data-ex=${b.exId}>${ex.name}</button>${n ? prBadge(n) : nothing}${w && !(w === 'deload' && s.deload) && !(w === 'lighter' && s.light) ? tag(sessionTag(w)) : nothing}${setsLine(ex, b.sets)}${askedLine(ex, b.sets)}${b.note ? html`<span class="s">${b.note}</span>` : nothing}${picStripSaved(b.pics)}</div>`;
+    }
+  )}<div class="hl"><span class="s">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()} lifted</span>${s.notes ? html`<span class="s">${s.notes}</span>` : nothing}${picStripSaved(s.pics)}</div>
+<div class="row u-mt10"><button type="button" class="btn sm" data-act="histRepeat" data-id=${s.id} data-tip="Starts today's workout with these exercises">Do Again</button><button type="button" class="btn sm" data-act="histEdit" data-id=${s.id}>Edit</button><button type="button" class="btn sm danger hdel" data-act="histDel" data-id=${s.id}>Delete</button></div>`;
+}
+
+function cardioCard(e: Entry & { c: CardioEntry }): TemplateResult {
+  const { c } = e;
+  return card(
+    e,
+    cardioName(c),
+    c.demo ? tag('Demo') : nothing,
+    [`${c.min} min`, c.dist ? `${distShow(c.dist)} ${distU()}` : '', c.hr ? `${c.hr} bpm` : '']
+      .filter(Boolean)
+      .join(' · '),
+    nothing,
+    nothing,
+    () =>
+      html`<div class="hl"><span class="s">${c.when !== 'solo' ? CWHENL[c.when] || '' : 'On its own'}</span>${c.note ? html`<span class="s">${c.note}</span>` : nothing}</div><div class="row u-mt10"><button type="button" class="btn sm danger hdel" data-act="cardioDel" data-id=${c.id}>Delete</button></div>`
+  );
+}
+
+/* ---------- the page ---------- */
+
+/** The chips: all of it, the workouts with a PR, each day of the plan done, the latest first, and cardio. */
+function chips(all: readonly Entry[]): [string, string][] {
+  const days = [...new Set(all.flatMap(e => (e.s && !e.s.free ? [nameOf(e.s)] : [])))];
+  return [
+    ['', 'All'],
+    ['prs', 'PRs Only'],
+    ...days.slice(0, DAY_CHIPS).map((n): [string, string] => [DAY + n, n]),
+    ...(all.some(e => e.c) ? ([['cardio', 'Cardio']] as [string, string][]) : [])
+  ];
+}
+
+/** The months of the list as drawn, each with what the whole of it holds: its workouts, their PRs and its cardio. */
+function monthHead(ym: string, es: readonly Entry[], prs: ReadonlyMap<string, Pr[]>): TemplateResult {
+  const ws = es.filter(e => e.s),
+    n = ws.reduce((a, e) => a + (prs.get(e.id)?.length ?? 0), 0),
+    c = es.length - ws.length;
+  const y = yearOf(ym);
+  return html`<div class="mh"><h3>${MONTHS[Number(ym.slice(-2)) - 1]}${y === yearOf(today()) ? '' : ` ${y}`}</h3><span>${[ws.length || !c ? count(ws.length, 'workout') : '', n ? count(n, 'PR') : '', c ? `${c} cardio` : ''].filter(Boolean).join(' · ')}</span></div>`;
+}
 
 /** History, as a template of the log and `ui`. */
 export function viewHistory(): TemplateResult {
-  const ss = [...state.sessions].sort((a, b) => sessCmp(b, a));
-  // Rows that share a date show their start time, or two sessions on one day look the same.
-  const perDay: Record<string, number> = {};
-  for (const x of ss) perDay[x.date] = (perDay[x.date] || 0) + 1;
-  const real = ss.filter(x => !x.demo).length;
+  const all = entries(),
+    ss = state.sessions,
+    first = ss.reduce((a, x) => (!a || x.date < a ? x.date : a), ''),
+    demo = ss.filter(x => x.demo).length;
   const head = pageTitle(
     '',
     'History',
-    noLog()
-      ? 'Nothing logged yet'
-      : `${ss.length} session${ss.length === 1 ? '' : 's'}${ss.length && real !== ss.length ? ` (${ss.length - real} demo)` : ''}`,
-    html`<button class="btn sm" data-act="calOpen">Calendar</button><button class="btn sm" data-act="pastOpen">Log a Past Workout</button>`
+    ss.length
+      ? `${count(ss.length, 'workout')} since ${fmtDate(first)}${demo ? ` (${demo === ss.length ? 'demo' : `${demo} demo`})` : ''}`
+      : 'No workouts yet',
+    html`<button type="button" class="btn sm" data-act="pastOpen">+ Past Workout</button>`
   );
-  const keyed: [string, TemplateResult][] = [];
-  const cs = [...state.cardio].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  if (cs.length) keyed.push(['cardio', cardioSec(cs)]);
-  const tr = trashShown();
-  if (tr.length) keyed.push(['trash', trashSec()]);
-  const impLine = html`<p class="small u-m14-0-0"><button class="linkbtn u-minh44" data-act="impOpen" data-tip=${IMPORT_TIP}>Import Workouts</button></p>
-`;
-  const sections = (list: readonly (readonly [string, TemplateResult])[]): TemplateResult =>
-    html`${repeat(
-      placed('history', list),
-      x => x[0],
-      x => x[1]
-    )}`;
-  if (!ss.length)
-    return html`${head}${sections(keyed)}
-<div class="card">
-<p class="u-m0">No sessions yet.</p>
-</div>
-${impLine}${tabFoot('history')}`;
-  keyed.push(['sessions', sessionsSec(ss, perDay)]);
-  return html`${head}${sections(keyed)}${impLine}${tabFoot('history')}`;
-}
-
-function cardioSec(cs: readonly CardioEntry[]): TemplateResult {
-  return section({
-    sk: 'history:cardio',
-    key: 'cardio',
-    title: 'Cardio and Mobility',
-    sub: `${cs.length} entr${cs.length === 1 ? 'y' : 'ies'}`,
-    body: html`<ul class="clist">${cs.slice(0, CARDIO_SHOWN).map(
-      c =>
-        html`<li><span><b>${CARDIOL[c.kind]}</b> <span class="small muted">${fmtDate(c.date)} · ${c.min} min${c.dist ? ` · ${distShow(c.dist)} ${distU()}` : ''}${c.hr ? ` · ${c.hr} bpm` : ''}${
-          c.when !== 'solo' ? ' · ' + (CWHENL[c.when] || '').toLowerCase() : ''
-        }${c.note ? ' · ' + c.note : ''}</span></span><button class="ib sm" data-act="cardioDel" data-id=${c.id} aria-label=${`Delete ${fmtDate(c.date)} cardio`}>✕</button></li>
-`
-    )}</ul>
-${
-  cs.length > CARDIO_SHOWN
-    ? html`<p class="small muted">${cs.length - CARDIO_SHOWN} older entries are in the CSV export.</p>
-`
-    : nothing
-}`
+  const gone = trashShown().length;
+  const foot = html`<div class="u-mt14">${group(
+    html`${gone && !hid('trash') ? navRow('Recently Deleted', 'trashOpen', { value: String(gone) }) : nothing}${navRow(
+      'Import Workouts',
+      'impOpen',
+      { sub: 'From notes, a spreadsheet or another app' }
+    )}`
+  )}</div>${tabFoot('history')}`;
+  const cal = html`<button type="button" class="btn sm" data-act="calOpen">Calendar</button>`;
+  if (!all.length)
+    return html`${head}<div class="card"><p class="u-m0">Each workout you save shows here, with every set.</p><div class="row u-mt10">${cal}</div></div>${foot}`;
+  const opts = chips(all);
+  if (!opts.some(([k]) => k === ui.histChip)) ui.histChip = '';
+  const on = ui.histChip,
+    q = ui.histQ.trim(),
+    finds = q ? liftFinder(q) : null,
+    prs = prsBy();
+  const shown = all.filter(e => {
+    if (on === 'cardio' && !e.c) return false;
+    if (on.startsWith(DAY) && !(e.s && !e.s.free && DAY + nameOf(e.s) === on)) return false;
+    if (finds && e.c && !nameMatch(cardioName(e.c), q) && !nameMatch('Cardio', q)) return false;
+    if (finds && e.s) {
+      const hit = e.s.ex.filter(finds).map(b => b.exId);
+      if (!hit.length && !nameMatch(nameOf(e.s), q)) return false;
+      // Found by its lifts, a workout's PRs are theirs.
+      const won = (prs.get(e.id) ?? []).filter(p => !hit.length || hit.includes(p.exId));
+      if (won.length) prs.set(e.id, won);
+      else prs.delete(e.id);
+    }
+    return on !== 'prs' || prs.has(e.id);
   });
+  // Only the cards on the page are drawn: past a few hundred workouts, drawing every one stalls a phone.
+  const page = shown.slice(0, ui.histLimit),
+    byDay = new Map<string, number>();
+  for (const s of ss) byDay.set(s.date, (byDay.get(s.date) ?? 0) + 1);
+  const x: Around = {
+    many: new Set([...byDay].filter(([, n]) => n > 1).map(([d]) => d)),
+    prs,
+    words: sessionWords(page.flatMap(e => (e.s ? [e.id] : []))),
+    vol: new Map(IDX().sessVol.map(v => [v.id, v.vol])),
+    finds
+  };
+  const months = [...new Set(page.map(e => monthOf(e.date)))];
+  return html`${head}<div class="hfind">${searchBox(
+    html`<input type="search" placeholder="Search a lift" aria-label="Search a lift or workout" data-hq .value=${live(ui.histQ)} enterkeyhint="search" autocomplete="off">`
+  )}${cal}</div>
+<div class="flt" role="group" aria-label="Show">${opts.map(([k, l]) => html`<button type="button" class=${k === on ? 'chip on' : 'chip'} aria-pressed=${String(k === on)} data-act="histChip" data-v=${k}>${l}</button>`)}</div>
+${months.map(
+  ym =>
+    html`${monthHead(
+      ym,
+      shown.filter(e => monthOf(e.date) === ym),
+      prs
+    )}${repeat(
+      page.filter(e => monthOf(e.date) === ym),
+      e => e.id,
+      e => (e.s ? workoutCard(e, x) : cardioCard(e))
+    )}`
+)}${
+    shown.length
+      ? nothing
+      : html`<div class="card" role="status"><p class="u-m0">Nothing found.</p><div class="row u-mt10"><button type="button" class="btn sm" data-act="histClear">Show All</button></div></div>`
+  }${
+    shown.length > page.length
+      ? html`<button type="button" class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown.length - page.length)} More (${page.length} of ${shown.length})</button>`
+      : nothing
+  }${foot}`;
 }
 
-/** What a copy in Recently deleted is called. */
+/** What was typed in the search, the list drawn again from its top: whether the field was it. */
+export function historyInput(t: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): boolean {
+  if (t.dataset.hq == null) return false;
+  ui.histQ = t.value;
+  ui.histLimit = HIST_PAGE;
+  rerenderKeepScroll();
+  return true;
+}
+
+/** Opens a workout's card in History, with enough cards drawn to reach it, and brings it up. */
+export function showWorkout(id: string): void {
+  ui.histChip = '';
+  ui.histQ = '';
+  ui.histOpen = id;
+  ui.histLimit = Math.max(HIST_PAGE, entries().findIndex(e => e.id === id) + 1);
+  pageTo(0);
+  render();
+  try {
+    document.getElementById(`h-${id}`)?.scrollIntoView({ block: 'start' });
+  } catch (e) {
+    // Scrolling is best effort.
+  }
+}
+
+/* ---------- Recently Deleted ---------- */
+
+/** What a copy in Recently Deleted is called. */
 function trashName(x: (typeof state.trash)[number]): string {
   const d = x.data;
   const date = typeof d.date === 'string' ? d.date : '';
-  if (x.kind === 'session') return `${(typeof d.dayName === 'string' && d.dayName) || 'Session'}, ${fmtDate(date)}`;
+  if (x.kind === 'session') return `${(typeof d.dayName === 'string' && d.dayName) || 'Workout'}, ${fmtDate(date)}`;
   if (x.kind === 'cardio') return `${(typeof d.kind === 'string' && CARDIOL[d.kind]) || 'Cardio'}, ${fmtDate(date)}`;
   return `Routine: ${(typeof d.name === 'string' && d.name) || 'Routine'}`;
 }
 
-function trashSec(): TemplateResult {
+/** "Recently Deleted": each copy kept, to restore or to delete for good. */
+export function trashSheet(): TemplateResult {
   const tr = trashShown();
-  return section({
-    sk: 'history:trash',
-    key: 'trash',
-    title: 'Recently Deleted',
-    sub: html`<span class="hastip" data-tip=${`The ${TRASH_MAX} most recent deletions, each kept ${TRASH_DAYS} days`}>${tr.length}</span>`,
-    body: html`<ul class="clist">${tr.map(x => {
-      const nm = trashName(x);
-      return html`<li><span>${nm} <span class="small muted">${x.clash ? 'edited on two devices' : `deleted ${fmtDate(x.date)}`}</span></span><span class="row u-g6_fnone"><button class="btn sm" data-act="restore" data-id=${x.id} data-k=${x.kind}>Restore</button><button class="ib sm" data-act="trashDel" data-id=${x.id} data-k=${x.kind} aria-label=${`Delete ${nm} for good`}>✕</button></span></li>
-`;
-    })}</ul>
-<p class="small u-m10-0-0"><button class="linkbtn u-minh44" data-act="trashEmpty">Delete All for Good</button></p>
-`
-  });
-}
-
-function sessionsSec(ss: readonly Session[], perDay: Record<string, number>): TemplateResult {
-  const I = IDX();
-  const withData = Object.keys(I.byEx).sort((a, b) => exName(a).localeCompare(exName(b)));
-  if (ui.histEx && !I.byEx[ui.histEx]) ui.histEx = '';
-  const shown = ui.histEx ? ss.filter(x => x.ex.some(b => b.exId === ui.histEx)) : ss;
-  // Only the rows on the page are drawn: past a few hundred logs, drawing every one stalls a phone.
-  const page = shown.slice(0, ui.histLimit);
-  const wd = sessionWords(page.map(s => s.id));
-  const wTag = (s: Session, exId: string): TemplateResult | typeof nothing => {
-    const w = (wd[s.id] || {})[exId];
-    return w && !(w === 'deload' && s.deload) && !(w === 'lighter' && s.light)
-      ? html` <span class="tag">${w}</span>`
-      : nothing;
-  };
-  const did = new Map(I.sessVol.map(v => [v.id, v]));
-  // A session's counted PRs: the same PRs, counted the same way, as Today's and Stats' "PRs, last 4 weeks".
-  const prs = new Map<string, Pr[]>();
-  for (const p of I.prs) if (p.big) prs.set(p.sid, [...(prs.get(p.sid) || []), p]);
-  const nWork = (s: Session): number => s.ex.reduce((a, b) => a + b.sets.filter(isDone).length, 0);
-  /* Sessions sit under their week (Monday start), with the week's totals on
-     the header, its sets counted as This Week counts them (setkinds.ts); the totals cover every session of that week in
-     the filter, not only the rows drawn so far. */
-  const wkTot: Record<string, { n: number; sets: number; vol: number }> = {};
-  for (const s of shown) {
-    const w = weekStart(s.date);
-    const o = wkTot[w] || (wkTot[w] = { n: 0, sets: 0, vol: 0 });
-    o.n++;
-    o.sets += did.get(s.id)?.hard ?? 0;
-    o.vol += did.get(s.id)?.vol ?? 0;
-  }
-  const thisWk = weekStart(today());
-  const rows: TemplateResult[] = [];
-  let lastWk: string | null = null;
-  for (const s of page) {
-    const wk = weekStart(s.date);
-    if (wk !== lastWk) {
-      lastWk = wk;
-      const o = wkTot[wk] || { n: 0, sets: 0, vol: 0 };
-      const lbl =
-        wk === thisWk ? 'This Week' : wk === addDays(thisWk, -WEEK_DAYS) ? 'Last Week' : `Week of ${fmtDate(wk)}`;
-      rows.push(
-        html`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o.n} session${o.n === 1 ? '' : 's'}, ${count(r1(o.sets), 'set')}, ${Math.round(toDApp(o.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${count(r1(o.sets), 'set')} · ${fmtK(o.vol)} ${appU()}</span></div>
-`
-      );
-    }
-    rows.push(sessionRow(s, perDay, nWork(s), did.get(s.id)?.vol ?? 0, wd, wTag, prs.get(s.id) || []));
-  }
-  const more =
-    shown.length > page.length
-      ? html`<button class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown.length - page.length)} More (${page.length} of ${shown.length})</button>`
-      : nothing;
-  const body = html`<label class="field">Show Sessions With<select data-bind="histEx">
-<option value="" .selected=${!ui.histEx}>Any exercise</option>
-${withData.map(
-  id => html`<option value=${id} .selected=${ui.histEx === id}>${exName(id)}</option>
-`
-)}</select></label>
-<div class="u-mt6">${
-    shown.length
-      ? nothing
-      : html`<p class="muted">No sessions with that exercise.</p>
-`
-  }${rows}</div>
-${more}`;
-  const last = ss[ss.length - 1];
-  return section({
-    sk: 'history:sessions',
-    key: 'sessions',
-    title: 'Sessions',
-    sub: ui.histEx ? `${shown.length} with ${exName(ui.histEx)}` : `since ${last ? fmtDate(last.date) : ''}`,
-    body,
-    def: true
-  });
-}
-
-/* A session's counted PRs (V 2026-11-07): a gold cup beside its name,
-   the count and the words in its name and its tip, so History reads no more
-   text (tests/acceptance.js holds its text); an opened
-   session marks each lift that had one. */
-/** The gold cup on a History row with `n` counted PRs. */
-function prBadge(n: number): TemplateResult {
-  const said = `${n} ${n === 1 ? 'PR' : 'PRs'} smashed`;
-  return html` <span class="prb" role="img" aria-label=${said} data-tip=${said}>${markup(PR_ICON)}</span>`;
-}
-
-function sessionRow(
-  s: Session,
-  perDay: Record<string, number>,
-  nSets: number,
-  vol: number,
-  wd: Record<string, Record<string, string>>,
-  wTag: (s: Session, exId: string) => TemplateResult | typeof nothing,
-  prs: readonly Pr[]
-): TemplateResult {
-  const open = ui.histOpen === s.id;
-  // A deload's name ends " (deload)", so beside its tag it would read "(deload) deload": the tag says it once.
-  const name = s.deload ? String(s.dayName || 'Session').replace(/ \(deload\)$/i, '') : s.dayName || 'Session';
-  const tm = (perDay[s.date] || 0) > 1 && sessTm(s) ? `, ${sessTm(s)}` : '';
-  const of = ui.histEx && !open ? cardsOf(s.ex).find(c => c[0].exId === ui.histEx) : undefined;
-  const filtered = of && joined(of);
-  const fex = filtered ? EX(filtered.exId) : null;
-  return html`<div class=${open ? 'hitem open' : 'hitem'}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s.deload ? html` <span class="tag blue">Deload</span>` : nothing}${
-    s.free && !/freestyle/i.test(s.dayName || '') ? html` <span class="tag">Freestyle</span>` : nothing
-  }${
-    Object.values(wd[s.id] || {}).includes('fewer sets') ? html` <span class="tag">Fewer Sets</span>` : nothing
-  }${s.demo ? html` <span class="tag">Demo</span>` : nothing}${
-    prs.length ? prBadge(prs.length) : nothing
-  }<br /><span class="small muted">${fmtDateRow(s.date)}${tm}</span></span><span class="num small u-taright_fnone">${count(nSets, 'set')}<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s.durMin ? ` · ${s.durMin} min` : ''}</span></span></button>${
-    filtered && fex
-      ? html`<p class="small u-m6-0-0">${filtered.sets.map(x => setStr(fex, x)).join(', ')}${histUnits(fex)}</p>
-`
-      : nothing
-  }${open ? sessionPanel(s, wTag, prs) : nothing}</div>
-`;
-}
-
-function sessionPanel(
-  s: Session,
-  wTag: (s: Session, exId: string) => TemplateResult | typeof nothing,
-  prs: readonly Pr[]
-): TemplateResult {
-  const chk = s.chk;
-  return html`<div class="panel u-mt10">${
-    chk
-      ? html`<p class="small muted u-m0-0-6">Check-in: ${CHK_Q.filter(([k]) => chk[k])
-          .map(([k, l, n]) => `${l.toLowerCase()} ${chkWord(n[(chk[k] || 1) - 1] || '')}`)
-          .join(', ')}</p>
-`
-      : nothing
-  }${cardsOf(s.ex).map(c => {
-    // A lift is one entry, whatever its plan's lines of sets.
-    const b = joined(c);
-    const ex = shownEx(b);
-    const pr = prs.some(p => p.exId === b.exId && c.some(x => itemOfSet(s.ex, p.exId, p) === x));
-    return html`<p class=${pr ? 'small u-m0-0-6 hpr' : 'small u-m0-0-6'}><b>${ex.name}</b>${pr ? html` <span class="tag gold">PR</span>` : nothing}${wTag(s, b.exId)}: ${b.sets.map(x => setStr(ex, x)).join(', ')}${histUnits(ex)}${askedLine(ex, b.sets)}${
-      b.note ? html`<br /><span class="muted">${b.note}</span>` : nothing
-    }</p>${picStripSaved(b.pics)}
-`;
-  })}${
-    s.notes
-      ? html`<p class="small muted u-m0-0-6">${s.notes}</p>
-`
-      : nothing
-  }${picStripSaved(s.pics)}
-<div class="row u-mt8"><button class="btn sm" data-act="histEdit" data-id=${s.id}>Edit</button><button class="btn sm" data-act="histRepeat" data-id=${s.id} data-tip="Start a new session today with these exercises">Do Again</button><button class="btn sm danger" data-act="histDel" data-id=${s.id}>Delete</button></div>
-</div>
-`;
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="trH"><div class="sheet-h"><h3 id="trH">Recently Deleted</h3>${closeX()}</div><p class="small muted">The last ${TRASH_MAX} things deleted, each kept ${TRASH_DAYS} days.</p>${
+    tr.length
+      ? html`<div class="gp">${tr.map(x => {
+          const nm = trashName(x);
+          return html`<div class="nav"><span class="a"><b>${nm}</b><span>${x.clash ? 'Edited on two devices' : `Deleted ${fmtDate(x.date)}`}</span></span><button type="button" class="btn sm" data-act="restore" data-id=${x.id} data-k=${x.kind}>Restore</button><button type="button" class="ib sm" data-act="trashDel" data-id=${x.id} data-k=${x.kind} aria-label=${`Delete ${nm} for good`}>✕</button></div>`;
+        })}</div><button type="button" class="btn danger fullw" data-act="trashEmpty">Delete All for Good</button>`
+      : html`<p>Nothing here.</p>`
+  }</div>`;
 }
 
 /* ---------- what History does ---------- */
@@ -313,6 +386,19 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     ui.histOpen = ui.histOpen === t.dataset.id ? null : t.dataset.id;
     rerenderKeepScroll();
   },
+  histChip(t) {
+    ui.histChip = t.dataset.v ?? '';
+    ui.histLimit = HIST_PAGE;
+    rerenderKeepScroll();
+  },
+  histClear() {
+    ui.histChip = '';
+    ui.histQ = '';
+    rerenderKeepScroll();
+  },
+  trashOpen() {
+    openModal({ kind: 'trash' });
+  },
   histMore() {
     ui.histLimit += HIST_PAGE;
     rerenderKeepScroll();
@@ -322,8 +408,8 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!c) return;
     const id = c.id;
     confirmBox(
-      'Delete cardio entry?',
-      `${CARDIOL[c.kind] || 'Cardio'}, ${fmtDate(c.date)}, ${c.min} min. It stays under **Recently Deleted** for ${TRASH_DAYS} days.`,
+      'Delete This Cardio?',
+      `${cardioName(c)}, ${fmtDate(c.date)}, ${c.min} min. It stays in **Recently Deleted** for ${TRASH_DAYS} days.`,
       'Delete',
       () => {
         const done = act(
@@ -369,7 +455,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           },
           { core: true, undo: true }
         );
-        render();
+        rerenderKeepScroll();
         say('deletedCleared');
       },
       true
@@ -396,16 +482,16 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       },
       { undo: true }
     );
-    render();
+    rerenderKeepScroll();
     // Its own Undo step, like every change, so the delete's step is not left on top for Undo to read "Nothing to undo there".
     sayWith('restored', { kind: x.kind === 'session' ? 'session' : x.kind === 'cardio' ? 'cardio' : 'routine' });
   },
   histDel(t) {
     const id = t.dataset.id;
     confirmBox(
-      'Delete session?',
-      `This removes it from **History** and all analytics.\n\nIt stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`,
-      'Delete Session',
+      'Delete This Workout?',
+      `Its sets leave **History**, **Stats** and your targets. It stays in **Recently Deleted** for ${TRASH_DAYS} days.`,
+      'Delete',
       () => {
         act(
           () => {
@@ -420,14 +506,5 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       },
       true
     );
-  }
-};
-
-/** History's fields, by the data-bind they carry: what was picked, read on change. */
-export const HISTORY_BINDS: Readonly<Record<string, (t: Field) => void>> = {
-  histEx(t) {
-    ui.histEx = t.value;
-    ui.histLimit = HIST_PAGE;
-    rerenderKeepScroll();
   }
 };

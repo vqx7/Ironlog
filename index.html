@@ -668,7 +668,6 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .wkp-t{display:flex;align-items:center;gap:10px}
 .wkp-t h3{flex:1;min-width:0;font:700 calc(21*var(--t))/1.15 var(--font);letter-spacing:-.015em;overflow-wrap:anywhere}
 .wkp>p{margin:3px 0 0;font-size:calc(14*var(--t));color:var(--muted)}
-.btn.dd::after{content:"";width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 .w7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0 0}
 .w7 button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:62px;padding:8px 0 7px;border:0;border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;cursor:pointer}
 .w7 i{font:600 calc(10.5*var(--t)) var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -755,7 +754,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .rw{border-bottom:1px solid var(--line)}
 .rw>button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:4px 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
 .rw>button>.chev::before{transition:none}
-.rw>button[aria-expanded="true"]>.chev::before,.pdh[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
+.rw>button[aria-expanded="true"]>.chev::before,.pdh[aria-expanded="true"]>.chev::before,.hch[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
 .rw .a{flex:1;min-width:0;font-size:calc(15*var(--t));font-weight:600;font-variant-numeric:tabular-nums}
 .rw .a small{margin-left:4px;font-size:calc(13*var(--t));font-weight:450;color:var(--muted)}
 .rw .a small.in,.rw .a small i{display:block;margin-left:0;font-style:normal}
@@ -1142,10 +1141,27 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .rirstrip:not(.two) button:not(.rs-x){order:2;flex:1 1 calc((100% - 20px) / 6);border-radius:12px}
 }
 @media (prefers-reduced-motion:reduce){.rirstrip{animation:none}}
-.hweek{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:16px 0 2px;padding:0 0 6px;border-bottom:2px solid var(--volt-line)}
-.hweek:first-child{margin-top:4px}
-.hw-t{font:800 calc(18*var(--t))/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em}
-.hw-s{font-size:calc(13*var(--t));color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.hfind{display:flex;gap:8px;align-items:stretch}
+.hfind .srch{flex:1;min-width:0}
+.hfind .btn{flex:none;min-height:48px}
+.mh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 0 10px}
+.mh h3{font:800 calc(24*var(--t))/1 var(--display);text-transform:uppercase;margin:0}
+.mh span{font-size:calc(13.5*var(--t));color:var(--muted);text-align:right}
+.hc{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);margin:0 0 10px}
+.hch{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.hch .d{flex:none;width:40px;text-align:center}
+.hch .d i{display:block;font:600 calc(10.5*var(--t))/1.2 var(--font);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.hch .d b{font:800 calc(27*var(--t))/1 var(--display)}
+.hch .a{flex:1;min-width:0;overflow-wrap:anywhere}
+.hch .a>b{display:block;font-size:calc(16*var(--t));font-weight:650;line-height:1.3}
+.hch .a>span{display:block;font-size:calc(13*var(--t));color:var(--muted);line-height:1.35;margin-top:1px}
+.hcb{padding:0 14px 14px}
+.hl{padding:11px 0;border-top:1px solid var(--line-soft)}
+.hl .n{font-size:calc(15*var(--t));font-weight:650;color:var(--ink);text-decoration:none;text-align:left}
+.hl .s{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.45;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hl .prb{margin-left:6px}
+.hdel{margin-left:auto}
+.gp .btn.sm{background:var(--surface)}
 .sprog{display:flex;align-items:center;gap:10px;margin:8px 0 2px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
@@ -1320,10 +1336,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .dot.green{background:var(--green)}.dot.yellow{background:var(--yellow)}.dot.red{background:var(--red)}.dot.blue{background:var(--blue)}
 
 /* ---------- history list ---------- */
-.hitem{border-bottom:1px solid var(--line-soft);padding:10px 0}
-.hitem:first-of-type{padding-top:4px}
-.hitem:last-of-type{border-bottom:0}
-.hitem.open{background:none}
 
 /* ---------- modal, toast, timer ---------- */
 /* Sheets do not follow the on-screen keyboard: iOS scrolls the field being
@@ -1376,7 +1388,7 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"+ ";}
 details.more[open]>summary::before{content:"− ";}
 details.more>summary .small{display:block;font-weight:400}
-.block,.pd,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
+.block,.pd,.hc,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 @keyframes flashIn{0%{box-shadow:0 0 0 3px var(--volt-line)}100%{box-shadow:0 0 0 0 transparent}}
 .block.flash{animation:flashIn 1.4s ease-out}
 .sheet h3{font:700 calc(22*var(--t))/1.15 var(--font);letter-spacing:-.015em}
@@ -1492,7 +1504,8 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .k-time,.k-deload,.k-rest,.k-inj,.k-volt{--kt:color-mix(in srgb,var(--k) 18%,var(--surface))}
 .bi{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dd{display:inline-flex;align-items:center;gap:7px}
-.ddt{width:9px;height:6px;flex:none;fill:currentColor;opacity:.7}
+/* A button that opens a sheet of choices ends in a small down triangle (V, 2026-12-07). */
+.dd::after{content:"";width:9px;height:6px;flex:none;background:currentColor;clip-path:polygon(0 0,100% 0,50% 100%);opacity:.7}
 .hero .btn.dd.on{box-shadow:inset 0 0 0 1.5px var(--k)}
 .kic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--k);color:var(--surface)}
 .kic .bi{width:19px;height:19px}
@@ -2541,14 +2554,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var rec = (v3) => v3 && typeof v3 === "object" ? v3 : null;
   var arr = (v3) => Array.isArray(v3) ? v3 : null;
   var parseJson = (text) => JSON.parse(text);
-  function did(tag, obj, i5) {
+  function did(tag2, obj, i5) {
     let j3 = "";
     try {
       j3 = JSON.stringify(obj);
     } catch (e5) {
       j3 = String(i5);
     }
-    return tag + hashStr(j3 + "#" + i5);
+    return tag2 + hashStr(j3 + "#" + i5);
   }
   var okId = (v3) => typeof v3 === "string" && /^[\w.:-]{1,100}$/.test(v3) && !(v3 in Object.prototype);
   function fixId(v3) {
@@ -2557,7 +2570,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var safeKey = (k2) => typeof k2 === "string" && !/["'<>&`]/.test(k2);
   var EXTRA_MAX = 2e3, EXTRA_KEYS = 20;
   var okExtraKey = (k2) => /^[A-Za-z][\w]{0,39}$/.test(k2) && !(k2 in Object.prototype);
-  var KNOWN_ITEM = /* @__PURE__ */ new Set(["jump", "pm", "vr", "out", "sp"]), KNOWN_CARDIO = /* @__PURE__ */ new Set(["dist"]), KNOWN_MEAS = new Set(MEAS.map((x2) => x2[0])), KNOWN_SEX = /* @__PURE__ */ new Set(["inj", "ps", "nw", "mc", "kp", "pics", "vr", "goal", "ln"]), KNOWN_BLOCK = /* @__PURE__ */ new Set(["nw", "mc", "kp", "pics", "vr", "ln"]), KNOWN_SESS = /* @__PURE__ */ new Set(["pics", "part"]), KNOWN_DAY = /* @__PURE__ */ new Set(["pmName"]);
+  var KNOWN_ITEM = /* @__PURE__ */ new Set(["jump", "pm", "vr", "out", "sp"]), KNOWN_CARDIO = /* @__PURE__ */ new Set(["dist"]), KNOWN_MEAS = new Set(MEAS.map((x2) => x2[0])), KNOWN_SEX = /* @__PURE__ */ new Set(["inj", "ps", "nw", "mc", "kp", "pics", "vr", "goal", "ln"]), KNOWN_BLOCK = /* @__PURE__ */ new Set(["nw", "mc", "kp", "pics", "vr", "ln"]), KNOWN_SET = /* @__PURE__ */ new Set(["sg", "nx", "ap", "u", "pt", "lr"]), KNOWN_SESS = /* @__PURE__ */ new Set(["pics", "part"]), KNOWN_DAY = /* @__PURE__ */ new Set(["pmName"]);
   function cleanCal(c4) {
     if (!c4 || typeof c4 !== "object") return null;
     const at2 = numOr(c4.at, NaN), pred = numOr(c4.pred, NaN);
@@ -4980,7 +4993,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
                         ...unitField(clampN(x2.w, LOAD_MIN, LOAD_MAX, 0), x2.u),
                         ...extrasRead(x2, Math.round(clampN(x2.r, 0, LIMITS.reps, 0)))
                       },
-                      KNOWN_SETF
+                      KNOWN_SET
                     )
                   ];
                 }),
@@ -5535,7 +5548,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const to = isNum(g2.to) ? { to: clampN(g2.to, LOAD_MIN, LOAD_MAX, 0) } : {};
     return r4 > 0 && n3 > 0 ? { goal: { kind: g2.kind, w: w2, r: r4, n: n3, ...to } } : {};
   }
-  var KNOWN_SETF = /* @__PURE__ */ new Set(["sg", "nx", "ap", "u", "pt", "lr"]);
   function extrasRead(x2, r4) {
     const n3 = (v3) => Math.round(clampN(v3, 0, LIMITS.reps, 0)), [a2, b2] = arr(x2.lr) ?? [];
     return extrasOf({ r: r4, pt: n3(x2.pt), ...isNum(a2) && isNum(b2) ? { lr: [n3(a2), n3(b2)] } : {} });
@@ -5574,7 +5586,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           ...unitField(x2.w == null ? null : clampN(x2.w, LOAD_MIN, LOAD_MAX, 0), x2.u),
           ...extrasRead(x2, x2.r == null || x2.r === "" ? null : Math.round(clampN(x2.r, 0, LIMITS.reps, 0)))
         },
-        KNOWN_SETF
+        KNOWN_SET
       )
     ];
   }
@@ -6156,7 +6168,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     mapSrc: null,
     prevOpen: false,
     help: /* @__PURE__ */ new Set(),
-    histEx: "",
+    histQ: "",
+    histChip: "",
     histLimit: HIST_PAGE,
     wkOpen: false,
     bRoutine: null,
@@ -7771,17 +7784,17 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     for (let i5 = 0; i5 < ex.length; i5 += out[out.length - 1].length) out.push(ex.slice(...cardAt(ex, i5)));
     return out;
   }
-  function lineNow(card) {
-    const from = card.reduce((k2, x2, i5) => x2.sets.some((s3) => s3.done && notWarm(s3)) ? i5 : k2, 0);
-    return card.find((x2, i5) => i5 >= from && !blockDone(x2)) ?? card.find((x2) => !blockDone(x2)) ?? null;
+  function lineNow(card2) {
+    const from = card2.reduce((k2, x2, i5) => x2.sets.some((s3) => s3.done && notWarm(s3)) ? i5 : k2, 0);
+    return card2.find((x2, i5) => i5 >= from && !blockDone(x2)) ?? card2.find((x2) => !blockDone(x2)) ?? null;
   }
-  var setsAbove = (card, b2) => card.slice(0, Math.max(0, card.indexOf(b2))).reduce((t4, x2) => t4 + x2.sets.filter(isMain).length, 0);
-  function setNo(card, b2, si) {
+  var setsAbove = (card2, b2) => card2.slice(0, Math.max(0, card2.indexOf(b2))).reduce((t4, x2) => t4 + x2.sets.filter(isMain).length, 0);
+  function setNo(card2, b2, si) {
     const s3 = b2.sets[si];
-    return s3 && isMain(s3) ? setsAbove(card, b2) + b2.sets.slice(0, si + 1).filter(isMain).length : null;
+    return s3 && isMain(s3) ? setsAbove(card2, b2) + b2.sets.slice(0, si + 1).filter(isMain).length : null;
   }
-  function setName(card, b2, si) {
-    const n3 = setNo(card, b2, si), s3 = b2.sets[si];
+  function setName(card2, b2, si) {
+    const n3 = setNo(card2, b2, si), s3 = b2.sets[si];
     if (n3 != null || !s3) return `Set ${n3 ?? si + 1}`;
     const alike2 = b2.sets.filter((x2) => !isMain(x2) && !!x2.warm === !!s3.warm), name = s3.warm ? "Warm-up" : "Drop set";
     return alike2.length > 1 ? `${name} ${alike2.indexOf(s3) + 1}` : name;
@@ -7874,7 +7887,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function draftCardio(d3) {
     return (d3.cardio || []).filter((c4) => (c4.min || 0) > 0).map((c4) => ({ ...c4, date: d3.date }));
   }
-  var joined = (card) => joinAdjacent(card.map(({ ln: _ln, ...b2 }) => b2))[0];
+  var joined = (card2) => joinAdjacent(card2.map(({ ln: _ln, ...b2 }) => b2))[0];
   function joinAdjacent(ex) {
     const out = [];
     for (const b2 of ex) {
@@ -8655,14 +8668,14 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     };
     idxAutoLighter(byEx, weekOf);
     for (const xs of Object.values(byEx))
-      for (const { others, auto, keep, tag, deload, light } of xs)
+      for (const { others, auto, keep, tag: tag2, deload, light } of xs)
         for (const o3 of others ?? [])
           Object.assign(o3, {
             deload,
             light,
             ...auto ? { auto } : {},
             ...keep ? { keep } : {},
-            ...tag ? { tag } : {}
+            ...tag2 ? { tag: tag2 } : {}
           });
     const dayOf5 = {};
     for (const x2 of sessions) dayOf5[x2.id] = x2.dayId;
@@ -9917,9 +9930,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const add = [], swap = [];
     const seen = /* @__PURE__ */ new Set();
     const done = (b2) => b2.sets.some((s3) => s3.done && !s3.warm);
-    for (const card of cardsOf(d3.ex)) {
-      const [b2] = card;
-      if (have.has(b2.exId) || seen.has(b2.exId) || !card.some(done)) continue;
+    for (const card2 of cardsOf(d3.ex)) {
+      const [b2] = card2;
+      if (have.has(b2.exId) || seen.has(b2.exId) || !card2.some(done)) continue;
       seen.add(b2.exId);
       if (d3.limited && b2.swappedFrom) continue;
       if (b2.swappedFrom && have.has(b2.swappedFrom)) {
@@ -11515,8 +11528,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     );
     return { lines: own3, off, ...{ find: false, week: 1, of: 1, begins: false, max: null } };
   }
-  function cardMaxIn(M3, card, T2) {
-    const [{ exId, plan }] = card, lines = card.map(lineOfBlock), of = card.find((b2) => b2.ln?.wk)?.ln?.wk?.[1] ?? 1;
+  function cardMaxIn(M3, card2, T2) {
+    const [{ exId, plan }] = card2, lines = card2.map(lineOfBlock), of = card2.find((b2) => b2.ln?.wk)?.ln?.wk?.[1] ?? 1;
     if (!lines.some((p3) => p3.pc != null)) return null;
     return planNowIn2(M3, EXIn(M3, exId), { ...plan, sp: { weeks: Array.from({ length: of }, () => ({ lines })) } }, T2);
   }
@@ -11528,15 +11541,15 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const best = Math.max(...lately);
     return { best, max: maxStart(ruleLiftIn(M3, ex, plan, last.topW), best, unitStepIn(M3)) };
   }
-  function askCardIn(M3, card, opts, still) {
-    const [{ exId, plan }] = card, lines = card.map(lineOfBlock), marks = card.map((b2) => b2.ln), lead = marks[leadOf(lines)], less = marks.find((l4) => l4?.less)?.less ?? 0, [week, of] = marks.find((l4) => l4?.wk)?.wk ?? [1, 1];
+  function askCardIn(M3, card2, opts, still) {
+    const [{ exId, plan }] = card2, lines = card2.map(lineOfBlock), marks = card2.map((b2) => b2.ln), lead = marks[leadOf(lines)], less = marks.find((l4) => l4?.less)?.less ?? 0, [week, of] = marks.find((l4) => l4?.wk)?.wk ?? [1, 1];
     if (lead?.at != null && lead.pc == null && !less) return null;
-    const max = cardMaxIn(M3, card, opts.before || M3.today());
+    const max = cardMaxIn(M3, card2, opts.before || M3.today());
     const now3 = {
       ...{ lines, week, of, off: less, find: marks.some((l4) => l4?.find) },
       ...{ begins: !!max?.begins, max: max?.max ?? null }
     };
-    const did2 = card.map((b2) => b2.sets.filter((x2) => x2.done && isMain(x2)).map((x2) => ({ w: +(x2.w ?? 0), r: +(x2.r ?? 0) })));
+    const did2 = card2.map((b2) => b2.sets.filter((x2) => x2.done && isMain(x2)).map((x2) => ({ w: +(x2.w ?? 0), r: +(x2.r ?? 0) })));
     return askThemIn(M3, exId, plan, now3, opts, did2, still).map((a2, i5) => {
       const { i: at2, wk, all } = marks[i5] ?? {};
       return { ...a2, ln: { ...a2.ln, ...at2 ? { i: at2 } : {}, ...wk ? { wk } : {}, ...all ? { all } : {} } };
@@ -11875,7 +11888,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function cardIn(M3, picked2, free) {
     const R2 = activeRoutineIn(M3), t4 = M3.today(), weekly = R2.schedule === "weekly", wd = dayOfWeek(t4), [now3] = dayStatesIn(M3, t4, t4);
     const none = { id: "", name: "", rest: true, items: [] };
-    const card = (k2, di, part = 1, more = {}) => ({
+    const card2 = (k2, di, part = 1, more = {}) => ({
       k: k2,
       di,
       part,
@@ -11889,35 +11902,35 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (picked2 && R2.days[picked2.di]) {
       const { di } = picked2, parts = weekly ? dayParts(R2.days[di]) : [];
       const part = parts.find((p3) => p3 === picked2.part) ?? weekSlotsIn(M3, R2).find((x2) => x2.di === di && !x2.doneOn)?.part ?? parts[0] ?? 1;
-      return card(train(workoutOf(R2, di, part)) ? "ready" : "empty", di, part);
+      return card2(train(workoutOf(R2, di, part)) ? "ready" : "empty", di, part);
     }
     const at2 = weekly ? wd : cycleStateIn(M3, R2).next, next2 = () => free ? null : nextDueIn(M3);
-    if (now3.rest === "taken") return card("resting", at2, 1, { next: next2() });
-    if (free) return card(now3.done.length ? "done" : "free", at2);
+    if (now3.rest === "taken") return card2("resting", at2, 1, { next: next2() });
+    if (free) return card2(now3.done.length ? "done" : "free", at2);
     const due = now3.due[0];
     if (due) {
       const late = weekly && due.di !== wd && M3.s.sessions.length > 0;
-      return card(train(workoutOf(R2, due.di, due.part)) ? "ready" : "empty", due.di, due.part, {
+      return card2(train(workoutOf(R2, due.di, due.part)) ? "ready" : "empty", due.di, due.part, {
         from: late ? due.di : null
       });
     }
-    if (now3.done.length) return card("done", at2, 1, { next: next2() });
+    if (now3.done.length) return card2("done", at2, 1, { next: next2() });
     const early = now3.own.find((x2) => x2.is === "done");
     if (early)
-      return card("done", early.di, early.part, {
+      return card2("done", early.di, early.part, {
         done: (dateIndexIn(M3).byDate[early.on ?? ""] || []).filter(
           (s3) => s3.routineId === R2.id && sessDayIdx(R2, s3) === early.di && partOf(s3) === early.part
         ),
         next: next2()
       });
     const gone2 = now3.own.find((x2) => x2.is === "skipped");
-    if (gone2) return card("skipped", gone2.di, gone2.part, { next: next2() });
+    if (gone2) return card2("skipped", gone2.di, gone2.part, { next: next2() });
     if (!weekly) {
       const cs = cycleStateIn(M3, R2);
-      if (cs.skipped && cs.lastDate === t4) return card("skipped", cs.last, 1, { next: next2() });
+      if (cs.skipped && cs.lastDate === t4) return card2("skipped", cs.last, 1, { next: next2() });
     }
-    if (now3.rest === "plan") return card("rest", at2, 1, { next: next2() });
-    return card("empty", at2);
+    if (now3.rest === "plan") return card2("rest", at2, 1, { next: next2() });
+    return card2("empty", at2);
   }
   var GAP_DAYS = 2 * WEEK_DAYS;
   function gapIn(M3) {
@@ -12387,18 +12400,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return setsOf2 ? setsOf2(bi) : b2 ? b2.sets.filter((x2) => !x2.done && !x2.warm).length : 0;
     };
     const cards = cardsOf(d3.ex);
-    const left2 = (card) => card.reduce((t4, b2) => t4 + n3(d3.ex.indexOf(b2)), 0);
+    const left2 = (card2) => card2.reduce((t4, b2) => t4 + n3(d3.ex.indexOf(b2)), 0);
     let s3 = 0, cN = 0, lastRest = 0;
-    cards.forEach((card, ci) => {
-      const ex = EXIn(M3, card[0].exId);
+    cards.forEach((card2, ci) => {
+      const ex = EXIn(M3, card2[0].exId);
       const su = setupSecs(ex, cN);
-      const k2 = left2(card);
-      const done = card.some((b2) => b2.sets.some((x2) => x2.done));
+      const k2 = left2(card2);
+      const done = card2.some((b2) => b2.sets.some((x2) => x2.done));
       if (isCompound(ex) && (k2 > 0 || done)) cN++;
       if (!k2) return;
       if (!done) s3 += su;
-      const { ss } = card[0].plan, together = !!ss && cards.slice(ci + 1).find(left2)?.[0].plan.ss === ss;
-      for (const b2 of card) {
+      const { ss } = card2[0].plan, together = !!ss && cards.slice(ci + 1).find(left2)?.[0].plan.ss === ss;
+      for (const b2 of card2) {
         const kb = n3(d3.ex.indexOf(b2));
         if (!kb) continue;
         lastRest = together ? 0 : +b2.plan.rest || 0;
@@ -12413,19 +12426,19 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       IDXIn(M3).scores.filter(behind).map((x2) => x2.m)
     );
     const isBlank = ([bi, si]) => !!blank[bi]?.[si];
-    const bl = cardsOf(d3.ex).map((card, ci) => {
-      const ex = EXIn(M3, card[0].exId);
-      const lead = leadOf(card.map(lineOfBlock));
+    const bl = cardsOf(d3.ex).map((card2, ci) => {
+      const ex = EXIn(M3, card2[0].exId);
+      const lead = leadOf(card2.map(lineOfBlock));
       const rowsOf3 = (b2) => b2.sets.map((_2, si) => [d3.ex.indexOf(b2), si]);
       const rows3 = [
-        ...card.slice(lead + 1).flatMap(rowsOf3).reverse(),
-        ...card.slice(0, lead).flatMap(rowsOf3),
-        ...rowsOf3(card[lead]).reverse()
+        ...card2.slice(lead + 1).flatMap(rowsOf3).reverse(),
+        ...card2.slice(0, lead).flatMap(rowsOf3),
+        ...rowsOf3(card2[lead]).reverse()
       ];
       const work = rows3.filter(([bi, si]) => !d3.ex[bi].sets[si].warm), cuts = work.filter(isBlank), undone = cuts.length, done = work.length - undone, typed2 = work.filter((x2) => !isBlank(x2) && !d3.ex[x2[0]].sets[x2[1]].done);
       const started = !rows3.every(isBlank);
       const score = (pri.has(ex.primary) ? TRIM.priority : 0) + (lag.has(ex.primary) ? TRIM.behind : 0) + (isCompound(ex) ? TRIM.compound : 0) - ci * TRIM.order;
-      return { bi: d3.ex.indexOf(card[0]), card, ex, cuts, undone, done, typed: typed2, started, keep: undone, score };
+      return { bi: d3.ex.indexOf(card2[0]), card: card2, ex, cuts, undone, done, typed: typed2, started, keep: undone, score };
     });
     const cost = () => {
       const left2 = d3.ex.map(() => 0);
@@ -17828,9 +17841,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         if (k2 !== "version") out.set(keyOf("core", k2), { place: "log", f: (b2.f || {})[k2] || "", t: 0 });
     }
     const tr = cloud.meta["core"]?.b?.a?.["trash"] || {};
-    const entries = new Map(state.trash.map((e5) => [e5.id, e5]));
+    const entries2 = new Map(state.trash.map((e5) => [e5.id, e5]));
     for (const id in tr) {
-      const e5 = entries.get(id);
+      const e5 = entries2.get(id);
       for (const k2 of e5 ? [e5.kind] : TRASH_KINDS)
         if (!out.has(keyOf(k2, id))) out.set(keyOf(k2, id), { place: "trash", f: tr[id] || "", t: 0 });
     }
@@ -20009,7 +20022,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var SEARCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>';
   var ADD_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
   var SUN_ART = '<div class="sunart" aria-hidden="true"><svg viewBox="0 0 240 150" focusable="false"><defs><linearGradient id="sun-g" x1="0" y1="0" x2="0" y2=".5"><stop class="sk1" offset="0"/><stop class="sk2" offset=".5"/><stop class="sk3" offset="1"/></linearGradient><mask id="sun-m" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="150"><rect width="240" height="150" fill="#fff"/><rect y="104" width="240" height="3"/><rect y="114" width="240" height="4"/><rect y="125" width="240" height="5"/><rect y="137" width="240" height="6"/></mask><g id="sun-p"><path d="M18 150Q16 110 3 64L7 63Q22 108 26 150Z"/><path d="M5 63Q-16 58-33 78Q-14 66 5 66Z"/><path d="M5 63Q26 58 42 80Q24 67 5 66Z"/><path d="M5 63Q-12 44-26 46Q-8 52 5 66Z"/><path d="M5 63Q22 42 36 46Q19 52 5 66Z"/><path d="M5 64Q-26 66-40 96Q-20 74 5 67Z"/><path d="M5 64Q36 66 50 98Q30 74 5 67Z"/><path d="M5 63Q2 48 10 38Q9 52 7 64Z"/></g></defs><circle class="sun" cx="176" cy="150" r="66" fill="url(#sun-g)" mask="url(#sun-m)"/><g class="palms"><use href="#sun-p" transform="translate(196 0)"/><use href="#sun-p" transform="translate(42 46) scale(-.68 .68)"/></g></svg></div>';
-  var DD_ICON = '<svg class="ddt" viewBox="0 0 10 6" aria-hidden="true" focusable="false"><path d="M0 0h10L5 6z"/></svg>';
   var SWAP_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
   var PAUSE_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
   var DELOAD_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22M17.5 15H9"/></svg>';
@@ -23790,13 +23802,41 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   });
 
   // src/app/history.ts
-  var CARDIO_SHOWN = 40;
+  var DAY_CHIPS = 12;
+  var DAY = "day:";
+  var hid = (k2) => state.settings.hidden.includes(`history:${k2}`);
+  var nameOf = (s3) => (s3.dayName || "Workout").replace(/ \(deload\)$/i, "");
+  function entries() {
+    const all = [
+      ...[...state.sessions].sort((a2, b2) => sessCmp(b2, a2)).map((s3) => ({ id: s3.id, date: s3.date, s: s3 })),
+      ...hid("cardio") ? [] : state.cardio.map((c4) => ({ id: c4.id, date: c4.date, c: c4 }))
+    ];
+    return all.sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : Number(!!a2.c) - Number(!!b2.c));
+  }
+  function liftFinder(q) {
+    const seen = /* @__PURE__ */ new Map();
+    return (b2) => {
+      const ex = shownEx(b2), k2 = `${b2.exId} ${ex.name}`, was = seen.get(k2);
+      if (was != null) return was;
+      const hit = nameMatch(ex.name, q, ML[EX(b2.exId).primary]);
+      seen.set(k2, hit);
+      return hit;
+    };
+  }
+  var cardioName = (c4) => CARDIOL[c4.kind] || "Cardio";
+  function prsBy() {
+    const by = /* @__PURE__ */ new Map();
+    for (const p3 of IDX().prs) if (p3.big) by.set(p3.sid, [...by.get(p3.sid) || [], p3]);
+    return by;
+  }
+  var DAY_LETTERS = 3;
+  var dayName3 = (d3) => (WEEKDAYS[dayOfWeek(d3)] ?? "").slice(0, DAY_LETTERS);
   function histUnits(ex) {
     const bits = [];
     const n3 = loadNote(ex).trim();
     if (n3) bits.push(n3);
     if (ex.perSide) bits.push(ex.timed ? "seconds per side" : "reps per side");
-    return bits.length ? b` <span class="muted">(${bits.join(", ")})</span>` : A;
+    return bits.length ? ` · ${bits.join(", ")}` : A;
   }
   function askedLine(ex, sets) {
     if (!state.settings.askedShow) return A;
@@ -23808,171 +23848,184 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         ) : x2.sg[1] != null ? `${x2.sg[1]} ${ex.timed ? "s" : "reps"}` : listLabel(ex, x2.sg[0] ?? 0, unitOnGrid(x2.sg[0] ?? 0))
       ]
     );
-    return said5.length ? b`<br /><span class="muted">Asked: ${said5.join(", ")}</span>` : A;
+    return said5.length ? b`<span class="s">Asked: ${said5.join(", ")}</span>` : A;
   }
-  var IMPORT_TIP = "From notes, a spreadsheet, or an export from another app. You check it before anything is saved.";
+  function prBadge(n3) {
+    const said5 = count(n3, "PR");
+    return b`<span class="prb" role="img" aria-label=${said5} data-tip=${said5}>${markup(PR_ICON)}</span>`;
+  }
+  var setsLine = (ex, sets) => b`<span class="s">${sets.map((x2) => setStr(ex, x2)).join(", ")}${histUnits(ex)}</span>`;
+  function card(e5, name, tags, meta, badge, under3, body) {
+    const open = ui.histOpen === e5.id;
+    return b`<section class="hc" id=${`h-${e5.id}`}><button type="button" class="hch" data-act="histToggle" data-id=${e5.id} aria-expanded=${String(open)}><span class="d"><i>${dayName3(e5.date)}</i><b>${dayOfMonth(e5.date)}</b></span><span class="a"><b>${name}${tags}</b><span>${meta}</span></span>${badge}<span class="chev" aria-hidden="true"></span></button>${open ? b`<div class="hcb">${body()}</div>` : under3}</section>`;
+  }
+  var tag = (t4) => b` <span class="tag">${t4}</span>`;
+  function workoutCard(e5, x2) {
+    const { s: s3 } = e5, prs = x2.prs.get(s3.id) ?? [], words = x2.words[s3.id] ?? {}, sets = s3.ex.reduce((a2, b2) => a2 + b2.sets.filter(isDone).length, 0);
+    const tags = b`${s3.deload ? b` <span class="tag blue">Lighter Week</span>` : A}${s3.free && !/freestyle/i.test(s3.dayName || "") ? tag("Freestyle") : A}${Object.values(words).includes("fewer sets") ? tag("Fewer Sets") : A}${s3.demo ? tag("Demo") : A}`;
+    const meta = [x2.many.has(s3.date) ? sessTm(s3) : "", count(sets, "set"), s3.durMin ? `${s3.durMin} min` : ""];
+    const found2 = x2.finds ? cardsOf(s3.ex).filter((c4) => x2.finds?.(c4[0])) : [];
+    const under3 = found2.length ? b`<div class="hcb">${found2.map((c4) => {
+      const b2 = joined(c4);
+      return b`<div class="hl"><b class="n">${shownEx(b2).name}</b>${setsLine(shownEx(b2), b2.sets)}</div>`;
+    })}</div>` : A;
+    return card(
+      e5,
+      nameOf(s3),
+      tags,
+      meta.filter(Boolean).join(" · "),
+      prs.length ? prBadge(prs.length) : A,
+      under3,
+      () => workoutBody(s3, words, prs, x2.vol.get(s3.id) ?? 0)
+    );
+  }
+  function workoutBody(s3, words, prs, vol) {
+    const chk = s3.chk, felt = chk ? CHK_Q.filter(([k2]) => chk[k2]).map(([k2, l4, n3]) => `${l4.toLowerCase()} ${chkWord(n3[(chk[k2] || 1) - 1] || "")}`).join(", ") : "";
+    return b`${felt ? b`<div class="hl"><span class="s">Felt: ${felt}</span></div>` : A}${cardsOf(s3.ex).map(
+      (c4) => {
+        const b2 = joined(c4), ex = shownEx(b2), n3 = prs.filter((p3) => p3.exId === b2.exId && c4.some((x2) => itemOfSet(s3.ex, p3.exId, p3) === x2)).length, w2 = words[b2.exId];
+        return b`<div class=${n3 ? "hl hpr" : "hl"}><button type="button" class="linkbtn n" data-act="liftOpen" data-ex=${b2.exId}>${ex.name}</button>${n3 ? prBadge(n3) : A}${w2 && !(w2 === "deload" && s3.deload) && !(w2 === "lighter" && s3.light) ? tag(sessionTag(w2)) : A}${setsLine(ex, b2.sets)}${askedLine(ex, b2.sets)}${b2.note ? b`<span class="s">${b2.note}</span>` : A}${picStripSaved(b2.pics)}</div>`;
+      }
+    )}<div class="hl"><span class="s">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()} lifted</span>${s3.notes ? b`<span class="s">${s3.notes}</span>` : A}${picStripSaved(s3.pics)}</div>
+<div class="row u-mt10"><button type="button" class="btn sm" data-act="histRepeat" data-id=${s3.id} data-tip="Starts today's workout with these exercises">Do Again</button><button type="button" class="btn sm" data-act="histEdit" data-id=${s3.id}>Edit</button><button type="button" class="btn sm danger hdel" data-act="histDel" data-id=${s3.id}>Delete</button></div>`;
+  }
+  function cardioCard(e5) {
+    const { c: c4 } = e5;
+    return card(
+      e5,
+      cardioName(c4),
+      c4.demo ? tag("Demo") : A,
+      [`${c4.min} min`, c4.dist ? `${distShow(c4.dist)} ${distU()}` : "", c4.hr ? `${c4.hr} bpm` : ""].filter(Boolean).join(" · "),
+      A,
+      A,
+      () => b`<div class="hl"><span class="s">${c4.when !== "solo" ? CWHENL[c4.when] || "" : "On its own"}</span>${c4.note ? b`<span class="s">${c4.note}</span>` : A}</div><div class="row u-mt10"><button type="button" class="btn sm danger hdel" data-act="cardioDel" data-id=${c4.id}>Delete</button></div>`
+    );
+  }
+  function chips(all) {
+    const days = [...new Set(all.flatMap((e5) => e5.s && !e5.s.free ? [nameOf(e5.s)] : []))];
+    return [
+      ["", "All"],
+      ["prs", "PRs Only"],
+      ...days.slice(0, DAY_CHIPS).map((n3) => [DAY + n3, n3]),
+      ...all.some((e5) => e5.c) ? [["cardio", "Cardio"]] : []
+    ];
+  }
+  function monthHead(ym, es, prs) {
+    const ws = es.filter((e5) => e5.s), n3 = ws.reduce((a2, e5) => a2 + (prs.get(e5.id)?.length ?? 0), 0), c4 = es.length - ws.length;
+    const y2 = yearOf(ym);
+    return b`<div class="mh"><h3>${MONTHS[Number(ym.slice(-2)) - 1]}${y2 === yearOf(today()) ? "" : ` ${y2}`}</h3><span>${[ws.length || !c4 ? count(ws.length, "workout") : "", n3 ? count(n3, "PR") : "", c4 ? `${c4} cardio` : ""].filter(Boolean).join(" · ")}</span></div>`;
+  }
   function viewHistory() {
-    const ss = [...state.sessions].sort((a2, b2) => sessCmp(b2, a2));
-    const perDay = {};
-    for (const x2 of ss) perDay[x2.date] = (perDay[x2.date] || 0) + 1;
-    const real = ss.filter((x2) => !x2.demo).length;
+    const all = entries(), ss = state.sessions, first = ss.reduce((a2, x3) => !a2 || x3.date < a2 ? x3.date : a2, ""), demo2 = ss.filter((x3) => x3.demo).length;
     const head = pageTitle(
       "",
       "History",
-      noLog() ? "Nothing logged yet" : `${ss.length} session${ss.length === 1 ? "" : "s"}${ss.length && real !== ss.length ? ` (${ss.length - real} demo)` : ""}`,
-      b`<button class="btn sm" data-act="calOpen">Calendar</button><button class="btn sm" data-act="pastOpen">Log a Past Workout</button>`
+      ss.length ? `${count(ss.length, "workout")} since ${fmtDate(first)}${demo2 ? ` (${demo2 === ss.length ? "demo" : `${demo2} demo`})` : ""}` : "No workouts yet",
+      b`<button type="button" class="btn sm" data-act="pastOpen">+ Past Workout</button>`
     );
-    const keyed = [];
-    const cs = [...state.cardio].sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : 0);
-    if (cs.length) keyed.push(["cardio", cardioSec(cs)]);
-    const tr = trashShown();
-    if (tr.length) keyed.push(["trash", trashSec()]);
-    const impLine = b`<p class="small u-m14-0-0"><button class="linkbtn u-minh44" data-act="impOpen" data-tip=${IMPORT_TIP}>Import Workouts</button></p>
-`;
-    const sections = (list) => b`${c3(
-      placed("history", list),
-      (x2) => x2[0],
-      (x2) => x2[1]
-    )}`;
-    if (!ss.length)
-      return b`${head}${sections(keyed)}
-<div class="card">
-<p class="u-m0">No sessions yet.</p>
-</div>
-${impLine}${tabFoot("history")}`;
-    keyed.push(["sessions", sessionsSec(ss, perDay)]);
-    return b`${head}${sections(keyed)}${impLine}${tabFoot("history")}`;
-  }
-  function cardioSec(cs) {
-    return section({
-      sk: "history:cardio",
-      key: "cardio",
-      title: "Cardio and Mobility",
-      sub: `${cs.length} entr${cs.length === 1 ? "y" : "ies"}`,
-      body: b`<ul class="clist">${cs.slice(0, CARDIO_SHOWN).map(
-        (c4) => b`<li><span><b>${CARDIOL[c4.kind]}</b> <span class="small muted">${fmtDate(c4.date)} · ${c4.min} min${c4.dist ? ` · ${distShow(c4.dist)} ${distU()}` : ""}${c4.hr ? ` · ${c4.hr} bpm` : ""}${c4.when !== "solo" ? " · " + (CWHENL[c4.when] || "").toLowerCase() : ""}${c4.note ? " · " + c4.note : ""}</span></span><button class="ib sm" data-act="cardioDel" data-id=${c4.id} aria-label=${`Delete ${fmtDate(c4.date)} cardio`}>✕</button></li>
-`
-      )}</ul>
-${cs.length > CARDIO_SHOWN ? b`<p class="small muted">${cs.length - CARDIO_SHOWN} older entries are in the CSV export.</p>
-` : A}`
+    const gone2 = trashShown().length;
+    const foot = b`<div class="u-mt14">${group(
+      b`${gone2 && !hid("trash") ? navRow("Recently Deleted", "trashOpen", { value: String(gone2) }) : A}${navRow(
+        "Import Workouts",
+        "impOpen",
+        { sub: "From notes, a spreadsheet or another app" }
+      )}`
+    )}</div>${tabFoot("history")}`;
+    const cal = b`<button type="button" class="btn sm" data-act="calOpen">Calendar</button>`;
+    if (!all.length)
+      return b`${head}<div class="card"><p class="u-m0">Each workout you save shows here, with every set.</p><div class="row u-mt10">${cal}</div></div>${foot}`;
+    const opts = chips(all);
+    if (!opts.some(([k2]) => k2 === ui.histChip)) ui.histChip = "";
+    const on = ui.histChip, q = ui.histQ.trim(), finds = q ? liftFinder(q) : null, prs = prsBy();
+    const shown3 = all.filter((e5) => {
+      if (on === "cardio" && !e5.c) return false;
+      if (on.startsWith(DAY) && !(e5.s && !e5.s.free && DAY + nameOf(e5.s) === on)) return false;
+      if (finds && e5.c && !nameMatch(cardioName(e5.c), q) && !nameMatch("Cardio", q)) return false;
+      if (finds && e5.s) {
+        const hit = e5.s.ex.filter(finds).map((b2) => b2.exId);
+        if (!hit.length && !nameMatch(nameOf(e5.s), q)) return false;
+        const won = (prs.get(e5.id) ?? []).filter((p3) => !hit.length || hit.includes(p3.exId));
+        if (won.length) prs.set(e5.id, won);
+        else prs.delete(e5.id);
+      }
+      return on !== "prs" || prs.has(e5.id);
     });
+    const page = shown3.slice(0, ui.histLimit), byDay = /* @__PURE__ */ new Map();
+    for (const s3 of ss) byDay.set(s3.date, (byDay.get(s3.date) ?? 0) + 1);
+    const x2 = {
+      many: new Set([...byDay].filter(([, n3]) => n3 > 1).map(([d3]) => d3)),
+      prs,
+      words: sessionWords(page.flatMap((e5) => e5.s ? [e5.id] : [])),
+      vol: new Map(IDX().sessVol.map((v3) => [v3.id, v3.vol])),
+      finds
+    };
+    const months = [...new Set(page.map((e5) => monthOf(e5.date)))];
+    return b`${head}<div class="hfind">${searchBox(
+      b`<input type="search" placeholder="Search a lift" aria-label="Search a lift or workout" data-hq .value=${l3(ui.histQ)} enterkeyhint="search" autocomplete="off">`
+    )}${cal}</div>
+<div class="flt" role="group" aria-label="Show">${opts.map(([k2, l4]) => b`<button type="button" class=${k2 === on ? "chip on" : "chip"} aria-pressed=${String(k2 === on)} data-act="histChip" data-v=${k2}>${l4}</button>`)}</div>
+${months.map(
+      (ym) => b`${monthHead(
+        ym,
+        shown3.filter((e5) => monthOf(e5.date) === ym),
+        prs
+      )}${c3(
+        page.filter((e5) => monthOf(e5.date) === ym),
+        (e5) => e5.id,
+        (e5) => e5.s ? workoutCard(e5, x2) : cardioCard(e5)
+      )}`
+    )}${shown3.length ? A : b`<div class="card" role="status"><p class="u-m0">Nothing found.</p><div class="row u-mt10"><button type="button" class="btn sm" data-act="histClear">Show All</button></div></div>`}${shown3.length > page.length ? b`<button type="button" class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown3.length - page.length)} More (${page.length} of ${shown3.length})</button>` : A}${foot}`;
+  }
+  function historyInput(t4) {
+    if (t4.dataset.hq == null) return false;
+    ui.histQ = t4.value;
+    ui.histLimit = HIST_PAGE;
+    rerenderKeepScroll();
+    return true;
+  }
+  function showWorkout(id) {
+    ui.histChip = "";
+    ui.histQ = "";
+    ui.histOpen = id;
+    ui.histLimit = Math.max(HIST_PAGE, entries().findIndex((e5) => e5.id === id) + 1);
+    pageTo(0);
+    render();
+    try {
+      document.getElementById(`h-${id}`)?.scrollIntoView({ block: "start" });
+    } catch (e5) {
+    }
   }
   function trashName(x2) {
     const d3 = x2.data;
     const date = typeof d3.date === "string" ? d3.date : "";
-    if (x2.kind === "session") return `${typeof d3.dayName === "string" && d3.dayName || "Session"}, ${fmtDate(date)}`;
+    if (x2.kind === "session") return `${typeof d3.dayName === "string" && d3.dayName || "Workout"}, ${fmtDate(date)}`;
     if (x2.kind === "cardio") return `${typeof d3.kind === "string" && CARDIOL[d3.kind] || "Cardio"}, ${fmtDate(date)}`;
     return `Routine: ${typeof d3.name === "string" && d3.name || "Routine"}`;
   }
-  function trashSec() {
+  function trashSheet() {
     const tr = trashShown();
-    return section({
-      sk: "history:trash",
-      key: "trash",
-      title: "Recently Deleted",
-      sub: b`<span class="hastip" data-tip=${`The ${TRASH_MAX} most recent deletions, each kept ${TRASH_DAYS} days`}>${tr.length}</span>`,
-      body: b`<ul class="clist">${tr.map((x2) => {
-        const nm = trashName(x2);
-        return b`<li><span>${nm} <span class="small muted">${x2.clash ? "edited on two devices" : `deleted ${fmtDate(x2.date)}`}</span></span><span class="row u-g6_fnone"><button class="btn sm" data-act="restore" data-id=${x2.id} data-k=${x2.kind}>Restore</button><button class="ib sm" data-act="trashDel" data-id=${x2.id} data-k=${x2.kind} aria-label=${`Delete ${nm} for good`}>✕</button></span></li>
-`;
-      })}</ul>
-<p class="small u-m10-0-0"><button class="linkbtn u-minh44" data-act="trashEmpty">Delete All for Good</button></p>
-`
-    });
-  }
-  function sessionsSec(ss, perDay) {
-    const I2 = IDX();
-    const withData = Object.keys(I2.byEx).sort((a2, b2) => exName(a2).localeCompare(exName(b2)));
-    if (ui.histEx && !I2.byEx[ui.histEx]) ui.histEx = "";
-    const shown3 = ui.histEx ? ss.filter((x2) => x2.ex.some((b2) => b2.exId === ui.histEx)) : ss;
-    const page = shown3.slice(0, ui.histLimit);
-    const wd = sessionWords(page.map((s3) => s3.id));
-    const wTag = (s3, exId) => {
-      const w2 = (wd[s3.id] || {})[exId];
-      return w2 && !(w2 === "deload" && s3.deload) && !(w2 === "lighter" && s3.light) ? b` <span class="tag">${w2}</span>` : A;
-    };
-    const did2 = new Map(I2.sessVol.map((v3) => [v3.id, v3]));
-    const prs = /* @__PURE__ */ new Map();
-    for (const p3 of I2.prs) if (p3.big) prs.set(p3.sid, [...prs.get(p3.sid) || [], p3]);
-    const nWork = (s3) => s3.ex.reduce((a2, b2) => a2 + b2.sets.filter(isDone).length, 0);
-    const wkTot = {};
-    for (const s3 of shown3) {
-      const w2 = weekStart(s3.date);
-      const o3 = wkTot[w2] || (wkTot[w2] = { n: 0, sets: 0, vol: 0 });
-      o3.n++;
-      o3.sets += did2.get(s3.id)?.hard ?? 0;
-      o3.vol += did2.get(s3.id)?.vol ?? 0;
-    }
-    const thisWk = weekStart(today());
-    const rows3 = [];
-    let lastWk = null;
-    for (const s3 of page) {
-      const wk = weekStart(s3.date);
-      if (wk !== lastWk) {
-        lastWk = wk;
-        const o3 = wkTot[wk] || { n: 0, sets: 0, vol: 0 };
-        const lbl = wk === thisWk ? "This Week" : wk === addDays(thisWk, -WEEK_DAYS) ? "Last Week" : `Week of ${fmtDate(wk)}`;
-        rows3.push(
-          b`<div class="hweek"><span class="hw-t">${lbl}</span><span class="hw-s" data-tip=${`${o3.n} session${o3.n === 1 ? "" : "s"}, ${count(r1(o3.sets), "set")}, ${Math.round(toDApp(o3.vol) ?? 0).toLocaleString()} ${appU()} lifted`}>${count(r1(o3.sets), "set")} · ${fmtK(o3.vol)} ${appU()}</span></div>
-`
-        );
-      }
-      rows3.push(sessionRow(s3, perDay, nWork(s3), did2.get(s3.id)?.vol ?? 0, wd, wTag, prs.get(s3.id) || []));
-    }
-    const more = shown3.length > page.length ? b`<button class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown3.length - page.length)} More (${page.length} of ${shown3.length})</button>` : A;
-    const body = b`<label class="field">Show Sessions With<select data-bind="histEx">
-<option value="" .selected=${!ui.histEx}>Any exercise</option>
-${withData.map(
-      (id) => b`<option value=${id} .selected=${ui.histEx === id}>${exName(id)}</option>
-`
-    )}</select></label>
-<div class="u-mt6">${shown3.length ? A : b`<p class="muted">No sessions with that exercise.</p>
-`}${rows3}</div>
-${more}`;
-    const last = ss[ss.length - 1];
-    return section({
-      sk: "history:sessions",
-      key: "sessions",
-      title: "Sessions",
-      sub: ui.histEx ? `${shown3.length} with ${exName(ui.histEx)}` : `since ${last ? fmtDate(last.date) : ""}`,
-      body,
-      def: true
-    });
-  }
-  function prBadge(n3) {
-    const said5 = `${n3} ${n3 === 1 ? "PR" : "PRs"} smashed`;
-    return b` <span class="prb" role="img" aria-label=${said5} data-tip=${said5}>${markup(PR_ICON)}</span>`;
-  }
-  function sessionRow(s3, perDay, nSets, vol, wd, wTag, prs) {
-    const open = ui.histOpen === s3.id;
-    const name = s3.deload ? String(s3.dayName || "Session").replace(/ \(deload\)$/i, "") : s3.dayName || "Session";
-    const tm = (perDay[s3.date] || 0) > 1 && sessTm(s3) ? `, ${sessTm(s3)}` : "";
-    const of = ui.histEx && !open ? cardsOf(s3.ex).find((c4) => c4[0].exId === ui.histEx) : void 0;
-    const filtered = of && joined(of);
-    const fex = filtered ? EX(filtered.exId) : null;
-    return b`<div class=${open ? "hitem open" : "hitem"}><button class="pick u-b0_p0" data-act="histToggle" data-id=${s3.id} aria-expanded=${String(open)}><span class="u-minw0"><b>${name}</b>${s3.deload ? b` <span class="tag blue">Deload</span>` : A}${s3.free && !/freestyle/i.test(s3.dayName || "") ? b` <span class="tag">Freestyle</span>` : A}${Object.values(wd[s3.id] || {}).includes("fewer sets") ? b` <span class="tag">Fewer Sets</span>` : A}${s3.demo ? b` <span class="tag">Demo</span>` : A}${prs.length ? prBadge(prs.length) : A}<br /><span class="small muted">${fmtDateRow(s3.date)}${tm}</span></span><span class="num small u-taright_fnone">${count(nSets, "set")}<br /><span class="muted">${Math.round(toDApp(vol) ?? 0).toLocaleString()} ${appU()}${s3.durMin ? ` · ${s3.durMin} min` : ""}</span></span></button>${filtered && fex ? b`<p class="small u-m6-0-0">${filtered.sets.map((x2) => setStr(fex, x2)).join(", ")}${histUnits(fex)}</p>
-` : A}${open ? sessionPanel(s3, wTag, prs) : A}</div>
-`;
-  }
-  function sessionPanel(s3, wTag, prs) {
-    const chk = s3.chk;
-    return b`<div class="panel u-mt10">${chk ? b`<p class="small muted u-m0-0-6">Check-in: ${CHK_Q.filter(([k2]) => chk[k2]).map(([k2, l4, n3]) => `${l4.toLowerCase()} ${chkWord(n3[(chk[k2] || 1) - 1] || "")}`).join(", ")}</p>
-` : A}${cardsOf(s3.ex).map((c4) => {
-      const b2 = joined(c4);
-      const ex = shownEx(b2);
-      const pr = prs.some((p3) => p3.exId === b2.exId && c4.some((x2) => itemOfSet(s3.ex, p3.exId, p3) === x2));
-      return b`<p class=${pr ? "small u-m0-0-6 hpr" : "small u-m0-0-6"}><b>${ex.name}</b>${pr ? b` <span class="tag gold">PR</span>` : A}${wTag(s3, b2.exId)}: ${b2.sets.map((x2) => setStr(ex, x2)).join(", ")}${histUnits(ex)}${askedLine(ex, b2.sets)}${b2.note ? b`<br /><span class="muted">${b2.note}</span>` : A}</p>${picStripSaved(b2.pics)}
-`;
-    })}${s3.notes ? b`<p class="small muted u-m0-0-6">${s3.notes}</p>
-` : A}${picStripSaved(s3.pics)}
-<div class="row u-mt8"><button class="btn sm" data-act="histEdit" data-id=${s3.id}>Edit</button><button class="btn sm" data-act="histRepeat" data-id=${s3.id} data-tip="Start a new session today with these exercises">Do Again</button><button class="btn sm danger" data-act="histDel" data-id=${s3.id}>Delete</button></div>
-</div>
-`;
+    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="trH"><div class="sheet-h"><h3 id="trH">Recently Deleted</h3>${closeX()}</div><p class="small muted">The last ${TRASH_MAX} things deleted, each kept ${TRASH_DAYS} days.</p>${tr.length ? b`<div class="gp">${tr.map((x2) => {
+      const nm = trashName(x2);
+      return b`<div class="nav"><span class="a"><b>${nm}</b><span>${x2.clash ? "Edited on two devices" : `Deleted ${fmtDate(x2.date)}`}</span></span><button type="button" class="btn sm" data-act="restore" data-id=${x2.id} data-k=${x2.kind}>Restore</button><button type="button" class="ib sm" data-act="trashDel" data-id=${x2.id} data-k=${x2.kind} aria-label=${`Delete ${nm} for good`}>✕</button></div>`;
+    })}</div><button type="button" class="btn danger fullw" data-act="trashEmpty">Delete All for Good</button>` : b`<p>Nothing here.</p>`}</div>`;
   }
   var HISTORY_ACTS = {
     histToggle(t4) {
       ui.histOpen = ui.histOpen === t4.dataset.id ? null : t4.dataset.id;
       rerenderKeepScroll();
+    },
+    histChip(t4) {
+      ui.histChip = t4.dataset.v ?? "";
+      ui.histLimit = HIST_PAGE;
+      rerenderKeepScroll();
+    },
+    histClear() {
+      ui.histChip = "";
+      ui.histQ = "";
+      rerenderKeepScroll();
+    },
+    trashOpen() {
+      openModal({ kind: "trash" });
     },
     histMore() {
       ui.histLimit += HIST_PAGE;
@@ -23983,8 +24036,8 @@ ${more}`;
       if (!c4) return;
       const id = c4.id;
       confirmBox(
-        "Delete cardio entry?",
-        `${CARDIOL[c4.kind] || "Cardio"}, ${fmtDate(c4.date)}, ${c4.min} min. It stays under **Recently Deleted** for ${TRASH_DAYS} days.`,
+        "Delete This Cardio?",
+        `${cardioName(c4)}, ${fmtDate(c4.date)}, ${c4.min} min. It stays in **Recently Deleted** for ${TRASH_DAYS} days.`,
         "Delete",
         () => {
           const done = act(
@@ -24030,7 +24083,7 @@ ${more}`;
             },
             { core: true, undo: true }
           );
-          render();
+          rerenderKeepScroll();
           say("deletedCleared");
         },
         true
@@ -24048,17 +24101,15 @@ ${more}`;
         },
         { undo: true }
       );
-      render();
+      rerenderKeepScroll();
       sayWith("restored", { kind: x2.kind === "session" ? "session" : x2.kind === "cardio" ? "cardio" : "routine" });
     },
     histDel(t4) {
       const id = t4.dataset.id;
       confirmBox(
-        "Delete session?",
-        `This removes it from **History** and all analytics.
-
-It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} most recent items are kept).`,
-        "Delete Session",
+        "Delete This Workout?",
+        `Its sets leave **History**, **Stats** and your targets. It stays in **Recently Deleted** for ${TRASH_DAYS} days.`,
+        "Delete",
         () => {
           act(
             () => {
@@ -24073,13 +24124,6 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
         },
         true
       );
-    }
-  };
-  var HISTORY_BINDS = {
-    histEx(t4) {
-      ui.histEx = t4.value;
-      ui.histLimit = HIST_PAGE;
-      rerenderKeepScroll();
     }
   };
 
@@ -25470,9 +25514,9 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   }
   var backedOff = (b2) => b2.tgt?.to != null;
   function maxOffer(d3, b2) {
-    const card = cardOf(d3.ex, b2);
-    if (d3.past || d3.editingId || b2 !== card[0]) return null;
-    const now3 = cardMax(card, d3.date);
+    const card2 = cardOf(d3.ex, b2);
+    if (d3.past || d3.editingId || b2 !== card2[0]) return null;
+    const now3 = cardMax(card2, d3.date);
     return now3?.begins ? now3.max?.offer ?? null : null;
   }
   function backOffAsk(d3, b2) {
@@ -25500,24 +25544,24 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     }
     toGray(x2);
   }
-  var cardAsks = (d3, card) => askCard(card, dayFor(d3, card[0]), !card.every((x2) => setsMove(d3, x2)));
+  var cardAsks = (d3, card2) => askCard(card2, dayFor(d3, card2[0]), !card2.every((x2) => setsMove(d3, x2)));
   function followLines(b2, all = false) {
     const d3 = state.draft;
     if (!d3 || d3.editingId || !ofLines(b2)) return;
-    const card = cardOf(d3.ex, b2);
-    if (card.length < 2 && !all) return;
-    const asks = cardAsks(d3, card);
-    card.forEach((x2, i5) => {
+    const card2 = cardOf(d3.ex, b2);
+    if (card2.length < 2 && !all) return;
+    const asks = cardAsks(d3, card2);
+    card2.forEach((x2, i5) => {
       if ((all || x2 !== b2) && !x2.sets.some((s3) => s3.done && isMain(s3))) putAsk(x2, asks, i5);
     });
   }
   function refreshBlock(b2, backOff = backedOff(b2)) {
     const d3 = state.draft;
     if (!d3 || !b2) return;
-    const card = cardOf(d3.ex, b2), i5 = card.indexOf(b2);
+    const card2 = cardOf(d3.ex, b2), i5 = card2.indexOf(b2);
     if (!i5) b2.lastNote = lastNoteOf(b2.exId, d3.date);
     if (ofLines(b2)) {
-      putAsk(b2, cardAsks(d3, card), i5);
+      putAsk(b2, cardAsks(d3, card2), i5);
       return;
     }
     Object.assign(b2, askedOf4(suggest(b2.exId, planOfBlock(b2), { ...dayFor(d3, b2), backOff })));
@@ -25537,7 +25581,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const todo = d3.ex.filter((b2) => b2.exId === exId && !b2.sets.some((x2) => x2.done));
     if (todo.length) act(() => todo.forEach((b2) => refreshBlock(b2)), { inProgress: true });
   }
-  var onPlanMax = (card) => card.some((b2) => b2.ln?.pc != null || !!b2.ln?.find);
+  var onPlanMax = (card2) => card2.some((b2) => b2.ln?.pc != null || !!b2.ln?.find);
   function typedMax(ex, typed2) {
     if (!typed2.trim()) return null;
     const n3 = numIn(typed2);
@@ -25591,8 +25635,8 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     if (!d3 || d3.editingId) return;
     const cards = cardsOf(d3.ex), todo = cards.filter((c4) => c4[0].exId === exId && c4.every((b2) => b2.sets.every(rowBlank)));
     if (!todo.length) return;
-    const made = (card) => {
-      const [b2] = card, p3 = planFor(exId, null, d3.dayId, false, d3.date, partOf(d3)), light = !!d3.light || !!b2.light;
+    const made = (card2) => {
+      const [b2] = card2, p3 = planFor(exId, null, d3.dayId, false, d3.date, partOf(d3)), light = !!d3.light || !!b2.light;
       const nb = newBlocks(exId, { ...p3, ss: b2.plan.ss }, { deload: !!d3.deload, light, before: d3.date }, b2.vr);
       const { bid, note, lastNote, pics, swappedFrom, nw } = b2;
       Object.assign(nb[0], { bid, note, lastNote, pics, swappedFrom, nw });
@@ -25833,15 +25877,15 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       { inProgress: true }
     );
     if (val && isMissed(s3) && isMain(s3)) say("loggedMissed");
-    const card = cardOf(d3.ex, b2), all = val && !d3.editingId && card.every(blockDone);
-    if (all) foldSoon(card);
+    const card2 = cardOf(d3.ex, b2), all = val && !d3.editingId && card2.every(blockDone);
+    if (all) foldSoon(card2);
     onLiftDraw(bi, redraw, si);
     if (!wasPR) prMoment(bi, si);
     if (val && !again2) restAfter(bi, si);
     else if (!val && !again2) restEnded(s3);
     if (W.foldT) clearTimeout(W.foldT);
     W.foldT = null;
-    const line = lineNow(card);
+    const line = lineNow(card2);
     const askRir = val && state.settings.rirAsk === true && !s3.warm && s3.rir == null && rirShow(EX(b2.exId)) && !!document.querySelector(`.rirb[data-b="${bi}"][data-s="${si}"]`);
     if (askRir) rirShowStrip(bi, si);
     else if (!val) rirClose();
@@ -25853,12 +25897,12 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       const rf = blkRef(bi);
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
     }
-    if (val && card.flatMap((x2) => x2.sets.filter((y2) => y2.done)).length === 1 && orderAt(b2) >= 0) orderSoon(b2);
+    if (val && card2.flatMap((x2) => x2.sets.filter((y2) => y2.done)).length === 1 && orderAt(b2) >= 0) orderSoon(b2);
   }
-  function foldSoon(card) {
+  function foldSoon(card2) {
     const d3 = state.draft;
     if (!d3) return;
-    for (const x2 of card) {
+    for (const x2 of card2) {
       if (openAhead.has(x2)) blkUnopen(d3.ex.indexOf(x2), x2);
       if (!blkIsOpen(d3.ex.indexOf(x2), x2)) W.foldWait.add(x2);
     }
@@ -26001,7 +26045,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const shown3 = (x2, i5) => (free || (x2.w ?? greyW(b2, i5, d3.date)) != null) && +(x2.r ?? greyR(b2, i5) ?? 0) > 0;
     return !W.warmOpen.has(b2) && b2.sets.slice(0, k2).every(shown3) ? k2 : 0;
   }
-  var dropLine = (card) => card.filter((x2) => x2.sets.some((y2) => y2.done && isMain(y2))).pop() ?? lineNow(card) ?? card[card.length - 1];
+  var dropLine = (card2) => card2.filter((x2) => x2.sets.some((y2) => y2.done && isMain(y2))).pop() ?? lineNow(card2) ?? card2[card2.length - 1];
   function stepAt(b2, bi) {
     const i5 = heldAt(bi);
     return i5 >= 0 ? i5 : nextSet(b2, state.draft && warmFolded(state.draft, b2) ? notWarm : void 0);
@@ -26230,9 +26274,9 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
   function lineOut(b2) {
     const d3 = state.draft;
     if (!d3) return;
-    const card = cardOf(d3.ex, b2), next2 = card.find((x2) => x2 !== b2);
+    const card2 = cardOf(d3.ex, b2), next2 = card2.find((x2) => x2 !== b2);
     if (!next2) return;
-    if (b2 === card[0]) {
+    if (b2 === card2[0]) {
       next2.note = b2.note;
       next2.lastNote = b2.lastNote;
       if (b2.pics) next2.pics = b2.pics;
@@ -26370,24 +26414,24 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
     const one = text.replace(/\s*\n\s*/g, ", ").replace(/[,\s]+$/, "");
     return one ? parseSets(one, EX(b2.exId), to.w, null, rirScale() === "rpe", to.u) : null;
   }
-  function typedInto(card, list, date) {
-    const lines = card.map((b2) => ({ b: b2, sets: [...b2.sets], shown: newSetLoad(b2, date) })), ex = EX(card[0].exId);
+  function typedInto(card2, list, date) {
+    const lines = card2.map((b2) => ({ b: b2, sets: [...b2.sets], shown: newSetLoad(b2, date) })), ex = EX(card2[0].exId);
     return list.map((set) => {
       const y2 = lines.find((c4) => newSetAt(c4) < c4.sets.length) ?? lines[lines.length - 1];
       y2.sets[newSetAt(y2)] = { ...newRow(), done: true };
-      return set.alone && card.length > 1 ? { b: y2.b, ...y2.shown, set } : { b: y2.b, w: loadOut(ex, set.w), u: set.u ?? (set.w ? unitOnGrid(set.w) : null), set };
+      return set.alone && card2.length > 1 ? { b: y2.b, ...y2.shown, set } : { b: y2.b, w: loadOut(ex, set.w), u: set.u ?? (set.w ? unitOnGrid(set.w) : null), set };
     });
   }
   function fillSets(bi, list) {
     const d3 = state.draft;
     const b2 = d3 && d3.ex[bi];
     if (!d3 || !b2) return { n: 0, added: 0 };
-    const card = cardOf(d3.ex, b2);
+    const card2 = cardOf(d3.ex, b2);
     let far = null, added = 0;
     const ticked = [];
     act(
       () => {
-        for (const { b: y2, w: w2, u: u4, set: p3 } of typedInto(card, list, d3.date)) {
+        for (const { b: y2, w: w2, u: u4, set: p3 } of typedInto(card2, list, d3.date)) {
           const { at: si, row: x2, added: isNew } = rowForNew(y2);
           if (isNew) added++;
           setLoad(x2, w2, u4, "me");
@@ -26407,7 +26451,7 @@ It stays under **Recently Deleted** for ${TRASH_DAYS} days (the ${TRASH_MAX} mos
       { inProgress: true, undo: true }
     );
     prOfBatch(bi, ticked);
-    const last = ticked[ticked.length - 1], on = card.find((x2) => x2.sets.includes(last));
+    const last = ticked[ticked.length - 1], on = card2.find((x2) => x2.sets.includes(last));
     if (on) restAfter(d3.ex.indexOf(on), on.sets.indexOf(last));
     const ask2 = /* @__PURE__ */ (() => far)();
     if (ask2) {
@@ -26509,13 +26553,13 @@ ${profChips(
     const pri = priority();
     const f3 = prof().focus || [];
     const can = MUSCLES.filter(([k2]) => pri.includes(k2) && !TRACK_ONLY.has(k2));
-    const chips = (list, on, action) => list.map(
+    const chips2 = (list, on, action) => list.map(
       ([k2, l4]) => b`<button class=${on.includes(k2) ? "chip on" : "chip"} data-act=${action} data-m=${k2} aria-pressed=${String(on.includes(k2))}>${l4}</button>`
     );
     return b`<p class="small muted u-m0-0-6_fw600"><span class="hastip" data-tip=${PRIORITY_TIP}>Priority Muscles</span></p>
-<div class="chips" role="group" aria-label="Priority muscles">${chips(MUSCLES, pri, "prio")}</div>
+<div class="chips" role="group" aria-label="Priority muscles">${chips2(MUSCLES, pri, "prio")}</div>
 ${can.length ? b`<p class="small muted u-m0-0-6_fw600 u-mt8"><span class="hastip" data-tip=${RAISE_TIP}>Raise Weekly Targets</span> <span class="muted u-fw400">${f3.length} of ${FOCUS_MAX}</span></p>
-<div class="chips" role="group" aria-label="Raise weekly targets">${chips(can, f3, "prioRaise")}</div>` : A}`;
+<div class="chips" role="group" aria-label="Raise weekly targets">${chips2(can, f3, "prioRaise")}</div>` : A}`;
   }
   function profSettings() {
     const s3 = state.settings;
@@ -29107,24 +29151,24 @@ ${group([
     })}`;
   }
   function weekCard2() {
-    const w2 = weekStats(), body = weekBody(w2), card = (title, sub) => section({ sk: "today:week", key: "week", title, sub, body }), done = (n3) => count(n3, "workout");
+    const w2 = weekStats(), body = weekBody(w2), card2 = (title, sub) => section({ sk: "today:week", key: "week", title, sub, body }), done = (n3) => count(n3, "workout");
     if (monthView()) {
       const ym = calNow(), cur3 = monthOf(today());
       const n3 = Object.keys(dateIndex().byDate).filter((d3) => monthOf(d3) === ym).reduce((a2, d3) => a2 + sessionsOn(d3).length, 0);
       const title = ym === cur3 ? "This Month" : (/* @__PURE__ */ new Date(ym + "-15T12:00:00")).toLocaleDateString(void 0, { month: "long", year: "numeric" });
-      return card(title, ym > cur3 ? planWords(monthPlanned(ym)) : done(n3));
+      return card2(title, ym > cur3 ? planWords(monthPlanned(ym)) : done(n3));
     }
     const ws = weekShown(), cur2 = weekStart(today());
     if (ws > cur2)
-      return card(weekWords(ws), planWords(dayStates(ws, addDays(ws, WEEK_DAYS - 1)).filter((x2) => x2.due.length).length));
+      return card2(weekWords(ws), planWords(dayStates(ws, addDays(ws, WEEK_DAYS - 1)).filter((x2) => x2.due.length).length));
     if (ws < cur2) {
       const n3 = weekSessions(ws);
-      if (isRestWeek(ws)) return card(weekWords(ws), n3 ? `Rest week, ${done(n3)}` : "Rest week");
-      return card(weekWords(ws), weekRecorded(ws) == null ? done(n3) : `${n3} of ${done(weekNeed(ws))}`);
+      if (isRestWeek(ws)) return card2(weekWords(ws), n3 ? `Rest week, ${done(n3)}` : "Rest week");
+      return card2(weekWords(ws), weekRecorded(ws) == null ? done(n3) : `${n3} of ${done(weekNeed(ws))}`);
     }
-    if (w2.rest) return card("This Week", w2.doneDays ? `Rest week, ${done(w2.doneDays)}` : "Rest week");
-    if (freeMode()) return card("This Week", noLog() ? "Nothing logged yet" : done(w2.doneDays));
-    return card("This Week", noLog() ? `${done(w2.planDays)} planned` : `${w2.doneDays} of ${done(w2.planDays)}`);
+    if (w2.rest) return card2("This Week", w2.doneDays ? `Rest week, ${done(w2.doneDays)}` : "Rest week");
+    if (freeMode()) return card2("This Week", noLog() ? "Nothing logged yet" : done(w2.doneDays));
+    return card2("This Week", noLog() ? `${done(w2.planDays)} planned` : `${w2.doneDays} of ${done(w2.planDays)}`);
   }
   var PULL = { claim: 4, start: 12, open: 70 };
   var topSheet = () => {
@@ -29282,7 +29326,7 @@ ${group([
   }
   function changeRow(c4) {
     const b2 = breakOn(today());
-    return b`<div class="row u-mt8"><button type="button" class="btn sm dd" data-act="startAltOpen" data-day=${c4.di} data-free=${c4.k === "free" ? "1" : A} data-part=${c4.part === 2 ? "2" : A}>${markup(SWAP_ICON)}Change${markup(DD_ICON)}</button><button type="button" class=${`btn sm dd${b2 ? ` on ${b2.k === "rest" ? "k-rest" : "k-deload"}` : ""}`} data-act="brkOpen" data-k=${b2 ? b2.k : A}>${markup(PAUSE_ICON)}Take a Break${markup(DD_ICON)}</button></div>`;
+    return b`<div class="row u-mt8"><button type="button" class="btn sm dd" data-act="startAltOpen" data-day=${c4.di} data-free=${c4.k === "free" ? "1" : A} data-part=${c4.part === 2 ? "2" : A}>${markup(SWAP_ICON)}Change</button><button type="button" class=${`btn sm dd${b2 ? ` on ${b2.k === "rest" ? "k-rest" : "k-deload"}` : ""}`} data-act="brkOpen" data-k=${b2 ? b2.k : A}>${markup(PAUSE_ICON)}Take a Break</button></div>`;
   }
   function nextPart(c4) {
     const n3 = c4.next;
@@ -29460,7 +29504,7 @@ ${group([
       return set ? [`${doneName(ex, id, set)} ${setShort(EX(id), set)}, after ${awayWords(r4.away)} off`] : [];
     });
   }
-  function setsLine(ex, date) {
+  function setsLine2(ex, date) {
     const main = ex.flatMap((b2) => b2.sets.filter(isMain).map((q) => ({ q, c: hardCredit(q, EX(b2.exId), date) })));
     const work = main.filter((x2) => isDone(x2.q)), miss = main.filter((x2) => isMissed(x2.q)).length, drops = ex.reduce((n3, b2) => n3 + b2.sets.filter((q) => q.drop && isDone(q)).length, 0), hard = r1(work.reduce((n3, x2) => n3 + x2.c, 0));
     return [
@@ -29561,7 +29605,7 @@ ${group([
       on: sess.date,
       meta: [
         on,
-        setsLine(ex, sess.date),
+        setsLine2(ex, sess.date),
         cardio ? `${cardio} min cardio` : "",
         min ? `${min} min${off ? `, ${estMin(x2.planned).replace("~", "about ")} planned` : ""}` : ""
       ].filter(Boolean).join(" · "),
@@ -29937,6 +29981,8 @@ ${group([
             if (ob) {
               used.add(ob);
               keepExtra(ob, b2, KNOWN_BLOCK);
+              const sets = new Map(ob.sets.flatMap((x2) => x2.rid ? [[x2.rid, x2]] : []));
+              for (const x2 of b2.sets) keepExtra(sets.get(x2.rid ?? ""), x2, KNOWN_SET);
             }
           });
           state.sessions[i5] = sess;
@@ -29958,13 +30004,15 @@ ${group([
     undoToastHide();
     const back = unpark();
     ui.todayDay = null;
-    pageTo(0);
-    render();
     if (editing) {
+      showTab("history");
+      showWorkout(sess.id);
       say("sessionUpdated");
       if (back) say("workoutBack");
       return;
     }
+    pageTo(0);
+    render();
     if (back) say("workoutBack");
     openModal(recapOf(d3, sess, { cardio, beaten, planned: sess.free ? 0 : pmDraft, untimed, demoGone, upd: upd2 }));
   }
@@ -29977,14 +30025,14 @@ ${group([
       return [`${Number(t4.total) + 1}${s3}+`, Number(t4.n) !== 1 ? "in all" : ex.timed ? "" : "reps"];
     return b2.need ?? [`${b2.plan.repMin}${s3}+`, ex.timed ? "a hold" : "a set"];
   }
-  function targetCell(card, b2, ex) {
+  function targetCell(card2, b2, ex) {
     const load2 = (w3) => rowLoadBare(b2, w3);
     const [n3, of] = needNow(b2, ex);
     if (b2.inj && b2.head && b2.sw != null) return { l: b2.head, n: load2(b2.sw) };
     if (b2.head) return { l: b2.head, n: n3, of: ex.timed ? of : `reps ${of}` };
-    const p3 = blockProgress(b2), tip = whyTarget(b2), first = setsAbove(card, b2) + 1, sets = b2.sets.filter(isMain).length, one = card.length > 1 && sets === 1, w2 = b2.tgt?.w ?? b2.sw;
+    const p3 = blockProgress(b2), tip = whyTarget(b2), first = setsAbove(card2, b2) + 1, sets = b2.sets.filter(isMain).length, one = card2.length > 1 && sets === 1, w2 = b2.tgt?.w ?? b2.sw;
     const low = loweredTo(b2), up = low == null && raisedByApp(b2) ? loadAhead(b2) : null, now3 = low ?? (up != null && w2 != null && up > w2 ? up : null);
-    const l4 = card.length > 1 ? `Target, ${one ? `set ${first}` : `sets ${first}-${first + sets - 1}`}` : now3 != null ? `Now, ${load2(now3)}` : w2 == null ? "Target" : `Target, ${load2(w2)}`;
+    const l4 = card2.length > 1 ? `Target, ${one ? `set ${first}` : `sets ${first}-${first + sets - 1}`}` : now3 != null ? `Now, ${load2(now3)}` : w2 == null ? "Target" : `Target, ${load2(w2)}`;
     const beat = p3?.beat ? { l: "Beaten", met: true } : { l: l4 };
     if (p3?.got != null) return { ...beat, n: String(p3.got), of: `of ${p3.of}${ex.timed ? "s" : " reps"}`, tip };
     if (p3?.beat && p3.by) return { ...beat, n: setShort(ex, { w: p3.by.w, r: p3.by.r, u: p3.by.u }), tip };
@@ -29999,19 +30047,19 @@ ${group([
       of: reps.length > 1 ? `${reps.reduce((t4, r4) => t4 + r4, 0)}${ex.timed ? "s" : " reps"}` : b2.prev?.[0] ?? "–"
     };
   }
-  function heaviest(d3, card, ex) {
-    if (onPlanMax(card)) {
-      const w2 = cardMax(card, d3.date)?.max?.w;
+  function heaviest(d3, card2, ex) {
+    if (onPlanMax(card2)) {
+      const w2 = cardMax(card2, d3.date)?.max?.w;
       return w2 == null ? null : { l: "Plan Max", of: `${fmtWOf(ex, w2)} ${liftU(ex)}` };
     }
-    const h3 = heaviestSet(card[0].exId, d3.past ? d3.date : "");
+    const h3 = heaviestSet(card2[0].exId, d3.past ? d3.date : "");
     return h3 && { l: `Heaviest, ${fmtDayBrief(h3.date, today())}`, of: setShort(ex, h3.set) };
   }
-  function underPart(d3, card, b2, bi, seen) {
+  function underPart(d3, card2, b2, bi, seen) {
     const ex = shownEx(b2), p3 = blockProgress(b2), kind = ex.assist ? "assisted" : ex.bw ? "bodyweight" : "loaded";
     const why = !b2.target ? hintOnce(hintBare(b2), b2.hintAgain, kind, seen) : b2.adj ? "" : b2.reason;
     const how = b2.ln?.out && b2.sets.filter((s3) => isMain(s3) && !s3.done).length === 1 ? allOutWords(ex, { ...b2.plan, out: true, sets: 1 }) : [];
-    const off = card.length > 1 ? null : backOffAsk(d3, b2), word2 = off && IDX().exStats[b2.exId]?.trend.word;
+    const off = card2.length > 1 ? null : backOffAsk(d3, b2), word2 = off && IDX().exStats[b2.exId]?.trend.word;
     const said5 = [
       // The sets its Last column can't show, beside the ones it can.
       b2.last && (b2.prevOff || lastDup(d3, bi)) ? b2.last : "",
@@ -30023,11 +30071,11 @@ ${group([
     ];
     return said5.flatMap((x2) => x2 == null || x2 === "" ? [] : [x2]);
   }
-  function stripPart(d3, card, seen) {
-    const b2 = lineNow(card) ?? card[card.length - 1], bi = d3.ex.indexOf(b2), ex = shownEx(b2);
-    const first = targetCell(card, b2, ex), rest2 = [lastTime(b2, ex), heaviest(d3, card, ex)].filter((c4) => c4 !== null);
-    const offer = card.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))) ? null : maxOffer(d3, b2);
-    return b`<div class="strip" id=${`strip-${d3.ex.indexOf(card[0])}`}>${cellPart(first)}${rest2.length ? b`<div class="sp2">${rest2.map(cellPart)}</div>` : ""}${underPart(d3, card, b2, bi, seen).map((t4) => b`<p class="x">${t4}</p>`)}</div>${offer != null ? b`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
+  function stripPart(d3, card2, seen) {
+    const b2 = lineNow(card2) ?? card2[card2.length - 1], bi = d3.ex.indexOf(b2), ex = shownEx(b2);
+    const first = targetCell(card2, b2, ex), rest2 = [lastTime(b2, ex), heaviest(d3, card2, ex)].filter((c4) => c4 !== null);
+    const offer = card2.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))) ? null : maxOffer(d3, b2);
+    return b`<div class="strip" id=${`strip-${d3.ex.indexOf(card2[0])}`}>${cellPart(first)}${rest2.length ? b`<div class="sp2">${rest2.map(cellPart)}</div>` : ""}${underPart(d3, card2, b2, bi, seen).map((t4) => b`<p class="x">${t4}</p>`)}</div>${offer != null ? b`<div class="row u-mt8"><button type="button" class="btn sm" data-act="maxUse" data-b=${bi}>Use ${rowLoadBare(b2, offer)}</button></div>` : ""}`;
   }
 
   // src/app/workout.ts
@@ -30140,7 +30188,7 @@ ${group([
   }
   var grayAt = (bi, si) => !!W.grayAt && W.grayAt.s === si && blkIdx(W.grayAt.b) === bi;
   function setRow(d3, b2, bi, si, ex, nr, dupB, extra, next2) {
-    const s3 = b2.sets[si], card = cardOf(d3.ex, b2), called = setName(card, b2, si), nth = called.toLowerCase();
+    const s3 = b2.sets[si], card2 = cardOf(d3.ex, b2), called = setName(card2, b2, si), nth = called.toLowerCase();
     const p3 = b2.plan;
     const g2 = greyR(b2, si);
     const ph = g2 == null ? "" : String(g2);
@@ -30148,7 +30196,7 @@ ${group([
     const wn = b2.sets.slice(0, si + 1).filter(isMain).length;
     const lt = !isMain(s3) ? "" : lastCell(b2, wn - 1, dupB);
     const gw = s3.w == null ? greyW(b2, si, d3.date) : null, more = extrasSaid(ex, s3);
-    return b`<div class=${`sg${nr ? " norir" : ""} ${s3.done ? "done" : ""}${pr ? " pr" : ""}${s3.drop ? " sgdrop" : ""}`} data-pr=${pr || A}><button class=${"n wbtn" + (s3.drop ? " drop" : s3.warm ? " warm" : "")} aria-label=${`${called}: a ${s3.warm ? "warm-up" : s3.drop ? "drop set" : "working set"}. Tap to change`} data-act="setOpen" data-b=${bi} data-s=${si}>${setNo(card, b2, si) ?? (s3.warm ? "W" : "↳")}</button><span class="ls" aria-label=${lt ? "Last time " + lt : s3.drop ? "Drop set" : "No set last time"}>${lt ? lastText(lt) : s3.drop ? "Drop" : "–"}</span>
+    return b`<div class=${`sg${nr ? " norir" : ""} ${s3.done ? "done" : ""}${pr ? " pr" : ""}${s3.drop ? " sgdrop" : ""}`} data-pr=${pr || A}><button class=${"n wbtn" + (s3.drop ? " drop" : s3.warm ? " warm" : "")} aria-label=${`${called}: a ${s3.warm ? "warm-up" : s3.drop ? "drop set" : "working set"}. Tap to change`} data-act="setOpen" data-b=${bi} data-s=${si}>${setNo(card2, b2, si) ?? (s3.warm ? "W" : "↳")}</button><span class="ls" aria-label=${lt ? "Last time " + lt : s3.drop ? "Drop set" : "No set last time"}>${lt ? lastText(lt) : s3.drop ? "Drop" : "–"}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? "need" : A} .value=${fieldValue(loadIn2(ex, s3.w))} placeholder=${gw != null ? loadIn2(ex, gw) : emptyLoad(ex)}>
         <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} ${ex.timed ? "seconds" : "reps"}${ex.perSide ? " per side" : ""}${extra ? `, ${repStep(ex)} more reaches the target` : ""}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? "more" : A} .value=${fieldValue(s3.r == null ? "" : String(s3.r))} placeholder=${ph}>${extra ? b`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : A}
         ${nr ? "" : rirButton(s3.rir, bi, si, p3.rir, nth)}
@@ -30179,30 +30227,30 @@ ${group([
       `${up || step2} ${liftU(ex)} heavier`
     )}${pill("r", by, ex.timed ? "sec" : by === "1" ? "rep" : "reps", r4 <= 0, r4 >= LIMITS.reps, ex.timed ? `${by} seconds fewer` : "one rep fewer", ex.timed ? `${by} seconds more` : "one rep more")}</div></div>`;
   }
-  function isFolded(d3, card, on) {
-    const a2 = d3.ex.indexOf(card[0]);
-    if (blkIsShut(a2, card[0])) return true;
-    if (d3.editingId || card.some((b2, i5) => blkIsOpen(a2 + i5, b2) || W.foldWait.has(b2))) return false;
-    return card.every(blockDone) || !d3.past && !card.some((b2) => on.has(b2));
+  function isFolded(d3, card2, on) {
+    const a2 = d3.ex.indexOf(card2[0]);
+    if (blkIsShut(a2, card2[0])) return true;
+    if (d3.editingId || card2.some((b2, i5) => blkIsOpen(a2 + i5, b2) || W.foldWait.has(b2))) return false;
+    return card2.every(blockDone) || !d3.past && !card2.some((b2) => on.has(b2));
   }
   var prsIn = (d3, b2) => b2.sets.filter((x2, si) => !x2.warm && rowPR(b2, si, d3)).length;
-  function planWords2(d3, card, ex) {
-    const lines = card.map((x2) => ({ plan: { ...x2.plan, sets: x2.sets.filter(isMain).length || x2.plan.sets }, ln: x2.ln })), by = card[0].ln?.all ? planFor(card[0].exId, null, d3.dayId).sp?.by : void 0;
+  function planWords2(d3, card2, ex) {
+    const lines = card2.map((x2) => ({ plan: { ...x2.plan, sets: x2.sets.filter(isMain).length || x2.plan.sets }, ln: x2.ln })), by = card2[0].ln?.all ? planFor(card2[0].exId, null, d3.dayId).sp?.by : void 0;
     return `${linesSaid(ex, lines, by, true)}${ex.perSide ? " per side" : ""}`;
   }
-  function askedPart(d3, card, ex) {
-    const [b2] = card, load2 = loadsSaid(
+  function askedPart(d3, card2, ex) {
+    const [b2] = card2, load2 = loadsSaid(
       ex,
-      card.map((x2) => effW(x2, Math.max(0, x2.sets.findIndex(isMain)), d3.date))
+      card2.map((x2) => effW(x2, Math.max(0, x2.sets.findIndex(isMain)), d3.date))
     );
-    const hurt = b2.inj ? injLabel(b2.inj) : "", need = hurt || (b2.head && load2 ? b2.head : needsSaid(card.map((x2) => needNow(x2, ex))));
+    const hurt = b2.inj ? injLabel(b2.inj) : "", need = hurt || (b2.head && load2 ? b2.head : needsSaid(card2.map((x2) => needNow(x2, ex))));
     return b`<span class="bf-v"><b>${load2 || b2.head || "First time"}</b>${hurt ? b`<span class="ij">${need}</span>` : need}</span>`;
   }
-  var groupOf = (d3, card, letters) => {
-    const { ss } = card[0].plan;
+  var groupOf = (d3, card2, letters) => {
+    const { ss } = card2[0].plan;
     if (!ss) return null;
     const cards = cardsOf(d3.ex).filter((c4) => c4[0].plan.ss === ss);
-    return { letter: letters[ss], cards, k: cards.findIndex((c4) => c4[0] === card[0]) };
+    return { letter: letters[ss], cards, k: cards.findIndex((c4) => c4[0] === card2[0]) };
   };
   var groupCls = (g2) => g2 ? ` ss${g2.k === 0 ? " ss-first" : ""}${g2.k === g2.cards.length - 1 ? " ss-last" : ""}` : "";
   var groupHead = (g2) => {
@@ -30211,10 +30259,10 @@ ${group([
     return b`<p class="ssh">Superset ${g2.letter} <span class="sr">One set of each${rest2 > 0 ? `, then rest ${rest2}s` : ""}</span></p>`;
   };
   var groupTag = (g2) => g2 ? b`<span class="sslbl">${g2.letter}${g2.k + 1}</span> ` : "";
-  function foldedPart(d3, card, g2) {
-    const [b2] = card, bi = d3.ex.indexOf(b2), ex = shownEx(b2), done = card.every(blockDone), work = card.flatMap((x2) => x2.sets.filter(isMain)), did2 = work.filter((x2) => x2.done), prs = card.reduce((t4, x2) => t4 + prsIn(d3, x2), 0);
-    const line = done ? card.map((x2) => setsDone(ex, x2.sets)).join(", ") : did2.length ? `${setsDone(ex, did2)} · ${did2.length} of ${work.length} sets` : planWords2(d3, card, ex);
-    return b`<section class=${`block folded${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="fdr">${done ? "" : bgrip(bi, ex.name)}<button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, ${done ? `done, ${line}. Open to edit` : `${line}. Open`}`}>${done ? b`<span class="bf-ck" aria-hidden="true">✓</span>` : ""}<span class="bf-t"><b>${groupTag(g2)}${ex.name}</b><span>${line}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}${done ? "" : askedPart(d3, card, ex)}<span class="chev" aria-hidden="true"></span></button></div></section>`;
+  function foldedPart(d3, card2, g2) {
+    const [b2] = card2, bi = d3.ex.indexOf(b2), ex = shownEx(b2), done = card2.every(blockDone), work = card2.flatMap((x2) => x2.sets.filter(isMain)), did2 = work.filter((x2) => x2.done), prs = card2.reduce((t4, x2) => t4 + prsIn(d3, x2), 0);
+    const line = done ? card2.map((x2) => setsDone(ex, x2.sets)).join(", ") : did2.length ? `${setsDone(ex, did2)} · ${did2.length} of ${work.length} sets` : planWords2(d3, card2, ex);
+    return b`<section class=${`block folded${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="fdr">${done ? "" : bgrip(bi, ex.name)}<button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, ${done ? `done, ${line}. Open to edit` : `${line}. Open`}`}>${done ? b`<span class="bf-ck" aria-hidden="true">✓</span>` : ""}<span class="bf-t"><b>${groupTag(g2)}${ex.name}</b><span>${line}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}${done ? "" : askedPart(d3, card2, ex)}<span class="chev" aria-hidden="true"></span></button></div></section>`;
   }
   function warmLine(d3, b2, bi, ex, n3, next2) {
     const warm = b2.sets.slice(0, n3), all = warm.every((x2) => x2.done);
@@ -30227,9 +30275,9 @@ ${group([
     );
     return b`<div class="wul"><span class="n" aria-hidden="true">W</span><button type="button" class="wt" data-act="warmOpen" data-b=${bi} aria-label=${`${ex.name}, warm-ups: ${said5.join(", ")}. Change`}>${said5.join(", ")}</button><button type="button" class=${`cbtn ${all ? "on" : next2 ? "nx" : ""}`} data-act="warmDone" data-b=${bi} aria-pressed=${String(all)} aria-label=${`${ex.name}, warm-ups done`}>✓</button></div>`;
   }
-  function linePart(d3, card, b2, bi, due) {
-    const ex = shownEx(b2), nr = !rirShow(ex), dup = lastDup(d3, bi), extra = extraRepAt(d3, b2), warm = warmFolded(d3, b2), warmNext = due >= 0 && b2.sets.slice(0, warm).some((x2) => !x2.done) && !card.some((x2) => x2.sets.some((y2) => y2.done && notWarm(y2)));
-    return b`${b2 === card[0] ? "" : b`<div class="lsep"></div>`}${warm ? warmLine(d3, b2, bi, ex, warm, warmNext) : ""}${repeatKeyed(
+  function linePart(d3, card2, b2, bi, due) {
+    const ex = shownEx(b2), nr = !rirShow(ex), dup = lastDup(d3, bi), extra = extraRepAt(d3, b2), warm = warmFolded(d3, b2), warmNext = due >= 0 && b2.sets.slice(0, warm).some((x2) => !x2.done) && !card2.some((x2) => x2.sets.some((y2) => y2.done && notWarm(y2)));
+    return b`${b2 === card2[0] ? "" : b`<div class="lsep"></div>`}${warm ? warmLine(d3, b2, bi, ex, warm, warmNext) : ""}${repeatKeyed(
       b2.sets.slice(warm),
       (x2) => x2.rid,
       (_2, i5) => setRow(d3, b2, bi, warm + i5, ex, nr, dup, warm + i5 === extra, !warmNext && warm + i5 === due)
@@ -30239,25 +30287,25 @@ ${group([
     const nr = !rirShow(ex), side = sideTip(ex), word2 = loadColWord(ex);
     return b`<div class=${"sg head" + (nr ? " norir" : "")}><span data-tip="Tap a set's number for its kind, partials or Remove Set">#</span><span class="lsh">Last</span><span class="lh">${word2 === "Per side" ? b`<span class="lhn">Per </span>side` : word2}</span><span class=${side ? "hastip" : A} data-tip=${side ?? A}>${ex.timed ? ex.perSide ? "Sec/side" : "Sec" : ex.perSide ? "Reps/side" : "Reps"}</span>${nr ? "" : b`<span>${effName()}</span>`}<span>Done</span></div>`;
   }
-  function footPart(d3, card, g2) {
-    const cards = g2 ? g2.cards : [card], at2 = lineNow(card) ?? card[card.length - 1], b2 = d3.ex.indexOf(at2), all = cards.flat(), left2 = all.some((x2) => x2.sets.some((s3) => !s3.done)), some = all.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))), ex = shownEx(at2), of = g2 ? `superset ${g2.letter}` : ex.name;
-    return b`<div class="foot"><span class="ss1"><button type="button" data-act="sDel" data-b=${b2} aria-label=${`Remove a set of ${of}`} ?disabled=${!at2.sets.length}>−</button><span aria-hidden="true">Set</span><button type="button" data-act="sAdd" data-b=${b2} aria-label=${`Add a set to ${of}`}>+</button></span>${ex.timed || g2 ? "" : b`<button type="button" class="btn sm" data-act="dropAdd" data-b=${d3.ex.indexOf(dropLine(card))} aria-label=${`Add a drop set to ${ex.name}`} data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`}${state.settings.timerMode !== "off" && +at2.plan.rest > 0 && !d3.past && !d3.editingId ? b`<button type="button" class="btn sm rest" data-act="tStart" data-b=${b2} aria-label=${`Start a ${at2.plan.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div>${left2 && !d3.editingId ? b`<div class="fin2">${some ? b`<button type="button" class="btn sm skip" data-act="skipLeft" data-b=${b2} aria-label=${`Skip the remaining sets of ${of}`}>Skip Remaining</button>` : ""}<button type="button" class="btn sm log" data-act="markAll" data-b=${b2} aria-label=${`Mark all sets of ${of} done`}><span aria-hidden="true">✓</span>Mark All Done</button></div>` : ""}`;
+  function footPart(d3, card2, g2) {
+    const cards = g2 ? g2.cards : [card2], at2 = lineNow(card2) ?? card2[card2.length - 1], b2 = d3.ex.indexOf(at2), all = cards.flat(), left2 = all.some((x2) => x2.sets.some((s3) => !s3.done)), some = all.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))), ex = shownEx(at2), of = g2 ? `superset ${g2.letter}` : ex.name;
+    return b`<div class="foot"><span class="ss1"><button type="button" data-act="sDel" data-b=${b2} aria-label=${`Remove a set of ${of}`} ?disabled=${!at2.sets.length}>−</button><span aria-hidden="true">Set</span><button type="button" data-act="sAdd" data-b=${b2} aria-label=${`Add a set to ${of}`}>+</button></span>${ex.timed || g2 ? "" : b`<button type="button" class="btn sm" data-act="dropAdd" data-b=${d3.ex.indexOf(dropLine(card2))} aria-label=${`Add a drop set to ${ex.name}`} data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`}${state.settings.timerMode !== "off" && +at2.plan.rest > 0 && !d3.past && !d3.editingId ? b`<button type="button" class="btn sm rest" data-act="tStart" data-b=${b2} aria-label=${`Start a ${at2.plan.rest} second rest`} data-tip="Start the rest timer">⏱</button>` : ""}</div>${left2 && !d3.editingId ? b`<div class="fin2">${some ? b`<button type="button" class="btn sm skip" data-act="skipLeft" data-b=${b2} aria-label=${`Skip the remaining sets of ${of}`}>Skip Remaining</button>` : ""}<button type="button" class="btn sm log" data-act="markAll" data-b=${b2} aria-label=${`Mark all sets of ${of} done`}><span aria-hidden="true">✓</span>Mark All Done</button></div>` : ""}`;
   }
-  function openPart(sc, card, g2) {
-    const { d: d3, on } = sc, [b2] = card, bi = d3.ex.indexOf(b2), ex = shownEx(b2), due = d3.editingId ? null : setDue(d3), noted = !!b2.note || !!b2.pics?.length;
+  function openPart(sc, card2, g2) {
+    const { d: d3, on } = sc, [b2] = card2, bi = d3.ex.indexOf(b2), ex = shownEx(b2), due = d3.editingId ? null : setDue(d3), noted = !!b2.note || !!b2.pics?.length;
     const effort = rirShow(ex) ? b` <span class="u-wsnw">@${b2.inj || (d3.light || d3.deload || b2.light) && b2.last ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(b2.plan.rir)}</span>` : "";
     const lastOpen = !g2 || g2.cards.every((c4, k2) => k2 <= g2.k || isFolded(d3, c4, on));
     return b`<section class=${`block${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns"><button type="button" class=${"ib" + (noted ? " hasnote" : "")} aria-label=${noted ? `Note on ${ex.name}: edit` : `Add a note to ${ex.name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">${markup(NOTE_ICON)}</button><button type="button" class="ib" aria-label=${`Options for ${ex.name}`} data-act="bMenu" data-b=${bi}>⋯</button></div>
-      <div class="bh-sub"><p class="small muted">${groupTag(g2)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart(d3, card, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      <div class="bh-sub"><p class="small muted">${groupTag(g2)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card2, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
+      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b2.note}>${b2.note}</p>${picStrip(bi, false)}
       ${headRow(ex)}${repeatKeyed(
-      card,
+      card2,
       (x2) => x2.bid,
-      (x2, i5) => b`<div class="ln" id=${i5 ? `blk-${bi + i5}` : A} data-bi=${bi + i5}>${linePart(d3, card, x2, bi + i5, due && due.b === x2 ? due.si : -1)}</div>`
-    )}${card.map((x2, i5) => on.has(x2) ? stepStrip(d3, x2, bi + i5, ex) : "")}${lastOpen ? footPart(d3, card, g2) : ""}</section>`;
+      (x2, i5) => b`<div class="ln" id=${i5 ? `blk-${bi + i5}` : A} data-bi=${bi + i5}>${linePart(d3, card2, x2, bi + i5, due && due.b === x2 ? due.si : -1)}</div>`
+    )}${card2.map((x2, i5) => on.has(x2) ? stepStrip(d3, x2, bi + i5, ex) : "")}${lastOpen ? footPart(d3, card2, g2) : ""}</section>`;
   }
   function startedWords(t4) {
     const began = iso(new Date(t4)), now3 = today();
@@ -30438,13 +30486,13 @@ ${group([
     const d3 = state.draft;
     const blk = tapBlock(t4);
     if (!d3 || !blk) return;
-    const did2 = d3.id, card = cardOf(d3.ex, blk), sets = (of) => card.reduce((n3, b2) => n3 + b2.sets.filter(of).length, 0);
+    const did2 = d3.id, card2 = cardOf(d3.ex, blk), sets = (of) => card2.reduce((n3, b2) => n3 + b2.sets.filter(of).length, 0);
     const loggedNow = () => sets((x2) => !!x2.done);
     const typedLeft = () => sets((x2) => !x2.done && (+(x2.r ?? 0) > 0 || x2.rir != null));
     const logged2 = loggedNow(), typed2 = typedLeft();
     const go = () => {
       const dd = state.draft;
-      const bi = dd && dd.id === did2 ? dd.ex.indexOf(card[0]) : -1;
+      const bi = dd && dd.id === did2 ? dd.ex.indexOf(card2[0]) : -1;
       if (!dd || bi < 0 || loggedNow() !== logged2 || typedLeft() !== typed2) {
         if (ui.modal) closeModal();
         say("exerciseChanged");
@@ -30456,8 +30504,8 @@ ${group([
       let paired = () => void 0;
       act(
         () => {
-          handed = keepLiftMachine(dd, card);
-          keepOpen(() => dd.ex.splice(bi, card.length));
+          handed = keepLiftMachine(dd, card2);
+          keepOpen(() => dd.ex.splice(bi, card2.length));
           paired = repairSupersets(dd);
         },
         {
@@ -30466,7 +30514,7 @@ ${group([
             const d32 = state.draft;
             if (!d32 || d32.id !== did2) return false;
             const k2 = prevBlk ? d32.ex.indexOf(prevBlk) : -1;
-            d32.ex.splice(prevBlk == null ? 0 : k2 >= 0 ? k2 + 1 : Math.min(bi, d32.ex.length), 0, ...card);
+            d32.ex.splice(prevBlk == null ? 0 : k2 >= 0 ? k2 + 1 : Math.min(bi, d32.ex.length), 0, ...card2);
             takeBackMachine(d32, handed);
             paired();
             return true;
@@ -31008,12 +31056,18 @@ ${group([
       if (!d3) return;
       const parked = parkedHere(), done = d3.ex.reduce((n3, b2) => n3 + b2.sets.filter((s3) => s3.done).length, 0), cardio = !d3.editingId && draftCardio(d3).length > 0, edited2 = !!d3.editingId && editFp0.get(d3.id) !== editFp(d3), empty = !d3.editingId && !draftEntered(d3);
       const out = () => {
+        const { editingId } = d3;
         letGo2(!parked);
         stopTimer();
         wakeOff();
-        pageTo(0);
         const back = unpark();
-        render();
+        if (editingId) {
+          showTab("history");
+          showWorkout(editingId);
+        } else {
+          pageTo(0);
+          render();
+        }
         if (back) say("workoutBack");
         else say(d3.editingId ? edited2 ? "editsDiscarded" : "noChanges" : empty ? "discardedEmpty" : "workoutDiscarded");
       };
@@ -31130,7 +31184,7 @@ ${group([
   };
 
   // src/app/finishsheet.ts
-  var rowsOf = (d3, card) => card.flatMap(
+  var rowsOf = (d3, card2) => card2.flatMap(
     (b2) => b2.sets.flatMap((s3, si) => {
       const typed2 = typedNotDone(s3);
       return s3.warm && !typed2 ? [] : [{ b: b2, si, s: s3, as: shownAs(d3, b2, si), kept: !!s3.done || typed2, typed: typed2 }];
@@ -31147,22 +31201,22 @@ ${group([
     const ex = shownEx(b2);
     return !s3.warm && (ex.assist ? as.w == null : !ex.bw && Number(as.r) > 0 && !(Number(as.w) > 0));
   };
-  function upFrom(card, rows3) {
-    for (const b2 of card) {
+  function upFrom(card2, rows3) {
+    for (const b2 of card2) {
       const last = b2.same ? null : b2.prevL?.reduce((a2, x2) => x2[0] > a2[0] ? x2 : a2);
       const asked2 = Math.max(...rows3.filter((x2) => x2.b === b2).map((x2) => x2.as.w ?? -Infinity));
       if (last && asked2 > last[0] + EPS_SAME) return listLabel(shownEx(b2), last[0], last[1], true);
     }
     return null;
   }
-  function leftOut(card) {
-    const cut2 = card.filter((b2) => b2.sets.some((s3) => !s3.done && !s3.warm));
+  function leftOut(card2) {
+    const cut2 = card2.filter((b2) => b2.sets.some((s3) => !s3.done && !s3.warm));
     const stays = cut2.every((b2) => blockProgress({ ...b2, sets: b2.sets.filter((s3) => s3.done) })?.stays);
     return `Still counts.${stays ? " Target stays the same." : ""}`;
   }
-  function liftRow2(d3, card) {
-    const rows3 = rowsOf(d3, card), left2 = rows3.filter((x2) => !x2.kept), typed2 = rows3.filter((x2) => x2.typed), begun = rows3.some((x2) => x2.kept), noLoad = rows3.filter((x2) => bare2(x2) && x2.kept === begun), ex = shownEx(card[0]), b2 = String(d3.ex.indexOf(card[0]));
-    const up = begun ? null : upFrom(card, rows3);
+  function liftRow2(d3, card2) {
+    const rows3 = rowsOf(d3, card2), left2 = rows3.filter((x2) => !x2.kept), typed2 = rows3.filter((x2) => x2.typed), begun = rows3.some((x2) => x2.kept), noLoad = rows3.filter((x2) => bare2(x2) && x2.kept === begun), ex = shownEx(card2[0]), b2 = String(d3.ex.indexOf(card2[0]));
+    const up = begun ? null : upFrom(card2, rows3);
     const line = (x2) => b`<span class="m">${x2}</span>`, link = (act2, name) => b`<button type="button" class="linkbtn lk" data-act=${act2} data-b=${b2}>${name}</button>`;
     const n3 = noLoad.length, lack = ex.assist ? `No help on ${count(n3, "set")}, so ${n3 === 1 ? "it reads" : "they read"} as your full bodyweight` : begun ? `No weight on ${count(n3, "set")}, so ${n3 === 1 ? "it can't be a PR" : "they can't be PRs"}` : "No weight yet";
     return b`<li><div class="t"><b>${ex.name}${rows3.some((x2) => x2.s.done && rowPR(x2.b, x2.si, d3)) ? b`<span class="bf-pr">PR</span>` : A}</b><span class="s">${rows3.map(
@@ -31170,7 +31224,7 @@ ${group([
         const t4 = `${said4(x2)}${i5 < rows3.length - 1 ? ", " : ""}`;
         return x2.kept ? t4 : b`<span class="g">${t4}</span>`;
       }
-    )}${up ? b` <span class="up">up from ${up}</span>` : A}</span>${typed2.length ? line(`${count(typed2.length, "set")} filled in but not marked done`) : A}${noLoad.length ? b`${line(lack)}${link("finWeight", ex.assist ? "Add the Help" : "Add Weight")}` : A}${begun && left2.length && !d3.past && !d3.editingId ? line(leftOut(card)) : A}${up ? link("finSame", "Same as Last Time") : A}</div>${left2.length || typed2.length ? b`<button type="button" class="cbtn" data-act="finAll" data-b=${b2} aria-label=${`Mark ${ex.name} done`}>✓</button>` : b`<span class="cbtn on" role="img" aria-label=${`${ex.name}: done`}>✓</span>`}</li>`;
+    )}${up ? b` <span class="up">up from ${up}</span>` : A}</span>${typed2.length ? line(`${count(typed2.length, "set")} filled in but not marked done`) : A}${noLoad.length ? b`${line(lack)}${link("finWeight", ex.assist ? "Add the Help" : "Add Weight")}` : A}${begun && left2.length && !d3.past && !d3.editingId ? line(leftOut(card2)) : A}${up ? link("finSame", "Same as Last Time") : A}</div>${left2.length || typed2.length ? b`<button type="button" class="cbtn" data-act="finAll" data-b=${b2} aria-label=${`Mark ${ex.name} done`}>✓</button>` : b`<span class="cbtn on" role="img" aria-label=${`${ex.name}: done`}>✓</span>`}</li>`;
   }
   function finishSheet() {
     const d3 = state.draft;
@@ -31563,7 +31617,7 @@ ${group(
       sub: foldSaid(),
       help: "sec-consistency",
       helpBody: "A week counts when every planned workout is done. A rest week neither adds to the streak nor ends it.",
-      body: noLog() ? b`<p class="muted u-m0">Fills in with your first workout.</p>` : b`${gridPart()}${streakPart2()}${lighterPart()}${blockPart()}${liftedPart()}${cardioPart()}<div class="row u-mt10"><button type="button" class="btn sm" data-act="calOpen">Calendar</button><button type="button" class="btn sm dd" data-act="blockLenOpen">Block Length ${markup(DD_ICON)}</button></div>`
+      body: noLog() ? b`<p class="muted u-m0">Fills in with your first workout.</p>` : b`${gridPart()}${streakPart2()}${lighterPart()}${blockPart()}${liftedPart()}${cardioPart()}<div class="row u-mt10"><button type="button" class="btn sm" data-act="calOpen">Calendar</button><button type="button" class="btn sm dd" data-act="blockLenOpen">Block Length</button></div>`
     });
   }
   function blockLenPick(v3) {
@@ -35291,7 +35345,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const u4 = a2.size + b2.size - n3;
     return u4 ? n3 / u4 : 0;
   };
-  var nameOf = (x2) => String(x2.dayName || "").trim();
+  var nameOf2 = (x2) => String(x2.dayName || "").trim();
   var nameKey = (s3) => s3.trim().slice(0, FROM_LOG.name).toLowerCase();
   var medianOf = (a2) => median(a2.filter((v3) => v3 != null && isFinite(v3)));
   var usualRange = (r4) => {
@@ -35316,10 +35370,10 @@ ${JSON.stringify(ctx3, null, 1)}`;
       pop = rec2;
       const by = /* @__PURE__ */ new Map();
       for (const x2 of rec2) {
-        const k2 = nameKey(nameOf(x2));
+        const k2 = nameKey(nameOf2(x2));
         let g2 = by.get(k2);
         if (!g2) {
-          g2 = { name: nameOf(x2).slice(0, FROM_LOG.name), list: [], ids: /* @__PURE__ */ new Set() };
+          g2 = { name: nameOf2(x2).slice(0, FROM_LOG.name), list: [], ids: /* @__PURE__ */ new Set() };
           by.set(k2, g2);
           groups.push(g2);
         }
@@ -35425,7 +35479,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
   function dayOf4(days, x2) {
     const lifts2 = liftsOf(x2), on = dayOfWeek(x2.date);
     const all = days.map((d3) => ({ d: d3, same: jac(lifts2, d3.ids), here: d3.on === on ? 1 : 0 }));
-    const named2 = all.filter((q) => nameKey(q.d.name) === nameKey(nameOf(x2)));
+    const named2 = all.filter((q) => nameKey(q.d.name) === nameKey(nameOf2(x2)));
     const [best] = (named2.length ? named2 : all.filter((q) => q.same >= FROM_LOG.sameAt)).sort(
       (a2, b2) => b2.same - a2.same || b2.here - a2.here
     );
@@ -35462,7 +35516,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     const newest2 = all.reduce((m3, x2) => x2.date > m3 ? x2.date : m3, first.date);
     const rec2 = all.filter((x2) => x2.date >= addDays(newest2, 1 - IMPORT_DAYS)).sort(byDate2);
     const offS = offSessions();
-    const named2 = !rec2.some((x2) => GENERIC_WORKOUT.test(nameOf(x2)));
+    const named2 = !rec2.some((x2) => GENERIC_WORKOUT.test(nameOf2(x2)));
     const grouped = groupSessions(rec2, named2, offS);
     let groups = grouped.groups;
     const pop = grouped.pop;
@@ -37440,9 +37494,9 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     act(() => d3.ex.push(...nb), { inProgress: true });
     afterAdd(d3.ex.length - nb.length);
   }
-  function swappedTo(d3, card, id, n3, hard = false) {
-    const [b2] = card, { exId } = liftOf2(id), p3 = { ...swapPlan(b2.plan, b2.exId, exId, null, d3.dayId), ...hard ? HARD_SWAP : {} };
-    const lines = card.map((x2, i5) => ({ ...lineOfBlock(x2), n: n3[i5] })).filter((x2) => x2.n > 0);
+  function swappedTo(d3, card2, id, n3, hard = false) {
+    const [b2] = card2, { exId } = liftOf2(id), p3 = { ...swapPlan(b2.plan, b2.exId, exId, null, d3.dayId), ...hard ? HARD_SWAP : {} };
+    const lines = card2.map((x2, i5) => ({ ...lineOfBlock(x2), n: n3[i5] })).filter((x2) => x2.n > 0);
     const { out } = lines[0], plain = hard || !b2.ln?.all || !!EX(b2.exId).timed !== !!EX(exId).timed;
     const sets = n3.reduce((t4, k2) => t4 + k2, 0);
     const nb = newBlocks(
@@ -37462,18 +37516,18 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         if (equip.length < EQUIP.length) d3.equip = [...equip];
         else delete d3.equip;
         for (const x2 of out) {
-          const card = cardsOf(d3.ex).find((c4) => c4[0].exId === x2.from && c4.every((b2) => b2.sets.every(rowBlank)));
-          if (!card) continue;
+          const card2 = cardsOf(d3.ex).find((c4) => c4[0].exId === x2.from && c4.every((b2) => b2.sets.every(rowBlank)));
+          if (!card2) continue;
           const nb = x2.to ? swappedTo(
             d3,
-            card,
+            card2,
             x2.to,
-            card.map((b2) => b2.sets.filter(isMain).length || Math.max(1, +b2.plan.sets)),
+            card2.map((b2) => b2.sets.filter(isMain).length || Math.max(1, +b2.plan.sets)),
             x2.hard
           ) : [];
-          for (const b2 of nb) b2.swappedFrom = card[0].swappedFrom || x2.from;
-          keepLiftMachine(d3, card);
-          d3.ex.splice(d3.ex.indexOf(card[0]), card.length, ...nb);
+          for (const b2 of nb) b2.swappedFrom = card2[0].swappedFrom || x2.from;
+          keepLiftMachine(d3, card2);
+          d3.ex.splice(d3.ex.indexOf(card2[0]), card2.length, ...nb);
         }
         pairCards(d3);
       },
@@ -37482,20 +37536,20 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     rerenderKeepScroll();
     if (out.length) sayWith("equipChanged", { said: out.map(eqSaid) });
   }
-  function swapMoveSets(d3, card, id) {
+  function swapMoveSets(d3, card2, id) {
     const nb = swappedTo(
       d3,
-      card,
+      card2,
       id,
-      card.map((x2) => Math.max(1, x2.sets.filter(isMain).length))
+      card2.map((x2) => Math.max(1, x2.sets.filter(isMain).length))
     );
     nb.forEach((x2, i5) => {
-      x2.sets = nb.length === card.length ? card[i5].sets : card.flatMap((y2) => y2.sets);
-      if (card[i5].bid) x2.bid = card[i5].bid;
+      x2.sets = nb.length === card2.length ? card2[i5].sets : card2.flatMap((y2) => y2.sets);
+      if (card2[i5].bid) x2.bid = card2[i5].bid;
     });
     act(
       () => {
-        d3.ex.splice(d3.ex.indexOf(card[0]), card.length, ...nb);
+        d3.ex.splice(d3.ex.indexOf(card2[0]), card2.length, ...nb);
         pairCards(d3);
       },
       { inProgress: true, undo: true }
@@ -37509,13 +37563,13 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       rerenderKeepScroll();
       return;
     }
-    const card = cardOf(d3.ex, b2), was = itemName(card[0]), lift = EX(id).name;
+    const card2 = cardOf(d3.ex, b2), was = itemName(card2[0]), lift = EX(id).name;
     const L2 = liftOf2(id);
     if (L2.exId === b2.exId) {
       if ((L2.vr || "") !== (b2.vr || "")) {
         act(
           () => {
-            for (const x2 of card)
+            for (const x2 of card2)
               if (L2.vr) x2.vr = L2.vr;
               else delete x2.vr;
           },
@@ -37526,7 +37580,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       } else rerenderKeepScroll();
       return;
     }
-    const kept2 = card.map((x2) => x2.sets.filter((s3) => !rowBlank(s3))), mains = (sets) => sets.filter(isMain).length, left2 = card.map((x2) => mains(x2.sets.filter(rowBlank)));
+    const kept2 = card2.map((x2) => x2.sets.filter((s3) => !rowBlank(s3))), mains = (sets) => sets.filter(isMain).length, left2 = card2.map((x2) => mains(x2.sets.filter(rowBlank)));
     const done = kept2.some((x2) => x2.length), more = left2.some((n3) => n3 > 0);
     if (done && !more && !m3.all) {
       const placeNow = () => state.draft ? state.draft.ex.indexOf(b2) : -1;
@@ -37541,25 +37595,25 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       return;
     }
     if (m3.all === "move") {
-      swapMoveSets(d3, card, id);
+      swapMoveSets(d3, card2, id);
       return;
     }
-    const nb = swappedTo(d3, card, id, done && more ? left2 : card.map((x2) => mains(x2.sets) || Math.max(1, +x2.plan.sets)));
-    const from = card[0].swappedFrom || b2.exId;
+    const nb = swappedTo(d3, card2, id, done && more ? left2 : card2.map((x2) => mains(x2.sets) || Math.max(1, +x2.plan.sets)));
+    const from = card2[0].swappedFrom || b2.exId;
     for (const x2 of nb) x2.swappedFrom = from === x2.exId ? null : from;
-    const gone2 = card.filter((_2, i5) => !kept2[i5].length), at2 = d3.ex.indexOf(card[0]);
-    const next2 = [...done ? [] : [d3.ex[at2 - 1]], d3.ex[at2 + card.length]].find(
+    const gone2 = card2.filter((_2, i5) => !kept2[i5].length), at2 = d3.ex.indexOf(card2[0]);
+    const next2 = [...done ? [] : [d3.ex[at2 - 1]], d3.ex[at2 + card2.length]].find(
       (y2) => nb.length === 1 && joinable(y2, nb[0])
     );
     act(
       () => {
-        card.forEach((x2, i5) => {
+        card2.forEach((x2, i5) => {
           x2.sets = kept2[i5];
           if (kept2[i5].length) x2.plan = { ...x2.plan, sets: mains(kept2[i5]) || 1 };
         });
         keepLiftMachine(d3, gone2);
         keepOpen(() => {
-          d3.ex.splice(at2, card.length, ...card.filter((x2) => !gone2.includes(x2)), ...next2 ? [] : nb);
+          d3.ex.splice(at2, card2.length, ...card2.filter((x2) => !gone2.includes(x2)), ...next2 ? [] : nb);
           if (next2) joinRows(next2, nb[0]);
         });
         pairCards(d3);
@@ -37567,8 +37621,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       { inProgress: true, undo: true }
     );
     rerenderKeepScroll();
-    const max = card.find((x2) => x2.ln?.max)?.ln?.max;
-    if (max != null && nb.length === card.length)
+    const max = card2.find((x2) => x2.ln?.max)?.ln?.max;
+    if (max != null && nb.length === card2.length)
       sayWith("swapOwnLoads", { max: saidLoad(EX(b2.exId), max, null), lift: was });
     else if (next2) sayWith(done ? "swapJoined" : "swapTogether", { lift, was });
     else if (done) sayWith(more ? "swapAddedLeft" : "swapAddedAfter", { lift, was });
@@ -38120,19 +38174,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   }
   function wkOpen(t4) {
     if (ui.modal) closeModal();
-    const id = t4.dataset.id;
     showTab("history");
-    ui.histEx = "";
-    ui.histOpen = id;
-    const at2 = [...state.sessions].sort((a2, b2) => sessCmp(b2, a2)).findIndex((x2) => x2.id === id);
-    ui.histLimit = Math.max(HIST_PAGE, at2 + 1);
-    pageTo(0);
-    render();
-    try {
-      const el = document.querySelector(`[data-act="histToggle"][data-id="${id}"]`);
-      if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" });
-    } catch (e5) {
-    }
+    showWorkout(t4.dataset.id ?? "");
   }
   function oldBestOpen() {
     openModal({ kind: "past", date: today(), old: true });
@@ -38295,11 +38338,11 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         const part = R2.schedule === "weekly" && s3.part === 2 && day0 && day0.items.some((i5) => i5.pm) ? 2 : 1;
         const day = day0 && R2.schedule === "weekly" ? dayWorkout(day0, part) : day0;
         const deload = deloadToday();
-        const plan = (card) => {
-          const [b2] = card, it = day && day.items.find((i5) => i5.exId === b2.exId);
+        const plan = (card2) => {
+          const [b2] = card2, it = day && day.items.find((i5) => i5.exId === b2.exId);
           if (day && it) return planOn(day, it);
           const { sp: _sp, out: _out, ...p3 } = planFor(b2.exId);
-          if (b2.ln?.all) return { ...p3, sp: { weeks: [{ lines: card.map(lineOfSaved), off: b2.ln.less }] } };
+          if (b2.ln?.all) return { ...p3, sp: { weeks: [{ lines: card2.map(lineOfSaved), off: b2.ln.less }] } };
           if (b2.rr) {
             p3.repMin = b2.rr[0];
             p3.repMax = Math.max(b2.rr[0], b2.rr[1]);
@@ -38621,7 +38664,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   function bmenuSheet(m3) {
     const d3 = state.draft, b2 = blockAt(m3.b);
     if (!d3 || !b2) return null;
-    const card = cardOf(d3.ex, b2), first = d3.ex.indexOf(card[0]), nx = blockAt(first + card.length), linked = !!(nx && b2.plan.ss && nx.plan.ss === b2.plan.ss), e5 = EX(b2.exId), it = plannedAt(b2), after2 = d3.ex.indexOf(card.filter((x2) => x2.sets.some((y2) => y2.done && isMain(y2))).pop() ?? b2);
+    const card2 = cardOf(d3.ex, b2), first = d3.ex.indexOf(card2[0]), nx = blockAt(first + card2.length), linked = !!(nx && b2.plan.ss && nx.plan.ss === b2.plan.ss), e5 = EX(b2.exId), it = plannedAt(b2), after2 = d3.ex.indexOf(card2.filter((x2) => x2.sets.some((y2) => y2.done && isMain(y2))).pop() ?? b2);
     const op = (o3, l4, x2 = {}) => b`<button type="button" class=${`btn ${x2.cls ?? ""}`} data-act="bMenuDo" data-op=${o3} data-b=${String(x2.at ?? m3.b)} ?disabled=${!!x2.off}>${l4}</button>`;
     const row = (o3, l4, sub, data = {}) => navRow(l4, "bMenuDo", { sub, data: { op: o3, b: String(m3.b), ...data } });
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bmH"><div class="sheet-h"><h3 id="bmH">${itemName(b2)}</h3>${closeX()}</div>
@@ -39536,6 +39579,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     if (ui.bwKept && t4.id === ui.bwKept.id) ui.bwKept = void 0;
     if (workoutInput(t4)) return;
     if (planInput(t4)) return;
+    if (historyInput(t4)) return;
     if (loadInput(t4) || setInput(t4)) return;
     if (t4.dataset.band) {
       bandInput(t4);
@@ -39608,7 +39652,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       weekdayPicked(Number(t4.dataset.i), t4.value);
       return;
     }
-    const own3 = HISTORY_BINDS[b2] || SETTINGS_BINDS[b2] || BODY_BINDS[b2] || BREAK_BINDS[b2];
+    const own3 = SETTINGS_BINDS[b2] || BODY_BINDS[b2] || BREAK_BINDS[b2];
     if (own3) own3(t4);
   }
   function onToggle(e5) {
@@ -39762,8 +39806,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
           rerenderKeepScroll();
           return;
         }
-        const card = cardsOf(state.draft.ex)[a2];
-        if (card) moveCard(card[0], b2);
+        const card2 = cardsOf(state.draft.ex)[a2];
+        if (card2) moveCard(card2[0], b2);
         rerenderKeepScroll();
         sayWith("movedTo", { pos: b2 + 1 });
       }
@@ -40722,11 +40766,11 @@ ${liftsPart(m3)}`;
     return b`<div class="chartbox lp-c"><canvas id="chEx" role="img" aria-label=${`${word2} by workout: ${said5(a2)} on ${fmtDate(a2.x.date)}, ${said5(z2)} on ${fmtDate(z2.x.date)}`}></canvas></div>${chartsLoading()}
 <div class="chips u-mt8">${ranges.length > 1 ? ranges.map(
       ([k2, l4]) => b`<button type="button" class=${k2 === on ? "chip on" : "chip"} aria-pressed=${String(k2 === on)} ${tap("chartRange", { id: LIFT_CHART, v: k2 })}>${l4}</button>`
-    ) : A}<button type="button" class="chip" aria-haspopup="dialog" ${tap("liftWhatOpen", { ex: exId })}>${word2} ${markup(DD_ICON)}</button></div>`;
+    ) : A}<button type="button" class="chip dd" aria-haspopup="dialog" ${tap("liftWhatOpen", { ex: exId })}>${word2}</button></div>`;
   }
   var PCT_SHOWN = 0.1;
-  var DAY_LETTERS = 3;
-  var dayWord = (d3) => d3 === today() ? "Today" : daysBetween(today(), d3) < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d3)].slice(0, DAY_LETTERS) : fmtDate(d3);
+  var DAY_LETTERS2 = 3;
+  var dayWord = (d3) => d3 === today() ? "Today" : daysBetween(today(), d3) < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d3)].slice(0, DAY_LETTERS2) : fmtDate(d3);
   function nextPart2(exId) {
     const next2 = nextWith(exId);
     if (EX(exId).archived || !next2 && !IDX().byEx[exId]) return A;
@@ -41133,6 +41177,7 @@ ${past.length ? group(
     checkin: { draw: checkinSheet, typed: false, live: true },
     wkmenu: { draw: wkmenuSheet, typed: false, live: true },
     startAlt: { draw: changeSheet, typed: false },
+    trash: { draw: trashSheet, typed: false, live: true },
     pickToday: { draw: pickTodaySheet, typed: false },
     pickEx: { draw: pickExSheet, typed: false },
     eq: { draw: eqSheet, typed: false },

@@ -106,6 +106,7 @@ import { startTimer, stopTimer, wakeOff } from './timer';
 import { stripIs } from './workout';
 import { pageTo } from './frame';
 import { isMain, isMissed, isWork, hasReps } from './setkinds';
+import { showWorkout } from './history';
 
 /** After an auto-mark, a tap on that set's checkmark within this many milliseconds confirms it rather than undoing it. */
 const AUTO_CONFIRM_MS = 15000;
@@ -918,13 +919,20 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       edited = !!d.editingId && editFp0.get(d.id) !== editFp(d),
       empty = !d.editingId && !draftEntered(d);
     const out = (): void => {
+      const { editingId } = d;
       letGo(!parked);
       stopTimer();
       wakeOff();
-      pageTo(0);
       // A workout set aside for this one comes back in its place, offered on Today, and says so: one message.
       const back = unpark();
-      render();
+      if (editingId) {
+        // Back where Edit was tapped: its card in History.
+        showTab('history');
+        showWorkout(editingId);
+      } else {
+        pageTo(0);
+        render();
+      }
       if (back) say('workoutBack');
       else say(d.editingId ? (edited ? 'editsDiscarded' : 'noChanges') : empty ? 'discardedEmpty' : 'workoutDiscarded');
     };

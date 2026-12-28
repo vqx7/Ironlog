@@ -22,7 +22,7 @@ import { drawWeekBar } from './week';
 import { B3, mount3D } from './map';
 import { viewToday } from './today';
 import { daysPage, obActive } from './firstpage';
-import { viewHistory } from './history';
+import { trashSheet, viewHistory } from './history';
 import { viewSettings } from './settings';
 import { dropItem, viewProgram } from './plan';
 import { viewDash } from './stats';
@@ -332,6 +332,7 @@ export const SHEETS: Sheets = {
   checkin: { draw: checkinSheet, typed: false, live: true },
   wkmenu: { draw: wkmenuSheet, typed: false, live: true },
   startAlt: { draw: changeSheet, typed: false },
+  trash: { draw: trashSheet, typed: false, live: true },
   pickToday: { draw: pickTodaySheet, typed: false },
   pickEx: { draw: pickExSheet, typed: false },
   eq: { draw: eqSheet, typed: false },

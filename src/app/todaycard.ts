@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { spanDays } from './breaks';
 import type { Card } from './due';
-import { DD_ICON, PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
+import { PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
 import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
 import { fmtDate, fmtWith, todayEye, WEEKDAYS } from './format';
 import { count, daysBetween, dayOfWeek, pctOf, today, WEEK_DAYS } from './util';
@@ -85,7 +85,7 @@ function hero(
 /** Change, and Take a Break, outlined in its colour while one is on. */
 function changeRow(c: Card): TemplateResult {
   const b = breakOn(today());
-  return html`<div class="row u-mt8"><button type="button" class="btn sm dd" data-act="startAltOpen" data-day=${c.di} data-free=${c.k === 'free' ? '1' : nothing} data-part=${c.part === 2 ? '2' : nothing}>${markup(SWAP_ICON)}Change${markup(DD_ICON)}</button><button type="button" class=${`btn sm dd${b ? ` on ${b.k === 'rest' ? 'k-rest' : 'k-deload'}` : ''}`} data-act="brkOpen" data-k=${b ? b.k : nothing}>${markup(PAUSE_ICON)}Take a Break${markup(DD_ICON)}</button></div>`;
+  return html`<div class="row u-mt8"><button type="button" class="btn sm dd" data-act="startAltOpen" data-day=${c.di} data-free=${c.k === 'free' ? '1' : nothing} data-part=${c.part === 2 ? '2' : nothing}>${markup(SWAP_ICON)}Change</button><button type="button" class=${`btn sm dd${b ? ` on ${b.k === 'rest' ? 'k-rest' : 'k-deload'}` : ''}`} data-act="brkOpen" data-k=${b ? b.k : nothing}>${markup(PAUSE_ICON)}Take a Break</button></div>`;
 }
 /** The next workout, a line at the card's foot with a small Start Now; for one who follows no plan, a blank one. */
 function nextPart(c: Card): Part {

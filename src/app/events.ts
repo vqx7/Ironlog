@@ -27,7 +27,7 @@ import { log } from './storage';
 import { tick, wakeOn } from './timer';
 import { chartsResize } from './graphs';
 import type { Tap } from './workstate';
-import { HISTORY_ACTS, HISTORY_BINDS } from './history';
+import { HISTORY_ACTS, historyInput } from './history';
 import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
 import { PLAN_ACTS, planChange, planInput } from './plan';
 import { loadChange, loadInput } from './liftload';
@@ -264,6 +264,8 @@ function onInput(e: Event): void {
   if (workoutInput(t)) return;
   // Plan's fields: an exercise's numbers, a day's name, the routine's name, the searches.
   if (planInput(t)) return;
+  // History's search.
+  if (historyInput(t)) return;
   // A lift's load step, load jump and heaviest load, on whichever screen or sheet (src/app/liftload.ts).
   if (loadInput(t) || setInput(t)) return;
   if (t.dataset.band) {
@@ -348,8 +350,8 @@ function onChange(e: Event): void {
     weekdayPicked(Number(t.dataset.i), t.value);
     return;
   }
-  // The moved screens' fields (History and Settings; Stats; Today): each change through act.
-  const own = HISTORY_BINDS[b] || SETTINGS_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
+  // The moved screens' fields (Settings; Stats; Today): each change through act.
+  const own = SETTINGS_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 

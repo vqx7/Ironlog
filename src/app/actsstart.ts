@@ -8,14 +8,14 @@
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
 import { dayWorkout, planOn, sessDayIdx } from './routines';
-import { sessCmp, TRASH_DAYS } from './records';
+import { TRASH_DAYS } from './records';
 import type { DraftBlock, Plan, SessionEx } from './types';
 import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
 import { estMin, min5, fmtDate } from './format';
 import { activeRoutine, eqPlan, deloadToday, linesNow, planFor } from './live';
-import { HIST_PAGE, showTab, state, ui } from './store';
+import { showTab, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
 import { sessionsOn } from './display';
@@ -36,6 +36,7 @@ import { letGo } from './workfinish';
 import { HARD_SWAP } from './pick';
 import { eqSaid } from './workmenu';
 import { showDay } from './plan';
+import { showWorkout } from './history';
 
 /** The longest name Do again gives a blank session. */
 const AGAIN_CHARS = 40;
@@ -188,24 +189,11 @@ function dayOpen(t: Tap): void {
   else openModal({ kind: 'day', date: d });
 }
 
-/** A saved session opened in History, with enough rows loaded to reach it. */
+/** A saved workout opened in History. */
 function wkOpen(t: Tap): void {
   if (ui.modal) closeModal();
-  const id = t.dataset.id;
   showTab('history');
-  ui.histEx = '';
-  ui.histOpen = id;
-  // An older session may be past the first page of History: load enough rows to reach it.
-  const at = [...state.sessions].sort((a, b) => sessCmp(b, a)).findIndex(x => x.id === id);
-  ui.histLimit = Math.max(HIST_PAGE, at + 1);
-  pageTo(0);
-  render();
-  try {
-    const el = document.querySelector(`[data-act="histToggle"][data-id="${id}"]`);
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
-  } catch (e) {
-    // Scrolling is best effort.
-  }
+  showWorkout(t.dataset.id ?? '');
 }
 
 /** Log a past workout: from an empty past day in the top bar (that date), or from History (yesterday, changeable in the sheet). */

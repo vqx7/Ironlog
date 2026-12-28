@@ -233,6 +233,8 @@ export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr', 'out
   KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal', 'ln']),
   // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, the variation it is done as, and which line of its plan it is.
   KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr', 'ln']),
+  // A set, in the log or a workout in progress: what the app asked of it, the load it put there, its unit, its partials and its two sides.
+  KNOWN_SET: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u', 'pt', 'lr']),
   // A saved session, and one an edit saves over: its notes' pictures and its part of the day, absent when none.
   KNOWN_SESS: ReadonlySet<string> = new Set(['pics', 'part']),
   // A routine's day: the name of its second workout, absent when none.

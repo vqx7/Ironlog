@@ -332,6 +332,7 @@ export type Modal =
   | (SheetBase & { kind: 'pic'; id: string; at: number | null; ro?: true | undefined })
   // Your bodyweight, asked for where a bodyweight lift reads it: the lift that asked, when one did.
   | (SheetBase & { kind: 'bw'; ex?: string | undefined; date?: string | undefined })
+  | (SheetBase & { kind: 'trash' })
   | (SheetBase & { kind: 'startAlt'; di?: number | undefined; free?: boolean | undefined; part?: 2 | undefined })
   /** Limited equipment for a day of the plan, or, `now`, for the workout open. */
   | (SheetBase & { kind: 'eq'; day: number; equip: string[]; part?: 2 | undefined; now?: true })

@@ -69,7 +69,7 @@ import { LINE, behind, trendSaid } from './trend';
 import { WEEK_DAYS, r1, today, daysBetween, dayOfWeek, count, PERCENT } from './util';
 import { tipButton, tap, chartsLoading, markup, navRow, section, group, pickRow } from './view';
 import { weeksSpan } from './charts';
-import { DD_ICON, PR_ICON, NOTE_ICON } from './icons';
+import { PR_ICON, NOTE_ICON } from './icons';
 import { planOn } from './routines';
 import { whyTarget } from './session';
 import { raisesLoad } from './engine';
@@ -186,7 +186,7 @@ function chartPart(exId: string, mk: string): Part {
             html`<button type="button" class=${k === on ? 'chip on' : 'chip'} aria-pressed=${String(k === on)} ${tap('chartRange', { id: LIFT_CHART, v: k })}>${l}</button>`
         )
       : nothing
-  }<button type="button" class="chip" aria-haspopup="dialog" ${tap('liftWhatOpen', { ex: exId })}>${word} ${markup(DD_ICON)}</button></div>`;
+  }<button type="button" class="chip dd" aria-haspopup="dialog" ${tap('liftWhatOpen', { ex: exId })}>${word}</button></div>`;
 }
 
 /* ---------- what is next ---------- */

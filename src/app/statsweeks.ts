@@ -30,12 +30,11 @@ import {
 import type { DayState } from './due';
 import { daySaid, fmtBig, fmtDateLong, noLog, tonnageNow } from './display';
 import { closeX } from './sheetsmisc';
-import { DD_ICON } from './icons';
 import { state } from './store';
 import { act } from './act';
 import { closeModal, rerenderKeepScroll } from './page';
 import { addDays, count, PERCENT, r1, SUNDAY, today, WEEK_DAYS } from './util';
-import { chartsLoading, group, kv, markup, pickRow, rangeChips, section, tap, tipButton } from './view';
+import { chartsLoading, group, kv, pickRow, rangeChips, section, tap, tipButton } from './view';
 import type { Part } from './view';
 
 /** The weeks of days shown until a range is picked, this one last. */
@@ -228,7 +227,7 @@ export function consistencySec(): TemplateResult {
     helpBody: 'A week counts when every planned workout is done. A rest week neither adds to the streak nor ends it.',
     body: noLog()
       ? html`<p class="muted u-m0">Fills in with your first workout.</p>`
-      : html`${gridPart()}${streakPart()}${lighterPart()}${blockPart()}${liftedPart()}${cardioPart()}<div class="row u-mt10"><button type="button" class="btn sm" data-act="calOpen">Calendar</button><button type="button" class="btn sm dd" data-act="blockLenOpen">Block Length ${markup(DD_ICON)}</button></div>`
+      : html`${gridPart()}${streakPart()}${lighterPart()}${blockPart()}${liftedPart()}${cardioPart()}<div class="row u-mt10"><button type="button" class="btn sm" data-act="calOpen">Calendar</button><button type="button" class="btn sm dd" data-act="blockLenOpen">Block Length</button></div>`
   });
 }
 

@@ -91,6 +91,7 @@ import {
   KNOWN_BLOCK,
   KNOWN_SEX,
   KNOWN_SESS,
+  KNOWN_SET,
   KNOWN_DAY,
   MEAS_MAX_CM,
   STATE_VERSION,
@@ -482,7 +483,7 @@ export function cleanSess(raw: unknown, si: number): Session {
                         ...unitField(clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
                         ...extrasRead(x, Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
                       },
-                      KNOWN_SETF
+                      KNOWN_SET
                     )
                   ];
                 }),
@@ -1233,8 +1234,6 @@ function goalField(g: Rec | null): { goal?: Goal } {
   const to = isNum(g.to) ? { to: clampN(g.to, LOAD_MIN, LOAD_MAX, 0) } : {};
   return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n, ...to } } : {};
 }
-/** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
-const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u', 'pt', 'lr']);
 /** A set's partials and its two sides' reps as read (setkinds.ts extrasOf), nothing where it has none. */
 function extrasRead(x: Rec, r: number | null): ReturnType<typeof extrasOf> {
   const n = (v: unknown): number => Math.round(clampN(v, 0, LIMITS.reps, 0)),
@@ -1285,7 +1284,7 @@ function cleanDraftSet(x0: unknown): DraftSet[] {
         ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
         ...extrasRead(x, x.r == null || x.r === '' ? null : Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
       },
-      KNOWN_SETF
+      KNOWN_SET
     )
   ];
 }

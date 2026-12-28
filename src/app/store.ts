@@ -181,7 +181,9 @@ interface Ui {
   mapSel: unknown;
   mapSrc: unknown;
   prevOpen: boolean;
-  histEx: string;
+  /** What is typed in History's search, and the chip that is on. */
+  histQ: string;
+  histChip: string;
   histLimit: number;
   wkOpen: boolean;
   bRoutine: unknown;
@@ -240,7 +242,8 @@ export const ui: Ui = {
   mapSrc: null,
   prevOpen: false,
   help: new Set(),
-  histEx: '',
+  histQ: '',
+  histChip: '',
   histLimit: HIST_PAGE,
   wkOpen: false,
   bRoutine: null,

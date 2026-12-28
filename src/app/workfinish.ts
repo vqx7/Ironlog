@@ -9,7 +9,7 @@ import { withPlanSets, pwOf } from './routines';
 import { rtfAt, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
 import { putById, today, iso, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
 import { cleanCardio, keepExtra } from './normalize';
-import { KNOWN_BLOCK, KNOWN_SESS, cleanChk } from './records';
+import { KNOWN_BLOCK, KNOWN_SESS, KNOWN_SET, cleanChk } from './records';
 import type { Rec } from './records';
 import { stripDemo } from './chunks';
 import { demoRestore } from './storage';
@@ -32,7 +32,7 @@ import {
   shownEx,
   oddReps
 } from './live';
-import { state, ui } from './store';
+import { state, ui, showTab } from './store';
 import {
   cardsOf,
   joinAdjacent,
@@ -55,6 +55,7 @@ import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
 import { isMain, hasReps } from './setkinds';
 import { recapOf } from './recap';
+import { showWorkout } from './history';
 
 /** An unmarked set lighter than a session's first top set reads as a warm-up at Finish under this share of the top load, when neither its RIR nor the best estimate says (a convention). */
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
@@ -428,6 +429,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
             used.add(ob);
             // Its own new-machine mark is the edit's to keep or take off, so it is not carried from the copy saved before.
             keepExtra(ob, b, KNOWN_BLOCK);
+            // And each of its sets, by its row's id, so an edit here loses nothing another phone's build knows.
+            const sets = new Map(ob.sets.flatMap(x => (x.rid ? [[x.rid, x] as const] : [])));
+            for (const x of b.sets) keepExtra(sets.get(x.rid ?? ''), x, KNOWN_SET);
           }
         });
         state.sessions[i] = sess;
@@ -455,13 +459,16 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   // A workout set aside for this one comes back now, offered on Today.
   const back = unpark();
   ui.todayDay = null;
-  pageTo(0);
-  render();
   if (editing) {
+    // Back where Edit was tapped: its card in History.
+    showTab('history');
+    showWorkout(sess.id);
     say('sessionUpdated');
     if (back) say('workoutBack');
     return;
   }
+  pageTo(0);
+  render();
   if (back) say('workoutBack');
   openModal(recapOf(d, sess, { cardio, beaten, planned: sess.free ? 0 : pmDraft, untimed, demoGone, upd }));
 }
