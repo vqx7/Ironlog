@@ -38,8 +38,16 @@ const ACTIONS = [
   // ---- the lifts, in any order
   { n: 'a set of a lift out of order', was: 1, go: [`[data-act="sDone"]${S(2, 0)}`], done: `${ex(2)}.sets[0].done && !${ex(0)}.sets[0].done` },
   { n: 'two lifts done in turns, a set of each', was: 2, go: [`[data-act="sDone"]${S(1, 0)}`, `[data-act="sDone"]${S(0, 0)}`], done: `${ex(0)}.sets[0].done && ${ex(1)}.sets[0].done` },
-  { n: "a later lift's sets and what was done last time, read", was: 0, go: [], done: `!!document.querySelector('input[data-f="r"]${S(3, 0)}') && document.querySelector('input[data-f="r"]${S(3, 0)}').getBoundingClientRect().height > 0` },
+  { n: "a later lift's next set and what was done last time, read", was: 0, go: [], done: `!!document.querySelector('input[data-f="r"]${S(3, 0)}') && document.querySelector('input[data-f="r"]${S(3, 0)}').getBoundingClientRect().height > 0` },
   { n: "a later lift's warm-up marked", was: 1, go: [`.wbtn${S(2, 0)}`], done: `${ex(2)}.sets[0].warm` },
+  { n: "a later lift's reps typed", was: 2, go: [[`input[data-f="r"]${S(3, 0)}`, '9'], `[data-act="sDone"]${S(3, 0)}`], done: `${ex(3)}.sets[0].done && +${ex(3)}.sets[0].r === 9` },
+  { n: "a later lift's note", was: 3, go: ['[data-act="bNote"]' + B(2), ['#mNote', 'Belt'], '#modal [data-act="noteSave"]'], done: `/Belt/.test(${ex(2)}.note)` },
+  { n: 'a later lift swapped', was: 3, go: [...menu('bSwap', 2), '#pickList [data-act="pickDo"]'], done: `${ex(2)}.exId !== 'backSquat'` },
+  // One tap more, and only on a lift with nothing logged that isn't the one the lifter is on: the drawing's call, named to V with the preview.
+  { n: "a later lift's every set read", was: 0, one: true, go98: [], go: ['[data-act="bOpen"]' + B(3)], done: `document.querySelectorAll('input[data-f="r"]${B(3)}').length === 3` },
+  { n: 'a set added to a later lift', was: 1, one: true, go98: ['[data-act="sAdd"]' + B(3)], go: ['[data-act="bOpen"]' + B(3), '[data-act="sAdd"]' + B(3)], done: `${ex(3)}.sets.length === 4` },
+  { n: "a later lift's muscles", was: 1, one: true, go98: ['[data-act="bMus"]' + B(3)], go: ['[data-act="bOpen"]' + B(3), '[data-act="bMus"]' + B(3)], done: `!!document.querySelector('#modal .sheet')` },
+  { n: "a later lift's rest started by hand", was: 1, one: true, go98: ['[data-act="tStart"]' + B(3)], go: ['[data-act="bOpen"]' + B(3), '[data-act="tStart"]' + B(3)], done: `!!document.querySelector('#timer:not([hidden])')` },
   { n: 'a lift moved down', was: 2, go: menu('bDown'), done: `${ex(1)}.exId === 'bench'` },
   { n: 'a lift swapped', was: 3, go: [...menu('bSwap'), '#pickList [data-act="pickDo"]'], done: `${ex(0)}.exId !== 'bench'` },
   { n: 'a lift taken out of the workout', was: 2, go: menu('bDel'), done: `${ex(0)}.exId !== 'bench'` },
@@ -47,7 +55,7 @@ const ACTIONS = [
   { n: 'two lifts made a superset', was: 2, go: menu('bSs'), done: `!!${ex(0)}.plan.ss && ${ex(0)}.plan.ss === ${ex(1)}.plan.ss` },
   { n: 'a note on a lift', was: 3, go: ['[data-act="bNote"]' + B(0), ['#mNote', 'Tight shoulder'], '#modal [data-act="noteSave"]'], done: `/Tight/.test(${ex(0)}.note)` },
   { n: 'the muscles a lift works', was: 1, go: ['[data-act="bMus"]' + B(0)], done: `!!document.querySelector('#modal .sheet')` },
-  { n: "a lift's chart and history", was: 2, go98: menu('bHist'), go: menu('liftOpen'), done: `!!document.querySelector('canvas')` },
+  { n: "a lift's workouts so far, read", was: 2, go98: menu('bHist'), go: menu('liftOpen'), done: `(m => m ? m.kind === 'exhist' : /195×9/.test(document.getElementById('view').innerText))(window.__ironlog.ui.modal)` },
   { n: "a video of a lift's form found", was: 2, go98: [menu('x')[0]], more: 1, go: [menu('x')[0]], done: `!!document.querySelector('#modal a[href*="youtube"]') && document.querySelector('#modal a[href*="youtube"]').getBoundingClientRect().height > 0` },
   { n: 'a lift switched to kg', was: 2, go98: ['[data-act="unitOpen"]' + B(0), '#modal [data-v="kg"]'], go: ['.blk [data-act="equipOpen"], [data-act="equipOpen"]', '#modal [data-v="kg"]'], done: `/kg/i.test(document.querySelector('.block').innerText)` },
   { n: "a lift's load step set", was: 4, go98: [...menu('bInc'), ['#incVal', '5'], '#modal [data-act="incSave"]'], go: ['[data-act="equipOpen"]', ['#modal [data-lf="inc"]', '5']], done: `Math.round(window.__ironlog.state.exercises.find(e => e.id === 'bench').inc / ${LB}) === 5` },
@@ -66,7 +74,7 @@ const ACTIONS = [
   { n: "today's workout skipped", was: 2, start: false, go: ['[data-act="startAltOpen"]', '#modal [data-act="altGo"][data-go="skipIt"]'], done: `!${D} && JSON.stringify(window.__ironlog.state.routines).length > 0 && !document.querySelector('#modal .sheet')` },
   { n: 'cardio opened to log', was: 2, start: false, go: ['[data-act="startAltOpen"]', '#modal [data-act="altGo"][data-go="cardioNew"]'], done: `/Cardio/.test(document.querySelector('#modal .sheet').innerText)` },
   { n: 'a past workout opened to log', was: 2, start: false, go: ['#tabs button[data-tab="history"]', '[data-act="pastOpen"]'], done: `!!document.querySelector('#modal .sheet')` },
-  { n: "the first lift's chart opened from Stats", was: 2, start: false, go: ['#tabs button[data-tab="dash"]', '#view [data-act="exOpen"], #view [data-act="liftOpen"]'], done: `!!document.querySelector('canvas')` },
+  { n: "a lift's chart opened from Stats", was: 3, start: false, go98: ['#tabs button[data-tab="dash"]', 'summary:has-text("Strength")', 'summary:has-text("Any Lift")'], go: ['#tabs button[data-tab="dash"]', 'summary:has-text("Strength")', '#view [data-act="liftOpen"]'], done: `[...document.querySelectorAll('canvas')].some(c => c.getBoundingClientRect().height > 0)` },
   { n: "the last workouts read in History", was: 1, start: false, go: ['#tabs button[data-tab="history"]'], done: `/Full Body/.test(document.getElementById('view').innerText)` }
 ];
 
@@ -104,7 +112,7 @@ const ACTIONS = [
       const done = await ev(f => !!new Function('return ' + f)(), a.done);
       if (!done) ok(false, `${a.n}: done by its buttons`, { taps: n, modal: await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind) });
       else if (OLD) ok(n === a.was, `${a.n}: ${n} in 2.98`, { said: a.was });
-      else ok(n <= a.was, `${a.n}: ${n}, ${a.was} in 2.98`);
+      else ok(n <= a.was + (a.one ? 1 : 0), `${a.n}: ${n}, ${a.was} in 2.98`);
     } catch (e) { ok(false, `${a.n}: its buttons`, [n, e.message.split('\n').slice(0, 4).join(' ')]); }
   }
   ok(!P.errors.length, 'no error on the page', P.errors.slice(0, 3));

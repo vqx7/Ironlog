@@ -71,7 +71,6 @@ import {
   noteSheet,
   quickSheet
 } from './sheetslift';
-import { setSheet } from './setsheet';
 import { musclePage } from './musclepage';
 import { bestsSheet } from './statsrecords';
 import { weekSetsSheet } from './statsmuscles';
@@ -300,7 +299,6 @@ export const SHEETS: Sheets = {
   // Changed in place, on the log.
   equip: { draw: equipSheet, typed: false, live: true },
   finish: { draw: finishSheet, typed: false, live: true },
-  set: { draw: setSheet, typed: false, live: true },
   sets: { draw: setsSheet, typed: false, live: true },
   machine: { draw: machineSheet, typed: true },
   variation: { draw: variationSheet, typed: true },

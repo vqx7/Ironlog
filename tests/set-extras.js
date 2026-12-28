@@ -2,7 +2,7 @@
 // where they mean something. A set of partials alone is a set of the week and nothing else: read as 0 reps it took the next
 // weight down. Of two sides the weaker one is the set's reps, and the weight lifted counts what each side did.
 //   1  What each reading makes of them, worked out by hand.
-//   2  A set's sheet, opened by its number, as a lifter uses it: its kind, partials, sides and Remove Set.
+//   2  As a lifter uses them: from the bar over the keypad while reps are typed, from the lift's menu, taken out again, and a set of partials alone.
 //   3  Typed or dictated.
 //   4  Kept: saved, edited in History, in the spreadsheet and read back, in the backup; and what it asks of the other phones.
 // EXTRAS_ONLY=1,3 runs some sections.
@@ -54,44 +54,72 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
     await be(P, ONE, [day('2026-12-08', ONE, [S(50, 9), S(50, 9), S(50, 8)])]);
     await P.page.click('#view .btn.primary'); await wait(300);
     const sets = () => ev(() => window.__ironlog.state.draft.ex[0].sets.map(x => ({ r: x.r, done: x.done, pt: x.pt, lr: x.lr, warm: x.warm, drop: x.drop })));
-    const openSet = async i => { await P.page.click(`[data-act="setOpen"][data-b="0"][data-s="${i}"]`); await wait(250); };
-    const type = async (k, v) => { const f = P.page.locator(`#modal [data-sf="${k}"]`); await f.fill(v); await f.blur(); await wait(200); };
     const text = sel => ev(s => (document.querySelector(s)?.textContent || '').replace(/\s+/g, ' ').trim(), sel);
-    let s; await openSet(2); await P.page.click('#modal [data-act="setAs"][data-k="warm"]'); await wait(250);
-    ok((await sets())[2].warm && !await ev(() => window.__ironlog.ui.modal), 'one tap makes it a warm-up and closes the sheet');
-    await openSet(2);
-    ok(await ev(() => document.querySelector('#modal [aria-pressed="true"]').textContent.includes('Warm-Up')), 'the sheet says what the set is');
-    await P.page.click('#modal [data-act="setAs"][data-k="drop"]'); await wait(250);
-    s = (await sets())[2]; ok(s.drop && !s.warm, 'and a drop set by one more', s);
-    await P.page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(200);
-    await openSet(0);
-    ok(await ev(() => !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)), 'opening it brings no keyboard up');
-    await type('pt', '4'); await type('left', '9'); await type('right', '8');
+    const reps = i => `.sg input[data-f="r"][data-b="0"][data-s="${i}"]`, tick = i => `[data-act="sDone"][data-b="0"][data-s="${i}"]`, xf = (k, i) => `.xs input[data-xf="${k}"][data-s="${i}"]`;
+    // The keypad: 336 px of the screen, told by the visible area as a phone does; up while a field has focus.
+    const KB = 336, keys = up => ev(h => { const vv = window.visualViewport; if (h) Object.defineProperty(vv, 'height', { configurable: true, get: () => innerHeight - h }); else delete vv.height; vv.dispatchEvent(new Event('resize')); }, up ? KB : 0);
+    const bar = () => ev(() => { const k = document.getElementById('kbar'), r = k.getBoundingClientRect(); return k.hidden ? null : { says: [...k.querySelectorAll('button')].map(x => x.textContent), top: Math.round(r.top), bottom: Math.round(r.bottom), page: Math.round(document.getElementById('page').getBoundingClientRect().bottom), low: Math.min(...[...k.querySelectorAll('button')].map(x => Math.round(x.getBoundingClientRect().height))) }; });
+    let s;
+    ok(!await bar() && !await ev(() => document.querySelector('.xs')), 'nothing of either shows before it is asked for');
+    await P.page.click(reps(0)); await keys(true); await P.page.keyboard.type('8'); await wait(150);
+    let k = await bar();
+    ok(k && k.says.join() === 'Left and Right,+ Partials', 'reps being typed on a lift done one side at a time, a bar offers both', k);
+    ok(k && k.bottom <= 844 - KB && k.page <= k.top && k.low >= 44, 'above the keypad, the page ending over it, its buttons big enough to tap', k);
+    ok(await ev(sel => { const r = document.querySelector(sel).getBoundingClientRect(), t = document.getElementById('kbar').getBoundingClientRect(); return r.bottom <= t.top; }, reps(0)), 'and the box typed in is seen');
+    await P.page.click('#kbar [data-k="pt"]'); await wait(150);
     s = (await sets())[0];
-    ok(s.r === 8 && s.pt === 4 && JSON.stringify(s.lr) === '[9,8]' && s.done, 'left 9 and right 8 make a set of 8, with its 4 partials', s);
-    await P.page.click('#modal .sheet-h .ib'); await wait(200);
-    ok(/Left 9, right 8 · 4 partials/.test(await text('#blk-0')), 'the card says both under the set', await text('#blk-0'));
-    await P.page.fill('.sg input[data-f="r"][data-b="0"][data-s="0"]', '10'); await P.page.locator('.sg input[data-f="r"][data-b="0"][data-s="0"]').blur(); await wait(250);
-    ok(!/Left 9/.test(await text('#blk-0')) && /4 partials/.test(await text('#blk-0')), 'reps typed on the row since are the set\'s: the sides from before go', await text('#blk-0'));
-    await openSet(1); await type('left', '9'); await type('right', '9');
+    ok(await ev(sel => document.activeElement === document.querySelector(sel), xf('pt', 0)) && !s.done && +s.r === 8, 'one tap goes on to the partials, the reps typed kept and the set not yet done', s);
+    await P.page.keyboard.type('4'); await wait(120);
+    ok((await bar())?.says.join() === 'Left and Right', 'the bar still offers the other', await bar());
+    await P.page.click('#kbar [data-k="lr"]'); await wait(150);
+    ok(await ev(sel => { const e = document.querySelector(sel); return document.activeElement === e && e.value === '8'; }, xf('left', 0)), 'left and right start from the reps typed');
+    await P.page.keyboard.type('9'); await wait(150);
+    s = (await sets())[0];
+    ok(s.r === 8 && s.pt === 4 && JSON.stringify(s.lr) === '[9,8]' && !s.done, 'left 9 and right 8 make a set of 8, with its 4 partials', s);
+    // On to the next set: its checkmark is where it was as the finger lands.
+    await ev(sel => { document.getElementById('page').scrollTop += document.querySelector(sel).getBoundingClientRect().top - 260; }, reps(1)); await wait(350);
+    const at = await ev(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + 20, r.top + 20]; }, reps(1));
+    await P.page.touchscreen.tap(...at); await wait(900);
+    s = await sets();
+    ok(s[0].done && !s[1].done && await ev(sel => document.activeElement === document.querySelector(sel), reps(1)), 'leaving it for the next set marks it done, and the tap lands on the box it was on', s);
+    ok(!await ev(() => document.querySelector('.xs')) && /Left 9, right 8, 4 partials/.test(await text('#blk-0')), 'its fields go, and the card says both under the set', await text('#blk-0'));
+    ok(/\b1 set\b|1 of 3/.test(await text('#view')) && s.length === 3, 'one set logged');
+    // From the menu: the last set done, which the second is once its box is left as it shows.
+    await ev(() => document.activeElement.blur()); await keys(false); await wait(200);
+    await P.page.click('[data-act="bMenu"][data-b="0"]'); await wait(250);
+    await P.page.click('#modal [data-op="xOpen"][data-k="pt"]'); await wait(300);
+    ok(await ev(sel => { const e = document.querySelector(sel); return !!e && e.value === '' && document.activeElement === e; }, xf('pt', 1)) && (await sets())[1].done && !await ev(() => window.__ironlog.ui.modal), 'the menu\'s "+ Partials" opens them for the last set done');
+    await P.page.click(reps(0)); await wait(400); await P.page.click('#kbar [data-k="pt"]'); await wait(200);
+    ok(await ev(sel => { const e = document.querySelector(sel); return !!e && e.value === '4'; }, xf('pt', 0)) && !await ev(() => document.querySelector('.xs input[data-s="1"]')), 'on another set the bar opens its own, as they are');
+    await P.page.click('.xs [data-act="xOff"][data-k="pt"]'); await wait(400);
+    s = (await sets())[0];
+    ok(!s.pt && JSON.stringify(s.lr) === '[9,8]' && s.done && !await ev(() => document.querySelector('.xs')), 'its ✕ takes them out, the sides left', s);
+    await P.page.fill(reps(0), '10'); await P.page.locator(reps(0)).blur(); await wait(300);
+    ok(!/Left 9/.test(await text('#blk-0')) && (await sets())[0].r === 10, 'reps typed on the row since are the set\'s: the sides from before go', await text('#blk-0'));
+    // Both sides the same.
+    await ev(() => { const L = window.__ironlog; L.act(() => { Object.assign(L.state.draft.ex[0].sets[1], { done: false, r: null }); }, { inProgress: true }); L.render(); });
+    await P.page.click(reps(1)); await wait(60); await P.page.click('#kbar [data-k="lr"]'); await wait(120);
+    ok(await ev(sel => document.querySelector(sel).value === '' && +document.querySelector(sel).placeholder > 0, xf('left', 1)), 'with no reps typed yet the sides show the set\'s gray number');
+    await P.page.keyboard.type('9'); await P.page.keyboard.press('Tab'); await wait(60); await P.page.fill(xf('right', 1), '9'); await wait(60);
+    await P.page.click(tick(1)); await wait(900);
     s = (await sets())[1];
-    ok(s.r === 9 && !s.lr && s.done, 'both sides the same are a set of 9, marked done as reps typed are', s);
-    await P.page.click('#modal .sheet-h .ib'); await wait(200);
-    await openSet(0); await P.page.click('#modal [data-act="setGo"]'); await wait(300);
-    ok((await sets()).length === 2 && !await ev(() => window.__ironlog.ui.modal), 'Remove Set takes a logged set out with no question');
-    await P.page.click('#toast button'); await wait(300);
-    s = (await sets())[0]; ok((await sets()).length === 3 && s.r === 10 && s.pt === 4, 'and Undo brings it back with its partials', s);
-    // Partials alone: 0 reps typed on the row, then its partials.
-    await ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.ex[0].sets.push({ w: null, r: null, rir: null, warm: false, drop: false, done: false }); }, { inProgress: true }); L.render(); });
-    await openSet(3); await type('pt', '7'); await P.page.click('#modal .sheet-h .ib'); await wait(200);
-    ok(!(await sets())[3].done, 'partials typed alone do not mark a set done');
-    await P.page.fill('.sg input[data-f="r"][data-b="0"][data-s="3"]', '0'); await P.page.locator('.sg input[data-f="r"][data-b="0"][data-s="3"]').blur(); await wait(300);
-    s = (await sets())[3];
-    ok(s.done && s.r === 0 && !await ev(() => window.__ironlog.ui.modal) && !/missed/i.test(await text('#toast, .toast')), '0 full reps with partials is logged, never as missed', [s, await text('#toast, .toast')]);
-    await be(P, TWO, []);
-    await P.page.click('#view .btn.primary'); await wait(300); await openSet(0);
-    ok(await ev(() => !document.querySelector('#modal [data-sf="left"]') && !!document.querySelector('#modal [data-sf="pt"]')), 'a lift done with both hands asks for no sides');
-    await P.page.click('#modal .sheet-h .ib'); await wait(200);
+    ok(s.r === 9 && !s.lr && s.done, 'both sides the same are a set of 9, done by its checkmark', s);
+    // Partials alone: 0 full reps, then its partials.
+    await P.page.click(reps(2)); await P.page.keyboard.type('0'); await P.page.click('#kbar [data-k="pt"]'); await wait(120); await P.page.keyboard.type('7'); await wait(80);
+    await P.page.click('#view .bh h3'); await wait(900);
+    s = (await sets())[2];
+    ok(s.done && s.r === 0 && s.pt === 7 && !await ev(() => window.__ironlog.ui.modal) && !/missed/i.test(await text('#toast, .toast')), '0 full reps with partials is logged, never as missed', [s, await text('#toast, .toast')]);
+    // A warm-up, a lift done with both hands, and a hold.
+    await be(P, TWO, []); await P.page.click('#view .btn.primary'); await wait(300);
+    await P.page.click(reps(0)); await wait(100);
+    ok((await bar())?.says.join() === '+ Partials', 'a lift done with both hands asks for no sides', await bar());
+    await ev(() => document.activeElement.blur()); await P.page.click('.wbtn[data-b="0"][data-s="0"]'); await wait(200); await P.page.click(reps(0)); await wait(100);
+    ok(!await bar(), 'and a warm-up for neither', await bar());
+    await ev(() => document.activeElement.blur()); await wait(100);
+    ok(!await bar(), 'with nothing typed the bar is gone');
+    await be(P, 'plank', []); await P.page.click('#view .btn.primary'); await wait(300); await P.page.click(reps(0)); await wait(100);
+    ok(!await bar(), 'a hold has none', await bar());
+    await ev(() => document.activeElement.blur());
   }
   if (run(3)) {
     const read = (t, bw) => ev(([t, bw]) => { const xs = window.__ironlog.parseSets(t, { bw }, null, v => v, false); return xs && xs.map(x => [x.w, x.r, x.pt || 0, x.lr || null]); }, [t, bw]);
@@ -115,7 +143,7 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
     ok(JSON.stringify(await kept()) === want, 'as read: sides that no longer make the set\'s reps are dropped, the reps standing', await kept());
     await ev(() => { window.__ironlog.ui.tab = 'history'; window.__ironlog.render(); });
     await P.page.click('[data-act="histToggle"]'); await wait(200);
-    const said = await ev(() => document.querySelector('.hitem .panel').textContent.replace(/\s+/g, ' '));
+    const said = await ev(() => document.querySelector('[data-act="histToggle"]').closest('li,article,section,.hcard,.hc').textContent.replace(/\s+/g, ' '));
     ok(/50×9 left and 8 right with 4 partials, 50×6 partials, 50×8/.test(said), 'History says them in words', said.slice(0, 200));
     await P.page.click('[data-act="histEdit"]'); await wait(300);
     await ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.ex[0].note = 'x'; }, { inProgress: true }); });

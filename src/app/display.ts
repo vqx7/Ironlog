@@ -136,10 +136,9 @@ export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]
 /** A set's partials and sides as its row says them under it: "3 partials", "Left 9, right 8"; '' with neither. */
 export function extrasSaid(ex: Pick<Exercise, 'timed'>, x: { r: number | string | null } & Extras): string {
   const lr = sidesOf(x),
-    s = ex.timed ? 's' : '';
-  return [lr ? `Left ${lr[0]}${s}, right ${lr[1]}${s}` : '', x.pt ? count(x.pt, 'partial') : '']
-    .filter(Boolean)
-    .join(' · ');
+    s = ex.timed ? 's' : '',
+    full = lr ? `Left ${lr[0]}${s}, right ${lr[1]}${s}` : x.pt && Number(x.r) > 0 ? count(Number(x.r), 'rep') : '';
+  return [full, x.pt ? count(x.pt, 'partial') : ''].filter(Boolean).join(', ');
 }
 /** Sets as done, in a line: "200×5, 200×5", warm-ups left out. */
 export const setsDone = (

@@ -98,6 +98,7 @@ import {
   blkIdx,
   blkIsOpen,
   blkIsShut,
+  blkUnshut,
   blkRef,
   keepOpen,
   mixSeen,
@@ -131,6 +132,8 @@ export const CAL_OFFER = { sessions: 3, weeks: 3 } as const;
 const PR_BUZZ = [30, 50, 30];
 /** The effort strip, or the set to do next, is scrolled into view when its bottom is within BAR_ROOM_PX.edge of the bars along the bottom, leaving BAR_ROOM_PX.gap. */
 const BAR_ROOM_PX = { edge: 8, gap: 16 } as const;
+/** How long after a tick the page may move to show the set to do next: past a second tap in the same place (a double tap is 300 ms at most, docs/EVIDENCE.md). Milliseconds. */
+const TICKS_MS = 350;
 /** A load under MIX_RANGE[0] or over MIX_RANGE[1] of last time's is asked about once: a per-dumbbell or per-side mix-up (a convention). */
 const MIX_RANGE = [0.6, 1.4] as const;
 /** A ticked exercise moves up this many milliseconds after the tick, and tries again after ORDER_MS.again while something is being typed or open. */
@@ -1391,14 +1394,14 @@ export function liftsOn(d: Draft): Set<DraftBlock> {
   );
 }
 
-/** How many of a block's sets its one line of warm-ups stands for: the warm-ups above its first set, or 0 once opened, or while one has no weight or reps to take. */
+/** How many of a block's sets its one line of warm-ups stands for: the warm-ups at its top, up to one shown as a row, or 0 while one has no weight or reps to take. */
 export function warmFolded(d: Draft, b: DraftBlock): number {
-  const n = b.sets.findIndex(notWarm),
+  const n = b.sets.findIndex(x => notWarm(x) || W.warmRow.has(x)),
     k = n < 0 ? b.sets.length : n,
     free = !!EX(b.exId).bw;
   const shown = (x: DraftSet, i: number): boolean =>
     (free || (x.w ?? greyW(b, i, d.date)) != null) && +(x.r ?? greyR(b, i) ?? 0) > 0;
-  return !W.warmOpen.has(b) && b.sets.slice(0, k).every(shown) ? k : 0;
+  return b.sets.slice(0, k).every(shown) ? k : 0;
 }
 /** The line of a card a drop set goes to: the one with the last set done, else the one to do now. */
 export const dropLine = (card: readonly DraftBlock[]): DraftBlock =>
@@ -1416,24 +1419,42 @@ export function stepAt(b: DraftBlock, bi: number): number {
 
 /* Making a lift the one you are on opens it and folds the one before, and a tick can take a line out of the card above
    its rows; none of it may move what is under the finger. So the row tapped, or the lift, is held where it was on screen
-   across the draw, by scrolling the page by what the draw moved it. */
-/** Makes lift bi the one you are on and draws the session with `draw`, keeping row si of it, or the lift itself, where it was on screen. */
-export function onLiftDraw(bi: number, draw: () => void, si?: number): void {
-  W.onLift = blkRef(bi);
-  // The set you are on is on the lift you are on.
-  if (W.onSet && blkIdx(W.onSet.b) !== bi) W.onSet = null;
-  const ref = W.onLift;
-  const topOf = (i: number): number | null => {
-    const el =
-      (si != null && document.querySelector(`.sg [data-act="sDone"][data-b="${i}"][data-s="${si}"]`)) ||
-      document.getElementById('blk-' + i);
+   across the draw, by scrolling the page by what the draw moved it. Near the top of the page there may be too little to
+   scroll by: then the lifts above that would have folded stay open (W.stay), until the next time one is started. */
+/** Draws the session with `draw`, keeping row si of lift bi, or the lift itself, where it was on screen. */
+export function heldDraw(bi: number, draw: () => void, si?: number): void {
+  const d = state.draft,
+    ref = blkRef(bi);
+  const topOf = (): number | null => {
+    const i = blkIdx(ref),
+      el =
+        (si != null && document.querySelector(`.sg [data-act="sDone"][data-b="${i}"][data-s="${si}"]`)) ||
+        document.getElementById('blk-' + i);
     return el ? el.getBoundingClientRect().top : null;
   };
-  const was = topOf(bi);
+  const was = topOf(),
+    open = [...document.querySelectorAll<HTMLElement>('#view .block:not(.folded):not(.ah)')].flatMap(
+      x => d?.ex[Number(x.dataset.bi)] ?? []
+    );
   draw();
-  const j = blkIdx(ref),
-    now = j >= 0 ? topOf(j) : null;
+  let now = topOf();
+  if (was != null && now != null && pageY() + now - was < 0) {
+    for (const x of open) W.stay.add(x);
+    draw();
+    now = topOf();
+  }
   if (was != null && now != null && now !== was) pageBy(now - was);
+}
+/** Makes lift bi the one you are on and draws the session with `draw` as heldDraw does; one folded by hand opens. */
+export function onLiftDraw(bi: number, draw: () => void, si?: number): void {
+  const d = state.draft,
+    b = d?.ex[bi];
+  W.onLift = blkRef(bi);
+  W.stay = new WeakSet();
+  // The set you are on is on the lift you are on.
+  if (W.onSet && blkIdx(W.onSet.b) !== bi) W.onSet = null;
+  if (d && b) for (const x of cardOf(d.ex, b)) blkUnshut(d.ex.indexOf(x), x);
+  heldDraw(bi, draw, si);
 }
 
 /** What a set's row shows, typed or in gray: what a tap that logs it saves. */
@@ -1488,15 +1509,25 @@ export function restFollow(): void {
    still to do, the first again after the last, so the lifter goes A1, A2,
    A1 without scrolling. Only the view moves: no field takes focus, so no
    keyboard comes up. */
+/* The page moved after a tick waits until the finger has left the checkmark, and for the last of several ticks in a row:
+   a second tap in the same place lands on the same set, never on the one the page brought there. */
+let toShow: ReturnType<typeof setTimeout> | undefined;
+/** Runs `show`, which moves the page to the set to do next, once the ticking has stopped. */
+function afterTicks(show: () => void): void {
+  clearTimeout(toShow);
+  toShow = setTimeout(show, TICKS_MS);
+}
+
 function ssNext(b: DraftBlock): void {
   const d = state.draft;
   if (!d || !b.plan.ss) return;
   const to = turnOf(d, b);
   if (!to) return;
   const bi = d.ex.indexOf(to);
-  const si = nextSet(to, notWarm);
-  requestAnimationFrame(() => {
-    const row = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
+  const si = nextSet(to, notWarm),
+    ref = blkRef(bi);
+  afterTicks(() => {
+    const row = document.querySelector(`[data-act="sDone"][data-b="${blkIdx(ref)}"][data-s="${si}"]`);
     const el = row && row.closest('.sg');
     if (el)
       try {
@@ -1514,8 +1545,9 @@ function nextSetClear(bi: number): void {
   const b = state.draft && state.draft.ex[bi];
   const si = b ? nextSet(b, notWarm) : -1;
   if (si < 0) return;
-  requestAnimationFrame(() => {
-    const row = document.querySelector(`[data-act="sDone"][data-b="${bi}"][data-s="${si}"]`);
+  const ref = blkRef(bi);
+  afterTicks(() => {
+    const row = document.querySelector(`[data-act="sDone"][data-b="${blkIdx(ref)}"][data-s="${si}"]`);
     const el = row && row.closest('.sg');
     if (!el) return;
     const lim = bottomBarsTop();
@@ -1806,7 +1838,8 @@ export function stepCard(i: number, dir: 1 | -1): boolean {
    remembered, not its place. Never in a superset, a past workout, or an
    edit from History, and never past the same lift (Last and grey reps read
    repeats of a lift by order), nor between two halves of a superset. */
-const blockUntouched = (b: DraftBlock | undefined): boolean =>
+/** Whether a block holds nothing of the lifter's yet: no set done, no number typed. */
+export const blockUntouched = (b: DraftBlock | undefined): boolean =>
   !!b && !b.sets.some(x => x.done) && b.sets.every(x => rowBlank(x));
 
 /** Where a block whose first set was just ticked moves up to, or -1. */

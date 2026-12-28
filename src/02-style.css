@@ -312,6 +312,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 /* While a keyboard is up for a field in the page, frame.ts ends the page where the keyboard begins (its height set
    on #page) and the bars along the bottom step aside: nothing floats above the keyboard or hides under its toolbar. */
 body.keys .tabs,body.keys #timer{visibility:hidden}
+/* Between the page and the keyboard while a set's reps are typed: what else the set can have. */
+#kbar{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-top:1px solid var(--line)}
+#kbar[hidden],body:not(.keys) #kbar{display:none}
 body.modal-open #page{overflow-y:hidden}
 /* An app, not a web page (r65.2, PENDING 369): a double tap is a tap, never a zoom (pinch stays, which iOS keeps
    for accessibility whatever a page says); a long press on the app's own words selects nothing and opens no Copy
@@ -720,11 +723,21 @@ label.field.across>select{flex:1;min-width:0;margin-top:0}
 .bh-m{min-width:0;align-self:center}
 .block.folded{padding:0;overflow:hidden}
 .fdr{display:flex;align-items:center}.block.folded .ssh{margin:12px 16px 0}
-.block.folded .bgrip{margin:0 -10px 0 6px}.block.folded .bgrip::before{left:-6px;right:-12px}
+/* A lift ahead: its name over its next set, which stands in the open card's columns, at the open card's edges. */
+.block.ah{padding:8px 16px 12px}
+.ahh{display:flex;align-items:center;margin-right:-8px}
+.ahh .bgrip{margin:0 0 0 -8px}
+.ahn{flex:1;min-width:0;min-height:44px;margin:0;padding:4px 0 4px 6px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ahn b{display:block;font:700 calc(16*var(--t))/1.25 var(--font);overflow-wrap:anywhere}
+.ahn>span{display:block;margin-top:1px;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
+.ahn .nt{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ahn .ij{color:var(--yellow)}
+.ahh .ib{flex:none;border-color:transparent;background:none;box-shadow:none;color:var(--muted)}
+.ahh .ib.hasnote::after{box-shadow:0 0 0 2px var(--surface)}
 /* During a drag every exercise is one line, so the list fits on the screen;
    the copy under the finger too (Sortable sizes it from the open block). */
 body.blkdrag #view section.block:not(.folded),body.blkdrag .sortable-fallback{padding:4px 12px 4px 16px;margin:6px 0;height:auto!important}
-body.blkdrag #view section.block:not(.folded)>:not(.bh),body.blkdrag .sortable-fallback>:not(.bh),body.blkdrag .block .bh>:not(.bgrip):not(.bh-m),body.blkdrag .block .ssh{display:none}
+body.blkdrag #view section.block:not(.folded)>:not(.bh):not(.ahh),body.blkdrag .sortable-fallback>:not(.bh):not(.ahh),body.blkdrag .ahh>:not(.bgrip):not(.ahn),body.blkdrag .ahn span,body.blkdrag .block .bh>:not(.bgrip):not(.bh-m),body.blkdrag .block .ssh{display:none}
 body.blkdrag .block .bh{align-items:center}body.blkdrag .block .bgrip{margin:0 0 0 -8px}
 body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .block.folded .bfold{min-width:0;flex:1 1 auto;width:auto}
@@ -1098,7 +1111,12 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .rirb.unset{color:var(--muted);font-weight:600}
 .rirb[aria-expanded="true"]{border-color:var(--volt-line);box-shadow:0 0 0 1px var(--volt-line)}
 .sg.done .rirb{border-color:color-mix(in srgb,var(--volt-line) 55%,transparent);background:var(--volt-soft)}
-.sgsaid{margin:2px 0 8px 40px}
+.sgsaid{margin:2px 50px 8px 40px;text-align:right}
+/* A set's partials or two sides, typed under its row, the ✕ under its checkmark (setextras.ts). */
+.xs{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:6px}
+.xs label{display:flex;align-items:center;gap:6px;font-size:calc(13*var(--t));color:var(--muted)}
+.block .xs input{width:calc(56*var(--t));padding:6px 4px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.xs .ib{flex:none;color:var(--muted)}
 .rirstrip{display:flex;align-items:center;gap:6px;margin:6px 0 2px;padding:6px;border-radius:999px;background:var(--surface-2);border:0;animation:rsIn .14s ease-out}
 @keyframes rsIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .rirstrip .rs-l{font:700 calc(11*var(--t)) var(--font);letter-spacing:.1em;color:var(--muted);padding:0 4px 0 2px}
@@ -1161,9 +1179,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .bf-pr{flex:none;background:var(--gold);color:var(--on-gold);font:800 calc(11*var(--t))/1 var(--font);letter-spacing:.08em;padding:4px 7px;border-radius:6px}
 .bfold .chev{flex:none}
 /* A lift ahead: its weight and what it is to give at the end of its row, as Today's list has them. */
-.bf-v{flex:none;max-width:48%;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);text-align:right}
-.bf-v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
-.bf-v .ij{color:var(--yellow)}
 /* A lift's warm-ups in one line, ticked in one tap, in the columns of its sets. */
 .wul{display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:6px}
 .wul .n{font:700 calc(15*var(--t)) var(--font);color:var(--yellow);text-align:center}

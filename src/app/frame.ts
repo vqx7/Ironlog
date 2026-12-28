@@ -181,11 +181,11 @@ function keysOff(): void {
 }
 
 /** Fits the page to the keyboard (the head of this file says why): while a keyboard is up for a field in the page,
-    the page ends at the keyboard's top, the bars along the bottom step aside (the class keys on the body), and the
+    the page ends at the keyboard's top, or at the bar over it, the bars along the bottom step aside (the class keys on the body), and the
     field shows above the keyboard, where it showed if it fits there, with the document at its top. With no keyboard
     up the page and the bars are given back, and the document put back as frameSettle does. Run on every change that
     can bring, move or take away a keyboard. */
-function frameFit(): void {
+export function frameFit(): void {
   const f = pageField();
   let kh = f ? keysNow() : 0;
   if (f && kh) {
@@ -202,9 +202,11 @@ function frameFit(): void {
   // How far iOS has moved the screen to show the field: made the page's own scroll, so the field stays where it shows.
   const moved = window.scrollY + (vv ? vv.offsetTop : 0);
   const top = parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0;
-  const tall = Math.max(0, screenH() - kh - top);
   keysOn = true;
   document.body.classList.add('keys');
+  // What a set's reps can have besides (setextras.ts) stands between the page and the keyboard.
+  const bar = document.getElementById('kbar')?.getBoundingClientRect().height ?? 0;
+  const tall = Math.max(0, screenH() - kh - top - bar);
   pg.style.height = `${tall}px`;
   // Below the update bar when it shows: it sticks at the page's top.
   const ub = document.getElementById('updbar');

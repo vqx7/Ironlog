@@ -115,16 +115,18 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     it = plannedAt(b),
     // Where a drop set or a test set goes: after the last set done, whichever line of the plan it was in.
     after = d.ex.indexOf(card.filter(x => x.sets.some(y => y.done && isMain(y))).pop() ?? b);
-  const op = (o: string, l: string, x: { off?: boolean; cls?: string; at?: number } = {}): TemplateResult =>
-    html`<button type="button" class=${`btn ${x.cls ?? ''}`} data-act="bMenuDo" data-op=${o} data-b=${String(x.at ?? m.b)} ?disabled=${!!x.off}>${l}</button>`;
+  const op = (o: string, l: string, x: { off?: boolean; cls?: string; at?: number; k?: string } = {}): TemplateResult =>
+    html`<button type="button" class=${`btn ${x.cls ?? ''}`} data-act="bMenuDo" data-op=${o} data-b=${String(x.at ?? m.b)} data-k=${x.k ?? nothing} ?disabled=${!!x.off}>${l}</button>`;
   const row = (o: string, l: string, sub: string, data: Record<string, string> = {}): TemplateResult =>
     navRow(l, 'bMenuDo', { sub, data: { op: o, b: String(m.b), ...data } });
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bmH"><div class="sheet-h"><h3 id="bmH">${itemName(b)}</h3>${closeX()}</div>
     <h4 class="gl">Today's Sets</h4>
-    <div class="mg">${op('wAdd', '+ Warm-Up Set')}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('setOpen', '+ Partials', { at: after })}${e.perSide ? op('setOpen', 'Left and Right', { at: after }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
+    <div class="mg">${op('wAdd', '+ Warm-Up Set')}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('xOpen', '+ Partials', { at: after, k: 'pt' })}${e.perSide ? op('xOpen', 'Left and Right', { at: after, k: 'lr' }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
     ${group([
       row('equipOpen', 'Weight and Equipment', `${gearSaid(b.exId)}, ${stepsSaid(b.exId, b.plan)}`),
-      row('liftOpen', 'About This Lift', 'Chart, bests, every workout, how-to', { ex: b.exId })
+      row('liftOpen', 'About This Lift', 'Chart, bests, every workout', { ex: b.exId }),
+      howToRow(e),
+      navRow('Muscles Worked', 'bMus', { data: { b: String(m.b) } })
     ])}
     <h4 class="gl">Change</h4>
     ${group([

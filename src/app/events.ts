@@ -31,7 +31,7 @@ import { HISTORY_ACTS, historyInput } from './history';
 import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
 import { PLAN_ACTS, planChange, planInput } from './plan';
 import { loadChange, loadInput } from './liftload';
-import { SET_ACTS, setChange, setInput } from './setsheet';
+import { EXTRA_ACTS, extraChange, extraInput } from './setextras';
 import { FINISH_ACTS } from './finishsheet';
 import { RECAP_ACTS } from './recap';
 import { LINE_ACTS } from './planlines';
@@ -93,7 +93,7 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...PICK_ACTS,
   ...START_ACTS,
   ...LIFT_ACTS,
-  ...SET_ACTS,
+  ...EXTRA_ACTS,
   ...FINISH_ACTS,
   ...RECAP_ACTS,
   ...WKMENU_ACTS,
@@ -267,7 +267,7 @@ function onInput(e: Event): void {
   // History's search.
   if (historyInput(t)) return;
   // A lift's load step, load jump and heaviest load, on whichever screen or sheet (src/app/liftload.ts).
-  if (loadInput(t) || setInput(t)) return;
+  if (loadInput(t) || extraInput(t)) return;
   if (t.dataset.band) {
     bandInput(t);
     return;
@@ -310,7 +310,7 @@ function onChange(e: Event): void {
   if (importChange(t)) return;
   // Plan's fields: an exercise's numbers, a day's name and rest day, Move to.
   if (planChange(t)) return;
-  if (loadChange(t) || setChange(t)) return;
+  if (loadChange(t) || extraChange(t)) return;
   if (t.dataset.gym) {
     gymField(t);
     return;

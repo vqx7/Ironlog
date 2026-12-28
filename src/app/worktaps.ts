@@ -28,18 +28,7 @@ import {
   oddReps
 } from './live';
 import { showTab, state, ui } from './store';
-import {
-  blockDone,
-  cardOf,
-  cardsOf,
-  lineNow,
-  newRow,
-  editFp,
-  madeLoad,
-  setLoad,
-  setName,
-  draftCardio
-} from './session';
+import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setName, draftCardio } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit, DraftBlock, DraftSet } from './types';
 import { setShort } from './display';
@@ -68,8 +57,7 @@ import {
   prSaid,
   autoFold,
   foldSoon,
-  liftsOn,
-  pairOf,
+  heldDraw,
   warmFolded,
   freeLoad,
   draftEntered,
@@ -116,14 +104,6 @@ const REORDER_BACK_MS = 30000;
 // The block a tap names by its data-b, or null.
 const tapBlock = (t: Tap): DraftBlock | null => (state.draft && state.draft.ex[Number(t.dataset.b)]) || null;
 
-/* What the buttons under a card act on: its lift, or, a superset being done together, every lift of it: "Mark All Done"
-   and "Skip Remaining" all their sets, "+ Set" and "− Set" the line each is on. */
-/** The cards the buttons under `b`'s card are for (above). */
-const togetherWith = (d: Draft, b: DraftBlock): DraftBlock[][] => (b.plan.ss ? pairOf(d, b) : [cardOf(d.ex, b)]);
-/** The line each of those cards is on: the one to do now, its last once all are done. */
-const footLines = (d: Draft, b: DraftBlock): DraftBlock[] =>
-  b.plan.ss ? pairOf(d, b).map(c => lineNow(c) ?? c[c.length - 1]) : [b];
-
 /** A set of the workout, by its block and its place in it. */
 interface At {
   b: DraftBlock;
@@ -162,28 +142,18 @@ export function logRows(d: Draft, rows: readonly At[]): DraftSet[] {
   );
   return shown.map(x => x.s);
 }
-/* Opened by a tap: one ahead is the lift you are on from then, with its superset, and the one that was open stays
-   open, so nothing moves under the finger. */
-/** Opens lift bi of the workout (above). */
+/** Opens lift bi of the workout by hand: one with sets left is the lift you are on from then. It stays where it was on the screen. */
 function openLift(bi: number): void {
   const d = state.draft,
     b = d?.ex[bi];
   if (!d || !b) return;
-  const ahead = !cardOf(d.ex, b).every(blockDone),
-    open = [...(ahead && !d.past && !d.editingId ? [...liftsOn(d), ...togetherWith(d, b).flat()] : []), b];
-  for (const x of new Set(open.flatMap(x => cardOf(d.ex, x)))) {
-    if (!cardOf(d.ex, x).every(blockDone)) openAhead.add(x);
+  const card = cardOf(d.ex, b),
+    left = !card.every(blockDone);
+  for (const x of card) {
+    if (left) openAhead.add(x);
     blkOpen(d.ex.indexOf(x), x);
   }
-  if (ahead) W.onLift = blkRef(bi);
-  rerenderKeepScroll();
-  const el = document.getElementById('blk-' + bi);
-  if (el)
-    try {
-      el.scrollIntoView({ block: 'nearest' });
-    } catch (e) {
-      // Scrolling is best effort; the exercise is open either way.
-    }
+  (left ? onLiftDraw : heldDraw)(bi, redraw);
 }
 /** Goes to a set that needs a number of its own, its lift open and the field that lacks it marked and focused. */
 export function toField(d: Draft, b: DraftBlock, si: number): void {
@@ -225,10 +195,11 @@ function backToGray(d: Draft, b: DraftBlock, si: number): void {
   if (s.r != null && +s.r === greyR(b, si)) s.r = null;
   freeLoad(b, si, d.date);
 }
-/** After sets were logged or skipped together: the cards done fold after their moment, and the screen stays where it was. */
-function settled(d: Draft, b: DraftBlock, cards: readonly DraftBlock[][]): void {
+/** After sets of a lift were logged or skipped together: it folds after its moment once done, and the screen stays where it was. */
+function settled(d: Draft, b: DraftBlock): void {
+  const card = cardOf(d.ex, b);
   W.onSet = null;
-  for (const c of cards) if (c.every(blockDone)) foldSoon(c);
+  if (card.every(blockDone)) foldSoon(card);
   onLiftDraw(d.ex.indexOf(b), redraw);
   if (W.foldT) clearTimeout(W.foldT);
   const ref = blkRef(d.ex.indexOf(b));
@@ -244,14 +215,6 @@ function setRemove(t: Tap): void {
   const bi = Number(t.dataset.b);
   const b = d && d.ex[bi];
   if (!d || !b || !b.sets.length) return;
-  // Under a superset, one less of each of its lifts, where each has one not begun to give up.
-  const blankOf = (x: DraftBlock): number => x.sets.reduce((k, y, i) => (rowBlank(y) ? i : k), -1);
-  const each = footLines(d, b);
-  if (each.length > 1 && each.every(x => x.sets.length > 1 && blankOf(x) >= 0)) {
-    act(() => each.forEach(x => setOut(x, blankOf(x))), { inProgress: true });
-    rerenderKeepScroll();
-    return;
-  }
   const lastOf = (want: (x: DraftSet) => boolean): number => b.sets.reduce((k, x, i) => (want(x) ? i : k), -1);
   const blank = lastOf(rowBlank),
     open = lastOf(x => !x.done);
@@ -261,7 +224,7 @@ function setRemove(t: Tap): void {
   } else removeSet(b, blank >= 0 ? blank : open >= 0 ? open : b.sets.length - 1);
 }
 /** Takes one set out of a lift, with Undo: a lift's only one takes the lift with it. */
-export function removeSet(b: DraftBlock, si: number): void {
+function removeSet(b: DraftBlock, si: number): void {
   const d = state.draft,
     x = b.sets[si];
   if (!d || !x) return;
@@ -428,7 +391,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (W.lastAuto && Date.now() - W.lastAuto.t < AUTO_CONFIRM_MS && s.done) {
       W.lastAuto = null;
       W.onSet = null;
-      onLiftDraw(bi, redraw);
+      onLiftDraw(bi, redraw, si);
       return;
     }
     const b = d.ex[bi];
@@ -474,12 +437,9 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!d || !b) return;
     act(
       () => {
-        // Under a superset, one more of each of its lifts.
-        for (const x of footLines(d, b)) {
-          const ld = x.sets.reduce((k, y, i) => (y.done && isWork(y) && !y.drop ? i : k), -1);
-          x.sets.push(newRow());
-          if (ld >= 0) assessSet(d.ex.indexOf(x), ld);
-        }
+        const ld = b.sets.reduce((k, y, i) => (y.done && isWork(y) && !y.drop ? i : k), -1);
+        b.sets.push(newRow());
+        if (ld >= 0) assessSet(d.ex.indexOf(b), ld);
       },
       { inProgress: true }
     );
@@ -542,6 +502,26 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     onLiftDraw(bi, redraw);
   },
+  // A set's number: working, warm-up, drop, working, the row where it was.
+  sWarm(t) {
+    const s = draftSet(t);
+    const b = tapBlock(t);
+    if (!s || !b) return;
+    act(
+      () => {
+        if (isMain(s)) {
+          s.warm = true;
+          W.warmRow.add(s);
+        } else if (s.warm) {
+          s.warm = false;
+          s.drop = true;
+        } else s.drop = false;
+        adjSync(b);
+      },
+      { inProgress: true }
+    );
+    heldDraw(Number(t.dataset.b), redraw, Number(t.dataset.s));
+  },
   sDel: setRemove,
   /* Warm-ups go in at the top, already flagged, so they stay out of every
      analytic, and are seeded from the working load; each new one goes after
@@ -579,6 +559,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     act(
       () => {
         const row = newRow({ warm: true });
+        W.warmRow.add(row);
         // A load the app made, with the unit it was made in.
         madeLoad(row, w);
         b.sets.splice(at, 0, row);
@@ -590,15 +571,15 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     say('warmupAdded');
   },
   // The load the last working set was, or will be (a grey load counts); a missed set's is passed over.
-  /* One tap marks every set left of a lift done, as each row shows, or, under a superset, of its lifts, with Undo (V,
+  /* One tap marks every set left of a lift done, as each row shows, with Undo (V,
      item 10). A set with no weight or reps to take, or one far off, stops it before anything is logged: its field is
      marked, and the message names it. A warm-up with nothing to take is left as it is. */
   markAll(t) {
     const d = state.draft,
       b = tapBlock(t);
     if (!d || !b) return;
-    const cards = togetherWith(d, b),
-      rows = leftIn(cards.flat()).filter(({ b: x, si }) => !x.sets[si].warm || !unfit(d, x, si));
+    const card = cardOf(d.ex, b),
+      rows = leftIn(card).filter(({ b: x, si }) => !x.sets[si].warm || !unfit(d, x, si));
     const bad = rows.find(({ b: x, si }) => unfit(d, x, si));
     if (bad) {
       toField(d, bad.b, bad.si);
@@ -607,42 +588,31 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     if (!rows.length) return;
     const said = rows.map(({ b: x, si }) => setShort(EX(x.exId), shownAs(d, x, si))),
-      alike = cards.length === 1 && said.every(x => x === said[0]);
+      alike = said.every(x => x === said[0]);
     const done = logRows(d, rows);
-    settled(d, b, cards);
+    settled(d, b);
     sayWith('setsLogged', { sets: count(rows.length, 'set'), at: alike ? said[0] : null });
     // A PR said as a tick says it (prOfBatch).
-    for (const c of cards)
-      prOfBatch(
-        d.ex.indexOf(c[0]),
-        done.filter(x => c.some(y => y.sets.includes(x)))
-      );
+    prOfBatch(d.ex.indexOf(b), done);
   },
-  // The sets not done go, with Undo; a line, or a superset's lift, with none done goes with them.
+  // The sets not done go, with Undo; a line of the lift's plan with none done goes with them.
   skipLeft(t) {
     const d = state.draft,
       b = tapBlock(t);
     if (!d || !b) return;
-    const cards = togetherWith(d, b),
-      n = leftIn(cards.flat()).filter(({ b: x, si }) => !x.sets[si].warm).length;
+    const card = cardOf(d.ex, b),
+      n = leftIn(card).filter(({ b: x, si }) => !x.sets[si].warm).length;
     act(
       () => {
-        for (const c of cards)
-          if (c.every(x => !x.sets.some(y => y.done && !y.warm))) {
-            keepLiftMachine(d, c);
-            keepOpen(() => d.ex.splice(d.ex.indexOf(c[0]), c.length));
-            repairSupersets(d);
-          } else
-            for (const x of c) {
-              x.sets = x.sets.filter(y => y.done);
-              if (x.sets.some(y => !y.warm)) adjSync(x);
-              else lineOut(x);
-            }
+        for (const x of card) {
+          x.sets = x.sets.filter(y => y.done);
+          if (x.sets.some(y => !y.warm)) adjSync(x);
+          else lineOut(x);
+        }
       },
       { inProgress: true, undo: true }
     );
-    const now = cards.map(c => c.filter(x => d.ex.includes(x))).filter(c => c.length);
-    settled(d, now[0][0], now);
+    settled(d, card.find(x => d.ex.includes(x)) ?? b);
     sayWith('setsSkipped', { sets: count(n, 'set') });
   },
   // The one line of a lift's warm-ups ticked, or, all ticked, unticked.
@@ -675,7 +645,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   warmOpen(t) {
     const b = tapBlock(t);
     if (!b) return;
-    W.warmOpen.add(b);
+    for (const s of b.sets) if (s.warm) W.warmRow.add(s);
     redraw();
   },
   dropAdd(t) {

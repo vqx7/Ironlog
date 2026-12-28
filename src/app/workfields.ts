@@ -10,7 +10,19 @@ import { EX, fromDOf, liftU } from './live';
 import { state, ui } from './store';
 import { drawing, fieldShown } from './view';
 import type { Field } from './view';
-import { W, blkIdx, blkRef, setRef, draftSet, greyIn, needHere, onRedraw, redraw, unloaded } from './workstate';
+import {
+  W,
+  blkIdx,
+  blkRef,
+  setRef,
+  draftSet,
+  greyIn,
+  needHere,
+  onRedraw,
+  redraw,
+  touched,
+  unloaded
+} from './workstate';
 import {
   acceptGrey,
   autoPending,
@@ -34,9 +46,8 @@ import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
 import { hasReps } from './setkinds';
+import { extraBlur, extraIs, extrasStart } from './setextras';
 
-/** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
-const TOUCH_MS = 700;
 /** With the effort strip about to open, an auto-mark waits this long for it before it marks the set. */
 const STRIP_WAIT_MS = 2000;
 
@@ -117,7 +128,7 @@ export function workoutInput(t: Field): boolean {
       { inProgress: true, soon: true }
     );
     W.onSet = setRef(bi, si);
-    onLiftDraw(bi, redraw);
+    onLiftDraw(bi, redraw, si);
     return true;
   }
   const b = t.dataset.bind;
@@ -189,11 +200,12 @@ export function workoutChange(t: Field): boolean {
         });
       return true;
     }
-    const near = (sel: string): boolean =>
-      !d.past && !!W.lastDown.el && Date.now() - W.lastDown.t < TOUCH_MS && !!W.lastDown.el.closest(sel);
+    const near = (sel: string): boolean => !d.past && !!touched(t)?.closest(sel);
     if (s.done && s.r == null) {
       setDone(bi, si, false);
       t.dataset.cleared = '1';
+    } else if (!s.done && (extraIs(bi, si) || touched(t)?.closest('#kbar'))) {
+      // Its partials or sides are being typed: it is marked as the lifter leaves those (setextras.ts).
     } else if ((state.settings.autoDone || d.past) && !s.done && hasReps(s)) {
       const toRir = near(`.rirb[data-b="${bi}"][data-s="${si}"]`);
       const toW = !toRir && near(`.sg input[data-f="w"][data-b="${bi}"][data-s="${si}"]`);
@@ -379,23 +391,22 @@ function workoutFocus(e: FocusEvent): void {
   }
   if (!t.matches('.sg input[data-f="w"]')) return;
   // Focused by a touch on it just now (noteDown ran first): its release is still to come.
-  if (W.lastDown.el !== t || Date.now() - W.lastDown.t > TOUCH_MS) return;
+  if (touched() !== t) return;
   armLoad(t);
   W.selAgain = t;
 }
 
-/* A set's field focused on the lift minus and plus are on makes it the set you are on, drawn at once so the
-   strip and the mark follow; the strip stays where it is, so nothing moves. A field on another lift waits for a number
-   typed, which moves the pills there, keeping the lift tapped in place. Drawn before the load field is made
-   ready to be typed over (armLoad), whose grey number a draw would take back out. */
+/* A set's field focused makes it the set you are on, and its lift the one you are on: a lift ahead opens around the
+   field, which is the same one and stays where it was under the finger, the keyboard up (onLiftDraw). Drawn before the
+   load field is made ready to be typed over (armLoad), whose grey number a draw would take back out. */
 function onSetFocus(t: HTMLInputElement): void {
   const d = state.draft;
   const bi = Number(t.dataset.b),
     si = Number(t.dataset.s);
   const b = d && d.ex[bi];
-  if (!d || !b || !b.sets[si] || d.editingId || !liftsOn(d).has(b) || stepAt(b, bi) === si) return;
+  if (!d || !b || !b.sets[si] || d.editingId || (liftsOn(d).has(b) && stepAt(b, bi) === si)) return;
   W.onSet = setRef(bi, si);
-  redraw();
+  onLiftDraw(bi, redraw, si);
 }
 
 // A load field made ready to be typed over, on a tap or Next: a grey load put in, the number selected, and the first key replacing it.
@@ -470,6 +481,7 @@ function workoutBlur(e: FocusEvent): void {
   if (!(t instanceof HTMLInputElement)) return;
   if (W.replaceNext === t) W.replaceNext = null;
   if (W.selAgain === t) W.selAgain = null;
+  if (t.matches('.xs input') && extraBlur(t, e.relatedTarget)) return;
   // A grey load left untouched goes back to grey: nothing was typed.
   if (greyIn.has(t)) {
     greyTyped(t);
@@ -484,6 +496,7 @@ function workoutBlur(e: FocusEvent): void {
     setTimeout(autoPending, 0);
     return;
   }
+  if (t.matches('.sg input[data-f]') && extraBlur(t, e.relatedTarget)) return;
   // A reps field left as it was (empty, so its grey reps, or holding the set's own reps) confirms that number.
   if (!t.matches('.sg input[data-f="r"]') || (t.value.trim() && !sameReps(t))) return;
   if (t.dataset.cleared) {
@@ -495,8 +508,7 @@ function workoutBlur(e: FocusEvent): void {
     si = Number(t.dataset.s);
   const to = e.relatedTarget;
   if (to instanceof HTMLElement && to.dataset.b === t.dataset.b && to.dataset.s === t.dataset.s) return;
-  const dn = W.lastDown;
-  const dest = to instanceof Element ? to : Date.now() - dn.t < TOUCH_MS && dn.el !== t ? dn.el : null;
+  const dest = to instanceof Element ? to : touched(t);
   if (
     dest &&
     !dest.closest('.sg input[data-f]') &&
@@ -512,6 +524,7 @@ function workoutBlur(e: FocusEvent): void {
 /** Adds the session screen's listeners to the page: where a touch lands and is released (capture), a field left, a field focused, and a key about to change one. Called once at start, after the page's own. */
 export function workoutStart(): void {
   onRedraw(drawNow);
+  extrasStart();
   // A workout set up on an earlier day and begun today reads its exercises again for today, as the date field does.
   onDayMoved(d => {
     for (const b of d.ex) refreshBlock(b);
