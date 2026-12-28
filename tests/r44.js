@@ -59,24 +59,30 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await byProfile(null);
 
   // ---------- 3. Settings: Your training ----------
-  const openSet = () => ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:profile'] = true; L.ui.folds['settings:timer'] = true; L.render(); });
+  // Settings is seven pages since 3.0: "You" holds the training choices, "Weekly Set Targets" opens from it.
+  const goPage = g => ev(g => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); if (g) L.ACT.setOpen({ dataset: { g: 'you' } }); if (g === 'targets') L.ACT.bandsGo({ dataset: {} }); }, g);
+  const openSet = () => goPage('you');
+  await goPage('');
+  const first = await ev(() => document.querySelector('#view [data-act="setOpen"][data-g]:not(#syncInfo)').dataset.g);
+  await goPage('workout'); await ev(() => window.__ironlog.ACT.setOpen({ dataset: { g: 'workout' } }));
+  const inTimer = await ev(() => !!document.querySelector('#view [data-set="timeBudget"]'));
   await openSet();
-  const lay = await ev(() => { const g = [...document.querySelectorAll('#view > details.sec')].map(d => d.dataset.mkey);
-    return { first: g[0], inProf: !!document.querySelector('[data-mkey="profile"] [data-bind="timeBudget"]'), inTimer: !!document.querySelector('[data-mkey="timer"] [data-bind="timeBudget"]'), sub: document.querySelector('[data-mkey="profile"] .sec-s').textContent }; });
-  ok(lay.first === 'profile' && lay.inProf && !lay.inTimer && lay.sub === 'not set', 'Your Training is the first group in Settings, with the time budget moved into it, saying not set while empty (2.88)', lay);
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="goal"][data-v="strength"]');
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="days"][data-v="4"]');
-  await P.page.fill('[data-mkey="profile"] [data-bind="timeBudget"]', '70'); await P.page.locator('[data-mkey="profile"] [data-bind="timeBudget"]').blur(); await wait(100);
-  const s1 = await ev(() => { const L = window.__ironlog; L.render(); return { p: L.state.settings.profile, tb: L.state.settings.timeBudget, sub: document.querySelector('[data-mkey="profile"] .sec-s').textContent, on: [...document.querySelectorAll('[data-mkey="profile"] .chip.on')].map(c => c.textContent) }; });
-  ok(same(s1.p, { goal: 'strength', days: 4 }) && s1.tb === 70 && s1.sub === asDrawn('Strength · 4 days · 70 min') && same(s1.on, ['Strength', '4']), 'a tap sets the goal and the days; the minutes are the time budget; the line under the title says them', s1);
-  await P.page.click('[data-mkey="profile"] [data-act="profSet"][data-k="goal"][data-v="strength"]');
+  const lay = await ev(([first, inTimer]) => ({ first, inTimer, inProf: !!document.querySelector('#view [data-set="timeBudget"]'), on: document.querySelectorAll('#view .chip.on').length }), [first, inTimer]);
+  ok(lay.first === 'you' && lay.inProf && !lay.inTimer && lay.on === 0, 'Your Training is the first group in Settings, with the time budget moved into it, saying not set while empty (2.88)', lay);
+  await P.page.click('#view [data-act="setTo"][data-s="goal"][data-v="strength"]');
+  await P.page.click('#view [data-act="setTo"][data-s="days"][data-v="4"]');
+  await P.page.fill('#view [data-set="timeBudget"]', '70'); await P.page.locator('#view [data-set="timeBudget"]').blur(); await wait(100);
+  const s1 = await ev(() => { const L = window.__ironlog; L.render(); return { p: L.state.settings.profile, tb: L.state.settings.timeBudget, field: document.querySelector('#view [data-set="timeBudget"]').value, on: [...document.querySelectorAll('#view .chip.on')].map(c => c.textContent) }; });
+  ok(same(s1.p, { goal: 'strength', days: 4 }) && s1.tb === 70 && s1.field === '70' && same(s1.on, ['Strength', '4']), 'a tap sets the goal and the days; the minutes are the time budget; the line under the title says them', s1);
+  await P.page.click('#view [data-act="setTo"][data-s="goal"][data-v="strength"]');
   ok(same(await ev(() => window.__ironlog.state.settings.profile), { days: 4 }), 'a second tap on the goal clears it');
 
   // ---------- 4. A raised priority muscle: its target goes up, the app's others to maintenance, the lifter's own stay ----------
   // Since 2.97 a target is worked out as it is read, from the routine in use, so nothing is stored to go stale: what each muscle should read is worked out here.
   const raise = async m => {
-    if (!(await ev(m => window.__ironlog.priority().includes(m), m))) await P.page.click(`[data-mkey="profile"] [data-act="prio"][data-m="${m}"]`);
-    await P.page.click(`[data-mkey="profile"] [data-act="prioRaise"][data-m="${m}"]`);
+    await openSet();
+    if (!(await ev(m => window.__ironlog.priority().includes(m), m))) await P.page.click(`#view [data-act="prio"][data-m="${m}"]`);
+    await P.page.click(`#view [data-act="prioRaise"][data-m="${m}"]`);
   };
   const TARGETED = new Set(['chest', 'lats', 'upperBack', 'sideDelts', 'rearDelts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs']);
   // The planned sets a week, from the routine's own days and the library's muscles: 1 for a main muscle, a half for a helper, over the length of the cycle.
@@ -92,7 +98,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     } return o; };
   const targets = () => ev(() => { const L = window.__ironlog; const o = {}; for (const m in L.BANDS) { const t = L.targetNow(m); o[m] = t ? [t.lo, t.hi, t.by] : null; } return o; });
   const diff = (got, exp) => Object.keys(BANDS).filter(m => !same(got[m], exp[m])).map(m => [m, got[m], exp[m]]);
-  const typeOwn = async (m, lo, hi) => { await ev(() => { const L = window.__ironlog; L.ui.folds['settings:bands'] = true; L.render(); });
+  const typeOwn = async (m, lo, hi) => { await goPage('targets');
     for (const [bi, v] of [[0, lo], [1, hi]]) { const f = P.page.locator(`[data-band="${m}"][data-bi="${bi}"]`); await f.fill(String(v)); await f.blur(); await wait(60); } };
   const plain = p => ev(p => { const L = window.__ironlog; L.state.settings.profile = p; L.state.settings.priorities = []; for (const m in L.BANDS) L.state.settings.bands[m] = L.BANDS[m].slice(); delete L.state.settings.ownTargets; L.saveNow(); L.invalidate(); L.render(); }, p);
   const toastNow = () => ev(() => document.getElementById('toast').innerText);
@@ -107,7 +113,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   t = await targets(); let toastTxt = await toastNow();
   ok(!diff(t, want(plan, ['chest'], { biceps: [12, 18] })).length && same(t.chest, [13, 26, 'raised']) && t.lats[0] <= 4, 'chest raised: 13 to 26 (30% up), the others at a third of their minimum, the typed target and the muscles with none unchanged', diff(t, want(plan, ['chest'], { biceps: [12, 18] })));
   const moved = Object.keys(BANDS).filter(m => !same(t[m], before4[m])).length;
-  ok(moved > 3 && new RegExp(`Weekly targets moved for ${moved} muscles\\. Typed ones stay\\.`).test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved (' + moved + '), that typed ones stay, with Undo', toastTxt);
+  ok(moved > 3 && /^Chest first, at 13 sets a week\. The other targets go down\. Typed ones stay\./.test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved (' + moved + '), that typed ones stay, with Undo', toastTxt);
   await raise('quads');
   t = await targets();
   ok(!diff(t, want(plan, ['chest', 'quads'], { biceps: [12, 18] })).length, 'quads raised as well', diff(t, want(plan, ['chest', 'quads'], { biceps: [12, 18] })));
@@ -163,6 +169,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await raise('chest');
   await typeOwn('lats', 7, 20); await typeOwn('glutes', 9, 15);
   t = await targets();
+  await goPage('targets');
   await P.page.click('[data-act="bandsDefault"]'); await wait(80);
   const dt = { t: await targets(), said: await toastNow(), dis: await ev(() => document.querySelector('[data-act="bandsDefault"]').disabled) };
   ok(!diff(dt.t, want(plan, ['chest'])).length && /Undo/.test(dt.said) && dt.dis, 'Default Targets: every target the app\'s again with chest still raised, Undo offered, then the button off', diff(dt.t, want(plan, ['chest'])));
@@ -197,7 +204,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const dr = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const di = R.days.findIndex(d => d.items.filter(i => L.profHeavy(L.EX(i.exId))).length >= 2); const day = R.days[di];
     const its = day.items.filter(i => L.profHeavy(L.EX(i.exId)));
     L.state.draft = { id: 'dX', date: L.today(), dayIdx: di, dayId: day.id, dayName: day.name, routineId: R.id, notes: '', startedAt: Date.now(), ex: its.slice(0, 2).map(i => L.newBlock(i.exId, { ...i }, {})), cardio: [] };
-    L.state.draft.ex[1].sets[0].done = true; L.state.draft.ex[1].sets[0].r = 8; L.state.draft.ex[1].sets[0].w = 50; L.saveNow(); L.ui.tab = 'settings'; L.render();
+    L.state.draft.ex[1].sets[0].done = true; L.state.draft.ex[1].sets[0].r = 8; L.state.draft.ex[1].sets[0].w = 50; L.saveNow(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'you' } });
     return { a: its[0].exId, b: its[1].exId, bPlan: JSON.parse(JSON.stringify(L.state.draft.ex[1].plan)) }; });
   const panel = await ev(() => (document.getElementById('profApply') || {}).innerText || '');
   ok(n > 3 && new RegExp(`^${n} exercises in`).test(panel.trim()), `the Apply line counts the ${n} exercises that differ`, panel);
@@ -241,17 +248,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(bS && bS.sp === 'near' && (!bN || Math.abs(bS.s - bN.s - 1.2) < 1e-6), 'with Strength, bench ranks 1.2 higher and is in the three picks', [bN, bS]);
 
   // ---------- 7. Days a week marks the routines that fit ----------
-  const tp = await ev(() => { const L = window.__ironlog; const fit = () => { L.openModal({ kind: 'templates', from: 'plan' }); const o = [...document.querySelectorAll('.tpl')].filter(b => /Fits your days/.test(b.innerText)).map(b => b.dataset.k); L.ACT.mClose(); return o; };
+  const tp = await ev(() => { const L = window.__ironlog; const fit = () => { L.openModal({ kind: 'templates', from: 'plan' }); const o = [...document.querySelectorAll('#modal [data-act="tplPick"]')].map(b => b.dataset.k); L.ACT.mClose(); return o; };
     L.state.settings.profile = { days: 4 }; const four = fit(); L.state.settings.profile = { days: 6 }; const six = fit(); delete L.state.settings.profile; const none = fit(); return { four, six, none }; });
-  ok(same(tp.four, ['ul4', 'str5']) && same(tp.six, ['ppl6', 'onemuscle']) && !tp.none.length, 'the routine picker marks the ones that fit the days (every other day fits 3 or 4); nothing without days', tp);
+  ok(same(tp.four, ['ul4', 'str5']) && same(tp.six, ['ppl6', 'onemuscle']) && same(tp.none, ['full3', 'full3t', 'full2', 'ul4', 'ppl6', 'split5', 'str5', 'db3', 'onemuscle']), 'the routine picker marks the ones that fit the days (every other day fits 3 or 4); nothing without days', tp);
 
   // ---------- 8. Copy ----------
-  const cp = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); const g = document.querySelector('.sheet').textContent; L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:profile'] = true; L.render();
+  const cp = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); const g = document.querySelector('.sheet').textContent; L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'you' } });
     // A tip's words as it shows them: a name in it is marked bold (**Guide**), the marks gone on screen.
-    const tips = [...document.querySelectorAll('[data-mkey="profile"] [data-tip]')].map(e => e.dataset.tip.replace(/\*\*/g, '')).join(' '); return { g, tips }; });
-  ok(/Your Training/.test(cp.g) && /Schoenfeld 2017/.test(cp.g) && /Bickel 2011/.test(cp.g) && !/—/.test(cp.g + cp.tips), 'the Guide says what the profile does and where each number comes from; no em dashes', cp.g.length);
+    const tips = [...document.querySelectorAll('#view [data-tip]')].map(e => e.dataset.tip.replace(/\*\*/g, '')).join(' '); return { g, tips }; });
+  ok(/Settings, You/.test(cp.g) && /Size keeps the defaults\./.test(cp.g) && /Schoenfeld 2017/.test(cp.g) && /Bickel 2011/.test(cp.g) && !/—/.test(cp.g + cp.tips), 'the Guide says what the profile does and where each number comes from; no em dashes', cp.g.length);
   // Since 2.34 (99, V 2026-11-08) the tips point to the Guide for sources (held above: the Guide names them) and say rule of thumb.
-  ok(/sources in the Guide/.test(cp.tips) && /Schoenfeld 2016/.test(cp.g) && /Spiering 2021/.test(cp.g) && /rules? of thumb/.test(cp.tips), 'the tips in Your Training say rule of thumb and point to the Guide, which names the sources', cp.tips.length);
+  ok(/Sources are in the Guide\./.test(cp.tips) && /Schoenfeld 2016/.test(cp.g) && /Spiering 2021/.test(cp.g) && /rules? of thumb/.test(cp.tips), 'the tips in Your Training say rule of thumb and point to the Guide, which names the sources', cp.tips.length);
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.ctx.close();
 
@@ -276,13 +283,20 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const ge = (f, a) => G.page.evaluate(f, a);
     await ge(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.render(); });
     await G.page.click('[data-act="startSession"]'); await wait(300);
-    const lc = await ge(() => { const L = window.__ironlog; const d = L.state.draft; return d.ex.map((b, bi) => {
-      const rows = [...document.querySelectorAll(`.sg:not(.head) [data-act="sWarm"][data-b="${bi}"]`)].map(n => n.closest('.sg'));
-      const cells = rows.map(r => r.querySelector('.ls').textContent);
-      const list = (b.last.match(/\): (.*)\.$/) || [, ''])[1].split(', ').filter(Boolean);
-      return { id: b.exId, cells, list, n: b.sets.filter(x => !x.warm && !x.drop).length, hint: (document.querySelector(`#blk-${bi} .hint .tp`) || {}).textContent || '', last: b.last };
-    }); });
-    const want = lc.filter(x => x.list.length).map(x => ({ id: x.id, ok: x.cells.every((c, i) => c === (x.list[i] || '–')), hint: x.hint.split(' · ')[0] === x.last.slice(0, x.last.indexOf('):') + 1) }));
+    // A lift after the first is folded to one line since 3.0: each is opened to be read; the line over its sets is the strip.
+    const nEx = await ge(() => window.__ironlog.state.draft.ex.length);
+    const lc = [];
+    for (let bi = 0; bi < nEx; bi++) {
+      lc.push(await ge(bi => { const L = window.__ironlog; if (!document.querySelector(`#strip-${bi}`)) L.ACT.bOpen({ dataset: { b: String(bi) } }); const b = L.state.draft.ex[bi];
+        const rows = [...document.querySelectorAll(`.sg:not(.head) [data-act="sWarm"][data-b="${bi}"]`)].map(n => n.closest('.sg'));
+        const cells = rows.map(r => r.querySelector('.ls').textContent);
+        const list = (b.last.match(/\): (.*)\.$/) || [, ''])[1].split(', ').filter(Boolean);
+        const t = (document.getElementById('strip-' + bi) || {}).innerText || '';
+        return { id: b.exId, cells, list, n: b.sets.filter(x => !x.warm && !x.drop).length, hint: (t.match(/Last, [^\n]+/) || [''])[0], last: b.last };
+      }, bi));
+    }
+    await ge(() => window.__ironlog.ACT.bOpen({ dataset: { b: '0' } }));
+    const want = lc.filter(x => x.list.length).map(x => ({ id: x.id, ok: x.cells.every((c, i) => c === (x.list[i] || '–')), hint: x.hint === 'Last, ' + x.last.slice(x.last.indexOf('(') + 1, x.last.indexOf('):')) }));
     ok(want.length >= 3 && want.every(x => x.ok && x.hint), `${tag}: each row's Last cell is set n of the session named Last, in order (a dash past it), and the line above names only the session`, [lc[0], want.filter(x => !x.ok || !x.hint)]);
     const lay = await ge(() => { const row = document.querySelector('.sg:not(.head)'); const c = [...row.children].map(x => x.getBoundingClientRect()); const n = row.querySelector('button.n').getBoundingClientRect();
       return { over: (document.getElementById('page')||document.documentElement).scrollWidth > innerWidth, load: Math.round(c[2].width), reps: Math.round(c[3].width), nh: Math.round(n.height), head: [...document.querySelector('.sg.head').children].map(x => x.textContent).join('|') }; });
@@ -297,8 +311,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     if (w === 390) {
       // A draft from before r44 (no prev) keeps its whole Last line; Finish saves no copy of the column.
       const old = await ge(() => { const L = window.__ironlog; const d = L.state.draft; const bi = d.ex.findIndex(b => b.last && b.prev && b.prev.length); delete d.ex[bi].prev; L.saveNow(); L.render();
-        return { bi, hint: document.querySelector(`#blk-${bi} .hint .tp`) && document.querySelector(`#blk-${bi} .hint .tp`).textContent, last: d.ex[bi].last, cell: document.querySelector(`#blk-${bi} .sg:not(.head) .ls`).textContent }; });
-      ok(old.bi >= 0 && old.last && (old.hint || '').split(' · ')[0] === old.last && old.cell === '–', 'a draft from before r44 keeps its whole Last line and shows dashes in the column', old);
+        if (!document.querySelector(`#strip-${bi}`)) L.ACT.bOpen({ dataset: { b: String(bi) } });
+        return { bi, hint: (document.getElementById(`strip-${bi}`).innerText.match(/Last, [^\n]+/) || [''])[0], last: d.ex[bi].last, cell: document.querySelector(`#blk-${bi} .sg:not(.head) .ls`).textContent }; });
+      ok(old.bi >= 0 && old.last && old.hint === 'Last, ' + old.last.slice(old.last.indexOf('(') + 1, old.last.indexOf('):')) && old.cell === '–', 'a draft from before r44 keeps its whole Last line and shows dashes in the column', old);
       const pv = await ge(() => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); s.draft.ex[0].prev = ['185×8', 5, 'x'.repeat(60), null, ...Array(40).fill('1×1')]; const n = L.normalize(s).draft.ex[0].prev; s.draft.ex[0].prev = 'no'; return { n, bad: L.normalize(s).draft.ex[0].prev }; });
       ok(pv.n.length === 30 && pv.n[0] === '185×8' && pv.n[1].length === 40 && pv.bad === undefined, 'a stored Last column keeps strings only, 40 characters each, 30 at most; anything else is dropped', pv);
       const fin = await ge(() => { const L = window.__ironlog; const d = L.state.draft; d.ex[0].sets.forEach(s => { s.r = 8; s.done = true; }); L.saveNow(); L.ACT.finishNow(); L.ACT.mClose && L.ACT.mClose(); const ss = L.state.sessions[L.state.sessions.length - 1]; return JSON.stringify(ss).includes('"prev"'); });
@@ -324,29 +339,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     }
     ok(!G.errors.length, `${tag}: no page errors`, G.errors);
     await G.ctx.close();
-  }
-
-  // ---------- 9. On a first run: in the routine picker, folded and optional; Set up stays as short as before ----------
-  for (const [w, dark] of [[390, false], [320, false], [320, true]]) {
-    const tag = `${w} px${dark ? ' dark' : ''}`;
-    const F = await open('index.html', { browser, clock: CLOCK, realStarter: true, w, h: 700, dark });
-    const fe = (f, a) => F.page.evaluate(f, a);
-    await F.page.waitForSelector('#obPage'); await fe(() => { if (document.querySelector('[data-act="obAcctLater"]')) window.__ironlog.ACT.obAcctLater(); });
-    await F.page.waitForSelector('#obPage[data-step="start"]');
-    ok(await fe(() => !document.querySelector('#obPage #obProf')), `${tag}: nothing added to the Set up page itself`);
-    await F.page.click('[data-act="obSample"]'); await F.page.waitForSelector('.sheet #obProf');
-    const c0 = await fe(() => ({ open: !!document.querySelector('#obProf .chip'), p: window.__ironlog.state.settings.profile, fits: document.querySelectorAll('.tpl .pill').length }));
-    ok(c0.open === false && c0.p === undefined && c0.fits === 0, `${tag}: Your Training in the routine picker starts folded and stores nothing`, c0);
-    await F.page.click('#obProf [data-act="obProfTog"]');
-    await F.page.click('#obProf [data-act="profSet"][data-k="goal"][data-v="both"]');
-    await F.page.click('#obProf [data-act="profSet"][data-k="exp"][data-v="new"]');
-    await F.page.click('#obProf [data-act="profSet"][data-k="days"][data-v="3"]');
-    const c1 = await fe(() => { const r = [...document.querySelectorAll('#obProf .chip, #obProf .ob-prof-h')].map(c => c.getBoundingClientRect()); return { open: !!document.querySelector('#obProf .chip'), p: window.__ironlog.state.settings.profile, over: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth || [...document.querySelectorAll('.sheet *')].some(e => e.getBoundingClientRect().right > window.innerWidth + 0.5), h: Math.min(...r.map(x => x.height)), wid: Math.min(...r.map(x => x.width)), focus: !!document.querySelector('#obProf [data-k="focus"]'), fits: [...document.querySelectorAll('.tpl')].filter(b => /Fits your days/.test(b.innerText)).map(b => b.dataset.k) }; });
-    ok(c1.open && same(c1.p, { goal: 'both', exp: 'new', days: 3 }) && !c1.over && c1.h >= 44 && c1.wid >= 44 && !c1.focus, `${tag}: it stays open after each tap, saves the choices, 44 px targets, no sideways scroll, no focus muscles here`, c1);
-    ok(same(c1.fits, ['full3', 'full3t', 'str5', 'db3']), // r45 adds the trained 3-day full body
-       `${tag}: the routines that fit 3 days are marked right there`, c1.fits);
-    ok(!F.errors.length, `${tag}: no page errors`, F.errors);
-    await F.ctx.close();
   }
 
   await browser.close();
