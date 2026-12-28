@@ -325,12 +325,16 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
   };
   const card = Q => Q.page.evaluate(() => {
     const one = s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, off = document.querySelector('#blk-0 [data-act="bBackOff"]');
-    return { target: one('#blk-0 .hint b'), offer: off ? off.closest('#tp-0').innerText.replace(/\s+/g, ' ').trim() : '', high: off ? (r => [-20, 20].every(k => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + k) === off) ? 40 : 0)(off.getBoundingClientRect()) : 0, rowY: Math.round(document.querySelector('#blk-0 .sg:not(.head)').getBoundingClientRect().y), loads: [...document.querySelectorAll('#blk-0 .sg:not(.head) [data-f="w"]')].map(e => e.value || e.placeholder).join(), toast: one('#toast') };
+    // The strip's first cell: "Target, 185 lb" over what the sets are to give ("6+ a set"), its i left out.
+    const cell = document.querySelector('#strip-0 > div'), lab = cell ? [...cell.querySelector('.l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('') : '', val = cell ? cell.querySelector('.v').innerText : '';
+    return { target: `${lab} ${val}`.replace(/\s+/g, ' ').trim(), offer: off ? off.closest('p').innerText.replace(/\s+/g, ' ').trim() : '', high: off ? (r => [-20, 20].every(k => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + k) === off) ? 40 : 0)(off.getBoundingClientRect()) : 0, rowY: Math.round(document.querySelector('#blk-0 .sg:not(.head)').getBoundingClientRect().y), loads: [...document.querySelectorAll('#blk-0 .sg:not(.head) [data-f="w"]')].map(e => e.value || e.placeholder).join(), toast: one('#toast') };
   });
   const setsDone = async (Q, rs) => { for (let k = 0; k < rs.length; k++) { await Q.page.fill(`#view input[data-f="r"][data-b="0"][data-s="${k}"]`, String(rs[k])); await Q.page.evaluate(() => document.activeElement && document.activeElement.blur()); await wait(100); await Q.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${k}"]`); await wait(120); } };
+  // "Complete Workout" asks once where sets are left: saved with what is done.
+  const saveIt = async Q => { await wait(250); if (await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'finish'); })) { await Q.page.click('#modal [data-act="finSave"]'); await wait(250); } };
   const next = async (Q, date) => {
     await Q.page.click('#view [data-act="finish"]');
-    for (let k = 0; k < 6; k++) { await wait(200); if (!(await Q.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await Q.page.click('#modal [data-act="mOk"]'); }
+    await saveIt(Q);
     await wait(200); await Q.page.evaluate(d => window.__setClock(d + 'T10:00:00'), date); await begin(Q); return card(Q);
   };
   // ---- 4. "Back Off" on a stalled lift, by taps.
@@ -341,14 +345,14 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     if (ok(/^No gain\. Back Off to 165\slb/.test(a.offer) && /185\slb/.test(a.target) && a.loads === '185,185,185', '4. ten weeks at 185 x 8, 7, 7 on 6 to 10: the usual target, and "Back Off to 165 lb" under it', a)) {
       ok(a.high >= 40, '4. its button takes a thumb over 40 px of height', a);
       await Q.page.click('#blk-0 [data-act="bBackOff"]'); await wait(250); const b = await card(Q);
-      ok(/165\slb for 6\+ reps in every set/.test(b.target) && b.loads === '165,165,165' && !b.offer && b.rowY === a.rowY && /Undo/.test(b.toast), '4. one tap: 165 lb for 6 or more in every set, in gray in all three, the sets where they were, with Undo', { a, b });
+      ok(/^Target, 165\slb 6\+ a set$/.test(b.target) && b.loads === '165,165,165' && !b.offer && b.rowY === a.rowY && /Undo/.test(b.toast), '4. one tap: 165 lb for 6 or more in every set, in gray in all three, the sets where they were, with Undo', { a, b });
       await Q.page.click('#toast [data-act="undo"]'); await wait(250); const c = await card(Q);
       ok(c.loads === '185,185,185' && c.offer === a.offer && c.target === a.target, '4. Undo: as it was', c);
       await Q.page.click('#blk-0 [data-act="bBackOff"]'); await wait(200); await setsDone(Q, [10, 10, 10]);
       const n = await next(Q, '2026-12-14');
-      ok(/^(Today: )?175\slb for 6\+/.test(n.target) && !n.offer, '4. done at the top of the range: 175 next, and the lift is not called stalled', n);
+      ok(/^Target, 175\slb 6\+ a set$/.test(n.target) && !n.offer, '4. done at the top of the range: 175 next, and the lift is not called stalled', n);
       await setsDone(Q, [10, 10, 10]); const m = await next(Q, '2026-12-21');
-      ok(/^(Today: )?185\slb for 6\+/.test(m.target) && !m.offer, '4. then 185, the load it was taken down from', m);
+      ok(/^Target, 185\slb 6\+ a set$/.test(m.target) && !m.offer, '4. then 185, the load it was taken down from', m);
     }
     await Q.ctx.close(); await Q.browser.close();
     // The offer goes with the first set done, and the sets under the finger stay where they are.
@@ -359,7 +363,7 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     }
     // The narrowest phone and the longest load: the line keeps to the card, and the page to the screen.
     const N = await lift({ id: 'dbBench', log: same(10, 125, [8, 7, 7]), w: 320 }), n0 = await card(N);
-    const n1 = await N.page.evaluate(() => { const e = document.querySelector('#tp-0'), c = document.querySelector('#blk-0').getBoundingClientRect(), last = [...e.children].map(x => x.getBoundingClientRect().right); return { page: (document.getElementById('page') || document.documentElement).scrollWidth, screen: innerWidth, line: Math.max(...last), card: c.right }; });
+    const n1 = await N.page.evaluate(() => { const e = document.querySelector('#blk-0 [data-act="bBackOff"]').closest('p'), c = document.querySelector('#blk-0').getBoundingClientRect(), last = [...e.children].map(x => x.getBoundingClientRect().right); return { page: (document.getElementById('page') || document.documentElement).scrollWidth, screen: innerWidth, line: Math.max(...last), card: c.right }; });
     ok(/^No gain\. Back Off to 1\d\d(\.5)?\slb/.test(n0.offer) && n1.page <= n1.screen && n1.line <= n1.card, '4. at 320 px, three-digit dumbbells: "Back Off" fits its card, and the page the screen', { ...n1, offer: n0.offer });
     await N.ctx.close(); await N.browser.close();
     for (const [what, o, then] of [
@@ -374,10 +378,11 @@ const LIFT = { dumbbell: 'dbCurl', stack: 'legExt', bar: 'bench' };
     const five = w => Array(5).fill(`${w}x5`).join(), f0 = await rows();
     ok(f0 === five(100), '4. a guard: 95 lb 5 x 5 done, every row asks 100 for 5', f0);
     await setsDone(F, [3, 3, 3, 3, 3]);
-    const said = await F.page.evaluate(() => document.querySelector('#blk-0').innerText.replace(/\s+/g, ' '));
-    ok(/0 of 5 sets hit 5 at that load/.test(said) && !/[Bb]eaten/.test(said), '4. a guard: 3 in every set is not the target beaten', said.slice(0, 400));
+    const said = await F.page.evaluate(() => document.querySelector('#blk-0').innerText.replace(/\s+/g, ' ')), f3 = await card(F), met = await F.page.evaluate(() => !!document.querySelector('#strip-0 .met'));
+    // The strip still says the target, 100 lb, and is not marked reached: nothing on the card calls it beaten.
+    ok(/^Target, 100\slb/.test(f3.target) && !met && !/[Bb]eaten/.test(said), '4. a guard: 3 in every set is not the target beaten', said.slice(0, 400));
     await F.page.click('#view [data-act="finish"]');
-    for (let k = 0; k < 6; k++) { await wait(200); if (!(await F.page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!(m && m.kind === 'confirm'); }))) break; await F.page.click('#modal [data-act="mOk"]'); }
+    await saveIt(F);
     await wait(200); const recap = await F.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
     ok(!/[Tt]arget [Bb]eaten|[Bb]eat your target/.test(recap), '4. a guard: nor does the recap say so', recap.slice(0, 500));
     await F.page.evaluate(() => window.__setClock('2026-12-14T10:00:00')); await begin(F); const f1 = await rows();
