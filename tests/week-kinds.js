@@ -67,17 +67,23 @@ const ev = (P, f, a) => P.page.evaluate(f, a);
 async function said(P) {
   await ev(P, () => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
   await wait(60);
-  const today = await ev(P, () => ({ ask: (document.querySelector('#view .kban.k-deload') || { innerText: '' }).innerText.replace(/\s+/g, ' '), tile: (document.querySelector('.tile[data-sec="consistency"]') || { innerText: '' }).innerText.replace(/\s+/g, ' ') }));
+  // The deload offered on Today is the card's notice in 3.0 ("#notice", of the deload kind; a banner before).
+  const today = await ev(P, () => ({ ask: (document.querySelector('#view #notice.k-deload') || { innerText: '' }).innerText.replace(/\s+/g, ' '), tile: (document.querySelector('.tile[data-sec="consistency"]') || { innerText: '' }).innerText.replace(/\s+/g, ' ') }));
   await ev(P, () => { const L = window.__ironlog; L.ui.tab = 'dash'; Object.assign(L.ui.folds, { 'dash:consistency': true, 'dash:sub:block': true, 'dash:volume': true }); L.ui.volMode = 'trend'; L.ui.dashMuscle = 'chest'; L.render(); });
   await wait(350);
   const stats = await ev(P, () => {
     const L = window.__ironlog; const t = s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
     const con = document.getElementById('sec-consistency');
-    const lines = con ? [...con.querySelectorAll('p')].map(p => p.innerText.replace(/\s+/g, ' ').trim()) : [];
+    /* Consistency's lines are rows of a name and its figure in 3.0, read here as "name: figure" (the "i" beside a name
+       left out): "Planned workouts, 2 weeks: 8 of 8", "Streak: 8 weeks, your best", "Last deload or rest week: 2 weeks ago". */
+    const rows = con ? [...con.querySelectorAll('p.kv')].map(p => { const n = p.querySelector('span').cloneNode(true); n.querySelectorAll('button').forEach(b => b.remove()); return `${n.textContent.replace(/\s+/g, ' ').trim()}: ${(p.querySelector('b') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim()}`; }) : [];
+    const row = re => rows.find(x => re.test(x)) || '';
+    // This Block vs Last: its heading, its table and the line under it, up to the next heading.
+    const blockText = () => { const out = []; for (let e = document.getElementById('sub-block'); e && (out.length === 0 || e.tagName !== 'H4'); e = e.nextElementSibling) out.push(e.innerText.replace(/\s+/g, ' ').trim()); return out.join(' '); };
     const a8 = L.avgWeeks(8), a4 = L.avgWeeks(4), sk = L.weekStreak();
     const pick = a => a && { weeks: a._weeks, light: a._light, rest: a._rest, brk: a._brk, missed: a._missed };
-    return { streak: sk.weeks, best: sk.best, sstreak: t('.sstreak .skn'), why: t('#skWhy'), whyAct: (document.querySelector('#skWhy button') || { dataset: {} }).dataset.act || '', adh: t('#adhLine'),
-      lighter: lines.find(x => /lighter week/i.test(x) && !/left out/.test(x)) || '', block: t('#sub-block'), a8: pick(a8), a4: pick(a4), a4txt: a4 ? L.avgWeeksTxt(a4) : '', a8txt: a8 ? L.avgWeeksTxt(a8) : '',
+    return { streak: sk.weeks, best: sk.best, sstreak: (/^Streak: (\d+) weeks?\b/.exec(row(/^Streak: /)) || ['', ''])[1], why: t('#skWhy'), whyAct: (document.querySelector('#skWhy button') || { dataset: {} }).dataset.act || '', adh: row(/^Planned workouts, /),
+      lighter: row(/^Last deload or rest week: /), block: blockText(), a8: pick(a8), a4: pick(a4), a4txt: a4 ? L.avgWeeksTxt(a4) : '', a8txt: a8 ? L.avgWeeksTxt(a8) : '',
       due: L.lighterOffer(), recent: L.recentLighter(28) };
   });
   // The word under each week of the weekly chart, by the week's label.
@@ -112,12 +118,12 @@ const BREAKS = [
     const seq = (r.words || []).slice(-7, -1);
     ok(JSON.stringify(seq) === JSON.stringify(['Skipped', 'Deload', 'Rest', '', 'Lighter', '']), '1. the charts say Skipped, Deload, Rest, nothing, Lighter, nothing under those weeks', r.words);
     ok(r.a8 && r.a8.light === 2 && r.a8.rest === 1 && r.a8.brk === 1 && r.a8.missed === 0, '1. the averages leave out the two lighter weeks, the rest week and the skipped one', r.a8);
-    ok(/Last lighter week: 2 weeks ago/.test(r.lighter), '1. Consistency names the lighter week of Dec 7', r.lighter);
+    ok(/^Last deload or rest week: 2 weeks ago$/.test(r.lighter), '1. Consistency names the lighter week of Dec 7', r.lighter);
     ok(r.streak === 8 && r.sstreak === '8', '1. the streak is 8 weeks: the open workout neither adds its week nor breaks it', { streak: r.streak, best: r.best });
     ok(/Lower B from Fri is still open/.test(r.why) && r.whyAct === 'wkResume', '1. and the open workout is named under it, a tap away', { why: r.why, act: r.whyAct });
     ok(/2 weeks: 8 of 8/.test(r.adh), '1. adherence leaves the rest week and the waiting week out', r.adh);
     ok(!r.due && !r.ask, '1. no lighter week is offered', { due: r.due, ask: r.ask });
-    ok(/lighter week/.test(r.block) && /left out/.test(r.block), '1. This Block vs Last says what it left out', r.block);
+    ok(/This block: 2 deload weeks and a rest week left out\. Last: a week with a break left out\./.test(r.block), '1. This Block vs Last says what it left out', r.block);
     ok(!P.errors.length, '1. no page error', P.errors);
     await P.ctx.close();
   }
@@ -127,8 +133,8 @@ const BREAKS = [
     const P = await lifter(late(0.6, 2)); const r = await said(P);
     ok(!r.ask && r.due === null, '2. the Monday after a deload from the Friday, Today asks for no deload', { ask: r.ask, due: r.due });
     ok(r.recent === '2026-12-04', '2. and the coach holds one back for four weeks from it', r.recent);
-    ok(/Last lighter week: 1 week ago/.test(r.lighter), '2. Consistency says it was last week', r.lighter);
-    ok(/a lighter week left out/.test(r.a4txt), '2. the averages leave it out, as a lighter week', r.a4txt);
+    ok(/^Last deload or rest week: 1 week ago$/.test(r.lighter), '2. Consistency says it was last week', r.lighter);
+    ok(/a deload week left out/.test(r.a4txt), '2. the averages leave it out, as a lighter week', r.a4txt);
     await P.ctx.close();
     // One Lighter Day by itself (a deload of one day) leaves its week a week of training: the ask comes, as it did.
     const Q = await lifter(late(0.6, 2, 'deload', '2026-12-04', '2026-12-04')); const q = await said(Q);
@@ -152,7 +158,7 @@ const BREAKS = [
     const after = by => [...base, ...week('2026-11-23', 1, 3, by), ...week('2026-11-30', 1, 3, by)];
     const every = lt([...LIFTS[0], 'legPress', 'legExt', ...LIFTS[3]]);
     const P = await lifter({ clock: '2026-12-07', sessions: after(lt(['legPress'])) }); const r = await said(P);
-    ok(/Last lighter week: 3 weeks ago/.test(r.lighter) && r.a8.light === 1, '3. one lift that stayed light two weeks leaves the lighter week as it was', { lighter: r.lighter, a8: r.a8 });
+    ok(/^Last deload or rest week: 3 weeks ago$/.test(r.lighter) && r.a8.light === 1, '3. one lift that stayed light two weeks leaves the lighter week as it was', { lighter: r.lighter, a8: r.a8 });
     ok(await ev(P, () => { const x = window.__ironlog.IDX().byEx.legPress; return x.slice(-3).every(q => !q.auto); }), '3. and that lift reads at its new level, as before');
     await P.ctx.close();
     /* Half the week's lifts light, and the hack squat 5% down with them, so read as lighter too. The leg press then stays
@@ -219,7 +225,7 @@ const BREAKS = [
     const P = await lifter({ clock: '2026-12-21', sessions: ss, breaks: br }); const r = await said(P);
     const b = await ev(P, () => window.__ironlog.blocks().now);
     ok(b.sess === 4 && b.counted === 2, '6. the block averages its two ordinary weeks: 4 workouts a week', b);
-    ok(/This block: a lighter week, a rest week,? and a week with a break left out\./.test(r.block), '6. and names the three it left out', r.block);
+    ok(/This block: a deload week, a rest week,? and a week with a break left out\./.test(r.block), '6. and names the three it left out', r.block);
     await P.ctx.close();
     // Back three weeks ago, both full weeks since a deload: the lighter weeks are what there is, so they are averaged and not said to be left out.
     const only = [...full('2026-09-07', 2), ...week('2026-12-01'.slice(0, 8) + '07', 0.6, 2).map(w => ({ ...w, more: { deload: true } })), ...week('2026-12-14', 0.6, 2).map(w => ({ ...w, more: { deload: true } }))];
