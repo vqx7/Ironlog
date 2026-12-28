@@ -83,6 +83,15 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     ok(String(await streak(knee({}))) === '9,9', '1. nor does it end with an injury being looked after', await streak(knee({})));
     ok(String(await streak(knee({ to: day(10) }))) === '9,9', '1. nor once that injury is cleared: its weeks stay known', await streak(knee({ to: day(10) })));
     ok(String(await streak({ injuries: [{ id: 'i1', m: 'j_knee', note: '', date: day(60), to: day(40) }] })) === '2,7', '1. an injury cleared before that week does not cover it', await streak({ injuries: [{ id: 'i1', m: 'j_knee', note: '', date: day(60), to: day(40) }] }));
+    // The streak forgives; the count of planned workouts done doesn't. A knee flagged five weeks ago, the last four weeks done 3, 2, 1, 2.
+    const did = { 4: 3, 3: 2, 2: 1, 1: 2 };
+    await be(weeks(10, (w, d) => d < (did[w] || 3)), { injuries: [{ id: 'i1', m: 'j_knee', note: '', date: day(35) }] });
+    const adh = await ev(() => { const L = window.__ironlog; return { ...L.adherence(), streak: L.weekStreak().weeks }; });
+    ok(adh.done === 8 && adh.need === 12 && adh.weeks === 4, '1. with an injury open, Consistency still counts each week as it was: 8 of 12 planned workouts in 4 weeks', adh);
+    ok(adh.streak === 7, '1. while the streak stands through those weeks', adh);
+    await be(weeks(10, (w, d) => d < (did[w] || 3)), { injuries: [{ id: 'i1', m: 'j_knee', note: '', date: day(35) }], tab: 'dash' });
+    await ev(() => { const e = document.getElementById('sec-consistency'); if (e && !e.open) e.querySelector('summary').click(); }); await wait(300);
+    ok(/8 of 12 planned workouts in 4 weeks/.test(await text('#sec-consistency') || ''), '1. and Stats says so', (await text('#sec-consistency') || '').slice(0, 200));
     // Cleared in the app: the record stays with its last day, nothing is looked after any more, and the streak is as it was.
     await be(ten, knee({}));
     const before = await ev(() => window.__ironlog.weekStreak().weeks);

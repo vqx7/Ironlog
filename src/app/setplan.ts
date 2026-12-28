@@ -108,7 +108,7 @@ export const removeWeek = (it: Sets, k: number): void =>
     if (sp.weeks.length > 1) sp.weeks.splice(k, 1);
   });
 
-/** Where a line's load comes from as Plan's "Weight" has it: worked out, marked the heaviest, lighter than it by a share, or a percent of the plan max. */
+/** Where a line's load comes from as Plan's "Weight" has it: worked out, marked the heaviest, lighter than it by a share, or a percent of the training max. */
 export type WeightFrom = 'auto' | 'top' | 'off' | 'pc';
 /** What a line's "Weight" is. */
 export const weightOf = (p: SetLine): WeightFrom =>

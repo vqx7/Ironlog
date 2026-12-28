@@ -103,11 +103,11 @@ function lastTime(b: DraftBlock, ex: ExerciseLike): Cell | null {
   };
 }
 
-/** The heaviest set there is of the lift, up to the workout's day, or, on a plan of percents, the plan max they are of. */
+/** The heaviest set there is of the lift, up to the workout's day, or, on a plan of percents, the training max they are of. */
 function heaviest(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): Cell | null {
   if (onPlanMax(card)) {
     const w = cardMax(card, d.date)?.max?.w;
-    return w == null ? null : { l: 'Plan Max', of: `${fmtWOf(ex, w)} ${liftU(ex)}` };
+    return w == null ? null : { l: 'Training Max', of: `${fmtWOf(ex, w)} ${liftU(ex)}` };
   }
   const h = heaviestSet(card[0].exId, d.past ? d.date : '');
   return h && { l: `Heaviest, ${fmtDayBrief(h.date, today())}`, of: setShort(ex, h.set) };

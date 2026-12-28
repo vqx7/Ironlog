@@ -2583,7 +2583,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     /** The weeks of a lift's plan, and the lines of sets in one. */
     weeks: 16,
     lines: 20,
-    /** A line's share of the plan max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
+    /** A line's share of the training max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
     share: [0.1, 1.5],
     lighter: [0.01, 0.9],
     /** A session's or a cardio entry's minutes. */
@@ -5061,7 +5061,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         dayIdx: clampN(ss.dayIdx, 0, MAX_DAYS - 1, 0),
         dayId: typeof ss.dayId === "string" ? fixId(ss.dayId) : null,
         durMin: Number.isFinite(durMin) && durMin >= 1 && durMin <= LIMITS.minutes ? Math.round(durMin) : null,
-        dayName: typeof ss.dayName === "string" ? ss.dayName : "Session",
+        dayName: typeof ss.dayName === "string" ? ss.dayName : "Workout",
         routineId: typeof ss.routineId === "string" && ss.routineId ? fixId(ss.routineId) : "",
         notes: typeof ss.notes === "string" ? ss.notes : "",
         demo: !!ss.demo,
@@ -5496,7 +5496,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       hold: e5.hold === true ? true : void 0,
       // The machines said to be one: absent until two are, last.
       machineIs: machineJoins(e5.machineIs),
-      // The plan max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
+      // The training max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
       pmax: maxP,
       pmaxU: unitField(maxP ?? null, e5.pmaxU).u,
       pmaxOn: typeof e5.pmaxOn === "string" && isDate(e5.pmaxOn) ? e5.pmaxOn : void 0,
@@ -5838,7 +5838,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       // The workout closed on this phone just before this one was started here; absent otherwise.
       ...typeof d3.follows === "string" && d3.follows ? { follows: fixId(d3.follows) } : {},
       durMin: Number.isFinite(durMin) && durMin >= 1 ? Math.round(durMin) : null,
-      dayName: typeof d3.dayName === "string" ? d3.dayName : "Session",
+      dayName: typeof d3.dayName === "string" ? d3.dayName : "Workout",
       routineId: typeof d3.routineId === "string" && d3.routineId ? fixId(d3.routineId) : "",
       notes: typeof d3.notes === "string" ? d3.notes : "",
       editingId: typeof d3.editingId === "string" ? fixId(d3.editingId) : null,
@@ -7858,7 +7858,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function whyTarget(b2) {
     if (!b2) return "";
     const reason = hintBare(b2).replace(b2.reason || "", "").trim();
-    const basis = b2.basis ? ` The target comes from your last full session, ${fmtDate(b2.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.` : "";
+    const basis = b2.basis ? ` The target comes from your last full workout, ${fmtDate(b2.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.` : "";
     return (reason + basis).trim();
   }
   function hintBare(b2) {
@@ -8013,7 +8013,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       date: d3.date,
       dayIdx: d3.dayIdx,
       dayId: d3.dayId || null,
-      dayName: (d3.dayName || "").trim() || "Session",
+      dayName: (d3.dayName || "").trim() || "Workout",
       routineId: d3.routineId,
       ex,
       notes: d3.notes || "",
@@ -8151,7 +8151,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var effLeastShort = (scale, rir) => scale === "rpe" ? `RPE ${effAt(scale, rir)} or less` : `${effAt(scale, rir)}+ ${scale === "spare" ? "reps to spare" : "RIR"}`;
   var deloadNote = (sc) => `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
-  var lighterNote = (sc) => `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  var lighterNote = (sc) => `Lighter workout: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
   var RIR_OPTS = Array.from({ length: RIR_CALL_TOP + 1 }, (_2, i5) => String(i5));
   var RIR_HALF_OPTS = Array.from({ length: 2 * RIR_CALL_TOP + 1 }, (_2, i5) => String(i5 / 2));
   var HINT_ONCE = [
@@ -9898,25 +9898,25 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "open":
         return "";
       case "found":
-        return `Plan max is ${max(now3.w)}, about ${pctOf(MAX_START)}% of what your ${bareIn(M3, ex, y2.set.w)}×${y2.set.r} shows.`;
+        return `Training max is ${max(now3.w)}, about ${pctOf(MAX_START)}% of what your ${bareIn(M3, ex, y2.set.w)}×${y2.set.r} shows.`;
       case "up": {
-        const up = `Plan max goes up ${fmtWIn(M3, now3.w - y2.from)} ${UIn(M3)}, to ${bareIn(M3, ex, now3.w)}.`;
+        const up = `Training max goes up ${fmtWIn(M3, now3.w - y2.from)} ${UIn(M3)}, to ${bareIn(M3, ex, now3.w)}.`;
         if (now3.offer != null) return `${up} Your ${sets(y2.out)}s were strong enough for ${bareIn(M3, ex, now3.offer)}.`;
         return `${up} ${y2.cut ? `None of your ${sets(y2.out)}s fell short.` : `You made every ${sets(y2.out)}.`}`;
       }
       case "just": {
-        const stays = `Plan max stays at ${max(now3.w)}.`;
+        const stays = `Training max stays at ${max(now3.w)}.`;
         if (now3.offer != null) return `${stays} Your ${sets(y2.out)}s were strong enough for ${bareIn(M3, ex, now3.offer)}.`;
         return y2.cut ? `${stays} One of your ${sets(y2.out)}s was left out.` : `${stays} You just made your ${sets(y2.out)}: beat it by a rep, or make it ${STUCK_RUN} rounds in a row, and it goes up.`;
       }
       case "again": {
         const s3 = y2.short;
-        return `Plan max stays at ${max(now3.w)} for one more try.${s3 ? ` You got ${s3.r} of ${s3.lo}${s3.of > 1 ? ` in week ${s3.week}` : " last time"}.` : ""}`;
+        return `Training max stays at ${max(now3.w)} for one more try.${s3 ? ` You got ${s3.r} of ${s3.lo}${s3.of > 1 ? ` in week ${s3.week}` : " last time"}.` : ""}`;
       }
       case "back":
-        return `Plan max comes down ${fmtWIn(M3, y2.from - now3.w)} ${UIn(M3)}, to ${bareIn(M3, ex, now3.w)}. Your ${sets(y2.out)}s fell short.`;
+        return `Training max comes down ${fmtWIn(M3, y2.from - now3.w)} ${UIn(M3)}, to ${bareIn(M3, ex, now3.w)}. Your ${sets(y2.out)}s fell short.`;
       case "away":
-        return `Back after ${awayWords(y2.days)}: plan max starts lighter, at ${max(now3.w)}, not ${bareIn(M3, ex, y2.from)}.`;
+        return `Back after ${awayWords(y2.days)}: training max starts lighter, at ${max(now3.w)}, not ${bareIn(M3, ex, y2.from)}.`;
     }
   }
   function lineWhyIn(M3, ex, plan, y2, w2) {
@@ -9947,7 +9947,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "wait":
         return "Set 1 decides this weight.";
       case "find":
-        return y2.set === 1 ? `No plan max yet. Go heavier each set. Set ${y2.n} finds it: ${plan.repMin} reps, about 2 to spare.` : y2.set === y2.n ? "This set finds your plan max." : "";
+        return y2.set === 1 ? `No training max yet. Go heavier each set. Set ${y2.n} finds it: ${plan.repMin} reps, about 2 to spare.` : y2.set === y2.n ? "This set finds your training max." : "";
     }
   }
   function lineRuleIn(M3, ex, plan, y2) {
@@ -9957,7 +9957,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       case "climb":
         return `About ${pctOf(LINE_OFF)}% lighter for each step before ${setsAt2(y2.of)}, and it changes with it.`;
       case "max":
-        return `${pctOf(y2.pc)}% of your plan max, ${loadIn(M3, ex, y2.max)}, to the nearest weight you have.`;
+        return `${pctOf(y2.pc)}% of your training max, ${loadIn(M3, ex, y2.max)}, to the nearest weight you have.`;
       case "week":
         return "What you do this week changes no later target.";
       default:
@@ -9965,7 +9965,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   var STYLE_NAMES = {
-    heavy: "Heavy, Then Lighter",
+    heavy: "Top Set + Back-Offs",
     pyramid: "Pyramid",
     "531": "5/3/1"
   };
@@ -9997,7 +9997,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function planSaid(ex, it, weeks, now3) {
     const [lines] = weeks, { by } = it.sp ?? {};
     if (weeks.length > 1)
-      return `${by === "531" ? STYLE_NAMES[by] : `${weeks.length} weeks`}, ${now3 && !now3.max && lines.some((p3) => p3.pc != null) ? "no plan max yet" : `week ${now3?.week ?? 1} next`}`;
+      return `${by === "531" ? STYLE_NAMES[by] : `${weeks.length} weeks`}, ${now3 && !now3.max && lines.some((p3) => p3.pc != null) ? "no training max yet" : `week ${now3?.week ?? 1} next`}`;
     return listSaid(ex, lines);
   }
   function outsSaid(weeks) {
@@ -12449,7 +12449,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function exReasonsIn(M3, x2) {
     const out = [];
     const name = ML[x2.m];
-    const week = `${name}: ${r1(x2.r7)}`, span = "hard sets in the last 7 days, counting this session";
+    const week = `${name}: ${r1(x2.r7)}`, span = "sets in the last 7 days, counting this workout";
     const t4 = targetNowIn(M3, x2.m), aim = measureIn(M3, x2.m);
     if (t4)
       out.push(
@@ -12462,12 +12462,12 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     );
     if (x2.inSess > 0)
       out.push(
-        `${r1(x2.inSess)} set${r1(x2.inSess) === 1 ? "" : "s"} for it already in this session${x2.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ""}.`
+        `${r1(x2.inSess)} set${r1(x2.inSess) === 1 ? "" : "s"} for it already in this workout${x2.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ""}.`
       );
     if (x2.n) {
       const said5 = x2.st ? trendSaid(x2.st.trend) : "";
       out.push(`Logged ${x2.n} time${x2.n === 1 ? "" : "s"}.${said5 ? ` ${said5}.` : ""}`);
-    } else out.push("New to you: the first session sets its baseline.");
+    } else out.push("New to you: the first workout sets its baseline.");
     if (LONG_IDS.has(x2.e.id))
       out.push(
         LONG_TRIAL.has(x2.e.id) ? "Trains a two-joint muscle at a long length, which beat the shorter-length version in trials." : "Puts a two-joint muscle at a long length (a mechanical case, not trial-tested)."
@@ -12959,7 +12959,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     Object.defineProperty(out, "_mix", { value: cycleMixIn(M3, wks, out, ask2), enumerable: false });
     return out;
   }
-  var ON_PLAN_TIP = "Your routine runs as a cycle, so some weeks hold fewer of the days that train a muscle. Every session and set it had due in these weeks was done, and over the whole cycle it reaches the target.";
+  var ON_PLAN_TIP = "Your routine runs as a cycle, so some weeks hold fewer of the days that train a muscle. Every workout and set it had due in these weeks was done, and over the whole cycle it reaches the target.";
   function muscleStatusIn(M3, src, soFar, targets = (m3) => targetNowIn(M3, m3)) {
     const out = {};
     for (const m3 of MK) {
@@ -13125,8 +13125,13 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (n3 >= need) return "met";
     const d3 = M3.s.draft;
     const open = !!d3 && !d3.editingId && weekStartIn(M3, d3.date) === ws;
-    if (open && n3 + 1 >= need && ws === addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS)) return "waits";
-    return hurtWeekIn(M3, ws) || Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(ws, i5)).some((x2) => deloadDayIn(M3, x2)) ? "none" : "short";
+    return open && n3 + 1 >= need && ws === addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS) ? "waits" : "short";
+  }
+  function weekForStreakIn(M3, ws) {
+    const was = weekDoneIn2(M3, ws);
+    if (was !== "short") return was;
+    const spared = hurtWeekIn(M3, ws) || Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(ws, i5)).some((x2) => deloadDayIn(M3, x2));
+    return spared ? "none" : "short";
   }
   function hurtWeekIn(M3, ws) {
     const end = addDays(ws, SUNDAY);
@@ -13159,11 +13164,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const day0 = M3.s.sessions.reduce((d3, s3) => !d3 || s3.date < d3 ? s3.date : d3, "");
       if (day0)
         for (let ws = weekStartIn(M3, day0); ws < last; ws = addDays(ws, WEEK_DAYS))
-          list2.push({ ws, was: weekDoneIn2(M3, ws) });
+          list2.push({ ws, was: weekForStreakIn(M3, ws) });
       M3.c._was = { on, list: list2, from: day0 ? weekStartIn(M3, day0) : "" };
     }
     const { list, from } = M3.c._was;
-    return from && from <= last ? [...list, { ws: last, was: weekDoneIn2(M3, last) }] : list;
+    return from && from <= last ? [...list, { ws: last, was: weekForStreakIn(M3, last) }] : list;
   }
   function weekMetByIn(M3, ws) {
     const need = weekNeedIn(M3, ws), end = addDays(ws, SUNDAY);
@@ -13219,7 +13224,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const first = firstFullWeekIn(M3);
     if (!first || weekStreakIn(M3).weeks > 0) return null;
     let ws = last;
-    while (ws >= first && weekDoneIn2(M3, ws) !== "short") ws = addDays(ws, -WEEK_DAYS);
+    while (ws >= first && weekForStreakIn(M3, ws) !== "short") ws = addDays(ws, -WEEK_DAYS);
     if (ws < first) return null;
     const when = ws === last ? "last week" : `the week of ${fmtDateFrom(ws, M3.today())}`;
     const n3 = weekSessionsIn(M3, ws), need = weekNeedIn(M3, ws);
@@ -13250,7 +13255,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         at2(sp.to < t4 ? sp.to : t4);
     return d3;
   }
-  var LIGHTER_WEEK_WORDS = "more than half its sessions done lighter, two or more deload sessions done lighter at its end, or one done lighter in a deload of 2 days or more you set";
+  var LIGHTER_WEEK_WORDS = "more than half its workouts done lighter, two or more deload workouts done lighter at its end, or one done lighter in a deload of 2 days or more you set";
   var LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no lighter week offered within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
   var LIGHTER_LOOK = { weeks: 12, trained: 4 };
   function lastLighterWeekIn(M3) {
@@ -13702,7 +13707,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       };
     if (sp && sp.k === "deload")
       return {
-        head: sp.to === M3.today() ? "Lighter day today" : `Lighter through ${through}`,
+        head: sp.to === M3.today() ? "Deload today" : `Deload through ${through}`,
         said: "Your targets pick up where they were.",
         why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(effScaleOf(M3.s.settings), LIGHT_RIR)}.`,
         act: null
@@ -13891,9 +13896,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         said: `${andList(
           lighterWk.ids.map((id) => exNameIn(M3, id)),
           LIGHTER_ASK.lifts
-        )} are down over ${lighterWk.weeks} weeks. A lighter week is an option.`,
-        why: `Several main lifts down at once often means you're tired, not weaker. A lighter week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
-        act: { label: "Plan a Lighter Week", deload: true }
+        )} are down over ${lighterWk.weeks} weeks. A deload is an option.`,
+        why: `Several main lifts down at once often means you're tired, not weaker. A deload is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
+        act: { label: "Plan a Deload", deload: true }
       };
     const inj = injuredSetIn(M3);
     const avg = actualAvg4In(M3);
@@ -14241,7 +14246,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       ...typeof s3.rid === "string" ? { rid: s3.rid } : {}
     });
     const n3 = b2.sets.slice(0, si + 1).filter(isMain).length, sc = effScaleOf(M3.s.settings);
-    const why = (up) => !up ? `set ${n3} stopped at ${r4}, under your ${rangeWords(p3)}` : spare != null && spareOver(spare, want) > 0 ? sc === "rpe" ? `set ${n3} was RPE ${effAt(sc, spare)}, against a target of RPE ${effAt(sc, want)}` : `set ${n3} had ${effAt(sc, spare)} ${sc === "spare" ? "to spare" : "in reserve"}, against a target of ${effAt(sc, want)}` : r4 >= hi + CLEARLY_OFF ? `set ${n3} went ${r4} reps, past your ${hi}` : `set ${n3} showed more strength than a first session back asks`;
+    const why = (up) => !up ? `set ${n3} stopped at ${r4}, under your ${rangeWords(p3)}` : spare != null && spareOver(spare, want) > 0 ? sc === "rpe" ? `set ${n3} was RPE ${effAt(sc, spare)}, against a target of RPE ${effAt(sc, want)}` : `set ${n3} had ${effAt(sc, spare)} ${sc === "spare" ? "to spare" : "in reserve"}, against a target of ${effAt(sc, want)}` : r4 >= hi + CLEARLY_OFF ? `set ${n3} went ${r4} reps, past your ${hi}` : `set ${n3} showed more strength than a first workout back asks`;
     if (r4 >= lo && backDaysIn(M3, b2.exId, p3, {}) > BACK_DAYS) {
       const pre = suggestCoreIn(M3, b2.exId, p3, {}).top;
       const x3 = backTo(L2, w2, r4 + (spare ?? BACK_RIR), Math.max(BACK_RIR, want), pre != null && pre > 0 ? pre : Infinity);
@@ -20044,7 +20049,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     if (!t4.word) {
       if (!t4.max) return "";
       const [from, now3] = t4.max.map((w2) => loadLabel(ex, w2)), unit = ex.bw ? "" : ` ${liftU(ex)}`;
-      return from === now3 ? `Plan max ${now3}${unit}` : `Plan max ${from} to ${now3}${unit} over ${t4.weeks} weeks`;
+      return from === now3 ? `Training max ${now3}${unit}` : `Training max ${from} to ${now3}${unit} over ${t4.weeks} weeks`;
     }
     return a2 && z2 ? `${trendSaid(t4)}: ${setShort(ex, a2)} to ${setShort(ex, z2)}` : trendSaid(t4);
   }
@@ -20789,7 +20794,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     <div class="grid2 u-mt8"><label class="field">Minutes<input type="text" inputmode="numeric" id="cMin"></label><label class="field">Avg Heart Rate<input type="text" inputmode="numeric" id="cHr" placeholder="optional"></label></div>
     <label class="field u-mt8">Distance (${distU()})<input type="text" inputmode="decimal" id="cDist" placeholder="optional"></label>
     <label class="field u-mt8">Note<input type="text" id="cNote" maxlength=${LIMITS.cardioNote} placeholder="e.g. 3.2 mph, 12% incline"></label>
-    <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the session. Cardio never counts as a lifting session or toward your streak.">Logged on its own.</p>
+    <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the workout. Cardio never counts as a workout or toward your streak.">Logged on its own.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="cardioSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
 
@@ -21129,7 +21134,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     ),
     rirOff: fixed(
       "tap",
-      "**Reps in Reserve** off: every working set counts as hard",
+      "**Reps in Reserve** off: every working set counts",
       "Reps in Reserve turned off from a workout",
       { undo: true }
     ),
@@ -21269,19 +21274,19 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "a calibration set logged",
       { ms: STAY_MS.seven }
     ),
-    planMaxOver: fixed("tap", "Enter a plan max over 0, or leave it blank", "a plan max typed that is no load"),
+    planMaxOver: fixed("tap", "Enter a training max over 0, or leave it blank", "a training max typed that is no load"),
     planMaxSet: valued(
       "tap",
-      (v3) => `Plan max for ${v3.lift}: ${v3.load}`,
+      (v3) => `Training max for ${v3.lift}: ${v3.load}`,
       { lift: "Back Squat", load: "305 lb" },
-      "a plan max typed, or a higher one taken",
+      "a training max typed, or a higher one taken",
       { undo: true }
     ),
     planMaxNone: valued(
       "tap",
-      (v3) => `No plan max for ${v3.lift}: your next workout finds it`,
+      (v3) => `No training max for ${v3.lift}: your next workout finds it`,
       { lift: "Back Squat" },
-      "a plan max cleared",
+      "a training max cleared",
       { undo: true }
     ),
     goalRepsRange: valued(
@@ -21392,7 +21397,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "tap",
       (v3) => `Your ${v3.max} max is for ${v3.lift}, so this lift uses its own weights.`,
       { max: "270 lb", lift: "Bench Press" },
-      "a swap of a lift done at percentages of its plan max",
+      "a swap of a lift done at percentages of its training max",
       { undo: true }
     ),
     addedWithSets: valued(
@@ -21562,21 +21567,21 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     imported: valued(
       "tap",
       (v3) => v3.said,
-      { said: "Imported 12 sessions" },
+      { said: "Imported 12 workouts" },
       "an import saved, its count said",
       { undo: true }
     ),
     importedRoutine: valued(
       "tap",
       (v3) => `${v3.said}. Your routine: ${v3.days}, about ${count(v3.perWeek, "day")} a week. Change it in **Plan**.`,
-      { said: "Imported 12 sessions", days: "Push, Pull, and Legs", perWeek: 3 },
+      { said: "Imported 12 workouts", days: "Push, Pull, and Legs", perWeek: 3 },
       "a first import, a routine made from it",
       { undo: true, ms: STAY_MS.nine }
     ),
     importedPick: valued(
       "tap",
       (v3) => `${v3.said}. Now pick the routine you follow, or the closest one.`,
-      { said: "Imported 12 sessions" },
+      { said: "Imported 12 workouts" },
       "a first import with no routine to make",
       { undo: true, ms: STAY_MS.eight }
     ),
@@ -21631,7 +21636,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     styleSet: valued(
       "tap",
       (v3) => `${v3.lift}: ${v3.style}`,
-      { lift: "Back Squat", style: "Heavy, Then Lighter" },
+      { lift: "Back Squat", style: "Top Set + Back-Offs" },
       "a planned exercise's sets filled in as another style",
       { undo: true }
     ),
@@ -21821,7 +21826,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     savedToAccount: fixed("tap", "Saved to your account", "Save Now, saved"),
     demoCleared: fixed("tap", "Demo data cleared", "Clear Demo Data", { undo: true }),
     everythingErased: fixed("tap", "Everything erased", "Erase Everything", { undo: true }),
-    rirModeOff: fixed("tap", "RIR off: every working set counts as hard", "Reps in Reserve set off in Settings"),
+    rirModeOff: fixed("tap", "RIR off: every working set counts", "Reps in Reserve set off in Settings"),
     rirModeCal: fixed("tap", "RIR corrected by your calibration sets", "Reps in Reserve set to calibrated"),
     rirModeOn: fixed("tap", "RIR on, used as logged", "Reps in Reserve set on"),
     halfCounts: valued(
@@ -22028,7 +22033,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "That exercise changed. Check its sets.",
       "A set far off, its question answered on an exercise changed meanwhile"
     ),
-    exerciseRemoved: fixed("tap", "Exercise removed", "Remove from Session, or − Set on the last set", { undo: true }),
+    exerciseRemoved: fixed("tap", "Exercise removed", "Remove from Today, or − Set on the last set", { undo: true }),
     entryChanged: fixed("tap", "That entry changed. Nothing was removed.", "Remove on a cardio entry changed meanwhile"),
     cardioRemoved: valued(
       "tap",
@@ -23960,7 +23965,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const win = weekWindow(sFirst, "vol", CHART_WEEKS);
     const wks = win.map((w2) => w2.wk);
     if (win.length) {
-      const baseName = (n3) => String(n3 || "Session").replace(/ \((lighter|deload)\)$/i, "");
+      const baseName = (n3) => String(n3 || "Workout").replace(/ \((lighter|deload)\)$/i, "");
       const types = [];
       const byT = {};
       for (const x2 of I2.sessVol) {
@@ -24310,7 +24315,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   var tag = (t4) => b` <span class="tag">${t4}</span>`;
   function workoutCard(e5, x2) {
     const { s: s3 } = e5, prs = x2.prs.get(s3.id) ?? [], words = x2.words[s3.id] ?? {}, sets = s3.ex.reduce((a2, b2) => a2 + b2.sets.filter(isDone).length, 0);
-    const tags = b`${s3.deload ? b` <span class="tag blue">Lighter Week</span>` : A}${s3.free && !/freestyle/i.test(s3.dayName || "") ? tag("Freestyle") : A}${Object.values(words).includes("fewer sets") ? tag("Fewer Sets") : A}${s3.demo ? tag("Demo") : A}`;
+    const tags = b`${s3.deload ? b` <span class="tag blue">Deload</span>` : A}${s3.free && !/freestyle/i.test(s3.dayName || "") ? tag("Freestyle") : A}${Object.values(words).includes("fewer sets") ? tag("Fewer Sets") : A}${s3.demo ? tag("Demo") : A}`;
     const meta = [x2.many.has(s3.date) ? sessTm(s3) : "", count(sets, "set"), s3.durMin ? `${s3.durMin} min` : ""];
     const found3 = x2.finds ? cardsOf(s3.ex).filter((c4) => x2.finds?.(c4[0])) : [];
     const under3 = found3.length ? b`<div class="hcb">${found3.map((c4) => {
@@ -27972,7 +27977,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
       }
     ];
   }
-  var TARGETS_HOW = `Hard sets a week: direct work 1, helpers 0.5. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`;
+  var TARGETS_HOW = `Weekly sets: a working set counts 1 for its main muscle and 0.5 for a helper. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`;
   var targetsRead = () => MK.map((m3) => targetNow(m3)?.lo);
   function setPriority(pri, focus, up) {
     const s3 = state.settings;
@@ -28142,8 +28147,8 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
             ["cal", "Calibrated"]
           ],
           {
-            sub: `RIR: reps you could still have done. ${HARD_RIR} or less is a hard set`,
-            tip: "Off hides RIR: every working set counts as hard, and estimates use reps alone. On: a set without RIR counts as hard, so skipping it on some sets is fine; no PR, trend, or target needs it. Calibrated shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.",
+            sub: `RIR: reps you could still have done. A set at ${HARD_RIR} or less counts`,
+            tip: "Off hides RIR: every working set counts toward weekly sets, and estimates use reps alone. On: a set without RIR counts too, so skipping it on some sets is fine; no PR, trend, or target needs it. Calibrated shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.",
             was: "effort (rir) rpe"
           }
         )
@@ -28201,7 +28206,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
           setSwitch("wakeLock", "Keep the Screen On", {
             sub: "During a workout",
             tip: "A locked phone pauses this page, so the rest alert cannot sound until you unlock. Keeping the screen on avoids that, at some battery cost.",
-            was: "keep the screen awake during a session"
+            was: "keep the screen awake during a workout"
           })
         ]
       },
@@ -28592,7 +28597,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
 
   // src/app/planlines.ts
   var STYLES2 = {
-    same: "Same Every Set",
+    same: "Straight Sets",
     heavy: STYLE_NAMES.heavy,
     pyramid: STYLE_NAMES.pyramid,
     "531": STYLE_NAMES["531"],
@@ -28684,19 +28689,19 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     <div class="tools">${addButton("lnAdd", it.uid, "0", roomForLine(it), "+ Different Sets")}${addButton("wkAdd", it.uid, null, roomForWeek(it), "+ Week")}</div>${shut ? outsNote(weeks) : A}`;
   }
   function maxPart(d3, it, ex, now3) {
-    return b`<div class="grid3 u-mt8"><label class="field">Plan Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now3.max ? fmtWOf(ex, now3.max.w) : "")}></label><p class="small muted two">${maxFillSaid(ex, planOn(d3, it))}</p></div>`;
+    return b`<div class="grid3 u-mt8"><label class="field">Training Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now3.max ? fmtWOf(ex, now3.max.w) : "")}></label><p class="small muted two">${maxFillSaid(ex, planOn(d3, it))}</p></div>`;
   }
   function moreSaid(d3, it, ex) {
     const max = onMax(it.sp), own3 = !max || weeksOf(it).some((w2) => w2.some((p3) => p3.pc == null));
     const inside = [
       own3 && (rirOff() ? "reps to spare" : `target ${effName()}`),
-      max && "plan max step",
+      max && "training max step",
       "load step",
       "hold",
       !it.sp && !ex.timed && "all-out"
     ];
     const changed2 = [
-      max && ex.pmaxBy != null && `plan max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
+      max && ex.pmaxBy != null && `training max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
       ex.inc != null && `load step ${fmtWOf(ex, liftStep(ex, planOn(d3, it)))} ${liftU(ex)}`,
       liftJump(ex) != null && `load jump ${liftJump(ex)}%`,
       holds(it.exId) && "weight held",
@@ -28708,7 +28713,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   function morePart(d3, it, ex, on) {
     const { inside, changed: changed2 } = moreSaid(d3, it, ex), held7 = holds(it.exId), plain = !it.sp, pcOnly = onMax(it.sp) && weeksOf(it).every((w2) => w2.every((p3) => p3.pc != null));
     return b`<div class="rws mr"><div class=${on ? "rw open" : "rw"}>${opener("moreOpen", { uid: it.uid }, on, b`<span class="a">More${on ? A : b`<small class="in">${inside}${changed2 ? b`<i>${changed2}</i>` : A}</small>`}</span>`)}${on ? b`<div class="rwb"><div class="grid2">${pcOnly ? A : b`<label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? "Reps to Spare" : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>`}
-    ${onMax(it.sp) ? b`<label class="field">Plan Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : "")} placeholder="auto"></label>` : A}
+    ${onMax(it.sp) ? b`<label class="field">Training Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : "")} placeholder="auto"></label>` : A}
     ${loadField("inc", ex, planOn(d3, it))}${ex.timed || pcOnly ? A : loadField("jump", ex, planOn(d3, it))}</div>
     <label class="check-inline"><input type="checkbox" data-holdit=${it.uid} .checked=${l3(held7)} ?disabled=${!pushes()}>Hold the Weight</label>${held7 ? b`<p class="small muted u-m0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : A}
     ${plain && !ex.timed ? b`<label class="check-inline"><input type="checkbox" data-outit=${it.uid} .checked=${l3(!!it.out)}>All-Out Last Set</label>${it.out ? outsNote(weeksOf(it)) : A}` : A}</div>` : A}</div></div>`;
@@ -28750,7 +28755,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
       case "pyramid":
         return known ? lines.map((p3, i5) => `${at2(ws[i5], i5 === lines.length - 1)} × ${reps(p3)}`).join(", ") : `${lines.map(reps).join(", ")} reps, heavier each set`;
       case "531":
-        return known ? `Week 1: ${lines.map((p3, i5) => `${at2(ws[i5], i5 === lines.length - 1)} × ${p3.lo}`).join(", ")} or more` : "3 weeks of 5, 3 and 1 reps, from a plan max";
+        return known ? `Week 1: ${lines.map((p3, i5) => `${at2(ws[i5], i5 === lines.length - 1)} × ${p3.lo}`).join(", ")} or more` : "3 weeks of 5, 3 and 1 reps, from a training max";
     }
   }
   function styleSheet(m3) {
@@ -29024,7 +29029,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     const all = Object.values(muscleStatus(sets, false, targets)).filter((x2) => x2.st !== "track");
     return { sets, targets, of: all.length, on: all.filter((x2) => x2.st !== "under").length };
   }
-  var planVolumeTip = (R2) => `The hard sets a week this routine plans for each muscle${R2.schedule === "weekly" ? "" : `: ${r1(workoutsAWeek(R2))} workouts a week on average from its ${trainDaysOf(R2)} workout days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which follows the plan unless you set your own in **Settings**.`;
+  var planVolumeTip = (R2) => `The weekly sets this routine plans for each muscle${R2.schedule === "weekly" ? "" : `: ${r1(workoutsAWeek(R2))} workouts a week on average from its ${trainDaysOf(R2)} workout days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which follows the plan unless you set your own in **Settings**.`;
 
   // src/app/plan.ts
   var num3 = (v3) => +(v3 ?? NaN);
@@ -29590,7 +29595,7 @@ ${group([
       k: "lighter",
       cls: "k-deload",
       icon: DELOAD_ICON,
-      title: "A lighter week?",
+      title: "A deload?",
       sub: `${due.n >= FULL_LOOK ? `${FULL_LOOK}+` : due.n} full weeks without one. Take one if you feel run down.`,
       go: [button("brkOpen", "Plan", { k: "deload" })],
       x: "deloadAskNo"
@@ -29739,7 +29744,7 @@ ${group([
     const title = `${MONTHS[mo - 1]} ${y2}`;
     return b`<div class="cal-h"><button class="ib" data-act="calMonth" data-v="-1" data-inline=${inl} aria-label="Previous month" ?disabled=${ym <= min}>‹</button>${inline ? b`<h4 id="calHi">${title}</h4>` : b`<h3 id="calH">${title}</h3>`}<button class="ib" data-act="calMonth" data-v="1" data-inline=${inl} aria-label="Next month" ?disabled=${ym >= max}>›</button>${inline ? "" : b`<button class="ib" aria-label="Close" data-act="mClose">✕</button>`}</div>
 <div class="cal-g">${Array.from({ length: WEEK_DAYS }, (_2, i5) => b`<span class="wd">${WD2[(from + i5) % WEEK_DAYS]}</span>`)}${Array.from({ length: lead }, () => b`<span></span>`)}${cells}</div>
-<div class="row spread u-mt10"><p class="small muted u-m0">${ym > cur2 ? planWords(days.filter((s3) => s3.at === "ahead" && s3.due.length).length) : `${n3 ? `${n3} session${n3 === 1 ? "" : "s"}` : "No sessions"}${ym === cur2 ? " so far" : ""}`}</p>${ym !== cur2 ? b`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>` : ""}</div>`;
+<div class="row spread u-mt10"><p class="small muted u-m0">${ym > cur2 ? planWords(days.filter((s3) => s3.at === "ahead" && s3.due.length).length) : `${n3 ? `${n3} workout${n3 === 1 ? "" : "s"}` : "No workouts"}${ym === cur2 ? " so far" : ""}`}</p>${ym !== cur2 ? b`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>` : ""}</div>`;
   }
   function planWords(k2) {
     return k2 ? `${k2} planned` : "Nothing planned";
@@ -29786,7 +29791,7 @@ ${group([
   }
   function heroRing(w2) {
     if (!(w2.planDays > 0)) return A;
-    const lbl = noLog() ? `No sessions logged yet; ${w2.planDays} planned this week` : `${w2.doneDays} of ${w2.planDays} sessions this week`;
+    const lbl = noLog() ? `No workouts logged yet; ${w2.planDays} planned this week` : `${w2.doneDays} of ${w2.planDays} workouts this week`;
     return b`<button type="button" class="ring" data-act="goWeek" aria-label=${`${lbl}. Open This week`} data-tip=${lbl}>${ringArt(w2.doneDays, w2.planDays)}<span class="rl">week</span></button>`;
   }
   function cycleStrip(R2) {
@@ -29797,7 +29802,7 @@ ${group([
       return b`<span role="listitem" class=${`c ${st}`} data-tip=${`${dayLabel(R2, i5)}: ${d3.name}${what}`}><b>${i5 + 1}</b>${d3.rest ? "Rest" : d3.name}</span>`;
     })}</div>`;
   }
-  var countWords = () => rirOff() ? "Each working set counts once." : `Each set counts once, but a set at RIR ${HARD_RIR + 1} or more isn't hard and doesn't count.`;
+  var countWords = () => rirOff() ? "Each working set counts once." : `Each working set counts once. A set at RIR ${HARD_RIR + 1} or more doesn't count.`;
   function weekNumbers(n3) {
     const sets = b`Weekly Sets ${tipButton(countWords(), "What counts")}`;
     return b`<div class="wknum">${kv(sets, b`<span id="wkSets">${n3.planned ? `${r1(n3.sets)} of ${r1(n3.planned)}` : r1(n3.sets)}</span>`)}${n3.cardioMin ? kv("Cardio and Mobility", `${n3.cardioMin} min in ${count(n3.cardioN, "entry", "entries")}`) : A}${n3.lifted ? kv("Lifted", `${fmtBig(n3.lifted)} ${appU()}`, "goDash", { sec: "load" }) : A}</div>`;
@@ -30071,7 +30076,7 @@ ${group([
   );
   function readyEye(c4) {
     const R2 = activeRoutine(), t4 = today(), light = breakOn(t4);
-    if (light?.k === "deload") return spanDays(light) > 1 ? "Lighter Week" : "Lighter Day";
+    if (light?.k === "deload") return "Deload";
     if (R2.schedule !== "weekly") return dayLabel(R2, c4.di);
     return c4.di === dayOfWeek(t4) || noLog() ? "Today" : `Planned ${DAYS[c4.di]}`;
   }
@@ -30482,7 +30487,7 @@ ${titlePart(r4.title)}
     const { prs, lighter: lighter3 } = m3;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rcH"><div class="sheet-h"><h3 id="rcH">${m3.title}</h3>${closeX()}</div><p class="rc-meta" id="rcMeta">${m3.meta}</p>${prs.length ? b`<div class="rc-pr" id="recapPR"><h4>${prs.length === 1 ? "New PR" : `${prs.length} New PRs`}</h4>${prs.map(
       (p3) => b`<div class="p"><div class="l"><b>${p3.name}</b><span class="was">${p3.was}</span></div><div class="n">${p3.what}</div>${p3.more.map((x2) => b`<div class="was">${x2}</div>`)}</div>`
-    )}</div>` : A}${wonPart(m3)}${m3.rewards !== void 0 ? group(navRow("Rewards", "rewardsOpen", { sub: m3.rewards })) : A}${m3.lines.map((l4) => b`<p class="small muted u-m8-0-0">${l4}</p>`)}${lighter3 ? b`<p class="gl">This Week</p>${askRow("Was this a lighter week?", ["Yes", false, "1"], ["No", false, "0"], "recapLight", "light")}` : A}${changedPart(m3)}${rirPart(m3)}
+    )}</div>` : A}${wonPart(m3)}${m3.rewards !== void 0 ? group(navRow("Rewards", "rewardsOpen", { sub: m3.rewards })) : A}${m3.lines.map((l4) => b`<p class="small muted u-m8-0-0">${l4}</p>`)}${lighter3 ? b`<p class="gl">This Week</p>${askRow("Was this a deload week?", ["Yes", false, "1"], ["No", false, "0"], "recapLight", "light")}` : A}${changedPart(m3)}${rirPart(m3)}
     <button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
   }
   var RECAP_ACTS = {
@@ -30623,7 +30628,7 @@ ${titlePart(r4.title)}
         saveAfterRamps();
       };
       confirmBox(
-        "These look like ramp-up sets.",
+        "These look like warm-up sets.",
         `${[...new Set(ramps.map((r4) => r4.bi))].map((bi) => {
           const rs = ramps.filter((r4) => r4.bi === bi);
           return `${rs[0].name}: ${rs.map((r4) => r4.txt).join(", ")}`;
@@ -30742,7 +30747,7 @@ ${titlePart(r4.title)}
       date: d3.date,
       dayIdx: d3.dayIdx,
       dayId: d3.dayId || null,
-      dayName: (d3.dayName || "").trim() || "Session",
+      dayName: (d3.dayName || "").trim() || "Workout",
       routineId: d3.routineId,
       ex: exR,
       notes: d3.notes || "",
@@ -30866,7 +30871,7 @@ ${titlePart(r4.title)}
   function heaviest(d3, card2, ex) {
     if (onPlanMax(card2)) {
       const w2 = cardMax(card2, d3.date)?.max?.w;
-      return w2 == null ? null : { l: "Plan Max", of: `${fmtWOf(ex, w2)} ${liftU(ex)}` };
+      return w2 == null ? null : { l: "Training Max", of: `${fmtWOf(ex, w2)} ${liftU(ex)}` };
     }
     const h3 = heaviestSet(card2[0].exId, d3.past ? d3.date : "");
     return h3 && { l: `Heaviest, ${fmtDayBrief(h3.date, today())}`, of: setShort(ex, h3.set) };
@@ -30975,7 +30980,7 @@ ${titlePart(r4.title)}
       return b`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>`;
     if (low < 2)
       return b`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep ${rirOff() ? "to spare" : "in reserve"} if it feels heavy.</p>`;
-    return b`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter session fits a low day better than pushing. **Make It Lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, nothing to beat.`)}</p><div class="row u-mt8">${open ? b`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ""}${left2 > 0 ? b`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ""}</div></div>`;
+    return b`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter workout fits a low day better than pushing. **Make It Lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, nothing to beat.`)}</p><div class="row u-mt8">${open ? b`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ""}${left2 > 0 ? b`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ""}</div></div>`;
   }
   function bwAskCard(d3) {
     if (d3.editingId || d3.past || state.bodyweights.length || !d3.ex.some((b2) => EX(b2.exId).bw)) return "";
@@ -31122,7 +31127,7 @@ ${titlePart(r4.title)}
     return b`<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns">${headBtns(b2, bi, ex.name)}</div>
       <div class="bh-sub"><p class="small muted">${groupTag(g2)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card2, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart2(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${!d3.editingId && easierOf(b2.exId) ? b`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Easier Version</button></div>` : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart2(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${!d3.editingId && easierOf(b2.exId) ? b`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Assisted Version</button></div>` : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b2.note}>${b2.note}</p>${picStrip(bi, false)}
       ${headRow(ex)}`;
@@ -33661,7 +33666,7 @@ ${p3.all ? group(readyRows()) : b`<div class="chips f1d" role="group" aria-label
     const v3 = mapView() === "3d";
     B3.status = st;
     B3.sel = sel;
-    const stage = v3 ? b`<div class="bm3d" id="bm3d"><div class="bm3d-stage" role="img" aria-label="3D body, shaded by hard sets a week. Drag sideways to turn it, tap a muscle for its numbers. The same numbers are in the flat view."></div><p class="bm3d-msg small muted" hidden></p><div class="seg bm3d-turn" role="group" aria-label="Turn the body"><button class="chip" data-act="map3dTurn" data-v="0">Front</button><button class="chip" data-act="map3dTurn" data-v="1">Side</button><button class="chip" data-act="map3dTurn" data-v="2">Back</button></div></div>` : b`<div class="bm-wrap">${fig("f", "Front")}${fig("b", "Back")}</div>`;
+    const stage = v3 ? b`<div class="bm3d" id="bm3d"><div class="bm3d-stage" role="img" aria-label="3D body, shaded by weekly sets. Drag sideways to turn it, tap a muscle for its numbers. The same numbers are in the flat view."></div><p class="bm3d-msg small muted" hidden></p><div class="seg bm3d-turn" role="group" aria-label="Turn the body"><button class="chip" data-act="map3dTurn" data-v="0">Front</button><button class="chip" data-act="map3dTurn" data-v="1">Side</button><button class="chip" data-act="map3dTurn" data-v="2">Back</button></div></div>` : b`<div class="bm-wrap">${fig("f", "Front")}${fig("b", "Back")}</div>`;
     const on = (x2) => `chip ${x2 ? "on" : ""}`;
     return section({
       sk: "today:map",
@@ -33875,7 +33880,7 @@ ${detail}`
       k: "deload",
       cls: "k-deload",
       icon: DELOAD_ICON,
-      name: "Lighter Week",
+      name: "Deload",
       what: () => `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(1 - LIGHT_SHARE)}% less weight. Ends by itself.`
     },
     {
@@ -33905,7 +33910,7 @@ ${detail}`
   var spanWords = (from, to) => from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`;
   function breakGoLabel(m3) {
     if (m3.k === "injury") return `Protect My ${upFirst(injLabel(m3.area))}`;
-    const t4 = today(), n3 = spanDays(m3), days = m3.k === "rest" ? count(n3, "Day") : `${n3} Lighter ${n3 === 1 ? "Day" : "Days"}`;
+    const t4 = today(), n3 = spanDays(m3), days = m3.k === "rest" ? count(n3, "Day") : `${n3}-Day Deload`;
     const when = m3.to < t4 ? "Mark" : m3.from > t4 ? "Plan" : m3.k === "rest" ? "" : "Start";
     return m3.k !== "rest" ? `${when} ${days}` : when ? `${when} ${days} of Rest` : `Rest ${days}`;
   }
@@ -34607,8 +34612,8 @@ ${group([
   ];
   var FB_TITLE = {
     bug: "Report a Problem",
-    question: "Ask a question",
-    idea: "Suggest something"
+    question: "Ask a Question",
+    idea: "Suggest Something"
   };
   var FB_ASK = {
     bug: "What went wrong?",
@@ -34622,7 +34627,7 @@ ${group([
   };
   var FB_MIN = 10, FB_MAX = 1e3, FB_DAY = 5, FB_IMG_MB = 10;
   var FB_CTX_MAX = 15e3;
-  var FB_WHAT = "Attached by the app: the build, your device and browser, screen size, which screen you came from, whether a session was open, whether your log reached your account, and up to 10 recent errors with where in the app each happened. Never your workouts. It goes to the app owner.";
+  var FB_WHAT = "Attached by the app: the build, your device and browser, screen size, which screen you came from, whether a workout was open, whether your log reached your account, and up to 10 recent errors with where in the app each happened. Never your workouts. It goes to the app owner.";
   var FB_SHOT_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 
   // src/app/report.ts
@@ -36330,7 +36335,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       say("backupEmpty");
       return;
     }
-    const body = `This backup has ${clean.sessions.length} session${clean.sessions.length === 1 ? "" : "s"} and ${clean.routines.length} routine${clean.routines.length === 1 ? "" : "s"}.` + (dropped ? ` ${dropped} damaged record${dropped === 1 ? " was" : "s were"} skipped.` : "") + " It replaces everything in the app. **Undo** can step it back.";
+    const body = `This backup has ${clean.sessions.length} workout${clean.sessions.length === 1 ? "" : "s"} and ${clean.routines.length} routine${clean.routines.length === 1 ? "" : "s"}.` + (dropped ? ` ${dropped} damaged record${dropped === 1 ? " was" : "s were"} skipped.` : "") + " It replaces everything in the app. **Undo** can step it back.";
     confirmBox(
       "Replace all data?",
       body,
@@ -36830,7 +36835,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       if (!parkSettle()) return;
       confirmBox(
         "Load demo data?",
-        "Adds 8 weeks of generated sessions tagged as demo, based on your active routine. Your own logs are not changed.",
+        "Adds 8 weeks of generated workouts tagged as demo, based on your active routine. Your own logs are not changed.",
         "Load Demo Data",
         () => {
           demoKeep();
@@ -39472,8 +39477,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const b2 = blockAt(m3.b);
     if (!b2) return null;
     const e5 = EX(m3.exId);
-    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Plan Max: ${e5.name}</h3>${closeX()}</div>
-    <label class="field">Plan Max (${liftU(e5)}${e5.bw ? ", Added to Bodyweight" : ""})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m3.b) ?? ""}></label>
+    return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Training Max: ${e5.name}</h3>${closeX()}</div>
+    <label class="field">${e5.bw ? "Training Max, Added Load" : "Training Max"} (${liftU(e5)})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m3.b) ?? ""}></label>
     <p class="small muted">${maxFillSaid(e5, b2.plan)}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="planMaxSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
@@ -39510,7 +39515,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         off: all,
         data: { ex: ex.id }
       }),
-      d3 && b2 && onPlanMax(cardOf(d3.ex, b2)) ? navRow("Plan Max", "bPlanMax", {
+      d3 && b2 && onPlanMax(cardOf(d3.ex, b2)) ? navRow("Training Max", "bPlanMax", {
         sub: "What sets planned by % go by",
         value: max == null ? "Not set" : `${max} ${u4}`,
         data
@@ -40977,7 +40982,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const date0 = dates[0], dateN = dates[dates.length - 1];
     return frame(
       "Check the import",
-      b`${r4.sessions.length || !r4.weighIns?.length ? b`<div class="kpis"><div class="kpi"><div class="v">${b2.sessions.length}</div><div class="l">${b2.sessions.length === 1 ? "session" : "sessions"}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? "set" : "sets"}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? "exercise" : "exercises"}</div></div></div>` : A}
+      b`${r4.sessions.length || !r4.weighIns?.length ? b`<div class="kpis"><div class="kpi"><div class="v">${b2.sessions.length}</div><div class="l">${b2.sessions.length === 1 ? "workout" : "workouts"}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? "set" : "sets"}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? "exercise" : "exercises"}</div></div></div>` : A}
   ${date0 ? b`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? " to " + fmtDate(dateN) : ""}</p>` : A}
   ${b2.dup ? b`<p class="small u-m6-0-0">${b2.dup} already in your log, skipped.</p>` : A}
   <div class="u-mt10"><p class="small muted u-m0-0-6_fw600">Weights in the File</p><div class="ob-units">${["lb", "kg"].map(
@@ -41017,7 +41022,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       )}${b2.sessions.length > SHOWN2.sessions ? b`<p class="small muted">and ${b2.sessions.length - SHOWN2.sessions} more</p>` : A}</details>` : A}
   <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b2.sessions.length || b2.cardio.length || b2.weighIns.length)}>Import ${andList(
         [
-          b2.sessions.length || !(b2.cardio.length || b2.weighIns.length) ? count(b2.sessions.length, "Session") : "",
+          b2.sessions.length || !(b2.cardio.length || b2.weighIns.length) ? count(b2.sessions.length, "Workout") : "",
           b2.cardio.length ? `${b2.cardio.length} Cardio` : "",
           b2.weighIns.length ? count(b2.weighIns.length, "Weigh-In") : ""
         ]
@@ -41038,7 +41043,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const picks = rankExercises(d3);
     const allMet = picks.length && picks.every((x2) => x2.def <= 0);
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for Me</h3>${closeX()}</div>
-    <p class="small muted hastip u-m0" data-tip="From this session so far, your last 7 days against your targets, recovery, injuries, and your trends">What to add next.</p>
+    <p class="small muted hastip u-m0" data-tip="From this workout so far, your last 7 days against your targets, recovery, injuries, and your trends">What to add next.</p>
     ${allMet ? b`<p class="callout green u-m8-0-0">Every muscle is at target for the last 7 days.</p>` : ""}
     ${picks.length ? picks.map((x2, k2) => {
       const p3 = x2.plan;
@@ -41049,7 +41054,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       return b`<div class=${"pcard" + (k2 === 0 ? " best" : "")}><div class="row spread u-fwrnw_aistart"><span class="u-minw0"><b>${ex.name}</b><br><span class="small muted">${p3.sets} × ${repSpan(p3.repMin, p3.repMax, "-")}${ex.timed ? "s" : ""}${ex.perSide ? " per side" : ""} · ${estMin(mins)}</span></span>${k2 === 0 ? b`<span class="tag green">Best Fit</span>` : ""}</div>
       <ul>${exReasons(x2).map((r4) => b`<li>${r4}</li>`)}</ul>
       <div class="row u-mt8"><button class=${"btn sm " + (k2 === 0 ? "primary" : "")} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p3.sets)} data-full=${String(x2.full)}>Add to Workout</button></div></div>`;
-    }) : b`<p class="small">Nothing in your library fits: every exercise is already in this session or loads an injury.</p>`}
+    }) : b`<p class="small">Nothing in your library fits: every exercise is already in this workout or loads an injury.</p>`}
     <div class="row u-mt10"><button class="btn sm" data-act="pickSession">Browse All Exercises</button></div></div>`;
   }
   function eqSheet(m3) {
@@ -41279,7 +41284,7 @@ ${group(liftRows(day))}
     <div class="grid2"><label class="field">${labelTip("lt-ex-incRaw", `Load Step (${liftU(e5)})`, "How far this lift's target and its plus and minus buttons move, everywhere. Blank uses **Your Gym**'s weights, or the equipment's usual step.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e5.incRaw} placeholder="Usual step"></label>
     <label class="field">${labelTip("lt-ex-plates", "Plate Helper", "How plates go on. With your plates in **Your Gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
     ${platesMode(e5) === "bar" ? b`<label class="field">${labelTip("lt-ex-barRaw", `Bar for This Lift (${liftU(e5)})`, "A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.")}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e5.barRaw || ""} placeholder=${`Settings bar, ${fmtWOf(e5, barKg())}`}></label>` : ""}
-    <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest Available (${liftU(e5)}${e5.bw ? ", Added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
+    <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest Available (${liftU(e5)}${e5.bw ? ", Added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is never read as no gain.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
     <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e5.note || ""}</textarea></label></div></details>
     <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act="mCancel">Cancel</button></div>${m3.isNew ? "" : b`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m3.isNew ? "" : group([howToRow(e5)])}${!m3.isNew && e5.custom ? b`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ""}</div></div>`;
   }
@@ -41522,7 +41527,7 @@ ${liftsPart(m3)}`;
   // src/app/liftpage.ts
   var WORKOUTS_SHOWN = 8, PRS_SHOWN = 5;
   var LINES_SHOWN = 4;
-  var ESTIMATE_TIP = "Best estimated one-rep max (e1RM): the most you could lift once, going by the weight and reps of your strongest set. An estimate, not a tested max.";
+  var ESTIMATE_TIP = "Best estimate: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.";
   function machineSaid(exId, mk) {
     const first = onMachine(IDX().byEx[exId] ?? [], mk)[0];
     return machineName(exId, mk) ?? (first ? `Since ${fmtDate(first.date)}` : gearWord(EX(exId)));

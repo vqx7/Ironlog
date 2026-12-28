@@ -26,7 +26,7 @@ const loadIn = (M: Model, ex: ExerciseLike, kg: number): string =>
 /** The same after another load, its unit said already: "205". */
 const bareIn = (M: Model, ex: ExerciseLike, kg: number): string => loadLabelIn(M, ex, kg);
 
-/** What to do with a plan max field where nothing logged fills it in. */
+/** What to do with a training max field where nothing logged fills it in. */
 export const MAX_BLANK = `Type about ${pctOf(MAX_START)}% of your best, or leave it blank: your first workout finds it.`;
 
 /** Sets by their place in the lift: "set 1", "sets 2-4". */
@@ -59,7 +59,7 @@ export function lineTarget(plan: Plan, ex: ExerciseLike, why: LineWhy, at: strin
     : `${reps} a ${ex.timed ? 'hold' : 'set'} at ${at}`;
 }
 
-/** How a plan max came to be what it is, on the first set it is new for; nothing where the lifter typed it or it stands. */
+/** How a training max came to be what it is, on the first set it is new for; nothing where the lifter typed it or it stands. */
 function maxWordsIn(M: Model, ex: ExerciseLike, now: MaxNow | null): string {
   if (!now) return '';
   const y = now.why,
@@ -71,14 +71,14 @@ function maxWordsIn(M: Model, ex: ExerciseLike, now: MaxNow | null): string {
     case 'open':
       return '';
     case 'found':
-      return `Plan max is ${max(now.w)}, about ${pctOf(MAX_START)}% of what your ${bareIn(M, ex, y.set.w)}×${y.set.r} shows.`;
+      return `Training max is ${max(now.w)}, about ${pctOf(MAX_START)}% of what your ${bareIn(M, ex, y.set.w)}×${y.set.r} shows.`;
     case 'up': {
-      const up = `Plan max goes up ${fmtWIn(M, now.w - y.from)} ${UIn(M)}, to ${bareIn(M, ex, now.w)}.`;
+      const up = `Training max goes up ${fmtWIn(M, now.w - y.from)} ${UIn(M)}, to ${bareIn(M, ex, now.w)}.`;
       if (now.offer != null) return `${up} Your ${sets(y.out)}s were strong enough for ${bareIn(M, ex, now.offer)}.`;
       return `${up} ${y.cut ? `None of your ${sets(y.out)}s fell short.` : `You made every ${sets(y.out)}.`}`;
     }
     case 'just': {
-      const stays = `Plan max stays at ${max(now.w)}.`;
+      const stays = `Training max stays at ${max(now.w)}.`;
       if (now.offer != null) return `${stays} Your ${sets(y.out)}s were strong enough for ${bareIn(M, ex, now.offer)}.`;
       return y.cut
         ? `${stays} One of your ${sets(y.out)}s was left out.`
@@ -86,12 +86,12 @@ function maxWordsIn(M: Model, ex: ExerciseLike, now: MaxNow | null): string {
     }
     case 'again': {
       const s = y.short;
-      return `Plan max stays at ${max(now.w)} for one more try.${s ? ` You got ${s.r} of ${s.lo}${s.of > 1 ? ` in week ${s.week}` : ' last time'}.` : ''}`;
+      return `Training max stays at ${max(now.w)} for one more try.${s ? ` You got ${s.r} of ${s.lo}${s.of > 1 ? ` in week ${s.week}` : ' last time'}.` : ''}`;
     }
     case 'back':
-      return `Plan max comes down ${fmtWIn(M, y.from - now.w)} ${UIn(M)}, to ${bareIn(M, ex, now.w)}. Your ${sets(y.out)}s fell short.`;
+      return `Training max comes down ${fmtWIn(M, y.from - now.w)} ${UIn(M)}, to ${bareIn(M, ex, now.w)}. Your ${sets(y.out)}s fell short.`;
     case 'away':
-      return `Back after ${awayWords(y.days)}: plan max starts lighter, at ${max(now.w)}, not ${bareIn(M, ex, y.from)}.`;
+      return `Back after ${awayWords(y.days)}: training max starts lighter, at ${max(now.w)}, not ${bareIn(M, ex, y.from)}.`;
   }
 }
 
@@ -128,9 +128,9 @@ export function lineWhyIn(M: Model, ex: ExerciseLike, plan: Plan, y: LineWhy, w:
       return 'Set 1 decides this weight.';
     case 'find':
       return y.set === 1
-        ? `No plan max yet. Go heavier each set. Set ${y.n} finds it: ${plan.repMin} reps, about 2 to spare.`
+        ? `No training max yet. Go heavier each set. Set ${y.n} finds it: ${plan.repMin} reps, about 2 to spare.`
         : y.set === y.n
-          ? 'This set finds your plan max.'
+          ? 'This set finds your training max.'
           : '';
   }
 }
@@ -143,7 +143,7 @@ export function lineRuleIn(M: Model, ex: ExerciseLike, plan: Plan, y: LineWhy): 
     case 'climb':
       return `About ${pctOf(LINE_OFF)}% lighter for each step before ${setsAt(y.of)}, and it changes with it.`;
     case 'max':
-      return `${pctOf(y.pc)}% of your plan max, ${loadIn(M, ex, y.max)}, to the nearest weight you have.`;
+      return `${pctOf(y.pc)}% of your training max, ${loadIn(M, ex, y.max)}, to the nearest weight you have.`;
     case 'week':
       return 'What you do this week changes no later target.';
     default:
@@ -153,7 +153,7 @@ export function lineRuleIn(M: Model, ex: ExerciseLike, plan: Plan, y: LineWhy): 
 
 /** The styles that fill a lift's lines in, by the names Plan gives them. */
 export const STYLE_NAMES: Readonly<Record<SetStyle, string>> = {
-  heavy: 'Heavy, Then Lighter',
+  heavy: 'Top Set + Back-Offs',
   pyramid: 'Pyramid',
   '531': '5/3/1'
 };
@@ -226,7 +226,7 @@ export function planSaid(
   const [lines] = weeks,
     { by } = it.sp ?? {};
   if (weeks.length > 1)
-    return `${by === '531' ? STYLE_NAMES[by] : `${weeks.length} weeks`}, ${now && !now.max && lines.some(p => p.pc != null) ? 'no plan max yet' : `week ${now?.week ?? 1} next`}`;
+    return `${by === '531' ? STYLE_NAMES[by] : `${weeks.length} weeks`}, ${now && !now.max && lines.some(p => p.pc != null) ? 'no training max yet' : `week ${now?.week ?? 1} next`}`;
   return listSaid(ex, lines);
 }
 

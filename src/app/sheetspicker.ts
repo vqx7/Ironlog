@@ -27,7 +27,7 @@ export function pickExSheet(): TemplateResult | null {
   const picks = rankExercises(d);
   const allMet = picks.length && picks.every(x => x.def <= 0);
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Pick for Me</h3>${closeX()}</div>
-    <p class="small muted hastip u-m0" data-tip="From this session so far, your last 7 days against your targets, recovery, injuries, and your trends">What to add next.</p>
+    <p class="small muted hastip u-m0" data-tip="From this workout so far, your last 7 days against your targets, recovery, injuries, and your trends">What to add next.</p>
     ${allMet ? html`<p class="callout green u-m8-0-0">Every muscle is at target for the last 7 days.</p>` : ''}
     ${
       picks.length
@@ -41,7 +41,7 @@ export function pickExSheet(): TemplateResult | null {
       <ul>${exReasons(x).map(r => html`<li>${r}</li>`)}</ul>
       <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p.sets)} data-full=${String(x.full)}>Add to Workout</button></div></div>`;
           })
-        : html`<p class="small">Nothing in your library fits: every exercise is already in this session or loads an injury.</p>`
+        : html`<p class="small">Nothing in your library fits: every exercise is already in this workout or loads an injury.</p>`
     }
     <div class="row u-mt10"><button class="btn sm" data-act="pickSession">Browse All Exercises</button></div></div>`;
 }

@@ -159,7 +159,7 @@ function workoutCard(e: Entry & { s: Session }, x: Around): TemplateResult {
     prs = x.prs.get(s.id) ?? [],
     words = x.words[s.id] ?? {},
     sets = s.ex.reduce((a, b) => a + b.sets.filter(isDone).length, 0);
-  const tags = html`${s.deload ? html` <span class="tag blue">Lighter Week</span>` : nothing}${s.free && !/freestyle/i.test(s.dayName || '') ? tag('Freestyle') : nothing}${Object.values(words).includes('fewer sets') ? tag('Fewer Sets') : nothing}${s.demo ? tag('Demo') : nothing}`;
+  const tags = html`${s.deload ? html` <span class="tag blue">Deload</span>` : nothing}${s.free && !/freestyle/i.test(s.dayName || '') ? tag('Freestyle') : nothing}${Object.values(words).includes('fewer sets') ? tag('Fewer Sets') : nothing}${s.demo ? tag('Demo') : nothing}`;
   const meta = [x.many.has(s.date) ? sessTm(s) : '', count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''];
   // The lifts a search found, each with its sets, so what was done is read without opening the card.
   const found = x.finds ? cardsOf(s.ex).filter(c => x.finds?.(c[0])) : [];

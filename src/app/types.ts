@@ -105,11 +105,11 @@ export interface Exercise {
   /** The lift's machines the lifter said are one (Join): each joined machine's key, with the key of the one it counts as
       (model.ts machineOf). No workout changes. Last, where a build before it keeps the fields it does not know. */
   machineIs?: Record<string, string> | undefined;
-  /** The plan max (kg, a load: less the body weight where the lift moves it) every percent of its plans is of, as typed or filled in, the unit it was in and the day; what the rounds done since made of it is read from the log (planmax.ts). */
+  /** The training max (kg, a load: less the body weight where the lift moves it) every percent of its plans is of, as typed or filled in, the unit it was in and the day; what the rounds done since made of it is read from the log (planmax.ts). */
   pmax?: number | undefined;
   pmaxU?: Unit | undefined;
   pmaxOn?: string | undefined;
-  /** How far the plan max goes up after a good round (kg), as typed in `pmaxU`; absent, about 2.5%. */
+  /** How far the training max goes up after a good round (kg), as typed in `pmaxU`; absent, about 2.5%. */
   pmaxBy?: number | undefined;
   /** The share its load goes up by, in percent ("Load Jump %"), on every day; absent until typed, when its plan's days say it (loadsteps.ts jumpOfIn). */
   jump?: number | undefined;
@@ -118,7 +118,7 @@ export interface Exercise {
 }
 
 /** One line of a lift's plan: `n` sets of `lo` to `hi` reps. Where its load comes from (formulas.ts `sourceOf`): `off`, a
-    share under the heaviest line's (0.1 is 10% lighter); `pc`, a share of the lift's plan max; neither, its own reps.
+    share under the heaviest line's (0.1 is 10% lighter); `pc`, a share of the lift's training max; neither, its own reps.
     `top` marks the heaviest line, where the fewest reps wouldn't say it; `out`, that its last set is an all-out one;
     `rest` its rest in seconds, absent where it is the lift's. */
 export interface SetLine {
@@ -133,10 +133,10 @@ export interface SetLine {
 }
 /** What one line of a lift was, on a workout's exercise: its marks (SetLine's), and what the plan made of them that day.
     `i`, its place after the lift's first line, absent on the first; `wk`, the week of the plan it is, of how many;
-    `max`, the plan max its percent was taken of (kg); `at`, the load the plan asked (kg) where it takes a share of
+    `max`, the training max its percent was taken of (kg); `at`, the load the plan asked (kg) where it takes a share of
     another's, or in a lighter week, so its sets say nothing of a number of their own (what was asked once a set that day
     fell short is not kept: it is lighter); `held`, that the app itself asked it lighter that day, after a set that fell
-    short; `find`, that it is the workout that finds the lift's plan max; `less`, how much lighter its week was; `all`, on a lift of several lines, weeks or percentages, the
+    short; `find`, that it is the workout that finds the lift's training max; `less`, how much lighter its week was; `all`, on a lift of several lines, weeks or percentages, the
     sets the lift had that day over all its lines, and how many of them all-out, since a line left out is not saved. */
 export interface LineMark extends Pick<SetLine, 'out' | 'top' | 'off' | 'pc'> {
   i?: number | undefined;

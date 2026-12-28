@@ -466,7 +466,7 @@ export function weeksAvgIn(M: Model, wks: readonly string[]): Record<string, num
    fell in the weeks averaged (cycleMixIn). */
 /** Why a muscle reads on plan though short of its target, behind an i on the map, Volume, Muscles and the coach. */
 export const ON_PLAN_TIP =
-  'Your routine runs as a cycle, so some weeks hold fewer of the days that train a muscle. Every session and set it had due in these weeks was done, and over the whole cycle it reaches the target.';
+  'Your routine runs as a cycle, so some weeks hold fewer of the days that train a muscle. Every workout and set it had due in these weeks was done, and over the whole cycle it reaches the target.';
 
 /** Weekly sets as the screens hand them on: an average carries what its weeks asked and the muscles on plan in it. */
 export type WeeklySets = MuscleSets & { readonly _ask?: MuscleSets; readonly _mix?: Readonly<Record<string, boolean>> };
@@ -733,12 +733,10 @@ function weekLowIn(M: Model, ws: string): 'lighter' | 'rest' | 'off' | null {
   return kind === 'rest' || kind === 'lighter' ? kind : weekSessionsIn(M, ws) ? null : 'off';
 }
 
-/* Whether a week met its plan, for the streak, adherence and the reason under a streak of 0. A workout of last week still
-   open makes its week wait, neither met nor short, where finishing it is all the week lacks: until the end of this
-   week, when it counts as it stands. A short week with a day the lifter set as lighter, or a day an injury was being
-   looked after, neither adds nor ends: a break, a lighter week and an injury never count against you. Never cached: a
-   workout opened or closed changes no saved session. */
-/** Whether the week starting `ws` had the sessions it asked for ('met'), asked none or was a lighter one cut short ('none'), fell short ('short'), or waits on a workout left open ('waits'). */
+/* Whether a week met its plan: what was done against what it asked, for adherence. A workout of last week still open
+   makes its week wait, neither met nor short, where finishing it is all the week lacks: until the end of this week,
+   when it counts as it stands. Never cached: a workout opened or closed changes no saved session. */
+/** Whether the week starting `ws` had the sessions it asked for ('met'), asked none ('none'), fell short ('short'), or waits on a workout left open ('waits'). */
 function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const need = weekNeedIn(M, ws),
     n = weekSessionsIn(M, ws);
@@ -746,10 +744,18 @@ function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   if (n >= need) return 'met';
   const d = M.s.draft;
   const open = !!d && !d.editingId && weekStartIn(M, d.date) === ws;
-  if (open && n + 1 >= need && ws === addDays(weekStartIn(M, M.today()), -WEEK_DAYS)) return 'waits';
-  return hurtWeekIn(M, ws) || Array.from({ length: WEEK_DAYS }, (_, i) => addDays(ws, i)).some(x => deloadDayIn(M, x))
-    ? 'none'
-    : 'short';
+  return open && n + 1 >= need && ws === addDays(weekStartIn(M, M.today()), -WEEK_DAYS) ? 'waits' : 'short';
+}
+/* The streak forgives what adherence counts: a short week with a day the lifter set as lighter, or a day an injury was
+   being looked after, neither adds to it nor ends it. A deload, a rest and an injury never count against a lifter there;
+   how many planned workouts were done is still said as it was (adherenceIn). */
+/** The week starting `ws` as the streak reads it: weekDoneIn's answer, a short week with a lighter day or an injury looked after read as one that asked nothing. */
+function weekForStreakIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
+  const was = weekDoneIn(M, ws);
+  if (was !== 'short') return was;
+  const spared =
+    hurtWeekIn(M, ws) || Array.from({ length: WEEK_DAYS }, (_, i) => addDays(ws, i)).some(x => deloadDayIn(M, x));
+  return spared ? 'none' : 'short';
 }
 /** Whether an injury was being looked after on a day of the week starting `ws`: flagged by its end, and not cleared before it began. */
 function hurtWeekIn(M: Model, ws: string): boolean {
@@ -765,7 +771,7 @@ export function weekRecordedIn(M: Model, ws: string): number | null {
 }
 
 /* Consecutive weeks in which you trained at least as many days as the routine
-   plans (weekDoneIn). The current week joins the streak once it is met, and does not break
+   plans (weekForStreakIn). The current week joins the streak once it is met, and does not break
    it before it is over. Rest weeks are skipped, and so is last week while it waits on a workout left open. */
 export function weekStreakIn(M: Model): { weeks: number; best: number; need: number; thisWeek: number; done: boolean } {
   const need = planOf(M.s).n;
@@ -786,7 +792,7 @@ export function weekStreakIn(M: Model): { weeks: number; best: number; need: num
   return { weeks, best: Math.max(best, weeks), need, thisWeek, done };
 }
 
-/** A week of the log as the streak reads it (weekDoneIn). */
+/** A week of the log as the streak reads it (weekForStreakIn). */
 export interface WeekWas {
   ws: string;
   was: 'met' | 'none' | 'short' | 'waits';
@@ -803,11 +809,11 @@ export function weeksWasIn(M: Model): WeekWas[] {
     const day0 = M.s.sessions.reduce((d, s) => (!d || s.date < d ? s.date : d), '');
     if (day0)
       for (let ws = weekStartIn(M, day0); ws < last; ws = addDays(ws, WEEK_DAYS))
-        list.push({ ws, was: weekDoneIn(M, ws) });
+        list.push({ ws, was: weekForStreakIn(M, ws) });
     M.c._was = { on, list, from: day0 ? weekStartIn(M, day0) : '' };
   }
   const { list, from } = M.c._was;
-  return from && from <= last ? [...list, { ws: last, was: weekDoneIn(M, last) }] : list;
+  return from && from <= last ? [...list, { ws: last, was: weekForStreakIn(M, last) }] : list;
 }
 /** The workout that gave the week starting `ws` the workouts it asked for, its last one needed: its day and id; null for a week that did not have them. */
 export function weekMetByIn(M: Model, ws: string): { date: string; sid: string } | null {
@@ -817,7 +823,7 @@ export function weekMetByIn(M: Model, ws: string): { date: string; sid: string }
   return need > 0 && by ? { date: by.date, sid: by.id } : null;
 }
 
-/** The planned sessions done and asked for over the last AVG_WEEKS full weeks, and how many of these weeks count, for adherence: each week's as the streak reads it, its extra sessions not counted. */
+/** The planned sessions done and asked for over the last AVG_WEEKS full weeks, and how many of these weeks count, for adherence: each week's as it was, a short one with an injury or a lighter day too, its extra sessions not counted. */
 export function adherenceIn(M: Model): { weeks: number; done: number; need: number } {
   const cur = weekStartIn(M, M.today());
   const first = firstFullWeekIn(M);
@@ -880,7 +886,7 @@ export function streakWhyIn(M: Model): StreakWhy | null {
   const first = firstFullWeekIn(M);
   if (!first || weekStreakIn(M).weeks > 0) return null;
   let ws = last;
-  while (ws >= first && weekDoneIn(M, ws) !== 'short') ws = addDays(ws, -WEEK_DAYS);
+  while (ws >= first && weekForStreakIn(M, ws) !== 'short') ws = addDays(ws, -WEEK_DAYS);
   if (ws < first) return null;
   const when = ws === last ? 'last week' : `the week of ${fmtDateFrom(ws, M.today())}`;
   const n = weekSessionsIn(M, ws),
@@ -931,7 +937,7 @@ export function recentLighterIn(M: Model, days: number): string | null {
 
 /** What a lighter week is, in the words the Guide and Stats say it (idxLightWeeks, lighterTally). */
 export const LIGHTER_WEEK_WORDS =
-  'more than half its sessions done lighter, two or more deload sessions done lighter at its end, or one done lighter in a deload of 2 days or more you set';
+  'more than half its workouts done lighter, two or more deload workouts done lighter at its end, or one done lighter in a deload of 2 days or more you set';
 
 /** The tip beside Consistency's line on the last lighter week: what counts, and what reads it. */
 export const LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no lighter week offered within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;

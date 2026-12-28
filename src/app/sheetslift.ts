@@ -160,20 +160,20 @@ export function goalSheet(m: { exId: string }): TemplateResult {
     <div class="row u-mt12"><button class="btn primary" data-act="goalSave">Save</button>${g ? html`<button class="btn danger" data-act="goalClear">Remove Goal</button>` : ''}<button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
-/** The plan max the card of block `bi` goes by, as its sheet shows it, or null with none yet. */
+/** The training max the card of block `bi` goes by, as its sheet shows it, or null with none yet. */
 export function planMaxShown(bi: number): string | null {
   const d = state.draft,
     b = blockAt(bi),
     w = d && b ? cardMax(cardOf(d.ex, b), d.date)?.max?.w : null;
   return b && w != null ? fmtWOf(EX(b.exId), w) : null;
 }
-/** The plan max of a lift whose plan takes percents of one. */
+/** The training max of a lift whose plan takes percents of one. */
 export function planMaxSheet(m: { exId: string; b: number }): TemplateResult | null {
   const b = blockAt(m.b);
   if (!b) return null;
   const e = EX(m.exId);
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Plan Max: ${e.name}</h3>${closeX()}</div>
-    <label class="field">Plan Max (${liftU(e)}${e.bw ? ', Added to Bodyweight' : ''})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m.b) ?? ''}></label>
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Training Max: ${e.name}</h3>${closeX()}</div>
+    <label class="field">${e.bw ? 'Training Max, Added Load' : 'Training Max'} (${liftU(e)})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m.b) ?? ''}></label>
     <p class="small muted">${maxFillSaid(e, b.plan)}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="planMaxSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
@@ -192,7 +192,7 @@ const KIND_CHOICES: readonly (readonly [string, string])[] = [
 /* The lb or kg badge opens this: all that a lift's weight goes by (V, 2026-12-27: one sheet, where there were three).
    What it is done on, the unit its weights are marked in and, on a machine, whether that is a stack or plates, kept for
    the machine it is on (liftUnit, liftKind); its load step, load jump and heaviest load (liftload.ts); Hold the Weight,
-   and the plan max of a plan of percents. Each is kept as it is changed, on every day the lift is planned. From the
+   and the training max of a plan of percents. Each is kept as it is changed, on every day the lift is planned. From the
    lift's own page it is the same sheet without what is the workout's: the machine picked for today. */
 /** "Weight and Equipment" of a lift, `b` its place in the workout open. */
 export function equipSheet(m: { exId: string; b?: number | undefined }): TemplateResult | null {
@@ -231,7 +231,7 @@ export function equipSheet(m: { exId: string; b?: number | undefined }): Templat
         data: { ex: ex.id }
       }),
       d && b && onPlanMax(cardOf(d.ex, b))
-        ? navRow('Plan Max', 'bPlanMax', {
+        ? navRow('Training Max', 'bPlanMax', {
             sub: 'What sets planned by % go by',
             value: max == null ? 'Not set' : `${max} ${u}`,
             data

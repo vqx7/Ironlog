@@ -115,8 +115,8 @@ export function ringArt(done: number, of: number): TemplateResult {
 export function heroRing(w: WeekNow): TemplateResult | typeof nothing {
   if (!(w.planDays > 0)) return nothing;
   const lbl = noLog()
-    ? `No sessions logged yet; ${w.planDays} planned this week`
-    : `${w.doneDays} of ${w.planDays} sessions this week`;
+    ? `No workouts logged yet; ${w.planDays} planned this week`
+    : `${w.doneDays} of ${w.planDays} workouts this week`;
   return html`<button type="button" class="ring" data-act="goWeek" aria-label=${`${lbl}. Open This week`} data-tip=${lbl}>${ringArt(w.doneDays, w.planDays)}<span class="rl">week</span></button>`;
 }
 
@@ -145,7 +145,7 @@ function cycleStrip(R: Routine): TemplateResult {
 const countWords = (): string =>
   rirOff()
     ? 'Each working set counts once.'
-    : `Each set counts once, but a set at RIR ${HARD_RIR + 1} or more isn't hard and doesn't count.`;
+    : `Each working set counts once. A set at RIR ${HARD_RIR + 1} or more doesn't count.`;
 
 /** The week's numbers under its days: its hard sets (against the plan's while one is planned), its cardio and its weight lifted. No percentage against last week: weight lifted falls when loads go up and reps come down, so as a headline it read progress as decline ("−5%" on a week of PRs). */
 function weekNumbers(n: {

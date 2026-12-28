@@ -519,7 +519,7 @@ function liftOfIn(
     return { x: one.x, none: one.none ? [one.none] : [] };
   }
   /* A line whose load follows another's says nothing of a number of its own, the first time too, when there was no load
-     to take a share of yet; but in the workout that finds the plan max, where each load was the lifter's to pick. */
+     to take a share of yet; but in the workout that finds the training max, where each load was the lifter's to pick. */
   const lines = parts.map(lineOf),
     shares = new Set<SessionEx>(),
     asks: SessionEx[] = [];

@@ -562,7 +562,7 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
   const out: string[] = [];
   const name = ML[x.m];
   const week = `${name}: ${r1(x.r7)}`,
-    span = 'hard sets in the last 7 days, counting this session';
+    span = 'sets in the last 7 days, counting this workout';
   const t = targetNowIn(M, x.m),
     aim = measureIn(M, x.m);
   if (t)
@@ -578,12 +578,12 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
   );
   if (x.inSess > 0)
     out.push(
-      `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this session${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ''}.`
+      `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this workout${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ''}.`
     );
   if (x.n) {
     const said = x.st ? trendSaid(x.st.trend) : '';
     out.push(`Logged ${x.n} time${x.n === 1 ? '' : 's'}.${said ? ` ${said}.` : ''}`);
-  } else out.push('New to you: the first session sets its baseline.');
+  } else out.push('New to you: the first workout sets its baseline.');
   if (LONG_IDS.has(x.e.id))
     out.push(
       LONG_TRIAL.has(x.e.id)

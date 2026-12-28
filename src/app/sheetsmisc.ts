@@ -39,6 +39,6 @@ export function cardioSheet(): TemplateResult {
     <div class="grid2 u-mt8"><label class="field">Minutes<input type="text" inputmode="numeric" id="cMin"></label><label class="field">Avg Heart Rate<input type="text" inputmode="numeric" id="cHr" placeholder="optional"></label></div>
     <label class="field u-mt8">Distance (${distU()})<input type="text" inputmode="decimal" id="cDist" placeholder="optional"></label>
     <label class="field u-mt8">Note<input type="text" id="cNote" maxlength=${LIMITS.cardioNote} placeholder="e.g. 3.2 mph, 12% incline"></label>
-    <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the session. Cardio never counts as a lifting session or toward your streak.">Logged on its own.</p>
+    <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the workout. Cardio never counts as a workout or toward your streak.">Logged on its own.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="cardioSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }

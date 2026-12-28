@@ -305,7 +305,7 @@ export function trendLine(exId: string): string {
     if (!t.max) return '';
     const [from, now] = t.max.map(w => loadLabel(ex, w)),
       unit = ex.bw ? '' : ` ${liftU(ex)}`;
-    return from === now ? `Plan max ${now}${unit}` : `Plan max ${from} to ${now}${unit} over ${t.weeks} weeks`;
+    return from === now ? `Training max ${now}${unit}` : `Training max ${from} to ${now}${unit} over ${t.weeks} weeks`;
   }
   return a && z ? `${trendSaid(t)}: ${setShort(ex, a)} to ${setShort(ex, z)}` : trendSaid(t);
 }
@@ -448,7 +448,7 @@ export function findItem(uidv: string | undefined): { r: Routine; di: number; i:
     }
   return null;
 }
-/** What a lift's "Plan Max" is, by its field: every percent of its plan is of it, and about how much it is by the lift's best of late, or what to type where there is none. */
+/** What a lift's "Training Max" is, by its field: every percent of its plan is of it, and about how much it is by the lift's best of late, or what to type where there is none. */
 export function maxFillSaid(ex: ExerciseLike, plan: Plan): string {
   const fill = maxFill(ex.id, plan, today());
   return fill

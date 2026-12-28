@@ -87,7 +87,7 @@ export function calBody(ym: string, inline: boolean): TemplateResult {
 <div class="row spread u-mt10"><p class="small muted u-m0">${
     ym > cur
       ? planWords(days.filter(s => s.at === 'ahead' && s.due.length).length)
-      : `${n ? `${n} session${n === 1 ? '' : 's'}` : 'No sessions'}${ym === cur ? ' so far' : ''}`
+      : `${n ? `${n} workout${n === 1 ? '' : 's'}` : 'No workouts'}${ym === cur ? ' so far' : ''}`
   }</p>${
     ym !== cur
       ? html`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>`

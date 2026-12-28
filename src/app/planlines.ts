@@ -70,7 +70,7 @@ import { loadField } from './liftload';
 
 /** The styles as "Set Style" lists them. */
 const STYLES: Readonly<Record<StylePick, string>> = {
-  same: 'Same Every Set',
+  same: 'Straight Sets',
   heavy: STYLE_NAMES.heavy,
   pyramid: STYLE_NAMES.pyramid,
   '531': STYLE_NAMES['531'],
@@ -247,9 +247,9 @@ function rowsPart(S: Shown): TemplateResult {
     <div class="tools">${addButton('lnAdd', it.uid, '0', roomForLine(it), '+ Different Sets')}${addButton('wkAdd', it.uid, null, roomForWeek(it), '+ Week')}</div>${shut ? outsNote(weeks) : nothing}`;
 }
 
-/** The plan max of a lift with a percent in its plan, and what it is. */
+/** The training max of a lift with a percent in its plan, and what it is. */
 function maxPart(d: Day, it: PlanItem, ex: ExerciseLike, now: LinesNow): TemplateResult {
-  return html`<div class="grid3 u-mt8"><label class="field">Plan Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now.max ? fmtWOf(ex, now.max.w) : '')}></label><p class="small muted two">${maxFillSaid(ex, planOn(d, it))}</p></div>`;
+  return html`<div class="grid3 u-mt8"><label class="field">Training Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now.max ? fmtWOf(ex, now.max.w) : '')}></label><p class="small muted two">${maxFillSaid(ex, planOn(d, it))}</p></div>`;
 }
 
 /** What "More" has inside, and what of it was changed from the usual, in words. */
@@ -258,13 +258,13 @@ function moreSaid(d: Day, it: PlanItem, ex: ExerciseLike): { inside: string; cha
     own = !max || weeksOf(it).some(w => w.some(p => p.pc == null));
   const inside = [
     own && (rirOff() ? 'reps to spare' : `target ${effName()}`),
-    max && 'plan max step',
+    max && 'training max step',
     'load step',
     'hold',
     !it.sp && !ex.timed && 'all-out'
   ];
   const changed = [
-    max && ex.pmaxBy != null && `plan max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
+    max && ex.pmaxBy != null && `training max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
     ex.inc != null && `load step ${fmtWOf(ex, liftStep(ex, planOn(d, it)))} ${liftU(ex)}`,
     liftJump(ex) != null && `load jump ${liftJump(ex)}%`,
     holds(it.exId) && 'weight held',
@@ -282,7 +282,7 @@ function morePart(d: Day, it: PlanItem, ex: ExerciseLike, on: boolean): Template
   return html`<div class="rws mr"><div class=${on ? 'rw open' : 'rw'}>${opener('moreOpen', { uid: it.uid }, on, html`<span class="a">More${on ? nothing : html`<small class="in">${inside}${changed ? html`<i>${changed}</i>` : nothing}</small>`}</span>`)}${
     on
       ? html`<div class="rwb"><div class="grid2">${pcOnly ? nothing : html`<label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to Spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>`}
-    ${onMax(it.sp) ? html`<label class="field">Plan Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : '')} placeholder="auto"></label>` : nothing}
+    ${onMax(it.sp) ? html`<label class="field">Training Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : '')} placeholder="auto"></label>` : nothing}
     ${loadField('inc', ex, planOn(d, it))}${ex.timed || pcOnly ? nothing : loadField('jump', ex, planOn(d, it))}</div>
     <label class="check-inline"><input type="checkbox" data-holdit=${it.uid} .checked=${live(held)} ?disabled=${!pushes()}>Hold the Weight</label>${held ? html`<p class="small muted u-m0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : nothing}
     ${plain && !ex.timed ? html`<label class="check-inline"><input type="checkbox" data-outit=${it.uid} .checked=${live(!!it.out)}>All-Out Last Set</label>${it.out ? outsNote(weeksOf(it)) : nothing}` : nothing}</div>`
@@ -326,7 +326,7 @@ const maxInUse = (it: PlanItem): boolean =>
   [curRoutineB(), activeRoutine()].some(R =>
     R.days.some(d => d.items.some(x => x.uid !== it.uid && x.exId === it.exId && onMax(x.sp)))
   );
-/** The plan max a lift takes on as its plan first asks percents of one: about 90% of its best of late, else the one it had. */
+/** The training max a lift takes on as its plan first asks percents of one: about 90% of its best of late, else the one it had. */
 const maxFor = (d: Day, it: PlanItem): number | null => {
   const now = linesNow(it.exId, planOn(d, it), today(), false).max;
   if (onMax(it.sp) || maxInUse(it)) return now?.w ?? EX(it.exId).pmax ?? null;
@@ -358,7 +358,7 @@ function styleSaid(d: Day, it: PlanItem, ex: ExerciseLike, k: StylePick): string
     case '531':
       return known
         ? `Week 1: ${lines.map((p, i) => `${at(ws[i], i === lines.length - 1)} × ${p.lo}`).join(', ')} or more`
-        : '3 weeks of 5, 3 and 1 reps, from a plan max';
+        : '3 weeks of 5, 3 and 1 reps, from a training max';
   }
 }
 
@@ -399,7 +399,7 @@ function changed(
       const had = onMax(it.sp),
         max = maxFor(d, it);
       f(it, d);
-      // A plan's first percent fills the lift's plan max in; typed over freely.
+      // A plan's first percent fills the lift's training max in; typed over freely.
       const e = state.exercises.find(x => x.id === it.exId);
       if (!had && onMax(it.sp) && !maxInUse(it) && e && max != null)
         Object.assign(e, { pmax: max, pmaxU: liftU(EX(e.id)), pmaxOn: today() });
@@ -562,7 +562,7 @@ export function linesInput(t: Field): boolean {
   return true;
 }
 
-/** The share of the plan max a line starts at: what it asks now, to the nearest 5%, so its weight stays about where it was. */
+/** The share of the training max a line starts at: what it asks now, to the nearest 5%, so its weight stays about where it was. */
 function pcNow(d: Day, it: PlanItem, at: LineAt): number {
   const { weeks } = weekAsks(it.exId, planOn(d, it), { before: today() }),
     k = at.week ?? 0,
@@ -614,7 +614,7 @@ export function linesChange(t: Field): boolean {
   return true;
 }
 
-/** "Plan Max" typed in Plan: kept where it isn't the one shown. */
+/** "Training Max" typed in Plan: kept where it isn't the one shown. */
 function maxTyped(t: Field): void {
   const f = findItem(t.dataset.pmax),
     d = f?.r.days[f.di];
@@ -629,7 +629,7 @@ function maxTyped(t: Field): void {
   if (t.value.trim() === (max ? fmtWOf(ex, max.w) : '')) return;
   putPlanMax(ex.id, typed, liftU(ex));
 }
-/** "Plan Max Step" typed: how far the lift's plan max goes up after a good round, or by itself where blank. */
+/** "Training Max Step" typed: how far the lift's training max goes up after a good round, or by itself where blank. */
 export function maxByTyped(exId: string, n: number | null): void {
   const e = state.exercises.find(x => x.id === exId),
     ex = EX(exId);

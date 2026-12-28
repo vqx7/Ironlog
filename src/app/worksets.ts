@@ -635,7 +635,7 @@ export function takeBackMachine(d: { ex: DraftBlock[] }, cards: readonly DraftBl
 /** Whether a block's target is a load taken down about 10%, to build back up from. */
 const backedOff = (b: DraftBlock): boolean => b.tgt?.to != null;
 
-/** The higher plan max a lift's all-out sets were strong enough for, on the first set of a new round, or null. */
+/** The higher training max a lift's all-out sets were strong enough for, on the first set of a new round, or null. */
 export function maxOffer(d: Draft, b: DraftBlock): number | null {
   const card = cardOf(d.ex, b);
   if (d.past || d.editingId || b !== card[0]) return null;
@@ -752,15 +752,15 @@ export function refreshEx(exId: string): void {
   if (todo.length) act(() => todo.forEach(b => refreshBlock(b)), { inProgress: true });
 }
 
-/** Whether a card's sets are percents of the lift's plan max, or the ones that find it. */
+/** Whether a card's sets are percents of the lift's training max, or the ones that find it. */
 export const onPlanMax = (card: readonly DraftBlock[]): boolean => card.some(b => b.ln?.pc != null || !!b.ln?.find);
-/** A plan max typed for a lift, in kg: null where blank, and undefined where it is none. Added to body weight it may be 0, and on an assisted lift help; on any other it is a load. */
+/** A training max typed for a lift, in kg: null where blank, and undefined where it is none. Added to body weight it may be 0, and on an assisted lift help; on any other it is a load. */
 export function typedMax(ex: ExerciseLike, typed: string): number | null | undefined {
   if (!typed.trim()) return null;
   const n = numIn(typed);
   return n == null || (ex.bw ? n < 0 && !ex.assist : n <= 0) ? undefined : typedBoundOf(ex, n, LOAD_MAX);
 }
-/** A lift's plan max set to `w` (kg), typed or taken in the unit `u`, from today on, or none with null, which the next workout then finds; the workout open follows it, its sets done kept as they are. */
+/** A lift's training max set to `w` (kg), typed or taken in the unit `u`, from today on, or none with null, which the next workout then finds; the workout open follows it, its sets done kept as they are. */
 export function putPlanMax(exId: string, w: number | null, u: Unit): void {
   const e = state.exercises.find(x => x.id === exId);
   if (!e) return;
@@ -809,7 +809,7 @@ export function holdLift(exId: string, on: boolean): boolean {
 }
 
 /* A plan of several lines, weeks or percentages, or one with an all-out set, is laid out again where the lift has nothing
-   typed or ticked: a line, a week or a plan max added changes which sets there are, not only what each is asked. */
+   typed or ticked: a line, a week or a training max added changes which sets there are, not only what each is asked. */
 /** The session's cards of a lift with nothing in them, made again from its plan as it is now, their note, pictures, place and machine kept. */
 function relayLift(exId: string): void {
   const d = state.draft;

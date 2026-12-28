@@ -210,7 +210,7 @@ const shareIn = (v: unknown, [lo, hi]: readonly number[]): number | undefined =>
   return isNum(n) && n >= lo && n <= hi ? r3(n) : undefined;
 };
 
-/** The marks of a line, on a plan or on a workout: all-out, the heaviest, lighter by a share, or a percent of the plan max. */
+/** The marks of a line, on a plan or on a workout: all-out, the heaviest, lighter by a share, or a percent of the training max. */
 function lineMarks(l: Rec): Pick<SetLine, 'out' | 'top' | 'off' | 'pc'> {
   const off = shareIn(l.off, LIMITS.lighter),
     pc = shareIn(l.pc, LIMITS.share);
@@ -429,7 +429,7 @@ export function cleanSess(raw: unknown, si: number): Session {
       dayIdx: clampN(ss.dayIdx, 0, MAX_DAYS - 1, 0),
       dayId: typeof ss.dayId === 'string' ? fixId(ss.dayId) : null,
       durMin: Number.isFinite(durMin) && durMin >= 1 && durMin <= LIMITS.minutes ? Math.round(durMin) : null,
-      dayName: typeof ss.dayName === 'string' ? ss.dayName : 'Session',
+      dayName: typeof ss.dayName === 'string' ? ss.dayName : 'Workout',
       routineId: typeof ss.routineId === 'string' && ss.routineId ? fixId(ss.routineId) : '',
       notes: typeof ss.notes === 'string' ? ss.notes : '',
       demo: !!ss.demo,
@@ -942,7 +942,7 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
   const incK = isNum(inc) && inc >= 0 ? Math.min(inc, LIMITS.step) : null,
     maxK = isNum(ml) && ml > 0 ? Math.min(ml, LOAD_MAX) : undefined,
     barK = isNum(bar) && bar > 0 ? Math.min(bar, LIMITS.barKg) : undefined;
-  // On an assisted lift a plan max may be help, under 0.
+  // On an assisted lift a training max may be help, under 0.
   const pm = numOr(e.pmax, NaN),
     pmBy = numOr(e.pmaxBy, NaN),
     maxP = isNum(pm) ? clampN(pm, LOAD_MIN, LOAD_MAX, 0) : undefined,
@@ -1009,7 +1009,7 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     hold: e.hold === true ? true : undefined,
     // The machines said to be one: absent until two are, last.
     machineIs: machineJoins(e.machineIs),
-    // The plan max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
+    // The training max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
     pmax: maxP,
     pmaxU: unitField(maxP ?? null, e.pmaxU).u,
     pmaxOn: typeof e.pmaxOn === 'string' && isDate(e.pmaxOn) ? e.pmaxOn : undefined,
@@ -1474,7 +1474,7 @@ function cleanDraft(d: Rec, date: string): DraftLike {
     // The workout closed on this phone just before this one was started here; absent otherwise.
     ...(typeof d.follows === 'string' && d.follows ? { follows: fixId(d.follows) } : {}),
     durMin: Number.isFinite(durMin) && durMin >= 1 ? Math.round(durMin) : null,
-    dayName: typeof d.dayName === 'string' ? d.dayName : 'Session',
+    dayName: typeof d.dayName === 'string' ? d.dayName : 'Workout',
     routineId: typeof d.routineId === 'string' && d.routineId ? fixId(d.routineId) : '',
     notes: typeof d.notes === 'string' ? d.notes : '',
     editingId: typeof d.editingId === 'string' ? fixId(d.editingId) : null,

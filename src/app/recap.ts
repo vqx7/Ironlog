@@ -366,7 +366,7 @@ export function recapSheet(m: RecapSheet): TemplateResult {
       : nothing
   }${wonPart(m)}${m.rewards !== undefined ? group(navRow('Rewards', 'rewardsOpen', { sub: m.rewards })) : nothing}${m.lines.map(l => html`<p class="small muted u-m8-0-0">${l}</p>`)}${
     lighter
-      ? html`<p class="gl">This Week</p>${askRow('Was this a lighter week?', ['Yes', false, '1'], ['No', false, '0'], 'recapLight', 'light')}`
+      ? html`<p class="gl">This Week</p>${askRow('Was this a deload week?', ['Yes', false, '1'], ['No', false, '0'], 'recapLight', 'light')}`
       : nothing
   }${changedPart(m)}${rirPart(m)}
     <button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;

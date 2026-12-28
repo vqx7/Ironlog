@@ -287,7 +287,7 @@ export type Modal =
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
   // What a planned exercise's sets can be filled in as, by its place in the routine.
   | (SheetBase & { kind: 'setStyle'; uid: string })
-  // The plan max of a lift whose plan takes percents of one, from its card in a workout.
+  // The training max of a lift whose plan takes percents of one, from its card in a workout.
   | (SheetBase & { kind: 'planMax'; exId: string; b: number })
   // "Weight and Equipment": all that the weight of a workout's lift goes by, from the block it is on.
   | (SheetBase & { kind: 'equip'; exId: string; b?: number | undefined })

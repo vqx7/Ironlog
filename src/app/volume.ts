@@ -124,4 +124,4 @@ export function planVolume(R: Routine): {
 }
 /** How a routine's weekly sets are counted, for the page that shows them. */
 export const planVolumeTip = (R: Routine): string =>
-  `The hard sets a week this routine plans for each muscle${R.schedule === 'weekly' ? '' : `: ${r1(workoutsAWeek(R))} workouts a week on average from its ${trainDaysOf(R)} workout days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which follows the plan unless you set your own in **Settings**.`;
+  `The weekly sets this routine plans for each muscle${R.schedule === 'weekly' ? '' : `: ${r1(workoutsAWeek(R))} workouts a week on average from its ${trainDaysOf(R)} workout days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which follows the plan unless you set your own in **Settings**.`;

@@ -479,5 +479,5 @@ export const sameWeeksSaid = live(sameWeeksSaidIn);
 export const leadAsk = live(leadAskIn);
 /** Where the plan of a card on percentages stands, or null on any other. */
 export const cardMax = live(cardMaxIn);
-/** The plan max a lift's own best of late fills in (lineasks.ts maxFillIn). */
+/** The training max a lift's own best of late fills in (lineasks.ts maxFillIn). */
 export const maxFill = live(maxFillIn);

@@ -263,7 +263,7 @@ function quietWeekIn(M: Model): CoachLine | null {
     };
   if (sp && sp.k === 'deload')
     return {
-      head: sp.to === M.today() ? 'Lighter day today' : `Lighter through ${through}`,
+      head: sp.to === M.today() ? 'Deload today' : `Deload through ${through}`,
       said: 'Your targets pick up where they were.',
       why: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeast(effScaleOf(M.s.settings), LIGHT_RIR)}.`,
       act: null
@@ -556,9 +556,9 @@ export function coachIn(M: Model): CoachLine {
       said: `${andList(
         lighterWk.ids.map(id => exNameIn(M, id)),
         LIGHTER_ASK.lifts
-      )} are down over ${lighterWk.weeks} weeks. A lighter week is an option.`,
-      why: `Several main lifts down at once often means you're tired, not weaker. A lighter week is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
-      act: { label: 'Plan a Lighter Week', deload: true }
+      )} are down over ${lighterWk.weeks} weeks. A deload is an option.`,
+      why: `Several main lifts down at once often means you're tired, not weaker. A deload is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
+      act: { label: 'Plan a Deload', deload: true }
     };
   const inj = injuredSetIn(M);
   const avg = actualAvg4In(M);

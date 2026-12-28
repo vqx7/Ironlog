@@ -236,7 +236,7 @@ export interface Trend {
   line: number[];
   /** The sets a change is said in, the earlier and the later; null when they don't show it. */
   ends: [ExPoint, ExPoint] | null;
-  /** The plan max (kg) at the start and now, over `weeks`, of a lift done by percents of it with no all-out set: its sets follow the plan, so they say nothing of the lifter. */
+  /** The training max (kg) at the start and now, over `weeks`, of a lift done by percents of it with no all-out set: its sets follow the plan, so they say nothing of the lifter. */
   max?: [number, number] | undefined;
 }
 
@@ -445,7 +445,7 @@ export type LineWhy =
   | { k: 'lighter'; by: number; of: SetSpan; near: boolean; full: number | null }
   | { k: 'climb'; to: number; of: SetSpan }
   | { k: 'level'; of: SetSpan }
-  /** The plan's percent (`pc`) of the lift's plan max; `now`, how that came to be, on the first set of a round alone. */
+  /** The plan's percent (`pc`) of the lift's training max; `now`, how that came to be, on the first set of a round alone. */
   | { k: 'max'; pc: number; max: number; now: MaxNow | null }
   /** A lighter week, by this share. */
   | { k: 'week'; by: number }
@@ -461,7 +461,7 @@ export type LineWhy =
   /** A guess on a lift never done before today, from the set done today, the `set`th; or with none done yet, nothing to say it by. */
   | { k: 'guess'; set: number }
   | { k: 'wait' }
-  /** The workout that finds a plan max, the `set`th of its `n` sets. */
+  /** The workout that finds a training max, the `set`th of its `n` sets. */
   | { k: 'find'; set: number; n: number };
 /** A set done: its load and reps. */
 export interface Done {
@@ -474,14 +474,14 @@ export interface CountedBy {
   cut: boolean;
 }
 
-/** Why a plan max is what it is: typed or filled in; the round it is for still open; a lift held at its weight; found by a first workout (from `set`); up, the same or down after a round that ended so (`short`, the set that fell short, of how many weeks); or lighter after `days` away. */
+/** Why a training max is what it is: typed or filled in; the round it is for still open; a lift held at its weight; found by a first workout (from `set`); up, the same or down after a round that ended so (`short`, the set that fell short, of how many weeks); or lighter after `days` away. */
 type MaxWhy =
   | { k: 'typed' | 'held' | 'open' }
   | { k: 'found'; set: Done }
   | ({ k: 'up' | 'just' | 'back'; from: number } & CountedBy)
   | { k: 'again'; from: number; short: { week: number; of: number; r: number; lo: number } | null }
   | { k: 'away'; from: number; days: number };
-/** A lift's plan max (kg) as its next workout takes it, why, and a higher one its all-out sets were strong enough for, or null. */
+/** A lift's training max (kg) as its next workout takes it, why, and a higher one its all-out sets were strong enough for, or null. */
 export interface MaxNow {
   w: number;
   why: MaxWhy;

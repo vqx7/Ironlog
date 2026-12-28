@@ -103,7 +103,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
     'Check the import',
     html`${
       r.sessions.length || !r.weighIns?.length
-        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">${b.sessions.length === 1 ? 'session' : 'sessions'}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? 'set' : 'sets'}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? 'exercise' : 'exercises'}</div></div></div>`
+        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">${b.sessions.length === 1 ? 'workout' : 'workouts'}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? 'set' : 'sets'}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? 'exercise' : 'exercises'}</div></div></div>`
         : nothing
     }
   ${date0 ? html`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? ' to ' + fmtDate(dateN) : ''}</p>` : nothing}
@@ -174,7 +174,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
   }
   <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length || b.weighIns.length)}>Import ${andList(
     [
-      b.sessions.length || !(b.cardio.length || b.weighIns.length) ? count(b.sessions.length, 'Session') : '',
+      b.sessions.length || !(b.cardio.length || b.weighIns.length) ? count(b.sessions.length, 'Workout') : '',
       b.cardio.length ? `${b.cardio.length} Cardio` : '',
       b.weighIns.length ? count(b.weighIns.length, 'Weigh-In') : ''
     ]

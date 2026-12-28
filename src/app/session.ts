@@ -60,7 +60,7 @@ export function whyTarget(b: TargetReason | null | undefined): string {
     .replace(b.reason || '', '')
     .trim();
   const basis = b.basis
-    ? ` The target comes from your last full session, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
+    ? ` The target comes from your last full workout, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
     : '';
   return (reason + basis).trim();
 }
@@ -406,7 +406,7 @@ export function draftSession(d: DraftLike, empty?: boolean): Session | null {
     date: d.date,
     dayIdx: d.dayIdx,
     dayId: d.dayId || null,
-    dayName: (d.dayName || '').trim() || 'Session',
+    dayName: (d.dayName || '').trim() || 'Workout',
     routineId: d.routineId,
     ex,
     notes: d.notes || '',
@@ -635,7 +635,7 @@ export const deloadNote = (sc: EffScale): string =>
   `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
 /** A lighter session's opening note, its effort in the scale given. */
 export const lighterNote = (sc: EffScale): string =>
-  `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  `Lighter workout: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
 
 /* RIR is picked from a strip of 0 to RIR_CALL_TOP instead of the phone's
    dropdown wheel (open, spin, confirm on every set). The cell shows the

@@ -34,7 +34,7 @@ export const BREAK_KINDS: readonly {
     k: 'deload',
     cls: 'k-deload',
     icon: DELOAD_ICON,
-    name: 'Lighter Week',
+    name: 'Deload',
     what: () =>
       `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets, about ${pctOf(1 - LIGHT_SHARE)}% less weight. Ends by itself.`
   },
@@ -81,7 +81,7 @@ function breakGoLabel(m: BreakSheet): string {
   if (m.k === 'injury') return `Protect My ${upFirst(injLabel(m.area))}`;
   const t = today(),
     n = spanDays(m),
-    days = m.k === 'rest' ? count(n, 'Day') : `${n} Lighter ${n === 1 ? 'Day' : 'Days'}`;
+    days = m.k === 'rest' ? count(n, 'Day') : `${n}-Day Deload`;
   const when = m.to < t ? 'Mark' : m.from > t ? 'Plan' : m.k === 'rest' ? '' : 'Start';
   return m.k !== 'rest' ? `${when} ${days}` : when ? `${when} ${days} of Rest` : `Rest ${days}`;
 }

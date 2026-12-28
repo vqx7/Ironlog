@@ -250,7 +250,7 @@ export function targetLists(): SetList[] {
   ];
 }
 /** What the numbers on the page are, for its explanation. */
-export const TARGETS_HOW = `Hard sets a week: direct work 1, helpers 0.5. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`;
+export const TARGETS_HOW = `Weekly sets: a working set counts 1 for its main muscle and 0.5 for a helper. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`;
 
 /* ---------- what changes them ---------- */
 

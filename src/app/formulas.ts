@@ -213,7 +213,7 @@ export function leadOf(lines: readonly SetLine[]): number {
 
 /* A line before the heaviest can't move alone: each light set would climb until it was hard, and tire the heavy one. One
    after it goes by its own reps: a fixed 10% leaves many plans out of their reps. */
-/** Where the load of line `i` comes from: its own reps, a share under the heaviest line's (typed, or because it is on the way up to it), or a share of the plan max. */
+/** Where the load of line `i` comes from: its own reps, a share under the heaviest line's (typed, or because it is on the way up to it), or a share of the training max. */
 export function sourceOf(lines: readonly SetLine[], i: number): 'own' | 'off' | 'pc' {
   const lead = leadOf(lines);
   if (lines[i].pc != null) return 'pc';

@@ -71,7 +71,7 @@ function linesNextIn(M: Model, exId: string, plan: Plan, T: string): LinesNow {
   }
   return { ...at, lines: weeksOf(plan)[k], off: sp.weeks[k].off ?? 0, find: false };
 }
-/** Whether a day of a lift is one line of plain sets, with no weeks and no plan max. */
+/** Whether a day of a lift is one line of plain sets, with no weeks and no training max. */
 const plainDay = (now: LinesNow): boolean =>
   now.lines.length === 1 && now.lines[0].pc == null && now.of === 1 && !now.off && !now.find;
 
@@ -318,7 +318,7 @@ export function askLinesIn(
   return { ease, now, lines: askThemIn(M, exId, plan, now, opts) };
 }
 
-/** What every week of a lift's plan asks, a line each, and where the plan stands. The week that comes next is asked as the workout asks it; any other, as on an ordinary day at the plan max there is. `max`, one tried in place of the lift's (kg), or null for none. */
+/** What every week of a lift's plan asks, a line each, and where the plan stands. The week that comes next is asked as the workout asks it; any other, as on an ordinary day at the training max there is. `max`, one tried in place of the lift's (kg), or null for none. */
 export function weekAsksIn(
   M: Model,
   exId: string,
@@ -375,7 +375,7 @@ export function linesElsewhere(lines: readonly LineToday[], off = 0): LinesNow {
   );
   return { lines: own, off, ...{ find: false, week: 1, of: 1, begins: false, max: null } };
 }
-/** Where the plan of a card on percentages stands on day `T`, its plan max with it, or null on any other. */
+/** Where the plan of a card on percentages stands on day `T`, its training max with it, or null on any other. */
 export function cardMaxIn(M: Model, card: readonly DraftBlock[], T: string): PlanNow | null {
   const [{ exId, plan }] = card,
     lines = card.map(lineOfBlock),
@@ -383,7 +383,7 @@ export function cardMaxIn(M: Model, card: readonly DraftBlock[], T: string): Pla
   if (!lines.some(p => p.pc != null)) return null;
   return planNowIn(M, EXIn(M, exId), { ...plan, sp: { weeks: Array.from({ length: of }, () => ({ lines })) } }, T);
 }
-/** The best estimate a lift shows of late (kg, of all it moves), and the plan max it fills in, about 90% of it; null with nothing to estimate from. */
+/** The best estimate a lift shows of late (kg, of all it moves), and the training max it fills in, about 90% of it; null with nothing to estimate from. */
 export function maxFillIn(M: Model, exId: string, plan: Plan, T: string): { best: number; max: number } | null {
   const ex = EXIn(M, exId);
   M = liftModelIn(M, ex);

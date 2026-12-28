@@ -52,7 +52,7 @@ export const LIMITS = {
   /** The weeks of a lift's plan, and the lines of sets in one. */
   weeks: 16,
   lines: 20,
-  /** A line's share of the plan max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
+  /** A line's share of the training max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
   share: [0.1, 1.5],
   lighter: [0.01, 0.9],
   /** A session's or a cardio entry's minutes. */

@@ -83,7 +83,7 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
           : `set ${n} had ${effAt(sc, spare)} ${sc === 'spare' ? 'to spare' : 'in reserve'}, against a target of ${effAt(sc, want)}`
         : r >= hi + CLEARLY_OFF
           ? `set ${n} went ${r} reps, past your ${hi}`
-          : `set ${n} showed more strength than a first session back asks`;
+          : `set ${n} showed more strength than a first workout back asks`;
   // The first session back after a break, up to the load from before it, at the return's own reserve.
   if (r >= lo && backDaysIn(M, b.exId, p, {}) > BACK_DAYS) {
     const pre = suggestCoreIn(M, b.exId, p, {}).top;

@@ -149,7 +149,7 @@ function trendSays<D extends Dot>(use: readonly D[]): Said<D> {
 
 /** A lift's trend with nothing to read. */
 const NO_TREND: Trend = { word: null, weeks: 0, week: null, margin: null, n: 0, line: [], ends: null };
-/** The same, with how its plan max went over the last 12 weeks where the lift is done by percents of one alone. */
+/** The same, with how its training max went over the last 12 weeks where the lift is done by percents of one alone. */
 function maxTrend(all: readonly Exposure[]): Trend {
   const last = all[all.length - 1],
     by = last ? all.filter(x => x.ln?.max != null && x.date >= addDays(last.date, -LINE.days)) : [],
@@ -166,7 +166,7 @@ function maxTrend(all: readonly Exposure[]): Trend {
 function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   let from = 0;
   for (let i = 1; i < all.length; i++) if (daysBetween(all[i - 1].date, all[i].date) > BACK_DAYS) from = i;
-  // Of sets at a percent of a plan max only the all-out ones say how strong the lifter is: the plan itself moves the rest.
+  // Of sets at a percent of a training max only the all-out ones say how strong the lifter is: the plan itself moves the rest.
   const says = (x: Exposure): boolean => !x.share || (!!x.out && x.ln?.max != null);
   const real = all.slice(from).filter(x => !lighter(x) && !x.held && !x.building && !x.dropOnly && says(x));
   const last = real[real.length - 1];

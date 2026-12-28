@@ -56,8 +56,8 @@ function effortRows(): SetList['rows'] {
           ['cal', 'Calibrated']
         ],
         {
-          sub: `RIR: reps you could still have done. ${HARD_RIR} or less is a hard set`,
-          tip: 'Off hides RIR: every working set counts as hard, and estimates use reps alone. On: a set without RIR counts as hard, so skipping it on some sets is fine; no PR, trend, or target needs it. Calibrated shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.',
+          sub: `RIR: reps you could still have done. A set at ${HARD_RIR} or less counts`,
+          tip: 'Off hides RIR: every working set counts toward weekly sets, and estimates use reps alone. On: a set without RIR counts too, so skipping it on some sets is fine; no PR, trend, or target needs it. Calibrated shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.',
           was: 'effort (rir) rpe'
         }
       )
@@ -119,7 +119,7 @@ function workoutLists(): SetList[] {
         setSwitch('wakeLock', 'Keep the Screen On', {
           sub: 'During a workout',
           tip: 'A locked phone pauses this page, so the rest alert cannot sound until you unlock. Keeping the screen on avoids that, at some battery cost.',
-          was: 'keep the screen awake during a session'
+          was: 'keep the screen awake during a workout'
         })
       ]
     },

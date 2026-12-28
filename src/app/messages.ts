@@ -169,7 +169,7 @@ const TABLE = {
   ),
   rirOff: fixed(
     'tap',
-    '**Reps in Reserve** off: every working set counts as hard',
+    '**Reps in Reserve** off: every working set counts',
     'Reps in Reserve turned off from a workout',
     { undo: true }
   ),
@@ -316,19 +316,19 @@ const TABLE = {
     'a calibration set logged',
     { ms: STAY_MS.seven }
   ),
-  planMaxOver: fixed('tap', 'Enter a plan max over 0, or leave it blank', 'a plan max typed that is no load'),
+  planMaxOver: fixed('tap', 'Enter a training max over 0, or leave it blank', 'a training max typed that is no load'),
   planMaxSet: valued(
     'tap',
-    (v: { lift: string; load: string }) => `Plan max for ${v.lift}: ${v.load}`,
+    (v: { lift: string; load: string }) => `Training max for ${v.lift}: ${v.load}`,
     { lift: 'Back Squat', load: '305 lb' },
-    'a plan max typed, or a higher one taken',
+    'a training max typed, or a higher one taken',
     { undo: true }
   ),
   planMaxNone: valued(
     'tap',
-    (v: { lift: string }) => `No plan max for ${v.lift}: your next workout finds it`,
+    (v: { lift: string }) => `No training max for ${v.lift}: your next workout finds it`,
     { lift: 'Back Squat' },
-    'a plan max cleared',
+    'a training max cleared',
     { undo: true }
   ),
   goalRepsRange: valued(
@@ -442,7 +442,7 @@ const TABLE = {
     'tap',
     (v: { max: string; lift: string }) => `Your ${v.max} max is for ${v.lift}, so this lift uses its own weights.`,
     { max: '270 lb', lift: 'Bench Press' },
-    'a swap of a lift done at percentages of its plan max',
+    'a swap of a lift done at percentages of its training max',
     { undo: true }
   ),
   addedWithSets: valued(
@@ -620,7 +620,7 @@ const TABLE = {
   imported: valued(
     'tap',
     (v: { said: string }) => v.said,
-    { said: 'Imported 12 sessions' },
+    { said: 'Imported 12 workouts' },
     'an import saved, its count said',
     { undo: true }
   ),
@@ -628,14 +628,14 @@ const TABLE = {
     'tap',
     (v: { said: string; days: string; perWeek: number }) =>
       `${v.said}. Your routine: ${v.days}, about ${count(v.perWeek, 'day')} a week. Change it in **Plan**.`,
-    { said: 'Imported 12 sessions', days: 'Push, Pull, and Legs', perWeek: 3 },
+    { said: 'Imported 12 workouts', days: 'Push, Pull, and Legs', perWeek: 3 },
     'a first import, a routine made from it',
     { undo: true, ms: STAY_MS.nine }
   ),
   importedPick: valued(
     'tap',
     (v: { said: string }) => `${v.said}. Now pick the routine you follow, or the closest one.`,
-    { said: 'Imported 12 sessions' },
+    { said: 'Imported 12 workouts' },
     'a first import with no routine to make',
     { undo: true, ms: STAY_MS.eight }
   ),
@@ -694,7 +694,7 @@ const TABLE = {
   styleSet: valued(
     'tap',
     (v: { lift: string; style: string }) => `${v.lift}: ${v.style}`,
-    { lift: 'Back Squat', style: 'Heavy, Then Lighter' },
+    { lift: 'Back Squat', style: 'Top Set + Back-Offs' },
     "a planned exercise's sets filled in as another style",
     { undo: true }
   ),
@@ -886,7 +886,7 @@ const TABLE = {
   savedToAccount: fixed('tap', 'Saved to your account', 'Save Now, saved'),
   demoCleared: fixed('tap', 'Demo data cleared', 'Clear Demo Data', { undo: true }),
   everythingErased: fixed('tap', 'Everything erased', 'Erase Everything', { undo: true }),
-  rirModeOff: fixed('tap', 'RIR off: every working set counts as hard', 'Reps in Reserve set off in Settings'),
+  rirModeOff: fixed('tap', 'RIR off: every working set counts', 'Reps in Reserve set off in Settings'),
   rirModeCal: fixed('tap', 'RIR corrected by your calibration sets', 'Reps in Reserve set to calibrated'),
   rirModeOn: fixed('tap', 'RIR on, used as logged', 'Reps in Reserve set on'),
   halfCounts: valued(
@@ -1100,7 +1100,7 @@ const TABLE = {
     'That exercise changed. Check its sets.',
     'A set far off, its question answered on an exercise changed meanwhile'
   ),
-  exerciseRemoved: fixed('tap', 'Exercise removed', 'Remove from Session, or − Set on the last set', { undo: true }),
+  exerciseRemoved: fixed('tap', 'Exercise removed', 'Remove from Today, or − Set on the last set', { undo: true }),
   entryChanged: fixed('tap', 'That entry changed. Nothing was removed.', 'Remove on a cardio entry changed meanwhile'),
   cardioRemoved: valued(
     'tap',

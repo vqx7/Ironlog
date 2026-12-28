@@ -196,7 +196,7 @@ function lighter(c: Card): Notice | null {
     k: 'lighter',
     cls: 'k-deload',
     icon: DELOAD_ICON,
-    title: 'A lighter week?',
+    title: 'A deload?',
     sub: `${due.n >= FULL_LOOK ? `${FULL_LOOK}+` : due.n} full weeks without one. Take one if you feel run down.`,
     go: [button('brkOpen', 'Plan', { k: 'deload' })],
     x: 'deloadAskNo'

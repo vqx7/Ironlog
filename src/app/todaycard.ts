@@ -4,7 +4,6 @@
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { spanDays } from './breaks';
 import type { Card } from './due';
 import { PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
 import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
@@ -123,7 +122,7 @@ function readyEye(c: Card): string {
   const R = activeRoutine(),
     t = today(),
     light = breakOn(t);
-  if (light?.k === 'deload') return spanDays(light) > 1 ? 'Lighter Week' : 'Lighter Day';
+  if (light?.k === 'deload') return 'Deload';
   if (R.schedule !== 'weekly') return dayLabel(R, c.di);
   return c.di === dayOfWeek(t) || noLog() ? 'Today' : `Planned ${DAYS[c.di]}`;
 }

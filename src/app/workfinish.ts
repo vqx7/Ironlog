@@ -170,7 +170,7 @@ function askRamps(d: Draft): boolean {
       saveAfterRamps();
     };
     confirmBox(
-      'These look like ramp-up sets.',
+      'These look like warm-up sets.',
       `${[...new Set(ramps.map(r => r.bi))]
         .map(bi => {
           const rs = ramps.filter(r => r.bi === bi);
@@ -367,7 +367,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     date: d.date,
     dayIdx: d.dayIdx,
     dayId: d.dayId || null,
-    dayName: (d.dayName || '').trim() || 'Session',
+    dayName: (d.dayName || '').trim() || 'Workout',
     routineId: d.routineId,
     ex: exR,
     notes: d.notes || '',

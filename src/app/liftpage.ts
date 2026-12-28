@@ -82,7 +82,7 @@ const LINES_SHOWN = 4;
 
 /* "e1RM" is a lifter's word few new lifters know, so it is said as an estimate and the tip names it. */
 const ESTIMATE_TIP =
-  'Best estimated one-rep max (e1RM): the most you could lift once, going by the weight and reps of your strongest set. An estimate, not a tested max.';
+  'Best estimate: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.';
 
 /** A machine of a lift as its page names it: its name, or the day it was begun. */
 function machineSaid(exId: string, mk: string): string {
