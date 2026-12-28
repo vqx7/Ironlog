@@ -220,8 +220,11 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   };
 }
 
-/** The least margin a line is read with, in percent a week, so that one with no swing at all is not all that counts. */
-const MARGIN_LEAST = 0.02;
+/* A lift logged the same every time has no swing, yet its strength is known no better for it: tests a few days apart differ
+   by 2 to 3% (docs/EVIDENCE.md, Sigvaldsen 2023). At 2%, a lift done twice a week for 12 weeks has this margin. Far under
+   it, one light lift logged the same for months outweighs every other lift of its muscle, and hides that they fall. */
+/** The least margin a line is read with beside others, in percent a week. */
+const MARGIN_LEAST = 0.2;
 /** Several lifts' lines read as one: their rates, each counting by how sure it is, as one slope through all their workouts would; null where none has a line. */
 export function together(ts: readonly Trend[]): { week: number; margin: number } | null {
   const of = ts.flatMap(t =>

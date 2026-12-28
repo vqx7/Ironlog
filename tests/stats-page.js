@@ -379,7 +379,11 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await be(tired, steady); f = await focus();
     ok(/^Check sleep and food first$/.test(f.head) && /are down over \d+ weeks\. A deload is an option\./.test(f.card) && /Plan a Deload/.test(f.card), 'several main lifts down at once: sleep and food first, a deload offered', f.card);
     await be(tired, { ...steady, bw: scale(200, -2) }); f = await focus();
-    ok(/^Check food and sleep first$/.test(f.head) && /are down over \d+ weeks while you lose weight\./.test(f.card) && /Plan a Deload/.test(f.card), 'and while losing weight, the scale comes first in what is said', f.card);
+    ok(/^Check food and sleep first$/.test(f.head) && /strength is down over \d+ weeks while you lose weight\. Losing it more slowly tends to keep more\./.test(f.card) && !/Deload/.test(f.card), 'while losing weight it is food first, and no deload', f.card);
+    // Three main lifts of one muscle down, the rest of the body rising: that muscle, never sleep or a deload.
+    const legs = Array.from({ length: 16 }, (_, k) => 16 - k).flatMap(w => { const u = 5 * Math.floor((16 - w) / 3), r = Math.floor((16 - w) / 4); return [work(w * 7 + 2, { bench: [[185 + u, 8, 8, 8]], ohp: [[95 + u, 9, 9, 8]], pushdown: [[50 + u, 12, 12, 11]] }), work(w * 7, { latPulldown: [[120 + u, 10, 10, 10]], cableRow: [[120 + u, 10, 10, 10]], ezCurl: [[60 + u, 10, 10, 9]] }), work(w * 7 - 2, { backSquat: [[225, 9 - r, 8 - r, 8 - r]], hackSquat: [[180, 10 - r, 10 - r, 9 - r]], legPress: [[360, 11 - r, 11 - r, 10 - r]], rdl: [[185 + u, 9, 9, 9]], legExt: [[100, 12]] })]; });
+    await be(legs, steady); f = await focus();
+    ok(/^Quads: falling over \d+ weeks$/.test(f.head) && !/sleep|deload/i.test(f.card), 'three main lifts of one muscle down is that muscle, not sleep or a deload', f);
     // Sets to add go to the lift of that muscle with the fewest: a third set of flyes before a fourth of bench.
     const fly = weeks().map(x => (x.dayName === 'Push' ? { ...x, ex: [...x.ex, { exId: 'pecDeck', note: '', rr: [10, 15], ps: 2, sets: [set(100, 12), set(100, 12)] }] } : x));
     await be(fly, { plan: { ...PLAN, 0: ['Push', [...PLAN[0][1], ['pecDeck', 2, 10, 15]]] }, bands: { chest: [12, 20] }, settings: { bwGoalPct: null, priorities: ['chest'] } }); f = await focus();

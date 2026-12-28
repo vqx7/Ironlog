@@ -513,7 +513,8 @@ answers worked out outside the app). Every rule here works for a lifter who neve
 - **One piece of advice for a muscle that is short** (`setsAdviceIn`, coach.ts), on every screen: the workouts first, then the
   planned sets, then, only for a number typed or raised, one or two sets a week more, never past the per-workout line.
 - **A hard set** is one left unrated, or rated 4 in reserve or fewer (`HARD_RIR`).
-- **A lighter week is offered, never due** (`lighterOfferIn`): three or more main lifts down and more down than up, or six full weeks in a
+- **A lighter week is offered, never due** (`lighterOfferIn`): three or more main lifts down, of more than one muscle, with no more muscles rising than falling
+  (`allSlowIn`) and the scale not going down (food comes first there), or six full weeks in a
   row with fewer than half the main lifts up; never within 4 weeks of one, and never for lifts that hold still.
 - **After two weeks or more with nothing trained**, none marked as rest, weekly counts are judged from the return.
 - **Bodyweight** says a rate once 5 weigh-ins over 2 weeks give one with a small margin, "give or take" and all (`bodyRate`);

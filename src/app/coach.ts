@@ -181,10 +181,10 @@ function liftsAtIn(M: Model, word: TrendWord): { id: string; st: ExStat }[] {
 
 /* A lighter week is offered, never due (the calculation review, 2026-12-26; docs/EVIDENCE.md, "Looking back"). Lifts
    that hold still are no reason: the one trial of a week off found no more growth and slightly less strength (Coleman
-   2024). Two things are: several main lifts going down at once, and a long run of full weeks with little to show for it,
-   the habit of competitive lifters (about every 5.6 weeks, Rogerson 2024). Never within DELOAD_GAP_DAYS of a lighter
-   week, a rest or a week off, nor while one is on or planned, nor with Push Me to Progress off, whose weeks build
-   nothing to take a break from. The numbers are conventions. */
+   2024). Two things are: several main lifts going down at once, of more than one muscle (allSlowIn), and a long run of
+   full weeks with little to show for it, the habit of competitive lifters (about every 5.6 weeks, Rogerson 2024). Never
+   within DELOAD_GAP_DAYS of a lighter week, a rest or a week off, nor while one is on or planned, nor with Push Me to
+   Progress off, whose weeks build nothing to take a break from. The numbers are conventions. */
 /** Main lifts down at once that a lighter week is offered for, and the straight full weeks. */
 export const LIGHTER_ASK = { lifts: 3, weeks: 6 } as const;
 /** A lighter week worth offering, and why: the main lifts down and the weeks they cover, or the run of full weeks. */
@@ -200,8 +200,8 @@ export function lighterOfferIn(M: Model): LighterOffer | null {
   });
   const down = main.filter(x => x.t.word === 'down').sort((a, b) => (a.t.week ?? 0) - (b.t.week ?? 0)),
     up = main.filter(x => x.t.word === 'up').length;
-  // A lifter losing weight on purpose is expected to lose a little strength.
-  if (down.length >= LIGHTER_ASK.lifts && down.length > up && !((M.s.settings.bwGoalPct ?? 0) < 0))
+  // Losing weight takes some strength with it: food comes first there, and the muscle that falls says so.
+  if (down.length >= LIGHTER_ASK.lifts && allSlowIn(M) && !losingIn(M))
     return { k: 'lifts', ids: down.map(x => x.id), weeks: Math.max(...down.map(x => x.t.weeks)) };
   const n = fullWeeksIn(M);
   return n >= LIGHTER_ASK.weeks && up * 2 < main.length ? { k: 'weeks', n } : null;
@@ -632,8 +632,8 @@ function lastWordIn(
   // Missing RIR is not coached: it is optional by design, and a set without it counts as hard.
   const weak = weakSpotsIn(M),
     losing = losingIn(M),
-    fell = weak.filter(x => x.word === 'down').sort((a, b) => b.down.length - a.down.length);
-  if (fell.length) return weakLineIn(M, avg, fell[0]);
+    fell = weak.find(x => x.word === 'down');
+  if (fell) return weakLineIn(M, avg, fell);
   /* A lift going down where its muscle isn't said to fall is said by the lift, the steepest first, with what comes next:
      only where its line stands as clear under zero as a muscle's must, since twenty lifts read at once always hold one
      that seems to fall. One that loads an open injury is left alone. */
@@ -754,21 +754,14 @@ export function coachIn(M: Model): CoachLine {
     };
   const lighterWk = lighterOfferIn(M);
   if (lighterWk?.k === 'lifts') {
-    // By the scale the lifter is losing weight: said first, since several lifts falling at once is what a fast loss does.
-    const losing = losingIn(M),
-      names = andList(
-        lighterWk.ids.map(id => exNameIn(M, id)),
-        LIGHTER_ASK.lifts
-      ),
-      deload = `A deload is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`;
+    const names = andList(
+      lighterWk.ids.map(id => exNameIn(M, id)),
+      LIGHTER_ASK.lifts
+    );
     return {
-      head: losing ? 'Check food and sleep first' : 'Check sleep and food first',
-      said: losing
-        ? `${names} are down over ${lighterWk.weeks} weeks while you lose weight.`
-        : `${names} are down over ${lighterWk.weeks} weeks. A deload is an option.`,
-      why: losing
-        ? `Losing weight more slowly tends to keep more strength. Being tired takes several lifts down at once too. ${deload}`
-        : `Several main lifts down at once often means you're tired, not weaker. ${deload}`,
+      head: 'Check sleep and food first',
+      said: `${names} are down over ${lighterWk.weeks} weeks. A deload is an option.`,
+      why: `Several main lifts down at once often means you're tired, not weaker. A deload is ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight. Isolation and core lifts aren't counted.`,
       act: { label: 'Plan a Deload', deload: true }
     };
   }
