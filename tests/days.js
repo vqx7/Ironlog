@@ -75,23 +75,21 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
     for (const [what, rt, day, sessions, more, want] of cases) {
       await be(P, rt, W(day), { sessions, ...more });
       const got = await read(P);
-      for (const at of ['bar', 'list', 'cal']) {
-        const w = want.map((x, i) => (at === 'cal' && i > day && (x === R || x === 'Resting') ? '' : x));
-        ok(JSON.stringify(got[at]) === JSON.stringify(w), `1. ${what}: ${{ bar: 'the week bar', list: 'This Week', cal: 'the calendar' }[at]}`, { got: got[at], want: w });
-      }
+      for (const at of ['bar', 'list', 'cal'])
+        ok(JSON.stringify(got[at]) === JSON.stringify(want), `1. ${what}: ${{ bar: 'the week bar', list: 'This Week', cal: 'the calendar' }[at]}`, { got: got[at], want });
     }
   }
   if (run(2)) {
     // Monday's Push not done, today Tuesday: Today offers Push, so that is the one the plan asks for, not Tuesday's Pull.
     await be(P, SIX, W(1), { sessions: BEFORE(SIX) });
-    const r = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); L.ui.tab = 'today'; L.render(); return { card: document.querySelector('.hero h2').textContent.trim(), planned: rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayReasons(x, rk.r7)[0]]) }; });
-    ok(r.card === 'Push' && JSON.stringify(r.planned) === JSON.stringify([['Push', 'Moved from Monday.']]), '2. Pick for Me calls the workout that moved on the planned one, as Today does', r);
+    const r = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); L.ui.tab = 'today'; L.render(); return { card: document.querySelector('.hero h2').textContent.trim(), planned: rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayWhy(x)[0]]) }; });
+    ok(r.card === 'Push' && JSON.stringify(r.planned) === JSON.stringify([['Push', 'Moved from Monday']]), '2. Pick for Me calls the workout that moved on the planned one, as Today does', r);
     await be(P, SIX, W(1), { sessions: [...BEFORE(SIX), sess(SIX, 0, W(0))] });
-    const q = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); return rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayReasons(x, rk.r7)[0]]); });
-    ok(JSON.stringify(q) === JSON.stringify([['Pull', 'Planned for today.']]), "2. and today's own when nothing is behind", q);
+    const q = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); return rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayWhy(x)[0]]); });
+    ok(JSON.stringify(q) === JSON.stringify([['Pull', 'Planned today']]), "2. and today's own when nothing is behind", q);
     await be(P, SIX, W(1), { sessions: [...BEFORE(SIX), sess(SIX, 0, W(0)), sess(SIX, 1, W(1))] });
-    const a = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); return rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayReasons(x, rk.r7)[0]]); });
-    ok(JSON.stringify(a) === JSON.stringify([['Legs', 'Planned for Wednesday.']]), '2. and the next one, by its day, once today\'s is done', a);
+    const a = await P.page.evaluate(() => { const L = window.__ironlog; const rk = L.rankDays(); return rk.rows.filter(x => x.plan).map(x => [x.day.name, L.dayWhy(x)[0]]); });
+    ok(JSON.stringify(a) === JSON.stringify([['Legs', 'Planned Wednesday']]), '2. and the next one, by its day, once today\'s is done', a);
   }
   if (run(3)) {
     let seed = 20261227; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -113,7 +111,7 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
       const st = await P.page.evaluate(() => { const L = window.__ironlog, c = L.weekStart(L.today()), R = L.activeRoutine(), o = L.offeredDay(R); return { days: L.dayStates(c, L.addDays(c, 6)).map(s => ({ at: s.at, done: s.done.length, rest: s.rest, due: s.due.map(x => [x.di, x.part]) })), offer: o.offer && [o.di, o.part, o.offer.kind], todo: L.weekSlots(R).filter(x => !x.doneOn).map(x => [x.di, x.part]) }; });
       const what = { names, day, sessions: sessions.slice(BEFORE(R).length).map(x => [x.date.slice(8), x.dayName]), breaks: breaks.map(b => [b.k, b.id.slice(8, 10)]) };
       if (JSON.stringify(got.bar.map(x => (x === 'nothing planned' ? '–' : x))) !== JSON.stringify(got.list)) bad.push(['the bar and This Week differ', what, got]);
-      got.cal.forEach((x, i) => { if (x && x !== got.bar[i]) bad.push(['the calendar and the bar differ', what, x, got.bar[i]]); });
+      got.cal.forEach((x, i) => { if (x !== got.bar[i]) bad.push(['the calendar and the bar differ', what, x, got.bar[i]]); });
       const due = st.days.flatMap((s, i) => s.due.map(x => [...x, i]));
       if (new Set(due.map(x => x[0] + ',' + x[1])).size !== due.length) bad.push(['a workout due twice', what, due]);
       if (due.some(([di, , i]) => di > i)) bad.push(['a workout before its own day', what, due]);
