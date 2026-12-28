@@ -11,7 +11,9 @@ const res=await page.evaluate(()=>{
   const S=(date,exId,sets,extra)=>({id:'t'+(n++),date,dayIdx:0,dayId:null,dayName:'T',routineId:'',notes:'',ex:[{exId,rr:[6,10],sets:sets.map(([w,r,rir,o])=>({w,r,rir:rir==null?null:rir,warm:false,drop:false,...(o||{})}))}],...(extra||{})});
   const reset=list=>{L.state.sessions=list;L.state.bodyweights=[];L.state.settings.rirMode='on';L.invalidate();return L.IDX();};
   // ---- which way a lift is going, in one word (trend.ts; the rule against an independent line is tests/lookback.js)
-  const word=()=>L.IDX().exStats.bench.trend.word;const said=()=>String(L.exHeadline('bench')).replace(/<[^>]+>/g,' ');
+  const word=()=>L.IDX().exStats.bench.trend.word;
+  // The lift's page (3.0) says which way a lift goes in three places: "Up" before how far it has come, the reading behind the i ("Up over 8 weeks"), and "Down over 9 weeks" in what is next.
+  const said=()=>{const p=window.__t.lift('bench');return [p.came,p.tip,p.next].join(' | ');};
   const wkly=(k,w)=>Array.from({length:k},(_,i)=>S(addDays(T,-7*(k-1-i)),'bench',[[w(i),8,2],[w(i),8,2]]));
   let I=reset(wkly(6,()=>100));
   ok(word()==='unclear','the same sets over 6 sessions in 5 weeks: too short to say no gain',word());
@@ -44,7 +46,7 @@ const res=await page.evaluate(()=>{
       then 195 x 7, 7, 6 and 7, 7, 7: four workouts are too early to say anything, and nothing is. */
    I=reset(at([[[10,10,10],185],[[10,10,10],185],[[7,7,6],195],[[7,7,7],195]]));
    {const b=I.exStats.bench,sc=I.scores.find(x=>x.m==='chest');
-    ok(b.trend.word==='early'&&!(L.liftsMoving()||[]).length&&(!sc||!['up','down'].includes(sc.word))&&!/1RM (up|down)/.test(said()),'REV20-6: two sessions each side of a load step: too early to tell, on the lift, its muscle and Lifts Moving',{word:b.trend.word,said:said().slice(0,200)});}}
+    ok(b.trend.word==='early'&&!(L.liftsMoving()||[]).length&&(!sc||!['up','down'].includes(sc.word))&&!/\b(Up|Down) (·|over)/.test(said()),'REV20-6: two sessions each side of a load step: too early to tell, on the lift, its muscle and Lifts Moving',{word:b.trend.word,said:said().slice(0,200)});}}
   // The 4-week projection was removed in r41 (V: guide, do not predict); tests/r41.js checks nothing projects.
   // ---- PR bands
   I=reset([S(addDays(T,-20),'bench',[[100,5,0]]),S(addDays(T,-13),'bench',[[80,12,0]]),S(addDays(T,-6),'bench',[[102,5,0]])]);
@@ -109,8 +111,9 @@ const res=await page.evaluate(()=>{
   I=reset([[0,100],[7,95],[14,106],[21,103],[28,97],[35,105]].map(([k,w])=>S(addDays(T,-35+k),'bench',[[w,8,2]])));
   {const sc=I.scores.find(x=>x.m==='chest');ok(word()==='unclear'&&sc&&sc.word==='unclear','r14: a muscle\'s word is its lifts\' words, so a noisy lift makes it neither up nor down',sc);}
   // Drop sets are not planned sets. The block carries a plan, as every block in a session does (newBlock, an edit from History and normalize each give one; r60's blockProgress reads it as typed).
+  // How a block stands is numbers (3.0), worded by the strip over the sets, which counts only toward a target of reps: reached by the three sets as asked, by no heavier set, and not left to stand as fewer sets than usual.
   {const b={exId:'bench',plan:{sets:3,repMin:8,repMax:12,rir:1,rest:90,inc:2.5,ss:null},tgt:{kind:'load',w:100,repMin:8,prevBest:null},sets:[{w:100,r:8,rir:1,done:true},{w:100,r:8,rir:1,done:true},{w:100,r:8,rir:1,done:true},{w:75,r:8,rir:0,done:true,drop:true}]};
-   L.state.draft=null;const p=L.blockProgress(b);ok(p.beat&&/3 of 3/.test(p.text),'r14: target beaten with a drop set after it',p);}
+   L.state.draft=null;const p=L.blockProgress(b);ok(p.beat&&p.by===null&&!p.stays,'r14: target beaten with a drop set after it',p);}
   // Stopped early is not too heavy.
   {const u=L.state.settings.unit;L.state.settings.unit='kg';reset([S(addDays(T,-3),'bench',[[100,6,4],[100,6,4],[100,6,4]])]);
    const sg=L.suggest('bench',{repMin:8,repMax:12,rir:2,inc:2.5},{});ok(sg.w===100&&!sg.down,'r14: no forced drop when the estimate says the load fits',sg.text);L.state.settings.unit=u;}
@@ -129,7 +132,8 @@ const res=await page.evaluate(()=>{
   // "x bodyweight" only for total loads.
   reset([S(addDays(T,-3),'legPress',[[90,10,0]])]);
   {const lp=L.state.exercises.find(e=>e.id==='legPress');const old=lp.load;lp.load='side';L.state.bodyweights=[{id:'b',date:T,kg:80}];L.invalidate();
-   const h1=L.exHeadline('legPress');lp.load='total';L.invalidate();const h2=L.exHeadline('legPress');lp.load=old;L.state.bodyweights=[];L.invalidate();
+   // 3.0 says it in the lift's Records, beside the set its best estimate is from.
+   const h1=window.__t.lift('legPress').records;lp.load='total';L.invalidate();const h2=window.__t.lift('legPress').records;lp.load=old;L.state.bodyweights=[];L.invalidate();
    ok(!/bodyweight/.test(h1)&&/× bodyweight/.test(h2),'r14: bodyweight ratio shown for total loads only');}
   // r20: a blank RIR is read as your usual RIR on that lift (3+ rated sets in 12 weeks), where a load is worked out from effort.
   // PRs, bests and the trend read weight and reps alone (V, 2026-12-26), and a set with no rating is hard.
@@ -190,16 +194,18 @@ const res=await page.evaluate(()=>{
      lift up and one down says so, the coach names a lift that falls and never one beside it as fine, a break week gives
      no advice, and a deload is no answer to lifts that hold still. */
   {const wk6=Array.from({length:9},(_,i)=>-56+7*i);
-   const lift=(id,f)=>wk6.map((k,i)=>S(addDays(T,k),id,[[f(i),8,2],[f(i),8,2]]));
+   const lift=(id,f,wk=wk6)=>wk.map((k,i)=>S(addDays(T,k),id,[[f(i),8,2],[f(i),8,2]]));
    // Every minimum at 0, so no muscle below target comes before a lift in the coach's order.
    const keep=JSON.parse(JSON.stringify(L.state.settings.bands)),own=L.state.settings.ownTargets;
    const zero=()=>{for(const k in L.state.settings.bands)L.state.settings.bands[k]=[0,L.state.settings.bands[k][1]];L.state.settings.ownTargets=Object.keys(L.state.settings.bands);L.invalidate();};
-   const log=lifts=>{const all=lifts.flatMap(([id,f])=>lift(id,f));all.sort((a,b)=>a.date.localeCompare(b.date));delete L.state.breaks;const I=reset(all);zero();const w=id=>I.exStats[id].trend.word;return {words:lifts.map(([id])=>w(id)),chest:(L.IDX().scores.find(x=>x.m==='chest')||{}).word,coach:L.coach().text,act:L.coach().act,offer:L.lighterOffer()};};
+   const log=(lifts,wk)=>{const all=lifts.flatMap(([id,f])=>lift(id,f,wk));all.sort((a,b)=>a.date.localeCompare(b.date));delete L.state.breaks;const I=reset(all);zero();const w=id=>I.exStats[id].trend.word;return {words:lifts.map(([id])=>w(id)),chest:(L.IDX().scores.find(x=>x.m==='chest')||{}).word,coach:L.coach().text,act:L.coach().act,offer:L.lighterOffer()};};
    let v=log([['bench',i=>80+i],['dbBench',i=>40-0.6*i]]);
    ok(v.words.join()==='up,down'&&v.chest==='mixed','a chest lift up and one down: the muscle says both, not no gain',v);
    ok(/^DB Bench Press/.test(v.coach)&&/fall|down/i.test(v.coach)&&v.act&&v.act.ex==='dbBench','REV20-4: one lift up and one down: the coach names the one that is down',v);
    v=log([['rdl',i=>110-2*i]]);
-   ok(v.words[0]==='down'&&/^Hamstrings strength is down over/.test(v.coach),'a lift falling has one word, down, and the coach says its muscle falls',v);
+   // A lift in its first 12 weeks is in no muscle's line (3.0: where to focus is a comparison), so the coach names the lift itself; the same fall over 12 weeks, and its muscle is said to fall.
+   {const u=log([['rdl',i=>110-2*i]],Array.from({length:13},(_,i)=>-84+7*i));
+    ok(v.words[0]==='down'&&/^Romanian Deadlift is down over 8 weeks\./.test(v.coach)&&v.act&&v.act.ex==='rdl'&&u.words[0]==='down'&&/^Hamstrings: falling over 12 weeks\. Romanian Deadlift is down the most\./.test(u.coach)&&u.act&&u.act.m==='hamstrings','a lift falling has one word, down, and the coach says its muscle falls',[v,u]);}
    v=log([['bench',()=>100],['bbRow',()=>80],['backSquat',()=>120],['ohp',i=>40+0.6*i]]);
    ok(v.words.join()==='flat,flat,flat,up'&&!v.offer&&!/deload|lighter week/i.test(v.coach),'three main lifts holding still at once a week, one up: no lighter week offered for it',v);
    log([['bench',()=>100],['bbRow',()=>80]]);
@@ -208,7 +214,7 @@ const res=await page.evaluate(()=>{
    ok(/^Deload/.test(dl)&&/^Rest week/.test(rw),'in a deload week and in a rest week the coach says the week and asks nothing of a lift',{dl,rw});
    L.state.settings.bands=keep;if(own)L.state.settings.ownTargets=own;else delete L.state.settings.ownTargets;
    L.state.sessions=[];L.invalidate();
-   ok(!L.lighterOffer()&&/^Log your first session/.test(L.coach().text),'nothing logged: nothing said of a lift',L.coach().text);}
+   ok(!L.lighterOffer()&&/^Log your first workout\. Advice starts after a few workouts\.$/.test(L.coach().text),'nothing logged: nothing said of a lift',L.coach().text);}
     return out;});
 let f=0;for(const [p,m] of res){console.log((p?'ok  ':'FAIL')+' '+m);if(!p)f++;}
 console.log(errors.length?errors:'no errors');console.log(f?'FAILURES '+f:'ALL PASS');await browser.close();})();
