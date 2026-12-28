@@ -246,7 +246,8 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     const tt = await toastText(P);
     ok(c1.b === JSON.stringify([{ id: '2026-12-08:R1:d2:1', k: 'skip', on: '2026-12-08', r: 'R1', day: 'd2' }]) && c1.t && c1.need === 4 && /^shoulders$/i.test(c1.h2) && /^Back skipped\./.test(tt), "6. Skip It: Back is not owed this week, the week asks four, and the card moves on to today's Shoulders", { c1, tt });
     const tue = await barLabel(P, '2026-12-08');
-    ok(tue && /Back, skipped/.test(tue.label) && !/\bmiss\b/.test(tue.cls), "6. the week bar's Tuesday says skipped, not missed", tue);
+    // 3.0 has no mark for a missed day: a workout not done on its day moves on, and its own day is marked "mv" and says where it went.
+    ok(tue && /Back, skipped/.test(tue.label) && !/\b(miss|mv)\b/.test(tue.cls) && !/Moved|still to do/.test(tue.label), "6. the week bar's Tuesday says skipped, not missed", tue);
     await P.page.click('#toast [data-act="undo"]'); await wait(200);
     ok(await ev(P, () => window.__ironlog.state.breaks === undefined && /back/i.test(document.querySelector('#view .hero h2').innerText)), '6. Undo carries Back over again');
     // Change's Skip It, on the workout the card shows.
