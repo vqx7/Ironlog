@@ -142,8 +142,8 @@ async function demoSession(day) {
     await wait(300);
     const sw = await pg.evaluate(() => {
       const L = window.__ironlog, names = [];
-      const h = [...document.querySelectorAll('.pick-grp')].find(x => /Closest matches/.test(x.textContent));
-      for (let e = h && h.nextElementSibling; e && !e.classList.contains('pick-grp'); e = e.nextElementSibling) { const b = e.querySelector('b'); if (b) names.push(b.textContent.trim()); }
+      const h = [...document.querySelectorAll('#modal h4.gl')].find(x => /Closest Matches/.test(x.textContent));
+      for (const b of h ? h.nextElementSibling.querySelectorAll('b') : []) names.push(b.textContent.trim());
       return names.map(n => [n, (L.state.exercises.find(e => e.name === n) || {}).equip]);
     });
     ok(sw.length > 0 && sw.every(([, q]) => kept.includes(q)), "3. Swap's closest matches are dumbbell and bodyweight lifts", sw);
@@ -195,8 +195,8 @@ async function demoSession(day) {
       };
       return { some: at(['2026-09-02', '2026-09-23', '2026-10-07']), all: at(['2026-09-01', '2026-09-08', '2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06', '2026-10-13']) };
     });
-    ok(r.some.said === '10 hard sets a week for Biceps and Triceps, in the 3 weeks you trained of 7', '5. three weeks trained of seven: the sentence says so', r.some);
-    ok(r.all.said === '10 hard sets a week for Biceps and Triceps', '5. (a guard) every week trained: the sentence as before', r.all);
+    ok(r.some.said === '10 weekly sets for Biceps and Triceps, in the 3 weeks you trained of 7', '5. three weeks trained of seven: the sentence says so', r.some);
+    ok(r.all.said === '10 weekly sets for Biceps and Triceps', '5. (a guard) every week trained: the sentence as before', r.all);
     await D.browser.close();
   }
 
