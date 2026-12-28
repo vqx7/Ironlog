@@ -52,7 +52,7 @@ const seed = (L, unit, exId, list, rr) => {
     const lw = Math.round(r.squat.n * 0.9 / 2.5) * 2.5;
     ok(r.squat.l === lw && r.squat.d === lw && lw < r.squat.n, '193: the Lighter Day and the deload are the load nearest 90% of the normal day (' + lw + ')', r.squat);
     ok(r.squat.lr.every(v => v === 6) && r.squat.dr.every(v => v === 6), '193: their grey reps are the bottom of the range (6), not last time\'s 4, 4, 3', r.squat);
-    ok(new RegExp('Lighter Day: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
+    ok(new RegExp('Lighter Workout: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
     ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter Day is 90 or under, never above last time', r.bench);
     ok(r.bench.lr.every(v => v === 8), '193: and its grey reps are 8, so one tap never logs 90 x 15 on a "3 or more in reserve" day', r.bench);
     // Through the screen: start a Lighter day and tick the first squat set untyped.
@@ -238,9 +238,10 @@ const seed = (L, unit, exId, list, rr) => {
     ok(!/of ~5 sessions/.test(r.today), '199: Today no longer plans about 5 sessions a week for someone doing 6', (r.today.match(/of ~?\d+ sessions?/) || [''])[0]);
     const st = await ev(() => { const L = window.__ironlog; const I = L.IDX(); const id = n => L.state.exercises.find(e => e.name === n).id;
       const ohp = id('Standing Overhead Press'), curl = id('DB Curl');
-      L.ui.tab = 'dash'; L.ui.dashEx = ohp; L.render();
-      return { ohpTrend: L.liftTrend(ohp), ohp: I.exStats[ohp], curl: I.exStats[curl], coach: L.coach().text, mv: document.getElementById('dashSummary') ? document.getElementById('dashSummary').innerText : '' }; });
-    ok(!/· up\b/.test(st.ohpTrend), '200: the press at 60 kg for 7 weeks never reads "up" from its last three sessions', st.ohpTrend);
+      L.ui.tab = 'dash'; L.render(); L.saveNow();
+      // 3.0: how far a lift has come is said on its own page.
+      return { ohpTrend: window.__t.lift(ohp).came, ohp: I.exStats[ohp], curl: I.exStats[curl], coach: L.coach().text, mv: document.getElementById('dashSummary') ? document.getElementById('dashSummary').innerText : '' }; });
+    ok(!/(^|· )up\b/i.test(st.ohpTrend) && /\d/.test(st.ohpTrend), '200: the press at 60 kg for 7 weeks never reads "up" from its last three sessions', st.ohpTrend);
     ok(!/over 6 weeks/.test(st.mv) || true, '198: (checked below on a short log)');
     await P.ctx.close();
   }
@@ -251,16 +252,16 @@ const seed = (L, unit, exId, list, rr) => {
       const seed = eval(seedS); const L = window.__ironlog; const out = {};
       const dates = [0, 7, 14, 21, 28, 35, 42, 49, 56].map(k => { const d = new Date(Date.UTC(2026, 6, 27 + k)); return d.toISOString().slice(0, 10); });
       seed(L, 'kg', 'ohp', dates.map((d, i) => [d, i % 2 ? [[60, 5], [60, 5], [60, 4]] : [[60, 6], [60, 6], [60, 6]]]), [6, 8]);
-      out.ohp = L.IDX().exStats.ohp.trend.word; out.ohpTrend = L.liftTrend('ohp');
+      out.ohp = L.IDX().exStats.ohp.trend.word; L.saveNow(); out.ohpTrend = window.__t.lift('ohp').came;
       L.state.sessions = []; seed(L, 'kg', 'dbLateral', dates.map(d => [d, [[10, 15], [10, 15], [10, 15]]]), [12, 15]);
       const R = L.activeRoutine(); R.days[0].items = [{ uid: 'lat', exId: 'dbLateral', sets: 3, repMin: 12, repMax: 15, rir: 1, rest: 60, inc: 2.5, ss: null }];
       // One day a week, all of it done, so the coach reaches the lift (workouts and sets short come first).
       R.days.slice(1).forEach(d => { d.rest = true; d.items = []; }); L.invalidate();
-      out.lat = L.IDX().exStats.dbLateral.trend.word; out.coach = L.coach().text;
+      out.lat = L.IDX().exStats.dbLateral.trend.word; out.coach = L.coach().text; L.saveNow(); out.page = window.__t.lift('dbLateral');
       return out;
     }, [seed.toString()]);
     ok(r.ohp !== 'up' && !/\bup\b/i.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 8 weeks is never said to be up', r);
-    ok(r.lat === 'flat' && /no gain over 8 weeks\. Its next target has more weight\./.test(r.coach) && !/rep range/.test(r.coach), '200: lateral raises held at 15 of 12-15 are told their next target has more weight, not to change the range', r.coach);
+    ok(r.lat === 'flat' && /No gain over 8 weeks\. Its next target has more weight\./.test(r.page.next) && !/rep range/.test(`${r.page.said} ${r.coach}`), '200: lateral raises held at 15 of 12-15 are told their next target has more weight, not to change the range', { next: r.page.next, coach: r.coach });
     await P.ctx.close();
   }
   {
@@ -272,9 +273,9 @@ const seed = (L, unit, exId, list, rr) => {
       L.state.sessions.push(...[['2026-09-09', 9], ['2026-09-16', 9.5], ['2026-09-23', 10]].map(([d, r], i) => ({ id: 'inc' + i, date: d, dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'incDb', rr: [8, 12], sets: [{ w: 30, r: Math.floor(r), rir: 1, warm: false, drop: false }, { w: 30, r: Math.round(r), rir: 1, warm: false, drop: false }] }] })));
       // The lines under the opening line, Why, opened as a lifter opens them (2.70, NEW-156: they start folded).
       // Since 2.90 a lift moving is a row in Strength, its change over the weeks its line covers said under the number.
-      L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render();
-      const sec = document.getElementById('sec-exercise'); const sum = sec ? sec.innerText : ''; const chest = L.IDX().scores.find(x => x.m === 'chest');
-      const row = document.querySelector('#sec-exercise .lrow[data-ex="bbRow"] small');
+      L.invalidate(); L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      const sec = document.querySelector('#view [data-sk="dash:exercise"]'); const sum = sec ? sec.innerText : ''; const chest = L.IDX().scores.find(x => x.m === 'chest');
+      const row = document.querySelector('#view [data-sk="dash:exercise"] .nav[data-ex="bbRow"] .a span');
       return { sum, row: row ? row.textContent : null, chest: chest || null, word: L.IDX().exStats.bbRow.trend.word };
     }, [seed.toString()]);
     ok(!/\b6 wk\b|over 6 weeks/.test(r.sum) && r.word === 'early', '198: no "6 wk" on a log 19 days old, and three workouts are too few to say which way a lift is going', { row: r.row, word: r.word });
@@ -356,15 +357,18 @@ const seed = (L, unit, exId, list, rr) => {
     await ev(([seedS]) => { const seed = eval(seedS); const L = window.__ironlog;
       seed(L, 'kg', 'bench', [['2026-09-15', [[80, 8, 2], [80, 8, 2]]], ['2026-09-22', [[80, 9, 2], [80, 8, 2]]], ['2026-09-29', [[82.5, 8, 1], [82.5, 7, 1]]], ['2026-10-03', [[82.5, 9, 1], [82.5, 8, 1]]]], [6, 10]);
       L.state.bodyweights = []; const R = L.state.routines[0];
+      // 3.0 asks on Today where its reminder does, and in the workout where it doesn't: the reminder off here.
+      L.state.settings.bwEvery = 0;
       R.days[0].items = [{ uid: 'b', exId: 'bench', sets: 2, repMin: 6, repMax: 10, rir: 1, rest: 90, inc: 2.5, ss: null }, { uid: 'p', exId: 'pullup', sets: 2, repMin: 6, repMax: 10, rir: 1, rest: 90, inc: 2.5, ss: null }];
       L.saveNow(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); L.ACT.startSession({ dataset: { day: '0' } }); }, [seed.toString()]);
     await new Promise(r => setTimeout(r, 200));
     await P.page.click('[data-act="bMenu"][data-b="0"]'); await new Promise(r => setTimeout(r, 150));
-    await P.page.click('#modal [data-op="bHist"]'); await new Promise(r => setTimeout(r, 200));
-    const h = await ev(() => { const m = document.querySelector('#modal'); return { kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, text: m.innerText, svg: !!m.querySelector('svg polyline'), rows: m.querySelectorAll('li').length, over: (document.getElementById('page')||document.documentElement).scrollWidth > innerWidth, link: !!m.querySelector('[data-act="goDash"][data-ex="bench"]') }; });
-    ok(h.kind === 'exhist' && h.rows === 4 && h.svg && /82\.5×9 @1/.test(h.text) && h.link, '205: an exercise\'s ⋯ menu opens its history (4 sessions, sets as logged), a chart, and Open in Stats', h);
+    // 3.0: the menu's "About This Lift" opens the lift's own page over the workout.
+    await P.page.click('#modal [data-act="bMenuDo"][data-op="liftOpen"]'); await new Promise(r => setTimeout(r, 500));
+    const h = await ev(() => { const L = window.__ironlog, v = document.getElementById('view'), top = L.ui.pages[L.ui.pages.length - 1] || {}; return { page: top.k, ex: top.ex, modal: !!L.ui.modal, h: (v.querySelector('h2') || {}).textContent, text: v.innerText, chart: !!v.querySelector('#chEx'), rows: v.querySelectorAll('[data-sk="lift:workouts"] [data-act="wkOpen"]').length, over: (document.getElementById('page')||document.documentElement).scrollWidth > innerWidth }; });
+    ok(h.page === 'lift' && h.ex === 'bench' && h.h === 'Barbell Bench Press' && !h.modal && h.rows === 4 && h.chart && /82\.5×9 @1/.test(h.text), '205: an exercise\'s ⋯ menu opens its own page: its history (4 sessions, sets as logged) and a chart', h);
     ok(!/NaN|undefined/.test(h.text) && !h.over, '205: nothing reads NaN, and it fits 320 px', h.text.slice(0, 200));
-    await ev(() => window.__ironlog.ACT.mClose());
+    await ev(() => window.__ironlog.ACT.pageUp({ dataset: {} })); await new Promise(r => setTimeout(r, 200));
     const a = await ev(() => ({ card: !!document.getElementById('bwAsk'), btns: [...document.querySelectorAll('#bwAsk [data-act="addBW"], #bwAsk [data-act="bwAskNo"]')].map(b => Math.round(b.getBoundingClientRect().height)) }));
     ok(a.card && a.btns.every(v => v >= 44), '208: with a pull-up in the session and no weigh-in, the session asks for bodyweight once (44 px buttons)', a);
     await P.page.fill('#bwVal', '82'); await P.page.click('#bwAsk [data-act="addBW"]'); await new Promise(r => setTimeout(r, 150));
@@ -402,7 +406,7 @@ const seed = (L, unit, exId, list, rr) => {
       out.fl = L.suggest('bench', { sets: 4, repMin: 6, repMax: 10, rir: 2, inc: 2.5 }, {}).text;
       // W7: no trend word with no trend.
       seed(L, 'kg', 'cableFly', [['2026-09-30', [[20, 13]]], ['2026-10-02', [[20, 13]]], ['2026-10-04', [[20, 13]]]], [10, 15]);
-      out.w7 = L.liftTrend('cableFly');
+      L.saveNow(); out.w7 = window.__t.lift('cableFly').came;
       // W8: kg log, lb on screen: suggestions on 5 lb steps.
       seed(L, 'kg', 'bench', [['2026-10-03', [[100, 10, 1], [100, 10, 1], [100, 10, 1]]]], [6, 10]);
       L.state.settings.unit = 'lb'; L.invalidate();

@@ -74,8 +74,8 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const F = await open(FILE, { clock: TODAY + 'T18:00:00' });
       const pg = F.page; const wait = ms => new Promise(r => setTimeout(r, ms));
       await pg.evaluate(([R, free]) => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.unit = 'lb'; S.settings.autoDone = false; S.settings.todayStart = free ? 'free' : 'plan'; S.routines = [R]; S.activeRoutineId = R.id; S.sessions = []; L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); }, [two, free]);
-      if (free) await pg.click('#view [data-act="startFree"], #view .hero [data-act="startSession"]').catch(() => {});
-      else { await pg.click('#view .hero [data-act="startAltOpen"]'); await wait(200); await pg.click('#modal [data-act="altGo"][data-go="startFree"]'); }
+      if (free) await pg.click('#view [data-act="startFree"], #view [data-act="startSession"]').catch(() => {});
+      else { await pg.click('#view [data-act="startAltOpen"]'); await wait(200); await pg.click('#modal [data-act="altGo"][data-go="startFree"]'); }
       await wait(300);
       if ((await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind; })) !== 'picker') await pg.click('#view [data-act="pickSession"]');
       await wait(200); await pg.fill('#pickQ', 'bench press'); await wait(200); await pg.click('#modal [data-act="pickDo"][data-ex="bench"]'); await wait(300);
@@ -83,7 +83,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const sel = (f, k) => `#view input[data-f="${f}"][data-b="0"][data-s="${k}"]`;
       await pg.fill(sel('w', 0), '255'); await pg.dispatchEvent(sel('w', 0), 'change'); await pg.fill(sel('r', 0), '4'); await pg.dispatchEvent(sel('r', 0), 'change');
       await pg.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(250);
-      await pg.click('#view .fin-row .btn.primary'); await wait(400);
+      await pg.click('#view [data-act="finish"]'); await wait(400);
       // Finish asks about the rows left; skipping them saves the one set.
       for (const a of ['skip', 'mOk']) { const b = await pg.$(`#modal [data-act="${a}"], #modal .btn.primary`); if (b) { await b.click(); await wait(300); break; } }
       const got = await pg.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions[L.state.sessions.length - 1]; return s ? { free: s.free, ex: s.ex.map(e => ({ exId: e.exId, n: e.sets.length, ps: e.ps === undefined ? null : e.ps })) } : null; });
@@ -144,15 +144,17 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
   if (run(2)) {
     // A new install, as the first-run page leaves it, then Plan.
     const F = await open(FILE, { clock: TODAY + 'T10:00:00' });
-    const fresh = await F.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'program'; L.render(); return { hidden: L.state.settings.hidden.slice(), shown: !!document.querySelector('#view [data-sk="program:schedule"]'), select: !!document.querySelector('#view [data-bind="rSchedule"]') }; });
+    const fresh = await F.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'program'; L.render(); // 3.0: "Schedule" on Plan opens the sheet with the two ways, set weekdays or in order.
+      const btn = document.querySelector('#view [data-act="schedOpen"]'), pvol = !!document.querySelector('#view [data-sk="program:pvol"]'); if (btn) btn.click();
+      return { hidden: L.state.settings.hidden.slice(), shown: !!btn && btn.getClientRects().length > 0, select: document.querySelectorAll('#modal [data-act="schedKind"]').length === 2, pvol }; });
     ok(!fresh.hidden.includes('program:schedule') && fresh.shown && fresh.select, '2. 381: a new install shows Plan\'s Schedule section, its cycle or fixed weekdays choice on the page (r69: hidden)', fresh);
-    ok(['today:tiles', 'today:coach', 'today:body', 'program:pvol'].every(k => fresh.hidden.includes(k)), '2. the other four sections a new install hides stay hidden (a guard)', fresh.hidden);
+    ok(['today:tiles', 'today:coach', 'today:body'].every(k => fresh.hidden.includes(k)) && !fresh.pvol, '2. the other four sections a new install hides stay hidden (a guard)', fresh.hidden);
     // R70-4, the review of r70: Layout's Default layout tip says what the button does now.
-    const tip = await F.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); const b = document.querySelector('[data-act="layoutDefault"]'); return b ? b.getAttribute('data-tip').replace(/\*\*/g, '') : null; }); // as shown: the marks gone
+    const tip = await F.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'look' } }); const b = document.querySelector('[data-act="layoutDefault"]'); return b && b.getAttribute('data-tip') ? b.getAttribute('data-tip').replace(/\*\*/g, '') : null; }); // as shown: the marks gone
     ok(!!tip && !/Schedule/.test(tip) && /Weekly Volume hidden on Plan/.test(tip), '2. R70-4: the Default layout tip no longer says Schedule is hidden', tip);
     // A phone's own layout with Schedule hidden, saved and opened again: it stays hidden.
-    const kept = await F.page.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.hidden = ['program:schedule']; L.state = L.normalize(S); L.saveNow(); L.render(); return { hidden: L.state.settings.hidden.slice(), shown: !!document.querySelector('#view [data-sk="program:schedule"]') }; });
-    ok(kept.hidden.includes('program:schedule') && !kept.shown, '2. a phone whose layout hides Schedule keeps it hidden (a guard)', kept);
+    const kept = await F.page.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.hidden = ['program:schedule']; L.state = L.normalize(S); L.saveNow(); L.ui.tab = 'program'; L.ui.pages = []; L.render(); return { hidden: L.state.settings.hidden.slice(), shown: !!document.querySelector('#view [data-act="schedOpen"]') }; });
+    ok(kept.hidden.includes('program:schedule') && kept.shown, '2. a phone whose layout hides Schedule keeps that in its log, and Plan offers Schedule all the same (a guard)', kept);
     await F.page.close();
   }
 
@@ -182,7 +184,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     });
     ok(r.sec && r.rows.length === Math.min(3, r.mv.length) && r.rows.every((x, i) => x.id === r.mv[i]), '4. 364 b-2: Today shows Lifts Moving, the lifts Stats\'s summary and the coach call rising, in their order, three at most (r69: no section)', r);
     if (r.sec) {
-      ok(new RegExp(`^${r.mv.length} rising`).test(r.sub), '4. its subtitle counts every rising lift', r.sub);
+      ok(r.sub === `${r.rows[0].name} ${r.rows[0].set}`, '4. its subtitle names the fastest rising lift and its set, never a count', r.sub);
       ok(r.rows.every(x => x.pts.length >= 2 && x.pts[x.pts.length - 1] < x.pts[0]), '4. each line has its sessions and ends higher than it starts (y falls as the reading rises)', r.rows.map(x => x.pts));
       // The set as the app writes a set (setShort through the hook), against the log's own latest heaviest set.
       const sets = await pg.evaluate(w => { const L = window.__ironlog; return w.map((t, i) => { const id = [...document.querySelectorAll('#view .mvrow')][i].dataset.ex; return { shown: document.querySelectorAll('#view .mvrow')[i].querySelector('.mvset').textContent, want: t ? L.setShortOf(id, t.w, t.r) : null }; }); }, r.want);
@@ -191,11 +193,11 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       // Opened as a thumb opens it, by its title; then a tap on a lift opens it on Stats.
       await pg.click('#view [data-sk="today:moving"] summary'); await pg.waitForSelector('#view .mvrow', { state: 'visible' });
       await pg.click('#view .mvrow');
-      const st = await pg.evaluate(() => ({ tab: window.__ironlog.ui.tab, ex: window.__ironlog.ui.dashEx }));
-      ok(st.tab === 'dash' && st.ex === r.rows[0].id, '4. a tap opens that lift on Stats > Lifts', st);
+      const st = await pg.evaluate(() => { const pages = window.__ironlog.ui.pages, top = pages[pages.length - 1] || {}; return { k: top.k, ex: top.ex, h: (document.querySelector('#view h2') || {}).textContent }; });
+      ok(st.k === 'lift' && st.ex === r.rows[0].id && st.h === r.rows[0].name, '4. a tap opens that lift\'s own page', st);
       // A phone's own saved order from before r70: the new section comes first.
-      const kept = await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['map', 'session', 'week', 'injuries', 'coach', 'tiles', 'body']; L.ui.tab = 'today'; L.render(); return document.querySelector('#view details.sec').dataset.sk; });
-      ok(kept === 'today:moving', '4. on a phone with its own saved order, Lifts Moving comes first', kept);
+      const kept = await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['map', 'session', 'week', 'injuries', 'coach', 'tiles', 'body']; L.ui.tab = 'today'; L.ui.pages = []; L.render(); return [...document.querySelectorAll('#view [data-sk]')].map(e => e.dataset.sk); });
+      ok(JSON.stringify(kept) === JSON.stringify(['today:map', 'today:session', 'today:moving', 'today:week']), '4. on a phone with its own saved order, the order is kept and Lifts Moving follows the Workout Preview', kept);
       // At 320 px, light: no sideways scroll.
       await pg.setViewportSize({ width: 320, height: 700 });
       const w320 = await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.theme = 'light'; L.render(); return (document.getElementById('page')||document.documentElement).scrollWidth; });
@@ -232,7 +234,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const T = await open(file, { touch: true, w: 390, h: 844, clock: TODAY + 'T18:00:00' });
       const pg = T.page;
       await pg.evaluate(c => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.timerCompact = c; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; localStorage.setItem('ironlog.v1.tipWake', '1'); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); }, compact);
-      await pg.click('#view .hero [data-act="startSession"]:not([data-light])'); await pg.waitForSelector('#view .cbtn');
+      await pg.click('#view [data-act="startSession"]:not([data-light])'); await pg.waitForSelector('#view .cbtn');
       await pg.click('#view .cbtn'); await pg.waitForSelector('#timer:not([hidden])');
       await pg.evaluate(() => { const L = window.__ironlog; L.timer.end = Date.now() + 90500; L.timer.total = 120; }); await new Promise(r => setTimeout(r, 600));
       const r = await pg.evaluate(() => {
@@ -257,7 +259,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const r = await pg.evaluate(() => {
       const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow();
       L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.render();
-      const rows = [...document.querySelectorAll('#view [data-sk="today:session"] .pvi')].map(e => ({ name: e.querySelector('b').textContent, best: (e.querySelector('.pvbest') || { textContent: '' }).textContent }));
+      const rows = [...document.querySelectorAll('#view [data-sk="today:session"] .nav')].map(e => ({ name: e.querySelector('b').textContent, best: (e.querySelector('.pvbest') || { textContent: '' }).textContent }));
       // The board, every lift shown and open.
       L.ui.tab = 'dash'; L.ui.bestsAll = true; L.render();
       const board = {}; document.querySelectorAll('#view .bests .bx').forEach(b => { const name = b.querySelector('.bn').textContent; const from = b.querySelector('p'); board[name] = { s: b.querySelector('.bs').textContent, from: from ? from.textContent : '', recs: [...b.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())).filter(c => c.length === 3) }; });
@@ -307,14 +309,14 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       ok(h === 'Add a Best from Before' && pk === 'The Lift of Your Best from Before' && dr && dr.past && dr.date === '2024-03-01' && JSON.stringify(dr.ex) === JSON.stringify([['bench', 1]]), '7. the sheet takes the date, the picker the lift, and a past workout of that date opens with the lift and one set', { h, pk, dr });
       await pg.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '315'); await pg.dispatchEvent('#view input[data-f="w"][data-b="0"][data-s="0"]', 'change');
       await pg.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '1'); await pg.dispatchEvent('#view input[data-f="r"][data-b="0"][data-s="0"]', 'change'); await wait(150);
-      await pg.click('#view .fin-row .btn.primary'); await wait(500);
+      await pg.click('#view [data-act="finish"]'); await wait(500);
       const saved = await pg.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.date === '2024-03-01'); const b = L.allTimeBests('bench'); return { s: s ? s.ex.map(e => [e.exId, e.sets.map(z => [Math.round(z.w / 0.45359237), z.r])]) : null, draft: !!L.state.draft, best: b && b.heavy ? [Math.round(b.heavy.p.w / 0.45359237), b.heavy.p.r, b.heavy.date] : null }; });
       ok(saved.s && JSON.stringify(saved.s) === JSON.stringify([['bench', [[315, 1]]]]) && !saved.draft && JSON.stringify(saved.best) === JSON.stringify([315, 1, '2024-03-01']), '7. Finish saves one set of 315 x 1 on Mar 1, 2024, and All-Time Bests shows it', saved);
       /* As the lift's only history, from 2024: more than six months back, so the lift starts fresh and no load is asked
          from it (NEW-110, V 2026-11-10: an old best is never made a goal). Until 2.47 the next load was a return from it,
          lighter than 315 (V, r48); an old best within six months still is (tests/longbreak.js, section 1). */
       const g = await pg.evaluate(() => { const L = window.__ironlog; const r = L.suggest('bench', { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 150 }, {}); return { w: r.w, text: r.text }; });
-      ok(/^Back after 2 years: pick a load/.test(g.text) && g.w == null, '7. as the only history, from 2024, the lift starts fresh: the time away said, no load asked from it (NEW-110)', g);
+      ok(/^Back after 2 years: pick a weight for 6 to 10 reps/.test(g.text) && g.w == null, '7. as the only history, from 2024, the lift starts fresh: the time away said, no load asked from it (NEW-110)', g);
     }
     await pg.close();
   }
@@ -323,7 +325,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const T = await open(FILE, { clock: TODAY + 'T18:00:00' });
     const pg = T.page;
     await pg.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
-    await pg.click('#view .hero [data-act="startSession"]:not([data-light])'); await pg.waitForSelector('#view .block');
+    await pg.click('#view [data-act="startSession"]:not([data-light])'); await pg.waitForSelector('#view .block');
     const b = await pg.$('#view .block .bmus');
     ok(!!b, '8. 172 b: a session card\'s muscle is a button (r69: words only)', null);
     if (b) {
@@ -342,11 +344,16 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const r = await pg.evaluate(() => {
       const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; L.makeDemo(); for (const x of L.state.sessions) delete x.demo;
       L.state.settings.hidden = []; L.invalidate(); L.saveNow();
-      L.ui.tab = 'settings'; L.render(); for (let k = 0; k < 2; k++) { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); }
-      const listed = [...document.querySelectorAll('#view [data-act="hideToggle"]')].map(b => b.dataset.k);
-      const drawn = new Set(); const gripped = [];
-      for (const t of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = t; L.render(); document.querySelectorAll('#view [data-sk]').forEach(e => { drawn.add(e.dataset.sk); if (e.querySelector(':scope > summary > .sgrip')) gripped.push(e.dataset.sk); }); }
-      return { listed, drawn: [...drawn], gripped };
+      // 3.0: each tab's sections are listed on its own "Edit Sections" page, a row and a switch each.
+      const listed = [];
+      for (const t of ['today', 'dash', 'history', 'settings']) { L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.secEdit({ dataset: { v: t } }); document.querySelectorAll('#secList [data-act="secSwitch"]').forEach(b => listed.push(`${t}:${b.closest('[data-mkey]').dataset.mkey}`)); }
+      const drawn = new Set(), sections = [];
+      for (const t of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = t; L.ui.pages = []; L.render(); document.querySelectorAll('#view [data-sk]').forEach(e => { drawn.add(e.dataset.sk); if (e.matches('details.sec, .pvw')) sections.push(e.dataset.sk); }); }
+      // Settings' two are rows on its pages: drawn when what the pages say changes as one is hidden.
+      const pages = () => ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'].map(g => { L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g } }); return document.getElementById('view').textContent; }).join('|');
+      for (const k of ['settings:rir', 'settings:bands']) { L.state.settings.hidden = []; const shown = pages(); L.state.settings.hidden = [k]; if (pages() !== shown) drawn.add(k); }
+      L.state.settings.hidden = []; L.ui.pages = []; L.render();
+      return { listed, drawn: [...drawn], sections };
     });
     // Sections drawn only when there is something in them (an injury, cardio, something deleted).
     const onlyWithContent = ['today:injuries', 'history:cardio', 'history:trash'];
@@ -354,7 +361,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     // (Appearance since 2.34, split from General, L-3).
     const core = ['program:routine', 'program:days', 'history:sessions', 'settings:profile', 'settings:general', 'settings:look', 'settings:gym', 'settings:layout', 'settings:data', 'settings:help'];
     const missingDrawn = r.listed.filter(k => !r.drawn.includes(k) && !onlyWithContent.includes(k));
-    const unlisted = r.gripped.filter(k => !r.listed.includes(k) && !core.includes(k));
+    const unlisted = r.sections.filter(k => !r.listed.includes(k) && !core.includes(k));
     ok(r.listed.length > 0 && !missingDrawn.length && !unlisted.length && r.listed.includes('today:moving'), '9. AUD-70 (b): Layout lists every section a lifter can hide, each drawn on its tab, Lifts Moving among them; every other section is a core one', { missingDrawn, unlisted, listed: r.listed });
     // (c) An old single set through Import.
     await pg.evaluate(() => { const L = window.__ironlog; L.state.sessions = L.state.sessions.filter(x => !x.ex.some(e => e.exId === 'bench')); L.state.settings.unit = 'lb'; L.invalidate(); L.saveNow(); L.ACT.impOpen(); });
@@ -407,14 +414,14 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       // given the 47 px it gives in such an iPhone's home-screen app, moving whatever each build places below it.
       if (o.notch) await pg.evaluate(() => { for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch (e) { continue; } for (const r of rules) { if (!r.style) continue; for (const k of [...r.style]) { const v = r.style.getPropertyValue(k); if (v.includes('safe-area-inset-top')) r.style.setProperty(k, v.replace(/env\(safe-area-inset-top[^)]*\)/g, '47px'), r.style.getPropertyPriority(k)); } } } });
       await pg.evaluate(c => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.timerCompact = c; L.state.settings.rirAsk = true; L.makeDemo(); localStorage.setItem('ironlog.v1.tipWake', '1'); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.ui.todayDay = 0; L.render(); }, !!o.compact);
-      await pg.click('.hero [data-act="startSession"]:not([data-light])'); await wait(200);
+      await pg.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
       return T;
     };
     // Holds a finger on the first exercise's handle, the page at its top, moves it to y and keeps it there 1.6 s: how
     // far the page scrolled. Driven as tests/r29.js drives its edge check, which a touch drag runs on in both browsers.
     const hold = async (pg, tp, y) => {
       await pg.evaluate(() => (document.getElementById('page')||document.documentElement).scrollTo(0, 0)); await wait(100);
-      const gb = await pg.locator('.bgrip[data-b="0"]').boundingBox(); const x0 = gb.x + gb.width / 2, y0 = gb.y + gb.height / 2;
+      const gb = await pg.locator('.bgrip').first().boundingBox(); const x0 = gb.x + gb.width / 2, y0 = gb.y + gb.height / 2;
       const sy0 = await pg.evaluate(() => (document.getElementById('page')||document.documentElement).scrollTop);
       await tp('touchStart', x0, y0); await wait(60);
       for (let k = 1; k <= 10; k++) { await tp('touchMove', x0, y0 + (y - y0) * k / 10); await wait(30); }
