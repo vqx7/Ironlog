@@ -30,6 +30,7 @@ import { mapCard } from './map';
 import { closeModal, render, rerenderKeepScroll } from './page';
 import { ACCT_LATER, ICON_NOTE, INSTALL_LATER, WKVIEW_KEY, prefSet } from './storage';
 import { state, ui } from './store';
+import { openInjuries } from './model';
 import { say, sayWith } from './toast';
 import type { Injury } from './types';
 import { addDays, daysBetween, monthOf, today, WEEK_DAYS } from './util';
@@ -72,7 +73,7 @@ function under(c: Card): Part[] {
 /** Whether a hidden section has something to show, for the line at the foot. */
 const TODAY_OFFER: Readonly<Record<string, () => boolean>> = {
   'today:session': () => hasLifts(cardNow()),
-  'today:injuries': () => (state.injuries || []).length > 0,
+  'today:injuries': () => openInjuries(state.injuries).length > 0,
   'today:moving': () => liftsMoving().length > 0
 };
 
@@ -89,7 +90,7 @@ function heldLifts(m: string): string[] {
 }
 /** The injuries being looked after, open: what each holds back, and its two buttons; null with none. */
 function injuryCard(): TemplateResult | null {
-  const inj = state.injuries || [],
+  const inj = openInjuries(state.injuries),
     t = today();
   if (!inj.length) return null;
   const due = (x: Injury): boolean => !!x.ask && x.ask <= t;

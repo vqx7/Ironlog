@@ -29,21 +29,13 @@ import {
   loadLabel,
   bwAt,
   machineKey,
+  rewards,
   sinceBack,
   listLabel,
-  sortedSessions
+  sortedSessions,
+  goalState
 } from './live';
-import {
-  machineName,
-  fmtE,
-  setShort,
-  trendLine,
-  setsDone,
-  prWords,
-  goalState,
-  goalWords,
-  machineSetup
-} from './display';
+import { machineName, fmtE, setShort, trendLine, setsDone, prWords, goalWords, machineSetup } from './display';
 import { fmtDate, WEEKDAYS, awayWords } from './format';
 import { gearWord, injLabel, ML, noE1, onMachines } from './library';
 import type { Exposure, ExerciseLike, Pr } from './model';
@@ -77,6 +69,7 @@ import type { Plan } from './types';
 import type { TemplateResult } from 'lit-html';
 import { sessionWord, sessionTag } from './logindex';
 import { goalGap, goalOk } from './goals';
+import { rewardName } from './rewardspage';
 import { gearSaid, stepsSaid, howToRow } from './sheetslift';
 import { closeX } from './sheetsmisc';
 import { LIMITS } from './records';
@@ -329,7 +322,11 @@ function recordsPart(exId: string, mk: string): Part {
   ];
   const back = mk === machineKey(exId) ? sinceBack(exId) : null,
     older = !!back && [r.heavy, said ? r.est : r.top].some(x => !!x && x.date < back.from),
-    prs = prsOn(exId, mk).slice(0, PRS_SHOWN);
+    prs = prsOn(exId, mk).slice(0, PRS_SHOWN),
+    // Every step the lift has crossed, the latest first: Rewards shows its highest of each kind.
+    won = rewards()
+      .all.filter(e => e.exId === exId)
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.n - a.n));
   return section({
     sk: 'lift:records',
     id: 'lift-records',
@@ -359,6 +356,19 @@ ${
       )
     : nothing
 }
+${
+  won.length
+    ? group(
+        won.map(e =>
+          navRow(e.kind === 'goal' ? `Goal: ${rewardName(e)}` : rewardName(e), 'wkOpen', {
+            sub: fmtDate(e.date),
+            data: { id: e.sid }
+          })
+        ),
+        'Earned'
+      )
+    : nothing
+}
 <p class="small muted">Most reps at each weight, unless a heavier set matched it. Warm-ups and drop sets left out.</p>`
   });
 }
@@ -371,20 +381,26 @@ function goalSaid(exId: string): { goal: string; stands: string; tip: string } |
   const goal = goalWords(ex, ex.goal),
     near = s.pct != null && s.pct >= PERCENT,
     gap = s.cur == null ? '' : fmtE(ex, goalGap({ g: s.g, cur: s.cur }));
+  // Done before it was set, and within reach by the last weeks: said so, since it is reached only by a set from that day on.
+  const again = !s.hit && !!s.before && near;
   const stands = s.hit
     ? `reached ${fmtDate(s.hit)}`
-    : s.noBw
-      ? 'add a weigh-in to see how close'
-      : s.pct == null
-        ? `no sets in the last ${BEST_WEEKS} weeks`
-        : near
-          ? 'within reach'
-          : `${Math.floor(s.pct)}% there${estInLoad(ex) && s.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
+    : again && s.before
+      ? `done ${fmtDate(s.before)}, before it was set`
+      : s.noBw
+        ? 'add a weigh-in to see how close'
+        : s.pct == null
+          ? `no sets in the last ${BEST_WEEKS} weeks`
+          : near
+            ? 'within reach'
+            : `${Math.floor(s.pct)}% there${estInLoad(ex) && s.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
   const tip = s.hit
     ? 'Reached: a working set at that load or more, for those reps or more.'
-    : near
-      ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${goal} done to failure is in you now. It counts as reached once a working set matches it.`
-      : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${goal} takes done to failure. Your targets are the steps toward it.`;
+    : again
+      ? 'A set matched it before the goal was set. It counts as reached once a working set matches it again.'
+      : near
+        ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${goal} done to failure is in you now. It counts as reached once a working set matches it.`
+        : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${goal} takes done to failure. Your targets are the steps toward it.`;
   return { goal, stands, tip };
 }
 /** A lift's goal: where it stands, and the way to set or change it. */

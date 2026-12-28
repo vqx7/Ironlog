@@ -117,6 +117,8 @@ export interface RecapSheet {
   week: { done: number; of: number; title: string; line: string } | null;
   /** What else there is to know. */
   lines: readonly string[];
+  /** The way to Rewards, with what the workout earned or the reward closest; none after a first workout. */
+  rewards?: string | undefined;
   /** The days it asks about: "Was this a lighter week?" */
   lighter?: { from: string; to: string } | undefined;
   /** What the workout changed of its day, each kept in the plan or not. */

@@ -115,7 +115,7 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     const full = [6, 5, 4, 3, 2].flatMap(wk);
     await be([...full, work(9, { bench: same(185, 9), ohp: same(95, 9) }), work(7, { latPulldown: same(120, 8) })]);
     let t = await text('.strk');
-    ok(t && !/^0\b/.test(t) && !await P.page.$('.strk .n') && /last week|missed/i.test(t) && /start a new one/.test(t), 'a workout missed last week: what happened and what starts a new one, no large 0', t);
+    ok(t && !/^0\b/.test(t) && !await P.page.$('.strk .n') && /last week|missed/i.test(t) && /start a new streak/.test(t), 'a workout missed last week: what happened and what starts a new streak, no large 0', t);
     await be([...full, ...wk(1), work(2, { bench: same(185, 9), ohp: same(95, 9) })]);
     t = await text('.strk'); ok(/^\d+ /.test(t) && !await ev(() => /pares|never breaks|Safe/.test(document.querySelector('.strk').textContent)), 'a streak going has its number', t);
     const week = await text('[data-sec="week"] summary, #sec-week summary, details:has(.wkdays) summary');

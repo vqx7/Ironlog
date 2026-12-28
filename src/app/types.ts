@@ -68,7 +68,7 @@ export interface Exercise {
   bwf?: number | undefined;
   maxLoad?: number | undefined;
   barKg?: number | undefined;
-  goal?: { w: number; r: number } | undefined;
+  goal?: LiftGoal | undefined;
   /** The unit this lift's equipment is marked in, when the lifter set it on the lift; absent, the app's unit. */
   unit?: 'kg' | 'lb' | undefined;
   /** The names the lifter gave the machines this lift was done on, by each machine's key (machineKeys); absent until one is named. */
@@ -113,6 +113,8 @@ export interface Exercise {
   pmaxBy?: number | undefined;
   /** The share its load goes up by, in percent ("Load Jump %"), on every day; absent until typed, when its plan's days say it (loadsteps.ts jumpOfIn). */
   jump?: number | undefined;
+  /** The goals reached and since replaced or removed, oldest first (GoalMet); absent until there is one. Last. */
+  goalsMet?: GoalMet[] | undefined;
 }
 
 /** One line of a lift's plan: `n` sets of `lo` to `hi` reps. Where its load comes from (formulas.ts `sourceOf`): `off`, a
@@ -357,6 +359,22 @@ export interface Measurement {
   neck?: number | undefined;
 }
 
+/** A lift's goal: a load (added load on a bodyweight lift) for a number of reps, and the day it was set, from which a
+    set can reach it (rewards.ts); a goal set before that day was kept has none, and any set reaches it. */
+export interface LiftGoal {
+  w: number;
+  r: number;
+  on?: string | undefined;
+}
+/** A goal reached and since replaced or removed, kept so that what it earned stays (rewards.ts): its load, reps, the
+    unit it was set in and the day it was set. The day it was reached is read from the log each time. */
+export interface GoalMet {
+  w: number;
+  r: number;
+  u?: Unit | undefined;
+  on: string;
+}
+
 /** An injury the lifter flagged: a muscle or a joint (`m`), since `date` ('' when a damaged save had none: normalize.ts). */
 export interface Injury {
   id: string;
@@ -365,6 +383,9 @@ export interface Injury {
   date: string;
   /** The day Today asks how to come back, after a length picked when it was flagged; absent until cleared. */
   ask?: string | undefined;
+  /** The day it was cleared: absent while it is looked after. Kept after, so the weeks it covered stay known and a
+      streak does not fall the day the lifter heals (weeks.ts weekDoneIn); nothing else reads a cleared one. */
+  to?: string | undefined;
 }
 
 /** Days off the plan or done lighter, from `from` to `to`, both included (breaks.ts). Its id is its first day, as a day

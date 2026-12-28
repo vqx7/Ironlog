@@ -101,6 +101,10 @@ export const LIMITS = {
   bwShare: 1.5,
   /** The reps of a lift goal. */
   goalReps: 30,
+  /** The cleared injuries kept for the weeks they covered: the newest. */
+  injuriesPast: 60,
+  /** The reached goals a lift keeps once replaced: the newest. */
+  goalsMet: 40,
   /** A Last column entry, in characters. */
   lastText: 40,
   /** A bodyweight goal, in percent a week either way. */

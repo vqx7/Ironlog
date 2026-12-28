@@ -17,10 +17,10 @@ import { PR_BEST } from './prs';
 import { estInLoad, estSaid } from './loads';
 import { REGION_KEY, prefSet } from './storage';
 import { REGION_WKS } from './layout';
-import { EX, exName, IDX, liftsMoving, liftU, weekStats, weekStreak, withinReach } from './live';
+import { EX, exName, IDX, liftsMoving, liftU, weekStats, weekStreak, withinReach, goalState } from './live';
 import type { Idx, Score } from './model';
 import { state, ui } from './store';
-import { fmtE, goalState, goalWords, liftWord, liftsWithPR, noLog, recent4w, setShort } from './display';
+import { fmtE, goalWords, liftWord, liftsWithPR, noLog, recent4w, setShort } from './display';
 import { cameSaid } from './liftview';
 import { changeCard } from './change';
 import { recordsSec } from './statsrecords';
@@ -58,8 +58,8 @@ function tilesPart(): TemplateResult {
       : best
         ? `best ${best}`
         : 'none yet',
-    'goDash',
-    { sec: 'consistency' },
+    'rewardsOpen',
+    {},
     weeks ? 'hol' : ''
   )}${tile('PRs', ever ? String(prs) : NIL, ever ? `${liftWord(prs)}, ${RECENT_WEEKS} weeks` : 'none yet', 'goDash', { sec: 'records' })}</div>`;
 }
@@ -80,13 +80,15 @@ function goalRow(exId: string): Part {
   const pct = s.hit ? PERCENT : Math.floor(s.pct ?? 0),
     now = s.hit
       ? `Reached ${fmtDate(s.hit)}`
-      : s.noBw
-        ? 'Needs a weigh-in'
-        : s.cur == null
-          ? `Nothing in ${BEST_WEEKS} weeks`
-          : estInLoad(ex) && s.stated
-            ? `Best estimate now ${fmtE(ex, s.cur)} ${liftU(ex)}`
-            : 'By your best set';
+      : s.before && pct >= PERCENT
+        ? `Done ${fmtDate(s.before)}, before it was set`
+        : s.noBw
+          ? 'Needs a weigh-in'
+          : s.cur == null
+            ? `Nothing in ${BEST_WEEKS} weeks`
+            : estInLoad(ex) && s.stated
+              ? `Best estimate now ${fmtE(ex, s.cur)} ${liftU(ex)}`
+              : 'By your best set';
   return navRow(ex.name, 'liftOpen', {
     sub: html`${goalWords(ex, ex.goal)} · ${now}<span class="tgbar" aria-hidden="true"><span class=${s.hit ? 'tgfill tgdone' : 'tgfill'} style=${`width:${pct}%`}></span></span>`,
     value: s.hit ? '✓' : `${pct}%`,

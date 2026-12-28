@@ -153,8 +153,9 @@ export type Page =
   | { k: 'days'; tab: string; all?: boolean | undefined }
   | { k: 'lift'; tab: string; ex: string }
   | { k: 'muscle'; tab: string; m: MuscleKey }
+  | { k: 'rewards'; tab: string }
   | { k: 'set'; tab: string; g: SetKey; at?: string };
-const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift', 'muscle', 'set'] satisfies Page['k'][];
+const PAGE_KINDS: readonly string[] = ['sections', 'days', 'lift', 'muscle', 'rewards', 'set'] satisfies Page['k'][];
 /** The pages of Settings (settings.ts). */
 const SET_KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'] as const;
 export type SetKey = (typeof SET_KEYS)[number];

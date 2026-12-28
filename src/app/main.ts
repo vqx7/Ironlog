@@ -279,6 +279,8 @@ import {
   weekStart,
   weekStats,
   weekStreak,
+  rewards,
+  crossed,
   greyR,
   asked,
   lastRFor,
@@ -286,7 +288,8 @@ import {
   weekPlan,
   weekSlots,
   weekSkipped,
-  planAhead
+  planAhead,
+  goalState
 } from './live';
 import { bodyGoal, bodyRate } from './trend';
 import { ownBand } from './targets';
@@ -337,7 +340,6 @@ import { installSheet, siteHost } from './sheetsapp';
 import {
   effTgt,
   fmtDateLong,
-  goalState,
   libFiltered,
   noLog,
   prsWithin,
@@ -587,6 +589,8 @@ function exposeForTests(): void {
     sessCmp,
     avgWeeks,
     weekStreak,
+    rewards,
+    crossed,
     weekRecorded,
     // The change as one sentence too, for the suites.
     coach: () => {

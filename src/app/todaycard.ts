@@ -284,7 +284,7 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
 export function streakPart(): Part {
   const s = streakSaid();
   return s
-    ? html`<button type="button" class="strk" data-act="goDash" data-sec="consistency">${s.weeks ? html`<span class="n">${s.weeks}</span>` : nothing}<span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
+    ? html`<button type="button" class="strk" data-act="rewardsOpen">${s.weeks ? html`<span class="n">${s.weeks}</span>` : nothing}<span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
     : nothing;
 }
 

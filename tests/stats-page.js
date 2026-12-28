@@ -74,8 +74,9 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     ok(nums(t[2])[0] === got.prs && got.prs > 0 && /lifts?, 4 weeks$/.test(t[2]), 'PRs: the lifts with one in the last 4 weeks, the count Today gives', [t[2], got]);
     ok(/^STATS$/i.test(await text('.ph')), 'its title counts no workouts', await text('.ph'));
     await tap('.t3>:nth-child(1)'); ok(await kind() === 'calendar', 'This Week opens the calendar'); await close();
-    await tap('.t3>:nth-child(2)'); ok(await ev(() => document.getElementById('sec-consistency').open), 'Streak opens Consistency');
-    ok((await text('#sec-consistency')).includes(`Streak ${got.streak} weeks`), 'and it says the same streak there', (await text('#sec-consistency')).slice(0, 300));
+    await tap('.t3>:nth-child(2)'); ok(/^rewards$/i.test(await text('#view h2') || '') && nums(await text('.rwd .big'))[0] === got.streak, 'Streak opens Rewards, which says the same streak', [await text('#view h2'), await text('.rwd')]);
+    await tap('.bk'); await fold('consistency');
+    ok((await text('#sec-consistency')).includes(`Streak ${got.streak} weeks`), 'and Consistency says the same streak', (await text('#sec-consistency')).slice(0, 300));
     await tap('.t3>:nth-child(3)'); ok(await ev(() => document.getElementById('sec-records').open), 'PRs opens Records');
     await ev(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); });
     const ring = await text('#view');

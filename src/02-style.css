@@ -1218,6 +1218,31 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .fin3 .btn.primary{flex:1;min-width:0;min-height:54px;padding-inline:10px;font-size:calc(17*var(--t))}
 .fin3 .btn.danger{flex:none;min-height:54px;padding-inline:20px;border-radius:999px}
 /* The streak under the card, and what comes next at its foot (todaycard.ts). */
+/* Rewards: the streak large, its last weeks as cells, what is close with its bar, and the medals. */
+.rwd{display:flex;align-items:center;gap:16px;background:var(--hero-bg),var(--hero);box-shadow:var(--hero-rim),var(--hero-shadow);border-radius:28px;padding:18px;margin:0 0 14px}
+.rwd .big{flex:none;font:800 calc(88*var(--t))/.8 var(--display);font-variant-numeric:tabular-nums;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent;padding:4px 2px 2px 0}
+.rwd .a{min-width:0}
+.rwd .a b{display:block;font-size:calc(20*var(--t));font-weight:700;line-height:1.2}
+.rwd .a span{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.4;margin-top:3px}
+.wks{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:0 0 6px}
+.wks i{height:34px;border-radius:9px;background:var(--surface-2);display:grid;place-items:center;font:700 calc(12*var(--t)) var(--font);font-style:normal;color:var(--muted)}
+.wks i.y{background:var(--volt);color:var(--on-volt)}
+.wks i.n{background:transparent;box-shadow:inset 0 0 0 1.5px var(--volt-line);color:var(--ink)}
+.wks i.f{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.ns{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;min-height:48px;padding:12px 0;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;text-align:left}
+button.ns{cursor:pointer}
+.ns:last-child{border-bottom:0}
+.ns b{font-size:calc(15.5*var(--t));font-weight:650;overflow-wrap:anywhere}
+.ns>span{font-size:calc(13.5*var(--t));color:var(--muted);text-align:right}
+.ns .bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.ns .bar i{display:block;height:100%;border-radius:99px;background:var(--holo)}
+.bdg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:10px 0 0}
+.bdg>*{min-height:44px;padding:0;border:0;background:none;font:inherit;text-align:center;font-size:calc(12.5*var(--t));line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
+.bdg>button{cursor:pointer}
+.bdg b{display:block;color:var(--ink);font-size:calc(13.5*var(--t));font-weight:650;margin-top:7px}
+.bdg .m{width:66px;height:66px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:color-mix(in srgb,var(--gold) 16%,var(--surface));box-shadow:inset 0 0 0 2px var(--gold);font:800 24px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.bdg .m.sm3{font-size:19px}
+@media (max-width:359px){.bdg .m{width:56px;height:56px}.bdg .m.sm3{font-size:16px}.rwd .big{font-size:calc(70*var(--t))}}
 .strk{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 14px;padding:8px 16px 8px 14px;border:1px solid var(--card-b);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .strk .n{font:800 calc(30*var(--t))/1 var(--display);font-variant-numeric:tabular-nums;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent;min-width:22px;text-align:center}
 .strk .a{flex:1;min-width:0}

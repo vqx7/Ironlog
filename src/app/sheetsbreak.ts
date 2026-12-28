@@ -20,7 +20,7 @@ import { markup, group, navRow } from './view';
 import { DELOAD_ICON, INJURY_ICON, NEXT_ICON, PREV_ICON, REST_ICON } from './icons';
 import type { BreakSheet } from './modals';
 import { live } from 'lit-html/directives/live.js';
-import { loadsArea } from './model';
+import { loadsArea, openInjuries } from './model';
 
 /** Each kind of break: its class (colour), icon, name and what it is, in a few words. */
 export const BREAK_KINDS: readonly {
@@ -188,7 +188,7 @@ function onList(): TemplateResult | typeof nothing {
   const ended = spans()
     .filter(s => s.to < t && s.to >= back)
     .reverse();
-  const inj = state.injuries || [];
+  const inj = openInjuries(state.injuries);
   if (!sp.length && !inj.length && !ended.length) return nothing;
   const row = (s: (typeof sp)[number], go: string, small: string): TemplateResult => {
     const K = breakKind(s.k);
@@ -213,7 +213,7 @@ function onList(): TemplateResult | typeof nothing {
 
 /** Back from an injury: ease back in, or pick up where you left off (V, 2026-12-07). */
 export function injBackSheet(m: { id: string }): TemplateResult {
-  const x = (state.injuries || []).find(i => i.id === m.id);
+  const x = openInjuries(state.injuries).find(i => i.id === m.id);
   const name = x ? injLabel(x.m) : 'Injury';
   return html`<div class="sheet brk" role="dialog" aria-modal="true" aria-labelledby="ibH"><div class="sheet-h"><h3 id="ibH">${name} Better</h3>${closeX()}</div>
 <p class="small muted u-m0-0-8">Next time, for the lifts that load it:</p>

@@ -23,12 +23,14 @@ import {
   IDX,
   askLines,
   brief,
+  crossed,
   hardCredit,
   itemName,
   lighterDone,
   liftU,
   listLabel,
   planFor,
+  rewards,
   sinceBack,
   weekStart,
   weekStats
@@ -40,6 +42,9 @@ import { closeX } from './sheetsmisc';
 import { renderModal, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { streakSaid } from './todaycard';
+import { rewardSaid } from './rewardspage';
+import { group, navRow } from './view';
+import { TITLES } from './rewards';
 import { ringArt } from './week';
 import { isDone, isMain, isMissed, isWork } from './setkinds';
 import { marked } from './marks';
@@ -235,6 +240,10 @@ export function recapOf(
     w = weekStats();
   const light = lighterDone(sess.id),
     no = prefGet(LIGHT_NO_KEY);
+  // What this workout crossed, by name; with none, the reward closest. A first workout is where everything starts.
+  const got = crossed(sess.id).map(e => rewardSaid(e, TITLES.find(t => t.at === e.n)?.name)),
+    near = rewards().next[0],
+    firstEver = state.sessions.filter(q => !q.demo).length === 1;
   return {
     kind: 'recap',
     sid: sess.id,
@@ -256,6 +265,13 @@ export function recapOf(
     won,
     week: streak && { done: w.doneDays, of: w.planDays, title: streak.title, line: streak.line },
     lines,
+    rewards: firstEver
+      ? undefined
+      : got.length
+        ? `Earned: ${got.join(' · ')}`
+        : near
+          ? `${rewardSaid(near)} is next`
+          : '',
     lighter: light && !(no && light.from <= no) ? light : undefined,
     upd: x.upd,
     kept: [],
@@ -348,7 +364,7 @@ export function recapSheet(m: RecapSheet): TemplateResult {
             html`<div class="p"><div class="l"><b>${p.name}</b><span class="was">${p.was}</span></div><div class="n">${p.what}</div>${p.more.map(x => html`<div class="was">${x}</div>`)}</div>`
         )}</div>`
       : nothing
-  }${wonPart(m)}${m.lines.map(l => html`<p class="small muted u-m8-0-0">${l}</p>`)}${
+  }${wonPart(m)}${m.rewards !== undefined ? group(navRow('Rewards', 'rewardsOpen', { sub: m.rewards })) : nothing}${m.lines.map(l => html`<p class="small muted u-m8-0-0">${l}</p>`)}${
     lighter
       ? html`<p class="gl">This Week</p>${askRow('Was this a lighter week?', ['Yes', false, '1'], ['No', false, '0'], 'recapLight', 'light')}`
       : nothing

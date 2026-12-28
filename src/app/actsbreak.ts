@@ -9,6 +9,7 @@ import { skipOf, spanDays, withEnded, withSkip, withSpan } from './breaks';
 import type { Ease } from './types';
 import { activeRoutine, cycleState, weekFrom, weekStart } from './live';
 import { state, ui } from './store';
+import { openInjuries } from './model';
 import { act } from './act';
 import { closeModal, openModal, render, renderModal, rerenderKeepScroll, sheetHeld } from './page';
 import { sayWith } from './toast';
@@ -126,15 +127,17 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       act(
         () => {
           // An area flagged again keeps the day it began and its note, unless a new one is typed; its ask is the new one.
-          const was = (state.injuries || []).find(x => x.m === area);
-          state.injuries = (state.injuries || []).filter(x => x.m !== area);
-          state.injuries.push({
+          const was = openInjuries(state.injuries).find(x => x.m === area);
+          // Before the cleared ones, which are kept last (normalize.ts cleanInjuries).
+          const kept = (state.injuries || []).filter(x => x !== was);
+          const flagged = {
             id: was ? was.id : uid(),
             m: area,
             note: note || (was ? was.note : ''),
             date: was && was.date ? was.date : today(),
             ...(ask ? { ask } : {})
-          });
+          };
+          state.injuries = [...openInjuries(kept), flagged, ...kept.filter(x => x.to !== undefined)];
           // Hurt again before its lifts were eased back in: no lighter first session is owed from the last clearing.
           const e = withoutEase(state.ease, area);
           // Absent when none is left: a new optional field stays absent when unset.
@@ -182,18 +185,21 @@ export const BREAK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
   injClear(t) {
     const id = t.dataset.id;
-    if (!id || !(state.injuries || []).some(i => i.id === id) || sheetHeld()) return;
+    if (!id || !openInjuries(state.injuries).some(i => i.id === id) || sheetHeld()) return;
     openModal({ kind: 'injback', id });
   },
   injBackGo(t) {
     const id = t.dataset.id;
-    const x = (state.injuries || []).find(i => i.id === id);
+    const x = openInjuries(state.injuries).find(i => i.id === id);
     if (!x) return;
     const ease = t.dataset.how === 'ease';
     closeModal();
     act(
       () => {
-        state.injuries = (state.injuries || []).filter(i => i.id !== id);
+        /* Cleared, its days are kept (last, after those still looked after): a week it covered never counted against the
+           streak, and must not start to on the day the lifter heals. One with no day it began has none to keep. */
+        const rest = (state.injuries || []).filter(i => i.id !== id);
+        state.injuries = x.date ? [...rest, { id: x.id, m: x.m, note: x.note, date: x.date, to: today() }] : rest;
         // Pick Up Where I Left Off means the targets as before: no easing back owed from an earlier clearing either.
         const e = withoutEase(state.ease, x.m);
         const next = ease ? [...(e || []), { id: x.m, on: today() }] : e;

@@ -25,6 +25,7 @@ import { distShow, distU, machineLabels, machineName } from './display';
 import {
   closeModal,
   closePage,
+  closeSheets,
   confirmBox,
   leaveSheet,
   openModal,
@@ -417,6 +418,11 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   pageUp() {
     closePage();
+  },
+  // The streak's own page, from Today's streak, Stats' tile and the recap.
+  rewardsOpen() {
+    if (ui.modal) closeSheets();
+    openPage({ k: 'rewards', tab: ui.tab });
   },
   /* Reps in reserve switched where a lifter meets it, the workout's ? and the recap's one-time line, either way and
      with Undo (Settings' Effort (RIR) has the other ways to use it). A switch in either place is the lifter's choice

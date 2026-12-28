@@ -19,6 +19,7 @@ import type {
   Ease,
   Exercise,
   Goal,
+  GoalMet,
   Injury,
   LineMark,
   LoggedSet,
@@ -948,7 +949,7 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     upP = isNum(pmBy) && pmBy > 0 ? Math.min(pmBy, LIMITS.step) : undefined;
   const goal =
     g && isNum(gw) && gw >= 0 && gw <= LOAD_MAX && gr >= 1 && gr <= LIMITS.goalReps && !e.timed && !e.assist
-      ? { w: gw, r: gr }
+      ? { w: gw, r: gr, ...(g && isDate(g.on) ? { on: String(g.on) } : {}) }
       : undefined;
   return keepExtra(e0, {
     id: fixId(e.id),
@@ -1014,8 +1015,21 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     pmaxOn: typeof e.pmaxOn === 'string' && isDate(e.pmaxOn) ? e.pmaxOn : undefined,
     pmaxBy: upP,
     // The share its load goes up by, last: absent until it is typed.
-    ...jumpOf(e)
+    ...jumpOf(e),
+    // The goals reached and since replaced, last: absent until there is one.
+    ...goalsMetOf(e.goalsMet)
   });
+}
+/** A lift's reached goals as stored: each a load and reps a goal can have, the unit and the day it was set, the newest LIMITS.goalsMet. */
+function goalsMetOf(v: unknown): { goalsMet?: GoalMet[] } {
+  const out = (arr(v) || []).flatMap((x0): GoalMet[] => {
+    const x = rec(x0),
+      w = x ? numOr(x.w, NaN) : NaN,
+      r = x ? Math.round(numOr(x.r, NaN)) : NaN;
+    if (!x || !isNum(w) || w < 0 || w > LOAD_MAX || !(r >= 1 && r <= LIMITS.goalReps)) return [];
+    return [{ w, r, ...(x.u === 'kg' || x.u === 'lb' ? { u: x.u } : {}), on: isDate(x.on) ? String(x.on) : '' }];
+  });
+  return out.length ? { goalsMet: out.slice(-LIMITS.goalsMet) } : {};
 }
 
 /* Two logs joined (a first sign-in, a log kept aside: sync.ts) take every exercise of both by id, and a lift both hold
@@ -1845,7 +1859,7 @@ function cleanWeekPlans(listed: unknown[]): WeekPlan[] {
 }
 
 /** An injury's fields this build knows that may be absent: one that is not a date is dropped, not kept as unknown. */
-const INJURY_KNOWN: ReadonlySet<string> = new Set(['ask']);
+const INJURY_KNOWN: ReadonlySet<string> = new Set(['ask', 'to']);
 /** The injuries a save holds, each checked. */
 function cleanInjuries(listed: unknown[]): Injury[] {
   /* As the weigh-ins: numbered among those kept, each a muscle or a joint (the filter), the '' never reached. Every
@@ -1867,7 +1881,9 @@ function cleanInjuries(listed: unknown[]): Injury[] {
           note: typeof x.note === 'string' ? x.note : '',
           date: typeof x.date === 'string' && isDate(x.date) ? x.date : '',
           // The day Today asks how to come back: absent unless a length was picked, so older injuries hash as before.
-          ...(isDate(x.ask) ? { ask: String(x.ask) } : {})
+          ...(isDate(x.ask) ? { ask: String(x.ask) } : {}),
+          // The day it was cleared: absent while it is looked after.
+          ...(isDate(x.to) ? { to: String(x.to) } : {})
         },
         INJURY_KNOWN
       );
@@ -1877,8 +1893,14 @@ function cleanInjuries(listed: unknown[]): Injury[] {
      then the earlier id), the other's note where its own is empty, and the ask of the one flagged later, so nothing
      typed is lost. */
   const first = (a: Injury, b: Injury): boolean => a.date < b.date || (a.date === b.date && a.id < b.id);
+  /* One being looked after an area: a cleared one is a record of days past, kept beside it, once by its id. */
   const byArea = new Map<string, Injury>();
+  const past = new Map<string, Injury>();
   for (const j of all) {
+    if (j.to !== undefined) {
+      if (!past.has(j.id)) past.set(j.id, j);
+      continue;
+    }
     const was = byArea.get(j.m);
     if (!was) {
       byArea.set(j.m, j);
@@ -1891,13 +1913,13 @@ function cleanInjuries(listed: unknown[]): Injury[] {
     if (ask !== undefined) joined.ask = ask;
     byArea.set(j.m, joined);
   }
-  // Each area once, where it first stood in the list.
+  // Each area once, where it first stood in the list; the cleared ones after, the newest LIMITS.injuriesPast.
   const out: Injury[] = [];
   for (const j of all) {
-    const k = byArea.get(j.m);
+    const k = j.to === undefined ? byArea.get(j.m) : undefined;
     if (k && !out.includes(k)) out.push(k);
   }
-  return out;
+  return [...out, ...[...past.values()].slice(-LIMITS.injuriesPast)];
 }
 
 /** The log's lists absent when empty, which a fresh log does not hold. */

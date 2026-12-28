@@ -103,6 +103,8 @@ import {
   setsBeforeIn,
   weekSessionsIn
 } from './logindex';
+import { goalStateIn } from './goals';
+import { crossedIn, rewardsIn } from './rewards';
 import { dayMinutesIn, paceIn, paceRatiosIn, sessModelMinIn } from './time';
 import {
   actualAvg4In,
@@ -321,6 +323,8 @@ export const dateIndex = live(dateIndexIn);
 export const hardCredit = live(hardCreditIn);
 export const isHard = live(isHardIn);
 export const liftRead = live(liftReadIn);
+/** Where a lift's goal stands on the live log (goals.ts). */
+export const goalState = live(goalStateIn);
 /** The lifts a PR is within reach of, as Stats' Work Toward lists them. */
 export const withinReach = live(withinReachIn);
 export const draftMachine = live(draftMachineIn);
@@ -404,6 +408,10 @@ export const weekRecorded = live(weekRecordedIn);
 export const weekRoutine = live(weekRoutineIn);
 export const weekStats = live(weekStatsIn);
 export const weekStreak = live(weekStreakIn);
+/** What the live log has earned and what is in sight (rewards.ts). */
+export const rewards = live(rewardsIn);
+/** What a workout of the live log crossed (rewards.ts). */
+export const crossed = live(crossedIn);
 export const weeksAvg = live(weeksAvgIn);
 export const coach = live(coachIn);
 export const setsAdvice = live(setsAdviceIn);

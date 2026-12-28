@@ -4,7 +4,7 @@
    `act`; one to the session in progress alone leaves the caches as they are
    (inProgress). */
 
-import type { Exercise, MachineKind } from './types';
+import type { Exercise, GoalMet, LiftGoal, MachineKind } from './types';
 import { isDate, isNum, numIn, today, uid } from './util';
 import { onMachines, kindOf, kindable } from './library';
 import { LIMITS, within } from './records';
@@ -16,6 +16,8 @@ import {
   EX,
   fmtWOf,
   fromDOf,
+  goalState,
+  LIVE,
   liftMachines,
   liftU,
   listLabel,
@@ -25,6 +27,7 @@ import {
   machineKey
 } from './live';
 import { NEW_MACHINE } from './model';
+import { goalReachedIn } from './goals';
 import { fmtDate } from './format';
 import { state, ui } from './store';
 import { act } from './act';
@@ -212,6 +215,13 @@ function lineOf(id: string, max: number): string {
 }
 
 /** A lift's sheets and the log's smaller entries, by data-act. */
+/** A lift's goal as kept once it is replaced or removed, where the log reached it (goals.ts): what it earned stays (rewards.ts); null where it was not reached. */
+function goalMetOf(e: Exercise): GoalMet | null {
+  const g = e.goal;
+  if (!g) return null;
+  const met: GoalMet = { w: g.w, r: g.r, ...(e.goalU ? { u: e.goalU } : {}), on: g.on || '' };
+  return goalReachedIn(LIVE, e.id, met) ? met : null;
+}
 export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // A machine lift's Machine sheet, from its card or its ⋯ menu.
   machineOpen(t) {
@@ -536,10 +546,16 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const sh = EX(e.id);
     const was = e.goal;
     const same = !!was && w != null && String(numIn(fmtWOf(sh, loadReadOf(sh, was.w, e.goalU)))) === String(w);
-    const goal = { w: same && was ? was.w : kg(sh, w || 0), r };
+    /* The goal as it stood keeps the day it was set; another is set today, and counts from today (goals.ts): what the
+       log already holds earns nothing, and saving says so. */
+    const kept = same && !!was && was.r === r;
+    const on = kept && was ? was.on : today();
+    const goal: LiftGoal = { w: same && was ? was.w : kg(sh, w || 0), r, ...(on ? { on } : {}) };
     const gu = same ? e.goalU : liftU(sh);
+    const met = kept ? null : goalMetOf(e);
     act(
       () => {
+        if (met) e.goalsMet = [...(e.goalsMet || []), met].slice(-LIMITS.goalsMet);
         e.goal = goal;
         if (goal.w > 0 && gu) e.goalU = gu;
         else delete e.goalU;
@@ -548,7 +564,9 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     closeModal();
     rerenderKeepScroll();
-    sayWith('goalSet', { goal: goalWords(EX(e.id), goal) });
+    const before = goalState(e.id)?.before;
+    if (before) sayWith('goalSetDone', { goal: goalWords(EX(e.id), goal), date: fmtDate(before) });
+    else sayWith('goalSet', { goal: goalWords(EX(e.id), goal) });
   },
   goalClear() {
     const m = ui.modal;
@@ -557,8 +575,10 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       closeModal();
       return;
     }
+    const met = goalMetOf(e);
     act(
       () => {
+        if (met) e.goalsMet = [...(e.goalsMet || []), met].slice(-LIMITS.goalsMet);
         delete e.goal;
         delete e.goalU;
       },

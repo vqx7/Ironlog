@@ -342,6 +342,13 @@ const TABLE = {
   goalSet: valued('tap', (v: { goal: string }) => `Goal set: ${v.goal}`, { goal: '225 lb × 5' }, 'a goal saved', {
     undo: true
   }),
+  goalSetDone: valued(
+    'tap',
+    (v: { goal: string; date: string }) => `Goal set: ${v.goal}. Already done ${v.date}`,
+    { goal: '225 lb × 5', date: 'May 11' },
+    'a goal saved that a set had matched before',
+    { undo: true }
+  ),
   goalRemoved: fixed('tap', 'Goal removed', 'a goal removed', { undo: true }),
   enterMinutes: fixed('tap', 'Enter the minutes', 'Log Cardio with no minutes'),
   cardioLogged: fixed('tap', 'Cardio logged', 'Log Cardio saved'),

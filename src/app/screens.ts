@@ -72,6 +72,7 @@ import {
   quickSheet
 } from './sheetslift';
 import { musclePage } from './musclepage';
+import { rewardsPage } from './rewardspage';
 import { bestsSheet } from './statsrecords';
 import { weekSetsSheet } from './statsmuscles';
 import { blockLenSheet } from './statsweeks';
@@ -119,6 +120,8 @@ function drawPage(p: Page): TemplateResult {
       return liftPage(p);
     case 'muscle':
       return musclePage(p);
+    case 'rewards':
+      return rewardsPage();
     case 'set':
       return settingsPage(p);
   }

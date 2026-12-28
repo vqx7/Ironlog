@@ -3,7 +3,7 @@
 
 import { IN, KM_MI, FT_IN } from './units';
 import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets } from './format';
-import { bestFit, fitE, scoreOf, E1_MAX_REPS, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
+import { scoreOf, RECENT_DAYS, TAPE_WEEKS } from './formulas';
 import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
 import { MK, ML, isCommon, loadMode, nameMatch, EASIER } from './library';
@@ -30,7 +30,6 @@ import {
 import { estSaid, loadNote } from './loads';
 import { MAX_START } from './lines';
 import { MAX_BLANK } from './linewords';
-import { goalOk } from './goals';
 import { avgWeeksTxt } from './weeks';
 import { undoNext } from './act';
 import { SIZE_MAP } from './coach';
@@ -45,7 +44,6 @@ import {
   bodyU,
   breakOn,
   bwRef,
-  bwRefLoad,
   dateIndex,
   dayMinutes,
   defPlan,
@@ -53,7 +51,6 @@ import {
   EX,
   IDX,
   liftMachines,
-  liftRead,
   liftU,
   listLabel,
   loadLabel,
@@ -540,52 +537,6 @@ export function bestSetLine(exId: string): string {
   return r && r.top ? `Best ${setShort(r.ex, r.top.p)}${loadNote(r.ex)}, ${fmtDate(r.top.date)}` : '';
 }
 
-/* A goal is a load for a number of reps (225 x 5), as lifters say it. Where
-   it stands: reached when a working set matched it (that load or more, those
-   reps or more); otherwise the best estimate from the last 12 weeks against
-   what the goal takes done to failure, by the same estimate the targets use
-   (fitE), so a goal at any reps compares with sets at any reps. No
-   date to reach it (V: guide, do not predict); on a lift whose estimate
-   is a load anyone lifts, the gap is said as a load as well (goalLine). */
-/** Where a lift's goal stands: the goal, the date a set reached it, how close the best estimate of 12 weeks is, and whether a weigh-in is missing; null with no goal. */
-export function goalState(exId: string): {
-  g: { w: number; r: number };
-  hit: string | null;
-  pct: number | null;
-  cur: number | null;
-  need: number | null;
-  /** Whether `cur` comes from a set of few enough reps to state a 1RM from (E1_MAX_REPS). */
-  stated: boolean;
-  noBw: boolean;
-} | null {
-  const ex = EX(exId);
-  const g0 = ex && ex.goal;
-  if (!g0 || !goalOk(ex)) return null;
-  // Set in the other unit, the goal is the load of this unit's equipment it reads as (loadReadIn): 100 kg is 220 lb.
-  const g = { w: loadReadOf(ex, g0.w, ex.goalU), r: g0.r };
-  // Since a new machine or gym (liftRead): a goal reached at another machine is not reached here.
-  const exps = liftRead(exId);
-  const bw = bwRefLoad(ex);
-  // With no weigh-in a bodyweight lift has no load to compare: say so rather than a number read from the added load alone.
-  const noBw = !!ex.bw && !((bwRef() ?? 0) > 0);
-  /* Read on the other unit's equipment a goal can read heavier than it was set (225 lb reads 102.5 kg), so a set at it as
-     set reaches it too: a change of unit never takes a goal reached away. */
-  const reach = Math.min(g0.w, g.w) - EPS_SAME;
-  let hit: string | null = null;
-  for (const x of exps) {
-    if (everySet(x).some(p => p.w >= reach && p.r >= g.r)) {
-      hit = x.date;
-      break;
-    }
-  }
-  const need = fitE(g.w + bw, g.r, 0);
-  const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
-  // Every set of the last BEST_WEEKS weeks, a lighter day's and a deload's too, by weight and reps alone as the bests read them.
-  const best = bestFit(exps.filter(x => x.date >= from).flatMap(everySet), () => 0);
-  const cur = best?.est ?? null;
-  const pct = !noBw && need && cur ? Math.min(PERCENT, (cur / need) * PERCENT) : null;
-  return { g, hit, pct, cur, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };
-}
 /** A goal in words: "225 lb × 5", in the lift's own frame (its load entered in `u`, the lift's goal's unit unless given). */
 export function goalWords(
   ex: ExerciseLike,

@@ -1230,6 +1230,31 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .fin3 .btn.primary{flex:1;min-width:0;min-height:54px;padding-inline:10px;font-size:calc(17*var(--t))}
 .fin3 .btn.danger{flex:none;min-height:54px;padding-inline:20px;border-radius:999px}
 /* The streak under the card, and what comes next at its foot (todaycard.ts). */
+/* Rewards: the streak large, its last weeks as cells, what is close with its bar, and the medals. */
+.rwd{display:flex;align-items:center;gap:16px;background:var(--hero-bg),var(--hero);box-shadow:var(--hero-rim),var(--hero-shadow);border-radius:28px;padding:18px;margin:0 0 14px}
+.rwd .big{flex:none;font:800 calc(88*var(--t))/.8 var(--display);font-variant-numeric:tabular-nums;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent;padding:4px 2px 2px 0}
+.rwd .a{min-width:0}
+.rwd .a b{display:block;font-size:calc(20*var(--t));font-weight:700;line-height:1.2}
+.rwd .a span{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.4;margin-top:3px}
+.wks{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:0 0 6px}
+.wks i{height:34px;border-radius:9px;background:var(--surface-2);display:grid;place-items:center;font:700 calc(12*var(--t)) var(--font);font-style:normal;color:var(--muted)}
+.wks i.y{background:var(--volt);color:var(--on-volt)}
+.wks i.n{background:transparent;box-shadow:inset 0 0 0 1.5px var(--volt-line);color:var(--ink)}
+.wks i.f{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.ns{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;min-height:48px;padding:12px 0;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;text-align:left}
+button.ns{cursor:pointer}
+.ns:last-child{border-bottom:0}
+.ns b{font-size:calc(15.5*var(--t));font-weight:650;overflow-wrap:anywhere}
+.ns>span{font-size:calc(13.5*var(--t));color:var(--muted);text-align:right}
+.ns .bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.ns .bar i{display:block;height:100%;border-radius:99px;background:var(--holo)}
+.bdg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:10px 0 0}
+.bdg>*{min-height:44px;padding:0;border:0;background:none;font:inherit;text-align:center;font-size:calc(12.5*var(--t));line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
+.bdg>button{cursor:pointer}
+.bdg b{display:block;color:var(--ink);font-size:calc(13.5*var(--t));font-weight:650;margin-top:7px}
+.bdg .m{width:66px;height:66px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:color-mix(in srgb,var(--gold) 16%,var(--surface));box-shadow:inset 0 0 0 2px var(--gold);font:800 24px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.bdg .m.sm3{font-size:19px}
+@media (max-width:359px){.bdg .m{width:56px;height:56px}.bdg .m.sm3{font-size:16px}.rwd .big{font-size:calc(70*var(--t))}}
 .strk{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 14px;padding:8px 16px 8px 14px;border:1px solid var(--card-b);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .strk .n{font:800 calc(30*var(--t))/1 var(--display);font-variant-numeric:tabular-nums;background:var(--holo);-webkit-background-clip:text;background-clip:text;color:transparent;min-width:22px;text-align:center}
 .strk .a{flex:1;min-width:0}
@@ -2607,6 +2632,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     bwShare: 1.5,
     /** The reps of a lift goal. */
     goalReps: 30,
+    /** The cleared injuries kept for the weeks they covered: the newest. */
+    injuriesPast: 60,
+    /** The reached goals a lift keeps once replaced: the newest. */
+    goalsMet: 40,
     /** A Last column entry, in characters. */
     lastText: 40,
     /** A bodyweight goal, in percent a week either way. */
@@ -3081,6 +3110,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       _plates: null,
       _units: null,
       _weeks: null,
+      _was: null,
+      _rewards: null,
       _keys: null,
       _plans: /* @__PURE__ */ new Map()
     };
@@ -3125,8 +3156,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     return n3;
   }
+  var openInjuries = (all) => (all || []).filter((x2) => x2.to === void 0);
   function injuredSetIn(M3) {
-    return new Set((M3.s.injuries || []).map((x2) => x2.m));
+    return new Set(openInjuries(M3.s.injuries).map((x2) => x2.m));
   }
   function exInjuryIn(M3, ex) {
     return loadsArea(ex, injuredSetIn(M3));
@@ -5405,7 +5437,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const primary = typeof e5.primary === "string" && isMuscle(e5.primary) ? e5.primary : "chest";
     const incK = isNum(inc) && inc >= 0 ? Math.min(inc, LIMITS.step) : null, maxK = isNum(ml) && ml > 0 ? Math.min(ml, LOAD_MAX) : void 0, barK = isNum(bar2) && bar2 > 0 ? Math.min(bar2, LIMITS.barKg) : void 0;
     const pm = numOr(e5.pmax, NaN), pmBy = numOr(e5.pmaxBy, NaN), maxP = isNum(pm) ? clampN(pm, LOAD_MIN, LOAD_MAX, 0) : void 0, upP = isNum(pmBy) && pmBy > 0 ? Math.min(pmBy, LIMITS.step) : void 0;
-    const goal = g2 && isNum(gw) && gw >= 0 && gw <= LOAD_MAX && gr >= 1 && gr <= LIMITS.goalReps && !e5.timed && !e5.assist ? { w: gw, r: gr } : void 0;
+    const goal = g2 && isNum(gw) && gw >= 0 && gw <= LOAD_MAX && gr >= 1 && gr <= LIMITS.goalReps && !e5.timed && !e5.assist ? { w: gw, r: gr, ...g2 && isDate(g2.on) ? { on: String(g2.on) } : {} } : void 0;
     return keepExtra(e0, {
       id: fixId(e5.id),
       name,
@@ -5470,8 +5502,18 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       pmaxOn: typeof e5.pmaxOn === "string" && isDate(e5.pmaxOn) ? e5.pmaxOn : void 0,
       pmaxBy: upP,
       // The share its load goes up by, last: absent until it is typed.
-      ...jumpOf2(e5)
+      ...jumpOf2(e5),
+      // The goals reached and since replaced, last: absent until there is one.
+      ...goalsMetOf(e5.goalsMet)
     });
+  }
+  function goalsMetOf(v3) {
+    const out = (arr(v3) || []).flatMap((x0) => {
+      const x2 = rec(x0), w2 = x2 ? numOr(x2.w, NaN) : NaN, r4 = x2 ? Math.round(numOr(x2.r, NaN)) : NaN;
+      if (!x2 || !isNum(w2) || w2 < 0 || w2 > LOAD_MAX || !(r4 >= 1 && r4 <= LIMITS.goalReps)) return [];
+      return [{ w: w2, r: r4, ...x2.u === "kg" || x2.u === "lb" ? { u: x2.u } : {}, on: isDate(x2.on) ? String(x2.on) : "" }];
+    });
+    return out.length ? { goalsMet: out.slice(-LIMITS.goalsMet) } : {};
   }
   var CUSTOM_MADE_WITH = /* @__PURE__ */ new Set(["name", "primary", "equip"]);
   var UNIT_OF = { inc: "incU", maxLoad: "maxLoadU", barKg: "barU", goal: "goalU" };
@@ -6048,7 +6090,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     out.sort((a2, b2) => a2.id < b2.id ? -1 : a2.id > b2.id ? 1 : 0);
     return firstOfEach(out).slice(-LIMITS.weekPlans);
   }
-  var INJURY_KNOWN = /* @__PURE__ */ new Set(["ask"]);
+  var INJURY_KNOWN = /* @__PURE__ */ new Set(["ask", "to"]);
   function cleanInjuries(listed3) {
     const all = listed3.filter((x0) => {
       const x2 = rec(x0);
@@ -6063,14 +6105,21 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           note: typeof x2.note === "string" ? x2.note : "",
           date: typeof x2.date === "string" && isDate(x2.date) ? x2.date : "",
           // The day Today asks how to come back: absent unless a length was picked, so older injuries hash as before.
-          ...isDate(x2.ask) ? { ask: String(x2.ask) } : {}
+          ...isDate(x2.ask) ? { ask: String(x2.ask) } : {},
+          // The day it was cleared: absent while it is looked after.
+          ...isDate(x2.to) ? { to: String(x2.to) } : {}
         },
         INJURY_KNOWN
       );
     });
     const first = (a2, b2) => a2.date < b2.date || a2.date === b2.date && a2.id < b2.id;
     const byArea = /* @__PURE__ */ new Map();
+    const past = /* @__PURE__ */ new Map();
     for (const j3 of all) {
+      if (j3.to !== void 0) {
+        if (!past.has(j3.id)) past.set(j3.id, j3);
+        continue;
+      }
       const was = byArea.get(j3.m);
       if (!was) {
         byArea.set(j3.m, j3);
@@ -6084,10 +6133,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const out = [];
     for (const j3 of all) {
-      const k2 = byArea.get(j3.m);
+      const k2 = j3.to === void 0 ? byArea.get(j3.m) : void 0;
       if (k2 && !out.includes(k2)) out.push(k2);
     }
-    return out;
+    return [...out, ...[...past.values()].slice(-LIMITS.injuriesPast)];
   }
   var OPTIONAL_LISTS = ["breaks", "ease", "weekPlans"];
   function unknownFields(s3, f3) {
@@ -6242,7 +6291,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     else fx.closeModal();
   }
   var HIST_PAGE = 25;
-  var PAGE_KINDS = ["sections", "days", "lift", "muscle", "set"];
+  var PAGE_KINDS = ["sections", "days", "lift", "muscle", "rewards", "set"];
   var SET_KEYS = ["you", "gym", "workout", "look", "data", "help", "more", "targets"];
   var isPage = (v3) => !!v3 && typeof v3 === "object" && "k" in v3 && PAGE_KINDS.includes(String(v3.k)) && "tab" in v3 && typeof v3.tab === "string" && (v3.k !== "lift" || "ex" in v3 && typeof v3.ex === "string") && (v3.k !== "muscle" || "m" in v3 && MK.some((m3) => m3 === v3.m)) && (v3.k !== "set" || "g" in v3 && SET_KEYS.some((g2) => g2 === v3.g));
   var ui = {
@@ -12603,6 +12652,46 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     return { bl, changes, est: cost(), over: !fits() };
   }
 
+  // src/app/goals.ts
+  function goalOk(ex) {
+    return !!ex && !ex.timed && !ex.assist;
+  }
+  function goalGap(s3) {
+    return s3.g.w - e1inv(s3.cur, s3.g.r);
+  }
+  function goalHit(exps, reach, r4, from = "") {
+    for (const x2 of exps) if (x2.date >= from && everySet(x2).some((p3) => p3.w >= reach && p3.r >= r4)) return x2;
+    return null;
+  }
+  var goalReach = (M3, ex, w2, u4) => Math.min(w2, loadReadOfIn(M3, ex, w2, u4)) - EPS_SAME;
+  function goalStateIn(M3, exId) {
+    const ex = EXIn(M3, exId);
+    const g0 = ex.goal;
+    if (!g0 || !goalOk(ex)) return null;
+    const g2 = { w: loadReadOfIn(M3, ex, g0.w, ex.goalU), r: g0.r };
+    const exps = liftReadIn(M3, exId);
+    const bw = bwRefLoadIn(M3, ex);
+    const noBw = !!ex.bw && !(bwRefIn(M3) > 0);
+    const reach = goalReach(M3, ex, g0.w, ex.goalU);
+    const hit = goalHit(exps, reach, g2.r, g0.on)?.date ?? null;
+    const before2 = hit || !g0.on ? null : goalHit(exps, reach, g2.r)?.date ?? null;
+    const need = fitE(g2.w + bw, g2.r, 0);
+    const from = addDays(M3.today(), -WEEK_DAYS * BEST_WEEKS);
+    const best = bestFit(exps.filter((x2) => x2.date >= from).flatMap(everySet), () => 0);
+    const cur2 = best?.est ?? null;
+    const pct = !noBw && need && cur2 ? Math.min(PERCENT, cur2 / need * PERCENT) : null;
+    return { g: g2, hit, before: before2, pct, cur: cur2, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };
+  }
+  function goalReachedIn(M3, exId, g2) {
+    let first = null;
+    for (const part of machinesOf(IDXIn(M3).byEx[exId] || [])) {
+      const key = part[0]?.mk ?? null;
+      const hit = goalHit(part, goalReach(M3, exOnIn(M3, exId, key), g2.w, g2.u), g2.r, g2.on);
+      if (hit && (!first || hit.date < first.date)) first = hit;
+    }
+    return first && { date: first.date, sid: first.sid };
+  }
+
   // src/app/charts.ts
   var RANGES = [
     ["base", 0],
@@ -13037,13 +13126,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const d3 = M3.s.draft;
     const open = !!d3 && !d3.editingId && weekStartIn(M3, d3.date) === ws;
     if (open && n3 + 1 >= need && ws === addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS)) return "waits";
-    return Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(ws, i5)).some((x2) => deloadDayIn(M3, x2)) ? "none" : "short";
+    return hurtWeekIn(M3, ws) || Array.from({ length: WEEK_DAYS }, (_2, i5) => addDays(ws, i5)).some((x2) => deloadDayIn(M3, x2)) ? "none" : "short";
+  }
+  function hurtWeekIn(M3, ws) {
+    const end = addDays(ws, SUNDAY);
+    return (M3.s.injuries || []).some((j3) => !!j3.date && j3.date <= end && (j3.to === void 0 || j3.to >= ws));
   }
   function weekRecordedIn(M3, ws) {
     const P2 = weekPlanKnownIn(M3, ws);
     return P2 && P2.r ? P2.n : null;
   }
-  var STREAK_WEEKS = 104;
   function weekStreakIn(M3) {
     const need = planOf(M3.s).n;
     const cur2 = weekStartIn(M3, M3.today());
@@ -13051,24 +13143,32 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const needNow2 = weekNeedIn(M3, cur2);
     const done = needNow2 > 0 && thisWeek >= needNow2;
     if (!M3.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
-    const first = weekStartIn(M3, sortedSessionsIn(M3)[0].date);
-    let run2 = null, cnt = 0, best = 0;
-    for (let k2 = 1; k2 <= STREAK_WEEKS; k2++) {
-      const wk = addDays(cur2, -WEEK_DAYS * k2);
-      if (wk < first) break;
-      const was = weekDoneIn2(M3, wk);
-      if (was === "none" || was === "waits") continue;
-      if (was === "met") {
-        cnt++;
-        best = Math.max(best, cnt);
-      } else {
-        if (run2 == null) run2 = cnt;
-        cnt = 0;
-      }
+    let cnt = 0, best = 0;
+    for (const w2 of weeksWasIn(M3)) {
+      if (w2.was === "none" || w2.was === "waits") continue;
+      cnt = w2.was === "met" ? cnt + 1 : 0;
+      best = Math.max(best, cnt);
     }
-    if (run2 == null) run2 = cnt;
-    const weeks = run2 + (done ? 1 : 0);
+    const weeks = cnt + (done ? 1 : 0);
     return { weeks, best: Math.max(best, weeks), need, thisWeek, done };
+  }
+  function weeksWasIn(M3) {
+    const on = M3.today(), last = addDays(weekStartIn(M3, on), -WEEK_DAYS);
+    if (!M3.c._was || M3.c._was.on !== on) {
+      const list2 = [];
+      const day0 = M3.s.sessions.reduce((d3, s3) => !d3 || s3.date < d3 ? s3.date : d3, "");
+      if (day0)
+        for (let ws = weekStartIn(M3, day0); ws < last; ws = addDays(ws, WEEK_DAYS))
+          list2.push({ ws, was: weekDoneIn2(M3, ws) });
+      M3.c._was = { on, list: list2, from: day0 ? weekStartIn(M3, day0) : "" };
+    }
+    const { list, from } = M3.c._was;
+    return from && from <= last ? [...list, { ws: last, was: weekDoneIn2(M3, last) }] : list;
+  }
+  function weekMetByIn(M3, ws) {
+    const need = weekNeedIn(M3, ws), end = addDays(ws, SUNDAY);
+    const by = sortedSessionsIn(M3).filter((x2) => x2.date >= ws && x2.date <= end)[need - 1];
+    return need > 0 && by ? { date: by.date, sid: by.id } : null;
   }
   function adherenceIn(M3) {
     const cur2 = weekStartIn(M3, M3.today());
@@ -13288,6 +13388,217 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const now3 = block(spans2[0]);
     if (!now3) return null;
     return { auto, len: auto ? null : len, now: now3, last: spans2[1] ? block(spans2[1]) : null };
+  }
+
+  // src/app/rewards.ts
+  var STREAK_STEPS = { at: [4, 8, 12, 26, 52], then: 52 };
+  var PR_STEPS = { at: [1, 10, 25, 50, 100], then: 100 };
+  var UP_STEPS = [10, 25, 50, 100];
+  var TITLES = [
+    { name: "Regular", at: 4 },
+    { name: "Seasoned", at: 12 },
+    { name: "Dedicated", at: 52 },
+    { name: "Veteran", at: 156 }
+  ];
+  var PLATE = { lb: 45, kg: 20 };
+  var STRIP_BEFORE = 7;
+  var IN_SIGHT = 3;
+  function stepsTo(L2, n3) {
+    const last = L2.at[L2.at.length - 1] ?? 0;
+    const out = L2.at.filter((x2) => x2 <= n3);
+    for (let x2 = last + L2.then; x2 <= n3; x2 += L2.then) out.push(x2);
+    return out;
+  }
+  function stepAfter(L2, n3) {
+    const named2 = L2.at.find((x2) => x2 > n3);
+    if (named2 !== void 0) return named2;
+    const last = L2.at[L2.at.length - 1] ?? 0;
+    return last + (Math.floor((n3 - last) / L2.then) + 1) * L2.then;
+  }
+  function bestOf3(sets, base, from = 0) {
+    let b2 = null;
+    for (const p3 of sets) {
+      const e5 = p3.w >= from - EPS_SAME ? statedE1(base + p3.w, p3.r) : null;
+      if (e5 != null && (!b2 || e5 > b2.e)) b2 = { e: e5, w: p3.w };
+    }
+    return b2;
+  }
+  function gainsIn(M3, ex, part) {
+    const xs = part.filter((x2) => !x2.dropOnly);
+    const first = xs[0];
+    if (!first) return [];
+    const until = addDays(first.date, LINE.days);
+    const k0 = Math.max(LINE.workouts, xs.filter((x2) => x2.date < until).length);
+    const start2 = xs.slice(0, k0).flatMap(everySet);
+    const starts2 = /* @__PURE__ */ new Map();
+    return xs.slice(k0).map((x2) => {
+      const read = prReadIn(M3, ex, x2.date);
+      if (!read.scored) return { x: x2, pct: null };
+      if (!starts2.has(read.base)) starts2.set(read.base, bestOf3(start2, read.base));
+      const b0 = starts2.get(read.base);
+      const b2 = b0 ? bestOf3(everySet(x2), read.base, b0.w) : null;
+      return { x: x2, pct: b0 && b2 ? (b2.e / b0.e - 1) * PERCENT : null };
+    });
+  }
+  var platesCount = (ex) => ex.equip === "barbell" && !ex.bw && !ex.assist && !ex.timed;
+  function platesLoadIn(M3, ex, u4, k2) {
+    const plate = PLATE[u4] * (u4 === "lb" ? LB : 1);
+    return loadMode(ex) === "side" ? k2 * plate : exBarKgIn(M3, { ...ex, unit: u4 }) + 2 * k2 * plate;
+  }
+  function platesOfIn(M3, ex, u4, w2) {
+    const none = platesLoadIn(M3, ex, u4, 0), one = platesLoadIn(M3, ex, u4, 1) - none;
+    return Math.max(0, Math.floor((w2 - none) / one + EPS_SAME));
+  }
+  function liftRewardsIn(M3, exId, since) {
+    const ex = EXIn(M3, exId), every = IDXIn(M3).byEx[exId] || [], all = [], next2 = [];
+    const u4 = UIn(liftModelIn(M3, ex));
+    if (platesCount(ex)) {
+      let top = 0, late = 0;
+      for (const [i5, x2] of every.entries()) {
+        for (const p3 of everySet(x2)) {
+          if (!(p3.r >= 1)) continue;
+          if (x2.date >= since) late = Math.max(late, p3.w);
+          const k2 = platesOfIn(M3, ex, p3.u ?? u4, p3.w);
+          for (let n3 = top + 1; n3 <= k2; n3++)
+            all.push({ kind: "plates", n: n3, exId, date: x2.date, sid: x2.sid, ...i5 ? {} : { first: true } });
+          top = Math.max(top, k2);
+        }
+      }
+      const from = platesLoadIn(M3, ex, u4, top), to = platesLoadIn(M3, ex, u4, top + 1);
+      const share = (late - from) / (to - from);
+      if (late > 0 && share > 0)
+        next2.push({ kind: "plates", n: top + 1, exId, share: Math.min(share, 1), now: late, load: to });
+    }
+    const reached = /* @__PURE__ */ new Map();
+    for (const part of machinesOf(every)) {
+      const on = exOnIn(M3, exId, part[0]?.mk ?? null);
+      for (const g2 of gainsIn(M3, on, part))
+        for (const n3 of UP_STEPS)
+          if (g2.pct != null && g2.pct >= n3 - EPS_SAME) {
+            const was = reached.get(n3);
+            if (!was || g2.x.date < was.date) reached.set(n3, { kind: "up", n: n3, exId, date: g2.x.date, sid: g2.x.sid });
+          }
+    }
+    all.push(...reached.values());
+    const last = Math.max(0, ...reached.keys()), step2 = UP_STEPS.find((n3) => n3 > last);
+    if (step2 !== void 0) {
+      const now3 = gainsIn(M3, ex, liftReadIn(M3, exId)).reduce(
+        (b2, g2) => g2.x.date >= since && g2.pct != null && (b2 == null || g2.pct > b2) ? g2.pct : b2,
+        null
+      );
+      const share = now3 == null ? 0 : (now3 - last) / (step2 - last);
+      if (now3 != null && share > 0) next2.push({ kind: "up", n: step2, exId, share: Math.min(share, 1), now: now3 });
+    }
+    const goals = [
+      ...ex.goalsMet || [],
+      ...ex.goal && goalOk(ex) ? [{ w: ex.goal.w, r: ex.goal.r, u: ex.goalU, on: ex.goal.on }] : []
+    ];
+    const seen = /* @__PURE__ */ new Set();
+    for (const g2 of goals) {
+      const by = goalReachedIn(M3, exId, g2), key = `${g2.w}x${g2.r}`;
+      if (!by || seen.has(key)) continue;
+      seen.add(key);
+      all.push({ kind: "goal", n: 0, exId, goal: { w: g2.w, r: g2.r, u: g2.u }, date: by.date, sid: by.sid });
+    }
+    const s3 = goalStateIn(M3, exId);
+    if (ex.goal && s3 && !s3.hit && s3.pct != null)
+      next2.push({
+        kind: "goal",
+        n: 0,
+        exId,
+        goal: { w: ex.goal.w, r: ex.goal.r, u: ex.goalU },
+        share: s3.pct / PERCENT,
+        now: s3.pct
+      });
+    return { all, next: next2 };
+  }
+  function logRewardsIn(M3) {
+    const on = M3.today();
+    if (M3.c._rewards && M3.c._rewards.on === on) return M3.c._rewards;
+    const I2 = IDXIn(M3), since = addDays(on, -WEEK_DAYS * BEST_WEEKS), all = [], next2 = [];
+    const prs = I2.prs.filter((p3) => p3.big).reverse();
+    for (const n3 of stepsTo(PR_STEPS, prs.length)) {
+      const p3 = prs[n3 - 1];
+      if (p3) all.push({ kind: "prs", n: n3, date: p3.date, sid: p3.sid });
+    }
+    for (const exId of Object.keys(I2.byEx)) {
+      const r4 = liftRewardsIn(M3, exId, since);
+      all.push(...r4.all);
+      next2.push(...r4.next);
+    }
+    M3.c._rewards = { on, all, next: next2, prs: prs.length };
+    return M3.c._rewards;
+  }
+  function between(L2, n3) {
+    const next2 = stepAfter(L2, n3), last = stepsTo(L2, n3).pop() ?? 0;
+    return { next: next2, share: (n3 - last) / (next2 - last) };
+  }
+  function rewardsIn(M3) {
+    const log2 = logRewardsIn(M3), streak = weekStreakIn(M3), cur2 = weekStartIn(M3, M3.today()), was = weeksWasIn(M3);
+    const weeks = [...was, ...streak.done ? [{ ws: cur2, was: "met" }] : []];
+    const all = [...log2.all];
+    const got = /* @__PURE__ */ new Set();
+    let run2 = 0, met = 0;
+    for (const w2 of weeks) {
+      if (w2.was === "none" || w2.was === "waits") continue;
+      run2 = w2.was === "met" ? run2 + 1 : 0;
+      if (w2.was !== "met") continue;
+      met++;
+      const by = weekMetByIn(M3, w2.ws);
+      if (!by) continue;
+      if (!got.has(run2) && stepsTo(STREAK_STEPS, run2).includes(run2)) {
+        got.add(run2);
+        all.push({ kind: "streak", n: run2, ...by });
+      }
+      if (TITLES.some((t4) => t4.at === met)) all.push({ kind: "title", n: met, ...by });
+    }
+    const top = /* @__PURE__ */ new Map();
+    for (const e5 of all) {
+      if (e5.kind !== "up" && e5.kind !== "plates") continue;
+      const k2 = `${e5.kind}:${e5.exId}`, t4 = top.get(k2);
+      if (!t4 || e5.n > t4.n) top.set(k2, e5);
+    }
+    const earned = all.filter(
+      (e5) => e5.kind !== "title" && (e5.kind !== "up" && e5.kind !== "plates" || top.get(`${e5.kind}:${e5.exId}`) === e5)
+    ).sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : b2.n - a2.n);
+    const afterBest = stepAfter(STREAK_STEPS, streak.best), pr = between(PR_STEPS, log2.prs);
+    const kinds = [
+      { kind: "streak", n: afterBest, share: streak.weeks / afterBest, now: streak.weeks },
+      { kind: "prs", n: pr.next, share: pr.share, now: log2.prs }
+    ];
+    for (const kind of ["plates", "up", "goal"]) {
+      const best = log2.next.filter((x2) => x2.kind === kind).sort((a2, b2) => b2.share - a2.share)[0];
+      if (best) kinds.push(best);
+    }
+    const next2 = kinds.map((x2, i5) => ({ x: x2, i: i5 })).sort((a2, b2) => b2.x.share - a2.x.share || a2.i - b2.i).slice(0, IN_SIGHT).map((q) => q.x);
+    const title = [...TITLES].reverse().find((t4) => t4.at <= met) ?? null;
+    const first = was[0]?.ws ?? cur2;
+    const strip = Array.from({ length: STRIP_BEFORE }, (_2, i5) => {
+      const ws = addDays(cur2, -WEEK_DAYS * (STRIP_BEFORE - i5));
+      const w2 = was.find((q) => q.ws === ws);
+      return { ws, was: ws < first || !w2 ? "before" : w2.was === "waits" ? "none" : w2.was };
+    });
+    strip.push({ ws: cur2, was: streak.done ? "met" : "now", done: streak.thisWeek, need: weekNeedIn(M3, cur2) });
+    const goalsSet = M3.s.exercises.filter((e5) => e5.goal && goalOk(e5) || e5.goalsMet?.length).length;
+    return {
+      streak,
+      strip,
+      all,
+      earned,
+      next: next2,
+      title: { name: title?.name ?? null, weeks: met, next: TITLES.find((t4) => t4.at > met) ?? null },
+      prs: log2.prs,
+      goals: { reached: all.filter((e5) => e5.kind === "goal").length, set: goalsSet }
+    };
+  }
+  function crossedIn(M3, sid) {
+    const top = /* @__PURE__ */ new Map();
+    for (const e5 of rewardsIn(M3).all) {
+      if (e5.sid !== sid || e5.first) continue;
+      const k2 = e5.kind === "goal" ? `goal:${e5.exId}:${e5.goal?.w}x${e5.goal?.r}` : `${e5.kind}:${e5.exId ?? ""}`, t4 = top.get(k2);
+      if (!t4 || e5.n > t4.n) top.set(k2, e5);
+    }
+    return [...top.values()];
   }
 
   // src/app/coach.ts
@@ -14072,6 +14383,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var hardCredit = live(hardCreditIn);
   var isHard = live(isHardIn);
   var liftRead = live(liftReadIn);
+  var goalState = live(goalStateIn);
   var withinReach = live(withinReachIn);
   var draftMachine = live(draftMachineIn);
   var liftMachines = live(liftMachinesIn);
@@ -14144,6 +14456,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var weekRoutine = live(weekRoutineIn);
   var weekStats = live(weekStatsIn);
   var weekStreak = live(weekStreakIn);
+  var rewards = live(rewardsIn);
+  var crossed = live(crossedIn);
   var weeksAvg = live(weeksAvgIn);
   var coach = live(coachIn);
   var setsAdvice = live(setsAdviceIn);
@@ -14194,14 +14508,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var leadAsk = live(leadAskIn);
   var cardMax = live(cardMaxIn);
   var maxFill = live(maxFillIn);
-
-  // src/app/goals.ts
-  function goalOk(ex) {
-    return !!ex && !ex.timed && !ex.assist;
-  }
-  function goalGap(s3) {
-    return s3.g.w - e1inv(s3.cur, s3.g.r);
-  }
 
   // src/app/providers.ts
   var SERVICE_CODES = [
@@ -15389,10 +15695,10 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var NOW_KEY = NOTES_NOW.now;
   var rowsStored = () => prefGet(ROWS_KEY);
   var nowStored = () => prefGet(NOW_KEY);
-  var LEVEL = 6;
-  var LEVEL_LINES = 5, LEVEL_PLAIN = 4;
+  var LEVEL = 7;
+  var LEVEL_EXTRAS = 6, LEVEL_LINES = 5, LEVEL_PLAIN = 4;
   var extras = (x2) => x2.sets.some((s3) => s3.pt || s3.lr);
-  var levelNeeded = () => state.sessions.some((s3) => s3.ex.some(extras)) || state.draft?.ex.some(extras) ? LEVEL : state.routines.some((r4) => r4.days.some((d3) => d3.items.some((it) => it.sp || it.out))) || state.draft?.ex.some((b2) => b2.ln) ? LEVEL_LINES : LEVEL_PLAIN;
+  var levelNeeded = () => state.exercises.some((e5) => e5.goal?.on || e5.goalsMet) || (state.injuries || []).some((j3) => j3.to !== void 0) ? LEVEL : state.sessions.some((s3) => s3.ex.some(extras)) || state.draft?.ex.some(extras) ? LEVEL_EXTRAS : state.routines.some((r4) => r4.days.some((d3) => d3.items.some((it) => it.sp || it.out))) || state.draft?.ex.some((b2) => b2.ln) ? LEVEL_LINES : LEVEL_PLAIN;
   var SUM_LEN = 12;
   var FIND_MAX = 20;
   var PAST_ALL = Number.MAX_SAFE_INTEGER;
@@ -19866,29 +20172,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const r4 = allTimeBests(exId);
     return r4 && r4.top ? `Best ${setShort(r4.ex, r4.top.p)}${loadNote(r4.ex)}, ${fmtDate(r4.top.date)}` : "";
   }
-  function goalState(exId) {
-    const ex = EX(exId);
-    const g0 = ex && ex.goal;
-    if (!g0 || !goalOk(ex)) return null;
-    const g2 = { w: loadReadOf(ex, g0.w, ex.goalU), r: g0.r };
-    const exps = liftRead(exId);
-    const bw = bwRefLoad(ex);
-    const noBw = !!ex.bw && !((bwRef() ?? 0) > 0);
-    const reach = Math.min(g0.w, g2.w) - EPS_SAME;
-    let hit = null;
-    for (const x2 of exps) {
-      if (everySet(x2).some((p3) => p3.w >= reach && p3.r >= g2.r)) {
-        hit = x2.date;
-        break;
-      }
-    }
-    const need = fitE(g2.w + bw, g2.r, 0);
-    const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
-    const best = bestFit(exps.filter((x2) => x2.date >= from).flatMap(everySet), () => 0);
-    const cur2 = best?.est ?? null;
-    const pct = !noBw && need && cur2 ? Math.min(PERCENT, cur2 / need * PERCENT) : null;
-    return { g: g2, hit, pct, cur: cur2, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };
-  }
   function goalWords(ex, g2, u4 = ex.goalU) {
     return `${loadLabel(ex, loadReadOf(ex, g2.w, u4))}${ex.bw ? "" : " " + liftU(ex)}${loadNote(ex)} × ${g2.r}`;
   }
@@ -21012,6 +21295,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     goalSet: valued("tap", (v3) => `Goal set: ${v3.goal}`, { goal: "225 lb × 5" }, "a goal saved", {
       undo: true
     }),
+    goalSetDone: valued(
+      "tap",
+      (v3) => `Goal set: ${v3.goal}. Already done ${v3.date}`,
+      { goal: "225 lb × 5", date: "May 11" },
+      "a goal saved that a set had matched before",
+      { undo: true }
+    ),
     goalRemoved: fixed("tap", "Goal removed", "a goal removed", { undo: true }),
     enterMinutes: fixed("tap", "Enter the minutes", "Log Cardio with no minutes"),
     cardioLogged: fixed("tap", "Cardio logged", "Log Cardio saved"),
@@ -26680,7 +26970,7 @@ ${months.map(
     undo: true
   });
   var isAccent = (v3) => ACCENTS.some(([k2]) => k2 === v3);
-  var between = (v3, lo, hi) => {
+  var between2 = (v3, lo, hi) => {
     const n3 = numIn(v3);
     return n3 == null ? null : Math.min(Math.max(n3, lo), hi);
   };
@@ -26708,7 +26998,7 @@ ${months.map(
     bwGoalPct: {
       now: () => String(state.settings.bwGoalPct ?? ""),
       keep(v3) {
-        state.settings.bwGoalPct = between(v3, -LIMITS.bwRatePct, LIMITS.bwRatePct);
+        state.settings.bwGoalPct = between2(v3, -LIMITS.bwRatePct, LIMITS.bwRatePct);
       }
     },
     bwEvery: {
@@ -29888,7 +30178,7 @@ ${group([
   }
   function streakPart() {
     const s3 = streakSaid();
-    return s3 ? b`<button type="button" class="strk" data-act="goDash" data-sec="consistency">${s3.weeks ? b`<span class="n">${s3.weeks}</span>` : A}<span class="a"><b>${s3.title}</b><span>${s3.line}</span></span><i class="go"></i></button>` : A;
+    return s3 ? b`<button type="button" class="strk" data-act="rewardsOpen">${s3.weeks ? b`<span class="n">${s3.weeks}</span>` : A}<span class="a"><b>${s3.title}</b><span>${s3.line}</span></span><i class="go"></i></button>` : A;
   }
   function liftRow(name, plan, ask2, exId) {
     return b`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}</span></span><span class="v"><b>${ask2.load}</b>${ask2.hurt ? b`<span class="ij">${ask2.need}</span>` : ask2.need}</span></button>`;
@@ -29907,6 +30197,101 @@ ${group([
       (it) => askLines(it.exId, planOn(c4.day, it), { deload: deloadToday(), before: today() }).lines[0].sg
     ), back = asks.some((a2) => a2.why.k === "back"), first = asks.some((a2) => a2.why.k === "first" || a2.why.k === "kin");
     return b`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c4.day)), "set")}</span></div>${liftRows(c4.day)}${back ? b`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, "rep")} to spare. Next time goes by what you do today.</p>` : first ? b`<p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>` : A}${breakOn(today())?.k === "deload" ? b`<div class="row u-mt10">${endBreak()}</div>` : A}</div>`;
+  }
+
+  // src/app/rewardspage.ts
+  var EARNED_SHOWN = 9;
+  var NBSP = " ";
+  var BAR_LEAST = 3;
+  function rewardName(e5, title = "") {
+    switch (e5.kind) {
+      case "streak":
+        return `${e5.n}-Week Streak`;
+      case "prs":
+        return e5.n === 1 ? "First PR" : `${e5.n} PRs`;
+      case "plates":
+        return `${e5.n} ${e5.n === 1 ? "Plate" : "Plates"} a Side`;
+      case "up":
+        return `+${e5.n}% Best Estimate`;
+      case "goal":
+        return e5.exId && e5.goal ? goalWords(EX(e5.exId), e5.goal, e5.goal.u) : "Goal";
+      case "title":
+        return `Title: ${title}`;
+    }
+  }
+  function rewardSaid(e5, title = "") {
+    return `${e5.exId ? `${exName(e5.exId)}${e5.kind === "goal" ? " goal" : ""}, ` : ""}${rewardName(e5, title)}`;
+  }
+  function sightLeft(x2) {
+    switch (x2.kind) {
+      case "streak":
+        return `${count(x2.n - x2.now, "week")} to go`;
+      case "prs":
+        return x2.now ? `${x2.now} so far` : "None yet";
+      case "plates": {
+        const ex = EX(x2.exId || "");
+        return `${fmtWOf(ex, x2.load ?? 0)} ${liftU(ex)}${loadNote(ex)}, best ${fmtWOf(ex, x2.now)}`;
+      }
+      case "up":
+        return `+${Math.floor(x2.now)}% so far`;
+      case "goal":
+        return `${Math.floor(x2.now)}% there`;
+    }
+  }
+  function medal(e5) {
+    const n3 = e5.kind === "up" ? `+${e5.n}%` : e5.kind === "goal" ? "✓" : String(e5.n), name = e5.kind === "plates" ? e5.n === 1 ? "Plate a Side" : "Plates a Side" : e5.kind === "up" ? "Best Estimate" : rewardName(e5), sub = `${e5.exId ? `${exName(e5.exId)}${e5.kind === "goal" ? " goal" : ""}, ` : ""}${fmtDate(e5.date).replace(" ", NBSP)}`, body = b`<span class=${n3.length > 2 ? "m sm3" : "m"}>${n3}</span><b>${name}</b>${sub}`;
+    return e5.exId ? b`<button type="button" ${tap("liftOpen", { ex: e5.exId })}>${body}</button>` : b`<div>${body}</div>`;
+  }
+  function stripPart(strip) {
+    const met = strip.filter((w2) => w2.was === "met").length, now3 = strip.find((w2) => w2.was === "now");
+    const cell = (w2) => w2.was === "met" ? b`<i class="y">✓</i>` : w2.was === "now" ? b`<i class="n">${w2.need ? `${w2.done ?? 0}/${w2.need}` : NIL}</i>` : w2.was === "before" ? b`<i class="f"></i>` : w2.was === "none" ? b`<i>${NIL}</i>` : b`<i></i>`;
+    const said5 = `${met} of the last ${strip.length} weeks trained to plan${now3?.need ? `, ${now3.done ?? 0} of ${now3.need} workouts this week` : ""}`;
+    return b`<div class="wks" role="img" aria-label=${said5}>${strip.map(cell)}</div>`;
+  }
+  function heroPart(r4) {
+    const s3 = streakSaid(), { weeks, best } = r4.streak;
+    if (!weeks)
+      return b`<section class="rwd"><div class="a"><b>${s3 ? s3.title : "No streak yet"}</b><span>${s3 ? s3.line : "Starts with your first full week"}</span></div></section>`;
+    const stands = best > weeks ? `Your best is ${best}.` : weeks > 1 ? "Your best yet." : "";
+    return b`<section class="rwd"><div class="big">${weeks}</div><div class="a"><b>week streak</b><span>${stands} ${s3 ? `${s3.line}.` : ""}</span></div></section>`;
+  }
+  function sightPart(next2) {
+    if (!next2.length) return A;
+    const row = (x2) => {
+      const pct = Math.max(BAR_LEAST, Math.min(PERCENT, Math.round(x2.share * PERCENT))), body = b`<b>${rewardSaid(x2)}</b><span>${sightLeft(x2)}</span><span class="bar"><i style=${`width:${pct}%`}></i></span>`;
+      return x2.exId ? b`<button type="button" class="ns" ${tap("liftOpen", { ex: x2.exId })}>${body}</button>` : b`<div class="ns">${body}</div>`;
+    };
+    return b`<h3 class="gl">Next in Sight</h3><div class="gp">${next2.map(row)}</div>`;
+  }
+  function earnedPart(earned) {
+    if (!earned.length)
+      return b`<h3 class="gl">Earned</h3><p class="muted small u-m0">Nothing yet. A first PR is often the first.</p>`;
+    const all = !!ui.dashMore?.["rewards"], shown3 = all ? earned : earned.slice(0, EARNED_SHOWN);
+    return b`<h3 class="gl">Earned</h3><div class="bdg">${shown3.map(medal)}</div>${earned.length > shown3.length ? b`<button type="button" class="btn sm u-mt12" ${tap("dashMore", { k: "rewards" })}>Show All ${earned.length}</button>` : A}`;
+  }
+  function titlePart(t4) {
+    const weeks = t4.weeks ? `${count(t4.weeks, "week")} trained to plan` : "By weeks trained to plan";
+    return b`<h3 class="gl">Title</h3>${group(
+      b`<div class="nav"><span class="a"><b>${t4.name ?? "None yet"}</b><span>${weeks}</span></span>${t4.next ? b`<span class="v"><b>${t4.next.name}</b>at ${t4.next.at} weeks</span>` : A}</div>`
+    )}`;
+  }
+  function rewardsPage() {
+    const r4 = rewards();
+    return b`<button type="button" class="bk" data-act="pageUp">Back</button>
+<div class="ph q"><div><h2>Rewards</h2></div></div>
+${heroPart(r4)}
+${stripPart(r4.strip)}
+<p class="small muted u-m8-0-0">A week counts when every planned workout is done. Breaks, lighter weeks and injuries never end it.</p>
+${sightPart(r4.next)}
+${earnedPart(r4.earned)}
+${titlePart(r4.title)}
+<h3 class="gl">So Far</h3>
+<div>${kv("PRs", r4.prs ? String(r4.prs) : "None yet", "goDash", { sec: "records" })}${kv(
+      "Longest streak",
+      r4.streak.best ? count(r4.streak.best, "week") : "None yet",
+      "goDash",
+      { sec: "consistency" }
+    )}${kv("Goals reached", r4.goals.set ? r4.goals.reached ? String(r4.goals.reached) : "None yet" : "None set", "goDash", { sec: "toward" })}</div>`;
   }
 
   // src/app/recap.ts
@@ -30020,6 +30405,7 @@ ${group([
     ].filter(Boolean);
     const streak = sess.date >= weekStart(today()) ? streakSaid() : null, w2 = weekStats();
     const light = lighterDone(sess.id), no = prefGet(LIGHT_NO_KEY);
+    const got = crossed(sess.id).map((e5) => rewardSaid(e5, TITLES.find((t4) => t4.at === e5.n)?.name)), near = rewards().next[0], firstEver = state.sessions.filter((q) => !q.demo).length === 1;
     return {
       kind: "recap",
       sid: sess.id,
@@ -30035,6 +30421,7 @@ ${group([
       won,
       week: streak && { done: w2.doneDays, of: w2.planDays, title: streak.title, line: streak.line },
       lines,
+      rewards: firstEver ? void 0 : got.length ? `Earned: ${got.join(" · ")}` : near ? `${rewardSaid(near)} is next` : "",
       lighter: light && !(no && light.from <= no) ? light : void 0,
       upd: x2.upd,
       kept: [],
@@ -30095,7 +30482,7 @@ ${group([
     const { prs, lighter: lighter3 } = m3;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rcH"><div class="sheet-h"><h3 id="rcH">${m3.title}</h3>${closeX()}</div><p class="rc-meta" id="rcMeta">${m3.meta}</p>${prs.length ? b`<div class="rc-pr" id="recapPR"><h4>${prs.length === 1 ? "New PR" : `${prs.length} New PRs`}</h4>${prs.map(
       (p3) => b`<div class="p"><div class="l"><b>${p3.name}</b><span class="was">${p3.was}</span></div><div class="n">${p3.what}</div>${p3.more.map((x2) => b`<div class="was">${x2}</div>`)}</div>`
-    )}</div>` : A}${wonPart(m3)}${m3.lines.map((l4) => b`<p class="small muted u-m8-0-0">${l4}</p>`)}${lighter3 ? b`<p class="gl">This Week</p>${askRow("Was this a lighter week?", ["Yes", false, "1"], ["No", false, "0"], "recapLight", "light")}` : A}${changedPart(m3)}${rirPart(m3)}
+    )}</div>` : A}${wonPart(m3)}${m3.rewards !== void 0 ? group(navRow("Rewards", "rewardsOpen", { sub: m3.rewards })) : A}${m3.lines.map((l4) => b`<p class="small muted u-m8-0-0">${l4}</p>`)}${lighter3 ? b`<p class="gl">This Week</p>${askRow("Was this a lighter week?", ["Yes", false, "1"], ["No", false, "0"], "recapLight", "light")}` : A}${changedPart(m3)}${rirPart(m3)}
     <button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
   }
   var RECAP_ACTS = {
@@ -30500,7 +30887,7 @@ ${group([
     ];
     return said5.flatMap((x2) => x2 == null || x2 === "" ? [] : [x2]);
   }
-  function stripPart(d3, card2, seen) {
+  function stripPart2(d3, card2, seen) {
     const b2 = lineNow(card2) ?? card2[card2.length - 1], bi = d3.ex.indexOf(b2), ex = shownEx(b2);
     const first = targetCell(card2, b2, ex), rest2 = [lastTime(b2, ex), heaviest(d3, card2, ex)].filter((c4) => c4 !== null);
     const offer = card2.some((x2) => x2.sets.some((s3) => s3.done && notWarm(s3))) ? null : maxOffer(d3, b2);
@@ -30735,7 +31122,7 @@ ${group([
     return b`<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? b` ${tipButton(ex.note, "About " + ex.name)}` : ""}</h3></div>
       <div class="bh-btns">${headBtns(b2, bi, ex.name)}</div>
       <div class="bh-sub"><p class="small muted">${groupTag(g2)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords2(d3, card2, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${!d3.editingId && easierOf(b2.exId) ? b`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Easier Version</button></div>` : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
+      ${machineLine(b2.exId, bi)}${d3.editingId ? "" : stripPart2(d3, card2, sc.seen)}${bi === sc.bwAt ? bwWarn(b2.exId, d3.date) : ""}${!d3.editingId && easierOf(b2.exId) ? b`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Easier Version</button></div>` : ""}${bi === sc.calAt ? b`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ""}
       ${b2.lastNote && !b2.note ? b`<p class="small lnote">Your note from ${fmtDate(b2.lastNote.date)}: ${b2.lastNote.text}</p>` : ""}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b2.note}>${b2.note}</p>${picStrip(bi, false)}
       ${headRow(ex)}`;
@@ -32056,8 +32443,8 @@ ${group(
       "Streak",
       weeks ? String(weeks) : NIL,
       weeks ? `${weeks === 1 ? "week" : "weeks"}${best > weeks ? `, best ${best}` : ""}` : best ? `best ${best}` : "none yet",
-      "goDash",
-      { sec: "consistency" },
+      "rewardsOpen",
+      {},
       weeks ? "hol" : ""
     )}${tile("PRs", ever ? String(prs) : NIL, ever ? `${liftWord(prs)}, ${RECENT_WEEKS} weeks` : "none yet", "goDash", { sec: "records" })}</div>`;
   }
@@ -32066,7 +32453,7 @@ ${group(
   function goalRow(exId) {
     const ex = EX(exId), s3 = goalState(exId);
     if (!s3 || !ex.goal) return A;
-    const pct = s3.hit ? PERCENT : Math.floor(s3.pct ?? 0), now3 = s3.hit ? `Reached ${fmtDate(s3.hit)}` : s3.noBw ? "Needs a weigh-in" : s3.cur == null ? `Nothing in ${BEST_WEEKS} weeks` : estInLoad(ex) && s3.stated ? `Best estimate now ${fmtE(ex, s3.cur)} ${liftU(ex)}` : "By your best set";
+    const pct = s3.hit ? PERCENT : Math.floor(s3.pct ?? 0), now3 = s3.hit ? `Reached ${fmtDate(s3.hit)}` : s3.before && pct >= PERCENT ? `Done ${fmtDate(s3.before)}, before it was set` : s3.noBw ? "Needs a weigh-in" : s3.cur == null ? `Nothing in ${BEST_WEEKS} weeks` : estInLoad(ex) && s3.stated ? `Best estimate now ${fmtE(ex, s3.cur)} ${liftU(ex)}` : "By your best set";
     return navRow(ex.name, "liftOpen", {
       sub: b`${goalWords(ex, ex.goal)} · ${now3}<span class="tgbar" aria-hidden="true"><span class=${s3.hit ? "tgfill tgdone" : "tgfill"} style=${`width:${pct}%`}></span></span>`,
       value: s3.hit ? "✓" : `${pct}%`,
@@ -33358,7 +33745,7 @@ ${detail}`
   }
   var TODAY_OFFER = {
     "today:session": () => hasLifts(cardNow()),
-    "today:injuries": () => (state.injuries || []).length > 0,
+    "today:injuries": () => openInjuries(state.injuries).length > 0,
     "today:moving": () => liftsMoving().length > 0
   };
   var preApp = () => noLog() && !state.draft ? b`<p class="small muted" id="preApp"><button type="button" class="linkbtn" data-act="pastOpen">Log a Past Workout</button> so your targets start from your bests.</p>` : A;
@@ -33367,7 +33754,7 @@ ${detail}`
     return [...ids].filter((id) => exInjury(EX(id)) === m3).map(exName);
   }
   function injuryCard() {
-    const inj = state.injuries || [], t4 = today();
+    const inj = openInjuries(state.injuries), t4 = today();
     if (!inj.length) return null;
     const due = (x2) => !!x2.ask && x2.ask <= t4;
     const back = inj.filter(due), names = (l4) => l4.map((x2) => injLabel(x2.m)).join(", ");
@@ -33596,7 +33983,7 @@ ${m3.body || !isJoint ? body : b`<button type="button" class="linkbtn tall" data
     const sp = spans().filter((s3) => s3.to >= t4);
     const back = addDays(weekStart(t4), -WEEK_DAYS * CAL_BACK_WEEKS);
     const ended2 = spans().filter((s3) => s3.to < t4 && s3.to >= back).reverse();
-    const inj = state.injuries || [];
+    const inj = openInjuries(state.injuries);
     if (!sp.length && !inj.length && !ended2.length) return A;
     const row = (s3, go, small) => {
       const K2 = breakKind(s3.k);
@@ -33613,7 +34000,7 @@ ${m3.body || !isJoint ? body : b`<button type="button" class="linkbtn tall" data
     return b`${onNow}${done}`;
   }
   function injBackSheet(m3) {
-    const x2 = (state.injuries || []).find((i5) => i5.id === m3.id);
+    const x2 = openInjuries(state.injuries).find((i5) => i5.id === m3.id);
     const name = x2 ? injLabel(x2.m) : "Injury";
     return b`<div class="sheet brk" role="dialog" aria-modal="true" aria-labelledby="ibH"><div class="sheet-h"><h3 id="ibH">${name} Better</h3>${closeX()}</div>
 <p class="small muted u-m0-0-8">Next time, for the lifts that load it:</p>
@@ -33721,15 +34108,16 @@ ${group([
         const note = (f3 instanceof HTMLInputElement ? f3.value : m3.note).slice(0, LIMITS.note).trim();
         act(
           () => {
-            const was = (state.injuries || []).find((x2) => x2.m === area);
-            state.injuries = (state.injuries || []).filter((x2) => x2.m !== area);
-            state.injuries.push({
+            const was = openInjuries(state.injuries).find((x2) => x2.m === area);
+            const kept2 = (state.injuries || []).filter((x2) => x2 !== was);
+            const flagged = {
               id: was ? was.id : uid(),
               m: area,
               note: note || (was ? was.note : ""),
               date: was && was.date ? was.date : today(),
               ...ask2 ? { ask: ask2 } : {}
-            });
+            };
+            state.injuries = [...openInjuries(kept2), flagged, ...kept2.filter((x2) => x2.to !== void 0)];
             const e5 = withoutEase(state.ease, area);
             if (e5) state.ease = e5;
             else delete state.ease;
@@ -33773,18 +34161,19 @@ ${group([
     // Cleared, on the list or on Today: the one ask on coming back (V, 2026-12-07), ease back in or pick up.
     injClear(t4) {
       const id = t4.dataset.id;
-      if (!id || !(state.injuries || []).some((i5) => i5.id === id) || sheetHeld()) return;
+      if (!id || !openInjuries(state.injuries).some((i5) => i5.id === id) || sheetHeld()) return;
       openModal({ kind: "injback", id });
     },
     injBackGo(t4) {
       const id = t4.dataset.id;
-      const x2 = (state.injuries || []).find((i5) => i5.id === id);
+      const x2 = openInjuries(state.injuries).find((i5) => i5.id === id);
       if (!x2) return;
       const ease = t4.dataset.how === "ease";
       closeModal();
       act(
         () => {
-          state.injuries = (state.injuries || []).filter((i5) => i5.id !== id);
+          const rest2 = (state.injuries || []).filter((i5) => i5.id !== id);
+          state.injuries = x2.date ? [...rest2, { id: x2.id, m: x2.m, note: x2.note, date: x2.date, to: today() }] : rest2;
           const e5 = withoutEase(state.ease, x2.m);
           const next2 = ease ? [...e5 || [], { id: x2.m, on: today() }] : e5;
           if (next2) state.ease = next2;
@@ -36814,6 +37203,11 @@ ${JSON.stringify(ctx3, null, 1)}`;
     pageUp() {
       closePage();
     },
+    // The streak's own page, from Today's streak, Stats' tile and the recap.
+    rewardsOpen() {
+      if (ui.modal) closeSheets();
+      openPage({ k: "rewards", tab: ui.tab });
+    },
     /* Reps in reserve switched where a lifter meets it, the workout's ? and the recap's one-time line, either way and
        with Undo (Settings' Effort (RIR) has the other ways to use it). A switch in either place is the lifter's choice
        made, so the recap's line is not offered after it. */
@@ -39328,6 +39722,12 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const f3 = document.getElementById(id);
     return f3 instanceof HTMLInputElement ? f3.value.replace(/\s+/g, " ").trim().slice(0, max) : "";
   }
+  function goalMetOf(e5) {
+    const g2 = e5.goal;
+    if (!g2) return null;
+    const met = { w: g2.w, r: g2.r, ...e5.goalU ? { u: e5.goalU } : {}, on: g2.on || "" };
+    return goalReachedIn(LIVE, e5.id, met) ? met : null;
+  }
   var LIFT_ACTS = {
     // A machine lift's Machine sheet, from its card or its ⋯ menu.
     machineOpen(t4) {
@@ -39622,10 +40022,14 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       const sh = EX(e5.id);
       const was = e5.goal;
       const same3 = !!was && w2 != null && String(numIn(fmtWOf(sh, loadReadOf(sh, was.w, e5.goalU)))) === String(w2);
-      const goal = { w: same3 && was ? was.w : kg(sh, w2 || 0), r: r4 };
+      const kept2 = same3 && !!was && was.r === r4;
+      const on = kept2 && was ? was.on : today();
+      const goal = { w: same3 && was ? was.w : kg(sh, w2 || 0), r: r4, ...on ? { on } : {} };
       const gu = same3 ? e5.goalU : liftU(sh);
+      const met = kept2 ? null : goalMetOf(e5);
       act(
         () => {
+          if (met) e5.goalsMet = [...e5.goalsMet || [], met].slice(-LIMITS.goalsMet);
           e5.goal = goal;
           if (goal.w > 0 && gu) e5.goalU = gu;
           else delete e5.goalU;
@@ -39634,7 +40038,9 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       );
       closeModal();
       rerenderKeepScroll();
-      sayWith("goalSet", { goal: goalWords(EX(e5.id), goal) });
+      const before2 = goalState(e5.id)?.before;
+      if (before2) sayWith("goalSetDone", { goal: goalWords(EX(e5.id), goal), date: fmtDate(before2) });
+      else sayWith("goalSet", { goal: goalWords(EX(e5.id), goal) });
     },
     goalClear() {
       const m3 = ui.modal;
@@ -39643,8 +40049,10 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         closeModal();
         return;
       }
+      const met = goalMetOf(e5);
       act(
         () => {
+          if (met) e5.goalsMet = [...e5.goalsMet || [], met].slice(-LIMITS.goalsMet);
           delete e5.goal;
           delete e5.goalU;
         },
@@ -41248,7 +41656,7 @@ ${liftsPart(m3)}`;
         `, from ${setShort(ex, b2.est.p)}${ofBody(ex, b2.est.v)}`
       ) : b2.top && b2.heavy && b2.top.p !== b2.heavy.p ? at2("Best Set", b2.top, setShort(ex, b2.top.p)) : A
     ];
-    const back = mk === machineKey(exId) ? sinceBack(exId) : null, older = !!back && [r4.heavy, said5 ? r4.est : r4.top].some((x2) => !!x2 && x2.date < back.from), prs = prsOn(exId, mk).slice(0, PRS_SHOWN);
+    const back = mk === machineKey(exId) ? sinceBack(exId) : null, older = !!back && [r4.heavy, said5 ? r4.est : r4.top].some((x2) => !!x2 && x2.date < back.from), prs = prsOn(exId, mk).slice(0, PRS_SHOWN), won = rewards().all.filter((e5) => e5.exId === exId).sort((a2, b2) => a2.date < b2.date ? 1 : a2.date > b2.date ? -1 : b2.n - a2.n);
     return section({
       sk: "lift:records",
       id: "lift-records",
@@ -41274,6 +41682,15 @@ ${prs.length ? group(
         }),
         "Latest PRs"
       ) : A}
+${won.length ? group(
+        won.map(
+          (e5) => navRow(e5.kind === "goal" ? `Goal: ${rewardName(e5)}` : rewardName(e5), "wkOpen", {
+            sub: fmtDate(e5.date),
+            data: { id: e5.sid }
+          })
+        ),
+        "Earned"
+      ) : A}
 <p class="small muted">Most reps at each weight, unless a heavier set matched it. Warm-ups and drop sets left out.</p>`
     });
   }
@@ -41281,8 +41698,9 @@ ${prs.length ? group(
     const ex = EX(exId), s3 = goalState(exId);
     if (!ex.goal || !s3) return null;
     const goal = goalWords(ex, ex.goal), near = s3.pct != null && s3.pct >= PERCENT, gap = s3.cur == null ? "" : fmtE(ex, goalGap({ g: s3.g, cur: s3.cur }));
-    const stands = s3.hit ? `reached ${fmtDate(s3.hit)}` : s3.noBw ? "add a weigh-in to see how close" : s3.pct == null ? `no sets in the last ${BEST_WEEKS} weeks` : near ? "within reach" : `${Math.floor(s3.pct)}% there${estInLoad(ex) && s3.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ""}`;
-    const tip = s3.hit ? "Reached: a working set at that load or more, for those reps or more." : near ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${goal} done to failure is in you now. It counts as reached once a working set matches it.` : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${goal} takes done to failure. Your targets are the steps toward it.`;
+    const again2 = !s3.hit && !!s3.before && near;
+    const stands = s3.hit ? `reached ${fmtDate(s3.hit)}` : again2 && s3.before ? `done ${fmtDate(s3.before)}, before it was set` : s3.noBw ? "add a weigh-in to see how close" : s3.pct == null ? `no sets in the last ${BEST_WEEKS} weeks` : near ? "within reach" : `${Math.floor(s3.pct)}% there${estInLoad(ex) && s3.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ""}`;
+    const tip = s3.hit ? "Reached: a working set at that load or more, for those reps or more." : again2 ? "A set matched it before the goal was set. It counts as reached once a working set matches it again." : near ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${goal} done to failure is in you now. It counts as reached once a working set matches it.` : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${goal} takes done to failure. Your targets are the steps toward it.`;
     return { goal, stands, tip };
   }
   function goalPart(exId) {
@@ -41395,6 +41813,8 @@ ${past.length ? group(
         return liftPage(p3);
       case "muscle":
         return musclePage(p3);
+      case "rewards":
+        return rewardsPage();
       case "set":
         return settingsPage(p3);
     }
@@ -41758,6 +42178,8 @@ ${past.length ? group(
       sessCmp,
       avgWeeks,
       weekStreak,
+      rewards,
+      crossed,
       weekRecorded,
       // The change as one sentence too, for the suites.
       coach: () => {

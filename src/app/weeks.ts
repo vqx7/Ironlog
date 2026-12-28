@@ -735,8 +735,9 @@ function weekLowIn(M: Model, ws: string): 'lighter' | 'rest' | 'off' | null {
 
 /* Whether a week met its plan, for the streak, adherence and the reason under a streak of 0. A workout of last week still
    open makes its week wait, neither met nor short, where finishing it is all the week lacks: until the end of this
-   week, when it counts as it stands. A short week with a day the lifter set as lighter neither adds nor ends: a
-   break never counts against you. Never cached: a workout opened or closed changes no saved session. */
+   week, when it counts as it stands. A short week with a day the lifter set as lighter, or a day an injury was being
+   looked after, neither adds nor ends: a break, a lighter week and an injury never count against you. Never cached: a
+   workout opened or closed changes no saved session. */
 /** Whether the week starting `ws` had the sessions it asked for ('met'), asked none or was a lighter one cut short ('none'), fell short ('short'), or waits on a workout left open ('waits'). */
 function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const need = weekNeedIn(M, ws),
@@ -746,7 +747,14 @@ function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const d = M.s.draft;
   const open = !!d && !d.editingId && weekStartIn(M, d.date) === ws;
   if (open && n + 1 >= need && ws === addDays(weekStartIn(M, M.today()), -WEEK_DAYS)) return 'waits';
-  return Array.from({ length: WEEK_DAYS }, (_, i) => addDays(ws, i)).some(x => deloadDayIn(M, x)) ? 'none' : 'short';
+  return hurtWeekIn(M, ws) || Array.from({ length: WEEK_DAYS }, (_, i) => addDays(ws, i)).some(x => deloadDayIn(M, x))
+    ? 'none'
+    : 'short';
+}
+/** Whether an injury was being looked after on a day of the week starting `ws`: flagged by its end, and not cleared before it began. */
+function hurtWeekIn(M: Model, ws: string): boolean {
+  const end = addDays(ws, SUNDAY);
+  return (M.s.injuries || []).some(j => !!j.date && j.date <= end && (j.to === undefined || j.to >= ws));
 }
 
 /** The sessions a past week planned as it is known to have ended (weekPlanKnownIn), or null when nothing says, or it was a
@@ -755,9 +763,6 @@ export function weekRecordedIn(M: Model, ws: string): number | null {
   const P = weekPlanKnownIn(M, ws);
   return P && P.r ? P.n : null;
 }
-
-/** The weeks the streak looks back over: two years of them. */
-const STREAK_WEEKS = 104;
 
 /* Consecutive weeks in which you trained at least as many days as the routine
    plans (weekDoneIn). The current week joins the streak once it is met, and does not break
@@ -770,26 +775,46 @@ export function weekStreakIn(M: Model): { weeks: number; best: number; need: num
   const needNow = weekNeedIn(M, cur);
   const done = needNow > 0 && thisWeek >= needNow;
   if (!M.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
-  const first = weekStartIn(M, sortedSessionsIn(M)[0].date);
-  let run: number | null = null,
-    cnt = 0,
+  let cnt = 0,
     best = 0;
-  for (let k = 1; k <= STREAK_WEEKS; k++) {
-    const wk = addDays(cur, -WEEK_DAYS * k);
-    if (wk < first) break;
-    const was = weekDoneIn(M, wk);
-    if (was === 'none' || was === 'waits') continue;
-    if (was === 'met') {
-      cnt++;
-      best = Math.max(best, cnt);
-    } else {
-      if (run == null) run = cnt;
-      cnt = 0;
-    }
+  for (const w of weeksWasIn(M)) {
+    if (w.was === 'none' || w.was === 'waits') continue;
+    cnt = w.was === 'met' ? cnt + 1 : 0;
+    best = Math.max(best, cnt);
   }
-  if (run == null) run = cnt;
-  const weeks = run + (done ? 1 : 0);
+  const weeks = cnt + (done ? 1 : 0);
   return { weeks, best: Math.max(best, weeks), need, thisWeek, done };
+}
+
+/** A week of the log as the streak reads it (weekDoneIn). */
+export interface WeekWas {
+  ws: string;
+  was: 'met' | 'none' | 'short' | 'waits';
+}
+/* The whole log, not its last two years: a best run from three years back is still the lifter's best (Rewards). The
+   weeks before last are read once a change of the log and a day, with the analytics; last week alone can wait on the
+   workout open, so it is read each time. */
+/** Every week of the log before this one, oldest first, as the streak reads each. */
+export function weeksWasIn(M: Model): WeekWas[] {
+  const on = M.today(),
+    last = addDays(weekStartIn(M, on), -WEEK_DAYS);
+  if (!M.c._was || M.c._was.on !== on) {
+    const list: WeekWas[] = [];
+    const day0 = M.s.sessions.reduce((d, s) => (!d || s.date < d ? s.date : d), '');
+    if (day0)
+      for (let ws = weekStartIn(M, day0); ws < last; ws = addDays(ws, WEEK_DAYS))
+        list.push({ ws, was: weekDoneIn(M, ws) });
+    M.c._was = { on, list, from: day0 ? weekStartIn(M, day0) : '' };
+  }
+  const { list, from } = M.c._was;
+  return from && from <= last ? [...list, { ws: last, was: weekDoneIn(M, last) }] : list;
+}
+/** The workout that gave the week starting `ws` the workouts it asked for, its last one needed: its day and id; null for a week that did not have them. */
+export function weekMetByIn(M: Model, ws: string): { date: string; sid: string } | null {
+  const need = weekNeedIn(M, ws),
+    end = addDays(ws, SUNDAY);
+  const by = sortedSessionsIn(M).filter(x => x.date >= ws && x.date <= end)[need - 1];
+  return need > 0 && by ? { date: by.date, sid: by.id } : null;
 }
 
 /** The planned sessions done and asked for over the last AVG_WEEKS full weeks, and how many of these weeks count, for adherence: each week's as the streak reads it, its extra sessions not counted. */

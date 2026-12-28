@@ -269,6 +269,39 @@ export type Pr =
   | (PrBase & { type: 'e1RM'; w: number; u: Unit | null; r: number; value: number; prev: number })
   | (PrBase & { type: 'Rep PR'; w: number; u: Unit | null; r: number; prevR: number });
 
+/** What a reward is of. */
+export type RewardKind = 'streak' | 'prs' | 'up' | 'plates' | 'goal' | 'title';
+/** A reward reached: its kind and step (weeks, PRs, percent, plates a side, a title's weeks; 0 for a goal), the lift it is of, the goal, and the workout that reached it. */
+export interface Earned {
+  kind: RewardKind;
+  n: number;
+  exId?: string;
+  goal?: { w: number; r: number; u?: Unit | undefined };
+  date: string;
+  sid: string;
+  /** Held by the lift's first workout: where the lift starts, so no workout crossed it. */
+  first?: true;
+}
+/** A reward in sight: the step next, how much of the way from the last one reached is done (0 to 1), and what it is counted by now. */
+export interface InSight {
+  kind: Exclude<RewardKind, 'title'>;
+  n: number;
+  exId?: string;
+  goal?: { w: number; r: number; u?: Unit | undefined };
+  share: number;
+  /** A streak's weeks now, PRs so far, a lift's percent now, the heaviest set of late (kg), a goal's percent. */
+  now: number;
+  /** Plates: the weight that takes (kg). */
+  load?: number;
+}
+/** What every lift's sets and the PRs have earned, each lift's rewards in sight and the count of PRs, on the date they were read (rewards.ts). */
+export interface LogRewards {
+  on: string;
+  all: Earned[];
+  next: InSight[];
+  prs: number;
+}
+
 /** A muscle's strength from its lifts' words (idxScores): its word (`mixed` with lifts going both ways), the lifts up and down, how many were read, whether they train it only as a helper, and the weeks covered. */
 export interface Score {
   m: string;
@@ -587,6 +620,10 @@ interface Caches {
   _units: Map<string, Map<number, Unit | null>> | null;
   /** What each week read so far was (weeks.ts weekReadIn), on the date it was read, since the week under way is read as it stands. */
   _weeks: { on: string; at: Map<string, WeekRead> } | null;
+  /** Every week of the log before last week as the streak reads it (weeks.ts weeksWasIn), from the log's first week, on the date it was read. */
+  _was: { on: string; list: { ws: string; was: 'met' | 'none' | 'short' | 'waits' }[]; from: string } | null;
+  /** What the lifts and the PRs have earned (rewards.ts). */
+  _rewards: LogRewards | null;
   /** Each lift's sessions with working sets and the machine each is on (liftKeysIn), by lift. */
   _keys: Map<string, LiftKey[]> | null;
   /** The hard sets a week per muscle of the plan in use (targets.ts planNowIn) and of each past week's (weeks.ts weekPlannedIn, by its first day), null for one in Freestyle. */
@@ -616,6 +653,8 @@ export function freshCaches(): Caches {
     _plates: null,
     _units: null,
     _weeks: null,
+    _was: null,
+    _rewards: null,
     _keys: null,
     _plans: new Map<string, Readonly<Record<string, number>> | null>()
   };
@@ -690,9 +729,12 @@ export function restDaysOfWeekIn(M: Model, ws: string): number {
   return n;
 }
 
+/** The injuries being looked after: flagged and not cleared. A cleared one is kept only for the weeks it covered (types.ts Injury). */
+export const openInjuries = <J extends { to?: string | undefined }>(all: readonly J[] | undefined): J[] =>
+  (all || []).filter(x => x.to === undefined);
 /** The muscles and joints the lifter has flagged as injured. */
 export function injuredSetIn(M: Model): Set<string> {
-  return new Set((M.s.injuries || []).map(x => x.m));
+  return new Set(openInjuries(M.s.injuries).map(x => x.m));
 }
 
 /** The flagged injury an exercise loads (its main muscle, a helper or a joint), or null. */
