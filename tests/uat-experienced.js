@@ -36,14 +36,16 @@ async function phone(start, w = 390) {
   const sel = (f, b, s) => `#view .sg input[data-f="${f}"][data-b="${b}"][data-s="${s}"]`;
   const draft = () => ev(() => JSON.parse(JSON.stringify(window.__ironlog.state.draft)));
   const modal = () => ev(() => { const m = window.__ironlog.ui.modal; return m ? { kind: m.kind, title: m.title || '', text: (document.getElementById('modal') || {}).innerText || '' } : null; });
+  // Since 3.0 the lift open is drawn in full and those ahead are a line each: a lifter taps its name before its sets.
+  const openB = b => ev(b => { if (!document.querySelector(`#blk-${b} .sg.head`)) window.__ironlog.ACT.bOpen({ dataset: { b: String(b) } }); }, b);
   const H = {
-    P, page, ev, sel, draft, modal,
+    P, page, ev, sel, draft, modal, openB,
     day: async d => { await ev(t => { window.__setClock(t); const L = window.__ironlog; L.invalidate(); L.render(); }, d + 'T09:00:00'); await wait(100); },
-    type: async (f, b, s, v) => { const q = sel(f, b, s); await page.click(q); await page.fill(q, ''); await page.keyboard.type(String(v)); await ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await wait(60); },
+    type: async (f, b, s, v) => { await openB(b); const q = sel(f, b, s); await page.click(q); await page.fill(q, ''); await page.keyboard.type(String(v)); await ev(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await wait(60); },
     // A tick, unless auto-mark already ticked the row (a second tap would untick it).
-    tick: async (b, s) => { const d = await draft(); if (d.ex[b].sets[s].done) return; await page.click(`#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`); await wait(120); },
-    effort: async (b, s, v) => { const q = `#view [data-act="rirOpen"][data-b="${b}"][data-s="${s}"]`; if (!(await page.$(q))) return false; await page.click(q); await wait(80); await page.click(`#view [data-act="rirPick"][data-b="${b}"][data-s="${s}"][data-v="${v}"]`); await wait(80); return true; },
-    row: (b, s) => ev(q => { const w = document.querySelector(q[0]), r = document.querySelector(q[1]); return { w: w ? w.value || w.placeholder : null, wTyped: w ? w.value : null, r: r ? r.value || r.placeholder : null }; }, [sel('w', b, s), sel('r', b, s)]),
+    tick: async (b, s) => { const d = await draft(); if (d.ex[b].sets[s].done) return; await openB(b); await page.click(`#view [data-act="sDone"][data-b="${b}"][data-s="${s}"]`); await wait(120); },
+    effort: async (b, s, v) => { await openB(b); const q = `#view [data-act="rirOpen"][data-b="${b}"][data-s="${s}"]`; if (!(await page.$(q))) return false; await page.click(q); await wait(80); await page.click(`#view [data-act="rirPick"][data-b="${b}"][data-s="${s}"][data-v="${v}"]`); await wait(80); return true; },
+    row: async (b, s) => { await openB(b); return ev(q => { const w = document.querySelector(q[0]), r = document.querySelector(q[1]); return { w: w ? w.value || w.placeholder : null, wTyped: w ? w.value : null, r: r ? r.value || r.placeholder : null }; }, [sel('w', b, s), sel('r', b, s)]); },
     text: () => ev(() => document.getElementById('view').innerText),
     opened: () => ev(() => { document.querySelectorAll('#view details:not([open]) > summary').forEach(x => x.click()); return document.getElementById('view').innerText; }),
     go: async t => { await ev(t => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = t; L.render(); }, t); await wait(120); },
@@ -62,9 +64,9 @@ async function phone(start, w = 390) {
       for (let k = 0; k < 6; k++) {
         await wait(120);
         const q = await modal();
-        if (!q || q.kind !== 'confirm') break;
-        asked.push(q.title);
-        await page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]');
+        if (!q || (q.kind !== 'confirm' && q.kind !== 'finish')) break;
+        asked.push(q.title || q.text.slice(0, 80));
+        await page.click(q.kind === 'finish' ? '#modal [data-act="finSave"]' : '#modal [data-act="mAlt"]');
       }
       await wait(150);
       const m = await modal();
@@ -143,24 +145,25 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
     ok(fin.kind === 'recap', '1. Finish saves and shows the recap', fin);
     ok(!fin.asked.length, '1. Finish asks nothing (every set done, nothing far off)', fin.asked);
     // The recap counts working sets only: 3 bench and 3 press, warm-ups left out.
-    ok(/^6 working sets, 6 counted/m.test(fin.text), '1. the recap: 6 working sets, 6 counted as hard (warm-ups not counted)', fin.text.slice(0, 400));
+    ok(/^6 sets, all hard$/m.test(fin.text), '1. the recap: 6 working sets, 6 counted as hard (warm-ups not counted)', fin.text.slice(0, 400));
     const sv = await H.ev(() => { const s = window.__ironlog.state.sessions.find(x => x.date === '2026-11-02'); return s && s.ex.map(b => ({ id: b.exId, sets: b.sets.map(x => [x.w, x.r, x.rir, !!x.warm]) })); });
     const bs = sv && sv.find(b => b.id === 'bench');
     const want = [...wl.map(w => [w, 5, null, true]), [225, 9, 2, false], [225, 9, 2, false], [235, 6, 1, false]];
     const got = bs && bs.sets.map(([w, r, rir, warm]) => [lbOf(w), r, rir, warm]);
     ok(got && JSON.stringify(got) === JSON.stringify(want), '1. bench saved as done: warm-ups flagged, the grey 225 stored as 225, the top set 235 x 6', { got, want });
     await H.go('today');
-    const tt = await H.opened();
-    const hm = tt.match(/([\d.]+) hard sets logged/);
+    // Since 3.0 the week's sets are This Week's "Weekly Sets", opened by the ring on Today's card.
+    await H.page.click('#view .hero [data-act="goWeek"]'); await wait(200);
+    const tt = await H.ev(() => (document.querySelector('[data-sk="today:week"]') || {}).innerText || '');
+    const hm = ((await H.ev(() => (document.getElementById('wkSets') || {}).innerText || ''))).match(/^([\d.]+) of [\d.]+$/);
     ok(hm && +hm[1] === 6, '1. Today: 6 hard sets this week (warm-ups not counted)', hm ? hm[0] : tt.slice(0, 800));
     // Stats reads hard sets over weeks (Muscles); this week's total is Weight Lifted's, which leaves the warm-ups out too.
     const lifted = await H.ev(() => { const L = window.__ironlog; const ws = L.weekStart(L.today()); let v = 0; for (const x of L.state.sessions) if (x.date >= ws) for (const b of x.ex) for (const t of b.sets) if (!t.warm) v += t.w * t.r; return Math.round(v / 0.45359237); });
     await H.go('dash');
     await H.opened();
-    // Weight Lifted opened as a lifter opens it, by its title under Consistency.
-    if (await H.ev(() => { const d = document.getElementById('sub-load'); return !!d && !d.open; })) await H.page.click('#sub-load > summary');
-    const st = await H.ev(() => (document.getElementById('sub-load') || {}).innerText || '');
-    const sm = st.match(/([\d,]+)\slb this week so far/);
+    // Since 3.0 Weight Lifted is a part of Consistency, its figure after its words.
+    const st = await H.ev(() => (document.querySelector('#sec-consistency') || {}).innerText || '');
+    const sm = st.match(/This week so far\s*([\d,]+)\slb/);
     ok(sm && +sm[1].replace(/,/g, '') === lifted, `1. Stats agrees: ${lifted} lb lifted this week, the working sets alone`, sm ? sm[0] : st.slice(0, 800));
     // The next Push day: built on 225 x 9, 9 and 235 x 6, so a load of 225 to 240; never below what was just done.
     await H.day(addD(MON, 7)); await H.go('today'); await H.start();
@@ -192,11 +195,9 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
     for (const s of [0, 1, 2]) { await H.type('r', R, s, 10); await H.effort(R, s, 2); await H.tick(R, s); }
     const fin = await H.finish();
     // 455 x 1 at 1 in reserve is 2 reps to failure: Brzycki 455 x 36/35 = 468. 405 x 5 at 1 is 6: 405 x 36/31 = 470.
-    // Heavier, not stronger: the recap says Heaviest yet, and does not call it a PR.
-    const prPart = fin.text.split(/Heaviest yet/)[0];
-    ok(/Heaviest yet: [^\n]*Deadlift 455/.test(fin.text), '2. the recap: Heaviest yet, Conventional Deadlift 455 x 1', fin.text.slice(0, 600));
-    ok(!/Deadlift[^\n]*(PR|best estimate)/i.test(fin.text.replace(/Heaviest yet:[^\n]*/, '')), '2. the single is not called a PR (468 estimated, under the 470 of 405 x 5 at 1 in reserve)', fin.text.slice(0, 600));
-    void prPart;
+    // Heavier, not stronger: the recap says Heaviest yet by the lift, and shows no PR (no other lift made one).
+    ok(/Deadlift Heaviest yet\n455×1 /.test(fin.text), '2. the recap: Heaviest yet, Conventional Deadlift 455 x 1', fin.text.slice(0, 600));
+    ok(!/NEW PR|best estimate/i.test(fin.text), '2. the single is not called a PR (468 estimated, under the 470 of 405 x 5 at 1 in reserve)', fin.text.slice(0, 600));
     ok(!H.P.errors.length, '2. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -273,6 +274,9 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
     // Nothing anywhere still shows the 255.
     const where = [];
     for (const t of ['today', 'dash', 'history']) { await H.go(t); const tx = await H.opened(); if (/\b255\b/.test(tx)) where.push(t + ': ' + (tx.match(/[^\n]*\b255\b[^\n]*/) || [''])[0]); }
+    // Since 3.0 the bests and PRs are on the lift's own page, and a workout in History is read opened.
+    await H.ev(id => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = id; L.render(); }, sid);
+    for (const [at, tx] of [['the fixed workout, opened', await H.text()], ["the bench's page", await H.ev(() => window.__t.lift('bench').text)]]) if (/\b255\b/.test(tx)) where.push(at + ': ' + tx.slice(0, 200));
     ok(!where.length, '4. after the fix, no screen still shows 255 (PR list, bests, History)', where);
     await H.day(addD(MON, 7)); await H.go('today'); await H.start();
     d = await H.draft();
@@ -313,9 +317,9 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
   // load (990 x 13 x 3, beaten by reps), and a heavier load inside the estimate's range (bench 235 x 9 x 3 after 225 x 8 x 3).
   if (run(6)) {
     const cases = [
-      { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', day: 2, ex: 'legPress', sets: [[1000, 15], [1000, 15], [1000, 14]] },
-      { name: 'control: leg press 990 x 13 x 3 after 990 x 12 x 3', day: 2, ex: 'legPress', sets: [[990, 13], [990, 13], [990, 13]] },
-      { name: 'control: bench 235 x 9 x 3 after 225 x 8 x 3', day: 0, ex: 'bench', sets: [[235, 9], [235, 9], [235, 9]] }
+      { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', day: 2, ex: 'legPress', lift: 'Leg Press', sets: [[1000, 15], [1000, 15], [1000, 14]] },
+      { name: 'control: leg press 990 x 13 x 3 after 990 x 12 x 3', day: 2, ex: 'legPress', lift: 'Leg Press', sets: [[990, 13], [990, 13], [990, 13]] },
+      { name: 'control: bench 235 x 9 x 3 after 225 x 8 x 3', day: 0, ex: 'bench', lift: 'Barbell Bench Press', sets: [[235, 9], [235, 9], [235, 9]] }
     ];
     for (const c of cases) {
       const H = await phone(addD(MON, c.day));
@@ -329,9 +333,9 @@ const lbOf = kg => Math.round((kg / LB) * 100) / 100;
       for (const [s, [w, r]] of c.sets.entries()) { await H.type('w', 0, s, w); await H.type('r', 0, s, r); await H.effort(0, s, 2); await H.tick(0, s); const m = await H.modal(); if (m) await H.ev(() => window.__ironlog.ACT.mClose()); }
       const tp = await H.ev(() => { const e = document.getElementById('tp-0'); return e ? e.innerText : null; });
       const fin = await H.finish();
-      const line = (fin.text.match(/Targets? beaten: [^\n]+/) || [''])[0];
       note(`6. ${c.name}: the session screen's progress line read "${tp}"`);
-      ok(/^Target beaten: [^,]+$/.test(line) && !/ of \d+ exercise targets?/.test(fin.text), `6. ${c.name}: the recap names the one target beaten`, line || fin.text.slice(0, 400));
+      // Since 3.0 the recap says each lift once: one that made a PR is named under it, with no second line for its target.
+      ok(fin.text.includes(`NEW PR\n${c.lift}\n`) && fin.text.split(c.lift).length === 2 && !/Target beaten| of \d+ exercise targets?/.test(fin.text), `6. ${c.name}: the recap names the lift that beat its target once, under its PR`, fin.text.slice(0, 400));
       // What the next session asks: never less than the load just done in full.
       await H.day(addD(MON, c.day + 7)); await H.go('today'); await H.start();
       d = await H.draft();
