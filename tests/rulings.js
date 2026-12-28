@@ -226,11 +226,15 @@ const A = [
       // Trained the four weeks from Sep 14, then every other week in the four weeks before this one (Oct 5 to Nov 1).
       put(['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06', '2026-10-20', '2026-11-03'].map((d, i) => ses('i' + i, d, [['bench', 100, [10, 10, 10]]])));
       out.I2 = L.coach().text;
+      // 3.0's coach says a headline and one sentence; the count of the weeks missed is the reason behind them (`why`).
+      out.I2why = L.coach().why || '';
       // Trained once in them, then three weeks off and back this week: a break, judged from the return.
       put(['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06', '2026-11-03'].map((d, i) => ses('i' + i, d, [['bench', 100, [10, 10, 10]]])));
       out.I2b = L.coach().text;
+      out.I2bWhy = L.coach().why || '';
       put(lift('bench', flat.slice(0, 4).map(([w], i) => [w + 2.5 * i, [10, 10, 10]])));
       out.I3 = L.coach().text;
+      out.I3why = L.coach().why || '';
       return out;
     });
     if (run('E')) {
@@ -239,7 +243,7 @@ const A = [
       ok(r.E3 === 'up', 'E. adding load and dropping reps, then building them (double progression), is up', r.E3);
       ok(r.E4.join() === 'early,early,unclear', 'E. three sessions and five are too few for a word, and eight weeks too short a time to say "No gain"', r.E4);
       ok(r.E5 == null, 'E. a lift that loads a flagged injury is given no word (the app holds its load)', r.E5);
-      ok(r.E6.k === 'lifts' && r.E6.act && /down over 8 weeks\. Check sleep and food first\. A lighter week is an option\.$/.test(r.E6.text), 'E. three main lifts going down together: sleep and food first, and a lighter week as an option', r.E6);
+      ok(r.E6.k === 'lifts' && r.E6.act && /^Check sleep and food first\. .+ are down over 8 weeks\. A deload is an option\.$/.test(r.E6.text), 'E. three main lifts going down together: sleep and food first, and a lighter week as an option', r.E6);
       ok(r.E7.every(x => x.k !== 'lifts' && !x.act), 'E. not for two, nor for three that hold still', r.E7);
     }
     if (run('F')) {
@@ -263,10 +267,10 @@ const A = [
       ok(r.H2.best == null, 'H. with no weigh-in a bodyweight lift has no estimate (NEW-72)', r.H2);
     }
     if (run('I')) {
-      ok(/first session/.test(r.I1), 'I. with no sessions the coach asks for a first session', r.I1);
-      ok(/trained in \d of the last \d weeks/.test(r.I2), 'I. two or more of the last 4 weeks missed are said first', r.I2);
-      ok(!/trained in \d of the last/.test(r.I2b), 'I. (control) back this week after three weeks off: nothing is said of the weeks away', r.I2b);
-      ok(!/trained in \d of the last/.test(r.I3), 'I. (control) training every week says nothing about missed weeks', r.I3);
+      ok(/^Log your first workout\./.test(r.I1), 'I. with no sessions the coach asks for a first session', r.I1);
+      ok(/^Get a workout in every week\./.test(r.I2) && /^\d of the last \d weeks had none\./.test(r.I2why), 'I. two or more of the last 4 weeks missed are said first', [r.I2, r.I2why]);
+      ok(!/Get a workout in every week/.test(r.I2b) && !/of the last \d weeks had none/.test(r.I2bWhy), 'I. (control) back this week after three weeks off: nothing is said of the weeks away', [r.I2b, r.I2bWhy]);
+      ok(!/Get a workout in every week/.test(r.I3) && !/of the last \d weeks had none/.test(r.I3why), 'I. (control) training every week says nothing about missed weeks', [r.I3, r.I3why]);
     }
     ok(!D.errors.length, 'E to I. no page errors', D.errors);
     await D.browser.close();
