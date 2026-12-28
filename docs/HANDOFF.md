@@ -4,8 +4,8 @@ One page, replaced in place at the end of every session. It says where the work 
 
 ## Who changes the code
 
-One Claude at a time: since 2026-12-26 the thread "Build Ironlog release 2.98" of V's Claude project, in the cloud (V's go,
-2026-12-26), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
+One Claude at a time: since 2026-12-26 a thread of V's Claude project, in the cloud (V's go, 2026-12-26; now the thread
+"Build Ironlog release 3.0"), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
 back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "PAUSED" in `private/README.md`,
 and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
 
@@ -18,33 +18,51 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-- 2.92 to 2.97.1 are live, each merged and approved by V; 2.97.1 (#171, build r156), with all of 2.97 (#169) in it, since
-  2026-12-27. CHANGELOG.md says what each holds. Nobody has used 2.97.1 on a real iPhone.
-- **2.98, "More kinds of plans"**, is on the branch `r157`: built, its contents closed (V's yes to the rules and to the one design,
-  2026-12-27). Its first commit changes no plan and no screen: one list of the loads a lift has and one reading of a workout
-  (`loadsteps.ts`, `nextload.ts`), the old way of saving taken out (NEW-540; V's yes) and each test run once, on the packaged app.
-  The second is the new plans: NEW-544 says what they are and docs/RULES.md, "Plans with more than one kind of set", every
-  rule; NEW-545 is the opening made faster, NEW-546 to NEW-551 the wrong weights
-  and untrue reasons found by using the app and by reading its reasons against made-up lifters' logs.
+Written 2026-12-28, on 3.0's branch before its push.
+
+- 2.92 to 2.98 are live, each merged and approved by V; 2.98, "More kinds of plans" (#172, build r157), since 2026-12-27.
+  Main's run on its merge passed and tagged it `v2.98`. CHANGELOG.md says what each holds. Nobody has used 2.98 on a real
+  iPhone.
+- **3.0, every screen drawn again as one app**, is built in the cloud's copy, 40 commits on 2.98's last one, and not pushed
+  yet; it goes up once, as the branch `r158`. V said yes to its drawing on 2026-12-27. Built: the first page, Today and its
+  one message at a time, the workout with one lift open, partials and two sides, "Complete Workout" and the recap, a page
+  for every lift and muscle, Plan as one page, Stats opening on "Progress" and "Where to Focus", Rewards, History, Settings
+  as a search and seven pages, and the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved;
+  docs/RULES.md, A, B, L and I, the rules.
+- **What its own checks say** (2026-12-28, the source in Chromium): the 14 suites written for it pass (`complete`, `days`,
+  `first-open`, `history-page`, `lift-order`, `lift-page`, `plan-week`, `rewards`, `said`, `set-extras`, `settings-page`,
+  `stats-page`, `taps`, `workout-menu`). Many older suites still fail on the new screens and are being brought up to them
+  (NEW-554). `tests/hygiene.js` fails 27 checks: 26 on the module map, the inventory, the suites' list
+  and counts the code has to meet, and CLAUDE.md's build line, which is ahead of `config.ts` until it is raised. Nothing has run in WebKit or on GitHub.
+- **Owed before the one push:** the older suites, hygiene clean, `config.ts` at r158 and 3.0 (CLAUDE.md already says
+  so, and hygiene's check of its build line fails until then), `tests/wording.js` 11's ceiling lowered to the 64
+  words in brackets left, the security brief on what 3.0 adds near saving (docs/OPERATIONS.md), and the claims check on
+  the message to V.
+- **The tracker**: of the 96 rows placed in 3.0, 34 are FIXED with their commit and check, 2 are closed as not a
+  problem and not reproduced, 28 stay open in 3.0 with what is left (13 of them built with only a check owed), 7 moved to
+  the release the plan's order gives (3.8, 4.3, the launch gate), 22 have no release in that order yet ("after 3.0 (not
+  placed)": the plan's thread places them), and 3 stay V's. NEW-555 to NEW-562 are new.
+- **Taps** (V, 2026-12-27): `tests/taps.js` does 54 gym actions by their real buttons on 3.0 and on 2.98. None is longer but
+  four on a later lift with nothing logged, which opens first: named to V with the preview.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
-  move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`).
-- **How a release goes** (V, 2026-12-27, tired of steps and small releases): one design he says yes to, contents closed when the
-  building starts, one build, one review that starts by using the app for weeks as a lifter does, one full run, one preview, one merge.
-  What is found later goes to the next main release, unless it loses a log, gives wrong advice or blocks a workout.
-- **The order from here** (V, 2026-12-24, 26 and 27): 2.98 for more kinds of plans, then the screens (3.0). The whole app was read as
-  one system and every file read against the plan; V got one page with what changes and all the questions, and agreed to
-  every recommendation on 2026-12-25.
+  move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`). 3.0 adds two
+  levels of sync (a set's partials and sides; a goal's day and a cleared injury): a phone on 2.98 is asked to update only
+  once the log holds one of them (docs/RULES.md, R).
+- **How a release goes** (V, 2026-12-27; docs/STANDING.md): one design he says yes to, contents closed when the building
+  starts, one build, one review, one push with one full run, one preview, one merge. What is found later goes to the next
+  main release, unless it loses a log, gives wrong advice or blocks a workout.
+- **The order from here** (V, 2026-12-26): 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. A row placed in 3.0 that it
+  did not build names one of these, or says it is not placed.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
-  kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days.
+  kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days
+  (last seen 2026-12-25, so by 2027-01-08).
 - The live site is published by one job on `main`, once V approves it on GitHub. The one way found past that needs a token
   that can change a workflow: the laptop's can't (step 4 below), the Claude app's can, and V turned that app back on on
-  2026-12-26 for the work in the cloud (NEW-395).
-- `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below).
-- V's plan, his 172 items and all his decisions are in `private/` (its README says what is what). The order of the releases
-  from 2.97 on is V's of 2026-12-26: 2.97, 2.98, 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. The earlier plan's
-  2.99 and 3.1 to 3.6 are part of 2.97 and 3.0, and every open row names one of these.
-- `docs/OPERATIONS.md` was read through on 2026-12-27, line by line against GitHub and the code. Its gaps each have a row; the new
-  one is that nobody has checked that ironapp.org renews by itself (NEW-535).
+  2026-12-26 for the work in the cloud (NEW-395). It never does.
+- `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below). V's plan, his 172 items and all
+  his decisions are there (its README says what is what).
+- `docs/OPERATIONS.md` was read through on 2026-12-28, line by line. Its gaps each have a row; whether ironapp.org renews by
+  itself is still not known (NEW-535).
 
 ## First, on the laptop
 
@@ -78,26 +96,32 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 2.98: the review's yes or no, one push, one full run, the preview, then V tries it, merges it and approves it.
-2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now, 5 and 10).
-3. Left of the tests' own work (V, 2026-12-26): the suites named after releases join their subject as 3.0 redraws each screen
-   (`tests/SUITES.md`), the rules no check holds (item 172), docs/RULES.md at one rule a line (item 73). What was learned: of 110
-   runs that failed on GitHub from 2026-10-02 to 2026-12-27, the packaged copy's second pass alone found one fault of the app
-   (NEW-180), and a suite failed in WebKit alone 46 times, faults and tests both, so that run stays. The old saving's tests hid a
-   fault by running on code no lifter ran (NEW-536), so they were moved to the account's rows, not deleted.
-   Two tabs on one phone still join a clash by the log's documents (`mergeChunk` and what follows it, sync.ts), with rules of
-   their own beside the rows' one (`decide`, rowsrule.ts): the next place where one rule could do the work of two.
-4. The packages left, their own change after 2.97: NEW-375, and NEW-378 with the security check.
-5. **3.0**, the screens as one, what was planned as 3.1 to 3.6. It starts on its own branch off 2.98's last commit once 2.98's preview
-   is up, without waiting for V to try it (V, 2026-12-27): first the causes the small faults share, which change no screen's
-   look, then the screens, each once V has approved its drawing.
-6. At 3.0, ask V item 112's question. The documents of his claude.ai project are in the project's own files since
-   2026-12-26, so he copies none by hand.
+1. 3.0: what is owed before the push (above), then the one push as `r158`, the one full run in both browsers, the preview,
+   and one message to V with what changed, what is gone or moved, the four questions below and what was not checked.
+   V tries it, merges it and approves it.
+2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now).
+3. The rows 3.0 built with only a check owed turn FIXED as their suite passes on 3.0: `tests/wording.js` (items 9, 58, 110
+   and 117, NEW-371), `tests/set-cards.js` (item 30, NEW-470), `tests/bodyweight.js` (NEW-491), the account suites
+   (NEW-520); NEW-408, NEW-417, NEW-418 and the text size (P-S4-7) have no check yet.
+4. The 22 rows not placed go to the plan's thread for a release each: the look and the logo (items 25, 122, 125, P-3),
+   the charts (items 89, 102, NEW-505), "Pick for Me" (NEW-502 to NEW-504, NEW-522, NEW-523), the packages (NEW-375,
+   NEW-378) and the rest PENDING.md lists.
+5. Left of the tests' own work (V, 2026-12-26 and 2026-12-27): one suite for each part of the app, the suites named after
+   releases joined into their part or removed with what covers each, a list V sees first (`tests/SUITES.md`); the rules no
+   check holds (item 172); docs/RULES.md at one rule a line (item 73), its entry V read again against 3.0's screens.
+6. Two tabs on one phone still join a clash by the log's documents (`mergeChunk` and what follows it, sync.ts), with rules
+   of their own beside the rows' one (`decide`, rowsrule.ts): the next place where one rule could do the work of two.
+7. 3.8, the reminders, next in V's order. Ask V item 112's question when its plans are next worked on.
 
 ## Waiting on V
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
+- With 3.0's preview, four questions, each with a recommendation: Plan has no sections to hide any more (NEW-557); the five
+  pictures on the first page are gone (NEW-558); weekly set targets and hiding a section are further away in Settings
+  (NEW-560); whether any setting of "You" is useless to him, since none was cut (item 76).
+- Told with the preview, no answer needed: Stats' three tiles gave way to "Progress" (NEW-559), the names changed
+  (NEW-561), the recap's first line (NEW-562), 13 replay scripts taken out (NEW-556), and the four actions one tap longer.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).
@@ -149,3 +173,7 @@ The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 - A pull request's jobs: `gh run list --branch <branch>` and `gh run view <id>`. Merge with the tested commit named
   (`-f sha=`), then wait for `main`'s own run and its `live` job, which asks the site itself, before saying live.
 - GitHub starts scheduled jobs hours late, most days between late morning and mid-afternoon.
+- A tracker row keeps every file it named before (`tests/tracker-refs.json`): add to a row, never rewrite it, and name only
+  files the repository tracks. A script taken out of `tests/repro` has to leave every open row's text first (2026-12-28).
+- docs/RULES.md's Tests lines are checked: a check named in quotes right after its suite must be in that suite word for
+  word, so quote one with no quotation marks inside it.
