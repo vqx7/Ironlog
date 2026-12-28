@@ -115,7 +115,8 @@ const PLAN = [
       await P.page.waitForTimeout(150);
       // What each lift shows before anything is typed.
       const shown = await ev(([EXS, LB]) => { const L = window.__ironlog; const d = L.state.draft;
-        return EXS.map(e => { const bi = d.ex.findIndex(b => b.exId === e.id); const b = d.ex[bi];
+        // A lift after the first shows one line until it is opened (3.0): each is opened, then its rows read.
+        return EXS.map(e => { const bi = d.ex.findIndex(b => b.exId === e.id); const b = d.ex[bi]; L.ACT.bOpen({ dataset: { b: String(bi) } });
           const rows = b.sets.map((x, i) => { const f = document.querySelector(`.sg input[data-f="w"][data-b="${bi}"][data-s="${i}"]`); const r = document.querySelector(`.sg input[data-f="r"][data-b="${bi}"][data-s="${i}"]`); return { w: f.value || f.placeholder, filled: f.value !== '', rph: r.placeholder }; });
           return { id: e.id, bi, rows, n: b.sets.length, last: b.last, target: b.target, basis: b.basis || null, tgtW: b.tgt && b.tgt.w != null ? Math.round(b.tgt.w / LB * 100) / 100 : null, sw: b.sw == null ? null : Math.round(b.sw / LB * 100) / 100 }; }); }, [EXS, LB]);
       for (const e of EXS) {
@@ -179,6 +180,7 @@ const PLAN = [
       for (let bi = 0; bi < plan.length; bi++) {
         const e = EXS.find(x => x.id === plan[bi].id); const r = step.reps(e); const reps = Array.from({ length: plan[bi].n }, (_, i) => Array.isArray(r) ? r[Math.min(i, r.length - 1)] : r);
         typed[e.id] = reps;
+        await ev(bi => window.__ironlog.ACT.bOpen({ dataset: { b: String(bi) } }), bi);
         for (let si = 0; si < reps.length; si++) {
           const sel = `.sg input[data-f="r"][data-b="${bi}"][data-s="${si}"]`;
           await P.page.fill(sel, String(reps[si])); await P.page.dispatchEvent(sel, 'input'); await P.page.dispatchEvent(sel, 'change');
@@ -190,7 +192,8 @@ const PLAN = [
       const pre = await ev(([LB]) => { const L = window.__ironlog; return L.state.draft.ex.map(b => ({ id: b.exId, w: b.sets.map(x => Math.round((x.w == null ? 0 : x.w) / LB * 100) / 100), done: b.sets.every(x => x.done), cut: !!b.cut })); }, [LB]);
       ok(pre.every(b => b.done), T + W + 'every set is ticked');
       await ev(() => window.__ironlog.ACT.finish()); await P.page.waitForTimeout(150);
-      for (let k = 0; k < 4; k++) { if (!(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await P.page.waitForTimeout(150); }
+      // "Complete Workout" asks on one sheet where something is left to answer (3.0): saved from it as it stands.
+      for (let k = 0; k < 4; k++) { const kind = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind; }); if (kind !== 'confirm' && kind !== 'finish') break; await ev(kind => document.querySelector(`#modal [data-act="${kind === 'finish' ? 'finSave' : 'mOk'}"]`).click(), kind); await P.page.waitForTimeout(150); }
       const saved = await ev(([LB]) => { const L = window.__ironlog; const s = L.state.sessions[L.state.sessions.length - 1]; return { date: s.date, deload: !!s.deload, ex: s.ex.map(b => ({ id: b.exId, w: b.sets.map(x => Math.round(x.w / LB * 100) / 100), r: b.sets.map(x => x.r), cut: !!b.cut })) }; }, [LB]);
       ok(saved.date === date && !(await ev(() => window.__ironlog.state.draft)), T + W + 'the session is saved under this week\'s date');
       for (const b of saved.ex) {

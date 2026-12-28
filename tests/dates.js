@@ -1,8 +1,8 @@
 // Dates on screen, held to one rule (NEW-111 and NEW-112, 2.48): a date in another year than today's says its year
 // ("Dec 15, 2025"), one in this year does not ("Nov 3"). A feature suite (CLAUDE.md, Tests). Every section fails on
 // 2.47 (`node tests/dates.js baselines/r93.html`) but the guards, which say so.
-//   1  History: a week heading and a cardio row from last year.
-//   2  Stats: "since" the first session, and a lift's sessions in its history sheet.
+//   1  History: the month over a workout and a cardio row from last year.
+//   2  Stats: its Records line, and a lift's workouts on its own page.
 //   3  Today's Body card: the weigh-ins, the tape table and an injury's "since".
 //   4  The session screen: last year's note on the lift.
 //   5  Guards: this year's dates in the same places say no year.
@@ -50,29 +50,31 @@ const tab = (P, t) => P.page.evaluate(t => { const L = window.__ironlog; L.ui.ta
     await tab(P, 'history');
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['history:cardio'] = true; L.render(); }); await wait(150);
     const t = await text(P);
-    ok(t.includes(`Sessions since ${D.oct6}`), `1. History's "since" says its year (Sessions since ${D.oct6})`, t.slice(0, 300));
-    ok(t.toLowerCase().includes(`week of ${D.dec15}`.toLowerCase()), `1. History's week heading from last year says its year ("Week of ${D.dec15}"; 2.47: "Week of Dec 15")`, t.slice(0, 600));
-    ok(t.includes(D.dec20), `1. last year's cardio row says its year (${D.dec20})`, t.slice(0, 800));
+    ok(t.includes(`workouts since ${D.oct6}`), `1. History's "since" says its year (3 workouts since ${D.oct6})`, t.slice(0, 300));
+    // History lists by month since 3.0: a row says its weekday and day, and the month over it says the year where it is another.
+    const months = await P.page.evaluate(() => { const out = {}; let m = ''; for (const e of document.querySelectorAll('#view > .mh, #view > .hc')) { if (e.classList.contains('mh')) m = e.querySelector('h3').innerText.trim(); else out[e.id.replace(/^h-/, '')] = { month: m, row: e.innerText.replace(/\s+/g, ' ').trim() }; } return out; });
+    ok(/^december 2025$/i.test(months.b2.month) && /^november$/i.test(months.q1.month), '1. the month over last year\'s workout says its year ("December 2025"), this year\'s month no year ("November")', months);
+    ok(/^december 2025$/i.test(months.c1.month) && /run/i.test(months.c1.row), '1. last year\'s cardio row is under its month with its year ("December 2025")', months);
   }
   if (run(2)) {
     await tab(P, 'dash');
-    const t = await text(P);
-    ok(t.includes(`since ${D.oct6}`), `2. Stats says sessions logged since ${D.oct6}, with its year`, t.slice(0, 300));
-    await P.page.evaluate(() => window.__ironlog.openModal({ kind: 'exhist', exId: 'bench' })); await wait(200);
-    const h = await text(P, '#modal');
-    ok(h.includes(D.dec15) && h.includes(D.oct6), `2. the bench's history sheet dates its sessions with their year (${D.dec15}, ${D.oct6})`, h.slice(0, 600));
-    await P.page.evaluate(() => window.__ironlog.ACT.mClose());
+    // Stats names no first day since 3.0; its Records line dates the latest PR, here last year's.
+    const t = await text(P, '#view [data-sk="dash:records"] summary');
+    ok(t.includes(D.dec15), `2. Stats' Records dates last year's PR with its year (${D.dec15})`, t.slice(0, 300));
+    // A lift's workouts are listed on its own page since 3.0 (the exercise's history sheet before).
+    const h = await P.page.evaluate(() => window.__t.lift('bench').text);
+    ok(h.includes(D.dec15) && h.includes(D.oct6), `2. the bench's own page dates its workouts with their year (${D.dec15}, ${D.oct6})`, h.slice(0, 600));
   }
   if (run(3)) {
     await tab(P, 'today');
     await P.page.evaluate(() => { const L = window.__ironlog; for (const k of ['today:body', 'today:tape', 'today:injuries']) L.ui.folds[k] = true; L.render(); }); await wait(150);
     const t = await text(P);
     ok(t.includes(D.dec1), `3. Today's Body card dates last year's weigh-in and tape with their year (${D.dec1})`, t.slice(t.indexOf('Body'), t.indexOf('Body') + 800));
-    ok(t.includes(`since ${D.dec15}`), `3. an injury flagged last year says since ${D.dec15}`, t.slice(0, 1500));
+    ok(t.includes(`Since ${D.dec15}`), `3. an injury flagged last year says since ${D.dec15}`, t.slice(0, 1500));
   }
   if (run(4)) {
     await tab(P, 'today');
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(250);
+    await P.page.evaluate(() => window.__ironlog.ACT.startSession({ dataset: { day: '0' } })); await wait(250);
     const t = await text(P);
     ok(t.includes(`Your note from ${D.dec15}: Felt strong`), `4. the session shows last year's note with its year (Your note from ${D.dec15})`, t.slice(0, 900));
     await P.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
