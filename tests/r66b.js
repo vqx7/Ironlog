@@ -499,13 +499,14 @@ const stored = H => H.ev(async secret => {
       // which the menu's Load step button names, and this compares the buttons' look.
       ['an exercise menu', "L.state.settings.onboarded = true; for (const e of L.state.exercises) e.inc = 5 * 0.45359237; L.ui.tab = 'today'; L.render(); document.querySelector('.hero [data-act=\"startSession\"]').click(); L.ACT.bMenu({ dataset: { b: '0' } });"]
     ];
+    const BUTTONS = PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; });
     const read = async (file, dark, code) => {
       const P = await open(file, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
       await P.page.evaluate(`(L => { L.state.settings.theme = '${dark ? 'dark' : 'light'}'; ${code} })(window.__ironlog)`);
       await wait(250);
       // Paired by what each button does, in order: the look is compared, while the words on them are held to the rules of
       // the build under test (tests/wording.js), not to r65.2's.
-      const got = await P.page.evaluate(PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; }), PROPS);
+      const got = await P.page.evaluate(BUTTONS, PROPS);
       await P.ctx.close();
       return got;
     };
@@ -514,19 +515,29 @@ const stored = H => H.ev(async secret => {
        Variation, 2.95; the account's and import's Cancel, 2.95.6) looks exactly as one r65.2 draws in one of these states,
        in the same light or dark. A kind taken out since has no look left to compare (New Machine or Gym, 2.95). */
     const keyed = list => { const seen = {}; return list.map(x => ({ ...x, key: x.k + '#' + (seen[x.k] = (seen[x.k] || 0) + 1) })); };
+    // The look of a button is all but where its sheet puts it: its margins and the width it is given.
+    const look = s => s.split(';').filter(x => !/^(margin-|width=)/.test(x)).join(';');
+    const { SHEETS } = require('./sheetstates');
     const off = []; let n = 0;
     for (const dark of [false, true]) {
       const old = [];
       for (const [, code] of STATES) old.push(keyed(await read(R652, dark, code)));
-      const looks = new Set(old.flat().map(x => x.s));
+      const looks = new Set(old.flat().map(x => look(x.s)));
       for (const [i, [name, code]] of STATES.entries()) {
         const b = keyed(await read(SOURCE, dark, code));
         n += b.length;
         for (const y of b) {
           const x = old[i].find(z => z.key === y.key);
-          if (x ? x.s !== y.s : !looks.has(y.s)) off.push({ name, dark, was: x || null, now: y });
+          if (x ? x.s !== y.s : !looks.has(look(y.s))) off.push({ name, dark, was: x || null, now: y });
         }
       }
+      // Every sheet the app opens now (tests/sheetstates.js): each full-width button on it looks as one of r65.2's.
+      const P = await open(SOURCE, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
+      for (const [name, seed, taps] of SHEETS) {
+        await P.page.evaluate(`(async () => { const L = window.__ironlog; L.ui.modal = null; document.getElementById('modal').hidden = true; L.state = L.normalize({ v: L.state.v }); L.ui.pages = []; L.state.settings.theme = '${dark ? 'dark' : 'light'}'; { ${seed} } L.render(); { ${taps} } await new Promise(r => setTimeout(r, 40)); })()`);
+        for (const y of await P.page.evaluate(BUTTONS, PROPS)) { n++; if (!looks.has(look(y.s))) off.push({ name, dark, was: null, now: y }); }
+      }
+      await P.ctx.close();
     }
     ok(n > 50 && !off.length, `5. all ${n} full-width buttons, light and dark, look exactly as on r65.2`, off.slice(0, 3));
   }

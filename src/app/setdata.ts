@@ -47,7 +47,7 @@ import { cloudStop, cloudSync, cq, photoSyncSoon, setCloud } from './sync';
 import { timings } from './timing';
 import type { TimedPart } from './timing';
 import { say } from './toast';
-import { DAY_MIN, HOUR_MIN, MINUTE_S, SECOND_MS, iso } from './util';
+import { DAY_MIN, HOUR_MIN, MINUTE_S, SECOND_MS, count, iso } from './util';
 import { navRow, rowHead } from './view';
 import type { Part } from './view';
 
@@ -390,7 +390,7 @@ ${
     : nothing
 }${
     faults.length
-      ? html`<ul class="clist">${faults
+      ? html`<p class="small u-m0">${count(faults.length, 'logged error')}</p><ul class="clist">${faults
           .slice(-LOG_SHOWN)
           .reverse()
           .map(

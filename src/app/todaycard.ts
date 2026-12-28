@@ -8,6 +8,7 @@ import type { Card } from './due';
 import { PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
 import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
 import { fmtDate, fmtWith, todayEye, whenWords, WEEKDAYS, workoutName } from './format';
+import { spanDays } from './breaks';
 import { count, dayOfWeek, pctOf, today } from './util';
 import { APP_NAME } from './config';
 import {
@@ -121,7 +122,10 @@ function readyEye(c: Card): string {
   const R = activeRoutine(),
     t = today(),
     light = breakOn(t);
-  if (light?.k === 'deload') return 'Deload';
+  if (light?.k === 'deload') {
+    const n = spanDays(light);
+    return n > 1 ? `Deload · Day ${spanDays({ from: light.from, to: t })} of ${n}` : 'Deload';
+  }
   if (R.schedule !== 'weekly') return dayLabel(R, c.di);
   return c.di === dayOfWeek(t) || noLog() ? 'Today' : `Planned ${DAYS[c.di]}`;
 }

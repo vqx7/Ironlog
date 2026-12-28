@@ -343,7 +343,7 @@ const SCREENS = [
       const ch = document.getElementById('chEx');
       return { text: /e1RM/.test(sec.innerText), tile: tile ? tile.innerText.replace(/\s+/g, ' ').trim() : null, tip: tip ? tip.dataset.tip : null, head, chart: ch ? ch.getAttribute('aria-label') : null };
     });
-    ok(!r.text && r.tile && /^\d+(\.\d+)? ?lb .*Best estimate for 1 rep/.test(r.tile) && r.tip && /estimated one-rep max \(e1RM\)/.test(r.tip) && r.head.includes('Best Estimate') && /^Best Estimate by workout: \d+(\.\d+)?\slb on /.test(r.chart),
+    ok(!r.text && r.tile && /^\d+(\.\d+)? ?lb .*Best estimate for 1 rep/.test(r.tile) && r.tip && /^Best estimate, or e1RM: the most you could lift once\b.*Not a tested max/.test(r.tip) && r.head.includes('Best Estimate') && /^Best Estimate by workout: \d+(\.\d+)?\slb on /.test(r.chart),
       '6. Lifts says Best estimate on its tile, its table and its chart, never e1RM, the tile\'s tip saying it is an estimated one-rep max (e1RM)', r);
     await Q.page.context().close();
   }

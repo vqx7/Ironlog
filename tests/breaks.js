@@ -132,12 +132,11 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     const r = await ev(P, () => { const L = window.__ironlog; const x = (L.IDX().byEx.bench || []).find(q => q.date === '2026-11-23'); return { deload: x ? x.deload : null, today: L.deloadToday() }; });
     ok(r.deload === true, '2. a session on a day marked a deload afterwards is read as a deload: out of its trend and its target', r);
     ok(r.today === true, '2. today is a deload day', r);
-    /* 3.0's card on a deload day: "Deload" after the date, the workout at its deload sets, "Start Workout", and Take a
-       Break marked as on (2.98: a pill "Deload · Day 3/7" and "Start Deload Session"). The day of it, 3 of 7, is in Take a
-       Break's list (section 5). */
+    /* 3.0's card on a deload day: "Deload · Day 3 of 7" after the date, the workout at its deload sets, "Start Workout", and Take a
+       Break marked as on (2.98: a pill "Deload · Day 3/7" and "Start Deload Session"). */
     const card = await ev(P, () => { const h = document.querySelector('#view .hero'), t = q => ((h.querySelector(q) || {}).innerText || '').replace(/\s+/g, ' ').trim(), b = h.querySelector('[data-act="brkOpen"]');
       return { eyebrow: t('.eyebrow'), sub: t('.hero-t p.small'), start: t('[data-act="startSession"]'), primary: !!h.querySelector('[data-act="startSession"].primary'), brk: !!b && b.classList.contains('on') && b.classList.contains('k-deload') }; });
-    ok(/^Wed Dec 9 · Deload$/i.test(card.eyebrow) && /^1 exercise · 2 sets · /.test(card.sub) && /^Start Workout$/i.test(card.start) && card.primary && card.brk, "2. Today's card: Deload after the date, the workout at its deload sets, and Start Workout", card);
+    ok(/^Wed Dec 9 · Deload · Day 3 of 7$/i.test(card.eyebrow) && /^1 exercise · 2 sets · /.test(card.sub) && /^Start Workout$/i.test(card.start) && card.primary && card.brk, "2. Today's card: the deload and the day of it after the date, the workout at its deload sets, and Start Workout", card);
     await P.page.click('#view .hero [data-act="startSession"]'); await wait(200);
     const d = await ev(P, () => { const D = window.__ironlog.state.draft; return D ? { deload: D.deload, sets: D.ex.map(b => b.sets.length) } : null; });
     ok(d && d.deload === true && d.sets.every(n => n === 2), "2. it starts a deload session: half the sets, rounded up", d);

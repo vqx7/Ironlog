@@ -387,7 +387,7 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 .wkbar .w.add .dn::after{content:"+";position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:var(--surface);color:var(--muted);box-shadow:0 0 0 1px var(--line);font:800 calc(11*var(--t))/calc(13*var(--t)) var(--font);text-align:center}
 @media (prefers-reduced-motion:reduce){.wkbar .w .dn{transition:none}}
 /* This week's days (NEW-107): one row a day, a tap away as the calendar's days are. */
-.wkdays{list-style:none;margin:8px 0 0;padding:0}
+.wkdays{list-style:none;margin:8px 0 2px;padding:0}
 .wkdays li+li{border-top:1px solid var(--line-soft)}
 .wkday{-webkit-appearance:none;appearance:none;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin:0;padding:6px 2px;border:0;background:transparent;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 span.wkday{cursor:default}
@@ -543,7 +543,7 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 /* The way back from a page inside a tab. */
 .bk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px 0 0;margin:8px 0 -14px;border:0;background:none;color:var(--muted);font:600 calc(14*var(--t)) var(--font);cursor:pointer}
 .bk::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 2px 0 3px}
-.stk{display:block;padding:10px 0 12px;border-bottom:1px solid var(--line)}.stk:last-child{border-bottom:0}
+.stk{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.stk:last-child{border-bottom:0}
 .stk .seg{margin-top:8px;width:100%}.stk .seg button{flex:1;padding:0 4px}
 /* A switch: 30 px tall to look at, 44 to press. */
 .swt{flex:none;width:50px;height:30px;border-radius:999px;background:var(--surface-3);position:relative;border:0;padding:0;cursor:pointer}
@@ -639,7 +639,7 @@ label.field{display:block;font-size:calc(13*var(--t));font-weight:600;color:var(
 label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:var(--ink);font-weight:400}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* Settings pairs whose choices do not fit half of a 320 px screen stack instead. */
-@media (max-width:359px){.grid2.one-narrow{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:359px){.grid2:has(input[type=date]){grid-template-columns:minmax(0,1fr)}}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 
 /* A whole row is the switch's 44 px touch target (r55, from the audit: Settings' rows were 20 px tall). */
@@ -734,7 +734,7 @@ label.field.across>select{flex:1;min-width:0;margin-top:0}
 .bh-m{min-width:0;align-self:center}
 .block.folded{padding:0;overflow:hidden}
 .fdr{display:flex;align-items:center}
-.fdr .bgrip{z-index:1;margin:0 -6px 0 8px}
+.fdr .bgrip{z-index:1;margin:0 -6px 0 8px}.fdr .bgrip::before{left:-10px;right:-10px}
 .block.folded .ssh{margin:12px 16px 0}
 /* A lift ahead: its name over its next set, which stands in the open card's columns, at the open card's edges. */
 .block.ah{padding:8px 16px 12px}
@@ -967,7 +967,7 @@ ol.steps li{margin:2px 0}
 .ob{min-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:14px;padding:10px 0 28px}
 body.obmode .tabs,body.obmode header.top{display:none}
 body.obmode .ob{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
-body.obmode main,body.obmode #view{padding-bottom:24px}
+body.obmode #view{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 .ob-logo{font:800 calc(44*var(--t))/1 var(--display);letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:flex-end;gap:0;margin:0}
 .ob-logo span{color:var(--muted);font-weight:600}
 .ob-logo .rn{color:var(--ink);font-weight:800}
@@ -975,11 +975,13 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .ob-logo .mark{height:.9em;width:auto;margin:0 .08em .03em 0;flex:none}
 .ob-splash .ob-logo{font-size:calc(52*var(--t))}
 /* The first page (firstpage.ts). */
-.ob.f1{gap:0;min-height:0;padding:8px 0 30px}
+.ob.f1{gap:0;min-height:0;padding:8px 0 0}
 .f1h{font:800 calc(44*var(--t))/1 var(--display);text-transform:uppercase;margin:6px 0 16px;text-wrap:balance}
-.f1 .pair .btn{min-height:50px}
+.f1 .pair .btn{min-height:50px}.f1 .btn:not(.primary){background:var(--surface-2);border-color:transparent}
 .f1l{justify-content:center;margin-top:8px}
 .f1c{text-align:center;margin-top:14px}
+/* The shortest phones: every way in on screen with no scroll. */
+@media (max-height:600px){.f1h{font-size:calc(36*var(--t));margin:0 0 10px}.f1l{margin-top:0}.f1c{margin-top:4px}body.obmode #view{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}}
 .f1d{margin:18px 0 0}
 .f1d .chip{min-width:52px;min-height:52px;font-size:calc(18*var(--t))}
 .mark .mk-p{fill:var(--brand)}.mark .mk-h{fill:var(--brand-bar)}
@@ -1127,7 +1129,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-inline:7px
 .hero .overb{color:var(--yellow)}
 .eyebrow{font:600 calc(12*var(--t)) var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
 .hero .btn{background:color-mix(in srgb,var(--on-hero) 9%,transparent);color:var(--on-hero);border-color:transparent}
-.hero .btn.primary{background:var(--volt);color:var(--on-volt);border-color:transparent;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 6px 20px color-mix(in srgb,var(--volt) 25%,transparent)}
+.hero .btn.primary,.f1 .btn.primary{background:var(--volt);color:var(--on-volt);border-color:transparent;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 6px 20px color-mix(in srgb,var(--volt) 25%,transparent)}
 .hero .btn.noted{box-shadow:inset 0 0 0 1px var(--on-hero)}
 .hero .tag.blue{background:color-mix(in srgb,var(--on-hero) 16%,transparent);color:var(--on-hero)}
 .btn.big{font:800 calc(23*var(--t)) var(--display);letter-spacing:.07em;text-transform:uppercase;min-height:58px;margin-top:16px;border-radius:999px}

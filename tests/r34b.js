@@ -237,9 +237,10 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     ok(tt.date >= 150, 'the body date field is wide enough for the year at 320 px (its own row)' + T, tt.date);
     ok(tt.lh >= 44, 'standalone link buttons (Calibration Set, Not now, I Have an Account) are 44 px tall' + T, tt.lh);
 
-    // 2j. Settings at 320 px: the weigh-in reminder has the full width; the rest timer choices are short.
-    const st = await ev(async () => { const L = window.__ironlog; const go = async g => { L.ui.pages = []; L.ui.tab = 'settings'; L.render(); document.querySelector(`#setTab [data-act="setOpen"][data-g="${g}"]`).click(); await new Promise(r => setTimeout(r, 100)); }; await go('you'); const w = document.querySelector('#setPage select[data-set="bwEvery"]').getBoundingClientRect().width; await go('workout'); return { w, opts: [...document.querySelectorAll('#setPage [data-act="setTo"][data-s="timerMode"]')].map(o => o.textContent.trim()) }; });
-    ok(st.w >= 250 && st.opts.every(t => t.length <= 22), 'Settings at 320 px: Weigh-in reminder full width, rest timer choices of 22 characters or fewer' + T, st);
+    // 2j. Settings at 320 px: the weigh-in reminder's choices all fit their menu; the rest timer choices are short.
+    const st = await ev(async () => { const L = window.__ironlog; const go = async g => { L.ui.pages = []; L.ui.tab = 'settings'; L.render(); document.querySelector(`#setTab [data-act="setOpen"][data-g="${g}"]`).click(); await new Promise(r => setTimeout(r, 100)); }; await go('you'); const e = document.querySelector('#setPage select[data-set="bwEvery"]'), cs = getComputedStyle(e), cx = document.createElement('canvas').getContext('2d'); cx.font = cs.font;
+      const w = { room: e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), need: Math.max(...[...e.options].map(o => cx.measureText(o.textContent.trim()).width)) }; await go('workout'); return { w, opts: [...document.querySelectorAll('#setPage [data-act="setTo"][data-s="timerMode"]')].map(o => o.textContent.trim()) }; });
+    ok(st.w.need > 20 && st.w.need <= st.w.room && st.opts.length === 3 && st.opts.every(t => t.length <= 22), 'Settings at 320 px: every choice of the weigh-in reminder fits its menu, rest timer choices of 22 characters or fewer' + T, st);
     const wide = await ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth);
     ok(wide, 'no sideways scroll on Settings at 320 px' + T);
     ok(!P.errors.length, 'session screen: no page errors' + T, P.errors);

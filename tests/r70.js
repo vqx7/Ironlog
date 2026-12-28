@@ -151,7 +151,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     ok(['today:tiles', 'today:coach', 'today:body'].every(k => fresh.hidden.includes(k)) && !fresh.pvol, '2. the other four sections a new install hides stay hidden (a guard)', fresh.hidden);
     // R70-4, the review of r70: Layout's Default layout tip says what the button does now.
     const tip = await F.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'look' } }); const b = document.querySelector('[data-act="layoutDefault"]'); return b && b.getAttribute('data-tip') ? b.getAttribute('data-tip').replace(/\*\*/g, '') : null; }); // as shown: the marks gone
-    ok(!!tip && !/Schedule/.test(tip) && /Weekly Volume hidden on Plan/.test(tip), '2. R70-4: the Default layout tip no longer says Schedule is hidden', tip);
+    ok(!!tip && !/Schedule/.test(tip) && /At a Glance, Coach, and Body hidden on Today/.test(tip) && fresh.hidden.length === 3, '2. R70-4: the Default layout tip no longer says Schedule is hidden', { tip, hidden: fresh.hidden });
     // A phone's own layout with Schedule hidden, saved and opened again: it stays hidden.
     const kept = await F.page.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.hidden = ['program:schedule']; L.state = L.normalize(S); L.saveNow(); L.ui.tab = 'program'; L.ui.pages = []; L.render(); return { hidden: L.state.settings.hidden.slice(), shown: !!document.querySelector('#view [data-act="schedOpen"]') }; });
     ok(kept.hidden.includes('program:schedule') && kept.shown, '2. a phone whose layout hides Schedule keeps that in its log, and Plan offers Schedule all the same (a guard)', kept);
@@ -260,25 +260,21 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow();
       L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.render();
       const rows = [...document.querySelectorAll('#view [data-sk="today:session"] .nav')].map(e => ({ name: e.querySelector('b').textContent, best: (e.querySelector('.pvbest') || { textContent: '' }).textContent }));
-      // The board, every lift shown and open.
-      L.ui.tab = 'dash'; L.ui.bestsAll = true; L.render();
-      const board = {}; document.querySelectorAll('#view .bests .bx').forEach(b => { const name = b.querySelector('.bn').textContent; const from = b.querySelector('p'); board[name] = { s: b.querySelector('.bs').textContent, from: from ? from.textContent : '', recs: [...b.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())).filter(c => c.length === 3) }; });
+      // The board: a row a lift, its heaviest set at the right, and under its name that set's day with the best estimate or best set and its day.
+      L.ACT.bestsOpen({ dataset: {} });
+      const board = {}; document.querySelectorAll('#modal [data-act="liftOpen"]').forEach(b => { board[b.querySelector('b').textContent] = { heavy: b.querySelector('.v b').textContent, said: b.querySelector('.a > span').textContent }; });
       return { rows, board };
     });
     const fmt = x => x.replace(/\s+/g, ' ').trim();
     const agree = r.rows.map(x => {
-      const b = r.board[x.name]; if (!b) return { ...x, board: null, ok: false };
-      const m = x.best.match(/^(Best|Heaviest) (.+), (\w{3} \d{1,2}(?:, \d{4})?)$/);
-      if (!m) return { ...x, board: b, ok: false };
-      /* Best names the set the estimate is from, or (REV16-C6) a set the board lists at that set's load or heavier
-         with more reps, the stronger one, past the reps an estimate reads. */
-      const wr = t => { const q = /([\d.,]+)×(\d+)/.exec(t || ''); return q ? [+q[1].replace(/,/g, ''), +q[2]] : null; };
-      const est = wr(fmt(b.from).replace(/^Best estimate from /, '')), me = wr(m[2]);
-      const stronger = !!est && !!me && me[0] >= est[0] && me[1] >= est[1] && (me[0] > est[0] || me[1] > est[1]) && b.recs.some(c => c[0].replace(/\s(lb|kg)$/, '') === String(me[0]) && c[1] === String(me[1]) && c[2] === m[3]);
-      // A lift with no estimate of a load names its best set, which the board lists with its records.
-      const listed = !est && b.recs.some(c => c[0].replace(/\s(lb|kg)$/, '') === m[2].split('×')[0] && c[1] === m[2].split('×')[1] && c[2] === m[3]);
-      const okBest = m[1] === 'Best' && ((fmt(b.from) === `Best estimate from ${m[2]}.` && new RegExp(`best est [^·]*, ${m[3]}`).test(b.s)) || stronger || listed);
-      return { ...x, board: b, ok: okBest };
+      const b = r.board[x.name], m = /^Best (.+), (\w{3} \d{1,2}(?:, \d{4})?)$/.exec(fmt(x.best));
+      if (!b || !m) return { ...x, board: b || null, ok: false };
+      const said = fmt(b.said), at = m[2], other = said.split(' · ')[1];
+      // One set is both the heaviest and the best: Today's set and day are the row's own.
+      if (!other) return { ...x, board: b, ok: m[1] === fmt(b.heavy) && said.endsWith(`, ${at}`) };
+      // The best set is another: named with its day, or the one the best estimate is from (within 5% of load x (1 + reps / 30)).
+      const est = /^best estimate ([\d.,]+) \S+(?: per dumbbell)?, (.+)$/.exec(other), q = /([\d.,]+)×(\d+)/.exec(m[1]);
+      return { ...x, board: b, ok: est ? est[2] === at && !!q && Math.abs((+q[1] * (1 + q[2] / 30)) / +est[1].replace(/,/g, '') - 1) < 0.05 : other === `best set ${m[1]}, ${at}` };
     });
     ok(r.rows.length > 0 && agree.every(x => x.ok), '6. 379: each lift on the Workout Preview names its best set and date, the same as Stats\' All-Time Bests (r69: none)', agree.filter(x => !x.ok).slice(0, 3));
     ok(agree.every(x => /^Best /.test(x.best)), '6. every lift names its best set by weight and reps, in one word (2.97; a lift with no estimate said its heaviest)', agree.map(x => x.best));

@@ -1576,13 +1576,13 @@ async function finish() {
     await page.click('#modal [data-act="brkGo"]'); await wait(150); await H.quiet();
     c = await hero(); c.on = await onNow();
     // 3.0's card on a deload day says "Deload" after the date and keeps "Start Workout" (tests/breaks.js, 2); the day of it is in Take a Break's list.
-    ok(go === 'Start 7-Day Deload' && c.eye === 'Mon Nov 16 · Deload' && c.on === 'Deload Nov 16 to Nov 22 · day 1 of 7' && !c.ban && c.start === 'Start Workout' && c.primary, '23. Plan, 1 Week: Start 7-Day Deload; the card says Deload, Day 1 of 7, the ask gone, and starts a deload', { go, c });
+    ok(go === 'Start 7-Day Deload' && c.eye === 'Mon Nov 16 · Deload · Day 1 of 7' && c.on === 'Deload Nov 16 to Nov 22 · day 1 of 7' && !c.ban && c.start === 'Start Workout' && c.primary, '23. Plan, 1 Week: Start 7-Day Deload; the card says Deload, Day 1 of 7, the ask gone, and starts a deload', { go, c });
     await H.start();
     let d = await H.draft(); let r = await H.row(0, 0);
     ok(d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 200, '23. the deload Monday: the squat 2 sets of 3 at 200 (90% of 225 in whole steps)', { deload: d.deload, sets: d.ex[0].sets.length, w: r.w });
     await doAll([6]);
     await H.day(addD(T0, 2)); c = await hero(); c.on = await onNow(); await H.start(); d = await H.draft(); r = await H.row(0, 0);
-    ok(c.eye === 'Wed Nov 18 · Deload' && c.on === 'Deload Nov 16 to Nov 22 · day 3 of 7' && d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 165, '23. Wednesday, day 3 of 7: the bench 2 sets at 165', { c, sets: d.ex[0].sets.length, w: r.w });
+    ok(c.eye === 'Wed Nov 18 · Deload · Day 3 of 7' && c.on === 'Deload Nov 16 to Nov 22 · day 3 of 7' && d.deload && d.ex[0].sets.length === 2 && Number(r.w) === 165, '23. Wednesday, day 3 of 7: the bench 2 sets at 165', { c, sets: d.ex[0].sets.length, w: r.w });
     await doAll([10]);
     await H.day(addD(T0, 4)); await H.start(); d = await H.draft(); r = await H.row(0, 0);
     ok(d.deload && Number(r.w) === 120, '23. Friday: the row at 120', { w: r.w });
