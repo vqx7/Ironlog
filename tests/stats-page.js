@@ -39,7 +39,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
   const be = async (sessions, more = {}) => {
     await ev(([PLAN, sessions, more]) => {
       const L = window.__ironlog, st = L.state;
-      Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false, hidden: ['today:coach'], secOrder: {}, blockWeeks: undefined }, more.settings || {});
+      Object.assign(st.settings, { onboarded: true, unit: 'lb', rirMode: 'off', timerMode: 'off', autoDone: false, push: undefined, hidden: ['today:coach'], secOrder: {}, blockWeeks: undefined }, more.settings || {});
       for (const [m, b] of Object.entries(more.bands || {})) { st.settings.bands[m] = b; st.settings.ownTargets = [m]; }
       if (!more.bands) { st.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); st.settings.ownTargets = []; }
       const it = ([exId, sets, repMin, repMax]) => ({ uid: 'u' + exId, exId, sets, repMin, repMax, rir: 2, rest: 120, ss: null });
@@ -209,7 +209,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await fits("A muscle's page"); await tap('.bk');
     const more = await ev(() => { const b = document.querySelector('#sec-volume [data-act="dashMore"]'); return b && b.textContent; });
     if (ok(/^\d+ More$/.test(more || ''), 'the muscles with no target wait behind a button', more)) { const n0 = bars.length; await tap('#sec-volume [data-act="dashMore"]'); ok((await texts('#sec-volume .mrow')).length === n0 + nums(more)[0], 'and it shows that many'); }
-    await tap('#sec-volume [data-act="bandsGo"]'); ok((await kind()) || await ev(() => window.__ironlog.ui.tab) === 'settings', '"Targets" leads to them'); 
+    await tap('#sec-volume [data-act="bandsGo"]'); ok((await page())?.g === 'targets', '"Targets" leads to them'); await tap('.bk'); 
     // A week with a rest day is left out, and an i says so.
     await be(weeks().filter(s => s.id !== 's14'), { breaks: [{ id: 'b', k: 'rest', from: day(14), to: day(14) }] }); await fold('volume');
     ok(await ev(() => !!document.querySelector('#avgLine .tipi, #avgLine [data-tip]')), 'weeks left out of the average are named behind an i', await text('#avgLine'));

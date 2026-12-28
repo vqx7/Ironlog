@@ -35,7 +35,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
       const it = ([exId, sets, repMin, repMax]) => ({ uid: 'u' + exId, exId, sets, repMin, repMax, rir: 2, rest: 120, ss: null });
       const days = [0, 1, 2, 3, 4, 5, 6].map(i => (i === 2 ? { id: 'd2', name: 'Full Body', rest: false, items: (more.plan || PLAN).map(it) } : { id: 'd' + i, name: 'Rest', rest: true, items: [] }));
       Object.assign(st, { routines: [{ id: 'R', name: 'One Day', schedule: 'weekly', days }], activeRoutineId: 'R', sessions, cardio: [], breaks: [], bodyweights: more.bw === undefined ? [{ id: 'w', date: sessions[0] ? sessions[0].date : '2026-12-01', kg: 80, demo: false }] : more.bw, measurements: [], injuries: [], draft: null, trash: [] });
-      st.exercises = st.exercises.filter(e => !e.custom);
+      st.exercises = st.exercises.filter(e => !e.custom); st.exercises.forEach(e => { delete e.archived; });
       for (const [id, x] of Object.entries(more.ex || {})) { const e = st.exercises.find(q => q.id === id); if (e) Object.assign(e, x); else st.exercises.push({ id, custom: true, ...x }); }
       L.state = L.normalize(st); Object.assign(L.ui, { tab: 'dash', todayDay: null, away: null, modal: null, pages: [], liftMk: {}, liftWhat: undefined, folds: {}, dashMore: {} }); document.getElementById('modal').hidden = true; L.invalidate(); L.saveNow(); L.render();
     }, [PLAN, sessions, more]);
@@ -145,7 +145,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     await be(bench(), { plan: PLAN.slice(1) }); await ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); e.archived = true; window.__ironlog.invalidate(); }); await lift('bench');
     t = await page(); ok(/Not in your library now · Last done Dec 9/.test(t) && !(await P.page.$('#liftNext')) && /7 since Oct 28/.test(t), 'taken out of the library: its past stays, with nothing asked', t.slice(0, 300));
     // A pain pause, and a lift held at its weight, say why nothing moves.
-    await be(bench(), { ex: { bench: { hold: true } } }); await lift('bench'); ok(/held/.test(await ev(() => (document.querySelector('.lp-n [data-tip]') || {}).dataset?.tip || '')), 'held: its i says so', await ev(() => (document.querySelector('.lp-n [data-tip]') || {}).dataset?.tip));
+    await be(bench(), { ex: { bench: { hold: true } } }); await lift('bench'); ok(/held/i.test(await ev(() => (document.querySelector('#liftNext [data-tip]') || {}).dataset?.tip || '')), 'held: its i says so', await ev(() => (document.querySelector('#liftNext [data-tip]') || {}).dataset?.tip));
   }
 
   if (run(5)) {
