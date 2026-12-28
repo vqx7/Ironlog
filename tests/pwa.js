@@ -44,7 +44,7 @@ const server = http.createServer((req, res) => {
   const lightTheme = await page.evaluate(() => { const L = window.__ironlog; L.state.settings.theme = 'light'; L.render(); const v = document.querySelector('meta[name=theme-color]').content; L.state.settings.theme = 'dark'; L.render(); return v; });
   ok(/^rgb\(242, 243, 245\)$/.test(lightTheme), 'the status bar colour follows the light theme (' + lightTheme + ')');
   // The libraries' and fonts' licenses travel with the copies this build serves (r34).
-  const lic = await page.evaluate(async () => { const r = await fetch('LICENSES.txt'); const t = r.ok ? await r.text() : ''; const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const a = [...document.querySelectorAll('#view a')].find(x => /licenses/i.test(x.textContent)); const link = a ? a.getAttribute('href') : null; const label = a ? a.textContent.trim() : null; L.state.settings.onboarded = ob; return { ok: r.ok, t, link, label }; });
+  const lic = await page.evaluate(async () => { const r = await fetch('LICENSES.txt'); const t = r.ok ? await r.text() : ''; const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); const a = [...document.querySelectorAll('#view a')].find(x => /licenses/i.test(x.textContent)); const link = a ? a.getAttribute('href') : null; const label = a ? a.textContent.trim() : null; L.state.settings.onboarded = ob; return { ok: r.ok, t, link, label }; });
   ok(lic.ok && ['Chart.js', 'SortableJS', 'three.js', cfg.FONT_DISPLAY, cfg.FONT_BODY, 'Permission is hereby granted', 'SIL Open Font License'].every(k => lic.t.includes(k)) && lic.link === 'LICENSES.txt', 'LICENSES.txt is served with the MIT and OFL texts, linked from Settings > Diagnostics', { ok: lic.ok, n: lic.t.length, link: lic.link });
   // Every package whose code the build serves or bundles has its notice in LICENSES.txt: the page's own lit-html, the
   // account connector and each package bundled inside it (read from its package.json, so a new one cannot be missed).
@@ -60,7 +60,9 @@ const server = http.createServer((req, res) => {
   // The copyright line (2.95.1, item 94; V 2026-12-21: "VS" until he gives his full legal name), one value in config.ts:
   // in Settings under the version, and in the repository's README and CHANGELOG's home, README.md.
   {
-    const shown = await page.evaluate(() => { const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const v = [...document.querySelectorAll('#view p')].find(p => /^Version /.test(p.textContent.trim())); const next = v && v.parentElement ? [...v.parentElement.querySelectorAll('p')].map(p => p.textContent.trim()) : []; L.state.settings.onboarded = ob; L.ui.tab = 'today'; L.render(); return next; });
+    const shown = await page.evaluate(() => { const L = window.__ironlog; const ob = L.state.settings.onboarded; L.state.settings.onboarded = true; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } });
+      // 3.0: a row of "More", What's New, has the version at its right and the copyright under its name.
+      const v = [...document.querySelectorAll('#view .nav .v')].find(p => /^Version /.test(p.textContent.trim())); const next = v ? [...v.closest('.nav').querySelectorAll('.a > span')].map(p => p.textContent.trim()) : []; L.state.settings.onboarded = ob; L.ui.tab = 'today'; L.ui.pages = []; L.render(); return next; });
     const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
     ok(cfg.COPYRIGHT === '© 2026 VS' && shown.includes(cfg.COPYRIGHT) && readme.includes(`${cfg.COPYRIGHT}. All rights reserved.`), `the copyright line, "${cfg.COPYRIGHT}", is in Settings beside the version and in the README`, { cr: cfg.COPYRIGHT, shown });
   }
@@ -109,7 +111,9 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.rirMode = 'on'; L.makeDemo(); L.render(); localStorage.setItem('ironlog.v1.tipWake', '1'); });
   await ctx.setOffline(true);
   await page.reload(); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
-  ok(await page.evaluate(() => !!document.querySelector('.hero') && document.querySelectorAll('#view .sec').length > 2), 'offline: the app opens with its data');
+  // Today with its workout, the lifts in it and its two sections (3.0), and History with every workout counted.
+  const off = await page.evaluate(() => { const L = window.__ironlog; const today = { card: !!document.querySelector('.hero [data-act="startSession"]'), lifts: document.querySelectorAll('#view .pvw [data-act="liftOpen"]').length, secs: document.querySelectorAll('#view .sec').length }; L.ui.tab = 'history'; L.render(); const n = L.state.sessions.length, said = document.querySelector('#view .ph .meta').textContent.trim(), rows = document.querySelectorAll('#view .hc').length; L.ui.tab = 'today'; L.render(); return { today, n, said, rows }; });
+  ok(off.today.card && off.today.lifts > 2 && off.today.secs >= 2 && off.n > 10 && off.said.startsWith(`${off.n} workouts since `) && off.rows > 2, 'offline: the app opens with its data', off);
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(150);
   await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await page.waitForTimeout(150);
   await page.click('.rirb[data-b="0"][data-s="0"]'); await page.waitForTimeout(100);
