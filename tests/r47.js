@@ -22,7 +22,8 @@ const CLOCK = '2026-10-15T10:00:00';
       L.state.settings.onboarded = true; L.makeDemo(); L.saveNow(); L.render();
       document.querySelector('[data-act="startSession"]').click(); L.render();
       return L.state.draft.ex.map((b, i) => {
-        const tip = document.querySelector(`#blk-${i} .hint .tipi`);
+        if (i) L.ACT.bOpen({ dataset: { b: String(i) } });
+        const tip = document.querySelector(`#strip-${i} .tipi`);
         return { lift: L.EX(b.exId).name, target: !!b.target, why: L.whyTarget(b),
           shown: tip && tip.getAttribute('data-tip'), label: tip && tip.getAttribute('aria-label'),
           hint: b.hint || '', last: b.last || '' };
@@ -57,27 +58,28 @@ const CLOCK = '2026-10-15T10:00:00';
       L.state = L.normalize(L.state); L.invalidate(); L.state.draft = null; L.saveNow(); L.render();
       document.querySelector('[data-act="startSession"]').click(); L.render();
       const i = L.state.draft.ex.findIndex(x => x.exId === lift); const b = L.state.draft.ex[i];
-      const tip = document.querySelector(`#blk-${i} .hint .tipi`);
+      if (i) L.ACT.bOpen({ dataset: { b: String(i) } });
+      const tip = document.querySelector(`#strip-${i} .tipi`);
       return b && b.basis ? { why: L.whyTarget(b), basis: b.basis, shown: tip && tip.getAttribute('data-tip') } : null;
     });
     // Since r54 the note gives V's one rule for every session: fewer sets or reps than usual, or done lighter, on any day.
-    ok(r && /The target comes from your last full session/.test(r.why) && /one with fewer sets or reps than usual, or done lighter, does not set one\./.test(r.why) && r.shown === r.why,
+    ok(r && /The target comes from your last full workout/.test(r.why) && /one with fewer sets or reps than usual, or done lighter, does not set one\./.test(r.why) && r.shown === r.why,
       'a target from an earlier full session names its date, and says one with fewer sets or reps than usual, or done lighter, does not set one (V\'s one rule, r54)', r);
     ok(!P.errors.length, 'no page errors (basis)', P.errors);
     await P.ctx.close();
   }
 
-  // ---- 3. Stats' Next session is the same suggestion, so it carries the same reason.
+  // ---- 3. A lift's page says what is next (Stats' Next Session before 3.0): the same suggestion, so the same reason.
   {
     const P = await open('index.html', { browser, clock: CLOCK });
     const r = await P.page.evaluate(() => { const L = window.__ironlog;
       L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = []; L.saveNow();
-      L.ui.tab = 'dash'; L.ui.folds['dash:lifts'] = true; L.render();
-      document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render();
-      const n = document.getElementById('nextLine'); const tip = n && n.querySelector('.tipi');
-      return { line: n && n.textContent.replace(/\s+/g, ' ').trim(), why: tip && tip.getAttribute('data-tip') };
+      const day = L.activeRoutine().days.find(d => d.items.length);
+      L.ui.tab = 'dash'; L.render(); L.ACT.liftOpen({ dataset: { ex: day.items[0].exId } });
+      const n = document.querySelector('#view #liftNext h3'); const tip = n && n.querySelector('.tipi');
+      return { line: n && document.getElementById('liftNext').textContent.replace(/\s+/g, ' ').trim(), why: tip && tip.getAttribute('data-tip') };
     });
-    ok(r.line && /^Next Session: /.test(r.line) && r.why && r.why.length > 10, 'Stats, Next Session explains itself too', r);
+    ok(r.line && /^Next, /.test(r.line) && r.why && r.why.length > 10, 'Stats, Next Session explains itself too', r);
     ok(!P.errors.length, 'no page errors (stats)', P.errors);
     await P.ctx.close();
   }
