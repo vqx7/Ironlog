@@ -34,8 +34,11 @@ const tap = async (P, sel, n = 0) => { await P.page.locator(sel).nth(n).click();
 const type = async (P, sel, v, n = 0) => { const f = P.page.locator(sel).nth(n); await f.fill(String(v)); await f.press('Tab'); await wait(220); };
 /** Plan, with the lift `uid` open. */
 const plan = async (P, uid) => {
-  await ev(P, () => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'program'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; });
+  await ev(P, () => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'program'; L.render(); });
   await wait(200);
+  // 3.0: Plan lists a day's lifts once the day is opened by its head (2.98: a fold, opened here).
+  const head = `#view .pd:has(.pdh[aria-expanded="false"])[data-did="${await ev(P, u => (window.__ironlog.activeRoutine().days.find(d => d.items.some(it => it.uid === u)) || {}).id, uid)}"] .pdh`;
+  if (await P.page.locator(head).count()) await tap(P, head);
   if (!(await P.page.locator(`#view .it:has([data-act="toggleItem"][data-uid="${uid}"]) .ied`).count())) await tap(P, `#view [data-act="toggleItem"][data-uid="${uid}"]`);
 };
 const style = async (P, uid, k) => { await tap(P, `#view [data-act="styleOpen"][data-uid="${uid}"]`); await wait(200); await tap(P, `#modal [data-act="stylePick"][data-k="${k}"]`); await wait(250); };

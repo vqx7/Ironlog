@@ -30,12 +30,13 @@ const dayOf = n => {
   return d.toISOString().slice(0, 10);
 };
 
-/** A new phone on a date with the picker open. */
+/** A new phone on a date with every ready-made routine listed: the first page's "Pick a Routine", then "All Nine Routines" (3.0; 2.98 had one sheet of them). */
 async function picker(date, size = [390, 844]) {
   const P = await open(file, { clock: `${date}T10:00:00`, realStarter: true, touch: true });
   await P.page.setViewportSize({ width: size[0], height: size[1] });
-  await P.page.evaluate(() => window.__ironlog.ACT.obSample());
-  await P.page.waitForSelector('#modal .tpl');
+  await P.page.click('#view [data-act="obDays"]');
+  await P.page.click('#obPage [data-act="obAll"]');
+  await P.page.waitForSelector('#obPage [data-act="tplPick"]');
   return P;
 }
 /** The weekday step as drawn: the days on, the line under them, and whether its first button can be tapped. */
@@ -43,7 +44,8 @@ const step = page =>
   page.evaluate(() => {
     const m = document.querySelector('#modal');
     const set = m && m.querySelector('[data-act="whenSet"]');
-    return set && { title: m.querySelector('h3').innerText, on: [...m.querySelectorAll('[data-act="whenDay"]')].flatMap((b, i) => (b.getAttribute('aria-pressed') === 'true' ? [i] : [])), said: m.querySelector('#whenPlan').innerText, ready: !set.disabled };
+    // 3.0: the sheet is titled by the routine and asks under it; the line that counts the days picked is over the plan.
+    return set && { title: m.querySelector('.gl').textContent.trim(), on: [...m.querySelectorAll('[data-act="whenDay"]')].flatMap((b, i) => (b.getAttribute('aria-pressed') === 'true' ? [i] : [])), said: [m.querySelector('[role="status"]').innerText, ...[...m.querySelectorAll('#whenPlan .nav .a b')].map(b => b.textContent.trim())].join('\n'), ready: !set.disabled };
   });
 /** Taps the step's days until exactly `want` are on. */
 async function setDays(page, want) {
@@ -73,7 +75,7 @@ const hero = page => page.evaluate(() => document.querySelector('#view .hero').i
   // ---- 1. Each one asks, with its own days on, and keeps the workouts on the days chosen.
   for (const p of week) {
     const { browser, page, errors } = await picker(MONDAY);
-    await page.click(`#modal [data-act="tplPick"][data-k="${p.k}"]`);
+    await page.click(`#obPage [data-act="tplPick"][data-k="${p.k}"]`);
     await page.waitForTimeout(80);
     const first = await step(page);
     ok(first && first.title === 'When Do You Train?' && first.ready && first.on.join() === p.at.join() && p.at.every((d, i) => first.said.includes(`${DAYS[d]}: ${p.work[i]}`)), `1. ${p.k}: asks when you train, its usual days on and each workout named beside its day`, first);
@@ -120,11 +122,12 @@ const hero = page => page.evaluate(() => document.querySelector('#view .hero').i
   // ---- 3. No set days, and a routine that can't have them.
   for (const p of [week[0], plans.find(q => q.len !== 7)]) {
     const { browser, page } = await picker(MONDAY);
-    await page.click(`#modal [data-act="tplPick"][data-k="${p.k}"]`);
+    await page.click(`#obPage [data-act="tplPick"][data-k="${p.k}"]`);
     await page.waitForTimeout(80);
     const asked = await step(page);
     ok(p.len === 7 ? !!asked : !asked, p.len === 7 ? `3. ${p.k} asks` : `3. ${p.k}, every other day, has no weekdays to keep and doesn't ask`, asked);
-    if (asked) await page.click('#modal [data-act="whenAny"]');
+    // 3.0: a routine with no weekdays to keep shows what it is, with "Use This Routine", the same button as "No Set Days".
+    if (asked || (await page.$('#modal [data-act="whenAny"]'))) await page.click('#modal [data-act="whenAny"]');
     await page.waitForTimeout(120);
     const r = await routine(page);
     ok(r.schedule === 'cycle' && r.days.length === p.len && r.days.filter(d => !d[1]).map(d => d[0]).join() === p.work.join(), `3. ${p.k} with no set days: the rotation as it was, the next workout waiting`, r);
@@ -135,7 +138,7 @@ const hero = page => page.evaluate(() => document.querySelector('#view .hero').i
   {
     const { browser, page } = await picker(MONDAY, [320, 568]);
     const p = week.find(q => q.k === 'ul4');
-    await page.click(`#modal [data-act="tplPick"][data-k="ul4"]`);
+    await page.click(`#obPage [data-act="tplPick"][data-k="ul4"]`);
     await page.waitForTimeout(80);
     if (await step(page)) {
       await page.click('#modal [data-act="whenDay"][data-d="1"]');
@@ -158,7 +161,7 @@ const hero = page => page.evaluate(() => document.querySelector('#view .hero').i
   // ---- 5. Picked in the middle of a week: the first workout is the first, never one carried over from a day before.
   for (const n of [0, 2, 5, 6]) {
     const { browser, page } = await picker(dayOf(n));
-    await page.click('#modal [data-act="tplPick"][data-k="ul4"]');
+    await page.click('#obPage [data-act="tplPick"][data-k="ul4"]');
     await page.click('#modal [data-act="whenSet"]', { timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(120);
     const h = await hero(page).catch(() => '');
