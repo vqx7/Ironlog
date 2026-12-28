@@ -446,7 +446,7 @@ export const HISTORY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const n = trashShown().length;
     if (!n) return;
     confirmBox(
-      `Empty Recently Deleted (${n} item${n > 1 ? 's' : ''})?`,
+      `Delete ${n} Item${n > 1 ? 's' : ''} for Good?`,
       `**Undo** in **Settings** can still bring ${n > 1 ? 'them' : 'it'} back for ${UNDO_DAYS} days.`,
       'Delete All',
       () => {

@@ -76,7 +76,7 @@ function effortRows(): SetList['rows'] {
               ],
               {
                 sub: 'RPE 8 is RIR 2',
-                tip: 'How you enter and read effort. Stored as RIR either way (RPE 8 is RIR 2, RPE 8.5 is RIR 1.5), so switching changes nothing logged.'
+                tip: 'How you enter and read effort. Stored as RIR either way: RPE 8 is RIR 2, RPE 8.5 is RIR 1.5. Switching changes nothing logged.'
               }
             )
           ),

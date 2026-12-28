@@ -217,11 +217,11 @@ export function acctSheet(m: AccountModal): TemplateResult {
     m.mode === 'signin'
       ? html`${email}${pw('Password', 'current-password', false)}${err}${m.needCode ? codeField(m) : nothing}${check}${go('Sign In')}<div class="row spread">${link('forgot', 'Forgot password?')}${link('signup', 'Create an Account')}</div>`
       : m.mode === 'signup'
-        ? html`${email}${pw('Password (8 or more characters)', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It signs you in, and gets the answer when you report a problem.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
+        ? html`${email}${pw('Password, 8 or more characters', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It signs you in, and gets the answer when you report a problem.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
         : m.mode === 'forgot'
           ? html`${email}${err}${check}${go('Email me a reset link')}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link('signin', 'Back to Sign In')}</div>`
           : m.mode === 'newpw'
-            ? html`${pw('New password (8 or more characters)', 'new-password', true)}${err}${go('Save new password')}`
+            ? html`${pw('New password, 8 or more characters', 'new-password', true)}${err}${go('Save new password')}`
             : m.mode === 'wait'
               ? html`<p class="u-m0">We sent a confirmation email to <b>${m.email || ''}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m)}<p class="small muted waitline u-m0" aria-live="polite">${m.busy ? 'Checking' : 'Waiting for the confirmation'}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m.busy}>I Have Confirmed</button><div class="row">${link('signup', 'Use a Different Email')}</div>`
               : m.mode === 'where'

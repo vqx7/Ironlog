@@ -83,7 +83,7 @@ export function installSheet(m: { how?: string | undefined }): TemplateResult {
   else if (how === 'ios-other')
     body = html`<ol class="isteps">${step(1, html`Open <b>${siteHost() + siteDir()}</b> in Safari.`)}${step(2, html`Tap <b>⋯</b>, then <b>Share</b>, then <b>Add to Home Screen</b>.`)}</ol>`;
   else
-    body = html`<ol class="isteps">${step(1, html`Open your browser's menu (⋮ or ⋯).`)}${step(2, html`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
+    body = html`<ol class="isteps">${step(1, html`Open your browser's menu, ⋮ or ⋯.`)}${step(2, html`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
   /* The reasons go in a tip. One line stays on screen only when it
      matters: a log already kept in this browser does not follow the app. */
   const tip =

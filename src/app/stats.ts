@@ -220,7 +220,7 @@ function strengthSec(I: Idx): TemplateResult {
         ? html`<b>${andList(direct.map(x => ML[x.m]))}</b> rising`
         : 'Every lift, first to latest',
     help: 'sec-exercise',
-    helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. A weak spot is a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks.`,
+    helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks.`,
     body: all.length
       ? html`${shown.map(id =>
           navRow(exName(id), 'liftOpen', { sub: cameSaid(id), value: line(id), data: { ex: id } })

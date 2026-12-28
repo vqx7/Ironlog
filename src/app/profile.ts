@@ -95,12 +95,12 @@ const S = PROFILE_PLAN.strength,
    the routine picker on a first run) and Priority Muscles (in Settings). */
 /** Goal's tip, effort in reps to spare while reps in reserve is off. */
 export const profGoalTip = (spare: boolean): string =>
-  `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? 'to spare' : 'in reserve'}, rules of thumb. Strength favors heavy compounds with no gain, or near your best, in **Pick for Me**. Nothing changes until **Apply**.`;
+  `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth. Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? 'to spare' : 'in reserve'}, rules of thumb. Strength favors heavy compounds with no gain, or near your best, in **Pick for Me**. Nothing changes until **Apply**. Sources are in the **Guide**.`;
 /** Years lifting's tip, effort in reps to spare while reps in reserve is off. */
 export const profExpTip = (spare: boolean): string =>
-  `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? 'the reps to spare' : 'reps in reserve'} to that and keeps your ranges.`;
+  `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps. Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation}, a rule of thumb: easier to judge, further from failure. **Apply** raises ${spare ? 'the reps to spare' : 'reps in reserve'} to that and keeps your ranges. Sources are in the **Guide**.`;
 /** Priority Muscles' tip. */
 export const PRIORITY_TIP =
   'The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favors them, and **Coach** and **Stats** name them first.';
 /** Raise Weekly Targets' tip. */
-export const RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the others then ask for maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum at most (in a study, younger adults kept their size on a third of their sets; sources in the **Guide**). Targets you typed stay put; tap it again to put them back.`;
+export const RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the others then ask for maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum at most: in a study, younger adults kept their size on a third of their sets. Targets you typed stay put; tap it again to put them back.`;

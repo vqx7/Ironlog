@@ -210,7 +210,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
           return;
         }
       } else if (/\.(xls|numbers|pdf|docx?)$/.test(nm)) {
-        inputStep('Save it as CSV (or copy the cells and paste them here) and try again.');
+        inputStep('Save it as CSV, or copy the cells and paste them here, and try again.');
         return;
       } else text = await f.text();
     } else text = String((input && input.text) || '');

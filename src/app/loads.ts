@@ -11,7 +11,7 @@ import { LB, TYPED_STEP, onStep, toDIn } from './units';
 
 /** The load meanings a lifter can choose in the exercise editor. */
 export const LOAD_MODES: readonly (readonly [string, string])[] = [
-  ['each', 'Per Dumbbell (Two Dumbbells)'],
+  ['each', 'Per Dumbbell, Two Dumbbells'],
   ['total', 'Total on the Implement'],
   ['side', 'Plates on One Side'],
   ['stack', 'Stack Setting']

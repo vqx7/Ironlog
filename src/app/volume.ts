@@ -32,7 +32,7 @@ export function sessionCapNote(day: Day): Part {
     .sort((a, b) => b[1] - a[1]);
   if (!over.length) return nothing;
   const who = andList(over.map(([m, v]) => `${ML[m]} ${r1(v)}`));
-  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. Past that, extra sets add little (a rule of thumb). Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
+  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. Past that, extra sets add little, a rule of thumb. Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
 }
 
 /* Plan against the usual ranges (V's choice). A muscle's target follows the

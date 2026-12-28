@@ -168,7 +168,7 @@ function calledStr(
 ): string {
   if (rirOff()) return '';
   const said = ex.timed ? '' : effShow(x.rir);
-  return `${said ? ` @${rirScale() === 'rpe' ? 'RPE ' : ''}${said}` : ''}${x.cal ? ' (RIR Check)' : ''}`;
+  return `${said ? ` @${rirScale() === 'rpe' ? 'RPE ' : ''}${said}` : ''}${x.cal ? ', RIR Check' : ''}`;
 }
 
 /** One saved set as History lists it: its mark, load and reps, missed, the effort called and a calibration set. */

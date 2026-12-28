@@ -161,6 +161,13 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
       await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#rcMeta');
       ok(want.test(t || ''), half ? 'with a set far from failure counted as half, the first line says how many count toward the week' : 'the first line says how many sets were hard, and one missed', t);
     }
+    // Every set rated, and each of them hard: it says so. One left unrated, and it is the count alone again.
+    for (const [n, want, what] of [[3, /^3 sets, all hard$/, 'with every set rated and each one hard, the first line says all hard'], [2, /^3 sets$/, 'with one set never rated, it says nothing of hard']]) {
+      await start(base(), { settings: { rirMode: 'on' } }); for (const i of [0, 1, 2]) await tick(0, i, { w: 185, r: 8 });
+      for (let i = 0; i < n; i++) { await tap(`.sg [data-act="rirOpen"][data-b="0"][data-s="${i}"]`); await tap(`[data-act="rirPick"][data-b="0"][data-s="${i}"][data-v="1"]`); }
+      await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = (await text('#rcMeta') || '').trim();
+      ok(want.test(t), what, t);
+    }
     // What was done (V, 2026-12-27): every lift with its sets as History writes them, and the most it won; never what it missed.
     await start(base()); await tick(0, 0, { w: 185, r: 8 }); await tick(0, 1, { w: 185, r: 8 }); await tick(0, 2, { w: 185, r: 7 }); await tick(2, 0, { w: 15, r: 15 }); await tick(2, 1, { w: 15, r: 15 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');

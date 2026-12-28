@@ -588,7 +588,7 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
     out.push(
       LONG_TRIAL.has(x.e.id)
         ? 'Trains a two-joint muscle at a long length, which beat the shorter-length version in trials.'
-        : 'Puts a two-joint muscle at a long length (a mechanical case, not trial-tested).'
+        : 'Puts a two-joint muscle at a long length: a mechanical case, not tested in a trial.'
     );
   if (priorityIn(M).some(p => p === x.m)) out.push('One of your priority muscles.');
   if (x.sp)

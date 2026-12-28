@@ -299,7 +299,7 @@ function endWords(end: End | null, plan: Plan, ex: ExerciseLike): string {
     end === 'unhelped'
       ? ' The lift without the machine comes next.'
       : end === 'bodyweight'
-        ? ` Ready for more? Add a little load (${hold ? 'a plate' : 'a belt'} or a vest) by typing it.`
+        ? ` Ready for more? Add a little load, ${hold ? 'a plate' : 'a belt'} or a vest, by typing it.`
         : '';
   return `${stays ? `${stays}, so go` : 'Go'} for ${top}.${next}`;
 }

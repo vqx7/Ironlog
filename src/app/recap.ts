@@ -68,22 +68,26 @@ function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: num
   const b = itemOfSet(ex, id, set);
   return b ? itemName(b) : EX(id).name;
 }
-/* How many sets, and how many of them were hard only where the lifter's own ratings say some were not (V, 2026-12-25): a
-   set never rated counts as hard by rule, which is no claim that it was, so it is not said; nor on a deload or a
-   lighter workout, where nothing is meant to be hard. */
-/** The sets in a line: "16 sets, 1 missed"; with some rated far from failure, "12 sets, 10 hard", or "16 sets, 14.5 toward the week" where those count as half; on a deload or a lighter workout (`easy`) the sets alone. A drop set is no working set. */
+/* How many sets, and how many of them were hard, where the lifter's own ratings say so (V, 2026-12-25): "all hard" where
+   every set was rated and every one counts, the number where some do not. A set never rated counts as hard by rule, which
+   is no claim that it was, so nothing is said of it; nor on a deload or a lighter workout, where nothing is meant to be hard. */
+/** The sets in a line: "16 sets, all hard, 1 missed" with every set rated; "12 sets, 10 hard", or "16 sets, 14.5 toward the week" where sets far from failure count as half; "16 sets" with none rated, and on a deload or a lighter workout (`easy`). A drop set is counted beside them, never among them. */
 function setsLine(ex: readonly SessionEx[], date: string, easy: boolean): string {
   const main = ex.flatMap(b => b.sets.filter(isMain).map(q => ({ q, c: hardCredit(q, EX(b.exId), date) })));
-  const work = main.filter(x => isDone(x.q)).length,
+  const done = main.filter(x => isDone(x.q)),
+    work = done.length,
     miss = main.filter(x => isMissed(x.q)).length,
     drops = ex.reduce((n, b) => n + b.sets.filter(q => q.drop && isDone(q)).length, 0),
-    hard = r1(main.reduce((n, x) => n + (isDone(x.q) ? x.c : 0), 0));
-  return [
-    count(work, 'set'),
-    easy || hard >= work ? '' : `${hard} ${rirHalfOn() ? 'toward the week' : 'hard'}`,
-    miss ? `${miss} missed` : '',
-    drops ? count(drops, 'drop set') : ''
-  ]
+    hard = r1(done.reduce((n, x) => n + x.c, 0)),
+    rated = work > 0 && done.every(x => x.q.rir != null);
+  const effort = easy
+    ? ''
+    : hard < work
+      ? `${hard} ${rirHalfOn() ? 'toward the week' : 'hard'}`
+      : rated
+        ? 'all hard'
+        : '';
+  return [count(work, 'set'), effort, miss ? `${miss} missed` : '', drops ? count(drops, 'drop set') : '']
     .filter(Boolean)
     .join(', ');
 }
