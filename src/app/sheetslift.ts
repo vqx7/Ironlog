@@ -329,7 +329,7 @@ export function noteSheet(m: { bi: number; title: string; text?: string | undefi
     ${k ? html`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b.exId)) ? 'Seat 4, narrow grip' : 'Rack at 12, wide grip'} .value=${machineSetup(b.exId, k) || ''}></textarea></label>` : nothing}
     <label class="field u-mt10">Only Today<textarea rows="3" id="mNote" maxlength=${LIMITS.note} placeholder="Left shoulder a bit tight" data-first .value=${m.text || ''}></textarea></label>
     <p class="small muted">Shown next time too, until you write another. Pictures stay on this phone.</p>${picStrip(m.bi)}
-    <button type="button" class="btn primary fullw u-mt12" data-act="noteSave">Save</button></div>`;
+    <div class="row u-mt12"><button type="button" class="btn primary" data-act="noteSave">Save</button><button type="button" class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** Reps alone past this many are a load still being typed. */
@@ -372,7 +372,7 @@ export function quickSheet(m: {
     )}</p>
     <label class="field">Sets<textarea rows="3" id="qTxt" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder=${typedExample(ex)} data-first .value=${fieldValue(m.text || '')}></textarea></label>
     ${read ? html`<p class="small" id="qRead" role="status"><b>${count(read.length, 'set')}:</b> ${read.map(x => setShort(ex, { ...x.set, w: x.w, u: x.u })).join(', ')}</p>` : m.err ? html`<p class="small u-cred_m8-0-0" role="alert">${m.err}</p>` : html`<p class="small muted">Shows the sets first. Nothing is saved until you say so.</p>`}
-    <button type="button" class="btn primary fullw u-mt8" data-act="qFill">Fill In</button></div>`;
+    <div class="row u-mt8"><button type="button" class="btn primary" data-act="qFill">Fill In</button><button type="button" class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
 /** A calibration set: one set taken to failure to check the reps in reserve called. */

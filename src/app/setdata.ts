@@ -329,7 +329,7 @@ export const helpLists = (): SetList[] => [
       setRow(
         'guide',
         'Guide',
-        navRow('Guide', 'guideOpen', { sub: 'How weights, reps, records and trends are worked out' }),
+        navRow('Guide', 'guideOpen', { sub: 'How weights, reps, records, and trends are worked out' }),
         'help how it works'
       ),
       setRow(
@@ -380,7 +380,7 @@ function diagBody(): TemplateResult {
   const faults = logBuf.filter(x => !noSignalSaid(x.m.split(' (server: ')[0] ?? x.m));
   const t = timings();
   const said = TIMED_SAID.filter(([k]) => t[k] != null).map(([k, w]) => `${w} ${t[k]} ms`);
-  return html`<details class="navd" id="diag"><summary class="nav">${rowHead('Diagnostics', { sub: faults.length ? `${faults.length} logged error${faults.length === 1 ? '' : 's'}` : 'No errors logged' })}<i class="go"></i></summary><div class="stack">
+  return html`<details class="navd" id="diag"><summary class="nav">${rowHead('Diagnostics', {})}<i class="go"></i></summary><div class="stack">
 <p class="small u-m0">Build ${APP_VERSION} · account ${cloud.on ? ACCOUNT_WORD[cloud.status] : 'off'}</p>
 ${said.length ? html`<p class="small muted u-m0" id="timingLine">Timing this visit: ${said.join(' · ')}</p>` : nothing}
 ${

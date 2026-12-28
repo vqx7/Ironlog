@@ -481,7 +481,7 @@ function donePart(d: Draft, card: readonly DraftBlock[], g: Group | null): Templ
     ex = shownEx(b),
     prs = card.reduce((t, x) => t + prsIn(d, x), 0),
     line = card.map(x => setsDone(ex, x.sets)).join(', ');
-  return html`<section class=${`block folded${groupCls(g)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g)}<div class="fdr"><button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, done, ${line}. Open to edit`}><span class="bf-ck" aria-hidden="true">✓</span><span class="bf-t"><b>${groupTag(g)}${ex.name}</b><span>${line}</span></span>${prs ? html`<span class="bf-pr">PR</span>` : ''}<span class="chev" aria-hidden="true"></span></button></div></section>`;
+  return html`<section class=${`block folded${groupCls(g)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g)}<div class="fdr">${bgrip(bi, ex.name)}<button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, done, ${line}. Open to edit`}><span class="bf-ck" aria-hidden="true">✓</span><span class="bf-t"><b>${groupTag(g)}${ex.name}</b><span>${line}</span></span>${prs ? html`<span class="bf-pr">PR</span>` : ''}<span class="chev" aria-hidden="true"></span></button></div></section>`;
 }
 
 /* The warm-ups above a lift's first set are one line, "W 95×8, 135×5", ticked with one tap; a tap on their numbers opens

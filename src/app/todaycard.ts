@@ -26,7 +26,7 @@ import {
   spans,
   weekStart
 } from './live';
-import { doneName, effTgt, noLog, rirShow, setShort } from './display';
+import { bestSetLine, doneName, effTgt, noLog, rirShow, setShort } from './display';
 import { linesSaid } from './linewords';
 import { noticePart, gapAsked } from './notices';
 import { keptUntil, parkedHere } from './park';
@@ -66,11 +66,11 @@ const sunArt = (): Part => (state.settings.style === 'sunset' ? markup(SUN_ART) 
 
 /** The card: its small line, its title, the line under it, the ring at the right, and what follows. */
 function hero(
-  c: { id?: string; eye: string; title: string; meta: Part; ring?: Part; day?: number },
+  c: { id?: string; eye: string; title: string; meta: Part; ring?: Part; day?: number; tip?: string },
   body: Part
 ): TemplateResult {
   return html`<section class="hero" id=${c.id ?? nothing} data-day=${c.day ?? nothing}>${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${c.eye}</p><h2>${c.title}</h2>
-<p class="muted small u-m0">${c.meta}</p></div>${c.ring ?? nothing}</div>${body}</section>`;
+<p class="muted small u-m0" data-tip=${c.tip ?? nothing}>${c.meta}</p></div>${c.ring ?? nothing}</div>${body}</section>`;
 }
 /** Change, and Take a Break, outlined in its colour while one is on. */
 function changeRow(c: Card): TemplateResult {
@@ -134,7 +134,8 @@ function readyCard(c: Card): TemplateResult {
       title: c.day.name || 'Nothing Planned',
       meta: ready ? sizeLine(c.day) : c.day.rest ? 'Rest day' : 'No exercises planned',
       ring: heroRing(weekStats()),
-      day: c.di
+      day: c.di,
+      tip: `Routine: ${activeRoutine().name}`
     },
     html`${noticePart(c)}${
       ready
@@ -288,9 +289,10 @@ export function streakPart(): Part {
 
 /* ---------- the workout's lifts ---------- */
 
-/** A lift's line in a list of a day's lifts: its name and its plan, its weight and what it is to give; a tap opens the lift. */
+/** A lift's line in a list of a day's lifts: its name, its plan and its best set, its weight and what it is to give; a tap opens the lift. */
 function liftRow(name: string, plan: string, ask: Brief, exId: string): TemplateResult {
-  return html`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}</span></span><span class="v"><b>${ask.load}</b>${ask.hurt ? html`<span class="ij">${ask.need}</span>` : ask.need}</span></button>`;
+  const best = bestSetLine(exId);
+  return html`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}${best ? html` · <span class="pvbest">${best}</span>` : nothing}</span></span><span class="v"><b>${ask.load}</b>${ask.hurt ? html`<span class="ij">${ask.need}</span>` : ask.need}</span></button>`;
 }
 /** The day's lifts as Start would ask them today, each in a line. */
 export function liftRows(day: Day): TemplateResult[] {
@@ -317,7 +319,7 @@ export function previewPart(c: Card): TemplateResult {
     back
       ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Next time goes by what you do today.</p>`
       : first
-        ? html`<p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>`
+        ? html`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>`
         : nothing
   }${breakOn(today())?.k === 'deload' ? html`<div class="row u-mt10">${endBreak()}</div>` : nothing}</div>`;
 }

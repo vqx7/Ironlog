@@ -156,7 +156,7 @@ function weekNumbers(n: {
   lifted: number;
 }): Part {
   const sets = html`Weekly Sets ${tipButton(countWords(), 'What counts')}`;
-  return html`<div class="wknum">${kv(sets, html`<span id="wkSets">${n.planned ? `${r1(n.sets)} of ${r1(n.planned)}` : r1(n.sets)}</span>`)}${
+  return html`<div class="wknum">${kv(sets, html`<span id="wkSets">${!n.planned ? r1(n.sets) : n.sets ? `${r1(n.sets)} of ${r1(n.planned)}` : `${r1(n.planned)} planned`}</span>`)}${
     n.cardioMin ? kv('Cardio and Mobility', `${n.cardioMin} min in ${count(n.cardioN, 'entry', 'entries')}`) : nothing
   }${n.lifted ? kv('Lifted', `${fmtBig(n.lifted)} ${appU()}`, 'goDash', { sec: 'load' }) : nothing}</div>`;
 }

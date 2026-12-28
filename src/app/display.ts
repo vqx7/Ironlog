@@ -49,6 +49,7 @@ import {
   defPlan,
   draftMachine,
   EX,
+  exName,
   IDX,
   itemName,
   liftMachines,
@@ -71,7 +72,7 @@ import {
 import { state, ui } from './store';
 import type { DayState, Picked, Card } from './due';
 import { metSt } from './targets';
-import { NEW_MACHINE, machineOf, everySet } from './model';
+import { NEW_MACHINE, machineOf, everySet, loadsArea } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
 import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, SessionEx, Unit } from './types';
 import { isMain, sidesOf } from './setkinds';
@@ -138,7 +139,7 @@ export function extrasSaid(ex: Pick<Exercise, 'timed'>, x: { r: number | string 
     full = lr ? `Left ${lr[0]}${s}, right ${lr[1]}${s}` : x.pt && Number(x.r) > 0 ? count(Number(x.r), 'rep') : '';
   return [full, x.pt ? count(x.pt, 'partial') : ''].filter(Boolean).join(', ');
 }
-/** Sets as done, in a line: "200×5, 200×5", warm-ups left out. */
+/** Sets as done, in a line: "200×5, 200×5", warm-ups left out; `called`, each with the reps in reserve logged on it. */
 export const setsDone = (
   ex: Pick<Exercise, 'bw' | 'timed' | 'unit'>,
   sets: readonly ({
@@ -146,17 +147,20 @@ export const setsDone = (
     r: number | string | null;
     u?: Unit | undefined;
     warm?: boolean | undefined;
-  } & Extras)[]
+    rir?: number | string | null | undefined;
+    cal?: LoggedSet['cal'] | null;
+  } & Extras)[],
+  called = false
 ): string =>
   sets
     .filter(x => !x.warm)
-    .map(x => setShort(ex, { ...x, u: x.u }) + missedTag(x))
+    .map(x => setShort(ex, { ...x, u: x.u }) + missedTag(x) + (called ? calledStr(ex, x) : ''))
     .join(', ');
 
 /** The effort called on a set and whether it was a calibration set, after its reps; nothing while reps in reserve is off, the rating kept with the set for when it is on. */
 function calledStr(
   ex: Pick<Exercise, 'timed'>,
-  x: Pick<LoggedSet, 'cal'> & { rir?: number | string | null | undefined }
+  x: { cal?: LoggedSet['cal'] | null; rir?: number | string | null | undefined }
 ): string {
   if (rirOff()) return '';
   const said = ex.timed ? '' : effShow(x.rir);
@@ -526,6 +530,25 @@ export function sessionLength(): { avg: number; n: number; plan: number | null }
 export function heaviestSet(exId: string, upTo?: string): { set: ExPoint; date: string } | null {
   const h = allTimeBests(exId, upTo)?.heavy;
   return h ? { set: h.p, date: h.date } : null;
+}
+
+/** "Best 230×8, Oct 20": a lift's best set, as All-Time Bests has it, with its date; empty with nothing logged. */
+export function bestSetLine(exId: string): string {
+  const r = allTimeBests(exId);
+  return r?.top ? `Best ${setShort(r.ex, r.top.p)}, ${fmtDate(r.top.date)}` : '';
+}
+
+/** How many of an injury's lifts are named; the rest are a count. */
+const HELD_NAMED = 2;
+/** What an injury does to the routine: the lifts that load the area, held at last time's weight; empty where none does. */
+export function heldSaid(area: string): string {
+  const only = new Set([area]),
+    ids = new Set(activeRoutine().days.flatMap(d => d.items.map(it => it.exId))),
+    held = [...ids].filter(id => loadsArea(EX(id), only)).map(exName);
+  if (!held.length) return '';
+  return held.length === 1
+    ? `${held[0]} stays at last time's weight, with nothing to beat.`
+    : `${andList(held, HELD_NAMED)} stay at last time's weight.`;
 }
 
 /** A goal in words: "225 lb × 5", in the lift's own frame (its load entered in `u`, the lift's goal's unit unless given). */

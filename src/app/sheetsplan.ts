@@ -326,7 +326,7 @@ export function addDaySheet(m: { at?: number | undefined }): TemplateResult {
     html`${weekly ? html`<label class="field u-mb10">Day<select id="adDay">${free.map(i => html`<option value=${String(i)} ?selected=${i === at}>${WEEKDAYS[i]}</option>`)}</select></label>` : nothing}<label class="field">Name<input type="text" id="adName" maxlength=${LIMITS.name} placeholder="Upper"></label>
 <p class="gl">Start From</p>${group([
       navRow('Empty', 'addDayGo', { sub: 'Add exercises yourself', data: { v: 'empty' } }),
-      navRow('A Ready-Made Day', 'addDayGo', { sub: 'Push, pull, legs, upper, lower and more', data: { v: 'ready' } }),
+      navRow('A Ready-Made Day', 'addDayGo', { sub: 'Push, pull, legs, upper, lower, and more', data: { v: 'ready' } }),
       copies ? navRow('A Copy of Another Day', 'addDayGo', { data: { v: 'copy' } }) : nothing
     ])}<button type="button" class="btn fullw" data-act="mCancel">Cancel</button>`
   );

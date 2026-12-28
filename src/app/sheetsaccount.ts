@@ -111,7 +111,7 @@ export function fbSheet(m: FeedbackModal): TemplateResult {
     return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || '')}
     <p class="u-m0-0n12">Sign in to send a report, so a reply can reach you.</p>
     <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button><button type="button" class="btn fullw" data-act="mCancel">Cancel</button></div>
-    <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
+    <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn tall" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
   // The count is the span's text, set whole (reportInput sets it as each letter is typed), so no part of it is lit-html's to keep.
   const n = String(m.msg || '').length;
   // Only the app's own JPEG data URL is ever shown (a security rule): m.shot comes from fbShrink's canvas, and the check keeps it so if that changes.

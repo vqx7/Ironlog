@@ -433,7 +433,13 @@ interface RowOpts {
 }
 /** The left of a row: its name, the i that says more, and the line under it. */
 export function rowHead(name: Part, o: Pick<RowOpts, 'sub' | 'tip'>): TemplateResult {
-  return html`<span class="a"><b>${name}${o.tip ? html` ${tipButton(o.tip, typeof name === 'string' ? 'About ' + name : 'More')}` : nothing}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>`;
+  return html`<span class="a"><b>${o.tip ? withTip(name, o.tip) : name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>`;
+}
+/** A name with its i, which stays on the line of the name's last word. */
+function withTip(name: Part, tip: string): TemplateResult {
+  if (typeof name !== 'string') return html`${name} ${tipButton(tip, 'More')}`;
+  const cut = name.lastIndexOf(' ') + 1;
+  return html`${name.slice(0, cut)}<span class="u-wsnw">${name.slice(cut)} ${tipButton(tip, 'About ' + name)}</span>`;
 }
 /** A row that opens something: its name with a line under it, a value at its right and an arrow. */
 export function navRow(name: Part, act: string, o: Omit<RowOpts, 'tip'> = {}): TemplateResult {

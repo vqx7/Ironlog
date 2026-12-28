@@ -105,7 +105,7 @@
     --hero-bg:linear-gradient(112deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.045) 38%,rgba(255,255,255,.095) 47%,rgba(255,255,255,.03) 56%,rgba(255,255,255,0) 72%),radial-gradient(150px 150px at 90% 11%,color-mix(in srgb,var(--volt) 15%,transparent),transparent 70%),linear-gradient(165deg,#1d2025,#121417 62%,#16191d);
     --hero-rim:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(0,0,0,.4);
     --hero-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 14px 40px rgba(0,0,0,.18);
-    --holo-1:#ff6a2b; --holo-2:#ec4899; --holo-3:#7c4dff; --holo-4:#00c8ff;
+    --holo-1:#ff6a2b; --holo-2:#ec4899; --holo-3:#8a63ff; --holo-4:#00c8ff;
 
     --shadow:none;
     color-scheme:dark;
@@ -124,7 +124,7 @@
   --hero-bg:linear-gradient(112deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.045) 38%,rgba(255,255,255,.095) 47%,rgba(255,255,255,.03) 56%,rgba(255,255,255,0) 72%),radial-gradient(150px 150px at 90% 11%,color-mix(in srgb,var(--volt) 15%,transparent),transparent 70%),linear-gradient(165deg,#1d2025,#121417 62%,#16191d);
   --hero-rim:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(0,0,0,.4);
   --hero-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 14px 40px rgba(0,0,0,.18);
-  --holo-1:#ff6a2b; --holo-2:#ec4899; --holo-3:#7c4dff; --holo-4:#00c8ff;
+  --holo-1:#ff6a2b; --holo-2:#ec4899; --holo-3:#8a63ff; --holo-4:#00c8ff;
 
   --shadow:none;
   color-scheme:dark;
@@ -286,7 +286,6 @@
 .u-mt12{margin-top:12px!important}
 .u-mt14{margin-top:14px!important}
 .u-mt6{margin-top:6px!important}
-.u-mt6_g4{margin-top:6px!important;gap:4px!important}
 .u-mt8{margin-top:8px!important}
 .u-owany_minw0{overflow-wrap:anywhere!important;min-width:0!important}
 .u-p6-0_bb1-solid-line{padding:6px 0!important;border-bottom:1px solid var(--line)!important}
@@ -338,6 +337,8 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
 @media (display-mode:standalone){html{height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 calc(16*var(--t))/1.45 var(--font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button,input,select,textarea{font:inherit;color:inherit}
+select{text-overflow:ellipsis}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.02;margin:0;text-wrap:balance;letter-spacing:.01em}
 h2{font-size:calc(30*var(--t));text-transform:uppercase}
 h3{font-size:calc(21*var(--t))}
@@ -362,7 +363,7 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 @media (display-mode:standalone) and (prefers-color-scheme:light){:root:not([data-theme="dark"]) body::before{background:#0b0c0e}}
 .vh{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* The month calendar sheet. */
-.cal-h{display:flex;align-items:center;gap:6px}
+.cal-h{display:flex;align-items:center;gap:8px}
 .cal-h h3,.cal-h h4{flex:1;text-align:center;margin:0;font:800 calc(24*var(--t))/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
 .cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
 .cal-g .wd{font:650 calc(10.5*var(--t)) var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;padding:2px 0 4px}
@@ -462,7 +463,7 @@ main{max-width:760px;margin:0 auto;padding:6px 16px 150px}
 
 /* ---------- bottom tabs ---------- */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--glass);-webkit-backdrop-filter:saturate(170%) blur(18px);backdrop-filter:saturate(170%) blur(18px);border-top:1px solid var(--line-soft);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs button{position:relative;background:none;border:0;min-height:58px;min-width:0;padding:7px 1px 6px;font:600 calc(11*var(--t)) var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);cursor:pointer;white-space:nowrap;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;isolation:isolate}
+.tabs button{position:relative;background:none;border:0;min-height:58px;min-width:0;padding:7px 1px 6px;font:600 min(calc(11*var(--t)),3.7vw) var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);cursor:pointer;white-space:nowrap;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;isolation:isolate}
 .tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current="page"]{color:var(--ink)}
 .tabs button[aria-current="page"] svg{stroke:var(--volt-line);stroke-width:2.1}
@@ -481,7 +482,7 @@ html[data-env="preview"] .tabs::before{content:"PREVIEW";position:absolute;top:-
 .ht{font-size:calc(14*var(--t));color:var(--ink-2);margin:4px 0 12px;padding:11px 13px;background:var(--surface);border-radius:var(--r-md);line-height:1.5}
 .block .ht,.card .ht,.sheet .ht{background:var(--surface-2)}
 .hrow{display:flex;align-items:center;gap:8px}
-.sec-help{display:flex;justify-content:flex-end;margin:-4px 0 6px}
+.sec-help{display:flex;justify-content:flex-end;margin:2px 0 6px}
 .moreline{border-top:1px solid var(--line-soft);margin:6px 0 0;padding:16px 0 8px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .moreline .chip.add{border:1.5px dashed var(--volt-line);background:transparent;color:var(--ink)}
 .moreline .ml-c{min-height:44px;color:var(--volt-line);font-weight:600}
@@ -539,7 +540,8 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .sheet .gp .nav:last-child{border-bottom:0}
 .nav .a{flex:1 1 auto;min-width:0}
 :is(.nav,.stk) .a b{display:block;font-size:calc(15.5*var(--t));font-weight:600;line-height:1.25}
-:is(.nav,.stk) .a span{display:block;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
+:is(.nav,.stk) .a b>span{display:inline;margin:0;font-size:inherit;color:inherit}
+:is(.nav,.stk) .a>span{display:block;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
 .nav .v{flex:none;max-width:52%;text-align:right;font-size:calc(14*var(--t));color:var(--muted);font-variant-numeric:tabular-nums}
 .nav .v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink)}
 .nav b .fit{font-style:normal;font-size:calc(13*var(--t));color:var(--green);margin-left:4px}
@@ -561,7 +563,8 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 /* In a row of its own the whole row presses it, its words too; the i beside them stays its own. */
 .nav:has(>.swt):not([data-mkey]){position:relative;overflow:hidden}
 .nav:not([data-mkey])>.swt::before{inset:-60px -20px -60px -100vw}
-.nav:has(>.swt) .tipi{position:relative;z-index:1}
+.nav:has(>.swt) .tipi{position:static}
+.nav:has(>.swt) .tipi::before{left:auto;top:0;width:44px;height:100%;transform:none;z-index:1}
 .swt::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
 .swt.on{background:var(--volt)}.swt.on::after{left:23px;background:var(--on-volt)}
 .stk .a{display:block}
@@ -571,11 +574,11 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .set.here{position:relative}.set.here::before{content:"";position:absolute;inset:4px -10px;border-radius:var(--r-md);background:var(--surface-2);z-index:0}.set.here>*{position:relative}
 .set2{margin:0;padding:10px 0 14px}
 .nav.red .a b{color:var(--red)}
-.nav.inr>select{flex:0 1 auto;width:auto;max-width:58%}
+.nav.inr>select{flex:none;width:auto;max-width:58%}
 .boxes{flex:none;display:flex;align-items:center;gap:6px}
 .boxes input[type]{width:56px;min-height:44px;padding:0 4px;text-align:center}
 .boxes em{font-style:normal;font-size:calc(13*var(--t));color:var(--muted)}
-.boxes input[type]:only-child{width:84px}
+.boxes input[type]:only-child{width:calc(84*var(--t))}
 /* Three boxes stand under their name on the smallest phones. */
 @media (max-width:359px){.nav:has(>.boxes>input:nth-of-type(3)){flex-wrap:wrap}.nav:has(>.boxes>input:nth-of-type(3))>.a{flex:1 0 100%}}
 .addone input{flex:1;min-width:0;min-height:44px}
@@ -652,7 +655,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 
 /* A whole row is the switch's 44 px touch target (r55, from the audit: Settings' rows were 20 px tall). */
-.check-inline{display:flex;align-items:center;gap:10px;font-size:calc(15*var(--t));line-height:1.35;min-height:44px}
+.check-inline{display:flex;align-items:center;gap:10px;font-size:calc(15*var(--t));line-height:1.35;min-height:45px}
 .check-inline input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--ink)}
 
 .tag{display:inline-block;font-size:calc(11.5*var(--t));font-weight:650;letter-spacing:.02em;padding:3px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap;vertical-align:1px}
@@ -667,7 +670,7 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .prb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .hl.hpr{position:relative;padding-left:10px}
 .hpr::before{content:'';position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--gold)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:40px;position:relative;padding:0 14px;border-radius:999px;border:1px solid var(--btn-b);background:var(--btn);cursor:pointer;font-size:calc(14*var(--t));font-weight:600;color:var(--ink)}
 .chip.on{background:var(--ink);color:var(--on-ink);border-color:transparent}
 
@@ -709,7 +712,7 @@ ul.items{list-style:none;margin:0 0 4px;padding:0}
 .rsm button{min-height:64px;padding:10px 14px;border:1px solid var(--card-b);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .rsm b{display:block;font-size:calc(15*var(--t));font-weight:650;line-height:1.2;overflow-wrap:anywhere}
 .rsm span{font-size:calc(12.5*var(--t));color:var(--muted)}
-@media (max-width:359px){.pb>.row{gap:6px}.pb>.row .btn.sm{padding:0 10px;font-size:calc(14*var(--t))}}
+@media (max-width:359px){.pb>.row{gap:8px}.pb>.row .btn.sm{padding:0 10px;font-size:calc(14*var(--t))}}
 label.field.rnf{display:grid;grid-template-columns:calc(92*var(--t)) minmax(0,1fr);align-items:center;gap:10px;margin:0 0 8px;font-size:calc(14.5*var(--t));color:var(--ink)}
 label.field.rnf>input{margin-top:0}
 /* The exercise library: its search, the row of chips that scrolls on its own, and a lift with its "+" beside it. */
@@ -731,18 +734,20 @@ label.field.across>select{flex:1;min-width:0;margin-top:0}
 .nav .a .tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 0}.nav .a .tags:empty{display:none}
 .nav .a .tag{display:inline-block;margin:0}
 .ib:disabled{opacity:.35;cursor:default}
-.sgrip{width:22px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(15*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none;border-radius:6px;margin-left:-6px;opacity:.4;position:relative}
+.sgrip{width:22px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(15*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none;border-radius:6px;margin-left:-6px;opacity:.8;position:relative}
 .sgrip:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 /* The handle looks 22 px wide; the touch area is 44 x 44, reaching into the gap before the title. */
 .sgrip::before{content:'';position:absolute;top:-6px;bottom:-6px;left:-12px;right:-10px}
-.bgrip{width:26px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(16*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none;border-radius:6px;margin:-6px 0 0 -8px;opacity:.55;position:relative}
+.bgrip{width:26px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(16*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none;border-radius:6px;margin:-6px 0 0 -8px;opacity:.8;position:relative}
 .bgrip:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 /* The handle looks narrow so the exercise name keeps its room, but a finger
    gets 44 px: the invisible margin around it belongs to the handle. */
 .bgrip::before{content:'';position:absolute;top:0;bottom:0;left:-9px;right:-9px}
 .bh-m{min-width:0;align-self:center}
 .block.folded{padding:0;overflow:hidden}
-.fdr{display:flex;align-items:center}.block.folded .ssh{margin:12px 16px 0}
+.fdr{display:flex;align-items:center}
+.fdr .bgrip{z-index:1;margin:0 -6px 0 8px}
+.block.folded .ssh{margin:12px 16px 0}
 /* A lift ahead: its name over its next set, which stands in the open card's columns, at the open card's edges. */
 .block.ah{padding:8px 16px 12px}
 .ahh{display:flex;align-items:center;margin-right:-8px}
@@ -823,6 +828,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
    the line has the card's width less the badge rather than less the buttons. The buttons' row is 4 px taller than they
    are, so the badge's touch area, 7 px above it, reaches the buttons' edge and no further. */
 .bh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;align-items:start}
+.bh h3 .tipi{flex:none}
 .bh h3{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-size:calc(24*var(--t));text-transform:uppercase;letter-spacing:.02em}
 /* The name folds the card: its own text, nothing of a button about it, and 44 px to a finger. */
 .bh .nm{position:relative;flex:0 1 auto;min-width:0;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
@@ -831,7 +837,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .bh h3.fit1{font-size:calc(20*var(--t))}
 .bh h3.fit2{font-size:calc(17*var(--t));letter-spacing:0}
 .bh h3.fit3{font-size:calc(15*var(--t));letter-spacing:0}
-.bh-sub{grid-column:2/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
+.bh-sub{grid-column:2/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px}
 .bh-sub p{margin:0;min-width:0}
 /* What a lift is asked, over its sets (workstrip.ts): the target, last time and the heaviest, side by side; the last two
    go under the first where the three don't fit, by the space and the text's size alone, so nothing said changes it. */
@@ -874,7 +880,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .sg.head{font-size:calc(11*var(--t));letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;margin-top:12px}
 /* The exercise's badge, at the end of the line under its name: its unit, a quiet button like the round ones above it,
    opening the exercise's sheet (unitSheet). Its touch area is 44 px each way, into the gap above it and the space under it. */
-.bh-btns{display:flex;gap:3px;margin-bottom:4px}
+.bh-btns{display:flex;gap:8px;margin-bottom:4px}
 .ib .nic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ib.hasnote{position:relative}
 .ib.hasnote::after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 0 2px var(--btn)}
@@ -904,7 +910,6 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .sg .ls{font:600 calc(12*var(--t))/1.15 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);text-align:center;overflow-wrap:anywhere}
 @media (max-width:360px){.sg input::placeholder{font-size:calc(13*var(--t));letter-spacing:-.02em}}
 .sg input{text-align:center;padding:6px 4px;font-variant-numeric:tabular-nums;font-weight:600}
-.sg input::placeholder{color:var(--muted)}
 /* The rep a target asks past last time's, beside the gray number of the set it falls on (extraRepAt): placed over the
    reps field's own column, after its digits, so the row keeps its height. A mark, not a button. The number stays
    centered where the field has room for both; beside a RIR column, or on a narrow phone, the two are centered together
@@ -951,9 +956,10 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .eznote b{color:var(--ink)}
 .caldue{margin:6px 0 0;color:var(--blue)}
 /* The last weeks day by day: a square a day, tall enough to tap. */
-.cwk{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));align-items:center;margin:0 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:center}
+.cwk{display:grid;grid-template-columns:max-content repeat(7,minmax(0,1fr));align-items:center;margin:0 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:center}
 .cwk b{font-weight:600;padding-bottom:2px}
 .cwk>span:not([role]){text-align:left;font-variant-numeric:tabular-nums}
+@media (min-width:360px){.cwk>span:not([role]){font-size:min(calc(12*var(--t)),3.3vw)}}
 .cwk button,.cwk>span[role]{display:block;width:100%;height:44px;margin:0;padding:7px 3px;border:0;background:none;cursor:pointer}
 .cwk>span[role]{cursor:default}
 .cwk i{display:block;height:30px;border-radius:9px;background:var(--surface-2)}
@@ -967,7 +973,7 @@ button.n{min-height:44px;padding:0;border:0;background:none;cursor:pointer}
 .mwk thead th{padding:4px 0 6px;font-size:calc(12*var(--t));color:var(--muted);text-align:right}
 .mwk td{text-align:right;padding:0}
 .mwk tr{border-bottom:1px solid var(--line-soft)}
-.linkbtn.tall{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
+.linkbtn.tall{display:inline-flex;align-items:center;min-width:44px;min-height:44px;padding:0 6px}
 ol.steps{margin:6px 0 10px;padding-left:22px;font-size:calc(15*var(--t))}
 ol.steps li{margin:2px 0}
 .ob{min-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:14px;padding:10px 0 28px}
@@ -1010,6 +1016,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .fbshot img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .fbpick{cursor:pointer}
 .fbinbox li{align-items:flex-start}
+.fbinbox summary{display:flex;align-items:center;min-height:44px}
 .fbthumb{display:block;max-width:160px;max-height:220px;margin-top:6px;border-radius:8px;border:1px solid var(--line)}
 .fbctx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(11*var(--t));margin:4px 0 0}
 .short-list{list-style:none;margin:10px 0 0;padding:0}
@@ -1031,7 +1038,7 @@ body.obmode main,body.obmode #view{padding-bottom:24px}
 .kpi .l{font-size:calc(12.5*var(--t));color:var(--muted);margin-top:5px;line-height:1.35}
 /* A muscle's weekly sets: its name, a bar to the top of its target, the line where the target starts, and the numbers. */
 .mrow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;font-size:calc(14.5*var(--t));text-align:left}
-button.mrow{min-height:44px;cursor:pointer}
+button.mrow{min-height:45px;cursor:pointer}
 .mrow:last-child{border-bottom:0}
 .mrow .r{text-align:right;white-space:nowrap;min-width:72px;font-weight:650}
 .band{position:relative;height:12px;background:var(--surface-3);border-radius:6px;overflow:hidden}
@@ -1072,7 +1079,7 @@ button.mrow{min-height:44px;cursor:pointer}
 .t3>*{padding:11px 11px 10px}
 .nav .v .est{margin-left:8px}
 @media (max-width:359px){.lp-n .b{font-size:calc(50*var(--t))}.lp-n .b.byset{font-size:calc(38*var(--t))}}
-.chips.rng{justify-content:flex-end;margin:8px 0 0;gap:4px}
+.chips.rng{justify-content:flex-end;margin:8px 0 20px}
 .chips.rng+.kv{margin-top:12px}
 .chips.rng .chip{min-height:30px;padding:0 11px;font-size:calc(13*var(--t))}
 .wd7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.wd7 .chip{min-height:44px;padding:0;font-size:calc(13*var(--t))}
@@ -1081,18 +1088,18 @@ table.t{width:100%;border-collapse:collapse;font-size:calc(14*var(--t));font-var
 table.t th,table.t td{padding:7px 4px;border-bottom:1px solid var(--line-soft);text-align:left}
 table.t th{color:var(--muted);font-weight:650;font-size:calc(12*var(--t));letter-spacing:.04em;text-transform:uppercase}
 table.t td.r,table.t th.r{text-align:right}
-table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
+table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-inline:7px}
 .subsec table.t .stick-r{background:var(--surface)}
 .scroll-x{overflow-x:auto}
 .sec[id^="sec-"]{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 .bwdue{padding:14px 16px}
 .bwdue h3{margin:0;font-size:calc(15.5*var(--t))}
 .bwdue p{margin:2px 0 0}
-.bwr{display:flex;align-items:center;gap:8px;margin-top:12px}
-.bwr input{flex:1 1 0;min-width:0;width:0;min-height:44px}
+.bwr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.bwr input{flex:1 0 calc(76*var(--t));min-width:0;width:0;min-height:44px}
 .bwr .btn,.bwr .linkbtn{flex:none;min-height:44px}
 .bw-list{list-style:none;margin:10px 0 0;padding:0}
-.bw-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line-soft);font-size:calc(15*var(--t))}
+.bw-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:calc(15*var(--t))}
 .bw-list li:last-child{border-bottom:0}
 .bw-list .d{color:var(--muted);flex:1}
 .body-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1197,7 +1204,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .hl .s{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.45;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .hl .prb{margin-left:6px}
 .hdel{margin-left:auto}
-.gp .btn.sm{background:var(--surface)}
+.gp .btn.sm:not(.primary){background:var(--surface)}
 .sprog{display:flex;align-items:center;gap:10px;margin:8px 0 2px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
@@ -1221,8 +1228,8 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .ss1{display:inline-flex;align-items:center;height:44px;border-radius:var(--r-sm);background:var(--surface-2);color:var(--ink);font:650 calc(14*var(--t))/1 var(--font)}
 .ss1 button{width:44px;height:44px;padding:0;border:0;background:none;color:inherit;font:700 calc(17*var(--t))/1 var(--font);cursor:pointer}
 .ss1 button:disabled{opacity:.35;cursor:default}
-.ss1 span{margin:0 -5px}
-.fin2{display:flex;gap:8px;margin-top:8px}
+.ss1 span{margin:0 -5px;pointer-events:none}
+.fin2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .block .fin2 .skip{flex:none;padding:0 10px 0 4px;background:transparent;color:var(--muted);font-size:calc(13*var(--t));font-weight:500}
 .block .fin2 .log{flex:1 1 auto;gap:8px;padding:0 10px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 13%,var(--surface-2))}
 .fin3{display:flex;align-items:center;gap:8px;margin-top:14px}
@@ -1335,7 +1342,7 @@ button.ns{cursor:pointer}
 .mx.ex-help *{fill:var(--volt);fill-opacity:.45}
 .bm-legend i.ex-main{background:var(--volt)}.bm-legend i.ex-help{background:var(--volt);opacity:.45}
 .bm-small{max-width:220px;margin:0 auto}
-.exbody{margin-top:2px}
+.exbody{margin-top:4px}
 .exmus .chip{min-height:44px}
 .mm:focus-visible *{stroke:var(--ink);stroke-width:2.2}
 .bm-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted)}
@@ -1418,8 +1425,8 @@ button.ns{cursor:pointer}
 .sheet::before{content:"";position:absolute;top:8px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--surface-3)}
 /* Pickers keep one height while you type, so the search box does not jump as
    the list shrinks; only the list scrolls. */
-.sheet.fixed{height:88vh;height:88dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
-.sheet.fixed .sheet-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;margin:8px -16px 0;padding:0 16px 8px}
+.sheet.fixed{height:88vh;height:88dvh;display:flex;flex-direction:column;overflow:hidden auto;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.sheet.fixed .sheet-scroll{flex:1 0 auto;height:0;min-height:min(220px,50%);overflow:auto;overscroll-behavior:contain;margin:8px -16px 0;padding:0 16px 8px}
 .eqsw{list-style:none;margin:8px 0 0;padding:0}
 .eqsw li{padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:calc(14.5*var(--t))}
 .eqsw li:last-child{border-bottom:0}
@@ -1436,6 +1443,17 @@ button[data-tip]{-webkit-user-select:none;user-select:none}
 /* A session card's muscle (r70, 172 b) sits beside the exercise's drag handle: its tap area grows to the right and up and down, not left over the handle, and the handle's 44 px sit above it (NEW-57). */
 .bmus::before{left:0;transform:translateY(-50%)}
 .bh .bgrip{z-index:1}
+/* An i keeps its area off the control beside it: off the note at the end of a lift's name, the machine under a line, and the field under its name. */
+.bh .tipi::before{left:auto;right:-4px;transform:translateY(-50%)}
+.mcline+* .tipi::before{top:-3px;transform:translateX(-50%)}
+.field .tipi::before{top:auto;bottom:-5px;transform:translateX(-50%)}
+.exmus .sheet-h{margin-bottom:14px}
+.sheet-h .tipi::before{left:auto;right:-4px;transform:translateY(-50%)}
+.grid2:has(.field .tipi),.field:has(.tipi):not(.grid2 *){margin-top:20px}
+.grid2:has(.field .tipi){row-gap:20px}
+/* Plan's days sit 5 px apart: each answers up to its neighbour. */
+.w7 button{position:relative}
+.w7 button::before{content:"";position:absolute;inset:0 -2.5px}
 /* Week days sit 3 px apart, so theirs only grows in height; wider would reach
    into the neighbouring day. */
 .wkbar .w::before{width:100%}
@@ -1556,7 +1574,7 @@ input.need{box-shadow:0 0 0 2px var(--yellow)}
 #timer:not(.compact) .tv{font:800 calc(28*var(--t))/1 var(--display);letter-spacing:.02em}
 #timer.done:not(.compact) .tv{color:var(--volt-line)}
 #timer .tlb{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:calc(12*var(--t));line-height:1.25;color:var(--muted);font-weight:600;margin-top:4px}
-@media (max-width:359px){#timer:not(.compact){gap:6px;padding:0 6px 0 8px}#timer .tdial{width:46px;height:46px}#timer:not(.compact) .tv{font-size:calc(24*var(--t))}#timer .tpill{min-width:44px;padding:0 6px}#timer .tskip{padding:0 4px}}
+@media (max-width:359px){#timer:not(.compact){gap:8px;padding:0 6px 0 8px}#timer .tdial{width:46px;height:46px}#timer:not(.compact) .tv{font-size:calc(24*var(--t))}#timer .tpill{min-width:44px;padding:0 6px}#timer .tskip{padding:0 4px}}
 #timer .tpill{height:44px;min-width:50px;padding:0 10px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:calc(15*var(--t));color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 #timer .tskip{background:transparent;color:var(--volt-line);min-width:44px;padding:0 6px}
 body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
@@ -12316,11 +12334,11 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const f3 = deload ? LIGHTER_SET_SHARE : 1;
     const weekly = R2.schedule === "weekly";
     const due = offeredDayIn(M3, R2);
-    const lastDone = {};
+    const lastDone2 = {};
     for (const x2 of M3.s.sessions) {
       const k2 = x2.dayId ? `${x2.dayId}:${weekly ? partOf(x2) : 1}` : "";
-      const was = k2 ? lastDone[k2] : void 0;
-      if (x2.routineId === R2.id && k2 && (!was || x2.date > was)) lastDone[k2] = x2.date;
+      const was = k2 ? lastDone2[k2] : void 0;
+      if (x2.routineId === R2.id && k2 && (!was || x2.date > was)) lastDone2[k2] = x2.date;
     }
     const r7 = {};
     for (const m3 of MK) r7[m3] = rolling7In(M3, m3);
@@ -12369,7 +12387,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         return !!j3 && !!JL[j3];
       }) : [];
       for (const it of jHit) injS += planSets(it) * f3;
-      const last = lastDone[`${day.id}:${part}`];
+      const last = lastDone2[`${day.id}:${part}`];
       const since = last ? daysBetween(last, t4) : null;
       const planned = i5 === due.di && part === due.part && (weekly ? due.offer?.kind || false : "ahead");
       const score = fill - DAY_RANK.fatigue * fat - injS - DAY_RANK.over * over2 + (planned ? DAY_RANK.plan : 0) + Math.min(since == null ? DAY_RANK.sinceCap : since, DAY_RANK.sinceCap) * DAY_RANK.sinceStep;
@@ -20172,7 +20190,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const lr = sidesOf(x2), s3 = ex.timed ? "s" : "", full = lr ? `Left ${lr[0]}${s3}, right ${lr[1]}${s3}` : x2.pt && Number(x2.r) > 0 ? count(Number(x2.r), "rep") : "";
     return [full, x2.pt ? count(x2.pt, "partial") : ""].filter(Boolean).join(", ");
   }
-  var setsDone = (ex, sets) => sets.filter((x2) => !x2.warm).map((x2) => setShort(ex, { ...x2, u: x2.u }) + missedTag(x2)).join(", ");
+  var setsDone = (ex, sets, called = false) => sets.filter((x2) => !x2.warm).map((x2) => setShort(ex, { ...x2, u: x2.u }) + missedTag(x2) + (called ? calledStr(ex, x2) : "")).join(", ");
   function calledStr(ex, x2) {
     if (rirOff()) return "";
     const said5 = ex.timed ? "" : effShow(x2.rir);
@@ -20366,6 +20384,16 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function heaviestSet(exId, upTo2) {
     const h3 = allTimeBests(exId, upTo2)?.heavy;
     return h3 ? { set: h3.p, date: h3.date } : null;
+  }
+  function bestSetLine(exId) {
+    const r4 = allTimeBests(exId);
+    return r4?.top ? `Best ${setShort(r4.ex, r4.top.p)}, ${fmtDate(r4.top.date)}` : "";
+  }
+  var HELD_NAMED = 2;
+  function heldSaid2(area) {
+    const only = /* @__PURE__ */ new Set([area]), ids = new Set(activeRoutine().days.flatMap((d3) => d3.items.map((it) => it.exId))), held7 = [...ids].filter((id) => loadsArea(EX(id), only)).map(exName);
+    if (!held7.length) return "";
+    return held7.length === 1 ? `${held7[0]} stays at last time's weight, with nothing to beat.` : `${andList(held7, HELD_NAMED)} stay at last time's weight.`;
   }
   function goalWords(ex, g2, u4 = ex.goalU) {
     return `${loadLabel(ex, loadReadOf(ex, g2.w, u4))}${ex.bw ? "" : " " + liftU(ex)}${loadNote(ex)} × ${g2.r}`;
@@ -20859,7 +20887,12 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   };
   var tap = e2(Tapped);
   function rowHead(name, o3) {
-    return b`<span class="a"><b>${name}${o3.tip ? b` ${tipButton(o3.tip, typeof name === "string" ? "About " + name : "More")}` : A}</b>${o3.sub ? b`<span>${o3.sub}</span>` : A}</span>`;
+    return b`<span class="a"><b>${o3.tip ? withTip(name, o3.tip) : name}</b>${o3.sub ? b`<span>${o3.sub}</span>` : A}</span>`;
+  }
+  function withTip(name, tip) {
+    if (typeof name !== "string") return b`${name} ${tipButton(tip, "More")}`;
+    const cut2 = name.lastIndexOf(" ") + 1;
+    return b`${name.slice(0, cut2)}<span class="u-wsnw">${name.slice(cut2)} ${tipButton(tip, "About " + name)}</span>`;
   }
   function navRow(name, act2, o3 = {}) {
     return b`<button type="button" class="nav" ?disabled=${!!o3.off} ${tap(act2, o3.data)}>${rowHead(name, { sub: o3.sub })}${o3.value ? b`<span class="v">${o3.value}</span>` : A}<i class="go"></i></button>`;
@@ -21644,7 +21677,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       "tap",
       (v3) => `${v3.day} added on ${v3.place}`,
       { day: "Push", place: "Friday" },
-      "a day added to the routine, new, copied or from a ready-made one",
+      "a day added to the routine: new, copied, or from a ready-made one",
       { undo: true }
     ),
     daysFull: valued(
@@ -27562,7 +27595,7 @@ ${months.map(
         setRow(
           "guide",
           "Guide",
-          navRow("Guide", "guideOpen", { sub: "How weights, reps, records and trends are worked out" }),
+          navRow("Guide", "guideOpen", { sub: "How weights, reps, records, and trends are worked out" }),
           "help how it works"
         ),
         setRow(
@@ -27600,7 +27633,7 @@ ${months.map(
     const faults = logBuf.filter((x2) => !noSignalSaid(x2.m.split(" (server: ")[0] ?? x2.m));
     const t4 = timings();
     const said5 = TIMED_SAID.filter(([k2]) => t4[k2] != null).map(([k2, w2]) => `${w2} ${t4[k2]} ms`);
-    return b`<details class="navd" id="diag"><summary class="nav">${rowHead("Diagnostics", { sub: faults.length ? `${faults.length} logged error${faults.length === 1 ? "" : "s"}` : "No errors logged" })}<i class="go"></i></summary><div class="stack">
+    return b`<details class="navd" id="diag"><summary class="nav">${rowHead("Diagnostics", {})}<i class="go"></i></summary><div class="stack">
 <p class="small u-m0">Build ${APP_VERSION} · account ${cloud.on ? ACCOUNT_WORD[cloud.status] : "off"}</p>
 ${said5.length ? b`<p class="small muted u-m0" id="timingLine">Timing this visit: ${said5.join(" · ")}</p>` : A}
 ${rows3 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows3.line}</p>
@@ -28503,7 +28536,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
             "layout sections show hide reorder"
           );
         }),
-        after: b`<div class="row"><button type="button" class=${usual ? "btn sm noted" : "btn sm"} data-act="layoutDefault" aria-pressed=${String(usual)}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h3.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
+        after: b`<div class="row"><button type="button" class=${usual ? "btn sm noted" : "btn sm"} data-act="layoutDefault" aria-pressed=${String(usual)} data-tip=${`What a new install shows: ${andList(HIDEABLE.filter(([t4, k2]) => DEFAULT_HIDDEN.includes(`${t4}:${k2}`)).map((x2) => `**${x2[2]}**`))} hidden on **Today**, each tab in its first order`}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h3.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
       }
     ];
   }
@@ -30001,7 +30034,7 @@ ${group([
   var countWords = () => rirOff() ? "Each working set counts once." : `Each working set counts once. A set at RIR ${HARD_RIR + 1} or more doesn't count.`;
   function weekNumbers(n3) {
     const sets = b`Weekly Sets ${tipButton(countWords(), "What counts")}`;
-    return b`<div class="wknum">${kv(sets, b`<span id="wkSets">${n3.planned ? `${r1(n3.sets)} of ${r1(n3.planned)}` : r1(n3.sets)}</span>`)}${n3.cardioMin ? kv("Cardio and Mobility", `${n3.cardioMin} min in ${count(n3.cardioN, "entry", "entries")}`) : A}${n3.lifted ? kv("Lifted", `${fmtBig(n3.lifted)} ${appU()}`, "goDash", { sec: "load" }) : A}</div>`;
+    return b`<div class="wknum">${kv(sets, b`<span id="wkSets">${!n3.planned ? r1(n3.sets) : n3.sets ? `${r1(n3.sets)} of ${r1(n3.planned)}` : `${r1(n3.planned)} planned`}</span>`)}${n3.cardioMin ? kv("Cardio and Mobility", `${n3.cardioMin} min in ${count(n3.cardioN, "entry", "entries")}`) : A}${n3.lifted ? kv("Lifted", `${fmtBig(n3.lifted)} ${appU()}`, "goDash", { sec: "load" }) : A}</div>`;
   }
   function monthView() {
     if (ui.wkView === void 0) ui.wkView = prefGet(WKVIEW_KEY) === "month" ? "month" : "week";
@@ -30234,7 +30267,7 @@ ${group([
   var sunArt = () => state.settings.style === "sunset" ? markup(SUN_ART) : A;
   function hero(c4, body) {
     return b`<section class="hero" id=${c4.id ?? A} data-day=${c4.day ?? A}>${sunArt()}<div class="hero-top"><div class="hero-t"><p class="eyebrow">${c4.eye}</p><h2>${c4.title}</h2>
-<p class="muted small u-m0">${c4.meta}</p></div>${c4.ring ?? A}</div>${body}</section>`;
+<p class="muted small u-m0" data-tip=${c4.tip ?? A}>${c4.meta}</p></div>${c4.ring ?? A}</div>${body}</section>`;
   }
   function changeRow(c4) {
     const b2 = breakOn(today());
@@ -30284,7 +30317,8 @@ ${group([
         title: c4.day.name || "Nothing Planned",
         meta: ready2 ? sizeLine(c4.day) : c4.day.rest ? "Rest day" : "No exercises planned",
         ring: heroRing(weekStats()),
-        day: c4.di
+        day: c4.di,
+        tip: `Routine: ${activeRoutine().name}`
       },
       b`${noticePart(c4)}${ready2 ? b`<button type="button" class="btn fullw big primary" data-act="startSession" data-day=${c4.di} data-part=${c4.part === 2 ? "2" : A}>Start Workout</button>` : A}${changeRow(c4)}`
     );
@@ -30382,7 +30416,8 @@ ${group([
     return s3 ? b`<button type="button" class="strk" data-act="rewardsOpen">${s3.weeks ? b`<span class="n">${s3.weeks}</span>` : A}<span class="a"><b>${s3.title}</b><span>${s3.line}</span></span><i class="go"></i></button>` : A;
   }
   function liftRow(name, plan, ask2, exId) {
-    return b`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}</span></span><span class="v"><b>${ask2.load}</b>${ask2.hurt ? b`<span class="ij">${ask2.need}</span>` : ask2.need}</span></button>`;
+    const best = bestSetLine(exId);
+    return b`<button type="button" class="nav" data-act="liftOpen" data-ex=${exId}><span class="a"><b>${name}</b><span>${plan}${best ? b` · <span class="pvbest">${best}</span>` : A}</span></span><span class="v"><b>${ask2.load}</b>${ask2.hurt ? b`<span class="ij">${ask2.need}</span>` : ask2.need}</span></button>`;
   }
   function liftRows(day) {
     const letters = ssLetters(day.items), light = deloadToday();
@@ -30397,7 +30432,7 @@ ${group([
     const asks = c4.day.items.map(
       (it) => askLines(it.exId, planOn(c4.day, it), { deload: deloadToday(), before: today() }).lines[0].sg
     ), back = asks.some((a2) => a2.why.k === "back"), first = asks.some((a2) => a2.why.k === "first" || a2.why.k === "kin");
-    return b`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c4.day)), "set")}</span></div>${liftRows(c4.day)}${back ? b`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, "rep")} to spare. Next time goes by what you do today.</p>` : first ? b`<p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>` : A}${breakOn(today())?.k === "deload" ? b`<div class="row u-mt10">${endBreak()}</div>` : A}</div>`;
+    return b`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c4.day)), "set")}</span></div>${liftRows(c4.day)}${back ? b`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, "rep")} to spare. Next time goes by what you do today.</p>` : first ? b`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>` : A}${breakOn(today())?.k === "deload" ? b`<div class="row u-mt10">${endBreak()}</div>` : A}</div>`;
   }
 
   // src/app/rewardspage.ts
@@ -31266,7 +31301,7 @@ ${titlePart(r4.title)}
   var groupTag = (g2) => g2 ? b`<span class="sslbl">${g2.letter}${g2.k + 1}</span> ` : "";
   function donePart(d3, card2, g2) {
     const [b2] = card2, bi = d3.ex.indexOf(b2), ex = shownEx(b2), prs = card2.reduce((t4, x2) => t4 + prsIn(d3, x2), 0), line = card2.map((x2) => setsDone(ex, x2.sets)).join(", ");
-    return b`<section class=${`block folded${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="fdr"><button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, done, ${line}. Open to edit`}><span class="bf-ck" aria-hidden="true">✓</span><span class="bf-t"><b>${groupTag(g2)}${ex.name}</b><span>${line}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}<span class="chev" aria-hidden="true"></span></button></div></section>`;
+    return b`<section class=${`block folded${groupCls(g2)}`} id=${`blk-${bi}`} data-bi=${bi}>${groupHead(g2)}<div class="fdr">${bgrip(bi, ex.name)}<button type="button" class="bfold" data-act="bOpen" data-b=${bi} aria-expanded="false" aria-label=${`${ex.name}, done, ${line}. Open to edit`}><span class="bf-ck" aria-hidden="true">✓</span><span class="bf-t"><b>${groupTag(g2)}${ex.name}</b><span>${line}</span></span>${prs ? b`<span class="bf-pr">PR</span>` : ""}<span class="chev" aria-hidden="true"></span></button></div></section>`;
   }
   function warmLine(d3, b2, bi, ex, n3, next2) {
     const warm = b2.sets.slice(0, n3), all = warm.every((x2) => x2.done);
@@ -32541,7 +32576,7 @@ ${group(
     if (noLog()) return "Nothing logged yet";
     const w2 = weekStats(), { weeks, best } = weekStreak();
     return [
-      w2.planDays > 0 ? `${w2.doneDays} of ${w2.planDays} this week` : `${w2.doneDays} this week`,
+      w2.planDays > 0 && !freeMode() ? `${w2.doneDays} of ${w2.planDays} this week` : `${w2.doneDays} this week`,
       weeks ? `${weeks}-week streak` : best ? `best streak ${count(best, "week")}` : ""
     ].filter(Boolean).join(" · ");
   }
@@ -32732,7 +32767,7 @@ ${group(
       // The lifts are named above, in Progress; here, the muscles.
       sub: !all.length ? "Nothing logged yet" : direct.length ? b`<b>${andList(direct.map((x2) => ML[x2.m]))}</b> rising` : "Every lift, first to latest",
       help: "sec-exercise",
-      helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks. The **Guide** has how it's worked out.`,
+      helpBody: `Each lift's first and latest best set. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks. The **Guide** has how it's worked out.`,
       body: all.length ? b`${shown3.map(
         (id) => navRow(exName(id), "liftOpen", { sub: cameSaid(id), value: line(id), data: { ex: id } })
       )}${all.length > shown3.length ? moreButton("lifts", `${all.length - shown3.length} More ${all.length - shown3.length === 1 ? "Lift" : "Lifts"}`) : A}${said5 ? b`<h4 class="gl">By Muscle</h4>${muscles2}` : A}` : b`<p class="muted u-m0">Every lift you log is listed here, with how far it has come.</p>`
@@ -33859,7 +33894,7 @@ ${p3.all ? group(readyRows()) : b`<div class="chips f1d" role="group" aria-label
       detail = b`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
         `${mapView() === "3d" ? "Drag sideways to turn it. " : ""}Tap a muscle for its numbers.${src === "week" ? " This is the week so far, so most muscles read low early in the week." : ""}`,
         "About the map"
-      )}</p>${low.length && src === "avg" ? b`<div class="row u-mt6_g4"><span class="small muted">Below Target:</span>${low.slice(0, LOW_SHOWN).map((m3) => b`<button class="chip" data-act="mapSel" data-m=${m3}>${ML[m3]}</button>`)}</div>` : A}`;
+      )}</p>${low.length && src === "avg" ? b`<div class="chips u-mt12"><span class="small muted">Below Target:</span>${low.slice(0, LOW_SHOWN).map((m3) => b`<button class="chip" data-act="mapSel" data-m=${m3}>${ML[m3]}</button>`)}</div>` : A}`;
     }
     const msub = (() => {
       if (!avg && !state.sessions.length) return "Nothing logged yet";
@@ -33956,20 +33991,16 @@ ${detail}`
     "today:moving": () => liftsMoving().length > 0
   };
   var preApp = () => noLog() && !state.draft ? b`<p class="small muted" id="preApp"><button type="button" class="linkbtn" data-act="pastOpen">Log a Past Workout</button> so your targets start from your bests.</p>` : A;
-  function heldLifts(m3) {
-    const ids = new Set(activeRoutine().days.flatMap((d3) => d3.items.map((it) => it.exId)));
-    return [...ids].filter((id) => exInjury(EX(id)) === m3).map(exName);
-  }
   function injuryCard() {
     const inj = openInjuries(state.injuries), t4 = today();
     if (!inj.length) return null;
     const due = (x2) => !!x2.ask && x2.ask <= t4;
     const back = inj.filter(due), names = (l4) => l4.map((x2) => injLabel(x2.m)).join(", ");
     const row = (x2) => {
-      const lifts2 = heldLifts(x2.m), about = [inj.length > 1 ? injLabel(x2.m) : "", x2.date ? `Since ${fmtDate(x2.date)}` : "", x2.note ?? ""].filter(
+      const about = [inj.length > 1 ? injLabel(x2.m) : "", x2.date ? `Since ${fmtDate(x2.date)}` : "", x2.note ?? ""].filter(
         Boolean
       );
-      return b`<div class="injr">${about.length ? b`<p class="small muted u-m0">${about.join(" · ")}</p>` : A}<p class="small u-m0">${lifts2.length ? `${lifts2.join(", ")} ${lifts2.length === 1 ? "stays" : "stay"} at last time's weight, with nothing to beat.` : "Lifts that load it stay at last time’s weight, with nothing to beat."}</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x2.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
+      return b`<div class="injr">${about.length ? b`<p class="small muted u-m0">${about.join(" · ")}</p>` : A}<p class="small u-m0">${heldSaid2(x2.m) || "Lifts that load it stay at last time's weight, with nothing to beat."}</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x2.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
     };
     return section({
       sk: "today:injuries",
@@ -34124,6 +34155,7 @@ ${detail}`
     )}</div>
 ${m3.k === "injury" ? injuryPart(m3) : spanPart(m3)}
 <button type="button" class="btn primary fullw u-mt12" data-act="brkGo">${breakGoLabel(m3)}</button>
+<button type="button" class="btn fullw u-mt8" data-act="mCancel">Cancel</button>
 ${onList()}</div>`;
   }
   var LENGTHS = [
@@ -34162,12 +34194,8 @@ ${byLength ? A : calendarPart(m3)}
     )}</div></div>
 <p class="brk-hint">${m3.end ? "Tap the last day." : "Tap a day to start, then the last day."}</p>`;
   }
-  function heldLifts2(area) {
-    const ids = new Set(activeRoutine().days.flatMap((d3) => d3.items.map((it) => it.exId)));
-    return [...ids].filter((id) => loadsArea(EX(id), /* @__PURE__ */ new Set([area]))).map(exName);
-  }
   function injuryPart(m3) {
-    const isJoint = JOINTS.some(([k2]) => k2 === m3.area), held7 = heldLifts2(m3.area);
+    const isJoint = JOINTS.some(([k2]) => k2 === m3.area);
     const body = b`<div class="brk-body"><div class="brk-fig">${markup(BODY_SVG)}${BODY2.map(
       ([k2, c4, main]) => b`<button type="button" class=${"brk-j j-" + c4} data-act="brkArea" data-m=${k2} aria-pressed=${String(m3.area === k2)} aria-label=${injLabel(k2)} tabindex=${main ? A : "-1"} aria-hidden=${main ? A : "true"}></button>`
     )}</div>
@@ -34176,7 +34204,7 @@ ${byLength ? A : calendarPart(m3)}
       ([k2, l4]) => b`<button type="button" class=${m3.area === k2 ? "on" : A} aria-pressed=${String(m3.area === k2)} data-act="brkArea" data-m=${k2}>${l4}</button>`
     )}</div>
 ${m3.body || !isJoint ? body : b`<button type="button" class="linkbtn tall" data-act="brkBody">A Muscle Instead</button>`}
-<p class="small u-m0-0-8">${held7.length ? `${andList(held7)} ${held7.length === 1 ? "stays" : "stay"} at last time's weight, with nothing to beat.` : `No lift in your routine loads your ${injLabel(m3.area).toLowerCase()}. One you add will stay at last time's weight.`}</p>
+<p class="small u-m0-0-8">${heldSaid2(m3.area) || `No lift in your routine loads your ${injLabel(m3.area).toLowerCase()}. One you add will stay at last time's weight.`}</p>
 <div class="grid2"><label class="field">How Long<select data-bind="brkInjFor">${[
       [0, "Until Cleared"],
       [WEEK_DAYS, "1 Week, Then Ask"],
@@ -37776,7 +37804,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       b`${weekly ? b`<label class="field u-mb10">Day<select id="adDay">${free.map((i5) => b`<option value=${String(i5)} ?selected=${i5 === at2}>${WEEKDAYS[i5]}</option>`)}</select></label>` : A}<label class="field">Name<input type="text" id="adName" maxlength=${LIMITS.name} placeholder="Upper"></label>
 <p class="gl">Start From</p>${group([
         navRow("Empty", "addDayGo", { sub: "Add exercises yourself", data: { v: "empty" } }),
-        navRow("A Ready-Made Day", "addDayGo", { sub: "Push, pull, legs, upper, lower and more", data: { v: "ready" } }),
+        navRow("A Ready-Made Day", "addDayGo", { sub: "Push, pull, legs, upper, lower, and more", data: { v: "ready" } }),
         copies ? navRow("A Copy of Another Day", "addDayGo", { data: { v: "copy" } }) : A
       ])}<button type="button" class="btn fullw" data-act="mCancel">Cancel</button>`
     );
@@ -37852,8 +37880,8 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     if (first) sayWith("routineReady", { name: r4.name });
     else sayWith("routineUsed", { name: r4.name });
   }
-  function change(f3) {
-    act(() => f3(curRoutineB()), { core: true, undo: true });
+  function change(f3, undo = true) {
+    act(() => f3(curRoutineB()), { core: true, ...undo ? { undo: true } : {} });
     ui.todayDay = null;
     rerenderKeepScroll();
   }
@@ -38028,7 +38056,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
             else delete d3.pmName;
           }
         },
-        { core: true, undo: true }
+        { core: true }
       );
       rerenderKeepScroll();
       sheetBack();
@@ -38107,7 +38135,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     /** A cycle's day a place earlier or later. */
     dMove(t4) {
       const i5 = Number(t4.dataset.i);
-      change((R2) => placeDay(R2, i5, i5 + Number(t4.dataset.by)));
+      change((R2) => placeDay(R2, i5, i5 + Number(t4.dataset.by)), false);
     },
     dAddRest() {
       change((R2) => addDay(R2, restDay2(), -1));
@@ -39778,7 +39806,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     ${k2 ? b`<label class="field">Every Time<textarea rows="2" id="mcSet" maxlength=${LIMITS.machineSet} placeholder=${onMachines(EX(b2.exId)) ? "Seat 4, narrow grip" : "Rack at 12, wide grip"} .value=${machineSetup(b2.exId, k2) || ""}></textarea></label>` : A}
     <label class="field u-mt10">Only Today<textarea rows="3" id="mNote" maxlength=${LIMITS.note} placeholder="Left shoulder a bit tight" data-first .value=${m3.text || ""}></textarea></label>
     <p class="small muted">Shown next time too, until you write another. Pictures stay on this phone.</p>${picStrip(m3.bi)}
-    <button type="button" class="btn primary fullw u-mt12" data-act="noteSave">Save</button></div>`;
+    <div class="row u-mt12"><button type="button" class="btn primary" data-act="noteSave">Save</button><button type="button" class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   var TYPING_REPS = 50;
   function typedExample(ex) {
@@ -39798,7 +39826,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     )}</p>
     <label class="field">Sets<textarea rows="3" id="qTxt" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder=${typedExample(ex)} data-first .value=${fieldValue(m3.text || "")}></textarea></label>
     ${read ? b`<p class="small" id="qRead" role="status"><b>${count(read.length, "set")}:</b> ${read.map((x2) => setShort(ex, { ...x2.set, w: x2.w, u: x2.u })).join(", ")}</p>` : m3.err ? b`<p class="small u-cred_m8-0-0" role="alert">${m3.err}</p>` : b`<p class="small muted">Shows the sets first. Nothing is saved until you say so.</p>`}
-    <button type="button" class="btn primary fullw u-mt8" data-act="qFill">Fill In</button></div>`;
+    <div class="row u-mt8"><button type="button" class="btn primary" data-act="qFill">Fill In</button><button type="button" class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function calibrationSheet(m3) {
     const b2 = blockAt(m3.b);
@@ -40847,7 +40875,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || "")}
     <p class="u-m0-0n12">Sign in to send a report, so a reply can reach you.</p>
     <div class="stack"><button type="button" class="btn primary fullw" data-act="acctOpen" data-mode="signin">Sign In</button><button type="button" class="btn fullw" data-act="acctOpen" data-mode="signup">Create Account</button><button type="button" class="btn fullw" data-act="mCancel">Cancel</button></div>
-    <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
+    <p class="small muted u-m12-0-0">No account? <button type="button" class="linkbtn tall" data-act="fbCopy">Copy the Details</button> and send them to the app owner.</p></div>`;
     const n3 = String(m3.msg || "").length;
     const shot = m3.shot && FB_SHOT_RE.test(m3.shot) ? b`<div class="fbshot">\x3cimg src=${m3.shot} alt="Screenshot to send"><button type="button" class="btn sm" data-act="fbShotDel">Remove</button></div>` : b`<label class="btn sm fbpick">Add a Screenshot<input type="file" accept="image/png,image/jpeg,image/heic,image/heif,image/webp" id="fbShot" hidden></label>`;
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbH">${head(FB_TITLE[cat] || "")}<div class="stack">
@@ -40950,12 +40978,12 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   ];
   var setTable = () => {
     const yes = (v3) => `<td>${v3 ? "Yes" : NIL}</td>`;
-    return `<table class="t u-mb10"><tr><th>Set</th><th>Weekly sets</th><th>Weight lifted</th><th>PRs, trend</th><th>Next target</th></tr>${SET_ROWS.map(
+    return `<div class="scroll-x"><table class="t u-mb10"><tr><th>Set</th><th>Weekly sets</th><th>Weight lifted</th><th>PRs, trend</th><th>Next target</th></tr>${SET_ROWS.map(
       ([name, k2]) => {
         const c4 = SET_COUNTS[k2];
         return `<tr><td>${name}</td><td>${c4.sets === 1 ? "1" : c4.sets ? upFirst(shareWords(c4.sets)) : NIL}</td>${yes(c4.weight)}${yes(c4.best)}${yes(c4.target)}</tr>`;
       }
-    ).join("")}</table>`;
+    ).join("")}</table></div>`;
   };
   function guideSheet(m3) {
     const off = state.settings.rirMode === "off";
@@ -40975,7 +41003,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Minutes</b>, as in ~75 min, are worked out from your sets, reps, and rest. Once you have finished ${PACE_MIN} workouts in the app in the last ${PACE_DAYS / WEEK_DAYS} weeks, they follow how long yours take against that estimate: the typical one of your newest ${PACE_N}, so one long day does not move it, and a clock left running is left out.</p>
    <p><b>Pick for Me</b> ranks your routine's days by what each muscle got in the last ${PICK_DAYS} days against your targets, or the usual range where it has none, how recently it was trained hard, injuries, and your cycle. Starting one moves your cycle on from there.</p>
    <p><b>Freestyle</b>: any exercises, added as you go, not tied to a routine day, so your cycle stays put.</p>
-   <p><b>Two Workouts in a Day</b> are kept in the order you started them, and a calendar day with two asks which to open. A lift done again the same day in the same rep range asks what it did earlier that day, with no step up; in another range, that range's rules apply. The next day's target comes from the better of the two.</p>
+   <p><b>Two Workouts in a Day</b> are kept in the order you started them, and a calendar day with two shows both. A lift done again the same day in the same rep range asks what it did earlier that day, with no step up; in another range, that range's rules apply. The next day's target comes from the better of the two.</p>
    <p><b>Weigh-In</b>: a card asks for your bodyweight every ${BW_EVERY_DEFAULT / WEEK_DAYS} weeks once you have weighed in or log bodyweight lifts. <b>Weigh-In Reminder</b>, in <b>Settings</b>, <b>You</b>, sets how often: every week, 2 weeks, month, or off. Pull-ups, dips, and push-ups are read at your latest weigh-in.</p>
    <p><b>This Week</b> counts the week's sets against those planned; <b>Month</b> shows the calendar instead, and the title becomes <b>This Month</b>. The bar at the top of every tab is this week: filled is a day you lifted, a colored outline is cardio only, a gray ring is a workout planned ahead, and on set weekdays a dashed ring is one still to do and a plain day one done on another day. Tap an empty past day to log a workout for it. The calendar shows the workouts planned ahead the same way, for a year: tap one to see it on Today; a routine done in order is counted on from where you are, one day at a time, and rest days planned ahead plan nothing and hold it where it is. A rest day or a workout skipped reads as rest on the bar.</p>`
       ],
@@ -41001,14 +41029,14 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Order</b>: do the exercises in any order. The one you are on is open, and each one ahead shows its next set, ready to tick. To move one, drag its ⠿, use the arrow keys on the ⠿, or tap <b>Move Up</b> or <b>Move Down</b> in its ⋯ menu. A superset split by a move becomes two single exercises. An exercise you start ahead of ones not yet touched moves up, to just after the last one you started.</p>
    <p><b>An Exercise You Add</b> takes its sets and rep range from your routine when it is on a day there; otherwise from its own last full workout, in the range from <b>Settings</b>, <b>You</b> when that sets one; otherwise the start for a new exercise. <b>Complete Workout</b> asks whether to keep it in the day, with a normal day's sets.</p>
    <p><b>Swap</b>: sets you did stay with the old exercise; the new one takes the sets left, with its own rep range and rest when it has them in your routine.</p>
-   <p><b>Complete Workout</b> saves at once when every set is ticked. With sets left it lists every exercise, what is done in white and what is left in gray: tick an exercise there to log its gray sets, <b>Mark All Done</b> to log them all, or <b>Save Only What's Done</b>. A set with reps but no tick is asked about. <b>Discard</b>, in the <b>Workout</b> ⋯ menu, asks only when something was entered.</p>
+   <p><b>Complete Workout</b> saves at once when every set is ticked. With sets left it lists every exercise: done sets in white, sets left in gray. Tick an exercise there to log its gray sets, <b>Mark All Done</b> to log them all, or <b>Save Only What's Done</b>. A set with reps but no tick is asked about. <b>Discard</b>, in the <b>Workout</b> ⋯ menu, asks only when something was entered.</p>
    <p><b>A Past Workout</b>: tap an empty past day in the bar, or <b>+ Past Workout</b> in <b>History</b>. Targets and PRs read as of that date. It is never set up as a deload, since the app does not know which day a deload week began: type what you did.</p>`
       ],
       [
         "rules",
         "How Targets Are Set",
         `<p class="muted">These are estimates from your log, not medical or coaching advice. Adjust them to how you feel on the day, and stop on pain.</p>
-   <p><b>In short.</b> Your target comes from your last full workout. Every set at the top of the range: more weight, once the next weight still gives enough reps. Every set far short of the range: less. Anything else: same weight, more total reps. During a workout, the next sets change only after a set that was clearly off; anything else, the same load, with last time's reps in gray. No target asks for more reps than the top of your range: past it, reps are yours to choose. Loads show in gray, taken when you tick the set. A load you type is never changed. Every target has an i beside it, in the workout and on the lift's page: the reason for that exact number, and what makes the load go up next. The details follow.</p>
+   <p><b>In short.</b> Your target comes from your last full workout. Every set at the top of the range: more weight, once the next weight still gives enough reps. Every set far short of the range: less. Anything else: same weight, more total reps. During a workout, the next sets change only after a set that was clearly off; anything else, the same load, with last time's reps in gray. No target asks for more reps than the top of your range: past it, reps are yours to choose. Loads show in gray, taken when you tick the set. A load you type is never changed. Beside every target, in the workout or on the lift's page, an i gives the reason for that exact number, and what makes the load go up next. The details follow.</p>
    <p><b>A target is not a record.</b> The target is what to beat in today's workout, worked out from your last full workout of that lift. A record is the best you have ever done: the heaviest set of a lift shows while you train it, and every record is under <b>Stats</b>, <b>Records</b>, <b>All-Time Bests</b>. A PR is the moment you set one, and it is announced as you log the set, on any day. Lifts you did before this app count the same way once they are in: <b>History</b>, <b>+ Past Workout</b>.</p>
    <p>Each exercise progresses from its <strong>last full workout in the rep range you plan for it that day</strong>, so the same lift on a heavy day and a light day progresses on each separately. A range not used within ${IN_USE_DAYS / WEEK_DAYS} weeks of training before your latest workout of the lift, not counting time on a break of more than ${BACK_DAYS / WEEK_DAYS} weeks, starts from that latest workout instead.</p>
    <p><b>Working Weight</b>: the weight you did the most sets with, the heavier on a tie, ignoring anything under ${pctOf(WORK_FLOOR)}% of your heaviest. One or two heavy top sets before back-off sets count for bests and PRs; targets, gray reps, and trends follow the back-off sets.</p>
@@ -41018,7 +41046,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Load Steps</b>: the target and the plus and minus buttons move a lift by the same step. With none set on the exercise and no rack in <b>Your Gym</b>, it depends on how the lift is loaded and how heavy it is now:</p>
    <table class="t u-mb10">${STEP_ROWS.map(([name, k2]) => `<tr><td>${name}</td><td>${stepTable(k2, kg2)}</td></tr>`).join("")}</table>
    <p>These follow common practice, not a study. A step you set on a lift is used exactly, and <b>Load Jump %</b> makes it a share of the load instead, in whole steps. Both are in <b>Weight and Equipment</b>, in an exercise's ⋯ menu, and under <b>More</b> on an exercise in <b>Plan</b>.</p>
-   <p><b>Dumbbells and Kettlebells</b> step by what your rack has: with no load step set on the exercise, the step fits every load you logged on it in the unit on screen: 12, 14, and 16 kg is a rack in 2 kg steps; 12.5 and 15, one in 2.5.</p>
+   <p><b>Dumbbells and Kettlebells</b> step by what your rack has: with no load step set on the exercise, the step fits every load you logged on it in the unit on screen: 12, 14, and 16 kg is a rack in 2 kg steps; 12.5 and 15 make one in 2.5 kg steps.</p>
    <p><b>Hold the Weight</b>, in <b>Weight and Equipment</b> or under <b>More</b> on an exercise in <b>Plan</b>: last time's sets at last time's weight, every time, until you change it. The next sets don't move, and the lift is never said to have no gain. A lighter day, a break, and an injury still take the load down, and PRs still count. <b>Push Me to Progress</b>, in <b>Settings</b>, <b>You</b>, does the same for every lift when it is off.</p>
    <p><b>Otherwise</b>: the same load; beat last time's total reps over the same number of sets, a set past the top of the range counting as the top. One set under the range among the others shows the bottom of the range as its gray reps, so one bad set is not the next plan. A workout clearly below your usual repeats the last target, by the one rule for every workout below; a second in a row is your usual.</p>
    <p><b>Well Past the Range</b>, every set ${CLEARLY_OFF} or more reps over the top or rated clearly easy: straight to the heaviest load your estimate says fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more.</p>
@@ -41033,7 +41061,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Back After More than ${BACK_DAYS / WEEK_DAYS} Weeks off a Lift</b>, up to ${awayWords(LONG_BREAK_DAYS)}: about ${pctOf(LIGHT_SHARE)}% of its last working weight, with ${BACK_RIR} or more reps in reserve, a rule of thumb. The ${BACK_DAYS / WEEK_DAYS} weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left. That first workout back is the lift's new start: its trend starts again from it, never drawn across the break. Until the lift is back at its load from before the break, each full workout sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load, a rule of thumb. Back at it in fewer than your planned sets, the next workout asks every set at it, for the fewest reps you did there. Then the usual rules. A lighter day or a deload as the first workout back sets no target, so the workout after it is still back. A timed hold comes back the same way, at its load, holding about ${pctOf(LIGHT_SHARE)}% as long.</p>
    <p><b>Back After More than ${awayWords(LONG_BREAK_DAYS)} off a Lift</b>, it starts fresh, as a lift never done: pick a load for your first workout back and the next is worked out from it, so nothing from before the break is asked of you, a rule of thumb: after that long, the strength left varies too much to guess. Your records stay. <b>All-Time Bests</b> keeps the best you ever did and, beside it, your best since your break; a set is a PR only when it beats every set you ever did, and the recap says <b>Best since your break</b> when you beat that one.</p>
    <p><b>Your Gym</b> in <b>Settings</b>: the dumbbells, kettlebells, plates, and stack steps you have. Suggestions stay on them, and a weight you type for a dumbbell counts as the nearest one.</p>
-   <p><b>Machine</b> or <b>Equipment</b>, the first row of <b>Weight and Equipment</b>, in an exercise's ⋯ menu or behind the <b>lb</b> beside its muscle, Machine on a machine, cable or Smith machine lift and Equipment on any other: what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it: seat, pins, handles; a name you gave on another lift is one tap. <b>Note or Picture</b>, in the ⋯ menu, keeps the same setup as <b>Every Time</b>, above the day's own note, <b>Only Today</b>. The card says them under the lift, as in "Machine: Hammer Strength · Seat 4". One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. Two that are really the same: ✎, then <b>Join with Another Machine</b>, and their workouts count as one history. <b>Separate</b> takes them apart. One added starts as a first time on it: add one only when the loads there don't compare; plates and dumbbells weigh the same at every gym. Each machine also keeps its own kg or lb; on a machine or cable lift, <b>Loaded With</b> says whether the machine it is on has a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the workout in <b>History</b> and pick the right one there.</p>
+   <p><b>Machine</b> or <b>Equipment</b>, the first row of <b>Weight and Equipment</b>, in an exercise's ⋯ menu or behind the <b>lb</b> beside its muscle, Machine on a machine, cable, or Smith machine lift, Equipment on any other: what the lift was done on, by the names you give, and <b>Add a Machine</b> or <b>Add Equipment</b>; a lift's first workout lists the one you are on. ✎ names one, and keeps how you set it: seat, pins, handles; a name you gave on another lift is one tap. <b>Note or Picture</b>, in the ⋯ menu, keeps the same setup as <b>Every Time</b>, above the day's own note, <b>Only Today</b>. The card says them under the lift, as in "Machine: Hammer Strength · Seat 4". One with no name shows the weight last done on it. Each keeps its own targets, PRs, bests, and trend, so a harder machine never reads as a lighter day and an easier one never makes a PR; pick one you used before and its numbers pick up where they were. Two that are really the same: ✎, then <b>Join with Another Machine</b>, and their workouts count as one history. <b>Separate</b> takes them apart. One added starts as a first time on it: add one only when the loads there don't compare; plates and dumbbells weigh the same at every gym. Each machine also keeps its own kg or lb; on a machine or cable lift, <b>Loaded With</b> says whether the machine it is on has a stack or plates, and you type the total on it either way. A lift stays on what it was last done on until you pick another. Its sets and volume count as one exercise either way. Picked the wrong one? Edit the workout in <b>History</b> and pick the right one there.</p>
    <p><b>One rule for every workout.</b> A workout sets the lift's next target only at its usual load and reps for its usual sets. Its usual is the middle of that workout and the ${numWord(USUAL_BEFORE)} before it in the range, not counting ones done lighter; its usual sets are never more than the plan asks, and in a workout on a day of your routine they are the sets the plan gave the lift that day, once a workout has done that many, so fewer sets than planned never become the usual there; a <b>Freestyle</b> workout saves, with each lift your routine plans, the sets of its day nearest to what you did, among the days that plan it in that workout's rep range, the fewer on a tie, and is held to them the same way; with <b>Today Starts With</b> on <b>Freestyle</b> it saves none, and your own sets lead. Each workout keeps the plan it was done to, so a plan changed later never rereads the workouts before it; workouts saved before version 2.12 read their own sets. A set counts toward them when its load is within ${shareWords(1 - LIGHTER_LOAD)} of the workout's working weight, or at the usual load, a rule of thumb: a last set tried a step up, or sets lowered after a hard first one, still count, and a back-off set ${shareWords(1 - LIGHTER_LOAD)} or more lighter does not. Sets past the usual count are left out when a workout is compared with its usual. With fewer sets, or reps clearly under the usual at no heavier load, more than ${pctOf(1 - USUAL_SHARE)}% by strength as a rule of thumb, the target repeats, and the workout still counts for its trend and PRs; two such workouts in a row are the new usual, and the app follows, except that fewer sets than the plan asks stay short. A heavier load than the ${numWord(USUAL_BEFORE)} before is a step up, never short of the usual by its reps. A workout done lighter sets no target and no trend. The same holds on a lighter day or in a deload: a lift done there at its usual load and reps is read as on any day, and its own sets were cut by the day, so they never become its usual.</p>
    <p><b>Last</b> is the most recent workout of the lift in that day's rep range, or the most recent of all when the range is new, labeled fewer sets, below usual, lighter, or deload when it was. When it did not set the target, the next target comes from the last full workout, and the i beside the target names its date; gray reps come from that workout too after one below usual or done lighter.</p>
    <p><b>A Deload</b>: ${shareWords(LIGHTER_SET_SHARE)} the sets, rounded up, about ${pctOf(LIGHT_SHARE)}% of the load the normal day would ask for, or of last time's if lower, by the load you have nearest it, never under the empty bar on a full-bar lift: the same load where that is nearest, as on light dumbbells, whose next pair down can be half as heavy. The bottom of the range, ${LIGHT_RIR} or more reps in reserve. A week with ${LIGHTER_WEEK_WORDS}, stays out of the weekly sets average, and so does a week with a rest day or a workout skipped; each lift done lighter stays out of its trend. A lift done there at its usual load with fewer sets than usual counts as done lighter for this, the sets cut on purpose. On a lift's chart a workout left out of its trend is a hollow point the line passes by, one held for an injury is ringed in red, and on the weekly charts a week left out is striped and named; all still count in what you lifted.</p>
@@ -41049,7 +41077,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         `<p><b>A Hard Set</b> is a working set at RIR ${HARD_RIR} or less${off ? "; with RIR off, every working set" : ""}. Helper muscles count ${shareWords(HELPER_CREDIT)} a set; which muscles are helpers on each lift is the library's own call, a rule of thumb. With <b>Count ${halfLbl()} as Half a Set</b> on in <b>Settings</b>, <b>Workout</b>, a working set past RIR ${HARD_RIR} counts ${shareWords(HALF_SET)} toward your weekly sets and targets, planned ones too, a rule of thumb; estimates, PRs, recovery, and the per-workout flag still count hard sets only.</p>
    <p><b>Weekly Targets</b> follow your plan: for each muscle lifters train directly for size, ${TARGETED_SAID}, the number to reach is what the routine you use holds for it in a week, up to the usual range. Change the routine and it changes that day; a past week is read against the plan it had. On a cycle that isn't 7 days long, a week is the average over the cycle. To aim for a number of your own, type it in <b>Settings</b>, <b>You</b>, <b>Weekly Set Targets</b>; yours always wins, and <b>Follow My Plan</b> takes it off again. To put a muscle first, raise its target: <b>Raise Weekly Targets</b>, under <b>Priority Muscles</b> there, or <b>Raise Its Target</b> where <b>Stats</b> names the muscle. ${upFirst(NEVER_SAID)} can't be raised, only typed. Every other muscle, ${TRACKED_SAID}, is tracked only: counted and shown, with no target, until you type one. So is a muscle your routine doesn't train, and every muscle with <b>Today Starts With</b> on <b>Freestyle</b>.</p>
    <p><b>The Usual Range</b>: ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} hard sets a week for a major muscle is typical in the studies, not a pass mark: fewer still build muscle, more slowly, and each set past it adds less. <b>Plan</b>, <b>Weekly Sets</b> names the major muscles your plan holds under it. Past ${FAR_ABOVE} a week a muscle reads far above the usual range.</p>
-   <p><b>Below Target</b> means at least one whole set short in the weekly average. A muscle that is getting stronger has nothing to fix, whatever its sets, unless you put it first. For the others the advice is the same on Today, on <b>Stats</b>, and on the muscle's own page, in this order: the planned workouts, when you make fewer than planned; then every planned set, taken closer to failure where you rate your sets and too few were hard; and sets to add only for a target you typed or raised, ${SETS_ADDED} a week at a time, on the lift for that muscle with the fewest. On a routine run as a cycle, weeks can differ in which of its days fall in them, as with two days in turn, three times a week. A muscle short only because of that reads <b>On Plan</b> when every workout and set the cycle had due in those weeks was done. <b>Balance</b> and <b>Targets</b>, under <b>Muscles</b> on <b>Stats</b>, measure each muscle and region against its target, or against the usual range where it has none, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first.</p>
+   <p><b>Below Target</b> means at least one whole set short in the weekly average. A muscle that is getting stronger has nothing to fix, whatever its sets, unless you put it first. For the others the advice is the same on Today, on <b>Stats</b>, and on the muscle's own page, in this order: the planned workouts, when you make fewer than planned; then every planned set, taken closer to failure where you rate your sets and too few were hard; and sets to add only for a target you typed or raised, ${SETS_ADDED} a week at a time, on the lift for that muscle with the fewest. On a routine run as a cycle, weeks can differ in which of its days fall in them, as with two days in turn, three times a week. A muscle short only because of that reads <b>On Plan</b> when every workout and set the cycle had due in those weeks was done. <b>Balance</b> and <b>Targets</b>, under <b>Muscles</b> on <b>Stats</b>, measure every muscle, and every region, against its target, or against the usual range where it has none, so on or past the ring is on target. Both average the weeks picked there, your last ${AVG_WEEKS} full weeks unless you pick 2 or 8, from the week after your first.</p>
    <p><b>Planned Sets</b> count the same way: a set planned at RIR ${HARD_RIR + 1} or more is not a planned hard set, and in a deload week the target is halved.</p>
    <p><b>More than ${SESSION_CAP} Sets</b> for one muscle in one workout are flagged: past about that, an analysis of many studies could no longer detect extra growth, a rule of thumb.</p>
    <p><b>Three different numbers.</b> The <strong>target</strong> at the top of a lift is what to beat today, from your last full workout by the rules above; the load it asks for is gray in each row. The <b>Estimated 1RM</b>, the best estimate, is what one all-out rep would be. It comes from a set's weight and reps: Brzycki up to ${BRZYCKI_TOP} reps, Epley at ${BRZYCKI_TOP + 1} to ${E1_MAX_REPS}, and none above. It is a gauge of strength that moves a few percent from one test to the next, never a load to try. It is shown for compound lifts with a weight of their own; isolation and bodyweight lifts show their best set. A rating never changes it, a PR, or a trend.</p>
@@ -41060,9 +41088,9 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>PRs</b> come from weight and reps alone: a rating never makes one or takes one away. A <b>Weight PR</b> is more weight than any earlier set of the lift, or less help on an assisted one; a <b>Best Estimate</b> is a set of ${E1_MAX_REPS} reps or fewer stronger than every set before it, called just a PR on a lift that shows no estimate; a <b>Rep PR</b> is more reps at a load than ever before, counted only when the set is at least ${pctOf(REP_PR_SHARE)}% as strong as your strongest before it, a rule of thumb: 40 x 10 after 95 x 5 is not a PR. A set that is more than one shows the first of these. A load in the other unit, after a change of units or gyms, is read as the earlier load it stands for when it is the nearest load over it on its own spacing, a rule of thumb: 155 lb after 70 kg, which is 154.3 lb, is not a weight PR; 157.5 lb is. PRs count on any day, a lighter day, a deload, and an exercise made lighter included, and are announced as you log the set. Only a set stronger than every earlier one, this workout's sets included, is announced. The formulas of the estimate compare them, at any number of reps; beside a set of ${E1_MAX_REPS} or fewer, a longer one counts as ${E1_MAX_REPS}. On a hold, a core lift, or a bodyweight lift with no weigh-in, no formula compares two loads, so more weight or more reps is enough. A heavier set that is not stronger is named in the recap as heaviest yet. Counting them all made each load step a PR. On a bodyweight lift a record is the set you did, judged at what you weighed that day, so a weigh-in never makes one or changes one.</p>
    <p><b>When a Deload Is Offered</b>: it is never due. When ${numWord(LIGHTER_ASK.lifts)} or more main lifts, compound lifts with an estimate, are down at once, more than one muscle is falling, and no more are rising, the Coach names them: check sleep and food first, and a deload is an option. Not while the scale shows you losing weight: food comes first there. After ${LIGHTER_ASK.weeks} full weeks in a row, with fewer than half your main lifts up, Today offers one: a full week is ${FULL_WEEK.workouts} workouts or more, no more than ${numWord(FULL_WEEK.short)} short of your plan, and not a deload week. Neither comes within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of a deload week, a rest week, or a week with nothing trained in it; a deload week is one with ${LIGHTER_WEEK_WORDS}. Lifts that hold still are no reason for one. The counts are rules of thumb.</p>
    <p><b>Strength</b> on <b>Stats</b> lists every lift from its first best set to its latest, the ones going up first, and never a count of lifts with no gain: no one beats every lift every month, and most lifts hold for weeks between steps. <b>By Muscle</b> reads a muscle from its lifts: rising if a lift is up with none down; falling if one is down with none up; some up, some down if it has both; no gain if none has moved but one shows no gain. A muscle no lift trains directly is read from ${numWord(HELPER_LIFTS)} lifts or more that help train it, and says so. A lift with no gain is said on its own page and in its workout.</p>
-   <p><b>Where to Focus</b> first names a muscle short of its sets, <b>Below Target</b> above. With none, it names a muscle only when it stands clearly apart from the day-to-day swing of its lifts: falling, or with no gain while your other muscles gain clearly more. A falling one comes first, then the one that has gone longest. While the scale shows you losing weight, holding is the result to want, so no gain is nothing to fix; and with targets raised for some muscles, the others standing still is the plan. For a muscle behind, more sets is the first thing to try: <b>Raise Its Target</b> puts it first, which lowers what is asked of the others, and Undo takes it back. One muscle falling alone names its lift that is down the most; more than one falling, with no more rising, says to check sleep and recovery first; while you lose weight one is enough, and food comes first. Otherwise it says <b>Nothing stands out</b>. How far apart counts as clearly is a rule of thumb.</p>
+   <p><b>Where to Focus</b> first names a muscle short of its sets, <b>Below Target</b> above. With none, it names a muscle only when it stands clearly apart from the day-to-day swing of its lifts: falling, or with no gain while your other muscles gain clearly more. A falling one comes first, then the one that has gone longest. While the scale shows you losing weight, holding is the result to want, so no gain is nothing to fix; and with targets raised for some muscles, the others standing still is the plan. For a muscle behind, more sets is the first thing to try: <b>Raise Its Target</b> puts it first, which lowers what is asked of the others, and Undo takes it back. One muscle falling alone names its lift that is down the most; more than one falling, with no more rising, says to look at your sleep and recovery first; while you lose weight one is enough, and food comes first. Otherwise it says <b>Nothing stands out</b>. How far apart counts as clearly is a rule of thumb.</p>
    <p><b>Weekly Averages</b> use the weeks you trained of the last ${AVG_WEEKS}, starting the week after your first, or after your first back from over ${BACK_DAYS / WEEK_DAYS} weeks off: ${FIRST_WEEK_REASON}. After two weeks or more with nothing logged, weeks are judged from the one you came back in, so the time away is not counted as missed. A deload week, a rest week, or a week with a break is swapped for an earlier one; a deload week is one with ${LIGHTER_WEEK_WORDS}. A break is a workout skipped with <b>Skip It</b>, or a rest day where one was planned. <b>This Block vs Last</b> leaves the same weeks out and names them; with no other week to read, both average the deload weeks. A week with no training is left out rather than counted as zero, and when ${MISSED_WEEKS_SAID} or more of the ${AVG_WEEKS} were missed the Coach says so first.</p>
-   <p><b>Consistency</b>: weeks with at least as many workouts as the routine you trained that week planned, or one workout with <b>Today Starts With</b> on <b>Freestyle</b>, of any kind. Each workout records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; workouts from before that record began read the routine as it is now. A cycle that is not a week long asks for the fewest workouts any 7 days of it hold: every other day is 3 in some weeks and 4 in others, so 3, for the streak and <b>This Week</b> alike. Rest weeks are skipped, and a week cut short by a deload or an injury you flagged never ends the streak. A workout of last week still open makes that week wait until this one ends, when finishing it is all the week needs. At 0, the line under the streak says what was missed; marked as a rest day, the week counts again.</p>
+   <p><b>Consistency</b>: weeks with at least as many workouts as the routine you trained that week planned, or one workout with <b>Today Starts With</b> on <b>Freestyle</b>, of any kind. Each workout records what its routine planned then, so changing or deleting the routine later does not rescore its weeks; workouts from before that record began read the routine as it is now. A cycle that is not a week long asks for the fewest workouts any 7 days of it hold: training every other day is 3 or 4 a week, so it asks for 3. The streak and <b>This Week</b> use the same number. Rest weeks are skipped, and a week cut short by a deload or an injury you flagged never ends the streak. A workout of last week still open makes that week wait until this one ends, when finishing it is all the week needs. At 0, the line under the streak says what was missed; marked as a rest day, the week counts again.</p>
    <p><b>Stats</b> opens with <b>Progress</b>: the lifts going up, those you have done for ${LINE.days / WEEK_DAYS} weeks or more first, then the fastest, each from its first best set to its latest. With none clearly up it shows the lifts you did last, and says why nothing is said of them yet. Under them is how many lifts set a PR in the last ${RECENT_WEEKS} weeks, each lift counted once however many it set. Then <b>Where to Focus</b>. <b>Work Toward</b> lists <b>PRs in Reach</b>, then <b>Your Goals</b>: a PR is in reach where your next workout can make it, at the weight it asks or with ${numWord(REACH_REPS)} more reps or fewer, a rule of thumb. <b>Records</b> lists each lift's latest PR of those weeks, with none your latest ever, since most weeks set none; then <b>All-Time Bests</b>, <b>Rewards</b>, and <b>Highlights</b>. <b>Muscles</b> averages the last 2, 4, or 8 full weeks, ${AVG_WEEKS} unless you pick another; <b>Targets</b>, <b>Balance</b>, and the muscle it names read the same weeks, and <b>Week by Week</b> shows each one. <b>Targets</b> lists the muscles with a target; the rest are one tap under them. <b>Consistency</b> has your week, your streak, your last deload or rest week, and <b>This Block vs Last</b>, which compares the block under way with the one before it: a block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, and <b>Auto</b> ends one at a deload, rest, or missed week. <b>Weight Lifted</b> shows load times reps week by week; it drops when loads go up and reps come down, so it isn't progress on its own.</p>
    <p><b>Rewards</b> opens from <b>Records</b>, from the recap, and from Today's streak line. It keeps what you have earned and what comes next, all of it from weight, reps, and weeks trained. A streak of weeks trained to plan: ${STREAK_STEPS.at.join(", ")}, then every ${STREAK_STEPS.then} more. PRs counted: ${PR_STEPS.at.join(", ")}, then every ${PR_STEPS.then} more. Plates a side, on the lift's own bar. A goal reached. A lift's best estimate up ${UP_STEPS.join(", ")}% from its start, which is its first ${LINE.days / WEEK_DAYS} weeks, ${LINE.workouts} workouts at least: a new lift climbs fastest while you find its weight, so that climb isn't counted. What is reached stays reached. Your title goes by the weeks you trained to plan in all, not in a row: ${TITLES.map((t4) => `${t4.name} at ${t4.at}`).join(", ")}. The steps are choices, not from a study.</p>
    <p><b>Bodyweight Lifts in Totals</b>: weight lifted counts your bodyweight at that day's weigh-in; trends and charts count it at your latest. That is all of it on pull-ups, chin-ups, and dips, as lifting studies count them; ${pctOf(BWF.pushup)}% on a push-up and ${pctOf(BWF.declinePushup)}% with the feet raised, measured on force plates; on the rest an estimate from body-segment weights, which <b>Your Own Exercise</b> can change. With no weigh-in they count only the weight you add. The workout shows your sets as you did them.</p>
@@ -41072,7 +41100,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         "plan",
         "Plan and Your Own Exercises",
         `<p>A routine has days, and each exercise has sets, a rep range, a target RIR, rest, and a load step. The <b>Target RIR</b> is ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb: muscle growth improves as sets end closer to failure, but going all the way to failure grew muscle no more than stopping 1 to 2 reps short and costs more fatigue. Some lifts in the ready-made routines use 0 or 2. A <b>In Order, Any Day</b> runs Day 1, 2, 3 in order, so a missed day waits; <b>Set Weekdays</b> pins each day to a weekday. A ready-made routine a week long asks <b>When Do You Train?</b> The weekdays you pick pin its days; <b>No Set Days</b> makes it a cycle. <b>Plan</b>, <b>Schedule</b> changes it.</p>
-   <p><b>Set Style</b>, on an exercise in <b>Plan</b>, fills in its sets, and every set can still be changed. <b>Straight Sets</b>: the same reps on every set. <b>Top Set + Back-Offs</b>: one heavy set first, then your usual sets, lighter. <b>Pyramid</b>: four sets, heavier and two reps fewer each time. <b>5/3/1</b>: three weeks, of 5s, of 3s, then 5, 3, and 1, each set a share of your <b>Training Max</b>, the last one all-out. <b>Custom</b>: your own lines of sets and weeks, each line's weight automatic, the heaviest, lighter by a percent, or a percent of your Training Max. <b>All-Out Last Set</b>, under <b>More</b>: the last set asks at least its reps, then as many more good ones as you can, written 5+. The <b>Training Max</b> starts at about ${pctOf(MAX_START)}% of your best and moves by itself: up when your all-out sets beat their number, down when they fall short.</p>
+   <p><b>Set Style</b>, on an exercise in <b>Plan</b>, fills in its sets, and every set can still be changed. <b>Straight Sets</b>: the same reps on every set. <b>Top Set + Back-Offs</b>: one heavy set first, then your usual sets, lighter. <b>Pyramid</b>: four sets, each heavier than the last for two reps fewer. <b>5/3/1</b>: three weeks, of 5s, of 3s, then 5, 3, and 1, each set a share of your <b>Training Max</b>, the last one all-out. <b>Custom</b>: your own lines of sets and weeks, each line's weight automatic, the heaviest, lighter by a percent, or a percent of your Training Max. <b>All-Out Last Set</b>, under <b>More</b>: the last set asks at least its reps, then as many more good ones as you can, written 5+. The <b>Training Max</b> starts at about ${pctOf(MAX_START)}% of your best and moves by itself: up when your all-out sets beat their number, down when they fall short.</p>
    <p><b>Your Own Exercise</b>: <b>Plan</b>, <b>Exercise Library</b>, <b>+ Create Exercise</b>, which is also there whenever you add an exercise. Set the primary and helper muscles, the equipment, what the number you type means, bodyweight or assisted, one side at a time, timed, Movement, the load step, and the heaviest load available. The number you type is per dumbbell, total, per side, or the stack's; Movement is compound or isolation. Every number above uses them.</p>
    <p><b>You</b>, in <b>Settings</b>, is optional: your goal, years lifting, days a week, and time budget. Strength starts new barbell, Smith, and machine compounds at ${S3.repMin} to ${S3.repMax} reps, ${S3.rir} in reserve, ${S3.rest / MINUTE_S} minutes' rest: heavier loads gave more strength for similar growth, and 3 minutes' rest beat 1. Both starts them at ${B4.repMin} to ${B4.repMax}; that and the ${B4.rir} in reserve are rules of thumb. Under 1 year, whatever the goal, new exercises start at ${F2.repMin} to ${F2.repMax} reps; compounds stop ${F2.rirCompound} reps short and isolation lifts ${F2.rirIsolation}, a rule of thumb. Size keeps the defaults. Your routine changes only when you tap Apply, which raises rest but never turns a timer of 0 on; under 1 year it raises reps in reserve and keeps your ranges. <b>Priority Muscles</b> are kept longest by <b>Short on Time</b>, favored by <b>Pick for Me</b>, and come first in advice; no target moves. <b>Raise Weekly Targets</b>, for up to ${numWord(FOCUS_MAX)} of them, sets theirs about ${pctOf(FOCUS_UP - 1)}% higher and asks no more than maintenance of the others, ${shareWords(MAINT_SHARE)} of the usual minimum; ${pctOf(FOCUS_UP - 1)}% is a rule of thumb, and targets you typed stay. With Strength, <b>Pick for Me</b> favors a heavy compound that shows no gain, is down, or is within ${pctOf(1 - STR_NEAR)}% of your best, rested, and not done for ${STR_REST} days, both numbers rules of thumb. <b>Days a Week</b> marks the ready-made routines that fit; every other day fits 3 or 4.</p>
    <p>Drag ⠿ to reorder exercises or move them between days, and to reorder days.</p>`
@@ -41081,7 +41109,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         "sections",
         "Sections",
         `<p>Tap a section's title to fold or open it. Each time the app opens, every section starts folded, except the workouts on <b>History</b>.</p>
-   <p><b>Edit Sections</b>, at the bottom of <b>Today</b>, <b>Stats</b>, and <b>History</b>, opens that tab's list: switch a section off to hide it, and on <b>Today</b> and <b>Stats</b> drag one to move it. Nothing stops being tracked. A section you hid also waits at the bottom of its tab, one tap to bring back. The same lists open from <b>Show, Hide, or Reorder Sections</b>, in the menu at the top right, and from <b>Settings</b>, <b>Look</b>, <b>Sections</b>. <b>Default Layout</b> goes back to how a new install starts.</p>
+   <p><b>Edit Sections</b>, at the bottom of <b>Today</b>, <b>Stats</b>, and <b>History</b>, opens that tab's list: switch a section off to hide it, or, on <b>Today</b> or <b>Stats</b>, drag one to move it. Nothing stops being tracked. A section you hid also waits at the bottom of its tab, one tap to bring back. The same lists open from <b>Show, Hide, or Reorder Sections</b>, in the menu at the top right, and from <b>Settings</b>, <b>Look</b>, <b>Sections</b>. <b>Default Layout</b> goes back to how a new install starts.</p>
    <p><b>Settings</b> has seven pages, and a search over all of them. <b>You</b>: your goal, years lifting, days a week, priority muscles, weekly set targets, and bodyweight. <b>Your Gym</b>: lb or kg, the bar, plates, dumbbells, and stacks. <b>Workout</b>: the rest timer, sets, and reps in reserve. <b>Look</b>: dark or light, style, accent color, and sections. <b>Your Data</b>: your account, backups, import, and a spreadsheet. <b>Help</b>: this Guide and <b>Report a Problem</b>. <b>More</b>: the version, demo data, privacy, and <b>Erase Everything</b>. <b>Style</b> is Standard or Sunset Coast, a neon night by the sea in Dark and a beach morning in Light; it brings its own colors, so the accent waits until Standard is back.</p>
    <p><b>kg or lb on One Lift</b>: when a lift's equipment is marked in the other unit, tap the <b>lb</b> or <b>kg</b> beside its muscle in a workout and pick its <b>Unit</b>. The lift keeps that unit and is on that unit's own weights, whatever the unit in <b>Settings</b> or <b>Your Gym</b>'s. Its loads, targets, steps, and charts follow it; a load already typed keeps the unit it was typed in. The unit beside a weigh-in field does the same for your scale. Totals that add lifts together stay in the unit in <b>Settings</b>, and every set shows as it was typed, in the unit it was typed in.</p>`
       ],
@@ -41097,7 +41125,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       [
         "words",
         "What the Words Mean",
-        `<p><b>Target</b>: what to beat today, a weight and the reps over its sets.</p>
+        `<p><b>Target</b>: the weight and reps to beat today, over its sets.</p>
    <p><b>Gray Numbers</b>: what the app suggests for a set. The checkmark saves them; type over them if you did something else.</p>
    <p><b>Working Set</b>: a set that counts, so not a warm-up, a drop set, or a missed one.</p>
    <p><b>Weekly Sets</b>: the working sets a muscle got in a week. A muscle that only helps counts ${shareWords(HELPER_CREDIT)} a set.</p>
@@ -41741,16 +41769,24 @@ ${liftsPart(m3)}`;
   // src/app/liftpage.ts
   var WORKOUTS_SHOWN = 8, PRS_SHOWN = 5;
   var LINES_SHOWN = 4;
-  var ESTIMATE_TIP = "Best estimate: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.";
+  var ESTIMATE_TIP = "Best estimate, or e1RM: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.";
   function machineSaid(exId, mk) {
     const first = onMachine(IDX().byEx[exId] ?? [], mk)[0];
     return machineName(exId, mk) ?? (first ? `Since ${fmtDate(first.date)}` : gearWord(EX(exId)));
   }
+  var LONG_SINCE = 3;
+  function lastDone(last) {
+    if (!last) return "";
+    const n3 = Math.floor(daysBetween(last.date, today()) / WEEK_DAYS);
+    return `Last done ${fmtDate(last.date)}${n3 >= LONG_SINCE ? `, ${n3} weeks ago` : ""}`;
+  }
   function whenSaid2(exId, last) {
-    const next2 = nextWith(exId);
-    if (next2) return next2.d ? `${dayWord(next2.d)}: ${next2.day.name}` : next2.day.name;
+    const next2 = nextWith(exId), done = lastDone(last);
+    if (next2) {
+      const when = next2.d ? `${dayWord(next2.d)}: ${next2.day.name}` : next2.day.name;
+      return / weeks ago$/.test(done) ? `${when} · ${done}` : when;
+    }
     const gone2 = state.exercises.some((e5) => e5.id === exId && !e5.archived) ? "Not in your routine now" : "Not in your library now";
-    const done = last && `Last done ${fmtDate(last.date)}`;
     return done ? freeMode() ? done : `${gone2} · ${done}` : gone2;
   }
   function bestWord(ex, by) {
@@ -41846,7 +41882,7 @@ ${liftsPart(m3)}`;
         b`${fmtDate(x2.date)}${many ? b` <small class="muted">${machineSaid(exId, x2.mk)}</small>` : A}${word2 ? b` <span class="tag">${sessionTag(word2)}</span>` : A}`,
         "wkOpen",
         {
-          sub: sets.length ? setsDone(ex, sets) : everySet(x2).map((p3) => setShort(ex, p3)).join(", "),
+          sub: sets.length ? setsDone(ex, sets, true) : everySet(x2).map((p3) => setShort(ex, p3)).join(", "),
           value: big.has(x2.sid) || est ? b`${big.has(x2.sid) ? prMark : A}${est ? b`<span class="est">${est}</span>` : A}` : void 0,
           data: { id: x2.sid }
         }

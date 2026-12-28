@@ -83,7 +83,7 @@ const LINES_SHOWN = 4;
 
 /* "e1RM" is a lifter's word few new lifters know, so it is said as an estimate and the tip names it. */
 const ESTIMATE_TIP =
-  'Best estimate: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.';
+  'Best estimate, or e1RM: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.';
 
 /** A machine of a lift as its page names it: its name, or the day it was begun. */
 function machineSaid(exId: string, mk: string): string {
@@ -93,14 +93,25 @@ function machineSaid(exId: string, mk: string): string {
 
 /* ---------- the top: where it stands ---------- */
 
-/** What stands under a lift's name: when it comes next and in what workout, or, on one no day plans, when it was last done. */
+/** A lift not done for this many weeks says so under its name, planned or not (a choice). */
+const LONG_SINCE = 3;
+/** When a lift was last done, with the weeks since once they are many; empty before a first time. */
+function lastDone(last: Exposure | undefined): string {
+  if (!last) return '';
+  const n = Math.floor(daysBetween(last.date, today()) / WEEK_DAYS);
+  return `Last done ${fmtDate(last.date)}${n >= LONG_SINCE ? `, ${n} weeks ago` : ''}`;
+}
+/** What stands under a lift's name: when it comes next and in what workout, and when it was last done where that is long ago or no day plans it. */
 function whenSaid(exId: string, last: Exposure | undefined): string {
-  const next = nextWith(exId);
-  if (next) return next.d ? `${dayWord(next.d)}: ${next.day.name}` : next.day.name;
+  const next = nextWith(exId),
+    done = lastDone(last);
+  if (next) {
+    const when = next.d ? `${dayWord(next.d)}: ${next.day.name}` : next.day.name;
+    return / weeks ago$/.test(done) ? `${when} · ${done}` : when;
+  }
   const gone = state.exercises.some(e => e.id === exId && !e.archived)
     ? 'Not in your routine now'
     : 'Not in your library now';
-  const done = last && `Last done ${fmtDate(last.date)}`;
   // One who follows no routine has none for a lift to be out of.
   return done ? (freeMode() ? done : `${gone} · ${done}`) : gone;
 }
@@ -278,7 +289,7 @@ function workoutsPart(exId: string): Part {
       'wkOpen',
       {
         sub: sets.length
-          ? setsDone(ex, sets)
+          ? setsDone(ex, sets, true)
           : everySet(x)
               .map(p => setShort(ex, p))
               .join(', '),

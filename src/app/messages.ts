@@ -514,7 +514,7 @@ const TABLE = {
     'tap',
     (v: { day: string; place: string }) => `${v.day} added on ${v.place}`,
     { day: 'Push', place: 'Friday' },
-    'a day added to the routine, new, copied or from a ready-made one',
+    'a day added to the routine: new, copied, or from a ready-made one',
     { undo: true }
   ),
   daysFull: valued(

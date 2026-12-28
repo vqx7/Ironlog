@@ -818,7 +818,7 @@ export function mapCard(): TemplateResult {
       'About the map'
     )}</p>${
       low.length && src === 'avg'
-        ? html`<div class="row u-mt6_g4"><span class="small muted">Below Target:</span>${low.slice(0, LOW_SHOWN).map(m => html`<button class="chip" data-act="mapSel" data-m=${m}>${ML[m]}</button>`)}</div>`
+        ? html`<div class="chips u-mt12"><span class="small muted">Below Target:</span>${low.slice(0, LOW_SHOWN).map(m => html`<button class="chip" data-act="mapSel" data-m=${m}>${ML[m]}</button>`)}</div>`
         : nothing
     }`;
   }

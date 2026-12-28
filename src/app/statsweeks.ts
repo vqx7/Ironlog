@@ -212,7 +212,7 @@ function foldSaid(): Part {
   const w = weekStats(),
     { weeks, best } = weekStreak();
   return [
-    w.planDays > 0 ? `${w.doneDays} of ${w.planDays} this week` : `${w.doneDays} this week`,
+    w.planDays > 0 && !freeMode() ? `${w.doneDays} of ${w.planDays} this week` : `${w.doneDays} this week`,
     weeks ? `${weeks}-week streak` : best ? `best streak ${count(best, 'week')}` : ''
   ]
     .filter(Boolean)

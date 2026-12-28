@@ -26,7 +26,7 @@ import { ENV } from './storage';
 import { SET_KEYS, acct, state, ui } from './store';
 import type { Page, SetKey } from './store';
 import { say } from './toast';
-import { r1 } from './util';
+import { andList, r1 } from './util';
 import { drawScreen, group, howLine, markup, navRow, pageTitle, rowHead, searchBox, tap } from './view';
 import type { Field, Part } from './view';
 
@@ -221,7 +221,7 @@ function lookLists(): SetList[] {
           'layout sections show hide reorder'
         );
       }),
-      after: html`<div class="row"><button type="button" class=${usual ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(usual)}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
+      after: html`<div class="row"><button type="button" class=${usual ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(usual)} data-tip=${`What a new install shows: ${andList(HIDEABLE.filter(([t, k]) => DEFAULT_HIDDEN.includes(`${t}:${k}`)).map(x => `**${x[2]}**`))} hidden on **Today**, each tab in its first order`}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
     }
   ];
 }

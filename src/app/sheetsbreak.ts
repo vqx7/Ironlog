@@ -7,20 +7,21 @@
 import { LIMITS } from './records';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst, count, andList } from './util';
+import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst, count } from './util';
 import { fmtDate, fmtWith } from './format';
 import { daysFrom } from './routines';
 import { JOINTS, MUSCLES, injLabel } from './library';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
 import { spanDays } from './breaks';
-import { spans, weekFrom, weekStart, activeRoutine, EX, exName } from './live';
+import { spans, weekFrom, weekStart } from './live';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { markup, group, navRow } from './view';
 import { DELOAD_ICON, INJURY_ICON, NEXT_ICON, PREV_ICON, REST_ICON } from './icons';
 import type { BreakSheet } from './modals';
 import { live } from 'lit-html/directives/live.js';
-import { loadsArea, openInjuries } from './model';
+import { openInjuries } from './model';
+import { heldSaid } from './display';
 
 /** Each kind of break: its class (colour), icon, name and what it is, in a few words. */
 export const BREAK_KINDS: readonly {
@@ -96,6 +97,7 @@ export function breakSheet(m: BreakSheet): TemplateResult {
   )}</div>
 ${m.k === 'injury' ? injuryPart(m) : spanPart(m)}
 <button type="button" class="btn primary fullw u-mt12" data-act="brkGo">${breakGoLabel(m)}</button>
+<button type="button" class="btn fullw u-mt8" data-act="mCancel">Cancel</button>
 ${onList()}</div>`;
 }
 
@@ -148,15 +150,9 @@ function calendarPart(m: BreakSheet): TemplateResult {
 <p class="brk-hint">${m.end ? 'Tap the last day.' : 'Tap a day to start, then the last day.'}</p>`;
 }
 
-/** The routine's lifts an area holds at last time's weight. */
-function heldLifts(area: string): string[] {
-  const ids = new Set(activeRoutine().days.flatMap(d => d.items.map(it => it.exId)));
-  return [...ids].filter(id => loadsArea(EX(id), new Set([area]))).map(exName);
-}
 /** An injury: the joint, or a muscle on the body, the lifts it holds, and how long before Today asks. */
 function injuryPart(m: BreakSheet): TemplateResult {
-  const isJoint = JOINTS.some(([k]) => k === m.area),
-    held = heldLifts(m.area);
+  const isJoint = JOINTS.some(([k]) => k === m.area);
   const body = html`<div class="brk-body"><div class="brk-fig">${markup(BODY_SVG)}${BODY.map(
     ([k, c, main]) =>
       html`<button type="button" class=${'brk-j j-' + c} data-act="brkArea" data-m=${k} aria-pressed=${String(m.area === k)} aria-label=${injLabel(k)} tabindex=${main ? nothing : '-1'} aria-hidden=${main ? nothing : 'true'}></button>`
@@ -167,7 +163,7 @@ function injuryPart(m: BreakSheet): TemplateResult {
       html`<button type="button" class=${m.area === k ? 'on' : nothing} aria-pressed=${String(m.area === k)} data-act="brkArea" data-m=${k}>${l}</button>`
   )}</div>
 ${m.body || !isJoint ? body : html`<button type="button" class="linkbtn tall" data-act="brkBody">A Muscle Instead</button>`}
-<p class="small u-m0-0-8">${held.length ? `${andList(held)} ${held.length === 1 ? 'stays' : 'stay'} at last time's weight, with nothing to beat.` : `No lift in your routine loads your ${injLabel(m.area).toLowerCase()}. One you add will stay at last time's weight.`}</p>
+<p class="small u-m0-0-8">${heldSaid(m.area) || `No lift in your routine loads your ${injLabel(m.area).toLowerCase()}. One you add will stay at last time's weight.`}</p>
 <div class="grid2"><label class="field">How Long<select data-bind="brkInjFor">${(
     [
       [0, 'Until Cleared'],

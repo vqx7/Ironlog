@@ -37,7 +37,8 @@ const NARROW = [
 const JOINED = [
   ['.tiles .tile', 1, 'two halves of one panel, a line between them'],
   ['.w7 button', 5, 'seven days in a row: 8 px between them would come off days that are 41 px wide on a 375 px phone'],
-  ['.wd7 .chip', 5, 'the same']
+  ['.wd7 .chip', 5, 'the same'],
+  ['.sg button', 6, "a set's row is one thing, 6 px between all its parts: 8 would cut its weight on a 320 px phone"]
 ];
 /* Sizes of text in fixed pixels: the rule's selector, and why. */
 const MEDAL = "the number in a medal, a circle of one size: what it was earned for is under it, in text that grows";
@@ -232,7 +233,7 @@ const PAGE = () => {
   /** c: two buttons in a row, by what is drawn of them, nearer than 8 px. */
   const gaps = joined => {
     const out = found(), used = new Set();
-    const drawn = controls().map(([, d]) => d).filter(d => { if (d.matches('input,select,textarea,summary')) return false; const s = getComputedStyle(d); return colour(s.backgroundColor)[3] > 0.02 || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0 || /inset/.test(s.boxShadow); }).map(d => [d, d.getBoundingClientRect()]);
+    const drawn = controls().map(([, d]) => d).filter(d => { if (d.matches('input,select,textarea,summary')) return false; const s = getComputedStyle(d); return colour(s.backgroundColor)[3] > 0.02 || s.backgroundImage !== 'none' || (parseFloat(s.borderLeftWidth) > 0 && colour(s.borderLeftColor)[3] > 0.02) || /inset/.test(s.boxShadow); }).map(d => [d, d.getBoundingClientRect()]);
     for (const [e, a] of drawn) for (const [f, b] of drawn) {
       const gap = b.left - a.right, share = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       if (e === f || gap < -1 || gap > 7.5 || share < 0.5 * Math.min(a.height, b.height)) continue;

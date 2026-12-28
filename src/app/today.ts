@@ -6,25 +6,14 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { bodyCard, bwDueCard } from './body';
-import { cardNow, noLog, liftsWithPR, liftWord, nz, recent4w, setShort } from './display';
+import { cardNow, heldSaid, noLog, liftsWithPR, liftWord, nz, recent4w, setShort } from './display';
 import { cardPart, hasLifts, previewPart, streakPart } from './todaycard';
 import type { Card } from './due';
 import { firstPage, obActive } from './firstpage';
 import { RECENT_WEEKS } from './formulas';
 import { fmtDate } from './format';
 import { injLabel } from './library';
-import {
-  activeRoutine,
-  coach,
-  EX,
-  exInjury,
-  exName,
-  freeMode,
-  liftsMoving,
-  streakWhy,
-  weekStart,
-  weekStreak
-} from './live';
+import { activeRoutine, coach, EX, exName, freeMode, liftsMoving, streakWhy, weekStart, weekStreak } from './live';
 import { mapCard } from './map';
 import { closeModal, render, rerenderKeepScroll } from './page';
 import { ACCT_LATER, ICON_NOTE, INSTALL_LATER, WKVIEW_KEY, prefSet } from './storage';
@@ -82,11 +71,6 @@ const preApp = (): Part =>
     ? html`<p class="small muted" id="preApp"><button type="button" class="linkbtn" data-act="pastOpen">Log a Past Workout</button> so your targets start from your bests.</p>`
     : nothing;
 
-/** The lifts of the routine a sore area holds at last time's weight, each once. */
-function heldLifts(m: string): string[] {
-  const ids = new Set(activeRoutine().days.flatMap(d => d.items.map(it => it.exId)));
-  return [...ids].filter(id => exInjury(EX(id)) === m).map(exName);
-}
 /** The injuries being looked after, open: what each holds back, and its two buttons; null with none. */
 function injuryCard(): TemplateResult | null {
   const inj = openInjuries(state.injuries),
@@ -96,15 +80,10 @@ function injuryCard(): TemplateResult | null {
   const back = inj.filter(due),
     names = (l: readonly Injury[]): string => l.map(x => injLabel(x.m)).join(', ');
   const row = (x: Injury): TemplateResult => {
-    const lifts = heldLifts(x.m),
-      about = [inj.length > 1 ? injLabel(x.m) : '', x.date ? `Since ${fmtDate(x.date)}` : '', x.note ?? ''].filter(
-        Boolean
-      );
-    return html`<div class="injr">${about.length ? html`<p class="small muted u-m0">${about.join(' · ')}</p>` : nothing}<p class="small u-m0">${
-      lifts.length
-        ? `${lifts.join(', ')} ${lifts.length === 1 ? 'stays' : 'stay'} at last time's weight, with nothing to beat.`
-        : 'Lifts that load it stay at last time\u2019s weight, with nothing to beat.'
-    }</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
+    const about = [inj.length > 1 ? injLabel(x.m) : '', x.date ? `Since ${fmtDate(x.date)}` : '', x.note ?? ''].filter(
+      Boolean
+    );
+    return html`<div class="injr">${about.length ? html`<p class="small muted u-m0">${about.join(' · ')}</p>` : nothing}<p class="small u-m0">${heldSaid(x.m) || "Lifts that load it stay at last time's weight, with nothing to beat."}</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
   };
   return section({
     sk: 'today:injuries',

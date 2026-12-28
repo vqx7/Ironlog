@@ -105,9 +105,9 @@ function useReady(r0: NewRoutine, from: string | undefined): void {
 
 /* ---------- the days ---------- */
 
-/** A change to the routine Plan shows, in one Undo step, the page and the sheet drawn again. */
-function change(f: (R: Routine) => void): void {
-  act(() => f(curRoutineB()), { core: true, undo: true });
+/** A change to the routine Plan shows, the page and the sheet drawn again; with an Undo step where a message offers it (docs/RULES.md U). */
+function change(f: (R: Routine) => void, undo = true): void {
+  act(() => f(curRoutineB()), { core: true, ...(undo ? { undo: true } : {}) });
   ui.todayDay = null;
   rerenderKeepScroll();
 }
@@ -304,7 +304,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           else delete d.pmName;
         }
       },
-      { core: true, undo: true }
+      { core: true }
     );
     rerenderKeepScroll();
     sheetBack();
@@ -388,7 +388,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   /** A cycle's day a place earlier or later. */
   dMove(t) {
     const i = Number(t.dataset.i);
-    change(R => placeDay(R, i, i + Number(t.dataset.by)));
+    change(R => placeDay(R, i, i + Number(t.dataset.by)), false);
   },
   dAddRest() {
     change(R => addDay(R, restDay(), -1));
