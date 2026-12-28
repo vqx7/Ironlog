@@ -3,10 +3,10 @@
 // snapshot and applyChunk() overwrites the chunk in state, erasing any edit made
 // to that chunk while the read was in flight.
 const {open,engine}=require(require('path').join(__dirname,'..','h.js'));
-const {account,slowReads,cloudSetup,wait}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
+const {account,slowReads,cloudSetup,ready,wait}=require('./cloud.js');const P=require('path').join(__dirname,'..','..','index.html');
 (async()=>{const browser=await engine.launch();
 const A=await open(P,{browser,clock:'2026-09-20T10:00:00',setup:cloudSetup});
-const B=await open(P,{browser,clock:'2026-09-20T10:00:00',setup:cloudSetup});await wait(800);
+const B=await open(P,{browser,clock:'2026-09-20T10:00:00',setup:cloudSetup});await ready(A,B);
 const add=(X,id)=>X.page.evaluate(id=>{const L=window.__ironlog;const R=L.state.routines[0];L.state.sessions.push({id,date:'2026-09-18',dayIdx:0,dayId:R.days[0].id,dayName:'Chest',routineId:R.id,notes:'',ex:[{exId:'bench',sets:[{w:100,r:8,rir:2}]}]});L.invalidate();L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});L.act(()=>{L.state.deloadWeek=L.state.deloadWeek?null:L.weekStart(L.today());});},id);
 await add(A,'s0');await A.page.evaluate(()=>window.__ironlog.flush());await wait(300);
 await B.page.evaluate(()=>window.__ironlog.sync());await wait(500);
