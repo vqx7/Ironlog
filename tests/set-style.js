@@ -1,14 +1,14 @@
 // How a lift's sets are planned (V, 2026-12-27: one design for every plan), by taps in Plan: "Set Style", rows of sets,
-// weeks, sets in every week, percents of a plan max, and "More". A feature suite (CLAUDE.md, Tests); on the build before
+// weeks, sets in every week, percents of a training max, and "More". A feature suite (CLAUDE.md, Tests); on the build before
 // there is none of it, so every check but the guards, named so, fails there. Loads are worked out here: Wendler's
-// published percents of the plan max, to the nearest 5 lb, or what the workout itself asks for the same sets.
+// published percents of the training max, to the nearest 5 lb, or what the workout itself asks for the same sets.
 //   1  Every style: its rows, its line in the list, and "Next Time" the very loads the next workout shows in gray.
-//   2  "Same Every Set" brings the sets there were back, and nothing of a style stays in the log.
+//   2  "Straight Sets" ("Same Every Set" in 2.98) brings the sets there were back, and nothing of a style stays in the log.
 //   3  A row opened: its numbers, its rest, where its weight comes from, all-out; moved, added, removed and put back.
 //   4  Weeks: added, a lighter one, sets in every week, one removed and put back; which one is next.
 //   5  A plan built by hand is replaced only after a question, in one step that "Undo" takes back.
-//   6  "Plan Max": filled in from the log, typed, blank, a wrong number refused; "Plan Max Step".
-//   7  Nothing logged yet: no number made up, on the sheet, the rows and the plan max.
+//   6  "Training Max" ("Plan Max" in 2.98): filled in from the log, typed, blank, a wrong number refused; "Training Max Step".
+//   7  Nothing logged yet: no number made up, on the sheet, the rows and the training max.
 //   8  Every kind of lift, in pounds and kilograms: only loads its equipment makes, no style it can't use.
 //   9  A workout already open takes the change, and keeps the sets done.
 //  10  Seen at 390 and 320 px, light and dark: nothing wider than the screen, every control 44 px, no paragraph past 22 words.
@@ -31,7 +31,8 @@ const LOG = DAYS.map((d, i) => [d, [['backSquat', [5, 8], [[250 + 5 * i, 6], [25
 const ev = (P, f, a) => P.page.evaluate(f, a);
 const text = (P, sel) => ev(P, s => [...document.querySelectorAll(s)].filter(e => e.offsetHeight).map(e => e.innerText.replace(/\s+/g, ' ').trim()), sel);
 const tap = async (P, sel, n = 0) => { await P.page.locator(sel).nth(n).click(); await wait(180); };
-const type = async (P, sel, v, n = 0) => { const f = P.page.locator(sel).nth(n); await f.fill(String(v)); await f.press('Tab'); await wait(220); };
+/** A field given a value as a lifter gives it: typed and left, or picked from its list (3.0: Rest is a list). */
+const type = async (P, sel, v, n = 0) => { const f = P.page.locator(sel).nth(n); if (await f.evaluate(e => e.tagName === 'SELECT')) await f.selectOption(String(v)); else { await f.fill(String(v)); await f.press('Tab'); } await wait(220); };
 /** Plan, with the lift `uid` open. */
 const plan = async (P, uid) => {
   await ev(P, () => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'program'; L.render(); });
@@ -42,8 +43,8 @@ const plan = async (P, uid) => {
   if (!(await P.page.locator(`#view .it:has([data-act="toggleItem"][data-uid="${uid}"]) .ied`).count())) await tap(P, `#view [data-act="toggleItem"][data-uid="${uid}"]`);
 };
 const style = async (P, uid, k) => { await tap(P, `#view [data-act="styleOpen"][data-uid="${uid}"]`); await wait(200); await tap(P, `#modal [data-act="stylePick"][data-k="${k}"]`); await wait(250); };
-/** A lift's line in Plan's list, under its name. */
-const said = (P, uid) => ev(P, u => document.querySelector(`#view [data-act="toggleItem"][data-uid="${u}"]`).innerText.split('\n').pop().trim(), uid);
+/** A lift's line in Plan's list, under its name (3.0 has its next weights beside it, a part of their own). */
+const said = (P, uid) => ev(P, u => document.querySelector(`#view [data-act="toggleItem"][data-uid="${u}"] .a > span`).innerText.trim(), uid);
 /** The rows on screen of the lift open: [sets and reps with what is beside them, load]. */
 const rows = P => ev(P, () => [...document.querySelectorAll('.ied .rw:not(.rww):not(.rws.mr .rw) > button')].filter(b => b.dataset.act === 'lnOpen').map(b => [...b.children].slice(0, 2).map(e => e.innerText.replace(/\s+/g, ' ').trim())));
 const weeks = P => ev(P, () => [...document.querySelectorAll('.ied .rww > button')].map(b => [...b.children].slice(0, 2).map(e => e.innerText.replace(/\s+/g, ' ').trim())));
@@ -78,16 +79,16 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     const before = [await item(P, 'u0'), await item(P, 'u1')];
     if (!(await (async () => { await plan(P, 'u1'); return P.page.locator('#view [data-act="styleOpen"]').count(); })())) { ok(false, '1. an exercise open in Plan has "Set Style"'); await shut(P); }
     else {
-      is(await said(P, 'u1'), '3 × 8-10, rest 180s', '1. a guard: a plain lift reads as it always did');
-      is(await text(P, '.ied .selb'), ['Same Every Set'], '1. its style is "Same Every Set"');
+      is(await said(P, 'u1'), '3 × 8-10, rest 3:00', '1. a guard: a plain lift reads as it always did');
+      is(await text(P, '.ied .selb'), ['Straight Sets'], '1. its style is "Straight Sets"');
       ok(!(await P.page.locator('.ied .rws:not(.mr)').count()) && (await P.page.locator('.ied [data-it="sets"], .ied [data-it="repMin"], .ied [data-it="repMax"], .ied [data-it="rest"]').count()) === 4, '1. and its sets, reps and rest are the fields they were');
       await tap(P, '.ied [data-act="styleOpen"]'); await wait(250);
       const offered = await ev(P, () => [...document.querySelectorAll('#modal [data-act="stylePick"]')].map(b => [b.querySelector('b').innerText, b.querySelector('span').innerText.replace(/\s+/g, ' '), b.getAttribute('aria-pressed')]));
-      is(offered.map(x => x[0]), ['Same Every Set', 'Heavy, Then Lighter', 'Pyramid', '5/3/1', 'Custom'], '1. five styles, the usual first');
+      is(offered.map(x => x[0]), ['Straight Sets', 'Top Set + Back-Offs', 'Pyramid', '5/3/1', 'Custom'], '1. five styles, the usual first');
       is(offered.map(x => x[2]), ['true', 'false', 'false', 'false', 'false'], '1. the one it has is marked');
       ok(offered.slice(0, 4).every(x => /\d+\slb/.test(x[1])), '1. each shows what it gives in the lifter\'s own weights', offered);
       await shot(P, 'style-sheet'); await tap(P, '#modal .mx, #modal [data-act="mClose"]');
-      for (const [k, name, line, n] of [['heavy', 'Heavy, Then Lighter', '1 × 5, 3 × 8-10, rest 180s', 2], ['pyramid', 'Pyramid', '12, 10, 8, 6, rest 180s', 4]]) {
+      for (const [k, name, line, n] of [['heavy', 'Top Set + Back-Offs', '1 × 5, 3 × 8-10, rest 3:00', 2], ['pyramid', 'Pyramid', '12, 10, 8, 6, rest 3:00', 4]]) {
         await plan(P, 'u1'); await style(P, 'u1', k);
         is([await text(P, '.ied .selb'), await said(P, 'u1')], [[name], line], `1. "${name}": its name on the button, its sets on the lift's line`);
         const r = await rows(P); await shot(P, `style-${k}`);
@@ -108,7 +109,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
       is((await workout(P, 'backSquat')).map(x => x.slice(1)), [['175', '5'], ['200', '5'], ['230', '5']], '1. "5/3/1": the workout asks week 1 of it');
       // 2: back again.
       for (const [uid, i] of [['u0', 0], ['u1', 1]]) { await plan(P, uid); await style(P, uid, 'same'); is(await item(P, uid), before[i], `2. "Same Every Set" on ${uid}: the plan is what it was, field for field`); }
-      is(await said(P, 'u1'), '3 × 8-10, rest 180s', '2. and its line reads as before');
+      is(await said(P, 'u1'), '3 × 8-10, rest 3:00', '2. and its line reads as before');
       ok(!(await P.page.locator('#modal:not([hidden]) .sheet').count()), '2. with no question: nothing of the lifter\'s own was in it');
       await shut(P);
     }
@@ -137,7 +138,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     // Moved, added, taken out and put back.
     await tap(P, '.ied [data-act="lnMove"][data-by="-1"]'); is((await item(P, 'u1')).sp.weeks[0].lines.map(l => l.lo), [10, 5], '3. the arrow moves a row up'); is(await P.page.locator('.ied [data-ln="n"]').inputValue(), '4', '3. and it stays open');
     ok(await P.page.locator('.ied [data-act="lnMove"][data-by="-1"]').isDisabled(), '3. the first can\'t go further up');
-    is(await text(P, '.ied .selb'), ['Heavy, Then Lighter'], '3. the style keeps its name while its rows are the same');
+    is(await text(P, '.ied .selb'), ['Top Set + Back-Offs'], '3. the style keeps its name while its rows are the same');
     await tap(P, '.ied [data-act="lnAdd"]'); const three = await item(P, 'u1');
     is([three.sp.weeks[0].lines.length, three.sp.by, await text(P, '.ied .selb')], [3, undefined, ['Custom']], '3. "+ Different Sets" adds a row, and the plan is "Custom" from then on');
     ok((await P.page.locator('.ied .rw.open [data-ln="n"]').count()) === 1, '3. the row added is open');
@@ -173,7 +174,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     is(await text(P, '#modal h3, #modal p, #modal .btn'), ['Replace your 4 weeks?', 'Barbell Bench Press will be 12, 10, 8, 6 instead. Your logged workouts stay.', 'Use Pyramid', 'Cancel'], '5. four weeks built by hand: the question says what goes and what comes');
     await tap(P, '#modal .btn:text-is("Cancel")'); is(await item(P, 'u1'), was, '5. "Cancel" changes nothing');
     const n = await ev(P, () => window.__ironlog.undoStack.length); await style(P, 'u1', 'pyramid'); await tap(P, '#modal .btn:text-is("Use Pyramid")'); await wait(200);
-    is([await said(P, 'u1'), (await ev(P, () => window.__ironlog.undoStack.length)) - n], ['12, 10, 8, 6, rest 180s', 1], '5. "Use Pyramid" replaces them in one step'); await undo(P); is(await item(P, 'u1'), was, '5. and "Undo" brings the four weeks back');
+    is([await said(P, 'u1'), (await ev(P, () => window.__ironlog.undoStack.length)) - n], ['12, 10, 8, 6, rest 3:00', 1], '5. "Use Pyramid" replaces them in one step'); await undo(P); is(await item(P, 'u1'), was, '5. and "Undo" brings the four weeks back');
     await tap(P, '#view [data-act="toggleItem"][data-uid="u1"]'); await plan(P, 'u2'); await style(P, 'u2', '531');
     is((await text(P, '#modal h3, #modal p')), ['Replace your 3 rows?', 'Seated Cable Row will be 5/3/1 over 3 weeks instead. Your logged workouts stay.'], '5. rows built by hand: the same question'); await tap(P, '#modal .btn:text-is("Cancel")');
     await shut(P);
@@ -182,19 +183,19 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     const P = await planPage(FILE, { items: ITEMS, sessions: LOG }); await plan(P, 'u0'); await style(P, 'u0', '531');
     is((await text(P, '.ied .grid3 p.two'))[0], asDrawn('Every percent is of this. About 90% of your best lately, 302 lb.').replace(/\u00a0/g, ' '), '6. "Plan Max" says what it is, and of what');
     await type(P, '.ied [data-pmax]', 300); is([(await weeks(P))[0][1], Math.round((await lift(P, 'backSquat')).pmax / 0.45359237)], ['195×5, 225×5, 255×5+', 300], '6. one typed moves every week at once, and is kept on the lift');
-    await type(P, '.ied [data-pmax]', 0); is([Math.round((await lift(P, 'backSquat')).pmax / 0.45359237), await P.page.inputValue('.ied [data-pmax]')], [300, '300'], '6. 0 is no max: the one there was stays, on screen too'); ok(/Enter a plan max over 0, or leave it blank/.test(await ev(P, () => document.body.innerText)), '6. and why is said');
-    await type(P, '.ied [data-pmax]', ''); is([await said(P, 'u0'), (await lift(P, 'backSquat')).pmax ?? null], ['5/3/1, no plan max yet', null], '6. left blank: none, and the line says so');
+    await type(P, '.ied [data-pmax]', 0); is([Math.round((await lift(P, 'backSquat')).pmax / 0.45359237), await P.page.inputValue('.ied [data-pmax]')], [300, '300'], '6. 0 is no max: the one there was stays, on screen too'); ok(/Enter a training max over 0, or leave it blank/.test(await ev(P, () => document.body.innerText)), '6. and why is said');
+    await type(P, '.ied [data-pmax]', ''); is([await said(P, 'u0'), (await lift(P, 'backSquat')).pmax ?? null], ['5/3/1, no training max yet', null], '6. left blank: none, and the line says so');
     is((await weeks(P))[0][1], '65%×5, 75%×5, 85%×5+', '6. and the weeks show their percents');
     await type(P, '.ied [data-pmax]', 270); await tap(P, '.ied [data-act="moreOpen"]'); await type(P, '.ied [data-it="maxBy"]', 10); await wait(900);
     is([Math.round((await lift(P, 'backSquat')).pmaxBy / 0.45359237), (await P.page.locator('.ied [data-it="rir"]').count())], [10, 0], '6. "Plan Max Step" under "More" is kept; "Reps to Spare" is not asked where every set is a percent');
-    await tap(P, '.ied [data-act="moreOpen"]'); ok(/Plan max step 10\slb/.test((await text(P, '.ied .mr'))[0]), '6. closed, "More" says what was changed from the usual', await text(P, '.ied .mr'));
+    await tap(P, '.ied [data-act="moreOpen"]'); ok(/Training max step 10\slb/.test((await text(P, '.ied .mr'))[0]), '6. closed, "More" says what was changed from the usual', await text(P, '.ied .mr'));
     await shut(P);
   }
   if (run(7)) {
     const P = await planPage(FILE, { items: ITEMS }); await plan(P, 'u1'); await tap(P, '.ied [data-act="styleOpen"]'); await wait(200);
-    is(await ev(P, () => [...document.querySelectorAll('#modal [data-act="stylePick"] span')].map(e => e.innerText)), ['3 × 8-10', '1 × 5, then 3 × 8-10', '12, 10, 8, 6 reps, heavier each set', '3 weeks of 5, 3 and 1 reps, from a plan max', 'Your own sets, percentages and weeks'], '7. nothing logged: the sheet makes up no weight'); ok(/Weights show after your first workout\./.test((await text(P, '#modal p')).join()), '7. and says when they come');
+    is(await ev(P, () => [...document.querySelectorAll('#modal [data-act="stylePick"] span')].map(e => e.innerText)), ['3 × 8-10', '1 × 5, then 3 × 8-10', '12, 10, 8, 6 reps, heavier each set', '3 weeks of 5, 3 and 1 reps, from a training max', 'Your own sets, percentages and weeks'], '7. nothing logged: the sheet makes up no weight'); ok(/Weights show after your first workout\./.test((await text(P, '#modal p')).join()), '7. and says when they come');
     await tap(P, '#modal [data-act="stylePick"][data-k="heavy"]'); await wait(250); is([(await rows(P)).map(x => x[1]), (await text(P, '.ied .rwn')).join()], [['–', '–'], 'Weights show after your first workout.'], '7. a dash for each, and the same line');
-    await style(P, 'u1', '531'); is([await said(P, 'u1'), await P.page.inputValue('.ied [data-pmax]'), (await text(P, '.ied .grid3 p.two'))[0]], ['5/3/1, no plan max yet', '', 'Type about 90% of your best, or leave it blank: your first workout finds it.'], '7. "5/3/1": no max made up, and what to do about it');
+    await style(P, 'u1', '531'); is([await said(P, 'u1'), await P.page.inputValue('.ied [data-pmax]'), (await text(P, '.ied .grid3 p.two'))[0]], ['5/3/1, no training max yet', '', 'Type about 90% of your best, or leave it blank: your first workout finds it.'], '7. "5/3/1": no max made up, and what to do about it');
     await shut(P);
   }
   if (run(8)) {
@@ -213,7 +214,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
       await shut(P);
     }
     const H = await planPage(FILE, { items: [['plank', 3, 30, 60, 60]], sessions: DAYS.map(d => [d, [['plank', [30, 60], [[0, 50], [0, 45], [0, 40]], { ps: 3 }]]]) }); await plan(H, 'u0'); await tap(H, '.ied [data-act="styleOpen"]'); await wait(200);
-    is(await ev(H, () => [...document.querySelectorAll('#modal [data-act="stylePick"] b')].map(e => e.innerText)), ['Same Every Set', 'Custom'], '8. a hold is offered the styles that aren\'t in reps'); await tap(H, '#modal [data-act="stylePick"][data-k="custom"]'); await wait(200);
+    is(await ev(H, () => [...document.querySelectorAll('#modal [data-act="stylePick"] b')].map(e => e.innerText)), ['Straight Sets', 'Custom'], '8. a hold is offered the styles that aren\'t in reps'); await tap(H, '#modal [data-act="stylePick"][data-k="custom"]'); await wait(200);
     ok(!(await H.page.locator('.ied [data-lnout]').count()) && /Min Seconds/.test((await text(H, '.ied')).join()), '8. and its rows are in seconds, with no all-out set'); await shut(H);
   }
   if (run(9)) {
@@ -244,8 +245,9 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
   }
   if (run(12)) {
     const P = await planPage(FILE, { items: [['bench', 3, 8, 10, 60, { sp: setPlan('1x5 top, 3x8-10') }], ['backSquat', 3, 5, 5, 60, { out: true }], ['deadlift', 3, 8, 10, 60]], sessions: LOG });
-    await ev(P, () => { const L = window.__ironlog; L.state.settings.profile = { goal: 'strength', exp: 'over' }; L.saveNow(); L.ui.tab = 'settings'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; }); await wait(250);
-    await tap(P, '#view [data-act="profApply"]'); await wait(200);
+    await ev(P, () => { const L = window.__ironlog; L.state.settings.profile = { goal: 'strength', exp: 'over' }; L.saveNow(); L.ui.tab = 'settings'; L.render(); }); await wait(250);
+    // 3.0: "You" is a page of Settings (2.98: "Your Training", a section of it).
+    await tap(P, '#setTab [data-act="setOpen"][data-g="you"]'); await wait(200); await tap(P, '#view [data-act="profApply"]'); await wait(200);
     const q = (await text(P, '#modal .sheet')).join(' ');
     ok(/3 exercises\. Heavy compounds go to 3 to 6 reps.*Different sets and all-out sets keep their reps\./.test(q), '12. "Your Training" says which reps stay before it changes the routine', q);
     await tap(P, '#modal [data-act="mOk"]'); await wait(250);
