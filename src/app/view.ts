@@ -17,6 +17,7 @@ import { numIn, r1, today } from './util';
 import { state, ui } from './store';
 import { trashShown } from './act';
 import { marked } from './marks';
+import { SEARCH_ICON } from './icons';
 
 declare global {
   interface Window {
@@ -32,13 +33,15 @@ declare global {
   }
 }
 
-/** The options a screen gives SortableJS for a list it drags: the session's exercises, Plan's lists and a tab's sections. */
+/** The options a screen gives SortableJS for a list it drags: the workout's exercises, a day's in Plan and a tab's sections. */
 interface SortableOptions {
-  group: { name: string; pull: boolean | 'clone'; put: boolean | string[] };
+  group?: { name: string; pull: boolean | 'clone'; put: boolean | string[] } | undefined;
   handle: string;
   draggable?: string | undefined;
-  /** False for a list that is only copied from (Plan's library). */
-  sort?: boolean | undefined;
+  /** A handle held this long before it drags, on a touch screen only, and how far a finger may drift meanwhile. */
+  delay?: number | undefined;
+  delayOnTouchOnly?: boolean | undefined;
+  touchStartThreshold?: number | undefined;
   animation: number;
   fallbackOnBody: boolean;
   onStart(e: { item: HTMLElement }): void;
@@ -585,3 +588,6 @@ export function sparkPoints(v: readonly number[], w: number, h: number, pad: num
 export function holoLine(id: string, w: number): TemplateResult {
   return svg`<defs><linearGradient id=${id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=${String(w)} y2="0"><stop class="hs1" offset="0"></stop><stop class="hs2" offset=".4"></stop><stop class="hs3" offset=".7"></stop><stop class="hs4" offset="1"></stop></linearGradient></defs>`;
 }
+/** A search field with the magnifier in it: the input is the caller's. */
+export const searchBox = (input: TemplateResult): TemplateResult =>
+  html`<label class="srch">${markup(SEARCH_ICON)}${input}</label>`;

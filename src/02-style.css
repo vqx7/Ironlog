@@ -500,13 +500,6 @@ html[data-env="preview"] .tabs::before{content:"PREVIEW";position:absolute;top:-
 .moreline{border-top:1px solid var(--line-soft);margin:6px 0 0;padding:16px 0 8px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .moreline .chip.add{border:1.5px dashed var(--volt-line);background:transparent;color:var(--ink)}
 .moreline .ml-c{min-height:44px;color:var(--volt-line);font-weight:600}
-.libbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:4px 0 14px;padding:10px 14px;border:0;border-radius:var(--r-lg);background:var(--volt-soft);box-shadow:inset 0 0 0 1.5px var(--volt-line);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.libbtn .lb-i{width:40px;height:40px;border-radius:12px;background:var(--volt);color:var(--on-volt);display:inline-flex;align-items:center;justify-content:center;flex:none}
-.libbtn .lb-i svg{width:24px;height:24px;fill:currentColor}
-.libbtn .lb-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
-.libbtn .lb-t b{font-size:calc(17*var(--t))}
-.libbtn .lb-t span{font-size:calc(13*var(--t));color:var(--muted)}
-.libbtn .lb-c{font-size:calc(24*var(--t));color:var(--volt-line);flex:none}
 .hlink{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 2px;border:0;background:none;color:var(--muted);font:600 calc(13*var(--t)) var(--font);cursor:pointer}
 .hlink .hi{width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font:italic 700 calc(11*var(--t))/1 Georgia,serif}
 .hlink[aria-expanded="true"]{color:var(--ink)}
@@ -555,7 +548,7 @@ details[open]>summary .chev::before{transform:translateY(2px) rotate(-135deg)}
 .gl{font:600 calc(12*var(--t)) var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
 .gl:first-child{margin-top:0}
 .nav{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:9px 0;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;text-align:left}
-button.nav{cursor:pointer}
+button.nav,a.nav{cursor:pointer;text-decoration:none}
 .nav:last-child,.nav.flat{border-bottom:0}
 .sheet .gp .nav{border-bottom-color:var(--line)}
 .sheet .gp .nav:last-child{border-bottom:0}
@@ -680,23 +673,62 @@ label.field>input,label.field>select,label.field>textarea{margin-top:4px;color:v
 .plate{display:inline-block;width:6px;height:22px;border-radius:2px;flex:none}
 .plate.green{background:var(--green)} .plate.yellow{background:var(--yellow)} .plate.red{background:var(--red)} .plate.blue{background:var(--blue)} .plate.none{background:var(--line)} .plate.part,.plate.plan{background:var(--part)}
 
-/* ---------- program: days ---------- */
-.day{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);margin:10px 0;overflow:hidden}
-.day:first-child{margin-top:4px}
-.day.rest{opacity:.75}
-.dh{display:flex;gap:8px;align-items:center;padding:8px 8px 6px 10px}
-.dh .dlabel{font:700 calc(20*var(--t)) var(--display);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;flex:none}
-.dh input[type=text]{font-weight:600;min-height:44px;background:var(--surface-2);border-color:transparent}
-.dmeta{padding:0 12px 4px;font-size:calc(13.5*var(--t));color:var(--muted)}
-.dmeta.row{flex-wrap:nowrap;gap:8px}
-.dmeta .check-inline{flex:none;color:var(--ink);font-size:calc(14*var(--t));align-items:center;min-height:44px;cursor:pointer}
-ul.items,ul.lib{list-style:none;margin:0;padding:2px 10px 6px}
-ul.items:empty{min-height:54px;margin:6px 12px;border:2px dashed var(--line);border-radius:var(--r-sm)}
-ul.items:empty::before{content:"Drop or add exercises here";display:block;padding:14px;color:var(--muted);font-size:calc(14*var(--t));text-align:center}
-.it{border-bottom:1px solid var(--line-soft);padding:3px 0}
-.it:last-child{border-bottom:0}
-.ir{display:flex;align-items:center;gap:6px}
-.ir .ib{width:40px;height:40px;background:transparent}
+/* ---------- Plan: the routine as a week, its workouts and its lifts ---------- */
+.wkp{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:16px 16px 14px;margin:0 0 14px}
+.wkp-t{display:flex;align-items:center;gap:10px}
+.wkp-t h3{flex:1;min-width:0;font:700 calc(21*var(--t))/1.15 var(--font);letter-spacing:-.015em;overflow-wrap:anywhere}
+.wkp>p{margin:3px 0 0;font-size:calc(14*var(--t));color:var(--muted)}
+.btn.dd::after{content:"";width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.w7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0 0}
+.w7 button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:62px;padding:8px 0 7px;border:0;border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;cursor:pointer}
+.w7 i{font:600 calc(10.5*var(--t)) var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.w7 b{font:800 calc(22*var(--t))/1 var(--display)}
+.w7 .off{background:transparent}
+.w7 .off b{font:600 calc(12*var(--t))/calc(22*var(--t)) var(--font);color:var(--muted)}
+.w7 .td{box-shadow:inset 0 0 0 1.5px var(--volt-line)}
+.w7.words b{font-size:calc(17*var(--t));line-height:calc(22*var(--t))}
+.pd{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);margin:0 0 10px;overflow:hidden}
+.pdh{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px 12px 16px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pdh .d{flex:none;min-width:38px;font:800 calc(20*var(--t))/1 var(--display);text-transform:uppercase;color:var(--muted)}
+.pdh .d.td{color:var(--volt-line)}
+.pdh .a{flex:1;min-width:0}
+.pdh .a b{display:block;font-size:calc(17*var(--t));font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.pdh .a span{display:block;margin-top:2px;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted)}
+.cut2,.pdh .a .cut2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pb{padding:0 14px 14px}
+ul.items{list-style:none;margin:0 0 4px;padding:0}
+.it{border-top:1px solid var(--line-soft)}
+.pl{display:grid;grid-template-columns:calc(26*var(--t)) minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:60px;padding:9px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.pl .no{width:calc(26*var(--t));height:calc(26*var(--t));border-radius:50%;background:var(--surface-2);font:700 calc(13*var(--t))/calc(26*var(--t)) var(--font);text-align:center}
+.pl .a b{display:block;font-size:calc(15.5*var(--t));font-weight:650;line-height:1.25}
+.pl .a span{display:block;margin-top:1px;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
+.pl .v{font-size:calc(15.5*var(--t));font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.it.ss{box-shadow:inset 3px 0 0 var(--blue);padding-left:10px}
+.skp{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 0 10px 36px;font-size:calc(13*var(--t));color:var(--yellow)}
+.skp span{flex:1 1 120px}
+.rsm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rsm button{min-height:64px;padding:10px 14px;border:1px solid var(--card-b);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.rsm b{display:block;font-size:calc(15*var(--t));font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.rsm span{font-size:calc(12.5*var(--t));color:var(--muted)}
+@media (max-width:359px){.pb>.row{gap:6px}.pb>.row .btn.sm{padding:0 10px;font-size:calc(14*var(--t))}}
+label.field.rnf{display:grid;grid-template-columns:calc(92*var(--t)) minmax(0,1fr);align-items:center;gap:10px;margin:0 0 8px;font-size:calc(14.5*var(--t));color:var(--ink)}
+label.field.rnf>input{margin-top:0}
+/* The exercise library: its search, the row of chips that scrolls on its own, and a lift with its "+" beside it. */
+.srch{position:relative;display:block}
+.srch input{width:100%;min-height:48px;padding-left:42px;font-size:calc(16*var(--t))}
+.srch svg{position:absolute;left:13px;top:50%;width:18px;height:18px;margin-top:-9px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.flt{display:flex;flex:none;gap:8px;overflow-x:auto;margin:10px -16px;padding:0 16px 2px;scrollbar-width:none}
+.flt::-webkit-scrollbar{display:none}
+.flt .chip{flex:none;min-height:44px}
+label.field.across{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:calc(14.5*var(--t));color:var(--ink);white-space:nowrap}
+label.field.across>select{flex:1;min-width:0;margin-top:0}
+.sheet.fixed>.row,.sheet.fixed>.grid2{flex:none;margin:0 0 8px}
+.nav>select{flex:0 1 66%;min-width:0;margin-top:0}
+.nav.lb{padding:4px 0}
+.nav.lb>.a{min-height:48px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.nav.lb>.ib{font-size:calc(20*var(--t))}
+.nav .a .tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 0}.nav .a .tags:empty{display:none}
+.nav .a .tag{display:inline-block;margin:0}
 .ib:disabled{opacity:.35;cursor:default}
 .sgrip{width:22px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(15*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none;border-radius:6px;margin-left:-6px;opacity:.4;position:relative}
 .sgrip:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
@@ -718,15 +750,7 @@ body.blkdrag #view section.block:not(.folded)>:not(.bh),body.blkdrag .sortable-f
 body.blkdrag .block .bh{align-items:center}body.blkdrag .block .bgrip{margin:0 0 0 -8px}
 body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .block.folded .bfold{min-width:0;flex:1 1 auto;width:auto}
-.dgrip{width:26px;height:40px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(19*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none;margin-left:-4px}
-.dfold{background:transparent!important;border:0!important}
-.dfold::before{content:"";display:inline-block;width:8px;height:8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-2px) rotate(45deg)}
-.dfold[aria-expanded="true"]::before{transform:translateY(2px) rotate(-135deg)}
-.grip{width:30px;height:40px;display:inline-flex;align-items:center;justify-content:center;cursor:grab;color:var(--muted);font-size:calc(19*var(--t));touch-action:none;flex:none;user-select:none;-webkit-user-select:none}
-.imain{flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 2px;cursor:pointer;color:var(--ink)}
-.imain b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.25}
-.imain span{font-size:calc(13*var(--t));color:var(--muted);font-variant-numeric:tabular-nums}
-.ied{padding:8px 2px 12px 36px}
+.ied{padding:2px 0 14px}
 .sheet .ied{padding:0}
 .ied .grid3{align-items:end}
 /* A lift's sets, opened (planlines.ts): a row that opens for each line of sets, each week and "More", one thin line
@@ -740,7 +764,7 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .rw{border-bottom:1px solid var(--line)}
 .rw>button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:4px 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
 .rw>button>.chev::before{transition:none}
-.rw>button[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
+.rw>button[aria-expanded="true"]>.chev::before,.pdh[aria-expanded="true"]>.chev::before{transform:translateY(2px) rotate(-135deg)}
 .rw .a{flex:1;min-width:0;font-size:calc(15*var(--t));font-weight:600;font-variant-numeric:tabular-nums}
 .rw .a small{margin-left:4px;font-size:calc(13*var(--t));font-weight:450;color:var(--muted)}
 .rw .a small.in,.rw .a small i{display:block;margin-left:0;font-style:normal}
@@ -768,8 +792,6 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 @media (max-width:360px){.ied .grid3.hd{grid-template-columns:minmax(0,1fr) 60px}.ied .grid3.hd .two{grid-column:auto}.selb{padding-left:8px;letter-spacing:-.02em}}
 .sortable-ghost{opacity:.35}
 .sortable-chosen{background:var(--surface-3)}
-.lib-panel{max-height:340px;overflow:auto;border-radius:var(--r-md);margin-top:10px;background:var(--surface)}
-.lib-panel .it{border-color:var(--line)}
 
 /* ---------- logger ---------- */
 .block{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:16px;margin:12px 0;box-shadow:var(--shadow)}
@@ -785,7 +807,6 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .ssh{margin:0 0 8px;font:700 calc(12*var(--t))/1.2 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--blue)}
 .ssh .sr{margin-left:6px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
 .sslbl{display:inline-block;min-width:26px;margin-right:2px;padding:1px 6px;border-radius:999px;background:var(--blue-bg);color:var(--blue);font:700 calc(12*var(--t))/1.4 var(--font);text-align:center;vertical-align:middle}
-.it.ss .imain b::after{content:" · SS";color:var(--blue);font-size:calc(12*var(--t))}
 /* A lift card's head: the grip, the name and the three round buttons in the first row, a one-line name
    centred on the buttons; the plan's line and the unit badge in the second, from under the name to the card's edge, so
    the line has the card's width less the badge rather than less the buttons. The buttons' row is 4 px taller than they
@@ -1227,12 +1248,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
 .bm-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted)}
 .bm-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bm-legend i.st-none{background:var(--surface-3)}.bm-legend i.st-track{background:var(--muted)}.bm-legend i.st-under{background:var(--yellow)}.bm-legend i.st-part,.bm-legend i.st-plan{background:var(--part)}.bm-legend i.st-in{background:var(--green)}.bm-legend i.st-over{background:var(--blue)}
-.tpl-list{display:flex;flex-direction:column;gap:8px}
-.tpl{-webkit-appearance:none;appearance:none;display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;border:1px solid var(--btn-b);background:var(--surface-2);border-radius:var(--r-md);padding:13px 14px;cursor:pointer;color:var(--ink);font:inherit;min-height:44px}
-.tpl:active{transform:scale(.99)}
-.tpl-t{font-weight:700;font-size:calc(16*var(--t))}
-.tpl-w{font-size:calc(14*var(--t));color:var(--ink-2)}
-.tpl-m{font-size:calc(12.5*var(--t));color:var(--muted);line-height:1.35}
 .isteps{list-style:none;margin:6px 0 0;padding:0}
 .isteps li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:calc(15*var(--t));line-height:1.45}
 .isteps li:last-child{border-bottom:0}
@@ -1368,10 +1383,6 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-left:6px}
    the list shrinks; only the list scrolls. */
 .sheet.fixed{height:88vh;height:88dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 .sheet.fixed .sheet-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;margin:8px -16px 0;padding:0 16px 8px}
-.pick-grp{font:650 calc(11.5*var(--t)) var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:14px 0 2px}
-.pick-grp:first-child{margin-top:4px}
-.pick .tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:none}
-.pick.new{color:var(--ink)}
 .eqsw{list-style:none;margin:8px 0 0;padding:0}
 .eqsw li{padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:calc(14.5*var(--t))}
 .eqsw li:last-child{border-bottom:0}
@@ -1383,8 +1394,8 @@ button[data-tip]{-webkit-user-select:none;user-select:none}
 .hastip{text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted);cursor:help}
 /* Small controls keep their look but get a touch area of at least 44 px from
    an invisible pseudo-element, so a thumb at the gym does not miss them. */
-.tipi,.hb,.ssb,.ib.sm,.ir .ib,.chip,.wkbar .w,button.n{position:relative}
-.tipi::before,.hb::before,.ssb::before,.ib.sm::before,.ir .ib::before,.chip::before,.wkbar .w::before,button.n::before,.bmus::before,.mctag::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.tipi,.hb,.ssb,.ib.sm,.chip,.wkbar .w,button.n{position:relative}
+.tipi::before,.hb::before,.ssb::before,.ib.sm::before,.chip::before,.wkbar .w::before,button.n::before,.bmus::before,.mctag::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 /* A session card's muscle (r70, 172 b) sits beside the exercise's drag handle: its tap area grows to the right and up and down, not left over the handle, and the handle's 44 px sit above it (NEW-57). */
 .bmus::before{left:0;transform:translateY(-50%)}
 .bh .bgrip{z-index:1}
@@ -1398,7 +1409,7 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"+ ";}
 details.more[open]>summary::before{content:"− ";}
 details.more>summary .small{display:block;font-weight:400}
-.block,.day,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
+.block,.pd,:where(.btn).fullw{scroll-margin-top:max(calc(12px + env(safe-area-inset-top,0px)),var(--toast-room,0px))}
 @keyframes flashIn{0%{box-shadow:0 0 0 3px var(--volt-line)}100%{box-shadow:0 0 0 0 transparent}}
 .block.flash{animation:flashIn 1.4s ease-out}
 .sheet h3{font:700 calc(22*var(--t))/1.15 var(--font);letter-spacing:-.015em}

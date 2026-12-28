@@ -1,140 +1,22 @@
-/* The sheets that choose: Pick for me before a session
-   and inside one, Limited equipment, Short on time, and the exercise
-   picker. The picker adds to a session or a routine's
-   day, or swap one in, with a search and a muscle to narrow it. With
-   neither, the list leads with the rest of today's plan and the lifts
-   logged last, then the most common lifts and all the others; with them,
-   the matches, common ones first, and a swap's closest matches above its
-   muscle's list. Drawn by lit-html, and answered by actspick.ts's and actsstart.ts's
-   actions by their data-act. A search typed redraws the list in
-   place, so the field keeps the focus and the keyboard. */
+/* The sheets that choose: Pick for Me before a workout
+   and inside one, Limited Equipment and Short on Time. Drawn by lit-html, and
+   answered by actspick.ts's and actsstart.ts's actions by their data-act. */
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import type { Part } from './view';
-import { EQL, EQUIP, ML, MUSCLES, commonFirst, injLabel, isCommon } from './library';
-import {
-  EX,
-  activeRoutine,
-  eqPlan,
-  exInjury,
-  exName,
-  itemName,
-  exReasons,
-  pace,
-  rankExercises,
-  recentExIds,
-  swapCands
-} from './live';
+import { EQUIP } from './library';
+import { activeRoutine, eqPlan, exName, itemName, exReasons, pace, rankExercises } from './live';
 import { dayWorkout } from './routines';
 import { estMin, min5, repSpan } from './format';
 import { setSecs, setupSecs } from './formulas';
 import { MINUTE_S, count } from './util';
 import { remainMin, shortPlan } from './worksets';
-import { curRoutineB, findItem, libFiltered } from './display';
-import { exTagParts } from './plan';
-import type { ExerciseLike } from './model';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
-import type { PickerSheet } from './modals';
 import { eqNowPlan } from './workmenu';
 
-/** The lifts logged last the picker lists, newest first. */
-const RECENT_PICKS = 8;
-/** The closest matches a swap's muscle list leads with. */
-const SWAP_PICKS = 3;
 /** The minutes Short on time offers. */
 export const SHORT_CHOICES = [15, 20, 30, 45, 60, 75] as const;
-
-/** The lifts already where the picker adds, and the tag that says so. */
-function pickerUsed(m: PickerSheet): { set: Set<string>; label: string } {
-  if (m.mode === 'addBlock' || m.mode === 'swapBlock')
-    return { set: new Set(state.draft ? state.draft.ex.map(b => b.exId) : []), label: 'In Session' };
-  if (m.mode === 'addDay') {
-    const R = curRoutineB();
-    const d = m.day != null ? R.days[m.day] : undefined;
-    return { set: new Set(d ? d.items.map(i => i.exId) : []), label: 'In This Day' };
-  }
-  if (m.mode === 'swapItem') {
-    const f = findItem(m.uid);
-    const day = f && f.r.days[f.di];
-    return { set: new Set(day ? day.items.map(i => i.exId) : []), label: 'In This Day' };
-  }
-  return { set: new Set(), label: '' };
-}
-
-/* A lift that loads a flagged injury says so in the picker, as the session's
-   own exercise line does (V 2026-11-08): Swap's closest matches
-   could all load the injured knee and none said it. */
-/** The tag for a lift that loads a flagged injury, or nothing. */
-function injTagFor(e: ExerciseLike): Part {
-  const k = exInjury(e);
-  return k ? html`<span class="tag red">Injury: ${injLabel(k)}</span>` : nothing;
-}
-
-/* One lift in the list: its name, muscle and equipment, and its tags: where
-   it is already, and Most common and Less common (under the Most common
-   heading the tag on every row would only repeat it, so only Less common). */
-function pickRow(e: ExerciseLike, used: { set: Set<string>; label: string }, grouped?: boolean): TemplateResult {
-  return html`<button class="pick" data-act="pickDo" data-ex=${e.id}><span class="u-minw0"><b>${e.name}</b><br><span class="small muted">${ML[e.primary]}, ${EQL[e.equip] || e.equip}</span></span><span class="tags">${injTagFor(e)}${used.set.has(e.id) ? html`<span class="tag blue">${used.label}</span>` : ''}${grouped ? (e.rare ? html`<span class="tag rare">Less Common</span>` : '') : exTagParts(e)}</span></button>`;
-}
-
-/** The picker's list for its search and muscle. */
-function pickerBody(m: PickerSheet): TemplateResult {
-  const used = pickerUsed(m);
-  const row = (e: ExerciseLike): TemplateResult => pickRow(e, used);
-  const grp = (t: string): TemplateResult => html`<p class="pick-grp">${t}</p>`;
-  const q = (m.q || '').trim();
-  const d = state.draft;
-  const sb = m.mode === 'swapBlock' && d && m.b != null ? d.ex[m.b] : undefined;
-  const fi = m.mode === 'swapItem' ? findItem(m.uid) : null;
-  const swapId = sb ? sb.exId : fi ? fi.it.exId : null;
-  if (q || m.m) {
-    const list = commonFirst(libFiltered(m.q, m.m || '', '', false));
-    const parts: (TemplateResult | TemplateResult[])[] = [];
-    if (!q && swapId && m.m === EX(swapId).primary) {
-      // In a Limited equipment session, only what the gym has.
-      const best = swapCands(swapId, sb && d && d.equip ? new Set(d.equip) : null, used.set)
-        .slice(0, SWAP_PICKS)
-        .map(x => x.e);
-      if (best.length) parts.push(grp('Closest matches'), best.map(row), grp(`All ${ML[m.m]}`));
-    }
-    parts.push(list.length ? list.map(row) : html`<p class="muted">No matches.</p>`);
-    if (q && !list.some(e => e.name.trim().toLowerCase() === q.toLowerCase()))
-      parts.push(
-        html`<button class="pick new" data-act="exNewFromPicker"><span><b>+ Create “${q}”</b><br><span class="small muted">A new exercise with this name${m.mode === 'addBlock' ? ', added to this session' : m.mode === 'addDay' ? ', added to this day' : ''}</span></span></button>`
-      );
-    return html`${parts}`;
-  }
-  const all = libFiltered('', '', '', false);
-  const parts: (TemplateResult | TemplateResult[])[] = [];
-  if (m.mode === 'addBlock' && d && d.dayId) {
-    const R = state.routines.find(r => r.id === d.routineId);
-    const day = R && R.days.find(x => x.id === d.dayId);
-    const left = day ? day.items.map(i => EX(i.exId)).filter(e => !e.archived && !used.set.has(e.id)) : [];
-    if (left.length) parts.push(grp("From today's plan"), left.map(row));
-  }
-  const rec = recentExIds(RECENT_PICKS).map(id => EX(id));
-  if (rec.length) parts.push(grp('Recent'), rec.map(row));
-  const com = all.filter(isCommon),
-    rest = all.filter(e => !isCommon(e));
-  if (com.length)
-    parts.push(
-      grp(`Most common (${com.length})`),
-      com.map(e => pickRow(e, used, true))
-    );
-  parts.push(grp(com.length ? `All other exercises (${rest.length})` : `All exercises (${all.length})`), rest.map(row));
-  return html`${parts}`;
-}
-
-/** The exercise picker sheet: its search, its muscle, New exercise and Pick for me, and the list. */
-export function pickerSheet(m: PickerSheet): TemplateResult {
-  const d = state.draft;
-  return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3>${closeX()}</div>
-    <div class="grid2"><input type="search" placeholder="Search" data-mbind="q" value=${m.q || ''} id="pickQ" enterkeyhint="search" autocomplete="off"><select data-mbind="m" aria-label="Muscle"><option value="">All muscles</option>${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${m.m === k}>${l}</option>`)}</select></div>
-    <div class="row u-mt8"><button class="btn sm" data-act="exNewFromPicker">+ New Exercise</button>${m.mode === 'addBlock' && d && !d.editingId ? html`<button class="btn sm" data-act="pickEx">Pick for Me</button>` : ''}</div>
-    <div class="sheet-scroll" id="pickList">${pickerBody(m)}</div></div>`;
-}
 
 /* ---------- Pick for me, inside a session ---------- */
 
@@ -157,7 +39,7 @@ export function pickExSheet(): TemplateResult | null {
             );
             return html`<div class=${'pcard' + (k === 0 ? ' best' : '')}><div class="row spread u-fwrnw_aistart"><span class="u-minw0"><b>${ex.name}</b><br><span class="small muted">${p.sets} × ${repSpan(p.repMin, p.repMax, '-')}${ex.timed ? 's' : ''}${ex.perSide ? ' per side' : ''} · ${estMin(mins)}</span></span>${k === 0 ? html`<span class="tag green">Best Fit</span>` : ''}</div>
       <ul>${exReasons(x).map(r => html`<li>${r}</li>`)}</ul>
-      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p.sets)} data-full=${String(x.full)}>Add to Session</button></div></div>`;
+      <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p.sets)} data-full=${String(x.full)}>Add to Workout</button></div></div>`;
           })
         : html`<p class="small">Nothing in your library fits: every exercise is already in this session or loads an injury.</p>`
     }

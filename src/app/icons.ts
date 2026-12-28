@@ -29,6 +29,10 @@ export const MENU_ICON =
 /** The iPhone share symbol and the add-to-home-screen square, for the install steps. */
 export const SHARE_ICON =
   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+/** The magnifier of a search field. */
+export const SEARCH_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>';
+/** Add, on an iPhone's share sheet. */
 export const ADD_ICON =
   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
 

@@ -11,7 +11,7 @@
 import { html, svg } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { EQUIP, ML, MUSCLES, autoCompound } from './library';
+import { EQUIP, ML, MUSCLES, autoCompound, platesMode } from './library';
 import { allTimeBests, barKg, EX, fmtWOf, IDX, liftU } from './live';
 import { LOAD_MODES, loadNote, loadWords } from './loads';
 import { lighter } from './formulas';
@@ -19,21 +19,21 @@ import { fmtDate } from './format';
 import { chartReads, fmtE, setShort, setStr, trendLine } from './display';
 import { sessionTag, sessionWord } from './logindex';
 import { PLATE_MODES } from './gym';
-import { platesMode } from './library';
 import { B3, exBodyFlat, exMusLegend, exMusParts, exMusWords, mapView } from './map';
 import { state, ui } from './store';
-import { holoLine, labelTip, tipButton } from './view';
+import { holoLine, labelTip, tipButton, group } from './view';
 import { closeX } from './sheetsmisc';
-import { howToLink } from './sheetslift';
+import { howToRow } from './sheetslift';
 import type { ExEditSheet, Modal } from './modals';
 import { everySet } from './model';
 
 /** What Save says when a new exercise goes straight into what the picker was adding to. */
 const SAVE_INTO: Readonly<Record<string, string>> = {
-  addBlock: 'Create and Add to Session',
-  addDay: 'Create and add to day',
-  swapBlock: 'Create and swap in',
-  swapItem: 'Create and swap in'
+  addBlock: 'Create and Add to Workout',
+  addDay: 'Create and Add to Day',
+  library: 'Create and Add to Day',
+  swapBlock: 'Create and Swap In',
+  swapItem: 'Create and Swap In'
 };
 
 /** Whether a saved exercise has sets in the log (a change to how its numbers read would reread them). */
@@ -79,7 +79,7 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
     ${platesMode(e) === 'bar' ? html`<label class="field">${labelTip('lt-ex-barRaw', `Bar for This Lift (${liftU(e)})`, 'A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.')}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e.barRaw || ''} placeholder=${`Settings bar, ${fmtWOf(e, barKg())}`}></label>` : ''}
     <label class="field">${labelTip('lt-ex-maxRaw', `Heaviest Available (${liftU(e)}${e.bw ? ', Added' : ''})`, 'The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is not called stalled.')}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e.maxRaw || ''} placeholder="No limit"></label>
     <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e.note || ''}</textarea></label></div></details>
-    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act="mCancel">Cancel</button></div>${m.isNew ? '' : html`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m.isNew ? '' : howToLink(e)}${!m.isNew && e.custom ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
+    <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act="mCancel">Cancel</button></div>${m.isNew ? '' : html`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m.isNew ? '' : group([howToRow(e)])}${!m.isNew && e.custom ? html`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ''}</div></div>`;
 }
 
 /* Make a Variation (item 147; V 2026-12-21: "Separate" picked when it opens, no overexplaining): a name, starting from

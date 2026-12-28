@@ -1,7 +1,7 @@
 /* The page's draw: every tab by its screen, what goes before a draw (the
    drags and the charts taken down) and after it (each mounted
-   again), the drags and the arrow keys that move a tab's sections and a
-   routine's days and exercises, and the table of every sheet by its kind
+   again), the drags that move a tab's sections and a day's exercises, the arrow keys on a
+   section's handle, and the table of every sheet by its kind
    with what closing each does. It knows every screen, so the page (page.ts)
    is given its draw and its sheets at start instead of importing them. */
 
@@ -24,12 +24,11 @@ import { viewToday } from './today';
 import { daysPage, obActive } from './firstpage';
 import { viewHistory } from './history';
 import { viewSettings } from './settings';
-import { dayKey, dropDay, dropItem, dropLib, viewLibrary, viewProgram } from './plan';
+import { dropItem, viewProgram } from './plan';
 import { viewDash } from './stats';
 import { viewWorkout, workoutFullDraw } from './workout';
 import { checkinSheet, wkmenuSheet } from './workmenu';
 import { blockDragStop, mountBlockDrag } from './workdrag';
-import { curRoutineB } from './display';
 import { calSheet } from './calendar';
 import { acctSheet, fbInboxSheet, fbSheet, menuSheet, photoSheet } from './sheetsaccount';
 import { acctClosed } from './account';
@@ -41,9 +40,24 @@ import { cardioSheet, confirmSheet, textSheet } from './sheetsmisc';
 import { breakSheet, injBackSheet } from './sheetsbreak';
 import { exEditSheet, exHistSheet, exMusSheet, variationSheet } from './sheetsexercise';
 import { iconSheet, installSheet } from './sheetsapp';
-import { eqSheet, pickExSheet, pickerSheet, shortSheet } from './sheetspicker';
+import { libOneSheet, pickerSheet } from './sheetslibrary';
+import { eqSheet, pickExSheet, shortSheet } from './sheetspicker';
 import { styleSheet } from './planlines';
-import { routineNewSheet, templatesSheet, whenTrainSheet } from './sheetsplan';
+import {
+  addDaySheet,
+  dayFromSheet,
+  dayOptsSheet,
+  dayOrderSheet,
+  dayPlaceSheet,
+  planSetsSheet,
+  renameSheet,
+  restDaySheet,
+  routineNewSheet,
+  routineSheet,
+  schedSheet,
+  templatesSheet,
+  whenTrainSheet
+} from './sheetsplan';
 import { recapSheet } from './recap';
 import { finishSheet } from './finishsheet';
 import {
@@ -87,7 +101,7 @@ const TABS: Readonly<Record<string, () => TemplateResult>> = {
   today: () => (state.draft && !awayFrom() ? viewWorkout(state.draft) : viewToday()),
   history: viewHistory,
   settings: viewSettings,
-  program: () => (ui.planView === 'library' ? viewLibrary() : viewProgram()),
+  program: viewProgram,
   dash: viewDash
 };
 /** A page opened inside a tab, by its kind. */
@@ -147,59 +161,37 @@ export function renderInner(): void {
   }
   if (ui.modal) renderModal();
   if (page) return;
-  if (ui.tab === 'program' && ui.planView !== 'library') mountSortable();
+  if (ui.tab === 'program') mountSortable();
   if (ui.tab === 'dash') mountCharts();
   if (ui.tab === 'today' && !sessionShown()) mount3D();
 }
 
-/** Makes Plan's lists draggable: a day's exercises, the days of a numbered cycle, and the library to copy from. */
+/** Holding an exercise this long picks it up; a touch that moves sooner scrolls the page. */
+const HOLD_MS = 250;
+/** How far a finger may drift while it holds. */
+const HOLD_PX = 6;
+/** Makes the exercises of the day open in Plan draggable, within it: held, then moved. */
 function mountSortable(): void {
   const S = window.Sortable;
   if (!S) return;
   // Plan is drawn by lit-html: each drag ends in src/app/plan.ts, which puts the element back where it was drawn and changes the log.
-  const onStart = (e: { item: HTMLElement }): void => dragStart(e.item);
   document.querySelectorAll('ul.items').forEach(el =>
     sortables.push(
       S.create(el, {
         animation: DRAG_MS,
         fallbackOnBody: true,
-        onStart,
-        group: { name: 'days', pull: true, put: ['days'] },
-        handle: '.grip',
+        onStart: (e: { item: HTMLElement }): void => dragStart(e.item),
+        handle: '.pl',
+        delay: HOLD_MS,
+        delayOnTouchOnly: true,
+        touchStartThreshold: HOLD_PX,
         onEnd: dropItem
       })
     )
   );
-  // Days reorder by their ⠿ handle in a numbered cycle; labels come from position, so they renumber as the ↑/↓ Day buttons do.
-  const dl = document.getElementById('dayList');
-  if (dl && curRoutineB().schedule !== 'weekly')
-    sortables.push(
-      S.create(dl, {
-        animation: DRAG_MS,
-        fallbackOnBody: true,
-        onStart,
-        group: { name: 'dayorder', pull: false, put: false },
-        handle: '.dgrip',
-        draggable: 'section.day',
-        onEnd: dropDay
-      })
-    );
-  const lib = document.getElementById('bLib');
-  if (lib)
-    sortables.push(
-      S.create(lib, {
-        animation: DRAG_MS,
-        fallbackOnBody: true,
-        onStart,
-        group: { name: 'days', pull: 'clone', put: false },
-        sort: false,
-        handle: '.grip',
-        onEnd: dropLib
-      })
-    );
 }
 
-/** A tap or a key on a section's or a day's handle: the arrow keys move it, and a tap never folds the section or presses a button under it. */
+/** A tap or a key on a section's handle: the arrow keys move it, and a tap never folds the section or presses a button under it. */
 export function sectionsStart(): void {
   // A tap on the handle must never fold the section or fire a button under it.
   document.addEventListener(
@@ -218,12 +210,6 @@ export function sectionsStart(): void {
     e => {
       const t = e.target;
       if (!(t instanceof Element)) return;
-      const dg = t.closest('.dgrip');
-      if (dg instanceof HTMLElement && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        e.preventDefault();
-        dayKey(dg, e.key === 'ArrowUp');
-        return;
-      }
       const g = t.closest('.sgrip');
       if (!g) return;
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -256,7 +242,8 @@ export const SHEETS: Sheets = {
   injback: { draw: injBackSheet, typed: false },
   day: { draw: daySheet, typed: false },
   confirm: { draw: confirmSheet, typed: false },
-  picker: { draw: pickerSheet, typed: false },
+  picker: { draw: pickerSheet, typed: false, live: true },
+  libOne: { draw: libOneSheet, typed: false, live: true },
   exEdit: { draw: exEditSheet, typed: true },
   exhist: { draw: exHistSheet, typed: false },
   bmenu: { draw: bmenuSheet, typed: false },
@@ -265,6 +252,17 @@ export const SHEETS: Sheets = {
   templates: { draw: templatesSheet, typed: false },
   whenTrain: { draw: whenTrainSheet, typed: false },
   routineNew: { draw: routineNewSheet, typed: true },
+  // Changed in place, on the log.
+  routine: { draw: routineSheet, typed: false, live: true },
+  sched: { draw: schedSheet, typed: false, live: true },
+  dayOpts: { draw: dayOptsSheet, typed: false, live: true },
+  dayOrder: { draw: dayOrderSheet, typed: false, live: true },
+  restDay: { draw: restDaySheet, typed: false },
+  dayPlace: { draw: dayPlaceSheet, typed: false },
+  rename: { draw: renameSheet, typed: true },
+  addDay: { draw: addDaySheet, typed: true },
+  dayFrom: { draw: dayFromSheet, typed: false },
+  planSets: { draw: planSetsSheet, typed: false },
   // The 3D body goes back to Today's map, coloured by the week again, facing the way it was, a turn still running stopped first, not going on, on Today's body.
   exMus: {
     draw: exMusSheet,

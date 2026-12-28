@@ -4,14 +4,14 @@
    so a session the analytics read as done lighter, or short of its usual,
    set a lift's plan there). */
 
-import type { LineMark, Plan, Routine, Day, PlanItem } from './types';
+import type { LineMark, Plan, Routine, Day, PlanItem, Session } from './types';
 import { cardsOf } from './session';
 import type { Exposure, Model } from './model';
 import { EXIn, freeModeIn, itemNameIn } from './model';
 import { andList, isDate, uid, count } from './util';
 import { offTarget } from './formulas';
 import { IDXIn } from './logindex';
-import { dayWorkout, defPlanIn, profRuleIn, routinePlanIn, DEFAULT_PLAN, fixSupersets } from './routines';
+import { dayWorkout, defPlanIn, profRuleIn, routinePlanIn, DEFAULT_PLAN, fixSupersets, partOf } from './routines';
 import { setsSaid } from './linewords';
 
 /* An exercise added mid-session borrows its settings from wherever it
@@ -56,6 +56,27 @@ export function planForIn(
   if (!most) return base;
   const range = most.rr && !profRuleIn(M, EXIn(M, exId)) ? { repMin: most.rr[0], repMax: most.rr[1] } : {};
   return { ...base, ...range, sets: most.pts.length };
+}
+
+/** The last workouts of a day read for a lift skipped on it, and how many times out of them say so (conventions). */
+const SKIP_WINDOW = 6,
+  SKIP_LEAST = 2;
+/* A planned lift left out again and again (V's item 34) is said where the plan is edited, never on Today or in Stats,
+   and is no stall. Read from the workouts of that very day since it was first done there, as the log doesn't say when a
+   lift joined the plan. One done in its place, a lift of the same muscle the day doesn't plan, is a swap, not a skip. */
+/** How many of a day's last workouts left a planned lift out, or null while it is done as a rule. */
+export function skippedIn(M: Model, R: Routine, day: Day, it: PlanItem): { n: number; of: number } | null {
+  const planned = new Set(day.items.map(x => x.exId)),
+    muscle = EXIn(M, it.exId).primary;
+  const all = M.s.sessions
+    .filter(s => s.routineId === R.id && s.dayId === day.id && partOf(s) === (it.pm ? 2 : 1))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.t ?? 0) - (b.t ?? 0)));
+  const has = (s: Session): boolean => s.ex.some(b => b.exId === it.exId),
+    first = all.findIndex(has);
+  if (first < 0) return null;
+  const last = all.slice(first).slice(-SKIP_WINDOW),
+    n = last.filter(s => !has(s) && !s.ex.some(b => !planned.has(b.exId) && EXIn(M, b.exId).primary === muscle)).length;
+  return n >= SKIP_LEAST ? { n, of: last.length } : null;
 }
 
 /** The parts of a finished session that Finish's offer reads: the routine day

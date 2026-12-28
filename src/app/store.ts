@@ -174,19 +174,10 @@ interface Ui {
   mapSel: unknown;
   mapSrc: unknown;
   prevOpen: boolean;
-  planView: string;
   histEx: string;
   histLimit: number;
   wkOpen: boolean;
-  libQ: string;
-  libM: string;
-  libE: string;
-  libKind: string;
   bRoutine: unknown;
-  bLibOpen: boolean;
-  bLibQ: string;
-  bLibM: string;
-  bTarget: number;
   openItem: unknown;
   /** What of the exercise open in Plan is open (setplan.ts). */
   setsOpen: SetsOpen | null;
@@ -242,19 +233,10 @@ export const ui: Ui = {
   mapSrc: null,
   prevOpen: false,
   help: new Set(),
-  planView: 'routine',
   histEx: '',
   histLimit: HIST_PAGE,
   wkOpen: false,
-  libQ: '',
-  libM: '',
-  libE: '',
-  libKind: '',
   bRoutine: null,
-  bLibOpen: false,
-  bLibQ: '',
-  bLibM: '',
-  bTarget: 0,
   openItem: null,
   setsOpen: null,
   dashEx: null,

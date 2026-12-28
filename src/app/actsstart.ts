@@ -20,7 +20,7 @@ import { act } from './act';
 import { parkDraft } from './park';
 import { sessionsOn } from './display';
 import { calBounds } from './calendar';
-import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll, closeSheets } from './page';
 import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
@@ -35,6 +35,7 @@ import { isDone, extrasOf } from './setkinds';
 import { letGo } from './workfinish';
 import { HARD_SWAP } from './pick';
 import { eqSaid } from './workmenu';
+import { showDay } from './plan';
 
 /** The longest name Do again gives a blank session. */
 const AGAIN_CHARS = 40;
@@ -52,6 +53,8 @@ const MONTH_RE = /^\d{4}-\d{2}$/;
    session's own, read from nothing. */
 /** Opens the session screen on a new session in progress: one started now (live), or a past workout or an edit, with the cards `cards` makes. */
 function begin(d: DraftLike, live: boolean, cards?: () => DraftBlock[]): void {
+  // From Plan as from Today: the workout shows.
+  showTab('today');
   ui.away = null;
   act(
     () => {
@@ -126,12 +129,11 @@ function startFree(): void {
   if (resumeOpen()) return;
   // In a week marked as a deload, a blank session is one too, as a routine day and Do again are, not at full sets.
   const dl = deloadToday();
-  showTab('today');
   begin(
     { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
     true
   );
-  openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' });
+  openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Workout', q: '', m: '' });
 }
 
 /** A routine day started: lighter (half the sets at about 90% loads, one easy day), or in a deload week (the same for the whole week, and flagged so it never counts against a lift's trend or stall read). */
@@ -577,15 +579,15 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   // Edit in Plan: the Plan tab with its days open, on the day given.
   planDay(t) {
-    if (ui.modal) closeModal();
-    ui.folds['program:days'] = true;
+    closeSheets();
     showTab('program');
-    render();
-    const el =
-      t.dataset.day == null ? null : document.querySelector(`#dayList > :nth-child(${Number(t.dataset.day) + 1})`);
-    if (el instanceof HTMLDetailsElement) el.open = true;
-    if (el) el.scrollIntoView({ block: 'start' });
-    else pageTo(0);
+    ui.bRoutine = state.activeRoutineId;
+    const d = t.dataset.day == null ? null : activeRoutine().days[Number(t.dataset.day)];
+    if (d && !d.rest) showDay(d.id);
+    else {
+      render();
+      pageTo(0);
+    }
   },
   pastGo(t) {
     const m = ui.modal;
@@ -604,7 +606,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         openModal(
           m.old
             ? { kind: 'picker', mode: 'addBlock', title: 'The Lift of Your Best from Before', q: '', m: '', one: true }
-            : { kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }
+            : { kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Workout', q: '', m: '' }
         );
     };
     closeModal();

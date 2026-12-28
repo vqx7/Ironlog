@@ -12,17 +12,15 @@ import { LOCKUP } from './icons';
 import { undoLabel } from './display';
 import { estMin, min5 } from './format';
 import { appU, dayMinutes, prof, fromDApp, fmtWApp } from './live';
-import { starterSigs } from './normalize';
 import { openPage, render, rerenderKeepScroll } from './page';
 import { AUTH } from './providers';
 import { PROF_DAYS } from './profile';
 import { demoRestore, OB_OUT, prefDel, prefGet, undoStack } from './storage';
-import { dropStarter, routineFromTemplate, TEMPLATES } from './routines';
+import { routineFromTemplate, TEMPLATES } from './routines';
 import { SAFETY_TXT } from './settings';
 import { acct, showTab, state, ui } from './store';
 import { cloudChecked, cloudFirstPull } from './sync';
-import { say } from './toast';
-import { numWord, uid, upFirst, WEEK_DAYS } from './util';
+import { numWord, upFirst, WEEK_DAYS } from './util';
 import { group, markup, navRow } from './view';
 import { pageTo } from './frame';
 
@@ -70,7 +68,7 @@ ${
   back
     ? html`${signIn}<button type="button" class="btn fullw u-mt8" data-act="obKept">Continue Without an Account</button>`
     : html`<button type="button" class="btn primary big fullw" data-act="obDays">Pick a Routine</button>
-<div class="pair"><button type="button" class="btn" data-act="obOwn">Build Your Own</button><button type="button" class="btn" data-act="impOpen">Import</button></div>
+<div class="pair"><button type="button" class="btn" data-act="rNew">Build Your Own</button><button type="button" class="btn" data-act="impOpen">Import</button></div>
 <button type="button" class="btn fullw u-mt8" data-act="obFree">Log a Workout Now</button>`
 }
 <div class="row f1l">${back ? nothing : html`<button type="button" class="linkbtn tall" data-act="demoLoad">Try the Demo</button>${AUTH() ? signIn : nothing}`}<button type="button" class="linkbtn tall" data-act="menuOpen">Help</button>${undo}</div>
@@ -197,35 +195,6 @@ export const FIRST_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) 
       { core: true }
     );
     rerenderKeepScroll();
-  },
-  /* Build Your Own: three training days with rest days between, as the ready-made 3-day routines are laid out (three
-     days and no rest would plan 7 workouts a week), in place of the untouched starter, as a ready-made pick is. */
-  obOwn() {
-    const r = {
-      id: uid(),
-      name: 'My routine',
-      schedule: 'cycle' as const,
-      days: [0, 1, 0, 1, 0, 1, 1].map(x => ({ id: uid(), name: x ? 'Rest' : 'Training Day', rest: !!x, items: [] }))
-    };
-    act(
-      () => {
-        state.settings.onboarded = true;
-        state.routines = dropStarter(state.routines, state.sessions, starterSigs());
-        state.routines.push(r);
-        state.activeRoutineId = r.id;
-      },
-      { core: true }
-    );
-    ui.bRoutine = r.id;
-    ui.bTarget = 0;
-    ui.folds['program:library'] = true;
-    ui.folds['program:days'] = true;
-    ui.todayDay = null;
-    showTab('program');
-    ui.planView = 'routine';
-    pageTo(0);
-    render();
-    say('nameYourDays');
   },
   /** Clear the demo and set up: the demo goes, and the settings it changed come back. */
   demoStart() {

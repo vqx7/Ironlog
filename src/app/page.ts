@@ -250,7 +250,6 @@ export function pageBack(): void {
   showTab(at.ilTab);
   ui.pages = at.ilPages;
   ui.away = null;
-  if (at.ilTab === 'program') ui.planView = 'routine';
   // Back shows the screen where it was left (item 53).
   render();
   pageTo(screenPlace());
@@ -337,6 +336,12 @@ function renderModalBody(keep: boolean): void {
   // No sheet can open before the start gives the table (main.ts gives it first).
   const h = sheets ? kindOf(sheets, m).draw(m) : null;
   if (h === null) {
+    // Nothing left of it to show: the sheet under it, where that is one kept as it was.
+    if (isLive(m.back)) {
+      ui.modal = m.back;
+      renderModalBody(keep);
+      return;
+    }
     ui.modal = null;
     el.hidden = true;
     return;
@@ -439,7 +444,7 @@ export function openModal(m: Modal): void {
      destructive question, or a stray Enter would carry out the deletion. A date or a choice is picked, not typed, so
      none of them is focused; nor is Take a Break's note, which is for now and then, nor a field of a sheet that shows
      what is set and changes it in place. */
-  const noKb = (m.kind === 'picker' && coarse()) || m.kind === 'brk' || isLive(m);
+  const noKb = m.kind === 'picker' ? coarse() : m.kind === 'brk' || isLive(m);
   const target =
     (!noKb && (el.querySelector('[data-first]') || el.querySelector('input:not([type="date"]),textarea'))) ||
     el.querySelector('.sheet');
@@ -490,6 +495,10 @@ function sheetClosed(m: Modal): void {
   if (k && k.closed) k.closed(m);
 }
 
+/** Every open sheet closed, those kept under it too. */
+export function closeSheets(): void {
+  while (ui.modal) closeModal();
+}
 /** Closes the open sheet: what its kind does on closing, then the page drawn again if the day changed meanwhile, and the focus back where it was. */
 export function closeModal(): void {
   const was = ui.modal;

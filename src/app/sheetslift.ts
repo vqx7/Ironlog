@@ -67,13 +67,9 @@ const CAL_CALLS = [0, 1, 2, 3, 4, 5] as const;
 /** A YouTube search for the lift's form, the only thing it sends being the lift's name. */
 export const howToUrl = (e: { name: string }): string => HOWTO_SEARCH + encodeURIComponent(`${e.name} exercise form`);
 
-/** The How-to videos link of a lift's menu and its edit sheet. */
-export function howToLink(e: { name?: string | undefined } | null | undefined): TemplateResult | string {
-  const name = e && e.name;
-  return name
-    ? html`<a class="btn fullw u-mt6" href=${howToUrl({ name })} target="_blank" rel="noopener noreferrer" data-tip=${`Opens a YouTube search for ${name} in your browser. Only the exercise name is sent.`}>How-to videos</a>`
-    : '';
-}
+/** A lift's row that opens videos of its form. */
+export const howToRow = (e: { name: string }): TemplateResult =>
+  html`<a class="nav" href=${howToUrl(e)} target="_blank" rel="noopener noreferrer"><span class="a"><b>How-To Videos</b><span>Searches YouTube for its name</span></span><i class="go"></i></a>`;
 
 /** The lift at this place in the session in progress, if it is still there. */
 const blockAt = (i: number): DraftBlock | null => {

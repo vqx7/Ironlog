@@ -29,7 +29,7 @@ import { chartsResize } from './graphs';
 import type { Tap } from './workstate';
 import { HISTORY_ACTS, HISTORY_BINDS } from './history';
 import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
-import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
+import { PLAN_ACTS, planChange, planInput } from './plan';
 import { loadChange, loadInput } from './liftload';
 import { SET_ACTS, setChange, setInput } from './setsheet';
 import { FINISH_ACTS } from './finishsheet';
@@ -50,7 +50,7 @@ import { REPORT_ACTS, reportChange, reportInput } from './report';
 import { IMPORT_ACTS, importChange } from './importflow';
 import { DEMO_ACTS } from './demo';
 import { APP_ACTS, photoChange } from './actsapp';
-import { ROUTINE_ACTS } from './actsroutine';
+import { ROUTINE_ACTS, weekdayPicked } from './actsroutine';
 import { PICK_ACTS } from './actspick';
 import { START_ACTS } from './actsstart';
 import { LIFT_ACTS } from './actslift';
@@ -210,7 +210,6 @@ function onClick(e: MouseEvent): void {
     showTab(tab.dataset.tab || '');
     // Back to the tab from anywhere opens the workout in progress (V: Today defaults to it).
     ui.away = null;
-    if (ui.tab === 'program') ui.planView = 'routine';
     // The screen already on show goes to its top, as a phone app's tab does; another opens where it was left (item 53).
     if (screenKey() === was) screenPlaceDrop();
     render();
@@ -278,11 +277,12 @@ function onInput(e: Event): void {
     editorSet(m.e, t.dataset.ebind, t.value);
     return;
   }
-  // The picker's list drawn again in place (src/app/sheetspicker.ts), so the search field keeps the focus and the keyboard; the list goes back to its top.
+  // The library's list drawn again in place (src/app/sheetslibrary.ts), so the search field keeps the focus and the keyboard; the list goes back to its top.
   const mb = t.dataset.mbind;
   if (mb && m && m.kind === 'picker') {
     if (mb === 'q') m.q = t.value;
-    else if (mb === 'm') m.m = t.value;
+    else if (mb === 'm' || mb === 'e') m[mb] = t.value;
+    else if (mb === 'day') m.day = Number(t.value);
     renderModal();
     const pl = document.getElementById('pickList');
     if (pl) pl.scrollTop = 0;
@@ -342,9 +342,12 @@ function onChange(e: Event): void {
   if (workoutChange(t)) return;
   const b = t.dataset.bind;
   if (!b) return;
-  // The moved screens' fields (History and Settings; Plan and Stats; Today): each change through act.
-  const own =
-    HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
+  if (b === 'dayAt') {
+    weekdayPicked(Number(t.dataset.i), t.value);
+    return;
+  }
+  // The moved screens' fields (History and Settings; Stats; Today): each change through act.
+  const own = HISTORY_BINDS[b] || SETTINGS_BINDS[b] || DASH_BINDS[b] || BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 

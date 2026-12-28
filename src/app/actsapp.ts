@@ -516,7 +516,6 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // The sheet closed first: a question left open reads as Cancel, so the sync waiting on it does not wait forever.
   crashRetry() {
     showTab('today');
-    ui.planView = 'routine';
     try {
       closeModal();
     } catch (e) {

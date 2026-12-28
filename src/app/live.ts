@@ -54,7 +54,7 @@ import {
   typedBoundOfIn
 } from './units';
 import { defPlanIn, planCreditIn, planSetsPerWeekIn, plannedSetsIn, profPlanIn, profRuleIn } from './routines';
-import { planForIn, routineUpdatesIn } from './plans';
+import { planForIn, routineUpdatesIn, skippedIn } from './plans';
 import { priorityIn } from './profile';
 import { hasTargetIn, measureIn, ownTargetIn, targetOnIn, targetNowIn, underUsualIn, unrecordedFitIn } from './targets';
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
@@ -269,6 +269,8 @@ export const plannedSets = live(plannedSetsIn);
 export const profPlan = live(profPlanIn);
 export const profRule = live(profRuleIn);
 export const routineUpdates = live(routineUpdatesIn);
+/** How many of a day's last workouts left a planned lift out (skippedIn). */
+export const skipped = live(skippedIn);
 export const hasTarget = live(hasTargetIn);
 /** What a muscle with no target is weighed by too: its target, else its usual range (measureIn). */
 export const measure = live(measureIn);

@@ -262,7 +262,8 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      adds it in a build. */
   exSuggest() {
     const m = ui.modal;
-    const e = m && m.kind === 'exEdit' ? state.exercises.find(x => x.id === m.e.id) : null;
+    const id = m && (m.kind === 'exEdit' ? m.e.id : m.kind === 'libOne' ? m.exId : '');
+    const e = id ? state.exercises.find(x => x.id === id) : null;
     if (!e || sheetHeld()) return;
     const sec = (e.secondary || []).map(k => ML[k]).filter(Boolean);
     const msg =

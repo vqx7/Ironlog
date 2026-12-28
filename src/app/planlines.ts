@@ -91,7 +91,7 @@ const num = (v: string | undefined): number => +(v ?? NaN);
 const pcOf = (share: number): string => String(r1(share * PERCENT));
 
 /** "Next Time": what the next workout asks, a lighter week's own weights in one. */
-const nextTime = (): { before: string; deload: boolean } => ({ before: today(), deload: deloadToday() });
+export const nextTime = (): { before: string; deload: boolean } => ({ before: today(), deload: deloadToday() });
 
 /* ---------- what is open ---------- */
 

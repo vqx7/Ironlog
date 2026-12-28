@@ -42,13 +42,21 @@ export interface TextSheet {
   backup?: true | undefined;
 }
 
-/** The picker as it is open: what it adds to or swaps, its search and muscle, and its title. */
+/** The exercise library as it is open: what it adds to or swaps, its search and filters, and its title. */
 export interface PickerSheet {
   mode: string;
   title: string;
   q?: string | undefined;
+  /** The muscle, and the equipment, the list is narrowed to under More Filters. */
   m?: string | undefined;
-  /** The day of the routine shown in Plan (addDay). */
+  e?: string | undefined;
+  /** The part of the body its chip narrows the list to, or the lifter's own exercises. */
+  part?: string | undefined;
+  /** Narrowed to the most common lifts, or the less common. */
+  common?: string | undefined;
+  /** More Filters open. */
+  more?: boolean | undefined;
+  /** The day of the routine shown in Plan the lift goes on (addDay, library). */
   day?: number | undefined;
   /** Added to that day's second workout (addDay on a fixed-weekday routine). */
   pm?: true | undefined;
@@ -223,7 +231,7 @@ export type Modal =
   | ImpPreviewModal
   | (SheetBase & { kind: 'install'; how?: string | undefined })
   | (SheetBase & {
-      kind: 'icon' | 'routineNew' | 'cardio' | 'pickToday' | 'pickEx' | 'checkin' | 'wkmenu' | 'photo';
+      kind: 'icon' | 'cardio' | 'pickToday' | 'pickEx' | 'checkin' | 'wkmenu' | 'photo' | 'sched' | 'planSets';
     })
   | (SheetBase & BreakSheet & { kind: 'brk' })
   // Back from an injury: the injury record, and how to come back.
@@ -237,12 +245,35 @@ export type Modal =
   | (SheetBase & { kind: 'fbInbox'; items: FbItem[] | null; err?: string | undefined })
   | (SheetBase & ExEditSheet & { kind: 'exEdit' })
   | (SheetBase & { kind: 'exhist' | 'exMus' | 'goal'; exId: string })
+  | (SheetBase & { kind: 'libOne'; exId: string; from: PickerSheet | null })
   | (SheetBase & { kind: 'bmenu'; b: number })
   | (SheetBase & RecapSheet & { kind: 'recap'; sid: string })
   | (SheetBase & { kind: 'finish' })
-  | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
+  /* days: the days a week the ready-made routines are listed for; 0 for all of them. */
+  | (SheetBase & {
+      kind: 'templates';
+      from?: string | undefined;
+      imported?: boolean | undefined;
+      days?: number | undefined;
+    })
   // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
   | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })
+  // "Build Your Own": its name, the days its workouts are on, and their names in order, as typed so far.
+  | (SheetBase & {
+      kind: 'routineNew';
+      from?: string | undefined;
+      name: string;
+      weekly: boolean;
+      on: readonly number[];
+      names: string[];
+    })
+  // A routine, and a day of the one Plan shows, by id: what can be done with it.
+  | (SheetBase & { kind: 'routine' | 'dayOpts' | 'dayOrder' | 'restDay'; id: string })
+  | (SheetBase & { kind: 'rename'; of: 'routine' | 'day' | 'pm'; id: string })
+  | (SheetBase & { kind: 'dayPlace'; id: string; copy?: true | undefined })
+  // A new day: its weekday, and, once it starts from another, its name as typed.
+  | (SheetBase & { kind: 'addDay'; at?: number | undefined })
+  | (SheetBase & { kind: 'dayFrom'; v: 'ready' | 'copy'; at: number; name: string })
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
   // What a planned exercise's sets can be filled in as, by its place in the routine.
   | (SheetBase & { kind: 'setStyle'; uid: string })

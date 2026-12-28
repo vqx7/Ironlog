@@ -42,9 +42,8 @@ export const DSEC_ALIAS: Readonly<Record<string, string>> = {
    fresh state, and Settings > Layout's "Default Layout" and "Reset section
    order" go back to them. Today leads with what a session needs (the
    workout, then the muscle map, then the week); Stats leads with Lifts.
-   Plan's Schedule is shown (V 2026-11-03): it is the only place to switch
-   between a cycle and fixed weekdays. */
-export const DEFAULT_HIDDEN: readonly string[] = ['today:tiles', 'today:coach', 'today:body', 'program:pvol'];
+   Plan is one page, its week and its days, with nothing to order or hide. */
+export const DEFAULT_HIDDEN: readonly string[] = ['today:tiles', 'today:coach', 'today:body'];
 const DEFAULT_ORDER: Readonly<Record<string, readonly string[]>> = {
   today: ['injuries', 'session', 'moving', 'map', 'week', 'tiles', 'coach', 'body'],
   dash: ['toward', 'exercise', 'records', 'volume', 'consistency', 'body']
@@ -147,7 +146,7 @@ export function bwEveryKept(v: unknown): 0 | 7 | 30 | undefined {
 }
 
 /** The tabs whose sections keep an order and folds. */
-export const SEC_TABS: readonly string[] = ['today', 'program', 'dash', 'history', 'settings'];
+export const SEC_TABS: readonly string[] = ['today', 'dash', 'history', 'settings'];
 
 /* Sections that can be hidden from Settings > Layout, as tab:key. Hidden
    sections are simply not shown; nothing stops being tracked. The routine
@@ -163,9 +162,6 @@ export const HIDEABLE: readonly (readonly [string, string, string])[] = [
   ['today', 'session', 'Workout Preview'],
   ['today', 'moving', 'Lifts Moving'],
   ['today', 'body', 'Body'],
-  ['program', 'library', 'Add Exercises'],
-  ['program', 'schedule', 'Schedule'],
-  ['program', 'pvol', 'Weekly Volume'],
   ['dash', 'toward', 'Work Toward'],
   ['dash', 'exercise', 'Strength'],
   ['dash', 'records', 'Records'],
@@ -195,7 +191,6 @@ export const HIDEABLE_KEYS: ReadonlySet<string> = new Set(HIDEABLE.map(([t, k]) 
 /** The tabs in Settings > Layout, with their names. */
 export const HIDE_TABS: readonly (readonly [string, string])[] = [
   ['today', 'Today'],
-  ['program', 'Plan'],
   ['dash', 'Stats'],
   ['history', 'History'],
   ['settings', 'Settings']

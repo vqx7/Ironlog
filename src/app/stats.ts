@@ -118,7 +118,7 @@ import {
   topSetOf,
   trendLine
 } from './display';
-import { volumeRows } from './plan';
+import { volumeRows } from './volume';
 import { pageTitle, helpButton, howText, section, slotted, sparkPoints, subsection, tabFoot, tipButton } from './view';
 import type { Field, Part } from './view';
 import type { Block, MuscleStatus } from './weeks';

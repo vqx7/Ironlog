@@ -52,13 +52,7 @@ let inputAt = -Infinity,
 /** The screen on show, as its place is kept: the page open, or the tab, and on Today the workout or not, on Plan its view. */
 export function screenKey(): string {
   if (ui.pages.length) return `${ui.tab}:${JSON.stringify(ui.pages)}`;
-  return ui.tab === 'today'
-    ? sessionShown()
-      ? 'today:workout'
-      : 'today'
-    : ui.tab === 'program'
-      ? `program:${ui.planView || 'routine'}`
-      : ui.tab;
+  return ui.tab === 'today' ? (sessionShown() ? 'today:workout' : 'today') : ui.tab;
 }
 
 /** Where the screen on show was left this visit (0, its top, the first time). */

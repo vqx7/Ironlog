@@ -602,8 +602,8 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     renderModal();
   },
   bMus(t) {
-    const b = state.draft && state.draft.ex[Number(t.dataset.b)];
-    if (b) openModal({ kind: 'exMus', exId: b.exId });
+    const exId = t.dataset.ex ?? state.draft?.ex[Number(t.dataset.b)]?.exId;
+    if (exId) openModal({ kind: 'exMus', exId });
   },
   qFill() {
     const m = ui.modal;

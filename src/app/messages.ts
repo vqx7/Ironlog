@@ -351,10 +351,10 @@ const TABLE = {
   // ---- The picker: adding, swapping and making exercises.
   addedToDay: valued(
     'tap',
-    (v: { lift: string; day: string; second: boolean }) =>
-      `${v.lift} added to ${v.day}${v.second ? ', second workout' : ''}`,
-    { lift: 'Pull-Up', day: 'Day 1', second: false },
-    'an exercise added to a plan day'
+    (v: { lift: string; day: string }) => `${v.lift} added to ${v.day}`,
+    { lift: 'Pull-Up', day: 'Upper' },
+    'an exercise added to a plan day',
+    { undo: true }
   ),
   moreSets: valued(
     'tap',
@@ -463,25 +463,41 @@ const TABLE = {
   exerciseSaved: fixed('tap', 'Exercise saved', 'Your Own Exercise changed'),
 
   // ---- Routines.
-  emptyReused: fixed('tap', 'Reused your empty routine', 'New Routine with an empty one already there'),
   routineReady: valued(
     'tap',
     (v: { name: string }) => `${v.name} is ready.`,
     { name: 'Full Body, 3 Days' },
     'a ready-made routine picked and made active'
   ),
-  routineSame: fixed(
+  routineUsed: valued(
     'tap',
-    'You already have this routine. Opened it.',
-    'a ready-made routine picked that the lifter already has'
-  ),
-  routineAdded: valued(
-    'tap',
-    (v: { name: string }) => `${v.name} added. Tap **Make Active** to use it.`,
+    (v: { name: string }) => `${v.name} is your routine now.`,
     { name: 'Full Body, 3 Days' },
-    'a ready-made routine added beside the active one'
+    'a routine picked, or Use This Routine',
+    { undo: true }
   ),
-  nameTheRoutine: fixed('tap', 'Give the routine a name', 'a routine saved with no name'),
+  routineCopied: valued(
+    'tap',
+    (v: { name: string }) => `${v.name} copied`,
+    { name: 'Full Body, 3 Days' },
+    'Copy Routine',
+    { undo: true }
+  ),
+  addToFirstDay: fixed('tap', 'Now add exercises to each workout.', 'Build Your Own saved', { ms: STAY_MS.seven }),
+  nameIt: fixed('tap', 'Type a name first.', 'a routine or a day renamed to nothing'),
+  dayPut: valued(
+    'tap',
+    (v: { day: string; place: string }) => `${v.day} added on ${v.place}`,
+    { day: 'Push', place: 'Friday' },
+    'a day added to the routine, new, copied or from a ready-made one',
+    { undo: true }
+  ),
+  daysFull: valued(
+    'tap',
+    (v: { n: number }) => `A routine holds up to ${count(v.n, 'day')}.`,
+    { n: 14 },
+    'Add Day on a routine at its longest'
+  ),
   routineNameTaken: fixed('tap', 'A routine already has that name. Pick another.', 'a routine given a name in use'),
   dayGone: fixed('tap', 'That routine day no longer exists', 'a routine change on a day removed meanwhile'),
   dayChanged: fixed(
@@ -670,13 +686,6 @@ const TABLE = {
     'an exercise removed from a plan day',
     { undo: true }
   ),
-  addedTo: valued(
-    'tap',
-    (v: { day: string }) => `Added to ${v.day}`,
-    { day: 'Day 2' },
-    'an exercise added to a day from the library'
-  ),
-  activeChanged: fixed('tap', 'Active routine changed', 'Make Active'),
   routinesRemoved: valued(
     'tap',
     (v: { n: number }) => `${count(v.n, 'routine')} removed`,
@@ -685,9 +694,9 @@ const TABLE = {
     { undo: true }
   ),
   routineDeleted: fixed('tap', 'Routine deleted', 'a routine deleted', { undo: true }),
-  dayAdded: valued('tap', (v: { n: number }) => `Day ${v.n} added`, { n: 4 }, 'Add Day'),
-  restDayAdded: valued('tap', (v: { n: number }) => `Day ${v.n} added as rest`, { n: 4 }, 'Add Rest Day'),
-  cycleNeedsDay: fixed('tap', 'A cycle needs at least one day', 'the last day of a cycle removed'),
+  restDayAdded: valued('tap', (v: { n: number }) => `Day ${v.n} added as rest`, { n: 4 }, 'Add Rest Day', {
+    undo: true
+  }),
   dayChangedElsewhere: fixed(
     'tap',
     'That day changed on another device. Nothing was removed.',
@@ -719,30 +728,25 @@ const TABLE = {
   ),
   movedToDay: valued(
     'tap',
-    (v: { day: string; pm: string | null }) => `Moved to ${v.day}${v.pm ? `, ${v.pm}` : ''}`,
-    { day: 'Day 2', pm: null },
-    'an exercise moved to another day'
+    (v: { lift: string; day: string }) => `${v.lift} moved to ${v.day}`,
+    { lift: 'Pull-Up', day: 'Upper' },
+    'an exercise moved to another day',
+    { undo: true }
   ),
-  routineNameSame: fixed('tap', 'Another routine has the same name', 'a routine renamed to a name in use'),
   weekdaysNeedSeven: valued(
     'tap',
-    (v: { days: number; over: number }) => `**Fixed Weekdays** needs exactly ${v.days} days. Remove ${v.over} first.`,
+    (v: { days: number; over: number }) => `**Set Weekdays** needs ${v.days} days or fewer. Remove ${v.over} first.`,
     { days: 7, over: 1 },
-    'Fixed Weekdays with more than seven days'
+    'Set Weekdays with more than seven days'
   ),
-  daysPinned: fixed('tap', 'Days are now pinned to Monday to Sunday', 'Fixed Weekdays chosen', { undo: true }),
-  daysCycle: fixed('tap', 'Days are now a numbered cycle', 'a numbered cycle chosen', { undo: true }),
+  daysPinned: fixed('tap', 'Each workout has its weekday now', 'Set Weekdays chosen', { undo: true }),
+  daysCycle: fixed('tap', 'Workouts now follow in order, on any day', 'In Order chosen', { undo: true }),
   dayIsNow: valued(
     'tap',
     (v: { day: string; place: string }) => `${v.day} is now ${v.place}`,
     { day: 'Push', place: 'Day 2' },
-    'a day moved in the cycle'
-  ),
-  exAddedToDay: valued(
-    'tap',
-    (v: { lift: string; day: string }) => `${v.lift} added to ${v.day}`,
-    { lift: 'Pull-Up', day: 'Day 2' },
-    'an exercise dropped on a day from the library'
+    'a day moved in the week or the cycle',
+    { undo: true }
   ),
 
   // ---- Problem reports.
@@ -907,7 +911,6 @@ const TABLE = {
     { ios: true },
     "Today's install line hidden"
   ),
-  nameYourDays: fixed('tap', 'Name your days, then add exercises.', 'Build My Own Routine', { ms: STAY_MS.seven }),
   heightLb: fixed('tap', "Enter height like 5'10, or 70 inches", 'a height that cannot be read, in lb'),
   heightCm: fixed('tap', 'Enter height in cm, like 178', 'a height that cannot be read, in kg'),
   heightSet: valued('tap', (v: { height: string }) => `Height ${v.height}`, { height: "5'10" }, 'a height saved'),

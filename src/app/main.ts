@@ -365,7 +365,7 @@ import {
 } from './page';
 import { updateStart } from './update';
 import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
-import { planEvidenceNote, sessionCapNote } from './plan';
+import { planEvidenceNote, sessionCapNote } from './volume';
 import { bestsBoard, exHeadline, goalLine, whtrLine } from './stats';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
 import { parseHeight } from './body';
