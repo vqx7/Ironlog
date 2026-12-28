@@ -170,7 +170,9 @@ async function beside(browser, OLD) {
   const said8 = P => P.ev(() => { const c = window.__ironlog.cloudState(); return [c.status, c.err || '']; });
   const was8 = asks(), now8 = [await said8(N), await said8(O)];
   ok(was8 === 4 && now8.every(x => x[0] === 'synced'), 'while every lift has plain sets, the account asks for no newer build and both phones are saved', { was8, now8 });
-  const uid = await N.ev(() => { const L = window.__ironlog; const u = L.state.routines.find(r => r.id === L.state.activeRoutineId).days.flatMap(d => d.items)[0].uid; L.ui.tab = 'program'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; return u; });
+  // 3.0: Plan's days are folded, so the lift's day is opened by its head first.
+  const [uid, did] = await N.ev(() => { const L = window.__ironlog; const d = L.state.routines.find(r => r.id === L.state.activeRoutineId).days.find(d => d.items.length); L.ui.tab = 'program'; L.ui.pages = []; L.render(); return [d.items[0].uid, d.id]; });
+  await N.page.locator(`#view .pdh[data-act="dFold"][data-id="${did}"]`).click(); await wait(200);
   await N.page.locator(`#view [data-act="toggleItem"][data-uid="${uid}"]`).first().click(); await wait(200);
   await N.page.locator(`#view [data-act="styleOpen"][data-uid="${uid}"]`).click(); await wait(250);
   await N.page.locator('#modal [data-act="stylePick"][data-k="heavy"]').click(); await wait(250);
@@ -227,8 +229,9 @@ async function beside(browser, OLD) {
     await wait(300);
     const U = await update(U0); pages.push(U);
     const before = await ids(U);
-    await U.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-    await wait(200); await U.ev(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; })); await wait(100);
+    // 3.0: Undo is on Settings' "Your Data" page.
+    await U.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
+    await wait(200);
     await U.page.click('#view [data-act="undo"]'); await wait(400);
     ok(before === 'i1 i2 i3 i4 i5' && (await ids(U)) === '', '(7) Undo of an import made on 2.69, after the update, takes back every session it brought in, the machine lifts\' too (REV24-5)', { before, after: await ids(U) });
     // (c) One phone, two tabs, both on this build after the update from 2.69; Erase everything in tab 2: no session
@@ -239,8 +242,8 @@ async function beside(browser, OLD) {
     const W2 = await tab(W1, 'index.html'); W2.ev = (f, a) => W2.page.evaluate(f, a); pages.push(W2);
     await wait(500);
     const both = [await ids(W1), await ids(W2)];
-    await W2.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); }); await wait(200);
-    await W2.ev(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; })); await wait(100);
+    // 3.0: "Erase Everything" is on Settings' "More" page.
+    await W2.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); }); await wait(200);
     await W2.page.click('#view [data-act="resetAll"]'); await wait(300); await W2.page.click('#modal [data-act="mOk"]'); await wait(1500);
     const erased = [await ids(W1), await ids(W2), await W1.ev(() => JSON.parse(__stored()).sessions.length)];
     ok(both[0] === 'f1 m1 m2 m3' && both[1] === both[0] && erased[0] === '' && erased[1] === '' && erased[2] === 0, '(7) two tabs on this build after the update: Erase Everything in one leaves no session in either, nor on the phone (REV24-3)', { both, erased });
