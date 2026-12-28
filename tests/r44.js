@@ -341,6 +341,25 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await G.ctx.close();
   }
 
+  // ---------- 9. On a first run: the days are asked after "Pick a Routine"; the first page stays as short ----------
+  for (const [w, dark] of [[390, false], [320, false], [320, true]]) {
+    const tag = `${w} px${dark ? ' dark' : ''}`;
+    const F = await open('index.html', { browser, clock: CLOCK, realStarter: true, w, h: 700, dark });
+    const fe = (f, a) => F.page.evaluate(f, a);
+    await F.page.waitForSelector('#obPage[data-step="start"]');
+    ok(await fe(() => !document.querySelector('#obPage #obProf') && !document.querySelector('#obPage [data-act="obN"]')), `${tag}: nothing added to the Set up page itself`);
+    await F.page.click('[data-act="obDays"]'); await F.page.waitForSelector('#obPage[data-step="days"]');
+    const c0 = await fe(() => window.__ironlog.state.settings.profile);
+    await F.page.click('#obPage [data-act="obN"][data-n="4"]');
+    await F.page.click('#obPage [data-act="obN"][data-n="3"]');
+    const c1 = await fe(() => { const r = [...document.querySelectorAll('#obPage [data-act="obN"]')].map(c => c.getBoundingClientRect()); return { open: !!document.querySelector('#obPage[data-step="days"] [data-act="obN"]'), p: window.__ironlog.state.settings.profile, over: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth || [...document.querySelectorAll('#obPage *')].some(e => e.getBoundingClientRect().right > window.innerWidth + 0.5), h: Math.min(...r.map(x => x.height)), wid: Math.min(...r.map(x => x.width)), n: r.length, focus: !!document.querySelector('#obPage [data-k="focus"]'), title: document.getElementById('obPage').innerText, fits: [...document.querySelectorAll('#obPage [data-act="tplPick"]')].map(b => b.dataset.k) }; });
+    ok(c0 === undefined && c1.open && same(c1.p, { days: 3 }) && !c1.over && c1.n > 0 && c1.h >= 44 && c1.wid >= 44 && !c1.focus, `${tag}: it stays open after each tap, saves the choices, 44 px targets, no sideways scroll, no focus muscles here`, { c0, c1 });
+    ok(/Fits 3 Days/i.test(c1.title) && same([...c1.fits].sort(), ['db3', 'full3', 'full3t', 'str5']), // r45 adds the trained 3-day full body
+       `${tag}: the routines that fit 3 days are marked right there`, c1.fits);
+    ok(!F.errors.length, `${tag}: no page errors`, F.errors);
+    await F.ctx.close();
+  }
+
   await browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
