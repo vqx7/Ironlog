@@ -38782,7 +38782,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       e5.bwfRaw = String(Math.round(bwShare(e5) * BWF_PCT.whole));
       e5.maxRaw = sh.max;
       e5.barRaw = sh.bar;
-      openModal({ kind: "exEdit", isNew: false, e: e5 });
+      openModal({ kind: "exEdit", isNew: false, e: e5, moreOpen: ui.modal?.kind === "libOne" });
     },
     /* Make a Variation: from a workout's ⋯ menu, of the card's lift, named as the card is; from Edit Exercise, of the lift
        as saved, returning there on Cancel. Separate is picked when it opens (V, 2026-12-21). */

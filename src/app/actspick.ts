@@ -624,7 +624,8 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     e.bwfRaw = String(Math.round(bwShare(e) * BWF_PCT.whole));
     e.maxRaw = sh.max;
     e.barRaw = sh.bar;
-    openModal({ kind: 'exEdit', isNew: false, e });
+    // From the library, where a lift is opened to be set up, every option shows; over a workout the less common ones stay folded.
+    openModal({ kind: 'exEdit', isNew: false, e, moreOpen: ui.modal?.kind === 'libOne' });
   },
   /* Make a Variation: from a workout's ⋯ menu, of the card's lift, named as the card is; from Edit Exercise, of the lift
      as saved, returning there on Cancel. Separate is picked when it opens (V, 2026-12-21). */
