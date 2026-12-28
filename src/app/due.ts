@@ -331,7 +331,8 @@ export interface DayState {
 /* Where the week's workouts still to do will fall. Today takes the one Today offers. The days after it that the plan
    trains on take the earliest left, each as many as the plan gives it, so a workout that moves on lands on a training day
    and a rest day stays one; what is left when those run out goes on the free days after the last of them. None is moved
-   to a day before its own. */
+   to a day before its own. In a week with no day left for it, a workout of today or of a day to come stays on its own
+   day, beside the one that moved there: the lifter picks. Today's own stays only until a workout is done today. */
 /** The workouts of a fixed-weekday routine still to do this week, on the days they will fall (above); `first`, one the lifter put first today. */
 function dueThisWeek(M: Model, R: Routine, first?: { di: number; part: 1 | 2 } | null): Record<string, DayPart[]> {
   const t = M.today(),
@@ -344,8 +345,9 @@ function dueThisWeek(M: Model, R: Routine, first?: { di: number; part: 1 | 2 } |
   const owed = (d: string): WeekSlot[] => left.filter(x => weekPlace(x.di, from) <= weekPlace(dayOfWeek(d), from));
   const give = (d: string, got: readonly WeekSlot[]): void => {
     left = left.filter(x => !got.includes(x));
+    const is = d === t ? 'today' : 'ahead';
     if (got.length)
-      out[d] = got.map(x => ({ di: x.di, part: x.part, name: x.day.name, is: d === t ? 'today' : 'ahead' }));
+      out[d] = [...(out[d] ?? []), ...got.map(x => ({ di: x.di, part: x.part, name: x.day.name, is }) as const)];
   };
   if (!restDayIn(M, t)) {
     const put = first && left.find(x => x.di === first.di && x.part === first.part);
@@ -357,6 +359,9 @@ function dueThisWeek(M: Model, R: Routine, first?: { di: number; part: 1 | 2 } |
     last = train[train.length - 1] || t;
   for (const d of train) give(d, owed(d).slice(0, room(d)));
   for (const d of days) if (d > last) give(d, owed(d).slice(0, 1));
+  const own = dateIndexIn(M).byDate[t]?.length || restDayIn(M, t) ? train : [t, ...train],
+    on = (d: string): WeekSlot[] => left.filter(x => x.di === dayOfWeek(d));
+  for (const d of own) give(d, on(d));
   return out;
 }
 

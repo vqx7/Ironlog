@@ -1047,7 +1047,7 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
     const own = direct.get(m),
       of = own ?? helped.get(m) ?? [];
     if (!own && of.length < HELPER_LIFTS) continue;
-    const word = wordOfLifts(of.map(id => exStats[id].trend.word));
+    const word = wordOfLifts(of.map(id => exStats[id].trend));
     const is = (w: TrendWord): string[] => of.filter(id => exStats[id].trend.word === w);
     // The weeks it covers: the longest of the lifts its word comes from.
     const from = word === 'mixed' ? [...is('up'), ...is('down')] : is(word);

@@ -232,6 +232,8 @@ export interface Trend {
   /** The change in percent a week and its 90% margin, null with no line yet. */
   week: number | null;
   margin: number | null;
+  /** The change with the scale's own part left out, on a lift that moves the body, for reading it beside other lifts; absent or null where it is no other. */
+  beside?: number | null;
   /** Each workout's height on the line, oldest first, for a small chart. */
   line: number[];
   /** The sets a change is said in, the earlier and the later; null when they don't show it. */

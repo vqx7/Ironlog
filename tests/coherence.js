@@ -356,7 +356,7 @@ const HEAVIEST = `window.__heaviest = ids => {
         // over each week until 3.0; it has a heading a month now.)
         L.ui.tab = 'today'; L.ui.wkView = 'week'; L.render();
         const r1 = v => String(Math.round(v * 10) / 10), line = (document.getElementById('wkSets') || {}).textContent || '';
-        const said = (/^([\d.]+)(?: of [\d.]+)?$/.exec(line.trim()) || [])[1];
+        const said = /^[\d.]+ planned$/.test(line.trim()) ? '0' : (/^([\d.]+)(?: of [\d.]+)?$/.exec(line.trim()) || [])[1]; // None done yet: what is planned alone.
         if (said !== r1(got)) hist.push({ t, got, said, line });
       }
       L.ui.tab = 'today'; L.render();
@@ -451,7 +451,7 @@ const HEAVIEST = `window.__heaviest = ids => {
         L.render();
         L.ui.tab = 'today'; L.ui.folds['today:map'] = true; L.ui.mapSrc = 'avg'; L.render();
         const legend = txt(document.querySelector('.bm-legend'));
-        const chips = [...document.querySelectorAll('#view .row')].filter(e => /^Below Target:/.test(txt(e))).flatMap(e => [...e.querySelectorAll('.chip')].map(x => txt(x))).sort();
+        const chips = [...document.querySelectorAll('#view .chip[data-act="mapSel"]')].filter(e => /^Below Target:/.test(txt(e.parentNode))).map(x => txt(x)).sort();
         // The map's count on target, This week's planned sets, and Plan's header (r55, from the audit: 15 of 19 beside "Every muscle at target", and 46 beside 39).
         const mapSub = txt(document.querySelector('[data-mkey="map"] .sec-s')); const wk = txt(document.getElementById('wkSets'));
         const allHard = R.days.every(d => d.items.every(it => +it.rir <= 4));
@@ -462,7 +462,7 @@ const HEAVIEST = `window.__heaviest = ids => {
       }, kind);
       const n = (re, s) => { const m = re.exec(s); return m ? +m[1] : 0; };
       // The coach says one muscle, the furthest under, by its name and its number, or none (3.0: it counts no others).
-      const coachM = (/^Do every planned set for [^.]+\. ([^:]+): [\d.]+ weekly sets? lately\. Your plan has [\d.]+\.$/.exec(r.coach) || [])[1] || '';
+      const coachM = (/^Do every planned set for [^.]+\. ([^:]+): [\d.]+ weekly sets? lately\. (?:At [\d.]+ workouts a week your|Your) plan has [\d.]+\.$/.exec(r.coach) || [])[1] || '';
       ok(kind === 'starter' ? r.under.length > 1 : kind === 'str5cut' ? r.under.includes('Chest') : kind === 'str5' ? !r.under.length && !r.plan.length : !r.under.length && r.plan.length > 0, `${name}: the log reads as meant (${r.under.length} below target, ${r.plan.length} on plan)`, { under: r.under, plan: r.plan });
       ok(JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.act === r.furthest && (!r.act || r.under.includes(r.act)) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below Target (\d+)/, r.legend) === r.under.length && coachM === r.furthest,
         `${name}: Muscles' rows and its one action, the map's chips and legend, and the coach name the same muscles below target`, { under: r.under, act: r.act, furthest: r.furthest, rows: r.rowsUnder, chips: r.chips, legend: r.legend, coach: r.coach });

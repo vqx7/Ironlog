@@ -1521,12 +1521,18 @@ export function restFollow(): void {
    A1 without scrolling. Only the view moves: no field takes focus, so no
    keyboard comes up. */
 /* The page moved after a tick waits until the finger has left the checkmark, and for the last of several ticks in a row:
-   a second tap in the same place lands on the same set, never on the one the page brought there. */
+   a second tap in the same place lands on the same set, never on the one the page brought there. A lifter who has
+   touched or scrolled the page since the tick is doing something: it stays where they have it, never moved under a finger. */
 let toShow: ReturnType<typeof setTimeout> | undefined;
-/** Runs `show`, which moves the page to the set to do next, once the ticking has stopped. */
+/** Runs `show`, which moves the page to the set to do next, once the ticking has stopped, unless the page is touched or scrolled first. */
 function afterTicks(show: () => void): void {
   clearTimeout(toShow);
-  toShow = setTimeout(show, TICKS_MS);
+  const at = pageY();
+  const wait = setTimeout(() => {
+    if (Math.abs(pageY() - at) <= 1) show();
+  }, TICKS_MS);
+  toShow = wait;
+  window.addEventListener('pointerdown', () => clearTimeout(wait), { capture: true, once: true, passive: true });
 }
 
 function ssNext(b: DraftBlock): void {

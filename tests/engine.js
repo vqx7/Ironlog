@@ -395,8 +395,8 @@ const says = (re, make, also = []) => Object.assign(make, { says: re, also });
 const line = s => new RegExp(`"text":"${s}"`);
 // A lift's weeks for them: up or down a step a week, or level, on a day.
 const up = (id, w, day = 3, sets = 3) => ({ id, rr: [6, 10], day, sets, at: i => [w + 1.25 * i, 8] }), down = (id, w, day = 0) => ({ id, rr: [6, 10], day, at: i => [w - 1.25 * i, 8] }), level = (id, w, day = 0, sets = 3) => ({ id, rr: [6, 10], day, sets, at: () => [w, 8] });
-// A scale that says nothing, and one going down 0.4 kg a week.
-const NO_SCALE = { bodyweights: [] }, LOSING = h => ({ bodyweights: Array.from({ length: 7 }, (_, i) => ({ date: day(h.today, 7 * i - 42), kg: 90 - 0.4 * i, t: 1 })) });
+// A scale that says nothing, one that holds, weighed every week, and one going down 0.4 kg a week.
+const NO_SCALE = { bodyweights: [] }, STEADY = h => ({ bodyweights: Array.from({ length: 13 }, (_, i) => ({ date: day(h.today, 7 * i - 84), kg: 80, t: 1 })) }), LOSING = h => ({ bodyweights: Array.from({ length: 7 }, (_, i) => ({ date: day(h.today, 7 * i - 42), kg: 90 - 0.4 * i, t: 1 })) });
 // The weekly targets as the app gives them; and one of the lifter's own for the chest, with nothing asked of the rest.
 const APP_BANDS = o => ({ bands: { ...o.BANDS } }), OWN_CHEST = (o, lo, hi) => ({ ownTargets: ['chest'], bands: { ...Object.fromEntries(Object.keys(o.BANDS).map(m => [m, [0, 40]])), chest: [lo, hi] } });
 // Workouts of one day of a routine, one a week to last week, each its lifts as [lift, load, reps], done as three sets.
@@ -560,8 +560,9 @@ const SCENARIOS = [
   says(line('Nothing stands out\\. No lift is falling while you lose weight\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: LOSING(h) }), [['weakSpots', [], []], ['losing', [], true]]),
   says(line('Nothing stands out\\. Your lifts are holding while you lose weight\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100)], { raw: LOSING(h) })),
   says(line('Nothing stands out\\. No muscle is clearly behind the others\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100)], { raw: NO_SCALE }), [['newLift', ['bench'], true], ['losing', [], false]]),
-  // A lift falling whose own next target is all there is to do.
-  says(line('Plank is down over \\d+ weeks\\. Keep to its next target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: NO_SCALE }), [['behindNext', ['plank'], '']]),
+  // A lift falling whose own next target is all there is to do; and the same bodyweight lift with nothing on the scale, which may be why.
+  says(line('Plank is down over \\d+ weeks\\. Keep to its next target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: STEADY(h) }), [['behindNext', ['plank'], '']]),
+  says(line('Plank is down over \\d+ weeks\\. If you weigh more now, that may be why\\. Weigh in once a week to know\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: NO_SCALE })),
   // A muscle short of its target that is getting stronger is never the change, unless the lifter put it first: then two sets at a time.
   says(line('Nothing stands out\\. Short of sets but still getting stronger: Chest\\.'), (h, o) => weeklyLog(h, o, [up('bench', 60, 0)], { settings: OWN_CHEST(o, 10, 20) }), [['shortLine', a => a[0].chest === 3 && a[1] === 'chest', /"head":"Add 2 sets for chest"/]]),
   says(line('Add 2 sets for chest\\. Chest: 3 weekly sets lately\\. Your target starts at 13\\.'), (h, o) => weeklyLog(h, o, [up('bench', 60, 0)], { settings: { ...APP_BANDS(o), profile: { focus: ['chest'] } } }), [['coach', [], /"add":\{"m":"chest","exId":"bench","day":"wl0","n":2,"there":true\}/]]),

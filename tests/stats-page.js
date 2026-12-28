@@ -8,6 +8,7 @@
 //   7  Consistency: the days, the streak, blocks, weight lifted, cardio. Body.
 //   8  A section put away, a log with nothing in it, the smallest phone.
 //   9  What is asked goes by results: a muscle getting stronger is never the change; losing weight, holding is no weak spot.
+//  10  What the scale may explain is never put down to strength; a muscle with a lift gaining is not told "no gain".
 // STATS_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -430,6 +431,37 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     // A lift that loads an open injury is nobody's focus.
     await be(behind, { ...steady, injuries: [{ id: 'i1', m: 'j_shoulder', note: '', date: day(10) }] }); f = await focus();
     ok(!/Chest|Bench|Overhead|Delts/.test(f.card) && !f.add, 'a muscle whose lift loads an open injury is not where to focus', f.card);
+  }
+
+  if (run(10)) {
+    /* Thirteen weeks, twice a week: pull-ups, dips and push-ups whose reps change with the lifter's bodyweight, beside weights that stay the same.
+       Fewer pull-ups can be less strength or more bodyweight, more of them the reverse, and only the scale tells which. */
+    const more = w => { const n = 9 + Math.floor(w / 4); return [n + 1, n, n]; }, fewer = w => { const n = 12 - Math.floor(w / 3); return [n + 1, n, n]; }, same = (w, h) => (h ? [10, 10, 9] : [10, 9, 9]);
+    const body = f => ({ pullup: [0, f], dips: [0, f], pushup: [0, f] }), bar = f => ({ dbCurl: [25, f], backSquat: [185, f], ohp: [95, f] }), ids = ['pullup', 'dips', 'pushup', 'dbCurl', 'backSquat', 'ohp', 'bench'];
+    const twice = lifts => Array.from({ length: 26 }, (_, i) => work(2 + 7 * (12 - (i >> 1)) + (i % 2 ? 0 : 3), Object.fromEntries(Object.entries(lifts).map(([id, [w, f]]) => [id, [[w, ...f(i >> 1, i % 2)]]]))));
+    const plan = { 0: ['Day', ids.map(id => [id, 3, 8, 12])], 3: ['Day', ids.map(id => [id, 3, 8, 12])] };
+    const weighed = (on, kg) => on.map(w => ({ id: 'b' + w, date: day(5 + 7 * (12 - w)), kg: kg(w), demo: false })), all = [...Array(13).keys()];
+    const read = async (lifts, bw) => { await be(twice(lifts), { plan, bw, settings: { bwGoalPct: null } }); return { focus: await text('#dashSummary') || '', coach: await ev(() => { const c = window.__ironlog.coach(); return { head: c.head, said: c.said }; }) }; };
+    const none = /no gain over/i, sleep = /sleep/i, may = /If you weigh more now, that may be why\. Weigh in once a week to know\./;
+    let r = await read({ ...body(more), ...bar(same) }, weighed([0, 4, 8, 12], w => 84 - w * 0.42));
+    ok(!none.test(r.focus), 'losing weight, weighed every 4 weeks, with more pull-ups for it: a curl that holds is not called behind', r.focus);
+    r = await read({ ...body(more), ...bar(same) }, []); ok(!none.test(r.focus), 'nor where the lifter never weighs in', r.focus);
+    for (const [how, bw] of [['never weighed', []], ['weighed once, at the start', weighed([0], () => 80)]]) {
+      r = await read({ ...body(fewer), ...bar(same) }, bw);
+      ok(!sleep.test(r.coach.head) && may.test(r.coach.said), `fewer reps on bodyweight lifts alone, ${how}: the Coach says bodyweight may be why, not sleep`, r.coach);
+    }
+    await ev(() => { const L = window.__ironlog; Object.assign(L.ui, { tab: 'dash', modal: null, pages: [{ k: 'lift', tab: 'dash', ex: 'pullup' }] }); L.render(); });
+    ok(may.test(await text('#liftNext') || ''), "and so does the lift's own page", await text('#liftNext'));
+    r = await read({ ...body(fewer), ...bar(same) }, weighed(all, () => 80)); ok(sleep.test(r.coach.head), 'the same at a steady weight, weighed every week: sleep and recovery', r.coach);
+    r = await read({ ...body(fewer), ...bar(fewer) }, []); ok(sleep.test(r.coach.head), 'the barbell lifts fall too, never weighed: sleep and recovery', r.coach);
+    r = await read({ ...bar(more), dbCurl: [25, same], bench: [135, more], pullup: [0, more] }, weighed(all, () => 80)); ok(/Biceps[^|]*no gain over/i.test(r.focus), 'at a steady weight a curl that stands still while the rest gain is still named', r.focus);
+    /* A muscle's word where none of its lifts is up or down. Pulldowns that climb a little with days that swing say "No clear change"; a row
+       standing still says "No gain". The muscle says "No gain" only where its lifts read together rule a gain out, or all say it. */
+    const day2 = ['Day', [['latPulldown', 3, 8, 12], ['straightArm', 3, 8, 12]]], word = async lifts => { await be(twice(lifts), { plan: { 0: day2, 3: day2 } }); return ev(() => { const L = window.__ironlog, I = L.IDX(), m = I.scores.find(x => x.m === 'lats'); return { lats: m && m.word, lifts: Object.fromEntries(Object.entries(I.exStats).map(([k, v]) => [k, v.trend.word])) }; }); };
+    const swing = (w, h) => { const n = 9 + Math.floor(w / 9) + [0, 1, -1][(w * 2 + h) % 3]; return [n + 1, n, n]; };
+    const some = await word({ latPulldown: [120, swing], straightArm: [40, same] }), still = await word({ latPulldown: [120, same], straightArm: [40, same] });
+    ok(some.lifts.latPulldown === 'unclear' && some.lifts.straightArm === 'flat' && some.lats === 'unclear', 'one lift standing still beside one that may be gaining: no clear change, not "No gain"', some);
+    ok(still.lifts.latPulldown === 'flat' && still.lats === 'flat', 'every lift standing still: no gain', still);
   }
 
   ok(!P.errors.length, 'no error on the page', P.errors.slice(0, 3));

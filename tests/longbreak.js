@@ -191,7 +191,7 @@ async function logSet(page, b, s, w, r) {
   if (run(7)) {
     const P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]]]);
     const today = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); return document.getElementById('view').innerText; });
-    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR\s+Start light\s+10 years away\s/.test(today) && !/First time|1 new/.test(today) && !/215/.test(today), '7. Today\'s workout says the bench is back after 10 years, not new and not a load (2.46: "Back after 558 weeks: about 215 lb")', today.slice(0, 900));
+    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR · Best 315×1, Mar 1, 2016\s+Start light\s+10 years away\s/.test(today) && !/First time|1 new/.test(today) && !/215/.test(today), '7. Today\'s workout says the bench is back after 10 years, not new and not a load (2.46: "Back after 558 weeks: about 215 lb")', today.slice(0, 900));
     await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     const sess = await P.page.evaluate(() => document.getElementById('view').innerText);
     ok(/Back after 10 years: pick a weight/.test(sess) && !/about 215/.test(sess), '7. the session screen says it too', sess.slice(0, 900));

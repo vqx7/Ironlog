@@ -541,15 +541,24 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     ok(l > REST_RAISE - 5 && l <= REST_RAISE, `L-14: the raises rest their own ${REST_RAISE} s`, l);
     await P.close();
     /* The set to do next is never left under the rest timer (UAT-14): a tick that starts the rest brings the next set
-       clear of the timer when it would sit under it, and moves nothing when it is clear. Three lifts, so the page
-       scrolls, on a 393 px phone. */
-    const T = await lifter({ settings: { autoDone: false }, w: 393, items: [['bench', 3, 6, 10, REST_BENCH], ['dbLateral', 3, 10, 15, REST_RAISE], ['triPushdown', 3, 10, 15, REST_RAISE]] });
+       clear of the timer when it would sit under it, and moves nothing when it is clear. Seven sets of the first of
+       three lifts, so on a 393 px phone the last ones start under the timer. */
+    const T = await lifter({ settings: { autoDone: false }, w: 393, items: [['bench', 7, 6, 10, REST_BENCH], ['dbLateral', 3, 10, 15, REST_RAISE], ['triPushdown', 3, 10, 15, REST_RAISE]] });
     await start(T);
     const at = () => T.ev(() => { const t = document.getElementById('timer').getBoundingClientRect(); const rows = [...document.querySelectorAll('#view .sg')].filter(r => r.querySelector('[data-act="sDone"][data-b="0"]')).map(r => Math.round(r.getBoundingClientRect().bottom)); return { top: Math.round(t.top), rows, y: Math.round((document.getElementById('page')||document.documentElement).scrollTop) }; });
+    const toTop = () => T.ev(() => { document.getElementById('page').scrollTop = 0; });
     await T.tap(tick(0, 0), 900); const a1 = await at();
     ok(a1.y === 0 && a1.rows[1] <= a1.top, 'L-14: after the first tick the next set is clear of the rest timer, and the page stays where it was', a1);
-    await T.tap(tick(0, 1), 900); const a2 = await at();
-    ok(a2.rows[2] <= a2.top - 8, 'L-14: after the second, the next set (3), which would sit under the timer, is brought clear of it', a2);
+    // The first set that sits under the timer with the page at its top, reached by the tick of the one before it.
+    const under = a1.rows.findIndex(b => b > a1.top);
+    for (let k = 1; k < under - 1; k++) await T.tap(tick(0, k), 100);
+    await toTop(); await wait(900); await T.tap(tick(0, under - 1), 900); const a2 = await at();
+    ok(under > 1 && a2.y > 0 && a2.rows[under] <= a2.top - 8, 'L-14: a later one, which would sit under the timer, is brought clear of it', { under, a1, a2 });
+    // A lifter who scrolls or touches the page right after the tick is doing something: it stays where they have it, never moved under the finger.
+    const again = async (from, then) => { await T.tap(tick(0, under - 1), 900); await T.ev(y => { document.getElementById('page').scrollTop = y; }, from); await wait(100);
+      await T.tap(tick(0, under - 1), 60); await then(); const ys = []; for (let k = 0; k < 9; k++) { await wait(100); ys.push((await at()).y); } return ys; };
+    const scrolled = await again(10, toTop), touched = await again(0, () => T.page.mouse.click(2, 300)), left0 = await again(0, async () => {});
+    ok(scrolled.every(y => y === 0) && touched.every(y => y === 0) && left0[8] > 0, 'L-14: scrolled or touched just after the tick, the page stays there and is not pulled to the next set; left alone, it is', { under, scrolled, touched, left0 });
     await T.close();
     /* A rest belongs to the set it follows: that set taken back ends it, whether the checkmark or its reps cleared took it
        back, and after the app is opened again; another set taken back leaves it, as does a rest started by hand, and a

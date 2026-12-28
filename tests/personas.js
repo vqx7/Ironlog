@@ -1225,7 +1225,7 @@ async function finish() {
     await ev(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); });
     const today = await H.text();
     // 3.0: a lift's line of Workout Preview says what it is asked beside its name, "Start light" over "10 years away" (tests/longbreak.js, 7).
-    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR\s+Start light\s+10 years away\s/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
+    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR · Best 315×1, Mar 1, 2016\s+Start light\s+10 years away\s/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
     // The first session back: 135 x 10 x 3 at 2 in reserve. Nothing since to beat, so no best since you came back.
     await H.start();
     const blank = await H.row(0, 0);

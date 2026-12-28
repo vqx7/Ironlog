@@ -57,6 +57,8 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
   const P = await open(FILE, { clock: MON + 'T10:00:00' });
   const FB = routine(['Full Body A', null, 'Full Body B', null, 'Full Body C', null, null]);
   const SIX = routine(['Push', 'Pull', 'Legs', 'Push 2', 'Pull 2', 'Legs 2', null]);
+  const LAST = routine(['Full Body A', null, 'Full Body B', null, null, null, 'Full Body C']);
+  const ALL = routine(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
   const TWO = routine(['Push+Arms', null, 'Legs', null, 'Pull', null, null]);
   if (run(1)) {
     const R = 'Rest day';
@@ -68,6 +70,9 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
       ['Wednesday\'s done on Tuesday', FB, 2, [...BEFORE(FB), sess(FB, 0, W(0)), sess(FB, 2, W(1))], {}, ['Full Body A, done', 'Full Body B, done', 'Full Body B, done Tuesday', R, 'Full Body C', R, R]],
       ['two missed, now Friday: only today\'s is said as moved', FB, 4, BEFORE(FB), {}, ['Moved to Friday', R, 'Full Body B, still to do', R, 'Full Body A, today', 'Full Body B, from Wednesday', 'Full Body C, from Friday']],
       ['six days a week, Monday missed: each moves on by one, the last to Sunday', SIX, 1, BEFORE(SIX), {}, ['Moved to Tuesday', 'Push, today', 'Pull, from Tuesday', 'Legs, from Wednesday', 'Push 2, from Thursday', 'Pull 2, from Friday', 'Legs 2, from Saturday']],
+      ['the last day of the week, an earlier one missed: today\'s own stays today beside it', LAST, 6, [...BEFORE(LAST), sess(LAST, 0, W(0))], {}, ['Full Body A, done', R, 'Moved to Sunday', R, R, R, 'Full Body B, today; Full Body C, today']],
+      ['the same with the earlier one done today: the week is over, and nothing more is asked', LAST, 6, [...BEFORE(LAST), sess(LAST, 0, W(0)), sess(LAST, 2, W(6))], {}, ['Full Body A, done', R, 'Full Body B, done Sunday', R, R, R, 'Full Body B, done']],
+      ['every day trained, two missed: the last days keep their own beside what moved there', ALL, 5, [...BEFORE(ALL), ...[0, 1, 2].map(i => sess(ALL, i, W(i)))], {}, ['A, done', 'B, done', 'C, done', 'Moved to Saturday', 'E, still to do', 'D, today; F, today', 'E, from Friday; G']],
       ['two workouts in a day, the first done', TWO, 0, [...BEFORE(TWO), sess(TWO, 0, W(0))], {}, ['Push, done; Arms, today', R, 'Legs', R, 'Pull', R, R]],
       ['two workouts in a day, ahead', TWO, 0, BEFORE(TWO), {}, ['Push, today; Arms, today', R, 'Legs', R, 'Pull', R, R]],
       ['just begun, on Wednesday: nothing was missed', FB, 2, [], {}, ['Nothing logged', R, 'Full Body A, today', R, 'Full Body B, from Wednesday', 'Full Body C, from Friday', R]],
@@ -121,6 +126,9 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
       if (st.days.some(s => (s.at === 'past' || s.rest === 'taken') && s.due.length)) bad.push(['one due on a day gone by, or a rest day', what, due]);
       const now = st.days[day];
       if (!now.done && st.offer && st.offer[2] !== 'ahead' && JSON.stringify(now.due[0]) !== JSON.stringify(st.offer.slice(0, 2))) bad.push(["today's is not the one Today offers", what, now, st.offer]);
+      // One planned on today or later is never left out: it moves on, or stays on its own day. Today's own, until a workout is done today.
+      const taken = st.days.map(z => z.rest === 'taken');
+      if (st.todo.some(t => (t[0] > day || (t[0] === day && !now.done)) && !taken[t[0]] && !due.some(x => x[0] === t[0] && x[1] === t[1]))) bad.push(["today's own or a later one falls nowhere", what, due, st.todo]);
       // Room for every one still to do: none is left out while a day after today is free.
       if (due.length < st.todo.length && st.days.some((s, i) => i > day && s.rest === 'plan' && !st.days.slice(i + 1).some(z => z.due.length) && st.todo.some(t => t[0] <= i && !due.some(x => x[0] === t[0] && x[1] === t[1])))) bad.push(['one left out with a free day after', what, due, st.todo]);
     }

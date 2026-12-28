@@ -318,7 +318,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
           L.ui.tab = 'dash';
           L.render();
           const pg = window.__t.lift(id),
-            read = pg.tip.replace(/^Best estimate: the most you could lift once, going by the weight and reps of your strongest set\. Not a tested max\.\s*/, '');
+            read = pg.tip.replace(/^Best estimate, or e1RM: the most you could lift once, going by the weight and reps of your strongest set\. Not a tested max\.\s*/, '');
           const lead = /^(Up|Down|No gain|No clear change) over [^:.]+/.exec(read),
             at = lead ? pg.next.indexOf(`${lead[0]}.`) : -1,
             worse = at < 0 ? '' : pg.next.slice(at);

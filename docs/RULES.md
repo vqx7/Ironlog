@@ -267,7 +267,7 @@ the app keeps is marked kept and is no one's edit: every comparison of two copie
 Recently deleted, duplicates) reads it as absent and keeps it where the copy kept names none, so it never beats a
 lifter's correction or pick; an edit in which no machine is picked keeps it one the app kept (L4-12); and only
 `machines.ts` writes a machine's name (V, 2026-11-16, REV26; `tests/hygiene.js`). A name is one machine's of a lift:
-typed again, whatever its capitals, for one being added, renamed or named in a note's sheet, it is asked about, "Use It"
+typed again, whatever its capitals, for one being added or renamed, it is asked about, "Use It"
 or "Join Them", or one with a name of its own. Two the lifter says are one ("Join with Another Machine"; V, 2026-12-22)
 count as one everywhere: the lift keeps which counts as which (`machineIs`), every reading asks `machineOf` (model.ts),
 and no saved workout changes, so "Separate" and Undo give every number back. The app never joins two by itself (V,
@@ -310,8 +310,8 @@ it and toward the next total, never toward a step up, and the trend, PRs and vol
 raise was too much, the next target is read at the goal's own load. A load the app itself asked for is never "done lighter", nor is a
 day it was missed and the sets left were lowered (NEW-530).
 A workout saved before 2.97 holds no goal and is read as it was. More load is said to be due only where the lift's target
-is at more load (`raisesLoad`, engine.ts): "Load Due", "Room to add load" and "due a step up" all read it, and Today,
-Stats, the coach and the workout ask a lift one way, on a deload day and easing back in too (`askForIn`; NEW-476).
+is at more load (`raisesLoad`, engine.ts): "Room to add load", on a lift's page, and the coach
+read it, and Today, Stats, the coach and the workout ask a lift one way, on a deload day and easing back in too (`askForIn`; NEW-476).
 **The next load** (V's yes of 2026-12-24 to one rule; the calculation review of 2026-12-26, whose page is the rule; 2.97;
 NEW-500; `nextload.ts`, asked by engine.ts; `tests/nextload.js`, its answers worked out outside the app). What was ruled
 before stands and comes first: an injury, the same lift twice in a day, the way back after a break, a lift held at its
@@ -431,7 +431,7 @@ and their bars come first there. It moves no weekly target. "Raise Weekly Target
 own (`FOCUS_UP`, `MAINT_SHARE`): theirs about 30% up, the other major muscles' at maintenance, a typed one never moved. Taken
 off the list, a muscle's raised target goes back too. A focus muscle or a priority from an older build is in the list.
 **A lift stays at its weight when the lifter says so** (item 148; V's yes of 2026-12-26 to the plan; 2.97; `holdsIn`, model.ts;
-`tests/hold-weight.js`). One rule, set on a lift ("Hold the Weight", in a workout's "Load Step" and Plan's "Load"; the lift's
+`tests/hold-weight.js`). One rule, set on a lift ("Hold the Weight", in "Weight and Equipment" and under "More" on a lift in Plan; the lift's
 own, so on every day and routine) or for every lift ("Push Me to Progress" off, Settings, Your Training; on for everyone until
 turned off). A lift held is asked last time's sets at last time's load, "185 lb, same as last time", with nothing to beat and
 no "+1"; its next sets aren't moved, no RIR check is offered on it, and nothing calls it down, without gain or a weak spot. An
@@ -509,13 +509,22 @@ answers worked out outside the app). Every rule here works for a lifter who neve
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
   Down says the same, but sleep and recovery first where more than one muscle falls and no more rise: tiredness shows in every muscle, not in one,
   however many of that one's lifts are down (`allSlowIn`). While losing weight one muscle is enough, and food comes first.
-- **A muscle's strength** counts its lifts' words: any up and none down, rising; any down and none up, falling; both, named; else no gain.
+- **A muscle's strength** counts its lifts' words: any up and none down, rising; any down and none up, falling; both, named. Else no gain only
+  where a lift says it and its lifts read as one line rule a real gain out as one lift's does, or all say it (`wordOfLifts`; 2026-12-28), so
+  one helper lift standing still never says "No gain" beside a lift that may be gaining; otherwise no clear change.
+- **What the scale may explain is not put down to strength** (`mayBeWeightIn`, 2026-12-28). A bodyweight lift that falls with weigh-ins over under
+  half the weeks of its line (never weighed, or once at the start) counts toward no sleep-and-recovery line and no deload, and says that weight
+  gained may be why. Beside other lifts a bodyweight lift is read without the scale's part (`Trend.beside`), so pull-ups that go up as the lifter gets
+  lighter leave no muscle "behind". Under half the weeks is a choice, tried on made-up lifters. Known limit: gaining 1% a week for 16 weeks
+  can still read as falling.
 - **Weekly sets follow the plan** (`targetOnIn`, targets.ts): the number to reach is what the plan holds for the muscle, the bottom of its usual
   range at most, worked out live, each past week against the plan it had, and on a cycle at the pace trained. A number the lifter typed
   or a raised muscle's wins. With no routine and none typed there is a count and no number. So a lifter who does their
   routine is never told a muscle is short, whichever way the routine was made active. Below target starts at one whole set short.
 - **One piece of advice for a muscle that is short** (`setsAdviceIn`, coach.ts), on every screen: the workouts first, then the
   planned sets, then, only for a number typed or raised, one or two sets a week more, never past the per-workout line.
+  "Your plan has N" is Plan's own number. On a cycle trained less often than its average it is what the plan gives at that pace, and says so: Strength 5 x 5
+  on Monday, Wednesday and Friday reads "At 3 workouts a week your plan has 7.5", where Plan's average of every other day is 8.8 (`slowerPaceIn`).
 - **A hard set** is one left unrated, or rated 4 in reserve or fewer (`HARD_RIR`).
 - **A lighter week is offered, never due** (`lighterOfferIn`): three or more main lifts down, of more than one muscle, with no more muscles rising than falling
   (`allSlowIn`) and the scale not going down (food comes first there), or six full weeks in a
@@ -554,7 +563,7 @@ going both ways and with no clear change in a line each; a lift with no gain is 
 own card and in its workout; a time window or a change over time is never cut as clutter (V,
 2026-12-13): Muscles averages 2, 4 or 8 weeks, 4 unless picked, its radar, bars and one action on the same weeks
 (`regionWk`), an average saying its number and how many weeks it is of, the weeks themselves and any left out in its i
-(2.94, walkthrough item 170 b, `tests/r69.js` section 7), the PR tile gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
+(2.94, walkthrough item 170 b, `tests/r69.js` section 7), Records gives the 4 weeks before once the log covers them, This Block vs Last keeps its block length
 (Auto, 4, 5, 6 or 8 weeks), the day grid reaches back 6 months or all of it, and Weight Lifted shows load times reps
 week by week, Today's lifted line opening it; the radar on
 Muscles is drawn from what was logged, never the routine's plan, and always draws, with muscles on target counted as
@@ -583,9 +592,8 @@ switched either way by its name, **Reps in Reserve**, with Undo: the workout's ?
 and not a message (Messages, below; V, 2026-12-03, NEW-275, NEW-277, NEW-278); the top bar sits at the top of every tab and scrolls away with the page, its
 pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 
-A load column's heading never states a unit, since one column can hold two: it is one word for what the number is, the
-same in a workout and in All-Time Bests (`loadColWord`), and in All-Time Bests every row names the unit its set was
-entered in (`listLabel`; V, 2026-12-23, NEW-407).
+A load column's heading never states a unit, since one column can hold two: it is one word for what the number is
+(`loadColWord`), and in All-Time Bests every row names the unit its set was entered in (`listLabel`; V, 2026-12-23, NEW-407).
 
 One rule says which set a lifter is on (V, 2026-12-23, NEW-420). The set last typed in, touched, stepped or unticked is
 held (`heldAt`) until the checkmark, a set added to the lift, or another set done once that one is; then it is the set to
@@ -658,9 +666,9 @@ read each one, and refresh, reopening, a tab switch and a sign-in never repeat o
 Every action that deletes, discards or changes many things at once offers Undo in its message, and Undo takes back that
 action alone (`act` with an Undo step, `toast(…, true)`). A change of one value that the same control changes back (a
 field, a switch, a setting, a reorder) is an edit and keeps none. A set removed with nothing in it says nothing and
-keeps none: nothing is lost. The last set of an exercise takes the exercise with it: **− Set** on its one set removes
-the exercise as **Remove from Session** does, asking first if the set holds anything, with Undo (item 130), so no
-exercise is left with no sets.
+keeps none: nothing is lost. **− Set** takes an empty row first, then the last set not done, and a logged one only when no
+other is left, with Undo and no question (V, 2026-12-25). The last set of an exercise takes the exercise with it, as
+**Remove from Today** does, asking first if the set holds anything, with Undo (item 130), so no exercise is left with no sets.
 
 The exceptions, each with its reason:
 - "Photo removed": the profile photo is not part of the log Undo keeps. It asks first.
@@ -683,7 +691,7 @@ The exceptions, each with its reason:
 cleared, erased, filled, loaded, skipped, trimmed or forgotten, and fails on one without Undo that is not an exception
 above, or an exception that has gone. An action that changes the log and says nothing is outside what it reads: those
 were audited by reading, on 2.92, with every one of the 41 questions the app asks. Five actions had no Undo and now
-have it: rows filled with last time's reps, sets typed in the quick entry, **Discard and Start** or **Discard and
+have it: "Same as Last Time" (rows filled with last time's reps, then), sets typed in the quick entry, **Discard and Start** or **Discard and
 Edit** over a new workout, a cardio entry deleted from History, and demo data loaded.
 
 **Sources:** V's ruling of 2026-12-20 (walkthrough items 130, 132); release 2.93.
@@ -816,7 +824,8 @@ The steps and the titles are choices (docs/EVIDENCE.md).
   and the streak. A first workout has its own words; "New PR" and "No PRs this time." are never both said; a PR for fewer
   reps than the plan says so, with what is asked next. Each change made in the workout is its own question for the plan.
 - **A day has one state and one set of words**, read by the week bar, This Week and the calendar (`days.ts`), and
-  every workout still to do falls once, on or after its own day.
+  every workout still to do falls once, on or after its own day. In a week with no day left for it, today's own or a later
+  day's stays on its day, beside the one that moved there, so a lift's page and Today never skip it (`dueThisWeek`).
 - **Settings is a search and seven pages** (You, Your Gym, Workout, Look, Your Data, Help, More), each setting changed
   where it stands; a setting is found by the name it had before. No setting was cut in 3.0.
 - **Plan is one page**, the week and its days, with nothing to order or hide. Today's and Stats' sections can be moved

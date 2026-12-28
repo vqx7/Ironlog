@@ -96,6 +96,8 @@ interface Said<D extends Dot> {
   f: Line | null;
   use: readonly D[];
 }
+/** Whether a line rules out a real gain: at the top of its margin it still climbs less than a real change over the whole stretch. */
+const noGain = (f: { week: number; margin: number }): boolean => f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS);
 /** What a stretch of readings says on its own. */
 function stretchSays<D extends Dot>(use: readonly D[]): Said<D> {
   const f = use.length >= LINE.workouts ? lineOf(use) : null;
@@ -103,7 +105,7 @@ function stretchSays<D extends Dot>(use: readonly D[]): Said<D> {
     if (!f || f.days < LINE.from) return 'early';
     if (f.week - f.margin > 0) return 'up';
     if (f.week + f.margin < 0 && (-f.week * f.days) / WEEK_DAYS >= REAL_PCT) return 'down';
-    return f.days >= LINE.hold && f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? 'flat' : 'unclear';
+    return f.days >= LINE.hold && noGain(f) ? 'flat' : 'unclear';
   })();
   return { word, f, use };
 }
@@ -207,20 +209,22 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   const latest = says(worth),
     ref = bwRefLoadIn(M, ex);
   /* A bodyweight lift is read at the latest weigh-in, so the scale alone never makes it go up (V). Read so alone, a
-     lifter gaining weight at the same strength does fewer reps and is told it falls. So one not going up is read once
-     more, each workout at its own day's bodyweight, and the kinder of the two is said. */
+     lifter gaining weight at the same strength does fewer reps and is told it falls. So it is read once more, each
+     workout at its own day's bodyweight, and one not going up is said by the kinder of the two. */
   const own =
-    ref > 0 && latest.word !== 'up'
+    ref > 0
       ? says((p, x) => {
           const share = p.load > 0 ? (p.load - ref + bwLoadIn(M, ex, x.date)) / p.load : 1;
           return worth(p) * (scored ? Math.max(share, 0) : repsFor(Math.max(share, 0)));
         })
       : latest;
-  const kinder = !!own.f && !!latest.f && own.f.week > latest.f.week,
+  const kinder = latest.word !== 'up' && !!own.f && !!latest.f && own.f.week > latest.f.week,
     word = kinder && own.word === 'up' ? 'unclear' : kinder ? own.word : latest.word,
     { f, use } = kinder ? own : latest,
     // Reps or seconds alone, by a rule of thumb, are at most level.
-    week = f && (kinder && !scored ? Math.min(f.week, Math.max(latest.f?.week ?? 0, 0)) : f.week);
+    week = f && (kinder && !scored ? Math.min(f.week, Math.max(latest.f?.week ?? 0, 0)) : f.week),
+    // Beside other lifts, the scale's part is left out: pull-ups that go up as the lifter gets lighter leave no curl behind.
+    beside = own.f && latest.f && (scored ? own.f.week : Math.min(own.f.week, latest.f.week));
   if (!use.length) return maxTrend(all);
   /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated
      1RM, and only where the second is the better one of a rise, the lesser one of a fall, on one machine. */
@@ -234,6 +238,7 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
     word,
     weeks: Math.round((use[use.length - 1].d - use[0].d) / WEEK_DAYS),
     week,
+    beside,
     margin: f && f.margin,
     n: use.length,
     line: f ? f.heights : [],
@@ -246,11 +251,11 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
    it, one light lift logged the same for months outweighs every other lift of its muscle, and hides that they fall. */
 /** The least margin a line is read with beside others, in percent a week. */
 const MARGIN_LEAST = 0.2;
-/** Several lifts' lines read as one: their rates, each counting by how sure it is, as one slope through all their workouts would; null where none has a line. */
-export function together(ts: readonly Trend[]): { week: number; margin: number } | null {
+/** Several lifts' lines read as one: their rates (or, as the others a muscle is compared with, their rates `beside` it), each counting by how sure it is, as one slope through all their workouts would; null where none has a line. */
+export function together(ts: readonly Trend[], beside?: true): { week: number; margin: number } | null {
   const of = ts.flatMap(t =>
     t.word && t.word !== 'early' && t.week != null && t.margin != null
-      ? [{ week: t.week, by: 1 / Math.max(t.margin, MARGIN_LEAST) ** 2 }]
+      ? [{ week: (beside && t.beside) ?? t.week, by: 1 / Math.max(t.margin, MARGIN_LEAST) ** 2 }]
       : []
   );
   const all = of.reduce((s, t) => s + t.by, 0);
@@ -274,21 +279,15 @@ export const trendSaid = (t: Pick<Trend, 'word' | 'weeks'>): string =>
 export const behind = (x: { word: TrendWord | 'mixed' | null } | null | undefined): boolean =>
   x?.word === 'flat' || x?.word === 'down';
 
-/** A muscle's word from its lifts' words: any up and none down is up, any down and none up is down, both are mixed; else no gain if any lift says it. */
-export const wordOfLifts = (words: readonly (TrendWord | null)[]): TrendWord | 'mixed' => {
-  const up = words.includes('up'),
-    down = words.includes('down');
-  return up && down
-    ? 'mixed'
-    : up
-      ? 'up'
-      : down
-        ? 'down'
-        : words.includes('flat')
-          ? 'flat'
-          : words.includes('unclear')
-            ? 'unclear'
-            : 'early';
+/** A muscle's word from its lifts' trends: any up and none down is up, any down and none up is down, both are mixed. Else no gain where a lift says it and the others don't leave it open: read as one line, a real gain is ruled out as for a lift, or they all say it. */
+export const wordOfLifts = (ts: readonly Trend[]): TrendWord | 'mixed' => {
+  const said = ts.map(t => t.word).filter(w => w !== 'early'),
+    up = said.includes('up'),
+    down = said.includes('down'),
+    all = together(ts);
+  if (up || down) return up && down ? 'mixed' : up ? 'up' : 'down';
+  if (said.includes('flat') && (said.every(w => w === 'flat') || (all && noGain(all)))) return 'flat';
+  return said.length ? 'unclear' : 'early';
 };
 
 /** The weigh-ins a bodyweight rate reads: the last `days`, at least `least` of them over `over` days, none when the last is more than `stale` days old, and no rate with a margin past `margin` percent a week (choices, tried on made-up weigh-ins). */

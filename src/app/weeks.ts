@@ -403,6 +403,11 @@ function paceShare(R: Routine, sess: number): number {
   const most = workoutsAWeek(R);
   return most ? Math.min(most, Math.max(plannedPerWeek(R), sess)) / most : 1;
 }
+/** The workouts a week a cycle in use holds its sets at, `sess` done, where that is under the average Plan counts by; null where Plan's number is the one to reach. */
+export function slowerPaceIn(M: Model, sess: number): number | null {
+  const R = activeRoutineIn(M);
+  return paceShare(R, sess) < 1 ? Math.max(plannedPerWeek(R), sess) : null;
+}
 /** The hard sets a week the plan in use holds for a muscle at `sess` workouts a week, or null with no plan followed. */
 export function planAtPaceIn(M: Model, m: MuscleKey, sess: number): number | null {
   const plan = planNowIn(M);

@@ -241,7 +241,7 @@ async function finish(page) {
     const c = await P.page.evaluate(() => { const m = document.querySelector('#modal .sheet'), go = m ? [...m.querySelectorAll('[data-act="altGo"][data-go="startSession"]')] : [], R = window.__ironlog.state.routines[0];
       const names = go.map(b => { const d = R.days[+b.dataset.day]; return b.dataset.part === '2' ? d.pmName : d.name; });
       return m && go.length ? { name: names[0], part: go[0].dataset.part || null, eye: m.querySelector('h3').textContent.trim(), all: go.map((b, i) => names[i] + ':' + b.dataset.day + ':' + (b.dataset.part || '')).join(' '), text: m.innerText.replace(/\s+/g, ' ').slice(0, 200) } : null; });
-    ok(c && c.name === 'Push' && c.part === null && /^Mon, Nov 9$/.test(c.eye) && c.all === 'Push:0: Arms:0:2' && /^Mon, Nov 9 ✕ Push · 2 exercises · 6 sets · /.test(c.text), '8. next Monday, opened ahead, shows Push, its first workout', c);
+    ok(c && c.name === 'Push' && c.part === null && /^Mon Nov 9$/.test(c.eye) && c.all === 'Push:0: Arms:0:2' && /^Mon Nov 9 ✕ Push · 2 exercises · 6 sets · /.test(c.text), '8. next Monday, opened ahead, shows Push, its first workout', c);
     await P.ctx.close();
   }
 

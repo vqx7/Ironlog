@@ -121,7 +121,7 @@ const asked = day => {
       const L = window.__ironlog; const LB = 0.45359237; const s = L.state; const keepS = s.sessions; const keepR = JSON.parse(JSON.stringify(s.routines));
       // The clock is Sunday, Oct 11 (index 6). Bench is heavy (3-5) on Sunday and light (8-12) on Wednesday (index 2).
       const R = L.activeRoutine(); R.schedule = 'weekly'; while (R.days.length < 7) R.days.push({ ...JSON.parse(JSON.stringify(R.days[0])), id: 'pad' + R.days.length, items: [], rest: true });
-      R.days = R.days.slice(0, 7); R.days.forEach(d => { d.items = []; d.rest = true; }); // nothing else of the week is left to do: a workout missed earlier in it comes first (docs/RULES.md)
+      R.days = R.days.slice(0, 7); R.days.forEach(d => { d.items = d.items.filter(it => it.exId !== 'bench'); });
       const tpl = keepR.find(r => r.id === R.id).days.find(d => d.items.length).items[0];
       const sun = R.days[6], wed = R.days[2]; sun.rest = false; wed.rest = false;
       sun.items = [{ ...tpl, uid: 'uS', exId: 'bench', repMin: 3, repMax: 5, sets: 3 }]; wed.items = [{ ...tpl, uid: 'uW', exId: 'bench', repMin: 8, repMax: 12, sets: 3 }];

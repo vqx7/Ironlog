@@ -30,6 +30,7 @@ import {
   muscleStatusIn,
   planAtPaceIn,
   planReachesIn,
+  slowerPaceIn,
   recentLighterIn,
   AVG_WEEKS
 } from './weeks';
@@ -47,7 +48,7 @@ import { MK, ML, PARTS, USUAL_RANGE, isCompound, noE1 } from './library';
 import { EPS_SAME, addDays, andList, count, r1, pctOf, shareWords, upFirst, WEEK_DAYS, daysBetween } from './util';
 import { effLeast, effScaleOf, fmtDateFrom, LIGHT_RIR, weeklySets } from './format';
 import { EFFORT_TOP } from './records';
-import { FAR_ABOVE, isShort, planNowIn, raiseToIn, targetNowIn } from './targets';
+import { FAR_ABOVE, isShort, raiseToIn, targetNowIn } from './targets';
 import { dayParts, dayWorkout, itemsCreditIn, planOn } from './routines';
 import { prNextIn } from './bests';
 import { nextWithIn } from './due';
@@ -202,7 +203,9 @@ export function lighterOfferIn(M: Model): LighterOffer | null {
     const e = EXIn(M, id);
     return st && st.trend.word && isCompound(e) && !noE1(e) ? [{ id, t: st.trend }] : [];
   });
-  const down = main.filter(x => x.t.word === 'down').sort((a, b) => (a.t.week ?? 0) - (b.t.week ?? 0)),
+  const down = main
+      .filter(x => x.t.word === 'down' && !mayBeWeightIn(M, x.id))
+      .sort((a, b) => (a.t.week ?? 0) - (b.t.week ?? 0)),
     up = main.filter(x => x.t.word === 'up').length;
   // Losing weight takes some strength with it: food comes first there, and the muscle that falls says so.
   if (down.length >= LIGHTER_ASK.lifts && allSlowIn(M) && !losingIn(M))
@@ -237,10 +240,30 @@ const ON_PLAN_SHOWN = 4;
 /** Weeks of the last AVG_WEEKS with no training at which the Coach says so first, before any set count (a convention). */
 export const MISSED_WEEKS_SAID = 2;
 
+/* Fewer pull-ups can be less strength or more bodyweight, and only the scale tells which. Where the weigh-ins cover under
+   half the weeks of a lift's line (never weighed, or once at the start), no cause is given: that is said instead. */
+/** Whether a lift's fall may be bodyweight gained, or its rise bodyweight lost, which no weigh-in shows (above). */
+function mayBeWeightIn(M: Model, id: string): boolean {
+  const st = IDXIn(M).exStats[id],
+    to = st?.last?.date;
+  if (!to || !EXIn(M, id).bw) return false;
+  const from = addDays(to, -WEEK_DAYS * st.trend.weeks),
+    on = M.s.bodyweights.map(b => (b.date < from ? from : b.date > to ? to : b.date)).sort();
+  return !on.length || daysBetween(on[0], on[on.length - 1]) * 2 < daysBetween(from, to);
+}
+/** What is said of such a fall. */
+const MAY_BE_WEIGHT = 'If you weigh more now, that may be why. Weigh in once a week to know.';
+
 /** Whether what slows every muscle (sleep, recovery, food) comes first: no more muscles rise than fall, and more than one falls, or one while losing weight. One falling by itself has a cause of its own, however many of its lifts show it. */
 const allSlowIn = (M: Model): boolean => {
-  const at = (w: Score['word']): number => IDXIn(M).scores.filter(x => x.word === w && !x.indirect).length;
-  return at('down') >= Math.max(at('up'), losingIn(M) ? 1 : 2);
+  const { scores, exStats } = IDXIn(M),
+    at = (w: Score['word']): Score[] => scores.filter(x => x.word === w && !x.indirect);
+  const falls = new Set(
+    Object.entries(exStats).flatMap(([id, st]) =>
+      (st?.trend.week ?? 0) < 0 && !mayBeWeightIn(M, id) ? [EXIn(M, id).primary] : []
+    )
+  );
+  return at('down').filter(x => falls.has(x.m)).length >= Math.max(at('up').length, losingIn(M) ? 1 : 2);
 };
 
 /* What comes after "no gain" or "down", one reading for the coach and the lift's card on Stats. A lift down while what
@@ -249,8 +272,9 @@ const allSlowIn = (M: Model): boolean => {
    range or another lift: nothing shows that either brings the gain (docs/EVIDENCE.md, "Looking back"). */
 /** What to do next for a lift with no gain or going down, on the plan of the day it was last done on; empty where its target says it all. */
 export function behindNextIn(M: Model, id: string): string {
-  if (IDXIn(M).exStats[id]?.trend.word === 'down' && allSlowIn(M))
-    return `Check ${losingIn(M) ? 'food and sleep' : 'sleep and recovery'} before adding sets.`;
+  const down = IDXIn(M).exStats[id]?.trend.word === 'down';
+  if (down && mayBeWeightIn(M, id)) return MAY_BE_WEIGHT;
+  if (down && allSlowIn(M)) return `Check ${losingIn(M) ? 'food and sleep' : 'sleep and recovery'} before adding sets.`;
   const x = IDXIn(M).exStats[id]?.last,
     rr = x?.rr,
     R = activeRoutineIn(M);
@@ -370,8 +394,8 @@ interface SetsAdvice {
   k: 'workouts' | 'planned' | 'effort' | 'soon' | 'add';
   head: string;
   add?: SetsToAdd | undefined;
-  /** The sets a week the plan holds for it, as Plan shows them. */
-  plan?: number;
+  /** The sets a week the plan holds for it, in words: as Plan shows them, or, on a cycle trained less often than its average, at the pace it is trained. */
+  plan?: string;
 }
 /* Where a lift new to the plan goes: the workout that already trains the muscle's part of the body, the one with the
    fewest sets for it first, so that a hamstring lift joins a leg day and never an arm day. */
@@ -406,8 +430,8 @@ export function setsAdviceIn(
   const plan = planAtPaceIn(M, u.m, avg._sess),
     reaches = planReachesIn(M, u.m, goal, avg._sess),
     due = reaches ? goal : (plan ?? 0),
-    // The plan's number as Plan shows it, whatever pace it is trained at.
-    holds = planNowIn(M)?.[u.m] ?? 0;
+    pace = slowerPaceIn(M, avg._sess),
+    holds = `${pace == null ? 'Your' : `At ${r1(pace)} workouts a week your`} plan has ${r1(plan ?? 0)}`;
   if (isShort(u.got, due) && !isShort(avg._done[u.m] || 0, due))
     return { k: 'effort', head: `Take ${muscle} closer to failure` };
   if (isShort(u.got, due) && !isShort(u.got, Math.min(due, avg._held[u.m] || 0)))
@@ -485,7 +509,7 @@ function shortfallLineIn(M: Model, avg: NonNullable<ReturnType<typeof actualAvg4
   if (a.k === 'soon')
     return {
       head: a.head,
-      said: `${upFirst(weeklySets(u.got))} lately. Your plan has ${r1(a.plan ?? 0)} now.`,
+      said: `${upFirst(weeklySets(u.got))} lately. ${a.plan} now.`,
       why: `${weeks}, which sets added since take a few weeks to fill.`,
       act: see
     };
@@ -499,7 +523,7 @@ function shortfallLineIn(M: Model, avg: NonNullable<ReturnType<typeof actualAvg4
       : `${weeks}. Biggest gap first, the muscles you put first before the rest.`;
   return {
     head: a.head,
-    said: `${fact}. ${a.plan != null ? `Your plan has ${r1(a.plan)}` : `Your target starts at ${r1(u.lo)}`}.`,
+    said: `${fact}. ${a.plan ?? `Your target starts at ${r1(u.lo)}`}.`,
     why,
     act: see,
     add: a.add
@@ -544,15 +568,21 @@ const inLineIn = (M: Model, id: string): boolean => !newLiftIn(M, id) && !exInju
 export function weakSpotsIn(M: Model): Score[] {
   const { scores, exStats } = IDXIn(M),
     raised = profIn(M).focus || [];
-  const lines = (on: (m: string) => boolean): ReturnType<typeof together> =>
-    together(
-      Object.entries(exStats).flatMap(([id, st]) =>
-        st && on(EXIn(M, id).primary) && inLineIn(M, id) ? [st.trend] : []
-      )
-    );
+  const ids = Object.keys(exStats).filter(id => inLineIn(M, id)),
+    lines = (of: readonly string[], beside?: true): ReturnType<typeof together> =>
+      together(
+        of.flatMap(id => exStats[id]?.trend ?? []),
+        beside
+      );
   const stands = (x: Score): boolean => {
-    const own = lines(m => m === x.m),
-      rest = lines(m => m !== x.m);
+    const its = ids.filter(id => EXIn(M, id).primary === x.m),
+      own = lines(its),
+      // A lift that may have moved with a bodyweight nobody weighed is beside its like alone.
+      like = its.some(id => mayBeWeightIn(M, id)),
+      rest = lines(
+        ids.filter(id => !its.includes(id) && (like || !mayBeWeightIn(M, id))),
+        true
+      );
     if (x.indirect || !own) return false;
     if (x.word === 'down') return own.week + STANDS_OUT * own.margin < 0;
     // With targets raised for some muscles the others are held on purpose: standing still there is the plan.
@@ -615,7 +645,7 @@ function weakLineIn(M: Model, avg: ReturnType<typeof actualAvg4In>, x: Score): C
         st?.trend.week != null && EXIn(M, id).primary === x.m && inLineIn(M, id) ? [{ id, week: st.trend.week }] : []
       )
       .sort((a, b) => a.week - b.week),
-    next = behindNextIn(M, own.id) || KEEP_TO;
+    next = x.word === 'down' && mayBeWeightIn(M, own.id) ? MAY_BE_WEIGHT : behindNextIn(M, own.id) || KEEP_TO;
   return { ...line, said: `${exNameIn(M, own.id)}${x.word === 'down' ? ' is down the most.' : ':'} ${next}` };
 }
 /** The coach's line for a muscle by its key where it is a weak spot, for its own page; null where it isn't. */
