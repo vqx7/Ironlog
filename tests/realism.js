@@ -95,7 +95,9 @@ const r5 = v => Math.round(v / 5) * 5;
         rows[p.id].push({ wk, deload, sw: p.sw, aim: p.aim, w: sets[0].w, ideal: id0, reps: sets.map(s => s.reps), target: p.tgt, hint: p.hint });
       }
       await ev(() => window.__ironlog.ACT.finish()); await P.page.waitForTimeout(120);
-      for (let k = 0; k < 4; k++) { if (!(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await P.page.waitForTimeout(120); }
+      // "Complete Workout" (3.0): with every set done it saves and the recap follows; its one sheet opens only where something is left to answer.
+      if (await ev(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) { await ev(() => document.querySelector('#modal [data-act="finSave"]').click()); await P.page.waitForTimeout(120); }
+      await P.page.waitForFunction(() => (window.__ironlog.ui.modal || {}).kind === 'recap');
       await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); delete L.state.breaks; L.saveNow(); });
       // Nothing on the session or Today reads NaN or undefined.
       const bad = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); return /NaN|undefined|Infinity/.test(document.getElementById('view').innerText); });
@@ -104,7 +106,9 @@ const r5 = v => Math.round(v / 5) * 5;
       if (wk === WEEKS) {
         const st = await ev(([ids, LB]) => { const L = window.__ironlog; const I = L.IDX();
           L.ui.tab = 'dash'; L.render(); const dash = document.getElementById('view').innerText;
-          return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; return [id, { word: s.trend && s.trend.word, head: L.exHeadline(id).replace(/<button[\s\S]*?<\/button>/g, ''), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
+          /* 3.0: a lift's own page says what Stats' line for it said. `came` is how far it has come ("Up · 185×8 to 195×9" where it is going up, the two sets alone otherwise),
+             `tip` how its trend was read, behind the i beside it ("No clear change over 12 weeks. About …"), `next` the card of what is next, where a fall is said again; `head` is the three. */
+          return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; const pg = window.__t.lift(id); return [id, { word: s.trend && s.trend.word, came: pg.came, tip: pg.tip, head: [pg.came, pg.tip, pg.next].join(' '), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
         report = { rows, st };
       }
       errors.push(...P.errors);
@@ -143,7 +147,7 @@ const r5 = v => Math.round(v / 5) * 5;
         const gainShown = did(work[work.length - 1]) / did(work[3]) - 1;
         ok(gainApp > 0 && gainShown >= gainTrue * (WEEKS - 4) / (WEEKS - 1) - 0.06, T + Lf.id + ': the load grows with the lifter (' + (gainApp * 100).toFixed(1) + '% from week 4, true gain ' + (gainTrue * 100).toFixed(1) + '% over 16 weeks)', { gainApp, gainTrue });
         ok(['up', 'unclear'].includes(s.word), T + Lf.id + ': never said to show no gain, or to be down', s.word);
-        ok(/\b(up|no clear change)\b/i.test(s.head) && !/\bdown\b|Stalled/i.test(s.head), T + Lf.id + ': Stats reads it as rising (or not yet clear), never down', s.head);
+        ok((/^Up\b/.test(s.came) || /\bNo clear change over \d+ weeks/.test(s.tip)) && !/\bdown\b|Stalled/i.test(s.head), T + Lf.id + ': Stats reads it as rising (or not yet clear), never down', s.head);
         ok(s.prs >= 2, T + Lf.id + ': PRs are logged as it grows', s.prs);
       } else {
         ok(s.word && s.word !== 'up', T + Lf.id + ' (flat): never said to be going up', s.head);

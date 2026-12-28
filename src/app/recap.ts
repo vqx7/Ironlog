@@ -117,6 +117,8 @@ function prSaid(pr: Pr, d: Draft, ex: readonly SessionEx[]): RecapSheet['prs'][n
     out.what = `PR, ${set}`;
     out.was = 'your strongest set yet';
   }
+  // Heavier than any before, and not the set that is the PR (ruling 17).
+  if (pr.heavy) more.push(`Heaviest yet: ${setShort(e, pr.heavy)}`);
   const plan = d.ex.find(
     b => b.exId === pr.exId && b.sets.some(s => s.done && Number(s.r) === pr.r && (s.w ?? 0) === pr.w)
   )?.plan;

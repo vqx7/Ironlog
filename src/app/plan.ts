@@ -191,9 +191,7 @@ ${group([
   navRow('Weekly Sets', 'pvolOpen', {
     sub: vol.of ? `${vol.on} of ${count(vol.of, 'muscle')} on target` : 'What this routine plans for each muscle'
   }),
-  navRow('Exercise Library', 'planLib', {
-    sub: `${state.exercises.filter(e => !e.archived).length} exercises, and your own`
-  })
+  navRow('Exercise Library', 'planLib')
 ])}${othersPart(R)}`;
 }
 

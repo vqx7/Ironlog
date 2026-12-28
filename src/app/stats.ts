@@ -1,6 +1,5 @@
-/* Stats: what the log says, answer first. Three tiles (this week's workouts, the streak, the PRs) and the coach's one
-   change, then a section a question: what to work toward, whether each lift is getting stronger, the records
-   (statsrecords.ts), whether each muscle gets enough (statsmuscles.ts), how steady the training is (statsweeks.ts), and
+/* Stats: what the log says, answer first: how strength is moving and where to focus, then a section a question: what to
+   work toward, whether each lift is getting stronger, the records (statsrecords.ts), whether each muscle gets enough (statsmuscles.ts), how steady the training is (statsweeks.ts), and
    the body (statsbody.ts). A fold says its section's answer; a lift or a muscle anywhere opens its own page. Every number
    is read from the analytics the other screens read, so a tile and the section under it cannot disagree. The charts are
    drawn after the screen, from graphs.ts. */
@@ -220,7 +219,7 @@ function strengthSec(I: Idx): TemplateResult {
         ? html`<b>${andList(direct.map(x => ML[x.m]))}</b> rising`
         : 'Every lift, first to latest',
     help: 'sec-exercise',
-    helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks.`,
+    helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks. The **Guide** has how it's worked out.`,
     body: all.length
       ? html`${shown.map(id =>
           navRow(exName(id), 'liftOpen', { sub: cameSaid(id), value: line(id), data: { ex: id } })

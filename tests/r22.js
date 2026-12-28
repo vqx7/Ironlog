@@ -51,9 +51,12 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await wait(900);
     await A.page.reload(); await A.page.waitForFunction(() => window.__ironlog); await wait(800);
     ok(await ev(() => window.__ironlog.undoStack.length === 1), 'a delete can still be undone after the app is reopened');
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+    // 3.0: Undo is a row of Settings' page "Your Data", "Undo the Last Change" with the change it takes back on the line under it
+    // (2.98: a button "Undo: Workout deleted" on Settings' one page, with how long a change is kept behind its i).
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); [...document.querySelectorAll('#setTab .nav[data-g="data"]')].pop().click(); }); await wait(150);
     // Since 2.30 the button names the change it takes back (RC-4; before, "1 available"), and the words come back with the step after the app is reopened.
-    ok(/Undo: Workout deleted/.test(await ev(() => document.querySelector('#view [data-act="undo"]').textContent)) && /last 7 days/.test(await ev(() => document.querySelector('#view [data-act="undo"]').dataset.tip)), 'Settings offers it, names the delete it takes back after a reopen, and says it keeps a week');
+    const un = await ev(() => { const b = document.querySelector('#view [data-act="undo"]'), row = b && (b.closest('.set') || b); return b ? { name: b.querySelector('b').textContent.trim(), what: b.querySelector('.a > span').textContent.trim(), tip: [b.dataset.tip || '', ...[...row.querySelectorAll('[data-tip]')].map(e => e.dataset.tip)].join(' ') } : null; });
+    ok(!!un && un.name === 'Undo the Last Change' && un.what === 'Workout deleted. Kept 7 days', 'Settings offers it, names the delete it takes back after a reopen, and says it keeps a week', un);
     await ev(() => document.querySelector('#view [data-act="undo"]').click()); await wait(300);
     ok(await ev(([id, n]) => window.__ironlog.state.sessions.some(s => s.id === id) && window.__ironlog.state.sessions.length === n, [sid, n0]), 'Undo after the reload brings the session back');
     await ev(() => window.__ironlog.ACT.histDel({ dataset: { id: window.__ironlog.state.sessions[3].id } })); await wait(100);
@@ -89,7 +92,8 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await wait(400);
     ok(await ev(() => !document.getElementById('obPage') && window.__ironlog.state.sessions.length > 0 && getComputedStyle(document.querySelector('.tabs')).display !== 'none'), 'Look around with sample data: the whole app opens with demo data');
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-    await F.page.click('#demoNote [data-act="demoStart"]'); await wait(300);
+    // 3.0: the demo's note is Today's one message, with its button in it (2.98: a note of its own over Today).
+    await F.page.click('#view #notice [data-act="demoStart"]'); await wait(300);
     ok(await ev(() => { const p = document.getElementById('obPage'); return p && p.dataset.step === 'start' && window.__ironlog.state.sessions.length === 0; }), 'Clear Demo and Set Up: back on Set up with nothing left');
     ok(!F.errors.length, 'no console errors (first run)', F.errors);
     await F.ctx.close();
@@ -117,19 +121,30 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await P.page.fill('[data-f="r"][data-b="0"][data-s="1"]', '1'); await P.page.dispatchEvent('[data-f="r"][data-b="0"][data-s="1"]', 'change');
     await P.page.click('[data-act="sDone"][data-b="0"][data-s="1"]'); await wait(250);
     ok(await ev(() => !document.querySelector('[data-act="sDone"][data-b="0"][data-s="1"]').closest('.sg').classList.contains('prflash')), 'an ordinary set: no pulse');
+    // "Complete Workout" with sets left lists them first in 3.0; "Save 2 Sets" saves the two done.
     await ev(() => { window.__ironlog.state.draft._rampAsked = true; window.__ironlog.state.draft._leftAsked = true; }); await P.page.click('[data-act="finish"]'); await wait(400);
-    const rc = await ev(() => { const b = document.getElementById('recapPR'); return b ? b.innerText.replace(/\s+/g, ' ') : null; });
-    ok(rc && /New PR/i.test(rc) && new RegExp(`×${n}.*was ${g} reps`).test(rc), 'the recap opens with a gold PR block and what it beat', rc);
+    if (await ev(() => !!(window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'finish'))) { await P.page.click('#modal [data-act="finSave"]'); await wait(500); }
+    const rc = await ev(() => { const m = window.__ironlog.ui.modal, b = document.getElementById('recapPR'), sh = document.querySelector('#modal .sheet'); return b && m && m.kind === 'recap' ? { text: b.innerText.replace(/\s+/g, ' '), first: !![...sh.children].find(e => e.id === 'recapPR' || e.classList.contains('rc')) && [...sh.children].find(e => e.id === 'recapPR' || e.classList.contains('rc')).id === 'recapPR' } : null; });
+    // 3.0's block names the lift, then what it beat, then the PR ("was 8 reps at this load or heavier", "Rep PR, 170×13"); 2.98's said the PR first.
+    ok(rc && rc.first && /^New PR /i.test(rc.text) && new RegExp(`was ${g} reps at this load or heavier Rep PR, [\\d.]+×${n}( |$)`).test(rc.text), 'the recap opens with a gold PR block and what it beat', rc);
     await P.page.click('#modal [data-act="mClose"]'); await wait(150);
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-    const bd = await ev(() => { const L = window.__ironlog; const id = L.state.sessions[L.state.sessions.length - 1].ex[0].exId; const rows = [...document.querySelectorAll('#sub-bests .bx')]; const mine = rows.find(r => r.dataset.ex === id); const b = L.allTimeBests(id);
-      return { n: rows.length, lifts: Object.keys(L.IDX().byEx).length, first: rows[0] && rows[0].dataset.ex === id, rec: mine && mine.innerText.replace(/\s+/g, ' '), front: b.front.map(f => [f.p.w, f.p.r]), comp: L.isCompound(L.EX(id)) }; });
-    ok(bd.n === Math.min(6, bd.lifts) && bd.first, 'the board shows the six lifts with the newest records, the newest first', bd);
-    await ev(() => document.querySelector('#sub-bests [data-act="bestsAll"]').click()); await wait(200);
-    ok(await ev(n => document.querySelectorAll('#sub-bests .bx').length === n && !document.querySelector('#sub-bests [data-act="bestsAll"]'), bd.lifts), 'Show all lists every lift');
+    await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(150);
+    // 3.0: Records lists the lifts with a PR in the last 4 weeks, the newest first, the rest behind "N More Lifts", and says how
+    // many there are; "All-Time Bests" opens every lift's heaviest set and best estimate, each with its date; a lift's own
+    // page has its rep records, dated, under "Records". 2.98 had one board of six in Stats, with "Show All".
+    const bd = await ev(async () => { const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms)); const id = L.state.sessions[L.state.sessions.length - 1].ex[0].exId; const d = document.querySelector('#view > [data-mkey="records"]'), more = d.querySelector('[data-act="dashMore"]');
+      const rows = [...d.querySelectorAll('[data-act="liftOpen"]')].filter(r => !more || (r.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING)); const b = L.allTimeBests(id);
+      const out = { n: rows.length, more: more ? +(more.textContent.match(/\d+/) || [0])[0] : 0, said: +((d.innerText.match(/(\d+) lifts? with a PR in the last 4 weeks/) || [])[1] || 0), lifts: Object.keys(L.IDX().byEx).length, first: rows[0] && rows[0].dataset.ex === id, front: b.front.map(f => [f.p.w, f.p.r]), comp: L.isCompound(L.EX(id)) };
+      d.querySelector('[data-act="bestsOpen"]').click(); await w(250);
+      const all = [...document.querySelectorAll('#modal [data-act="liftOpen"]')], mine = all.find(r => r.dataset.ex === id);
+      out.kind = L.ui.modal && L.ui.modal.kind; out.all = all.length; out.showAll = !!document.querySelector('#modal [data-act="bestsAll"]'); out.rec = mine && mine.innerText.replace(/\s+/g, ' ');
+      if (mine) { mine.click(); await w(300); document.querySelectorAll('#view details').forEach(x => { x.open = true; }); await w(150); const r = [...document.querySelectorAll('#view details')].find(x => /^Records/.test(x.querySelector('summary').innerText.trim())); out.page = r ? r.innerText.replace(/\s+/g, ' ') : ''; }
+      return out; });
+    ok(bd.n > 0 && bd.said > 0 && bd.n + bd.more === bd.said && bd.first, 'Records lists the lifts with a PR in the last 4 weeks, the newest first, as many as it says with those behind More Lifts (3.0)', bd);
+    ok(bd.kind === 'bests' && bd.all === bd.lifts && !bd.showAll, 'All-Time Bests lists every lift (3.0)', bd);
     ok(bd.front.every((f, i, a) => i === 0 || (f[0] < a[i - 1][0] && f[1] > a[i - 1][1])), 'rep records: heavier loads first, and each lighter load has more reps (no dominated rows)', bd.front);
     // r30: a best estimate (1RM) only for compound lifts; every best carries its own date.
-    ok((bd.comp ? /best est [^·]*, [A-Z][a-z]{2} \d/.test(bd.rec) : !/best est/.test(bd.rec)) && /heaviest [^·]*, [A-Z][a-z]{2} \d/.test(bd.rec) && /first done/i.test(bd.rec), 'each lift shows its heaviest set with its own date, a best estimate on compound lifts only, and dated rep records', bd.rec);
+    ok((bd.comp ? /best estimate[^·]*, [A-Z][a-z]{2} \d/i.test(bd.rec) : !/best est/i.test(bd.rec)) && /Heaviest[^·]*, [A-Z][a-z]{2} \d/.test(bd.rec) && new RegExp(`Most Reps at Each Weight .*\\d lb [A-Z][a-z]{2} \\d+ ${n} reps`, 'i').test(bd.page || ''), 'each lift shows its heaviest set with its own date, a best estimate on compound lifts only, and dated rep records', bd);
     ok(!P.errors.length, 'no console errors (PRs)', P.errors);
     await P.ctx.close();
   }
@@ -148,14 +163,14 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     // Remove a day with exercises in it.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.bRoutine = L.state.activeRoutineId; L.render(); });
     const d0 = await ev(() => { const R = window.__ironlog.state.routines.find(r => r.id === window.__ironlog.state.activeRoutineId); return { n: R.days.length, id: R.days[1].id }; });
-    await ev(() => window.__ironlog.ACT.dDel({ dataset: { day: '1' } })); await wait(100);
+    await ev(id => window.__ironlog.ACT.dDel({ dataset: { id } }), d0.id); await wait(100); // "Delete Day" in Day Options names its day by id in 3.0
     await ev(() => window.__refresh()); await okBtn();
     let sv = await saved(); let R = sv.routines.find(r => r.id === sv.activeRoutineId);
     ok(R.days.length === d0.n - 1 && !R.days.some(d => d.id === d0.id), 'Remove day, confirmed after a refresh: removed and saved', { was: d0.n, now: R.days.length });
     // Delete a routine.
     // A routine of the lifter's own (renamed): a ready-made one left unchanged is not kept in Recently deleted since r34.1.
     const rid = await ev(() => { const L = window.__ironlog; const r = L.state.routines.find(x => x.id !== L.state.activeRoutineId); r.name = r.name + ' (mine)'; L.saveNow(); L.ui.bRoutine = r.id; L.render(); return r.id; });
-    await ev(() => window.__ironlog.ACT.rDel()); await wait(100);
+    await ev(id => window.__ironlog.ACT.rDel({ dataset: { id } }), rid); await wait(100); // the routine's own Options name it by id in 3.0
     await ev(() => window.__refresh()); await okBtn();
     sv = await saved();
     ok(!sv.routines.some(r => r.id === rid) && sv.trash.some(t => t.kind === 'routine'), 'Delete routine, confirmed after a refresh: gone, in Recently Deleted, saved');
@@ -177,17 +192,30 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     await ev(() => document.querySelector('#modal [data-act="exSave"]').click()); await wait(400);
     sv = await saved();
     ok((sv.exercises.find(e => e.id === 'bench') || {}).note === 'Pause on the chest', 'Exercise sheet saved after a refresh: the edit is kept and saved');
-    // Drags finish against the current state.
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.bRoutine = L.state.activeRoutineId; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); });
+    // Moves finish against the current state. In 3.0 a day is moved by "Move to Another Day" in Day Options (onto a workout,
+    // the two change places) and an exercise by "Move To" on its opened row; 2.98 dragged both. Each sheet or row is
+    // open across the refresh, and the pick comes after it.
+    await ev(() => { const L = window.__ironlog; L.ui.modal = null; L.ui.pages = []; L.ui.tab = 'program'; L.ui.bRoutine = L.state.activeRoutineId; L.render(); });
     await wait(300);
     const before = await ev(() => window.__ironlog.state.routines.find(r => r.id === window.__ironlog.state.activeRoutineId).days.map(d => d.id));
-    await ev(() => { window.__refresh(); const dl = document.getElementById('dayList'); window.Sortable.get(dl).options.onEnd({ oldIndex: 0, newIndex: 1, from: dl, to: dl, item: dl.children[0] }); }); await wait(400);
+    await ev(id => window.__ironlog.ACT.dayPlace({ dataset: { id } }), before[0]); await wait(200);
+    await ev(() => window.__refresh()); await wait(100);
+    await ev(() => document.querySelector('#modal [data-act="dayPlaced"][data-i="1"]').click()); await wait(400);
     sv = await saved(); R = sv.routines.find(r => r.id === sv.activeRoutineId);
     ok(R.days[0].id === before[1] && R.days[1].id === before[0], 'reordering days after a refresh: the new order is saved');
-    const mv = await ev(() => { window.__refresh(); const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const lists = [...document.querySelectorAll('ul.items')]; const from = lists[0], to = lists[1]; const exId = R.days[+from.dataset.day].items[0].exId;
-      window.Sortable.get(from).options.onEnd({ oldIndex: 0, newIndex: 0, from, to, item: from.children[0] }); return { exId, to: +to.dataset.day }; }); await wait(400);
+    await ev(() => { const L = window.__ironlog; L.ui.modal = null; L.render(); });
+    // The first day's first exercise, its row opened, then "Move To" the second day chosen after the refresh.
+    const mv = await ev(async () => { const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms)); const R = L.state.routines.find(r => r.id === L.state.activeRoutineId);
+      if (!document.querySelector('#view ul.items[data-day="0"]')) { document.querySelectorAll('#dayList [data-act="dFold"]')[0].click(); await w(200); }
+      const li = document.querySelector('#view ul.items[data-day="0"] > li'), uid = li.dataset.uid, exId = R.days[0].items[0].exId, n = [R.days[0].items.length, R.days[1].items.length];
+      li.querySelector('[data-act="toggleItem"]').click(); await w(200);
+      window.__refresh(); await w(100);
+      const sel = document.querySelector(`#view select[data-moveto="${uid}"]`); if (!sel) return { noSelect: true };
+      const opt = [...sel.options].find(o => /^1(:|$)/.test(o.value)); if (!opt) return { noDay: [...sel.options].map(o => o.value) };
+      sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); await w(400);
+      return { exId, to: 1, n }; });
     sv = await saved(); R = sv.routines.find(r => r.id === sv.activeRoutineId);
-    ok(R.days[mv.to].items[0].exId === mv.exId, 'moving an exercise to another day after a refresh: moved and saved', mv);
+    ok(!mv.noSelect && !mv.noDay && R.days[mv.to].items.filter(it => it.exId === mv.exId).length === 1 && R.days[mv.to].items.length === mv.n[1] + 1 && R.days[0].items.length === mv.n[0] - 1 && !R.days[0].items.some(it => it.exId === mv.exId), 'moving an exercise to another day after a refresh: moved and saved', mv);
     ok(!S.errors.length, 'no console errors (refresh)', S.errors);
     await S.ctx.close();
   }

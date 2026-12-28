@@ -20,15 +20,9 @@ export const easyTag = (s: { deload?: boolean | undefined; light?: boolean | und
 
 /* ---------- dates and times ---------- */
 
-/* Today's date without the comma (V): "Mon Oct 12". Built from two
-   parts so every locale keeps its own day and month words. */
+/** Today's date, as Today's card says it. */
 export function todayEye(): string {
-  const d = new Date();
-  return (
-    d.toLocaleDateString(undefined, { weekday: 'short' }) +
-    ' ' +
-    d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  );
+  return fmtDayDate(today());
 }
 
 /* A session's start time, for telling two sessions on one day apart. */
@@ -192,6 +186,8 @@ export const fmtDayBrief = (s: string, now: string): string =>
    says its dates with fmtDateFrom and the model's today instead. */
 /** A date as "Oct 17", with its year when it is not this year's ("Dec 15, 2025"). */
 export const fmtDate = (s: string): string => fmtDateFrom(s, today());
+/** The same with its weekday, without a comma (V): "Mon Oct 12". */
+export const fmtDayDate = (s: string): string => `${fmtWith('wd', { weekday: 'short' }, s)} ${fmtDate(s)}`;
 
 /* ---------- effort ---------- */
 

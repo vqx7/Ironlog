@@ -35,6 +35,8 @@ export function cycleStateIn(
   restIdx: number;
   skipped: boolean;
   skips: Set<number>;
+  /** A workout of it is done on that date: the next one waits for the day after. */
+  trained: boolean;
 } {
   const n = R.days.length;
   const T = asOf || M.today();
@@ -63,7 +65,8 @@ export function cycleStateIn(
       restToday: false,
       restIdx: -1,
       skipped: false,
-      skips: new Set()
+      skips: new Set(),
+      trained: false
     };
   const next = nextTrainIdx(R, L.i);
   const done = new Set<number>();
@@ -99,7 +102,8 @@ export function cycleStateIn(
     restToday,
     restIdx: restToday ? (L.i + since) % n : -1,
     skipped: !!L.skip,
-    skips
+    skips,
+    trained: mine.some(x => !x.skip && x.s.date === T)
   };
 }
 
@@ -120,7 +124,7 @@ export function cycleProjectionIn(M: Model, R: Routine, days?: number): Record<s
   const cs = cycleStateIn(M, R);
   const out: Record<string, number> = {};
   let idx: number, start: string;
-  if (cs.lastDate === t && !cs.skipped) {
+  if (cs.trained) {
     idx = (cs.last + 1) % n;
     start = addDays(t, 1);
   } else if (cs.restToday) {
@@ -399,7 +403,7 @@ export function dayStatesIn(
     const p = ahead[d];
     let next: DayPart[] = [];
     if (here) next = due[d] || [];
-    else if (d === t && cs && !cs.restToday && cs.lastDate !== t && !taken) {
+    else if (d === t && cs && !cs.restToday && !cs.trained && !taken) {
       const x = R.days[cs.next];
       if (x) next = [{ di: cs.next, part: 1, name: x.name, is: 'today' }];
     } else if (p && !p.day.rest && p.day.items.length)
@@ -546,10 +550,6 @@ export function cardIn(M: Model, picked: Picked | null, free: boolean): Card {
     });
   const gone = now.own.find(x => x.is === 'skipped');
   if (gone) return card('skipped', gone.di, gone.part, { next: next() });
-  if (!weekly) {
-    const cs = cycleStateIn(M, R);
-    if (cs.skipped && cs.lastDate === t) return card('skipped', cs.last, 1, { next: next() });
-  }
   if (now.rest === 'plan') return card('rest', at, 1, { next: next() });
   return card('empty', at);
 }

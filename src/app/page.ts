@@ -10,7 +10,7 @@ import { html, render as draw } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { APP_VERSION, DARK_BG, STORAGE_ID, VERSION_LINE } from './config';
 import { ACCENT0, styleNow } from './layout';
-import { numIn } from './util';
+import { numIn, today } from './util';
 import { arr } from './records';
 import { MENU_ICON } from './icons';
 import { LOST_LINE, PHOTO_TIP, device, log, prefDel, prefGet, prefSet, saveStateNow } from './storage';
@@ -376,12 +376,15 @@ function renderModalBody(keep: boolean): void {
    down the exercise editor would go back to its first line and drop the
    cursor. When the same sheet is redrawn, its scroll positions and
    the focused field (with the caret) are put back. */
+/** The day the open sheet was last drawn for. */
+let sheetDrawnFor = '';
 /** Draws the open sheet, or hides the sheet layer when none is open. */
 export function renderModal(): void {
   const el = document.getElementById('modal');
   if (!el) return;
   const m = ui.modal;
   const same = !!m && lastDrawn === m && !el.hidden;
+  sheetDrawnFor = today();
   const old = same ? el.querySelector('.sheet') : null,
     oldIn = same ? el.querySelector('.sheet-scroll') : null;
   const st = old ? old.scrollTop : 0,
@@ -423,6 +426,15 @@ export function renderModal(): void {
         // Putting the caret back is best effort.
       }
   }
+}
+
+/* A new day with the app left open: the sheet open is drawn again for it, so a date it offers is today's, not last
+   night's, and what was typed stays; the screen under it follows when it closes (closeModal). */
+/** Draws the open sheet, or the screen, again where it was last drawn on an earlier day. */
+export function drawNewDay(): void {
+  if (ui.modal) {
+    if (sheetDrawnFor !== today()) renderModal();
+  } else if (drawnBeforeToday()) rerenderKeepScroll();
 }
 
 /** Opens a sheet (over the one open, which it replaces). */

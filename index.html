@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<meta name="app-build" content="2026.12.27-r157">
+<meta name="app-build" content="2026.12.28-r158">
 <title>Ironlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -542,7 +542,7 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 :is(.nav,.stk) .a span{display:block;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
 .nav .v{flex:none;max-width:52%;text-align:right;font-size:calc(14*var(--t));color:var(--muted);font-variant-numeric:tabular-nums}
 .nav .v b{display:block;font-size:calc(16*var(--t));font-weight:700;color:var(--ink)}
-.nav .v b.fit{font-size:calc(14*var(--t));color:var(--green)}
+.nav b .fit{font-style:normal;font-size:calc(13*var(--t));color:var(--green);margin-left:4px}
 .nav .ij{color:var(--red);font-weight:600}
 .nav[disabled]{opacity:.45;cursor:default}
 .go{flex:none;width:8px;height:8px;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:rotate(45deg);margin:0 3px 0 2px}
@@ -558,6 +558,10 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 /* A switch: 30 px tall to look at, 44 to press. */
 .swt{flex:none;width:50px;height:30px;border-radius:999px;background:var(--surface-3);position:relative;border:0;padding:0;cursor:pointer}
 .swt::before{content:"";position:absolute;inset:-7px}
+/* In a row of its own the whole row presses it, its words too; the i beside them stays its own. */
+.nav:has(>.swt):not([data-mkey]){position:relative;overflow:hidden}
+.nav:not([data-mkey])>.swt::before{inset:-60px -20px -60px -100vw}
+.nav:has(>.swt) .tipi{position:relative;z-index:1}
 .swt::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
 .swt.on{background:var(--volt)}.swt.on::after{left:23px;background:var(--on-volt)}
 .stk .a{display:block}
@@ -2732,8 +2736,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var PREVIEW_NAME = `${APP_NAME} Preview`;
   var WORDMARK = { mark: "I", strong: "ron", light: "log" };
   var DARK_BG = "#08090b";
-  var DISPLAY_VERSION = "2.98";
-  var APP_VERSION = "2026.12.27-r157";
+  var DISPLAY_VERSION = "3.0";
+  var APP_VERSION = "2026.12.28-r158";
   var COPYRIGHT = "© 2026 VS";
   var VERSION_LINE = `${DISPLAY_VERSION} (build ${APP_VERSION})`;
   var SITE_HOST = "ironapp.org";
@@ -7742,8 +7746,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var workoutName = (s3, none = "Workout") => (s3.dayName || none).replace(/ \((?:lighter|deload)\)$/i, "");
   var easyTag = (s3) => s3.deload ? "Deload" : s3.light ? "Lighter" : "";
   function todayEye() {
-    const d3 = /* @__PURE__ */ new Date();
-    return d3.toLocaleDateString(void 0, { weekday: "short" }) + " " + d3.toLocaleDateString(void 0, { month: "short", day: "numeric" });
+    return fmtDayDate(today());
   }
   function sessTm(x2) {
     try {
@@ -7816,6 +7819,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var DAY_ALONE_DAYS = 300;
   var fmtDayBrief = (s3, now3) => daysBetween(s3, now3) > DAY_ALONE_DAYS ? String(yearOf(s3)) : fmtDay(s3);
   var fmtDate = (s3) => fmtDateFrom(s3, today());
+  var fmtDayDate = (s3) => `${fmtWith("wd", { weekday: "short" }, s3)} ${fmtDate(s3)}`;
   function effScale(v3) {
     return v3 === "half" || v3 === "rpe" ? v3 : "whole";
   }
@@ -11854,7 +11858,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         restToday: false,
         restIdx: -1,
         skipped: false,
-        skips: /* @__PURE__ */ new Set()
+        skips: /* @__PURE__ */ new Set(),
+        trained: false
       };
     const next2 = nextTrainIdx(R2, L2.i);
     const done = /* @__PURE__ */ new Set();
@@ -11889,7 +11894,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       restToday,
       restIdx: restToday ? (L2.i + since) % n3 : -1,
       skipped: !!L2.skip,
-      skips
+      skips,
+      trained: mine2.some((x2) => !x2.skip && x2.s.date === T2)
     };
   }
   function cycleProjectionIn(M3, R2, days) {
@@ -11898,7 +11904,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const cs = cycleStateIn(M3, R2);
     const out = {};
     let idx, start2;
-    if (cs.lastDate === t4 && !cs.skipped) {
+    if (cs.trained) {
       idx = (cs.last + 1) % n3;
       start2 = addDays(t4, 1);
     } else if (cs.restToday) {
@@ -12045,7 +12051,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       const p3 = ahead[d3];
       let next2 = [];
       if (here) next2 = due[d3] || [];
-      else if (d3 === t4 && cs && !cs.restToday && cs.lastDate !== t4 && !taken) {
+      else if (d3 === t4 && cs && !cs.restToday && !cs.trained && !taken) {
         const x2 = R2.days[cs.next];
         if (x2) next2 = [{ di: cs.next, part: 1, name: x2.name, is: "today" }];
       } else if (p3 && !p3.day.rest && p3.day.items.length)
@@ -12133,10 +12139,6 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       });
     const gone2 = now3.own.find((x2) => x2.is === "skipped");
     if (gone2) return card2("skipped", gone2.di, gone2.part, { next: next2() });
-    if (!weekly) {
-      const cs = cycleStateIn(M3, R2);
-      if (cs.skipped && cs.lastDate === t4) return card2("skipped", cs.last, 1, { next: next2() });
-    }
     if (now3.rest === "plan") return card2("rest", at2, 1, { next: next2() });
     return card2("empty", at2);
   }
@@ -13748,7 +13750,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   };
   function behindNextIn(M3, id) {
     if (IDXIn(M3).exStats[id]?.trend.word === "down" && allSlowIn(M3))
-      return "Check sleep and recovery before adding sets.";
+      return `Check ${losingIn(M3) ? "food and sleep" : "sleep and recovery"} before adding sets.`;
     const x2 = IDXIn(M3).exStats[id]?.last, rr = x2?.rr, R2 = activeRoutineIn(M3);
     const sess = x2 && M3.s.sessions.find((q) => q.id === x2.sid);
     const day = R2.days.find((d3) => !!sess && d3.id === sess.dayId && d3.items.some((it) => it.exId === id)) || (rr ? R2.days.find((d3) => d3.items.some((it) => it.exId === id && +it.repMin === rr[0] && +it.repMax === rr[1])) : void 0);
@@ -23129,11 +23131,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       if (hd && !sh.hasAttribute("aria-label")) sh.setAttribute("aria-label", hd.textContent || "Dialog");
     }
   }
+  var sheetDrawnFor = "";
   function renderModal() {
     const el = document.getElementById("modal");
     if (!el) return;
     const m3 = ui.modal;
     const same3 = !!m3 && lastDrawn === m3 && !el.hidden;
+    sheetDrawnFor = today();
     const old = same3 ? el.querySelector(".sheet") : null, oldIn = same3 ? el.querySelector(".sheet-scroll") : null;
     const st = old ? old.scrollTop : 0, ist = oldIn ? oldIn.scrollTop : 0;
     const ae = document.activeElement;
@@ -23168,6 +23172,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         } catch (e5) {
         }
     }
+  }
+  function drawNewDay() {
+    if (ui.modal) {
+      if (sheetDrawnFor !== today()) renderModal();
+    } else if (drawnBeforeToday()) rerenderKeepScroll();
   }
   function openModal(m3) {
     const fresh3 = !ui.modal;
@@ -23400,7 +23409,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
     <p class="small">${m3.ex ? `${m3.ex} counts` : "Pull-ups, dips and push-ups count"} it, plus any weight you add. In a workout, type only what you add.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField("bwSheetVal", { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap("bwSheetVal")}</div>
-    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} value=${m3.date || t4} max=${t4}></label><label class="field">Waist (${LU()})${i4(LU(), b`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
+    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} .value=${m3.date || t4} max=${t4}></label><label class="field">Waist (${LU()})${i4(LU(), b`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
     <p class="small muted">Optional.${last ? ` Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}.` : ""}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
@@ -24473,7 +24482,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     return said5.length ? b`<span class="s">Asked: ${said5.join(", ")}</span>` : A;
   }
   function prBadge(n3) {
-    const said5 = count(n3, "PR");
+    const said5 = `${count(n3, "PR")} smashed`;
     return b`<span class="prb" role="img" aria-label=${said5} data-tip=${said5}>${markup(PR_ICON)}</span>`;
   }
   var setsLine = (ex, sets) => b`<span class="s">${sets.map((x2) => setStr(ex, x2)).join(", ")}${histUnits(ex)}</span>`;
@@ -27507,7 +27516,7 @@ ${months.map(
             "undo",
             "Undo the Last Change",
             navRow("Undo the Last Change", "undo", {
-              sub: undoStack.length ? undoLabel().replace(/^Undo:? */, "") : "Nothing to undo",
+              sub: undoStack.length ? `${undoLabel().replace(/^Undo:? */, "")}. Kept ${UNDO_DAYS} days` : "Nothing to undo",
               off: !undoStack.length
             })
           )
@@ -28784,7 +28793,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   var FIRST_NOTE = "Weights show after your first workout.";
   var num2 = (v3) => +(v3 ?? NaN);
   var pcOf = (share) => String(r1(share * PERCENT));
-  var nextTime = () => ({ before: today(), deload: deloadToday() });
+  var nextTime = () => ({ deload: deloadToday() });
   var openOf = (uid2) => ui.setsOpen?.uid === uid2 ? ui.setsOpen : { uid: uid2 };
   var sameAt = (a2, b2) => !!a2 && a2.week === b2.week && a2.i === b2.i;
   function itemSaid(d3, it, ex) {
@@ -29271,9 +29280,7 @@ ${group([
       navRow("Weekly Sets", "pvolOpen", {
         sub: vol.of ? `${vol.on} of ${count(vol.of, "muscle")} on target` : "What this routine plans for each muscle"
       }),
-      navRow("Exercise Library", "planLib", {
-        sub: `${state.exercises.filter((e5) => !e5.archived).length} exercises, and your own`
-      })
+      navRow("Exercise Library", "planLib")
     ])}${othersPart(R2)}`;
   }
   function namesLift(data, id) {
@@ -30508,6 +30515,7 @@ ${titlePart(r4.title)}
       out.what = `PR, ${set}`;
       out.was = "your strongest set yet";
     }
+    if (pr.heavy) more.push(`Heaviest yet: ${setShort(e5, pr.heavy)}`);
     const plan = d3.ex.find(
       (b2) => b2.exId === pr.exId && b2.sets.some((s3) => s3.done && Number(s3.r) === pr.r && (s3.w ?? 0) === pr.w)
     )?.plan;
@@ -31016,8 +31024,9 @@ ${titlePart(r4.title)}
     const low = loweredTo(b2), up = low == null && raisedByApp(b2) ? loadAhead(b2) : null, now3 = low ?? (up != null && w2 != null && up > w2 ? up : null);
     const l4 = card2.length > 1 ? `Target, ${one ? `set ${first}` : `sets ${first}-${first + sets - 1}`}` : now3 != null ? `Now, ${load2(now3)}` : w2 == null ? "Target" : `Target, ${load2(w2)}`;
     const beat = p3?.beat ? { l: "Beaten", met: true } : { l: l4 };
+    const won = p3?.beat && p3.by && (p3.got ?? 0) < p3.of ? p3.by : null;
+    if (won) return { ...beat, n: setShort(ex, { w: won.w, r: won.r, u: won.u }), tip };
     if (p3?.got != null) return { ...beat, n: String(p3.got), of: `of ${p3.of}${ex.timed ? "s" : " reps"}`, tip };
-    if (p3?.beat && p3.by) return { ...beat, n: setShort(ex, { w: p3.by.w, r: p3.by.r, u: p3.by.u }), tip };
     if (low != null) return { l: l4, n: `${b2.plan.repMin}+`, of: "a set", tip };
     return { ...beat, n: n3, of: one && w2 != null && of === "reps" ? `at ${load2(w2)}` : of, tip };
   }
@@ -32420,7 +32429,7 @@ ${titlePart(r4.title)}
       ),
       help: "sec-volume",
       helpBody: "A working set counts 1 for its main muscle and half for each helping muscle. Targets come from your plan until you type your own.",
-      body: noLog() ? b`<p class="muted u-m0">Fills in after a few workouts.</p>` : b`${bars}${hurt.length ? b`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : A}<div class="row u-mt10"><button type="button" class="btn sm" data-act="weekSetsOpen">Week by Week</button>${more ? b`<button type="button" class="btn sm" ${tap("dashMore", { k: "tracked" })}>${more} More</button>` : A}<button type="button" class="btn sm" data-act="bandsGo">Targets</button></div>
+      body: noLog() ? b`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartsLoading()}` : b`${bars}${hurt.length ? b`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : A}<div class="row u-mt10"><button type="button" class="btn sm" data-act="weekSetsOpen">Week by Week</button>${more ? b`<button type="button" class="btn sm" ${tap("dashMore", { k: "tracked" })}>${more} More</button>` : A}<button type="button" class="btn sm" data-act="bandsGo">Targets</button></div>
 <h4 class="gl">Balance</h4><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartsLoading()}${rs.week ? b`<p class="small muted u-tc">This week so far.</p>` : rs.old ? b`<p class="small muted u-tc">Nothing logged in the last ${regionWk()} weeks: showing ${rs.label}.</p>` : A}${state.measurements.length ? subsection("dash:sub:size", "Size Check", sizeBody(), "", "sub-size") : A}`
     });
   }
@@ -32710,7 +32719,7 @@ ${group(
       // The lifts are named above, in Progress; here, the muscles.
       sub: !all.length ? "Nothing logged yet" : direct.length ? b`<b>${andList(direct.map((x2) => ML[x2.m]))}</b> rising` : "Every lift, first to latest",
       help: "sec-exercise",
-      helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks.`,
+      helpBody: `Each lift's best set, first and latest. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks. The **Guide** has how it's worked out.`,
       body: all.length ? b`${shown3.map(
         (id) => navRow(exName(id), "liftOpen", { sub: cameSaid(id), value: line(id), data: { ex: id } })
       )}${all.length > shown3.length ? moreButton("lifts", `${all.length - shown3.length} More ${all.length - shown3.length === 1 ? "Lift" : "Lifts"}`) : A}${said5 ? b`<h4 class="gl">By Muscle</h4>${muscles2}` : A}` : b`<p class="muted u-m0">Every lift you log is listed here, with how far it has come.</p>`
@@ -38036,6 +38045,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       const R2 = state.routines.find((x2) => x2.id === t4.dataset.id), next2 = state.routines.find((x2) => x2.id !== R2?.id);
       if (!R2 || !next2) return;
       const used = R2.id === state.activeRoutineId;
+      const held7 = () => state.routines.find((r4) => r4.id === R2.id);
       confirmBox(
         `Delete ${R2.name}?`,
         `${used ? `**${next2.name}** takes its place. ` : ""}Your workouts are kept. ${plainTemplate(R2) ? "It can be picked again under **+ Routine**." : `The routine stays in **Recently Deleted** for ${TRASH_DAYS} days.`}`,
@@ -38043,11 +38053,12 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         () => {
           const done = act(
             () => {
-              toTrash("routine", R2);
+              const at2 = held7();
+              if (at2) toTrash("routine", at2);
               state.routines = state.routines.filter((r4) => r4.id !== R2.id);
               if (state.activeRoutineId === R2.id) state.activeRoutineId = next2.id;
             },
-            { core: true, check: () => state.routines.includes(R2) && state.routines.length >= 2, undo: true }
+            { core: true, check: () => !!held7() && state.routines.length >= 2, undo: true }
           );
           closeSheets();
           if (done && ui.bRoutine === R2.id) ui.bRoutine = state.activeRoutineId;
@@ -40461,10 +40472,10 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") return;
       wakeOn();
-      if (!ui.modal && drawnBeforeToday()) rerenderKeepScroll();
+      drawNewDay();
     });
     setInterval(() => {
-      if (document.visibilityState === "visible" && !ui.modal && drawnBeforeToday()) rerenderKeepScroll();
+      if (document.visibilityState === "visible") drawNewDay();
     }, NEW_DAY_MS);
     const picsAgain = () => {
       picsRefresh().then(
@@ -40939,7 +40950,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         "today",
         "Today",
         `<p><b>The Card at the Top</b> is the next day of your routine. <b>Start Workout</b> begins it; <b>Change</b> has everything else: <b>Short on Time</b>, <b>Limited Equipment</b>, <b>Pick for Me</b>, <b>Freestyle</b>, <b>Log Cardio</b>, another day of your plan, and <b>Skip It</b>; <b>Take a Break</b> has a deload, rest days, and an injury. With <b>Settings</b>, <b>Workout</b>, <b>Today Starts With</b> on <b>Freestyle</b>, the card starts an empty workout instead, with the plan's day in <b>Change</b>; your week is then measured by its workouts and sets, not a plan.</p>
-   <p><b>Set Weekdays</b>: a workout done on another day counts for its own day, so the week adapts to a day that slipped. The card offers the earliest workout this week still to do, carried over, with <b>Skip It</b> to let it go and today's own a tap away; once today's is done, the next one this week. A workout skipped is not owed that week: not missed, and the week asks one less. A day can hold a second workout from <b>Add a Second Workout</b> in <b>Plan</b>, and the card offers it once the first is done.</p>
+   <p><b>Set Weekdays</b>: a workout done on another day counts for its own day, so the week adapts to a day that slipped. The card offers the earliest workout this week still to do, says which day it moved from, and has <b>Skip It</b> to let it go and today's own a tap away; once today's is done, the next one this week. A workout skipped is not owed that week: not missed, and the week asks one less. A day can hold a second workout from <b>Add a Second Workout</b> in <b>Plan</b>, and the card offers it once the first is done.</p>
    <p><b>Take a Break</b>: <b>Deload</b> is ${shareWords(LIGHTER_SET_SHARE)} the sets, rounded up, about ${pctOf(LIGHT_SHARE)}% of the loads, ${LIGHT_RIR} or more reps in reserve, and nothing to beat; <b>Rest</b> is days off; <b>Injury</b> holds one area. Pick the days on the calendar, from any day or a past one, for a day, a week, two, or to a day you tap; it ends by itself. A rest day plans nothing and is never missed: the week asks that much less, a cycle waits, and the streak skips a week of rest. A workout on a deload day is a deload, even one marked after it was saved. A lift you still do at its usual load and reps, for as many sets, counts in full for that lift: its next target and its trend; a lift done lighter, or for fewer reps or sets, does not. A PR counts on any day. After ${LIGHTER_ASK.weeks} full weeks in a row the card may offer a deload: the rules are under <b>Weekly Sets and Stats</b>.</p>
    <p><b>Short on Time</b>: give your minutes. Sets come off down to ${SHORT_MIN_SETS} per exercise, then exercises not started drop out. Priority muscles, muscles in <b>Where to Focus</b>, exercises you have started, and at least one exercise per muscle are kept longest. Done sets are never touched. Trimmed work does not count against trends. Undo puts it back.</p>
    <p><b>Minutes</b>, as in ~75 min, are worked out from your sets, reps, and rest. Once you have finished ${PACE_MIN} workouts in the app in the last ${PACE_DAYS / WEEK_DAYS} weeks, they follow how long yours take against that estimate: the typical one of your newest ${PACE_N}, so one long day does not move it, and a clock left running is left out.</p>
@@ -40947,7 +40958,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Freestyle</b>: any exercises, added as you go, not tied to a routine day, so your cycle stays put.</p>
    <p><b>Two Workouts in a Day</b> are kept in the order you started them, and a calendar day with two asks which to open. A lift done again the same day in the same rep range asks what it did earlier that day, with no step up; in another range, that range's rules apply. The next day's target comes from the better of the two.</p>
    <p><b>Weigh-In</b>: a card asks for your bodyweight every ${BW_EVERY_DEFAULT / WEEK_DAYS} weeks once you have weighed in or log bodyweight lifts. <b>Weigh-In Reminder</b>, in <b>Settings</b>, <b>You</b>, sets how often: every week, 2 weeks, month, or off. Pull-ups, dips, and push-ups are read at your latest weigh-in.</p>
-   <p><b>This Week</b> counts the week's sets against those planned; <b>Month</b> shows the calendar instead, and the title becomes <b>This Month</b>. The bar at the top of every tab is this week: filled is a day you lifted, a colored outline is cardio only, a gray ring is a workout planned ahead, and on set weekdays a red ring is one missed and a plain day one done on another day. Tap an empty past day to log a workout for it. The calendar shows the workouts planned ahead the same way, for a year: tap one to see it on Today; a routine done in order is counted on from where you are, one day at a time, and rest days planned ahead plan nothing and hold it where it is. A rest day or a workout skipped reads as rest on the bar.</p>`
+   <p><b>This Week</b> counts the week's sets against those planned; <b>Month</b> shows the calendar instead, and the title becomes <b>This Month</b>. The bar at the top of every tab is this week: filled is a day you lifted, a colored outline is cardio only, a gray ring is a workout planned ahead, and on set weekdays a dashed ring is one still to do and a plain day one done on another day. Tap an empty past day to log a workout for it. The calendar shows the workouts planned ahead the same way, for a year: tap one to see it on Today; a routine done in order is counted on from where you are, one day at a time, and rest days planned ahead plan nothing and hold it where it is. A rest day or a workout skipped reads as rest on the bar.</p>`
       ],
       [
         "log",
@@ -41301,7 +41312,7 @@ ${group(liftRows(day))}
     const body = [...s3.done.map(donePart2), ...s3.due.map((x2) => duePart(x2, s3))];
     return sheet3(
       "dayH",
-      s3.at === "today" ? "Today" : fmtWith("dayS", { weekday: "short", month: "short", day: "numeric" }, m3.date),
+      s3.at === "today" ? "Today" : fmtDayDate(m3.date),
       body.length ? body : b`<p class="small muted">${daySaid(s3) || "Nothing planned"}</p><div class="row"><button type="button" class="btn sm" data-act="planDay">Open Plan</button></div>`
     );
   }
@@ -41314,7 +41325,8 @@ ${group(liftRows(day))}
       return x2?.is === "ahead" ? `planned ${WEEKDAYS[di]}` : x2?.is ?? "";
     }
     const cs = cycleState(R2);
-    return di === cs.next ? "next" : di === cs.last && cs.lastDate ? `done ${fmtDate(cs.lastDate)}` : "";
+    if (di === cs.next) return "next";
+    return di === cs.last && cs.lastDate ? `${cs.skipped ? "skipped" : "done"} ${fmtDate(cs.lastDate)}` : "";
   }
   function changeSheet(m3) {
     const R2 = activeRoutine(), weekly = R2.schedule === "weekly", all = R2.days.flatMap(
@@ -41361,6 +41373,10 @@ ${group(liftRows(day))}
   }
   var DAY_PICKS = 3;
   var READY = { rest: 0.5, lighter: 0.85 };
+  function startRow(name, sub, x2, lead) {
+    const part = x2.part === 2 ? "2" : A;
+    return b`<div class="nav lb"><button type="button" class="a" data-act="dayPick" data-i=${x2.i} data-part=${part}><b>${name}</b><span>${sub}</span></button><button type="button" class=${lead ? "btn sm primary" : "btn sm"} data-act="altGo" data-go="startSession" data-day=${x2.i} data-part=${part} aria-label=${`Start ${x2.day.name}`}>Start</button></div>`;
+  }
   function pickTodaySheet() {
     const rk = rankDays(), top = rk.rows.slice(0, DAY_PICKS), best = top[0];
     if (!best)
@@ -41369,17 +41385,17 @@ ${group(liftRows(day))}
         "Pick for Me",
         b`<p class="small">Your routine has no exercises yet.</p>${group(navRow("Freestyle", "altGo", { sub: "Add exercises as you go", data: { go: "startFree" } }))}`
       );
-    const data = (x2) => ({ i: x2.i, part: x2.part === 2 ? 2 : void 0 });
     return sheet3(
       "ptH",
       "Pick for Me",
       b`${best.ready < READY.rest ? b`<p class="callout yellow u-m0">Every day left works muscles trained in the last day or two. Resting is fine. To train anyway, the first is the most rested.</p>` : A}${group(
         top.map(
-          (x2, k2) => navRow(x2.day.name, "dayPick", {
-            sub: [x2.plan ? "" : upFirst(whenSaid(x2.i, x2.part)), ...dayWhy(x2)].filter(Boolean).join(". "),
-            value: k2 ? void 0 : b`<b class="fit">Best Fit</b>`,
-            data: data(x2)
-          })
+          (x2, k2) => startRow(
+            k2 ? x2.day.name : b`${x2.day.name} <i class="fit">Best Fit</i>`,
+            [x2.plan ? "" : upFirst(whenSaid(x2.i, x2.part)), ...dayWhy(x2)].filter(Boolean).join(". "),
+            x2,
+            !k2
+          )
         )
       )}${!rk.deload && best.ready < READY.lighter ? b`<div class="row"><button type="button" class="btn sm" data-act="altGo" data-go="startSession" data-day=${best.i} data-part=${best.part === 2 ? "2" : A} data-light="1">Start ${best.day.name} Lighter</button></div>` : A}<p class="small muted hastip u-m10-0-0" data-tip=${`Ranked by each muscle's last 7 days against your targets, how lately it was trained hard, your injuries, and what your plan has next. The days a muscle needs are a rule of thumb: how you feel wins.${activeRoutine().schedule === "weekly" ? "" : " Your routine goes on from the day you do."}`}>How This Is Ranked</p>`
     );
@@ -41770,7 +41786,7 @@ ${liftsPart(m3)}`;
   function nextPart2(exId) {
     const next2 = nextWith(exId);
     if (EX(exId).archived || !next2 && !IDX().byEx[exId]) return A;
-    const it = next2?.day.items.find((x2) => x2.exId === exId), plan = next2 && it ? planOn(next2.day, it) : planFor(exId, activeRoutine()), ex = it ? shownEx(it) : EX(exId), { lines } = askLines(exId, plan, { deload: deloadToday(), before: today() });
+    const it = next2?.day.items.find((x2) => x2.exId === exId), plan = next2 && it ? planOn(next2.day, it) : planFor(exId, activeRoutine()), ex = it ? shownEx(it) : EX(exId), on = next2?.d ?? void 0, { lines } = askLines(exId, plan, { deload: breakOn(on ?? today())?.k === "deload", before: on });
     const rows3 = lines.length > LINES_SHOWN ? [brief(ex, lines)] : lines.map((l4) => askSaid(ex, l4)), lead = lines.find((l4) => l4.sg.brings != null) ?? lines[0], { sg } = lead, why = sg.target ? whyTarget(sg) : "", st = IDX().exStats[exId], down = st?.fresh && behind(st.trend) ? `${trendSaid(st.trend)}. ${behindNext(exId)}`.trim() : "";
     const say2 = [
       sg.brings != null ? bringsSaid(ex, lead.plan, sg.brings) : sg.reason ?? "",
