@@ -60,7 +60,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
     await wait(150);
     await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addDay', day: 0, title: 'Add', q: '', m: '' }); }); await wait(200);
-    await P.page.fill('#pickQ', 'Band Face Pull'); await P.page.click('#pickList .pick.new'); await wait(100);
+    await P.page.fill('#pickQ', 'Band Face Pull'); await P.page.click('#pickList [data-act="exNewFromPicker"]'); await wait(100);
     await P.page.selectOption('[data-ebind="primary"]', 'rearDelts');
     await P.page.click('[data-act="exSave"]'); await wait(200);
     let m = await shown(P);
@@ -261,7 +261,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
     await record(F);
     await F.page.click('[data-act="sDone"]'); await wait(300);
     await F.page.click('[data-act="finish"]'); await wait(800);
-    await F.page.evaluate(() => { const b = document.querySelector('#modal .btn.primary'); if (b) b.click(); }); await wait(3000);
+    await F.page.evaluate(() => { const b = document.querySelector('#modal [data-act="finSave"]'); if (b) b.click(); }); await wait(3000);
     await F.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(4500);
     const late = { said: await F.page.evaluate(() => window.__said), saved: await F.page.evaluate(() => window.__ironlog.state.sessions.length), mark: await tipMark(F) };
     ok(late.saved === 1 && late.said.length === 0 && late.mark === null, '6. Finish tapped as the rest began: the note is not said after the workout, with no rest to be about, and stays due', late);
@@ -301,7 +301,8 @@ const tapAway = P => P.page.mouse.click(195, 420);
       const log = (window.__seen = []);
       setInterval(() => {
         const t = document.getElementById('toast'), m = document.getElementById('modal');
-        log.push({ lines: [...document.querySelectorAll('.acctbar')].filter(e => e.getClientRects().length).map(e => e.id),
+        // 3.0: every line of Today's is a message on its card (.msg), its kind in data-k.
+        log.push({ lines: [...document.querySelectorAll('#view .msg')].filter(e => e.getClientRects().length).map(e => e.dataset.k),
           by: t && !t.hidden ? t.dataset.by || 'tap' : '', text: t && !t.hidden ? t.textContent : '', sheet: !!m && !m.hidden, step: window.__step || '' });
       }, 40);
     });
@@ -311,13 +312,13 @@ const tapAway = P => P.page.mouse.click(195, 420);
     const step = async (name, f, ms) => { await page.evaluate(n => { window.__step = n; }, name); await f(); await wait(ms || 900); };
     const all = [];
     await page.goto(fake.base + '/ironlog/'); await wait(2500);
-    await step('Continue Without an Account', () => page.click('[data-act="obAcctLater"]'));
-    await step('Pick a Ready-Made Routine', () => page.click('[data-act="obSample"]'));
+    await step('Pick a Routine', () => page.click('#obPage [data-act="obDays"]'));
+    await step('all of them', () => page.click('#obPage [data-act="obAll"]'));
     await step('a routine picked', async () => { await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('[data-act="whenAny"]'); }, 1500);
     await step('Start Session', () => page.click('.hero [data-act="startSession"]'), 1200);
     for (let i = 0; i < 3; i++) await step('a set ticked', async () => { const w = await page.$$('.sg input[data-f="w"]'); await w[i].fill('50'); await page.evaluate(() => document.activeElement.blur()); await page.click(`[data-act="sDone"][data-b="0"][data-s="${i}"]`); }, 700);
     await step('Finish', () => page.click('[data-act="finish"]'), 1200);
-    await step('Finish anyway', async () => { const b = await page.$('#modal .btn.primary'); if (b) await b.click(); }, 2000);
+    await step('Finish anyway', async () => { const b = await page.$('#modal [data-act="finSave"]'); if (b) await b.click(); }, 2000);
     await step('the recap closed', () => page.evaluate(() => window.__ironlog.ACT.mClose()), 1500);
     all.push(...(await page.evaluate(() => window.__seen)));
     await step('opened again', () => page.reload(), 3000);
@@ -380,7 +381,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
         L.state.sessions.push({ id: id + k, date, dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w, r: 8, rir: null, warm: false, drop: false, done: true }] }] });
       L.invalidate(); L.saveNow(); L.render();
     }, [id, w]);
-    const openWorkout = async D => { await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await D.page.click('.hero [data-act="startSession"]'); await wait(400); };
+    const openWorkout = async D => { await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); }); await D.page.click('.hero [data-act="startSession"]'); await wait(400); };
     const fill = async (D, email, pw) => {
       await D.page.fill('#modal [data-abind="email"]', email); await D.page.fill('#modal [data-abind="pw"]', pw);
       await D.page.click('#modal [data-act="acctSubmit"]');
@@ -388,8 +389,8 @@ const tapAway = P => P.page.mouse.click(195, 420);
     };
     const synced = D => D.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
     const acctSheet = async (D, mode) => {
-      await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-      await D.page.click(`#acctPanel [data-act="acctOpen"][data-mode="${mode}"]`); await wait(150);
+      await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
+      await D.page.click(`#setPage [data-act="acctOpen"][data-mode="${mode}"]`); await wait(150);
     };
     // The same words said twice in one visit: a repeat. The lifter's own taps are none here, so every message counts.
     const twice = list => { const seen = new Set(), out = []; for (const m of list) { if (seen.has(m.text)) out.push(m); seen.add(m.text); } return out; };

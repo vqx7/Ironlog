@@ -67,7 +67,10 @@ const at = P => P.page.evaluate(PAGE => {
       const P = await phone(touch);
       const how = touch ? 'by touch' : 'by the wheel';
       for (const tab of ['history', 'dash', 'settings', 'program', 'today']) {
-        await P.page.evaluate(t => { const L = window.__ironlog; L.ui.tab = t; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }, tab);
+        await P.page.evaluate(t => { const L = window.__ironlog; L.ui.tab = t; L.ui.pages = []; L.render();
+          // 3.0: Settings is a short list of pages; its longest, "Workout", is what scrolls.
+          if (t === 'settings') L.ACT.setOpen({ dataset: { g: 'workout' } });
+          document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }, tab);
         await wait(150);
         const before = await at(P);
         if (touch) {
@@ -226,9 +229,10 @@ const at = P => P.page.evaluate(PAGE => {
       return el ? { top: Math.round(el.getBoundingClientRect().top), margin: parseFloat(getComputedStyle(el).scrollMarginTop), end: pg.scrollTop >= pg.scrollHeight - pg.clientHeight - 1 } : null;
     }, PAGE);
     ok(went && (went.end || at1(went.top, NOTCH + went.margin)), "5. a Stats section opened from Today lands its heading its own scroll margin under the status bar", went);
-    // The menu's backups: Settings' data section just under the status bar.
-    const data = await P.page.evaluate(async () => { window.__ironlog.ACT.goBackup(); await new Promise(r => setTimeout(r, 400)); const e = document.getElementById('dataSec'); return e ? { top: Math.round(e.getBoundingClientRect().top), margin: parseFloat(getComputedStyle(e).scrollMarginTop) } : null; });
-    ok(data && at1(data.top, NOTCH + data.margin), "5. the menu's backups land Settings' data section under the status bar", data);
+    // The menu's backups: 3.0's page "Your Data", opened at its top, its way back and its name just under the status bar.
+    await P.page.mouse.move(195, 420); await P.page.mouse.wheel(0, 300); await wait(300);
+    const data = await P.page.evaluate(async PAGE => { window.__ironlog.ACT.goBackup(); await new Promise(r => setTimeout(r, 400)); const e = document.querySelector('#view .bk'), h = document.querySelector('#view h2'), bars = [...document.querySelectorAll('header.top, #updbar')].filter(x => x.getClientRects().length).map(x => x.getBoundingClientRect().bottom); return e && document.querySelector('#setPage[data-g="data"]') ? { name: h.textContent.trim(), top: Math.round(e.getBoundingClientRect().top), under: Math.round(Math.max(...bars)), page: eval(PAGE).scrollTop } : null; }, PAGE);
+    ok(data && data.name === 'Your Data' && data.page === 0 && data.under >= NOTCH && data.top >= data.under && data.top - data.under <= 16, "5. the menu's backups land Settings' data section under the status bar", data);
     await P.browser.close();
     // The next exercise after a lift's last set: the fold glide lands it its own scroll margin under the status bar.
     const G = await open(FILE, { w: 390, h: 664, touch: true, clock: '2026-11-04T18:00:00' });
@@ -264,7 +268,9 @@ const at = P => P.page.evaluate(PAGE => {
     const keys = (h, moveBy) => P.page.evaluate(([h, moveBy]) => {
       const vv = window.visualViewport;
       if (h) Object.defineProperty(vv, 'height', { configurable: true, get: () => innerHeight - h }); else delete vv.height;
-      if (moveBy) { document.documentElement.style.height = '200%'; document.body.style.height = '200%'; window.scrollTo(0, moveBy); }
+      // Only as much room as the move takes: 3.0's workout, its lifts ahead folded, is short enough that a page of twice
+      // the room would hold it whole and lose its scroll, which iOS never does.
+      if (moveBy) { const h = `${innerHeight + moveBy}px`; document.documentElement.style.height = h; document.body.style.height = h; window.scrollTo(0, moveBy); }
       vv.dispatchEvent(new Event('resize'));
     }, [h, moveBy]);
     const unroom = () => P.page.evaluate(() => { document.documentElement.style.removeProperty('height'); document.body.style.removeProperty('height'); });
@@ -275,7 +281,11 @@ const at = P => P.page.evaluate(PAGE => {
       const vis = id => { const e = document.getElementById(id); return !!e && !e.hidden && getComputedStyle(e).visibility === 'visible'; };
       return { keys: document.body.classList.contains('keys'), tabs: vis('tabs'), timer: vis('timer'), doc: Math.round(window.scrollY), pageBottom: Math.round(pg.bottom), top: Math.round(f.top), bottom: Math.round(f.bottom), screen: innerHeight, focused: document.activeElement === document.querySelector(sel) };
     }, sel);
-    const low = '.sg input[data-f="r"][data-b="1"][data-s="1"]', high = '.sg input[data-f="r"][data-b="1"][data-s="0"]', next = '.sg input[data-f="w"][data-b="1"][data-s="2"]';
+    // 3.0: an exercise ahead is folded to one line; a tap on it opens its sets.
+    await P.page.click('[data-act="bOpen"][data-b="1"]');
+    await wait(400);
+    // The field low on the screen is a weight: over a reps field 3.0 stands a bar of its own on the keypad (tests/set-extras.js).
+    const low = '.sg input[data-f="w"][data-b="1"][data-s="1"]', high = '.sg input[data-f="r"][data-b="1"][data-s="0"]', next = '.sg input[data-f="w"][data-b="1"][data-s="2"]';
     const shown = await P.page.evaluate(() => !document.getElementById('timer').hidden);
     ok(shown, '6. (a guard) the rest timer shows, a set ticked', { shown });
 
@@ -387,6 +397,9 @@ const at = P => P.page.evaluate(PAGE => {
     await P.page.click('.hero [data-act="startSession"]');
     await wait(300);
     const done = sel => P.page.evaluate(sel => { const b = document.querySelector(sel); return b ? b.getAttribute('aria-pressed') === 'true' : null; }, sel);
+    // 3.0: an exercise ahead is folded to one line; a tap on it opens its sets.
+    await P.page.click('[data-act="bOpen"][data-b="1"]');
+    await wait(400);
     // A later set's tick, under the finger as the page is scrolled to it.
     const sel = '[data-act="sDone"][data-b="1"][data-s="0"]';
     await P.page.fill('[data-b="1"] .sg input[data-f="w"], .sg input[data-f="w"][data-b="1"]', '40').catch(() => {});

@@ -71,7 +71,10 @@ const pvSite = () => new Promise(res => {
     await page.click('#modal [data-act="acctSubmit"]');
     await page.waitForFunction(() => { const m = window.__ironlog.ui.modal; return !m || !m.busy; }, null, { timeout: 10000 }); await wait(300);
   };
-  const openData = () => ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
+  // 3.0: Settings is seven pages; "Your Data" has the way to restore a file, "More" the privacy line.
+  const openSet = g => ev(g => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g } }); }, g);
+  const openData = () => openSet('data');
+  const allSettings = async () => { let t = ''; for (const g of ['you', 'gym', 'workout', 'look', 'data', 'help', 'more']) { await openSet(g); t += await ev(g => { const e = document.querySelector(`#setPage[data-g="${g}"]`); return e ? `\n[${g}] ${e.innerHTML}` : ''; }, g); } return t; };
 
   // ---- The live app, installed, with a log, signed in.
   await page.goto(LIVE); await ready();
@@ -132,9 +135,10 @@ const pvSite = () => new Promise(res => {
   // To try it on a real log: a backup from the live app, restored here (2.95.4, item 84; until then a button copied the
   // live app's log from the phone they shared, or read the account's live rows).
   const liveRowsBefore = JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data]));
+  const set = await allSettings();
+  ok((set.match(/\n\[\w+\] /g) || []).length === 7 && /A test version, on a test server/.test(set) && /Never type your Ironlog password here/.test(set) && !/encrypted backups|Only you and the app/i.test(set), 'its privacy note says it is a test server, and makes none of the live app\'s promises');
   await openData();
-  ok(await ev(() => { const t = document.getElementById('view').innerHTML; return /a test version, on a test server/.test(t) && /Never type your Ironlog password here/.test(t) && !/encrypted backups|Only you and the app/i.test(t); }), 'its privacy note says it is a test server, and makes none of the live app\'s promises');
-  ok(await ev(() => { const e = document.getElementById('testVersion'); return !!e && /tap Export Backup \(\.json\) in Ironlog, then restore that file below/.test(e.innerText) && !!document.getElementById('importFile'); }), 'Settings > Your Data in the preview says how to try it on your own log, over the restore field', await ev(() => (document.getElementById('testVersion') || {}).innerText));
+  ok(await ev(() => { const e = document.getElementById('testVersion'); return !!e && /tap Back Up to a File in Ironlog, then restore that file below/.test(e.innerText) && !!document.getElementById('importFile'); }), 'Settings > Your Data in the preview says how to try it on your own log, over the restore field', await ev(() => (document.getElementById('testVersion') || {}).innerText));
   ok(await ev(() => !document.querySelector('[data-act="previewCopy"]') && !window.ironlogLiveDocs && !window.__ironlog.liveStored), 'nothing in the preview reaches for the live app\'s log or rows any more');
   const file = path.join(tmp, 'backup.json'); fs.writeFileSync(file, JSON.stringify({ app: 'ironlog', state: JSON.parse(liveSaved) }));
   await page.setInputFiles('#importFile', file);
@@ -144,13 +148,13 @@ const pvSite = () => new Promise(res => {
   await ev(() => window.__ironlog.flush()); await wait(500);
   ok(await synced() && sessIn(rowsOf(pvCloud.rowsPreview, PVU)).includes('live-1'), 'the copy syncs to the preview table', { pv: sessIn(rowsOf(pvCloud.rowsPreview, PVU)), cs: await ev(() => window.__ironlog.cloudState()) });
   ok(JSON.stringify(rowsOf(fake.rows, 'v@example.com').map(r => [r.path, r.data])) === liveRowsBefore, 'the live table is unchanged');
-  await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); });
+  await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.pages = []; L.ui.folds['dash:volume'] = true; L.render(); });
   ok(await ev(() => !!document.getElementById('chRadar') && !/Nothing logged yet/.test(document.querySelector('#view [data-mkey="volume"]').innerText)), 'and the radar draws from it');
   await ev(() => window.__ironlog.ACT.undo()); await wait(400);
   ok(await ev(() => window.__ironlog.state.sessions.some(s => s.id === 'pv-1')), 'Undo puts the preview\'s own log back');
   await openData();
-  ok(await ev(() => !!document.querySelector('#acctPanel [data-act="acctSignOut"]') && !document.querySelector('[data-act="acctDelete"]')), 'the preview has Sign Out but no Delete My Account');
-  await page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
+  ok(await ev(() => !!document.querySelector('#setPage[data-g="data"] [data-act="acctSignOut"]') && !document.querySelector('[data-act="acctDelete"]')), 'the preview has Sign Out but no Delete My Account');
+  await page.click('#setPage[data-g="data"] [data-act="acctSignOut"]'); await wait(100);
   await page.click('#modal [data-act="mOk"]'); await wait(800);
   ok(await ev(() => !window.__ironlog.cloudState().on), 'the preview signs out');
 
