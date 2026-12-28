@@ -555,5 +555,7 @@ export function usualStepIn(
   if (typed != null) return typed;
   const from = at == null ? null : ownLoadIn(M, ex, plan, at),
     up = from == null ? null : stepUp(ruleLiftIn(M, ex, plan, from), from, fails);
-  return up != null && from != null ? up - from : gapAt(spacingIn(M, ex, plan), at ?? 0);
+  if (up != null && from != null) return up - from;
+  // Never done: dumbbells go by the rack's own step, not by the way from nothing to its lightest.
+  return (at == null ? rackStepIn(M, ex) : null) ?? gapAt(spacingIn(M, ex, plan), at ?? 0);
 }

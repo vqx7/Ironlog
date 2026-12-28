@@ -880,9 +880,9 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     if (b && d && +b.plan.rest > 0) startTimer(+b.plan.rest, restNext(d.ex.indexOf(b)), b.bid);
   },
-  /* With no set done and no cardio it goes at once, what was typed coming back with Undo; else it asks, and its sets go to
-     Recently Deleted (letGo, workfinish.ts). With a workout set aside there is no Undo (letGo), so anything typed asks
-     too. An edit asks once something is changed: its saved workout stays as it was. */
+  /* With nothing entered it goes at once; anything typed or done asks first, since a tap never loses what the lifter put in.
+     Its sets go to Recently Deleted (letGo, workfinish.ts). An edit asks once something is changed: its saved workout stays
+     as it was. */
   discard() {
     const d = state.draft;
     if (!d) return;
@@ -909,7 +909,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       if (back) say('workoutBack');
       else say(d.editingId ? (edited ? 'editsDiscarded' : 'noChanges') : empty ? 'discardedEmpty' : 'workoutDiscarded');
     };
-    if (d.editingId ? !edited : empty || (!done && !cardio && !parked)) {
+    if (d.editingId ? !edited : empty) {
       out();
       return;
     }

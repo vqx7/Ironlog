@@ -611,8 +611,7 @@ function weakLineIn(M: Model, avg: ReturnType<typeof actualAvg4In>, x: Score): C
         st?.trend.week != null && EXIn(M, id).primary === x.m && inLineIn(M, id) ? [{ id, week: st.trend.week }] : []
       )
       .sort((a, b) => a.week - b.week),
-    next = (own && behindNextIn(M, own.id)) || KEEP_TO;
-  if (!own) return { ...line, said: x.word === 'flat' ? behind : KEEP_TO };
+    next = behindNextIn(M, own.id) || KEEP_TO;
   return { ...line, said: `${exNameIn(M, own.id)}${x.word === 'down' ? ' is down the most.' : ':'} ${next}` };
 }
 /** The coach's line for a muscle by its key where it is a weak spot, for its own page; null where it isn't. */
@@ -732,6 +731,9 @@ function lastWordIn(
       )}. ${ON_PLAN_TIP}`,
       act: null
     };
+  // With no workout planned and no target typed there is nothing to be on.
+  if (mst && !MK.some(m => mst[m].st !== 'track'))
+    return { head: NOTHING, said: up ? `${exNameIn(M, up.id)} is going up.` : 'No lift is falling.', act: null };
   return { head: NOTHING, said: `Every muscle is on target${wins}.`, act: null };
 }
 /** The coach's headline with nothing to change. */

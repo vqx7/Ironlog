@@ -445,9 +445,10 @@ function aheadWords(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): Pa
   if (did.length) return `${setsDone(ex, did)} · ${did.length} of ${work.length} sets${kg}`;
   const first = !ex.bw && !ex.timed && !card.some(x => x.sets.some((_, i) => effW(x, i, d.date) != null)),
     need = b.inj
-      ? html`<span class="ij">${injLabel(b.inj)}</span>`
+      ? html`<span class="ij">${b.head || `${injLabel(b.inj)} protected`}</span>`
       : b.head || (b.ln?.find ? NO_MAX : first ? 'First time' : needsSaid(card.map(x => needNow(x, ex))));
-  return html`${planWords(d, card, ex)} · ${need}${kg}`;
+  // The columns' heading says "Reps/side" once the lift is open; ahead, its line does.
+  return html`${planWords(d, card, ex)}${ex.perSide ? ' per side' : ''} · ${need}${kg}`;
 }
 
 /** What a superset's card is drawn with: the group's letter, its lifts' cards, and which of them this is. */

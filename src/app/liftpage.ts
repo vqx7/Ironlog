@@ -8,6 +8,7 @@ import {
   IDX,
   EX,
   nextWith,
+  noBody,
   liftU,
   exInjury,
   holds,
@@ -58,7 +59,7 @@ import { loadNote, estSaid, estInLoad } from './loads';
 import type { Part } from './view';
 import { BEST_WEEKS } from './formulas';
 import { LINE, behind, trendSaid } from './trend';
-import { WEEK_DAYS, r1, today, daysBetween, dayOfWeek, count, PERCENT } from './util';
+import { WEEK_DAYS, addDays, r1, today, daysBetween, dayOfWeek, count, PERCENT } from './util';
 import { tipButton, tap, chartsLoading, markup, navRow, section, group, pickRow } from './view';
 import { weeksSpan } from './charts';
 import { PR_ICON, NOTE_ICON } from './icons';
@@ -121,6 +122,8 @@ function bestNumber(ex: ExerciseLike, by: LiftReads['by'], best: Records): Part 
 function trendTip(exId: string): string {
   const t = IDX().exStats[exId]?.trend;
   if (!t) return '';
+  if (t.word === 'early' && noBody(EX(exId)))
+    return 'Sets at different weights are compared once your bodyweight is logged.';
   if (t.word === 'early')
     return `"Up" shows once ${LINE.workouts} workouts over ${LINE.from / WEEK_DAYS} weeks show it and the next one still does. One good day isn't proof.`;
   const said = trendLine(exId);
@@ -205,7 +208,8 @@ function nextPart(exId: string): Part {
   const it = next?.day.items.find(x => x.exId === exId),
     plan = next && it ? planOn(next.day, it) : planFor(exId, activeRoutine()),
     ex = it ? shownEx(it) : EX(exId),
-    on = next?.d ?? undefined,
+    // Out of the routine and done today, its next time is a later day too.
+    on = next?.d ?? (!next && IDX().byEx[exId]?.at(-1)?.date === today() ? addDays(today(), 1) : undefined),
     // Asked for the day it comes next: on the day it was done, that is a later one, not a second go today.
     { lines } = askLines(exId, plan, { deload: breakOn(on ?? today())?.k === 'deload', before: on });
   const rows = lines.length > LINES_SHOWN ? [brief(ex, lines)] : lines.map(l => askSaid(ex, l)),

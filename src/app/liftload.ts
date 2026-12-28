@@ -21,7 +21,7 @@ import { refreshEx } from './worksets';
 
 /** One of a lift's load fields: its name, what it holds as typed, what the app does with it blank, and how it is kept (`n` null, blank). */
 interface LoadField {
-  label: (u: string) => string;
+  label: (u: string, ex: ExerciseLike) => string;
   tip?: string;
   typed: (ex: ExerciseLike, plan: Plan) => string;
   blank: (ex: ExerciseLike, plan: Plan) => string;
@@ -58,7 +58,7 @@ const FIELDS: Readonly<Record<LoadKey, LoadField>> = {
     }
   },
   max: {
-    label: u => `Heaviest Available (${u})`,
+    label: (u, ex) => `Heaviest ${ex.bw ? 'Added' : 'Available'} (${u})`,
     typed: ex => (ex.maxLoad == null ? '' : fmtWOf(ex, liftMax(ex) ?? 0)),
     blank: () => 'no limit',
     keep(e, ex, n) {
@@ -78,7 +78,7 @@ const keyOf = (k: string | undefined): LoadKey | null => (k === 'inc' || k === '
 /** One of a lift's load fields. */
 export function loadField(k: LoadKey, ex: ExerciseLike, plan: Plan): TemplateResult {
   const f = FIELDS[k],
-    name = f.label(liftU(ex));
+    name = f.label(liftU(ex), ex);
   return html`<label class="field">${f.tip ? html`<span class="hastip" data-tip=${f.tip}>${name}</span>` : name}<input type="text" inputmode="decimal" data-lf=${k} data-ex=${ex.id} .value=${fieldValue(f.typed(ex, plan))} placeholder=${f.blank(ex, plan)}></label>`;
 }
 

@@ -11,12 +11,13 @@ import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
 import { ALL_HELD, HOLD_TELLS } from './askwords';
 import { marked } from './marks';
-import { gearWord, onMachines, kindOf, kindable, EQL } from './library';
+import { gearWord, onMachines, kindOf, kindable, EQL, rackKind } from './library';
 import {
   cardMax,
   draftMachine,
   EX,
   fmtWOf,
+  gymRack,
   liftStep,
   liftMachines,
   liftU,
@@ -223,6 +224,7 @@ export function equipSheet(m: { exId: string; b?: number | undefined }): Templat
       kindable(ex) ? choiceRow('Loaded With', 'liftKind', KIND_CHOICES, kindOf(ex), data) : nothing
     ])}
     <div class="grid2">${loadField('max', ex, plan)}${loadField('inc', ex, plan)}${ex.timed ? nothing : loadField('jump', ex, plan)}</div>
+    ${ex.inc == null && gymRack(ex, plan) ? html`<p class="small muted">Following the ${rackKind(ex) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in <b>Settings</b>, <b>Your Gym</b>. A load step typed here replaces them for this lift.</p>` : nothing}
     ${days.length > 1 ? html`<p class="small muted">Your days had ${andList(days.map(x => `${x}%`))}. It is one number for the lift now.</p>` : nothing}
     ${group([
       switchRow('Hold the Weight', holds(ex.id), 'holdTog', {

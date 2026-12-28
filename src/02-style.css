@@ -564,6 +564,8 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .boxes input[type]{width:56px;min-height:44px;padding:0 4px;text-align:center}
 .boxes em{font-style:normal;font-size:calc(13*var(--t));color:var(--muted)}
 .boxes input[type]:only-child{width:84px}
+/* Three boxes stand under their name on the smallest phones. */
+@media (max-width:359px){.nav:has(>.boxes>input:nth-of-type(3)){flex-wrap:wrap}.nav:has(>.boxes>input:nth-of-type(3))>.a{flex:1 0 100%}}
 .addone input{flex:1;min-width:0;min-height:44px}
 .avi{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--volt);color:var(--on-volt);display:grid;place-items:center}
 .avi img{width:100%;height:100%;object-fit:cover}.avi svg{width:22px;height:22px}

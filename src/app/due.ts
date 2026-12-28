@@ -550,8 +550,8 @@ export function cardIn(M: Model, picked: Picked | null, free: boolean): Card {
     });
   const gone = now.own.find(x => x.is === 'skipped');
   if (gone) return card('skipped', gone.di, gone.part, { next: next() });
-  if (now.rest === 'plan') return card('rest', at, 1, { next: next() });
-  return card('empty', at);
+  // Nothing due, done or let go: the plan rests today.
+  return card('rest', at, 1, { next: next() });
 }
 
 /* ---------- what has been left alone ---------- */

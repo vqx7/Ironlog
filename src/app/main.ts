@@ -94,7 +94,7 @@ import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
 import { impDate, impFromTable, impFromText, impHeader, impNorm, impRows, impTextSets, impXlsx } from './importing';
 import { fmtDate, rangeWords, repSpan, sessTm } from './format';
-import { sessionWord } from './logindex';
+import { sessionWord, sessionTag } from './logindex';
 import { avgWeeksTxt } from './weeks';
 import { chunksOf } from './chunks';
 import { Hx, storedJson } from './merge';
@@ -289,8 +289,31 @@ import {
   weekSlots,
   weekSkipped,
   planAhead,
-  goalState
+  goalState,
+  skipped,
+  bestsOn,
+  exOn,
+  machineKey,
+  todayCard,
+  logGap,
+  lapsed,
+  nextWith,
+  dueThen,
+  setsBefore,
+  fullWeeks,
+  shortLine,
+  weakLineOf,
+  newLift,
+  lighterDone,
+  losing,
+  weakSpots,
+  jumpOfDays,
+  liftJump,
+  brief,
+  askSaid
 } from './live';
+import { changedDay, keyed } from './plans';
+import { goalGap } from './goals';
 import { bodyGoal, bodyRate } from './trend';
 import { ownBand } from './targets';
 import { joinExercises, keepExtra, normalize, plainTemplate, starterRoutine, starterSigs } from './normalize';
@@ -976,6 +999,31 @@ function exposeForTests(): void {
     liftsMoving,
     lighterOffer,
     behindNext,
+    skipped,
+    bestsOn,
+    exOn,
+    machineKey,
+    todayCard,
+    logGap,
+    lapsed,
+    nextWith,
+    dueThen,
+    setsBefore,
+    fullWeeks,
+    shortLine,
+    weakLineOf,
+    newLift,
+    lighterDone,
+    losing,
+    weakSpots,
+    jumpOfDays,
+    liftJump,
+    brief,
+    askSaid,
+    changedDay,
+    keyed,
+    sessionTag,
+    goalGap,
     // Stats' Within Reach, the same way.
     withinReach,
     // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.

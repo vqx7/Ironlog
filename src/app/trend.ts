@@ -175,8 +175,8 @@ function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   return real.filter(x => x.date >= since && (scored || Math.abs(x.topW - last.topW) < EPS_SAME));
 }
 
-/** How much more the reps or seconds of a lift with no estimate move than its load, percent for percent, a rule of thumb: by the formula of reps, 3 at 15 reps and 2.5 at 20; a hold's seconds, about 2 (Frey Law 2010: 1.6 for the grip, 2.3 for the trunk). */
-const REPS_PER_LOAD = 2.5;
+/** The share of its reps or seconds a lift with no estimate keeps at a share of its load: that share to the power 2.5, a rule of thumb: by the formula of reps, 3 at 15 reps and 2.5 at 20; a hold's seconds, about 2 (Frey Law 2010: 1.6 for the grip, 2.3 for the trunk). By a square root, which every browser works out to the same last digit, as a power of a fraction isn't. */
+const repsFor = (share: number): number => share * share * Math.sqrt(share);
 /** A lift's trend (Trend) from its sessions in date order. The index says its word only of a lift being trained now (logindex.ts idxLiftIn). */
 export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]): Trend {
   const scored = scoredIn(M, ex);
@@ -213,7 +213,7 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
     ref > 0 && latest.word !== 'up'
       ? says((p, x) => {
           const share = p.load > 0 ? (p.load - ref + bwLoadIn(M, ex, x.date)) / p.load : 1;
-          return worth(p) * Math.max(share, 0) ** (scored ? 1 : REPS_PER_LOAD);
+          return worth(p) * (scored ? Math.max(share, 0) : repsFor(Math.max(share, 0)));
         })
       : latest;
   const kinder = !!own.f && !!latest.f && own.f.week > latest.f.week,

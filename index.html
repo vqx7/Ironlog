@@ -576,6 +576,8 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .boxes input[type]{width:56px;min-height:44px;padding:0 4px;text-align:center}
 .boxes em{font-style:normal;font-size:calc(13*var(--t));color:var(--muted)}
 .boxes input[type]:only-child{width:84px}
+/* Three boxes stand under their name on the smallest phones. */
+@media (max-width:359px){.nav:has(>.boxes>input:nth-of-type(3)){flex-wrap:wrap}.nav:has(>.boxes>input:nth-of-type(3))>.a{flex:1 0 100%}}
 .addone input{flex:1;min-width:0;min-height:44px}
 .avi{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--volt);color:var(--on-volt);display:grid;place-items:center}
 .avi img{width:100%;height:100%;object-fit:cover}.avi svg{width:22px;height:22px}
@@ -8586,7 +8588,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const since = addDays(last.date, -LINE.days);
     return real.filter((x2) => x2.date >= since && (scored2 || Math.abs(x2.topW - last.topW) < EPS_SAME));
   }
-  var REPS_PER_LOAD = 2.5;
+  var repsFor = (share) => share * share * Math.sqrt(share);
   function liftTrendIn(M3, ex, all) {
     const scored2 = scoredIn(M3, ex);
     const reads = workoutsRead(all, scored2);
@@ -8607,7 +8609,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const latest2 = says(worth), ref = bwRefLoadIn(M3, ex);
     const own3 = ref > 0 && latest2.word !== "up" ? says((p3, x2) => {
       const share = p3.load > 0 ? (p3.load - ref + bwLoadIn(M3, ex, x2.date)) / p3.load : 1;
-      return worth(p3) * Math.max(share, 0) ** (scored2 ? 1 : REPS_PER_LOAD);
+      return worth(p3) * (scored2 ? Math.max(share, 0) : repsFor(Math.max(share, 0)));
     }) : latest2;
     const kinder = !!own3.f && !!latest2.f && own3.f.week > latest2.f.week, word2 = kinder && own3.word === "up" ? "unclear" : kinder ? own3.word : latest2.word, { f: f3, use } = kinder ? own3 : latest2, week = f3 && (kinder && !scored2 ? Math.min(f3.week, Math.max(latest2.f?.week ?? 0, 0)) : f3.week);
     if (!use.length) return maxTrend(all);
@@ -10576,7 +10578,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const typed2 = typedStepIn(M3, ex, plan);
     if (typed2 != null) return typed2;
     const from = at2 == null ? null : ownLoadIn(M3, ex, plan, at2), up = from == null ? null : stepUp(ruleLiftIn(M3, ex, plan, from), from, fails);
-    return up != null && from != null ? up - from : gapAt(spacingIn(M3, ex, plan), at2 ?? 0);
+    if (up != null && from != null) return up - from;
+    return (at2 == null ? rackStepIn(M3, ex) : null) ?? gapAt(spacingIn(M3, ex, plan), at2 ?? 0);
   }
 
   // src/app/askwords.ts
@@ -12151,8 +12154,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       });
     const gone2 = now3.own.find((x2) => x2.is === "skipped");
     if (gone2) return card2("skipped", gone2.di, gone2.part, { next: next2() });
-    if (now3.rest === "plan") return card2("rest", at2, 1, { next: next2() });
-    return card2("empty", at2);
+    return card2("rest", at2, 1, { next: next2() });
   }
   var GAP_DAYS = 2 * WEEK_DAYS;
   function gapIn(M3) {
@@ -13977,8 +13979,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
     const [own3] = Object.entries(IDXIn(M3).exStats).flatMap(
       ([id, st2]) => st2?.trend.week != null && EXIn(M3, id).primary === x2.m && inLineIn(M3, id) ? [{ id, week: st2.trend.week }] : []
-    ).sort((a2, b2) => a2.week - b2.week), next2 = own3 && behindNextIn(M3, own3.id) || KEEP_TO;
-    if (!own3) return { ...line, said: x2.word === "flat" ? behind2 : KEEP_TO };
+    ).sort((a2, b2) => a2.week - b2.week), next2 = behindNextIn(M3, own3.id) || KEEP_TO;
     return { ...line, said: `${exNameIn(M3, own3.id)}${x2.word === "down" ? " is down the most." : ":"} ${next2}` };
   }
   function weakLineOfIn(M3, m3) {
@@ -14060,6 +14061,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         )}. ${ON_PLAN_TIP}`,
         act: null
       };
+    if (mst && !MK.some((m3) => mst[m3].st !== "track"))
+      return { head: NOTHING, said: up ? `${exNameIn(M3, up.id)} is going up.` : "No lift is falling.", act: null };
     return { head: NOTHING, said: `Every muscle is on target${wins}.`, act: null };
   }
   var NOTHING = "Nothing stands out";
@@ -28760,7 +28763,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
       }
     },
     max: {
-      label: (u4) => `Heaviest Available (${u4})`,
+      label: (u4, ex) => `Heaviest ${ex.bw ? "Added" : "Available"} (${u4})`,
       typed: (ex) => ex.maxLoad == null ? "" : fmtWOf(ex, liftMax(ex) ?? 0),
       blank: () => "no limit",
       keep(e5, ex, n3) {
@@ -28776,7 +28779,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
   };
   var keyOf2 = (k2) => k2 === "inc" || k2 === "jump" || k2 === "max" ? k2 : null;
   function loadField(k2, ex, plan) {
-    const f3 = FIELDS[k2], name = f3.label(liftU(ex));
+    const f3 = FIELDS[k2], name = f3.label(liftU(ex), ex);
     return b`<label class="field">${f3.tip ? b`<span class="hastip" data-tip=${f3.tip}>${name}</span>` : name}<input type="text" inputmode="decimal" data-lf=${k2} data-ex=${ex.id} .value=${fieldValue(f3.typed(ex, plan))} placeholder=${f3.blank(ex, plan)}></label>`;
   }
   function loadInput(t4) {
@@ -31245,8 +31248,8 @@ ${titlePart(r4.title)}
   function aheadWords(d3, card2, ex) {
     const [b2] = card2, work = card2.flatMap((x2) => x2.sets.filter(isMain)), did2 = work.filter((x2) => x2.done), kg2 = liftU(ex) === appU() ? "" : ` · in ${liftU(ex)}`;
     if (did2.length) return `${setsDone(ex, did2)} · ${did2.length} of ${work.length} sets${kg2}`;
-    const first = !ex.bw && !ex.timed && !card2.some((x2) => x2.sets.some((_2, i5) => effW(x2, i5, d3.date) != null)), need = b2.inj ? b`<span class="ij">${injLabel(b2.inj)}</span>` : b2.head || (b2.ln?.find ? NO_MAX : first ? "First time" : needsSaid(card2.map((x2) => needNow(x2, ex))));
-    return b`${planWords2(d3, card2, ex)} · ${need}${kg2}`;
+    const first = !ex.bw && !ex.timed && !card2.some((x2) => x2.sets.some((_2, i5) => effW(x2, i5, d3.date) != null)), need = b2.inj ? b`<span class="ij">${b2.head || `${injLabel(b2.inj)} protected`}</span>` : b2.head || (b2.ln?.find ? NO_MAX : first ? "First time" : needsSaid(card2.map((x2) => needNow(x2, ex))));
+    return b`${planWords2(d3, card2, ex)}${ex.perSide ? " per side" : ""} · ${need}${kg2}`;
   }
   var groupOf = (d3, card2, letters) => {
     const { ss } = card2[0].plan;
@@ -32061,9 +32064,9 @@ ${titlePart(r4.title)}
       const d3 = state.draft;
       if (b2 && d3 && +b2.plan.rest > 0) startTimer(+b2.plan.rest, restNext(d3.ex.indexOf(b2)), b2.bid);
     },
-    /* With no set done and no cardio it goes at once, what was typed coming back with Undo; else it asks, and its sets go to
-       Recently Deleted (letGo, workfinish.ts). With a workout set aside there is no Undo (letGo), so anything typed asks
-       too. An edit asks once something is changed: its saved workout stays as it was. */
+    /* With nothing entered it goes at once; anything typed or done asks first, since a tap never loses what the lifter put in.
+       Its sets go to Recently Deleted (letGo, workfinish.ts). An edit asks once something is changed: its saved workout stays
+       as it was. */
     discard() {
       const d3 = state.draft;
       if (!d3) return;
@@ -32084,7 +32087,7 @@ ${titlePart(r4.title)}
         if (back) say("workoutBack");
         else say(d3.editingId ? edited2 ? "editsDiscarded" : "noChanges" : empty ? "discardedEmpty" : "workoutDiscarded");
       };
-      if (d3.editingId ? !edited2 : empty || !done && !cardio && !parked) {
+      if (d3.editingId ? !edited2 : empty) {
         out();
         return;
       }
@@ -39706,6 +39709,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       kindable(ex) ? choiceRow("Loaded With", "liftKind", KIND_CHOICES, kindOf(ex), data) : A
     ])}
     <div class="grid2">${loadField("max", ex, plan)}${loadField("inc", ex, plan)}${ex.timed ? A : loadField("jump", ex, plan)}</div>
+    ${ex.inc == null && gymRack(ex, plan) ? b`<p class="small muted">Following the ${rackKind(ex) === "dumbbell" ? "dumbbells" : "kettlebells"} in <b>Settings</b>, <b>Your Gym</b>. A load step typed here replaces them for this lift.</p>` : A}
     ${days.length > 1 ? b`<p class="small muted">Your days had ${andList(days.map((x2) => `${x2}%`))}. It is one number for the lift now.</p>` : A}
     ${group([
       switchRow("Hold the Weight", holds(ex.id), "holdTog", {
@@ -41494,7 +41498,7 @@ ${group(liftRows(day))}
     <div class="grid2"><label class="field">${labelTip("lt-ex-incRaw", `Load Step (${liftU(e5)})`, "How far this lift's target and its plus and minus buttons move, everywhere. Blank uses **Your Gym**'s weights, or the equipment's usual step.")}<input type="text" inputmode="decimal" data-ebind="incRaw" aria-labelledby="lt-ex-incRaw" value=${e5.incRaw} placeholder="Usual step"></label>
     <label class="field">${labelTip("lt-ex-plates", "Plate Helper", "How plates go on. With your plates in **Your Gym**, it sets the lift's step and a barbell's loads.")}<select data-ebind="plates" aria-labelledby="lt-ex-plates">${PLATE_MODES.map(([k2, l4]) => b`<option value=${k2} ?selected=${(e5.plates || "auto") === k2}>${l4}</option>`)}</select></label></div>
     ${platesMode(e5) === "bar" ? b`<label class="field">${labelTip("lt-ex-barRaw", `Bar for This Lift (${liftU(e5)})`, "A trap bar, EZ bar, or any bar other than the one in **Settings**. Suggested loads on this lift are this bar and the plates on hand, and a deload never goes under it.")}<input type="text" inputmode="decimal" data-ebind="barRaw" aria-labelledby="lt-ex-barRaw" value=${e5.barRaw || ""} placeholder=${`Settings bar, ${fmtWOf(e5, barKg())}`}></label>` : ""}
-    <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest Available (${liftU(e5)}${e5.bw ? ", Added" : ""})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is never read as no gain.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
+    <label class="field">${labelTip("lt-ex-maxRaw", `Heaviest ${e5.bw ? "Added" : "Available"} (${liftU(e5)})`, "The top of the stack or the biggest dumbbell. At that load, targets move to more reps and then harder reps, and the lift is never read as no gain.")}<input type="text" inputmode="decimal" data-ebind="maxRaw" aria-labelledby="lt-ex-maxRaw" value=${e5.maxRaw || ""} placeholder="No limit"></label>
     <label class="field">Notes and Cues<textarea data-ebind="note" maxlength=${LIMITS.note}>${e5.note || ""}</textarea></label></div></details>
     <div class="row"><button class="btn primary" data-act="exSave">${save}</button><button class="btn" data-act="mCancel">Cancel</button></div>${m3.isNew ? "" : b`<button type="button" class="btn fullw u-mt6" data-act="varOpen">Make a Variation</button>`}${m3.isNew ? "" : group([howToRow(e5)])}${!m3.isNew && e5.custom ? b`<button class="linkbtn u-minh44" data-act="exSuggest" data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : ""}</div></div>`;
   }
@@ -41762,6 +41766,8 @@ ${liftsPart(m3)}`;
   function trendTip(exId) {
     const t4 = IDX().exStats[exId]?.trend;
     if (!t4) return "";
+    if (t4.word === "early" && noBody(EX(exId)))
+      return "Sets at different weights are compared once your bodyweight is logged.";
     if (t4.word === "early")
       return `"Up" shows once ${LINE.workouts} workouts over ${LINE.from / WEEK_DAYS} weeks show it and the next one still does. One good day isn't proof.`;
     const said5 = trendLine(exId);
@@ -41801,7 +41807,7 @@ ${liftsPart(m3)}`;
   function nextPart2(exId) {
     const next2 = nextWith(exId);
     if (EX(exId).archived || !next2 && !IDX().byEx[exId]) return A;
-    const it = next2?.day.items.find((x2) => x2.exId === exId), plan = next2 && it ? planOn(next2.day, it) : planFor(exId, activeRoutine()), ex = it ? shownEx(it) : EX(exId), on = next2?.d ?? void 0, { lines } = askLines(exId, plan, { deload: breakOn(on ?? today())?.k === "deload", before: on });
+    const it = next2?.day.items.find((x2) => x2.exId === exId), plan = next2 && it ? planOn(next2.day, it) : planFor(exId, activeRoutine()), ex = it ? shownEx(it) : EX(exId), on = next2?.d ?? (!next2 && IDX().byEx[exId]?.at(-1)?.date === today() ? addDays(today(), 1) : void 0), { lines } = askLines(exId, plan, { deload: breakOn(on ?? today())?.k === "deload", before: on });
     const rows3 = lines.length > LINES_SHOWN ? [brief(ex, lines)] : lines.map((l4) => askSaid(ex, l4)), lead = lines.find((l4) => l4.sg.brings != null) ?? lines[0], { sg } = lead, why = sg.target ? whyTarget(sg) : "", st = IDX().exStats[exId], down = st?.fresh && behind(st.trend) ? `${trendSaid(st.trend)}. ${behindNext(exId)}`.trim() : "";
     const say2 = [
       sg.brings != null ? bringsSaid(ex, lead.plan, sg.brings) : sg.reason ?? "",
@@ -42779,6 +42785,31 @@ ${past.length ? group(
       liftsMoving,
       lighterOffer,
       behindNext,
+      skipped,
+      bestsOn,
+      exOn,
+      machineKey,
+      todayCard,
+      logGap,
+      lapsed,
+      nextWith,
+      dueThen,
+      setsBefore,
+      fullWeeks,
+      shortLine,
+      weakLineOf,
+      newLift,
+      lighterDone,
+      losing,
+      weakSpots,
+      jumpOfDays,
+      liftJump,
+      brief,
+      askSaid,
+      changedDay,
+      keyed,
+      sessionTag,
+      goalGap,
       // Stats' Within Reach, the same way.
       withinReach,
       // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.

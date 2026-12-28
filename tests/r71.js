@@ -84,11 +84,12 @@ async function session(o = {}) {
         const b = document.querySelector('#view [data-act="markAll"][data-b="0"]'), row = b.parentElement, br = b.getBoundingClientRect(), rr = row.getBoundingClientRect(), cs = getComputedStyle(b);
         const probe = document.createElement('i'); probe.style.color = 'var(--volt)'; document.body.appendChild(probe); const volt = getComputedStyle(probe).color; probe.style.color = 'var(--volt-line)'; const line = getComputedStyle(probe).color; probe.remove();
         const others = [...row.children].filter(e => e !== b && e.getClientRects().length).map(e => getComputedStyle(e).borderTopColor);
-        return { border: cs.borderTopColor, width: parseFloat(cs.borderTopWidth), color: cs.color, volt, line, h: Math.round(br.height), rightGap: Math.round(rr.right - br.right), afterIt: [...row.children].slice([...row.children].indexOf(b) + 1).filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().width)), others };
+        const lit = getComputedStyle(row.parentElement).backgroundColor;
+        return { fill: cs.backgroundColor, card: lit, ink: getComputedStyle(document.body).color, border: cs.borderTopColor, width: parseFloat(cs.borderTopWidth), color: cs.color, volt, line, h: Math.round(br.height), rightGap: Math.round(rr.right - br.right), afterIt: [...row.children].slice([...row.children].indexOf(b) + 1).filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().width)), others };
       });
       const rest = r.afterIt.reduce((a, w) => a + w + 12, 0);
-      // The outline is drawn at 1.5 px; Chrome reports a border rounded to whole device pixels, 1 px on this 1x screen.
-      ok(r.border === r.volt && r.width >= 1 && r.color === r.line && !r.others.includes(r.volt) && r.h >= 44 && r.rightGap <= rest + 2, `2. 385 (${theme}): an exercise's ✓ Done is outlined and written in the accent, at the right of its row, 44 px tall (r70: like the buttons beside it)`, r);
+      // 3.0 as drawn: a filled button in the ink, so that the one in the accent on the screen is "Complete Workout".
+      ok(r.fill !== r.card && !/, 0\)$|transparent/.test(r.fill) && r.color === r.ink && r.color !== r.fill && r.fill !== r.volt && r.h >= 44 && r.rightGap <= rest + 2, `2. 385 (${theme}): an exercise's Mark All Done is a filled button in the ink, not the accent, at the right of its row, 44 px tall`, r);
       await T.browser.close();
     }
   }
