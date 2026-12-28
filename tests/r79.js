@@ -97,32 +97,34 @@ const button = page => page.evaluate(() => new Promise(res => {
   } catch (e) { ok(false, '1. the section stopped', String(e).slice(0, 300)); }
 
   if (run(2)) try {
-    const line = page => page.evaluate(() => { const b = document.getElementById('photoBar'); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; });
+    // Today says one thing at a time, on its card (3.0): the photo's is one line, its ✕ named "Not Now".
+    const line = page => page.evaluate(() => { const b = document.querySelector('#notice[data-k="photo"]'); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; });
     const D = await app({ auth: SIGNED_IN });
     await D.page.waitForFunction(() => !!window.__ironlog.acctUser(), null, { timeout: 5000 }).catch(() => {});
     await D.page.evaluate(() => window.__ironlog.render()); await wait(200);
     const t = await line(D.page);
-    ok(t === 'Add a profile photo. Add Photo ✕' || t === 'Add a profile photo. It shows at the top right on any phone you sign in on. Add Photo ✕', '2. signed in with no photo, Today offers one in a slim line', t);
+    ok(t === 'Add a profile photo Add Photo', '2. signed in with no photo, Today offers one in a slim line', t);
     ok(!/optional/i.test(t || ''), '2. the line does not say optional', t);
-    await D.page.click('#photoBar [data-act="photoLater"]'); await wait(200);
+    await D.page.click('#notice [data-act="photoLater"][aria-label="Not Now"]'); await wait(200);
     ok((await line(D.page)) === null, '2. Not now hides it');
     await D.page.reload(); await D.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(800);
     await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(200);
     ok((await line(D.page)) === null, '2. and stays hidden after a relaunch');
     // A photo added from the line answers it too.
     await D.page.evaluate(() => { const L = window.__ironlog; localStorage.removeItem(L.KEY + '.photoAsked'); L.render(); }); await wait(200);
-    await D.page.setInputFiles('#photoBar input[data-photo]', await pngFile(D.page, 400, 400)); await photoIn(D.page); await wait(150);
+    await D.page.setInputFiles('#notice input[data-photo]', await pngFile(D.page, 400, 400)); await photoIn(D.page); await wait(150);
     ok((await line(D.page)) === null && (await button(D.page)).photo, '2. a photo added from the line shows in the button and the line goes');
     await D.page.evaluate(() => { const L = window.__ironlog; localStorage.removeItem(L.KEY + '.photoAsked'); L.render(); }); await wait(200);
     ok((await line(D.page)) === null, '2. guards: with a photo kept, the line never shows');
     await D.page.evaluate(() => { const L = window.__ironlog; localStorage.removeItem(L.KEY + '.photo'); localStorage.removeItem(L.KEY + '.installLater'); L.render(); }); await wait(200);
-    const two = await D.page.evaluate(() => document.querySelectorAll('.acctbar').length);
+    const two = await D.page.evaluate(() => document.querySelectorAll('#view .msg').length);
     ok(two <= 1, '2. guards: never two lines on Today (the install line comes first)', two);
     ok(!D.errors.length, '2. no page errors', D.errors);
     await D.browser.close();
     const O = await app({ auth: SIGNED_OUT });
-    await wait(400); await O.page.evaluate(() => window.__ironlog.render()); await wait(200);
-    ok((await line(O.page)) === null && !!(await O.page.evaluate(() => document.getElementById('acctBar'))), '2. guards: signed out, only the sync line shows, no photo line');
+    // Signed out, the account is offered once there is a workout to keep (3.0).
+    await wait(400); await O.page.evaluate(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'own', date: '2026-11-05', dayIdx: 0, dayId: null, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 2, warm: false, drop: false, done: true }] }] }); L.invalidate(); L.saveNow(); L.render(); }); await wait(200);
+    ok((await line(O.page)) === null && !!(await O.page.evaluate(() => document.querySelector('#notice[data-k="signup"]'))), '2. guards: signed out, only the sync line shows, no photo line');
     await O.browser.close();
     const M = await app({ auth: SIGNED_IN });
     await M.page.waitForFunction(() => !!window.__ironlog.acctUser(), null, { timeout: 5000 }).catch(() => {});
@@ -149,11 +151,7 @@ const button = page => page.evaluate(() => new Promise(res => {
       ok(g.stops.length === 4 && g.stops.every((s, i) => s === rgb(g.tok[i])), `3. (${th}) the page's progress gradient takes its four colours from the stylesheet's tokens`, g);
       ok(/url\(.*#holoG.*\)/.test(g.ring || ''), `3. (${th}) Today's week ring is drawn with it`, g.ring);
       ok(g.start === 'none', `3. (${th}) guards: Start Session keeps the accent, no gradient`, g.start);
-      // The week's hard sets bar, sized to the whole track.
       await pg.evaluate(() => { document.querySelectorAll('#view details.sec').forEach(d => { if (!d.open) d.querySelector('summary').click(); }); }); await wait(300);
-      const bar = await pg.evaluate(() => { const f = document.querySelector('.band .fill.prog'); if (!f) return null; const s = getComputedStyle(f); return { img: s.backgroundImage, size: s.backgroundSize, w: f.getBoundingClientRect().width, track: f.parentElement.getBoundingClientRect().width }; });
-      // The size is a share of the fill's own width: that share of the fill is the whole track.
-      ok(bar && /linear-gradient/.test(bar.img) && /%/.test(bar.size) && Math.abs((parseFloat(bar.size) / 100) * bar.w - bar.track) < 2, `3. (${th}) the week's hard sets bar is the gradient, laid over the whole track so a part-full bar shows only the part it reached`, bar);
       const lines = await pg.evaluate(() => [...document.querySelectorAll('svg.mvline')].map(s => { const p = s.querySelector('polyline'), id = (p.getAttribute('stroke') || '').replace(/^url\(#(.*)\)$/, '$1'); const lg = id && s.querySelector('linearGradient#' + id); return { id, own: !!lg, units: lg && lg.getAttribute('gradientUnits'), x2: lg && lg.getAttribute('x2'), w: s.viewBox.baseVal.width }; }));
       ok(lines.length > 0 && lines.every(l => l.own && l.units === 'userSpaceOnUse' && +l.x2 === l.w) && new Set(lines.map(l => l.id)).size === lines.length, `3. (${th}) each line of Lifts Moving is drawn with its own gradient across its width, each id unique`, lines);
       // A session's bar and the rest dial.
@@ -161,6 +159,10 @@ const button = page => page.evaluate(() => new Promise(res => {
       await pg.evaluate(() => { const i = document.querySelector('[data-f="r"][data-b="0"][data-s="0"]'); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]').click(); }); await wait(500);
       const ses = await pg.evaluate(() => { const f = document.getElementById('sessBar'), t = document.querySelector('#timer .tdial .trp'); return { bar: f ? getComputedStyle(f).backgroundImage : null, dial: t ? getComputedStyle(t).stroke : null, done: (() => { const b = document.querySelector('[data-act="sDone"][data-b="0"][data-s="0"]'); return b ? getComputedStyle(b).backgroundImage : null; })() }; });
       ok(/linear-gradient/.test(ses.bar || '') && /url\(.*#holoG.*\)/.test(ses.dial || ''), `3. (${th}) the session's bar and the rest dial are drawn with it`, ses);
+      // The bar of the sets done, sized to the whole track: the one part-full bar drawn with the gradient (3.0 says the week's sets in words).
+      const bar = await pg.evaluate(() => { const f = document.getElementById('sessBar'); if (!f) return null; const s = getComputedStyle(f); return { img: s.backgroundImage, size: s.backgroundSize, w: f.getBoundingClientRect().width, track: f.parentElement.getBoundingClientRect().width }; });
+      // The size is a share of the fill's own width: that share of the fill is the whole track.
+      ok(bar && /linear-gradient/.test(bar.img) && /%/.test(bar.size) && Math.abs((parseFloat(bar.size) / 100) * bar.w - bar.track) < 2, `3. (${th}) the workout's progress bar is the gradient, laid over the whole track so a part-full bar shows only the part it reached`, bar);
       ok(ses.done === 'none', `3. (${th}) guards: a ticked set's button keeps the accent`, ses.done);
       ok(!D.errors.length, `3. (${th}) no page errors`, D.errors);
       await D.browser.close();
@@ -171,14 +173,16 @@ const button = page => page.evaluate(() => new Promise(res => {
       const L = window.__ironlog; const ss = [];
       for (let i = 0; i < 5; i++) ss.push({ id: 'f' + i, date: L.addDays('2026-11-06', -7 * (4 - i)), dayIdx: 0, dayId: null, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [1, 2, 3].map(() => ({ w: 100, r: 8, rir: 2, warm: false, drop: false, done: true })) }] });
       L.state.sessions.push(...ss); L.invalidate && L.invalidate(); L.saveNow(); L.render();
-      L.openModal({ kind: 'exhist', exId: 'bench' }); await new Promise(r => setTimeout(r, 300));
-      const p = document.querySelector('#modal svg polyline.exh-ln'); if (!p) return null;
-      const id = (p.getAttribute('stroke') || '').replace(/^url\(#(.*)\)$/, '$1'), lg = p.ownerSVGElement.querySelector('linearGradient#' + id);
-      return { h: p.getBBox().height, id, units: lg && lg.getAttribute('gradientUnits'), x2: lg && +lg.getAttribute('x2'), w: p.ownerSVGElement.viewBox.baseVal.width };
+      // A lift's line is on its page (3.0): the colours it is drawn in, at its first and last workouts.
+      L.ACT.liftOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 900));
+      const c = window.Chart.getChart('chEx'); if (!c) return null;
+      const at = c.getDatasetMeta(0).data, n = at.length, k = c.currentDevicePixelRatio;
+      const ink = [[at[0], at[1]], [at[n - 2], at[n - 1]]].map(([a, b]) => [...c.ctx.getImageData(Math.round(((a.x + b.x) / 2) * k), Math.round(((a.y + b.y) / 2) * k), 1, 1).data]);
+      return { n, level: at.every(q => Math.abs(q.y - at[0].y) < 0.01), ink };
     });
-    ok(flat && flat.h === 0 && flat.units === 'userSpaceOnUse' && flat.x2 === flat.w, '3. a flat strength line in the exercise sheet is drawn with a gradient across the chart, so it still shows', flat);
+    ok(flat && flat.n === 5 && flat.level && flat.ink.every(q => q[3] > 200) && flat.ink[0].slice(0, 3).some((v, i) => Math.abs(v - flat.ink[1][i]) > 40), '3. a flat strength line in the exercise sheet is drawn with a gradient across the chart, so it still shows', flat);
     // Every accent: the gradient is the same, the accent stays the accent's.
-    const acc = await F.page.evaluate(() => { const L = window.__ironlog; const out = []; for (const a of ['ember', 'blue', 'volt', 'pink', 'violet', 'cyan', 'red']) { L.state.settings.accent = a; L.ACT.mClose && L.ACT.mClose(); L.render(); document.documentElement.dataset.accent = a; const r = getComputedStyle(document.documentElement); out.push([a, r.getPropertyValue('--holo').trim()]); } return out; });
+    const acc = await F.page.evaluate(() => { const L = window.__ironlog; L.ui.pages = []; const out = []; for (const a of ['ember', 'blue', 'volt', 'pink', 'violet', 'cyan', 'red']) { L.state.settings.accent = a; L.ACT.mClose && L.ACT.mClose(); L.render(); document.documentElement.dataset.accent = a; const r = getComputedStyle(document.documentElement); out.push([a, r.getPropertyValue('--holo').trim()]); } return out; });
     ok(acc.every(x => x[1] && x[1] === acc[0][1]), '3. the gradient is the same in every accent', acc);
     await F.browser.close();
   } catch (e) { ok(false, '3. the section stopped', String(e).slice(0, 300)); }
@@ -191,7 +195,7 @@ const button = page => page.evaluate(() => new Promise(res => {
       const L = window.__ironlog; L.ui.tab = 'history'; L.render(); await new Promise(r => setTimeout(r, 200));
       const I = L.IDX(), cnt = {};
       for (const p of I.prs) if (p.big) cnt[p.sid] = (cnt[p.sid] || 0) + 1;
-      return [...document.querySelectorAll('#view .hitem')].map(it => { const id = it.querySelector('[data-act="histToggle"]').dataset.id; const t = it.querySelector('.prb'); return { id, want: cnt[id] || 0, said: t ? t.getAttribute('aria-label') : null, gold: t ? getComputedStyle(t).backgroundColor : null, text: t ? t.innerText.trim() : null }; });
+      return [...document.querySelectorAll('#view .hc')].map(it => { const id = it.querySelector('[data-act="histToggle"]').dataset.id; const t = it.querySelector('.prb'); return { id, want: cnt[id] || 0, said: t ? t.getAttribute('aria-label') : null, gold: t ? getComputedStyle(t).backgroundColor : null, text: t ? t.innerText.trim() : null }; });
     });
     const rightN = h.filter(r => r.want ? r.said === `${r.want} ${r.want === 1 ? 'PR' : 'PRs'} smashed` && r.gold === 'rgb(255, 197, 61)' && r.text === '' : r.said === null);
     ok(h.length > 0 && rightN.length === h.length && h.some(r => r.want > 0), '4. History marks each session that had counted PRs with a gold cup named "N PRs smashed" (no added text on screen), the same PRs Today and Stats count', h.filter(r => !rightN.includes(r)).slice(0, 5));
@@ -199,7 +203,7 @@ const button = page => page.evaluate(() => new Promise(res => {
     const none = await pg.evaluate(async () => {
       const L = window.__ironlog; L.state.sessions.push({ id: 'np', date: '2026-11-07', dayIdx: 0, dayId: null, dayName: 'Light', routineId: '', notes: '', ex: [{ exId: L.state.sessions[0].ex[0].exId, sets: [{ w: 5, r: 5, rir: 4, warm: false, drop: false, done: true }] }] });
       L.invalidate && L.invalidate(); L.render(); await new Promise(r => setTimeout(r, 200));
-      const b = document.querySelector('#view [data-act="histToggle"][data-id="np"]'); return b ? !b.closest('.hitem').querySelector('.prb') : null;
+      const b = document.querySelector('#view [data-act="histToggle"][data-id="np"]'); return b ? !b.closest('.hc').querySelector('.prb') : null;
     });
     ok(none === true, '4. guards: a session with no PR says none', none);
     // Opened, each lift that had a counted PR is marked, and only those.
@@ -208,15 +212,13 @@ const button = page => page.evaluate(() => new Promise(res => {
       const s = [...L.state.sessions].filter(x => I.prs.some(p => p.big && p.sid === x.id)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
       L.ui.histOpen = s.id; L.render(); await new Promise(r => setTimeout(r, 200));
       const want = s.ex.filter(b => I.prs.some(p => p.big && p.sid === s.id && p.exId === b.exId)).map(b => L.exName(b.exId)).sort();
-      const it = document.querySelector(`#view [data-act="histToggle"][data-id="${s.id}"]`).closest('.hitem');
-      const got = [...it.querySelectorAll('.panel p.hpr')].map(p => p.querySelector('b').innerText.trim()).sort();
-      const bar = it.querySelector('.panel p.hpr'); const bs = bar && getComputedStyle(bar, '::before');
+      const it = document.querySelector(`#view [data-act="histToggle"][data-id="${s.id}"]`).closest('.hc');
+      const got = [...it.querySelectorAll('.hl.hpr')].map(p => p.querySelector('.n').innerText.trim()).sort();
+      const bar = it.querySelector('.hl.hpr'); const bs = bar && getComputedStyle(bar, '::before');
       return { want, got, gold: bs ? bs.backgroundColor : null, tok: getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() };
     });
     ok(open1.want.length > 0 && open1.want.join() === open1.got.join(), '4. an opened session marks each lift that had a counted PR, and only those', open1);
-    // Today's preview: "PR last time" is gold.
-    const today = await pg.evaluate(async () => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.histOpen = null; L.render(); document.querySelectorAll('#view details.sec').forEach(d => { if (!d.open) d.querySelector('summary').click(); }); await new Promise(r => setTimeout(r, 200)); const t = [...document.querySelectorAll('#view .tag')].filter(x => x.innerText.trim() === 'PR Last Time'); return { n: t.length, gold: t.every(x => x.classList.contains('gold')) }; });
-    ok(today.n > 0 && today.gold, '4. Today\'s "PR Last Time" is gold, as every PR is', today);
+    await pg.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.histOpen = null; L.render(); }); await wait(200);
     // A ticked set that is a PR has a gold bar beside it.
     await pg.click('.hero [data-act="startSession"]'); await wait(300);
     const sg = await pg.evaluate(async () => {
@@ -234,6 +236,12 @@ const button = page => page.evaluate(() => new Promise(res => {
     });
     ok(sg.pr && sg.content !== 'none' && /rgb\(255, 197, 61\)/.test(sg.bg), '4. a ticked set that is a PR has a gold bar beside it', sg);
     ok(sg.other === 'none', '4. guards: a set that is not a PR has none', sg.other);
+    // Finished, Today's card names the workout's PRs, each with the gold cup (3.0's tag "PR Last Time" is gone from its preview).
+    await pg.click('#view [data-act="finish"]'); await wait(300);
+    await pg.click('#modal [data-act="finSave"]'); await wait(400);
+    await pg.evaluate(() => { const L = window.__ironlog; for (let k = 0; k < 4 && L.ui.modal; k++) L.ACT.mClose(); L.ui.tab = 'today'; L.render(); }); await wait(200);
+    const today = await pg.evaluate(() => { const t = [...document.querySelectorAll('#view .hero .prl')]; return { n: t.length, gold: t.every(x => { const c = x.querySelector('.prb'); return !!c && getComputedStyle(c).backgroundColor === 'rgb(255, 197, 61)'; }), said: t.map(x => x.innerText.trim()) }; });
+    ok(today.n > 0 && today.gold, '4. Today\'s PRs of the workout just done are gold, as every PR is', today);
     ok(!D.errors.length, '4. no page errors', D.errors);
     await D.browser.close();
   } catch (e) { ok(false, '4. the section stopped', String(e).slice(0, 300)); }
@@ -246,7 +254,7 @@ const button = page => page.evaluate(() => new Promise(res => {
       await pg.evaluate(() => window.__ironlog.render()); await wait(200);
       const fit = () => pg.evaluate(() => (document.getElementById('page')||document.documentElement).scrollWidth <= window.innerWidth);
       const tgt = sel => pg.evaluate(s => [...document.querySelectorAll(s)].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }), sel);
-      const bar = await tgt('#photoBar .btn, #photoBar .ib');
+      const bar = await tgt('#notice[data-k="photo"] .btn, #notice[data-k="photo"] .x');
       ok(bar.length === 2 && (await fit()), `5. (${th}) at 320 px Today's photo line fits, with no sideways scroll`, bar);
       ok(bar.length === 2 && bar.every(([w, h]) => w >= 44 && h >= 44), `5. (${th}) its Add photo and Not now are 44 px targets`, bar);
       await pg.click('#saveState'); await wait(200);
