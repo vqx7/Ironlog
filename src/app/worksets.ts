@@ -122,7 +122,7 @@ import { copyName, unname } from './machines';
 import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
 import { wordsOf } from './messages';
 import type { MsgVals } from './messages';
-import { isMain, isMissed, hasReps, extrasOf, isAsked } from './setkinds';
+import { isMain, isMissed, hasReps, extrasOf, isAsked, mostReps, sidesOf } from './setkinds';
 import { rirScale } from './effort';
 
 /** A remainder of plates this light, per unit of the gym's plates, is conversion dust when the app shows the other unit: not said. */
@@ -1098,7 +1098,7 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     return at >= 0 && k >= 0 ? { bi: at, si: k } : null;
   };
   const load = effW(b, si, d.date),
-    reps = s.r;
+    reps = mostReps(s);
   const okKey = `${bi}:${si}:${reps}:${load}`;
   const far = val && W.oddOk !== okKey && !oddReps(b, s) ? oddLoad(b, si, d.date) : null;
   const lz = val && W.oddOk !== okKey && !far && lightZero(b, si, d.date);
@@ -1106,10 +1106,10 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
     const ex = EX(b.exId);
     const fix = far ? 'w' : 'r';
     confirmBox(
-      `${setShort(ex, { w: effW(b, si, d.date), r: s.r, u: effU(b, si, d.date) }, !ex.bw)}?`,
+      `${setShort(ex, { w: effW(b, si, d.date), r: reps, u: effU(b, si, d.date) }, !ex.bw)}?`,
       lz
         ? `0 ${ex.timed ? 'seconds' : 'reps'} at a weight well under today's working weight. Log it as missed, or go back and fix it.`
-        : `${far || `${s.r} ${ex.timed ? 'seconds' : 'reps'} is far past your ${rangeWords(b.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
+        : `${far || `${reps} ${ex.timed ? 'seconds' : 'reps'} is far past your ${rangeWords(b.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
       lz ? 'Log It as Missed' : 'Log It',
       () => {
         const at = held();
@@ -1132,9 +1132,14 @@ export function setDone(bi: number, si: number, val: boolean, again?: boolean, t
           const at = held();
           if (!at) return;
           if (again) ui.refix = { b: blkRef(at.bi), s: at.si };
-          const f = document.querySelector<HTMLInputElement>(
-            `.sg input[data-f="${fix}"][data-b="${at.bi}"][data-s="${at.si}"]`
-          );
+          // A number on one side is put right in that side's own field.
+          const lr = far ? null : sidesOf(s),
+            field = lr ? `.xs input[data-xf="${lr[0] === reps ? 'left' : 'right'}"]` : `.sg input[data-f="${fix}"]`;
+          if (lr) {
+            W.extra = { b: blkRef(at.bi), s: at.si, pt: !!s.pt, lr: true };
+            redraw();
+          }
+          const f = document.querySelector<HTMLInputElement>(`${field}[data-b="${at.bi}"][data-s="${at.si}"]`);
           if (f) {
             f.focus();
             f.select();
@@ -1265,7 +1270,7 @@ export function prOfBatch(bi: number, done: readonly DraftSet[]): void {
   }
 }
 
-/* A ticked set's load or reps changed, typed in its field or stepped (one rule for both): a load far off or a
+/* A ticked set's load or reps changed, typed in its field or stepped (one rule for both): a load or reps far off or a
    0 is asked about again, as at its tick (the set unticked and ticked again, `again`), else the set is scored again.
    A lift waiting to fold starts its moment over, so it does not fold away while its sets are being changed. True when
    it asked again. */
@@ -1283,7 +1288,7 @@ export function doneChanged(bi: number, si: number, f: 'w' | 'r'): boolean {
     const rf = blkRef(bi);
     W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
   }
-  if (f === 'w' ? !!oddLoad(b, si, d.date) : isMissed(s)) {
+  if (f === 'w' ? !!oddLoad(b, si, d.date) : isMissed(s) || oddReps(b, s)) {
     setDone(bi, si, false, true);
     setDone(bi, si, true, true);
     return true;

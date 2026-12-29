@@ -359,7 +359,7 @@ export function onTarget(avg: Readonly<Record<string, number>> | null): {
 }
 /** That count in words: "5 of 12 on target", and "so far" while it is of this week alone; with no muscle given a target, it says that. */
 export const onTargetSaid = (t: { n: number; of: number; soFar: boolean }): string =>
-  t.of ? `${t.n} of ${t.of} on target${t.soFar ? ' so far' : ''}` : 'No weekly targets';
+  t.of ? `${t.n} of ${t.of} on target${t.soFar ? ' so far' : ''}` : 'No targets set';
 /** The lifts with a counted PR among the PRs given: a lift with three PRs in a window is one lift that moved, the count Today and Stats both show. */
 export const liftsWithPR = (prs: readonly Pr[]): number => new Set(prs.map(p => p.exId)).size;
 /** "lift" or "lifts" for a count of them, as the PR tiles say it. */

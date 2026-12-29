@@ -51,6 +51,9 @@ export const isDone = (s: Done): boolean => !!countsOf(s)?.sets;
 /** The two sides' reps of a set, left first, where they were typed and still make its reps, the weaker side's; null where both did the same. */
 export const sidesOf = (s: { r?: DraftSet['r'] | undefined; lr?: Sides | undefined }): Sides | null =>
   s.lr && s.lr[0] !== s.lr[1] && Math.min(...s.lr) === Number(s.r) ? s.lr : null;
+/** The most reps a set holds: its own, or its stronger side's. A slipped digit shows there. */
+export const mostReps = (s: { r?: DraftSet['r'] | undefined; lr?: Sides | undefined }): number =>
+  Math.max(Number(s.r ?? 0), ...(sidesOf(s) ?? []));
 /** A set's partials and sides, where it has any, as it is copied from the workout to the log and back. */
 export const extrasOf = (s: {
   r: DraftSet['r'];

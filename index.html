@@ -2970,6 +2970,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   var isWork = (s3) => !!countsOf(s3)?.weight;
   var isDone = (s3) => !!countsOf(s3)?.sets;
   var sidesOf = (s3) => s3.lr && s3.lr[0] !== s3.lr[1] && Math.min(...s3.lr) === Number(s3.r) ? s3.lr : null;
+  var mostReps = (s3) => Math.max(Number(s3.r ?? 0), ...sidesOf(s3) ?? []);
   var extrasOf = (s3) => {
     const lr = sidesOf(s3);
     return { ...s3.pt ? { pt: s3.pt } : {}, ...lr ? { lr: [...lr] } : {} };
@@ -14339,9 +14340,9 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var ODD_REPS = 30, ODD_REPS_TIMES = 2;
   function oddRepsIn(M3, b2, s3) {
-    const r4 = +(s3.r ?? 0);
+    const r4 = mostReps(s3);
     if (!(r4 > ODD_REPS)) return false;
-    if (b2.sets.some((x2) => x2 !== s3 && x2.done && +(x2.r ?? 0) >= r4)) return false;
+    if (b2.sets.some((x2) => x2 !== s3 && x2.done && mostReps(x2) >= r4)) return false;
     let best = 0;
     for (const x2 of IDXIn(M3).byEx[b2.exId] || []) for (const p3 of everySet(x2)) best = Math.max(best, p3.r);
     return r4 > ODD_REPS_TIMES * Math.max(+b2.plan.repMax || 0, best);
@@ -20310,7 +20311,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const tg = Object.values(muscleStatus(sets, !avg)).filter((x2) => x2.st !== "track");
     return { n: tg.filter(metSt).length, of: tg.length, soFar: !avg, sets };
   }
-  var onTargetSaid = (t4) => t4.of ? `${t4.n} of ${t4.of} on target${t4.soFar ? " so far" : ""}` : "No weekly targets";
+  var onTargetSaid = (t4) => t4.of ? `${t4.n} of ${t4.of} on target${t4.soFar ? " so far" : ""}` : "No targets set";
   var liftsWithPR = (prs) => new Set(prs.map((p3) => p3.exId)).size;
   var liftWord = (n3) => n3 === 1 ? "lift" : "lifts";
   function recent4w() {
@@ -26551,7 +26552,7 @@ ${months.map(
       const at2 = state.draft ? state.draft.ex.indexOf(b2) : -1, k2 = b2.sets.indexOf(s3);
       return at2 >= 0 && k2 >= 0 ? { bi: at2, si: k2 } : null;
     };
-    const load2 = effW(b2, si, d3.date), reps = s3.r;
+    const load2 = effW(b2, si, d3.date), reps = mostReps(s3);
     const okKey = `${bi}:${si}:${reps}:${load2}`;
     const far = val && W.oddOk !== okKey && !oddReps(b2, s3) ? oddLoad(b2, si, d3.date) : null;
     const lz = val && W.oddOk !== okKey && !far && lightZero(b2, si, d3.date);
@@ -26559,8 +26560,8 @@ ${months.map(
       const ex = EX(b2.exId);
       const fix = far ? "w" : "r";
       confirmBox(
-        `${setShort(ex, { w: effW(b2, si, d3.date), r: s3.r, u: effU(b2, si, d3.date) }, !ex.bw)}?`,
-        lz ? `0 ${ex.timed ? "seconds" : "reps"} at a weight well under today's working weight. Log it as missed, or go back and fix it.` : `${far || `${s3.r} ${ex.timed ? "seconds" : "reps"} is far past your ${rangeWords(b2.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
+        `${setShort(ex, { w: effW(b2, si, d3.date), r: reps, u: effU(b2, si, d3.date) }, !ex.bw)}?`,
+        lz ? `0 ${ex.timed ? "seconds" : "reps"} at a weight well under today's working weight. Log it as missed, or go back and fix it.` : `${far || `${reps} ${ex.timed ? "seconds" : "reps"} is far past your ${rangeWords(b2.plan)} and anything logged on this exercise.`} Log it as typed, or go back and fix it.`,
         lz ? "Log It as Missed" : "Log It",
         () => {
           const at2 = held7();
@@ -26582,9 +26583,12 @@ ${months.map(
             const at2 = held7();
             if (!at2) return;
             if (again2) ui.refix = { b: blkRef(at2.bi), s: at2.si };
-            const f3 = document.querySelector(
-              `.sg input[data-f="${fix}"][data-b="${at2.bi}"][data-s="${at2.si}"]`
-            );
+            const lr = far ? null : sidesOf(s3), field2 = lr ? `.xs input[data-xf="${lr[0] === reps ? "left" : "right"}"]` : `.sg input[data-f="${fix}"]`;
+            if (lr) {
+              W.extra = { b: blkRef(at2.bi), s: at2.si, pt: !!s3.pt, lr: true };
+              redraw();
+            }
+            const f3 = document.querySelector(`${field2}[data-b="${at2.bi}"][data-s="${at2.si}"]`);
             if (f3) {
               f3.focus();
               f3.select();
@@ -26696,7 +26700,7 @@ ${months.map(
       const rf = blkRef(bi);
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.tick);
     }
-    if (f3 === "w" ? !!oddLoad(b2, si, d3.date) : isMissed(s3)) {
+    if (f3 === "w" ? !!oddLoad(b2, si, d3.date) : isMissed(s3) || oddReps(b2, s3)) {
       setDone(bi, si, false, true);
       setDone(bi, si, true, true);
       return true;
@@ -29803,14 +29807,15 @@ ${group([
     };
   }
   function demo() {
-    if (state.settings.onboarded || !cloudChecked || own2() || !state.sessions.length) return null;
+    if (!cloudChecked || !state.sessions.some((x2) => x2.demo)) return null;
+    const begun = state.settings.onboarded;
     return {
       k: "demo",
       cls: "k-time",
       icon: CLOCK_ICON,
       title: "This is demo data",
       sub: `${DEMO_WEEKS} weeks of made-up workouts, none of them yours.`,
-      go: [button("demoStart", "Clear Demo and Set Up")]
+      go: [begun ? button("demoClear", "Clear Demo Data") : button("demoStart", "Clear Demo and Set Up")]
     };
   }
   function moved(c4) {
@@ -30478,7 +30483,7 @@ ${group([
     const asks = c4.day.items.map(
       (it) => askLines(it.exId, planOn(c4.day, it), { deload: deloadToday(), before: today() }).lines[0].sg
     ), back = asks.some((a2) => a2.why.k === "back"), first = asks.some((a2) => a2.why.k === "first" || a2.why.k === "kin");
-    return b`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c4.day)), "set")}</span></div>${liftRows(c4.day)}${back ? b`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, "rep")} to spare. Next time goes by what you do today.</p>` : first ? b`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>` : A}${breakOn(today())?.k === "deload" ? b`<div class="row u-mt10">${endBreak()}</div>` : A}</div>`;
+    return b`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c4.day)), "set")}</span></div>${liftRows(c4.day)}${back ? b`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, "rep")} to spare. Next time goes by what you do today.</p>` : first ? b`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift a few more times than asked. From then on ${APP_NAME} tells you.</p>` : A}${breakOn(today())?.k === "deload" ? b`<div class="row u-mt10">${endBreak()}</div>` : A}</div>`;
   }
 
   // src/app/rewardspage.ts
@@ -32721,7 +32726,7 @@ ${group(
   // src/app/stats.ts
   var PROGRESS_ROWS = 3;
   function progressCard(I2) {
-    const up = liftsMoving().map((m3) => m3.id), ids = (up.length ? up : byLast(I2)).slice(0, PROGRESS_ROWS), prs = liftsWithPR(recent4w().prs), early = ids.every((id) => ["early", null, void 0].includes(I2.exStats[id]?.trend.word));
+    const up = liftsMoving().map((m3) => m3.id), ids = (up.length ? up : byLast(I2)).slice(0, PROGRESS_ROWS), prs = liftsWithPR(recent4w().prs), words = ids.map((id) => I2.exStats[id]?.trend.word), early = words.includes("early") || words.every((w2) => w2 == null);
     const why = up.length || !recent4w().sess ? "" : early ? `Too early ${logBack() ? "since your break " : ""}to tell if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.` : (
       // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
       losing() && ![...weakSpots(), ...ids.map((id) => I2.exStats[id]?.trend)].some((x2) => x2?.word === "down") ? "Holding while you lose weight." : "No clear rise lately."
@@ -34751,8 +34756,7 @@ ${group([
       if (nx)
         try {
           nx.focus();
-          if (nx.dataset.f === "w") armLoad(nx);
-          else nx.select();
+          armField(nx);
         } catch (x2) {
         }
       else t4.blur();
@@ -34783,9 +34787,9 @@ ${group([
       notePrAtFocus(Number(t4.dataset.b), Number(t4.dataset.s));
       onSetFocus(t4);
     }
-    if (!t4.matches('.sg input[data-f="w"]')) return;
+    if (!t4.matches(".sg input[data-f],.xs input[data-xf]")) return;
     if (touched() !== t4) return;
-    armLoad(t4);
+    armField(t4);
     W.selAgain = t4;
   }
   function onSetFocus(t4) {
@@ -34796,12 +34800,13 @@ ${group([
     W.onSet = setRef(bi, si);
     onLiftDraw(bi, redraw, si);
   }
-  function armLoad(t4) {
-    if (!t4.value && /\d/.test(t4.placeholder)) {
+  function armField(t4) {
+    if (t4.dataset.f === "w" && !t4.value && /\d/.test(t4.placeholder)) {
       t4.value = t4.placeholder;
       greyIn.add(t4);
       fieldShown(t4, true);
     }
+    if (!t4.value) return;
     t4.select();
     W.replaceNext = t4;
   }

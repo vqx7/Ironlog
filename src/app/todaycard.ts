@@ -323,7 +323,7 @@ export function previewPart(c: Card): TemplateResult {
     back
       ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Next time goes by what you do today.</p>`
       : first
-        ? html`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift 2 more times than asked. From then on ${APP_NAME} tells you.</p>`
+        ? html`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift a few more times than asked. From then on ${APP_NAME} tells you.</p>`
         : nothing
   }${breakOn(today())?.k === 'deload' ? html`<div class="row u-mt10">${endBreak()}</div>` : nothing}</div>`;
 }

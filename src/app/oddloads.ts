@@ -13,7 +13,7 @@ import { EPS, pctOf, timesWord } from './util';
 import { LIGHTER_LOAD, sinceLongBreak } from './formulas';
 import { unitOnGrid } from './units';
 import { bwAtIn, bwLoadIn } from './setread';
-import { isMain, isMissed, isWork } from './setkinds';
+import { isMain, isMissed, isWork, mostReps } from './setkinds';
 
 /* ---------- a row's grey load ---------- */
 
@@ -281,10 +281,10 @@ export const ODD_REPS = 30,
   ODD_REPS_TIMES = 2;
 /** Whether reps are far past anything logged on the lift and its range (a typo: 105 for 10), asked about before they count (not 100 x 105 saved with a gold "Rep PR" and next time asked to beat 124 reps). */
 export function oddRepsIn(M: Model, b: DraftBlock, s: DraftSet): boolean {
-  const r = +(s.r ?? 0);
+  const r = mostReps(s);
   if (!(r > ODD_REPS)) return false;
   // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
-  if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
+  if (b.sets.some(x => x !== s && x.done && mostReps(x) >= r)) return false;
   let best = 0;
   for (const x of IDXIn(M).byEx[b.exId] || []) for (const p of everySet(x)) best = Math.max(best, p.r);
   return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);

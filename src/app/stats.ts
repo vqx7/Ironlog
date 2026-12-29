@@ -55,7 +55,9 @@ function progressCard(I: Idx): TemplateResult {
   const up = liftsMoving().map(m => m.id),
     ids = (up.length ? up : byLast(I)).slice(0, PROGRESS_ROWS),
     prs = liftsWithPR(recent4w().prs),
-    early = ids.every(id => ['early', null, undefined].includes(I.exStats[id]?.trend.word));
+    words = ids.map(id => I.exStats[id]?.trend.word),
+    // One of them still too new to read is reason enough: "no clear rise" is said of lifts there is enough of to tell.
+    early = words.includes('early') || words.every(w => w == null);
   // Nothing in the last weeks is said once, by the card under this one.
   const why =
     up.length || !recent4w().sess

@@ -5,6 +5,7 @@
 //   2  As a lifter uses them: from the bar over the keypad while reps are typed, from the lift's menu, taken out again, and a set of partials alone.
 //   3  Typed or dictated.
 //   4  Kept: saved, edited in History, in the spreadsheet and read back, in the backup; and what it asks of the other phones.
+//   5  A number corrected: a tap on one typed already selects it, reps, sides and partials as loads, and one far off is asked about.
 // EXTRAS_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fs = require('fs');
@@ -28,6 +29,7 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
 
 (async () => {
   const P = await open(FILE, { w: 390, h: 844, touch: true, clock: TODAY + 'T10:00:00' });
+  P.page.setDefaultTimeout(6000);
   const ev = (f, a) => P.page.evaluate(f, a);
   const ask = exId => ev(id => { const L = window.__ironlog, q = L.suggest(id, { sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 90 }, {}); return Math.round(q.w / 0.45359237 * 10) / 10; }, exId);
   if (run(1)) {
@@ -134,6 +136,39 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
       ['100x8@1 plus 4 partials', [[100, 8, 4, null]]],
       ['100x8 partials left', null]
     ]) { const got = await read(t, bw); ok(JSON.stringify(got) === JSON.stringify(want), `"${t}" reads as ${want ? want.map(x => `${x[0]}×${x[1]}${x[2] ? ` with ${x[2]} partials` : ''}${x[3] ? ` (${x[3].join(' and ')})` : ''}`).join(', ') : 'nothing, and says so'}`, got); }
+  }
+  if (run(5)) {
+    // Each field is tapped with a finger and typed in as it is found: nothing is cleared first, as nobody does (NEW-572).
+    const at = (f, i = 0) => (f === 'left' || f === 'right' || f === 'pt' ? `.xs input[data-xf="${f}"]` : `.sg input[data-f="${f}"]`) + `[data-b="0"][data-s="${i}"]`;
+    const type = async (f, t, i) => { await P.page.tap(at(f, i)); await wait(80); await P.page.keyboard.type(t, { delay: 20 }); await wait(120); };
+    const away = async () => { await P.page.tap('#view h2'); await wait(400); };
+    const sets = () => ev(() => window.__ironlog.state.draft.ex[0].sets.map(x => ({ r: x.r, done: x.done, pt: x.pt, lr: x.lr })));
+    const asks = () => ev(() => { const m = document.getElementById('modal'); return m.hidden ? null : m.innerText.replace(/\s+/g, ' ').trim(); });
+    const begin = async exId => { await be(P, exId, [day('2026-12-08', exId, [S(50, 9), S(50, 9), S(50, 8)])], { settings: { autoDone: false } }); await P.page.tap('#view .btn.primary'); await wait(300); };
+    await begin(TWO);
+    await type('r', '11'); await P.page.tap('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(250);
+    await type('r', '13'); await away();
+    let s = (await sets())[0];
+    ok(+s.r === 13 && s.done && !await asks(), 'reps typed over the reps of a set done: 11, then 13, is 13', { s, asks: await asks() });
+    await type('r', '113'); await away();
+    s = (await sets())[0]; let q = await asks();
+    ok(/113 reps is far past/.test(q || '') && !s.done, 'a slip in the reps of a set done is asked about, as when it is checked off', { s, q });
+    await P.page.tap('#modal [data-act="mAlt"], #modal .btn:has-text("Fix It")'); await wait(250); await P.page.keyboard.type('12'); await away();
+    s = (await sets())[0]; ok(+s.r === 12, '"Fix It" goes back to the number, selected', s);
+    await begin(ONE);
+    const sides = async () => { await P.page.tap('#view [data-act="bMenu"][data-b="0"]'); await wait(200); await P.page.tap('#modal [data-op="xOpen"][data-k="lr"]'); await wait(300); };
+    await sides();
+    await P.page.keyboard.type('12', { delay: 20 }); await wait(120); await type('right', '10'); await away();
+    s = (await sets())[0];
+    ok(s.lr?.join() === '12,10' && +s.r === 10, 'left 12, then right tapped and 10 typed: 12 and 10', s);
+    await sides();
+    await type('right', '110'); await P.page.tap('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(300);
+    s = (await sets())[0]; q = await asks();
+    ok(/110 reps is far past/.test(q || '') && !s.done, 'a slip on one side is asked about too, though the set counts the weaker one', { s, q });
+    await P.page.tap('#modal .btn:has-text("Fix It")'); await wait(300);
+    ok(await ev(sel => document.activeElement === document.querySelector(sel), at('right')), 'and "Fix It" goes to that side');
+    await P.page.keyboard.type('11'); await away();
+    s = (await sets())[0]; ok(s.lr?.join() === '12,11', 'typed over, it is right', s);
   }
   if (run(4)) {
     const both = [S(50, 8, { pt: 4, lr: [9, 8] }), S(50, 0, { pt: 6 }), S(50, 8, { lr: [12, 7] })];

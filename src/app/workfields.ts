@@ -334,8 +334,7 @@ export function workoutKey(e: KeyboardEvent): boolean {
     if (nx)
       try {
         nx.focus();
-        if (nx.dataset.f === 'w') armLoad(nx);
-        else nx.select();
+        armField(nx);
       } catch (x) {
         // Focus is best effort; the set is typed either way.
       }
@@ -361,7 +360,7 @@ export function workoutKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-/* A tap on a load field shows its number selected (V: a grey load
+/* A tap on a field of a set shows its number selected, its load, its reps, its partials or a side's (V: a grey load
    was an empty field under a hint, so it could
    not be edited in place and backspace did nothing, while a filled one took
    the caret where tapped, 165 then 1 giving 1615). A grey load is put in the
@@ -381,7 +380,7 @@ export function workoutKey(e: KeyboardEvent): boolean {
    mid-number, its focus given back, would take the next digit as a new
    number, 13 then 5 giving 5). iPhone selection
    behaviour is to be tried on V's phone before this ships. */
-// A field of the session screen focused (focusin): on a tap, a load field's number selected, a grey one put in to be typed over.
+// A field of the session screen focused (focusin): on a tap, a set's number selected, a grey load put in to be typed over.
 function workoutFocus(e: FocusEvent): void {
   const t = e.target;
   if (!(t instanceof HTMLInputElement)) return;
@@ -389,16 +388,16 @@ function workoutFocus(e: FocusEvent): void {
     notePrAtFocus(Number(t.dataset.b), Number(t.dataset.s));
     onSetFocus(t);
   }
-  if (!t.matches('.sg input[data-f="w"]')) return;
+  if (!t.matches('.sg input[data-f],.xs input[data-xf]')) return;
   // Focused by a touch on it just now (noteDown ran first): its release is still to come.
   if (touched() !== t) return;
-  armLoad(t);
+  armField(t);
   W.selAgain = t;
 }
 
 /* A set's field focused makes it the set you are on, and its lift the one you are on: a lift ahead opens around the
    field, which is the same one and stays where it was under the finger, the keyboard up (onLiftDraw). Drawn before the
-   load field is made ready to be typed over (armLoad), whose grey number a draw would take back out. */
+   load field is made ready to be typed over (armField), whose grey number a draw would take back out. */
 function onSetFocus(t: HTMLInputElement): void {
   const d = state.draft;
   const bi = Number(t.dataset.b),
@@ -409,18 +408,20 @@ function onSetFocus(t: HTMLInputElement): void {
   onLiftDraw(bi, redraw, si);
 }
 
-// A load field made ready to be typed over, on a tap or Next: a grey load put in, the number selected, and the first key replacing it.
-function armLoad(t: HTMLInputElement): void {
-  if (!t.value && /\d/.test(t.placeholder)) {
+/* A set's field made ready to be typed over, on a tap or Next: the number selected, and the first key replacing it. A
+   grey load is put in first; grey reps are not, since leaving their field empty is what takes them (workoutBlur). */
+function armField(t: HTMLInputElement): void {
+  if (t.dataset.f === 'w' && !t.value && /\d/.test(t.placeholder)) {
     t.value = t.placeholder;
     greyIn.add(t);
     fieldShown(t, true);
   }
+  if (!t.value) return;
   t.select();
   W.replaceNext = t;
 }
 
-// A tap released (mouseup, capture phase): on the load field it just focused, the selection kept rather than the caret placed.
+// A tap released (mouseup, capture phase): on the field it just focused, the selection kept rather than the caret placed.
 function workoutUp(e: MouseEvent): void {
   const t = W.selAgain;
   if (!t || e.target !== t) return;
@@ -430,7 +431,7 @@ function workoutUp(e: MouseEvent): void {
   t.select();
 }
 
-/* The first key in a load field just focused replaces its number, and a
+/* The first key in a field just focused replaces its number, and a
    backspace or delete clears it, as the selection on it says (above). The
    whole number is selected and the key's edit made over it as the browser's
    own editing (execCommand), so the field's input, and its change when it is

@@ -113,16 +113,17 @@ function trouble(): Notice | null {
   };
 }
 
-/** The demo's log, before a lifter has begun: what it is, and the way out of it. */
+/** The demo's log, for as long as it is there, beside a lifter's own too: what it is, and the way out of it. */
 function demo(): Notice | null {
-  if (state.settings.onboarded || !cloudChecked || own() || !state.sessions.length) return null;
+  if (!cloudChecked || !state.sessions.some(x => x.demo)) return null;
+  const begun = state.settings.onboarded;
   return {
     k: 'demo',
     cls: 'k-time',
     icon: CLOCK_ICON,
     title: 'This is demo data',
     sub: `${DEMO_WEEKS} weeks of made-up workouts, none of them yours.`,
-    go: [button('demoStart', 'Clear Demo and Set Up')]
+    go: [begun ? button('demoClear', 'Clear Demo Data') : button('demoStart', 'Clear Demo and Set Up')]
   };
 }
 
