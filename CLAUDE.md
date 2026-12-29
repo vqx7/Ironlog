@@ -245,7 +245,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   the push, every suite that uses the package runs here (for supabase-js, the account suites).
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. The laptop's token can't read check runs: there, read the run's
-  jobs (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then its `/jobs`) and `gh run view --job <id> --log-failed`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
+  jobs (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then its `/jobs`) and `gh run view --job <id> --log-failed`. A suite stopped for time (twice what it last took on GitHub, 15 minutes at least; `tests/times.json`) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
 - Nothing is published by hand. If the workflow can't run, the live site stays as it is, and installed apps open from
   their own copy. A bad release is taken back by a pull request that reverts it.

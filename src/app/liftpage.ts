@@ -153,7 +153,7 @@ function trendTip(exId: string): string {
   if (t.week == null || t.margin == null) return said && `${said}.`;
   const pct = `${t.week > 0 ? '+' : ''}${r1(t.week)}%`;
   return `${said ? `${said}. ` : ''}About ${pct} a week, give or take ${r1(Math.max(t.margin, PCT_SHOWN))}%, by weight and reps over ${t.n} workouts.${
-    t.word === 'unclear' ? " That's less than one good or bad day can change it." : ''
+    t.word === 'unclear' ? " That's less than one good or bad day can move it." : ''
   }`;
 }
 /** A lift's best, how far it has come, and its chart. */

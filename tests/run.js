@@ -6,7 +6,7 @@
 //   node tests/run.js --shard 2/8    the second eighth only (the GitHub workflow runs eight at once)
 //   IRONLOG_JOBS=2 npm test          the same as --jobs 2
 //   node tests/run.js --browser webkit   the same suites in WebKit, the engine of every iPhone browser
-const {execFile,execFileSync}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');const {share}=require('./shards');
+const {execFile,execFileSync}=require('child_process');const fs=require('fs');const os=require('os');const path=require('path');const {share,limitOf}=require('./shards');
 fs.mkdirSync('screenshots',{recursive:true});
 const suites=['unit-math','unit-analytics','dataflow','migration','acceptance','flows','charts-layout','cycle-create','fuzz','integrity','gym-ux','design','uat','essentials','comeback-removed','map3d','cleanup','ios-bar','pwa','update','accounts','install','r21','r22','r23','r25','preview','owner-doc','sql','report-fn','journey','progress','breach','custom','r27','r28','r29','r29b','r29c','r30','r31','r32','r33','r34','r34b','r35','r38','r39','r40','r41','realism','r42','r43','r44','r45','r46','r47','r49','r53','r54','r54b','r55','r55-1','lifter','engine','usual','bests','coherence','seams','r56','r56-2','mixed','wayback','inflight','personas','loadrules','room','r57','r58','r59','r60','r61','r62','r63','r64','r64a','r64b','r65','r65-2','r66b','r66s','uat-experienced','r67','r68','r68b','r69','r70','r71','r72','r73','r74','r76','r77','r78','r79','r80','r81','r81b','r82','r83','r84','r87','r88','r89','rulings','sync-race','security','hygiene','perf','week','typed-sets','week-kinds','one-ask','gray','askwords','beaten','nextload','sense','lines','setplans','set-style','set-cards','lookback','machine-join','importing','whole-log','units','real-days','days','set-days','hold-weight','priority','held','longbreak','bodyweight','progression','messages','dates','storage-sync','storage-sync-account','session','photo','sql-rows','rows','saving','old-accounts','sql-two','backup','operations','tested','sql-docs','sql-errors','errlog','supabase-real','frame','wording','breaks','first-open','plan-week','workout-menu','lift-order','set-extras','complete','taps','lift-page','stats-page','history-page','rewards','settings-page','said','screens'];
 /* Each suite runs once (V, 2026-12-27; until 2.98 these ran twice, on the page built from src/ and on dist/, and the two
@@ -81,19 +81,19 @@ const timesLog=l=>{if(!process.env.GITHUB_ACTIONS)return;try{fs.mkdirSync('scree
 function runOne(x){
   timesLog(`start ${x.s}${x.tag}`);
   return new Promise(done=>{const t=Date.now();
-    /* 15 minutes a suite (20 for engine), and a suite stopped for time or by a signal says so. engine runs every adapter
-       on 1,000 histories twice in Node, 3.5 million calls: 663 s on GitHub's run of 2.94 (7a63397) and past 900 s on
-       the next run of the same code (002f073), so 15 minutes left it to the runner's speed; 20 still stops a hang. */
+    /* A suite stopped for time or by a signal says so. The limit is there to stop a hang, not to judge speed (tests/perf.js
+       holds the app's), so it follows the suite's own time on GitHub: a fixed 15 minutes, then 20 for engine, stopped a suite
+       that was going well whenever the machine was a slow one (2.94's next run; 3.0's, 1,025 s and then past 1,200). */
     // Since r43 a stopped suite also names the last check it passed: r33
     // stopped on GitHub twice and nowhere else, and the annotation, the only
     // part of the log readable without a sign-in, could not say where.
-    const limit=x.s==='engine'?1200000:900000;
+    const limit=limitOf(x,browserName)*1000;
     execFile('node',[`tests/${x.s}.js`],{encoding:'utf8',timeout:limit,maxBuffer:64<<20,env:{...process.env,...x.env,IRONLOG_BUILT:'1'}},(e,stdout,stderr)=>{
       let out=(stdout||'')+(stderr||'');
       /* Playwright catches SIGTERM and exits with a code of its own, so a
          suite stopped for time has killed set and no signal (r33 on
          2026-10-14: stopped at 15 minutes and said nothing). */
-      if(e&&e.killed&&Date.now()-t>=limit-1000){const last=out.trim().split('\n').filter(l=>/^ok /.test(l)).slice(-1)[0]||'(no check passed)';out+=`\nFAIL stopped after ${limit/60000} minutes; the last check that passed: ${last.replace(/^ok +/,'').slice(0,200)}`;}
+      if(e&&e.killed&&Date.now()-t>=limit-1000){const last=out.trim().split('\n').filter(l=>/^ok /.test(l)).slice(-1)[0]||'(no check passed)';out+=`\nFAIL stopped after ${Math.round(limit/60000)} minutes; the last check that passed: ${last.replace(/^ok +/,'').slice(0,200)}`;}
       else if(e&&(e.signal||e.killed))out+=`\nFAIL stopped by ${e.signal||'the runner'}`;
       timesLog(`end ${x.s}${x.tag} ${Math.round((Date.now()-t)/1000)} s`);
       done({...x,out,sec:Math.round((Date.now()-t)/1000)});});});

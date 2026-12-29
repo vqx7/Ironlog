@@ -316,9 +316,11 @@ function sparePart(c: Card, asks: readonly { why: Ask['why'] }[]): string {
   const spare = c.day.items
     .filter((_, i) => /^(first|kin)$/.test(asks[i].why.k))
     .map(it => +planOn(c.day, it).rir || 0);
-  const most = Math.max(...spare);
+  const least = Math.min(...spare),
+    most = Math.max(...spare),
+    kept = least ? 'about ' + repSpan(least, most) : 'up to ' + most;
   return most
-    ? `stop each set with about ${repSpan(Math.min(...spare), most)} ${most === 1 ? 'rep' : 'reps'} to spare`
+    ? `stop each set with ${kept} ${most === 1 ? 'rep' : 'reps'} to spare`
     : 'stop each set at your last good rep';
 }
 /** Workout Preview: every lift of the workout on the card. */

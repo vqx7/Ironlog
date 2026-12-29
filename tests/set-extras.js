@@ -141,7 +141,8 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
     // Each field is tapped with a finger and typed in as it is found: nothing is cleared first, as nobody does (NEW-572).
     const at = (f, i = 0) => (f === 'left' || f === 'right' || f === 'pt' ? `.xs input[data-xf="${f}"]` : `.sg input[data-f="${f}"]`) + `[data-b="0"][data-s="${i}"]`;
     const type = async (f, t, i) => { await P.page.tap(at(f, i)); await wait(80); await P.page.keyboard.type(t, { delay: 20 }); await wait(120); };
-    const away = async () => { await P.page.tap('#view h2'); await wait(400); };
+    // Tapped beside the field, then the keyboard's own Done: an iPhone's engine leaves the field on nothing that isn't a button.
+    const away = async () => { await P.page.tap('#view h2'); await ev(() => document.activeElement.blur()); await wait(400); };
     const sets = () => ev(() => window.__ironlog.state.draft.ex[0].sets.map(x => ({ r: x.r, done: x.done, pt: x.pt, lr: x.lr })));
     const asks = () => ev(() => { const m = document.getElementById('modal'); return m.hidden ? null : m.innerText.replace(/\s+/g, ' ').trim(); });
     const begin = async exId => { await be(P, exId, [day('2026-12-08', exId, [S(50, 9), S(50, 9), S(50, 8)])], { settings: { autoDone: false } }); await P.page.tap('#view .btn.primary'); await wait(300); };

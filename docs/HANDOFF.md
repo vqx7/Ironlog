@@ -10,8 +10,9 @@ back. Whoever stops pushes both folders, this one and `private/`, rewrites the b
 and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
 
 In the cloud, `private/` is a clone of `ironlog-notes` put inside the repository's folder, as on the laptop. Chromium there is
-the one installed, not Playwright's own, and Playwright's WebKit is not installed: GitHub's run is the first of the
-suites in WebKit. Ubuntu's own WebKitGTK can be installed there and a page read in it, as `tests/screens.js` was for 3.0. The cloud's
+the one installed, not Playwright's own. Playwright's WebKit, the one GitHub runs, is in Microsoft's own image of it, which the
+cloud can reach (mcr.microsoft.com/playwright, the tag of the version in package.json, `-noble`): unpacked, with the repository
+mounted in it, it runs any suite with `IRONLOG_BROWSER=webkit`. Before a push, run a new check of taps or typing there too. The cloud's
 access can change a workflow file (NEW-395), and never does.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers. He
@@ -33,9 +34,11 @@ Written 2026-12-29, with 3.0's last push.
   (NEW-557, NEW-558, NEW-560, NEW-564), on one condition: that what was dropped or left for later is checked once more
   against 3.0 itself. The last push, the commit after it, holds what he then asked for: every line read again and reworded
   the way a lifter says it, marks and colors in place of sentences on how a lift is going, the light exercises that got stuck
-  (NEW-577), a test that judges the advice itself (`tests/sense.js`), and the faults found on the way (NEW-570 to NEW-580
-  but NEW-579, which is left for the next release).
-- **How it was checked** (Chromium, in the cloud): every suite a changed rule or line touches, on the final copy; the rule for
+  (NEW-577), a test that judges the advice itself (`tests/sense.js`), and the faults found on the way (NEW-570 to NEW-584
+  but NEW-579, which is left for the next release). GitHub's run on it (1c4c5505) found three of its new lines breaking
+  checks that had been run here before the words were changed once more (NEW-583), and stopped the engine's suite for time on a
+  slow machine (NEW-584). One small push puts both right, and it is the one to merge.
+- **How it was checked** (Chromium, in the cloud): the suites a changed rule or line touches; the rule for
   light exercises by someone who didn't write it, 840 made-up lifters over 80 workouts; the new lines read cold by someone
   who hadn't seen them, 24 of them changed after it. What was dropped or left for later was checked against 3.0 by the
   thread that proves V's asks. Not tried: a real iPhone, a lifter's own log.
@@ -44,9 +47,10 @@ Written 2026-12-29, with 3.0's last push.
   table with its reason (NEW-554).
 - **The tracker**: of the rows placed in 3.0, 63 are FIXED with their commit and check, 5 are not a problem and 1 was not
   reproduced. The 24 that had no release were placed by the plan's thread on 2026-12-29, five of them as a
-  question for V; "3.8 (proposed)" means V has not said yes to that release's contents yet. NEW-554 to NEW-580 are new.
-- **Taps** (V, 2026-12-27): `tests/taps.js` does 54 gym actions by their real buttons on 3.0 and on 2.98. None is longer but
-  four on a later lift with nothing logged, which opens first: named to V with the preview.
+  question for V; "3.8 (proposed)" means V has not said yes to that release's contents yet. NEW-554 to NEW-584 are new.
+- **Taps** (V, 2026-12-27): `tests/taps.js` does 55 gym actions by their real buttons on 3.0 and on 2.98. Five take one tap
+  more: four on a later lift with nothing logged, which opens first, and last time's sets repeated. So does one digit put
+  right after typing (NEW-582), which that suite does not do.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
   move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`). 3.0 adds two
   levels of sync (a set's partials and sides; a goal's day and a cleared injury): a phone on 2.98 is asked to update only

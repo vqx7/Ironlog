@@ -30550,8 +30550,8 @@ ${group([
   }
   function sparePart(c4, asks) {
     const spare = c4.day.items.filter((_2, i5) => /^(first|kin)$/.test(asks[i5].why.k)).map((it) => +planOn(c4.day, it).rir || 0);
-    const most2 = Math.max(...spare);
-    return most2 ? `stop each set with about ${repSpan(Math.min(...spare), most2)} ${most2 === 1 ? "rep" : "reps"} to spare` : "stop each set at your last good rep";
+    const least2 = Math.min(...spare), most2 = Math.max(...spare), kept2 = least2 ? "about " + repSpan(least2, most2) : "up to " + most2;
+    return most2 ? `stop each set with ${kept2} ${most2 === 1 ? "rep" : "reps"} to spare` : "stop each set at your last good rep";
   }
   function previewPart(c4) {
     const asks = c4.day.items.map(
@@ -41179,7 +41179,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>What Each Set Counts Toward</b></p>
    ${setTable()}
    <p><b>Supersets</b>: tap <b>Superset with Next</b> in an exercise's ⋯ menu, or in <b>Plan</b>. If you made it from the menu, <b>Complete Workout</b> asks whether to keep it in your plan. The rest timer waits until you've done every exercise in it, and workout minutes leave out the rest between them.</p>
-   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan. Only weights the app suggested change, never one you typed. They go down when you got no reps at all, ${CLEARLY_OFF} or more under what that weight should have given, or fewer than are fine at first on a new one. The new weight is the heaviest that fits the bottom of the range with your target RIR, and ${numWord(TIRED)} rep for tiredness. They go up when you got ${CLEARLY_OFF} or more reps past the top, or rated a set clearly easy and its reps plus the ones left reach the top. The new weight is the heaviest that fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more. If no weight fits, it stays the same and you aim for the top of the range or more.</p>
+   <p><b>The Next Sets Adjust</b> after a set that was clearly off plan. Only weights the app suggested change, never one you typed. They go down when you got no reps at all, ${CLEARLY_OFF} or more under what that weight should have given, or fewer than are fine at first on a new one. The new weight is the heaviest that fits the bottom of the range with your target RIR, and ${numWord(TIRED)} rep for tiredness. They go up when you got ${CLEARLY_OFF} or more reps past the top, or rated a set clearly easy and its reps plus the ones left reach the top. The new weight is the heaviest that fits the middle of the range, at most ${pctOf(MOST_UP - 1)}% more. If no weight fits, it stays the same, and you aim for the top of the range or more.</p>
    <p><b>If You Don't Rate a Set</b>, it counts as your target RIR, and you never have to rate one. <b>Clearly Easy</b> is ${CLEARLY_EASY.over} or more in reserve over your target, or ${CLEARLY_EASY.top}; less is within the error of a rating. On your first workout back after a break, any set in the range that shows more strength moves the next ones up, for the bottom of the range with ${BACK_RIR} or more in reserve, never past the weight from before the break.</p>
    <p><b>After the Weight Changes</b>: tap <b>Keep</b> to stay on yours. When it goes up, the target names the new one, and every rep at the target's own weight or heavier counts toward it, even if a later set brings the weight back down. Type the old weight back in, and the target stays as it was. Doing what was asked never brings the weight down. None of this happens on a lighter day, a deload, a past workout, an injured area, an assisted lift, a timed hold, or a bodyweight lift you've never added weight to. <b>Settings</b>, <b>Workout</b>, <b>Adjust the Next Sets</b> turns it off.</p>
    <p><b>− Set +</b>: − removes an empty row first, then the last set you haven't done. It removes a done one only when no other is left, with <b>Undo</b>. Removing an exercise asks first if you've logged or typed anything in it.</p>
@@ -41986,7 +41986,7 @@ ${liftsPart(m3)}`;
     }
     if (t4.week == null || t4.margin == null) return said5 && `${said5}.`;
     const pct = `${t4.week > 0 ? "+" : ""}${r1(t4.week)}%`;
-    return `${said5 ? `${said5}. ` : ""}About ${pct} a week, give or take ${r1(Math.max(t4.margin, PCT_SHOWN))}%, by weight and reps over ${t4.n} workouts.${t4.word === "unclear" ? " That's less than one good or bad day can change it." : ""}`;
+    return `${said5 ? `${said5}. ` : ""}About ${pct} a week, give or take ${r1(Math.max(t4.margin, PCT_SHOWN))}%, by weight and reps over ${t4.n} workouts.${t4.word === "unclear" ? " That's less than one good or bad day can move it." : ""}`;
   }
   function standPart2(exId, mk) {
     const all = IDX().byEx[exId] ?? [], best = bestsOn(exId, mk);
