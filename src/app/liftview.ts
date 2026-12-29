@@ -102,6 +102,27 @@ export function chartReads(exId: string, mk = liftMachineShown(exId), what: Lift
 /* A fact in the lifter's own sets, never a verdict the app isn't sure of: "Up" only where the lift's trend says so, with
    the sets it goes by; any other lift, its first and its latest best set since its last long break. Doing worse is said
    where something can be done about it, on the card of what is next. */
+/** A lift's first and latest best set since its last long break, lighter weeks aside, as its chart draws them. */
+function firstLast(exId: string, mk: string): readonly [LiftPoint, LiftPoint, number] | null {
+  const { points } = chartReads(exId, mk),
+    since = points.slice(Math.max(0, points.map(p => !!p.x.lbr).lastIndexOf(true))),
+    full = since.filter(p => !lighter(p.x)),
+    of = full.length ? full : since;
+  return of.length ? [of[0], of[of.length - 1], of.length] : null;
+}
+/** The workouts of a lift before its first and latest sets say anything: two are a start and a day. */
+const GAIN_FROM = 3;
+/* Reps alone are read as the strength they show, so 3 pull-ups to 6 stands with a squat that gained as much and not at
+   twice as strong. A hold's seconds say no strength: it is named after the lifts that do. */
+/** How much stronger a lift's latest best set is than its first, as a share of the first: what the row that names both shows. */
+export function gainShown(exId: string): number {
+  const mk = liftMachineShown(exId),
+    ends = firstLast(exId, mk);
+  if (!ends || ends[2] < GAIN_FROM || exOn(exId, mk).timed) return 0;
+  const byReps = chartReads(exId, mk).by === 'reps',
+    [a, z] = [ends[0], ends[1]].map(p => (byReps ? scoreOf(1, p.v) : p.v));
+  return a > 0 ? z / a - 1 : 0;
+}
 /** How far a lift has come on machine `mk`, as its page and Stats' Strength say it. */
 export function cameSaid(exId: string, mk = liftMachineShown(exId)): Part {
   const all = IDX().byEx[exId] ?? [],
@@ -110,12 +131,7 @@ export function cameSaid(exId: string, mk = liftMachineShown(exId)): Part {
   const up = all[all.length - 1]?.mk === mk && t?.word === 'up',
     rose = (sets: readonly [ExPoint, ExPoint]): Part => html`<span class="up3">Up</span> · ${setsFromTo(ex, sets)}`;
   if (up && t.ends) return rose(t.ends);
-  const { points } = chartReads(exId, mk),
-    since = points.slice(Math.max(0, points.map(p => !!p.x.lbr).lastIndexOf(true))),
-    full = since.filter(p => !lighter(p.x)),
-    of = full.length ? full : since,
-    a = of[0],
-    z = of[of.length - 1];
+  const [a, z] = firstLast(exId, mk) ?? [null, null];
   // Up, with no two sets of the last weeks that show it (the sets after the first gained the reps): its first and latest where those do, else the word alone, never a pair that reads as a fall.
   if (up)
     return a && z && z.v > a.v + EPS_SAME

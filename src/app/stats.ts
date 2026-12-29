@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { ML } from './library';
 import { fmtDate } from './format';
-import { BEST_WEEKS, RECENT_WEEKS } from './formulas';
+import { BEST_WEEKS, RECENT_DAYS, RECENT_WEEKS } from './formulas';
 import { RANGES } from './charts';
 import { goalOk } from './goals';
 import { LINE } from './trend';
@@ -32,13 +32,13 @@ import {
 import type { Idx, Score } from './model';
 import { state, ui } from './store';
 import { fmtE, goalWords, liftWord, liftsWithPR, noLog, recent4w, setShort } from './display';
-import { cameSaid } from './liftview';
+import { cameSaid, gainShown } from './liftview';
 import { focusCard, weakRow } from './change';
 import { recordsSec } from './statsrecords';
 import { musclesSec } from './statsmuscles';
 import { blockLenPick, consistencySec } from './statsweeks';
 import { bodySec } from './statsbody';
-import { PERCENT, WEEK_DAYS, andList } from './util';
+import { PERCENT, WEEK_DAYS, addDays, andList, today } from './util';
 import { kv, navRow, pageTitle, section, slotted, sparkPoints, tabFoot, tap, tipButton } from './view';
 import type { Part } from './view';
 import { openModal, rerenderKeepScroll, openMuscle } from './page';
@@ -48,12 +48,12 @@ import { openModal, rerenderKeepScroll, openMuscle } from './page';
 /** The lifts Progress names. */
 const PROGRESS_ROWS = 3;
 /* Results before attendance (V, 2026-12-27): the lifts going up by name, the fastest first, as Today's Lifts Moving has
-   them; with none clearly up, the ones done last, each from its first best set to its latest, and why nothing is said of
-   them yet. Never a count of lifts up, stuck or down (V, 2026-12-13). */
+   them; with none clearly up, the ones of the last weeks whose sets came furthest, each from its first best set to its
+   latest, and what they still need before the app calls it a trend. Never a count of lifts up, stuck or down (V, 2026-12-13). */
 /** Progress: three lifts, first to latest best set, and the lifts with a PR lately. */
 function progressCard(I: Idx): TemplateResult {
   const up = liftsMoving().map(m => m.id),
-    ids = (up.length ? up : byLast(I)).slice(0, PROGRESS_ROWS),
+    ids = (up.length ? up : byGain(I)).slice(0, PROGRESS_ROWS),
     prs = liftsWithPR(recent4w().prs),
     words = ids.map(id => I.exStats[id]?.trend.word),
     // One of them still too new to read is reason enough: "no clear rise" is said of lifts there is enough of to tell.
@@ -63,7 +63,7 @@ function progressCard(I: Idx): TemplateResult {
     up.length || !recent4w().sess
       ? ''
       : early
-        ? `Too early ${logBack() ? 'since your break ' : ''}to tell if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.`
+        ? `So far${logBack() ? ' since your break' : ''}. A lift needs ${LINE.workouts + 1} workouts over ${LINE.from / WEEK_DAYS} weeks to call it a trend.`
         : // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
           losing() && ![...weakSpots(), ...ids.map(id => I.exStats[id]?.trend)].some(x => x?.word === 'down')
           ? 'Holding while you lose weight.'
@@ -75,6 +75,14 @@ function progressCard(I: Idx): TemplateResult {
       data: { ex: id }
     })
   )}${up.length && ids.some(newLift) ? html`<p class="muted">New lifts rise fast at first, while you find the right weight.</p>` : nothing}${prs ? navRow(`PRs on ${prs} ${liftWord(prs)}`, 'goDash', { sub: `Last ${RECENT_WEEKS} weeks`, data: { sec: 'records' } }) : nothing}</section>`;
+}
+/** The lifts of the last weeks, the furthest come first; those with no gain to show in the order they were last done. */
+function byGain(I: Idx): string[] {
+  const from = addDays(today(), 1 - RECENT_DAYS),
+    ids = byLast(I),
+    now = ids.filter(id => (I.byEx[id]?.at(-1)?.date ?? '') >= from),
+    gain = new Map(now.map(id => [id, Math.max(0, gainShown(id))]));
+  return now.length ? now.sort((a, b) => (gain.get(b) ?? 0) - (gain.get(a) ?? 0)) : ids;
 }
 /** Every lift logged, the last done first. */
 function byLast(I: Idx): string[] {

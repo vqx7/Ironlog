@@ -387,6 +387,12 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     await ev(() => { const L = window.__ironlog; Object.assign(L.ui, { tab: 'dash', pages: [] }); L.render(); }); await wait(200); f = await focus();
     ok(/No clear rise lately\./.test(f.prog) && !/Holding/.test(f.prog), 'and Progress says no clear rise', f.prog);
     await fold('exercise'); ok(/No gain to see yet Chest/.test(await text('#sec-exercise')), 'Strength still lists the muscles with no gain to see', (await text('#sec-exercise')).slice(0, 400));
+    // Six workouts of a squat from 225 to 250, with lifts done later that never moved: too few to call it a trend, never denied (NEW-573).
+    await be([0, 1, 2, 3, 4, 5].flatMap(i => [work(37 - i * 7, { backSquat: [[225 + i * 5, 5, 5, 5]] }), work(35 - i * 7, { ezCurl: [[60, 10, 10, 10]], standCalf: [[180, 12, 12, 12]] })]), { settings: { bwGoalPct: null } }); f = await focus();
+    ok(/So far\. A lift needs 7 workouts over 4 weeks to call it a trend\./.test(f.prog) && !/No clear rise/.test(f.prog) && /^progress So far\.[^.]*\. Barbell Back Squat 225×5 to 250×5/i.test(f.prog), 'a lift six workouts in, 225 to 250, is named first with what it did, and nothing says it has not risen', f.prog);
+    // Two workouts say nothing yet: the lifts done last are named, as they are.
+    await be([work(9, { backSquat: [[225, 5, 5, 5]] }), work(2, { backSquat: [[235, 5, 5, 5]] }), work(1, { ezCurl: [[60, 10, 10, 10]] })], { settings: { bwGoalPct: null } }); f = await focus();
+    ok(/^progress So far\.[^.]*\. EZ-Bar Curl/i.test(f.prog), 'two workouts are not yet a gain to name first', f.prog);
     // Losing weight, by the scale: holding is the result.
     await be(level, { ...steady, bw: scale(200, -2) }); f = await focus();
     ok(/^Nothing stands out$/.test(f.head) && /Your lifts are holding while you lose weight\./.test(f.card) && f.rows.length === 0 && !/Back Off|No gain/i.test(f.card), 'losing weight: no gain is no weak spot, and nothing backs off', f);

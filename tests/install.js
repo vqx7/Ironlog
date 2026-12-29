@@ -29,7 +29,7 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
     await page.goto(APP); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
-    await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.ui.tab = 'today'; L.render(); });
+    await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.sessions = []; L.invalidate(); L.ui.tab = 'today'; L.render(); });
     await page.waitForTimeout(500);
     const d = { ctx, page, errors, ev: (f, a) => page.evaluate(f, a) }; all.push(d); return d;
   }
@@ -88,7 +88,7 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   // its own storage) and an account does, so Create account is the one line, Get the app once it is dismissed, and the
   // install sheet offers the account where it says the log does not move.
   const IL = await dev({ ua: IPHONE_SAFARI });
-  await IL.ev(() => { const L = window.__ironlog; for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow(); L.render(); });
+  await IL.ev(() => { const L = window.__ironlog; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; L.invalidate(); L.saveNow(); L.render(); });
   await IL.page.waitForTimeout(200);
   ok(await IL.ev(() => !!document.querySelector('#notice[data-k="signup"]') && !document.querySelector('#notice[data-k="install"]') && document.querySelectorAll('#view .msg').length === 1), "a log of the lifter's own in the tab, signed out: Create Account is the one line, not Get the app");
   await IL.page.click('#notice[data-k="signup"] [data-act="acctLater"]'); await IL.page.waitForTimeout(150);
@@ -106,7 +106,7 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
   ok(await I26.ev(() => /⋯ button/.test(document.querySelector('#modal svg.ipic').getAttribute('aria-label'))), 'the picture shows the ⋯ button');
   // A log kept in this browser: one short line says it does not follow the app.
   await I26.page.click('#modal [data-act="mClose"]');
-  await I26.ev(() => { const L = window.__ironlog; L.state.sessions.forEach(x => { delete x.demo; }); L.render(); });
+  await I26.ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate(); L.state.sessions.forEach(x => { delete x.demo; }); L.render(); });
   // The account line comes first with a log of his own (REV33-2); Get the app is behind it.
   await I26.page.click('#notice[data-k="signup"] [data-act="acctLater"]'); await I26.page.waitForTimeout(150);
   await I26.page.click('#notice[data-k="install"] [data-act="install"]'); await I26.page.waitForTimeout(200);
@@ -124,7 +124,7 @@ const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
 
   // The source file (and the Claude artifact) never offer it.
   const P = await open('index.html', { touch: true, w: 390, h: 844 });
-  await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.ui.tab = 'today'; L.render(); });
+  await P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.sessions = []; L.invalidate(); L.ui.tab = 'today'; L.render(); });
   ok(!(await P.page.evaluate(() => document.querySelector('#notice[data-k="install"]'))), 'the source file shows no install offer');
   await P.browser.close();
 

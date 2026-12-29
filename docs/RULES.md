@@ -297,6 +297,10 @@ A load moved only because the gym or the unit has no such one keeps last time's 
 of one number (5 x 5) shows that number, or last time's past it at the same load. A deload, a lighter day, a return and an
 injury show the reps asked at whatever load is typed; a hold on a deload or a lighter day, two thirds of last time's
 seconds, as its words say. Reps typed that the app would ask about are not copied to the rows under them (`oddRepsIn`).
+A tap on any number of a set, its load, reps, partials or a side, selects what is there, so the next key replaces it and
+never joins it (3.0, NEW-572; `armField`, workfields.ts). A gray load is put in as it is selected, gray reps are not: a load
+is stepped from, reps are what was done. Reps far past the lift's range are asked about when the set is checked off,
+and again when they are typed into a set already done or into one side of it (`mostReps`; `tests/set-extras.js`).
 What the checkmark saves is what the row shows; the rep a target asks past it is marked beside the grey number
 of the set with the fewest, "+1" (a hold's step, "+5"), only while it reaches the target, and is saved only by plus or by
 typing, so a lifter who checks sets without looking never logs a rep nobody did (V, 2026-12-23, NEW-413; `extraRepAt`,
@@ -550,7 +554,7 @@ length, ending by itself; Lighter Day is its one-day deload). A break on today i
 ("Deload Day 2 of 7", "Resting"), with **Take a Break** outlined in its colour; a rest day has no start of its own, only the
 next workout with a small **Start Now**. One message at a time shows in the card, over its start, in its kind's
 colour and icon, each declared once in `notices.ts` with what has to be true, its words, its buttons and how it is put off:
-a log not being saved first, then the demo, weeks since the last workout, a workout moved from earlier in the week (**Skip It**,
+a log not being saved first, then the demo for as long as any of it is in the log (3.0, NEW-573), weeks since the last workout, a workout moved from earlier in the week (**Skip It**,
 **Do** and its name), never with nothing logged yet, when it is simply the first, a workout not done in full for weeks, the offer of a deload
 (`lighterOfferIn`; V, 2026-12-07, NEW-283, and Looking back, above), and last what is only an offer. An injury has a section of its own. Stats answers first (V,
 2026-12-13, NEW-322), and from 3.0 by results before attendance (V, 2026-12-27; section A, below): it opens on
@@ -723,7 +727,9 @@ streak), on Stats, on Today's Coach and in the recap.
 
 - **Stats opens on Progress, then Where to Focus** (`liftsMovingIn`, `weakSpotsIn`, coach.ts). Progress lists the lifts
   going up, each from its first best set to its latest, those done longer first, then the fastest, and the lifts with a
-  PR in the last 4 weeks, the count Today gives. Neither card says attendance or counts the lifts up or down. Each is
+  PR in the last 4 weeks, the count Today gives. With none up, it names the lifts of the last 4 weeks whose latest best
+  set is furthest past their first, from their third workout on (`gainShown`, liftview.ts), and says how long a trend takes while one of them is
+  still too new for one; "no clear rise" is said only of lifts old enough to have shown it (3.0, NEW-573; `tests/stats-page.js`). Neither card says attendance or counts the lifts up or down. Each is
   left out when the log can't support it: a first week says what was done, with no 0 anywhere. Consistency is the last
   section.
 - **Where to Focus is a comparison** (`weakSpotsIn`). A dozen muscles read at once always hold a few with no gain to

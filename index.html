@@ -23559,11 +23559,22 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         };
     }
   }
+  function firstLast(exId, mk) {
+    const { points } = chartReads(exId, mk), since = points.slice(Math.max(0, points.map((p3) => !!p3.x.lbr).lastIndexOf(true))), full = since.filter((p3) => !lighter(p3.x)), of = full.length ? full : since;
+    return of.length ? [of[0], of[of.length - 1], of.length] : null;
+  }
+  var GAIN_FROM = 3;
+  function gainShown(exId) {
+    const mk = liftMachineShown(exId), ends = firstLast(exId, mk);
+    if (!ends || ends[2] < GAIN_FROM || exOn(exId, mk).timed) return 0;
+    const byReps = chartReads(exId, mk).by === "reps", [a2, z2] = [ends[0], ends[1]].map((p3) => byReps ? scoreOf(1, p3.v) : p3.v);
+    return a2 > 0 ? z2 / a2 - 1 : 0;
+  }
   function cameSaid(exId, mk = liftMachineShown(exId)) {
     const all = IDX().byEx[exId] ?? [], ex = exOn(exId, mk), t4 = IDX().exStats[exId]?.trend;
     const up = all[all.length - 1]?.mk === mk && t4?.word === "up", rose = (sets) => b`<span class="up3">Up</span> · ${setsFromTo(ex, sets)}`;
     if (up && t4.ends) return rose(t4.ends);
-    const { points } = chartReads(exId, mk), since = points.slice(Math.max(0, points.map((p3) => !!p3.x.lbr).lastIndexOf(true))), full = since.filter((p3) => !lighter(p3.x)), of = full.length ? full : since, a2 = of[0], z2 = of[of.length - 1];
+    const [a2, z2] = firstLast(exId, mk) ?? [null, null];
     if (up)
       return a2 && z2 && z2.v > a2.v + EPS_SAME ? rose([a2.set, z2.set]) : b`<span class="up3">Up</span> over ${t4.weeks} weeks`;
     if (!a2 || !z2) return A;
@@ -32726,8 +32737,8 @@ ${group(
   // src/app/stats.ts
   var PROGRESS_ROWS = 3;
   function progressCard(I2) {
-    const up = liftsMoving().map((m3) => m3.id), ids = (up.length ? up : byLast(I2)).slice(0, PROGRESS_ROWS), prs = liftsWithPR(recent4w().prs), words = ids.map((id) => I2.exStats[id]?.trend.word), early = words.includes("early") || words.every((w2) => w2 == null);
-    const why = up.length || !recent4w().sess ? "" : early ? `Too early ${logBack() ? "since your break " : ""}to tell if a lift is going up. It takes ${LINE.workouts + 1} workouts of that lift over ${LINE.from / WEEK_DAYS} weeks or more.` : (
+    const up = liftsMoving().map((m3) => m3.id), ids = (up.length ? up : byGain(I2)).slice(0, PROGRESS_ROWS), prs = liftsWithPR(recent4w().prs), words = ids.map((id) => I2.exStats[id]?.trend.word), early = words.includes("early") || words.every((w2) => w2 == null);
+    const why = up.length || !recent4w().sess ? "" : early ? `So far${logBack() ? " since your break" : ""}. A lift needs ${LINE.workouts + 1} workouts over ${LINE.from / WEEK_DAYS} weeks to call it a trend.` : (
       // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
       losing() && ![...weakSpots(), ...ids.map((id) => I2.exStats[id]?.trend)].some((x2) => x2?.word === "down") ? "Holding while you lose weight." : "No clear rise lately."
     );
@@ -32738,6 +32749,10 @@ ${group(
         data: { ex: id }
       })
     )}${up.length && ids.some(newLift) ? b`<p class="muted">New lifts rise fast at first, while you find the right weight.</p>` : A}${prs ? navRow(`PRs on ${prs} ${liftWord(prs)}`, "goDash", { sub: `Last ${RECENT_WEEKS} weeks`, data: { sec: "records" } }) : A}</section>`;
+  }
+  function byGain(I2) {
+    const from = addDays(today(), 1 - RECENT_DAYS), ids = byLast(I2), now3 = ids.filter((id) => (I2.byEx[id]?.at(-1)?.date ?? "") >= from), gain = new Map(now3.map((id) => [id, Math.max(0, gainShown(id))]));
+    return now3.length ? now3.sort((a2, b2) => (gain.get(b2) ?? 0) - (gain.get(a2) ?? 0)) : ids;
   }
   function byLast(I2) {
     const at2 = (id) => I2.byEx[id]?.at(-1)?.date ?? "";
@@ -40994,7 +41009,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     "<b>Today</b> shows the workout to do next. <b>Change</b> has every other way to train.",
     "<strong>In a workout</strong>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.",
     "<b>Complete Workout</b> saves at once when every set is done, and lists what is left when some are not. The recap says what you did and what you won.",
-    "<b>+ Partials</b> is over the keypad while you type reps, with <b>Left and Right</b> beside it on an exercise done one side at a time.",
+    "<b>+ Partials</b> is over the keypad while you type reps. <b>Left and Right</b> is there too on an exercise done one side at a time.",
     "<strong>Every exercise has a page</strong>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.",
     "<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, a muscle that needs work, when one does.",
     "<b>Rewards</b> keeps your PRs, your streak, and what comes next in one place.",
