@@ -537,7 +537,7 @@ async function finish() {
     // A load under the bar: 0 lb on the bench (the thumb meant 135), bench pressing air. Asked first; Fix it goes back to the load (V, 2026-10-25).
     await H.type('w', 0, 0, 0); await H.type('r', 0, 0, 8); await H.tick(0, 0);
     let q = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.body : null; });
-    ok(!!q && /^0\slb is under the 45\slb bar/.test(q) && !(await H.draft()).ex[0].sets[0].done, '6. 0 lb on the bench is asked about, not logged: under the 45 lb bar', q);
+    ok(!!q && /^0\slb is lighter than the 45\slb bar/.test(q) && !(await H.draft()).ex[0].sets[0].done, '6. 0 lb on the bench is asked about, not logged: under the 45 lb bar', q);
     if (q) await page.click('#modal [data-act="mAlt"]');
     await wait(120);
     const f0 = await ev(() => { const a = document.activeElement; return a && a.dataset ? a.dataset.f + a.dataset.b + a.dataset.s : null; });
@@ -724,7 +724,7 @@ async function finish() {
     /* The squat matched its last (240 x 6 at 2 in reserve), so the recap has no PR at all and names no target beaten: the
        squat's was matched, not beaten, and the leg press on its new machine had none to beat, however heavy against the
        old gym's. A target missed is never counted (V, 2026-12-13). */
-    ok(/No PRs this time/.test(fin.recap.text || '') && !/beaten/i.test(fin.recap.text || '') && !/ of \d+ exercise targets?/.test(fin.recap.text || ''), '9. the recap: no PRs, and no target named beaten, the squat matched and the new leg press having none', fin.recap.text);
+    ok(/Workout Saved/.test(fin.recap.text || '') && !/PR\b/.test(fin.recap.text || '') && !/beaten/i.test(fin.recap.text || '') && !/ of \d+ exercise targets?/.test(fin.recap.text || ''), '9. the recap: no PRs, and no target named beaten, the squat matched and the new leg press having none', fin.recap.text);
     // A week later: the leg press asks from 500 x 10 (the new gym's session), the squat from its own last.
     await H.day(addD(T0, 7));
     await H.start();
@@ -1090,7 +1090,7 @@ async function finish() {
     await ev(t => window.__setClock(t + 3 * 60000), t1);
     fin = await H.finish();
     const last = await ev(() => { const S = window.__ironlog.state.sessions; const s = S.find(x => x.ex.length === 2 && x.ex.every(b => b.sets.length === 3) && !x.ex.some(b => b.exId === 'bench')); return s && { durMin: s.durMin, ex: s.ex.map(b => b.exId) }; });
-    ok(last && last.durMin == null && /Not timed/.test(fin.recap.text || ''), '14. six sets typed in 3 minutes are saved untimed, and the recap says so', { last, recap: (fin.recap.text || '').slice(0, 300) });
+    ok(last && last.durMin == null && /No minutes saved\. The sets were checked off faster than anyone could lift\./.test(fin.recap.text || ''), '14. six sets typed in 3 minutes are saved untimed, and the recap says so', { last, recap: (fin.recap.text || '').slice(0, 300) });
     ok(!H.P.errors.length, '14. no page errors', H.P.errors);
     await H.P.ctx.close();
   }
@@ -1138,7 +1138,7 @@ async function finish() {
     // Since 2.94 the line names the average, the weeks it covers in its i (item 170 b).
     // 3.0 says the weeks in the line itself, and keeps the i for weeks left out of the average (tests/stats-page.js, "the weeks averaged are said"): none here.
     const reg = await ev(() => { const p = document.getElementById('avgLine'); const i = p && p.querySelector('.tipi'); return p ? `${p.textContent.replace(/\s+/g, ' ').trim()}${i ? ` [i: ${i.dataset.tip}]` : ''}` : null; });
-    ok(reg === 'Weekly sets, average of the last 4 weeks. The line is where a target starts.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
+    ok(reg === 'Weekly sets, average of the last 4 weeks. The line marks where your target starts.' && !!(await ev(() => document.getElementById('chRadar'))), '15. Muscles: the radar, and its bars over the same 4 weeks, every week of the four trained', reg);
     /* Read on down Stats (NEW-138; V, 2026-11-12: the top bar is not to scroll with you and be a blocker): the top bar
        has gone up with the page and takes none of the screen. */
     await page.mouse.move(195, 500); await page.mouse.wheel(0, 900); await wait(800);
@@ -1225,7 +1225,7 @@ async function finish() {
     await ev(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); });
     const today = await H.text();
     // 3.0: a lift's line of Workout Preview says what it is asked beside its name, "Start light" over "10 years away" (tests/longbreak.js, 7).
-    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR · Best 315×1, Mar 1, 2016\s+Start light\s+10 years away\s/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
+    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR · Best 315×1, Mar 1, 2016\s+Start light\s+10 years off\s/.test(today) && !/about \d+\slb/.test(today), '17. Today says the bench is back after 10 years and asks no load from 315 (2.46: about 215 lb)', today.slice(0, 700));
     // The first session back: 135 x 10 x 3 at 2 in reserve. Nothing since to beat, so no best since you came back.
     await H.start();
     const blank = await H.row(0, 0);
@@ -1241,7 +1241,7 @@ async function finish() {
     for (const s of [0, 1, 2]) { await H.type('w', 0, s, 145); await H.type('r', 0, s, 10); await H.effort(0, s, 2); await H.quiet(); await H.tick(0, s); }
     fin = await H.finish();
     // 3.0's recap lists each lift with the most it won over its sets (tests/longbreak.js, 6).
-    ok(new RegExp(`${name} Best since your break\\s+145×10`).test(fin.recap.text) && !/PR/.test(fin.recap.text.replace('No PRs this time', '')), '17. the recap says 145 x 10 is the best since you came back, and counts no PR under 315 x 1', fin.recap.text);
+    ok(new RegExp(`${name} Best since your break\\s+145×10`).test(fin.recap.text) && !/PR/.test(fin.recap.text), '17. the recap says 145 x 10 is the best since you came back, and counts no PR under 315 x 1', fin.recap.text);
     // Stats: All-time bests keeps 315 x 1 with its year, and the best since you came back beside it.
     await page.click('#tabs [data-tab="dash"]'); await wait(200);
     await ev(() => { for (let k = 0; k < 2; k++) { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); window.__ironlog.render(); } });
@@ -1371,11 +1371,11 @@ async function finish() {
         groups['other lifts'] = lifts.filter(r => !r.querySelector('.up3')).map(r => r.querySelector('.a b').textContent.trim());
         groups['by muscle'] = [...sec.querySelectorAll('.sec-b > .nav[data-m]')].map(r => r.dataset.m);
         groups.rows = groups['by muscle'].slice();
-        for (const p of sec.querySelectorAll('.sec-b > p.kv')) { const label = p.querySelector('span').textContent.trim(), names = p.querySelector('b').textContent.trim().split(/, and |, | and /).map(key); groups[label.toLowerCase()] = names; if (/^(No gain to see yet|Falling, not clearly yet)$/.test(label)) groups['by muscle'].push(...names); }
+        for (const p of sec.querySelectorAll('.sec-b > p.kv')) { const label = p.querySelector('span').textContent.trim(), names = p.querySelector('b').textContent.trim().split(/, and |, | and /).map(key); groups[label.toLowerCase()] = names; if (/^(No gain|Holding|Weaker)$/.test(label)) groups['by muscle'].push(...names); }
       }
       const pg = L.ui.pages[L.ui.pages.length - 1], h2 = document.querySelector('#view .ph h2');
       const lifts = {}; if (sec && sec.open) for (const r of sec.querySelectorAll('.sec-b > .nav[data-ex]')) lifts[r.querySelector('.a b').textContent.trim()] = t(r.querySelector('.a > span'));
-      return { sum: sum ? t(sum) : '', act: hd && sd ? `${said(hd)}. ${said(sd)}` : '', prog: prog ? t(prog) : '', top, groups, lifts, strength: sec && sec.open ? t(sec.querySelector('.sec-b')) : '', open: !!(sec && sec.open), lift: pg && pg.k === 'lift' && h2 ? h2.textContent.trim() : '', head: [...document.querySelectorAll('#liftNext > span')].map(t).join(' ') };
+      return { sum: sum ? t(sum) : '', act: hd ? (sd && said(sd) ? `${said(hd)}. ${said(sd)}` : said(hd)) : '', prog: prog ? t(prog) : '', top, groups, lifts, strength: sec && sec.open ? t(sec.querySelector('.sec-b')) : '', open: !!(sec && sec.open), lift: pg && pg.k === 'lift' && h2 ? h2.textContent.trim() : '', head: [...document.querySelectorAll('#liftNext > span')].map(t).join(' ') };
     });
     const counted = /\b\d+ (lifts? )?(up|stuck|down)\b|\bStuck\b|Progressing|Regressing|Stalled\.|Mixed\.|No Gain|\d+ (muscles|lifts) down/;
     await H.page.click('#tabs [data-tab="dash"]'); await wait(200);
@@ -1407,7 +1407,7 @@ async function finish() {
     // under what it is asked next, its page says no gain, and over how long.
     await H.page.click('#sec-exercise .nav[data-ex="bbRow"]'); await wait(300);
     s = await stats();
-    ok(s.lift === 'Barbell Row' && / No gain over 10 weeks\./.test(s.head), '20. the row picked in Any Lift: its card says no gain, and over how long', { lift: s.lift, head: s.head });
+    ok(s.lift === 'Barbell Row' && / No gain in 10 weeks\./.test(s.head), '20. the row picked in Any Lift: its card says no gain, and over how long', { lift: s.lift, head: s.head });
     await H.page.click('#view .bk'); await wait(250);
     // The leg press taken out of the routine on Plan: its row opened, then Remove.
     await H.page.click('#tabs [data-tab="program"]'); await wait(200);
@@ -1568,7 +1568,7 @@ async function finish() {
     // Monday after six straight weeks at the same loads: the offer of a lighter week, its Plan, 1 Week, Start.
     let c = await hero();
     // 3.0: the offer is the card's one message, "A deload?" with "Plan" ("deload" is the one word for a lighter week now).
-    ok(/^A deload\? 6 full weeks without one\. Take one if you feel run down\. Plan$/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks with no lift up, Today offers a lighter week', c);
+    ok(/^Time for a deload\? 6 full weeks without one\. Take one if you feel run down\. Plan$/.test(c.ban) && c.title === 'Legs', '23. after six straight weeks with no lift up, Today offers a lighter week', c);
     await page.click('#view .hero #notice [data-act="brkOpen"]'); await wait(150);
     // How long is the field "For", 1 Week as the sheet opens.
     await page.selectOption('#modal select[data-bind="brkFor"]', '7'); await wait(80);
@@ -1607,7 +1607,7 @@ async function finish() {
     await doAll([8]);
     // Wednesday missed; Thursday the Push carried over, done that day; Friday the Pull as planned.
     await H.day(addD(M2, 3)); c = await hero();
-    ok(/^Moved from Wednesday /.test(c.ban) && c.title === 'Push', '23. Thursday, Wednesday missed: the card offers the Push, carried over from Wed', c);
+    ok(/^Left over from Wednesday /.test(c.ban) && c.title === 'Push', '23. Thursday, Wednesday missed: the card offers the Push, carried over from Wed', c);
     await H.start(); r = await H.row(0, 0);
     ok(Number(r.w) === 185, '23. the bench at 185, as before the deload', r);
     await doAll([10, 10, 11]);
@@ -1638,14 +1638,14 @@ async function finish() {
     const go3 = await ev(() => document.querySelector('#modal [data-act="brkGo"]').textContent.trim());
     await page.click('#modal [data-act="brkGo"]'); await wait(150); await H.quiet();
     await H.start(); d = await H.draft(); r = await H.row(0, 0);
-    ok(go3 === 'Protect My Knee' && d.ex[0].inj === 'j_knee' && Number(r.w) === 225 && d.ex[0].sets.length === 3, '23. Flag Knee: the squat held at last time\'s 225, all 3 sets, where 8, 8, 8 would have stepped it to 230', { go3, inj: d.ex[0].inj, w: r.w });
+    ok(go3 === 'Go Easy on My Knee' && d.ex[0].inj === 'j_knee' && Number(r.w) === 225 && d.ex[0].sets.length === 3, '23. Flag Knee: the squat held at last time\'s 225, all 3 sets, where 8, 8, 8 would have stepped it to 230', { go3, inj: d.ex[0].inj, w: r.w });
     await doAll([8]);
     // A week on: asked how it is; cleared with Ease Back In, the squat comes lighter once.
     const M5 = addD(M4, 7);
     await H.day(M5); c = await hero();
     // 3.0 asks in a section of Today of its own, "Injuries", under the card, with "It's Better" (tests/breaks.js, 8).
     c.ask = await ev(() => { const b = document.querySelector('#view [data-act="injClear"]'), s = b && b.closest('section, details, .card'); return s ? s.innerText.replace(/\s+/g, ' ').trim() : ''; });
-    ok(/^Injuries Knee, ready to come back\? /.test(c.ask) && /It's Better/.test(c.ask), '23. a week on, the card asks: Knee, Ready to come back?', c);
+    ok(/^Injuries Knee, feeling better\? /.test(c.ask) && /It's Better/.test(c.ask), '23. a week on, the card asks: Knee, feeling better?', c);
     await page.click('#view [data-act="injClear"]'); await wait(150);
     const back = await ev(() => document.querySelector('#modal h3').textContent.trim());
     await page.click('#modal [data-act="injBackGo"][data-how="ease"]'); await wait(150); await H.quiet();

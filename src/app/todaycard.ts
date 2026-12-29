@@ -7,7 +7,7 @@ import type { TemplateResult } from 'lit-html';
 import type { Card } from './due';
 import { PAUSE_ICON, PR_ICON, SUN_ART, SWAP_ICON } from './icons';
 import { DAYS, dayLabel, daySets, lighterItem, planOn, ssLetters } from './routines';
-import { fmtDate, fmtWith, todayEye, whenWords, WEEKDAYS, workoutName } from './format';
+import { fmtDate, fmtDayDate, repSpan, todayEye, whenWords, WEEKDAYS, workoutName } from './format';
 import { spanDays } from './breaks';
 import { count, dayOfWeek, pctOf, today } from './util';
 import { APP_NAME } from './config';
@@ -20,6 +20,7 @@ import {
   deloadToday,
   easesBack,
   IDX,
+  pushes,
   shownEx,
   streakWhy,
   weekStats,
@@ -36,9 +37,9 @@ import { BACK_RIR, LIGHT_SHARE } from './formulas';
 import { heroRing } from './week';
 import { markup, minPart } from './view';
 import type { Part } from './view';
-import type { Brief } from './model';
+import type { Ask, Brief } from './model';
 import type { Day, Session } from './types';
-import { isDone } from './setkinds';
+import { setsDoneIn } from './setkinds';
 
 /* ---------- what the card shows ---------- */
 
@@ -174,7 +175,7 @@ function prLines(done: readonly Session[]): TemplateResult[] {
 /** Today's workout done: what it was, the way to it, and what comes next. No big button: today is done. */
 function doneCard(c: Card): TemplateResult {
   const { done } = c,
-    sets = done.reduce((n, s) => n + s.ex.reduce((m, b) => m + b.sets.filter(isDone).length, 0), 0),
+    sets = done.reduce((n, s) => n + setsDoneIn(s), 0),
     min = done.reduce((n, s) => n + (s.durMin || 0), 0),
     on = done[0]?.date ?? today();
   return hero(
@@ -207,10 +208,7 @@ function restingCard(c: Card): TemplateResult {
     {
       eye: `${todayEye()} · Resting`,
       title: 'Rest',
-      meta:
-        b && b.to > today()
-          ? `Until ${fmtWith('ahead', { weekday: 'long', month: 'long', day: 'numeric' }, b.to)}`
-          : 'Today only',
+      meta: b && b.to > today() ? `Until ${fmtDayDate(b.to)}` : 'Today only',
       ring: heroRing(weekStats())
     },
     html`${noticePart(c)}<div class="row u-mt12">${endBreak()}<button type="button" class="btn sm" data-act="brkOpen" data-k="rest">Change Dates</button></div>${nextPart(c)}`
@@ -252,11 +250,12 @@ function restedSince(): boolean {
   const last = state.sessions.reduce((d, x) => (x.date > d ? x.date : d), '');
   return spans().some(b => b.k === 'rest' && b.to < today() && b.to >= last);
 }
-/** The streak in words: how many weeks, and what keeps it going; null before the first workout, and while a gap in the log is asked about, whose answer decides it. */
+/** The streak in words: how many weeks, and what keeps it going; null before the first workout, while a gap in the log is asked about, whose answer decides it, and with no streak for a lifter who turned Push Me to Progress off. */
 export function streakSaid(): { weeks: number; title: string; line: string } | null {
   if (noLog() || gapAsked()) return null;
-  const { weeks } = weekStreak(),
-    why = streakWhy(),
+  const { weeks } = weekStreak();
+  if (!weeks && !pushes()) return null;
+  const why = streakWhy(),
     b = breakOn(today()),
     w = weekStats(),
     more = Math.max(0, w.planDays - w.doneDays),
@@ -264,7 +263,7 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
     first = !weeks && !state.sessions.some(x => !x.demo && x.date < weekStart(today()));
   const kept = !!weeks && restedSince();
   const title = kept
-    ? `Your ${weeks}-week streak is kept`
+    ? `Your ${weeks}-week streak is safe`
     : weeks
       ? `${weeks}-week streak`
       : first
@@ -277,10 +276,10 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
     : b?.k === 'rest'
       ? 'Paused while you rest'
       : !more
-        ? 'This week is done'
+        ? 'Done for the week'
         : weeks
-          ? `${more} more this week ${more === 1 ? 'makes' : 'make'} it ${weeks + 1}`
-          : `${more} more this week ${more === 1 ? 'starts' : 'start'} ${first ? 'your streak' : 'a new streak'}`;
+          ? `${count(more, 'more workout', 'more workouts')} this week for a ${weeks + 1}-week streak`
+          : `${count(more, 'more workout', 'more workouts')} this week to start ${first ? 'your streak' : 'a new streak'}`;
   return { weeks, title, line };
 }
 /** The streak's line on Today (above): its number large, and with none the words alone, never a 0. */
@@ -312,6 +311,16 @@ export function liftRows(day: Day): TemplateResult[] {
     return liftRow(ex.name, plan, brief(ex, lines), it.exId);
   });
 }
+/** How far from failure to stop on the lifts done for the first time, by their plans. */
+function sparePart(c: Card, asks: readonly { why: Ask['why'] }[]): string {
+  const spare = c.day.items
+    .filter((_, i) => /^(first|kin)$/.test(asks[i].why.k))
+    .map(it => +planOn(c.day, it).rir || 0);
+  const most = Math.max(...spare);
+  return most
+    ? `stop each set with about ${repSpan(Math.min(...spare), most)} ${most === 1 ? 'rep' : 'reps'} to spare`
+    : 'stop each set at your last good rep';
+}
 /** Workout Preview: every lift of the workout on the card. */
 export function previewPart(c: Card): TemplateResult {
   const asks = c.day.items.map(
@@ -321,9 +330,9 @@ export function previewPart(c: Card): TemplateResult {
     first = asks.some(a => a.why.k === 'first' || a.why.k === 'kin');
   return html`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c.day)), 'set')}</span></div>${liftRows(c.day)}${
     back
-      ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Next time goes by what you do today.</p>`
+      ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Today's sets decide your next weights.</p>`
       : first
-        ? html`<p class="small muted u-m8-0-0">Warm up on the first big lift.</p><p class="small muted u-m8-0-0">The first time, pick a weight you could lift a few more times than asked. From then on ${APP_NAME} tells you.</p>`
+        ? html`<p class="small muted u-m8-0-0">Warm up before your first big lift.</p><p class="small muted u-m8-0-0">This time, ${sparePart(c, asks)}. After that, ${APP_NAME} picks your weights.</p>`
         : nothing
   }${breakOn(today())?.k === 'deload' ? html`<div class="row u-mt10">${endBreak()}</div>` : nothing}</div>`;
 }

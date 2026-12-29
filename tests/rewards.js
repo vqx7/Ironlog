@@ -170,7 +170,7 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     let toast = await setGoal(225, 5), s = await stand();
     ok(/Already done Nov 16/.test(toast || '') && s.goal.on === TODAY && s.hit === null && s.before === day(30) && s.r && s.r.got.length === 0 && s.r.goals.set === 1 && s.r.goals.reached === 0, '5. a goal already done when it is set says so, and earns nothing', [toast, s]);
     await ev(() => window.__ironlog.ACT.liftOpen({ dataset: { ex: 'bench' } })); await wait(300);
-    ok(/done Nov 16, before it was set/.test(await text('#view') || ''), '5. the lift says it was done before it was set', (await text('#view') || '').slice(0, 400));
+    ok(/done Nov 16, before you set it/.test(await text('#view') || ''), '5. the lift says it was done before you set it', (await text('#view') || '').slice(0, 400));
     // Set before the set that matched it: reached that day.
     await be(two, goal({ w: 225 * LB, r: 5, on: day(40) })); s = await stand();
     ok(s.hit === day(30) && String(s.r && s.r.got) === String([[225, 5, day(30)]]) && s.r.goals.reached === 1, '5. a set on or after the day the goal was set reaches it', s);
@@ -193,7 +193,7 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     // Four weeks trained to plan, never more than two in a row.
     await be(weeks(8, (w, d) => [8, 6, 5, 3].includes(w) || d < 1));
     let r = await R();
-    ok(r && r.title.name === 'Regular' && r.title.weeks === 4 && r.title.next.name === 'Seasoned' && r.title.next.at === 12 && r.streak.best === 2, '6. four weeks trained to plan, not in a row, make "Regular"', r && [r.title, r.streak]);
+    ok(r && r.title.name === 'Regular' && r.title.weeks === 4 && r.title.next.name === 'Seasoned' && r.title.next.at === 12 && r.streak.best === 2, '6. four weeks on plan, not in a row, make "Regular"', r && [r.title, r.streak]);
     ok(of(r && r.all, 'title').length === 1 && of(r.all, 'title')[0].date === fridayOf(3) && of(r.earned, 'title').length === 0, '6. reached with the fourth such week; the title has its own row, not a medal', r && of(r.all, 'title'));
     await be(weeks(3)); r = await R();
     ok(r && r.title.name === null && r.title.next.name === 'Regular', '6. three weeks are none yet', r && r.title);
@@ -226,10 +226,10 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     ok(String(heads.map(x => x.toUpperCase())) === 'EARNED,NEXT,STREAK,TITLE,SO FAR', '7. in this order: Earned, Next, Streak, Title, So Far', heads);
     const sight = await texts('h3.gl + .gp .ns'), own = await texts('.rwd ~ .gp .ns');
     ok((await texts('.wks i')).length === 8 && sight.length === 3 && !sight.some(x => /Streak/.test(x)), '7. the last weeks as eight cells, and three rewards in sight, none a streak', [await texts('.wks i'), sight]);
-    ok(own.length === 1 && /^52-Week Streak 22 weeks to go$/.test(own[0]), "7. the streak's next step is under the streak", own);
+    ok(own.length === 1 && /^52-Week Streak 22 weeks to go$/.test(own[0]), "7. the streak's next step is lighter than the streak", own);
     const groups = await ev(() => [...document.querySelectorAll('.bdg')].map(g => [...g.children].map(e => e.innerText.replace(/\s+/g, ' ').trim())));
     ok(groups.length === 2 && groups[0].length >= 5 && !groups[0].some(m => /Streak/.test(m)) && groups[1].length === 4 && groups[1].every(m => /^\d+ \d+-Week Streak \w+ \d+$/.test(m)), "7. what the lifts earned comes first; the streak's medals are with the streak", groups);
-    ok(groups[0].some(m => /^\+10% from Your Start Barbell Bench Press, \w+ \d+$/.test(m)) && groups[0].some(m => /^\d+ \d+ PRs \w+ \d+$/.test(m)), '7. each medal with what it is and its day', groups[0]);
+    ok(groups[0].some(m => /^\+10% Since You Started Barbell Bench Press, \w+ \d+$/.test(m)) && groups[0].some(m => /^\d+ \d+ PRs \w+ \d+$/.test(m)), '7. each medal with what it is and its day', groups[0]);
     // More than nine: nine first, the rest a tap away.
     const k = w => 30 - w;
     await be(weeks(30, () => true, w => ({ bench: same(135 + 5 * Math.floor(k(w) / 3), 8), ohp: same(65 + 5 * Math.floor(k(w) / 5), 8) }), w => ({ latPulldown: same(120 + 10 * Math.floor(k(w) / 6), 8), cableRow: same(100 + 10 * Math.floor(k(w) / 5), 8) }), w => ({ backSquat: same(185 + 10 * Math.floor(k(w) / 2), 6), legPress: same(300 + 20 * Math.floor(k(w) / 2), 8) })), { mon: 'bench' });

@@ -16,7 +16,7 @@ import { ON_PLAN_TIP } from './weeks';
 import type { MuscleStatus, WeeklySets } from './weeks';
 
 /** What a muscle with no weekly target says where its target would be (any muscle may be given one). */
-const TRACKED_TIP = 'Tracked only: counted, with no target. Give it one in **Settings**, **Weekly Set Targets**.';
+const TRACKED_TIP = "Sets count, but there's no target to hit. Set one in **Settings**, **Weekly Set Targets**.";
 
 /* A day's flag when it plans more than SESSION_CAP sets for one muscle
    (Remmert 2026: a convention, said in its tip). */
@@ -32,7 +32,7 @@ export function sessionCapNote(day: Day): Part {
     .sort((a, b) => b[1] - a[1]);
   if (!over.length) return nothing;
   const who = andList(over.map(([m, v]) => `${ML[m]} ${r1(v)}`));
-  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`Over ${SESSION_CAP} sets for one muscle in one workout. Past that, extra sets add little, a rule of thumb. Move some to another day? Helper sets count half.`}>Heavy for One Workout: ${who} Sets</span></p>`;
+  return html`<p class="small u-m4n12-0"><span class="flag hastip" data-tip=${`As a rule of thumb, sets past about ${SESSION_CAP} for one muscle in a workout do little. Try moving some to another day. Helper sets count half.`}>A Lot for One Workout: ${who} Sets</span></p>`;
 }
 
 /* Plan against the usual ranges (V's choice). A muscle's target follows the
@@ -47,7 +47,7 @@ export function planEvidenceNote(pv: Readonly<Record<string, number>>): Part {
   // Every one named: only major muscles can be on it, never so many that the line needs cutting.
   return html`<p class="small muted u-m8-0-0" id="planUsual">Under the usual range in this plan: ${andList(
     low.map(x => `${ML[x.m]} ${r1(x.got)} of ${x.usual}`)
-  )}. ${tipButton(`The usual weekly range is ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} weekly sets for most major muscles, and less for smaller ones. More still helps a little. Your targets follow this plan, so **Stats** measures you against it. Fewer sets still build muscle, more slowly: add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
+  )}. ${tipButton(`Most big muscles get ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]} sets a week, smaller ones fewer. Going past that still helps a little. Fewer sets still build muscle, just slower. Your targets follow this plan, so add a set at a time when it feels easy.`, 'About the usual range')}</p>`;
 }
 
 /* soFar: this week while it is still going, so short of the target is under way, not amber. Each row's status is the one
@@ -70,8 +70,7 @@ interface VolumeLook {
 /** What a muscle's row says when it is read rather than looked at: its sets, how many are measured, and its target. */
 function rowTip(m: MuscleKey, x: MuscleStatus, rated: number | null): string {
   const lo = r1(x.lo),
-    whose =
-      x.by === 'plan' ? 'what your plan holds' : x.by === 'raised' ? 'raised, a muscle you put first' : 'your number';
+    whose = x.by === 'plan' ? 'what your plan holds' : x.by === 'raised' ? 'raised, a priority muscle' : 'your number';
   return `${ML[m]}: ${count(r1(x.v), 'weekly set')}${rated == null ? '' : `, ${r1(rated)} with RIR logged`}. ${
     x.st === 'track'
       ? TRACKED_TIP
@@ -124,4 +123,4 @@ export function planVolume(R: Routine): {
 }
 /** How a routine's weekly sets are counted, for the page that shows them. */
 export const planVolumeTip = (R: Routine): string =>
-  `The weekly sets this routine plans for each muscle${R.schedule === 'weekly' ? '' : `: ${r1(workoutsAWeek(R))} workouts a week on average from its ${trainDaysOf(R)} workout days`}. Direct work counts 1 set, and helper muscles ${HELPER_CREDIT}. The shaded zone is your weekly target, which follows the plan unless you set your own in **Settings**.`;
+  `Sets a week this routine gives each muscle${R.schedule === 'weekly' ? '' : `, at ${r1(workoutsAWeek(R))} workouts a week on average from its ${trainDaysOf(R)} workout days`}. A set counts 1 for the main muscle and ${HELPER_CREDIT} for helpers. The shaded part is your weekly target, which follows the plan unless you set your own in **Settings**.`;

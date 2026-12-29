@@ -690,7 +690,7 @@ export function tplCountLine(): string {
 
 /** The Plan editor's tip on target RIR: why the default is 1, a convention (in plain words while RIR is off). */
 export const rirTgtTip = (off: boolean): string =>
-  `${off ? 'Reps to spare at the end of each set:' : 'Target RIR is'} ${DEFAULT_PLAN.rir} unless you change it, a rule of thumb. Sets closer to failure grow more muscle, but going all the way grew no more than stopping 1 to 2 reps short, at more fatigue. Some ready-made routines use 0 or 2.`;
+  `${off ? 'How many reps you have left when you stop a set:' : 'Target RIR is'} ${DEFAULT_PLAN.rir} unless you change it. As a rule of thumb, closer to failure builds more muscle, but going all the way tires you out more and builds no more than stopping 1 to 2 reps short. Some ready-made routines use 0 or 2.`;
 
 /* ---------- the plan a lift is trained at ---------- */
 

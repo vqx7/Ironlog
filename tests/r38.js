@@ -47,7 +47,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     await ev(() => document.querySelector('#view [data-act="goalOpen"]').click()); await wait(80);
     // A label's words are its own text, read past lit-html's markers (since r62 the sheet is drawn by lit-html, whose first child in a label is a marker).
     const sh = await ev(() => { const m = document.getElementById('modal'); return { h: m.querySelector('h3').textContent, labels: [...m.querySelectorAll('label.field')].map(l => [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()), remove: !!m.querySelector('[data-act="goalClear"]'), wide: (document.getElementById('page')||document.documentElement).scrollWidth <= innerWidth, minH: Math.min(...[...m.querySelectorAll('button.btn')].map(b => b.getBoundingClientRect().height)) }; });
-    ok(sh.h === 'Goal: Barbell Bench Press' && sh.labels[0] === 'Load (lb)' && sh.labels[1] === 'Reps' && !sh.remove, 'the goal sheet asks a load and reps, with no Remove before a goal exists' + T, sh);
+    ok(sh.h === 'Goal: Barbell Bench Press' && sh.labels[0] === 'Weight (lb)' && sh.labels[1] === 'Reps' && !sh.remove, 'the goal sheet asks a load and reps, with no Remove before a goal exists' + T, sh);
     ok(sh.wide && sh.minH >= 44, 'the goal sheet fits 375 px with 44 px buttons' + T, sh);
     // Reps out of range and a missing load are refused, nothing saved.
     const bad = await ev(async () => {
@@ -59,7 +59,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
       return out;
     });
     ok(bad.r0.goal === undefined && /Reps from 1 to 30/.test(bad.r0.toast) && bad.r0.open, 'reps of 0 are refused and the sheet stays open' + T, bad.r0);
-    ok(bad.w0.goal === undefined && /Enter a load/.test(bad.w0.toast) && bad.w0.open, 'no load on a loaded lift is refused' + T, bad.w0);
+    ok(bad.w0.goal === undefined && /Enter a weight/.test(bad.w0.toast) && bad.w0.open, 'no load on a loaded lift is refused' + T, bad.w0);
     await ev(async () => { document.getElementById('goalW').value = '245'; document.getElementById('goalR').value = '5'; document.querySelector('#modal [data-act="goalSave"]').click(); await new Promise(r => setTimeout(r, 80)); });
     const saved = await ev(() => { const L = window.__ironlog; const g = L.EX('bench').goal; return { g, toast: document.getElementById('toast').innerText, modal: !!L.ui.modal, stored: JSON.parse(__stored()).exercises.find(e => e.id === 'bench').goal }; });
     ok(saved.g && Math.abs(saved.g.w / LB - 245) < 1e-6 && saved.g.r === 5 && !saved.modal && /Goal set: 245\slb × 5/.test(saved.toast), 'Save keeps 245 lb × 5 (in kg inside) and says so' + T, saved);
@@ -83,7 +83,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
     // Work Toward's row for it: the estimate, from sets of 8; from sets of 15 no estimated max is stated (NEW-526).
     const row = reps => ev(reps => { const L = window.__ironlog; const s = L.state; s.sessions.forEach(x => x.ex[0].sets.forEach(q => { if (reps) q.r = reps; })); L.invalidate(); L.ui.pages = []; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const r = [...document.querySelectorAll('#view [data-sk="dash:toward"] [data-act="liftOpen"][data-ex="bench"]')].find(x => x.querySelector('.tgbar')); return r ? r.textContent.replace(/\s+/g, ' ').trim() : null; }, reps);
     const at8 = await row(0), at15 = await row(15);
-    ok(/^Barbell Bench Press ?245\slb × 5 · Best estimate now \d+\slb ?\d+%$/.test(at8 || '') && /^Barbell Bench Press ?245\slb × 5 · By your best set ?\d+%$/.test(at15 || ''), 'Work Toward says the estimate from sets of 8, and from sets of 15 only how close, never a max' + T, [at8, at15]);
+    ok(/^Barbell Bench Press ?245\slb × 5 · Best estimate now \d+\slb ?\d+%$/.test(at8 || '') && /^Barbell Bench Press ?245\slb × 5 · Going by your best set ?\d+%$/.test(at15 || ''), 'Work Toward says the estimate from sets of 8, and from sets of 15 only how close, never a max' + T, [at8, at15]);
     await ev(() => { const L = window.__ironlog; L.EX('bench').goal = { w: 315 * 0.45359237, r: 5 }; L.invalidate(); });
     const line15 = (await lifts('bench')).line;
     ok(/% there/.test(line15 || '') && !/to go/.test(line15 || ''), 'the lift\'s goal line from sets of 15 says how close too, and no pounds to go, which only an estimate gives' + T, line15);
@@ -150,7 +150,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
       return a;
     });
     const bwNeed = brz(bw.bwl + 45 * LB, 5), bwCur = brz(bw.bwl + 10 * LB, 8);
-    ok(bw.label === 'Added Load (lb)' && /^Goal BW\+45 × 5, \d+% there/.test(bw.line), 'a bodyweight lift takes the added load: Goal BW+45 × 5' + T, bw);
+    ok(bw.label === 'Added Weight (lb)' && /^Goal BW\+45 × 5, \d+% there/.test(bw.line), 'a bodyweight lift takes the added load: Goal BW+45 × 5' + T, bw);
     ok(bw.bwl > 0 && Math.abs(bw.gs.need - bwNeed) < 1e-6 && Math.abs(bw.gs.cur - bwCur) < 1e-6 && bw.line.includes(Math.floor(bwCur / bwNeed * 100) + '% there'), 'its estimate and need include the bodyweight at the latest weigh-in' + T, { gs: bw.gs, bwNeed, bwCur });
     ok(bw.bare.g && bw.bare.g.w === 0 && bw.bare.g.r === 12 && /^Goal BW × 12,/.test(bw.bare.line), 'an empty added load on a bodyweight lift is BW alone: Goal BW × 12' + T, bw.bare);
 
@@ -191,7 +191,7 @@ const brz = (load, rtf) => load * 36 / (37 - rtf);
 
     // ---------- 10. The Guide says it ----------
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });
-    ok(/Goals: \+ Goal under Work Toward on Stats, or Set a Goal on a lift's page, sets one as a load for a number of reps/.test(guide) && !/—/.test(guide), 'the Guide explains goals, with no em dash' + T);
+    ok(/Goals: \+ Goal under Work Toward on Stats, or Set a Goal on a lift's page, sets one as a weight for a number of reps/.test(guide) && !/—/.test(guide), 'the Guide explains goals, with no em dash' + T);
 
     const errs = P.errors ? P.errors.filter(e => !/favicon/.test(e)) : [];
     ok(!errs.length, 'no page errors' + T, errs);

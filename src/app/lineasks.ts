@@ -225,11 +225,10 @@ export function askThemIn(
         said = (a: Ask): LineAsk => ({ plan: ask, ln, sg: wordedIn(M, ex, ask, { ...a, from }) });
       if (alike.length === 1) return from ? said(mine.sg) : { plan: ask, ln, sg: mine.sg };
       const sg = partOf(mine.sg, at, ask.sets),
-        one = sg.tgt?.one;
+        more = sg.tgt?.more?.slice(at, at + ask.sets);
       if (!sg.tgt || sg.w == null) return said(sg);
-      // Lines on one number: the first says why it is that, but for a count over all of their sets, which is no line's; and one more rep is asked of the line it falls in.
-      if (one && one[0] >= at && one[0] < at + ask.sets)
-        return said({ ...sg, tgt: { ...toBeat(sg.w), ...{ kind: 'load', one: [one[0] - at, one[1]] } } });
+      // Lines on one number: the first says why it is that, but for a count over all of their sets, which is no line's; and one more rep is asked of every line.
+      if (more?.length) return said({ ...sg, tgt: { ...toBeat(sg.w), kind: 'load', more } });
       if (!at && sg.why.k !== 'beat') return said({ ...sg, tgt: toBeat(sg.w) });
     }
     const x = share ? lastLineIn(M, exId, p, i, T) : null,

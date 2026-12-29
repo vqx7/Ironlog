@@ -26,12 +26,12 @@ const FILE = 'index.html';
       // 3.0: a lift has its own page; its tiles and rows name their labels here.
       const page = window.__t.lift('bench'); L.ACT.liftOpen({ dataset: { ex: 'bench' } });
       const labels = [...document.querySelectorAll('#view .kpi .l, #view .nav .a > b')].map(x => x.textContent); L.ui.pages = []; L.render();
-      return { labels, came: page.came, text: page.text, tip: page.tip, week: L.IDX().exStats.bench.trend.week };
+      return { labels, came: page.came, mark: page.mark, text: page.text, tip: page.tip, week: L.IDX().exStats.bench.trend.week };
     });
     // The change is said once, on the lift's page as the sets themselves (2.97), with the rate a week behind its i; no tile repeats it.
     const tipOf = lift.tip;
     ok(lift.labels.length > 0 && !lift.labels.some(l => /Change|trend|Fitted/i.test(l)), 'Stats > Lifts: no change tile and no "fitted trend" tile beside the headline' + T, lift.labels);
-    ok(lift.came === 'Up · 185×8 to 215×8' && !/% a week/.test(lift.text) && tipOf.includes('Up over 7 weeks: 185×8 to 215×8.') && tipOf.includes(`About +${(Math.round(lift.week * 10) / 10)}% a week`), 'one change: the headline as the sets themselves, the rate a week behind its i (' + Math.round(lift.week * 10) / 10 + '%)' + T, { came: lift.came, tipOf });
+    ok(lift.came === '185×8 to 215×8' && lift.mark === 'Up' && !/% a week/.test(lift.text) && tipOf.includes('Up over 7 weeks: 185×8 to 215×8.') && tipOf.includes(`About +${(Math.round(lift.week * 10) / 10)}% a week`), 'one change: the headline as the sets themselves, the rate a week behind its i (' + Math.round(lift.week * 10) / 10 + '%)' + T, { came: lift.came, tipOf });
 
     // ---------- 2. One way to start ----------
     const card = await ev(() => {
@@ -95,7 +95,7 @@ const FILE = 'index.html';
     // 20 x 10 at 4 in reserve, clearly easy for a target of 1: 14 to failure, Epley 29.3. The next dumbbell, 25, would give 4 with 1 in reserve and one for
     // tiredness, under the 5 that suit 8 to 12, so the same 20 for 12 or more.
     ok(easy.sw === 20 && easy.adj && easy.adj.w === 20 && easy.adj.from === 20 && easy.adj.r === 12, 'curls 20 x 10 at 4 in reserve (target 1), no heavier dumbbell fits: the next sets aim for 12 or more at 20' + T, easy);
-    ok(/Next sets: 12 reps or more at 20\slb/.test(easy.line) && /4 in reserve, against a target of 1/.test(easy.line) && /Keep as It Was/.test(easy.line), 'the line says 12 reps or more at 20 lb, why, and Keep as It Was' + T, easy.line);
+    ok(/Next sets: 12 reps or more at 20\slb/.test(easy.line) && /4 reps in reserve and your plan asks for 1/.test(easy.line) && /Keep as It Was/.test(easy.line), 'the line says 12 reps or more at 20 lb, why, and Keep as It Was' + T, easy.line);
     ok(easy.rph[1] === '12' && easy.rph[2] === '12' && easy.wph.slice(1).every(v => v === '20'), 'grey reps under it read 12, loads stay 20' + T, easy);
     const kept = await ev(async () => { document.querySelector('[data-act="adjKeep"][data-b="0"]').click(); await new Promise(r => setTimeout(r, 80)); const b = window.__ironlog.state.draft.ex[0]; return { adj: !!b.adj, r1: (document.querySelector('[data-f="r"][data-b="0"][data-s="1"]') || {}).placeholder }; });
     ok(!kept.adj && kept.r1 !== '12', 'Keep as It Was puts the grey reps back' + T, kept);

@@ -11,7 +11,7 @@ import { fmtDate } from './format';
 import { BEST_WEEKS, RECENT_DAYS, RECENT_WEEKS } from './formulas';
 import { RANGES } from './charts';
 import { goalOk } from './goals';
-import { LINE } from './trend';
+import { LINE, REAL_PCT } from './trend';
 import { PR_BEST } from './prs';
 import { estInLoad, estSaid } from './loads';
 import { REGION_KEY, prefSet } from './storage';
@@ -22,9 +22,9 @@ import {
   IDX,
   liftsMoving,
   liftU,
-  logBack,
   losing,
   newLift,
+  noBody,
   weakSpots,
   withinReach,
   goalState
@@ -39,42 +39,39 @@ import { musclesSec } from './statsmuscles';
 import { blockLenPick, consistencySec } from './statsweeks';
 import { bodySec } from './statsbody';
 import { PERCENT, WEEK_DAYS, addDays, andList, today } from './util';
-import { kv, navRow, pageTitle, section, slotted, sparkPoints, tabFoot, tap, tipButton } from './view';
-import type { Part } from './view';
+import { dirMark, kv, navRow, pageTitle, section, slotted, sparkPoints, tabFoot, tap, tipButton } from './view';
+import type { Dir, Part } from './view';
 import { openModal, rerenderKeepScroll, openMuscle } from './page';
 
 /* ---------- the opening: how far the lifts have come, and where to focus ---------- */
 
 /** The lifts Progress names. */
 const PROGRESS_ROWS = 3;
+/** What a lift's arrow still waits for, "3 of 7 workouts", where only more of them can bring it; empty for any other. */
+function waitSaid(id: string): string {
+  const t = IDX().exStats[id]?.trend;
+  if (t?.word !== 'early' || noBody(EX(id))) return '';
+  const weeks = LINE.from / WEEK_DAYS;
+  return t.n <= LINE.workouts
+    ? `${t.n} of ${LINE.workouts + 1} workouts`
+    : `${Math.min(t.weeks, weeks - 1)} of ${weeks} weeks`;
+}
 /* Results before attendance (V, 2026-12-27): the lifts going up by name, the fastest first, as Today's Lifts Moving has
-   them; with none clearly up, the ones of the last weeks whose sets came furthest, each from its first best set to its
-   latest, and what they still need before the app calls it a trend. Never a count of lifts up, stuck or down (V, 2026-12-13). */
+   them; with none up, the ones of the last weeks whose sets came furthest, each with its mark and its sets, and what one
+   too new for an arrow still waits for. No line says that nothing is up (V, 2026-12-28), and never a count of lifts up,
+   stuck or down (V, 2026-12-13). */
 /** Progress: three lifts, first to latest best set, and the lifts with a PR lately. */
 function progressCard(I: Idx): TemplateResult {
   const up = liftsMoving().map(m => m.id),
     ids = (up.length ? up : byGain(I)).slice(0, PROGRESS_ROWS),
-    prs = liftsWithPR(recent4w().prs),
-    words = ids.map(id => I.exStats[id]?.trend.word),
-    // One of them still too new to read is reason enough: "no clear rise" is said of lifts there is enough of to tell.
-    early = words.includes('early') || words.every(w => w == null);
-  // Nothing in the last weeks is said once, by the card under this one.
-  const why =
-    up.length || !recent4w().sess
-      ? ''
-      : early
-        ? `So far${logBack() ? ' since your break' : ''}. A lift needs ${LINE.workouts + 1} workouts over ${LINE.from / WEEK_DAYS} weeks to call it a trend.`
-        : // Holding is said only where it is true: no muscle falling, and none of the lifts named going down.
-          losing() && ![...weakSpots(), ...ids.map(id => I.exStats[id]?.trend)].some(x => x?.word === 'down')
-          ? 'Holding while you lose weight.'
-          : 'No clear rise lately.';
-  return html`<section class="nx3 prog"><h3>Progress</h3>${why ? html`<p>${why}</p>` : nothing}${ids.map(id =>
+    prs = liftsWithPR(recent4w().prs);
+  return html`<section class="nx3 prog"><h3>Progress</h3>${ids.map(id =>
     navRow(exName(id), 'liftOpen', {
       sub: cameSaid(id),
-      value: spark(I.exStats[id]?.trend.line ?? [], up.includes(id)),
+      value: waitSaid(id) || spark(id),
       data: { ex: id }
     })
-  )}${up.length && ids.some(newLift) ? html`<p class="muted">New lifts rise fast at first, while you find the right weight.</p>` : nothing}${prs ? navRow(`PRs on ${prs} ${liftWord(prs)}`, 'goDash', { sub: `Last ${RECENT_WEEKS} weeks`, data: { sec: 'records' } }) : nothing}</section>`;
+  )}${up.length && ids.some(newLift) ? html`<p class="muted">New lifts go up fast at first.</p>` : nothing}${prs ? navRow(`PRs on ${prs} ${liftWord(prs)}`, 'goDash', { sub: `Last ${RECENT_WEEKS} weeks`, data: { sec: 'records' } }) : nothing}</section>`;
 }
 /** The lifts of the last weeks, the furthest come first; those with no gain to show in the order they were last done. */
 function byGain(I: Idx): string[] {
@@ -109,14 +106,14 @@ function goalRow(exId: string): Part {
     now = s.hit
       ? `Reached ${fmtDate(s.hit)}`
       : s.before && pct >= PERCENT
-        ? `Done ${fmtDate(s.before)}, before it was set`
+        ? `Done ${fmtDate(s.before)}, before you set it`
         : s.noBw
           ? 'Needs a weigh-in'
           : s.cur == null
-            ? `Nothing in ${BEST_WEEKS} weeks`
+            ? `Not done in ${BEST_WEEKS} weeks`
             : estInLoad(ex) && s.stated
               ? `Best estimate now ${fmtE(ex, s.cur)} ${liftU(ex)}`
-              : 'By your best set';
+              : 'Going by your best set';
   return navRow(ex.name, 'liftOpen', {
     sub: html`${goalWords(ex, ex.goal)} · ${now}<span class="tgbar" aria-hidden="true"><span class=${s.hit ? 'tgfill tgdone' : 'tgfill'} style=${`width:${pct}%`}></span></span>`,
     value: s.hit ? '✓' : `${pct}%`,
@@ -139,7 +136,7 @@ function nearSaid(near: readonly { k: number }[]): Part {
   const n = near.length,
     on = `${n} ${liftWord(n)}`;
   if (near.every(r => r.k === 1)) return html`<b>1 more rep</b> for a PR on ${on}`;
-  return near.every(r => !r.k) ? html`<b>A PR next time</b> on ${on}` : html`<b>A PR is near</b> on ${on}`;
+  return near.every(r => !r.k) ? html`<b>A PR next time</b> on ${on}` : html`<b>A PR is close</b> on ${on}`;
 }
 /** Work Toward: the PRs the next workout of a lift can make, by what it asks, and the goals; and the nearest of them beside its title. */
 function towardSec(): TemplateResult {
@@ -172,13 +169,13 @@ function towardSec(): TemplateResult {
           ? 'Nothing logged yet'
           : 'No goal yet',
     help: 'sec-toward',
-    helpBody: `A PR is listed where your next workout can make it: at the weight it asks, or with a rep or two more. A goal goes by your best estimate of the last ${BEST_WEEKS} weeks.`,
+    helpBody: `PRs you could hit next workout, at its target weight or with a rep or two more. Goals go by your best estimate from the last ${BEST_WEEKS} weeks.`,
     body: html`${
       near.length ? html`<h4 class="gl">PRs in Reach</h4>${list(nearAll, near.map(nearRow), 'near')}` : nothing
     }${goals.length ? html`<h4 class="gl">Your Goals</h4>${list(goalsAll, goals.map(goalRow), 'goals')}` : nothing}${
       near.length || goals.length
         ? nothing
-        : html`<p class="muted u-m0">${noLog() ? 'Fills in after a few workouts.' : 'No PR within your next workout. A goal gives a lift something to aim at.'}</p>`
+        : html`<p class="muted u-m0">${noLog() ? 'Fills in after a few workouts.' : 'No PR in reach next workout. Set a goal to give a lift something to chase.'}</p>`
     }<div class="row u-mt10"><button type="button" class="btn sm" data-act="goalPick">+ Goal</button></div>`
   });
 }
@@ -189,11 +186,14 @@ function towardSec(): TemplateResult {
 const LIFTS_SHOWN = 8;
 /** The box of a lift's line in its row, in px. */
 const LINE_BOX = { w: 64, h: 24, pad: 2 } as const;
-/** A small line of a lift's readings, green where the lift is up. */
-function spark(v: readonly number[], up: boolean): Part {
+/** The least a lift's line spans, in percent: twice a real change, so one that holds still looks still. */
+const LINE_LEAST = 2 * REAL_PCT;
+/** A small line of a lift's readings, in its mark's color. */
+function spark(id: string): Part {
+  const { line: v, word } = IDX().exStats[id]?.trend ?? { line: [], word: null };
   if (v.length < 2) return nothing;
   const { w, h, pad } = LINE_BOX;
-  return html`<svg class=${up ? 'lspark green' : 'lspark'} width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true"><polyline points=${sparkPoints(v, w, h, pad)}></polyline></svg>`;
+  return html`<svg class=${word === 'up' ? 'lspark green' : word === 'down' ? 'lspark yellow' : 'lspark'} width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true"><polyline points=${sparkPoints(v, w, h, pad, LINE_LEAST)}></polyline></svg>`;
 }
 
 /* Strength is every lift in the lifter's own sets, the ones going up first, then the latest done; and by muscle, the weak
@@ -204,19 +204,21 @@ function strengthSec(I: Idx): TemplateResult {
   const up = liftsMoving().map(m => m.id),
     all = [...up, ...byLast(I).filter(id => !up.includes(id))],
     shown = ui.dashMore?.['lifts'] ? all : all.slice(0, LIFTS_SHOWN);
-  const line = (id: string): Part => spark(I.exStats[id]?.trend.line ?? [], up.includes(id));
   const of = (word: Score['word']): Score[] => I.scores.filter(sc => sc.word === word);
   const weak = weakSpots(),
     direct = of('up').filter(x => !x.indirect),
     // No gain to see, yet not behind the others: a fact, not a weak spot.
     steady = of('flat').filter(x => !weak.includes(x));
-  const names = (label: string, xs: readonly Score[]): Part =>
-    xs.length ? kv(label, andList(xs.map(x => ML[x.m] || x.m))) : nothing;
-  const muscles = html`${weak.map(weakRow)}${names('Rising', of('up'))}${names(losing() ? 'Holding while you lose weight' : 'No gain to see yet', steady)}${names(
-    'Falling, not clearly yet',
+  const names = (mark: Part, label: string, xs: readonly Score[]): Part =>
+    xs.length ? kv(html`<span class="u-wsnw">${mark} ${label}</span>`, andList(xs.map(x => ML[x.m] || x.m))) : nothing;
+  const m = (d: Dir): Part => dirMark(d, { said: true });
+  // A muscle the app can't tell of yet is left out, as its page leaves it out.
+  const muscles = html`${weak.map(weakRow)}${names(m('up'), 'Stronger', of('up'))}${names(m('flat'), losing() ? 'Holding' : 'No gain', steady)}${names(
+    m('down'),
+    'Weaker',
     of('down').filter(x => !weak.includes(x))
-  )}${names('Some lifts up, some down', of('mixed'))}${names('No clear change', of('unclear'))}`;
-  const said = I.scores.some(sc => sc.word !== 'early');
+  )}${names(html`${m('up')}${m('down')}`, 'Some up, some down', of('mixed'))}`;
+  const said = I.scores.some(sc => sc.word !== 'early' && sc.word !== 'unclear');
   return section({
     sk: 'dash:exercise',
     key: 'exercise',
@@ -226,15 +228,15 @@ function strengthSec(I: Idx): TemplateResult {
     sub: !all.length
       ? 'Nothing logged yet'
       : direct.length
-        ? html`<b>${andList(direct.map(x => ML[x.m]))}</b> rising`
-        : 'Every lift, first to latest',
+        ? html`${m('up')} <b>${andList(direct.map(x => ML[x.m]))}</b>`
+        : 'Every lift and muscle',
     help: 'sec-exercise',
-    helpBody: `Each lift's first and latest best set. "Up" shows once its line has clearly risen over ${LINE.from / WEEK_DAYS} weeks or more. **Where to Focus** names a muscle whose lifts fall, or show no gain in ${LINE.hold / WEEK_DAYS} weeks. The **Guide** has how it's worked out.`,
+    helpBody: `Up arrow: getting stronger. Down arrow: getting weaker. Bar: no gain in ${LINE.hold / WEEK_DAYS} weeks or more. Dot: can't tell yet. You get an arrow after ${LINE.workouts + 1} workouts over ${LINE.from / WEEK_DAYS} weeks or more, if the change is clear. The **Guide** has the math.`,
     body: all.length
       ? html`${shown.map(id =>
-          navRow(exName(id), 'liftOpen', { sub: cameSaid(id), value: line(id), data: { ex: id } })
+          navRow(exName(id), 'liftOpen', { sub: cameSaid(id), value: spark(id), data: { ex: id } })
         )}${all.length > shown.length ? moreButton('lifts', `${all.length - shown.length} More ${all.length - shown.length === 1 ? 'Lift' : 'Lifts'}`) : nothing}${said ? html`<h4 class="gl">By Muscle</h4>${muscles}` : nothing}`
-      : html`<p class="muted u-m0">Every lift you log is listed here, with how far it has come.</p>`
+      : html`<p class="muted u-m0">Every lift you log shows up here, with how far it's come.</p>`
   });
 }
 

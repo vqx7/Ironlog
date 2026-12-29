@@ -399,7 +399,7 @@ async function readDocs(db: IDBDatabase): Promise<{ docs: Map<string, Entry>; me
   }
   return { docs, meta };
 }
-/** Deletes every part of the log kept aside because it could not be read ("Forget It"), and with the log itself where the phone is told to delete it: a sign-out that removes it, Erase everything. */
+/** Deletes every part of the log kept aside because it could not be read ("Delete It"), and with the log itself where the phone is told to delete it: a sign-out that removes it, Erase everything. */
 export function unreadForget(): void {
   unreadableForget();
   if (!kept.db) return;

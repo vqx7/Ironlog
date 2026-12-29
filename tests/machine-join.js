@@ -187,7 +187,7 @@ const SPLIT = legPress(
     await tap('#modal [data-act="machineJoin"]');
     const which = await sheet();
     ok(
-      which.rows.length === 1 && /^Hammer Dec 11/.test(which.rows[0]) && /No workout changes/.test(which.text),
+      which.rows.length === 1 && /^Hammer Dec 11/.test(which.rows[0]) && /Your workouts don.t change/.test(which.text),
       '1. "Join with Another Machine" lists the lift\'s others, and says no workout changes',
       which
     );

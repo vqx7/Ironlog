@@ -63,7 +63,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     await be(bench()); await lift('bench');
     const got = await ev(() => { const L = window.__ironlog, b = L.allTimeBests('bench'); return { est: Math.round(b.est.v / 0.45359237), set: b.est.p.r }; });
     ok(await text('.lp-n .b') === `${got.est}lb` || await text('.lp-n .b') === `${got.est} lb`, 'the number at the top is the best estimate All-Time Bests has', [await text('.lp-n .b'), got]);
-    ok(/^Up · 185×\d+ to 195×9 Best estimate for 1 rep/.test(await text('.lp-n .w')), 'how far it has come, in sets', await text('.lp-n .w'));
+    ok(/^185×\d+ to 195×9 Best estimate for 1 rep/.test(await text('.lp-n .w')), 'how far it has come, in sets', await text('.lp-n .w'));
     const c = await chart(); ok(c && Math.max(...c.on) === got.est && c.on.length === 7, 'the best point of the chart is that number, a point a workout', c);
     ok(await text('#view .ph .meta') === 'Today: Full Body', 'when it comes next', await text('#view .ph .meta'));
     const next = await text('#liftNext b');
@@ -137,7 +137,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     ok(/185×8, same as Dec 2/.test(await text('.lp-n .w')), 'the same twice is said as the same', await text('.lp-n .w'));
     // 195x6 then 175x10: the better set is the lighter one.
     await be([work(14, { bench: [[195, 6, 6]] }), work(7, { bench: [[175, 10, 10]] })]); await lift('bench');
-    ok(/^estimate \d+ to \d+\slb Best estimate/.test(await text('.lp-n .w')), 'a better set at less weight is said as what each is worth', await text('.lp-n .w'));
+    ok(/^Best estimate \d+ to \d+\slb/.test(await text('.lp-n .w')), 'a better set at less weight is said as what each is worth', await text('.lp-n .w'));
     await be([work(14, { plank: [[0, 40, 35, 30]] }), work(7, { plank: [[0, 50, 40, 35]] })]); await lift('plank');
     t = await page(); ok(/BW for 40s to BW for 50s Longest hold/.test(await text('.lp-n .w')) && !/\breps?\b/.test(t.replace(/How-To.*/, '')), 'a hold is said in seconds, never reps', [await text('.lp-n'), t.slice(0, 700)]);
     await tap('#view [data-act="liftWhatOpen"]'); ok((await texts('#modal .nav .a')).join('|') === 'Longest Hold|Total Seconds', 'its chart too', await texts('#modal .nav')); await tap('#modal [data-act="mClose"]');
@@ -153,7 +153,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     await be(bench(), { plan: PLAN.slice(1) }); await ev(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); e.archived = true; window.__ironlog.invalidate(); }); await lift('bench');
     t = await page(); ok(/Not in your library now · Last done Dec 9/.test(t) && !(await P.page.$('#liftNext')) && /7 since Oct 28/.test(t), 'taken out of the library: its past stays, with nothing asked', t.slice(0, 300));
     // A pain pause, and a lift held at its weight, say why nothing moves.
-    await be(bench(), { ex: { bench: { hold: true } } }); await lift('bench'); ok(/held/i.test(await ev(() => (document.querySelector('#liftNext [data-tip]') || {}).dataset?.tip || '')), 'held: its i says so', await ev(() => (document.querySelector('#liftNext [data-tip]') || {}).dataset?.tip));
+    await be(bench(), { ex: { bench: { hold: true } } }); await lift('bench'); ok(/on hold/i.test(await ev(() => (document.querySelector('#liftNext [data-tip]') || {}).dataset?.tip || '')), 'held: its i says so', await ev(() => (document.querySelector('#liftNext [data-tip]') || {}).dataset?.tip));
   }
 
   if (run(5)) {
@@ -187,7 +187,7 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     await fold('Weight and Equipment'); await tap('#view [data-act="equipOpen"]'); ok(await kind() === 'equip' && !(await P.page.$('#modal [data-act="machineOpen"]')), 'its equipment, without the machine of a workout that is not open', await kind()); await fits('Weight and Equipment');
     const was = await ev(() => window.__ironlog.askLines('bench', { sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 120 }, {}).lines[0].sg.brings);
     await P.page.fill('#modal [data-lf="inc"]', '20'); await P.page.locator('#modal [data-lf="inc"]').blur(); await wait(200); await tap('#modal [data-act="mClose"]');
-    ok(/steps of 20\slb/.test(await page()) && /bring 215\slb/.test(await text('#liftNext')), 'a step changed here is the step the next target goes by', [was / LB, await text('#liftNext')]);
+    ok(/steps of 20\slb/.test(await page()) && /and 215\slb is next/.test(await text('#liftNext')), 'a step changed here is the step the next target goes by', [was / LB, await text('#liftNext')]);
     await tap('#view [data-act="equipOpen"]'); await tap('#modal [data-act="liftUnit"][data-v="kg"]'); await tap('#modal [data-act="mClose"]');
     ok(/kg/.test(await text('.lp-n .b')) && /kg for/.test(await text('#liftNext b')), 'in kg, all of it is', [await text('.lp-n .b'), await text('#liftNext b')]); await undo(); ok(/lb/.test(await text('.lp-n .b')), 'with Undo', await text('.lp-n .b'));
   }
@@ -220,12 +220,12 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     ok(!/Not in your routine|Full Body/i.test(f.when || '') && !/^Next, /i.test(f.next || ''), 'and names no day of a routine the lifter does not follow', f);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; delete L.state.settings.todayStart; });
     let t = await next('bench', 185, [12, 12, 12], [12, 11, 10]); ok(!!t && !/Rest longer/.test(t), '12, 11, 10 after 12, 12, 12 is how sets go: no word to rest longer', t);
-    t = await next('bench', 185, [10, 9, 9], [10, 8, 7]); ok(/At 185\slb your last set is now 3 reps under your first\. Rest longer between sets\./.test(t), '10, 8, 7 after 10, 9, 9: said, with how far', t);
+    t = await next('bench', 185, [10, 9, 9], [10, 8, 7]); ok(/Your last set at 185\slb is now 3 reps behind your first\. Rest longer between sets\./.test(t), '10, 8, 7 after 10, 9, 9: said, with how far', t);
     t = await next('plank', 0, [60, 58, 56], [60, 57, 52]); ok(!!t && !/Rest longer/.test(t), 'a hold a few seconds shorter by its last set: nothing said', t);
     // Past the range on bodyweight, in the workout: a little load, never one arm.
     await be(weeks('pullup', 0, () => [12, 11, 10]), { plan: [['pullup', 3, 5, 8]], bw: scale }); await ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '2' } })); await wait(250);
     t = (/To make it harder[^|]*/.exec(await ev(() => document.querySelector('#view').innerText.replace(/\s*\n\s*/g, ' | '))) || [''])[0];
-    ok(/add a little load/.test(t) && !/one side at a time/.test(t), 'pull-ups past the range: a little added load, not one arm', t);
+    ok(/add a little weight/i.test(t) && !/one side at a time/.test(t), 'pull-ups past the range: a little added load, not one arm', t);
     await ev(() => { window.__ironlog.state.draft = null; });
   }
 

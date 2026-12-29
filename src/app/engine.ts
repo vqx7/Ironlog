@@ -792,7 +792,11 @@ function sgDownIn(M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd' | 'prevBest
     top,
     w,
     why: stuck ? { k: 'stuck' } : { k: 'heavy', at },
-    tgt: { ...atLoadOf(plan, w, down.k === 'heavy' ? down.r : lo, prevBest), ...(stuck ? { to: top } : {}) },
+    tgt: {
+      ...atLoadOf(plan, w, down.k === 'heavy' ? down.r : lo, prevBest),
+      ...(down.k === 'heavy' && down.r > lo ? { repMin: down.r } : {}),
+      ...(stuck ? { to: top } : {})
+    },
     down: true
   };
 }
@@ -870,18 +874,19 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     };
   const beat = beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
     capped = L.above(at) == null && !noAdd,
-    set = oneMore(L, tries),
+    // The last workout's reps say what to add only at the load asked: a day that sets no target (one heavy set, say) may be at another.
+    more = !!a && Math.abs(a.w - at) < EPS_SAME && oneMore(L, tries),
     // What the same rule asks after a workout with every planned set at the top.
     full = goOn(L, { w: at, felt: Array.from({ length: +plan.sets }, () => hi) }, { to, fails }),
     brings = full.k === 'up' ? { brings: full.w } : {};
-  if (set == null || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, ...brings, capped };
+  if (!more || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, ...brings, capped };
   return {
     ...was,
     w: at,
     ...beat,
     ...brings,
-    why: { ...beat.why, one: { reps: a.reps, run: !!sameThree(tries) } },
-    tgt: beat.tgt && { ...beat.tgt, one: [set, Math.min(a.reps[set] + repStep(ex), hi)] },
+    why: { ...beat.why, more: { reps: a.reps, run: !!sameThree(tries) } },
+    tgt: beat.tgt && { ...beat.tgt, more: a.reps.map(r => Math.max(r, Math.min(r + repStep(ex), hi))) },
     capped
   };
 }

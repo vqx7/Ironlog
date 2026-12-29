@@ -25,7 +25,8 @@
 //      also re-plans the exercises not started, is undone whole (the full run
 //      of r60 in progress: tests/r44.js; fails on r59 for a nested change).
 //   6  a tap on a load field, grey or filled, shows its number selected: a
-//      digit replaces it, backspace clears it, a second tap places the caret;
+//      digit replaces it, backspace clears it, a second tap places the caret, a tap
+//      after typing selects it again (3.0);
 //      a grey load tapped and left untouched stays grey; one tap on the
 //      checkmark still logs the grey load (V, PENDING 341 a; fails on r59).
 //   8  the independent review of r59 and r60 (each fails on r60 as reviewed,
@@ -89,7 +90,7 @@ const SCREENS = [
   ['a heavy set that is a PR', DEMO + START() + "{const b=L.state.draft.ex[0];const w=(b.sw||40)*1.06;b.sets[0].w=w;b.sets[0].r=12;b.sets[0].rir=0;}" + TAP('sDone', { b: '0', s: '0' }), null, /data-pr=/],
   ['the effort strip open', DEMO + START() + "L.state.draft.ex[0].sets[0].r=8;L.saveNow();", TAP('rirOpen', { b: '0', s: '0' }), /rirstrip/],
   ['the check-in answered low', DEMO + START() + TAP('chk', { k: 'sleep', v: '1' }) + TAP('chk', { k: 'energy', v: '1' })],
-  ['made lighter after the check-in', DEMO + START() + TAP('chk', { k: 'sleep', v: '1' }) + TAP('chk', { k: 'energy', v: '1' }) + TAP('makeLight', {}), null, /Made lighter/],
+  ['made lighter after the check-in', DEMO + START() + TAP('chk', { k: 'sleep', v: '1' }) + TAP('chk', { k: 'energy', v: '1' }) + TAP('makeLight', {}), null, /are lighter now/],
   ['a lighter day', DEMO + START(",light:'1'")],
   ['a deload week', DEMO + "L.state.breaks=L.withSpan(L.state.breaks||[],{k:'deload',from:L.weekStart(L.today()),to:L.addDays(L.weekStart(L.today()),6)});L.saveNow();" + START()],
   ['a calibration set due', DEMO + REAL + FREE(['machPress', 'cableFly']), null, /Calibration Set/],
@@ -102,7 +103,7 @@ const SCREENS = [
   // Its plates line is gone (2.42, NEW-103: V removed the plates line and its Small plates toggle; tests/r88.js holds that neither is drawn); the screen is still drawn.
   ['barbell lifts', DEMO + FREE(['bench', 'bbRow', 'ohp']), null, /Barbell Bench Press/],
   ['a lift twice', DEMO + FREE(['bench', 'pecDeck', 'bench']), null, /Barbell Bench Press[\s\S]*Barbell Bench Press/],
-  ['an injury on a lift', DEMO + "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];L.state=L.normalize(L.state);L.invalidate();L.saveNow();" + START(), null, /Injury flagged \(Chest\)/],
+  ['an injury on a lift', DEMO + "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];L.state=L.normalize(L.state);L.invalidate();L.saveNow();" + START(), null, /Chest injury: go no heavier than/],
   ['cardio rows', DEMO + START() + TAP('cDraftAdd', { when: 'pre' }) + TAP('cDraftAdd', { when: 'post' }) + "L.state.draft.cardio[0].min=12;L.state.draft.cardio[0].hr=130;L.saveNow();"],
   ['a past workout', DEMO + FIX + DAY + "L.ACT.pastOpen({dataset:{date:'2026-10-20'}});" + 'L.ACT.pastGo({dataset:{day:di}});', null, /Past Workout/],
   ['an edit of a saved session', DEMO + FIX + "{const s=[...L.state.sessions].sort((a,b)=>a.date<b.date?1:-1)[0];L.ACT.histEdit({dataset:{id:s.id}});}", null, /Editing a Saved Workout/],
@@ -242,11 +243,16 @@ const SCREENS = [
     await P.page.keyboard.type('1'); await wait(40);
     f = await field(W(0, 0));
     ok(f.v === '1', '6. a digit typed then replaces it', f);
-    await P.page.keyboard.press('Backspace'); await P.page.keyboard.type('140'); await wait(40);
-    // A second tap on the focused field places the caret, as a tap does.
+    await P.page.keyboard.press('Backspace'); await P.page.keyboard.type('140'); await wait(700);
+    /* A tap after typing, the field still focused, selects the number again (3.0, NEW-582: until then it placed the caret, and
+       the number typed next joined the one there, 11 then 13 as 1113); a tap while it is selected places the caret. */
     await P.page.click(W(0, 0)); await wait(60);
     f = await field(W(0, 0));
-    ok(f.v === '140' && f.a === f.z, '6. a second tap places the caret', f);
+    ok(f.v === '140' && f.a === 0 && f.z === 3, '6. a tap after typing selects the number again', f);
+    // As a person taps, slower than a double click, which would select it by itself.
+    await wait(700); await P.page.click(W(0, 0)); await wait(60);
+    f = await field(W(0, 0));
+    ok(f.v === '140' && f.a === f.z, '6. a tap on a number already selected places the caret', f);
     await ev(() => document.activeElement.blur()); await wait(60);
     // A grey load (the second row shows the load above it in grey): a tap shows it selected; left untouched, it stays grey.
     const g0 = await field(W(0, 1));
@@ -297,8 +303,8 @@ const SCREENS = [
     f = await field(W(0, 0));
     ok(f.v === '9', '6. a digit typed over a filled load replaces it, with the caret moved inside it after the tap', f);
     await P.page.keyboard.press('Backspace'); await P.page.keyboard.type('140'); await wait(40);
-    // A second tap places the caret: the key after it goes there, as in any field.
-    await P.page.click(W(0, 0)); await wait(60);
+    // A tap while the number is selected places the caret: the key after it goes there, as in any field.
+    await wait(700); await P.page.click(W(0, 0)); await wait(700); await P.page.click(W(0, 0)); await wait(60);
     await ev(q => document.querySelector(q).setSelectionRange(3, 3), W(0, 0));
     await P.page.keyboard.type('5'); await wait(40);
     f = await field(W(0, 0));
@@ -441,12 +447,12 @@ const SCREENS = [
     // 0 lb: asked, not ticked; Fix it goes back to the load, the 0 kept as typed.
     await type('w', 0, 0, 0); await type('r', 0, 0, 8); await tick(0, 0);
     let x = await now(0, 0);
-    ok(!x.done && /^0\slb is under the 45\slb bar set in Settings\. Log it as typed, or go back and fix it\.$/.test(x.asked || ''), '9. 0 lb on a barbell bench is asked about, not ticked: "0 lb is under the 45 lb bar set in Settings."', x);
+    ok(!x.done && /^0\slb is lighter than the 45\slb bar set in Settings\. Log it, or go back and fix it\.$/.test(x.asked || ''), '9. 0 lb on a barbell bench is asked about, not ticked: "0 lb is lighter than the 45 lb bar set in Settings."', x);
     await answer('mAlt'); x = await now(0, 0);
     ok(!x.done && x.focused && x.w === 0 && x.r === 8, '9. Fix it goes back to the load field, the set not ticked, 0 x 8 kept as typed', x);
     // 20 lb (a slip, or a lighter bar not set): asked; Log it logs it as typed.
     await type('w', 0, 0, 20); await tick(0, 0); x = await now(0, 0);
-    ok(!x.done && /^20\slb is under the 45\slb bar set in Settings\./.test(x.asked || ''), '9. 20 lb is asked about too', x);
+    ok(!x.done && /^20\slb is lighter than the 45\slb bar set in Settings\./.test(x.asked || ''), '9. 20 lb is asked about too', x);
     await answer('mOk'); x = await now(0, 0);
     ok(x.done && lb(x, 20) && x.r === 8, '9. Log it ticks it as typed, 20 lb x 8', x);
     // The bar itself ticks at once.
@@ -454,14 +460,14 @@ const SCREENS = [
     ok(x.done && !x.asked && lb(x, 45), '9. 45 lb, the bar, ticks at once', x);
     // A ticked set whose load is changed to under the bar is asked about again.
     await type('w', 0, 1, 0); x = await now(0, 1);
-    ok(/^0\slb is under the 45\slb bar/.test(x.asked || ''), '9. a ticked set changed to 0 lb is asked about', x);
+    ok(/^0\slb is lighter than the 45\slb bar/.test(x.asked || ''), '9. a ticked set changed to 0 lb is asked about', x);
     // Fix it, and the load typed again: the set unticked for the question is ticked again by the fixed load (r55's review).
     await answer('mAlt'); await type('w', 0, 1, 45); x = await now(0, 1);
     ok(x.done && lb(x, 45) && x.r === 8 && !x.asked, '9. Fix it and 45 lb typed again: the set is ticked again, 45 lb x 8', x);
     // A warm-up on the full bar is never lighter than the bar either (on the last bench, whose working sets are all still to do, so it stays open).
     await ev(() => { const L = window.__ironlog; L.state.draft.ex[3].sets[2].warm = true; L.saveNow(); L.render(); }); await wait(100);
     await type('w', 3, 2, 0); await type('r', 3, 2, 10); await tick(3, 2); x = await now(3, 2);
-    ok(!x.done && /^0\slb is under the 45\slb bar/.test(x.asked || ''), '9. a warm-up at 0 lb on the bench is asked about', x);
+    ok(!x.done && /^0\slb is lighter than the 45\slb bar/.test(x.asked || ''), '9. a warm-up at 0 lb on the bench is asked about', x);
     await answer('mAlt');
     // A barbell curl is often on an EZ or fixed bar lighter than the one in Settings: 20 lb ticks at once.
     await type('w', 1, 0, 20); await type('r', 1, 0, 10); await tick(1, 0); x = await now(1, 0);
@@ -471,19 +477,19 @@ const SCREENS = [
     await type('w', 2, 0, 35); await type('r', 2, 0, 8); await tick(2, 0); x = await now(2, 0);
     ok(x.done && !x.asked && lb(x, 35), '9. with a 35 lb bar in Settings, 35 lb ticks at once', x);
     await type('w', 2, 1, 30); await type('r', 2, 1, 8); await tick(2, 1); x = await now(2, 1);
-    ok(!x.done && /^30\slb is under the 35\slb bar set in Settings\./.test(x.asked || ''), '9. and 30 lb is asked about: "30 lb is under the 35 lb bar"', x);
+    ok(!x.done && /^30\slb is lighter than the 35\slb bar set in Settings\./.test(x.asked || ''), '9. and 30 lb is asked about: "30 lb is lighter than the 35 lb bar"', x);
     await answer('mAlt');
     // In kilograms with no bar set, the bar is 20 kg: 15 is asked about, 20 ticks.
     await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'kg'; L.state.settings.barKg = null; L.saveNow(); L.render(); }); await wait(100);
     await type('w', 3, 0, 15); await type('r', 3, 0, 8); await tick(3, 0); x = await now(3, 0);
-    ok(!x.done && /^15\skg is under the 20\skg bar set in Settings\./.test(x.asked || ''), '9. in kilograms, 15 kg is asked about: "15 kg is under the 20 kg bar"', x);
+    ok(!x.done && /^15\skg is lighter than the 20\skg bar set in Settings\./.test(x.asked || ''), '9. in kilograms, 15 kg is asked about: "15 kg is lighter than the 20 kg bar"', x);
     await answer('mAlt');
     await type('w', 3, 0, 20); await tick(3, 0); x = await now(3, 0);
     ok(x.done && !x.asked && Math.abs(x.w - 20) < 1e-9, '9. and 20 kg ticks at once', x);
     // A bar of its own set on the exercise (its editor's Bar for this lift) is the one read, and named as its own.
     await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(e => e.id === 'bench'); e.barKg = 15; L.invalidate(); L.saveNow(); L.render(); }); await wait(100);
     await type('w', 3, 1, 10); await type('r', 3, 1, 8); await tick(3, 1); x = await now(3, 1);
-    ok(!x.done && /^10\skg is under this lift's 15\skg bar\./.test(x.asked || ''), "9. with a 15 kg bar on the exercise, 10 kg is asked about: \"10 kg is under this lift's 15 kg bar\"", x);
+    ok(!x.done && /^10\skg is lighter than this lift's 15\skg bar\./.test(x.asked || ''), "9. with a 15 kg bar on the exercise, 10 kg is asked about: \"10 kg is lighter than this lift's 15 kg bar\"", x);
     await answer('mAlt');
     await type('w', 3, 1, 15); await tick(3, 1); x = await now(3, 1);
     ok(x.done && !x.asked && Math.abs(x.w - 15) < 1e-9, '9. and 15 kg, its bar, ticks at once', x);

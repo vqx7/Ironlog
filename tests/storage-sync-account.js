@@ -1389,7 +1389,7 @@ async function one_way() {
   await Q.signIn('part@example.com', false);
   const q = await Q.more();
   const told = fake.errors.filter(e => e.row && e.row.area === 'rows-move');
-  ok(docsOf(fake, BAD) === badDocs && (await rowsOf(BAD)).length === 0 && /q1:typed here/.test(await Q.log()) && /Part of your account could not be read\. Nothing in it was changed, and your log stays on this phone\./.test(q.all), 'a document that cannot be read: nothing of the account changes, the phone keeps its log and says so in Settings', { rows: (await rowsOf(BAD)).length, log: await Q.log(), said: q.all.match(/[^\n]*account[^\n]*/g) });
+  ok(docsOf(fake, BAD) === badDocs && (await rowsOf(BAD)).length === 0 && /q1:typed here/.test(await Q.log()) && /Part of your account can't be read\. Nothing in it changed, and your log is safe on this phone\./.test(q.all), 'a document that cannot be read: nothing of the account changes, the phone keeps its log and says so in Settings', { rows: (await rowsOf(BAD)).length, log: await Q.log(), said: q.all.match(/[^\n]*account[^\n]*/g) });
   ok(told.length >= 1 && /documents that cannot be read: s-2026-10/.test(told[0].row.message), 'and the app\'s error log says which document, so the owner sees it', fake.errors.map(e => e.row).slice(0, 3));
 
   // ---- The account asks for a build newer than this one: this build stops syncing and says to update; the log stays.

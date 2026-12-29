@@ -290,9 +290,9 @@ export function cleanTgt(t: Raw): Target | null {
     r = numOr(t.r, NaN);
   if (isNum(to)) o.to = to;
   if (isNum(r) && r >= 1) o.r = Math.min(r, LIMITS.reps);
-  const [set, more] = (arr(t.one) || []).map(v => numOr(v, NaN));
-  if (Number.isInteger(set) && set >= 0 && set < LIMITS.sets && Number.isInteger(more) && more >= 1)
-    o.one = [set, Math.min(more, LIMITS.reps)];
+  const more = (arr(t.more) || []).map(v => numOr(v, NaN));
+  if (more.length && more.every(n => Number.isInteger(n) && n >= 1))
+    o.more = more.slice(0, LIMITS.sets).map(n => Math.min(n, LIMITS.reps));
   const rs = arr(t.rs);
   if (rs)
     o.rs = rs.slice(0, LIMITS.sets).map(v => {

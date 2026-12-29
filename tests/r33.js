@@ -147,8 +147,8 @@ async function engineRun(page, cases, gym) {
     ok(R.up[0] === 22.5 && /add 2\.5\slb/.test(R.up[1]), 'after 20 lb at the top of the range, the next dumbbell is 22.5, not 25', R.up);
     ok(R.deload === 17.5 && R.light === 17.5, 'a deload or lighter day from 20 lb is 17.5 (90% is 18, the dumbbell under it), not 15', [R.deload, R.light]);
     ok(R.press[0] === 65 && /add 5\slb/.test(R.press[1]), 'above 25 the rack steps by 5: 60 lb at the top of the range goes to 65', R.press);
-    ok(R.capUp[0] === 55 && /heaviest available/.test(R.capUp[1]), 'the top of the rack is the heaviest available: 50 to 55, said so', R.capUp);
-    ok(R.capAt[0] === 55 && R.capAt[2] === true && /Nothing heavier here, so go for 10 or more\./.test(R.capAt[1]), 'at the top of the rack, more reps instead of a dumbbell that is not there', R.capAt);
+    ok(R.capUp[0] === 55 && /the heaviest you have/.test(R.capUp[1]), 'the top of the rack is the heaviest available: 50 to 55, said so', R.capUp);
+    ok(R.capAt[0] === 55 && R.capAt[2] === true && /That's the heaviest you have, so go for 10 reps or more\./.test(R.capAt[1]), 'at the top of the rack, more reps instead of a dumbbell that is not there', R.capAt);
     ok(R.own === 20, 'a step set on the exercise wins over the rack (5 lb steps: the deload from 20 stays 20, as 15 is a quarter off)', R.own);
     ok(R.planStep === 18, 'a step set in the plan wins over the rack too (1 lb steps: 18)', R.planStep);
     ok(R.bench[0] === 145 && /add 10\slb/.test(R.bench[1]), 'with no 2.5 lb plates on hand a bar steps by 10: 135 to 145', R.bench);
@@ -238,7 +238,7 @@ async function engineRun(page, cases, gym) {
     if (hasOpen) {
       const t = await ev(() => document.getElementById('modal').innerText);
       await P.page.focus('#modal [data-lf="inc"]'); await P.page.locator('#modal [data-lf="inc"]').blur(); await ev(() => window.__ironlog.ACT.mClose()); await wait(50);
-      ok(/Following the dumbbells in Settings, Your Gym/.test(t) && await ev(() => window.__ironlog.EX('dbLateral').inc == null), 'the load step sheet says the lift follows Your Gym, and saving it unchanged keeps it so', t);
+      ok(/Uses the dumbbells in Settings, Your Gym/.test(t) && await ev(() => window.__ironlog.EX('dbLateral').inc == null), 'the load step sheet says the lift follows Your Gym, and saving it unchanged keeps it so', t);
     }
     await ev(() => { const L = window.__ironlog; L.ui.modal = null; L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); });
     await ev(() => document.querySelector('[data-act="gymClear"]').click()); await wait(80);
@@ -373,7 +373,7 @@ async function engineRun(page, cases, gym) {
       return o;
     });
     ok(!R.cross.length, 'a rack in the other unit, every bell typed back as shown: the next suggestion is the next bell, never "add 0"', R.cross.slice(0, 3));
-    ok(R.top[0] === 54.4 && R.top[2] === true && /Nothing heavier here, so go for 10 or more\./.test(R.top[1]) && !/add 0/.test(R.top[1]), 'the top of a 120 lb rack typed as 54.4 kg is the heaviest available: more reps', R.top);
+    ok(R.top[0] === 54.4 && R.top[2] === true && /That's the heaviest you have, so go for 10 reps or more\./.test(R.top[1]) && !/add 0/.test(R.top[1]), 'the top of a 120 lb rack typed as 54.4 kg is the heaviest available: more reps', R.top);
     ok(R.legPress === 320 && R.landmine === 75, 'with no 35s on hand a leg press at 300 goes to 320, a 25 for the 15 a side, and a landmine at 70 to 75, both loads the plates make', [R.legPress, R.landmine]);
     ok(R.rackTop.capped === true && R.rackTop.word !== 'flat' && R.noRack.capped === false && R.noRack.word === 'flat', 'nine weeks at the top of the rack, every set at the top of the range, read as at the most the gym has, never as no gain; with no rack set they show no gain', { rack: R.rackTop, none: R.noRack });
     ok(R.planCap === false && R.rackTop.capped === true, 'a lift whose plan sets its own step is not on the rack, so the rack top does not cap it', R.planCap);

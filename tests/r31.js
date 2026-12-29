@@ -124,7 +124,7 @@ function strongCsv(weeks, name) {
     ok(r2.B.w === 230 && !/Drop|below/.test(r2.B.text), 'two triples at 255 then 225 x 5 x 5: 230 for 5s, never "drop to 230"', r2.B);
     ok(r2.Bu.w === 335 && /^Last \(Sep 30, below usual\)/.test(r2.Bu.text) && !/Drop/.test(r2.Bu.text), 'the same after 330 x 5 x 5: the 225s are far under the usual, so the target from 330 repeats (r54, V\'s one rule), never "drop to 230"', r2.Bu);
     // ---- 7. Three sessions in nine days are not a trend.
-    ok(r.sqTrend.word === 'early' && /"Up" shows once 6 workouts over 4 weeks show it and the next one still does\./.test(r.bench), 'three sessions over 9 days give no trend, and the lift says what a trend needs', { t: r.sqTrend, h: r.bench });
+    ok(r.sqTrend.word === 'early' && /You get an arrow after 7 workouts over 4 weeks or more, if the change is clear\./.test(r.bench), 'three sessions over 9 days give no trend, and the lift says what a trend needs', { t: r.sqTrend, h: r.bench });
     ok(!/over 6 weeks/.test(r.bench), 'no "over 6 weeks" for data that spans 9 days', r.bench);
     // The 5 x 5 plan reads as one number of reps, in the session and its texts.
     const blk = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const b = document.querySelector('.hero [data-act="startSession"]:not([data-light])'); b.click(); return [...document.querySelectorAll('section.block .bh-sub p.small')].map(s => s.innerText).join(' | '); });
@@ -210,7 +210,7 @@ function strongCsv(weeks, name) {
     await ev(t => window.__ironlog.impStart({ text: t }), 'Sep 1\nBench press 185x8, 185x8\n\nSep 3\nSquat 225x5, 225x5\n\nSep 5\nDeadlift 315x5'); await wait(300);
     await ev(() => window.__ironlog.ACT.impGo()); await wait(300);
     const a = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; return { kind: m && m.kind, imported: m && m.imported, t: document.getElementById('modal').innerText, n: L.state.sessions.length }; });
-    ok(a.kind === 'templates' && a.imported && /pick the one you follow/.test(a.t) && a.n === 3, 'when no day repeats the routine picker opens and says why', a);
+    ok(a.kind === 'templates' && a.imported && /Pick the one you follow/.test(a.t) && a.n === 3, 'when no day repeats the routine picker opens and says why', a);
     await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const b = await ev(() => { const L = window.__ironlog; return { name: L.state.routines.find(r => r.id === L.state.activeRoutineId).name, n: L.state.routines.length }; });
     ok(b.n === 1 && /Full body/.test(b.name), 'the pick replaces the starter', b);
@@ -231,10 +231,10 @@ function strongCsv(weeks, name) {
     // 9. The first-time line asks for one load, and fits bodyweight lifts.
     const ft = await ev(() => { const L = window.__ironlog; const p = { sets: 3, repMin: 8, repMax: 12, rir: 3, rest: 90, inc: 5 * 0.45359237 };
       return { w: L.suggest('legPress', p).text, bw: L.suggest('pushup', p).text, as: L.suggest('assistPullup', p).text, five: L.suggest('legPress', { ...p, repMin: 5, repMax: 5, rir: 2 }).text }; });
-    ok(ft.w === 'Pick a weight for 8 to 12 reps, about 3 to spare.', 'first time: a load for 8 to 12 reps with 3 to spare, in one short line (V, 2026-11-14: never "about 15 times")', ft.w);
+    ok(ft.w === 'Pick a weight for 8 to 12 reps. Stop with about 3 reps to spare.', 'first time: a load for 8 to 12 reps with 3 to spare, in one short line (V, 2026-11-14: never "about 15 times")', ft.w);
     ok(!/load you|\bweight\b/i.test(ft.bw) && /bodyweight/i.test(ft.bw), 'first time on push-ups: no load to pick', ft.bw);
     ok(/help/.test(ft.as) && !/load you|weight you|pick a weight/i.test(ft.as), 'first time on an assisted machine: set the help', ft.as);
-    ok(/for 5 reps,/.test(ft.five) && !/5 to 5/.test(ft.five), 'a one-number range reads "5 reps", never "5 to 5"', ft.five);
+    ok(/for 5 reps\./.test(ft.five) && !/5 to 5/.test(ft.five), 'a one-number range reads "5 reps", never "5 to 5"', ft.five);
 
     // 3. Make it lighter after an exercise is done keeps that exercise full.
     const ml = await ev(() => {
@@ -245,7 +245,7 @@ function strongCsv(weeks, name) {
       return { light0: !!b.light, dLight: !!d.light, sets0: b.sets.filter(x => !x.warm && x.done).length, n0, others: d.ex.slice(1).map(x => !!x.light), name: d.dayName, card: (document.getElementById('readyCard') || {}).innerText || '', cal: L.calDueIdx(d) };
     });
     ok(!ml.light0 && !ml.dLight && ml.sets0 === ml.n0 && ml.others.every(Boolean), 'Make It Lighter changes only the exercises not started; the session is not marked lighter', ml);
-    ok(/Made lighter/.test(ml.card) && !/\(lighter\)/.test(ml.name), 'the check-in says it was made lighter instead of offering it again', ml.card);
+    ok(/are lighter now/.test(ml.card) && !/\(lighter\)/.test(ml.name), 'the check-in says it was made lighter instead of offering it again', ml.card);
     ok(ml.cal === -1, 'no "take one set to failure" after two low check-in answers', ml.cal);
     const exId = await ev(() => window.__ironlog.state.draft.ex[0].exId);
     await ev(() => { const L = window.__ironlog; const d = L.state.draft; d._leftAsked = true; d._rampAsked = true; L.ACT.finish(); });
@@ -341,8 +341,8 @@ function strongCsv(weeks, name) {
       L.ACT.guideOpen && L.ACT.guideOpen({ dataset: {} }); const g = document.getElementById('modal') ? document.getElementById('modal').innerText : '';
       return { set: s ? s.innerText + ' ' + (s.querySelector('.tipi') || { getAttribute: () => '' }).getAttribute('data-tip') : '', tip: L.SAFETY_TXT, guide: /estimates from your log, not medical or coaching advice/i.test(g) || /estimates from your log, not medical or coaching advice/.test(document.body.innerHTML) }; });
     ok(/Suggestions are estimates, not advice/.test(a.ob), 'first-run page: one short line says suggestions are estimates, not advice (the full notice on a tap)', a.ob);
-    ok(/not medical or coaching advice/.test(b.set) && /stop on pain/i.test(b.set), 'Settings, Your data: what suggestions are, beside the privacy line (stop on pain in its i since r69)', b.set);
-    ok(/doctor/.test(b.tip) && /own risk/.test(b.tip) && !/\u2014/.test(b.tip), 'its i says: estimates that can be wrong, technique and safety bars, stop on pain, a doctor before starting, at your own risk (no em dash)', b.tip);
+    ok(/not medical or coaching advice/.test(b.set) && /and stop on pain/i.test(b.set), 'Settings, Your data: what suggestions are, beside the privacy line (and stop if it hurts in its i since r69)', b.set);
+    ok(/doctor/.test(b.tip) && /own risk/.test(b.tip) && !/\u2014/.test(b.tip), 'its i says: estimates that can be wrong, technique and safety bars, and stop if it hurts, a doctor before starting, at your own risk (no em dash)', b.tip);
     ok(!a.over, 'no sideways scroll at 320 px with the notice');
     await P.browser.close();
   }

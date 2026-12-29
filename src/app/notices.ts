@@ -138,8 +138,8 @@ function moved(c: Card): Notice | null {
     k: 'moved',
     cls: 'k-volt',
     icon: CARRY_ICON,
-    title: `Moved from ${WEEKDAYS[c.from]}`,
-    sub: due ? `${mine.day.name} waits until this one is done.` : undefined,
+    title: `Left over from ${WEEKDAYS[c.from]}`,
+    sub: due ? `${mine.day.name} is up after this one.` : undefined,
     go: [
       button('skipIt', 'Skip It', { di: c.di, part: c.part }),
       ...(due ? [button('todayOwn', `Do ${mine.day.name}`, { di: wd, part: mine.part })] : [])
@@ -180,7 +180,7 @@ function left(c: Card): Notice | null {
     k,
     cls: 'k-volt',
     icon: CLOCK_ICON,
-    title: `Last full ${l.name}: ${weeksSince(l.days)} weeks ago`,
+    title: `No full ${l.name} in ${weeksSince(l.days)} weeks`,
     sub: 'Do it today?',
     go: [button('todayOwn', `Do ${l.name}`, { di: l.di, part: l.part })],
     x: 'nudgeNo'
@@ -199,7 +199,7 @@ function lighter(c: Card): Notice | null {
     k: 'lighter',
     cls: 'k-deload',
     icon: DELOAD_ICON,
-    title: 'A deload?',
+    title: 'Time for a deload?',
     sub: `${due.n >= FULL_LOOK ? `${FULL_LOOK}+` : due.n} full weeks without one. Take one if you feel run down.`,
     go: [button('brkOpen', 'Plan', { k: 'deload' })],
     x: 'deloadAskNo'
@@ -223,7 +223,7 @@ function newIcon(): Notice | null {
     cls: 'k-time',
     icon: CLOCK_ICON,
     title: 'New app icon',
-    sub: `Your home screen keeps the old one until ${APP_NAME} is added again.`,
+    sub: `Your home screen shows the old one until you add ${APP_NAME} again.`,
     go: [button('iconHow', 'How')],
     x: 'iconLater'
   };

@@ -28,9 +28,12 @@ export function effTarget(b: DraftBlock): Target | null | undefined {
   if (!t || t.kind !== 'reps') return t;
   const nw = b.sets.filter(isMain).length;
   if (!Array.isArray(t.rs) || !(nw > 0) || nw >= Number(t.n)) return t;
-  const { one, ...all } = { ...t, n: nw, total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0) };
-  // With the set asked for one more taken off, what is asked is more than the others had together.
-  return one && one[0] < nw ? { ...all, one } : all;
+  return {
+    ...t,
+    n: nw,
+    total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0),
+    ...(t.more ? { more: t.more.slice(0, nw) } : {})
+  };
 }
 
 /** What a target's reason is read from: a block in the session (its hint)
@@ -639,14 +642,14 @@ export const RIR_OPTS: readonly string[] = Array.from({ length: RIR_CALL_TOP + 1
 export const RIR_HALF_OPTS: readonly string[] = Array.from({ length: 2 * RIR_CALL_TOP + 1 }, (_, i) => String(i / 2));
 
 /* A line said on every exercise is said once (not the first-time
-   paragraph on all 8 exercises, nor "Half the usual sets, nothing to beat."
+   paragraph on all 8 exercises, nor "Half the usual sets, no target."
    on each of a lighter day's). Later exercises keep what is theirs:
    the load and the reps. */
 const HINT_ONCE: readonly string[] = [
-  'Half the usual sets, nothing to beat.',
+  'Half the usual sets, no target.',
   "Next time's load is worked out from this.",
   'If the first set is off, change the load.',
-  'Next time picks up from here.'
+  'Next time builds on what you do today.'
 ];
 
 /** A suggestion's hint as the session screen shows it: once a line has been

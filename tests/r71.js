@@ -44,7 +44,7 @@ async function session(o = {}) {
     const a = await card();
     ok(a.shown && !a.compact && a.left >= 10 && a.left <= 14 && a.right >= 10 && a.right <= 14 && a.gap >= 8 && a.gap <= 12 && a.h === 76 && a.radius >= 22, '1. 364 b-1: the rest is a card floating above the tabs, 12 px in from each edge, 76 px tall with round corners (r70: a bar across the screen)', a);
     ok(a.ring && !!a.dash && /^\d+:\d\d$/.test(a.time || ''), '1. it holds the ring, showing the share of the rest left, and the time', a);
-    ok(a.label === 'Next 170×8', '1. under the time it names what is next, by the next set\'s load and reps: "Next 170×8"', a);
+    ok(a.label === 'Next 170×9', '1. under the time it names what is next, by the next set\'s load and reps: "Next 170×9"', a);
     ok(!!a.sub && !!a.add && !!a.skip && a.sub.text === '−15' && a.add.text === '+15' && a.skip.text === 'Skip' && a.sub.h >= 44 && a.add.h >= 44 && a.skip.h >= 44 && a.sub.round && a.add.round && a.skip.color === a.accent, '1. round -15 and +15, 44 px tall, and Skip in the accent', a);
     const secs = t => { const [m, s2] = t.split(':').map(Number); return m * 60 + s2; };
     const t0 = secs(a.time);
@@ -119,7 +119,7 @@ async function session(o = {}) {
     const before = await pg.evaluate(() => document.querySelector('#timer [data-t="l"]').textContent.replace(/\s/g, ' '));
     await pg.reload(); await pg.waitForFunction(() => window.__ironlog); await wait(800);
     const after = await pg.evaluate(() => { const t = document.getElementById('timer'); return { shown: !t.hidden, label: (t.querySelector('[data-t="l"]') || {}).textContent, time: (t.querySelector('[data-t="v"]') || {}).textContent }; });
-    ok(before === 'Next 170×8' && after.shown && (after.label || '').replace(/\s/g, ' ') === before && /^\d:\d\d$/.test(after.time || ''), '4. a reload mid-rest brings the card back with its time and "Next 170×8"', { before, after });
+    ok(before === 'Next 170×9' && after.shown && (after.label || '').replace(/\s/g, ' ') === before && /^\d:\d\d$/.test(after.time || ''), '4. a reload mid-rest brings the card back with its time and "Next 170×9"', { before, after });
     await pg.click('#timer [data-act="tStop"]'); await wait(200);
     const gone = await pg.evaluate(() => Object.keys(localStorage).filter(k => /timer/i.test(k)));
     ok(!gone.length, '4. Skip forgets the rest, its next included', gone);

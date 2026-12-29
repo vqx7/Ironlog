@@ -52,7 +52,7 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
   if (run(1)) {
     const alone = x => ({ plan: { 2: ['Pull', [x]] } });
     await be([], alone(['latPulldown', 3, 8, 10])); await start(); let t = await text('.block');
-    ok(times(t, /first time/gi) === 1 && /8\+ reps a set/.test(t) && /Pick a weight for 8 to 10 reps, about 2 to spare\./.test(t), 'a lift never done: "First time" once, the least a set, and what to do', t);
+    ok(times(t, /first time/gi) === 1 && /8\+ reps a set/.test(t) && /Pick a weight for 8 to 10 reps. Stop with about 2 reps to spare\./.test(t), 'a lift never done: "First time" once, the least a set, and what to do', t);
     const sp = rows => ({ sp: { weeks: [{ lines: rows }] } });
     await be([], alone(['ohp', 4, 3, 9, sp([{ n: 1, lo: 9, hi: 9 }, { n: 1, lo: 7, hi: 7, off: 0.1 }, { n: 1, lo: 5, hi: 5 }, { n: 1, lo: 3, hi: 3 }])])); await start(); t = await text('.block');
     ok(/First time, set 1 9\+ reps(?! a set)/i.test(t) && !/9\+ reps a set/.test(t), 'a pyramid never done: its nine are of set 1, not of every set', t);
@@ -122,7 +122,7 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     ok(/Legs on Friday/.test(week || ''), "This Week says what is still to come in it", [week, (await text('#view')).slice(0, 700)]);
     const v = await text('#view'), coach = await ev(() => window.__ironlog.coach().said || '');
     ok(!/\d+ (up|rising)\b/i.test(v) && !/\d+ lifts? (is|are) going up/i.test(v + coach), 'no lifts are counted up', [coach, v.slice(0, 900)]);
-    ok(/Lifts Moving\s+Barbell Bench Press \d+×\d/i.test(v), 'Lifts Moving names the fastest, with its set', v.slice(0, 1200));
+    ok(/Lifts Moving Up\s+Barbell Bench Press \d+×\d/i.test(v), 'Lifts Moving Up names the fastest, with its set', v.slice(0, 1200));
   }
   if (run(7)) {
     // One workout in a lifter's first week: every screen counts the same muscles, and nothing opens on a large 0.
@@ -135,11 +135,11 @@ const same = (w, r, n = 3) => Array.from({ length: n }, () => [w, r]);
     await tap('#sec-volume summary');
     const body = await text('#sec-volume');
     ok(/this week so far/i.test(body) && /Chest/.test(body) && /An average starts after your second week/.test(body), 'and Stats shows the week they are counted from', (body || '').slice(0, 400));
-    ok(/So far\. A lift needs 7 workouts over 4 weeks to call it a trend\./.test(top[0] || '') && /Barbell Bench Press 185×8/.test(top[0] || '') && /Nothing to change yet/.test(top[1] || '') && !top.some(x => /\b0\b/.test(x || '')), 'a first week opens Stats on what was done, and no 0 anywhere on its top or its folds', top);
+    ok(/Barbell Bench Press 185×8 on Dec 14 1 of 7 workouts/.test(top[0] || '') && /Set advice starts after your second week Until then, just hit your targets\./.test(top[1] || '') && !top.some(x => /\b0\b/.test(x || '')), 'a first week opens Stats on what was done, and no 0 anywhere on its top or its folds', top);
     // A streak lost: what the week's workouts start is named.
     await be([work(16, { bench: same(185, 8) }), work(14, { latPulldown: same(120, 8) }), work(12, { backSquat: same(225, 8) }), work(9, { bench: same(185, 8) })], { tab: 'today' });
     const strk = await text('.strk');
-    ok(/3 more this week start a new streak/.test(strk || ''), 'a streak lost: the workouts left this week start a new streak, said so', strk);
+    ok(/3 more workouts this week to start a new streak/.test(strk || ''), 'a streak lost: the workouts left this week to make it start a new streak, said so', strk);
   }
   if (run(8)) {
     // A first weigh-in: asked for once a day, and it takes no PR of an earlier day away.

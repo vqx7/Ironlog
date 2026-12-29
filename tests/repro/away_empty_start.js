@@ -49,7 +49,7 @@ const ACT = process.argv[4] || 'workout';
   const said = started ? await menuOf(page) : lostText;
   note('the faulty start shows:', JSON.stringify({ ...seen, menu: said }));
   // From 2.85's recheck: a visit whose log did not open shows an older copy, keeps nothing and syncs nothing, and says so.
-  if (FAULT === 'fail') ok(/did not open/.test(said), 'the faulty visit says the log did not open, for as long as it lasts', said);
+  if (FAULT === 'fail') ok(/didn't open/.test(said), 'the faulty visit says the log did not open, for as long as it lasts', said);
   if (!started) note('the faulty visit starts no app: nothing can be tapped there');
   else if (ACT === 'workout') {
     await page.click('#tabs [data-tab="today"]'); await wait(200);

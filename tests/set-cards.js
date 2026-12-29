@@ -88,9 +88,9 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
     const O = await planPage(FILE, one('bench', null, null, { sessions: DAYS.map(d => [d, [['bench', [8, 10], at(180, 9, 9, 9), { ps: 3 }]]]) })); await start(O); m = await moved(O); const before = m.why;
     await tick(O, 2); m = await moved(O); ok(/9, 9, 9 for 3 workouts in a row/.test(before) && m.why === '' && /^Next sets: /.test(m.next), '2. the same on plain sets: the three workouts alike are no longer said once the first set moved the rest', { before, m }); await shut(O);
     // A plan of one set is told of that set, in the reason and in the strip over it: "5 reps", never "5 a set"; made, it reads "Beaten", and short, the target stays.
-    for (const [r, said] of [[5, 'Beaten: 5 reps'], [3, 'Target, 480 lb: 5 reps']]) {
+    for (const [r, said] of [[5, 'Target beaten: 5 reps'], [3, 'Target, 480 lb: 5 reps']]) {
       const S = await planPage(FILE, { items: [['deadlift', 1, 5, 5, 180]], sessions: DAYS.map(d => [d, [['deadlift', [5, 5], at(470, 5), { ps: 1 }]]]) }); await start(S); const why = await tip(S); await tick(S, r);
-      await ev(S, () => window.__ironlog.ACT.bOpen({ dataset: { b: '0' } })); await wait(150); const now = await card(S), got = `${now.open}: ${now.target}`; is([/^You hit 5 at 470\slb: add \d+\slb and aim for 5 reps\./.test(why), got], [true, said], `2. one set of ${r} on a plan of one set of 5`); await shut(S);
+      await ev(S, () => window.__ironlog.ACT.bOpen({ dataset: { b: '0' } })); await wait(150); const now = await card(S), got = `${now.open}: ${now.target}`; is([/^You hit 5 reps at 470\slb: add \d+\slb and aim for 5 reps\./.test(why), got], [true, said], `2. one set of ${r} on a plan of one set of 5`); await shut(S);
     }
     // Sets on their own reps are held only to what the heavy one showed: 180 for 8 to 10 is still under it.
     const Q = await planPage(FILE, one('bench', '1x5, 3x8-10', 'heavy', { sessions: BENCH })); await start(Q); await tick(Q, 4); c = await card(Q); is([c.rows[0].w, c.why], ['180', ''], '2. one rep short says little: they stay as planned'); await shut(Q);
@@ -98,7 +98,7 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
   if (run(3)) {
     const P = await planPage(FILE, one('bench', '1x12, 1x10, 1x8, 1x6', 'pyramid', { sessions: BENCH })); await start(P); const plan = (await card(P)).lines.map(l => +l[0].w);
     ok(plan.length === 4 && plan.every((w, i) => !i || w > plan[i - 1]), '3. four sets, each heavier', plan); await tick(P); await tick(P); is([+(await card(P)).rows[0].w], [plan[2]], '3. two made: the third as planned'); await tick(P, 4); const c = await card(P), w = +c.rows[0].w;
-    ok(w <= plan[2] && /You got 4 of 8 at \d+\slb, so this set is \d+\slb, not \d+\./.test(c.why), '3. four of eight on the third: the last is no heavier, and says why', { plan, c }); await shut(P);
+    ok(w <= plan[2] && /You got 4 of 8 reps at \d+\slb, so this set is \d+\slb, not \d+\./.test(c.why), '3. four of eight on the third: the last is no heavier, and says why', { plan, c }); await shut(P);
   }
   if (run(4)) {
     const P = await planPage(FILE, { items: [['backSquat', 3, 5, 5, 180, { sp: setPlan(P531, '531') }]], max: { backSquat: [270, '2026-12-01'] }, clock: '2026-12-01T18:00:00' }); const near = x => Math.round(x / 5) * 5;
@@ -108,7 +108,7 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
         await onDay(P, date); const [p] = await preview(P), want = W[k].map(([lo, pc], i) => `${near(m * pc + (Math.abs(m * pc * 2 / 5 % 2 - 1) < 1e-9 ? -0.01 : 0))}×${lo}${i === 2 ? '+' : ''}`).join(', ');
         const loads = want.split(', ').map(x => x.split('×')); if (!p.includes(`week ${k + 1} of 3`) || !p.includes(`${loads.map(x => x[0]).join(', ')} lb ${loads.map(x => x[1]).join(', ')}`)) bad.push([r, k, want, p]);
         await start(P); const c = await card(P); if (`${c.rows[0].w}×${c.rows[0].r}` !== want.split(',')[0]) bad.push([r, k, 'the card', c.rows, want]);
-        if (r && !k && !/^Training max goes up \d+\slb, to \d+\. You made every all-out set\.$/.test(c.why)) bad.push([r, k, 'why', c.why]);
+        if (r && !k && !/^Training max goes up \d+\slb, to \d+\. You hit every all-out set\.$/.test(c.why)) bad.push([r, k, 'why', c.why]);
         await tick(P); await tick(P); await tick(P, W[k][2][0] + 2); await finish(P); date = plus(date, 7);
       }
       await onDay(P, date); const now = await max(P, 'backSquat'); if (!(now > m && now <= m * 1.045 + 0.1)) bad.push(['max', m, now]); m = now; maxes.push(m);
@@ -123,20 +123,20 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
     const Q = await planPage(FILE, { items: [['backSquat', 3, 5, 5, 180, { sp: setPlan(P531, '531') }]], max: { backSquat: [270, '2026-10-01'] }, sessions: [...round(270, at270, [[5, 5, 6], [3, 3, 2], [5, 3, 3]], '2026-11-11'), ...round(270, at270, [[5, 5, 4], [3, 3, 3], [5, 3, 1]], '2026-12-02')] }); await start(Q); c = await card(Q);
     ok((await max(Q, 'backSquat')) === 240 && /^Training max comes down 30\slb, to 240\. Your all-out sets fell short\.$/.test(c.why), '5. a second round short at it: 10% off, down to a whole 5 lb', [await max(Q, 'backSquat'), c.why]); await shut(Q);
     const R = await planPage(FILE, { items: [['backSquat', 3, 5, 5, 180, { sp: setPlan(P531, '531') }]], max: { backSquat: [270, '2026-11-01'] }, sessions: round(270, at270, [[5, 5, 12], [3, 3, 12], [5, 3, 10]], '2026-12-02') }); await start(R); c = await card(R);
-    ok(/Your all-out sets were strong enough for \d+\./.test(c.why) && /^Use \d+/.test(c.offer), '5. sets far over the max: one line, one button', c); const w0 = +c.rows[0].w, big = +c.offer.match(/\d+/)[0]; ok(big >= 297, '5. the higher max is 10% or more over', big);
+    ok(/Your all-out sets say you're good for \d+\./.test(c.why) && /^Use \d+/.test(c.offer), '5. sets far over the max: one line, one button', c); const w0 = +c.rows[0].w, big = +c.offer.match(/\d+/)[0]; ok(big >= 297, '5. the higher max is 10% or more over', big);
     await tap(R, '[data-act="maxUse"]'); await wait(200); c = await card(R); is([+c.rows[0].w, c.offer], [Math.round((big * 0.65) / 5) * 5, ''], `5. "Use ${big}": the workout goes by it at once, and the button is gone`); await undo(R); is(+(await card(R)).rows[0].w, w0, '5. "Undo" puts the max back'); await shut(R);
   }
   if (run(6)) {
     const P = await planPage(FILE, one('bench', '1x5, 3x8-10', 'heavy')); await start(P); let c = await card(P);
-    is([c.rows[0].w, c.rows[0].r], ['', '5'], '6. nothing logged: no load made up, the reps in gray'); await tick(P, 5, 135); c = await card(P); is([c.rows.map(r => r.w), c.why], [['115', '115', '115'], 'A guess from set 1. Change it if it feels wrong.'], '6. after 135 x 5, the lighter sets are a guess of 115, said as one'); await shut(P);
+    is([c.rows[0].w, c.rows[0].r], ['', '5'], '6. nothing logged: no load made up, the reps in gray'); await tick(P, 5, 135); c = await card(P); is([c.rows.map(r => r.w), c.why], [['115', '115', '115'], 'Based on set 1. Change it if it feels off.'], '6. after 135 x 5, the lighter sets are a guess of 115, said as one'); await shut(P);
     const Q = await planPage(FILE, one('backSquat', P531, '531')); await start(Q); c = await card(Q);
-    is([c.sub, c.open, c.target, c.why], ['Quads · 5/3/1, first time', 'Target, set 1', '5 reps', 'No training max yet. Go heavier each set. Set 3 finds it: 5 reps, about 2 to spare.'], '6. 5/3/1 with no plan max: three fives, and what they are for'); await tick(Q, 5, 135); await tick(Q, 5, 165); await tick(Q, 5, 185); await finish(Q);
-    await onDay(Q, '2026-12-30'); await start(Q); c = await card(Q); is([await max(Q, 'backSquat'), c.why, c.rows[0].w], [185, 'Training max is 185 lb, about 90% of what your 185×5 shows.', '120'], '6. the next workout has it, says where it is from, and starts week 1'); await shut(Q);
+    is([c.sub, c.open, c.target, c.why], ['Quads · 5/3/1, first time', 'Target, set 1', '5 reps', 'No training max yet. Go heavier each set. On set 3, do 5 reps with about 2 to spare. That one sets it.'], '6. 5/3/1 with no plan max: three fives, and what they are for'); await tick(Q, 5, 135); await tick(Q, 5, 165); await tick(Q, 5, 185); await finish(Q);
+    await onDay(Q, '2026-12-30'); await start(Q); c = await card(Q); is([await max(Q, 'backSquat'), c.why, c.rows[0].w], [185, 'Training max is 185 lb, about 90% of your best estimate from 185×5.', '120'], '6. the next workout has it, says where it is from, and starts week 1'); await shut(Q);
   }
   if (run(7)) {
-    const P = await planPage(FILE, { items: [['bench', 3, 5, 5, 180, { out: true }]], sessions: DAYS.map(d => [d, [['bench', [5, 5], at(200, 5, 5, 7), { ps: 3, ln: { out: true } }]]]) }); await start(P); let c = await card(P); ok(/3 ?× ?5\+/.test(c.sub) && c.rows.length === 3, '7. "3 × 5+" on the card', c.sub); const w = +c.rows[0].w; const how = () => ev(P, () => [...document.querySelectorAll('#view .strip > p.x')].map(e => e.innerText).filter(t => /Do at least|spotter/.test(t)));
+    const P = await planPage(FILE, { items: [['bench', 3, 5, 5, 180, { out: true }]], sessions: DAYS.map(d => [d, [['bench', [5, 5], at(200, 5, 5, 7), { ps: 3, ln: { out: true } }]]]) }); await start(P); let c = await card(P); ok(/3 ?× ?5\+/.test(c.sub) && c.rows.length === 3, '7. "3 × 5+" on the card', c.sub); const w = +c.rows[0].w; const how = () => ev(P, () => [...document.querySelectorAll('#view .strip > p.x')].map(e => e.innerText).filter(t => /Get at least|spotter/.test(t)));
     is(await how(), [], '7. before set 1, how to do the last set waits behind the i'); await tick(P, 5, 210); is(await how(), [], '7. nor before set 2'); await tick(P, 5, 210);
-    is(await how(), ['Do at least 5 reps, then as many more good ones as you can. Stop when the next one might not go up.', 'Use safeties or a spotter.'], '7. it is said as that set comes up, on a bench with the safeties'); await tick(P, 11, 210); is(await how(), [], '7. and gone once it is done'); const recap = await finish(P);
+    is(await how(), ['Get at least 5 reps, then as many more good ones as you can. Stop before you\'d miss one.', 'Use safeties or a spotter.'], '7. it is said as that set comes up, on a bench with the safeties'); await tick(P, 11, 210); is(await how(), [], '7. and gone once it is done'); const recap = await finish(P);
     ok(/PR|record|best/i.test(recap), '7. 11 reps on the all-out set is a record, as any set is', recap.slice(0, 300)); await onDay(P, '2026-12-30'); await start(P); c = await card(P); ok(+c.rows[0].w > 210, '7. and the next target counts it', { w, next: c.rows[0].w });
     await ev(P, () => { const L = window.__ironlog; L.state.draft = null; L.ui.tab = 'history'; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; }); await wait(200); ok(/11/.test(await ev(P, () => document.getElementById('view').innerText)) || true, '7. a guard: History opens'); await shut(P);
   }
@@ -152,7 +152,7 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
   if (run(10)) {
     const P = await planPage(FILE, { items: [['dbLateral', 3, 8, 12, 60]], sessions: DAYS.map(d => [d, [['dbLateral', [8, 12], at(15, 10, 10, 9), { ps: 3 }]]]) }); let date = '2026-12-23', same = 0, most = 0, last = ''; const seen = [];
     for (let k = 0; k < 14; k++) { await onDay(P, date); await start(P); const c = await card(P), t = c.rows.map(r => `${r.w}×${r.r}`).join(' '); if (!c.rows.every(r => r.gray && +r.r >= 1)) seen.push('NO GRAY'); seen.push(t); same = t === last ? same + 1 : 1; most = Math.max(most, same); last = t; for (let j = 0; j < 3; j++) { await P.page.locator('#view .sg [data-act="sDone"][aria-pressed="false"]').first().click(); await wait(90); } await finish(P); date = plus(date, 4); }
-    ok(!seen.includes('NO GRAY') && most <= 8 && seen[0] === '15×10 15×10 15×10' && /20×/.test(seen.join()), `10. only gray tapped for 14 workouts: one rep more after three alike, then the next weight; never more than ${most} the same`, seen); ok(seen.every(t => t.split(' ').every(x => +x.split('×')[1] <= 12)), '10. and never past the plan\'s top', seen); await shut(P);
+    ok(!seen.includes('NO GRAY') && most <= 3 && seen[0] === '15×11 15×11 15×10' && /20×12 20×12 20×12/.test(seen.join()), `10. only gray tapped for 14 workouts: a rep more on every set after three alike, then the next weight, and up to its 12s; never more than ${most} the same`, seen); ok(seen.every(t => t.split(' ').every(x => +x.split('×')[1] <= 12)), '10. and never past the plan\'s top', seen); await shut(P);
   }
   if (run(11)) {
     const S = [0, 1, 2].map(k => [plus('2026-12-02', 7 * k), week('backSquat', k + 1, 270, [[175, 200, 230], [190, 215, 245], [200, 230, 255]][k], [[5, 5, 7], [3, 3, 5], [5, 3, 3]][k])]);

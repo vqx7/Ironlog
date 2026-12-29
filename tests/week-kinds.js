@@ -169,7 +169,7 @@ const BREAKS = [
     const before = await hack('2026-11-30', '2026-11-30'), then = await hack('2026-12-01', '2026-12-01');
     ok(before.lighter && !before.press && then.press && then.lighter, '3. a lift done a little lighter in that week stays out of its trend when the other settles, as it was the day before', { before, then });
     const Q = await lifter({ clock: '2026-12-07', sessions: after(every) }); const q = await said(Q);
-    ok(q.a8.light === 0 && !/weeks ago/.test(q.lighter), '3. every one of them staying light makes it an ordinary week: the lifter moved down', { lighter: q.lighter, a8: q.a8 });
+    ok(q.a8.light === 0 && !/weeks ago|No full/.test(q.lighter), '3. every one of them staying light makes it an ordinary week: the lifter moved down', { lighter: q.lighter, a8: q.a8 });
     await Q.ctx.close();
   }
 

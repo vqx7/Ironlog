@@ -91,7 +91,7 @@ function applyLine(): TemplateResult | typeof nothing {
   const R = activeRoutine(),
     n = profApplyList(R).length;
   return n
-    ? html`<div class="panel row spread" id="profApply"><p class="small u-m0_f1n1n180"><b>${n} exercise${n === 1 ? '' : 's'}</b> in ${R.name} differ from your answers.</p><button type="button" class="btn sm" data-act="profApply">Apply</button></div>`
+    ? html`<div class="panel row spread" id="profApply"><p class="small u-m0_f1n1n180"><b>${n} exercise${n === 1 ? '' : 's'}</b> in ${R.name} don't match your answers.</p><button type="button" class="btn sm" data-act="profApply">Apply</button></div>`
     : nothing;
 }
 
@@ -115,7 +115,7 @@ function priorityPart(): TemplateResult {
     raised = prof().focus || [],
     can = MUSCLES.filter(([k]) => pri.includes(k) && !TRACK_ONLY.has(k)),
     list = ui.folds[EVERY] ? MUSCLES : MUSCLES.filter(([k]) => TARGETED.has(k) || pri.includes(k));
-  return html`<div class="stk">${rowHead('Priority Muscles', { sub: 'Named first, and kept when time is short', tip: PRIORITY_TIP })}<div class="chips u-mt8" role="group" aria-label="Priority muscles">${muscleChips(list, pri, 'prio')}${
+  return html`<div class="stk">${rowHead('Priority Muscles', { sub: 'The ones you want to bring up most', tip: PRIORITY_TIP })}<div class="chips u-mt8" role="group" aria-label="Priority muscles">${muscleChips(list, pri, 'prio')}${
     list.length < MUSCLES.length
       ? html`<button type="button" class="chip add" data-act="prioAll">All ${MUSCLES.length}</button>`
       : nothing
@@ -135,8 +135,8 @@ function trainingRows(): SetList['rows'] {
   return [
     setChoice('goal', 'Goal', TRAINING.goal, { tip: profGoalTip(rirOff()), was: 'your training' }),
     setChoice('exp', 'Years Lifting', TRAINING.exp, { tip: profExpTip(rirOff()), was: 'experience' }),
-    setChoice('days', 'Days a Week', TRAINING.days, { sub: 'Marks the ready-made routines that fit' }),
-    setBox('timeBudget', 'Lifting Time Budget', '70', { sub: 'Minutes a planned day may take' }),
+    setChoice('days', 'Days a Week', TRAINING.days, { sub: 'Shows which ready-made routines fit' }),
+    setBox('timeBudget', 'Time per Workout', '70', { sub: 'The most minutes you want to lift' }),
     setMenu(
       'weekFrom',
       'Week Starts On',
@@ -147,7 +147,7 @@ function trainingRows(): SetList['rows'] {
     ),
     setSwitch('push', 'Push Me to Progress', {
       sub: "Off: every lift stays at last time's weight",
-      tip: 'Off, nothing asks for more. **Records** and your streak still count. To hold one lift only, switch on **Hold the Weight** under its **More** in **Plan**.'
+      tip: 'Turn it off and your targets stop going up. PRs and your streak still count. To hold just one lift, turn on **Hold the Weight** under its **More** in **Plan**.'
     }),
     setRow('priority', 'Priority Muscles', priorityPart(), 'focus raise weekly targets'),
     {
@@ -176,7 +176,7 @@ function bodyRows(): SetList['rows'] {
     ),
     setBox('bwGoalPct', 'Bodyweight Goal', '0.3', {
       sub: '% a week, − to lose',
-      tip: 'Compared with your 7-day-average bodyweight trend on **Stats**. Leave blank to track without a target.'
+      tip: '**Stats** checks your weigh-ins against this. Leave it blank to track with no goal.'
     }),
     setRow(
       'height',
@@ -227,7 +227,7 @@ function targetRow(m: MuscleKey, name: string): SetList['rows'][number] {
         ? 'None in your plan'
         : 'Counted, with no target'
       : t.by === 'own'
-        ? html`<button type="button" class="linkbtn tall" data-act="tgtOff" data-m=${m}>${off ? TARGET_OFF[off] : 'Track Only'}</button>`
+        ? html`<button type="button" class="linkbtn tall" data-act="tgtOff" data-m=${m}>${off ? TARGET_OFF[off] : 'Remove Target'}</button>`
         : TARGET_BY[t.by];
   const box = (i: 0 | 1): TemplateResult =>
     html`<input type="text" inputmode="decimal" autocomplete="off" aria-label=${`${name}, ${i ? 'most' : 'least'} sets a week`} data-band=${m} data-bi=${i} .value=${fieldValue(own ? String(i ? t.hi : t.lo) : '')} placeholder=${t ? String(i ? t.hi : t.lo) : '–'}>`;

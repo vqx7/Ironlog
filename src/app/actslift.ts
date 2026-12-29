@@ -468,10 +468,10 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       sheet.err = err;
       renderModal();
     };
-    if (!ex.bw && !(w != null && w > 0)) return no('Enter the load.');
+    if (!ex.bw && !(w != null && w > 0)) return no('Enter the weight.');
     if (ex.assist && w == null) return no('Enter the help.');
-    if (!(at >= 1)) return no('Enter the rep you would normally have stopped at.');
-    if (!(tot >= at)) return no('Total reps to failure should be at least the rep you would have stopped at.');
+    if (!(at >= 1)) return no("Enter the rep you'd normally stop at.");
+    if (!(tot >= at)) return no("The reps you got can't be fewer than the rep you'd stop at.");
     if (tot > CAL_MOST) return no('That is more than 100 reps. Check the number.');
     act(
       () => {

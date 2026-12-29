@@ -152,7 +152,7 @@ export const HIDEABLE: readonly (readonly [string, string, string])[] = [
   ['today', 'injuries', 'Injuries'],
   ['today', 'map', 'Muscle Map'],
   ['today', 'session', 'Workout Preview'],
-  ['today', 'moving', 'Lifts Moving'],
+  ['today', 'moving', 'Lifts Moving Up'],
   ['today', 'body', 'Body'],
   ['dash', 'toward', 'Work Toward'],
   ['dash', 'exercise', 'Strength'],

@@ -113,13 +113,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   t = await targets(); let toastTxt = await toastNow();
   ok(!diff(t, want(plan, ['chest'], { biceps: [12, 18] })).length && same(t.chest, [13, 26, 'raised']) && t.lats[0] <= 4, 'chest raised: 13 to 26 (30% up), the others at a third of their minimum, the typed target and the muscles with none unchanged', diff(t, want(plan, ['chest'], { biceps: [12, 18] })));
   const moved = Object.keys(BANDS).filter(m => !same(t[m], before4[m])).length;
-  ok(moved > 3 && /^Chest first, at 13 sets a week\. The other targets go down\. Typed ones stay\./.test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved (' + moved + '), that typed ones stay, with Undo', toastTxt);
+  ok(moved > 3 && /^Chest target raised to 13 sets a week\. Your other targets go down to make room\. Ones you typed stay\./.test(toastTxt) && /Undo/.test(toastTxt), 'it says how many moved (' + moved + '), that typed ones stay, with Undo', toastTxt);
   await raise('quads');
   t = await targets();
   ok(!diff(t, want(plan, ['chest', 'quads'], { biceps: [12, 18] })).length, 'quads raised as well', diff(t, want(plan, ['chest', 'quads'], { biceps: [12, 18] })));
   await raise('lats');
   const third = await ev(() => ({ f: window.__ironlog.state.settings.profile.focus, t: document.getElementById('toast').innerText }));
-  ok(same(third.f, ['chest', 'quads']) && /Two at most/.test(third.t), 'a third is refused and says why', third);
+  ok(same(third.f, ['chest', 'quads']) && /Two muscles at most/.test(third.t), 'a third is refused and says why', third);
   // A target typed while muscles are raised stays when they no longer are.
   await typeOwn('glutes', 9, 15);
   await raise('chest');
@@ -181,7 +181,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await typeOwn('chest', 6, 20);
   await raise('chest');
   const kt = { t: await targets(), said: await toastNow() };
-  ok(same(kt.t.chest, [6, 20, 'own']) && /Your own Chest target stays\. Default Targets puts the app's back\./.test(kt.said) && /Undo/.test(kt.said), 'raising a muscle with a typed target leaves it and says why, with Undo for the rest', kt.said);
+  ok(same(kt.t.chest, [6, 20, 'own']) && /You set your own Chest target, so it stays\. Default Targets clears it\./.test(kt.said) && /Undo/.test(kt.said), 'raising a muscle with a typed target leaves it and says why, with Undo for the rest', kt.said);
 
   // A log from a build that wrote the app's own numbers over the lifter's (a first pick's minimums, a raised muscle's others) reads as if it never had; a typed one is kept.
   const old = await ev(BANDS => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); const read = (bands, more) => { const n = L.normalize({ ...s, settings: { ...s.settings, ownTargets: undefined, profile: undefined, bandsFit: undefined, bands: { ...BANDS, ...bands }, ...more } }); return { b: n.settings.bands, fit: 'bandsFit' in n.settings }; };
@@ -258,7 +258,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const tips = [...document.querySelectorAll('#view [data-tip]')].map(e => e.dataset.tip.replace(/\*\*/g, '')).join(' '); return { g, tips }; });
   ok(/Settings, You/.test(cp.g) && /Size keeps the defaults\./.test(cp.g) && /Schoenfeld 2017/.test(cp.g) && /Bickel 2011/.test(cp.g) && !/—/.test(cp.g + cp.tips), 'the Guide says what the profile does and where each number comes from; no em dashes', cp.g.length);
   // Since 2.34 (99, V 2026-11-08) the tips point to the Guide for sources (held above: the Guide names them) and say rule of thumb.
-  ok(/Sources are in the Guide\./.test(cp.tips) && /Schoenfeld 2016/.test(cp.g) && /Spiering 2021/.test(cp.g) && /rules? of thumb/.test(cp.tips), 'the tips in Your Training say rule of thumb and point to the Guide, which names the sources', cp.tips.length);
+  ok(/The Guide has the sources\./.test(cp.tips) && /Schoenfeld 2016/.test(cp.g) && /Spiering 2021/.test(cp.g) && /rules? of thumb/.test(cp.tips), 'the tips in Your Training say rule of thumb and point to the Guide, which names the sources', cp.tips.length);
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.ctx.close();
 

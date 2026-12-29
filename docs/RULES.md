@@ -301,6 +301,8 @@ A tap on any number of a set, its load, reps, partials or a side, selects what i
 never joins it (3.0, NEW-572; `armField`, workfields.ts). A gray load is put in as it is selected, gray reps are not: a load
 is stepped from, reps are what was done. Reps far past the lift's range are asked about when the set is checked off,
 and again when they are typed into a set already done or into one side of it (`mostReps`; `tests/set-extras.js`).
+The sets done in the workout count as logged there, so a number confirmed once isn't asked about again on that lift, nor one
+a few reps higher: only one past twice it (3.0, item 28; `oddRepsIn`; `tests/session.js` L-59).
 What the checkmark saves is what the row shows; the rep a target asks past it is marked beside the grey number
 of the set with the fewest, "+1" (a hold's step, "+5"), only while it reaches the target, and is saved only by plus or by
 typing, so a lifter who checks sets without looking never logs a rep nobody did (V, 2026-12-23, NEW-413; `extraRepAt`,
@@ -328,8 +330,8 @@ weight. Then one question decides: what would last time's reps be at the next lo
   reps than the top of the plan (V, 2026-12-26).
 - **Nothing is asked a fourth time** (V, 2026-12-27; 2.98; `STUCK_RUN`; `tests/nextload.js` 2 and 8). Three workouts in a row
   that end the same at one load, and the fourth asks for something else, on every lift, plan and kind of equipment: every set
-  at the top, the next load, however few reps it may give; the same reps inside a range, a rep more on the first set with the
-  fewest (`oneMore`); missed or under the range, a lighter load (below). Until then the target counts down ("or after 2 more
+  at the top, the next load, however few reps it may give; the same reps inside a range, a rep more on
+  every set (One rep more, below); missed or under the range, a lighter load (below). Until then the target counts down ("or after 2 more
   workouts like this"), and on the third it says to expect only a few reps and what happens if it is too heavy: the sets left go
   back. A load that came back down is asked again after 28 days, not sooner, and the target names the day.
 - **On a bar, plates or a dumbbell a jump of over 10 lb or 5 kg** is asked only where the reps say it reaches the floor
@@ -360,6 +362,14 @@ weight. Then one question decides: what would last time's reps be at the next lo
   50 x 12, 12, asks 55 once and twice, and 60 after the third in a row. It counts with at least half the planned sets at the
   load asked for, or half of them done in all with none under the plan; fewer say nothing. A load typed for every set in place
   of the one asked is where the lift is.
+- **One rep more** (V, 2026-12-27; every set, 3.0; `oneMore`; `tests/nextload.js` 11, `tests/sense.js` 3): gray is last time's reps, so a tap
+  saves nothing that wasn't done. It asks a rep more of every set short of the plan's top at the first workout up at a weight that gave
+  fewer reps than the plan, and after the same reps three workouts in a row; then each workout for as long as they come. One that
+  doesn't come, and gray is last time's reps again. So whoever does what is shown keeps moving up. Only reps done at the weight asked
+  are raised: one heavy single between two workouts at 225 lb changes nothing. The card counts all it asks: "+1 a set" is beaten
+  once every set gave its own (`blockProgress`; `tests/nextload.js` 4).
+- **Coming down** asks for the reps the weight that was too heavy says of the lighter one, inside the plan (3.0; `comeDown`): 25 lb for 5 asks
+  20 lb for 11, not for 8.
 - **A step that came back down** is out for 28 days, and anything heavier with it from any load under it, unless one more rep a
   set is done than before it, or a set was in the plan there since; a smaller step is taken. So is a heavier load the lifter
   tried without being asked for, where it gave under the floor and the reps at the usual load said it would (`failsOf`, 2.98).
@@ -440,7 +450,9 @@ own, so on every day and routine) or for every lift ("Push Me to Progress" off, 
 turned off). A lift held is asked last time's sets at last time's load, "185 lb, same as last time", with nothing to beat and
 no "+1"; its next sets aren't moved, no RIR check is offered on it, and nothing calls it down, without gain or a weak spot. An
 injury, a lighter day, a deload and the way back after a break come first, as on any lift. PRs, bests, trends and the streak
-count as ever. With the setting off the coach says one thing, "Every weight stays where it is.", and no lighter week is offered.
+count as ever. With the setting off the coach says one thing, "Your weights are on hold", no lighter week is offered, and no screen
+says what was missed: the streak is named only while there is one (3.0; `streakWhyIn`, `streakSaid`; `tests/hold-weight.js` 9).
+Stats' Progress calls no trend, too early or not, over lifts that are held.
 Held once a workout is under way, the sets to come go back to where the workout began. Let go, the target is what it would
 have been: nothing else is kept.
 One rule for the loads of a workout (V, 2026-12-24): **the rows say them**. The target's line, the next sets' line, Keep,
@@ -509,7 +521,7 @@ answers worked out outside the app). Every rule here works for a lifter who neve
   workouts or 4 weeks). Up and down last only while the last 8 weeks go on at half the line's pace or more, else those weeks are read
   alone: a lift that climbed and has stood still since is not still up. One good or bad day never makes a lift up or down, and one
   far off the others doesn't take a word away: a workout 7% or more off the one before it and the one after, the same way, isn't on the line (`steady`; a bad latest one waits for the
-  next, a good one counts at once, so a lift never reads down on the day of its PR; two in a row count; not where a lift is read by its reps or seconds alone). What is said is the sets, "Up over 9 weeks: 185 x 8 to 195 x 9", never
+  next, a good one counts at once, so a lift never reads down on the day of its PR; two in a row count; not where a lift is read by its reps or seconds alone). What is said is a mark and the sets, "▲ 185 x 8 to 195 x 9", or on a lift with no gain the set it has stayed around, "▬ Around 235 x 7 for 12 weeks" (V, 2026-12-28), never
   pounds of 1RM. No gain is a fact, not a fault: beside it goes what comes next, and never another lift or rep range to try.
   Down says the same, but sleep and recovery first where more than one muscle falls and no more rise: tiredness shows in every muscle, not in one,
   however many of that one's lifts are down (`allSlowIn`). While losing weight one muscle is enough, and food comes first.
@@ -566,7 +578,8 @@ Body and, last, Consistency, whose fold says this week and the streak. No word o
 title of Today's Workout Preview (V,
 2026-12-13: a lifter is not expected to beat every lift every month, and a count of stuck lifts only discourages):
 Strength shows wins, the lifts moving up, and weak spots by muscle (falling, then no gain), the muscles rising,
-going both ways and with no clear change in a line each; a lift with no gain is said on its
+weaker, going both ways and with no gain in a line each, each with its mark, and one the app can't tell about left out, its lifts'
+own sets standing there (V, 2026-12-28); no line says that nothing is up; a lift with no gain is said on its
 own card and in its workout; a time window or a change over time is never cut as clutter (V,
 2026-12-13): Muscles averages 2, 4 or 8 weeks, 4 unless picked, its radar, bars and one action on the same weeks
 (`regionWk`), an average saying its number and how many weeks it is of, the weeks themselves and any left out in its i
@@ -606,6 +619,11 @@ held (`heldAt`) until the checkmark, a set added to the lift, or another set don
 do next (`nextSet`): the first not done below the last one done, else the first not done. Minus and plus, the rest card,
 the scroll to the next set, a superset's next lift, Type Sets and a calibration set all ask it, so a skipped set or
 warm-up is gone back to only when nothing below it is left.
+
+In a superset the rest comes once the round is done, in whichever order its lifts are (3.0, NEW-574, `restAfter`): none
+starts while another lift of it has fewer sets done and one left to do. How many sets a workout or a lift holds is one
+count on every screen (3.0, NEW-575, `setsDoneOf`): its own sets, with a drop set said beside them and a warm-up not
+counted; the week's sets are another number, where a drop set has its share.
 
 One rule says which row a new set goes in (V, 2026-12-23, NEW-434): the next one free (`newSetAt`), a set of the lift's
 own, not a warm-up or a drop set, not done, with no reps typed; with none free, a row added at the end. Type Sets and a
@@ -685,7 +703,7 @@ The exceptions, each with its reason:
 - "Account deleted": the account is deleted on the server, which keeps no copy. It asks first, and the log stays on
   this phone.
 - "Demo data cleared. It never goes into an account.": the app's own step at a sign-in.
-- "The workout set aside was removed": the app's own step once the day it was kept until has passed, said as it goes.
+- "The workout you set aside is gone": the app's own step once the day it was kept until has passed, said as it goes.
 - "Workout discarded" with nothing entered: nothing is lost.
 - An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
   saved session stays as it was.
@@ -713,7 +731,9 @@ an Undo and a restore each bring the whole log again: so the copy brought is wri
 part found by its id (`sameWorkout`, store.ts, inside `setState` and `putWorkout`, the only two ways the workout is
 replaced by another copy of itself). Reading a workout never writes it (`cleanDraft`, normalize.ts). An answer acts on the
 exercise and the set it was asked about, wherever they are now; where they are gone, or no longer what the question named,
-nothing is changed and the message says so. A message never says a thing was done that was not.
+nothing is changed and the message says so. A message never says a thing was done that was not. The rest bar, which can
+come up under a finger, takes no tap for its first third of a second, so one already on its way lands where it was made
+(NEW-580; `tests/r83.js` 7).
 
 **Sources:** V's phone, 2026-12-25 ("Done" had to be answered twice); release 2.97.
 
@@ -728,8 +748,8 @@ streak), on Stats, on Today's Coach and in the recap.
 - **Stats opens on Progress, then Where to Focus** (`liftsMovingIn`, `weakSpotsIn`, coach.ts). Progress lists the lifts
   going up, each from its first best set to its latest, those done longer first, then the fastest, and the lifts with a
   PR in the last 4 weeks, the count Today gives. With none up, it names the lifts of the last 4 weeks whose latest best
-  set is furthest past their first, from their third workout on (`gainShown`, liftview.ts), and says how long a trend takes while one of them is
-  still too new for one; "no clear rise" is said only of lifts old enough to have shown it (3.0, NEW-573; `tests/stats-page.js`). Neither card says attendance or counts the lifts up or down. Each is
+  set is furthest past their first, from their third workout on (`gainShown`, liftview.ts), and beside each that is too new for an arrow what it
+  still waits for, "3 of 7 workouts" (3.0, NEW-573; `waitSaid`, stats.ts; `tests/stats-page.js`). No line says that nothing is up (V, 2026-12-28). Neither card says attendance or counts the lifts up or down. Each is
   left out when the log can't support it: a first week says what was done, with no 0 anywhere. Consistency is the last
   section.
 - **Where to Focus is a comparison** (`weakSpotsIn`). A dozen muscles read at once always hold a few with no gain to
@@ -738,7 +758,10 @@ streak), on Stats, on Today's Coach and in the recap.
   `STANDS_OUT` margins (1.5; a choice, docs/EVIDENCE.md). Read beside others, a lift's line never has a margin under
   `MARGIN_LEAST` (0.2% a week). A lift in its first 12 weeks, or one that loads an open injury, is in neither line. Falling muscles come
   first, then those behind, each the longest first; a muscle short of its weekly target is where to focus too.
-- **What to do is one answer, the same on Stats, Today's Coach and the muscle's own page.** Workouts being missed come
+- **What to do is one answer, the same on Stats, Today's Coach and the muscle's own page.** Where the coach names one lift
+  going down and no muscle is behind, Where to Focus says "One lift to look at" and names it with its button: it never
+  says there is nothing to fix beside it (3.0, NEW-578; `focusCard`, change.ts). With no muscle to name it claims nothing: it
+  asks "Want to bring up a muscle?" with "Pick a Muscle", or says to keep going with the one raised (V, 2026-12-28). Workouts being missed come
   first: the sets come with them. A muscle with no gain, behind the others: more weekly sets, by raising its target; what
   that costs is said before the tap, one tap puts it first with its target raised and says what else moved, and Undo
   puts the muscle and every target back. A target the lifter typed is never raised for them. Sets are added `SETS_ADDED` (2) a week
@@ -803,7 +826,7 @@ The steps and the titles are choices (docs/EVIDENCE.md).
 - **One lift is open at a time**; the others are a line each with their next set and what was done last time, in any
   order: a set of a later lift is logged from its line in one tap, and a superset opens both its lifts. A lift ahead
   with warm-ups shows them with its first working set, and one tap logs them.
-- **"Mark All Done"** logs every set left of a lift as its row shows. **"Complete Workout"** saves at once with every
+- **"Mark All Done"** logs every set left of a lift as its row shows. On a lift ahead of ones not started, it moves the lift up as its first checkmark does, in the same change, so one Undo takes back both (3.0, item 164; `orderUp`; `tests/lift-order.js` 1). **"Complete Workout"** saves at once with every
   set done, and opens one sheet only where sets are left or something needs an answer.
 - **Partials are their own count on a set** (`setextras.ts`). They never count toward a target, a PR, an estimate,
   the weight lifted or the reps. A set of partials alone is logged, never as missed: it is one set of its week, leaves

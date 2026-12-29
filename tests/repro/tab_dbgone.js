@@ -65,7 +65,7 @@ const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayN
   const w2 = await wal(A);
   note('after tab A\'s second correction:', JSON.stringify({ wal: w2, tabA: await notesOf(A), menuA: await menuOf(A), errorsA: await A.evaluate(() => window.__ironlog.logBuf.slice(-3).map(e => e.a + ': ' + e.m.slice(0, 70))) }));
   const lostA = await A.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
-  ok(/did not open/.test(lostA), 'tab A, which can no longer read the log, says its log did not open, over its page', { lost: lostA, menu: await menuOf(A) });
+  ok(/didn't open/.test(lostA), 'tab A, which can no longer read the log, says its log did not open, over its page', { lost: lostA, menu: await menuOf(A) });
   // More taps in tab A, then its page is hidden and closed (the lifter leaves the app).
   await A.evaluate(() => { const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'set in tab A'; }, { core: true }); });
   await wait(1200);

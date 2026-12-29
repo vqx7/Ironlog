@@ -60,7 +60,7 @@ import type { Part } from './view';
 import { BEST_WEEKS } from './formulas';
 import { LINE, behind, trendSaid } from './trend';
 import { WEEK_DAYS, addDays, r1, today, daysBetween, dayOfWeek, count, PERCENT } from './util';
-import { tipButton, tap, chartsLoading, markup, navRow, section, group, pickRow } from './view';
+import { dirMark, tipButton, tap, chartsLoading, markup, navRow, section, group, pickRow } from './view';
 import { weeksSpan } from './charts';
 import { PR_ICON, NOTE_ICON } from './icons';
 import { planOn } from './routines';
@@ -83,7 +83,7 @@ const LINES_SHOWN = 4;
 
 /* "e1RM" is a lifter's word few new lifters know, so it is said as an estimate and the tip names it. */
 const ESTIMATE_TIP =
-  'Best estimate, or e1RM: the most you could lift once, going by the weight and reps of your strongest set. Not a tested max.';
+  'Best estimate, or e1RM: the most you could likely lift once, going by your strongest set. Not a tested max.';
 
 /** A machine of a lift as its page names it: its name, or the day it was begun. */
 function machineSaid(exId: string, mk: string): string {
@@ -133,26 +133,27 @@ function bestNumber(ex: ExerciseLike, by: LiftReads['by'], best: Records): Part 
 function trendTip(exId: string): string {
   const t = IDX().exStats[exId]?.trend;
   if (!t) return '';
-  if (t.word === 'early' && noBody(EX(exId)))
-    return 'Sets at different weights are compared once your bodyweight is logged.';
+  if (t.word === 'early' && noBody(EX(exId))) return 'Log your bodyweight to compare sets at different weights.';
   if (t.word === 'early')
-    return `"Up" shows once ${LINE.workouts} workouts over ${LINE.from / WEEK_DAYS} weeks show it and the next one still does. One good day isn't proof.`;
+    return `You get an arrow after ${LINE.workouts + 1} workouts over ${LINE.from / WEEK_DAYS} weeks or more, if the change is clear. One good day isn't enough.`;
   const said = trendLine(exId);
   if (!t.word && !said) {
     const hurt = exInjury(EX(exId)),
       st = IDX().exStats[exId];
     return hurt
-      ? `Not read for progress while ${injLabel(hurt)} is flagged.`
+      ? `No trend while your ${injLabel(hurt).toLowerCase()} is healing.`
       : st?.last.building
-        ? 'On its way back up after a drop in weight.'
+        ? 'Working back up after dropping the weight.'
         : holds(exId)
-          ? `${pushes() ? 'Its weight is held' : 'Every weight is held'}, so it isn't read for progress.`
+          ? pushes()
+            ? "You're holding its weight."
+            : 'All your weights are on hold.'
           : '';
   }
   if (t.week == null || t.margin == null) return said && `${said}.`;
   const pct = `${t.week > 0 ? '+' : ''}${r1(t.week)}%`;
-  return `${said}. About ${pct} a week, give or take ${r1(Math.max(t.margin, PCT_SHOWN))}%, by weight and reps over ${t.n} workouts.${
-    t.word === 'unclear' ? " Any change is still smaller than one day's swing." : ''
+  return `${said ? `${said}. ` : ''}About ${pct} a week, give or take ${r1(Math.max(t.margin, PCT_SHOWN))}%, by weight and reps over ${t.n} workouts.${
+    t.word === 'unclear' ? " That's less than one good or bad day can change it." : ''
   }`;
 }
 /** A lift's best, how far it has come, and its chart. */
@@ -228,13 +229,16 @@ function nextPart(exId: string): Part {
     { sg } = lead,
     why = sg.target ? whyTarget(sg) : '',
     st = IDX().exStats[exId],
-    down = st?.fresh && behind(st.trend) ? `${trendSaid(st.trend)}. ${behindNext(exId)}`.trim() : '';
+    way = st?.fresh && behind(st.trend) ? st.trend : null,
+    down = way
+      ? html`${dirMark(way.word === 'down' ? 'down' : 'flat', { said: true })} ${`${trendSaid(way)}. ${behindNext(exId)}`.trim()}`
+      : '';
   const say = [
     sg.brings != null ? bringsSaid(ex, lead.plan, sg.brings) : (sg.reason ?? ''),
     down,
     st?.easier ? easierText(ex, st.easier, raisesLoad(sg)) : '',
     st?.fade
-      ? `At ${saidLoad(ex, st.fade.w, st.fade.u)} your last set is now ${st.fade.to} ${ex.timed ? 'seconds' : 'reps'} under your first. Rest longer between sets.`
+      ? `Your last set at ${saidLoad(ex, st.fade.w, st.fade.u)} is now ${st.fade.to} ${ex.timed ? 'seconds' : 'reps'} behind your first. Rest longer between sets.`
       : ''
   ].filter(Boolean);
   return html`<section class="nx3" id="liftNext"><h3>${!next ? 'Next Time' : next.d ? `Next, ${dayWord(next.d)}` : 'Next'}${why ? html` ${tipButton(why, 'Why this target')}` : nothing}</h3>${rows.map(
@@ -245,7 +249,7 @@ function nextPart(exId: string): Part {
 /** What brings a lift's next weight: "3 sets of 8 bring 210 lb". */
 function bringsSaid(ex: ExerciseLike, plan: Pick<Plan, 'sets' | 'repMax'>, w: number): string {
   const n = +plan.sets;
-  return `${count(n, ex.timed ? 'hold' : 'set')} of ${plan.repMax}${ex.timed ? 's' : ''} ${n === 1 ? 'brings' : 'bring'} ${loadLabel(ex, w)}${ex.bw ? '' : ` ${liftU(ex)}${loadNote(ex)}`}`;
+  return `Hit ${count(n, ex.timed ? 'hold' : 'set')} of ${plan.repMax}${ex.timed ? 's' : ''} and ${loadLabel(ex, w)}${ex.bw ? '' : ` ${liftU(ex)}${loadNote(ex)}`} is next.`;
 }
 
 /* ---------- its workouts, records and goal ---------- */
@@ -404,7 +408,7 @@ function goalSaid(exId: string): { goal: string; stands: string; tip: string } |
   const stands = s.hit
     ? `reached ${fmtDate(s.hit)}`
     : again && s.before
-      ? `done ${fmtDate(s.before)}, before it was set`
+      ? `done ${fmtDate(s.before)}, before you set it`
       : s.noBw
         ? 'add a weigh-in to see how close'
         : s.pct == null
@@ -413,12 +417,12 @@ function goalSaid(exId: string): { goal: string; stands: string; tip: string } |
             ? 'within reach'
             : `${Math.floor(s.pct)}% there${estInLoad(ex) && s.stated && +gap > 0 ? `, about ${gap} ${liftU(ex)} to go` : ''}`;
   const tip = s.hit
-    ? 'Reached: a working set at that load or more, for those reps or more.'
+    ? 'You did that many reps at that weight or heavier.'
     : again
-      ? 'A set matched it before the goal was set. It counts as reached once a working set matches it again.'
+      ? 'You did this before setting the goal. Do it again and it counts as reached.'
       : near
-        ? `Your best estimate from the last ${BEST_WEEKS} weeks says ${goal} done to failure is in you now. It counts as reached once a working set matches it.`
-        : `Your best estimate from the last ${BEST_WEEKS} weeks against what ${goal} takes done to failure. Your targets are the steps toward it.`;
+        ? `Going by your last ${BEST_WEEKS} weeks, you could hit ${goal} now if you went all out. Do it in a working set and it counts as reached.`
+        : `How close your best estimate from the last ${BEST_WEEKS} weeks is to an all-out ${goal}. Your targets get you there step by step.`;
   return { goal, stands, tip };
 }
 /** A lift's goal: where it stands, and the way to set or change it. */
@@ -467,7 +471,7 @@ function bodyPart(exId: string): Part {
       : html`<p class="small muted u-mt8">Log your bodyweight to compare sets at different weights. <button type="button" class="linkbtn tall" data-act="bwOpen" data-ex=${exId}>Add Bodyweight</button></p>`;
   const n = (IDX().byEx[exId] ?? []).filter(x => x.date < first).length;
   return n
-    ? html`<p class="small muted u-mt8">${count(n, 'workout')} came before your first weigh-in, ${fmtDate(first)}, and ${n === 1 ? 'goes' : 'go'} by it.</p>`
+    ? html`<p class="small muted u-mt8">${count(n, 'workout')} from before your first weigh-in, ${fmtDate(first)}, ${n === 1 ? 'uses' : 'use'} that bodyweight.</p>`
     : nothing;
 }
 

@@ -338,7 +338,7 @@ const stored = H => H.ev(async secret => {
     const k = d.ex.length;
     await liftTap(H, 'markAll', k);
     const far = { toast: await H.toast(), modal: await H.modal(), sets: (await H.draft()).ex[k].sets.map(x => !!x.done), skip: !!(await H.page.$(`#view [data-act="skipLeft"][data-b="${k}"]`)) };
-    ok(/Set 2 needs its own weight and reps/.test(far.toast) && !far.modal && JSON.stringify(far.sets) === '[true,false]' && far.skip, '2. a set left typed far off: Mark All Done logs nothing and names it, and Skip Remaining is still there', far);
+    ok(/Set 2 needs a weight and reps/.test(far.toast) && !far.modal && JSON.stringify(far.sets) === '[true,false]' && far.skip, '2. a set left typed far off: Mark All Done logs nothing and names it, and Skip Remaining is still there', far);
     // Finish with the bench in full and the press skipped: the next week the press repeats its target.
     await liftTap(H, 'markAll', 0);
     await H.ev(() => { const L = window.__ironlog; L.state.draft.ex.pop(); L.render(); });
@@ -667,9 +667,9 @@ const stored = H => H.ev(async secret => {
   // ---- 9. NEW-30: a reps target beaten by heavier sets.
   if (run(9)) {
     const CASES = [
-      { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 15], [1000, 15], [1000, 14]], beat: true, line: /^\[met\] Beaten i 44 of 37 reps \| Last, Oct 26 36 reps / },
-      { name: 'leg press 990 x 13 x 3 after 990 x 12 x 3 (a guard)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 13], [990, 13], [990, 13]], beat: true, line: /^\[met\] Beaten i 39 of 37 reps \| Last, Oct 26 36 reps / },
-      { name: 'bench 235 x 9 x 3 after 225 x 8 x 3', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 9], [235, 9], [235, 9]], beat: true, line: /^\[met\] Beaten i 27 of 25 reps \| Last, Oct 26 24 reps / },
+      { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 15], [1000, 15], [1000, 14]], beat: true, line: /^\[met\] Target beaten i 44 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'leg press 990 x 13 x 3 after 990 x 12 x 3 (a guard)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 13], [990, 13], [990, 13]], beat: true, line: /^\[met\] Target beaten i 39 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'bench 235 x 9 x 3 after 225 x 8 x 3', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 9], [235, 9], [235, 9]], beat: true, line: /^\[met\] Target beaten i 27 of 25 reps \| Last, Oct 26 24 reps / },
       { name: 'bench 235 x 6 x 3 after 225 x 8 x 3 (heavier, fewer reps, a lower estimate)', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 6], [235, 6], [235, 6]], beat: false, line: /^Target, 225\slb i 18 of 25 reps \| Last, Oct 26 24 reps / },
       /* Loads mixed: the next target reads only the sets at the target's load (the review of r66), so the line and the
          recap do too, as r65.2 did; counting the heavier set said Beaten while the next target repeated. */

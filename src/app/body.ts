@@ -8,7 +8,7 @@ import { appU, bodyU, exName, fmtBody } from './live';
 import { FT_IN, IN } from './units';
 import { addDays, daysBetween, numIn, r1, today, isDate, uid } from './util';
 import { LIMITS, BW_MIN_KG, BW_MAX_KG, MEAS_MAX_CM } from './records';
-import { fieldValue, section, subsection } from './view';
+import { dirMark, fieldValue, section, subsection } from './view';
 import { heightTxt, noLog, bwRate, bwRateSaid, LU, lenD, measAt, lenFrom } from './display';
 import { state, ui } from './store';
 import type { State } from './store';
@@ -60,7 +60,7 @@ export function parseHeight(v: string): number | null {
   return cm != null && cm >= LIMITS.heightCm[0] && cm <= LIMITS.heightCm[1] ? r1(cm) : null;
 }
 function heightField(): TemplateResult {
-  return html`<label class="field"><span class="hastip" data-tip="Set once. With a waist measurement it gives waist to height.">Height</span><input type="text" data-bind="height" .value=${fieldValue(
+  return html`<label class="field"><span class="hastip" data-tip="Set it once. With your waist size it gives your waist-to-height ratio.">Height</span><input type="text" data-bind="height" .value=${fieldValue(
     heightTxt(state.settings.heightCm)
   )} placeholder=${appU() === 'lb' ? "e.g. 5'10" : 'e.g. 178'} autocomplete="off"></label>`;
 }
@@ -83,7 +83,7 @@ export function bwDueCard(): Part {
     return ago >= n && !noLog() ? card(`Last ${kg} ${bodyU()}, ${ago} days ago.`, kg) : nothing;
   }
   const lift = bwLift();
-  return lift ? card(`${exName(lift.id)}${lift.on} counts it.`) : nothing;
+  return lift ? card(`${exName(lift.id)}${lift.on} uses your bodyweight.`) : nothing;
 }
 
 /* The body: the latest weigh-in and the weekly change, a weigh-in
@@ -97,14 +97,16 @@ export function bodyCard(): TemplateResult {
   const bw = bwRate(),
     rate = bw && bw !== 'early' ? bwRateSaid(bw) : null;
   const t = today();
-  const sub = last ? `${fmtBody(last.kg)} ${bodyU()}${rate ? ` · ${rate.rate}` : ''}` : 'Not logged yet';
+  const sub = last
+    ? html`${fmtBody(last.kg)} ${bodyU()}${rate?.dir ? html` · ${dirMark(rate.dir, { plain: true })} ${rate.rate}` : nothing}`
+    : 'Not logged yet';
   const chg = last && prev ? last.kg - prev.kg : null;
   const chgTxt =
     chg == null
       ? ''
       : +fmtBody(Math.abs(chg)) === 0
-        ? ', same as previous'
-        : `, ${chg > 0 ? '+' : '−'}${fmtBody(Math.abs(chg))} vs previous`;
+        ? ', same as last time'
+        : `, ${chg > 0 ? '+' : '−'}${fmtBody(Math.abs(chg))} since last time`;
   const m0 = ms[0];
   return section({
     sk: 'today:body',
@@ -115,7 +117,7 @@ export function bodyCard(): TemplateResult {
       last
         ? html`<div class="body-sum"><div><div class="v">${fmtBody(last.kg)}<span class="small"> ${bodyU()}</span></div><div class="l">Latest, ${fmtDate(last.date)}${chgTxt}</div></div>${
             rate
-              ? html`<div><div class="v">${rate.rate.replace(' a week', '')}</div><div class="l">${rate.rate.endsWith(' a week') ? 'a week, ' : ''}${rate.margin}</div></div>`
+              ? html`<div><div class="v">${dirMark(rate.dir ?? 'open', { plain: true })} ${rate.rate.replace(' a week', '')}</div><div class="l">a week, ${rate.margin}</div></div>`
               : nothing
           }</div>`
         : nothing
@@ -241,7 +243,7 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!x) return;
     confirmBox(
       'Delete weigh-in?',
-      `${fmtDate(x.date)}: ${fmtBody(x.kg)} ${bodyU()}. **Undo** is offered right after.`,
+      `${fmtDate(x.date)}: ${fmtBody(x.kg)} ${bodyU()}. You can **Undo** it right after.`,
       'Delete',
       () => {
         act(
@@ -293,7 +295,7 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!x) return;
     confirmBox(
       'Delete measurements?',
-      `The tape entry from ${fmtDate(x.date)}. **Undo** is offered right after.`,
+      `Your tape measurements from ${fmtDate(x.date)}. You can **Undo** it right after.`,
       'Delete',
       () => {
         act(

@@ -51,9 +51,9 @@ export function wkmenuSheet(): TemplateResult | null {
     data: Record<string, string> = {}
   ): TemplateResult => navRow(name, 'bMenuDo', { sub, value, data: { op, ...data } });
   const change = [
-    leftMin(d) > 0 && live ? row('shortOpen', 'Short on Time', 'The main lifts stay') : nothing,
+    leftMin(d) > 0 && live ? row('shortOpen', 'Short on Time', 'Keeps your main lifts') : nothing,
     live && d.ex.some(b => b.sets.every(rowBlank))
-      ? row('eqNow', 'Limited Equipment', 'Swaps what your gym lacks')
+      ? row('eqNow', 'Limited Equipment', "Swaps lifts you don't have the gear for")
       : nothing,
     live
       ? row(
@@ -62,7 +62,9 @@ export function wkmenuSheet(): TemplateResult | null {
           chkSaid(d.chk) || 'Sleep, soreness, and energy, then a lighter day if you want one'
         )
       : nothing,
-    d.ex.some(canRepeat) ? row('wkSame', 'Same as Last Time', "Fills every set left with last time's") : nothing
+    d.ex.some(canRepeat)
+      ? row('wkSame', 'Same as Last Time', "Fills your sets left with last time's weight and reps")
+      : nothing
   ];
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wkmH"><div class="sheet-h"><h3 id="wkmH">Workout</h3>${closeX()}</div>
     ${change.some(x => x !== nothing) ? group(change, d.editingId ? 'Change This Workout' : 'Change Today') : nothing}
@@ -73,12 +75,12 @@ export function wkmenuSheet(): TemplateResult | null {
           date: d.date,
           tip: 'Log a weigh-in without leaving the workout'
         }),
-        switchRow('Reps in Reserve', S.rirMode !== 'off', 'wkRir', { sub: 'Rate the reps each set had left' }),
+        switchRow('Reps in Reserve', S.rirMode !== 'off', 'wkRir', { sub: 'Rate how many reps you had left' }),
         live ? choiceRow('Rest Timer', 'wkTimer', TIMER_CHOICES, S.timerMode) : nothing
       ],
       'This Workout'
     )}
-    <div class="mg"><button type="button" class="btn" data-act="bMenuDo" data-op="wkAway" data-tip="Everything is saved as you go. Today shows the workout to resume.">Save for Later</button><button type="button" class="btn danger" data-act="bMenuDo" data-op="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button></div></div>`;
+    <div class="mg"><button type="button" class="btn" data-act="bMenuDo" data-op="wkAway" data-tip="Everything's saved as you go. Pick it back up from Today.">Save for Later</button><button type="button" class="btn danger" data-act="bMenuDo" data-op="discard">${d.editingId ? 'Cancel Edit' : 'Discard'}</button></div></div>`;
 }
 
 /* ---------- how do you feel? ---------- */

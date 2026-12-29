@@ -469,7 +469,7 @@ const onLoad = (res: Ask, w: number): Ask => ({
    so 26 or more, not 30. Where no set changes by a whole rep, last time's reps stand. */
 function moveIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, nw: number): Ask {
   const out = onLoad(res, nw),
-    { one: _one, ...t } = res.tgt ?? { kind: 'load' as const };
+    { more: _more, ...t } = res.tgt ?? { kind: 'load' as const };
   if (res.w == null || t.kind !== 'reps') return out;
   const at = t.w ?? res.w,
     rs = t.rs || [],

@@ -19,11 +19,11 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   // Logger.
   await ev(() => (document.getElementById('page')||document.documentElement).scrollTo(0, 0));
   await page.click('.hero [data-act="startSession"]:not([data-light])'); await page.waitForTimeout(150);
-  const n0 = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { n: b.sets.length, lastR: b.lastR.slice(), grey: window.__ironlog.greyR(b, 0), load: !!(b.tgt && b.tgt.kind === 'load') }; });
+  const n0 = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { n: b.sets.length, lastR: b.lastR.slice(), grey: window.__ironlog.greyR(b, 0), load: !!(b.tgt && b.tgt.kind === 'load'), more: !!(b.tgt && b.tgt.more) }; });
   await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await page.waitForTimeout(120);
   const one = await ev(() => { const s = window.__ironlog.state.draft.ex[0].sets[0]; const inp = document.querySelector('.sg input[data-f="r"][data-b="0"][data-s="0"]'); return { r: s.r, done: s.done, shown: inp.value, strip: !!document.querySelector('.rirstrip[data-b="0"][data-s="0"]') }; });
-  // The grey number: last time's reps, or the bottom of the range when a new load is due (r27).
-  ok(one.done && one.r === n0.grey && one.shown === String(n0.grey) && (n0.load || n0.grey === n0.lastR[0]), 'done on empty reps logs the grey number, last time\'s reps unless a new load is due (' + one.r + ')', n0);
+  // The grey number: last time's reps, one more where the target asks it of every set (3.0, NEW-577), or the bottom of the range when a new load is due (r27).
+  ok(one.done && one.r === n0.grey && one.shown === String(n0.grey) && (n0.load || n0.grey === n0.lastR[0] + (n0.more ? 1 : 0)), 'done on empty reps logs the grey number, last time\'s reps unless a new load is due (' + one.r + ')', n0);
   ok(!one.strip, 'by default the RIR strip does not open by itself after a set');
   await page.click('.rirb[data-b="0"][data-s="0"]'); await page.waitForTimeout(80);
   ok(await ev(() => !!document.querySelector('.rirstrip[data-b="0"][data-s="0"]')), 'tapping the set\'s RIR box opens the strip');

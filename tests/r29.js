@@ -30,7 +30,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const o = await vol();
     ok(old.old && /your last 2 trained weeks, to Jul 26/.test(old.label) && o.canvas && o.data.some(x => x > 0) && /Nothing logged in the last 4 weeks: showing your last 2 trained weeks/.test(o.text), 'nothing in the last 4 weeks: the radar draws from your last trained weeks, dated, and says so', { old, t: o.text.slice(0, 260) });
     const cb = await ev(() => { const L = window.__ironlog; return L.coach().text; });
-    ok(/Nothing logged in the last 4 weeks/.test(cb), 'back from a break, the coach says nothing was logged lately, not "after your first full week"', cb);
+    ok(/^Set advice comes back after a full week of training\. Until then, just hit your targets\.$/.test(cb), 'back from a break, the coach says its advice comes back after a full week, not "after your first full week"', cb);
     // Weeks of data: the average.
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.makeDemo(); L.invalidate(); });
     const c = await vol();
@@ -40,7 +40,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(t.track && t.coreLo === t.want && t.coreGot === 6 && t.calvesLo === t.calvesWant && t.calvesGot === 8 && !t.flagged, 'neck and tibialis are tracked only: never flagged, and left out of their region on both sides (and obliques since r58, given no target)', t);
     await ev(() => { const L = window.__ironlog; L.ACT.guideOpen(); });
     const g = await ev(() => document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent);
-    ok(/Every other muscle, traps[^.]*serratus, rotator cuff, neck, and tibialis, is tracked only: counted and shown, with no target, until you type one/.test(g) && /lifters train directly for size/.test(g), 'the Guide says which muscles are tracked only, and why', g.slice(g.indexOf('Every other muscle'), g.indexOf('Every other muscle') + 160));
+    ok(/every other muscle, traps[^.]*serratus, rotator cuff, neck, and tibialis, is counted and shown, with no target until you type one/.test(g) && /lifters train directly for size/.test(g), 'the Guide says which muscles are tracked only, and why', g.slice(g.indexOf('every other muscle'), g.indexOf('every other muscle') + 160));
     await ev(() => window.__ironlog.ACT.mClose());
     ok(!P.errors.length, 'no page errors (radar)', P.errors);
     await P.browser.close();
@@ -61,8 +61,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       L.ACT.guideOpen(); texts.push(document.getElementById('modal').textContent); L.ACT.mClose();
       // Pairs inside an item and phrases that only look like a list.
       const fine = ['Epley at 11 and 12', 'counts as hard and as 0', 'errs low and never', 'Schedule and Weekly Volume', 'Rest Timer and Logging', 'W and D', 'rep range and rest', 'theme and accent', 'loads and targets', 'lighter and deload sessions', 'counting 1 and helper muscles', 'in Weight and Equipment', 'of Weight and Equipment'];
+      // Nor is a clause after a comma an item of one ("on its page, so a heavy day and a light day").
+      const clause = /^(so|or|and|as|that's|is|in the workout|falling|measure|those|open it)\b/;
       const re = /(?:^|[^,\w])([A-Za-z][\w'-]*(?: [\w'()-]+){0,3}), ([\w'()-]+(?: [\w'()-]+){0,4}) and ([\w'-]+)/g; const out = new Set();
-      for (const t of texts) for (const m of t.matchAll(re)) { const seg = t.slice(Math.max(0, m.index - 30), m.index + m[0].length + 10).replace(/\s+/g, ' '); if (!fine.some(f => seg.includes(f))) out.add(seg); }
+      for (const t of texts) for (const m of t.matchAll(re)) { const seg = t.slice(Math.max(0, m.index - 30), m.index + m[0].length + 10).replace(/\s+/g, ' '); if (!fine.some(f => seg.includes(f)) && !clause.test(m[2])) out.add(seg); }
       return [...out];
     });
     ok(!hits.length, 'no list of three or more without the serial comma, on any tab, tip or the Guide', hits);

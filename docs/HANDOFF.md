@@ -19,7 +19,7 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-Written 2026-12-29, with 3.0's second push.
+Written 2026-12-29, with 3.0's last push.
 
 - 2.92 to 2.98 are live, each merged and approved by V; 2.98, "More kinds of plans" (#172, build r157), since 2026-12-27.
   Main's run on its merge passed and tagged it `v2.98`. CHANGELOG.md says what each holds. Nobody has used 2.98 on a real
@@ -29,20 +29,22 @@ Written 2026-12-29, with 3.0's second push.
   workout with one lift open, partials and two sides, "Complete Workout" and the recap, a page for every lift and muscle, Plan
   as one page, Stats opening on "Progress" and "Where to Focus", Rewards, History, Settings as a search and seven pages, and
   the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved; docs/RULES.md, A, B, L and I, the rules.
-- **How it was checked** (Chromium, in the cloud): every suite once on fed37426, no fault of the app left, then each suite a
-  later change touches, again. The weeks of use by taps, on c05a60b9: seven weeks, a deload, an injury, a missed week and a
-  change of plan, nothing to fix. The same thread then read what changed since, on 28c9f9e5, with 2.98's training checks
-  (213,120 made-up workouts, every ask as in 2.98): yes. After it only looks and words changed (NEW-565). The security brief
-  and the design brief read 3cab780e. Its first full run on GitHub (33d90290) failed on five suites and on the code scanner:
-  text that would not follow an iPhone's Text Size (NEW-568), a button's gray and two "i" buttons 2 px short (NEW-569), two
-  checks a few words behind, one suite past its 15 minutes, and 26 false alarms (NEW-567). All are put right in the second
-  push, and every screen was then read in WebKit here too. Not tried: a real iPhone.
+- **V tried its preview** (3c3c860b, green on every job) on 2026-12-28 and said yes to it, with the four things it takes away
+  (NEW-557, NEW-558, NEW-560, NEW-564), on one condition: that what was dropped or left for later is checked once more
+  against 3.0 itself. The last push, the commit after it, holds what he then asked for: every line read again and reworded
+  the way a lifter says it, marks and colors in place of sentences on how a lift is going, the light exercises that got stuck
+  (NEW-577), a test that judges the advice itself (`tests/sense.js`), and the faults found on the way (NEW-570 to NEW-580
+  but NEW-579, which is left for the next release).
+- **How it was checked** (Chromium, in the cloud): every suite a changed rule or line touches, on the final copy; the rule for
+  light exercises by someone who didn't write it, 840 made-up lifters over 80 workouts; the new lines read cold by someone
+  who hadn't seen them, 24 of them changed after it. What was dropped or left for later was checked against 3.0 by the
+  thread that proves V's asks. Not tried: a real iPhone, a lifter's own log.
 - **The tests**: size, reach and legibility are held by one suite on every screen (`tests/screens.js`), words by another
   (`tests/wording.js`), both from one list of 167 screens (`tests/sheetstates.js`). Every check that changed is in PENDING.md's
   table with its reason (NEW-554).
 - **The tracker**: of the rows placed in 3.0, 63 are FIXED with their commit and check, 5 are not a problem and 1 was not
-  reproduced; 7 are V's to decide (below). The 24 that had no release were placed by the plan's thread on 2026-12-29, five of them as a
-  question for V; "3.8 (proposed)" means V has not said yes to that release's contents yet. NEW-554 to NEW-569 are new.
+  reproduced. The 24 that had no release were placed by the plan's thread on 2026-12-29, five of them as a
+  question for V; "3.8 (proposed)" means V has not said yes to that release's contents yet. NEW-554 to NEW-580 are new.
 - **Taps** (V, 2026-12-27): `tests/taps.js` does 54 gym actions by their real buttons on 3.0 and on 2.98. None is longer but
   four on a later lift with nothing logged, which opens first: named to V with the preview.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
@@ -97,8 +99,8 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 3.0: the one full run in both browsers on GitHub, the preview, and one message to V with what changed, what is gone or
-   moved, the questions below and what was not checked. V tries it, merges it and approves it.
+1. 3.0: the full run on GitHub of its last push, a yes from the two who try that copy, then one message to V with what
+   changed since he tried it, what was left out, and the merge steps. V merges it and approves it.
 2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now).
 3. After the merge: 2.98's page is already in `baselines/`; 3.0's goes there with the next build.
 4. The release after 3.0, "3.8 (proposed)", once V says yes to what is in it: the actions' packages first (NEW-375), then the
@@ -114,11 +116,9 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- With 3.0's preview, five questions, each with a recommendation: Plan has no sections to hide any more (NEW-557); the five
-  pictures on the first page are gone (NEW-558); weekly set targets and hiding a section are further away in Settings
-  (NEW-560); days on "Plan" are moved with buttons, not dragged (NEW-564); whether any setting of "You" is useless to him, since none was cut (item 76).
-- Told with the preview, no answer needed: Stats' three tiles gave way to "Progress" (NEW-559), the names changed
-  (NEW-561), the recap's first line (NEW-562), 13 replay scripts taken out (NEW-556), and the four actions one tap longer.
+- With 3.0's merge steps, one question: whether any setting of "You" is useless to him, since none was cut (item 76).
+- Told with them, no answer needed: gray now asks one more rep on every set at two moments (NEW-577), and an imported old
+  log is still judged by the plan picked today (NEW-579).
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).

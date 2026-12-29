@@ -255,7 +255,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // One session logged this week: still no average, so the radar keeps reading the plan, labelled.
     await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id: 's1', date: '2026-10-01', dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: [{ exId: R.days[0].items[0].exId, sets: [{ w: 100, r: 8, rir: 2 }] }] }); L.state = L.normalize(L.state); L.invalidate(); L.render(); });
     const r1 = await ev(() => { const v = document.querySelector('#view > [data-mkey="volume"]'); return { plan: /This week so far/.test(v.innerText) && !!v.querySelector('#chRadar'), sub: v.querySelector('.sec-s').innerText, lifts: document.querySelector('#view > [data-mkey="exercise"] .sec-s').innerText }; });
-    ok(r1.plan && r1.lifts === 'Every lift, first to latest', 'after one session the radar reads this week so far (r29), and Strength claims no trend: every lift, first to latest (3.0)', r1);
+    ok(r1.plan && r1.lifts === 'Every lift and muscle', 'after one session the radar reads this week so far (r29), and Strength claims no trend: every lift and muscle (3.0)', r1);
 
     // Auto-mark on (new installs): type the reps, pick RIR, tap the checkmark: the set stays ticked; a second tap unticks it.
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.state.settings.autoDone = true; L.state = L.normalize(L.state); L.invalidate(); L.ui.tab = 'today'; L.ui.todayDay = null; L.render(); });

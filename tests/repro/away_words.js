@@ -32,7 +32,7 @@ const WHO = process.argv[3] || 'local';
   if (!(await page.evaluate(() => !!window.__ironlog))) {
     const lost = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
     note('the visit whose log did not open (' + WHO + ') shows only:', JSON.stringify(lost));
-    ok(/did not open/.test(lost), 'the visit says its log did not open, over its page: no screen says it is saved, and no backup of an older copy is offered', lost);
+    ok(/didn't open/.test(lost), 'the visit says its log did not open, over its page: no screen says it is saved, and no backup of an older copy is offered', lost);
   } else {
     await closeSheets(page);
     await page.click('#tabs [data-tab="settings"]').catch(() => {}); await wait(600);
@@ -45,7 +45,7 @@ const WHO = process.argv[3] || 'local';
     for (const [w, l] of lines) note('Settings, "' + w + '":', JSON.stringify(l));
     const menu = await menuOf(page);
     const head = text.slice(0, 60);
-    ok(!(/did not open/.test(menu) && /Saved on this device/.test(head)), 'Settings does not say the log is saved on this device on a visit that saves nothing', { menu, settingsTop: head });
+    ok(!(/didn't open/.test(menu) && /Saved on this device/.test(head)), 'Settings does not say the log is saved on this device on a visit that saves nothing', { menu, settingsTop: head });
     ok(!/blocks storage: nothing is kept after a reload unless you sign in/.test(text), 'Settings does not say the browser blocks storage and to sign in, on a visit that keeps nothing signed in or not', (text.match(/[^.]*blocks storage[^.]*\./) || [''])[0]);
     // The backup this visit gives (Show Backup Text): what it holds, against the log on the phone (three sessions).
     await page.evaluate(() => window.__ironlog.ACT.showBackup());

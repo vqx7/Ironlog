@@ -139,20 +139,20 @@ function weightNote({ ex, weeks, asks }: Shown, k: number, i: number): string {
     lead = leadOf(lines),
     from = sourceOf(lines, i),
     s = ex.timed ? 's' : '',
-    by = `up when every set reaches ${p.hi}${s}.`;
+    by = `up once every set hits ${p.hi}${s || ' reps'}.`;
   const heavy = lines[lead],
     ofHeavy =
       heavy.pc != null
         ? 'your heaviest set'
         : `the ${heavy.lo}${ex.timed ? '-second' : '-rep'} ${heavy.n === 1 ? 'set' : 'sets'}`;
   if (from === 'pc') return '';
-  if (p.top) return `The heaviest. It goes ${by}${lead > 0 ? ' The sets before it build up to it.' : ''}`;
+  if (p.top) return `Your heaviest. It goes ${by}${lead > 0 ? ' The sets before it build up to it.' : ''}`;
   // Lighter than its percent, for its reps: the workout's own words.
   if (why.k === 'line' && why.y.k === 'lighter' && why.y.full != null) return reason ?? '';
-  if (p.off != null && from === 'off') return `Lighter than ${ofHeavy}, and it moves when that does.`;
+  if (p.off != null && from === 'off') return `Lighter than ${ofHeavy}. It goes up when that does.`;
   if (from === 'off')
-    return `On the way up: about ${pctOf(LINE_OFF)}% lighter for each step before ${ofHeavy}, and it moves when that does.`;
-  return `Goes by its own reps: ${by}${lead === i || (lines.length === 1 && weeks.length === 1) ? '' : ` Never heavier than ${ofHeavy}.`}`;
+    return `Building up: about ${pctOf(LINE_OFF)}% lighter for each step before ${ofHeavy}. It goes up when that does.`;
+  return `Moves on its own: ${by}${lead === i || (lines.length === 1 && weeks.length === 1) ? '' : ` It never goes heavier than ${ofHeavy}.`}`;
 }
 
 /** Where a line's weight comes from, as its field offers it: a lift's only line has no other to be measured from. */

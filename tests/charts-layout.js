@@ -53,7 +53,7 @@ ok(vl&&vl[0]==='Sep 14'&&vl[1]==='This wk','load chart starts at first week: '+J
 const grid=()=>ev(()=>{const c=[...document.querySelectorAll('.cwk button, .cwk span[role="img"]')];return {n:c.length,fut:c.filter(x=>x.tagName==='SPAN').length,first:c[0].getAttribute('aria-label')};});
 const heat=await grid();
 // Since 2.90 the last 8 weeks, from the log's first week where it is younger: its 2 weeks here, the days ahead only this week's.
-ok(heat.n===14&&heat.fut===1&&heat.first.startsWith('Mon, Sep 14'),'consistency grid starts at first week, with no weeks ahead: '+JSON.stringify(heat));
+ok(heat.n===14&&heat.fut===1&&heat.first.startsWith('Mon Sep 14'),'consistency grid starts at first week, with no weeks ahead: '+JSON.stringify(heat));
 ok(!(await ev(()=>!!document.querySelector('.chips.rng'))),'no range chips with young data');
 await page.screenshot({path:'screenshots/n_stats_young.png',fullPage:true});
 ok(!errors.length,'A: no console errors '+errors.join('|'));
@@ -92,7 +92,7 @@ await ev(()=>window.__ironlog.ACT.pageUp());await page.waitForTimeout(100);
 const g8={...await grid(),chips:await ev(()=>[...document.querySelectorAll('[data-act="chartRange"][data-id="heat"]')].map(b=>b.textContent))};
 await page.click('[data-act="chartRange"][data-id="heat"][data-v="all"]');await page.waitForTimeout(150);
 const gAll=await grid();
-ok(g8.n===28&&g8.chips.join()==='4 Weeks,6 Months,All'&&gAll.n>56&&/^Mon, Jan 5/.test(gAll.first),'the day grid shows 4 weeks, and All reaches back to the first workout '+JSON.stringify({g8,gAll}));
+ok(g8.n===28&&g8.chips.join()==='4 Weeks,6 Months,All'&&gAll.n>56&&/^Mon Jan 5/.test(gAll.first),'the day grid shows 4 weeks, and All reaches back to the first workout '+JSON.stringify({g8,gAll}));
 // Every chart with ranges, by every range it offers (item 88): each shows the weeks its name says, or the whole log
 // from its first entry.
 await ev(()=>{const L=window.__ironlog;L.state.bodyweights=Array.from({length:38},(_,k)=>({id:'w'+k,date:L.addDays('2026-01-05',k*7),kg:80+k*.1}));L.ui.rng={};L.ui.folds['dash:body']=true;L.ui.folds['dash:sub:load']=true;L.invalidate();L.render();});await page.waitForTimeout(200);

@@ -174,7 +174,7 @@ an older build reads it.
 | `lift:how` | Muscles and How-To | `liftpage.ts` |
 | `lift:records` | Records | `liftpage.ts` |
 | `lift:workouts` | Every Workout | `liftpage.ts` |
-| `muscle:lifts` | Its Lifts | `musclepage.ts` |
+| `muscle:lifts` | Your Lifts | `musclepage.ts` |
 | `settings:data` | Your Data | `settings.ts` |
 | `settings:gym` | Your Gym | `settings.ts` |
 | `settings:help` | Help | `settings.ts` |
@@ -187,7 +187,7 @@ an older build reads it.
 | `today:coach` | Coach | `today.ts` |
 | `today:injuries` | Injuries | `today.ts` |
 | `today:map` | Muscle Map | `map.ts` |
-| `today:moving` | Lifts Moving | `today.ts` |
+| `today:moving` | Lifts Moving Up | `today.ts` |
 | `today:tiles` | At a Glance | `today.ts` |
 | `today:week` | (set as it is drawn) | `week.ts` |
 

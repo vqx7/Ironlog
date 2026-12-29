@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import type { Earned, InSight } from './model';
 import type { Rewards, StripWeek } from './rewards';
-import { EX, exName, fmtWOf, liftU, rewards } from './live';
+import { EX, exName, fmtWOf, liftU, pushes, rewards } from './live';
 import { goalWords } from './display';
 import { loadNote } from './loads';
 import { NIL, fmtDate } from './format';
@@ -35,7 +35,7 @@ export function rewardName(e: Pick<Earned, 'kind' | 'n' | 'exId' | 'goal'>, titl
     case 'plates':
       return `${e.n} ${e.n === 1 ? 'Plate' : 'Plates'} a Side`;
     case 'up':
-      return `Up ${e.n}% from Your Start`;
+      return `Up ${e.n}% Since You Started`;
     case 'goal':
       return e.exId && e.goal ? goalWords(EX(e.exId), e.goal, e.goal.u) : 'Goal';
     case 'title':
@@ -73,7 +73,7 @@ function medal(e: Earned): TemplateResult {
           ? 'Plate a Side'
           : 'Plates a Side'
         : e.kind === 'up'
-          ? 'from Your Start'
+          ? 'Since You Started'
           : rewardName(e),
     // The day stays whole on its line.
     sub = `${e.exId ? `${exName(e.exId)}${e.kind === 'goal' ? ' goal' : ''}, ` : ''}${fmtDate(e.date).replace(' ', NBSP)}`,
@@ -96,16 +96,17 @@ function stripPart(strip: readonly StripWeek[]): TemplateResult {
           : w.was === 'none'
             ? html`<i>${NIL}</i>`
             : html`<i></i>`;
-  const said = `${met} of the last ${strip.length} weeks trained to plan${now?.need ? `, ${now.done ?? 0} of ${now.need} workouts this week` : ''}`;
+  const said = `You hit your plan in ${met} of the last ${strip.length} weeks${now?.need ? `, ${now.done ?? 0} of ${now.need} workouts this week` : ''}`;
   return html`<div class="wks" role="img" aria-label=${said}>${strip.map(cell)}</div>`;
 }
-/** The streak, large: its weeks, whether it is the best yet, and what this week takes; before any, the words alone, never a large 0. */
-function heroPart(r: Rewards): TemplateResult {
+/** The streak, large: its weeks, whether it is the best yet, and what this week takes; before any, the words alone, never a large 0, and nothing for a lifter who turned Push Me to Progress off. */
+function heroPart(r: Rewards): Part {
   const s = streakSaid(),
     { weeks, best } = r.streak;
+  if (!weeks && !pushes()) return nothing;
   if (!weeks)
     return html`<section class="rwd"><div class="a"><b>${s ? s.title : 'No streak yet'}</b><span>${s ? s.line : 'Starts with your first full week'}</span></div></section>`;
-  const stands = best > weeks ? `Your best is ${best}.` : weeks > 1 ? 'Your best yet.' : '';
+  const stands = best > weeks ? `Your best is ${count(best, 'week')}.` : weeks > 1 ? 'Your best yet.' : '';
   return html`<section class="rwd"><div class="big">${weeks}</div><div class="a"><b>week streak</b><span>${stands} ${s ? `${s.line}.` : ''}</span></div></section>`;
 }
 /** A reward in sight and how far along it is; one of a lift opens the lift. */
@@ -135,7 +136,7 @@ function earnedPart(earned: readonly Earned[]): Part {
 /** The title, by weeks trained to plan in all, and the one after. */
 function titlePart(t: Rewards['title']): TemplateResult {
   // Before the first such week there is nothing to count, and a 0 says nothing was lost.
-  const weeks = t.weeks ? `${count(t.weeks, 'week')} trained to plan` : 'By weeks trained to plan';
+  const weeks = t.weeks ? `${count(t.weeks, 'week')} on plan` : 'Goes by weeks on plan';
   return html`<h3 class="gl">Title</h3>${group(
     html`<div class="nav"><span class="a"><b>${t.name ?? 'None yet'}</b><span>${weeks}</span></span>${
       t.next ? html`<span class="v"><b>${t.next.name}</b>at ${t.next.at} weeks</span>` : nothing

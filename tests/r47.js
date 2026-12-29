@@ -37,7 +37,7 @@ const CLOCK = '2026-10-15T10:00:00';
     ok(withT.every(x => x.hint.includes(x.why) || x.why === x.hint), 'the reason is part of the engine\'s own sentence, not a retelling', withT.filter(x => !x.hint.includes(x.why)).slice(0, 2));
     ok(withT.every(x => !x.last || !x.why.startsWith(x.last)), 'and it does not repeat the Last line the screen already shows', withT.filter(x => x.last && x.why.startsWith(x.last)).slice(0, 2));
     // What a lifter actually wants to know: when does the load go up.
-    ok(withT.some(x => /add load|add \d|aim for/.test(x.why)), 'it says what makes the load go up next', withT.map(x => x.why.slice(0, 70)).slice(0, 3));
+    ok(withT.some(x => /add \d|aim for|Once every set hits \d+ reps, /.test(x.why)), 'it says what makes the load go up next', withT.map(x => x.why.slice(0, 70)).slice(0, 3));
     ok(!P.errors.length, 'no page errors (session)', P.errors);
     await P.ctx.close();
   }

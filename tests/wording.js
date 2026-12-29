@@ -376,7 +376,7 @@ const source = list.map(e => e.text).join('\n');
       // What a bold name says without the i of its tip, and a label's own words: its text and inline marks, never a field, a tip's i or a control inside it.
       const bold = el => { const c = el.cloneNode(true); c.querySelectorAll('.tipi').forEach(x => x.remove()); return c.textContent; };
       // Where a lifter stands, said in a line of its own, is no name: a notice's, the streak's, a lift's in the recap, the Coach's.
-      const says = el => !!el.closest('.msg .t, .rwd, .rc, .rcd') || ['Nothing stands out', 'Best since your break', 'Tap a muscle'].includes(el.textContent.trim());
+      const says = el => !!el.closest('.msg .t, .rwd, .rc, .rcd, [data-mkey="coach"] .sec-s, #dashSummary > b, #muscleChange > b') || ['Best since your break', 'Tap a muscle'].includes(el.textContent.trim());
       const own = el => el.querySelector(':scope > b, :scope > .a > b') ? bold(el.querySelector(':scope > b, :scope > .a > b')) : [...el.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && /^(B|STRONG|SPAN|EM)$/.test(n.tagName) && !n.matches('.tipi,.muted,.small,.sec-s'))).map(n => n.textContent).join('');
       for (const el of root.querySelectorAll('.sec-t,.subsec-t,h1,h2,.ph .kick,.eyebrow,.sheet-h h3,h3,h4')) push('heading', el, own(el));
       for (const el of root.querySelectorAll('button')) {
@@ -560,6 +560,16 @@ const source = list.map(e => e.text).join('\n');
     // No em dash and no exclamation mark anywhere a lifter reads (Copy, CLAUDE.md): none today, and none may come.
     const loud = hits(/—|!(?=\s|$)/g);
     ok(!loud.length, '11. no em dash and no exclamation mark in anything a lifter reads', loud);
+    // No sentence runs into the next: a full stop after a word is followed by a space (3.0; "a rule of thumb.3 lb", in the
+    // Guide, where a line put in had split a number). A web address and a file's name keep their dots.
+    const plain = t => { let o = '', d = 0; for (let i = 0; i < t.length; i++) { if (t.startsWith('${', i)) { d++; i++; o += d === 1 ? '…' : ''; } else if (d && t[i] === '{') d++; else if (d && t[i] === '}') d--; else if (!d) o += t[i]; } return o.replace(/<[^>]*>/g, ' '); };
+    const ran = list.flatMap(e => { const t = plain(e.text); return [...t.matchAll(/\b(?!three|ironapp|github|claude|supabase)[a-z]{3,}\.(?!(?:csv|json|xlsx|txt|org|com|io)\b)[A-Za-z0-9]/g)].map(m => `${e.file}:${e.line}: ${t.slice(Math.max(0, m.index - 30), m.index + 30)}`); });
+    ok(!ran.length, '11. no sentence runs into the next', ran);
+    // No date with its weekday is written by the browser's own rule, which puts a comma after the day (V, item 169): fmtDayDate
+    // and fmtDateLong write them (NEW-581).
+    const { readdirSync, readFileSync } = require('fs'), dir = require('path').join(__dirname, '..', 'src', 'app');
+    const comma = readdirSync(dir).filter(f => f.endsWith('.ts')).flatMap(f => [...readFileSync(require('path').join(dir, f), 'utf8').matchAll(/\{[^{}]*\bweekday:[^{}]*\bmonth:[^{}]*\}[^;]*;/g)].filter(m => !/\.replace\(',', ''\)/.test(m[0])).map(m => `${f}: ${m[0].slice(0, 90)}`));
+    ok(!comma.length, '11. no date is written with a comma after its weekday', comma);
     // The serial comma in any list of three (docs/RULES.md, Copy): "a, b, and c". The phrases left out are no list of three.
     const NO_LIST = /build, your device|workouts, one machine|streak, your last deload|means, bodyweight or|call, including grip|service, sends the|owner, can see|assword, 8 or more|cells, sets or|lift, another grip|a plate or a|stop, note that|training, relaxed or/;
     const three = list.flatMap(e => [...e.text.replace(/\s+/g, ' ').matchAll(/[\w'’%-]+, (?!(?:then|so|with|for|like|not|to|after|before|in|on|as|at|by|from|which|when|where|or|and|if|its|it|no|never|sign|copy|close|scroll|press|readable|going|without|such|both|up|the most|safety|that|the other|the new one|give|one good|one heavy|under|day|marked|even|unless|until|per|but|too|kept|counted|once|still|two|more|less|over|your log|end|open|change|use|type)\b)(?:[\w'’%-]+ ){0,3}[\w'’%-]+ (?:and|or) [\w'’-]+/gi)].map(m => m[0]).filter(t => !NO_LIST.test(t)).map(t => `${e.file}:${e.line}: ${t}`));

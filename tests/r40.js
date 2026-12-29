@@ -108,7 +108,7 @@ const halfName = () => { const b = document.querySelector('#set-rirHalf .a b'); 
       const page = window.__t.lift('bench'); const said = page.tip.split('Not a tested max.').pop().trim(), tip = page.tip;
       const out = { word, said, tip, two: /different ways|disagree/.test(page.text + tip + page.why) }; s.sessions = keep; L.invalidate(); return out;
     });
-    ok(dis.word === 'unclear' && /^No clear change over 5 weeks\./.test(dis.said) && /A week, give or take|a week, give or take/.test(dis.tip) && !dis.two, 'a drop then a climb reads as no clear change, with one rate and its margin behind the i' + T, dis);
+    ok(dis.word === 'unclear' && /^About [+-][\d.]+% a week, give or take [\d.]+%/.test(dis.said) && !/clear|change/i.test(dis.said) && !dis.two, 'a drop then a climb reads as no clear change, with one rate and its margin behind the i' + T, dis);
 
     // ---------- 8. The Guide, 320 px ----------
     const guide = await ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide' }); const t = document.getElementById('modal').textContent; L.ACT.mClose(); return t; });

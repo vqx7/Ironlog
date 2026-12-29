@@ -73,7 +73,7 @@ async function shortAt(page, v) {
     let s = await shortAt(D.page, 15);
     const mins = await D.page.evaluate(() => window.__ironlog.remainMin(window.__ironlog.state.draft));
     ok(!/Everything left fits/.test(s.txt), '1a. typed sets left, 15 min tapped: never "Everything left fits"', s.txt.slice(0, 400));
-    ok(/Nothing can come off/.test(s.txt) && /typed/.test(s.txt) && /~\d+\smin/.test(s.txt) && !s.trim, '1a. it says nothing can come off, why, and the minutes left, with no trim offered', s.txt.slice(0, 400));
+    ok(/Nothing left to cut/.test(s.txt) && /typed/.test(s.txt) && /~\d+\smin/.test(s.txt) && !s.trim, '1a. it says nothing can come off, why, and the minutes left, with no trim offered', s.txt.slice(0, 400));
     ok(mins > 15, '1a. the session really is over 15 minutes', mins);
     await D.browser.close();
     // b. Typed sets on the first two exercises only: the rest can be cut, but the session stays over.

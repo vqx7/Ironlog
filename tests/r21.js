@@ -48,7 +48,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await page.click('#modal [data-act="pastGo"][data-day="0"]'); await page.waitForTimeout(150);
   const d0 = await ev(() => { const d = window.__ironlog.state.draft; const b = d.ex.find(x => x.exId === 'bench'); return { past: d.past, date: d.date, started: d.startedAt, day: d.dayName, kick: document.querySelector('.ph .kick').textContent, meta: document.querySelector('.ph .meta').innerText, checkin: !!document.querySelector('[data-mkey="checkin"],[data-sk="logger:checkin"]') || /Check-in/.test(document.getElementById('view').innerText), rest: document.querySelectorAll('[data-act="tStart"]').length, last: b.last, tab: window.__ironlog.ui.tab, modal: !!window.__ironlog.ui.modal }; });
   ok(d0.past === true && d0.date === '2026-09-21' && d0.started === null && d0.day === 'Chest', 'a Chest session dated Monday, with no clock running', d0);
-  ok(/Past Workout/.test(d0.kick) && /Mon, Sep 21, 2026/.test(d0.meta), 'the header says it is a past workout and for which date', d0);
+  ok(/Past Workout/.test(d0.kick) && /Mon Sep 21, 2026/.test(d0.meta), 'the header says it is a past workout and for which date', d0);
   ok(!d0.checkin && d0.rest === 0, 'quick entry: no check-in and no rest timer buttons', d0);
   ok(d0.last.includes(`(${await ev(d => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), beforeBench)})`), 'last time is read as of that date', { last: d0.last, want: beforeBench });
 
@@ -69,7 +69,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   if (await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'confirm')) { await page.click('[data-act="mOk"]'); await page.waitForTimeout(120); }
   const fin = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; const s = L.state.sessions.filter(x => x.date === '2026-09-21'); return { kind: m && m.kind, lines: [(document.getElementById('rcMeta') || {}).textContent || ''], n: s.length, dur: s[0] && s[0].durMin, draft: !!L.state.draft }; });
   ok(fin.kind === 'recap' && fin.n === 1 && !fin.draft && fin.dur === null, 'saved as a Monday session with no duration', fin);
-  ok(fin.lines && /^Saved under Mon, Sep 21, 2026/.test(fin.lines[0]), 'the recap says where it went', fin.lines);
+  ok(fin.lines && /^Saved under Mon Sep 21, 2026/.test(fin.lines[0]), 'the recap says where it went', fin.lines);
   await page.click('#modal [data-act="mClose"]').catch(() => ev(() => window.__ironlog.ACT.mClose())); await page.waitForTimeout(60);
   // Monday's day, tapped in the bar, has its workout in History.
   await page.click('#wkbar .w'); await page.waitForTimeout(100);
@@ -225,7 +225,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   await nev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details.sec').forEach(d => d.open = true); });
   const nt = await nev(() => ({ subs: [...document.querySelectorAll('.sec>summary .sec-s')].map(e => e.textContent.trim()), fs: getComputedStyle(document.querySelector('.sec-s')).fontSize, preview: [...document.querySelectorAll('#view .pvw p')].map(p => p.textContent.trim()).filter(Boolean), body: (document.querySelector('[data-mkey="body"] .sec-b') || {}).innerText || '' }));
   ok(nt.subs.every(x => !x || /\d|on target|below|none|optional|Not logged|Act now|Note|On track|One change|Nothing logged yet/i.test(x)) && !nt.subs.includes('streak, PRs, volume'), 'Today: every section subtitle is a number or a state', nt.subs);
-  ok(nt.preview.filter(t => /No history yet/.test(t)).length === 0 && nt.preview.filter(t => /^The first time/.test(t)).length === 1, 'workout preview: one line for a first session instead of one per exercise', nt.preview);
+  ok(nt.preview.filter(t => /No history yet/.test(t)).length === 0 && nt.preview.filter(t => /^This time, stop each set/.test(t)).length === 1, 'workout preview: one line for a first session instead of one per exercise', nt.preview);
   ok(!/Used for pull-ups/.test(nt.body), 'Body: the explanation is a tip, not a sentence');
   await nev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); });
   const st = await nev(() => document.querySelector('#view .card').innerText.replace(/\s+/g, ' '));

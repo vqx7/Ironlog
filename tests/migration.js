@@ -114,7 +114,7 @@ for(const [file,label] of [['baselines/r157.html','r157'],['baselines/r156.html'
     // 3.0: the coach says a headline, then the sentence, and names the lift to add the sets to beside them, as the
     // button under its card ("Chest: 6.7 hard sets a week, target 9-20. Add 2 sets a week to Barbell Bench Press." and
     // "On track: every muscle at target." before).
-    ok(typed?/^Add 2 sets for chest\. Chest: 6\.7 weekly sets lately\. Your target starts at 9\./.test(r.coach)&&!!r.add&&r.add.exId==='bench'&&r.add.n===2:/^Nothing stands out\. Every muscle is on target[,.]/.test(r.coach)&&!r.add&&!/\bAdd\b/.test(r.coach),typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target, not "add a set"`,r.coach);
+    ok(typed?/^Add 2 sets for chest\. Chest: 6\.7 weekly sets lately\. Your target is 9 sets or more\./.test(r.coach)&&!!r.add&&r.add.exId==='bench'&&r.add.n===2:/^(?:Nothing to fix right now\. )?Every muscle is on target[,.]/.test(r.coach)&&!r.add&&!/\bAdd\b/.test(r.coach),typed?`${label}: chest typed above what the plan has is short of the lifter's own target, so the coach says to add sets`:`${label}: following the plan reads at target, not "add a set"`,r.coach);
     const raw2=await N.page.evaluate(()=>__stored());await N.ctx.close();
     const N2=await open('index.html',{browser,state:JSON.parse(raw2),clock:'2026-10-15T10:00:00',realStarter:true});
     const again=await N2.page.evaluate(()=>window.__ironlog.state.settings.bands);
@@ -216,7 +216,7 @@ for(const [file,label] of [['baselines/r157.html','r157'],['baselines/r156.html'
   ok(a&&a.length===2&&a.every(b=>b.again==='none'&&/^First time/.test(b.hint))&&!P.errors.length,'a workout started on 2.48 loads here with its hints and no short line, which it never had',a);await P.ctx.close();
   P=await start('index.html');a=await read(P);const raw2=await P.page.evaluate(()=>__stored());await P.ctx.close();
   // 3.0: the line reads "Pick a weight for …" ("First time: pick a load for …" before; "First time" heads the strip over the sets).
-  ok(a&&a.every(b=>/^Pick a weight for 8 to 12 reps, about \d+ to spare\.$/.test(b.again)),'started here, each new lift carries the engine\'s short line',a);
+  ok(a&&a.every(b=>/^Pick a weight for 8 to 12 reps\. Stop with about \d+ reps to spare\.$/.test(b.again)),'started here, each new lift carries the engine\'s short line',a);
   const O=await open('baselines/r94.html',{browser,state:JSON.parse(raw2),clock:'2026-11-11T10:00:00',realStarter:true});
   await O.page.evaluate(()=>window.__ironlog.saveNow());const kept=JSON.parse(await O.page.evaluate(()=>__stored())).draft.ex.map(b=>b.hintAgain||'none');await O.ctx.close();
   ok(kept.length===a.length&&kept.every((x,i)=>x===a[i].again),'2.48 keeps the short line when it saves the workout, word for word, so it comes back here',{kept,a});

@@ -265,7 +265,7 @@ async function finish(D, date) {
       };
     }, LB);
     const { benchKg, pressKg, dbLb, dbLbRack, incDb } = r;
-    ok(benchKg.kind === 'reps' && Math.abs(benchKg.kg - 185 * LB) <= 2.5 && /is the nearest load in kg to what you did: aim for 25\+ reps over 3 sets at 85\skg\./.test(benchKg.text), '2a. NEW-69: 185 lb for 8, 8, 8 on 6 to 10, now in kg: the nearest load the plates make, beating 24 reps there, not reps back to 6 (2.28: 85 kg for 6+)', benchKg);
+    ok(benchKg.kind === 'reps' && Math.abs(benchKg.kg - 185 * LB) <= 2.5 && /is the closest in kg to last time's weight. Aim for 25\+ reps over 3 sets at 85\skg\./.test(benchKg.text), '2a. NEW-69: 185 lb for 8, 8, 8 on 6 to 10, now in kg: the nearest load the plates make, beating 24 reps there, not reps back to 6 (2.28: 85 kg for 6+)', benchKg);
     ok(pressKg.kind === 'load' && pressKg.kg === 30 && !/at 27\.5\skg hit/.test(pressKg.text), '2a. NEW-69: a 60 lb pressdown done for 15, 15, 15 on 10 to 15, now in kg: a whole step up from the 27.2 kg done, 30 kg, not the 0.3 kg to the nearest load for 10+ (2.28: 27.5 kg)', pressKg);
     ok((dbLb.lb >= 54.6 - 0.05 || (dbLb.kind === 'reps' && /build every set to \d+ here first/.test(dbLb.text))) && !/add 0\.\d\slb/.test(dbLb.text), '2b. NEW-70: 22.5 kg dumbbells for 12, 12, 12 on 8 to 12, now in lb: a whole step up, 55 lb (or more reps first), never "add 0.4 lb" (2.28: 50 lb for 8+)', dbLb);
     ok((dbLbRack.lb >= 54.6 - 0.05 || (dbLbRack.kind === 'reps' && /build every set to \d+ here first/.test(dbLbRack.text))) && !/add 0\.\d\slb/.test(dbLbRack.text), '2b. NEW-70: the same on Your Gym\'s dumbbells in lb, 5 to 120 by 5', dbLbRack);
@@ -292,7 +292,7 @@ async function finish(D, date) {
     ok(r.none.prs.includes('2026-10-29 Weight PR') && /BW\+22\.5/.test(r.none.next), '6. guard: their weight PR and next target are as before', r.none);
     ok(r.weighed.bests.filter((v, i) => i !== 2).every(v => v != null && v > 100) && r.weighed.atb > 100, '6. guard: once a weigh-in is logged, estimates read the body and the load (over 100 kg at 80 kg; the session of 12 with none added is past the estimate\'s reps either way)', r.weighed);
     const guide = await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); return document.querySelector('#modal').textContent.replace(/\s+/g, ' '); });
-    ok(guide.split('With no weigh-in they count only the weight you add.').length === 2 && guide.includes('a leg raise, or a bodyweight lift with no weigh-in yet, by its reps, at the load you use now'), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
+    ok(guide.split('With no weigh-in they count only the weight you add.').length === 2 && guide.includes('A leg raise, or a bodyweight lift with no weigh-in yet, goes by its reps at the weight you use now'), '6. 394: the Guide says once what a bodyweight lift reads with no weigh-in', null);
     ok(!D.errors.length, '6. no page errors', D.errors);
     await D.browser.close();
   }
@@ -401,7 +401,7 @@ async function finish(D, date) {
       const ticks = await tickAll(D, bi);
       const fin = await finish(D, date);
       const toastPR = ticks.some(t => /New best estimate|PR:/.test(t.toast)), rowPR = /Best|PR/.test(ticks[ticks.length - 1].rows);
-      const recapPR = /No PRs this time/.test(fin.recap) ? false : /NEW PR/.test(fin.recap), listPR = !!(fin.prs && fin.prs.some(p => /counted/.test(p)));
+      const recapPR = /NEW PR/.test(fin.recap), listPR = !!(fin.prs && fin.prs.some(p => /counted/.test(p)));
       ok(toastPR === rowPR && rowPR === recapPR && recapPR === listPR && fin.saved, `10. R75-1: a past workout with ${name}: the toast, its row, the recap and the PR list say one thing (r75 before: they disagreed)`, { toastPR, rowPR, recapPR, listPR, toasts: ticks.map(t => t.toast).filter(Boolean), recap: fin.recap.slice(0, 160), prs: fin.prs });
       ok(!D.errors.length, `10. no page errors (${name})`, D.errors);
       await D.browser.close();

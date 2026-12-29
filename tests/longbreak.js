@@ -82,7 +82,7 @@ async function logSet(page, b, s, w, r) {
   if (run(1)) {
     // An old best entered as a lift's only history, at five distances from today. 3.0 says "pick a weight" ("pick a load" before).
     const cases = [
-      ['2016-03-01', /^Back after 10 years: pick a weight for \d+ to \d+ reps, about 2 to spare\.$/],
+      ['2016-03-01', /^Back after 10 years: pick a weight for \d+ to \d+ reps\. Stop with about 2 reps to spare\.$/],
       ['2024-03-01', /^Back after 2 years: pick a weight/],
       ['2026-04-01', /^Back after 7 months: pick a weight/],
       [addD(DAY, -183), /^Back after 6 months: pick a weight/],
@@ -123,7 +123,7 @@ async function logSet(page, b, s, w, r) {
     for (const [r, rir] of [[10, 5], [10, 3]]) {
       P = await lifter([...OLD, ['2026-11-03', 'bench', [[135, r, rir], [135, r, rir], [135, r, rir]]]]);
       const h = await sug(P, 'bench');
-      ok(!/way back|Back from the break|225/.test(h.text) && h.w >= 135, `2. after 135 x ${r} x 3 at ${rir} back, the next target is the usual rules' (2.46: "on the way back to 225 lb")`, h);
+      ok(!/way back|work(ing)? back up|first sets back|225/i.test(h.text) && h.w >= 135, `2. after 135 x ${r} x 3 at ${rir} back, the next target is the usual rules' (2.46: "on the way back to 225 lb")`, h);
       await P.ctx.close(); await P.browser.close();
     }
   }
@@ -191,7 +191,7 @@ async function logSet(page, b, s, w, r) {
   if (run(7)) {
     const P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]]]);
     const today = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.folds['today:session'] = true; L.render(); return document.getElementById('view').innerText; });
-    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR · Best 315×1, Mar 1, 2016\s+Start light\s+10 years away\s/.test(today) && !/First time|1 new/.test(today) && !/215/.test(today), '7. Today\'s workout says the bench is back after 10 years, not new and not a load (2.46: "Back after 558 weeks: about 215 lb")', today.slice(0, 900));
+    ok(/Barbell Bench Press\s+3 × 6-10, 2 RIR · Best 315×1, Mar 1, 2016\s+Start light\s+10 years off\s/.test(today) && !/First time|1 new/.test(today) && !/215/.test(today), '7. Today\'s workout says the bench is back after 10 years, not new and not a load (2.46: "Back after 558 weeks: about 215 lb")', today.slice(0, 900));
     await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     const sess = await P.page.evaluate(() => document.getElementById('view').innerText);
     ok(/Back after 10 years: pick a weight/.test(sess) && !/about 215/.test(sess), '7. the session screen says it too', sess.slice(0, 900));
@@ -228,7 +228,7 @@ async function logSet(page, b, s, w, r) {
       return o;
     };
     let o = await odd([['2016-03-01', 'bench', [[95, 5, 2]]]]);
-    ok(!o, '9. 225 ten years after a 95 x 5 is not asked about as more than twice the heaviest logged, as on a lift never done (2.46: asked)', o);
+    ok(!o, '9. 225 ten years after a 95 x 5 is not asked about as more than twice your heaviest ever, as on a lift never done (2.46: asked)', o);
     o = await odd([['2026-10-20', 'bench', [[95, 5, 2]]]]);
     ok(/more than twice/.test(o || ''), '9. a guard: three weeks after a 95 x 5 it still asks', o);
   }
@@ -246,7 +246,7 @@ async function logSet(page, b, s, w, r) {
     await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(200);
     await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '285'); await P.page.dispatchEvent('#view input[data-f="w"][data-b="0"][data-s="0"]', 'change'); await wait(100);
     let o = await P.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; return L.oddLoad(d.ex[0], 0, d.date); });
-    ok(!o, '10. REV10-3: back at 135 after a 315 x 1 of 2016, 285 is not asked about as more than twice the heaviest logged', o);
+    ok(!o, '10. REV10-3: back at 135 after a 315 x 1 of 2016, 285 is not asked about as more than twice your heaviest ever', o);
     await P.ctx.close(); await P.browser.close();
     // REV10-4: dips at +45 two years ago start at bodyweight only; after BW x 15 at 4 in reserve the next sets add no load.
     const dips = async hist => {
@@ -275,14 +275,14 @@ async function logSet(page, b, s, w, r) {
       /* 3.0 says it on the lift's own page, under what it is asked next: "Getting easier at 225 lb ... Room to add load."
          ("Load Due" on the lift's line of Today's preview before). */
       const r = await Q.page.evaluate(() => { const L = window.__ironlog; const pg = window.__t.lift('bench');
-        return { said: /Getting easier at 225\slb: .*Room to add load\./.test(pg.next), next: pg.next, easier: !!(L.IDX().exStats.bench || {}).easier }; });
+        return { said: /225\slb is getting easier: same reps, .*Room to add weight\./.test(pg.next), next: pg.next, easier: !!(L.IDX().exStats.bench || {}).easier }; });
       await Q.ctx.close(); await Q.browser.close();
       return r;
     };
     let e = await easy('2024-10-01');
-    ok(!e.said && !/easier|add load/i.test(e.next) && !e.easier, '10. REV10-5: two years after three easier sessions, the lift\'s page says no room to add load and no getting-easier line (2.46 and 2.47 showed both)', e);
+    ok(!e.said && !/easier|add load/i.test(e.next) && !e.easier, '10. REV10-5: two years after three easier sessions, the lift\'s page says no room to add weight and no getting-easier line (2.46 and 2.47 showed both)', e);
     e = await easy(addD(DAY, -64));
-    ok(!e.said && !/easier|add load/i.test(e.next) && !e.easier, '10. REV10-5: back after six weeks, no room to add load either: the way back sets the load', e);
+    ok(!e.said && !/easier|add load/i.test(e.next) && !e.easier, '10. REV10-5: back after six weeks, no room to add weight either: the way back sets the load', e);
     e = await easy(addD(DAY, -15));
     ok(e.said && e.easier, '10. a guard: trained last week, the room to add load stays', e);
     /* REV11-1: a deload ten days ago is training, so the lift is not on a break (the engine reads a break from a

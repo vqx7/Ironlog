@@ -160,7 +160,7 @@ interface Device {
    that lacks what another tab saved, and anything kept from it would go over the log in the database, here and in the
    account. Its page says so in one line over everything, and the next start reads the log. */
 /** What a tab that cannot reach its log says (above), on its page and its menu. */
-export const LOST_LINE = 'Your log did not open: close and reopen the app';
+export const LOST_LINE = "Your log didn't open. Close the app and open it again";
 /** Marks this tab as one that cannot reach its log, after the start (above): nothing more is saved or synced, and its page says so. */
 export function logLost(e: unknown): void {
   log('storage', e);

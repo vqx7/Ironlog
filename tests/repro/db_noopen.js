@@ -120,7 +120,7 @@ const sess = (id, date) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Sessio
   const lost = await N.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
   note('the line over the page:', JSON.stringify(lost));
   ok(seen.drawn || !!lost, 'the page shows something');
-  ok(seen.sessions === 4 || /could not be (opened|read)|not opened|did not open/i.test(lost + ' ' + seen.said + ' ' + seen.menu), 'and shows the four sessions, or says that it cannot read its log', { sessions: seen.sessions, lost, said: seen.said, menu: seen.menu });
+  ok(seen.sessions === 4 || /didn't open/i.test(lost + ' ' + seen.said + ' ' + seen.menu), 'and shows the four sessions, or says that it cannot read its log', { sessions: seen.sessions, lost, said: seen.said, menu: seen.menu });
   ok(!seen.firstRun, 'and it does not open on the first-run Set up screen as if the phone were new', { firstRun: seen.firstRun, sessions: seen.sessions });
   await N.evaluate(() => localStorage.removeItem('rev49.logdb'));
   await N.close();

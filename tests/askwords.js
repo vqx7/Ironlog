@@ -31,10 +31,14 @@ const readBack = raw => {
         const says = (text, w) => text.startsWith(L.loadLabel(ex, w) + (ex.bw ? '' : ' '));
         if (t) {
           const total = /^([\d.]+)(?:s)?\+ (?:reps )?(in one (?:set|hold)|over (?:your first )?(\d+) (?:sets|holds)) at (.*)$/.exec(q.target), each = /^(.*) for ([\d.]+)s?(\+)?(?: reps| or more)?( in every (?:set|hold))?$/.exec(q.target), few = /^(.*) for ([\d.]+(?:-[\d.]+)?) reps, ([\d.]+) or more at first$/.exec(q.target), run = !!q.why.run;
-          const one = /^([\d.]+)(?:s| reps) on (?:set|hold) (\d+) at (.*), (?:one|\d+s) more$/.exec(q.target);
+          // Every set asked for one more than last time, their reps said once where they are the same.
+          const all = /^(.*) for ([\ds, ]+?)(?: reps)?( in every (?:set|hold))?, (?:one|\d+s) more than last time$/.exec(q.target);
           // "5+" means an all-out set, so a plan of one number is asked for that number, and only fewer or more than it has the plus. Every set is named where there is more than one.
           const every = !!each && +each[2] === t.repMin && (/ or more/.test(q.target) || !!each[3] !== (p.repMin === p.repMax && t.repMin === +p.repMin)) && !!each[4] === (+p.sets > 1) && says(each[1], q.w);
-          if (t.one) see('one more on one set', !!one && +one[1] === t.one[1] && +one[2] === t.one[0] + 1 && t.one[1] <= p.repMax && says(one[3], q.w) && /3 workouts in a row/.test(said), `${t.one[1]} on ${t.one[0] + 1}`);
+          if (t.more) {
+            const same = new Set(t.more).size === 1;
+            see('one more on every set', t.more.every(r => r <= Math.max(p.repMax, ...q.why.more.reps)) && !!all && all[2].match(/\d+/g).join() === (same ? `${t.more[0]}` : t.more.join()) && !!all[3] === (same && t.more.length > 1) && says(all[1], q.w) && /goes up by (?:a rep|\d+s) each workout/.test(said), t.more.join());
+          }
           else if (t.kind === 'reps') see('a target in total', !!total && +total[1] === t.total + 1 && +(total[3] || 1) === t.n && says(total[4], q.w), `${t.total + 1} over ${t.n}`);
           // Asked for what every set showed three workouts in a row: the fewest that are fine there, and what happens if set 1 is too heavy.
           else if (run) see('a target after three alike', every && t.repMin === fine(p.repMin) && /3 workouts in a row\. If (?:set|hold) 1 is too (?:heavy|hard), your next (?:sets|holds) go back to /.test(said), `${t.repMin} in every set`);
@@ -47,14 +51,14 @@ const readBack = raw => {
         if ((m = / ([\d.]+) or more is fine at first/.exec(said))) see('the fewest fine at first', !!t && t.r != null && +m[1] === fine(p.repMin), fine(p.repMin));
         // The load that comes next and each way it comes: the reps, the workouts left or the day it is asked again; or that it is too far.
         if (q.why.k === 'more' && q.why.next != null) {
-          m = /([−+]?\d+(?:\.\d+)?)[^.]*(?:\.\d[^.]*)* once every (?:set|hold) reaches ([\d.]+)/.exec(said);
-          const { at, left, until, next } = q.why, more = /after (\d) more workouts? like this/.exec(said), day = /(?:again|or) from (\w+ \d+)/.exec(said), far = /is too far from/.test(said);
+          m = /([−+]?\d+(?:\.\d+)?)[^.]*(?:\.\d[^.]*)* once (?:every (?:set|hold) hits|you hit) ([\d.]+)/.exec(said);
+          const { at, left, until, next } = q.why, more = /after (\d) more workouts? like this/.exec(said), day = /from (\w+ \d+) on/.exec(said), far = /is too big a jump from/.test(said);
           const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], when = until && `${months[+until.slice(5, 7) - 1]} ${+until.slice(8)}`;
           see('the next load and when it comes', said.includes(L.loadLabel(ex, next)) && (at != null ? !!m && +m[2] === at : !m && /If your gym has a weight in between, type it\.$/.test(said)) && (left != null ? !!more && +more[1] === left : !more) && (until ? !!day && day[1] === when : !day) && far === (at == null && left == null && !until), `${next} at ${at}, ${left} left, ${until}`);
         }
-        if ((m = / for ([\d.]+(?:-[\d.]+)?) (?:with|reps\.)/.exec(said))) see('the range to lift in', m[1] === span, span);
+        if ((m = /(?<!was) for ([\d.]+(?:-[\d.]+)?) reps(?:, with|\.)/.exec(said))) see('the range to lift in', m[1] === span, span);
         if ((m = /with (\d+) or more (?:reps )?(?:in reserve|to spare)/.exec(said))) see('the reps to spare', +m[1] === (q.back ? 2 : 3), 'a lighter day or a return');
-        if ((m = /(?:hit|at that load reaches|reached) ([\d.]+)(?:s)?[:.,]/.exec(said))) see('the top of the range', +m[1] === +p.repMax, p.repMax);
+        if ((m = /(?:hit|reached) ([\d.]+)(?:s| reps)?(?: at [^:]*)?[:.,]/.exec(said))) see('the top of the range', +m[1] === +p.repMax, p.repMax);
         // Last time's load is quoted as last time's line has it: a load the lifter never did is never said as done.
         if (!ex.timed && q.last && (m = /^ (?:Every set|Top sets) (?:at|fell under [\d.]+ at) (?:BW)?[+−]?([\d.]+)/.exec(said))) see('the load done', (q.last + (q.basis || '')).includes(m[1]) || !!q.basis, q.last);
       }
@@ -74,9 +78,9 @@ const readBack = raw => {
     for (const k of Object.keys(r.seen)) seen[k] = (seen[k] || 0) + r.seen[k];
     bad.push(...r.bad.map(b => ({ log: i, ...b })));
   }
-  for (const k of ['a target in total', 'a target in every set', 'one more on one set', 'a target after three alike', 'a target with fewer reps at first', 'the fewest fine at first', 'the next load and when it comes', 'no target', 'the range', 'the range to lift in', 'the reps to spare', 'the top of the range', 'the load done']) {
+  for (const k of ['a target in total', 'a target in every set', 'one more on every set', 'a target after three alike', 'a target with fewer reps at first', 'the fewest fine at first', 'the next load and when it comes', 'no target', 'the range', 'the range to lift in', 'the reps to spare', 'the top of the range', 'the load done']) {
     const off = bad.filter(b => b.why.startsWith(k + ':'));
-    ok(seen[k] > (/at first$/.test(k) ? 50 : /one set$|three alike$/.test(k) ? 1 : 100) && !off.length, `${k}, in the words as in the ask: ${seen[k] || 0} read on ${N} logs`, { wrong: off.length, first: off[0] });
+    ok(seen[k] > (/at first$/.test(k) ? 50 : /every set$|three alike$/.test(k) ? 1 : 100) && !off.length, `${k}, in the words as in the ask: ${seen[k] || 0} read on ${N} logs`, { wrong: off.length, first: off[0] });
   }
   /* The one it was found on: Hammer Curl, 2 sets of 12 to 20, done once at 8 lb and too heavy, with dumbbells from 5 lb in fives. */
   const one = await P.page.evaluate(() => {
@@ -87,7 +91,7 @@ const readBack = raw => {
     const q = L.suggest('hammer', { sets: 2, repMin: 12, repMax: 20, rir: 2, rest: 60, inc: 5 * LB }, {});
     return { text: q.text, target: q.target, w: Math.round(q.w / LB) };
   });
-  ok(one.w === 5 && /\b8\slb per dumbbell was too heavy for 12-20\./.test(one.text) && /\b5\slb per dumbbell for 12\+ reps in every set/.test(one.target), 'Hammer Curl, 12 to 20, 8 lb for 7 with dumbbells in fives: "too heavy for 12-20", "5 lb per dumbbell for 12+ reps in every set"', one);
+  ok(one.w === 5 && /\b8\slb per dumbbell was too heavy for 12-20 reps\./.test(one.text) && /\b5\slb per dumbbell for 20\+ reps in every set/.test(one.target), 'Hammer Curl, 12 to 20, 8 lb for 7 with dumbbells in fives: "too heavy for 12-20 reps", "5 lb per dumbbell for 20+ reps in every set", the reps 7 at 8 lb says', one);
   ok(!P.errors.length, 'no page errors', P.errors.slice(0, 3));
   await P.browser.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

@@ -312,7 +312,7 @@ const SCREENS = [
       const bar = sec && [...sec.querySelectorAll('.mrow')].some(e => /Shoulder/.test(e.textContent));
       return { broke: /Something broke/.test(document.getElementById('view').innerText), row: row ? row.innerText.replace(/\s+/g, ' ').trim() : null, bar, log: L.logBuf.filter(x => x.a === 'render').length };
     });
-    ok(!r.broke && !r.log && r.row && /^Injured, targets paused: .*Shoulder/.test(r.row) && !r.bar, '5. Stats draws with a joint flagged as injured, naming the joint as injured with no sets or target', r);
+    ok(!r.broke && !r.log && r.row && /^Targets paused for injury: .*Shoulder/.test(r.row) && !r.bar, '5. Stats draws with a joint flagged as injured, naming the joint as injured with no sets or target', r);
     const tips = await Q.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.heightCm = 177.8; L.state.settings.unit = 'lb';
       L.state.measurements.push({ id: 'm9', date: '2026-10-20', demo: false, waist: 84 }); L.state = L.normalize(L.state); L.saveNow();
@@ -343,7 +343,7 @@ const SCREENS = [
       const ch = document.getElementById('chEx');
       return { text: /e1RM/.test(sec.innerText), tile: tile ? tile.innerText.replace(/\s+/g, ' ').trim() : null, tip: tip ? tip.dataset.tip : null, head, chart: ch ? ch.getAttribute('aria-label') : null };
     });
-    ok(!r.text && r.tile && /^\d+(\.\d+)? ?lb .*Best estimate for 1 rep/.test(r.tile) && r.tip && /^Best estimate, or e1RM: the most you could lift once\b.*Not a tested max/.test(r.tip) && r.head.includes('Best Estimate') && /^Best Estimate by workout: \d+(\.\d+)?\slb on /.test(r.chart),
+    ok(!r.text && r.tile && /^\d+(\.\d+)? ?lb .*Best estimate for 1 rep/.test(r.tile) && r.tip && /^Best estimate, or e1RM: the most you could likely lift once\b.*Not a tested max/.test(r.tip) && r.head.includes('Best Estimate') && /^Best Estimate by workout: \d+(\.\d+)?\slb on /.test(r.chart),
       '6. Lifts says Best estimate on its tile, its table and its chart, never e1RM, the tile\'s tip saying it is an estimated one-rep max (e1RM)', r);
     await Q.page.context().close();
   }
@@ -491,7 +491,7 @@ const SCREENS = [
       return { stats, plan, map, st: L.muscleStatus(L.actualAvg4())[m].st };
     }, m);
     const traps = await look('traps'), chest = await look('chest');
-    ok(/No target$/.test(traps.stats || '') && /No target$/.test(traps.plan || '') && traps.st === 'track', '9. traps, given no target, is tracked only on Stats and Plan, with no target', traps);
+    ok(/No target$/.test(traps.stats || '') && /No target$/.test(traps.plan || '') && traps.st === 'track', '9. traps, given no target, sets count, no target on Stats and Plan, with no target', traps);
     ok(/\/10-20$/.test(chest.stats || '') && chest.st !== 'track', '9. chest keeps its default target, 10 to 20', chest);
     ok(/of 12 on target/.test(traps.map), '9. the muscle map counts the 12 muscles with a target', traps.map);
     // A target typed before r58 for traps counts as it did on r57; one typed for serratus does not, as r57
@@ -530,7 +530,7 @@ const SCREENS = [
     });
     ok(ui1.forearms.empty && ui1.forearms.said && !ui1.forearms.off && ui1.chest.boxes === 2 && !ui1.chest.said && !ui1.chest.off, '9. Weekly Set Targets: forearms, with no target, has two empty boxes and says it is counted with no target; chest has its boxes and says no such thing', ui1);
     ok(!!ui1.after && ui1.after.boxes === 2 && ui1.after.off && ui1.after.own.join() === 'forearms' && ui1.after.saved.join() === 'forearms' && ui1.after.st === 'under', '9. Set a Target gives forearms its boxes, at once, saved, and its target counts (no sets reads under it)', ui1.after);
-    ok(!!ui1.off && ui1.typed[0] === 9 && ui1.off.own == null && ui1.off.band.join() === ui1.off.app.join() && ui1.off.undo === 1 && ui1.off.offer, '9. Track Only takes the target off (back to the app\'s numbers, the setting gone), with an Undo step', ui1);
+    ok(!!ui1.off && ui1.typed[0] === 9 && ui1.off.own == null && ui1.off.band.join() === ui1.off.app.join() && ui1.off.undo === 1 && ui1.off.offer, '9. Remove Target takes the target off (back to the app\'s numbers, the setting gone), with an Undo step', ui1);
     // Default targets takes every target the lifter gave back off, with an Undo step.
     const def = await q(async () => {
       const L = window.__ironlog; L.state.settings.ownTargets = ['forearms', 'neck']; L.saveNow(); L.invalidate();
@@ -548,7 +548,7 @@ const SCREENS = [
       const i = document.querySelector('#view .bm-legend .st-track'); return i && i.parentElement.dataset.tip.replace(/\*\*/g, ''); // as shown: the marks gone
     });
     // Reworded in 2.34 (99, V 2026-11-08: plainer, not longer); the same two things said.
-    ok(tip === 'Counted, no weekly target, so never marked under or over. Set one in Settings, Weekly Set Targets.', '9. the map\'s Tracked only tip covers every muscle with no target and says how to give one', tip);
+    ok(tip === 'Sets count, but there\'s no target to hit. Set one in Settings, Weekly Set Targets.', '9. the map\'s No target tip covers every muscle with no target and says how to give one', tip);
     ok(!Q.errors.length, '9. no page errors', Q.errors);
     await Q.page.context().close();
   }

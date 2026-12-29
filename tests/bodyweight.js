@@ -175,7 +175,7 @@ async function fromSettings(P) {
         const e = document.getElementById(`strip-${i}`); out.push(e ? [...e.querySelectorAll('.l, p.x')].map(x => x.textContent.trim()).join(': ') : ''); }
       return out; }, n);
     const hints = await strips(3);
-    ok(hints.length === 3 && hints.every(h => h === 'First time: Bodyweight only, 6 to 12 reps, about 2 to spare.'), '7. three new bodyweight lifts: one short first-time line on each (2.48: a paragraph three times; V, 2026-11-14: one short line)', hints);
+    ok(hints.length === 3 && hints.every(h => h === 'First time: Bodyweight only, 6 to 12 reps. Stop with about 2 reps to spare.'), '7. three new bodyweight lifts: one short first-time line on each (2.48: a paragraph three times; V, 2026-11-14: one short line)', hints);
     await P.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
     /* Each kind of first session says its own paragraph once: a new loaded lift's does not stand for a bodyweight or
        assisted lift's, whose advice differs (an easier version; setting the help). Leg extensions, then pull-ups, dips,
@@ -186,7 +186,7 @@ async function fromSettings(P) {
     await wait(150);
     await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(300);
     const mixed = await strips(5);
-    ok(mixed[0] === 'First time: Pick a weight for 6 to 12 reps, about 2 to spare.' && mixed[1] === 'First time: Bodyweight only, 6 to 12 reps, about 2 to spare.' && mixed[2] === mixed[1] && mixed[3] === 'First time: Set the help for 6 to 12 reps, about 2 to spare.' && mixed[4] === mixed[3], '7. a new loaded lift, two bodyweight and two assisted: each kind\'s paragraph once, then its short line', mixed);
+    ok(mixed[0] === 'First time: Pick a weight for 6 to 12 reps. Stop with about 2 reps to spare.' && mixed[1] === 'First time: Bodyweight only, 6 to 12 reps. Stop with about 2 reps to spare.' && mixed[2] === mixed[1] && mixed[3] === 'First time: Set enough help to get 6 to 12 reps. Stop with about 2 reps to spare.' && mixed[4] === mixed[3], '7. a new loaded lift, two bodyweight and two assisted: each kind\'s paragraph once, then its short line', mixed);
     ok(!P.errors.length, '7. no page errors', P.errors);
     await P.ctx.close(); await P.browser.close();
   }
@@ -359,7 +359,7 @@ async function fromSettings(P) {
       L.state = L.normalize(S); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await wait(300);
     const said = await P.page.evaluate(() => [...document.querySelectorAll('#view p, #view span, #view li')].filter(e => !e.children.length || e.tagName === 'P').map(e => e.textContent.trim()).filter(t => /bodyweight on pull-ups|counts? your bodyweight|share of (your )?bodyweight/i.test(t)));
-    ok(said.length === 1 && /all of your bodyweight on pull-ups, chin-ups, and dips/.test(said[0]) && /a share of it on the others/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
+    ok(said.length === 1 && /all of your bodyweight on pull-ups, chin-ups, and dips/.test(said[0]) && /part of it on the rest/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
     // The workout: pull-ups shown as done, with no share of bodyweight anywhere on the screen.
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await wait(150);

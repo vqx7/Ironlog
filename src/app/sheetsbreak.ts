@@ -8,7 +8,7 @@ import { LIMITS } from './records';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { addDays, dayOfMonth, today, WEEK_DAYS, pctOf, shareWords, upFirst, count } from './util';
-import { fmtDate, fmtWith } from './format';
+import { fmtDate, fmtDayDate, fmtWith } from './format';
 import { daysFrom } from './routines';
 import { JOINTS, MUSCLES, injLabel } from './library';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE } from './formulas';
@@ -46,7 +46,7 @@ export const BREAK_KINDS: readonly {
     name: 'Rest',
     what: () => 'No training. Nothing counts as missed, and your streak waits.'
   },
-  { k: 'injury', cls: 'k-inj', icon: INJURY_ICON, name: 'Injury', what: () => 'Protect one area.' }
+  { k: 'injury', cls: 'k-inj', icon: INJURY_ICON, name: 'Injury', what: () => 'Go easy on one area.' }
 ];
 
 /** A kind's entry in BREAK_KINDS. */
@@ -79,7 +79,7 @@ const spanWords = (from: string, to: string): string =>
 
 /** The button's words: what saving does, with the span's days. */
 function breakGoLabel(m: BreakSheet): string {
-  if (m.k === 'injury') return `Protect My ${upFirst(injLabel(m.area))}`;
+  if (m.k === 'injury') return `Go Easy on My ${upFirst(injLabel(m.area))}`;
   const t = today(),
     n = spanDays(m),
     days = m.k === 'rest' ? count(n, 'Day') : `${n}-Day Deload`;
@@ -144,7 +144,7 @@ function calendarPart(m: BreakSheet): TemplateResult {
       ]
         .filter(Boolean)
         .join(' ');
-      return html`<button type="button" class=${cls} data-act="brkDay" data-d=${d} aria-pressed=${String(on)} aria-label=${fmtWith('brkD', { weekday: 'short', month: 'short', day: 'numeric' }, d)}><span>${dayOfMonth(d)}</span></button>`;
+      return html`<button type="button" class=${cls} data-act="brkDay" data-d=${d} aria-pressed=${String(on)} aria-label=${fmtDayDate(d)}><span>${dayOfMonth(d)}</span></button>`;
     }
   )}</div></div>
 <p class="brk-hint">${m.end ? 'Tap the last day.' : 'Tap a day to start, then the last day.'}</p>`;
@@ -163,10 +163,10 @@ function injuryPart(m: BreakSheet): TemplateResult {
       html`<button type="button" class=${m.area === k ? 'on' : nothing} aria-pressed=${String(m.area === k)} data-act="brkArea" data-m=${k}>${l}</button>`
   )}</div>
 ${m.body || !isJoint ? body : html`<button type="button" class="linkbtn tall" data-act="brkBody">A Muscle Instead</button>`}
-<p class="small u-m0-0-8">${heldSaid(m.area) || `No lift in your routine loads your ${injLabel(m.area).toLowerCase()}. One you add will stay at last time's weight.`}</p>
+<p class="small u-m0-0-8">${heldSaid(m.area) || `Nothing in your routine uses your ${injLabel(m.area).toLowerCase()}. If you add a lift that does, it stays at last time's weight.`}</p>
 <div class="grid2"><label class="field">How Long<select data-bind="brkInjFor">${(
     [
-      [0, 'Until Cleared'],
+      [0, "Until It's Better"],
       [WEEK_DAYS, '1 Week, Then Ask'],
       [2 * WEEK_DAYS, '2 Weeks, Then Ask']
     ] as const
@@ -198,7 +198,7 @@ function onList(): TemplateResult | typeof nothing {
           return row(s, now ? 'End' : 'Remove', `${spanWords(s.from, s.to)}${day}`);
         })}${inj.map(
           x =>
-            html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Flagged', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button></li>`
+            html`<li class="k-inj"><span class="kic">${markup(INJURY_ICON)}</span><span class="t"><b>${injLabel(x.m)}</b><small>${[x.date ? `Since ${fmtDate(x.date)}` : 'Injured', x.note].filter(Boolean).join(' · ')}</small></span><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button></li>`
         )}</ul>`
       : nothing;
   const done = ended.length
@@ -212,12 +212,15 @@ export function injBackSheet(m: { id: string }): TemplateResult {
   const x = openInjuries(state.injuries).find(i => i.id === m.id);
   const name = x ? injLabel(x.m) : 'Injury';
   return html`<div class="sheet brk" role="dialog" aria-modal="true" aria-labelledby="ibH"><div class="sheet-h"><h3 id="ibH">${name} Better</h3>${closeX()}</div>
-<p class="small muted u-m0-0-8">Next time, for the lifts that load it:</p>
+<p class="small muted u-m0-0-8">Next time you do lifts that use it:</p>
 ${group([
   navRow('Ease Back In', 'injBackGo', {
     sub: `${upFirst(shareWords(LIGHTER_SET_SHARE))} the sets at about ${pctOf(LIGHT_SHARE)}%, for one workout`,
     data: { id: m.id, how: 'ease' }
   }),
-  navRow('Pick Up Where I Left Off', 'injBackGo', { sub: 'Same targets as before', data: { id: m.id, how: 'pick' } })
+  navRow('Pick Up Where I Left Off', 'injBackGo', {
+    sub: 'The targets you had before',
+    data: { id: m.id, how: 'pick' }
+  })
 ])}</div>`;
 }

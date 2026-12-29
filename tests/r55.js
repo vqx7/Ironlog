@@ -245,7 +245,7 @@ const LB = 0.45359237;
     const up = i => [100 + 2.5 * i, 5], fall = i => [70, [12, 11, 10, 9, 8, 8][i]], flat = () => [70, 10];
     // Six weeks: the heavy day a step heavier each week, the light day's reps falling, the light day last.
     const a = await hl(weeks(3, up), weeks(0, fall));
-    ok(a.word === 'unclear' && a.head === 'No clear change over 5 weeks.' && a.chest === 'unclear' && !/down|lighter week|deload/i.test(a.coach) && !/\b(up|down|no gain)\b/i.test(a.stand + ' ' + a.next), 'bench up a step a week on its heavy day (3 to 5) and its light day\'s reps falling (8 to 12), the light day last: no clear change, and the coach says nothing of it: ' + a.head + ' (r54: falling, "Look at recovery")', a);
+    ok(a.word === 'unclear' && /^About [+-][\d.]+% a week, give or take [\d.]+%/.test(a.head) && a.chest === 'unclear' && !/down|lighter week|deload/i.test(a.coach) && !/\b(up|down|no gain)\b/i.test(a.stand + ' ' + a.next), 'bench up a step a week on its heavy day (3 to 5) and its light day\'s reps falling (8 to 12), the light day last: no clear change, and the coach says nothing of it: ' + a.head + ' (r54: falling, "Look at recovery")', a);
     ok(/ by weight and reps over 12 workouts\./.test(a.tip), 'its tip says it read the twelve workouts of both days', a.tip);
     const b = await hl(weeks(0, up), weeks(3, fall));
     ok(b.word === a.word && b.head === a.head, 'the heavy day last instead: the same word, since no one day decides it: ' + b.head, b);
@@ -253,10 +253,10 @@ const LB = 0.45359237;
     const u = await hl(weeks(3, up), weeks(0, flat));
     ok(u.word === 'up' && /^Up over 5 weeks: 100×5 to 112\.5×5\.$/.test(u.head), 'the heavy day up and the light day steady: up: ' + u.head, u);
     const c = await hl(weeks(3, i => [112.5 - 2.5 * i, 5]), weeks(0, fall));
-    ok(c.word === 'down' && c.chest === 'down' && /^Down over 5 weeks: 112\.5×5 to 100×5\.$/.test(c.head) && / Down over 5 weeks\. In its next workout, Back Off takes about 10% off to build back up\.$/.test(c.next) && /^Barbell Bench Press is down over 5 weeks\. /.test(c.coach), 'down in both: down, with the advice: ' + c.head, c);
+    ok(c.word === 'down' && c.chest === 'down' && /^Down over 5 weeks: 112\.5×5 to 100×5\.$/.test(c.head) && / Down over 5 weeks\. Back off about 10% next time and build back up\.$/.test(c.next) && /^Barbell Bench Press: down over 5 weeks\. 112\.5×5 to 100×5\. /.test(c.coach), 'down in both: down, with the advice: ' + c.head, c);
     // A few weeks of either say nothing yet.
     const q = await hl([[-11, 100, 5]], [[-15, 70, 12], [-8, 70, 10], [-1, 70, 8]]);
-    ok(q.word === 'early' && q.head === '"Up" shows once 6 workouts over 4 weeks show it and the next one still does.' && !/\bdown\b/i.test(q.stand + ' ' + q.tip + ' ' + q.next), 'four workouts over two weeks, the light day\'s reps falling: too early to tell, not down: ' + q.head, q);
+    ok(q.word === 'early' && q.head === 'You get an arrow after 7 workouts over 4 weeks or more, if the change is clear.' && !/\bdown\b/i.test(q.stand + ' ' + q.tip + ' ' + q.next), 'four workouts over two weeks, the light day\'s reps falling: too early to tell, not down: ' + q.head, q);
   }
 
   // ---- (e) Logging, from the journey audit of r54 (each the same on r53 unless it says so).
@@ -312,7 +312,7 @@ const LB = 0.45359237;
     await finish(); const q2 = await modal();
     if (q2 && q2.kind === 'finish' && /1 set filled in but not marked done/.test(q2.text)) { await page.click('#modal [data-act="finSave"]'); await wait(200); }
     const q3 = await modal(); const kept = await ev(() => !!window.__ironlog.state.draft);
-    ok(q1 && /far past/.test(q1.text) && q3 && q3.kind === 'confirm' && /80 reps is far past/.test(q3.text) && kept, 'bench 100 x 80 typed (for 8): asked, put off with Cancel, then Finish\'s Mark it done asks about the 80 reps again, nothing saved yet (r54 saved 80 reps with a Rep PR)', { q1, q2, q3, kept });
+    ok(q1 && /way past/.test(q1.text) && q3 && q3.kind === 'confirm' && /80 reps is way past/.test(q3.text) && kept, 'bench 100 x 80 typed (for 8): asked, put off with Cancel, then Finish\'s Mark it done asks about the 80 reps again, nothing saved yet (r54 saved 80 reps with a Rep PR)', { q1, q2, q3, kept });
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.saveNow(); L.render(); });
     // Half reps: the field shows the whole reps stored (8 for 8.5, a partial rep is not a rep).
     await two(1);
@@ -345,7 +345,7 @@ const LB = 0.45359237;
     // A long timed hold is asked about in seconds.
     await ev(() => { const L = window.__ironlog; L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; const b = L.newBlock('plank', L.planFor('plank', L.activeRoutine(), null), {}); d.ex = [b]; b.sets.length = 1; d._rampAsked = true; L.saveNow(); L.render(); });
     await typ(Rb(0, 0), 150); const pq = await modal();
-    ok(pq && /150 seconds is far past/.test(pq.text) && !/reps/.test(pq.text), 'a plank of 150 s typed: the question speaks of seconds (r54: "150 reps")', pq);
+    ok(pq && /150 seconds is way past/.test(pq.text) && !/reps/.test(pq.text), 'a plank of 150 s typed: the question speaks of seconds (r54: "150 reps")', pq);
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.saveNow(); L.render(); });
   }
 
@@ -456,7 +456,7 @@ const LB = 0.45359237;
     for (let k = 0; k < 3; k++) { const m = await modal(); if (!m) break; if (m.kind === 'recap') { rc2 = m.text; break; } await page.click('#modal [data-act="mOk"]'); await wait(200); }
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const nx2 = await ev(() => window.__ironlog.suggest('bench', { sets: 4, repMin: 6, repMax: 10, rir: 2, rest: 120, inc: 2.5 }, {}).target);
-    ok(pr && !pr.beat && /Fewer sets than usual: the target stays/.test(pr.text) && /100×10, 100×10/.test(rc2 || '') && !/targets? beaten/i.test(rc2 || '') && nx2 === tg0, 'bench 100 x 8 x 4 twice, then two sets removed and 100 x 10 x 2 done: the screen says the target stays, the recap counts nothing beaten, and the next target is the same ' + tg0 + ' (r54 said "Beaten" and "1 of 1 exercise target beaten")', { pr, rc2, tg0, nx2 });
+    ok(pr && !pr.beat && /Fewer sets than usual, so this target carries/.test(pr.text) && /100×10, 100×10/.test(rc2 || '') && !/targets? beaten/i.test(rc2 || '') && nx2 === tg0, 'bench 100 x 8 x 4 twice, then two sets removed and 100 x 10 x 2 done: the screen says the target stays, the recap counts nothing beaten, and the next target is the same ' + tg0 + ' (r54 said "Beaten" and "1 of 1 exercise target beaten")', { pr, rc2, tg0, nx2 });
     // A lighter day's header says the effort the day asks for, as the target line does, in the lifter's scale.
     await log([ses('lt1', '2026-10-08', 'bbRow', [6, 10], [[135 * LB, 8], [135 * LB, 8], [135 * LB, 8]])]);
     for (const sc of [undefined, 'rpe']) {
@@ -500,7 +500,7 @@ const LB = 0.45359237;
     await log([sx('h1', '2026-09-24', 'bench', [6, 10], xs(70, [9, 9, 8, 8])), sx('h2', '2026-10-01', 'bench', [6, 10], xs(70, [11, 11, 9, 10]))]);
     await benchStep(2.5);
     const n5 = await next('bench', P4);
-    ok(n5.target === '40+ reps over 4 sets at 70 kg' && /, a set past 10 counting as 10\./.test(n5.text), 'after 70 x 11, 11, 9 and 10 on 6 to 10: 40+ reps over 4 sets, the 11s counted as 10 (r54 asked 42+, past what the range holds): ' + n5.target, n5);
+    ok(n5.target === '40+ reps over 4 sets at 70 kg' && /Reps past 10 in a set don't count toward it\./.test(n5.text), 'after 70 x 11, 11, 9 and 10 on 6 to 10: 40+ reps over 4 sets, the 11s counted as 10 (r54 asked 42+, past what the range holds): ' + n5.target, n5);
     await start('bench');
     for (let si = 0; si < 4; si++) { await typ(W(si), 70); await typ(R(si), 10); await tick(si); }
     await finish(); let rc = null;
@@ -520,7 +520,7 @@ const LB = 0.45359237;
     // An assisted lift at no help is not asked to take help off (r54: BW+2.5, "take 2.5 kg of help off").
     await log([sx('a1', '2026-10-01', 'assistPullup', [6, 10], xs(0, [10, 10, 10])), sx('a2', '2026-10-08', 'assistPullup', [6, 10], xs(0, [10, 10, 10]))]);
     const ap = await next('assistPullup', P3);
-    ok(ap.target === 'BW for 10 or more in every set' && /No help left to take off, so go for 10 or more\. The lift without the machine comes next\./.test(ap.text) && !/help off/.test(ap.text), 'an assisted pull-up at no help, 10 x 3: more reps at no help, and the lift without the machine after (r54 asked for BW+2.5): ' + ap.target, ap);
+    ok(ap.target === 'BW for 10 or more in every set' && /No help left to take off, so go for 10 reps or more\. Next step: do it without the machine\./.test(ap.text) && !/help off/.test(ap.text), 'an assisted pull-up at no help, 10 x 3: more reps at no help, and the lift without the machine after (r54 asked for BW+2.5): ' + ap.target, ap);
     // The workout's Heaviest line: in 3.0 the last cell of the strip over the sets, on a workout of today or of a day gone by.
     const heaviest = async past => {
       if (past) { await ev(d => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ACT.pastOpen({ dataset: { date: d } }); L.ACT.pastGo({ dataset: { day: '0' } }); const x = L.state.draft; x.ex = x.ex.filter(b => b.exId === 'bench'); L.saveNow(); L.render(); }, past); await wait(150); } else await start('bench');
@@ -549,7 +549,7 @@ const LB = 0.45359237;
     ok(/Back after 7 weeks/.test(pk.text) && !pk.target && JSON.stringify(pk.lastR) === '[50,50,50]', 'a plank last held 55 s x 3 seven weeks ago: back after 7 weeks, holds about 90% as long (50 s in grey), nothing to beat: ' + pk.text, pk);
     // The Guide's lines on a bad day and on missing the range say the one rule.
     const gd = await ev(() => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: { g: 'rules' } }); const t = document.getElementById('modal').innerText.replace(/\s+/g, ' '); L.ACT.mClose(); return t; });
-    ok(/A workout clearly below your usual repeats the last target/.test(gd) && /One bad day at a load you did in the range the time before is asked for once more; a second in a row goes down\./.test(gd) && !/A bad day, every set under the range at a load you did in it the time before, asks/.test(gd), 'the Guide says a session clearly below the usual repeats the target, where r54 still said one bad day asked for the bottom of the range', gd.slice(0, 200));
+    ok(/A workout clearly below your usual repeats the last target/.test(gd) && /One bad day at a weight you did in the range the time before is asked for once more; a second in a row goes down\./.test(gd) && !/A bad day, every set under the range at a load you did in it the time before, asks/.test(gd), 'the Guide says a session clearly below the usual repeats the target, where r54 still said one bad day asked for the bottom of the range', gd.slice(0, 200));
   }
 
   // ---- (h) Plan, the weeks and the screens, from the journey audit of r54.
@@ -605,7 +605,7 @@ const LB = 0.45359237;
     await ev(() => { const L = window.__ironlog; for (const m in L.state.settings.bands) L.state.settings.bands[m] = [0, 40]; L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     const c6 = await ev(() => { const L = window.__ironlog; const sub = document.querySelector('[data-mkey="map"] .sec-s'); return { map: sub ? sub.textContent : '', coach: L.coach().text }; });
     const c6m = /(\d+) of (\d+) on target/.exec(c6.map);
-    ok(c6m && c6m[1] === c6m[2] && /^Nothing stands out\. Every muscle is on target\b/.test(c6.coach), 'every minimum set to 0 and only bench logged: the muscle map says ' + c6.map + ', as the coach says every muscle is at target (r54 counted only the three trained)', c6);
+    ok(c6m && c6m[1] === c6m[2] && /^Every muscle is on target\b/.test(c6.coach), 'every minimum set to 0 and only bench logged: the muscle map says ' + c6.map + ', as the coach says every muscle is at target (r54 counted only the three trained)', c6);
     await ev(b => { const L = window.__ironlog; L.state.settings.bands = JSON.parse(b); L.invalidate(); L.saveNow(); }, bands0);
 
     // C7 and C8: Finish records what the routine planned a week, and a past week is read by it after the routine changes or goes.
@@ -642,7 +642,7 @@ const LB = 0.45359237;
       // 3.0: the lift's own page. Its number is the best estimate, or the best set where there is none; the trend's words are behind the number's i.
       return ev(() => { const t = window.__ironlog.IDX().exStats.pullup.trend, p = window.__t.lift('pullup'); return { word: t.word, week: t.week, head: p.tip, best: p.stand, all: p.text }; }); };
     const c10 = await pullLine(0);
-    ok(c10.word === 'up' && /^BW×12 Up · BW×8 to BW×12 Most reps in a set\b/.test(c10.best) && /^Up over 7 weeks: BW×8 to BW×12\./.test(c10.head) && !/\bweigh([- ]?in)?\b|your bodyweight/i.test(c10.head), 'pull-ups at bodyweight from 7 to 12 reps with no weigh-in: the best set is BW×12, and it reads up by its reps (r54: BW×7, the first)', c10);
+    ok(c10.word === 'up' && /^BW×12 BW×8 to BW×12 Most reps in a set\b/.test(c10.best) && /^Up over 7 weeks: BW×8 to BW×12\./.test(c10.head) && !/\bweigh([- ]?in)?\b|your bodyweight/i.test(c10.head), 'pull-ups at bodyweight from 7 to 12 reps with no weigh-in: the best set is BW×12, and it reads up by its reps (r54: BW×7, the first)', c10);
 
     // And weighted: with no weigh-in its loads are the added weight alone, which no line compares, so one is asked for, not required (found while fixing C10).
     await log([0, 1, 2, 3, 4, 5, 6, 7].map(i => ses('wp' + i, new Date(Date.parse('2026-08-20T12:00:00Z') + i * 7 * 864e5).toISOString().slice(0, 10), 'pullup', [6, 10], [0, 1, 2].map(() => [2.5 * i, 8]))));
@@ -666,7 +666,7 @@ const LB = 0.45359237;
     // Since 2.90 a muscle's strength trend is said in its Week by Week headline (Strength Return on Volume was cut).
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); L.ACT.muscleOpen({ dataset: { m: 'biceps' } }); }); // its own page in 3.0
     const c12 = await ev(() => { const L = window.__ironlog; const s = L.IDX().scores.find(x => x.m === 'biceps'); const t = document.getElementById('view').innerText.replace(/\s+/g, ' ').trim(); L.ui.pages = []; L.render(); return { word: s && s.word, text: t }; });
-    ok(c12.word === 'unclear' && /^Back Biceps .*\bStrength No clear change in strength over 5 weeks\b/i.test(c12.text) && !/Too early/.test(c12.text), 'curls flat within day-to-day noise for five weeks: biceps\' Week by Week says no clear change, not "too early"', c12);
+    ok(c12.word === 'unclear' && /^Back Biceps .*\bDB Curl 12×10, same as\b/i.test(c12.text) && !/Too early|\d of \d+ workouts|\bStrength\b/.test(c12.text), 'curls flat within day-to-day noise for five weeks: biceps\' page says nothing of its strength and shows the curl where it is, never that it waits for more workouts', c12);
 
     // C13: a range changed in Plan reaches the same lift in a blank session.
     await log([]);

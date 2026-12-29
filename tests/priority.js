@@ -77,7 +77,7 @@ const read = P => P.ev(() => {
   ok(same(lateral(f0), lateral(p0)) && lateral(f0).some((k, i) => k > lateral(n0)[i]) && lateral(f0).every((k, i) => k >= lateral(n0)[i]),
     'Short on Time keeps the sets of a muscle that was only a focus as long as a priority muscle\'s, longer than with nothing picked', { none: lateral(n0), focus: lateral(f0), pri: lateral(p0) });
   for (const [what, r] of [['a focus', f0], ['a priority', p0]])
-    ok(r.act === 'Side Delts' && r.bars[0] === 'Side Delts' && r.m === 'Side Delts' && /^Do every planned set for side delts\. Side Delts: /.test(r.coach),
+    ok(r.act === 'Side Delts' && r.bars[0] === 'Side Delts' && r.m === 'Side Delts' && /^Finish all your side delts sets\. Side Delts: /.test(r.coach),
       `with Side Delts ${what} before, below target: the coach names it, Stats names the same one, and its bar comes first`, { act: r.act, bars: r.bars.slice(0, 3), coach: r.coach });
   ok(n0.m && n0.act === n0.m && n0.act !== 'Side Delts', 'guard: with nothing picked, the coach and Stats name a muscle with no priority', { coach: n0.coach, act: n0.act });
   await settings(asFocus);
@@ -108,10 +108,10 @@ const read = P => P.ev(() => {
   s = await tap('neck', 'prio');
   ok(same([...s.pri].sort(), ['chest', 'neck']) && same(s.row, ['chest']), 'a muscle that never has a target can be a priority, with nothing to raise', s.row);
   s = await tap('chest', 'prioRaise');
-  ok(same(s.f, ['chest']) && same(s.b.chest, [Math.round(B.chest[0] * 1.3), Math.round(B.chest[1] * 1.3)]) && s.b.lats[0] === Math.ceil(B.lats[0] / 3) && same(s.kept, B) && s.t.replace(/\s*Undo$/, '') === `Chest first, at ${Math.round(B.chest[0] * 1.3)} sets a week. The other targets go down. Typed ones stay.` && /Undo/.test(s.t), 'raising it is its own tap: about 30% up, the others at maintenance, said with Undo', { c: s.b.chest, l: s.b.lats, t: s.t });
+  ok(same(s.f, ['chest']) && same(s.b.chest, [Math.round(B.chest[0] * 1.3), Math.round(B.chest[1] * 1.3)]) && s.b.lats[0] === Math.ceil(B.lats[0] / 3) && same(s.kept, B) && s.t.replace(/\s*Undo$/, '') === `Chest target raised to ${Math.round(B.chest[0] * 1.3)} sets a week. Your other targets go down to make room. Ones you typed stay.` && /Undo/.test(s.t), 'raising it is its own tap: about 30% up, the others at maintenance, said with Undo', { c: s.b.chest, l: s.b.lats, t: s.t });
   await tap('quads', 'prio'); await tap('lats', 'prio'); await tap('quads', 'prioRaise');
   s = await tap('lats', 'prioRaise');
-  ok(same([...s.f].sort(), ['chest', 'quads']) && /Two at most/.test(s.t) && s.pri.includes('lats'), 'a third is refused and says so; it stays a priority', { f: s.f, t: s.t });
+  ok(same([...s.f].sort(), ['chest', 'quads']) && /Two muscles at most/.test(s.t) && s.pri.includes('lats'), 'a third is refused and says so; it stays a priority', { f: s.f, t: s.t });
   s = await tap('quads', 'prioRaise');
   ok(same(s.f, ['chest']) && s.pri.includes('quads') && same(s.b.quads, [Math.ceil(B.quads[0] / 3), B.quads[1]]) && same(s.kept, B), 'a target put back leaves the muscle a priority', { f: s.f, pri: s.pri });
   const before = s;

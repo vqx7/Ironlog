@@ -393,7 +393,7 @@ export function dayWhyIn(M: Model, x: DayRow): string[] {
             : 'Next in your routine'
     );
   const hurt = [...x.joints.map(j => JL[j] || j), ...x.injM.map(m => ML[m] || m)].map(w => w.toLowerCase());
-  if (hurt.length) out.push(`Loads your ${andList(hurt)}, which you protect`);
+  if (hurt.length) out.push(`Works your injured ${andList(hurt)}`);
   const main = Object.entries(x.dir)
     .filter(([m]) => !inj.has(m))
     .sort((a, b) => b[1] - a[1])
@@ -570,31 +570,31 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
       `${week} of ${t.lo}-${t.hi} ${span}${x.def > 0 ? `, ${r1(x.def)} short of target` : ', at or above target'}.`
     );
   else if (aim) out.push(`${week} ${span}. ${aim.lo} to ${aim.hi} a week is usual.`);
-  else out.push(`${week} ${span}. Tracked only, with no target.`);
+  else out.push(`${week} ${span}. No target set.`);
   out.push(
     x.last == null
       ? `Not trained hard in the last ${RECOVERY.window / WEEK_DAYS} weeks.`
-      : `Last trained hard ${agoTxt(x.last)}, ${x.rec.r < 1 ? 'may still be recovering' : 'recovered'}.`
+      : `Last trained hard ${agoTxt(x.last)}, ${x.rec.r < 1 ? 'may still be recovering' : 'rested'}.`
   );
   if (x.inSess > 0)
     out.push(
-      `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this workout${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ''}.`
+      `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this workout${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP} or so that help in one workout` : ''}.`
     );
   if (x.n) {
     const said = x.st ? trendSaid(x.st.trend) : '';
     out.push(`Logged ${x.n} time${x.n === 1 ? '' : 's'}.${said ? ` ${said}.` : ''}`);
-  } else out.push('New to you: the first workout sets its baseline.');
+  } else out.push('New to you. The first workout sets the mark to beat.');
   if (LONG_IDS.has(x.e.id))
     out.push(
       LONG_TRIAL.has(x.e.id)
-        ? 'Trains a two-joint muscle at a long length, which beat the shorter-length version in trials.'
-        : 'Puts a two-joint muscle at a long length: a mechanical case, not tested in a trial.'
+        ? "Works the muscle while it's stretched, which tends to build more."
+        : "Works the muscle while it's stretched."
     );
   if (priorityIn(M).some(p => p === x.m)) out.push('One of your priority muscles.');
   if (x.sp)
     out.push(
       x.sp === 'behind'
-        ? `Strength focus: ${x.st?.trend.word === 'down' ? 'down lately' : 'no gain lately'}, and ${STR_REST} days or more since last done.`
+        ? `Strength focus: not going up, and ${STR_REST} days or more since last done.`
         : `Strength focus: within ${Math.round((1 - STR_NEAR) * PERCENT)}% of your best, and ${STR_REST} days or more since last done.`
     );
   return out;

@@ -80,7 +80,7 @@ const run = n => !ONLY || ONLY.includes(n);
     const num = t => ((t || '').match(/(\d+)\slb/) || [])[1];
     const same = r.same.prs && r.same.prs[0];
     ok(same && /^Best Estimate 8\slb/.test(same.what) && same.was === '', '1. the recap: Best estimate 8 lb per dumbbell, with no "was 8" beside it (r63: "was 8")', r.same);
-    ok(typeof r.same.live === 'string' && /Estimated 1RM 8\slb/.test(r.same.live) && !/was 8/.test(r.same.live), '1. the toast as the set is ticked: the estimate with no "was 8" (r63: "; was 8")', r.same.live);
+    ok(typeof r.same.live === 'string' && /Best estimate 8\slb/.test(r.same.live) && !/was 8/.test(r.same.live), '1. the toast as the set is ticked: the estimate with no "was 8" (r63: "; was 8")', r.same.live);
     const more = r.more.prs && r.more.prs[0];
     ok(more && /^Best Estimate 9\slb/.test(more.what) && more.was === 'was 8 lb' && /was 8/.test(r.more.live || ''), '1. (a guard) a best estimate one pound up still says what it was, in the recap and the toast', r.more);
     ok(num(same && same.what) === '8', '1. (the case) the two estimates round to one number', r.same);
@@ -306,9 +306,9 @@ const run = n => !ONLY || ONLY.includes(n);
       };
       return { extra: one([[10, 4], [10, 4], [10, 4], [8, 0]], 'rir'), plain: one([[10, 4], [10, 4], [10, 4]], 'rir'), rpe: one([[10, 4], [10, 4], [10, 4], [8, 0]], 'rpe') };
     });
-    ok(/RIR 4 at 60\skg against a target of 1/.test(r.extra), '8. a fourth set past the plan is left out of the reason: "RIR 4 at 60 kg" (r63: "RIR 3")', r.extra);
-    ok(/RIR 4 at 60\skg against a target of 1/.test(r.plain), '8. (a guard) three planned sets at RIR 4 say RIR 4, as before', r.plain);
-    ok(/RPE 6 at 60\skg against a target of RPE 9/.test(r.rpe), '8. the same reason in RPE: RPE 6 (r63: RPE 7)', r.rpe);
+    ok(/RIR 4 at 60\skg, and your plan asks for 1\./.test(r.extra), '8. a fourth set past the plan is left out of the reason: "RIR 4 at 60 kg" (r63: "RIR 3")', r.extra);
+    ok(/RIR 4 at 60\skg, and your plan asks for 1\./.test(r.plain), '8. (a guard) three planned sets at RIR 4 say RIR 4, as before', r.plain);
+    ok(/RPE 6 at 60\skg, and your plan asks for RPE 9\./.test(r.rpe), '8. the same reason in RPE: RPE 6 (r63: RPE 7)', r.rpe);
   }
 
   // ---- 9. A-4: the caches built on Sunday were read on Monday until the log next changed. wide.js's histories, read
@@ -376,7 +376,7 @@ const run = n => !ONLY || ONLY.includes(n);
     const k = await imp('Oct 20\nBench press 100kg x 5\nSquat 140 x 5\n');
     ok(k.pv.unit === 'kg' && k.pv.unitKnown === true && !/both kg and lb/i.test(k.pv.text), '10. (a guard) notes naming kg alone start on kg, known', k.pv);
     const n0 = await imp('Oct 20\nBench press 185 x 5\n');
-    ok(n0.pv.unit === 'lb' && n0.pv.unitKnown === false && /does not say which/.test(n0.pv.text), '10. (a guard) notes naming no unit start on the app\'s and ask', n0.pv);
+    ok(n0.pv.unit === 'lb' && n0.pv.unitKnown === false && /doesn't say which/.test(n0.pv.text), '10. (a guard) notes naming no unit start on the app\'s and ask', n0.pv);
   }
 
   // ---- 11. 302: the ready-made routines rested most isolation lifts 45 or 60 s; Singer 2024 found a small benefit to growth
@@ -550,7 +550,7 @@ const run = n => !ONLY || ONLY.includes(n);
     });
     ok(!c.drop.some(p => p.sid === 'd2') && c.dropBoard && c.dropBoard.date === '2026-10-01', '15. a block of drop sets alone makes no PR in the list and no record on the board, as no drop set feeds one (r63: a Weight PR)', c);
     const b3 = c.blank.find(p => p.sid === 'b3');
-    ok(b3 && b3.type === 'e1RM' && Math.abs(b3.value - 130) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && /1RM 130\skg, was 124\b/.test(c.beat), '15. 97.5 x 10 with its effort blank is read by its weight and reps alike by the board, the list and the toast, one number (130)', c);
+    ok(b3 && b3.type === 'e1RM' && Math.abs(b3.value - 130) < 0.05 && b3.big && c.toast === 'Best' && c.blankBoard && c.blankBoard.date === '2026-10-04' && Math.abs(c.blankBoard.v - b3.value) < 0.05 && /Best estimate 130\skg, was 124\b/.test(c.beat), '15. 97.5 x 10 with its effort blank is read by its weight and reps alike by the board, the list and the toast, one number (130)', c);
   }
 
   // ---- 16. NEW-5: bench at 185 x 8 x 3 before a break; the first set back 165 x 8, the next sets moved up to 175 and 185.

@@ -48,6 +48,13 @@ export const countsOf = (s: Done): (typeof SET_COUNTS)[SetKind] | null => {
 export const isWork = (s: Done): boolean => !!countsOf(s)?.weight;
 /** Whether a set counts in a week's sets, whole or in part: one done that isn't a warm-up or missed. */
 export const isDone = (s: Done): boolean => !!countsOf(s)?.sets;
+/* The number a screen gives a workout, or a lift in it: a drop set is said beside it, never among it, as the plan's own
+   number of sets has none. */
+/** How many of its sets a lift did: its working sets, a drop set and a warm-up aside. */
+export const setsDoneOf = (b: { sets: readonly Done[] }): number => b.sets.filter(s => isMain(s) && isDone(s)).length;
+/** How many sets a workout holds, each lift's own (setsDoneOf). */
+export const setsDoneIn = (s: { ex: readonly { sets: readonly Done[] }[] }): number =>
+  s.ex.reduce((n, b) => n + setsDoneOf(b), 0);
 /** The two sides' reps of a set, left first, where they were typed and still make its reps, the weaker side's; null where both did the same. */
 export const sidesOf = (s: { r?: DraftSet['r'] | undefined; lr?: Sides | undefined }): Sides | null =>
   s.lr && s.lr[0] !== s.lr[1] && Math.min(...s.lr) === Number(s.r) ? s.lr : null;

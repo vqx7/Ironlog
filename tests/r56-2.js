@@ -41,7 +41,7 @@ const ses = (id, date, exId, rr, sets, x, bx) => Object.assign({ id, date, dayId
       s.sessions = out; Object.assign(s.settings.bands, { traps: [1, 16], forearms: [1, 12], obliques: [0, 10], abductors: [0, 12] });
       L.state = L.normalize(s); L.invalidate(); L.saveNow(); const c = L.coach(); return { text: c.text, why: c.why, planned: L.plannedPerWeek ? L.plannedPerWeek(R) : null };
     });
-    ok(/^Get chest to 10 sets a week\. 5 lately\. Start with your planned workouts: 2 of 4 done a week\./.test(out.text) && !/do every planned set/.test(out.text), 'two of the four planned sessions made each week: the coach says so, not "do every planned set" (r56.1 and r55: "Your plan has 10: do every planned set")', out);
+    ok(/^Get chest to 10 sets a week\. You're at 5 weekly sets lately\. Hit all your planned workouts first: you're averaging 2 of 4 a week\./.test(out.text) && !/do every planned set|finish all your/i.test(out.text), 'two of the four planned sessions made each week: the coach says so, not "do every planned set" (r56.1 and r55: "Your plan has 10: do every planned set")', out);
   }
 
   // ---- A: sets tried and missed. A 5 x 5 at 100, then 102.5 with sets 4 and 5 missed, once and twice running.

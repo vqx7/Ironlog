@@ -91,7 +91,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
   if (run(2)) {
     // News about the log, covered by a tap's message before it could be read, comes back once that message has gone.
     let P = await phone();
-    const NEWS = 'Sets ticked on another device were saved in History.';
+    const NEWS = 'Sets you did on another device are saved in History.';
     await P.page.evaluate(n => window.__ironlog.toast(n, null, null, 'notice'), NEWS);
     await wait(300); await tapAway(P); await wait(50);
     await P.page.evaluate(() => window.__ironlog.toast('Copied'));
@@ -173,11 +173,11 @@ const tapAway = P => P.page.mouse.click(195, 420);
     const hide = () => P.page.evaluate(() => { const L = window.__ironlog; if (L.toastHide) L.toastHide(); else document.getElementById('toast').hidden = true; });
     // News raised while a sheet is open waits for it to close.
     await sheet(); await wait(200);
-    await news('1 item was edited on two devices. The later edit was kept.'); await wait(150);
+    await news('You edited something on two devices. The later edit was kept.'); await wait(150);
     const over = await shown(P);
     await close(); await wait(250);
     const after = await shown(P);
-    ok(!over.text && /edited on two devices/.test(after.text), '6. news raised while a sheet is open waits, and shows once the sheet closes (2.78: over the sheet)', { over, after });
+    ok(!over.text && /on two devices/.test(after.text), '6. news raised while a sheet is open waits, and shows once the sheet closes (2.78: over the sheet)', { over, after });
     await hide(); await tapAway(P); await wait(100);
     // News showing when a sheet opens goes, and comes back once it closes.
     await news('Signed in. Saving your log to your account.'); await wait(150);
@@ -241,8 +241,8 @@ const tapAway = P => P.page.mouse.click(195, 420);
     const onFinish = await Q.page.evaluate(() => { const t = document.getElementById('toast'), m = document.getElementById('modal'); return { sheet: !m.hidden, toast: t.hidden ? '' : t.textContent }; });
     await wait(4200);
     const mark = await Q.page.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.tipWake'));
-    ok(/locked screen/.test(said), '6. the locked-screen note shows at the first rest', said);
-    ok(onFinish.sheet && !/locked screen/.test(onFinish.toast), '6. Finish\'s sheet opening sends the note away: it never sits over the sheet (2.78: 6 seconds over Finish and the recap)', onFinish);
+    ok(/With your phone locked/.test(said), '6. the locked-screen note shows at the first rest', said);
+    ok(onFinish.sheet && !/With your phone locked/.test(onFinish.toast), '6. Finish\'s sheet opening sends the note away: it never sits over the sheet (2.78: 6 seconds over Finish and the recap)', onFinish);
     ok(mark === null, '6. gone before it could be read, the note is left to be said at a later rest', { mark });
     await Q.ctx.close(); await Q.browser.close();
 
@@ -256,7 +256,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
       await R.page.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
       return R;
     };
-    const record = R => R.page.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && /locked screen/.test(t.textContent)) window.__said.push({ tab: window.__ironlog.ui.tab, workout: !!window.__ironlog.state.draft }); }).observe(t, { attributes: true, childList: true, subtree: true }); });
+    const record = R => R.page.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && /With your phone locked/.test(t.textContent)) window.__said.push({ tab: window.__ironlog.ui.tab, workout: !!window.__ironlog.state.draft }); }).observe(t, { attributes: true, childList: true, subtree: true }); });
     const tipMark = R => R.page.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.tipWake'));
     // The last set ticked and Finish tapped at once, before the note's first look: the rest is over by the time Finish's
     // sheet and the recap have gone, so the note goes unsaid and stays due (2.78.1 said it on Today after the workout).
@@ -328,7 +328,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
     all.push(...(await page.evaluate(() => window.__seen)));
     const two = all.filter(x => x.lines.length > 1);
     // Whose message it is, as the toast marks it; on a build before the mark, the rest timer's note by its words.
-    const overSheet = all.filter(x => x.sheet && (x.by === 'news' || x.by === 'note' || /locked screen/.test(x.text)));
+    const overSheet = all.filter(x => x.sheet && (x.by === 'news' || x.by === 'note' || /With your phone locked/.test(x.text)));
     const saved = await page.evaluate(() => window.__ironlog.state.sessions.filter(x => !x.demo).length);
     ok(saved === 1 && all.some(x => x.lines.length === 1), '7. the first visit runs end to end: a workout saved, and Today offers its one line', { saved, lines: [...new Set(all.map(x => x.lines.join('+')))] });
     ok(!two.length, '7. Today never shows two lines at once, read every 40 ms through the first visit (2.78: two after the first workout)', two.slice(0, 3));

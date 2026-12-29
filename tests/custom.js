@@ -308,10 +308,10 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const sg = A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 });
     return { w: sg.w / LB, kind: sg.tgt && sg.tgt.kind, total: sg.tgt && sg.tgt.total, text: sg.text, target: sg.target };
   }, [LB]);
-  ok(near(r13.w, 25) && !/add 0/.test(r13.text) && /This load doesn't change, so go for 12 or more\./.test(r13.text) && /for 12 or more/.test(r13.target) && !/heavier/i.test(r13.text + r13.target), '13. step 0: same 25 lb, 12 or more in every set, never "add 0 lb"', r13);
+  ok(near(r13.w, 25) && !/add 0/.test(r13.text) && /This weight is fixed, so go for 12 reps or more\./.test(r13.text) && /for 12 or more/.test(r13.target) && !/heavier/i.test(r13.text + r13.target), '13. step 0: same 25 lb, 12 or more in every set, never "add 0 lb"', r13);
 
   const r13b = await ev(([LB]) => { const A = window.__ironlog; window.__reset('lb', [window.__sess('2026-09-28', 'dbCurl', 25 * LB, [5, 5, 5], { rr: [8, 12] })]); return A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 }).text; }, [LB]);
-  ok(/This load doesn't change, so the reps go up\./.test(r13b) && !/12/.test(r13b), '13. step 0 below the range: more reps than last time, nothing about 12', r13b);
+  ok(/This weight is fixed, so add reps instead\./.test(r13b) && !/12/.test(r13b), '13. step 0 below the range: more reps than last time, nothing about 12', r13b);
 
   // ---- 14. Pick for me in a deload session.
   const r14 = await ev(([LB]) => {
@@ -375,7 +375,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const its = [{ uid: 'p1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }, { uid: 'p2', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }];
     const setUp = () => window.__reset('lb', [window.__sess('2026-09-28', 'bench', 135 * LB, [10, 10, 10], { rr: [6, 10], rid: 'R9', did: 'A' })], null,
       s => { s.routines = [{ id: 'R9', name: 'Two days', schedule: 'cycle', days: [{ id: 'A', name: 'A', rest: false, items: [{ ...its[0] }] }, { id: 'B', name: 'B', rest: false, items: [{ ...its[1] }] }] }]; s.activeRoutineId = 'R9'; }, true);
-    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This load doesn't change/.test(g.text) }; }); };
+    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This weight is fixed/.test(g.text) }; }); };
     const out = {};
     // Plan: day A's step typed 0.
     setUp(); window.__plan('p1'); document.querySelector('#view [data-act="moreOpen"][data-uid="p1"]').click(); await wait(150);

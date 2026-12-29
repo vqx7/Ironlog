@@ -41,7 +41,7 @@ export function pickExSheet(): TemplateResult | null {
       <ul>${exReasons(x).map(r => html`<li>${r}</li>`)}</ul>
       <div class="row u-mt8"><button class=${'btn sm ' + (k === 0 ? 'primary' : '')} data-act="pickExAdd" data-ex=${ex.id} data-sets=${String(p.sets)} data-full=${String(x.full)}>Add to Workout</button></div></div>`;
           })
-        : html`<p class="small">Nothing in your library fits: every exercise is already in this workout or loads an injury.</p>`
+        : html`<p class="small">Nothing left to add. Everything in your library is already in this workout or uses an injured area.</p>`
     }
     <div class="row u-mt10"><button class="btn sm" data-act="pickSession">Browse All Exercises</button></div></div>`;
 }
@@ -67,9 +67,9 @@ export function eqSheet(m: {
   const pl = day ? eqPlan(day, eq) : d ? eqNowPlan(d, m.equip) : [];
   const sw = pl.filter(x => x.from);
   return html`<div class="sheet fixed" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Limited Equipment</h3>${closeX()}</div>
-    <p class="small muted u-m0-0-8">Turn off what this gym lacks. Those exercises are swapped for the closest match.</p>
+    <p class="small muted u-m0-0-8">Turn off what this gym doesn't have. Those lifts swap for the closest match.</p>
     <div class="chips">${EQUIP.map(([k, l]) => html`<button class=${'chip ' + (eq.has(k) ? 'on' : '')} data-act="eqToggle" data-k=${k} aria-pressed=${String(eq.has(k))}>${l}</button>`)}</div>
-    <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${itemName(x.it)} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, stopping 2 short. A band helps.</span>` : ''}` : html`<span class="muted">no match with this equipment, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">Everything in this workout fits the equipment on.</p>`}
+    <div class="sheet-scroll">${sw.length ? html`<ul class="eqsw">${sw.map(x => html`<li>${itemName(x.it)} → ${x.to ? html`<b>${exName(x.to)}</b>${x.hard ? html`<br><span class="small u-cyellow">Much harder: 3 to 6 reps, 2 to spare. A band helps.</span>` : ''}` : html`<span class="muted">nothing close with this gear, left out</span>`}</li>`)}</ul>` : html`<p class="small u-m10-0-0">You have everything this workout needs.</p>`}
     <div class="row u-mt12">${
       day
         ? html`<button class="btn primary" data-act="eqStart" ?disabled=${!pl.some(x => x.to)}>Start ${day.name}</button>`
@@ -90,13 +90,13 @@ export function shortSheet(m: { mins?: number | null | undefined }): TemplateRes
   const left = remainMin(d);
   const pl = m.mins ? shortPlan(d, m.mins) : null;
   const body = !left
-    ? html`<p class="small">Nothing is left to trim: every planned set is done.</p>`
+    ? html`<p class="small">Nothing left to cut. Every planned set is done.</p>`
     : !pl
       ? ''
       : pl.changes.length
-        ? html`<ul class="short-list">${pl.changes.map(c => html`<li>${c}</li>`)}</ul><p class="small muted u-m6-0-0">${estMin(min5(pl.est))} after the change.${pl.over ? ' Still over: typed sets are kept.' : ''} Done sets are never touched.</p>`
+        ? html`<ul class="short-list">${pl.changes.map(c => html`<li>${c}</li>`)}</ul><p class="small muted u-m6-0-0">${estMin(min5(pl.est))} after the change.${pl.over ? " Still over, because sets you've typed in stay." : ''} Done sets are never touched.</p>`
         : pl.over
-          ? html`<p class="small">Nothing can come off: every set left has something typed in it, and only untouched sets are taken. ${estMin(min5(pl.est))} left.</p>`
+          ? html`<p class="small">Nothing left to cut. Every set left has something typed in it. ${estMin(min5(pl.est))} left.</p>`
           : html`<p class="small">Everything left fits in ${m.mins} minutes as planned.</p>`;
   const trims = !!pl && pl.changes.length > 0;
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Short on Time</h3>${closeX()}</div>

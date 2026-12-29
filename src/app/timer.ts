@@ -9,7 +9,7 @@ import { state } from './store';
 import { say, sayOnce } from './toast';
 
 /** The timer's times, in milliseconds: the bar redrawn, a second, a tip waiting for the toast before it to go, and the first wait before it. */
-const TIMER_MS = { tick: 250, second: 1000, tipFirst: 600, tipShow: 6000 } as const;
+const TIMER_MS = { tick: 250, second: 1000, tipFirst: 600, tipShow: 6000, lets: 350 } as const;
 /** What +15 adds, in seconds. */
 const ADD_S = 15;
 /** The beep: two tones (G5 then C6), when each starts after the first, its gain at the peak, its rise, its fall and its length, in seconds, and the quiet a gain ramps from and to. */
@@ -150,7 +150,12 @@ export function startTimer(sec: number, next?: string, of?: string, row?: string
   timer.fired = false;
   primeAudio();
   const el = bar();
-  if (el) el.hidden = false;
+  if (el?.hidden) {
+    el.hidden = false;
+    // Reps typed, then a button tapped: leaving the field ticks the set, and the bar comes up under the finger. It lets that tap through to the button it was made at.
+    el.classList.add('new');
+    setTimeout(() => el.classList.remove('new'), TIMER_MS.lets);
+  }
   timerBuild();
   timerSave();
   if (!timer.iv) timer.iv = setInterval(tick, TIMER_MS.tick);

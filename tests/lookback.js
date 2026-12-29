@@ -318,11 +318,11 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
           L.ui.tab = 'dash';
           L.render();
           const pg = window.__t.lift(id),
-            read = pg.tip.replace(/^Best estimate, or e1RM: the most you could lift once, going by the weight and reps of your strongest set\. Not a tested max\.\s*/, '');
-          const lead = /^(Up|Down|No gain|No clear change) over [^:.]+/.exec(read),
+            read = pg.tip.replace(/^Best estimate, or e1RM: the most you could likely lift once, going by your strongest set\. Not a tested max\.\s*/, '');
+          const lead = /^(Up over|Down over|No gain in) [^:.]+/.exec(read),
             at = lead ? pg.next.indexOf(`${lead[0]}.`) : -1,
             worse = at < 0 ? '' : pg.next.slice(at);
-          return { word: Q.word(id), came: pg.came, read, worse, said: [read, pg.came, worse].filter(Boolean).join(' ') };
+          return { word: Q.word(id), came: pg.came, mark: pg.mark, read, worse, said: [read, pg.came, worse].filter(Boolean).join(' ') };
         });
       },
       [id, log, at, more || {}, T]
@@ -518,7 +518,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     ok(ups > 12 && !bad.length, '5. a rise or a fall is said in sets that are in the log, with no pounds of an estimated max', bad.slice(0, 3));
     const jump = await read('bench', [95, 95, 115, 115, 135, 135, 155, 165].map((w, i) => ({ d: i * 7, w: w * LB, reps: [10, 10, 10] })), [8]);
     // Under the lift's number, and behind the i beside it with the weeks.
-    ok(jump[0].word === 'up' && jump[0].came === 'Up · 95×10 to 165×10' && /^Up over 7 weeks: 95\s*×\s*10 to 165\s*×\s*10/.test(jump[0].said), '5. 95 x 10 to 165 x 10 in 7 weeks says just that', jump[0]);
+    ok(jump[0].word === 'up' && jump[0].came === '95×10 to 165×10' && jump[0].mark === 'Up' && /^Up over 7 weeks: 95\s*×\s*10 to 165\s*×\s*10/.test(jump[0].said), '5. 95 x 10 to 165 x 10 in 7 weeks, you could hit just that', jump[0]);
   });
 
   // ---- 6. The same log reads the same by any path, and a plan done to the letter is left alone.
@@ -579,7 +579,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
       }
       return out;
     }, T);
-    ok(res.letter.length > 8 && res.letter.every(r => !r.under.length && !/\bAdd\b|below|Get the planned|Do every/i.test(r.coach)), `6. every ready-made routine, as a cycle and on fixed weekdays, done to the letter for 8 weeks: no muscle below target, nothing to add (${res.letter.length})`, res.letter.filter(r => r.under.length || /\bAdd\b|below|Get the planned|Do every/i.test(r.coach)).slice(0, 4));
+    ok(res.letter.length > 8 && res.letter.every(r => !r.under.length && !/\bAdd\b|below|Get the planned|Hit all|Do every|Finish all/i.test(r.coach)), `6. every ready-made routine, as a cycle and on fixed weekdays, done to the letter for 8 weeks: no muscle below target, nothing to add (${res.letter.length})`, res.letter.filter(r => r.under.length || /\bAdd\b|below|Get the planned|Hit all|Do every|Finish all/i.test(r.coach)).slice(0, 4));
     ok(res.paths.every(p => p.same), '6. the same routine and log read the same as ready-made, as a copy of its own, and as an older build picked it', res.paths.filter(p => !p.same).slice(0, 2).map(p => [p.key, p.as, p.a.coach, p.b.coach, p.c.coach]));
   });
 
@@ -615,7 +615,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
             L.render();
             document.querySelectorAll('#view details').forEach(d => (d.open = true));
             const t = document.querySelector('#view').innerText.replace(/\s+/g, ' ');
-            out.push([...new Set((t.match(/Do every planned set|Start with your planned workouts|Add \d+ sets? for [a-z][a-z ]*|Add \d+ sets? a week to [A-Z][^.]*|Add an exercise for [a-z][a-z ]*/g) || []).map(x => (/workouts/.test(x) ? 'the workouts first' : x)))]);
+            out.push([...new Set((t.match(/Do every planned set|Hit all your planned workouts first|Add \d+ sets? for [a-z][a-z ]*|Add \d+ sets? a week to [A-Z][^.]*|Add an exercise for [a-z][a-z ]*/g) || []).map(x => (/workouts/.test(x) ? 'the workouts first' : x)))]);
           }
           const a = L.coach();
           return { out, coach: Q.text(a.text) };
@@ -686,7 +686,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     ok(!fresh.offer && !fresh.says, '8. nor a beginner six weeks in with every lift going up', fresh);
     // Tiredness shows in every lift. One down while four go up is not sleep, and is told what its own next workout does.
     const one = await run({ plan: three, did: 3, weeks: 10, change: [1.2, 1.2, 1.2, -1.2, 1.2] });
-    ok(one.words[3] === 'down' && /Overhead Press is down/.test(one.coach) && ![one.coach, one.cards[3]].some(x => /sleep/i.test(x)), '8. one lift down while the rest go up is named, on Today and its card, and never put down to sleep', one);
+    ok(one.words[3] === 'down' && /^Standing Overhead Press: down over 10 weeks\. /.test(one.coach) && ![one.coach, one.cards[3]].some(x => /sleep/i.test(x)), '8. one lift down while the rest go up is named, on Today and its card, and never put down to sleep', one);
     const both = await run({ plan: three, did: 3, weeks: 10, change: [-1.2, -1.2, 1.2, 0, 0] });
     ok(/sleep/i.test(both.coach) && /sleep/i.test(both.cards[0]) && !/sleep/i.test(both.cards[2]), '8. as many down as up or more: sleep and recovery first', both);
   });
@@ -724,7 +724,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     const rose = await read('bench', weekly([...climb, ...stuck(12)]), steps),
       fell = await read('bench', weekly([...fall, ...held(12)]), steps);
     const words = x => x.map(y => y.word).join(' ');
-    ok(rose[0].word === 'up' && rose[7].word === 'flat' && rose.slice(5).every(x => x.word !== 'up') && rose.slice(9).every(x => x.word === 'flat') && /over 8 weeks/.test(rose[7].said), '9. a lift that climbed for 8 weeks and then stood still says "No gain over 8 weeks" at the seventh week and never "Up" again after the fifth', { words: words(rose), at7: rose[7] });
+    ok(rose[0].word === 'up' && rose[7].word === 'flat' && rose.slice(5).every(x => x.word !== 'up') && rose.slice(9).every(x => x.word === 'flat') && /in 8 weeks/.test(rose[7].said), '9. a lift that climbed for 8 weeks and then stood still says "No gain over 8 weeks" at the seventh week and never "Up" again after the fifth', { words: words(rose), at7: rose[7] });
     ok(fell[0].word === 'down' && fell.slice(7).every(x => x.word !== 'down'), '9. one that fell and then held is not said to be going down from the seventh week on', words(fell));
     const bw = await ev(T => {
       const L = window.__ironlog;
@@ -756,16 +756,17 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
         L.ui.folds['today:body'] = true;
         L.ui.tab = 'dash';
         L.render();
-        const stats = [...document.querySelectorAll('#view [data-mkey="body"] p')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).find(x => /give or take|Too early/.test(x)) || '';
+        const mark = e => e?.querySelector('.dir')?.getAttribute('aria-label') || '';
+        const p = [...document.querySelectorAll('#view [data-mkey="body"] p')].find(e => /give or take/.test(e.textContent)), stats = p ? p.textContent.replace(/\s+/g, ' ').trim() : '', way = mark(p);
         const line = L.bodyRate([...L.state.bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1)), T);
         L.ui.tab = 'today';
         L.render();
-        return { stats, today: (document.querySelector('#view [data-mkey="body"]') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), zero: !line || Math.abs(line.week) <= line.margin };
+        return { stats, way, today: (document.querySelector('#view [data-mkey="body"]') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), wayToday: mark(document.querySelector('#view [data-mkey="body"] .sec-b')), zero: !line || Math.abs(line.week) <= line.margin };
       });
     }, [T, Array.from({ length: 30 }, (_, k) => ({ loss: k % 3 ? 0 : 0.17, at: Array.from({ length: 12 }, () => Math.round((u() - 0.5) * 12) / 10) }))]);
-    const said = x => [/^(Up|Down) about/.test(x.stats), /(Up|Down) about/.test(x.today)];
+    const said = x => [x.way, x.wayToday].map(w => w === 'Up' || w === 'Down');
     ok(still.filter(x => x.zero).length >= 15 && still.some(x => !x.zero), '9. (the made-up weigh-ins hold both: a range with zero in it, and one without)', still.map(x => x.zero));
-    ok(still.every(x => said(x).every(up => up === !x.zero)) && still.some(x => /^No clear change, give or take [\d.]+\s(lb|kg) a week\./.test(x.stats) && /No clear changegive or take [\d.]+\s(lb|kg) a week/.test(x.today)), '9. bodyweight is said to go up or down only when its range leaves zero out; else "No clear change", on Stats and Today', still.filter(x => said(x).some(up => up !== !x.zero)).slice(0, 3));
+    ok(still.every(x => said(x).every(up => up === !x.zero)) && still.filter(x => x.zero).every(x => x.way === "Can't tell yet" && x.wayToday === "Can't tell yet" && /give or take [\d.]+/.test(x.stats)), '9. bodyweight has an arrow only when its range leaves zero out; else the gray dot, on Stats and Today', still.filter(x => said(x).some(up => up !== !x.zero)).slice(0, 3));
   });
 
   // ---- 10. Weekly sets.
@@ -820,7 +821,7 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     ok(r.hard.mixed === 1, '10. a set with no rating counts, whatever the sets beside it were rated', r.hard);
     ok(r.raised.st !== 'under' && !/chest/i.test(r.raised.coach), '10. a plan raised from 6 sets to 10 today: the weeks done to the old plan are not short of it', r.raised);
     ok(!/missed|of the last 4|of 4/i.test(r.back.coach + r.back.weeks) && r.back.adh.done >= r.back.adh.need, '10. two full weeks back after three away: judged from the return', r.back);
-    ok(r.far.v === 42 && r.far.st === 'over' && /far above the usual/i.test(r.far.coach), '10. 42 sets a week reads far above the usual range, not at target', r.far);
+    ok(r.far.v === 42 && r.far.st === 'over' && /way over the usual range/i.test(r.far.coach), '10. 42 sets a week reads way over the usual range, not at target', r.far);
     ok(r.rot.streak >= 19 && r.rot.need === 3 && r.rot.adh.done >= r.rot.adh.need, '10. push, pull, legs, rest, rest followed to the day keeps its streak, 19 weeks and more, at 3 workouts a week', r.rot);
   });
 

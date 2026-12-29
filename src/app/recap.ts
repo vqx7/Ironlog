@@ -107,7 +107,7 @@ function prSaid(pr: Pr, d: Draft, ex: readonly SessionEx[]): RecapSheet['prs'][n
       more.push(`${PR_BEST} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}`);
   } else if (pr.type !== 'e1RM') {
     out.what = `${e.timed ? 'Time' : 'Rep'} PR, ${set}`;
-    out.was = pr.prevR ? `was ${pr.prevR} ${e.timed ? 's' : 'reps'} at this load or heavier` : 'heaviest yet';
+    out.was = pr.prevR ? `was ${pr.prevR} ${e.timed ? 's' : 'reps'}` : 'heaviest yet';
   } else if (estSaid(e)) {
     const was = wasE(e, pr.value, pr.prev);
     out.what = `${PR_BEST} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}`;
@@ -231,10 +231,9 @@ export function recapOf(
     // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.
     device.ok ? '' : 'Back up to a file from the menu.',
     x.untimed
-      ? 'Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.'
+      ? 'No minutes saved. The sets were checked off faster than anyone could lift. To add minutes, edit the workout in History.'
       : '',
-    x.demoGone ? 'Demo data removed, so your stats show only your own workouts' : '',
-    !prAll.length && !did.some(q => q.got) ? 'No PRs this time.' : ''
+    x.demoGone ? 'Demo data is gone. Your stats are all yours now.' : ''
   ].filter(Boolean);
   const streak = sess.date >= weekStart(today()) ? streakSaid() : null,
     w = weekStats();
@@ -259,7 +258,7 @@ export function recapOf(
       on,
       setsLine(ex, sess.date, !!(sess.deload || sess.light)),
       cardio ? `${cardio} min cardio` : '',
-      min ? `${min} min${off ? `, ${estMin(x.planned).replace('~', 'about ')} planned` : ''}` : ''
+      min ? `${min} min${off ? `, ${estMin(x.planned)} planned` : ''}` : ''
     ]
       .filter(Boolean)
       .join(' · '),

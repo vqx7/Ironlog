@@ -81,7 +81,7 @@ function xlsx(rows) {
     await openImp(A);
     await A.page.fill('#impText', NOTES); await A.page.click('[data-act="impRead"]'); await wait(300);
     const pv = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m.step, text: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
-    ok(pv.step === 'preview' && /2 workouts/.test(pv.text) && /20 sets/.test(pv.text) && /1 line not understood/.test(pv.text), 'notes: the preview counts 2 sessions and 20 sets, and lists the line it did not understand', pv.text.slice(0, 200));
+    ok(pv.step === 'preview' && /2 workouts/.test(pv.text) && /20 sets/.test(pv.text) && /1 line it couldn't read/.test(pv.text), 'notes: the preview counts 2 sessions and 20 sets, and lists the line it did not understand', pv.text.slice(0, 200));
     ok(await ev(() => /Some random thought here/.test(document.getElementById('modal').innerHTML)), 'the line not understood is shown, not dropped silently');
     await A.page.click('[data-act="impGo"]'); await wait(300);
     const got = await sessTxt(ev);
@@ -105,7 +105,7 @@ function xlsx(rows) {
     const A = await page({ unit: 'kg' }); const ev = (f, a) => A.page.evaluate(f, a);
     await choose(A, file(nm, text));
     const m = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m.step, known: m.unitKnown, skipped: m.res.skipped, cardio: m.res.cardio, t: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
-    ok(m.step === 'preview' && !m.known && /does not say which; check this/.test(m.t) && m.skipped === 1 && m.cardio === 1, `${nm}: preview asks the unit (Strong does not write it), leaves out the rest timer and the run`, m);
+    ok(m.step === 'preview' && !m.known && /doesn't say which one. Pick it here/.test(m.t) && m.skipped === 1 && m.cardio === 1, `${nm}: preview asks the unit (Strong does not write it), leaves out the rest timer and the run`, m);
     await A.page.click('[data-act="impUnit"][data-v="lb"]'); await wait(80); await A.page.click('[data-act="impGo"]'); await wait(300);
     const got = await sessTxt(ev);
     ok(JSON.stringify(got) === JSON.stringify(['2026-09-10 Evening Workout: Barbell Bench Press [W43.1x10 83.9x8@2 83.9x7@1]; Lat Pulldown [63.5x10]; Plank [0x60]', '2026-09-12 Legs: Barbell Back Squat [102.1x5 D83.9x8]']),
@@ -194,7 +194,7 @@ function xlsx(rows) {
     ok(await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); return !!document.querySelector('#view [data-act="impOpen"]'); }), 'History offers Import workouts');
     const bk = await ev(() => { const s = JSON.parse(JSON.stringify(window.__ironlog.state)); s.sessions = [{ id: 'bk1', date: '2026-09-20', dayIdx: 0, dayId: null, dayName: 'X', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 1, warm: false, drop: false }] }] }]; return JSON.stringify({ app: 'ironlog', state: s }); });
     await choose(A, file('backup.json', bk));
-    ok(/Replace all data/.test(await ev(() => document.getElementById('modal').innerText)), 'a backup chosen in the import sheet asks before replacing everything');
+    ok(/Replace everything here with this backup/.test(await ev(() => document.getElementById('modal').innerText)), 'a backup chosen in the import sheet asks before replacing everything');
     await A.ctx.close();
   }
 
@@ -204,13 +204,13 @@ function xlsx(rows) {
     const lbTxt = () => ev(() => { const L = window.__ironlog; return L.state.sessions.filter(s => !s.demo).sort((a, b) => a.date < b.date ? -1 : 1).map(s => s.date + ': ' + s.ex.map(b => L.EX(b.exId).name + ' [' + b.sets.map(x => Math.round(x.w / 0.45359237) + 'x' + x.r).join(' ') + ']').join('; ')); });
     const paste = async t => { await openImp(A); await A.page.fill('#impText', t); await A.page.click('[data-act="impRead"]'); await wait(300); return ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' ')); };
     let pv = await paste('Sep 20\nBench press 185\n10/10/10\nCurl 30\n12/10\nLeg press 270: 12/10/10\nSquat 225x5\nPull ups\n10/10/10\nDips\n12,10');
-    ok(/1 workout\b/.test(pv) && !/not understood/.test(pv), 'a load then a line of reps (10/10/10, 12/10) is reps, not a date; "270: 12/10/10" is three sets', pv.slice(0, 160));
+    ok(/1 workout\b/.test(pv) && !/not understood|couldn't read/i.test(pv), 'a load then a line of reps (10/10/10, 12/10) is reps, not a date; "270: 12/10/10" is three sets', pv.slice(0, 160));
     await A.page.click('[data-act="impGo"]'); await wait(300);
     let got = await lbTxt();
     ok(JSON.stringify(got) === JSON.stringify(['2026-09-20: Barbell Bench Press [185x10 185x10 185x10]; DB Curl [30x12 30x10]; Leg Press [270x12 270x10 270x10]; Barbell Back Squat [225x5]; Pull-Up [0x10 0x10 0x10]; Dips (Chest Lean) [0x12 0x10]']), 'every lift on Sep 20 with its load and reps', got);
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.saveNow(); L.invalidate(); });
     pv = await paste('Sep 21\nLateral raises 3x15\nRow 135x8\n3x10\nPull ups 3x8');
-    ok(/Not imported, no weight given: Lateral raises\b/.test(pv) && /3x10 @ 60/.test(pv), 'a bare 3x15 on a weighted lift is not read as 3 lb: it is named and the fix is shown', pv);
+    ok(/Left out, with no weight: Lateral raises\b/.test(pv) && /3x10 @ 60/.test(pv), 'a bare 3x15 on a weighted lift is not read as 3 lb: it is named and the fix is shown', pv);
     await A.page.click('[data-act="impGo"]'); await wait(300);
     got = await lbTxt();
     ok(JSON.stringify(got) === JSON.stringify(['2026-09-21: Barbell Row [135x8 135x10 135x10 135x10]; Pull-Up [0x8 0x8 0x8]']), 'a bare 3x10 under a loaded line is 3 sets at that load; on a bodyweight lift it is sets of reps', got);

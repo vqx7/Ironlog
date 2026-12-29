@@ -146,7 +146,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const row = await D.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'dbRow'));
     const rh = await D.page.evaluate(bi => document.querySelectorAll(`#blk-${bi} .sg.head span`)[3].innerText.trim(), row);
     const rt = await tapTip(D.page, `#blk-${row} .sg.head span:nth-child(4)`);
-    ok(/REPS\/SIDE/i.test(rh) && rt === 'Reps per side: reps for one side; do the same on the other. One set still counts as one set.', '3. a lift done one side at a time: Reps/side, and a tap says reps per side in full', { rh, rt });
+    ok(/REPS\/SIDE/i.test(rh) && rt === 'Count the reps on one side, then do the same on the other. Both sides together are one set.', '3. a lift done one side at a time: Reps/side, and a tap says reps per side in full', { rh, rt });
     const curl = await D.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'dbCurl'));
     await D.page.fill(`#view input[data-f="w"][data-b="${curl}"][data-s="0"]`, '25'); await D.page.dispatchEvent(`#view input[data-f="w"][data-b="${curl}"][data-s="0"]`, 'change'); await wait(100);
     ok(await D.page.evaluate(bi => Math.abs(window.__ironlog.state.draft.ex[bi].sets[0].w - 25 * 0.45359237) < 1e-9, curl), '3. 25 typed on the curls is stored as 25 lb, per dumbbell, as before');
@@ -179,7 +179,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(/^0 sets done, started 6:00 PM/.test(c.meta) && c.count === '0' && !c.bar, '4. a blank session with nothing in it: no bar, the count said as before', c);
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); const R = L.activeRoutine(); const di = String(R.days.findIndex(x => !x.rest && x.items.length)); L.ACT.pastOpen({ dataset: { date: '2026-11-02' } }); L.ACT.pastGo({ dataset: { day: di } }); L.render(); }); await wait(200);
     const p = await D.page.evaluate(() => ({ kick: document.querySelector('#view .ph .kick').textContent, meta: document.querySelector('#view .ph .meta').innerText.trim(), bar: !!document.querySelector('#view .sprog') }));
-    ok(/Past Workout/.test(p.kick) && /^For Mon, Nov 2, 2026/.test(p.meta) && !/sets? done/.test(p.meta) && p.bar, '4. a past workout: the date it is for, the count the bar\'s', p);
+    ok(/Past Workout/.test(p.kick) && /^For Mon Nov 2, 2026/.test(p.meta) && !/sets? done/.test(p.meta) && p.bar, '4. a past workout: the date it is for, the count the bar\'s', p);
     ok(!D.errors.length, '4. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -260,7 +260,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     if (run(7)) {
       ok(card.on === '4 Weeks', '7. the weeks read are named, on the chip pressed: "4 Weeks"', card.on);
       // 2.94 (V's item 170 b): an average shows its number and how many weeks it is of; the weeks in full are a tap away.
-      ok(card.line === 'Weekly sets, average of 4 weeks trained The line is where a target starts.' && card.tip === 'The 4 weeks you trained of the last 5, a deload week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum 100%'), '7. the line under the radar names the average, the weeks in full in its i, and its legend how to read the ring', card);
+      ok(card.line === 'Weekly sets, average of 4 weeks trained. The line marks where your target starts.' && card.tip === 'The 4 weeks you trained of the last 5, a deload week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum 100%'), '7. the line under the radar names the average, the weeks in full in its i, and its legend how to read the ring', card);
       ok(card.label === 'your average over the 4 weeks you trained of the last 5, a deload week left out', '7. (a guard) the weeks read are the same', card.label);
       // Today's map, its average picked, a muscle tapped: the same, its number and how many weeks, the weeks in its i.
       const mp = await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.mapSrc = 'avg'; L.ui.mapSel = 'chest'; L.ui.folds['today:map'] = true; L.render();
@@ -280,7 +280,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const D = await demo('dash');
     await D.page.evaluate(() => window.__ironlog.ACT.muscleOpen({ dataset: { m: 'chest' } })); await wait(200);
     const h = await D.page.evaluate(() => { const p = [...document.querySelectorAll('#view p.kv')].find(x => /^Strength/.test(x.textContent.trim())); return p ? p.querySelector('b').textContent.replace(/\s+/g, ' ').trim() : null; });
-    ok(h && /Strength trend unclear|No clear strength change|Strength (rising|falling)/.test(h) && !/[+-]\d+(\.\d)?%/.test(h), '8. a muscle\'s Week by Week line says its strength trend in words, with no percentage', h);
+    ok(h && /^(Stronger|Weaker|No gain|Can't tell yet|Some up, some down|Holding)\b/.test(h) && !/[+-]\d+(\.\d)?%/.test(h), '8. a muscle\'s Week by Week line says its strength trend in words, with no percentage', h);
     ok(!D.errors.length, '8. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -332,7 +332,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   if (run(12)) await guard(async () => {
     const D = await demo('settings');
     await setPage(D.page, 'workout');
-    const r = await D.page.evaluate(() => { const sec = document.getElementById('set-rirMode'); return /RIR: reps you could still have done\. A set at 4 or less counts/.test(sec.innerText); });
+    const r = await D.page.evaluate(() => { const sec = document.getElementById('set-rirMode'); return /RIR: reps you had left\. A set counts at 4 or less/.test(sec.innerText); });
     ok(r, '12. (a guard) the line saying what RIR is stays above the setting (V, r27)', r);
     await D.page.click('#view [data-act="setTo"][data-s="rirMode"][data-v="off"]'); await wait(150);
     ok(await D.page.evaluate(() => window.__ironlog.state.settings.rirMode === 'off'), '12. the setting still sets RIR off');

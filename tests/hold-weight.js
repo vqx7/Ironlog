@@ -12,6 +12,7 @@
 //   6  "Push Me to Progress" off: every lift held, the coach's one line, no deload asked for, Plan and "Load Step" saying why,
 //      "Adjust the Next Sets" out of use; on again, everything as it was, a lift held by itself still held.
 //   7  Seen: 320 and 390 px, light and dark, nothing wider than the screen, every new control 44 px tall.
+//   9  With it off, a week with a workout missed: Today, Stats, Rewards and the recap say a streak only where there is one, never what was missed.
 //   8  Every log without a hold is asked exactly what it was (a guard).
 // HOLD_ONLY=1,6 runs some sections; SHOTS=dir keeps pictures.
 const { open } = require('./h');
@@ -102,9 +103,9 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     ok(/^Target, 195\slb 6\+ a set$/.test(a.target) && a.w === '195,195,195', '1. a guard: 185 lb for 10, 10, 10 on 6 to 10 goes up to 195', a);
     const h = await holdBy(Q, true); await wait(100); const b = await card(Q);
     if (ok(!!h && /^Weight and Equipment /.test(h.said), '1. "Weight and Equipment" has "Hold the Weight"', h)) {
-      ok(/Hold the Weight Stays at last time's weight, on every day\./.test(h.said) && !/held/i.test(h.row), '1. with one line under it', h);
+      ok(/Hold the Weight Stays at last time's weight on every day you do it\./.test(h.said) && !/held/i.test(h.row), '1. with one line under it', h);
       ok(b.w === '185,185,185' && b.r === '10,10,10' && /^Target, 185\slb Same as last time$/.test(b.target) && !/195|Beat|\d\+/.test(b.said) && !b.plus, '1. held: last time\'s sets at 185, nothing to beat', b);
-      ok(h.now === 'true' && b.why === 'Held at last time\'s weight, so nothing asks for more.', '1. and it says so: the switch is on, and the i beside the target says why', { now: h.now, why: b.why });
+      ok(h.now === 'true' && b.why === 'On hold at last time\'s weight. To move up again, turn off **Hold the Weight**.', '1. and it says so: the switch is on, and the i beside the target says why', { now: h.now, why: b.why });
       const kept = await Q.page.evaluate(() => { const e = window.__ironlog.state.exercises.find(x => x.id === 'bench'); return { hold: e.hold, inc: e.inc ?? null }; });
       ok(kept.hold === true && kept.inc === null, '1. the load step not typed stays as it was', kept);
       const back = await holdBy(Q, false), c = await card(Q);
@@ -135,13 +136,13 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     // The workout it repeats, a log at a time: [weeks ago, load, reps, how it was done]. 185 less a tenth is 165 on the bar, 45 less a tenth 40 on a stack.
     const N = await lifter({ logs: { bench: DUE } });
     const cases = [
-      ['a deload last week: the weight before it, by its date', 'bench', [[3, 185, [8, 8, 7]], [2, 185, [8, 8, 8]], [1, 165, [6, 6], 'deload']], a => a.w === 185 && a.r.join() === '8,8,8' && /^185\slb, as on Nov 23$/.test(a.target)],
-      ['a lighter day last week: the same', 'bench', [[3, 185, [8, 8, 7]], [2, 185, [8, 8, 8]], [1, 165, [6, 6], 'light']], a => a.w === 185 && /as on Nov 23$/.test(a.target)],
+      ['a deload last week: the weight before it, by its date', 'bench', [[3, 185, [8, 8, 7]], [2, 185, [8, 8, 8]], [1, 165, [6, 6], 'deload']], a => a.w === 185 && a.r.join() === '8,8,8' && /^185\slb, same as Nov 23$/.test(a.target)],
+      ['a lighter day last week: the same', 'bench', [[3, 185, [8, 8, 7]], [2, 185, [8, 8, 8]], [1, 165, [6, 6], 'light']], a => a.w === 185 && /same as Nov 23$/.test(a.target)],
       ['two weeks held back by an injury since cleared: the weight before it', 'bench', [[4, 185, [8, 8, 8]], [3, 185, [8, 8, 8]], [2, 95, [8, 8, 8], 'inj'], [1, 95, [8, 8, 8], 'inj']], a => a.w === 185],
       ['the lifter goes down to 155 alone: 155 next, theirs', 'bench', [[4, 185, [8, 8, 8]], [3, 185, [8, 8, 8]], [2, 185, [8, 8, 8]], [1, 155, [8, 8, 8]]], a => a.w === 155 && /^155\slb, same as last time$/.test(a.target)],
       ['and up to 200: 200 next', 'bench', [[4, 185, [8, 8, 8]], [3, 185, [8, 8, 8]], [2, 185, [8, 8, 8]], [1, 200, [6, 6, 6]]], a => a.w === 200 && a.r.join() === '6,6,6'],
       ['a workout left after one set: the same weight', 'bench', [[3, 185, [8, 8, 8]], [2, 185, [8, 8, 8]], [1, 185, [8]]], a => a.w === 185],
-      ['six weeks off, then 165 as asked: 185 again', 'bench', [[8, 185, [8, 8, 8]], [7, 185, [8, 8, 8]], [1, 165, [8, 8, 8]]], a => a.w === 185 && /as on Oct 19$/.test(a.target)],
+      ['six weeks off, then 165 as asked: 185 again', 'bench', [[8, 185, [8, 8, 8]], [7, 185, [8, 8, 8]], [1, 165, [8, 8, 8]]], a => a.w === 185 && /same as Oct 19$/.test(a.target)],
       ['six weeks off, then 165 and reps missed: 165 again', 'bench', [[8, 185, [8, 8, 8]], [7, 185, [8, 8, 8]], [1, 165, [5, 4, 4]]], a => a.w === 165],
       ['six weeks off, then 135 by their own choice: 135 again', 'bench', [[8, 185, [8, 8, 8]], [7, 185, [8, 8, 8]], [1, 135, [8, 8, 8]]], a => a.w === 135],
       ['a plank eight weeks off, then held shorter as asked: as long as before', 'plank', [[10, 0, [60, 60, 60]], [9, 0, [60, 60, 60]], [1, 0, [54, 54, 54]]], a => a.r.join() === '60,60,60'],
@@ -160,11 +161,11 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     cases.forEach(([what, , , want], i) => ok(!got[i].none && got[i].k === 'held' && want(got[i]), '3. held, ' + what, got[i])); await shut(N);
     const I = await lifter({ logs: { bench: DUE }, inj: 'j_shoulder' }); await hold(I); await start(I);
     const hurt = await card(I);
-    ok(/^Shoulder protected 185\slb$/.test(hurt.target) && /Injury flagged \(Shoulder\): stay at or below 185\slb, keep 3 or more reps to spare, stop on pain\./.test(hurt.said) && +hurt.w.split(',')[0] <= 185, '3. a shoulder flagged is said as on any lift', hurt); await shut(I);
+    ok(/^Shoulder: go easy 185\slb$/.test(hurt.target) && /Shoulder injury: go no heavier than 185\slb, keep 3 or more reps to spare, and stop if it hurts\./.test(hurt.said) && +hurt.w.split(',')[0] <= 185, '3. a shoulder flagged is said as on any lift', hurt); await shut(I);
   }
   if (run(4)) {
     const Q = await lifter({ logs: { bench: FLAT } }); await start(Q); const a = await card(Q);
-    ok(/^No gain\. Back Off to 165\slb/.test(a.offer), '4. a guard: ten weeks at 185 with nothing gained says so, and offers "Back Off"', a);
+    ok(/^No gain in \d+ weeks\. Back Off to 165\slb/.test(a.offer), '4. a guard: ten weeks at 185 with nothing gained says so, and offers "Back Off"', a);
     if (await holdBy(Q, true)) {
       const b = await card(Q); ok(!b.offer && b.w === '185,185,185' && b.r === '8,7,7', '4. held: no "No gain", no "Back Off", last time\'s 8, 7, 7', b);
       await doSet(Q, 0, 8); await doSet(Q, 1, 8); await doSet(Q, 2, 9); const r = await finish(Q, '2026-12-14');
@@ -180,7 +181,7 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     await start(F); if (await holdBy(F, true)) {
       const f1 = await say(); ok(!/down|sleep/i.test(f1.coach) && !f1.falling.length && !f1.weak.length, '4. held: neither, the lifter took it down', f1);
       // The lift's own page: how far it has come, how its trend was read behind the i, and the card of what is next.
-      const h = await F.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.invalidate(); L.ui.tab = 'dash'; L.render(); return window.__t.lift('bench').said; }); ok(/Its weight is held, so it isn't read for progress\./.test(h) && !/down|sleep/i.test(h), '4. its card on Stats says why no word is said of it, with no advice', h);
+      const h = await F.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.invalidate(); L.ui.tab = 'dash'; L.render(); return window.__t.lift('bench').said; }); ok(/You're holding its weight\./.test(h) && !/down|sleep/i.test(h), '4. its card on Stats says why no word is said of it, with no advice', h);
     }
     await shut(F);
   }
@@ -197,7 +198,7 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
       const opts = await Q.page.evaluate(s => { const e = document.querySelector(s); return { on: e.checked, label: e.closest('label').innerText.trim() }; }, sel);
       ok(!opts.on && opts.label === 'Hold the Weight', '5. not ticked until it is changed', opts);
       await Q.page.setChecked(sel, true); await wait(200);
-      ok(/Stays at last time's weight, on every day\./.test(await text(Q, '#view .ied')), '5. "Hold the Weight": one line says what it does', await text(Q, '#view .ied')); await shot(Q, 'hold-plan-390');
+      ok(/Stays at last time's weight on every day you do it\./.test(await text(Q, '#view .ied')), '5. "Hold the Weight": one line says what it does', await text(Q, '#view .ied')); await shot(Q, 'hold-plan-390');
       const both = await Q.page.evaluate(() => { const L = window.__ironlog, p = { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120 }, w = (id, day) => Math.round(L.suggest(id, p, { dayId: day }).w / 0.45359237); return { d1: w('bench', 'D1'), d2: w('bench', 'D2'), squat: w('backSquat', 'D1') }; });
       ok(both.d1 === 185 && both.d2 === 185 && both.squat === 195, '5. held on both its days; the squat goes up', both);
       const s = await stored(Q); ok(s.exercises.find(e => e.id === 'bench').hold === true && !('hold' in s.exercises.find(e => e.id === 'backSquat')), '5. saved on the lift, and nothing on any other');
@@ -216,14 +217,14 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     const WEEKS = { bench: FLAT, backSquat: FLAT, ohp: same(10, 95, [8, 7, 7]), bbRow: FLAT.map(([w, r]) => [w - 40, r]) };
     const Q = await lifter({ logs: WEEKS }); const read = () => Q.page.evaluate(() => { const L = window.__ironlog; return { coach: L.coach().text, why: L.coach().why || '', still: Object.values(L.IDX().exStats).filter(s => s.trend.word === 'flat').length, due: !!L.lighterOffer(), page: window.__t.lift('bench').said }; });
     // A lift with no gain is said on its own page (3.0): the coach names a muscle only where it is clearly behind the others.
-    const a = await read(); ok(a.still >= 3 && /No gain over \d+ weeks/.test(a.page) && !a.due, '6. a guard: four lifts with no gain over ten weeks, said on the lift\'s own page; one workout a week, so no lighter week is offered', a);
+    const a = await read(); ok(a.still >= 3 && /No gain in \d+ weeks/.test(a.page) && !a.due, '6. a guard: four lifts with no gain over ten weeks, said on the lift\'s own page; one workout a week, so no lighter week is offered', a);
     // Settings is a list of pages (3.0): "Push Me to Progress" is on You, "Adjust the Next Sets" on Workout, each a switch.
     const setPage = async g => { await tab(Q, 'settings'); await Q.page.click(`#setTab [data-act="setOpen"][data-g="${g}"]`); await wait(200); };
     const box = '#setPage .swt[data-s="push"]', adjOff = async () => { await setPage('workout'); const off = await Q.page.isDisabled('#setPage .swt[data-s="autoAdj"]'); await setPage('you'); return off; };
     await setPage('you');
     if (ok(!!(await Q.page.$(box)), '6. Settings has "Push Me to Progress"')) {
       ok(await Q.page.isChecked(box) && !(await adjOff()), '6. on for every lifter until it is turned off'); await Q.page.click(box); await wait(250);
-      const b = await read(); ok(b.coach === 'Every weight stays where it is. **Push Me to Progress** is off.' && b.why === 'It is in **Settings**, **You**. **Records** and your streak still count.' && !b.still && !b.due && /Every weight is held, so it isn't read for progress\./.test(b.page) && !/no gain/i.test(b.page), '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
+      const b = await read(); ok(b.coach === 'Your weights are on hold. **Push Me to Progress** is off.' && b.why === 'Turn it on in **Settings**, **You**, and your targets start going up again. PRs and your streak count either way.' && !b.still && !b.due && /All your weights are on hold\./.test(b.page) && !/no gain/i.test(b.page), '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
       ok(await adjOff(), '6. and "Adjust the Next Sets" can\'t be turned on or off'); await shot(Q, 'push-settings-390');
       await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/no gain|lighter week|deload/i.test(t), '6. Today says neither "no gain" nor "lighter week"', (t.match(/.{40}(no gain|lighter week|deload).{40}/i) || [])[0]); await shot(Q, 'push-today-390');
       await tab(Q, 'dash'); ok(!(await Q.page.$('#dashSummary')), '6. Stats has no advice of the coach\'s at its head');
@@ -238,6 +239,18 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
       const d = await read(); ok(d.still === a.still - 1, '6. on again: the three others show no gain as before, the one held by itself doesn\'t', d); const st = await stored(Q); ok(!('push' in st.settings), '6. on, nothing is kept in the log');
     }
     await shut(Q);
+  }
+  if (run(9)) {
+    // A plan of two days a week, one of them done: with the switch off, nothing on any screen says a workout was missed, nor calls a held lift's trend.
+    const Q = await lifter({ logs: { bench: FLAT.slice(-5), backSquat: FLAT.slice(-5) }, two: true }), MISS = /missed|new streak|no streak|too early/i;
+    const said = async () => { const o = {}; for (const t of ['today', 'dash']) { await tab(Q, t); o[t] = await text(Q, '#view'); } await Q.page.evaluate(() => window.__ironlog.ACT.rewardsOpen()); await wait(200); o.rewards = await Q.page.evaluate(() => document.getElementById('page').innerText.replace(/\s+/g, ' ')); await tab(Q, 'today'); return o; };
+    const on = await said(); ok(/missed last week/.test(on.today) && /missed last week/.test(on.rewards), '9. a guard: on, a missed workout is said beside the streak it ended', on.today.slice(0, 300));
+    await Q.page.evaluate(() => { const L = window.__ironlog; L.state.settings.push = false; L.invalidate(); L.saveNow(); });
+    const off = await said(); for (const k of ['today', 'dash', 'rewards']) ok(!MISS.test(off[k]), `9. "Push Me to Progress" off: ${{ today: 'Today', dash: 'Stats', rewards: 'Rewards' }[k]} says nothing of what was missed, nor that it is too early to tell`, (off[k].match(new RegExp(`.{0,60}(${MISS.source}).{0,60}`, 'i')) || [])[0]);
+    await start(Q); await Q.page.click('#blk-0 [data-act="markAll"]'); await wait(300); await Q.page.click('[data-act="finish"]'); await wait(300); if (await Q.page.$('#modal [data-act="finSave"]')) await Q.page.click('#modal [data-act="finSave"]'); await wait(400);
+    const rc = await text(Q, '#modal .sheet'); ok(/Workout Saved/.test(rc) && !MISS.test(rc), '9. and so does the recap', rc.slice(0, 400));
+    await shut(Q); const R = await lifter({ logs: { bench: FLAT.slice(-5) }, settings: { push: false } }); await tab(R, 'today');
+    ok(/\b\d-week streak/.test(await text(R, '#view')), '9. off, a streak there is one of is said', (await text(R, '#view')).slice(0, 300)); await shut(R);
   }
   if (run(7)) for (const [w, dark] of [[390, true], [390, false], [320, true]]) {
     const Q = await lifter({ logs: { bench: DUE }, w, dark }), look = async () => Q.page.evaluate(() => { const p = document.getElementById('page') || document.documentElement; return { page: p.scrollWidth, screen: innerWidth }; });

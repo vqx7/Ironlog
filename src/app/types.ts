@@ -678,8 +678,8 @@ export interface Target {
   to?: number | undefined;
   /** The reps to expect of each set at a load that gives fewer than the plan's at first (in gray on a rep range; a plan of one number shows that number). */
   r?: number | undefined;
-  /** The one set asked for more reps than last time (counted from 0) and the reps asked of it, after three workouts the same; absent otherwise. */
-  one?: [number, number] | undefined;
+  /** The reps asked of each set where they are one more than last time's (nextload.ts oneMore); absent otherwise. */
+  more?: readonly number[] | undefined;
 }
 
 /** A load in kg and the unit it was entered in, null with none stored. */

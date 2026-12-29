@@ -3,7 +3,7 @@
    and reps alone, for every lifter, whether they rate their sets or not. The same line reads the weigh-ins. */
 
 import type { Exposure, ExerciseLike, ExPoint, Model, Trend, TrendWord } from './model';
-import { addDays, daysBetween, mean, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
+import { addDays, daysBetween, mean, upFirst, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { BACK_DAYS, atLoad, lighter, scoreOf, sameAsked } from './formulas';
 import { bwLoadIn, bwRefLoadIn, scoredIn } from './setread';
 
@@ -264,17 +264,13 @@ export function together(ts: readonly Trend[], beside?: true): { week: number; m
 /** How much wider than a lift's own margin a muscle must stand clear to be named at the top of Stats (a choice, tried on lifters of known change): a dozen muscles are read at once, and at the lift's margin one of them is always odd by chance. */
 export const STANDS_OUT = 1.5;
 
-/** Each word as the screens say it. */
-export const TREND_SAID: Readonly<Record<TrendWord, string>> = {
-  up: 'Up',
-  down: 'Down',
-  flat: 'No gain',
-  unclear: 'No clear change',
-  early: 'Too early to tell'
-};
-/** A lift's word with the weeks it covers, "No gain over 10 weeks"; empty where none is said of it. */
+/** A lift's word with the weeks it covers, "No gain in 10 weeks"; empty where the app can't tell, which its mark says. */
 export const trendSaid = (t: Pick<Trend, 'word' | 'weeks'>): string =>
-  !t.word ? '' : t.word === 'early' ? TREND_SAID.early : `${TREND_SAID[t.word]} over ${t.weeks} weeks`;
+  t.word === 'up' || t.word === 'down'
+    ? `${upFirst(t.word)} over ${t.weeks} weeks`
+    : t.word === 'flat'
+      ? `No gain in ${t.weeks} weeks`
+      : '';
 /** Whether a lift or a muscle shows no gain in months or a fall: what Back Off is offered for, a weak spot, and what Pick for Me and Short on Time read. */
 export const behind = (x: { word: TrendWord | 'mixed' | null } | null | undefined): boolean =>
   x?.word === 'flat' || x?.word === 'down';

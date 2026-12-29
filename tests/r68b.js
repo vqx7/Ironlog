@@ -256,8 +256,8 @@ async function finish(page) {
       const one = { ...two, items: two.items.map(i => ({ ...i, pm: undefined })) };
       return { two: txt(L.sessionCapNote(two)), one: txt(L.sessionCapNote(one)) };
     });
-    ok(!/Heavy for one workout/i.test(r.two), '9. 8 chest sets in the morning and 8 in the evening: no flag for one workout', r);
-    ok(/Heavy for One Workout: Chest 16 Sets/.test(r.one), '9. (a guard) the same 16 sets in one workout are flagged', r);
+    ok(!/A Lot for One Workout/i.test(r.two), '9. 8 chest sets in the morning and 8 in the evening: no flag for one workout', r);
+    ok(/A Lot for One Workout: Chest 16 Sets/.test(r.one), '9. (a guard) the same 16 sets in one workout are flagged', r);
     await P.ctx.close();
   }
 

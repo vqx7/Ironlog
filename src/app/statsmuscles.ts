@@ -17,7 +17,7 @@ import { volumeRows } from './volume';
 import { closeX } from './sheetsmisc';
 import { state, ui } from './store';
 import { addDays, andList, count, PERCENT, r1, today, upFirst, WEEK_DAYS } from './util';
-import { chartsLoading, section, subsection, tap, tipButton } from './view';
+import { chartsLoading, dirMark, section, subsection, tap, tipButton } from './view';
 import type { Part } from './view';
 import { rirOff } from './effort';
 
@@ -34,7 +34,7 @@ const TABLE_WEEKS = 4;
 export function avgSaid(avg: WeeklyAvg): Part {
   const left = avg._missed || avg._light || avg._rest || avg._brk;
   return left
-    ? html`average of ${count(avg._weeks, 'week')} trained ${tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged')}`
+    ? html`average of ${count(avg._weeks, 'week')} trained. ${tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged')}`
     : `average of ${avg._weeks === 1 ? 'your last full week' : `the last ${avg._weeks} weeks`}.`;
 }
 /* The ranges offered are the ones the log fills, each named by the weeks it averages: three full weeks logged offer 2
@@ -64,7 +64,7 @@ function sizeBody(): TemplateResult {
   const rows = sizeRows();
   const names: Record<string, string> = Object.fromEntries(MEAS);
   if (!rows.length)
-    return html`<p class="muted">Measure again at least ${TAPE_WEEKS.from} weeks after the first time, in <b>Body</b> on <b>Today</b>. Each site is then read against its muscles' sets.</p>`;
+    return html`<p class="muted">Measure again at least ${TAPE_WEEKS.from} weeks after the first time, in <b>Body</b> on <b>Today</b>. You'll see each one next to its muscles' sets.</p>`;
   const ms = [...state.measurements].sort((a, b) => (a.date < b.date ? -1 : 1));
   const ctx = (r: { from: string; to: string }): string => {
     const w = ms.filter(m => (m.waist ?? 0) > 0 && m.date >= r.from && m.date <= r.to);
@@ -95,8 +95,8 @@ function sizeBody(): TemplateResult {
       : nothing;
   return html`${top}${rows.map(
     r =>
-      html`<div class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${names[r.k]}</b><span class="num">${Math.abs(r.d) < mdc(r.k) ? html`<span class="tag">Within Tape Error</span> ` : nothing}${sgn(r.d)} ${LU()}</span></div><p class="small muted u-m2-0-0">${one ? '' : `${span(r)}, `}${sizeWhat(r)}.${one ? '' : ctx(r)}</p></div>`
-  )}<p class="small muted hastip u-mt8" data-tip="Same spot, same time of day, before training, relaxed or flexed the same way each time. Under about 1 cm on arms, thighs, calves, and neck, or 1.5 cm on the chest, is within what a tape repeats to.">How to Measure</p>`;
+      html`<div class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${names[r.k]}</b><span class="num">${dirMark(Math.abs(r.d) < mdc(r.k) ? 'open' : r.d > 0 ? 'up' : 'down', { plain: true })} ${sgn(r.d)} ${LU()}</span></div><p class="small muted u-m2-0-0">${one ? '' : `${span(r)}, `}${sizeWhat(r)}.${one ? '' : ctx(r)}</p></div>`
+  )}<p class="small muted hastip u-mt8" data-tip="Same spot, same time of day, before training, relaxed or flexed the same way each time. Under about 1 cm on arms, thighs, calves, and neck, or 1.5 cm on the chest, is too small to trust: a tape can read that far off.">How to Measure</p>`;
 }
 
 /* ---------- the section ---------- */
@@ -107,7 +107,7 @@ function rirCoverLine(I: Idx): Part {
   const pct = rc.total && !rirOff() ? Math.round((rc.logged / rc.total) * PERCENT) : null;
   return pct == null || pct >= RIR_COVER_PCT
     ? nothing
-    : html`<p class="small muted hastip u-m8-0-0" data-tip="A set without RIR counts in full. The lighter shading shows those sets.">RIR on ${pct}% of recent sets. The lighter part of each bar is assumed.</p>`;
+    : html`<p class="small muted hastip u-m8-0-0" data-tip="A set you don't rate still counts in full.">You rated ${pct}% of recent sets. The lighter part of each bar is the rest.</p>`;
 }
 
 /** Muscles: a bar a muscle, the balance by region and the tape, and how many muscles are on target beside its title. */
@@ -118,10 +118,10 @@ export function musclesSec(I: Idx): TemplateResult {
     w = avgWait(),
     all = !!ui.dashMore?.['tracked'];
   const bars = avg
-    ? html`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)} The line is where a target starts.</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I)}`
+    ? html`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)} The line marks where your target starts.</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I)}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>${
         Object.values(on.sets).some(v => v > 0)
-          ? html`<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, this week so far. The line is where a target starts.</p>${volumeRows(on.sets, { soFar: true, open: true, all })}`
+          ? html`<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, this week so far. The line marks where your target starts.</p>${volumeRows(on.sets, { soFar: true, open: true, all })}`
           : nothing
       }`;
   const st = avg ? muscleStatus(avg) : null,
@@ -141,10 +141,10 @@ export function musclesSec(I: Idx): TemplateResult {
         : html`<b>${on.n} of ${on.of}</b> on target${on.soFar ? ' so far' : ''}`,
     help: 'sec-volume',
     helpBody:
-      'A working set counts 1 for its main muscle and half for each helping muscle. Targets come from your plan until you type your own.',
+      'A working set counts 1 for its main muscle and half for each helper. Targets come from your plan until you type your own.',
     body: noLog()
       ? html`<p class="muted u-m0">Fills in after a few workouts.</p><div class="chartbox tall"><canvas id="chRadar"></canvas></div>${chartsLoading()}`
-      : html`${bars}${hurt.length ? html`<p class="small muted u-m6-0-0">Injured, targets paused: ${andList(hurt)}.</p>` : nothing}<div class="row u-mt10"><button type="button" class="btn sm" data-act="weekSetsOpen">Week by Week</button>${
+      : html`${bars}${hurt.length ? html`<p class="small muted u-m6-0-0">Targets paused for injury: ${andList(hurt)}.</p>` : nothing}<div class="row u-mt10"><button type="button" class="btn sm" data-act="weekSetsOpen">Week by Week</button>${
           more
             ? html`<button type="button" class="btn sm" ${tap('dashMore', { k: 'tracked' })}>${more} More</button>`
             : nothing

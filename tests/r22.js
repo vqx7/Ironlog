@@ -126,7 +126,7 @@ const ids = list => (list || []).map(x => x.id).sort().join();
     if (await ev(() => !!(window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'finish'))) { await P.page.click('#modal [data-act="finSave"]'); await wait(500); }
     const rc = await ev(() => { const m = window.__ironlog.ui.modal, b = document.getElementById('recapPR'), sh = document.querySelector('#modal .sheet'); return b && m && m.kind === 'recap' ? { text: b.innerText.replace(/\s+/g, ' '), first: !![...sh.children].find(e => e.id === 'recapPR' || e.classList.contains('rc')) && [...sh.children].find(e => e.id === 'recapPR' || e.classList.contains('rc')).id === 'recapPR' } : null; });
     // 3.0's block names the lift, then what it beat, then the PR ("was 8 reps at this load or heavier", "Rep PR, 170×13"); 2.98's said the PR first.
-    ok(rc && rc.first && /^New PR /i.test(rc.text) && new RegExp(`was ${g} reps at this load or heavier Rep PR, [\\d.]+×${n}( |$)`).test(rc.text), 'the recap opens with a gold PR block and what it beat', rc);
+    ok(rc && rc.first && /^New PR /i.test(rc.text) && new RegExp(`was ${g} reps Rep PR, [\\d.]+×${n}( |$)`).test(rc.text), 'the recap opens with a gold PR block and what it beat', rc);
     await P.page.click('#modal [data-act="mClose"]'); await wait(150);
     await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(150);
     // 3.0: Records lists the lifts with a PR in the last 4 weeks, the newest first, the rest behind "N More Lifts", and says how

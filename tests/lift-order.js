@@ -2,7 +2,7 @@
 // you are on is open and so is each one begun; one ahead shows its next set, and that row is live: its checkmark, its
 // boxes and its number work as on the lift you are on, and the row stays under the finger as its card opens. The taps it
 // all takes are counted in tests/taps.js.
-//   1  Which lifts are open: at the start, one done out of order, two in turns, one folded or opened by hand, a superset, a past workout, an edit.
+//   1  Which lifts are open: at the start, one done out of order, by its checkmark or "Mark All Done", two in turns, one folded or opened by hand, a superset, a past workout, an edit.
 //   2  Under the finger: a later lift's set logged, its box tapped, its number tapped, from the top of the page and scrolled, on three screens: the row moves by no more than a pixel, and the box is the same one, focused, what is typed in it kept.
 //   3  A second tap in the same place, at once, takes the first back; it never lands on another set.
 //   4  A lift ahead with warm-ups shows them and its first working set, and a set made a warm-up stays a row.
@@ -89,6 +89,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     ok(Object.values(await P.cards()).every(x => x === 'open'), 'a saved workout being edited has every lift open', await P.cards());
     await P.browser.close();
   };
+  const oneC = async () => {
+    const P = await lifter(), done = () => P.ev(() => window.__ironlog.state.draft.ex.map(b => `${b.exId} ${b.sets.filter(s => s.done).length}`).join()), was = 'backSquat 0,bench 0,cableRow 0,cableLateral 0';
+    await P.page.click('#blk-2 .ahn'); await wait(250);
+    await P.page.click('#blk-2 [data-act="markAll"]'); await wait(1600);
+    ok(await done() === 'cableRow 3,backSquat 0,bench 0,cableLateral 0', '"Mark All Done" on the third lift moves it up above the ones not started, as its checkmark does', await done());
+    const undo = await P.page.$('#toast [data-act="toastUndo"], #toast .tact, #toast button'); if (undo) await undo.click(); await wait(400);
+    ok(!!undo && await done() === was, 'and Undo takes back its sets and its place together', await done());
+    await P.browser.close();
+  };
   const two = async (w, h) => {
     for (const [what, sel, f] of [['its set logged', (b, s) => TICK(b, s)], ['its weight box tapped', (b, s) => BOX('w', b, s), 'w'], ['its reps box tapped', (b, s) => BOX('r', b, s), 'r'], ['its number tapped', (b, s) => `.wbtn${S(b, s)}`]]) {
       const P = await lifter({ w, h, n: 5 }), bad = [];
@@ -159,7 +168,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await P.browser.close();
   };
   const jobs = [];
-  if (run(1)) jobs.push(one, oneB);
+  if (run(1)) jobs.push(one, oneB, oneC);
   if (run(2)) jobs.push(() => two(390, 844), () => two(375, 667), () => two(430, 932));
   if (run(3)) jobs.push(three); if (run(4)) jobs.push(four); if (run(5)) jobs.push(five);
   // Three browsers at a time.

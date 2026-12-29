@@ -33,7 +33,7 @@ const FAULT = process.argv[3] || 'fail';
   if (!startedB) {
     const lostB = await B.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
     note('the second tab shows only:', JSON.stringify(lostB));
-    if (FAULT === 'fail') ok(/did not open/.test(lostB), 'the second tab says its log did not open, and nothing can be tapped there', lostB);
+    if (FAULT === 'fail') ok(/didn't open/.test(lostB), 'the second tab says its log did not open, and nothing can be tapped there', lostB);
   } else {
     note('the second tab shows:', JSON.stringify({ ...(await view(B)), menu: await menuOf(B) }));
     // One setting changed in the second tab.

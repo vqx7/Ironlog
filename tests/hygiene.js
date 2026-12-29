@@ -1299,7 +1299,7 @@ const MSGS = (() => {
 // and its words; one that offers Undo now, or is gone, fails too, so the list stays true. A change that deletes and says
 // nothing is outside what this reads (the register says how those were audited).
 {
-  const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten)\b|Recently Deleted\*\*$/i;
+  const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten|gone)\b|Recently Deleted\*\*$/i;
   // Not an action: the change was not made.
   const NONE = /\bNothing (was|to)\b/;
   const EXCEPT = [
@@ -1308,7 +1308,7 @@ const MSGS = (() => {
     ['logCleared', 'Log cleared'],
     ['accountDeleted', 'Account deleted'],
     ['demoNeverSaved', 'Demo data cleared. It never goes into an account.'],
-    ['parkedRemoved', 'The workout set aside was removed'],
+    ['parkedRemoved', 'The workout you set aside is gone'],
     ['discardedEmpty', 'Workout discarded'],
     ['editsDiscarded', 'Edits discarded']
   ];

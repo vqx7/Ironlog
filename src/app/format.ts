@@ -229,11 +229,9 @@ export const effLeast = (scale: EffScale, rir: number): string =>
     ? `RPE ${effAt(scale, rir)} or less`
     : `${effAt(scale, rir)} or more reps ${scale === 'spare' ? 'to spare' : 'in reserve'}`;
 
-/** A date ahead as a lifter says it: tomorrow, its weekday within the week, else written out. */
+/** A date ahead as a lifter says it: tomorrow, its weekday within the week, else its weekday and date. */
 export function whenWords(d: string): string {
   const n = daysBetween(today(), d);
   if (n === 1) return 'tomorrow';
-  return n < WEEK_DAYS
-    ? WEEKDAYS[dayOfWeek(d)]
-    : fmtWith('ahead', { weekday: 'long', month: 'long', day: 'numeric' }, d);
+  return n < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d)] : fmtDayDate(d);
 }

@@ -300,7 +300,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
 
   /* F7, the signal gone for a while: a sync tried without it ends "offline" and leaves nothing unsent, so "Sign Out" asks
      its usual question, as it does once the app is opened again with no signal; with a change made since, it says so.
-     2.96 said "Some changes have not reached your account" of a log the account held whole, four seconds after the signal
+     2.96 said "Some changes haven't reached your account" of a log the account held whole, four seconds after the signal
      went and on every open without one (NEW-472). The workout is typed, ticked and finished on the screen: what "Finish"
      saves is what the next open reads, or it reads as changed and is sent again. */
   const f7b = only('f7b', async () => {
@@ -335,7 +335,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     ok(again && usual(reopened), 'opened again with no signal, "Sign Out" asks its usual question too (2.96: "Not in Your Account Yet")', { again, reopened });
     await D.log('sG2');
     const some = await asks();
-    ok(/^Not in Your Account Yet Some changes have not reached your account\./.test(some), 'a workout logged since, not sent: it says so', some);
+    ok(/^Not in Your Account Yet Some changes haven't reached your account\./.test(some), 'a workout logged since, not sent: it says so', some);
     await D.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.state.sessions = L.state.sessions.filter(s => s.id !== 'sG2'); L.invalidate(); L.saveNow(); });
     await asks();
     const t = Date.now();

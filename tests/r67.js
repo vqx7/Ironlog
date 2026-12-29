@@ -118,7 +118,7 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       const recap = await finish(H);
       const got = await H.ev(() => window.__ironlog.state.sessions[0].durMin);
       ok(got === c.want, `1. ${c.name}: saved ${c.want == null ? 'untimed' : c.want + ' minutes'}`, { got });
-      if (c.want == null) ok(/Not timed/.test(recap) && !/\b5\smin(utes)?\b/.test(recap), '1. ... and the recap says it was not timed, not 5 minutes', recap.slice(0, 400));
+      if (c.want == null) ok(/No minutes saved/.test(recap) && !/\b5\smin(utes)?\b/.test(recap), '1. ... and the recap says it was not timed, not 5 minutes', recap.slice(0, 400));
       await H.P.ctx.close();
     }
     // A past workout takes the minutes typed; an edit from History shows them and takes a change.
@@ -375,7 +375,7 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
     const recap = await finish(H);
     const s = await H.ev(() => { const s = window.__ironlog.state.sessions[0]; return s && { durMin: s.durMin, drops: s.ex.reduce((a, b) => a + b.sets.filter(x => x.drop).length, 0) }; });
     ok(s && s.drops === 9 && s.durMin === 17, '6. 3 lifts of a top set and 3 drops, lifted in 17 minutes at 3 minutes\' rest, are saved as 17 minutes', s);
-    ok(/\b17\smin\b/.test(recap) && !/Not timed/.test(recap), '6. ... and the recap says 17 minutes', recap.slice(0, 300));
+    ok(/\b17\smin\b/.test(recap) && !/No minutes saved/.test(recap), '6. ... and the recap says 17 minutes', recap.slice(0, 300));
     await H.P.ctx.close();
   }
 

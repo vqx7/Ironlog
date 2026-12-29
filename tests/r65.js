@@ -121,7 +121,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       L.ACT.guideOpen();
       const t = document.querySelector('#modal .gsec[data-g="stats"] .gbody').textContent.replace(/\s+/g, ' ');
       const low = m => String(L.ML[m]).toLowerCase();
-      const lists = [/train directly for size, (.*?), the number to reach/, /Every other muscle, (.*?), is tracked only/, /names the muscle\. ([^.]*) can't be raised/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /).map(x => x.toLowerCase()));
+      const lists = [/train directly for size, (.*?), the number to reach/, /every other muscle, (.*?), is counted and shown/, /names the muscle\. ([^.]*) can't be raised/].map(re => ((t.match(re) || [])[1] || '').split(/, and |, | and /).map(x => x.toLowerCase()));
       // The muscles in their order (ML is built from the muscle table, as MK is).
       const MK = Object.keys(L.ML);
       return { lists, targeted: MK.filter(m => L.hasTarget(m)).map(low), rest: MK.filter(m => !L.hasTarget(m) && !L.TRACK_ONLY.has(m)).concat([...L.TRACK_ONLY]).map(low), never: [...L.TRACK_ONLY].map(low) };

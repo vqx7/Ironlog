@@ -34,7 +34,7 @@ import { confirmBox, openModal, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
 import { closeX } from './sheetsmisc';
 import { unitOnGrid } from './units';
-import { isDone } from './setkinds';
+import { setsDoneIn } from './setkinds';
 
 /* ---------- what the list holds ---------- */
 
@@ -115,7 +115,7 @@ function askedLine(ex: ExerciseLike, sets: readonly LoggedSet[]): Part {
               : listLabel(ex, x.sg[0] ?? 0, unitOnGrid(x.sg[0] ?? 0))
         ]
   );
-  return said.length ? html`<span class="s">Asked: ${said.join(', ')}</span>` : nothing;
+  return said.length ? html`<span class="s">Target: ${said.join(', ')}</span>` : nothing;
 }
 
 /** The gold cup beside a workout or a lift with `n` counted PRs. */
@@ -158,7 +158,7 @@ function workoutCard(e: Entry & { s: Session }, x: Around): TemplateResult {
   const { s } = e,
     prs = x.prs.get(s.id) ?? [],
     words = x.words[s.id] ?? {},
-    sets = s.ex.reduce((a, b) => a + b.sets.filter(isDone).length, 0);
+    sets = setsDoneIn(s);
   const tags = html`${s.deload ? html` <span class="tag blue">Deload</span>` : s.light ? tag('Lighter') : nothing}${s.free && !/freestyle/i.test(s.dayName || '') ? tag('Freestyle') : nothing}${Object.values(words).includes('fewer sets') ? tag('Fewer Sets') : nothing}${s.demo ? tag('Demo') : nothing}`;
   const meta = [x.many.has(s.date) ? sessTm(s) : '', count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''];
   // The lifts a search found, each with its sets, so what was done is read without opening the card.

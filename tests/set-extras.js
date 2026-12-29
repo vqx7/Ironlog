@@ -150,9 +150,17 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
     await type('r', '13'); await away();
     let s = (await sets())[0];
     ok(+s.r === 13 && s.done && !await asks(), 'reps typed over the reps of a set done: 11, then 13, is 13', { s, asks: await asks() });
+    // Put right at once, the keyboard still up: the field tapped again and the right number typed (NEW-582: 1113, kept as 1000).
+    for (const [f, a, b] of [['r', '11', '13'], ['w', '165', '170'], ['w', '1', '2']]) {
+      // Slower than a double tap, which selects the number by itself.
+      await type(f, a, 1); await wait(700); await type(f, b, 1); await away();
+      const got = await ev(k => { const L = window.__ironlog, x = L.state.draft.ex[0].sets[1][k]; return k === 'w' ? Math.round(x / 0.45359237 * 100) / 100 : +x; }, f), said = await asks();
+      ok(got === +b, `${f === 'r' ? 'reps' : 'a weight'}: ${a} typed, the field tapped again and ${b} typed, is ${b}`, { got, said });
+      if (said) { await P.page.tap('#modal .btn:has-text("Fix It")'); await wait(250); await P.page.keyboard.type('50'); await away(); }
+    }
     await type('r', '113'); await away();
     s = (await sets())[0]; let q = await asks();
-    ok(/113 reps is far past/.test(q || '') && !s.done, 'a slip in the reps of a set done is asked about, as when it is checked off', { s, q });
+    ok(/113 reps is way past/.test(q || '') && !s.done, 'a slip in the reps of a set done is asked about, as when it is checked off', { s, q });
     await P.page.tap('#modal [data-act="mAlt"], #modal .btn:has-text("Fix It")'); await wait(250); await P.page.keyboard.type('12'); await away();
     s = (await sets())[0]; ok(+s.r === 12, '"Fix It" goes back to the number, selected', s);
     await begin(ONE);
@@ -161,10 +169,13 @@ const be = (P, exId, sessions, more = {}) => P.page.evaluate(([R, sessions, more
     await P.page.keyboard.type('12', { delay: 20 }); await wait(120); await type('right', '10'); await away();
     s = (await sets())[0];
     ok(s.lr?.join() === '12,10' && +s.r === 10, 'left 12, then right tapped and 10 typed: 12 and 10', s);
+    await sides(); await type('right', '11'); await wait(700); await type('right', '9'); await away();
+    s = (await sets())[0];
+    ok(s.lr?.join() === '12,9' && +s.r === 9, 'a side tapped again before it is left: 11, then 9, is 9', s);
     await sides();
     await type('right', '110'); await P.page.tap('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(300);
     s = (await sets())[0]; q = await asks();
-    ok(/110 reps is far past/.test(q || '') && !s.done, 'a slip on one side is asked about too, though the set counts the weaker one', { s, q });
+    ok(/110 reps is way past/.test(q || '') && !s.done, 'a slip on one side is asked about too, though the set counts the weaker one', { s, q });
     await P.page.tap('#modal .btn:has-text("Fix It")'); await wait(300);
     ok(await ev(sel => document.activeElement === document.querySelector(sel), at('right')), 'and "Fix It" goes to that side');
     await P.page.keyboard.type('11'); await away();

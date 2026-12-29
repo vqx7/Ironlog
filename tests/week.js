@@ -650,7 +650,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     // Sunday Dec 6, the week's first day, last week's five done: nothing of this week is behind.
     let P = await on('2026-12-06', FIVE, [0, 1, 2, 3, 4].map(i => ses(FIVE, 'a' + i, '2026-11-3' + (i === 0 ? '0' : ''), i)).map((x, i) => ({ ...x, date: ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'][i] })));
     const a = await P.card();
-    ok(a.title !== 'Chest' && !/Carried over|Moved from/i.test(a.banner), "12. Sunday, the week's first day: Monday's workout is not carried over (REV49-6)", a);
+    ok(a.title !== 'Chest' && !/Carried over|Left over from/i.test(a.banner), "12. Sunday, the week's first day: Monday's workout is not carried over (REV49-6)", a);
     // The same Sunday, Bench Heavy on Sundays and Light on Wednesdays: Next Session is today's Heavy.
     await P.page.evaluate(([R, sessions]) => {
       const L = window.__ironlog; L.act(() => { L.state.routines = [R]; L.state.activeRoutineId = R.id; L.state.sessions = sessions; });
@@ -678,7 +678,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     // Monday Dec 7, Sunday's Legs not done: it is carried over.
     P = await on('2026-12-07', SUN, [ses(SUN, 'b1', '2026-12-02', 2)]);
     const b = await P.card();
-    ok(b.title === 'Legs' && /^Moved from Sunday/.test(b.banner), "12. Monday: Sunday's Legs, earlier this week and not done, is carried over (REV49-6)", b);
+    ok(b.title === 'Legs' && /^Left over from Sunday/.test(b.banner), "12. Monday: Sunday's Legs, earlier this week and not done, is carried over (REV49-6)", b);
     await P.browser.close();
     // Wednesday Dec 9: Chest done Monday, a rest day Tuesday, Arms done early today; Wednesday's Shoulders let go with Skip It.
     P = await on('2026-12-09', THREE, [ses(THREE, 's1', '2026-12-07', 0), ses(THREE, 's2', '2026-12-09', 4)], [{ id: '2026-12-08', k: 'rest', from: '2026-12-08', to: '2026-12-08' }]);

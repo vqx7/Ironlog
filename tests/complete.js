@@ -135,7 +135,7 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     await be(base()); await ev(() => window.__ironlog.ACT.pastGo ? null : null);
     await start(base()); await ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.past = true; L.state.draft.date = '2026-12-14'; }, { inProgress: true }); L.render(); });
     await tick(0, 0); await finish(); ok(await kind() === 'recap', 'a past workout with sets left untouched saves without asking', await kind());
-    ok(/^Saved under Mon, Dec 14/.test(await text('#rcMeta')), 'and says the day it is saved under', await text('#rcMeta'));
+    ok(/^Saved under Mon Dec 14/.test(await text('#rcMeta')), 'and says the day it is saved under', await text('#rcMeta'));
     await start(base()); await ev(() => { const L = window.__ironlog; L.act(() => { L.state.draft.past = true; L.state.draft.date = '2026-12-14'; }, { inProgress: true }); L.render(); });
     await finish(); ok(await text('#finH') === 'Save Workout' && await ev(() => document.querySelector('#modal [data-act="finSave"]').disabled), 'with nothing marked it opens the sheet', await text('#finH'));
     await tap('#modal .rv-top [data-act="finAll"]'); await tap('#modal [data-act="finSave"]'); ok(await kind() === 'recap', '"Mark All Done", then saved');
@@ -143,13 +143,16 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
   if (run(4)) {
     await start([], { items: [it('bench', 2, 8, 10), it('cableRow', 1, 8, 12)] }); await tick(0, 0, { w: 95, r: 8 }); await tick(0, 1, { w: 95, r: 8 }); await tick(1, 0, { w: 80, r: 10 }); await finish(); await ev(() => {});
     let t = await text('#modal .sheet');
-    ok(/^First Workout Saved/.test(t) && /\b3 sets\b/.test(t) && !/\bhard\b/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more this week starts? your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
+    ok(/^First Workout Saved/.test(t) && /\b3 sets\b/.test(t) && !/\bhard\b/.test(t) && /Barbell Bench Press First time 95×8, 95×8 Seated Cable Row First time 80×10/i.test(t) && /First week \d more workouts this week to start your streak/.test(t) && !/No PRs|New PR/i.test(t), 'a first workout has its own words: each lift, done for the first time, with its sets', t);
     await start(base()); await tick(0, 0, { w: 185, r: 10 }); await tick(0, 1, { w: 185, r: 10 }); await tick(0, 2, { w: 185, r: 10 });
     await ev(() => { const L = window.__ironlog; L.ACT.dropAdd({ dataset: { b: '0' } }); }); await wait(200); await tick(0, 3, { w: 135, r: 8 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
     ok(/3 sets, 1 drop set/.test(t) && !/\bhard\b/.test(await text('#rcMeta')), 'the first line: the sets, a drop set not counted among them, and nothing said of effort nobody rated', await text('#rcMeta'));
     ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×10, 185×10, 185×10, \(D\) 135×8/i.test(t), 'a PR: the lift, what it was, what it is, and its sets', t);
     ok(!/185×10 185×10/.test(t) && (t.match(/Barbell Bench Press/g) || []).length === 1 && !/No PRs/.test(t), 'a lift with a PR is said once, with every set it did, and no set twice', t);
+    // One count on every screen (NEW-575): Today, History's card and a repeat of the workout hold its three sets, the drop set beside them.
+    const said = await ev(async () => { const L = window.__ironlog, id = L.state.sessions.at(-1).id, see = async tab => { L.ui.modal = null; L.ui.tab = tab; L.render(); await new Promise(r => setTimeout(r, 200)); return document.querySelector('#view').innerText.replace(/\s+/g, ' '); }, today = await see('today'), hist = (await see('history'), document.querySelector(`#h-${id}`).innerText.replace(/\s+/g, ' ')); return { today, hist }; });
+    ok(/\b3 sets\b/.test(said.today) && !/\b4 sets\b/.test(said.today) && /\b3 sets\b/.test(said.hist) && !/\b4 sets\b/.test(said.hist), 'Today and History count the sets the recap does', { today: said.today.slice(0, 160), hist: said.hist });
     // Sets at two weights: which one made the estimate is said, since the list alone does not show it.
     await start(base()); await tick(0, 0, { w: 185, r: 12 }); await tick(0, 1, { w: 165, r: 12 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
@@ -176,7 +179,7 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     ok(await ev(() => { const a = document.querySelector('#modal .rcd'), b = document.querySelector('#modal .rc'), c = document.querySelector('#modal [data-act="rewardsOpen"]'); return a && b && c && a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top && b.getBoundingClientRect().bottom + 8 <= c.getBoundingClientRect().top; }), 'what was done comes before the week and the streak, then Rewards, clear of the card above');
     await start(base()); await tick(0, 0, { w: 185, r: 8 }); await tick(0, 1, { w: 185, r: 8 }); await tick(0, 2, { w: 185, r: 7 });
     await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
-    ok(/Barbell Bench Press 185×8, 185×8, 185×7/.test(t) && /No PRs this time\./.test(t) && !/tag green/.test(await ev(() => document.querySelector('#modal .rcd').innerHTML)), 'with nothing won: the sets, and "No PRs this time."', t);
+    ok(/Barbell Bench Press 185×8, 185×8, 185×7/.test(t) && !/PR\b|beaten/i.test(t) && !/tag green/.test(await ev(() => document.querySelector('#modal .rcd').innerHTML)), 'with nothing won: the sets, and nothing made of it', t);
     // A heavier single under the plan's 8 to 10.
     await start(base()); await tick(0, 0, { w: 245, r: 4 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#recapPR');
     ok(/4 reps, under your 8-10 range\. Next time: \d+\slb/.test(t || ''), 'a PR for fewer reps than the plan says so, with what is asked next', t);
@@ -187,9 +190,9 @@ const sess = (date, lifts, x = {}) => ({ id: 's' + date, date, t: Date.parse(dat
     ok(/under your 8-10 range\. Next time: \d+\slb 245×4$/.test((t || '').trim()) && !/Shoulder|last time/i.test(t || ''), 'with an injury open, the PR says the next weight and nothing after it', t);
     // A PR on a lift that did not beat its target is still a PR: nothing beside it says there was none.
     await start(base()); await tick(0, 0, { w: 185, r: 9 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
-    ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×9/i.test(t) && !/No PRs/.test(t), 'a PR with no target beaten: the PR, and never "No PRs this time."', t);
+    ok(/NEW PR Barbell Bench Press was 2\d\d lb Best Estimate 2\d\d lb 185×9/i.test(t) && !/No PRs|Target beaten/.test(t), 'a PR with no target beaten: the PR alone', t);
     await start(base()); await tick(0, 0, { r: 8 }); await finish(); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]'); t = await text('#modal .sheet');
-    ok(/No PRs this time\./.test(t) || /Target beaten|Heaviest yet/.test(t), 'an ordinary workout with nothing beaten', t);
+    ok(/^Workout Saved/.test(t) && !/No PRs|missed/.test(t), 'an ordinary workout with nothing beaten', t);
     ok(!/missed 0|undefined|null|NaN/.test(t), 'with no empty words in it', t);
   }
   if (run(5)) {

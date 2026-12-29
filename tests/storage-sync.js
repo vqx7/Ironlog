@@ -361,15 +361,15 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === RAW, 'S-2: the save kept aside is never written over by a later save');
     await settingsOpen(P, 'dataSec');
     const panel = await P.ev(() => { const p = document.getElementById('unreadPanel'); return p ? { text: p.innerText.replace(/\s+/g, ' '), btns: [...p.querySelectorAll('button')].map(b => b.innerText.trim()) } : null; });
-    ok(panel && /could not be read/.test(panel.text), 'S-2: Settings, Your data, says a save could not be read and was kept aside', panel);
-    ok(panel && JSON.stringify(panel.btns) === JSON.stringify(['Restore It', 'Show Its Text', 'Forget It']), 'S-2: it offers "Restore It", "Show Its Text" and "Forget It"', panel && panel.btns);
+    ok(panel && /can't be opened by this version, so it was set aside/.test(panel.text), 'S-2: Settings, Your data, says a save can\'t be opened and was set aside', panel);
+    ok(panel && JSON.stringify(panel.btns) === JSON.stringify(['Restore It', 'Show Its Text', 'Delete It']), 'S-2: it offers "Restore It", "Show Its Text" and "Delete It"', panel && panel.btns);
     await P.page.click('#unreadPanel [data-act="unreadShow"]'); await wait(150);
     const shown = await P.ev(() => { const t = document.querySelector('#modal textarea'); return t ? t.value : null; });
     ok(shown === RAW, 'S-2: "Show Its Text" shows the save kept aside, word for word', shown);
     await P.ev(() => window.__ironlog.ACT.mClose()); await wait(100);
     await P.page.click('#unreadPanel [data-act="unreadForget"]'); await wait(150);
     await confirmOk(P);
-    ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === null, 'S-2: "Forget It" deletes the save kept aside');
+    ok((await P.ev(k => localStorage.getItem(k + '.unreadable'), KEY)) === null, 'S-2: "Delete It" deletes the save kept aside');
     // Erase Everything too: what it says is deleted leaves no copy behind.
     await P.ev(([k, d]) => localStorage.setItem(k + '.unreadable', d), [KEY, RAW]);
     await P.ev(() => window.__ironlog.ACT.resetAll()); await wait(100); await confirmOk(P);
@@ -619,7 +619,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     ok(k2 && k2.notes === 'from B', 'S-6: the same record changed in both tabs at once keeps the later edit, made in the tab that had not heard the other (L3-1, NEW-124)', { k2: k2 && k2.notes, skew });
     const said = await B.ev(() => (window.__toasts || []).map(t => t.text));
     // NEW-124: 2.49 said "1 item was edited on two devices. The later edit was kept.", untrue when the other tab's earlier change was kept.
-    ok(said.some(t => t === '1 item was changed in two tabs at once. The later change was kept.') && !said.some(t => /edited on two devices/.test(t)), 'S-6: and the app says what was kept: "1 item was changed in two tabs at once. The later change was kept." (NEW-124)', { B: said, A: await A.ev(() => (window.__toasts || []).map(t => t.text)) });
+    ok(said.some(t => t === 'You changed something in two tabs at once. The later change was kept.') && !said.some(t => /on two devices/.test(t)), 'S-6: and the app says what was kept: "You changed something in two tabs at once. The later change was kept." (NEW-124)', { B: said, A: await A.ev(() => (window.__toasts || []).map(t => t.text)) });
     await A.close();
     /* A session moved to another half-month in one tab while the other tab, not having heard it, wrote a note on it
        where it was: the later of the two changes stands, by each copy's own time, and the other copy is put aside in
@@ -649,8 +649,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         tabs: [await inTab(T1), await inTab(T2)],
         said: [...(await T1.ev(() => (window.__toasts || []).map(t => t.text))), ...(await T2.ev(() => (window.__toasts || []).map(t => t.text)))].filter(t => /two tabs|two devices/.test(t))
       };
-      ok(JSON.stringify(got.saved) === JSON.stringify([want]) && JSON.stringify(got.aside) === JSON.stringify([aside]) && got.tabs.every(t => JSON.stringify(t) === JSON.stringify([want])) && JSON.stringify(got.said) === JSON.stringify(['1 item was changed in two tabs at once. The later change was kept.']),
-        `S-6: a session moved to another half-month in one tab while the other wrote a note on it, the ${later} later: the later change stands once, in the save and both tabs, the other copy put aside, and the tab that merged says "1 item was changed in two tabs at once. The later change was kept." (REV28-3)`, got);
+      ok(JSON.stringify(got.saved) === JSON.stringify([want]) && JSON.stringify(got.aside) === JSON.stringify([aside]) && got.tabs.every(t => JSON.stringify(t) === JSON.stringify([want])) && JSON.stringify(got.said) === JSON.stringify(['You changed something in two tabs at once. The later change was kept.']),
+        `S-6: a session moved to another half-month in one tab while the other wrote a note on it, the ${later} later: the later change stands once, in the save and both tabs, the other copy put aside, and the tab that merged says "You changed something in two tabs at once. The later change was kept." (REV28-3)`, got);
       await T1.close();
     }
 
@@ -689,7 +689,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const saidB1 = await B1.ev(() => (window.__toasts || []).map(t => t.text));
       // Said with what the merge kept, in one message (toast.ts joins what one change says).
       // NEW-136: said as "saved on another device" until 2.56; it was another tab of this phone.
-      ok(saidB1.some(t => t.includes('Your workout was saved in another tab. Sets done here since were added to it.')), 'S-6: and the tab behind says so, as another tab (REV12-6, NEW-136)', saidB1);
+      ok(saidB1.some(t => t.includes('Your workout was saved in another tab. Sets you did here since were added to it.')), 'S-6: and the tab behind says so, as another tab (REV12-6, NEW-136)', saidB1);
       await A1.close();
     }
     /* REV-2: a note changed in tab A, then in tab B, which has not heard it; Undo in B's Settings keeps A's note. Both
@@ -754,7 +754,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const st = await A6.stored();
       const said = [...(await A6.ev(() => (window.__toasts || []).map(t => t.text))), ...(await B6.ev(() => (window.__toasts || []).map(t => t.text)))];
       ok(st && st.draft && storedTicks(st).length === 2 && st.draft.begunAt >= t0 && st.draft.begunAt <= t1, 'S-6: one workout in two tabs, each ticking its first set: both sets kept, and it began at the earlier tick', st && st.draft && { ticks: storedTicks(st), begunAt: st.draft.begunAt, t0, t1 });
-      ok(!said.some(t => /edited on two devices/.test(t)), 'S-6: and nothing is said about two edits', said);
+      ok(!said.some(t => /on two devices/.test(t)), 'S-6: and nothing is said about two edits', said);
       await A6.close();
     }
     {
@@ -795,7 +795,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const sets = s ? s.ex.flatMap(b => b.sets.map(x => x.r)) : null;
       ok(!st.draft && JSON.stringify(sets) === '[8,7]', 'S-6: a set ticked in a tab behind the other, in the workout the other finished, joins the saved session, and the workout stays closed (REV12-6)', { draft: !!st.draft, sets });
       const said8 = await B8.ev(() => (window.__toasts || []).map(t => t.text));
-      ok(said8.includes('Your workout was saved in another tab. Sets done here since were added to it.'), 'S-6: and the tab behind says so, as another tab (REV12-6: dropped without a word; NEW-136: "on another device" until 2.56)', said8);
+      ok(said8.includes('Your workout was saved in another tab. Sets you did here since were added to it.'), 'S-6: and the tab behind says so, as another tab (REV12-6: dropped without a word; NEW-136: "on another device" until 2.56)', said8);
       ok((await B8.ev(() => !window.__ironlog.state.draft)), 'S-6: and the tab behind shows it closed too');
       await A8.close();
     }
@@ -859,7 +859,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok(onA && onB, 'S-6: (setup) both tabs synced to the account', { onA, onB, B: await B4.ev(() => window.__ironlog.cloudState()) });
       await A4.flush(); await B4.ev(() => window.__ironlog.flush()); await wait(500);
       // Every showing of the message counted, the same words shown again included.
-      await B4.ev(() => { window.__said = 0; const el = document.getElementById('toast'); new MutationObserver(ms => { if (!el.hidden && ms.some(m => m.type === 'childList' && m.target === el) && /edited on two devices|changed in two tabs/.test(el.innerText)) window.__said++; }).observe(el, { childList: true, subtree: true }); });
+      await B4.ev(() => { window.__said = 0; const el = document.getElementById('toast'); new MutationObserver(ms => { if (!el.hidden && ms.some(m => m.type === 'childList' && m.target === el) && /on two devices|in two tabs/.test(el.innerText)) window.__said++; }).observe(el, { childList: true, subtree: true }); });
       await B4.ev(() => { window.__deaf = true; });
       await A4.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(s => s.id === 'k4').notes = 'typed in tab A'; }); });
       await wait(2200);
@@ -902,8 +902,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const acct = C.sessionsIn('u6n').filter(q => q.date === '2026-11-11').map(q => q.ex[0].sets.length);
       const got = { A: setsOf(await A.ev(() => window.__ironlog.state)), B: setsOf(await B.ev(() => window.__ironlog.state)), account: acct, saidA: await A.toasts(), saidB: await B.toasts() };
       ok(got.A === 3 && got.B === 3 && acct.length === 1 && acct[0] === 3, 'S-6: signed in, a set ticked in a tab behind after the other finished: the session has its 3 sets in both tabs and in the account', got);
-      ok(![...got.saidA, ...got.saidB].some(t => /edited on two devices|changed in two tabs/.test(t)), 'S-6: and no message says it was edited twice: the tab behind keeps the notes the other wrote (REV13-10)', got);
-      ok(got.saidB.some(t => t.includes('Your workout was saved in another tab. Sets done here since were added to it.')) && ![...got.saidA, ...got.saidB].some(t => /another device/.test(t)), 'S-6: the tab behind says the workout was saved in another tab, and nothing names another device (NEW-136)', got);
+      ok(![...got.saidA, ...got.saidB].some(t => /on two devices|in two tabs/.test(t)), 'S-6: and no message says it was edited twice: the tab behind keeps the notes the other wrote (REV13-10)', got);
+      ok(got.saidB.some(t => t.includes('Your workout was saved in another tab. Sets you did here since were added to it.')) && ![...got.saidA, ...got.saidB].some(t => /another device/.test(t)), 'S-6: the tab behind says the workout was saved in another tab, and nothing names another device (NEW-136)', got);
       await A.close();
     }
     {
@@ -961,7 +961,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         await wait(300); await A.flush(); await wait(800); await B.ev(() => window.__ironlog.sync()); await wait(800);
         const ticked = P => P.ev(() => { const d = window.__ironlog.state.draft; return d ? d.ex[0].sets.filter(x => x.done).map(x => `${x.w}x${x.r}`).join(' ') : null; });
         const got = { setup, before, A: await ticked(A), B: await ticked(B), account: (((C.doc('u6a1', 'draft') || {}).draft || { ex: [{ sets: [] }] }).ex[0].sets.filter(x => x.done).map(x => `${x.w}x${x.r}`).join(' ')), saidA: await A.toasts() };
-        got.clean = setup && before.A === 2 && before.account === 2 && got.A === '100x8' && got.B === '100x8' && got.account === '100x8' && !got.saidA.some(t => /edited on two devices/.test(t));
+        got.clean = setup && before.A === 2 && before.account === 2 && got.A === '100x8' && got.B === '100x8' && got.account === '100x8' && !got.saidA.some(t => /on two devices/.test(t));
         rounds.push(got);
         await A.close();
       }
@@ -1375,7 +1375,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       ok([got.A, got.B, got.account].every(w => JSON.stringify(w.dates) === JSON.stringify([to]) && w.note === 'a note on B') && got.A.aside === 0 && got.B.aside === 0 && got.inDoc,
         `S-10: a session moved ${way} on one phone, the other sending its half-month first${race ? ' (the move landing between its read and its write)' : ''}, stays in the log once, on its new date, in its half-month's document, on both phones and in the account, nothing put aside, the other phone's note kept (REV27-3)`, got);
       const said = (await B2.toasts()).slice(said0);
-      ok(!said.some(t => /edited on two devices|changed in two tabs|put aside/i.test(t)), `S-10: (moved ${how}) and no clash is said: nothing was edited on both`, said);
+      ok(!said.some(t => /on two devices|in two tabs|put aside/i.test(t)), `S-10: (moved ${how}) and no clash is said: nothing was edited on both`, said);
       await A2.close();
     }
   }
@@ -1424,7 +1424,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await A.close();
     }
     /* A sync that reads the account and then fails to send: what it took in is shown and said, here a clash on the name
-       in Settings, once, "1 item was edited on two devices. The later edit was kept.", with the phone saying that not
+       in Settings, once, "You edited something on two devices. The later edit was kept.", with the phone saying that not
        everything is saved; and once a send goes through, everything arrives. */
     {
       const { Cq, A, B } = await pair('u10g', { sessions: [mk('x', '2026-10-27', 'start'), mk('y', '2026-11-17', 'start')] });
@@ -1435,7 +1435,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await A.ev(() => { const L = window.__ironlog; L.act(() => { L.state.sessions.find(q => q.id === 'y').notes = 'a note on A'; L.state.settings.userName = 'A, later'; }); });
       for (let k = 0; k < 3; k++) await A.flush();
       const given = { said: (await A.toasts()).slice(said0).filter(t => /two devices/.test(t)), status: await A.ev(() => window.__ironlog.cloudState().status), x: await A.ev(() => window.__ironlog.state.sessions.find(q => q.id === 'x').date), name: (Cq.doc('u10g', 'core') || { settings: {} }).settings.userName };
-      ok(JSON.stringify(given.said) === JSON.stringify(['1 item was edited on two devices. The later edit was kept.']) && given.status === 'offline' && given.x === '2026-11-16' && given.name === 'B', 'S-10: a sync that reads the account and then fails to send, three times over, shows what it took in and says its clash once, and says it is not all saved', given);
+      ok(JSON.stringify(given.said) === JSON.stringify(['You edited something on two devices. The later edit was kept.']) && given.status === 'offline' && given.x === '2026-11-16' && given.name === 'B', 'S-10: a sync that reads the account and then fails to send, three times over, shows what it took in and says its clash once, and says it is not all saved', given);
       Cq.clear(); await A.flush(); await B.sync(); await A.sync();
       const acct = Cq.sessionsIn('u10g');
       const after = { x: acct.filter(q => q.id === 'x').map(q => q.date), y: (acct.find(q => q.id === 'y') || {}).notes, name: Cq.doc('u10g', 'core').settings.userName, said: (await A.toasts()).slice(said0).filter(t => /two devices/.test(t)).length, status: await A.ev(() => window.__ironlog.cloudState().status) };
@@ -1466,7 +1466,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
     const za = (await notesOf(A)).z, zb = (await notesOf(B)).z;
     ok(za === 'from B' && zb === 'from B', 'S-11: changed on both, the copy edited later is kept on both phones', { za, zb });
     const said = await B.toasts();
-    ok(said.includes('1 item was edited on two devices. The later edit was kept.'), 'S-11: and the phone that merged says "1 item was edited on two devices. The later edit was kept."', said);
+    ok(said.includes('You edited something on two devices. The later edit was kept.'), 'S-11: and the phone that merged says "You edited something on two devices. The later edit was kept."', said);
     /* NEW-205: Undo of an edit that replaced another phone's edit it had not seen goes back to that edit, not to the
        copy this phone held before: phone A's note is never taken away by Undo on phone B. */
     {
@@ -1791,7 +1791,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         const keep = later === 'A' ? `${to} start` : `${from} edited on B`;
         ok([got.A, got.B, got.account].every(w => JSON.stringify(w) === JSON.stringify([keep])),
           `S-11: a session ${how}: the later edit stands, once, on both phones and in the account (REV28-3)`, got);
-        ok(got.said.length === 1 && got.said[0] === '1 item was edited on two devices. The later edit was kept.', `S-11: (${how}) and one phone says "1 item was edited on two devices. The later edit was kept."`, got.said);
+        ok(got.said.length === 1 && got.said[0] === 'You edited something on two devices. The later edit was kept.', `S-11: (${how}) and one phone says "You edited something on two devices. The later edit was kept."`, got.said);
         await A.close();
       }
     /* A send that takes in one document with a clash and then finds a record moving in the next hands over to a pull
@@ -1817,8 +1817,8 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
         x: acct.filter(q => q.id === 'x').map(q => q.date), y: (acct.find(q => q.id === 'y') || {}).notes,
         status: await A.ev(() => window.__ironlog.cloudState().status)
       };
-      ok(JSON.stringify(got.said) === JSON.stringify(['1 item was edited on two devices. The later edit was kept.']) && got.name === 'A, later' && JSON.stringify(got.x) === '["2026-11-16"]' && got.y === 'a note on A' && got.status === 'synced',
-        'S-11: a clash taken in by a send before it hands over to a pull is said once, "1 item was edited on two devices. The later edit was kept.", and the account holds the later name, the moved session once and the note', got);
+      ok(JSON.stringify(got.said) === JSON.stringify(['You edited something on two devices. The later edit was kept.']) && got.name === 'A, later' && JSON.stringify(got.x) === '["2026-11-16"]' && got.y === 'a note on A' && got.status === 'synced',
+        'S-11: a clash taken in by a send before it hands over to a pull is said once, "You edited something on two devices. The later edit was kept.", and the account holds the later name, the moved session once and the note', got);
       await A.close();
     }
   }
@@ -1869,7 +1869,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const as = await A.sessions();
       const joined = as.find(s => s.id === did);
       ok(!(await A.draft()) && joined && joined.sets.some(([w, r]) => w === 120 && r === 3) && joined.sets.length === 6, 'finished on B while A ticked one more: the set joins the saved session on A, and the workout is closed there', { draft: await A.draft(), joined });
-      ok(!!(await A.shown(/Your workout was saved on another device\. Sets done here since were added to it/)), 'A is told the workout was saved on the other phone, with what was done here since', await A.toast());
+      ok(!!(await A.shown(/Your workout was saved on another device\. Sets you did here since were added to it/)), 'A is told the workout was saved on the other phone, with what was done here since', await A.toast());
       await B.sync();
       const bs = await B.sessions();
       ok(bs.find(s => s.id === did) && bs.find(s => s.id === did).sets.length === 6, 'B then has the joined session, with A\'s extra set', bs.find(s => s.id === did));
@@ -1907,7 +1907,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await A.flush(); await wait(1600); await A.flush();
       const ys = (await A.sessions()).find(s => s.id === yid);
       ok(!(await A.draft()) && ys && ys.sets.length === 3 && ys.sets.some(([w, r]) => w === 90 && r === 9), 'finished on A while B had ticked a set A had not pulled: B\'s set joins the session saved on A', { draft: await A.draft(), session: ys });
-      ok(!!(await A.shown(/Sets ticked on another device were added to the workout saved here/)), 'A is told so', await A.toast());
+      ok(!!(await A.shown(/Sets you did on another device were added to the workout saved here/)), 'A is told so', await A.toast());
       await B.sync();
       const yb = (await B.sessions()).find(s => s.id === yid);
       ok(!(await B.draft()) && yb && yb.sets.length === 3 && !!(await B.shown(/saved on another device/)), 'B then holds the saved session with all three sets and is told the workout was saved on another device', { draft: await B.draft(), session: yb, toast: await B.toast() });
@@ -2010,7 +2010,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const of = P => P.ev(id => { const S = window.__ironlog.state; return { draft: !!S.draft, s: S.sessions.filter(q => q.id === id).map(q => q.date + ' ' + q.ex.flatMap(b => b.sets.map(x => `${x.w}x${x.r}`)).join(',')), aside: S.trash.filter(t => String(t.id).startsWith(id)).length }; }, wid);
       const own = await of(A);
       ok(!own.draft && JSON.stringify(own.s) === '["2026-10-08 100x8,100x7,100x6"]' && own.aside === 0, '(1c) a workout dated to the other half-month on the phone that finished it: the other phone\'s own send joins its set to that session, on its date, once, nothing put aside (REV29-1)', own);
-      ok((await A.toasts()).slice(said0).some(t => /Your workout was saved on another device\. Sets done here since were added to it/.test(t)) && !(await A.toasts()).slice(said0).some(t => /closed on another device|two devices/.test(t)), '(1c) and A says the workout was saved on the other phone, with what was done here since (REV29-1)', (await A.toasts()).slice(said0));
+      ok((await A.toasts()).slice(said0).some(t => /Your workout was saved on another device\. Sets you did here since were added to it/.test(t)) && !(await A.toasts()).slice(said0).some(t => /closed on another device|two devices/.test(t)), '(1c) and A says the workout was saved on the other phone, with what was done here since (REV29-1)', (await A.toasts()).slice(said0));
       await A.sync(); await B.sync(); await A.sync();
       const acct = cloud.sessionsIn ? cloud.sessionsIn(uid) : [];
       const both = { A: await of(A), B: await of(B), account: acct.filter(q => q.id === wid).map(q => q.date) };
@@ -2177,7 +2177,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       const sb = (await B.ev(() => window.__ironlog.state.sessions.map(s => ({ t: s.t, n: s.ex.reduce((a, b) => a + b.sets.length, 0) }))))[0];
       const said = await B.toasts();
       ok(sb && sb.n === 2 && sb.t === aStart, 'two starts: the set phone B ticked first joins the session, which keeps the start phone A timed it from', { sb, aStart });
-      ok(!said.some(t => /edited on two devices/.test(t)) && said.some(t => /Sets done here since were added to it/.test(t)), 'two starts: and phone B is told only of the join, not of an item edited on two devices (REV13-5 and REV13-6: "2 items were edited on two devices")', said);
+      ok(!said.some(t => /on two devices/.test(t)) && said.some(t => /Sets you did here since were added to it/.test(t)), 'two starts: and phone B is told only of the join, not of an item edited on two devices (REV13-5 and REV13-6: "2 items were edited on two devices")', said);
     }
 
     // ---- NEW-134: one phone finishes the workout and starts the next; the other, offline and behind, ticks one more
@@ -2317,7 +2317,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await B.flush();
       await A.ev(() => { window.__offline = false; window.__toasts = []; }); await A.flush(); await wait(1600); await A.flush(); await B.sync();
       const t = (await A.toasts()).join(' / ');
-      ok((await A.cardio()).log === 'bike 12' && /Cardio logged on another device was added to the workout saved here/.test(t) && !/Sets ticked/.test(t), 'cardio alone, logged on the other phone, joined to the session saved here: kept, and said as cardio (d04ec3b: "Sets ticked on another device were added")', { cardio: await A.cardio(), t });
+      ok((await A.cardio()).log === 'bike 12' && /Cardio logged on another device was added to the workout saved here/.test(t) && !/Sets (ticked|you did)/.test(t), 'cardio alone, logged on the other phone, joined to the session saved here: kept, and said as cardio (d04ec3b: "Sets ticked on another device were added")', { cardio: await A.cardio(), t });
     }
 
     // ---- G9: a set two past the top of the range moves the next sets up (Next sets: 230.5 lb); then a warm-up added on the other
@@ -3141,7 +3141,7 @@ const noPageErrors = (rule, pages, expected) => { const errors = pages.flatMap(P
       await P.ev(() => localStorage.removeItem('__dbRefused'));
       await P.page.reload(); await wait(600);
       const back = await ids(P.page);
-      ok(/Your log did not open: close and reopen the app/.test(away.lost) && !away.started && unchanged && back === 'd1', 'S-36: a start with the log\'s database refused says the log did not open and to close and reopen the app over its page, starts nothing, writes nothing, and the next start reads everything the database held', { away, unchanged, back });
+      ok(/Your log didn't open. Close the app and open it again/.test(away.lost) && !away.started && unchanged && back === 'd1', 'S-36: a start with the log\'s database refused says the log did not open and to close and reopen the app over its page, starts nothing, writes nothing, and the next start reads everything the database held', { away, unchanged, back });
       await P.close();
     }
 

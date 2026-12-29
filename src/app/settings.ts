@@ -56,8 +56,8 @@ function effortRows(): SetList['rows'] {
           ['cal', 'Calibrated']
         ],
         {
-          sub: `RIR: reps you could still have done. A set at ${HARD_RIR} or less counts`,
-          tip: 'Off hides RIR: every working set counts, and estimates use reps alone. On: an unrated set counts too; nothing needs a rating. Calibrated shifts RIR you call at 4 or less by your usual miss on calibration sets: at most 2 reps. Compounds and isolation lifts each use their own once they have 2. Your log never changes.',
+          sub: `RIR: reps you had left. A set counts at ${HARD_RIR} or less`,
+          tip: "Off: no RIR, and every working set counts. On: rate the sets you want. Sets you don't rate still count. Calibrated: corrects RIR you call at 4 or less by how far off your calibration sets were, up to 2 reps. Compounds and isolation lifts each need 2 of those first. Your log never changes.",
           was: 'effort (rir) rpe'
         }
       )
@@ -76,7 +76,7 @@ function effortRows(): SetList['rows'] {
               ],
               {
                 sub: 'RPE 8 is RIR 2',
-                tip: 'How you enter and read effort. Stored as RIR either way: RPE 8 is RIR 2, RPE 8.5 is RIR 1.5. Switching changes nothing logged.'
+                tip: 'RPE 8 is RIR 2, and RPE 8.5 is RIR 1.5. Switch any time: your logged sets stay the same.'
               }
             )
           ),
@@ -88,7 +88,7 @@ function effortRows(): SetList['rows'] {
           ),
           of(
             setSwitch('rirHalf', `Count ${halfLbl()} as Half a Set`, {
-              tip: `Off: a set counts toward your weekly sets at RIR ${HARD_RIR} or less. On: a set past RIR ${HARD_RIR} counts as half a set, in weekly sets, targets, and the plan. Sets further from failure still do something; half is a rule of thumb. Estimates, PRs, and recovery don't change.`
+              tip: `Off: sets past RIR ${HARD_RIR} don't count toward your weekly sets. On: they count as half, because easy sets still do something. Half is a rule of thumb. This changes weekly sets, targets, and the plan, not estimates, PRs, or recovery.`
             })
           ),
           of(
@@ -115,10 +115,10 @@ function workoutLists(): SetList[] {
           ['off', 'Off']
         ]),
         setSwitch('timerSound', 'Sound and Vibration', { sub: 'When rest ends', off, was: 'beep vibrate buzz alarm' }),
-        setSwitch('timerCompact', 'Compact Timer', { sub: 'A small pill in the corner', off }),
+        setSwitch('timerCompact', 'Compact Timer', { sub: 'Small, in the corner', off }),
         setSwitch('wakeLock', 'Keep the Screen On', {
           sub: 'During a workout',
-          tip: 'A locked phone pauses this page, so the rest alert cannot sound until you unlock. Keeping the screen on avoids that, at some battery cost.',
+          tip: "A locked phone can't sound the rest alert until you unlock it. Keeping the screen on fixes that, but uses more battery.",
           was: 'keep the screen awake during a workout'
         })
       ]
@@ -127,13 +127,13 @@ function workoutLists(): SetList[] {
       title: 'Sets',
       rows: [
         setSwitch('autoDone', 'Auto-Mark Sets', {
-          sub: 'Done once you leave the reps box',
-          tip: 'A mistyped rep count is then saved without a tap to confirm, so check the row. A tap on the checkmark right after only confirms it; tap again to undo.',
+          sub: 'Checks it off when you leave the reps box',
+          tip: 'Typos get saved too, so check the set. Tapping the checkmark right after just confirms it. Tap it again to undo.',
           was: 'auto-mark a set done after its reps'
         }),
         setSwitch('autoAdj', 'Adjust the Next Sets', {
           sub: 'From the set you just did',
-          tip: `After a set clearly easier or harder than planned, that exercise's other sets move up or down, unless you typed their weight. A line says why; **Keep** puts them back. Up: ${rirOff() ? '' : '2+ reps in reserve over target, or '}2+ past the range. Down: 2+ under the range. A rep or two lost per set is normal. Not while **Push Me to Progress** is off.`,
+          tip: `If a set goes much easier or harder than planned, that exercise's other sets move up or down, except weights you typed. You'll see why, and **Keep** puts them back. Up: ${rirOff() ? '' : '2 or more extra reps in reserve, or '}2 or more reps past the range. Down: 2 or more under it. Losing a rep or two each set is normal. Needs **Push Me to Progress** on.`,
           off: !pushes() || mine
         }),
         setChoice(
@@ -144,7 +144,7 @@ function workoutLists(): SetList[] {
             ['mine', 'My Last Set']
           ],
           {
-            tip: 'The gray numbers a checkmark or **Mark All Done** logs. Suggested: what the app asks for. My Last Set: what you did in the set before.'
+            tip: "What gets logged when you check off a set without typing, or tap **Mark All Done**. Suggested: the app's target. My Last Set: what you did in the set before."
           }
         )
       ]
@@ -165,9 +165,9 @@ function workoutLists(): SetList[] {
             was: 'freestyle'
           }
         ),
-        setSwitch('askedShow', 'Show What Was Asked', {
-          sub: 'Under each set in History',
-          tip: 'Each set you tick keeps the weight and reps the app asked for it then. With this on, **History** lists them under what you did.',
+        setSwitch('askedShow', 'Show Targets in History', {
+          sub: 'Under what you did',
+          tip: 'Every set you check off keeps the target it had. Turn this on to see it in **History**.',
           was: 'in history, show what the app asked for each set'
         })
       ]
@@ -221,7 +221,7 @@ function lookLists(): SetList[] {
           'layout sections show hide reorder'
         );
       }),
-      after: html`<div class="row"><button type="button" class=${usual ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(usual)} data-tip=${`What a new install shows: ${andList(HIDEABLE.filter(([t, k]) => DEFAULT_HIDDEN.includes(`${t}:${k}`)).map(x => `**${x[2]}**`))} hidden on **Today**, each tab in its first order`}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
+      after: html`<div class="row"><button type="button" class=${usual ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(usual)} data-tip=${`How the app starts out: ${andList(HIDEABLE.filter(([t, k]) => DEFAULT_HIDDEN.includes(`${t}:${k}`)).map(x => `**${x[2]}**`))} hidden on **Today**, each tab in its first order`}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
     }
   ];
 }

@@ -81,6 +81,8 @@ import {
   CAL_OFFER,
   doneChanged,
   onLiftDraw,
+  orderUp,
+  liftStays,
   prOfBatch,
   stepTo,
   keepNext,
@@ -300,7 +302,7 @@ function blockRemove(t: Tap): void {
     if (ui.modal) closeModal();
     confirmBox(
       `Remove ${itemName(blk)}?`,
-      `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} ${logged + typed === 1 ? 'goes' : 'go'} with it. **Undo** is offered right after.`,
+      `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} ${logged + typed === 1 ? 'goes' : 'go'} with it. You can **Undo** it right after.`,
       'Remove Exercise',
       go,
       true
@@ -322,7 +324,7 @@ function cardioRemove(t: Tap): void {
       min = c.min;
     confirmBox(
       `Remove ${(CARDIOL[c.kind || ''] || 'entry').toLowerCase()}?`,
-      `${c.min ? c.min + ' min' : 'An entry with your notes'}. **Undo** is offered right after.`,
+      `${c.min ? c.min + ' min' : 'An entry with your notes'}. You can **Undo** it right after.`,
       'Remove',
       () => {
         const dd = state.draft;
@@ -591,8 +593,19 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!rows.length) return;
     const said = rows.map(({ b: x, si }) => setShort(EX(x.exId), shownAs(d, x, si))),
       alike = said.every(x => x === said[0]);
-    const done = logRows(d, rows);
-    settled(d, b);
+    // The first of a lift ahead of untouched ones: it moves up as with a checkmark, in the same change, so one Undo takes back both.
+    const first = !card.some(x => x.sets.some(s => s.done));
+    let done: DraftSet[] = [];
+    liftStays(d, b, () => {
+      act(
+        () => {
+          done = logRows(d, rows);
+          if (first) orderUp(d, b);
+        },
+        { inProgress: true, undo: true }
+      );
+      settled(d, b);
+    });
     sayWith('setsLogged', { sets: count(rows.length, 'set'), at: alike ? said[0] : null });
     // A PR said as a tick says it (prOfBatch).
     prOfBatch(d.ex.indexOf(b), done);
@@ -843,7 +856,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         if ((d.notes || '') === (d.note0 || ''))
           d.notes =
-            d.note0 = `Made lighter after the check-in: exercises not started, half sets at about ${pctOf(LIGHT_SHARE)}% of the weight.`;
+            d.note0 = `Went lighter after the check-in: half the sets at about ${pctOf(LIGHT_SHARE)}% of the weight on exercises not started yet.`;
         for (const b of todo) {
           b.light = true;
           const work = b.sets.filter(x => !x.warm);
@@ -925,7 +938,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         ? 'The saved workout stays as it was.'
         : done || cardio
           ? `${goes}It stays in **Recently Deleted** for ${TRASH_DAYS} days.`
-          : 'What you typed goes with it.',
+          : "You'll lose what you typed.",
       'Discard',
       out,
       true,

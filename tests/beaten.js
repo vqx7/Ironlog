@@ -93,7 +93,7 @@ const loads = c => c.rows.map(r => +r.w).join();
     ok(/^Target, 190\slb$/.test((await card(P)).target) && (await card(P)).count === '35+ total reps', '1. last time 11, 12, 11 at 190: asked for 35 or more', await card(P));
     await sets(P, [10, 21, 15]);
     const c = await card(P);
-    ok(loads(c) === '190,190,220' && c.target === 'Beaten' && c.count === '46 of 35 reps' && c.gold, '1. 10, 21, then 15 at the 220 the app moved to: beaten, 46 reps', c);
+    ok(loads(c) === '190,190,220' && c.target === 'Target beaten' && c.count === '46 of 35 reps' && c.gold, '1. 10, 21, then 15 at the 220 the app moved to: beaten, 46 reps', c);
     const n = await next(P);
     ok(n.prs.join() === 'Standing Calf Raise' && !n.recap, '1. the recap names it once, under the PR it also made, the most it won', { recap: n.recap, prs: n.prs });
     const m = /^Target, 190\slb$/.test(n.target) && n.rows.length === 3 ? /^(\d+)\+ total reps$/.exec(n.count) : null;
@@ -114,7 +114,7 @@ const loads = c => c.rows.map(r => +r.w).join();
   if (run(3)) {
     const P = await lift({ ...calf, last: [[190, 12], [190, 11]] });
     await sets(P, [21, 6]); const c = await card(P), n = await next(P), w = +((n.rows[0] || {}).w);
-    ok(loads(c) === '190,220' && c.target === 'Beaten' && c.gold && c.count === '27 of 24 reps', '3. 21, then 6 at the raised 220: beaten, 27 reps', c);
+    ok(loads(c) === '190,220' && c.target === 'Target beaten' && c.gold && c.count === '27 of 24 reps', '3. 21, then 6 at the raised 220: beaten, 27 reps', c);
     ok(w >= 190 && !(/^Target, 190\slb$/.test(n.target) && n.count === '24+ total reps'), '3. the next workout is never at a load under the one just beaten', n);
     await P.ctx.close();
   }
@@ -133,7 +133,7 @@ const loads = c => c.rows.map(r => +r.w).join();
       const P = await lift({ ...calf, last }); const c0 = await card(P);
       await P.page.click('#view [data-act="sDel"][data-b="0"]'); await wait(250);
       await sets(P, [13, 12]); const c = await card(P), n = await next(P);
-      ok(asked.test(`${c0.target} ${c0.count}`) && c.rows.length === 2 && /Fewer sets than usual: the target stays for next time\.$/.test(c.under) && !c.gold && c.target !== 'Beaten', `5. ${what}, one set taken off, the other two past it: the card says the target stays`, { c0, c });
+      ok(asked.test(`${c0.target} ${c0.count}`) && c.rows.length === 2 && /Fewer sets than usual, so this target carries over to next time\.$/.test(c.under) && !c.gold && c.target !== 'Beaten', `5. ${what}, one set taken off, the other two past it: the card says the target stays`, { c0, c });
       ok(!n.recap && n.target === c0.target && n.count === c0.count, `5. ${what}: the recap doesn't name it, and it stays`, { asked: c0, n });
       await P.ctx.close();
     }

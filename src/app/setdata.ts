@@ -226,11 +226,11 @@ function dataNotes(): TemplateResult {
   }${
     device.ok
       ? nothing
-      : html`<p class="small u-cred u-mb10">This browser blocks storage: nothing is kept after a reload unless you sign in.</p>`
+      : html`<p class="small u-cred u-mb10">This browser blocks storage, so your log is gone once you reload. Sign in to keep it.</p>`
   }${
     unreadableRaw()
-      ? html`<div class="panel u-mb10" id="unreadPanel"><p class="small u-m0-0-6"><strong>A save on this device could not be read</strong> by this build, and was kept aside. Restore tries it again, which a later build may read; Show its text to copy it out.</p>
-<div class="row"><button type="button" class="btn sm primary" data-act="unreadRestore">Restore It</button><button type="button" class="btn sm" data-act="unreadShow">Show Its Text</button><button type="button" class="btn sm" data-act="unreadForget">Forget It</button></div></div>`
+      ? html`<div class="panel u-mb10" id="unreadPanel"><p class="small u-m0-0-6"><strong>A save on this device can't be opened</strong> by this version, so it was set aside. Restore tries it again, which may work after an update. Show its text to copy it out.</p>
+<div class="row"><button type="button" class="btn sm primary" data-act="unreadRestore">Restore It</button><button type="button" class="btn sm" data-act="unreadShow">Show Its Text</button><button type="button" class="btn sm" data-act="unreadForget">Delete It</button></div></div>`
       : nothing
   }`;
 }
@@ -346,7 +346,7 @@ export const helpLists = (): SetList[] => [
       setRow(
         'guide',
         'Guide',
-        navRow('Guide', 'guideOpen', { sub: 'How weights, reps, records, and trends are worked out' }),
+        navRow('Guide', 'guideOpen', { sub: 'How your weights, reps, and records work' }),
         'help how it works'
       ),
       setRow(
@@ -468,9 +468,9 @@ export function moreLists(): SetList[] {
 export const DATA_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) => void>> = {
   unreadForget() {
     confirmBox(
-      'Forget the save kept aside?',
-      'It is deleted for good. Save it to a file or copy it first to keep it.',
-      'Forget It',
+      'Delete the save that was set aside?',
+      "This can't be undone. To keep it, save it to a file or copy it first.",
+      'Delete It',
       () => {
         unreadForget();
         rerenderKeepScroll();

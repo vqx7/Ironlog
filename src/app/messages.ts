@@ -162,13 +162,13 @@ const TABLE = {
   ),
   rirOn: fixed(
     'tap',
-    '**Reps in Reserve** on: rate a set in its **RIR** box',
+    '**Reps in Reserve** is on. Rate each set in its **RIR** box.',
     'Reps in Reserve turned on from a workout',
     { undo: true }
   ),
   rirOff: fixed(
     'tap',
-    '**Reps in Reserve** off: every working set counts',
+    '**Reps in Reserve** is off. Every working set counts.',
     'Reps in Reserve turned off from a workout',
     { undo: true }
   ),
@@ -176,13 +176,13 @@ const TABLE = {
   nothingToUndo: fixed('tap', 'Nothing left to undo', 'Undo with no step left'),
   undoAfterWorkout: fixed(
     'tap',
-    'Complete or discard the open workout, then **Undo**.',
+    'Complete or discard your open workout first, then **Undo**.',
     'Undo of a step that needs the open workout closed first'
   ),
   undoFailed: fixed('tap', 'Could not undo that', 'Undo that could not be done'),
   undoStale: fixed(
     'tap',
-    'Nothing to undo: that change was undone or edited since.',
+    'Nothing to undo. That was already undone or changed.',
     'Undo of a change already reversed or edited'
   ),
   undone: fixed('tap', 'Undone', 'Undo done'),
@@ -193,7 +193,7 @@ const TABLE = {
     'Undo done, naming what it took back'
   ),
   copied: fixed('tap', 'Copied', 'Copy'),
-  copyByHand: fixed('tap', 'Select the text and copy it manually', 'Copy refused by the browser'),
+  copyByHand: fixed('tap', 'Copy failed. Select the text and copy it yourself.', 'Copy refused by the browser'),
 
   // ---- Take a Break.
   injuryFlagged: valued(
@@ -229,7 +229,7 @@ const TABLE = {
   ),
   injuryCleared: valued(
     'tap',
-    (v: { area: string; ease: boolean }) => `${v.area} cleared${v.ease ? ': easing back in' : ''}`,
+    (v: { area: string; ease: boolean }) => `${v.area} cleared${v.ease ? '. Easing back in.' : ''}`,
     { area: 'Lower back', ease: true },
     'an injury cleared',
     { undo: true }
@@ -273,12 +273,12 @@ const TABLE = {
     "two of a lift's machines said to be one",
     { undo: true }
   ),
-  machinesApart: fixed('tap', 'Separated: each has its own history again', 'machines joined before, taken apart', {
+  machinesApart: fixed('tap', 'Separated. Each has its own history again.', 'machines joined before, taken apart', {
     undo: true
   }),
-  machineNameOff: fixed('tap', 'Machine name taken off', "a machine's name cleared", { undo: true }),
+  machineNameOff: fixed('tap', 'Machine name removed', "a machine's name cleared", { undo: true }),
   setupSaved: fixed('tap', 'Setup saved', "a machine's setup saved", { undo: true }),
-  setupOff: fixed('tap', 'Setup taken off', "a machine's setup cleared", { undo: true }),
+  setupOff: fixed('tap', 'Setup removed', "a machine's setup cleared", { undo: true }),
   liftUnit: valued(
     'tap',
     (v: { lift: string; unit: string }) => `${v.lift} in ${v.unit}`,
@@ -303,7 +303,7 @@ const TABLE = {
   calibrated: valued(
     'tap',
     (v: { left: number; called: number }) =>
-      `${v.left} rep${v.left === 1 ? ' was' : 's were'} left where you called ${v.called}. ${v.left > v.called ? 'Your sets are easier than you log.' : v.left < v.called ? 'You were closer to failure than you thought.' : 'Spot on.'}`,
+      `${v.left} rep${v.left === 1 ? ' was' : 's were'} left where you called ${v.called}. ${v.left > v.called ? 'You had more left than you thought.' : v.left < v.called ? 'You were closer to failure than you thought.' : 'Spot on.'}`,
     { left: 3, called: 2 },
     'a calibration set logged',
     { ms: STAY_MS.seven }
@@ -318,7 +318,7 @@ const TABLE = {
   ),
   planMaxNone: valued(
     'tap',
-    (v: { lift: string }) => `No training max for ${v.lift}: your next workout finds it`,
+    (v: { lift: string }) => `No training max for ${v.lift}. Your next workout sets one.`,
     { lift: 'Back Squat' },
     'a training max cleared',
     { undo: true }
@@ -329,8 +329,8 @@ const TABLE = {
     { most: 30 },
     'a goal given reps out of range'
   ),
-  enterLoad: fixed('tap', 'Enter a load', 'a goal saved with no load'),
-  loadZeroOrMore: fixed('tap', 'Enter a load of 0 or more', 'a goal given a load below 0'),
+  enterLoad: fixed('tap', 'Enter a weight', 'a goal saved with no load'),
+  loadZeroOrMore: fixed('tap', 'Enter a weight of 0 or more', 'a goal given a load below 0'),
   goalSet: valued('tap', (v: { goal: string }) => `Goal set: ${v.goal}`, { goal: '225 lb × 5' }, 'a goal saved', {
     undo: true
   }),
@@ -355,7 +355,7 @@ const TABLE = {
 
   sectionHidden: valued(
     'tap',
-    (v: { section: string }) => `**${v.section}** is hidden. Switch it on here.`,
+    (v: { section: string }) => `**${v.section}** is hidden. Turn it on here.`,
     { section: 'Records' },
     'a tap that leads to a section put away'
   ),
@@ -377,7 +377,7 @@ const TABLE = {
   ),
   changeLater: valued(
     'tap',
-    (v: { weeks: number }) => `Not now. It asks again in ${v.weeks} weeks.`,
+    (v: { weeks: number }) => `Put off for ${v.weeks} weeks.`,
     { weeks: 4 },
     "the coach's change put off"
   ),
@@ -397,21 +397,21 @@ const TABLE = {
   ),
   swapJoined: valued(
     'tap',
-    (v: { lift: string; was: string }) => `The sets left move to ${v.lift}. Sets done stay on ${v.was}.`,
+    (v: { lift: string; was: string }) => `Your sets left move to ${v.lift}. The ones you did stay on ${v.was}.`,
     { lift: 'Incline Press', was: 'Bench Press' },
     'a swap to an exercise below, with sets done',
     { undo: true }
   ),
   swapTogether: valued(
     'tap',
-    (v: { lift: string }) => `Swapped to ${v.lift}: its sets are together now`,
+    (v: { lift: string }) => `Swapped to ${v.lift}. Its sets are together now.`,
     { lift: 'Incline Press' },
     'a swap to an exercise below, nothing done',
     { undo: true }
   ),
   swapAddedLeft: valued(
     'tap',
-    (v: { lift: string; was: string }) => `${v.lift} added for the sets left. Sets done stay on ${v.was}.`,
+    (v: { lift: string; was: string }) => `${v.lift} added for your sets left. The ones you did stay on ${v.was}.`,
     { lift: 'Incline Press', was: 'Bench Press' },
     'a swap with sets done and sets left',
     { undo: true }
@@ -447,12 +447,12 @@ const TABLE = {
   pickMainMuscle: fixed('tap', 'Pick the main muscle it trains', 'Your Own Exercise saved with no main muscle'),
   staysAssisted: fixed(
     'tap',
-    'Sets were logged with machine help, so it stays assisted.',
+    "You've logged this with machine help, so it stays assisted.",
     "an assisted exercise's help taken off with sets logged"
   ),
   staysWeighted: fixed(
     'tap',
-    'Not changed: logged with added weight. For machine help, pick **Assisted Pull-Up** or **Assisted Dip**.',
+    'You added weight to this one. For machine help, pick **Assisted Pull-Up** or **Assisted Dip**.',
     'machine help asked of an exercise logged with added weight'
   ),
   exCreated: valued(
@@ -573,7 +573,7 @@ const TABLE = {
   pickEarlierDate: fixed('tap', 'Pick today or an earlier date', 'a date ahead of today, in a sheet or a past workout'),
   movedTo: valued(
     'tap',
-    (v: { pos: number }) => `Moved to position ${v.pos}`,
+    (v: { pos: number }) => `Now exercise ${v.pos}`,
     { pos: 2 },
     'an exercise moved in the workout'
   ),
@@ -658,13 +658,13 @@ const TABLE = {
   // ---- Notes the app says once.
   photoSoft: fixed(
     'note',
-    'Your photo looks soft. Pick it again with **Change Photo**.',
+    'Your photo looks blurry. Pick it again with **Change Photo**.',
     'the menu shows a photo an older build kept small',
     { ms: STAY_MS.seven }
   ),
   lockedScreen: fixed(
     'note',
-    'A locked screen delays the alert until you unlock. **Settings** can keep the screen on.',
+    'With your phone locked, the rest alert waits. **Settings** can keep the screen on.',
     'the first rest with the screen allowed to lock',
     { ms: STAY_MS.six }
   ),
@@ -672,13 +672,13 @@ const TABLE = {
   // ---- A workout set aside.
   parkedRemoved: valued(
     'news',
-    (v: { until: string }) => `The workout set aside was removed: it was kept until ${v.until}.`,
+    (v: { until: string }) => `The workout you set aside is gone. It was kept until ${v.until}.`,
     { until: 'Mon Nov 9' },
     'a workout set aside past its time'
   ),
   parkedSaveFirst: fixed(
     'news',
-    'Not done: save or discard this workout first. The one set aside then comes back.',
+    'Save or discard this workout first. Then the one you set aside comes back.',
     'bringing back a workout set aside while another is open'
   ),
 
@@ -719,7 +719,7 @@ const TABLE = {
     { undo: true }
   ),
   routineDeleted: fixed('tap', 'Routine deleted', 'a routine deleted', { undo: true }),
-  restDayAdded: valued('tap', (v: { n: number }) => `Day ${v.n} added as rest`, { n: 4 }, 'Add Rest Day', {
+  restDayAdded: valued('tap', (v: { n: number }) => `Day ${v.n} added as a rest day`, { n: 4 }, 'Add Rest Day', {
     undo: true
   }),
   dayChangedElsewhere: fixed(
@@ -764,8 +764,8 @@ const TABLE = {
     { days: 7, over: 1 },
     'Set Weekdays with more than seven days'
   ),
-  daysPinned: fixed('tap', 'Each workout has its weekday now', 'Set Weekdays chosen', { undo: true }),
-  daysCycle: fixed('tap', 'Workouts now follow in order, on any day', 'In Order chosen', { undo: true }),
+  daysPinned: fixed('tap', 'Each workout has its own weekday now', 'Set Weekdays chosen', { undo: true }),
+  daysCycle: fixed('tap', 'Workouts now go in order, on any day', 'In Order chosen', { undo: true }),
   dayIsNow: valued(
     'tap',
     (v: { day: string; place: string }) => `${v.day} is now ${v.place}`,
@@ -818,34 +818,36 @@ const TABLE = {
   plateTwice: fixed('tap', 'That plate is already on the list', 'a plate added twice'),
   platesMost: valued(
     'tap',
-    (v: { most: number }) => `${v.most} plates at most. Tap one to take it off.`,
+    (v: { most: number }) => `${v.most} plates at most. Tap one to remove it.`,
     { most: 12 },
     'a plate added to a full list'
   ),
-  gymCleared: fixed('tap', 'Your gym cleared: each lift goes up by its usual step', 'Clear Your Gym', { undo: true }),
+  gymCleared: fixed('tap', 'Your gym is cleared. Each lift goes up by its usual step.', 'Clear Your Gym', {
+    undo: true
+  }),
   focusMost: valued(
     'tap',
-    (v: { most: string }) => `${v.most} at most. Tap one to take it off.`,
+    (v: { most: string }) => `${v.most} muscles at most. Tap one to remove it.`,
     { most: 'Three' },
     'a third weekly target raised'
   ),
   ownTargetKept: valued(
     'tap',
-    (v: { muscle: string }) => `Your own ${v.muscle} target stays. **Default Targets** puts the app's back.`,
+    (v: { muscle: string }) => `You set your own ${v.muscle} target, so it stays. **Default Targets** clears it.`,
     { muscle: 'Chest' },
     'a weekly target raised that was typed, nothing else moved',
     { ms: STAY_MS.eight }
   ),
   ownTargetKeptUndo: valued(
     'tap',
-    (v: { muscle: string }) => `Your own ${v.muscle} target stays. **Default Targets** puts the app's back.`,
+    (v: { muscle: string }) => `You set your own ${v.muscle} target, so it stays. **Default Targets** clears it.`,
     { muscle: 'Chest' },
     'a weekly target raised that was typed, others moved',
     { undo: true, ms: STAY_MS.eight }
   ),
   targetsMoved: valued(
     'tap',
-    (v: { n: number }) => `Weekly targets moved for ${count(v.n, 'muscle')}. Typed ones stay.`,
+    (v: { n: number }) => `Weekly targets changed for ${count(v.n, 'muscle')}. Ones you typed stay.`,
     { n: 2 },
     'a weekly target raised or put back',
     { undo: true }
@@ -853,7 +855,7 @@ const TABLE = {
   targetRaised: valued(
     'tap',
     (v: { muscle: string; sets: number; others: boolean }) =>
-      `${v.muscle} first, at ${count(v.sets, 'set')} a week.${v.others ? ' The other targets go down. Typed ones stay.' : ''}`,
+      `${v.muscle} target raised to ${count(v.sets, 'set')} a week.${v.others ? ' Your other targets go down to make room. Ones you typed stay.' : ''}`,
     { muscle: 'Hamstrings', sets: 13, others: true },
     'a weekly target raised',
     { undo: true }
@@ -868,14 +870,14 @@ const TABLE = {
   targetsDefault: fixed('tap', '**Weekly Set Targets** back to the defaults', 'Default Targets', { undo: true }),
   targetFollows: valued(
     'tap',
-    (v: { muscle: string; what: string }) => `${v.muscle} goes by ${v.what}`,
+    (v: { muscle: string; what: string }) => `${v.muscle} now follows ${v.what}`,
     { muscle: 'Chest', what: 'your plan' },
     "a muscle's own target taken off",
     { undo: true }
   ),
   trackedOnly: valued(
     'tap',
-    (v: { muscle: string }) => `${v.muscle} is tracked only`,
+    (v: { muscle: string }) => `${v.muscle}: sets count, no target`,
     { muscle: 'Forearms' },
     "a muscle's target taken off",
     { undo: true }
@@ -886,9 +888,9 @@ const TABLE = {
   savedToAccount: fixed('tap', 'Saved to your account', 'Save Now, saved'),
   demoCleared: fixed('tap', 'Demo data cleared', 'Clear Demo Data', { undo: true }),
   everythingErased: fixed('tap', 'Everything erased', 'Erase Everything', { undo: true }),
-  rirModeOff: fixed('tap', 'RIR off: every working set counts', 'Reps in Reserve set off in Settings'),
-  rirModeCal: fixed('tap', 'RIR corrected by your calibration sets', 'Reps in Reserve set to calibrated'),
-  rirModeOn: fixed('tap', 'RIR on, used as logged', 'Reps in Reserve set on'),
+  rirModeOff: fixed('tap', 'RIR is off. Every working set counts.', 'Reps in Reserve set off in Settings'),
+  rirModeCal: fixed('tap', 'Your calibration sets now correct your RIR', 'Reps in Reserve set to calibrated'),
+  rirModeOn: fixed('tap', 'RIR is on, just as you log it', 'Reps in Reserve set on'),
   halfCounts: valued(
     'tap',
     (v: { label: string }) => `${v.label} now counts as half a set`,
@@ -905,7 +907,7 @@ const TABLE = {
   ),
 
   // ---- The screen kept on, Today's fields.
-  wakeRefused: fixed('tap', 'This browser would not keep the screen on', 'Keep Screen On refused'),
+  wakeRefused: fixed('tap', "This browser won't keep the screen on", 'Keep Screen On refused'),
   bodyweightIn: valued(
     'tap',
     (v: { unit: string }) => `Bodyweight in ${v.unit}`,
@@ -948,11 +950,7 @@ const TABLE = {
   heightSet: valued('tap', (v: { height: string }) => `Height ${v.height}`, { height: "5'10" }, 'a height saved'),
 
   // ---- One workout open in two places.
-  editClosedElsewhere: fixed(
-    'news',
-    'The edit in progress was closed on another device.',
-    'an edit closed on another device'
-  ),
+  editClosedElsewhere: fixed('news', 'Your edit was closed on another device.', 'an edit closed on another device'),
   editingElsewhere: valued(
     'news',
     (v: { day: string; date: string }) => `Now editing ${v.day}, ${v.date}, opened on another device.`,
@@ -966,12 +964,12 @@ const TABLE = {
   ),
   editReplacedElsewhere: fixed(
     'news',
-    'The edit in progress was replaced by the workout on another device.',
+    'Your edit was replaced by the workout on another device.',
     'an edit replaced by a workout on another device'
   ),
   savedJoined: valued(
     'news',
-    (v: { where: string }) => `Your workout was saved ${v.where}. Sets done here since were added to it.`,
+    (v: { where: string }) => `Your workout was saved ${v.where}. Sets you did here since were added to it.`,
     { where: 'on another device' },
     'the workout finished elsewhere, sets done here joined to it'
   ),
@@ -1014,12 +1012,12 @@ const TABLE = {
   ),
   setsSavedHistory: fixed(
     'news',
-    'Sets ticked on another device were saved in **History**.',
+    'Sets you did on another device are saved in **History**.',
     'sets from another device kept as a workout'
   ),
   setsAddedHere: fixed(
     'news',
-    'Sets ticked on another device were added to the workout saved here.',
+    'Sets you did on another device were added to the workout saved here.',
     'sets from another device joined to a workout saved here'
   ),
   cardioSavedHistory: fixed(
@@ -1040,13 +1038,14 @@ const TABLE = {
   changedInTabs: valued(
     'news',
     (v: { n: number; later: boolean }) =>
-      `${v.n} item${v.n === 1 ? ' was' : 's were'} changed in two tabs at once. ${v.later ? 'The later change' : "The other tab's change"}${v.n === 1 ? ' was' : 's were'} kept.`,
+      `You changed ${v.n === 1 ? 'something' : `${v.n} things`} in two tabs at once. ${v.later ? 'The later change' : "The other tab's change"}${v.n === 1 ? ' was' : 's were'} kept.`,
     { n: 1, later: true },
     'one item changed in two tabs before either heard the other'
   ),
   editedOnTwo: valued(
     'news',
-    (v: { n: number }) => `${v.n} item${v.n === 1 ? ' was' : 's were'} edited on two devices. The later edit was kept.`,
+    (v: { n: number }) =>
+      `You edited ${v.n === 1 ? 'something' : `${v.n} things`} on two devices. The later edit was kept.`,
     { n: 1 },
     'one item changed on two devices'
   ),
@@ -1063,7 +1062,7 @@ const TABLE = {
   sessionUpdated: fixed('tap', 'Workout updated.', 'an edited workout saved'),
   workoutBack: fixed(
     'tap',
-    'Your workout in progress is back: **Resume** it on Today.',
+    'Your workout is back. **Resume** it on Today.',
     'the workout set aside for an edit, back once the edit ends'
   ),
   addWeightFirst: fixed('tap', 'Add the weight first', 'a tick on a set with no weight'),
@@ -1080,7 +1079,7 @@ const TABLE = {
   mixedLoad: valued(
     'tap',
     (v: { load: string; above: boolean; last: string; as: string }) =>
-      `${v.load} is ${v.above ? 'well above' : 'well below'} last time's ${v.last}. This one is logged as ${v.as}.`,
+      `${v.load} is ${v.above ? 'well above' : 'well below'} last time's ${v.last}. This one is in ${v.as}.`,
     { load: '60 kg', above: false, last: '135 lb', as: 'kg' },
     "a load far from last time's, in another unit",
     { ms: STAY_MS.seven }
@@ -1109,7 +1108,7 @@ const TABLE = {
   enterRepsFirst: fixed('tap', 'Enter reps first', 'Fill with no reps typed'),
   markNeeds: valued(
     'tap',
-    (v: { set: string }) => `${v.set} needs its own weight and reps`,
+    (v: { set: string }) => `${v.set} needs a weight and reps`,
     { set: 'Set 2' },
     'Mark All Done with a set that has nothing to take, or a number far off'
   ),
@@ -1131,19 +1130,19 @@ const TABLE = {
     'Same as Last Time',
     { undo: true }
   ),
-  noLastTime: fixed('tap', 'No last time to fill in from', 'Same as Last Time with no lift done before'),
+  noLastTime: fixed('tap', "You haven't done this one before", 'Same as Last Time with no lift done before'),
   dropAdded: fixed('tap', 'Drop set added', 'Add Drop Set'),
   savedForLater: fixed('tap', 'Saved. **Resume** it from Today.', 'Save for Later'),
 
   supersetPlan: fixed(
     'tap',
-    'Superset. **Complete Workout** offers to keep it in your plan.',
+    'Superset made. You can keep it in your plan when you tap **Complete Workout**.',
     'two exercises joined in a planned workout'
   ),
   supersetHere: fixed('tap', 'Superset for this workout', 'two exercises joined in a freestyle workout'),
   everyStarted: fixed(
     'tap',
-    'Every exercise is started, so nothing changed',
+    "You've started every exercise, so nothing changed",
     'Make It Lighter with every exercise started'
   ),
   madeLighter: valued(
@@ -1157,7 +1156,7 @@ const TABLE = {
   ),
   calBackIn: valued(
     'tap',
-    (v: { weeks: number }) => `The RIR check will come back in ${v.weeks} weeks`,
+    (v: { weeks: number }) => `The RIR check comes back in ${v.weeks} weeks`,
     { weeks: 4 },
     'Not Now on the RIR check'
   ),

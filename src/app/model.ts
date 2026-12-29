@@ -436,9 +436,8 @@ export type Why =
   /** Reps missed on a day under the lift's usual: the step up waits; `on`, that day, where the lift was done since. */
   | { k: 'missed'; on: string | null }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to
-      go up to; `one`, one set asks for more (Target's `one`): the reps last time, and whether three workouts in a row were
-      the same or the last one got its rep more. */
-  | { k: 'beat'; over: boolean; end?: End | null; one?: { reps: readonly number[]; run: boolean } }
+      go up to; `more`, every set asks for one rep more: last time's reps, and whether three workouts in a row were the same. */
+  | { k: 'beat'; over: boolean; end?: End | null; more?: { reps: readonly number[]; run: boolean } }
   /** One line of a lift of several, or of weeks or percentages. */
   | { k: 'line'; y: LineWhy };
 

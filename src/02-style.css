@@ -539,7 +539,7 @@ button.nav,a.nav{cursor:pointer;text-decoration:none}
 .go{flex:none;width:8px;height:8px;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:rotate(45deg);margin:0 3px 0 2px}
 /* What a line is, and its value at the right (view.ts kv). */
 .kv{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:6px 0;border:0;border-top:1px solid var(--line-soft);background:none;color:var(--ink);font:inherit;font-size:calc(14.5*var(--t));text-align:left}
-.kv span{flex:1 1 auto;min-width:0;color:var(--muted)}
+.kv span{flex:1 1 auto;min-width:0;color:var(--muted)}.kv>span{min-width:min-content}
 .kv b{font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
 /* The way back from a page inside a tab. */
 .bk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px 0 0;margin:8px 0 -14px;border:0;background:none;color:var(--muted);font:600 calc(14*var(--t)) var(--font);cursor:pointer}
@@ -842,8 +842,9 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 .strip .x{flex:1 1 100%;margin:0;font-size:calc(13*var(--t));line-height:1.35;color:var(--muted)}
 .strip div+.x{margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft)}
 .strip .x .ez{color:var(--blue)}
-/* The line "Back Off" is offered in keeps one height, with the offer or blank, so the sets under it stay put; the button takes a thumb past the line (tests/nextload.js part 4). */
-.strip .x.off{height:1.7em;line-height:1.7em;white-space:nowrap}
+/* The line "Back Off" is offered in keeps one height, with the offer or blank, so the sets under it stay put; the button takes a thumb past the line (tests/nextload.js part 4). Where the whole line has no room, a narrow phone or large text, the mark says it without the words. */
+.strip .x.off{container-type:inline-size;height:1.7em;line-height:1.7em;white-space:nowrap}
+@container (max-width:20.4em){.strip .x.off .wd{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 .strip .x.off .linkbtn{position:relative;padding:0}
 .strip .x.off .linkbtn::before{content:"";position:absolute;inset:-13px -6px}
 .bnote{margin:6px 0 0;padding:6px 9px;background:var(--surface-2);border-radius:var(--r-sm);color:var(--ink)}
@@ -1049,6 +1050,9 @@ button.mrow{min-height:45px;cursor:pointer}
 .lp-n .w{min-width:0;padding-bottom:4px;font-size:calc(13.5*var(--t));line-height:1.35;color:var(--muted)}
 .lp-n .w b{display:block;font-size:calc(14.5*var(--t));font-weight:650;color:var(--ink)}
 .up3{color:var(--green);font-weight:700}
+.dir{white-space:nowrap}.dir svg{width:.74em;height:.74em;fill:currentColor;vertical-align:-.02em}
+.dir.up3{color:var(--green)}.dir.dn3{color:var(--yellow)}.dir.fl3,.dir.op3{color:var(--muted)}.dir.plain{color:inherit}
+.nx3 .dir,.nav .dir,.kv .dir{display:inline;margin:0;font-size:inherit}
 .nx3{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:14px 16px;margin:16px 0 0}
 .nx3 h3{font:600 calc(11.5*var(--t)) var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .nx3 b{display:block;font-size:calc(20.5*var(--t));font-weight:700;line-height:1.3;letter-spacing:-.01em;margin-top:2px}
@@ -1297,7 +1301,8 @@ button.ns{cursor:pointer}
 .hero .hb[aria-expanded="true"]{background:var(--on-hero);color:var(--hero)}
 .hero .ht{background:color-mix(in srgb,var(--on-hero) 12%,transparent);color:var(--on-hero)}
 .hero .ht b{font-weight:700}
-.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line-soft);border:1px solid var(--card-b);border-radius:var(--r-lg);overflow:hidden}
+/* Rows of max-content: with auto rows, iPhone browsers keep a row's old height when the page gets narrower, and cut its words. */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:1px;background:var(--line-soft);border:1px solid var(--card-b);border-radius:var(--r-lg);overflow:hidden}
 .tile.wide{grid-column:1/-1;min-height:0}
 @media (min-width:620px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile.wide{grid-column:auto}}
 .tile{-webkit-appearance:none;appearance:none;font:inherit;color:var(--ink);text-align:left;background:var(--surface);border:0;border-radius:0;padding:14px 16px;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-height:108px;min-width:0}
@@ -1572,6 +1577,7 @@ input.need{box-shadow:0 0 0 2px var(--yellow)}
 @media (max-width:359px){#timer:not(.compact){gap:8px;padding:0 6px 0 8px}#timer .tdial{flex-basis:46px;height:46px}#timer:not(.compact) .tv{font-size:calc(24*var(--t))}#timer .tpill{min-width:44px;padding:0 6px}#timer .tskip{padding:0 4px}}
 #timer .tpill{height:44px;min-width:50px;padding:0 10px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:calc(15*var(--t));color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 #timer .tskip{background:transparent;color:var(--volt-line);min-width:44px;padding:0 6px}
+#timer.new{pointer-events:none}
 body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .overb{color:var(--yellow);font-weight:650}
 .cgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr);gap:8px;margin-top:8px}

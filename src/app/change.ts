@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { act } from './act';
 import type { CoachLine, SetsToAdd } from './coach';
-import { NONE_BEHIND, NOTHING, weakWord } from './coach';
+import { weakWord } from './coach';
 import { ML } from './library';
 import type { Score } from './model';
 import { activeRoutine, coach, EX, itemName, pushes, avgWeeks, shortLine, weakLineOf, weakSpots } from './live';
@@ -20,7 +20,7 @@ import { state, ui } from './store';
 import { sayWith } from './toast';
 import type { Day, PlanItem } from './types';
 import { WEEK_DAYS, count } from './util';
-import { navRow, tap, tipButton } from './view';
+import { dirMark, navRow, tap, tipButton } from './view';
 import type { Part } from './view';
 
 /** The weeks "Not Now" puts a change off for (a convention: the average it goes by is new by then). */
@@ -62,19 +62,24 @@ function buttons(c: CoachLine, later: boolean): Part {
     ? html`<button type="button" class="btn sm" data-act="brkOpen" data-k="deload">${go.label}</button>`
     : html`<button type="button" class="btn sm" ${tap('goDash', { sec: go.sec, m: go.m, ex: go.ex })}>${go.label}</button>`;
 }
+/** What to do, with the mark of what it names. */
+export const changeHead = (c: CoachLine): Part => (c.dir ? html`${dirMark(c.dir, { said: true })} ${c.head}` : c.head);
 /** What the change goes by, its reason behind an i, and its buttons. */
 export function changeBody(c: CoachLine, later = false): TemplateResult {
   const go = buttons(c, later);
-  return html`<p class="chg-s">${marked(c.said)}${c.why ? html` ${tipButton(c.why, 'Why')}` : nothing}</p>${go === nothing ? nothing : html`<div class="row u-mt10">${go}</div>`}`;
+  return html`${c.said || c.why ? html`<p class="chg-s">${marked(c.said)}${c.why ? html` ${tipButton(c.why, 'Why')}` : nothing}</p>` : nothing}${go === nothing ? nothing : html`<div class="row u-mt10">${go}</div>`}`;
 }
 /** A weak spot's row: the muscle and what its strength does, opening its page. */
 export const weakRow = (x: Score): TemplateResult =>
-  navRow(ML[x.m], 'muscleOpen', { sub: weakWord(x), data: { m: x.m } });
+  navRow(ML[x.m], 'muscleOpen', {
+    sub: html`${dirMark(x.word === 'down' ? 'down' : 'flat', { said: true })} ${weakWord(x)}`,
+    data: { m: x.m }
+  });
 /** The weak spots listed under the change. */
 const WEAK_SHOWN = 2;
 /* Where to put the work (V, 2026-12-27: "Where do I need to focus more?"): the coach's one change with its reason, then
    the muscles behind. A change about one lift is never Stats' headline (V, 2026-12-13): the lift's own page says it, and
-   here its place is taken by the first weak spot with what to do for it, or by saying that no muscle is behind. With Push Me to Progress off there is no card, and a change put off waits. */
+   here its place is taken by the first weak spot with what to do for it; with none, the lift going down is named under a head of its own, so the card never says all is well beside Today's coach. With Push Me to Progress off there is no card, and a change put off waits. */
 /** "Where to Focus", under Stats' Progress. */
 export function focusCard(): Part {
   if (!pushes()) return nothing;
@@ -85,7 +90,7 @@ export function focusCard(): Part {
     c.act?.sec === 'exercise'
       ? weak[0]
         ? weakLineOf(weak[0].m)
-        : { head: NOTHING, said: NONE_BEHIND, act: null }
+        : { head: 'One lift to look at', said: `${c.head}. ${c.said}`, act: c.act, ...(c.why ? { why: c.why } : {}) }
       : off
         ? null
         : c;
@@ -93,7 +98,7 @@ export function focusCard(): Part {
     rest = weak.filter(x => x.m !== named).slice(0, WEAK_SHOWN);
   if (!said && !rest.length) return nothing;
   return html`<section class="nx3 chg" id="dashSummary"><h3>Where to Focus</h3>${
-    said ? html`<b>${said.head}</b>${changeBody(said, true)}` : nothing
+    said ? html`<b>${changeHead(said)}</b>${changeBody(said, true)}` : nothing
   }${rest.map(weakRow)}</section>`;
 }
 

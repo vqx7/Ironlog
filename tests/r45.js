@@ -132,7 +132,7 @@ const PW = 'correct horse 45';
     const r0 = read(i0), r1 = read(later);
     return { i0, later, first: r0.cells, second: r1.cells, h0: r0.hint, h1: r1.hint, strips: [r0.strip, r1.strip], last: b0.last, prev: b0.prev, ph0: r0.ph, ph1: r1.ph, lastR: b0.lastR, repMin: d.ex[later].plan.repMin, copy: !!document.querySelector(`#blk-${later} [data-act="fillLast"]`) }; });
   ok(dup.later > dup.i0 + 1 && dup.first[0] === dup.prev[0] && dup.second.every(c => c === '–') && (dup.h1 || '').split(' · ')[0] === dup.last && (dup.h0 || '').split(' · ')[0] !== dup.last, 'the first block shows last time beside its rows; the later one shows dashes and the whole Last line', dup);
-  ok(dup.ph0[0] === String(dup.lastR[0]) && dup.ph1[0] === String(dup.repMin) && !dup.copy, 'its grey reps do not repeat the first block\'s either: the bottom of the range, and no Copy Last', dup);
+  ok(dup.ph0[0] === String(dup.lastR[0] + 1) && dup.ph1[0] === String(dup.repMin) && !dup.copy, 'its grey reps do not repeat the first block\'s either: the bottom of the range, and no Copy Last', dup);
   await G.ctx.close();
 
   // ---- 8. Auto-reorder (V 2026-10-13): the first set ticked on an exercise below untouched ones moves it up, to just after the last one touched.
@@ -219,7 +219,7 @@ const PW = 'correct horse 45';
     await B.page.evaluate(() => window.__ironlog.flush()); await wait(300);
     await A.page.evaluate(() => window.__ironlog.sync()); await wait(500);
     const t3 = await saidSince(A, m0);
-    ok(hadEdit && /edit in progress was closed on another device/.test(t3) && !/saved on another/.test(t3), 'an edit closed on the other phone says so, not saved', t3);
+    ok(hadEdit && /Your edit was closed on another device/.test(t3) && !/saved on another/.test(t3), 'an edit closed on the other phone says so, not saved', t3);
     ok(!A.errors.length && !B.errors.length, 'no page errors (two phones)', [...A.errors, ...B.errors]);
     await A.ctx.close(); await B.ctx.close();
   }
@@ -257,7 +257,7 @@ const PW = 'correct horse 45';
   ok(kept.aside === bad.length && kept.first && kept.diag === 0, 'a truncated save is kept aside at start, and the app opens fresh', kept);
   await I.page.evaluate(() => { const L = window.__ironlog; L.ACT.obAcctLater && L.ACT.obAcctLater(); L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
   const panel = await I.page.evaluate(() => { const p = document.getElementById('unreadPanel'); return p ? p.innerText : ''; });
-  ok(/could not be read/.test(panel) && /Restore It/.test(panel) && /Show Its Text/.test(panel) && /Forget It/.test(panel), 'Settings, Your data offers the save kept aside: Restore, Show Its Text, Forget', panel);
+  ok(/can't be opened by this version/.test(panel) && /Restore It/.test(panel) && /Show Its Text/.test(panel) && /Delete It/.test(panel), 'Settings, Your data offers the save kept aside: Restore, Show Its Text, Delete', panel);
   await I.page.click('[data-act="unreadShow"]'); await wait(80);
   const shown = await I.page.evaluate(() => (document.getElementById('mText') || {}).value || '');
   ok(shown === bad, 'Show Its Text shows the save exactly, as text'); await I.page.evaluate(() => window.__ironlog.ACT.mClose());

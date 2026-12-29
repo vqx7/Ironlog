@@ -31,7 +31,7 @@ import { liftRows } from './todaycard';
 import { group, markup, minPart, navRow, tipButton } from './view';
 import type { Part } from './view';
 import { closeX } from './sheetsmisc';
-import { isDone } from './setkinds';
+import { setsDoneIn } from './setkinds';
 
 /** A sheet of rows: its title, what follows it, and its body. */
 const sheet = (id: string, title: string, body: Part): TemplateResult =>
@@ -46,7 +46,7 @@ function donePart(s: Session): TemplateResult {
       .prs.filter(p => p.big && p.sid === s.id)
       .map(p => p.exId)
   );
-  const sets = s.ex.reduce((n, b) => n + b.sets.filter(isDone).length, 0);
+  const sets = setsDoneIn(s);
   return html`<p class="small muted dayh"><b>${workoutName(s)}</b>${easyTag(s) ? html` <span class="tag">${easyTag(s)}</span>` : nothing} · ${[sessTm(s), count(sets, 'set'), s.durMin ? `${s.durMin} min` : ''].filter(Boolean).join(' · ')}</p>
 ${group(
   cardsOf(s.ex).map(([b, ...more]) =>
@@ -128,11 +128,11 @@ export function changeSheet(m: {
       ? go(
           'startShort',
           'Short on Time',
-          `${SHORT_CHOICES[0]} to ${SHORT_CHOICES[SHORT_CHOICES.length - 1]} minutes. The main lifts stay`,
+          `${SHORT_CHOICES[0]} to ${SHORT_CHOICES[SHORT_CHOICES.length - 1]} minutes. Keeps your main lifts`,
           here
         )
       : nothing,
-    !m.free && ready ? go('eqOpen', 'Limited Equipment', 'Swaps what your gym lacks', here) : nothing,
+    !m.free && ready ? go('eqOpen', 'Limited Equipment', "Swaps lifts you don't have the gear for", here) : nothing,
     go('pickToday', 'Pick for Me', 'Which day fits best today, and why'),
     m.free ? nothing : go('startFree', 'Freestyle', 'Your plan stays where it is'),
     go('cardioNew', 'Log Cardio', 'Cardio or mobility on its own')
@@ -162,7 +162,7 @@ export function changeSheet(m: {
               `Skip ${skip.day.name}`,
               weekly
                 ? "It won't count as missed"
-                : `${R.days[nextTrainIdx(R, skip.i)]?.name ?? 'The next one'} is ready instead`,
+                : `${R.days[nextTrainIdx(R, skip.i)]?.name ?? 'The next one'} is up instead`,
               skip
             ),
             'Not Today'
@@ -198,7 +198,7 @@ export function pickTodaySheet(): TemplateResult {
   return sheet(
     'ptH',
     'Pick for Me',
-    html`${best.ready < READY.rest ? html`<p class="callout yellow u-m0">Every day left works muscles trained in the last day or two. Resting is fine. To train anyway, the first is the most rested.</p>` : nothing}${group(
+    html`${best.ready < READY.rest ? html`<p class="callout yellow u-m0">Every workout left hits muscles you trained in the last day or two. Resting is fine. If you still want to train, the top one is the most rested.</p>` : nothing}${group(
       top.map((x, k) =>
         startRow(
           k ? x.day.name : html`${x.day.name} <i class="fit">Best Fit</i>`,
@@ -235,7 +235,7 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
       html`${date('When You Lifted It')}
   <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
   <p class="small muted u-m10-0-0">Then type the weight and reps and tap <b>Complete Workout</b>. ${tipButton(
-    "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next weight starts from it, lighter for the time since; recent workouts take over once you have them. A later set is a PR only when it's stronger.",
+    "Saves as a past workout with one set and shows in **All-Time Bests**. If it's all you've logged for that lift, your next weight starts from it, lighter for the time off, until you have recent workouts. After that, a set has to beat this one to be a PR.",
     'About bests from before'
   )}</p>`
     );
@@ -263,6 +263,6 @@ export function pastSheet(m: { date: string; old?: true | undefined }): Template
       ),
       navRow('Freestyle', 'pastGo', { sub: 'Any exercises', data: { day: 'free' } })
     ])}</div>
-<div class="row spread">${on.length ? nothing : html`<button type="button" class="btn sm" data-act="restedOn">I Rested</button>`}<span class="small muted">No timer. Type each set. ${tipButton('A set counts as done once its reps are typed. Last time, targets, and PRs are read as of that date.', 'About quick entry')}</span></div>`
+<div class="row spread">${on.length ? nothing : html`<button type="button" class="btn sm" data-act="restedOn">I Rested</button>`}<span class="small muted">No timer. Type each set. ${tipButton('A set counts as done once you type its reps. Last time, targets, and PRs are all as of that date.', 'About quick entry')}</span></div>`
   );
 }

@@ -108,7 +108,7 @@ const r5 = v => Math.round(v / 5) * 5;
           L.ui.tab = 'dash'; L.render(); const dash = document.getElementById('view').innerText;
           /* 3.0: a lift's own page says what Stats' line for it said. `came` is how far it has come ("Up · 185×8 to 195×9" where it is going up, the two sets alone otherwise),
              `tip` how its trend was read, behind the i beside it ("No clear change over 12 weeks. About …"), `next` the card of what is next, where a fall is said again; `head` is the three. */
-          return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; const pg = window.__t.lift(id); return [id, { word: s.trend && s.trend.word, came: pg.came, tip: pg.tip, head: [pg.came, pg.tip, pg.next].join(' '), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
+          return { dashBad: /NaN|undefined|Infinity/.test(dash), lifts: Object.fromEntries(ids.map(id => { const s = I.exStats[id] || {}; const pg = window.__t.lift(id); return [id, { word: s.trend && s.trend.word, came: pg.came, mark: pg.mark, tip: pg.tip, head: [pg.came, pg.tip, pg.next].join(' '), prs: I.prs.filter(p => p.exId === id).length }]; })), coach: L.coach().text }; }, [LIFTS.map(x => x.id), LB]);
         report = { rows, st };
       }
       errors.push(...P.errors);
@@ -128,7 +128,12 @@ const r5 = v => Math.round(v / 5) * 5;
       ok(lo >= 0.85, T + Lf.id + ': never under 85% of it after the first month', ratios.map(v => +v.toFixed(2)));
       // Reps asked can be done: the lifter reached the bottom of the range on the first set.
       // Reps asked can be done: the first set reaches what the app asked (the bottom of the range, or the stated aim after a large step).
-      const asks = x => { const t = /(\d+)\+ reps over (?:your first )?(\d+) sets/.exec(x.target); return x.aim != null ? x.aim : t ? Math.min(Lf.min, Math.floor(+t[1] / +t[2])) : Lf.min; };
+      // A count is what last time gave and one more, over its sets; "9, 8, 7 reps, one more than last time" is that said set by set. Either way what the app takes as doable is last time's.
+      const asks = x => {
+        if (x.aim != null) return x.aim;
+        const t = /(\d+)\+ reps over (?:your first )?(\d+) sets/.exec(x.target), each = /for ([\d, ]+) reps, one more than last time/.exec(x.target), n = each ? each[1].split(',').map(Number) : [];
+        return Math.min(Lf.min, t ? Math.floor(+t[1] / +t[2]) : n.length ? Math.floor((n.reduce((s, v) => s + v, 0) - n.length) / n.length) : Lf.min);
+      };
       const missed = after.filter(x => x.reps[0] < asks(x)).length;
       // Every set at the top of the range brings more load the next time (a deload's and an eased day's aside).
       const stuck = work.slice(0, -1).filter((x, k) => x.reps.every(r => r >= Lf.max) && !(work[k + 1].w > x.w));
@@ -147,7 +152,7 @@ const r5 = v => Math.round(v / 5) * 5;
         const gainShown = did(work[work.length - 1]) / did(work[3]) - 1;
         ok(gainApp > 0 && gainShown >= gainTrue * (WEEKS - 4) / (WEEKS - 1) - 0.06, T + Lf.id + ': the load grows with the lifter (' + (gainApp * 100).toFixed(1) + '% from week 4, true gain ' + (gainTrue * 100).toFixed(1) + '% over 16 weeks)', { gainApp, gainTrue });
         ok(['up', 'unclear'].includes(s.word), T + Lf.id + ': never said to show no gain, or to be down', s.word);
-        ok((/^Up\b/.test(s.came) || /\bNo clear change over \d+ weeks/.test(s.tip)) && !/\bdown\b|Stalled/i.test(s.head), T + Lf.id + ': Stats reads it as rising (or not yet clear), never down', s.head);
+        ok((s.mark === 'Up' || s.mark === "Can't tell yet") && !/\bdown\b|Stalled/i.test(s.head), T + Lf.id + ': Stats reads it as rising (or not yet clear), never down', s.head);
         ok(s.prs >= 2, T + Lf.id + ': PRs are logged as it grows', s.prs);
       } else {
         ok(s.word && s.word !== 'up', T + Lf.id + ' (flat): never said to be going up', s.head);

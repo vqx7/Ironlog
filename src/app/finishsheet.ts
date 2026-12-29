@@ -66,7 +66,7 @@ function leftOut(card: readonly DraftBlock[]): string {
   const cut = card.filter(b => b.sets.some(s => !s.done && !s.warm));
   const stays = cut.every(b => blockProgress({ ...b, sets: b.sets.filter(s => s.done) })?.stays);
   const work = card.flatMap(b => b.sets.filter(s => !s.warm));
-  return `${work.filter(s => s.done).length} of ${count(work.length, 'set')} done.${stays ? ' Target stays the same.' : ''}`;
+  return `${work.filter(s => s.done).length} of ${count(work.length, 'set')} done.${stays ? ' Same target next time.' : ''}`;
 }
 
 /** A lift's row. */
@@ -84,7 +84,7 @@ function liftRow(d: Draft, card: readonly DraftBlock[]): TemplateResult {
       html`<button type="button" class="linkbtn lk" data-act=${act} data-b=${b}>${name}</button>`;
   const n = noLoad.length,
     lack = ex.assist
-      ? `No help on ${count(n, 'set')}, so ${n === 1 ? 'it reads' : 'they read'} as your full bodyweight`
+      ? `No help typed on ${count(n, 'set')}, so ${n === 1 ? 'it counts' : 'they count'} as your full bodyweight`
       : begun
         ? `No weight on ${count(n, 'set')}, so ${n === 1 ? "it can't be a PR" : "they can't be PRs"}`
         : 'No weight yet';

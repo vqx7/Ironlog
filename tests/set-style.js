@@ -118,7 +118,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     const P = await planPage(FILE, { items: ITEMS, sessions: LOG }); await plan(P, 'u1'); await style(P, 'u1', 'heavy');
     await tap(P, '.ied [data-act="lnOpen"]', 1);
     is(await ev(P, () => [...document.querySelectorAll('.ied [data-ln]')].map(e => [e.dataset.ln, e.value])), [['n', '3'], ['lo', '8'], ['hi', '10'], ['rest', '']], '3. a row opened has its sets, reps and rest');
-    ok(/up when every set reaches 10\. Never heavier than the 5-rep set\./.test((await text(P, '.ied .rwb .small')).join(' ')), '3. and says how its weight goes', await text(P, '.ied .rwb .small'));
+    ok(/up once every set hits 10 reps\. It never goes heavier than the 5-rep set\./.test((await text(P, '.ied .rwb .small')).join(' ')), '3. and says how its weight goes', await text(P, '.ied .rwb .small'));
     await type(P, '.ied [data-ln="n"]', 4); await type(P, '.ied [data-ln="lo"]', 6); await type(P, '.ied [data-ln="rest"]', 90);
     is((await item(P, 'u1')).sp, sorted({ weeks: [{ lines: [{ n: 1, lo: 5, hi: 5 }, { n: 4, lo: 6, hi: 10, rest: 90 }] }], by: 'heavy' }), '3. numbers typed are kept, and the style keeps its name');
     is((await workout(P, 'bench')).map(x => x[0]), [1, 4], '3. and the workout has them');
@@ -129,7 +129,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     await P.page.selectOption('.ied [data-lnfrom]', 'off'); await wait(200);
     let r = await rows(P); is([r[1][0], await P.page.inputValue('.ied [data-ln="pc"]')], ['4 × 10 10% lighter', '10'], '3. "Lighter by %" starts at 10% and says so on its row');
     // 210 x 5 is this lifter's five: 190 is a tenth under it, and more than they can lift ten times.
-    is([r[1][1], /10% lighter than set 1 is 190\slb, too heavy for 10 reps\./.test((await text(P, '.ied .rwb .small')).join(' '))], ['175 lb', true], '3. at 10 reps the weight is lighter than its percent, and says why', await text(P, '.ied .rwb .small'));
+    is([r[1][1], /10% lighter than set 1 is 190\slb, too heavy for 10 reps, so go lighter\./.test((await text(P, '.ied .rwb .small')).join(' '))], ['175 lb', true], '3. at 10 reps the weight is lighter than its percent, and says why', await text(P, '.ied .rwb .small'));
     await type(P, '.ied [data-ln="lo"]', 5); await type(P, '.ied [data-ln="hi"]', 5); r = await rows(P); is(r.map(x => x[1]), ['210 lb', '190 lb'], '3. at 5 it is 10% under the heaviest, on a load the bar makes');
     await type(P, '.ied [data-ln="pc"]', 20); r = await rows(P); ok(+bare(r[1][1]) === Math.round((+bare(r[0][1]) * 0.8) / 5) * 5, '3. a percent typed moves it', r);
     await type(P, '.ied [data-ln="hi"]', 10); await type(P, '.ied [data-ln="lo"]', 10); await P.page.selectOption('.ied [data-lnfrom]', 'top'); await wait(200); is((await rows(P)).map(x => /Heaviest/.test(x[0])), [false, true], '3. "Heaviest Set" marks one row');
@@ -181,7 +181,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
   }
   if (run(6)) {
     const P = await planPage(FILE, { items: ITEMS, sessions: LOG }); await plan(P, 'u0'); await style(P, 'u0', '531');
-    is((await text(P, '.ied .grid3 p.two'))[0], asDrawn('Every percent is of this. About 90% of your best lately, 302 lb.').replace(/\u00a0/g, ' '), '6. "Plan Max" says what it is, and of what');
+    is((await text(P, '.ied .grid3 p.two'))[0], asDrawn('Your percentages go by this. About 90% of your best lately, 302 lb, is a good start.').replace(/\u00a0/g, ' '), '6. "Plan Max" says what it is, and of what');
     await type(P, '.ied [data-pmax]', 300); is([(await weeks(P))[0][1], Math.round((await lift(P, 'backSquat')).pmax / 0.45359237)], ['195×5, 225×5, 255×5+', 300], '6. one typed moves every week at once, and is kept on the lift');
     await type(P, '.ied [data-pmax]', 0); is([Math.round((await lift(P, 'backSquat')).pmax / 0.45359237), await P.page.inputValue('.ied [data-pmax]')], [300, '300'], '6. 0 is no max: the one there was stays, on screen too'); ok(/Enter a training max over 0, or leave it blank/.test(await ev(P, () => document.body.innerText)), '6. and why is said');
     await type(P, '.ied [data-pmax]', ''); is([await said(P, 'u0'), (await lift(P, 'backSquat')).pmax ?? null], ['5/3/1, no training max yet', null], '6. left blank: none, and the line says so');
@@ -195,7 +195,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
     const P = await planPage(FILE, { items: ITEMS }); await plan(P, 'u1'); await tap(P, '.ied [data-act="styleOpen"]'); await wait(200);
     is(await ev(P, () => [...document.querySelectorAll('#modal [data-act="stylePick"] span')].map(e => e.innerText)), ['3 × 8-10', '1 × 5, then 3 × 8-10', '12, 10, 8, 6 reps, heavier each set', '3 weeks of 5, 3, and 1 reps, from a training max', 'Your own sets, percentages, and weeks'], '7. nothing logged: the sheet makes up no weight'); ok(/Weights show after your first workout\./.test((await text(P, '#modal p')).join()), '7. and says when they come');
     await tap(P, '#modal [data-act="stylePick"][data-k="heavy"]'); await wait(250); is([(await rows(P)).map(x => x[1]), (await text(P, '.ied .rwn')).join()], [['–', '–'], 'Weights show after your first workout.'], '7. a dash for each, and the same line');
-    await style(P, 'u1', '531'); is([await said(P, 'u1'), await P.page.inputValue('.ied [data-pmax]'), (await text(P, '.ied .grid3 p.two'))[0]], ['5/3/1, no training max yet', '', 'Type about 90% of your best, or leave it blank: your first workout finds it.'], '7. "5/3/1": no max made up, and what to do about it');
+    await style(P, 'u1', '531'); is([await said(P, 'u1'), await P.page.inputValue('.ied [data-pmax]'), (await text(P, '.ied .grid3 p.two'))[0]], ['5/3/1, no training max yet', '', 'Type about 90% of your best single, or leave it blank and your first workout finds it.'], '7. "5/3/1": no max made up, and what to do about it');
     await shut(P);
   }
   if (run(8)) {

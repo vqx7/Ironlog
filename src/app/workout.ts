@@ -24,7 +24,7 @@ import { NO_MAX, needsSaid } from './askwords';
 import { NOTE_ICON } from './icons';
 import { loadNote, emptyLoad } from './loads';
 import { CHK_Q } from './coach';
-import { rirScale, rirOff, effShow, effName } from './effort';
+import { rirScale, effShow, effName } from './effort';
 import { prefGet, BWASK_KEY } from './storage';
 import {
   appU,
@@ -180,8 +180,8 @@ function keysOf<X extends object>(xs: readonly X[], id: (x: X) => string | undef
 function sideTip(ex: ExerciseLike): string | null {
   if (!ex.perSide) return null;
   return ex.timed
-    ? 'Seconds per side: seconds for one side; do the same on the other.'
-    : 'Reps per side: reps for one side; do the same on the other. One set still counts as one set.';
+    ? 'Time one side, then do the same on the other. Both sides together are one set.'
+    : 'Count the reps on one side, then do the same on the other. Both sides together are one set.';
 }
 
 /** A load of the workout with what the number covers, "50 lb per dumbbell" (rowLoadBare). */
@@ -270,10 +270,10 @@ export function readyCard(d: Draft, low: number): Part {
   const open = d.ex.some(b => !b.light && !b.sets.some(x => !x.warm && !rowBlank(x)));
   const left = remainMin(d);
   if (low >= 2 && !open && d.ex.some(b => b.light))
-    return html`<p class="callout u-m8-0-0" id="readyCard">Made lighter: the exercises not started are ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>`;
+    return html`<p class="callout u-m8-0-0" id="readyCard">Exercises you haven't started are lighter now: ${shareWords(LIGHTER_SET_SHARE)} the sets at about ${pctOf(LIGHT_SHARE)}% of the weight.</p>`;
   if (low < 2)
-    return html`<p class="callout u-m8-0-0" id="readyCard">Keep the loads. Leave an extra rep ${rirOff() ? 'to spare' : 'in reserve'} if it feels heavy.</p>`;
-  return html`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Low readiness today. ${tipButton(`A lighter or shorter workout fits a low day better than pushing. **Make It Lighter** changes only the exercises not started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, nothing to beat.`)}</p><div class="row u-mt8">${open ? html`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ''}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ''}</div></div>`;
+    return html`<p class="callout u-m8-0-0" id="readyCard">Keep your weights. If it feels heavy, stop a rep earlier.</p>`;
+  return html`<div class="callout yellow u-m8-0-0" id="readyCard"><p class="u-m0">Sounds like a rough day. ${tipButton(`A lighter or shorter workout beats forcing it. **Make It Lighter** changes only the exercises you haven't started: ${shareWords(LIGHTER_SET_SHARE)} the sets, about ${pctOf(LIGHT_SHARE)}% of the weight, no targets.`)}</p><div class="row u-mt8">${open ? html`<button class="btn sm" data-act="makeLight">Make It Lighter</button>` : ''}${left > 0 ? html`<button class="btn sm" data-act="shortOpen">Short on Time</button>` : ''}</div></div>`;
 }
 
 /* Bodyweight, asked once in the first session with a bodyweight lift when
@@ -283,7 +283,7 @@ export function readyCard(d: Draft, low: number): Part {
 function bwAskCard(d: Draft): Part {
   if (d.editingId || d.past || state.bodyweights.length || !d.ex.some(b => EX(b.exId).bw)) return '';
   if (prefGet(BWASK_KEY) || bwFirstOnToday()) return '';
-  return html`<div class="card" id="bwAsk"><p class="small u-m0-0-8"><b>Your Bodyweight</b>, for bodyweight lifts ${tipButton('It counts in bodyweight lifts, for weight lifted and estimates. Logged as a weigh-in for today; add more on Today, under Body.', 'About bodyweight')}</p>
+  return html`<div class="card" id="bwAsk"><p class="small u-m0-0-8"><b>Your Bodyweight</b>, for bodyweight lifts ${tipButton("Pull-ups, dips, and push-ups lift your bodyweight, so it goes into their numbers. Saved as today's weigh-in.", 'About bodyweight')}</p>
   <div class="row"><label class="field u-f1_m0" for="bwVal"><span class="vh">Bodyweight (${bodyU()})</span>${bodyField('bwVal', { placeholder: `Weight (${bodyU()})`, label: `Bodyweight (${bodyU()})` })}</label>${bodyUnitTap('bwVal')}<button class="btn sm primary" data-act="addBW">Save</button><button class="btn sm" data-act="bwAskNo">Not Now</button></div></div>`;
 }
 
@@ -445,7 +445,7 @@ function aheadWords(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): Pa
   if (did.length) return `${setsDone(ex, did)} · ${did.length} of ${work.length} sets${kg}`;
   const first = !ex.bw && !ex.timed && !card.some(x => x.sets.some((_, i) => effW(x, i, d.date) != null)),
     need = b.inj
-      ? html`<span class="ij">${b.head || `${injLabel(b.inj)} protected`}</span>`
+      ? html`<span class="ij">${b.head || `${injLabel(b.inj)}: go easy`}</span>`
       : b.head || (b.ln?.find ? NO_MAX : first ? 'First time' : needsSaid(card.map(x => needNow(x, ex))));
   // The columns' heading says "Reps/side" once the lift is open; ahead, its line does.
   return html`${planWords(d, card, ex)}${ex.perSide ? ' per side' : ''} · ${need}${kg}`;
@@ -548,7 +548,7 @@ function footPart(d: Draft, card: readonly DraftBlock[]): TemplateResult {
   return html`<div class="foot"><span class="ss1"><button type="button" data-act="sDel" data-b=${b} aria-label=${`Remove a set of ${ex.name}`} ?disabled=${!at.sets.length}>−</button><span aria-hidden="true">Set</span><button type="button" data-act="sAdd" data-b=${b} aria-label=${`Add a set to ${ex.name}`}>+</button></span>${
     ex.timed || !card.some(x => x.sets.some(s => s.done && isMain(s)))
       ? ''
-      : html`<button type="button" class="btn sm" data-act="dropAdd" data-b=${d.ex.indexOf(dropLine(card))} aria-label=${`Add a drop set to ${ex.name}`} data-tip=${`About ${pctOf(DROP_START)}% of the last working weight, in your steps. Counts as half a set and never sets a target.`}>+ Drop</button>`
+      : html`<button type="button" class="btn sm" data-act="dropAdd" data-b=${d.ex.indexOf(dropLine(card))} aria-label=${`Add a drop set to ${ex.name}`} data-tip=${`About ${pctOf(DROP_START)}% of your last working weight. Counts as half a set, and your targets ignore it.`}>+ Drop</button>`
   }${
     state.settings.timerMode !== 'off' && +at.plan.rest > 0 && !d.past && !d.editingId
       ? html`<button type="button" class="btn sm rest" data-act="tStart" data-b=${b} aria-label=${`Start a ${at.plan.rest} second rest`} data-tip="Start the rest timer">⏱</button>`
@@ -576,7 +576,7 @@ interface Scene {
 /** A lift's note and its menu, on every card with sets left. */
 function headBtns(b: DraftBlock, bi: number, name: string): TemplateResult {
   const noted = !!b.note || !!b.pics?.length;
-  return html`<button type="button" class=${'ib' + (noted ? ' hasnote' : '')} aria-label=${noted ? `Note on ${name}: edit` : `Add a note to ${name}`} data-act="bNote" data-b=${bi} data-tip="A note or a picture: a cue, a seat setting, a niggle">${markup(NOTE_ICON)}</button><button type="button" class="ib" aria-label=${`Options for ${name}`} data-act="bMenu" data-b=${bi}>⋯</button>`;
+  return html`<button type="button" class=${'ib' + (noted ? ' hasnote' : '')} aria-label=${noted ? `Note on ${name}: edit` : `Add a note to ${name}`} data-act="bNote" data-b=${bi} data-tip="A form cue, your seat setting, a sore elbow. Add a picture too.">${markup(NOTE_ICON)}</button><button type="button" class="ib" aria-label=${`Options for ${name}`} data-act="bMenu" data-b=${bi}>⋯</button>`;
 }
 
 /** The head of a lift ahead: its name, its plan and target, the note on it and the machine it is on, a line each; a tap opens it. */
@@ -604,7 +604,7 @@ function openHead(sc: Scene, card: DraftBlock[], g: Group | null): TemplateResul
   return html`<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
       <div class="bh-btns">${headBtns(b, bi, ex.name)}</div>
       <div class="bh-sub"><p class="small muted">${groupTag(g)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords(d, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
-      ${machineLine(b.exId, bi)}${d.editingId ? '' : stripPart(d, card, sc.seen)}${bi === sc.bwAt ? bwWarn(b.exId, d.date) : ''}${!d.editingId && easierOf(b.exId) ? html`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Assisted Version</button></div>` : ''}${bi === sc.calAt ? html`<p class="small caldue">Due for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
+      ${machineLine(b.exId, bi)}${d.editingId ? '' : stripPart(d, card, sc.seen)}${bi === sc.bwAt ? bwWarn(b.exId, d.date) : ''}${!d.editingId && easierOf(b.exId) ? html`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Assisted Version</button></div>` : ''}${bi === sc.calAt ? html`<p class="small caldue">Time for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${b.lastNote && !b.note ? html`<p class="small lnote">Your note from ${fmtDate(b.lastNote.date)}: ${b.lastNote.text}</p>` : ''}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b.note}>${b.note}</p>${picStrip(bi, false)}
       ${headRow(ex)}`;
@@ -690,7 +690,7 @@ export function viewWorkout(d: Draft): TemplateResult {
   ${d.past || d.editingId ? html`<div class="row lh-row">${dateField(d)}${minField(d)}</div>` : nothing}</div></div>
   ${
     d.free
-      ? html`<label class="field u-mt8">Name<input type="text" data-bind="draftName" maxlength=${LIMITS.name} .value=${fieldValue(d.dayName || '')}></label><p class="small muted u-m4-0-0">Not tied to a routine day, so your cycle stays put.</p>`
+      ? html`<label class="field u-mt8">Name<input type="text" data-bind="draftName" maxlength=${LIMITS.name} .value=${fieldValue(d.dayName || '')}></label><p class="small muted u-m4-0-0">Not one of your plan's days, so your plan stays where it is.</p>`
       : ''
   }
   ${d.past ? '' : readyCard(d, chkLow(d))}${bwAskCard(d)}${

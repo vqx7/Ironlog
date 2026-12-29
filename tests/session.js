@@ -608,13 +608,20 @@ const main = async () => {
     await P.tap(btn('bMenu', 0), 250); await P.tap('#modal [data-act="bMenuDo"][data-op="bSs"]', 300);
     const d = await P.draft();
     ok(d.ex[0].plan.ss && d.ex[0].plan.ss === d.ex[1].plan.ss, 'L-15: the exercise and the next are one superset', d.ex.map(b => b.plan.ss));
-    ok((await P.toasts()).includes('Superset. Complete Workout offers to keep it in your plan.'), 'L-15: "Superset. Complete Workout offers to keep it in your plan."', await P.toasts());
+    ok((await P.toasts()).includes('Superset made. You can keep it in your plan when you tap Complete Workout.'), 'L-15: "Superset made. You can keep it in your plan when you tap Complete Workout."', await P.toasts());
     await P.ev(() => { window.__ironlog.timer.end = 0; });
     await P.tap(tick(0, 0));
     ok(!((await P.ev(() => window.__ironlog.timer.end)) > (await P.ev(() => Date.now()))), 'L-15: the first exercise\'s set starts no rest while its partner has a set to do');
     await P.tap(tick(1, 0));
     const l = await P.ev(() => Math.round((window.__ironlog.timer.end - Date.now()) / 1000));
     ok(l > 0, 'L-15: the partner\'s set, the round\'s last, starts the rest', l);
+    // The second round the other way about: the partner first (NEW-574). No rest between the two, and a full one after.
+    const on = () => P.ev(() => Math.max(0, Math.round((window.__ironlog.timer.end - Date.now()) / 1000)));
+    await P.ev(() => { window.__ironlog.timer.end = 0; });
+    await P.tap(tick(1, 1));
+    ok((await on()) === 0, 'L-15: the partner done first, no rest starts while the first exercise has its set of the round to do', await on());
+    await P.tap(tick(0, 1));
+    ok((await on()) > 0, 'L-15: and the round done, the rest starts', await on());
     await P.close();
   }
 
@@ -769,7 +776,7 @@ const main = async () => {
     while (await P.modal()) { const mm = await P.modal(); if (asks(mm)) await mOk(P); else { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } }
     const last = await P.ev(() => window.__ironlog.state.sessions.find(x => x.id === 'last'));
     ok(last && last.ex[0].sets[2].r === 8 && last.date === '2026-11-07', 'L-19: Finish saves the edit into that session, on its own date', last && last.ex[0].sets.map(x => x.r));
-    ok((await P.toasts()).some(x => x === 'Workout updated. Your workout in progress is back: Resume it on Today.'), 'L-19: "Workout updated." and the workout set aside is back', await P.toasts());
+    ok((await P.toasts()).some(x => x === 'Workout updated. Your workout is back. Resume it on Today.'), 'L-19: "Workout updated." and the workout set aside is back', await P.toasts());
     const back = await P.draft();
     ok(back && !back.editingId && back.ex[0].sets[0].done, 'L-19: the workout in progress is back as it was', back && back.ex[0].sets.map(x => x.done));
     await P.close();
@@ -792,7 +799,7 @@ const main = async () => {
     await P.tap('#view [data-act="finish"]', 300);
     while (await P.modal()) { const mm = await P.modal(); if (asks(mm)) await mOk(P); else { await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150); } }
     const back = await P.draft();
-    ok(back && !back.editingId && back.ex[0].sets[0].done && (await P.toasts()).some(x => /Your workout in progress is back/.test(x)), 'L-19: and the edit saved then brings it back as it was (REV16-C1)', back && back.ex[0].sets.map(x => x.done));
+    ok(back && !back.editingId && back.ex[0].sets[0].done && (await P.toasts()).some(x => /Your workout is back/.test(x)), 'L-19: and the edit saved then brings it back as it was (REV16-C1)', back && back.ex[0].sets.map(x => x.done));
     await P.close();
   }
   if (run('L-19')) {
@@ -819,7 +826,7 @@ const main = async () => {
     await reopen('2026-12-12T09:00:00');
     const gone = await P.ev(() => ({ card: !!document.getElementById('parkedCard'), held: localStorage.getItem(window.__ironlog.KEY + '.parked') }));
     const said = await P.toasts();
-    ok(!gone.card && gone.held == null && said.includes('The workout set aside was removed: it was kept until Dec 11.'), 'L-19: opened the day after, it is removed and the app says so: "The workout set aside was removed: it was kept until Dec 11." (NEW-96)', { gone, said });
+    ok(!gone.card && gone.held == null && said.includes('The workout you set aside is gone. It was kept until Dec 11.'), 'L-19: opened the day after, it is removed and the app says so: "The workout you set aside is gone. It was kept until Dec 11." (NEW-96)', { gone, said });
     // A copy set aside by a build before 2.57 carries no date: its 30 days count from the day this build first opens
     // with it, so it is never removed sooner than its card could say.
     // As 2.56 wrote it: the account and the workout, no date.
@@ -895,7 +902,7 @@ const main = async () => {
     ok(s0.done && s0.r === 0 && (await P.toasts()).includes('Logged as missed.') && !(await P.toasts()).some(t => /counts toward|step up/.test(t)), 'L-21: a set ticked with 0 reps is logged as missed, and says so in three words: "Logged as missed." (V, 2026-11-14)', { s0, t: await P.toasts() });
     await P.page.fill(field('w', 0, 1), '95'); await P.page.fill(field('r', 0, 1), '0'); await P.tap(tick(0, 1));
     const m = await P.modal();
-    ok(m && m.kind === 'confirm' && /0 reps at a weight well under today's working weight/.test(m.text) && !(await P.draft()).ex[0].sets[1].done, 'L-21: 0 at a load well under the session\'s working load asks first, and nothing is ticked yet', m);
+    ok(m && m.kind === 'confirm' && /0 reps\? That's much lighter than your other sets today\./.test(m.text) && !(await P.draft()).ex[0].sets[1].done, 'L-21: 0 at a load well under the session\'s working load asks first, and nothing is ticked yet', m);
     await P.close();
   }
 
@@ -972,7 +979,7 @@ const main = async () => {
     ok(d.ex.map(b => b.exId).join() === 'bench,dbBench,dbLateral', 'L-24: the new lift goes right after the one swapped', d.ex.map(b => b.exId));
     ok(d.ex[0].sets.length === 1 && d.ex[0].sets[0].done && Math.round(d.ex[0].sets[0].w / LB) === 185, 'L-24: the set ticked stays with the bench, as it was done', d.ex[0].sets);
     ok(d.ex[1].sets.length === 2 && d.ex[1].sets.every(x => !x.done), 'L-24: the dumbbell bench takes the two sets left', d.ex[1].sets.length);
-    ok((await P.toasts()).includes('DB Bench Press added for the sets left. Sets done stay on Barbell Bench Press.'), 'L-24: it says "DB Bench Press added for the sets left. Sets done stay on Barbell Bench Press."', await P.toasts());
+    ok((await P.toasts()).includes('DB Bench Press added for your sets left. The ones you did stay on Barbell Bench Press.'), 'L-24: it says "DB Bench Press added for your sets left. The ones you did stay on Barbell Bench Press."', await P.toasts());
     await undoToast(P);
     d = await P.draft();
     ok(d.ex.map(b => b.exId).join() === 'bench,dbLateral' && d.ex[0].sets.length === 3 && d.ex[0].sets[0].done, 'L-24: Undo puts the bench back with its three rows and the set ticked', d.ex.map(b => [b.exId, b.sets.length]));
@@ -1016,20 +1023,20 @@ const main = async () => {
     await swapTo(P, 0, 'dbLateral', 'Lateral Raise', true);
     let d = await P.draft();
     ok(d.ex.length === 1 && d.ex[0].exId === 'dbLateral' && d.ex[0].sets.length === 5, 'L-26: the bench swapped to the raises just below, with nothing logged: one exercise of five rows (the bench\'s three and the raises\' two)', d.ex.map(b => [b.exId, b.sets.length]));
-    ok((await P.toasts()).includes('Swapped to DB Lateral Raise: its sets are together now'), 'L-26: it says "Swapped to DB Lateral Raise: its sets are together now"', await P.toasts());
+    ok((await P.toasts()).includes('Swapped to DB Lateral Raise. Its sets are together now.'), 'L-26: it says "Swapped to DB Lateral Raise. Its sets are together now"', await P.toasts());
     await undoToast(P);
     ok(JSON.stringify((await P.draft()).ex.map(b => [b.exId, b.sets.length])) === '[["bench",3],["dbLateral",2]]', 'L-26: Undo puts both back', (await P.draft()).ex.map(b => [b.exId, b.sets.length]));
     // The raises swapped to the bench just above: they join it.
     await swapTo(P, 1, 'bench', 'Barbell Bench', true);
     d = await P.draft();
     ok(d.ex.length === 1 && d.ex[0].exId === 'bench' && d.ex[0].sets.length === 5, 'L-26: the raises swapped to the bench just above, with nothing logged: one exercise of five rows', d.ex.map(b => [b.exId, b.sets.length]));
-    ok((await P.toasts()).includes('Swapped to Barbell Bench Press: its sets are together now'), 'L-26: it says "Swapped to Barbell Bench Press: its sets are together now"', await P.toasts());
+    ok((await P.toasts()).includes('Swapped to Barbell Bench Press. Its sets are together now.'), 'L-26: it says "Swapped to Barbell Bench Press. Its sets are together now"', await P.toasts());
     await undoToast(P);
     await P.tap(tick(0, 0));
     await swapTo(P, 0, 'dbLateral', 'Lateral Raise', true);
     d = await P.draft();
     ok(JSON.stringify(d.ex.map(b => [b.exId, b.sets.length])) === '[["bench",1],["dbLateral",4]]' && d.ex[0].sets[0].done, 'L-26: with a set ticked, it stays with the bench and the two left join the raises below', d.ex.map(b => [b.exId, b.sets.length]));
-    ok((await P.toasts()).includes('The sets left move to DB Lateral Raise. Sets done stay on Barbell Bench Press.'), 'L-26: it says "The sets left move to DB Lateral Raise. Sets done stay on Barbell Bench Press."', await P.toasts());
+    ok((await P.toasts()).includes('Your sets left move to DB Lateral Raise. The ones you did stay on Barbell Bench Press.'), 'L-26: it says "Your sets left move to DB Lateral Raise. The ones you did stay on Barbell Bench Press."', await P.toasts());
     await P.close();
   }
 
@@ -1079,7 +1086,7 @@ const main = async () => {
     await P.tap(tick(1, 0));
     ok(await P.ev(() => { const b = document.querySelector('#toast [data-act="undo"]'); return !b || b.hidden || b.offsetParent === null || document.getElementById('toast').hidden; }), 'L-28: a set ticked after the swap takes the swap\'s Undo off the message');
     const label = await settingsUndo(P);
-    ok(label === 'Undo the Last Change\nDB Bench Press added for the sets left. Sets done stay on Barbell Bench Press. Kept 7 days', 'L-28: "Undo" in Settings names the swap', label);
+    ok(label === 'Undo the Last Change\nDB Bench Press added for your sets left. The ones you did stay on Barbell Bench Press. Kept 7 days', 'L-28: "Undo" in Settings names the swap', label);
     const d = await P.draft();
     const bench = d.ex.find(b => b.exId === 'bench'), db = d.ex.find(b => b.exId === 'dbBench');
     ok(bench && bench.sets.length === 3 && bench.sets[0].done, 'L-28: it puts the bench back with its rows and the set ticked', bench && bench.sets.map(x => x.done));
@@ -1267,10 +1274,10 @@ const main = async () => {
     ok(!(await card()), 'L-31: no answers, nothing offered');
     await wkOp(P, 'chkOpen', 250); await P.tap('#modal [data-act="chk"][data-k="sleep"][data-v="1"]', 150); await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="3"]', 150);
     let c = await card();
-    ok(c && c.text === 'Keep the loads. Leave an extra rep in reserve if it feels heavy.', 'L-31: one low answer (sleep poor): "Keep the loads. Leave an extra rep in reserve if it feels heavy."', c);
+    ok(c && c.text === 'Keep your weights. If it feels heavy, stop a rep earlier.', 'L-31: one low answer (sleep poor): "Keep your weights. If it feels heavy, stop a rep earlier."', c);
     await P.tap('#modal [data-act="chk"][data-k="energy"][data-v="1"]', 150);
     c = await card();
-    ok(c && /^Low readiness today\./.test(c.text) && c.acts.includes('makeLight:Make It Lighter') && c.acts.includes('shortOpen:Short on Time'), 'L-31: two low answers: "Low readiness today.", with "Make It Lighter" and "Short on Time"', c);
+    ok(c && /^Sounds like a rough day\./.test(c.text) && c.acts.includes('makeLight:Make It Lighter') && c.acts.includes('shortOpen:Short on Time'), 'L-31: two low answers: "Sounds like a rough day.", with "Make It Lighter" and "Short on Time"', c);
     await P.close();
   }
 
@@ -1292,9 +1299,9 @@ const main = async () => {
     // 90% of 20 lb is 18, and 20 is nearer it than 15 is (P-26): one set at 20, for the bottom of the range.
     ok(b1[0].w === '~20' && b1[0].r === '~10', 'L-32: at the load nearest 90% (20 lb stays, as 15 is a quarter off) for the bottom of the range (10), nothing to beat', b1);
     ok((await P.toasts()).includes('Made 1 exercise lighter'), 'L-32: it says "Made 1 exercise lighter", what the tap did; the card says how (V, 2026-11-14: no over-explaining)', await P.toasts());
-    ok(d.notes === 'Made lighter after the check-in: exercises not started, half sets at about 90% of the weight.' && !d.light, 'L-32: the session\'s note says so; the session itself is not marked lighter', { notes: d.notes, light: d.light });
+    ok(d.notes === 'Went lighter after the check-in: half the sets at about 90% of the weight on exercises not started yet.' && !d.light, 'L-32: the session\'s note says so; the session itself is not marked lighter', { notes: d.notes, light: d.light });
     const card = await P.ev(() => { const c = document.getElementById('readyCard'); return c ? c.innerText.replace(/\s+/g, ' ').trim() : ''; });
-    ok(card === 'Made lighter: the exercises not started are half the sets at about 90% of the weight.' && !(await P.ev(() => !!document.querySelector('[data-act="makeLight"]'))), 'L-32: the card then says what was done instead of offering it again', card);
+    ok(card === 'Exercises you haven\'t started are lighter now: half the sets at about 90% of the weight.' && !(await P.ev(() => !!document.querySelector('[data-act="makeLight"]'))), 'L-32: the card then says what was done instead of offering it again', card);
     await undoToast(P);
     ok(JSON.stringify(await P.rows(1)) === JSON.stringify(raises0) && !(await P.draft()).notes, 'L-32: Undo puts the raises back as they were, and the note with them', { before: raises0, after: await P.rows(1) });
     // A note typed first is kept as typed.
@@ -1528,7 +1535,7 @@ const main = async () => {
     ok(await P.ev(() => window.__ironlog.state.settings.askedShow === true), 'L-36: Settings turns it on');
     // Settings' page left by its tab (3.0: a page inside a tab stays until Back or another tab is tapped).
     h = await P.ev(id => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'history'; L.ui.histOpen = id; L.render(); return document.getElementById('view').innerText.replace(/\s+/g, ' '); }, saved.id);
-    ok(/Asked: 185×8, 185×8, 185×7/.test(h), 'L-36: then History lists what was asked under what was done: "Asked: 185×8, 185×8, 185×7"', (h.match(/Barbell Bench Press[^]*?Asked:[^.]*/) || [h.slice(0, 300)])[0]);
+    ok(/Target: 185×8, 185×8, 185×7/.test(h), 'L-36: then History lists what was asked under what was done: "Target: 185×8, 185×8, 185×7"', (h.match(/Barbell Bench Press[^]*?Target:[^.]*/) || [h.slice(0, 300)])[0]);
     // An edit from History keeps what was asked when the set was first ticked, whatever it asks now.
     await P.tap(`#view [data-act="histEdit"][data-id="${saved.id}"]`, 300);
     await P.tap(tick(0, 2)); await P.page.fill(field('r', 0, 2), '9'); await P.tap(tick(0, 2));
@@ -1597,7 +1604,7 @@ const main = async () => {
     const f3 = await undoShown(P);
     if (f3) await undo(P);
     const t3 = await P.toasts();
-    ok(parked && q && q.title === 'Discard the Workout in Progress?' && f3 && t3.some(t => /^Complete or discard the open workout, then Undo\.$/.test(t)), 'L-57: Discard and Start over a workout with a set ticked offers Undo; with the new one open, Undo says to complete or discard it first and keeps the step', { parked, q: q && q.title, undo: f3, t: t3.slice(-3) });
+    ok(parked && q && q.title === 'Discard the Workout in Progress?' && f3 && t3.some(t => /^Complete or discard your open workout first, then Undo\.$/.test(t)), 'L-57: Discard and Start over a workout with a set ticked offers Undo; with the new one open, Undo says to complete or discard it first and keeps the step', { parked, q: q && q.title, undo: f3, t: t3.slice(-3) });
     // The new workout discarded, the one set aside comes back in its place, so the one discarded waits its turn; once
     // that one is discarded too, Undo brings back the workout discarded by Discard and Start, its set ticked.
     await P.ev(() => window.__ironlog.ACT.discard());
@@ -1663,8 +1670,16 @@ const main = async () => {
     await P.page.fill(field('r', 0, 1), '45'); await P.tap(tick(0, 1));
     const q2 = await P.modal();
     const r2 = (await P.draft()).ex[0].sets.map(x => [x.r, !!x.done]);
-    ok(q1 && /45 reps is far past/.test(q1.text) && !q2 && r2[1][0] === 45 && r2[1][1], 'L-59: 45 reps asked about once and logged; 45 reps on the next set of the exercise is ticked with no question', { q1: q1 && q1.text, q2: q2 && q2.text, r2 });
+    ok(q1 && /45 reps is way past/.test(q1.text) && !q2 && r2[1][0] === 45 && r2[1][1], 'L-59: 45 reps asked about once and logged; 45 reps on the next set of the exercise is ticked with no question', { q1: q1 && q1.text, q2: q2 && q2.text, r2 });
     if (q2) await P.tap('#modal [data-act="mCancel"]', 200);
+    // And 48 after the 45: a set as high as the one confirmed is no slip, a few reps more or fewer; one past twice it still is.
+    await P.page.fill(field('r', 0, 2), '48'); await P.tap(tick(0, 2));
+    const q3 = await P.modal(), d3 = (await P.draft()).ex[0].sets[2];
+    if (q3) await P.tap('#modal [data-act="mAlt"]', 200);
+    await P.page.fill(field('r', 0, 2), '100'); if (!d3.done) await P.tap(tick(0, 2)); else await P.page.press(field('r', 0, 2), 'Tab'); await wait(200);
+    const q4 = await P.modal();
+    ok(!q3 && d3.done && d3.r === 48 && q4 && /100 reps is way past/.test(q4.text), 'L-59: 48 reps after the 45 confirmed is ticked with no question; 100 is asked about', { q3: q3 && q3.text, d3: [d3.r, d3.done], q4: q4 && q4.text });
+    if (q4) await P.tap('#modal [data-act="mAlt"]', 200);
     await P.close();
     // 0 reps at a weight well under today's: logged as missed once, then not asked on the next such set.
     const Q = await lifter({ settings: { autoDone: false } });
@@ -1676,7 +1691,7 @@ const main = async () => {
     await Q.page.fill(field('w', 0, 2), '95'); await Q.page.fill(field('r', 0, 2), '0'); await Q.tap(tick(0, 2));
     const z2 = await Q.modal();
     const zs = (await Q.draft()).ex[0].sets.map(x => [x.w != null ? Math.round(x.w / 0.45359237) : null, x.r, !!x.done]);
-    ok(z1 && /0 reps at a weight well under/.test(z1.text) && !z2 && zs[2][1] === 0 && zs[2][2], 'L-59: 0 reps at a light weight logged as missed once; the next such set of the exercise is ticked with no question', { z1: z1 && z1.text, z2: z2 && z2.text, zs });
+    ok(z1 && /0 reps\? That's much lighter than your other sets today\./.test(z1.text) && !z2 && zs[2][1] === 0 && zs[2][2], 'L-59: 0 reps at a light weight logged as missed once; the next such set of the exercise is ticked with no question', { z1: z1 && z1.text, z2: z2 && z2.text, zs });
     await Q.close();
     // A load far off: confirmed once, not asked on the next set at it (a guard: so since 2.36).
     const R = await lifter({ settings: { autoDone: false } });
@@ -1725,8 +1740,8 @@ const main = async () => {
     const e1 = (w, r) => (w * 36) / (37 - r);
     const half = v => String(Math.round(v * 2) / 2);
     for (const [w, r, says] of [
-      [107.5, 8, 'Beaten: 107.5×8'],
-      [110, 8, 'Beaten: 110×8']
+      [107.5, 8, 'Target beaten: 107.5×8'],
+      [110, 8, 'Target beaten: 110×8']
     ]) {
       const P = await lifter({ items: [['bench', 3, 6, 10, REST_BENCH]], settings: { unit: 'kg', autoDone: false },
         seed: (S) => { S.sessions = [{ id: 'last', date: '2026-11-07', dayIdx: 0, dayId: 'A', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], ps: 3, sets: [10, 10, 10].map(r => ({ w: 100, r, rir: 2, done: true })) }] }]; } });
@@ -1837,7 +1852,7 @@ const main = async () => {
     /* 3.0: the badge opens "Weight and Equipment", one sheet for all that the lift's weight goes by, where 2.98 had the
        unit in a sheet of its own and the load step and the heaviest load in two more. It still says what to enter in a
        few words and has the unit, lb picked; a pick keeps the sheet open for what else it holds. */
-    ok(sheet.text.replace(/\s+/g, ' ').trim() === 'Weight and Equipment ✕ Barbell Bench Press, on every day it\'s planned. Equipment Total weight, bar included. Barbell Unit lb kg Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight, on every day. Next step up from 225 lb: 235 lb.' && JSON.stringify(sheet.on) === JSON.stringify([{ v: 'lb', on: 'true' }, { v: 'kg', on: 'false' }]) && !sheet.tip,
+    ok(sheet.text.replace(/\s+/g, ' ').trim() === 'Weight and Equipment ✕ Barbell Bench Press, on every day it\'s planned. Equipment Total weight, bar included. Barbell Unit lb kg Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight on every day you do it. Next step up from 225 lb: 235 lb.' && JSON.stringify(sheet.on) === JSON.stringify([{ v: 'lb', on: 'true' }, { v: 'kg', on: 'false' }]) && !sheet.tip,
       'L-38: the bench\'s badge opens "Weight and Equipment": what to enter in a few words ("Total weight, bar included."), the unit, lb picked, kg to pick, then its equipment, its heaviest load, load step and load jump, and Hold the Weight; no tip', sheet);
     await P.tap('#modal [data-act="liftUnit"][data-v="lb"]', 250);
     const same = await P.ev(() => ({ modal: (window.__ironlog.ui.modal || {}).kind || null, on: [...document.querySelectorAll('#modal [data-act="liftUnit"][aria-pressed="true"]')].map(x => x.dataset.v).join(), unit: window.__ironlog.state.exercises.find(x => x.id === 'bench').unit || null, said: window.__toasts.slice() }));
@@ -1848,7 +1863,7 @@ const main = async () => {
       return { unit: e.unit, modal: !!L.ui.modal, w0: d.ex[0].sets[0].w, shown: document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').value, grey: document.querySelector('#view input[data-f="w"][data-b="0"][data-s="1"]').placeholder, hint: d.ex[0].hint || '' }; });
     const t1 = await P.toast();
     ok(JSON.stringify(h0) === JSON.stringify(['lb', 'lb']) && JSON.stringify(await badges()) === JSON.stringify(['kg', 'lb']), 'L-38: the bench\'s badge reads lb, then kg; the raises stay lb', { h0, h1: await badges() });
-    ok(after.unit === 'kg' && !after.modal && Math.abs(after.w0 - 225 * LB) < 1e-9 && after.shown === '102.1' && after.grey === '102.1' && /85\skg is the nearest load in kg to what you did: aim for 24\+ reps over 3 sets at 85\skg/.test(after.hint) && t1 === 'Barbell Bench Press in kg',
+    ok(after.unit === 'kg' && !after.modal && Math.abs(after.w0 - 225 * LB) < 1e-9 && after.shown === '102.1' && after.grey === '102.1' && /85\skg is the closest in kg to last time's weight. Aim for 24\+ reps over 3 sets at 85\skg/.test(after.hint) && t1 === 'Barbell Bench Press in kg',
       'L-38: kg picked: the sheet closes, kept on the lift; 225 typed shows as 102.1 kg, stored as typed, the rows under it following it; the target read again in kg (185 lb x 8, 8, 7 is 85 kg, aim for 24+, P-40); "Barbell Bench Press in kg", with Undo', { after, t1 });
     await P.tap('#toast [data-act="undo"]', 300);
     const back = await P.ev(() => { const L = window.__ironlog; return { unit: L.state.exercises.find(x => x.id === 'bench').unit || null, shown: document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').value }; });
@@ -1906,9 +1921,9 @@ const main = async () => {
       }
       /* 3.0: "Weight and Equipment", the same sheet on every lift: the lift, what it is done on with what to enter in a
          few words, the unit, on a machine lift whether the machine is a stack or plates (L-48, 2.80), then the heaviest
-         load, the load step and the load jump, and Hold the Weight; on the lift whose set has a load, the next step up. */
+         load (none on an assisted lift, where it changes nothing: NEW-563), the load step and the load jump, and Hold the Weight; on the lift whose set has a load, the next step up. */
       const words = [['Barbell Bench Press', 'Equipment Total weight, bar included. Barbell'], ['DB Curl', 'Equipment Weight of one dumbbell. Dumbbell'], ['Lat Pulldown', 'Machine Weight on the stack. Cable'], ['Pull-Up', 'Equipment Weight you add. 0 for bodyweight. Bodyweight'], ['Assisted Pull-Up (Machine)', 'Machine Assistance on the machine. Machine']]
-        .map(([name, on], i) => `Weight and Equipment ✕ ${name}, on every day it's planned. ${on} Unit lb kg${i === 2 ? ' Loaded With Stack Plates' : ''} Heaviest ${i > 2 ? 'Added' : 'Available'} (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time's weight, on every day.${i ? '' : ' Next step up from 185 lb: 195 lb.'}`);
+        .map(([name, on], i) => `Weight and Equipment ✕ ${name}, on every day it's planned. ${on} Unit lb kg${i === 2 ? ' Loaded With Stack Plates' : ''}${i > 3 ? '' : ` Heaviest ${i > 2 ? 'Added' : 'Available'} (lb)`} Load Step (lb) Load Jump % i Hold the Weight Stays at last time's weight on every day you do it.${i ? '' : ' Next step up from 185 lb: 195 lb.'}`);
       ok(said.every((t, i) => t === words[i]) && !/\bhelp\b|comparable/i.test(said.join(' ')),
         'L-38: each kind of lift\'s "Weight and Equipment" says what to enter in a few words and its unit, and on a machine lift whether the machine is a stack or plates, then what its loads go by, word for word: total with the bar, one dumbbell, the stack, the weight you add, the assistance; never "help" or machines compared', said);
       for (const w of [390, 320]) {
@@ -2057,7 +2072,7 @@ const main = async () => {
     const before = await block();
     await addMachine(P);
     let b = await block();
-    ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && b.hint === 'First time: 8+ reps a set First time on a new machine: pick a weight for 8 to 12 reps, about 2 to spare.' && b.grey.every(x => x === ''), 'L-41: a machine added says "Machine Chest Press: new machine" and starts the lift as a first time on a new machine, no load asked', { t: await P.toast(), b });
+    ok(/^Machine Chest Press: new machine$/.test(await P.toast()) && b.hint === 'First time: 8+ reps a set First time on a new machine: pick a weight for 8 to 12 reps. Stop with about 2 reps to spare.' && b.grey.every(x => x === ''), 'L-41: a machine added says "Machine Chest Press: new machine" and starts the lift as a first time on a new machine, no load asked', { t: await P.toast(), b });
     await P.tap('#toast [data-act="undo"]', 250);
     ok(JSON.stringify(await block()) === JSON.stringify(before), 'L-41: Undo puts the lift back on its machine, its target as it was', { before, after: await block() });
     m = await sheet(); await addMachine(P);
@@ -2221,7 +2236,7 @@ const main = async () => {
     n = await naming('new');
     ok(n.title === 'Add a Machine' && n.field === '' && JSON.stringify(n.chips) === '["Life Fitness"]' && n.save === 'Add', 'L-41: Add a Machine asks its name, offering the names this lift does not have yet', n);
     await P.page.fill('#mcName', 'Newtech'); await save();
-    ok(/^Machine Chest Press: Newtech$/.test(await P.toast()) && (await hint()) === 'First time: 8+ reps a set First time on Newtech: pick a weight for 8 to 12 reps, about 2 to spare.' && await tag(0) === 'Newtech', 'L-41: added, "Machine Chest Press: Newtech": the lift starts there as a first time on Newtech, and the card names it', { t: await P.toast(), h: await hint(), tag: await tag(0) });
+    ok(/^Machine Chest Press: Newtech$/.test(await P.toast()) && (await hint()) === 'First time: 8+ reps a set First time on Newtech: pick a weight for 8 to 12 reps. Stop with about 2 reps to spare.' && await tag(0) === 'Newtech', 'L-41: added, "Machine Chest Press: Newtech": the lift starts there as a first time on Newtech, and the card names it', { t: await P.toast(), h: await hint(), tag: await tag(0) });
     m = await sheet();
     ok(/Machine Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Newtech\s*✎$/.test(m.text) && JSON.stringify(m.on) === '["new"]', 'L-41: the sheet lists both by name (the name typed with its spaces tidied), Newtech marked, and offers no other to add while it is new', m);
     await undo();
@@ -2245,7 +2260,7 @@ const main = async () => {
     await P.page.fill('#mcName', ''); await save();
     m = await P.ev(() => ({ text: document.querySelector('#modal .sheet').innerText.replace(/\s+/g, ' ').trim() }));
     nm = await names();
-    ok(/^Machine name taken off$/.test(await P.toast()) && /Machine Nov 11 · 120\slb × 10\s*✎\s*Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Add a Machine$/.test(m.text) && JSON.stringify(nm.live) === '{"0":"Hammer Strength"}', 'L-41: a name cleared is taken off: "Machine name taken off", the machine said by its last session again', { t: await P.toast(), m, nm });
+    ok(/^Machine name removed$/.test(await P.toast()) && /Machine Nov 11 · 120\slb × 10\s*✎\s*Hammer Strength\s*Nov 7 · 200\slb × 11\s*✎\s*Add a Machine$/.test(m.text) && JSON.stringify(nm.live) === '{"0":"Hammer Strength"}', 'L-41: a name cleared is taken off: "Machine name removed", the machine said by its last session again', { t: await P.toast(), m, nm });
     ok(!P.errors || !P.errors.length, 'L-41: no page errors', P.errors);
     await P.close();
   }
@@ -2692,7 +2707,7 @@ const main = async () => {
     const Q = await lifter({ items: [['machPress', 3, 8, 12, 120]], fresh: true, seed: lifts(2), settings: { autoDone: false } });
     await start(Q);
     const rated = await due(Q);
-    ok(/^Due for an RIR check: take one set here to failure\./.test(rated), 'L-44: (guard) a lifter who rated his sets in 3 sessions is offered it, as before', rated);
+    ok(/^Time for an RIR check: take one set here to failure\./.test(rated), 'L-44: (guard) a lifter who rated his sets in 3 sessions is offered it, as before', rated);
     await Q.close();
   }
 
@@ -2890,7 +2905,7 @@ const main = async () => {
     // A setup typed with no name: said on the card, and the message says what changed (REV34-2).
     await P.page.fill('#mcSet', 'Pin 7'); await P.tap('#modal [data-act="noteSave"]', 300);
     const setOnly = { line: await line(0), toast: await P.toast() };
-    ok47(setOnly.line === 'Setup: Pin 7' && setOnly.toast === 'Setup saved', 'a setup typed for a machine with no name: the card says it, and the message says the setup was saved (as first built: shown nowhere, "Machine name taken off")', setOnly);
+    ok47(setOnly.line === 'Setup: Pin 7' && setOnly.toast === 'Setup saved', 'a setup typed for a machine with no name: the card says it, and the message says the setup was saved (as first built: shown nowhere, "Machine name removed")', setOnly);
     await P.ev(() => window.__ironlog.ACT.undo()); await wait(250);
     ok47((await line(0)) === '', 'Undo takes the setup back, and with nothing said of the machine the card has no line', await line(0));
     await P.tap(btn('bNote', 0), 250);
@@ -3235,12 +3250,12 @@ const main = async () => {
       await start(P);
       const s0 = await X.look(), t0 = await X.sheet(), on0 = X.on;
       const log0 = await logged(), rec0 = await rec();
-      ok48(s0.head === 'STACK' && all(s0, '90') && on0 === 'Stack' && t0 === 'Weight and Equipment ✕ Machine Chest Press, on every day it\'s planned. Machine Weight on the stack. Cybex Unit lb kg Loaded With Stack Plates Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight, on every day. Next step up from 90 lb: 100 lb.',
+      ok48(s0.head === 'STACK' && all(s0, '90') && on0 === 'Stack' && t0 === 'Weight and Equipment ✕ Machine Chest Press, on every day it\'s planned. Machine Weight on the stack. Cybex Unit lb kg Loaded With Stack Plates Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight on every day you do it. Next step up from 90 lb: 100 lb.',
         'a machine lift reads as a stack, as the library\'s pin machines do: its column says Stack, the target steps 10 lb (90 after 80 x 12 at the top of the range), and "Weight and Equipment" offers Loaded With, Stack picked', { s0, t0, on0 });
       await X.kindTo('plates');
       const toast1 = await P.toast();
       const s1 = await X.look(), t1 = await X.sheet(), on1 = X.on;
-      ok48(s1.head === 'TOTAL' && all(s1, '85') && on1 === 'Plates' && t1 === 'Weight and Equipment ✕ Machine Chest Press, on every day it\'s planned. Machine Total of the plates on it. Cybex Unit lb kg Loaded With Stack Plates Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight, on every day. Next step up from 85 lb: 90 lb.' && toast1 === 'Machine Chest Press on plates',
+      ok48(s1.head === 'TOTAL' && all(s1, '85') && on1 === 'Plates' && t1 === 'Weight and Equipment ✕ Machine Chest Press, on every day it\'s planned. Machine Total of the plates on it. Cybex Unit lb kg Loaded With Stack Plates Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight on every day you do it. Next step up from 85 lb: 90 lb.' && toast1 === 'Machine Chest Press on plates',
         'Plates picked: the column says Total, the target steps two 2.5 lb plates (85), "Weight and Equipment" says to type the plates\' total and shows Plates picked, and the message says what the tap did', { s1, t1, on1, toast1 });
       ok48(JSON.stringify(s1.kinds) === '{"0":"plates"}' && s1.load === null && s1.plates === null && (await rec()) === rec0,
         'kept for Cybex, the machine it is on, and nothing else of the lift: Edit Exercise\'s settings stay as they were', { s1, same: (await rec()) === rec0 });
@@ -3262,7 +3277,7 @@ const main = async () => {
       // The free weight in the same workout has no kind to pick.
       const bi = await P.ev(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'bench'));
       const tb = await X.sheet(bi);
-      ok48(tb === 'Weight and Equipment ✕ Barbell Bench Press, on every day it\'s planned. Equipment Total weight, bar included. Barbell Unit lb kg Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight, on every day.' && X.on === null && !/Loaded With|Stack|Plates/.test(tb), 'a free weight\'s "Weight and Equipment" has no Loaded With: no stack or plates to pick', tb);
+      ok48(tb === 'Weight and Equipment ✕ Barbell Bench Press, on every day it\'s planned. Equipment Total weight, bar included. Barbell Unit lb kg Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight on every day you do it.' && X.on === null && !/Loaded With|Stack|Plates/.test(tb), 'a free weight\'s "Weight and Equipment" has no Loaded With: no stack or plates to pick', tb);
       await P.close();
     }
 
@@ -3420,7 +3435,7 @@ const main = async () => {
       await P.ev(id => { const L = window.__ironlog; L.ui.tab = 'history'; L.ui.histOpen = id; L.render(); }, qid); await wait(200);
       await P.tap(`#view [data-act="histEdit"][data-id="${qid}"]`, 300);
       const te = await X.sheet(0); await X.kindTo('stack'); const se = await X.look();
-      ok48(te === 'Weight and Equipment ✕ Machine Chest Press, on every day it\'s planned. Machine Total of the plates on it. Cybex Unit lb kg Loaded With Stack Plates Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight, on every day. Next step up from 85 lb: 90 lb.' && se.head === 'STACK' && se.kinds === null, 'in an edit the sheet offers the switch too; Stack there puts Cybex back on the stack', { te, se });
+      ok48(te === 'Weight and Equipment ✕ Machine Chest Press, on every day it\'s planned. Machine Total of the plates on it. Cybex Unit lb kg Loaded With Stack Plates Heaviest Available (lb) Load Step (lb) Load Jump % i Hold the Weight Stays at last time\'s weight on every day you do it. Next step up from 85 lb: 90 lb.' && se.head === 'STACK' && se.kinds === null, 'in an edit the sheet offers the switch too; Stack there puts Cybex back on the stack', { te, se });
       await X.discard();
       await P.close();
       const Q = await lifter({ items: MP });
@@ -3486,13 +3501,13 @@ const main = async () => {
     {
       /* A lift never done (NEW-269, V's preview, 2026-12-01: 20000 lb on Overhead Cable Triceps Extension ticked with no
          question). With nothing today and nothing on the lift, its load is read against what the log knows: its
-         Heaviest Available, else the heaviest set logged on any exercise (the bench's 185 lb here), as a slipped
+         Heaviest Available, else the heaviest set logged on any lift (the bench's 185 lb here), as a slipped
          digit, an extra one typed (ten times). */
       const P = await lifter({ items: [['ohCableExt', 3, 8, 12, 75], ['bench', 3, 6, 10, REST_BENCH]], settings: { autoDone: false } });
       await start(P);
       await P.page.fill(field('w', 0, 0), '20000'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
       const m0 = await P.modal(), d0 = (await P.draft()).ex[0].sets[0].done;
-      ok49(m0 && m0.kind === 'confirm' && /20000\slb is more than ten times the heaviest logged on any exercise, 185\slb/.test(m0.text) && !d0, 'a lift never done: 20000 lb ticked is asked about first, against the heaviest set logged on any exercise', { m0, d0 });
+      ok49(m0 && m0.kind === 'confirm' && /20000\slb is more than ten times your heaviest on any lift, 185\slb/.test(m0.text) && !d0, 'a lift never done: 20000 lb ticked is asked about first, against the heaviest set logged on any lift', { m0, d0 });
       if (m0) await mAlt(P);
       await P.page.fill(field('w', 0, 0), '60'); await blur(P); await P.tap(tick(0, 0));
       const m1 = await P.modal(), s0 = (await P.draft()).ex[0].sets[0];
@@ -3506,7 +3521,7 @@ const main = async () => {
       await start(P);
       await P.page.fill(field('w', 0, 0), '200'); await P.page.fill(field('r', 0, 0), '8'); await blur(P); await P.tap(tick(0, 0));
       const m0 = await P.modal();
-      ok49(m0 && m0.kind === 'confirm' && /200\slb is more than this exercise's heaviest available, 150\slb/.test(m0.text), 'a lift never done, with Heaviest Available 150 lb: 200 lb is asked about first, against it', m0);
+      ok49(m0 && m0.kind === 'confirm' && /200\slb is more than the heaviest you have for this lift, 150\slb/.test(m0.text), 'a lift never done, with Heaviest Available 150 lb: 200 lb is asked about first, against it', m0);
       if (m0) await mAlt(P);
       await P.page.fill(field('w', 0, 0), '150'); await blur(P); await P.tap(tick(0, 0));
       const m1 = await P.modal();
@@ -3718,10 +3733,10 @@ const main = async () => {
       const pill = p.querySelector('.tag, .sslbl');
       return { text: p.textContent.replace(/\s+/g, ' ').trim(), pill: !!pill && pill.getClientRects().length === 1, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)) };
     }));
-    // 3.0: the injury is said on the strip over the sets ("Chest protected" over the load, then its line), not by a pill on the line under the name.
+    // 3.0: the injury is said on the strip over the sets ("Chest: go easy" over the load, then its line), not by a pill on the line under the name.
     const inj = await Q.ev(() => ({ cell: window.__target(0), line: [...document.querySelectorAll('#strip-0 > p.x')].map(p => p.innerText.replace(/\s+/g, ' ').trim()).join(' | '), whole: new Set([...document.querySelector('#strip-0 > div .l').getClientRects()].map(r => Math.round(r.top))).size === 1 }));
-    ok52(tags.length === 3 && /^Chest · 3 × 6-10 @3\+ RIR$/.test(tags[0].text) && tags[0].lines === 1 && inj.cell === 'Chest protected: 185 lb' && inj.whole && inj.line === 'Injury flagged (Chest): stay at or below 185 lb, keep 3 or more reps in reserve, stop on pain.' && /^A1 Side Delts · 2 × 10-15 @2 RIR$/.test(tags[1].text) && /^A2 Rear Delts · 3 × 12-20 @1 RIR$/.test(tags[2].text) && tags.every(t => !/·\s*(Injury|New machine)/i.test(t.text)) && tags.slice(1).every(t => t.pill && t.lines === 1),
-      'a bench with a flagged chest says "Chest protected" on its strip, whole, with the injury\'s line under it, and the line under its name stays one line; a superset\'s lines start with A1 and A2 and fit on one line at 393 px', { tags, inj });
+    ok52(tags.length === 3 && /^Chest · 3 × 6-10 @3\+ RIR$/.test(tags[0].text) && tags[0].lines === 1 && inj.cell === 'Chest: go easy: 185 lb' && inj.whole && inj.line === 'Chest injury: go no heavier than 185 lb, keep 3 or more reps in reserve, and stop if it hurts.' && /^A1 Side Delts · 2 × 10-15 @2 RIR$/.test(tags[1].text) && /^A2 Rear Delts · 3 × 12-20 @1 RIR$/.test(tags[2].text) && tags.every(t => !/·\s*(Injury|New machine)/i.test(t.text)) && tags.slice(1).every(t => t.pill && t.lines === 1),
+      'a bench with a flagged chest says "Chest: go easy" on its strip, whole, with the injury\'s line under it, and the line under its name stays one line; a superset\'s lines start with A1 and A2 and fit on one line at 393 px', { tags, inj });
     await Q.close();
   }
 
@@ -3893,7 +3908,7 @@ const main = async () => {
     }));
     ok53(shown.heads.length === 2 && shown.heads.every(Boolean) && shown.fields === 0 && shown.lines.every(l => !/RIR|RPE/.test(l)), 'the workout has no RIR column, no RIR box and no "@2 RIR" under a name', shown);
     const help = await swOf(P);
-    ok53(help && help.kind === 'wkmenu' && help.name === 'Reps in Reserve' && help.label === 'Reps in Reserve' && help.sub === 'Rate the reps each set had left' && help.on === 'false', 'its Workout menu has a switch by the setting\'s name as Settings says it, Reps in Reserve, off, saying what it is for: to rate the reps each set had left', help);
+    ok53(help && help.kind === 'wkmenu' && help.name === 'Reps in Reserve' && help.label === 'Reps in Reserve' && help.sub === 'Rate how many reps you had left' && help.on === 'false', 'its Workout menu has a switch by the setting\'s name as Settings says it, Reps in Reserve, off, saying what it is for: to rate many reps you had left', help);
     await swTap(P);
     const sw1 = await swOf(P); await shutAll(P);
     const turned = { mode: await P.ev(() => window.__ironlog.state.settings.rirMode), sw: sw1, boxes: await rirShown(P) };
@@ -3914,7 +3929,7 @@ const main = async () => {
     ok53(rec.kind === 'recap' && rec.tip === 'Want to log how many reps you had left in each set? Turn on Reps in Reserve.' && rec.bold.join() === 'Reps in Reserve' && rec.btn === 'Turn On' && rec.v === 'on', 'the first workout\'s recap says reps in reserve can be turned on, with Turn on', rec);
     await P2.tap('#modal [data-act="rirSwitch"]', 300);
     const on = { ...(await recapOf(P2)), toast: await toastOf(P2) };
-    ok53(on.mode === 'on' && /^Reps in Reserve on: rate a set in its RIR box/.test(on.toast.text) && on.toast.undo && on.tip === null && on.kind === 'recap', 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
+    ok53(on.mode === 'on' && /^Reps in Reserve is on. Rate each set in its RIR box/.test(on.toast.text) && on.toast.undo && on.tip === null && on.kind === 'recap', 'Turn on: reps in reserve on, said with Undo; the recap stays open without the line', on);
     await P2.tap('#toast [data-act="undo"]', 300);
     ok53((await P2.ev(() => window.__ironlog.state.settings.rirMode)) === 'off', 'Undo puts it off again', await P2.ev(() => window.__ironlog.state.settings.rirMode));
     await P2.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
@@ -3929,13 +3944,13 @@ const main = async () => {
     const Q = await lifter({ settings: { autoDone: false } });
     await start(Q);
     const qHelp = await swOf(Q); await shutAll(Q);
-    ok53(qHelp && qHelp.name === 'Reps in Reserve' && qHelp.label === 'Reps in Reserve' && qHelp.sub === 'Rate the reps each set had left' && qHelp.on === 'true', 'with it on, the Workout menu\'s switch reads on, by the same name: rating sets is optional, and it turns off there', qHelp);
+    ok53(qHelp && qHelp.name === 'Reps in Reserve' && qHelp.label === 'Reps in Reserve' && qHelp.sub === 'Rate how many reps you had left' && qHelp.on === 'true', 'with it on, the Workout menu\'s switch reads on, by the same name: rating sets is optional, and it turns off there', qHelp);
     await finishAll(Q);
     const rated = await recapOf(Q);
     ok53(rated.kind === 'recap' && rated.tip === 'Logging how many reps you had left in each set is optional. Turn off Reps in Reserve if you\'d rather not.' && rated.bold.join() === 'Reps in Reserve' && rated.btn === 'Turn Off' && rated.v === 'off', 'a phone in use with it on: its next recap says once that it is optional, with Turn off', rated);
     await Q.tap('#modal [data-act="rirSwitch"]', 300);
     const off = { ...(await recapOf(Q)), toast: await toastOf(Q) };
-    ok53(off.mode === 'off' && off.toast.text === 'Reps in Reserve off: every working set counts Undo' && off.toast.undo && off.tip === null && off.kind === 'recap', 'Turn off: reps in reserve off, said with Undo; the recap stays open without the line', off);
+    ok53(off.mode === 'off' && off.toast.text === 'Reps in Reserve is off. Every working set counts. Undo' && off.toast.undo && off.tip === null && off.kind === 'recap', 'Turn off: reps in reserve off, said with Undo; the recap stays open without the line', off);
     await Q.tap('#toast [data-act="undo"]', 300);
     ok53((await Q.ev(() => window.__ironlog.state.settings.rirMode)) === 'on', 'Undo puts it on again', await Q.ev(() => window.__ironlog.state.settings.rirMode));
     await Q.ev(() => window.__ironlog.ACT.mClose()); await wait(150);
@@ -3987,7 +4002,7 @@ const main = async () => {
     m = await sheet();
     await addMachine(P, 'Home Gym');
     b = await block();
-    ok61(/^45° Hyperextension: Home Gym$/.test(await P.toast()) && b.hint === 'First time: 10+ reps a set First time on Home Gym: bodyweight only, 10 to 15 reps, about 2 to spare.' && b.line === 'Equipment: Home Gym', 'Add Equipment, named Home Gym: "First time on Home Gym: bodyweight only, 10 to 15 reps, about 2 to spare."', { t: await P.toast(), b });
+    ok61(/^45° Hyperextension: Home Gym$/.test(await P.toast()) && b.hint === 'First time: 10+ reps a set First time on Home Gym: bodyweight only, 10 to 15 reps. Stop with about 2 reps to spare.' && b.line === 'Equipment: Home Gym', 'Add Equipment, named Home Gym: "First time on Home Gym: bodyweight only, 10 to 15 reps. Stop with about 2 reps to spare."', { t: await P.toast(), b });
     await P.tap('#toast [data-act="undo"]', 250);
     b = await block();
     ok61(b.hint === before && b.line === 'Equipment: 45° Bench · Pad at hip', 'Undo puts it back on the 45° bench, its target as it was', b);
@@ -4017,7 +4032,7 @@ const main = async () => {
   /* ---------- L-62: Make a Variation (2.95, item 147; V 2026-12-21: "Make and Swap In" in a workout, "Make Variation"
      from Edit Exercise, "Separate" picked when the sheet opens, no overexplaining). In the ⋯ menu after Swap Exercise, and
      under Edit Exercise's Save: a name (the original's to start from) and how it counts. Separate is a lift of its own,
-     its first load a guess from the original ("A guess from Barbell Bench Press: about ..."). Counts with is the
+     its first load based on the original ("Based on your Barbell Bench Press: about ..."). Counts with is the
      original under another name: its workouts are the original's history, targets and PRs, shown by the variation's
      name. The app never decides on its own that two lifts are alike ---------- */
   if (run('L-62')) {
@@ -4040,7 +4055,7 @@ const main = async () => {
     let m = await P.modal();
     const typed = await P.ev(() => (document.getElementById('varName') || {}).value);
     const picked = await P.ev(() => [...document.querySelectorAll('#modal [data-act="varKind"]')].map(x => x.dataset.v + ':' + x.getAttribute('aria-pressed')));
-    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts With Barbell Bench Press Same history, targets, and PRs Separate Own history, targets, and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
+    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts With Barbell Bench Press Shares history, targets, and PRs Separate Own history, targets, and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
     // The original's own name is not a variation.
     await P.tap('#modal [data-act="varMake"]', 250);
     ok62((await P.modal() || {}).kind === 'variation' && /^An exercise already has that name\. Pick another\.$/.test(await P.toast()), 'its own name unchanged: "An exercise already has that name. Pick another.", nothing made', await P.toast());
@@ -4056,7 +4071,7 @@ const main = async () => {
     let b0 = await blk(0);
     const w0 = (b0.hint.match(/about (\d+)\slb/) || [])[1];
     ok62(r && r.custom && r.from === 'bench' && !r.of && r.primary === 'chest' && r.equip === 'barbell', 'Separate makes a lift of its own, from the bench: its muscles and equipment', r);
-    ok62(r && b0.exId === r.id && !b0.vr && /^A guess from Barbell Bench Press: about \d+\slb for 6 to 10 reps, about 2 to spare\.$/.test(b0.hint) && w0 && b0.grey.every(g => g === w0) && /^Swapped to Pin Press/.test(await P.toast()) && (await title(0)) === 'Pin Press', 'swapped in, its first load "A guess from Barbell Bench Press: about ... lb", every set at it', { b0, t: await P.toast(), title: await title(0) });
+    ok62(r && b0.exId === r.id && !b0.vr && /^Based on your Barbell Bench Press: about \d+\slb for 6 to 10 reps. Stop with about 2 reps to spare\.$/.test(b0.hint) && w0 && b0.grey.every(g => g === w0) && /^Swapped to Pin Press/.test(await P.toast()) && (await title(0)) === 'Pin Press', 'swapped in, its first load "Based on your Barbell Bench Press: about ... lb", every set at it', { b0, t: await P.toast(), title: await title(0) });
     // Counts with, on the lateral raise: the same lift under another name, its target as it was.
     const lat0 = await blk(1);
     await menuOp(1, 'varOpen');
@@ -4084,7 +4099,7 @@ const main = async () => {
     await P.ev(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
     await P.tap('#view [data-act="finish"]', 300);
     for (let k = 0; k < 6; k++) { const mm = await P.modal(); if (!mm) break; if (asks(mm)) { await mOk(P); continue; } recap += ' ' + mm.text; await P.ev(() => window.__ironlog.ACT.mClose()); await wait(150); }
-    ok62(/ NEW PR Lean Lateral Raise was 12 reps at this load or heavier Rep PR, 20×15 /.test(recap) && (recap.match(/Lean Lateral Raise/g) || []).length === 1 && !/DB Lateral Raise/.test(recap), 'the recap names the lift as done, once, with the most it won: "Lean Lateral Raise", "Rep PR, 20×15", never "DB Lateral Raise"', recap);
+    ok62(/ NEW PR Lean Lateral Raise was 12 reps Rep PR, 20×15 /.test(recap) && (recap.match(/Lean Lateral Raise/g) || []).length === 1 && !/DB Lateral Raise/.test(recap), 'the recap names the lift as done, once, with the most it won: "Lean Lateral Raise", "Rep PR, 20×15", never "DB Lateral Raise"', recap);
     const sv = await P.ev(() => { const s = window.__ironlog.state.sessions.find(x => x.date === '2026-11-11'); return s ? s.ex.map(b => ({ exId: b.exId, vr: b.vr || null })) : null; });
     ok62(sv && sv.some(b => b.exId === 'dbLateral' && b.vr === r.id), 'saved as the lateral raise, named Lean', sv);
     await P.tap('#tabs [data-tab="history"]', 300);

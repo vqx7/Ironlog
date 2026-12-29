@@ -22,10 +22,10 @@ import { openInjuries } from './model';
 import { say } from './toast';
 import type { Injury } from './types';
 import { addDays, daysBetween, monthOf, today, WEEK_DAYS } from './util';
-import { holoLine, section, slotted, sparkPoints, tabFoot } from './view';
+import { dirMark, holoLine, section, slotted, sparkPoints, tabFoot } from './view';
 import type { Part } from './view';
 import { weekBounds, weekCard, weekShown } from './week';
-import { changeBody } from './change';
+import { changeBody, changeHead } from './change';
 
 /** Today, with no workout in progress on the screen: the first pages, or the card and what is under it. */
 export function viewToday(): TemplateResult {
@@ -83,7 +83,7 @@ function injuryCard(): TemplateResult | null {
     const about = [inj.length > 1 ? injLabel(x.m) : '', x.date ? `Since ${fmtDate(x.date)}` : '', x.note ?? ''].filter(
       Boolean
     );
-    return html`<div class="injr">${about.length ? html`<p class="small muted u-m0">${about.join(' · ')}</p>` : nothing}<p class="small u-m0">${heldSaid(x.m) || "Lifts that load it stay at last time's weight, with nothing to beat."}</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
+    return html`<div class="injr">${about.length ? html`<p class="small muted u-m0">${about.join(' · ')}</p>` : nothing}<p class="small u-m0">${heldSaid(x.m) || "Lifts that use it stay at last time's weight until it's better."}</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
   };
   return section({
     sk: 'today:injuries',
@@ -91,8 +91,8 @@ function injuryCard(): TemplateResult | null {
     title: 'Injuries',
     def: true,
     sub: back.length
-      ? html`<b>${names(back)}</b>, ready to come back?`
-      : html`<b>${names(inj)}</b>, until you clear ${inj.length === 1 ? 'it' : 'them'}`,
+      ? html`<b>${names(back)}</b>, feeling better?`
+      : html`<b>${names(inj)}</b>, going easy until ${inj.length === 1 ? "it's" : "they're"} better`,
     body: inj.map(row)
   });
 }
@@ -118,12 +118,12 @@ function movingCard(): TemplateResult | null {
   return section({
     sk: 'today:moving',
     key: 'moving',
-    title: 'Lifts Moving',
+    title: 'Lifts Moving Up',
     // The fastest, by its name: never a count of lifts (V, 2026-12-13).
-    sub: html`<b>${exName(all[0].id)}</b>${ex0 && all[0].top ? ` ${setShort(ex0, all[0].top)}` : ''}`,
+    sub: html`${dirMark('up', { said: true })} <b>${exName(all[0].id)}</b>${ex0 && all[0].top ? ` ${setShort(ex0, all[0].top)}` : ''}`,
     viz: all[0].line.length > 1 ? line(all[0].line, SPARK_TOP, 'mvgt') : nothing,
     help: 'moving',
-    helpBody: `Lifts moving up, the fastest first, new ones last. Each line is the trend over ${wk ? `the ${wk} weeks` : 'the weeks'} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,
+    helpBody: `Fastest first, new lifts last. The line is ${wk ? `the last ${wk} weeks` : 'its last weeks'}, lighter workouts left out. The set is your heaviest from last time.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }
@@ -149,10 +149,10 @@ function glanceCard(): TemplateResult {
         : freeMode()
           ? 'Weeks trained in a row'
           : sk.done
-            ? 'This week is done'
+            ? 'Done for the week'
             : `Weeks with ${sk.need}+ workouts`
     }${sk.best > sk.weeks ? ` · best ${sk.best}` : ''}</div></button>
-<button type="button" class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? 'No PRs yet' : `${n} ${liftWord(n)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(n)}</div><div class="tl">${liftWord(n)} with a PR, ${RECENT_WEEKS}\u00a0wk</div><div class="ts">${
+<button type="button" class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? 'No PRs yet' : `${n} ${liftWord(n)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(n)}</div><div class="tl">${liftWord(n)} with a PR in ${RECENT_WEEKS}\u00a0weeks</div><div class="ts">${
       last
         ? `Latest: ${exName(last.exId)}, ${ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`}`
         : 'None yet'
@@ -168,7 +168,7 @@ function coachCard(): TemplateResult {
     sk: 'today:coach',
     key: 'coach',
     title: 'Coach',
-    sub: html`<b>${c.head}</b>`,
+    sub: html`<b>${changeHead(c)}</b>`,
     body: changeBody(c)
   });
 }

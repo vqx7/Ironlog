@@ -122,7 +122,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       return { a, b, h1, h2, tm: L.sessTm({ t: new Date(2026, 9, 9, 18, 0).getTime() }), tm0: L.sessTm({}) };
     });
     ok(hp.a === 'RPE 9' && hp.b === '1 RIR', 'a plan\'s effort reads "RPE 9" in RPE mode and "1 RIR" otherwise', hp);
-    ok(hp.h1 === 'Pick a weight for 6 to 10 reps, about 2 to spare.' && hp.h2 === hp.h1, 'the first-time line is one short line, the same on later exercises (V, 2026-11-14: no "about 12 times", no explaining)', hp);
+    ok(hp.h1 === 'Pick a weight for 6 to 10 reps. Stop with about 2 reps to spare.' && hp.h2 === hp.h1, 'the first-time line is one short line, the same on later exercises (V, 2026-11-14: no "about 12 times", no explaining)', hp);
     ok(/6:00/.test(hp.tm) && hp.tm0 === '', 'a session\'s start time reads as a clock time, nothing when unknown', hp);
     ok(!P.errors.length, 'engine checks: no page errors', P.errors);
     await P.ctx.close().catch(() => {});
@@ -171,11 +171,11 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
     await start({ ex: [['bench', {}], ['latPulldown', {}], ['dbCurl', {}]] });
     // Each new lift says it in the strip over its sets: opened one by one, its two parts read as one line.
     const hints = await ev(() => [0, 1, 2].map(i => { if (!document.getElementById(`strip-${i}`)) window.__ironlog.ACT.bOpen({ dataset: { b: String(i) } }); const s = document.getElementById(`strip-${i}`); return s ? `${s.querySelector('.l').textContent.trim()} | ${s.querySelector('.x').textContent.trim()}` : ''; }));
-    ok(hints.length === 3 && hints.every(h => /^First time \| Pick a weight for \d+ to \d+ reps, about \d+ to spare\.$/.test(h.trim())), 'three new lifts: one short first-time line on each (V, 2026-11-14)' + T, hints);
+    ok(hints.length === 3 && hints.every(h => /^First time \| Pick a weight for \d+ to \d+ reps\. Stop with about \d+ reps? to spare\.$/.test(h.trim())), 'three new lifts: one short first-time line on each (V, 2026-11-14)' + T, hints);
 
     // 2d. The low check-in: one line and an i, with the two buttons.
     const rc = await ev(() => { const L = window.__ironlog; const d = L.state.draft; d.chk = { sleep: 1, energy: 1, joints: 1 }; L.render(); const c = document.getElementById('readyCard'); if (!c) return null; const p = c.querySelector('p'); const txt = [...p.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); return { txt, tip: !!p.querySelector('.tipi'), light: !!c.querySelector('[data-act="makeLight"]'), short: !!c.querySelector('[data-act="shortOpen"]') }; });
-    ok(rc && rc.txt === 'Low readiness today.' && rc.tip && rc.light && rc.short, 'two low check-in answers: "Low readiness today." with the reason behind an i, and both buttons' + T, rc);
+    ok(rc && rc.txt === 'Sounds like a rough day.' && rc.tip && rc.light && rc.short, 'two low check-in answers: "Sounds like a rough day." with the reason behind an i, and both buttons' + T, rc);
     await ev(() => { const L = window.__ironlog; delete L.state.draft.chk; L.render(); });
 
     // 2e. Push-ups never loaded: a much easier set never moves the next sets to an added load.
@@ -453,7 +453,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
       const p = [...document.querySelectorAll('#view [data-mkey="body"] .sec-b p')].find(x => /a week|weekly change/.test(x.textContent)); return p ? { t: p.innerText.replace(/\s+/g, ' ').trim(), tip: (p.querySelector('[data-tip]') || { dataset: {} }).dataset.tip || '' } : { t: '', tip: '' };
     }, from);
     const a3 = await a3at('2026-09-01'), a3old = await a3at('2026-07-04');
-    ok(/^(Up|Down) about [\d.]+\s(lb|kg) a week, give or take [\d.]+\./.test(a3.t) && /weigh-ins of the last 6 weeks/.test(a3.tip), 'A3: the bodyweight rate says its margin, and the weeks it covers behind its i', a3);
+    ok(/^[\d.]+\s(lb|kg) a week, give or take [\d.]+\b/.test(a3.t) && /weigh-ins from the last 6 weeks/.test(a3.tip), 'A3: the bodyweight rate says its margin, and the weeks it covers behind its i', a3);
     ok(a3old.t === 'Weigh in to see your weekly change.', 'A3: with no weigh-in for two months it says no rate', a3old);
 
     // A9: Volume says one count this week, regions at their minimum, not a second "hard sets" total.
@@ -467,7 +467,7 @@ const ODD = /shared (phone|device|computer)|someone else|another person|other pe
 
     // A14: the muscle map says "1 hard set" and gives no target to a tracked-only muscle.
     const a14 = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); const tips = [...document.querySelectorAll('#view [data-tip], #view [aria-label]')].map(e => (e.getAttribute('data-tip') || '') + ' ' + (e.getAttribute('aria-label') || '')).join('\n'); return { plural1: /\b1 hard sets\b/.test(tips), neck: (tips.match(/Neck:[^\n]*/) || [''])[0] }; });
-    ok(!a14.plural1 && (!a14.neck || (/tracked only/.test(a14.neck) && !/target/.test(a14.neck))), 'A14: "1 hard set", and Neck tracked only with no target', a14);
+    ok(!a14.plural1 && (!a14.neck || (/no target$/.test(a14.neck) && !/of \d/.test(a14.neck))), 'A14: "1 hard set", and Neck counted with no target', a14);
 
     // A10, B-F10, C-F16: the Guide covers what r33 and r34 added and states the adjustment as the code does.
     const guide = await ev(async () => { const L = window.__ironlog; L.ACT.guideOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.sheet details').forEach(d => d.open = true); const t = document.querySelector('.sheet').innerText; L.ACT.mClose(); return t; });

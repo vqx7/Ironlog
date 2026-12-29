@@ -31,7 +31,7 @@ import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
 import { withSpan } from './breaks';
-import { isDone, extrasOf } from './setkinds';
+import { extrasOf, setsDoneOf } from './setkinds';
 import { letGo } from './workfinish';
 import { HARD_SWAP } from './pick';
 import { eqSaid } from './workmenu';
@@ -379,7 +379,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           p.repMin = b.rr[0];
           p.repMax = Math.max(b.rr[0], b.rr[1]);
         }
-        const n = b.sets.filter(isDone).length;
+        const n = setsDoneOf(b);
         return { ...p, ...(n ? { sets: n } : {}), ...(b.ln?.out ? { out: true } : {}) };
       };
       const cards = (): DraftBlock[] =>

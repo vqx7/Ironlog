@@ -294,7 +294,7 @@ const CASES = {
       W.bad((await layoutOf(C))?.decides !== 'rows', how + ': the account was moved without it');
       W.bad(docsText(C) === docs, how + ': the documents changed');
       W.bad(seen(N) === was, how + ': the phone lost something', sess(N));
-      W.bad(/could not be read/.test(String(N.E.cloud.err || '')), how + ': the phone says', [N.E.cloud.status, N.E.cloud.err]);
+      W.bad(/can't be read/.test(String(N.E.cloud.err || '')), how + ': the phone says', [N.E.cloud.status, N.E.cloud.err]);
       C.store.set(key, good); await W.round(N, 3);
       W.bad((await layoutOf(C))?.decides === 'rows' && seen(N) === was, how + ': not moved once it reads', N.E.cloud.status);
     }
@@ -505,7 +505,7 @@ const CASES = {
     const Q = await W.phone('Q', { u: C }, { seed: seedOf([['q1', '2026-12-01']]) }); await W.signIn(Q);
     W.bad(JSON.stringify(await C.rows()) === were && C.writes.filter(w => w.who === 'Q').length === 0, 'something was written over them');
     W.bad(sess(Q) === 'q1', 'the phone shows', sess(Q));
-    W.bad(/nothing this app can read/.test(String(Q.E.cloud.err || '')), 'the phone says', [Q.E.cloud.status, Q.E.cloud.err]);
+    W.bad(/This app can't read what's in your account\. Your log is safe on this phone\./.test(String(Q.E.cloud.err || '')), 'the phone says', [Q.E.cloud.status, Q.E.cloud.err]);
   },
   /* The database put back to an earlier day (a backup restored): the account is behind the phones. Neither may go on as
      if the account still held what they last read: what was done since is on the phones, and goes back from them. */

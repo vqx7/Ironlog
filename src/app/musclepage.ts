@@ -7,13 +7,13 @@ import type { TemplateResult } from 'lit-html';
 import { firstDate, weeksSpan } from './charts';
 import { ML } from './library';
 import type { MuscleKey } from './types';
-import { avgWait, avgWeeks, EX, IDX, muscleStatus, musTrend, targetNow, weekStart } from './live';
+import { avgWait, avgWeeks, EX, IDX, muscleStatus, targetNow, weekStart } from './live';
 import { regionWk } from './display';
-import { cameSaid } from './liftview';
+import { cameSaid, musSaid } from './liftview';
 import { ON_PLAN_TIP } from './weeks';
 import type { MuscleStatus } from './weeks';
 import { avgSaid } from './statsmuscles';
-import { changeBody, muscleChange } from './change';
+import { changeBody, changeHead, muscleChange } from './change';
 import { state, ui } from './store';
 import { r1 } from './util';
 import { chartsLoading, group, kv, navRow, rangeChips, section, tap, tipButton } from './view';
@@ -23,22 +23,22 @@ import { rirOff } from './effort';
 /** The lifts a muscle's page lists before the rest are asked for. */
 const LIFTS_SHOWN = 8;
 /** Whose number a muscle's target is, in words. */
-const TARGET_BY = { plan: 'From your plan', own: 'Your number', raised: 'Raised, a muscle you put first' } as const;
+const TARGET_BY = { plan: 'From your plan', own: 'Your number', raised: 'Raised, a priority muscle' } as const;
 
 /** How a muscle's weekly sets stand against its target, in words. */
 function standSaid(x: MuscleStatus): string {
-  const goal = `your ${r1(x.lo)} to ${x.hi} target`;
+  const goal = `your target of ${r1(x.lo)} to ${x.hi} sets`;
   switch (x.st) {
     case 'track':
-      return 'Counted, with no target';
+      return 'Counted, no target';
     case 'under':
       return `${r1(x.lo - x.v)} below ${goal}`;
     case 'plan':
       return `On plan, ${r1(x.lo - x.v)} below ${goal}`;
     case 'over':
-      return x.by === 'own' ? `${r1(x.v - x.hi)} above ${goal}` : 'Far above the usual range';
+      return x.by === 'own' ? `${r1(x.v - x.hi)} above ${goal}` : 'Way over the usual range';
     default:
-      return `On ${goal}`;
+      return r1(x.v) < r1(x.lo) ? `On target, less than a set short of ${r1(x.lo)} to ${x.hi}` : `Hitting ${goal}`;
   }
 }
 /** A muscle's number: its weekly sets over the weeks averaged, and how they stand. */
@@ -63,7 +63,7 @@ function liftsPart(m: MuscleKey): Part {
     shown = ui.dashMore?.[k] ? all : all.slice(0, LIFTS_SHOWN);
   return section({
     sk: 'muscle:lifts',
-    title: 'Its Lifts',
+    title: 'Your Lifts',
     sub: all.length ? `${all.length} logged` : 'None logged yet',
     def: true,
     help: 'muscle-lifts',
@@ -86,7 +86,9 @@ export function musclePage(p: { m: MuscleKey }): TemplateResult {
     first = firstDate(state.sessions),
     t = targetNow(m),
     sc = IDX().scores.find(x => x.m === m),
-    c = muscleChange(m);
+    c = muscleChange(m),
+    // Said by What to Do already where that opens with it.
+    strength = sc && !c?.dir ? musSaid(sc) : nothing;
   return html`<button type="button" class="bk" data-act="pageUp">Back</button>
 <div class="ph q"><div><h2>${ML[m]}</h2></div></div>
 ${standPart(m)}
@@ -95,16 +97,16 @@ ${
     ? html`<div class="chartbox lp-c"><canvas id="chMuscle" role="img" aria-label=${`Weekly sets for ${ML[m]}, week by week`}></canvas></div>${chartsLoading()}${rangeChips('muscle', weeksSpan(first, weekStart))}${
         rirOff()
           ? nothing
-          : html`<p class="small muted u-m8-0-0">Solid: RIR logged. Faded: RIR blank, counted in full.</p>`
+          : html`<p class="small muted u-m8-0-0">Solid: sets you rated. Faded: not rated, counted in full.</p>`
       }`
     : nothing
 }
-${c ? html`<section class="nx3" id="muscleChange"><h3>What to Do</h3><b>${c.head}</b>${changeBody(c)}</section>` : nothing}
+${c ? html`<section class="nx3" id="muscleChange"><h3>What to Do</h3><b>${changeHead(c)}</b>${changeBody(c)}</section>` : nothing}
 <div class="u-mt12">${kv('Weekly target', t ? html`${r1(t.lo)} to ${t.hi} sets<br><small class="muted">${TARGET_BY[t.by]}</small>` : 'None', 'bandsGo')}${
-    sc
+    strength !== nothing
       ? kv(
           'Strength',
-          html`${musTrend(sc)}${sc.indirect ? html`<br><small class="muted">From lifts that help it</small>` : nothing}`
+          html`${strength}${sc?.indirect ? html`<br><small class="muted">From lifts that help it</small>` : nothing}`
         )
       : nothing
   }</div>

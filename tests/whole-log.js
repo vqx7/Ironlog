@@ -341,7 +341,7 @@ function lifter(seed) {
     const lifts = a => Object.fromEntries(Object.entries(a).filter(([k]) => / /.test(k)));
     ok(Object.keys(lifts(free)).length === 18, `${at} (nine lifts, each with its sheet and its next target)`, Object.keys(lifts(free)));
     same(lifts(planned), lifts(free), `${at} the workout of ${loose.sessions[i].date} as Freestyle: each lift's history and next target the same`);
-    const total = a => /Lifted in total ([\d,]+)/.exec(a.dash)?.[1];
+    const total = a => /Total lifted ([\d,]+)/.exec(a.dash)?.[1];
     ok(total(planned) && total(planned) === total(free), `${at} ... the weight lifted in total the same`, [total(planned), total(free)]);
     const muscles = a => /Weekly sets, .*? (Chest [\d.]+ .*?) Week by Week /.exec(a.dash)?.[1];
     ok(muscles(planned) && muscles(planned) === muscles(free), `${at} ... and each muscle's weekly sets the same`, [muscles(planned), muscles(free)]);
@@ -363,7 +363,7 @@ function lifter(seed) {
       ['workouts in History', 'history', /HISTORY (\d+) workouts/, 1],
       ['the week\u2019s hard sets', 'today', /Weekly Sets i ([\d.]+) of /, 1],
       ['this week\u2019s workouts', 'dash', /Consistency (\d+) of \d+ this week/, 1],
-      ['the weight lifted', 'dash', /Lifted in total ([\d,]+)/, 205 * reps]
+      ['the weight lifted', 'dash', /Total lifted ([\d,]+)/, 205 * reps]
     ]) {
       const [a, b] = [n(without, tab, re) || 0, n(withOne, tab, re)];
       ok(Math.abs(b - a - by) <= 1, `${at} a day of one set adds ${by} to ${what}`, { a, b });

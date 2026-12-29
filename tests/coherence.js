@@ -100,7 +100,7 @@ const HEAVIEST = `window.__heaviest = ids => {
     const recN = /^(\d+) lifts? with a PR in the last 4 weeks\.$/.exec(r.recHead);
     ok(r.todayPR && prKpi && r.todayPR.n === +prKpi.v && r.todayPR.n === r.r4.lifts && recN && +recN[1] === r.r4.lifts && r.r4.lifts < r.r4.prs,
       'the lifts with a PR on Today, in Stats\' Progress and over Records\' list are one number over the same weeks, fewer than the PRs set', { today: r.todayPR, stats: prKpi, records: r.recHead, r4: r.r4 });
-    ok(r.todayPR && /4\s?wk/.test(r.todayPR.label) && /^Last 4 weeks$/.test(prKpi.l) && /in the last 4 weeks\.$/.test(r.recHead),
+    ok(r.todayPR && /in 4\s?weeks$/.test(r.todayPR.label) && /^Last 4 weeks$/.test(prKpi.l) && /in the last 4 weeks\.$/.test(r.recHead),
       'and all three say the same window', { today: r.todayPR && r.todayPR.label, stats: prKpi && prKpi.l, records: r.recHead });
 
     // 1b. History's "N PRs" on each workout (2.33, "N PRs smashed"): over the same 4 weeks they add up to the PRs those weeks hold.
@@ -293,8 +293,8 @@ const HEAVIEST = `window.__heaviest = ids => {
     // Its own card says it as the coach reads it: the lift's headline says "No gain" exactly when its word is that.
     // From 3.0 the card is the lift's own page: how its trend was read, then what comes next.
     const card = await P.page.evaluate(() => window.__t.lift('pullup').said);
-    ok((r.word === 'flat') === still && /No gain over 9 weeks/.test(card.split('Best estimate')[0]) === still, `${name}: the pull-up is ${still ? '' : 'not '}said to show no gain on its card, as its word is`, { ...r, card: card.slice(0, 200) });
-    ok(/no gain/.test(r.coach) === (still && /^Pull-Up: no gain over 9 weeks/.test(r.coach)), `${name}: the coach says it of no lift Stats doesn't`, r);
+    ok((r.word === 'flat') === still && /No gain in 9 weeks/.test(card.split('Best estimate')[0]) === still, `${name}: the pull-up is ${still ? '' : 'not '}said to show no gain on its card, as its word is`, { ...r, card: card.slice(0, 200) });
+    ok(/no gain/.test(r.coach) === (still && /^Pull-Up: no gain in 9 weeks/.test(r.coach)), `${name}: the coach says it of no lift Stats doesn't`, r);
     ok(!P.errors.length, `no page errors (a lift ${name})`, P.errors);
     await P.ctx.close();
   }
@@ -462,13 +462,13 @@ const HEAVIEST = `window.__heaviest = ids => {
       }, kind);
       const n = (re, s) => { const m = re.exec(s); return m ? +m[1] : 0; };
       // The coach says one muscle, the furthest under, by its name and its number, or none (3.0: it counts no others).
-      const coachM = (/^Do every planned set for [^.]+\. ([^:]+): [\d.]+ weekly sets? lately\. (?:At [\d.]+ workouts a week your|Your) plan has [\d.]+\.$/.exec(r.coach) || [])[1] || '';
+      const coachM = (/^Finish all your [^.]+\. ([^:]+): [\d.]+ weekly sets? lately\. (?:At [\d.]+ workouts a week your|Your) plan has [\d.]+\.$/.exec(r.coach) || [])[1] || '';
       ok(kind === 'starter' ? r.under.length > 1 : kind === 'str5cut' ? r.under.includes('Chest') : kind === 'str5' ? !r.under.length && !r.plan.length : !r.under.length && r.plan.length > 0, `${name}: the log reads as meant (${r.under.length} below target, ${r.plan.length} on plan)`, { under: r.under, plan: r.plan });
       ok(JSON.stringify(r.rowsUnder) === JSON.stringify(r.under) && r.act === r.furthest && (!r.act || r.under.includes(r.act)) && r.chips.length === Math.min(8, r.under.length) && r.chips.every(m => r.under.includes(m)) && n(/Below Target (\d+)/, r.legend) === r.under.length && coachM === r.furthest,
         `${name}: Muscles' rows and its one action, the map's chips and legend, and the coach name the same muscles below target`, { under: r.under, act: r.act, furthest: r.furthest, rows: r.rowsUnder, chips: r.chips, legend: r.legend, coach: r.coach });
-      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Nothing stands out. Every muscle is on plan.' && (r.plan.length > 4 || r.plan.every(m => r.why.includes(m))))),
+      ok(JSON.stringify(r.rowsPlan) === JSON.stringify(r.plan) && n(/On Plan (\d+)/, r.legend) === r.plan.length && (r.under.length || !r.plan.length || (r.coach === 'Every muscle is on plan' && (r.plan.length > 4 || r.plan.every(m => r.why.includes(m))))),
         `${name}: Muscles' rows, the map's legend and the coach name the same muscles on plan`, { plan: r.plan, rows: r.rowsPlan, legend: r.legend, coach: r.coach, why: r.why });
-      ok(Object.entries(r.heads).every(([m, h]) => r.under.includes(m) ? /^[\d.]+ below your [\d.]+ to \d+ target$/.test(h) : r.plan.includes(m) ? /^On plan, [\d.]+ below your [\d.]+ to \d+ target$/.test(h) : !!h && !/ below your |on plan/i.test(h)),
+      ok(Object.entries(r.heads).every(([m, h]) => r.under.includes(m) ? /^[\d.]+ below your target of [\d.]+ to \d+ sets$/.test(h) : r.plan.includes(m) ? /^On plan, [\d.]+ below your target of [\d.]+ to \d+ sets$/.test(h) : !!h && !/ below your |on plan/i.test(h)),
         `${name}: each muscle's own headline says below, on plan or neither, as the rest do`, r.heads);
       const onT = /(\d+) of (\d+) on target/.exec(r.mapSub);
       ok(onT && +onT[1] === +onT[2] - r.under.length - r.plan.length && (!/every muscle is on target/i.test(r.coach) || onT[1] === onT[2]) && r.volSub === onT[0],
@@ -794,16 +794,16 @@ const HEAVIEST = `window.__heaviest = ids => {
         const t = e => { if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('.tipi').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
         L.ui.tab = 'today'; L.ui.folds['today:coach'] = true; L.ui.folds['today:moving'] = true; L.render();
         // 3.0: the coach is a headline and a sentence, on Today under its title and in its section, and on Stats in Where to Focus.
-        const pill = t(document.querySelector('[data-mkey="coach"] .sec-s')), body = (pill + '. ' + t(document.querySelector('[data-mkey="coach"] .sec-b .chg-s'))).trim();
+        const pill = t(document.querySelector('[data-mkey="coach"] .sec-s')), said = (head, line) => (line ? `${head}. ${line}` : head), body = said(pill, t(document.querySelector('[data-mkey="coach"] .sec-b .chg-s')));
         const movingToday = [...document.querySelectorAll('[data-mkey="moving"] .mvrow')].map(e => e.dataset.ex);
         L.ui.tab = 'dash'; L.ui.folds['dash:exercise'] = true; L.ui.dashMore = { lifts: true }; L.render();
-        const focus = document.getElementById('dashSummary'), opening = t(focus), act = t(focus.querySelector(':scope > b')) + '. ' + t(focus.querySelector('.chg-s'));
+        const focus = document.getElementById('dashSummary'), opening = t(focus), act = said(t(focus.querySelector(':scope > b')), t(focus.querySelector('.chg-s')));
         const progress = [...document.querySelectorAll('#view > .prog .nav[data-ex]')].map(e => e.dataset.ex);
         const sec = document.querySelector('#sec-exercise .sec-b'), strength = t(sec);
         // Every lift logged is a row, the ones going up first, each said "Up"; under By Muscle, the muscle that stands out is a
         // row and the others with no gain or falling are named in a line each.
         const up = [...sec.querySelectorAll(':scope > .nav[data-ex]')].filter(e => e.querySelector('.up3')).map(e => e.dataset.ex), weak = [...sec.querySelectorAll(':scope > .nav[data-m]')].map(e => e.dataset.m);
-        for (const p of sec.querySelectorAll(':scope > p.kv')) if (/^(No gain to see yet|Falling, not clearly yet)$/.test(t(p.querySelector('span')))) weak.push(...t(p.querySelector('b')).split(/, and |, | and /).map(n => Object.keys(L.ML).find(k => L.ML[k] === n) || n));
+        for (const p of sec.querySelectorAll(':scope > p.kv')) if (/^(No gain|Holding|Weaker)$/.test(t(p.querySelector('span')))) weak.push(...t(p.querySelector('b')).split(/, and |, | and /).map(n => Object.keys(L.ML).find(k => L.ML[k] === n) || n));
         // The rule, read from the lifts' own words: any down and none up is falling; any with no gain, and none up or down, is no gain.
         const words = {}; for (const [id, st] of Object.entries(L.IDX().exStats)) if (st.trend.word && !L.noE1(L.EX(id))) (words[L.EX(id).primary] || (words[L.EX(id).primary] = [])).push(st.trend.word);
         const ruleWeak = Object.keys(words).filter(m => !words[m].includes('up') && (words[m].includes('down') || words[m].includes('flat')));
@@ -819,8 +819,8 @@ const HEAVIEST = `window.__heaviest = ids => {
         `${name}: the lifts Strength says are up are Today's Lifts Moving, the fastest first, and Progress names the same three`, r);
       ok(JSON.stringify(r.weak) === JSON.stringify(r.ruleWeak),
         `${name}: Strength's weak spots are the muscles the one rule names`, { weak: r.weak, rule: r.ruleWeak });
-      ok(!(r.v.down && /Nothing stands out|on target/.test(r.coach)) && !(r.v.up >= r.v.down && /deload|lighter week/i.test(r.act)),
-        `${name}: the coach never says "Nothing stands out" beside a lift going down, nor a deload where as many lifts go up`, { coach: r.coach, v: r.v });
+      ok(!(r.v.down && /^(Every muscle is on target|Every muscle is on plan|Want to bring up a muscle\?|Keep going with .*)$/.test(r.coach)) && !(r.v.up >= r.v.down && /deload|lighter week/i.test(r.act)),
+        `${name}: the coach never says all is well and no more beside a lift going down, nor a deload where as many lifts go up`, { coach: r.coach, v: r.v });
       ok(!P.errors.length, `no page errors (Stats' opening, ${name})`, P.errors);
       await P.ctx.close();
     }
@@ -867,14 +867,14 @@ const HEAVIEST = `window.__heaviest = ids => {
         const v = document.querySelector('.pvw .nav .v'), out = { load: txt(v && v.querySelector('b')), need: v ? [...v.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : '', coach: L.coach().text, last: rows[rows.length - 1][0][0] };
         out.today = out.load + (/^\d+\+ a set$/.test(out.need) ? ' for ' + out.need.replace(' a set', ' reps a set') : /^\d+\+ total reps$/.test(out.need) ? ' for ' + out.need.replace(' total reps', ` reps in ${plan[0]} sets`) : out.need ? ', ' + out.need : '');
         L.ACT.liftOpen({ dataset: { ex } }); const card = document.getElementById('liftNext'), under = [...card.querySelectorAll(':scope > span')].map(txt);
-        out.next = txt(card.querySelector(':scope > b')); out.easier = under.find(t => /^Getting easier at /.test(t)) || ''; out.head = under.find(t => /^(No gain|Down) over /.test(t)) || '';
+        out.next = txt(card.querySelector(':scope > b')); out.easier = under.find(t => / is getting easier: same reps, and /.test(t)) || ''; out.head = under.find(t => /^(No gain in|Losing strength over) /.test(t)) || '';
         L.ui.pages = []; L.ui.tab = 'dash'; L.render();
         out.flat = L.IDX().exStats[ex].trend.word === 'flat';
         return out;
       }, [ex, plan, rows, o]);
       const at = t => { const m = /([\d.]+)\slb/.exec(t); return m ? +m[1] : null; };
       const up = at(r.today) > r.last;
-      const says = { stats: /Room to add load/.test(r.easier), head: /Its next target has more weight/.test(r.head), coach: /more weight/.test(r.coach) };
+      const says = { stats: /Room to add weight/.test(r.easier), head: /Your next target is heavier/.test(r.head), coach: /more weight/.test(r.coach) };
       ok(at(r.today) != null && r.next === r.today, `More load: ${name}: Stats' Next Session is Today's target`, r);
       ok(up || !Object.values(says).some(Boolean), `More load: ${name}: with the target at the same load or less, no screen says to add any`, { ...says, ...r });
       if (/more weight$/.test(name)) ok(up && (r.flat ? says.head : says.stats), `More load: ${name}: with the target at more load, the lift's page says so under it`, { ...says, ...r });

@@ -316,7 +316,7 @@ const FILE = process.argv[2] || 'index.html';
     await ev(() => { const L = window.__ironlog; L.state.injuries = []; L.invalidate(); L.saveNow(); });
     return { lighterDay, prDay, repDay, afterDeload, thisWeek, markedLate, deloadFull, twoLight, oneDeload, fourDay, lightLate, deloadEarly, freeDeload, injured };
   })();
-  const ALL3 = '["backSquat","bench","rdl"]', asks = c => /^Check sleep and food first\. Barbell Bench Press, Barbell Back Squat, and Romanian Deadlift are down over \d weeks\. A deload is an option\.$/.test(c.coach || ''), hush = c => !!c.coach && !/lighter week|deload is an option/i.test(c.coach);
+  const ALL3 = '["backSquat","bench","rdl"]', asks = c => /^Check sleep and food first\. Barbell Bench Press, Barbell Back Squat, and Romanian Deadlift are down over \d weeks\. A deload could help\.$/.test(c.coach || ''), hush = c => !!c.coach && !/lighter week|deload could help/i.test(c.coach);
   ok(JSON.stringify(coach.lighterDay.down) === ALL3 && asks(coach.lighterDay), 'one Lighter Day after a poor night does not keep the offer away: three main lifts down over seven weeks, and the coach offers a lighter week', coach.lighterDay);
   // Since r54 (V's one rule) the one set at a heavier load than usual is short of its usual by its sets, not lighter, so its PR is in the line's own stretch.
   ok(JSON.stringify(coach.prDay.prs) === '["Weight PR"]' && coach.prDay.light === false && coach.prDay.short === 'sets' && coach.prDay.down.includes('backSquat') && !coach.prDay.down.includes('bench'), 'the same Lighter Day with the bench at 120 x 8, one set: a weight PR on a session short of its usual sets, and the bench no longer reads down', coach.prDay);

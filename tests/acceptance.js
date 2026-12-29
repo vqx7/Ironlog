@@ -40,7 +40,7 @@ ok(lb.every(x=>!x.chips.length),'no exercise has a line of load chips under it')
 ok(/^each$/i.test(f('Incline DB Curl').head.trim())&&f('Incline DB Curl').badge==='lb'&&/^Weight of one dumbbell\.$/.test(await sheetWords('Incline DB Curl')),'DB curl: an "Each" column, its badge lb, one dumbbell in its sheet');
 ok(/stack/i.test(f('Overhead Cable Triceps Extension').head),'cable: stack column');
 ok(/^total$/i.test(f('JM Press').head.trim())&&/^Total weight, bar included\.$/.test(await sheetWords('JM Press')),'barbell: a "Total" column, the bar included in its sheet');
-ok(/^Reps per side:/.test(f('Cable Woodchop').side),'woodchop: reps per side');
+ok(/^Count the reps on one side, then do the same on the other\./.test(f('Cable Woodchop').side),'woodchop: reps per side');
 await startDay('Back');lb=await labels();
 ok(/^added$/i.test(f('Pull-up').head.trim())&&/^Weight you add\. 0 for bodyweight\.$/.test(await sheetWords('Pull-up')),'pull-up: an "Added" column, only what you add in its sheet');
 // mix-up warning: a load 1.8 times last time's, in the lift's own unit, is a per-dumbbell or per-side mix-up the tick takes
@@ -48,7 +48,7 @@ ok(/^added$/i.test(f('Pull-up').head.trim())&&/^Weight you add\. 0 for bodyweigh
 const mix=await ev(()=>{const L=window.__ironlog;L.ACT.bOpen({dataset:{b:'1'}});const b=L.state.draft.ex[1];const e=L.EX(b.exId);const top=L.IDX().exStats[b.exId].last.topW;const k=L.liftU(e)==='lb'?1/0.45359237:1;return {near:String(Math.round(top*k*1.8)),far:String(Math.round(top*k*2.6))};});
 await page.fill('[data-f="w"][data-b="1"][data-s="0"]',mix.near);await page.locator('[data-f="w"][data-b="1"][data-s="0"]').blur();await page.waitForTimeout(150);
 const toast=await ev(()=>document.getElementById('toast').hidden?'':document.getElementById('toast').innerText);
-ok(/well above last time/.test(toast)&&/logged as/.test(toast),'a load 1.8 times last time\'s prompts a units check',{toast,mix});
+ok(/well above last time/.test(toast)&&/This one is in/.test(toast),'a load 1.8 times last time\'s prompts a units check',{toast,mix});
 // The note is said once per exercise per workout (keyed by the workout's id): a new id, so the next load is judged afresh.
 await ev(()=>{const L=window.__ironlog;L.state.draft.id+='x';document.getElementById('toast').hidden=true;});
 await page.fill('[data-f="w"][data-b="1"][data-s="1"]',mix.far);await page.locator('[data-f="w"][data-b="1"][data-s="1"]').blur();await page.waitForTimeout(150);

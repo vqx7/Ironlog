@@ -4,7 +4,7 @@
 import { IN, KM_MI, FT_IN } from './units';
 import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets, workoutName } from './format';
 import { scoreOf, RECENT_DAYS, TAPE_WEEKS } from './formulas';
-import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
+import { BODY, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
 import { MK, ML, isCommon, loadMode, nameMatch, EASIER } from './library';
 import { routineEmpty, routineSig, sessDayIdx } from './routines';
@@ -120,7 +120,7 @@ export function setShort(
 export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]): string {
   const [from, to] = [a, z].map(p => scoreOf(p.load, p.r));
   return estSaid(ex) && (z.load - a.load) * (to - from) < 0
-    ? `estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
+    ? `Best estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
     : `${setShort(ex, a)} to ${setShort(ex, z)}`;
 }
 /** The easier version of a lift not one rep of which was ever logged, in the workout open too; '' for any other. */
@@ -267,9 +267,9 @@ export function loadColWord(ex: ExerciseLike): string {
   return m === 'bw' ? 'Added' : m === 'each' ? 'Each' : m === 'side' ? 'Per side' : m === 'stack' ? 'Stack' : 'Total';
 }
 
-/** A date written out: "Sat, Oct 24, 2026". */
+/** A date written out: "Sat Oct 24, 2026", no comma after the day (V, item 169). */
 export const fmtDateLong = (s: string): string =>
-  fmtWith('l', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }, s);
+  fmtWith('l', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }, s).replace(',', '');
 
 /** A session's best set, as a record is judged (bests.ts): the strongest by its score, or, where no score compares its loads, the heaviest, then the one of more reps. */
 export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
@@ -411,17 +411,19 @@ export function bwRate(): Line | 'early' | null {
 }
 /** Half the last digit the weekly rate shows (a tenth of a unit): less reads flat. */
 const BW_FLAT = 0.05;
-/** The bodyweight's weekly rate in words, in the scale's unit: "Down about 0.9 lb a week" with "give or take 0.3"; while
-    its range still holds zero, a lift's own words, "No clear change", with "give or take 0.4 lb a week". */
-export function bwRateSaid(r: Line): { rate: string; margin: string } {
+/** The bodyweight's weekly rate in the scale's unit: which way, "0.9 lb a week", and "give or take 0.3"; while its range
+    still holds zero, no way is said, and the number has its sign. */
+export function bwRateSaid(r: Line): { dir: 'up' | 'down' | null; rate: string; margin: string } {
   const inUnit = (pct: number): number => toDBody(((bwRef() ?? 0) * pct) / PERCENT) ?? 0;
   const v = inUnit(r.week),
     m = Math.max(Math.abs(inUnit(r.margin)), 2 * BW_FLAT);
   const margin = `give or take ${m.toFixed(1)}`,
-    week = `${bodyU()} a week`;
+    week = `${bodyU()} a week`,
+    by = Math.abs(v).toFixed(1),
+    dir = v > 0 ? 'up' : 'down';
   return Math.abs(r.week) <= r.margin || Math.abs(v) < BW_FLAT
-    ? { rate: TREND_SAID.unclear, margin: `${margin} ${week}` }
-    : { rate: `${v > 0 ? 'Up' : 'Down'} about ${Math.abs(v).toFixed(1)} ${week}`, margin };
+    ? { dir: null, rate: `${+by ? (v > 0 ? '+' : '−') : ''}${by} ${week}`, margin }
+    : { dir, rate: `${by} ${week}`, margin };
 }
 
 /** A height kept in cm, as the lifter reads it: 5'10" with lb, 178 cm with kg. */
@@ -453,7 +455,7 @@ export function findItem(uidv: string | undefined): { r: Routine; di: number; i:
 export function maxFillSaid(ex: ExerciseLike, plan: Plan): string {
   const fill = maxFill(ex.id, plan, today());
   return fill
-    ? `Every percent is of this. About ${pctOf(MAX_START)}% of your best lately, ${fmtE(ex, fill.best)} ${liftU(ex)}.`
+    ? `Your percentages go by this. About ${pctOf(MAX_START)}% of your best lately, ${fmtE(ex, fill.best)} ${liftU(ex)}, is a good start.`
     : MAX_BLANK;
 }
 /** A new plan item for an exercise, at its default plan, its fields in the order normalize() writes them (no superset). */
@@ -540,15 +542,13 @@ export function bestSetLine(exId: string): string {
 
 /** How many of an injury's lifts are named; the rest are a count. */
 const HELD_NAMED = 2;
-/** What an injury does to the routine: the lifts that load the area, held at last time's weight; empty where none does. */
+/** What an injury does to the routine: the lifts that load the area, kept from going up; empty where none does. */
 export function heldSaid(area: string): string {
   const only = new Set([area]),
     ids = new Set(activeRoutine().days.flatMap(d => d.items.map(it => it.exId))),
     held = [...ids].filter(id => loadsArea(EX(id), only)).map(exName);
   if (!held.length) return '';
-  return held.length === 1
-    ? `${held[0]} stays at last time's weight, with nothing to beat.`
-    : `${andList(held, HELD_NAMED)} stay at last time's weight.`;
+  return `${andList(held, HELD_NAMED)} won't go up until it's better.`;
 }
 
 /** A goal in words: "225 lb × 5", in the lift's own frame (its load entered in `u`, the lift's goal's unit unless given). */

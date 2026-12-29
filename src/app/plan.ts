@@ -175,7 +175,7 @@ function othersPart(R: Routine): TemplateResult {
       : nothing
   }<div class="row u-mt10"><button type="button" class="btn sm" data-act="rTemplate" aria-haspopup="dialog">+ Routine</button></div>${
     spare.length
-      ? html`<div class="callout yellow u-m10-0"><p class="u-m0-0-8">Empty, or a copy of another, and never used: ${spare.map(r => r.name).join(', ')}.</p><button type="button" class="btn sm" data-act="rClean">Remove ${spare.length > 1 ? 'Them' : 'It'}</button></div>`
+      ? html`<div class="callout yellow u-m10-0"><p class="u-m0-0-8">Never used, and empty or a copy of another: ${spare.map(r => r.name).join(', ')}.</p><button type="button" class="btn sm" data-act="rClean">Remove ${spare.length > 1 ? 'Them' : 'It'}</button></div>`
       : nothing
   }`;
 }

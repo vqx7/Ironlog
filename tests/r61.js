@@ -107,7 +107,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // A step too big for the range: the reps that bring it, never more than 5 past the top (PAST, 2.97).
     ok(text.includes('the target says how many reps in every set bring the next one, never more than 5 past the top'), '2. the Guide: the reps that bring a big step are never more than 5 past the top', text.match(/When the Next Weight Is a Big Jump[^.]*\.[^.]*\./));
     // A new level needs three lighter sessions in a row as well as two weeks (NEW_LEVEL, r31).
-    ok(text.includes('Lighter workouts in a row against the same earlier workouts, three or more over 2 weeks or more, are a new level, not a deload'), '2. the Guide: a new level is three or more lighter sessions in a row against the same earlier sessions over 2 weeks or more (since r72, 387-C1 and R72-1)', text.match(/Lighter workouts in a row[^.]*\./));
+    ok(text.includes("If three or more in a row, over 2 weeks or more, are lighter than the same earlier workouts, that's your new level, not a deload"), '2. the Guide: a new level is three or more lighter sessions in a row against the same earlier sessions over 2 weeks or more (since r72, 387-C1 and R72-1)', text.match(/If three or more in a row[^.]*\./));
     ok(!P.errors.length, '2. no page errors', P.errors);
     await P.ctx.close();
   }
@@ -391,7 +391,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       // 3.0: the lift's own page says its trend (how far it has come) and its heaviest set, where the exercise sheet did.
       const pg = window.__t.lift('legPress');
       return { keys: sv ? Object.keys(sv.ex[0]) : null, nw: sv && sv.ex[0].nw, mc: sv && sv.ex[0].mc, sid: sv && sv.id, prs: I.prs.filter(p => p.exId === 'legPress' && p.sid === (sv && sv.id)).length, oldPrs: I.prs.filter(p => p.exId === 'legPress').length,
-        n: st.n, best: st.bestAll, trend: st.trend, line: pg.came, bestDate: bests && bests.est && bests.est.date, heavy: (/Heaviest \d\S*/.exec(pg.records) || [''])[0], target: sg.target, w: sg.w, exps: I.byEx.legPress.length, hist: L.state.sessions.length };
+        n: st.n, best: st.bestAll, trend: st.trend, line: pg.tip, bestDate: bests && bests.est && bests.est.date, heavy: (/Heaviest \d\S*/.exec(pg.records) || [''])[0], target: sg.target, w: sg.w, exps: I.byEx.legPress.length, hist: L.state.sessions.length };
     });
     ok(fin.nw === true && fin.mc === fin.sid && fin.keys && fin.keys.slice(-3).join() === 'ps,nw,mc', '5. Finish saves the mark on the exercise, after the sets its plan gave it, and last the machine it began, named by the session (2.70: every machine lift\'s session names its machine)', fin);
     ok(fin.prs === 0 && fin.bestDate === '2026-10-15' && /280/.test(fin.heavy) && fin.n === 7 && fin.exps === 7 && fin.hist === 7,

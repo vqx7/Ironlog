@@ -443,7 +443,7 @@ const vLog = mon => {
     // A lifter who trained last week: one with nothing logged missed nothing, and is offered Push as the first (r64.js 5).
     let P = await weekPage('2026-11-03T08:00:00', weekR(), [wkSess('w0', '2026-10-28', 2, 'Dwed', 'Legs')]);
     let c = await card(P.page);
-    ok(c && c.name === 'Push' && c.day === '0' && c.big && /Planned Mon/.test(c.eye) && /^Moved from Monday Pull waits until this one is done\./.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
+    ok(c && c.name === 'Push' && c.day === '0' && c.big && /Planned Mon/.test(c.eye) && /^Left over from Monday Pull is up after this one\./.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
     const own = await P.page.$('#view .hero [data-act="todayOwn"]');
     ok(!!own && /^Do Pull$/.test((await own.innerText()).trim()), "6. ... with today's Pull a tap away");
     let b = await bar(P.page);
@@ -462,7 +462,7 @@ const vLog = mon => {
     // Wednesday with Pull not done: Pull first; today's Legs a tap away, and the tap shows it.
     P = await weekPage('2026-11-04T08:00:00', weekR(), [wkSess('w1', '2026-11-03', 0, 'Dmon', 'Push')]);
     c = await card(P.page);
-    ok(c && c.name === 'Pull' && c.big && /^Moved from Tuesday Legs waits until this one is done\./.test(c.note), '6. Wednesday with Pull not done: Pull first', c);
+    ok(c && c.name === 'Pull' && c.big && /^Left over from Tuesday Legs is up after this one\./.test(c.note), '6. Wednesday with Pull not done: Pull first', c);
     const ownB = await P.page.$('#view .hero [data-act="todayOwn"]');
     if (ownB) { await ownB.click(); await wait(150); }
     c = await card(P.page);
@@ -477,7 +477,7 @@ const vLog = mon => {
     P = await weekPage('2026-11-07T10:00:00', weekR(), [wkSess('w1', '2026-11-02', 0, 'Dmon', 'Push'), wkSess('w2', '2026-11-03', 1, 'Dtue', 'Pull'), wkSess('w3', '2026-11-04', 2, 'Dwed', 'Legs')]);
     // 3.0's rest day card names the next workout in a line at its foot, with a small "Start Now": no large start, and nothing said as moved.
     c = await card(P.page);
-    if (c) c.start = c.big || /Moved from|Carried over/.test(c.note);
+    if (c) c.start = c.big || /Left over from|Carried over/.test(c.note);
     ok(c && c.name === 'Rest' && !c.start && c.eye === 'Sat Nov 7 · Rest Day' && /^Next, Monday Push 2 exercises · 6 sets · /.test(c.next) && c.day === '0', '6. a guard: a rest day with nothing behind keeps its card', c);
     await P.ctx.close();
   }

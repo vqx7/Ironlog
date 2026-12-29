@@ -76,20 +76,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(lab.i && !lab.hastip && lab.total === 0, 'every explained label in Settings has an i button instead of a hidden press and hold', lab);
     await page.click('#set-autoDone .tipi'); await wait(60);
     const tip1 = await ev(() => { const t = document.getElementById('tip'); return { shown: !t.hidden, text: t.textContent, checked: document.querySelector('#set-autoDone [role="switch"]').getAttribute('aria-checked') === 'true' }; });
-    ok(tip1.shown && /mistyped/.test(tip1.text) && tip1.checked === lab.checked, 'tapping the i shows the explanation and does not toggle the setting', tip1);
+    ok(tip1.shown && /Typos get saved too/.test(tip1.text) && tip1.checked === lab.checked, 'tapping the i shows the explanation and does not toggle the setting', tip1);
     // The setting's own words, tapped beside the i: the line under its name.
     const words = async () => { const b = await page.locator('#set-autoDone .a > span').boundingBox(); await page.touchscreen.tap(b.x + 20, b.y + b.height / 2); await wait(120); };
     await words();
     ok(await on() !== lab.checked, 'tapping the label text still toggles the setting');
     await words();
-    ok(await ev(() => { const t = document.getElementById('set-rirMode').innerText.replace(/\s+/g, ' '); return /^Reps in Reserve/.test(t) && /RIR: reps you could still have done/.test(t); }), 'the Effort (RIR) setting says what RIR is, on screen');
+    ok(await ev(() => { const t = document.getElementById('set-rirMode').innerText.replace(/\s+/g, ' '); return /^Reps in Reserve/.test(t) && /RIR: reps you had left/.test(t); }), 'the Effort (RIR) setting says what RIR is, on screen');
     // The controls keep their spoken names with an i beside the label (review, r27).
     // The time budget sits in Your training since r44: Settings' page "You" in 3.0.
     const names = [
       await page.getByRole('switch', { name: 'Auto-Mark Sets', exact: true }).count(),
       await page.getByRole('switch', { name: 'Keep the Screen On', exact: true }).count()];
     await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.render(); document.querySelector('#setTab .nav[data-g="you"]').click(); }); await wait(150);
-    names.push(await page.getByRole('textbox', { name: 'Lifting Time Budget', exact: true }).count());
+    names.push(await page.getByRole('textbox', { name: 'Time per Workout', exact: true }).count());
     ok(names.every(n => n === 1), 'screen readers still name each control by its label alone', names);
     await ev(() => window.__ironlog.ACT.exEdit({ dataset: { ex: 'bench' } })); await wait(80);
     ok(await page.getByRole('combobox', { name: 'Movement', exact: true }).count() === 1 && await page.getByRole('combobox', { name: /^Plate Helper/ }).count() === 1, 'and in the exercise editor (Movement, Plate Helper)');

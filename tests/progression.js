@@ -268,7 +268,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let P = await lifter(DAY_BENCH, weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]), { maxLoad: 200 });
     await startOn(P, 0);
     let s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /Nothing heavier here, so go for 10 or more\./.test(s.hint), 'P-14 the heaviest available is 200 lb, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set, and why', s);
+    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /That's the heaviest you have, so go for 10 reps or more\./.test(s.hint), 'P-14 the heaviest available is 200 lb, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set, and why', s);
     const t14 = await restated(P, 'bench');
     ok(t14 === asDrawn('Target, 200 lb 10+ a set'), 'P-14 with a set removed, the target still holds for the 2 left: "Target, 200 lb" over "10+ a set"', t14);
     await P.ctx.close(); await P.browser.close();
@@ -282,7 +282,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter([{ id: 'A', name: 'Push', items: [['bench', 3, 6, 10, 2, { inc: 0 }]] }], weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]));
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /This load doesn't change, so go for 10 or more\./.test(s.hint) && !/add 0/.test(s.hint), 'P-14 a load step of 0, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set', s);
+    ok(s.rows.every(r => r.w === 200) && s.tgt && s.tgt.repMin === 10 && /This weight is fixed, so go for 10 reps or more\./.test(s.hint) && !/add 0/.test(s.hint), 'P-14 a load step of 0, 200 x 10 x 3 at the top: the same 200 lb, 10 or more in every set', s);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -291,7 +291,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     let P = await lifter([{ id: 'A', name: 'Pull', items: [['pullup', 3, 6, 10, 2]] }], weeks('A', []).map(([d, k]) => [d, k, [['pullup', [[0, 10, 2], [0, 10, 2], [0, 10, 2]]]]]));
     await startOn(P, 0);
     let s = await shows(P, 'pullup');
-    ok(s.rows.every(r => !(r.w > 0)) && s.tgt && s.tgt.repMin === 10 && /Go for 10 or more\./.test(s.hint), 'P-15 pull-ups at bodyweight, 10 x 3 at the top: no added load, 10 or more in every set', s);
+    ok(s.rows.every(r => !(r.w > 0)) && s.tgt && s.tgt.repMin === 10 && /Go for 10 reps or more\./.test(s.hint), 'P-15 pull-ups at bodyweight, 10 x 3 at the top: no added load, 10 or more in every set', s);
     await P.ctx.close(); await P.browser.close();
     /* Assisted: less help is progress. 50 lb of help, 10 x 3 at the top: one plate of the machine's stack off, so 40 lb of
        help (2.98: an assisted machine steps as a stack does, docs/EVIDENCE.md, load steps). */
@@ -441,7 +441,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const P = await lifter(DAY_BENCH, weeks('A', [[200, 10, 2], [200, 10, 2], [200, 10, 2]]), { inj: 'chest' });
     await startOn(P, 0);
     const s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 200) && !s.tgt && /Injury flagged/.test(s.hint), 'P-28 chest flagged, bench 200 x 10 x 3 at the top: no target, last time\'s 200 lb, and the flag said', s);
+    ok(s.rows.every(r => r.w === 200) && !s.tgt && / Chest injury: go no heavier than /.test(s.hint), 'P-28 chest flagged, bench 200 x 10 x 3 at the top: no target, last time\'s 200 lb, and the flag said', s);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -485,7 +485,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const P = await lifter(days, weeks('A', []).map(([d, k], i) => [d, k, [['dbLateral', [[15, 15, 2], [15, 15, 2], [15, i ? 15 : 14, 2]]]]]));
     await startOn(P, 0);
     const s = await shows(P, 'dbLateral');
-    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set reaches 18, or after 1 more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15 twice, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18, or after a third workout like it', s);
+    ok(rtfFor(e1(15, 17), 20) < 7 && rtfFor(e1(15, 18), 20) >= 7 && s.rows.every(r => r.w === 15) && s.tgt && s.tgt.repMin === 15 && /20\slb per dumbbell once every set hits 18 reps, or after 1 more workout like this\./.test(s.hint), 'P-6 15 lb raises at the top of 10-15 twice, where a 5 lb step is a third of the load: the same 15 lb for 15 or more, 20 once every set reaches 18, or after a third workout like it', s);
     // The line before and after a set is removed: it holds for every set, so it stays.
     const before = await targetOf(P, 0);
     const t6 = await restated(P, 'dbLateral');
@@ -554,7 +554,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       o.light = { w: lt.w, t: lt.text, r: lt.lastR }; o.deload = { w: de.w, t: de.text };
       return o;
     }, [mk.toString()]);
-    okP(r.hammer.w === 14 && r.hammer.kin === 'dbCurl' && /^A guess from DB Curl: about 14\skg per dumbbell for 8 to 12 reps, about \d to spare\.$/.test(r.hammer.t), 'a hammer curl after DB curl 16 x 10 starts at 14 kg, worked out by hand, and says where it came from', r.hammer);
+    okP(r.hammer.w === 14 && r.hammer.kin === 'dbCurl' && /^Based on your DB Curl: about 14\skg per dumbbell for 8 to 12 reps\. Stop with about \d reps? to spare\.$/.test(r.hammer.t), 'a hammer curl after DB curl 16 x 10 starts at 14 kg, worked out by hand, and says where it came from', r.hammer);
     okP(r.incCurl.w === 14, 'an incline DB curl the same way', r.incCurl);
     okP(r.front.w === 92.5 && r.front.kin === 'backSquat', 'a front squat after back squat 120 x 8 starts at 92.5 kg (80% on a compound lift)', r.front);
     okP(r.inc.w === 75 && r.inc.kin === 'bench', 'an incline bench after bench 100 x 8 starts at 75 kg', r.inc);
@@ -565,7 +565,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     okP(r.self.kin === null && !/First time/.test(r.self.t), 'the DB curl itself still reads its own history', r.self);
     okP(r.old.w == null && !r.old.kin, 'a related lift last trained over 120 days ago is not used', r.old);
     okP(r.dl.w === 14 && r.dl.kin === 'dbCurl', 'a deload session is skipped: the start comes from the full session before it (14 kg; the deload\'s 8 x 10 would give less)', r.dl);
-    okP(r.light.w === 12 && r.deload.w === 12 && /^A guess from DB Curl, Lighter Workout: about 12\skg per dumbbell for 8-12 with 3 or more reps in reserve\. Half the usual sets, nothing to beat\.$/.test(r.light.t) && r.light.r.every(v => v === 8), 'on a Lighter Day or a deload, a hammer curl after DB curls starts at 12 kg (90% of 14, down a step) for 8 with 3 or more in reserve', { l: r.light, d: r.deload });
+    okP(r.light.w === 12 && r.deload.w === 12 && /^(Lighter Workout|Deload), based on your DB Curl: about 12\skg per dumbbell for 8-12 reps, with 3 or more reps in reserve\. Half the usual sets, no target\.$/.test(r.light.t) && r.light.r.every(v => v === 8), 'on a Lighter Day or a deload, a hammer curl after DB curls starts at 12 kg (90% of 14, down a step) for 8 with 3 or more in reserve', { l: r.light, d: r.deload });
     okP(Math.abs(r.lbD - 30) < 1e-6, 'in lb on a 5 lb rack, DB curl 35 x 10 gives a hammer curl of 30 lb', r.lb);
 
     // Through the screen: a session with DB curls, swapped for hammer curls; the grey load is 14.
@@ -580,7 +580,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const picked = await P.page.evaluate(() => { const q = document.querySelector('#pickQ, #pickList input, .sheet input[type="search"]'); const el = document.querySelector('#pickList [data-act="pickDo"][data-ex="hammer"]'); if (el) { el.click(); return 'list'; } if (q) { q.value = 'hammer'; q.dispatchEvent(new Event('input', { bubbles: true })); return 'search'; } return null; });
     if (picked === 'search') { await P.page.waitForTimeout(150); await P.page.evaluate(() => { const el = document.querySelector('#pickList [data-act="pickDo"][data-ex="hammer"]'); if (el) el.click(); }); }
     await P.page.waitForTimeout(200);
-    const after = await P.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const wf = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); const x = L.suggest('hammer', b.plan, {}); return { id: b.exId, sw: b.sw, w: wf && (wf.value || wf.placeholder), want: x.w, kin: x.kin, plan: [b.plan.repMin, b.plan.repMax, b.plan.rir], text: document.querySelector('#view').innerText.includes('A guess from DB Curl') }; });
+    const after = await P.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; const wf = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); const x = L.suggest('hammer', b.plan, {}); return { id: b.exId, sw: b.sw, w: wf && (wf.value || wf.placeholder), want: x.w, kin: x.kin, plan: [b.plan.repMin, b.plan.repMax, b.plan.rir], text: document.querySelector('#view').innerText.includes('ased on your DB Curl') }; });
     okP(after.id === 'hammer' && after.kin === 'dbCurl' && after.want > 0 && Math.abs(after.sw - after.want) < 1e-9 && +after.w === after.want && after.text, 'swapped to hammer curls in a session: the grey load is the start from the DB curl for the plan it got (' + after.want + ' kg for ' + after.plan.slice(0, 2).join('-') + '), and the line names the DB curl', after);
     // Once a hammer curl session is logged, it goes by its own history.
     const own = await P.page.evaluate(([mkS]) => { const mk = eval(mkS); const L = window.__ironlog; L.state.draft = null; L.state.sessions.push(mk('h', '2026-10-04', 'hammer', [[14, 12, 1], [14, 12, 1], [14, 11, 1]], [8, 12])); L.invalidate(); const x = L.suggest('hammer', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.5 }, {}); return { kin: x.kin || null, t: x.text }; }, [mk.toString()]);
@@ -604,9 +604,9 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       const t = await P.page.evaluate(() => window.__t.lift('bench').next);
       await P.ctx.close(); await P.browser.close(); return t; };
     let t = await loadDue(50);
-    ok(!!t && !/Getting easier|Room to add load/i.test(t), 'P-22 six weeks after three sessions getting easier: no "Getting easier" on the lift\'s page', t.slice(0, 400));
+    ok(!!t && !/Getting easier|Room to add weight/i.test(t), 'P-22 six weeks after three sessions getting easier: no "Getting easier" on the lift\'s page', t.slice(0, 400));
     t = await loadDue(7);
-    ok(/Getting easier at 225\slb: RIR 3 → 5 at the same reps\. Room to add load\./.test(t), 'P-22 a guard: the same sessions ending last week say so, with room to add load', t.slice(0, 400));
+    ok(/225\slb is getting easier: same reps, and RIR went from 3 to 5\. Room to add weight\./.test(t), 'P-22 a guard: the same sessions ending last week say so, with room to add weight', t.slice(0, 400));
     const P = await lifter(DAY_BENCH, []);
     const g22 = await guideRules(P);
     await P.ctx.close(); await P.browser.close();
@@ -818,7 +818,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const P = await lifter(DAY_BENCH, weeks('A', USUAL8).map(([x, k, e]) => [addD(x, -42), k, e]), { inj: 'chest' });
     await startOn(P, 0);
     const s = await shows(P, 'bench');
-    ok(s.rows.every(r => r.w === 180) && !s.tgt && /Injury flagged/.test(s.hint), 'P-37 chest flagged, bench back after seven weeks from 200 x 8 x 3: 180 lb, the way back\'s, with the flag said and nothing to beat', s);
+    ok(s.rows.every(r => r.w === 180) && !s.tgt && / Chest injury: go no heavier than /.test(s.hint), 'P-37 chest flagged, bench back after seven weeks from 200 x 8 x 3: 180 lb, the way back\'s, with the flag said and nothing to beat', s);
     await P.ctx.close(); await P.browser.close();
   }
 
@@ -836,14 +836,14 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     const cells = await P.page.evaluate(() => [...document.querySelectorAll('#blk-0 .sg .ls')].map(e => e.textContent));
     ok(s.hint.startsWith('Last (Nov 3): 225 lb×10, 225 lb×10, 225 lb×10.') && cells.every(c => c === asDrawn('225 lb×10')) && cells.length === 3,
       'P-38 225 x 10 x 3 typed in lb, the app in kg: the Last line and the Last column say 225 lb, as typed', { hint: s.hint, cells });
-    ok(want === 107.5 && s.rows.every(r => r.w === want) && s.hint.includes(`Every set at 225 lb hit 10: go to ${want} kg and aim for 6+ reps.`) && !/102\.1|add \d/.test(s.hint),
+    ok(want === 107.5 && s.rows.every(r => r.w === want) && s.hint.includes(`Every set at 225 lb hit 10 reps: go to ${want} kg and aim for 6+ reps.`) && !/102\.1|add \d/.test(s.hint),
       'P-38 then the load to go to, 107.5 kg, never the conversion ("102.1 kg", "add 5.4 kg")', s);
     await P.ctx.close(); await P.browser.close();
     // A lifter who never changed units reads the Last line as before, no unit named.
     P = await lifter(DAY_BENCH, weeks('A', [[225, 10, 2], [225, 10, 2], [225, 10, 2]]));
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(s.hint.startsWith('Last (Nov 3): 225×10, 225×10, 225×10. Every set at 225 lb hit 10: add 10 lb'), 'P-38 a guard: in one unit the Last line names no unit and the step is said', s.hint);
+    ok(s.hint.startsWith('Last (Nov 3): 225×10, 225×10, 225×10. Every set at 225 lb hit 10 reps: add 10 lb'), 'P-38 a guard: in one unit the Last line names no unit and the step is said', s.hint);
     await P.ctx.close(); await P.browser.close();
   }
   if (run('P-39')) {
@@ -880,7 +880,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       const at = kg / LBK, nw = Math.round(at / 5) * 5;
       const E = equalEffort(at, nw, [10, 10, 9], 1, 12);
       ok(nw === 55 && !E.same && s.rows.every(r => r.w === nw) && s.tgt && s.tgt.kind === 'reps' && s.tgt.total === E.total && JSON.stringify(s.tgt.rs) === JSON.stringify(E.rs)
-        && s.hint.includes(`55 lb per dumbbell is the nearest load in lb to what you did: aim for ${E.total + 1}+ reps over 3 sets at 55 lb per dumbbell.`),
+        && s.hint.includes(`55 lb per dumbbell is the closest in lb to last time's weight. Aim for ${E.total + 1}+ reps over 3 sets at 55 lb per dumbbell.`),
         `P-40 ${kg} kg x 10, 10, 9 at 1 in reserve, the app in lb: 55 lb, ${side}, ${E.total + 1}+ reps (equal effort there, plus one), not 30+`, { s, E });
       const t = await restated(P, 'dbBench');
       ok(t === asDrawn(`Target, 55 lb ${E.rs[0] + E.rs[1] + 1}+ total reps`), `P-40 ${kg} kg: with a set removed, the target counts the 2 left`, t);
@@ -905,13 +905,13 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     await startOn(P, 0);
     let s = await shows(P, 'dbBench');
     const E = equalEffort(24 / LBK, 55, [10, 10, 9], 1, 12);
-    ok(s.rows.every(r => r.w === 55) && s.tgt && s.tgt.total === E.total && s.hint.includes(`55 lb per dumbbell is the nearest weight on your rack to what you did: aim for ${E.total + 1}+ reps`),
+    ok(s.rows.every(r => r.w === 55) && s.tgt && s.tgt.total === E.total && s.hint.includes(`55 lb per dumbbell is the closest on your rack to last time's weight. Aim for ${E.total + 1}+ reps`),
       `P-41 Your Gym's dumbbells in 5 lb steps, 24 kg x 10, 10, 9 typed in kg: 55 lb, the nearest the rack has, for ${E.total + 1}+, never 52.9 lb`, s);
     await P.ctx.close(); await P.browser.close();
     P = await lifter(DAY_DB, db([[24, 12, 1], [24, 12, 1], [24, 12, 1]]), { logUnit: 'kg', gym });
     await startOn(P, 0);
     s = await shows(P, 'dbBench');
-    ok(s.rows.every(r => r.w === 55) && s.tgt && s.tgt.kind === 'load' && s.tgt.repMin === 8 && s.hint.includes('Every set at 24 kg per dumbbell hit 12: go to 55 lb per dumbbell and aim for 8+ reps.'),
+    ok(s.rows.every(r => r.w === 55) && s.tgt && s.tgt.kind === 'load' && s.tgt.repMin === 8 && s.hint.includes('Every set at 24 kg per dumbbell hit 12 reps: go to 55 lb per dumbbell and aim for 8+ reps.'),
       'P-41 at the top, 24 kg x 12 x 3: 55 lb for 8+, the first weight heavier, not 60 lb nor reps built at 52.9 lb', s);
     await P.ctx.close(); await P.browser.close();
     P = await lifter(DAY_DB, db([[52.5, 10, 1], [52.5, 10, 1], [52.5, 9, 1]]), { gym });
@@ -1059,7 +1059,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
     P = await lifter(DAY_BENCH, weeks('A', [[225, 10, 2], [225, 10, 2], [225, 10, 2]]), { exUnit: { bench: 'kg' } });
     await startOn(P, 0);
     s = await shows(P, 'bench');
-    ok(s.rows.every(x => x.w === 107.5) && s.hint.includes('Every set at 225 lb hit 10: go to 107.5 kg'), 'P-43 bench marked kg after 225 lb x 10 x 3 typed in lb: 107.5 kg, last time as typed', s);
+    ok(s.rows.every(x => x.w === 107.5) && s.hint.includes('Every set at 225 lb hit 10 reps: go to 107.5 kg'), 'P-43 bench marked kg after 225 lb x 10 x 3 typed in lb: 107.5 kg, last time as typed', s);
     await P.ctx.close(); await P.browser.close();
     /* At Your gym in lb, its plates and dumbbells in lb, bench marked kg is on kg's standard plates: after 100 kg x 10 x
        3 at the top of 6 to 10, its 5 kg step to 105 kg (the 20 kg bar and kg plates make it), not the nearest load lb
@@ -1183,7 +1183,7 @@ const barLoads = (plates, most = 600) => { let set = new Set([0]); for (const p 
       await startOn(P, 0);
       const s = await shows(P, 'machPress');
       const prs = await P.page.evaluate(() => window.__ironlog.IDX().prs.filter(p => p.exId === 'machPress').map(p => p.date));
-      ok(s.rows.every(x => x.w === 200) && s.tgt && s.tgt.total === 32 && s.hint.includes('Beat 32 reps over 3 sets at 200 lb') && !new RegExp(`\\b${other}\\b`).test(s.hint) && !/lighter/i.test(s.hint),
+      ok(s.rows.every(x => x.w === 200) && s.tgt && s.tgt.total === 32 && s.hint.includes('Beat 32 reps over 3 sets at 200 lb') && !new RegExp(`\\b${other}\\b`).test(s.hint) && !/lighter|backed off/i.test(s.hint),
         `P-44 back on its first machine after one session on ${other < 200 ? 'a harder' : 'an easier'} machine (${other} lb): 200 lb and 32 to beat, read from the first machine alone`, s);
       ok(!prs.includes(addD(DAY, -7)), `P-44 the session back on the first machine is no PR against the ${other} lb machine`, prs);
       await P.ctx.close(); await P.browser.close();

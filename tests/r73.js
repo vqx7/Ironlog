@@ -72,7 +72,7 @@ async function started() {
     await pg.click('[data-act="finish"]'); await wait(300);
     await pg.click('#modal [data-act="finSave"]'); await wait(400);
     const q = await pg.evaluate(() => (document.querySelector('#modal') || {}).innerText || '');
-    ok(/far past/.test(q), '2. 2.27-F13: the set far off is asked about first', q.slice(0, 200));
+    ok(/way past/.test(q), '2. 2.27-F13: the set far off is asked about first', q.slice(0, 200));
     await pg.locator('#modal button', { hasText: /^Log It$/ }).click(); await wait(800);
     const r = await pg.evaluate(() => { const L = window.__ironlog; const s = L.state.sessions[L.state.sessions.length - 1]; return { draft: !!L.state.draft, n: L.state.sessions.length, reps: s && s.ex[0] ? s.ex[0].sets.map(x => x.r) : null, modal: L.ui.modal && L.ui.modal.kind }; });
     ok(!r.draft && r.n === n0 + 1, '2. 2.27-F13: answered Log it, Finish carries on and saves the session, with no second tap (2.27: the workout stayed open)', r);
@@ -397,7 +397,7 @@ async function started() {
       ['a report being sent', 'feedback', REPORT, MSG, 'The timer stopped twice', SET({ busy: true }), /Sending/],
       ['a report, the sign-in ended partway', 'feedback', REPORT, MSG, 'The timer stopped twice', SERVICE + TAP('fbCat', { v: 'bug' }), /Sign in to send a report/],
       ['a report sent', 'feedback', REPORT, MSG, 'The timer stopped twice', SERVICE + TAP('fbSend', {}), /Thanks/],
-      ['an import not read', 'imp', IMP, '#impText', '77', SET({ err: 'That could not be read.' }), /could not be read/],
+      ['an import not read', 'imp', IMP, '#impText', '77', SET({ err: 'Couldn\'t read that.' }), /Couldn't read that\./],
       ['an import, which column is which', 'imp', IMP, '#impText', 'aa\tbb\tcc\n1\t2\t3', TAP('impRead', {}), /Which column is which/],
       ['an import checked', 'imp', IMP, '#impText', LOGTXT, TAP('impRead', {}), /Check the import/],
       ['Take a Break, turned to a deload', 'brk', TAP('brkOpen', { k: 'injury' }), '#injNote', 'left', TAP('brkKind', { k: 'deload' }), /Deload/],

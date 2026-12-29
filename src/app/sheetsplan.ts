@@ -69,7 +69,7 @@ export function templatesSheet(m: {
   return sheet(
     'tplH',
     'Choose a Routine',
-    html`${m.imported ? html`<p class="small muted u-m0-0-8">Your workouts are in. They don't repeat enough to tell your routine, so pick the one you follow, or the closest.</p>` : nothing}<p class="gl">Days a Week</p><div class="chips u-mb10" role="group" aria-label="Days a week">${[0, ...PROF_DAYS].map(d => html`<button type="button" class=${d === n ? 'chip on' : 'chip'} data-act="tplDays" data-n=${String(d)} aria-pressed=${String(d === n)}>${d || 'Any'}</button>`)}</div>
+    html`${m.imported ? html`<p class="small muted u-m0-0-8">Your workouts are in, but they don't repeat enough to spot your routine. Pick the one you follow, or the closest.</p>` : nothing}<p class="gl">Days a Week</p><div class="chips u-mb10" role="group" aria-label="Days a week">${[0, ...PROF_DAYS].map(d => html`<button type="button" class=${d === n ? 'chip on' : 'chip'} data-act="tplDays" data-n=${String(d)} aria-pressed=${String(d === n)}>${d || 'Any'}</button>`)}</div>
 ${group(n ? readyRows(n) : readyRows())}${group([
       navRow('Build Your Own', 'rNew', { sub: 'Name your workouts, then add exercises' }),
       m.imported ? nothing : navRow('Import', 'impOpen', { sub: 'From another app or a spreadsheet' })
@@ -193,8 +193,8 @@ export function schedSheet(): TemplateResult {
     weekly = R.schedule === 'weekly',
     full = R.days.length >= MAX_DAYS;
   const tip = weekly
-    ? 'Each workout is pinned to a weekday, and Today opens on the calendar day.'
-    : `The days run in order, whatever the date. **Today** opens on the one after your last workout, so a missed workout waits. A week asks for the fewest workouts any 7 of the days hold: ${plannedPerWeek(R)} here. 1 to ${MAX_DAYS} days.`;
+    ? "Each workout has its own weekday, and **Today** shows that day's."
+    : `Your days run in order, whatever the date. Miss one and it's still next. For your streak, a week takes ${plannedPerWeek(R)} workouts here, the fewest in any 7 of these days. Up to ${MAX_DAYS} days.`;
   // A day set aside keeps its exercises, so it can be picked again.
   const can = R.days.filter(d => !d.rest || d.items.length);
   const rows = weekly
@@ -235,7 +235,7 @@ export function dayOptsSheet(m: { id: string }): TemplateResult | null {
       R.schedule === 'weekly'
         ? group([
             navRow(two ? `Add to ${pmNameOf(d)}` : 'Add a Second Workout', 'pickDay', {
-              sub: two ? 'The second workout of the day' : 'A morning and an evening, say',
+              sub: two ? 'The second workout of the day' : 'Like one in the morning and one at night',
               data: second
             }),
             two ? navRow(`Rename ${pmNameOf(d)}`, 'renameOpen', { data: { ...data, of: 'pm' } }) : nothing

@@ -25,8 +25,9 @@ import { MK, ML } from './library';
 import { ON_PLAN_TIP, avgWeeksTxt } from './weeks';
 import type { MuscleStatus } from './weeks';
 import { NIL, weeklySets } from './format';
+import { musSaid } from './liftview';
 import { andList, r1, today, upFirst, count } from './util';
-import { actualAvg4, IDX, muscleStatus, musTrend, shortMuscles, weekStart } from './live';
+import { actualAvg4, IDX, muscleStatus, shortMuscles, weekStart } from './live';
 import { state, ui } from './store';
 import { MAPVIEW_KEY, log, prefGet, prefSet } from './storage';
 import { noLog, onTarget, onTargetSaid } from './display';
@@ -756,7 +757,7 @@ export function mapCard(): TemplateResult {
   const st = muscleStatus(src === 'avg' ? avg : I.weekSets[weekStart(today())] || {}, src === 'week');
   const S = (m: string): MuscleStatus => st[m] || { v: 0, lo: 0, hi: 0, by: null, st: 'none' };
   // "1 hard set", and no target for a tracked-only muscle.
-  const tgt = (m: string): string => (S(m).st === 'track' ? ', tracked only' : `, target ${r1(S(m).lo)} to ${S(m).hi}`);
+  const tgt = (m: string): string => (S(m).st === 'track' ? ', no target' : `, target ${r1(S(m).lo)} to ${S(m).hi}`);
   const lab = (m: string): string =>
     noLog() ? `${ML[m]}: nothing logged yet${tgt(m)}` : `${ML[m]}: ${weeklySets(S(m).v)}${tgt(m)}`;
   const fig = (view: 'f' | 'b', label: string): TemplateResult =>
@@ -780,7 +781,7 @@ export function mapCard(): TemplateResult {
           ? 'Not yet this week'
           : 'Not trained'
         : x.st === 'track'
-          ? 'Tracked only'
+          ? 'No target'
           : x.st === 'under'
             ? `${r1(x.lo - x.v)} below target`
             : x.st === 'part'
@@ -790,11 +791,10 @@ export function mapCard(): TemplateResult {
                 : x.st === 'over'
                   ? x.by === 'own'
                     ? `${r1(x.v - x.hi)} above target`
-                    : 'Far above the usual range'
+                    : 'Way over the usual range'
                   : 'On target';
-    const tr = sc
-      ? `${musTrend(sc)}${sc.indirect ? ', read from exercises that train it indirectly' : ''}.`
-      : 'Not enough workouts yet for a strength trend.';
+    const way = sc ? musSaid(sc) : nothing,
+      tr = way === nothing ? nothing : html`<br>${way}${sc?.indirect ? ', going by lifts that help it' : ''}`;
     const tagCls =
       x.st === 'in'
         ? 'green'
@@ -809,12 +809,12 @@ export function mapCard(): TemplateResult {
       src === 'avg' && avg
         ? `${weeklySets(x.v)}, ${avg._weeks}-week average`
         : `${count(r1(x.v), 'set')} so far this week`
-    }${tgt(sel)}. ${tr}${src === 'avg' && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged') : nothing}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
+    }${tgt(sel)}. ${src === 'avg' && avg ? tipButton(`${upFirst(avgWeeksTxt(avg))}.`, 'The weeks averaged') : nothing}${tr}</p><div class="row"><button class="btn sm" data-act="goDash" data-sec="volume" data-m=${sel}>Week by Week</button><button class="btn sm" data-act="mapSel" data-m=${sel}>Close</button></div></div>`;
   } else {
     // The coach's own list, so a muscle whose every lift waits on an injury isn't asked for here either.
     const low = avg ? shortMuscles(avg).map(x => x.m) : [];
     detail = html`<p class="small muted u-m6-0-0">Tap a muscle ${tipButton(
-      `${mapView() === '3d' ? 'Drag sideways to turn it. ' : ''}Tap a muscle for its numbers.${src === 'week' ? ' This is the week so far, so most muscles read low early in the week.' : ''}`,
+      `${mapView() === '3d' ? 'Drag sideways to turn it. ' : ''}Tap a muscle for its numbers.${src === 'week' ? ' This is just the week so far, so most muscles look low early on.' : ''}`,
       'About the map'
     )}</p>${
       low.length && src === 'avg'
@@ -847,11 +847,11 @@ export function mapCard(): TemplateResult {
 ${stage}
 <div class="bm-legend small">${
       src === 'week'
-        ? html`<span class="hastip" data-tip="The week is still going: short of the minimum so far, not behind."><i class="st-part"></i>Under Way ${counts['part']}</span>`
+        ? html`<span class="hastip" data-tip="Not at target yet, but the week isn't over, so you're not behind."><i class="st-part"></i>Under Way ${counts['part']}</span>`
         : html`<span><i class="st-under"></i>Below Target ${counts['under']}</span>${counts['plan'] ? html`<span class="hastip" data-tip=${ON_PLAN_TIP}><i class="st-plan"></i>On Plan ${counts['plan']}</span>` : nothing}`
     }<span><i class="st-in"></i>On Target ${counts['in']}</span><span><i class="st-over"></i>Above ${counts['over']}</span><span><i class="st-none"></i>${src === 'week' ? 'Not Yet' : 'None'} ${counts['none']}</span>${
       counts['track']
-        ? html`<span class="hastip" data-tip="Counted, no weekly target, so never marked under or over. Set one in **Settings**, **Weekly Set Targets**."><i class="st-track"></i>Tracked Only ${counts['track']}</span>`
+        ? html`<span class="hastip" data-tip="Sets count, but there's no target to hit. Set one in **Settings**, **Weekly Set Targets**."><i class="st-track"></i>No Target ${counts['track']}</span>`
         : nothing
     }</div>
 ${detail}`
@@ -919,7 +919,7 @@ export function exMusWords(e: { primary: string; secondary?: readonly string[] |
   return html`<p class="small u-m0"><b>Main</b>: ${ML[main] || main}${
     help.length
       ? html`. <b>Helpers</b>: ${andList(help.map(k => ML[k] || k))} ${tipButton(
-          "A helper muscle counts half a set toward its weekly total. Which muscles are helpers on a lift is the library's own call, including grip and holding muscles such as the forearms and traps on a deadlift, which the study behind the half credit did not measure.",
+          'Helpers get half a set each toward their week. Half is a rule of thumb, and a rough one for muscles that only grip or hold, like forearms and traps on a deadlift.',
           'About helper muscles'
         )}`
       : nothing

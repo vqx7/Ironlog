@@ -117,7 +117,7 @@ async function exportFile(
   // Only the lifter can see whether the download landed.
   confirmBox(
     'Did the file download?',
-    `Look for ${filename}. If nothing appeared, the browser blocked the download. Copy the text instead.`,
+    `Look for ${filename}. If it's not there, the browser blocked it. Copy the text instead.`,
     'Yes, I Have the File',
     () => {
       if (onSaved) onSaved();
@@ -331,7 +331,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   photoDel() {
     confirmBox(
       'Remove your profile photo?',
-      'It goes from your account and every phone signed in to it. Add a new one any time.',
+      "It's removed from your account and every phone signed in to it. You can add a new one any time.",
       'Remove',
       () => {
         photoRemove();

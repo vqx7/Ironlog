@@ -16,7 +16,8 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   it, what a lifter loses, and what does the job instead in a real workout. No case, and it stays (V, 2026-12-25).
 - **No common gym action takes more taps than in the release before** (V, 2026-12-27). What a lifter does in a workout,
   or on most training days, is counted by its real buttons against the live app (`tests/taps.js`, which fails when one
-  gets longer). Lifts are done in any order, and a set is marked a warm-up in one tap.
+  gets longer). Lifts are done in any order, and a set is marked a warm-up in one tap. What is done often is in sight, not
+  behind other taps (V, 2026-12-28).
 - **The questions the app answers** (V, 2026-12-27), by which every screen and release is judged. At the gym: what to
   do today (planned, suggested, last time), and what was done. Afterward: how the lifter is growing, by results and not
   by attendance, and where to focus. And the same asked as different lifters, before, during and after a workout.
@@ -45,6 +46,9 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   Claude's included; where there is no study, common sense, and it is said to be that (V, 2026-12-26).
 - Tests check real behaviour and how features work together, in suites named for features, never by comparing with an
   old build or naming a suite after a release.
+- **A standing test judges the advice itself** (V, 2026-12-28): what a lifter who follows it for weeks is told, held
+  against limits set from research and practice, not from the app's own code (`tests/sense.js`; docs/EVIDENCE.md). A
+  test kept or added protects something a lifter would notice.
 - One suite for each part of the app (V, 2026-12-27): a new check goes into the suite of the part it checks, never into
   a new file for a release. An older file is kept, joined into its part's suite or removed, each with what covers it
   instead, and nothing that protects a number, a saved log, syncing or security is given up for fewer lines.
@@ -91,6 +95,8 @@ disagree, the vision wins (docs/VISION.md), then the newer of the two.
   reviews go.
 - Every check on a pull request is read as it lands, the code scanner and the others as well as the tests, and a red
   one is seen to without V pointing at it (V, 2026-12-27).
+- A preview goes to V when it is ready to merge, not before (2026-12-28). He judges by the preview: no finish date or
+  time is given to him. A thing is called fixed once it was tried in that very copy (2026-12-28).
 - Fast, never at quality's cost (2026-12-21): main doesn't run the suites again on files a pull request already passed
   every job with, and nothing is published that its own files' run did not pass.
 - A release goes live when V approves it on its run, one tap (2026-12-21, "Yes"; NEW-390). The message that it is ready
@@ -139,6 +145,7 @@ What V settled, in the design lead's words; docs/RULES.md, section V, holds the 
 - Layout and look may change; flow, function and numbers may not, for the sake of a look (2026-10-12). Two restyles that
   still looked AI-made were turned down (2026-10-12). No restyle without V's word.
 - Pictures shown to V are sharp and full size, never rough drafts (2026-11-05). He sees each screen before it is built.
+- Which way a lift or a muscle is going is a mark and a color beside its own sets, not a sentence (2026-12-28).
 - No app name or logo at the top of every screen (2026-11-07). No two-line column labels (2026-11-14).
 - An outside design is a source of ideas for the look, never for numbers, flow or function (2026-11-07).
 - What matters most on a lift's card: last time, the heaviest set, last time's sets, PRs, the target and the suggested
@@ -155,4 +162,5 @@ What V settled, in the design lead's words; docs/RULES.md, section V, holds the 
   not "you only count"; 2026-11-10). No taglines (2026-10-03).
 - Never "as shown" or any shorthand for which numbers are saved: say the target, or last time (2026-12-14).
 - Tips say "rule of thumb", and the studies stay in the Guide (2026-11-08).
-- The app's text reads human and is understood by ordinary lifters.
+- The app's text reads human and is understood by ordinary lifters: casual, clear, the way one lifter says it to
+  another, and specific. "Do more" says nothing; "Try 12 sets a week" does (V, 2026-12-28).

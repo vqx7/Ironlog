@@ -202,7 +202,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
           // Said on the sheet: a phone that cannot open .xlsx, or a sheet that cannot be read.
           inputStep(
             e instanceof Error && e.message === 'old'
-              ? 'This phone cannot open .xlsx files. Save the sheet as CSV and try again.'
+              ? "This phone can't open .xlsx files. Save the sheet as CSV and try again."
               : e instanceof Error && e.message === 'big'
                 ? 'That spreadsheet is too large to read here. Save the sheet you need as CSV and try again.'
                 : 'That spreadsheet could not be read. Save it as CSV and try again.'
@@ -239,7 +239,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
       }
     }
     if (!rows || !rows[0]) {
-      inputStep('That could not be read.');
+      inputStep("Couldn't read that.");
       return;
     }
     const map = impHeader(rows[0]);
@@ -253,7 +253,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
     );
   } catch (e) {
     log('import', e);
-    inputStep('That could not be read.');
+    inputStep("Couldn't read that.");
   }
 }
 
@@ -981,7 +981,7 @@ export function importData(text: string, after?: () => void): void {
     (dropped ? ` ${dropped} damaged record${dropped === 1 ? ' was' : 's were'} skipped.` : '') +
     ' It replaces everything in the app. **Undo** can step it back.';
   confirmBox(
-    'Replace all data?',
+    'Replace everything here with this backup?',
     body,
     'Replace My Data',
     () => {

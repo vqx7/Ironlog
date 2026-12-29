@@ -84,7 +84,7 @@ const sess = (id, date, notes = '') => ({ id, date, dayIdx: 0, dayId: null, dayN
   await A.evaluate(() => window.__ironlog.flush()).catch(() => {});
   await wait(2500);
   const lostA = await A.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
-  ok(/did not open/.test(lostA), 'tab A, which can no longer read the log, says its log did not open, over its page', lostA);
+  ok(/didn't open/.test(lostA), 'tab A, which can no longer read the log, says its log did not open, over its page', lostA);
   note('tab A after its correction and a sync:', JSON.stringify({ tabA: await notesOf(A), menuA: await menuOf(A), phone: await phone(B), account: acctNotes(), tabB: await notesOf(B) }));
   // Both tabs closed; the app opened again.
   await A.close();

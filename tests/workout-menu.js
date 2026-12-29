@@ -74,7 +74,7 @@ const sess = (date, lifts) => ({ id: 's' + date, date, t: Date.parse(date + 'T18
     const pick = (k, v) => tap(`#modal [data-k="${k}"][data-v="${v}"]`, 150);
     await pick('sleep', 1); await pick('sleep', 1); ok(await draft(() => window.__ironlog.state.draft.chk === undefined), 'a second tap takes an answer back');
     await pick('sleep', 1); await pick('joints', 1); await pick('energy', 3); ok(await kind() === 'checkin', 'it stays open until Done'); await tap('#modal .btn.primary');
-    ok(await kind() === null && /Low readiness today/.test(await text('#readyCard')), 'two low answers offer a lighter workout', await text('#readyCard'));
+    ok(await kind() === null && /Sounds like a rough day/.test(await text('#readyCard')), 'two low answers offer a lighter workout', await text('#readyCard'));
     await menu(); ok((await text('#modal .sheet')).includes('sleep low, soreness sore, energy good'), 'the menu says what was answered'); await tap('#modal .sheet-h button');
     await tick(0, 0); await tap('#readyCard [data-act="makeLight"]');
     ok(await draft(() => window.__ironlog.state.draft.ex.map(b => !!b.light).join()) === 'false,true,true', 'and it changes only the lifts not begun');
@@ -108,7 +108,7 @@ const sess = (date, lifts) => ({ id: 's' + date, date, t: Date.parse(date + 'T18
   if (run(5)) {
     const quick = async b => { await tap(`[data-act="bMenu"][data-b="${b}"]`); await tap('#modal [data-op="bQuick"]'); };
     const sets = b => ev(b => window.__ironlog.state.draft.ex[b].sets.map(s => [s.w == null ? null : Math.round(s.w / 0.45359237), s.r, !!s.done, s.pt || 0].join('/')).join(' '), b);
-    await start(); await quick(0); ok(await text('#qRead') === null && /Nothing is saved until you say so/.test(await text('#modal .sheet')), 'nothing read before anything is typed');
+    await start(); await quick(0); ok(await text('#qRead') === null && /Nothing saves until you tap/.test(await text('#modal .sheet')), 'nothing read before anything is typed');
     const was = await sets(0); await P.page.locator('#qTxt').pressSequentially('205'); await wait(100); ok(await text('#qRead') === null, 'a load typed so far is no set yet');
     await P.page.locator('#qTxt').pressSequentially(' x 5, 175 x 10, 10, 9'); await wait(150);
     ok(await text('#qRead') === '4 sets: 205×5, 175×10, 175×10, 175×9' && await sets(0) === was, 'it says what it reads, and nothing is logged', [await text('#qRead'), await sets(0)]);

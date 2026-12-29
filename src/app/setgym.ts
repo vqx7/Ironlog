@@ -98,7 +98,7 @@ function dumbbellRows(u: 'lb' | 'kg'): SetList['rows'] {
       'Lighter Dumbbells',
       boxRow('Lighter Dumbbells', html`${box('fine', 'Smaller step')}${box('fineTo', 'Up to')}`, {
         sub: lone ? 'Add both to use them' : 'Their step, and up to what',
-        tip: `Many racks step smaller at the light end, like ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours doesn't.`
+        tip: `Many racks go up in smaller steps at the light end, like ${DB_EXAMPLE.lb.fine} lb up to ${DB_EXAMPLE.lb.fineTo}, or ${DB_EXAMPLE.kg.fine} kg up to ${DB_EXAMPLE.kg.fineTo}. Leave blank if yours doesn't.`
       }),
       'lighter end steps by'
     )
@@ -110,8 +110,8 @@ function plateRow(u: 'lb' | 'kg'): TemplateResult {
     on = gymOf()?.plates ?? usual,
     list = [...new Set([...usual, ...CHANGE_PLATES[u], ...on])].sort((a, b) => b - a);
   return html`<div class="stk">${rowHead('Plates on Hand', {
-    sub: 'Tap one your gym does not have',
-    tip: 'A barbell is loaded with these plates, a pair at a time, so its suggested loads are ones they make. A plate-loaded machine steps by two of the smallest, one a side; a landmine by one.'
+    sub: "Tap one your gym doesn't have",
+    tip: 'Suggested weights are ones you can load with these. A barbell or plate-loaded machine goes up by a pair of your smallest plates, a landmine by one.'
   })}<div class="chips u-mt8" role="group" aria-label="Plates on hand">${list.map(
     p =>
       html`<button type="button" class=${on.includes(p) ? 'chip on' : 'chip'} aria-pressed=${String(on.includes(p))} ${tap('gymPlate', { v: p })}>${fmtG(p)}</button>`
@@ -148,9 +148,9 @@ export function gymLists(): SetList[] {
         ),
         setRow(
           'gymUnit',
-          'Weights Labelled In',
+          'Weights Labeled In',
           choiceRow(
-            'Weights Labelled In',
+            'Weights Labeled In',
             'gymUnit',
             [
               ['lb', 'lb'],
@@ -160,7 +160,7 @@ export function gymLists(): SetList[] {
             {},
             {
               sub: u === appU() ? 'At your gym' : `Suggestions show in ${appU()}, on the ${u} weights below`,
-              tip: "Type the weights as they are labeled in your gym. Suggestions show in the app's unit and land on these weights. One lift can differ, from the unit beside its weight."
+              tip: "Type the weights the way your gym labels them. Suggestions show in the app's unit and match these weights. If one lift is different, tap the unit beside its weight."
             }
           )
         )
@@ -171,7 +171,7 @@ export function gymLists(): SetList[] {
       rows: [
         setBox('barKg', 'Bar Weight', '45', {
           sub: appU() === u ? undefined : `In ${appU()}`,
-          tip: "Suggested barbell loads are this bar and the plates on hand. A lift's own bar, such as a trap or EZ bar, is set in its exercise editor."
+          tip: 'Suggested barbell weights use this bar and your plates. For a trap bar or EZ bar, set it on that exercise.'
         }),
         setRow('plates', 'Plates on Hand', plateRow(u), 'another plate small plates'),
         ...dumbbellRows(u),
@@ -193,8 +193,8 @@ export function gymLists(): SetList[] {
             'Cable and Machine Stacks',
             smallBox('Step between plates', g?.stack ? fmtG(g.stack) : '', STACK_EXAMPLE[u], { gym: 'stack' }),
             {
-              sub: 'The step between plates',
-              tip: 'The usual step between pins on your cable and machine stacks. A machine that differs gets its own step in its exercise.'
+              sub: 'How much one pin adds',
+              tip: 'Use the most common one. If a machine is different, set its step on that exercise.'
             }
           ),
           'cable and machine stacks step by'
@@ -218,7 +218,7 @@ export function gymLists(): SetList[] {
   ];
 }
 /** What the page does, for its explanation. */
-export const GYM_HOW = `Set what your gym has, and suggestions use only loads you can make. Blank: each lift goes up by its equipment's usual step, and dumbbells by what you log. A step set on a lift or in your plan still wins.`;
+export const GYM_HOW = `Tell it what your gym has and it only suggests weights you can load. Leave it blank and each lift goes up by the usual step for its equipment, and dumbbells by what you log. A step you set on a lift or in your plan always wins.`;
 
 /* ---------- what changes it ---------- */
 

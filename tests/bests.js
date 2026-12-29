@@ -180,7 +180,7 @@ async function stats(P) {
     let rc = await finish(P);
     ok(/^First Workout Saved /.test(rc || '') && /Barbell Bench Press First time 135×8, 135×8 DB Lateral Raise First time 15×12 /.test(rc || '') && !/NEW PR|PR,/i.test(rc || ''), 'B-1: the recap says "First Workout Saved", names each lift "First time" with its sets, and names no PR', rc);
     let st = await stats(P);
-    ok(/No PRs yet\. A lift's first workout sets its baseline\./.test(st.prsText || ''), 'B-1: Records: "No PRs yet. A lift\'s first workout sets its baseline."', st.prsText);
+    ok(/No PRs yet\. Your first workout of a lift sets the mark to beat\./.test(st.prsText || ''), 'B-1: Records: "No PRs yet. Your first workout of a lift sets the mark to beat."', st.prsText);
     await P.close();
     // A lift new to a log with history: its first session makes no PR either, and the recap says there were none.
     P = await lifter({ items: [['bench', 3, 6, 10], ['dbLateral', 2, 10, 15], ['cableCurl', 2, 10, 15]] });
@@ -205,7 +205,7 @@ async function stats(P) {
     for (const [s, rir] of [[0, 4], [1, 3], [2, 2]]) await logSet(P, 0, s, 185, 8, rir);
     const said = await P.prToasts(), gold = [await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)];
     const rc = await finish(P), st = await stats(P);
-    ok(said.length === 0 && !gold.some(Boolean) && /No PRs this time\./.test(rc || '') && !st.prs.length, 'B-21: the same 185 x 8, rated for the first time: no PR as it is ticked, in the recap or in Records (REV15-4)', { said, gold, rc, prs: st.prs });
+    ok(said.length === 0 && !gold.some(Boolean) && /Workout Saved/.test(rc || '') && !/New PR|(Rep|Weight|Time|Added) PR,/i.test(rc) && !st.prs.length, 'B-21: the same 185 x 8, rated for the first time: no PR as it is ticked, in the recap or in Records (REV15-4)', { said, gold, rc, prs: st.prs });
     await P.close();
   }
 
@@ -263,7 +263,7 @@ async function stats(P) {
     await start(P);
     await logSet(P, 0, 0, 185, 9);
     let t = await P.prToasts();
-    ok(t[0] === `New best estimate: Barbell Bench Press, 185×9. Estimated 1RM ${lbE(e1(185, 9))} lb, was ${lbE(e1(185, 8))}`, 'B-4, B-5: 185 x 9 beats every earlier estimate: "New best estimate", with the 1RM it gives and the one before', t);
+    ok(t[0] === `New best estimate: Barbell Bench Press, 185×9. Best estimate ${lbE(e1(185, 9))} lb, was ${lbE(e1(185, 8))}`, 'B-4, B-5: 185 x 9 beats every earlier estimate: "New best estimate", with the 1RM it gives and the one before', t);
     await P.clearToasts();
     await logSet(P, 0, 1, 195, 8);
     t = await P.prToasts();
@@ -274,7 +274,7 @@ async function stats(P) {
     ok(t[0] === 'Rep PR: DB Lateral Raise, 20×13. Was 12 reps', 'B-4, B-5: raises 20 x 13 after 20 x 12: "Rep PR", the reps it beat', t);
     let rc = await finish(P);
     ok(JSON.stringify(cardOf(P, 'Barbell Bench Press')) === JSON.stringify({ name: 'Barbell Bench Press', was: 'was 185 lb', what: 'Weight PR, 195×8', more: [`Best Estimate ${lbE(e1(195, 8))} lb`, '185×9, 195×8'] }), 'B-4: one PR for the bench in the recap, the biggest news: the Weight PR, not the best estimate before it', P.rc);
-    ok((cardOf(P, 'DB Lateral Raise') || {}).what === 'Rep PR, 20×13' && cardOf(P, 'DB Lateral Raise').was === 'was 12 reps at this load or heavier', 'B-5: the recap says what the raises beat: "was 12 reps at this load or heavier"', P.rc);
+    ok((cardOf(P, 'DB Lateral Raise') || {}).what === 'Rep PR, 20×13' && cardOf(P, 'DB Lateral Raise').was === 'was 12 reps', 'B-5: the recap says what the raises beat: "was 12 reps at this load or heavier"', P.rc);
     let st = await stats(P);
     ok(st.prs.length === 2 && /^Barbell Bench Press Weight PR 195×8 Nov 11/.test(st.prs.find(x => /Bench/.test(x)) || '') && /^DB Lateral Raise Rep PR 20×13 Nov 11/.test(st.prs.find(x => /Lateral/.test(x)) || ''), 'B-4, B-15: Recent PRs: one line a lift, Weight PR 195×8 and Rep PR 20×13, dated Nov 11', st.prs);
     await P.close();
@@ -292,7 +292,7 @@ async function stats(P) {
     ok(t[0] === 'Time PR: Plank, BW for 60s. Was 45 s', 'B-4, B-5: a plank held 60 s after 45: "Time PR", in seconds', t);
     rc = await finish(P);
     ok((cardOf(P, 'DB Lateral Raise') || {}).what === 'PR, 20×9' && cardOf(P, 'DB Lateral Raise').was === 'your strongest set yet' && !/1RM|estimate/i.test((rc || '').replace(/Plank.*/, '')), 'B-4, B-5: the recap names the raises\' PR as the set, "your strongest set yet", no 1RM', rc);
-    ok((cardOf(P, 'Plank') || {}).what === 'Time PR, BW for 60s' && cardOf(P, 'Plank').was === 'was 45 s at this load or heavier', 'B-5: and the plank\'s Time PR with the seconds it beat', P.rc);
+    ok((cardOf(P, 'Plank') || {}).what === 'Time PR, BW for 60s' && cardOf(P, 'Plank').was === 'was 45 s', 'B-5: and the plank\'s Time PR with the seconds it beat', P.rc);
     st = await stats(P);
     ok(st.prs.some(x => /^DB Lateral Raise PR 20×9 Nov 11/.test(x)) && st.prs.some(x => /^Plank Time PR BW for 60s Nov 11/.test(x)), 'B-4, B-15: Recent PRs tags them "PR" and "Time PR"', st.prs);
     await P.close();
@@ -318,7 +318,7 @@ async function stats(P) {
     await P.clearToasts();
     await logSet(P, 0, 1, 145, 10, 2);
     const b = await P.prToasts();
-    ok(a[0] === `Weight PR: Barbell Bench Press, 155×7. Heaviest before 135 lb, best estimate now ${lbE(e1(155, 7))}` && b[0] === `New best estimate: Barbell Bench Press, 145×10. Estimated 1RM ${lbE(e1(145, 10))} lb, was ${lbE(e1(135, 8))}` && (await P.gold(0, 1)), 'B-4, B-5: 145 x 10 after 155 x 7 in the session, heavier than every session before: a best estimate, never a Weight PR "heaviest before 135" (REV16-C3)', { a, b });
+    ok(a[0] === `Weight PR: Barbell Bench Press, 155×7. Heaviest before 135 lb, best estimate now ${lbE(e1(155, 7))}` && b[0] === `New best estimate: Barbell Bench Press, 145×10. Best estimate ${lbE(e1(145, 10))} lb, was ${lbE(e1(135, 8))}` && (await P.gold(0, 1)), 'B-4, B-5: 145 x 10 after 155 x 7 in the session, heavier than every session before: a best estimate, never a Weight PR "heaviest before 135" (REV16-C3)', { a, b });
     const rc = await finish(P);
     const st = await stats(P);
     const bb = st.board.find(x => x.ex === 'bench');
@@ -389,7 +389,7 @@ async function stats(P) {
     ok((await P.prToasts()).length === 1 && !(await P.gold(0, 1)), 'B-7: a second 185 x 9, no stronger than the PR set before it: no second toast, no gold', await P.toasts());
     await logSet(P, 0, 2, 185, 10);
     let t = await P.prToasts();
-    ok(t.length === 2 && t[1] === `New best estimate: Barbell Bench Press, 185×10. Estimated 1RM ${lbE(e1(185, 10))} lb, was ${lbE(e1(185, 8))}` && (await P.gold(0, 2)), 'B-7: 185 x 10, stronger than that: its own toast, against the best before the session, and gold', t);
+    ok(t.length === 2 && t[1] === `New best estimate: Barbell Bench Press, 185×10. Best estimate ${lbE(e1(185, 10))} lb, was ${lbE(e1(185, 8))}` && (await P.gold(0, 2)), 'B-7: 185 x 10, stronger than that: its own toast, against the best before the session, and gold', t);
     // Unticked, the first loses its mark, and the second 185 x 9 is now the first of its kind this session.
     await P.tap(tickSel(0, 0), 250);
     ok(!(await P.gold(0, 0)) && (await P.gold(0, 1)) && (await P.gold(0, 2)), 'B-7: the first set unticked: its mark goes, and the second 185 x 9 is now the session\'s first such PR', [await P.gold(0, 0), await P.gold(0, 1), await P.gold(0, 2)]);
@@ -455,7 +455,7 @@ async function stats(P) {
     await logSet(P, 0, 0, 30, 7, 0);
     // The strip over the sets: its target cell (the label, its i left out, then the set that beat it), and all it says.
     const line = await P.ev(() => { const c = document.querySelector('#strip-0 > div'), t = e => e.innerText.replace(/\s+/g, ' ').trim(); return c ? [`${[...c.querySelector('.l').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()} ${t(c.querySelector('.v'))}`, c.classList.contains('met'), t(document.querySelector('#strip-0'))] : []; });
-    ok(line[0] === 'Beaten 30×7' && line[1] && !/best yet/i.test(line[2]) && !(await P.gold(0, 0)) && (await P.prToasts()).length === 0, 'B-7: raises 30 x 7 to failure after 30 x 8 in another range: "Beaten" over "30×7", no "your best yet", no gold, no message (L4-3)', { line, toasts: await P.toasts() });
+    ok(line[0] === 'Target beaten 30×7' && line[1] && !/best yet/i.test(line[2]) && !(await P.gold(0, 0)) && (await P.prToasts()).length === 0, 'B-7: raises 30 x 7 to failure after 30 x 8 in another range: "Beaten" over "30×7", no "your best yet", no gold, no message (L4-3)', { line, toasts: await P.toasts() });
     await P.close();
   }
 
@@ -489,7 +489,7 @@ async function stats(P) {
     // One rep fewer is what last week did: no PR, so the message goes and the row is not gold.
     await Q.page.fill(field('r', 0, 0), '8'); await Q.page.press(field('r', 0, 0), 'Tab'); await wait(300);
     const eight = await showQ();
-    ok(said === `New best estimate: Barbell Bench Press, 135×9. Estimated 1RM ${lbE(e1(135, 9))} lb, was ${lbE(e1(135, 8))}` && after === said && goldRated, 'B-7: 135 x 9 said a new best estimate stays one when rated 0 in reserve', { said, after, goldRated });
+    ok(said === `New best estimate: Barbell Bench Press, 135×9. Best estimate ${lbE(e1(135, 9))} lb, was ${lbE(e1(135, 8))}` && after === said && goldRated, 'B-7: 135 x 9 said a new best estimate stays one when rated 0 in reserve', { said, after, goldRated });
     ok(!(eight && /best estimate/i.test(eight)) && !(await Q.gold(0, 0)), 'B-7: its reps typed again as last week\'s 8, it is none: the message is taken back and the row is not gold (REV16-C2)', { said, eight });
     await Q.close();
   }
@@ -507,7 +507,7 @@ async function stats(P) {
     await logSet(P, 1, 1, 25, 12);
     ok(drop.drop && (await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(0, 2)) && !(await P.gold(1, 1)), 'B-8: a 225 x 3 warm-up, a missed 205 x 0, and a raise drop set of 25 x 12: no PR among them', await P.toasts());
     const rc = await finish(P);
-    ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-8: the recap names no PR and no Heaviest yet', rc);
+    ok(/Workout Saved/.test(rc || '') && !/New PR|(Rep|Weight|Time|Added) PR,|Heaviest yet/i.test(rc), 'B-8: the recap names no PR and no Heaviest yet', rc);
     await P.close();
     // Saved in a session before (with the raises done only as drop sets), none of them is the set to beat.
     P = await lifter({ log: [['2026-11-07', [['bench', [[225, 3, 2, 'w'], [185, 8, 2], [185, 8, 2], [205, 0, 2]]], ['dbLateral', [[25, 12, 2, 'd'], [25, 10, 2, 'd']]]]]] });
@@ -530,7 +530,7 @@ async function stats(P) {
     await logSet(P, 0, 0, 155, 8, 2);
     ok((await P.prToasts()).length === 0 && !(await P.gold(0, 0)), 'B-9: 155 lb x 8 after 70 kg x 8: the same load in the other unit, no PR', await P.toasts());
     let rc = await finish(P);
-    ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-9: the recap names no PR and no Heaviest yet', rc);
+    ok(/Workout Saved/.test(rc || '') && !/New PR|(Rep|Weight|Time|Added) PR,|Heaviest yet/i.test(rc), 'B-9: the recap names no PR and no Heaviest yet', rc);
     let st = await stats(P);
     const bench = st.board.find(b => b.ex === 'bench');
     // Quoted as typed (since 2.66, U-1's class): 70 kg, the app in lb.
@@ -620,7 +620,7 @@ async function stats(P) {
     await logSet(P, 0, 0, 205, 8); await logSet(P, 0, 1, 210, 8);
     ok(marked && (await P.prToasts()).length === 0 && !(await P.gold(0, 0)) && !(await P.gold(0, 1)), 'B-11: on equipment added, 205 x 8 and 210 x 8, heavier than ever on the old: no PR, a first session there', await P.toasts());
     const rc = await finish(P);
-    ok(/No PRs this time\./.test(rc || '') && !/Heaviest yet/.test(rc || ''), 'B-11: the recap names no PR and no Heaviest yet', rc);
+    ok(/Workout Saved/.test(rc || '') && !/New PR|(Rep|Weight|Time|Added) PR,|Heaviest yet/i.test(rc), 'B-11: the recap names no PR and no Heaviest yet', rc);
     const st = await stats(P);
     const bench = st.board.find(b => b.ex === 'bench');
     ok(bench && bench.lines[0] === `Heaviest and best estimate ${lbE(e1(210, 8))} lb, Nov 11` && bench.top === '210×8' && JSON.stringify(bench.table) === JSON.stringify([['210 lb', '8', 'Nov 11']]), 'B-11: All-Time Bests reads from the new gym: its best estimate and heaviest, 210 x 8, and its one rep record (none of the old gym\'s, 135 x 15 included)', bench);
@@ -994,7 +994,7 @@ async function stats(P) {
     });
     ok(/A target is not a record/.test(g), 'B-19: the Guide says a target is not a record');
     ok(/what to beat in today's workout/.test(g) && /best you have ever done/.test(g), 'B-19: and says what each one is', g.slice(0, 60));
-    ok(/Lifts you did before this app count the same way once they are in: History, \+ Past Workout\./.test(g), 'B-19: and where lifts from before the app go', g.slice(0, 60));
+    ok(/Lifts you did before this app count too, once you add them with \+ Past Workout in History\./.test(g), 'B-19: and where lifts from before the app go', g.slice(0, 60));
     /* NEW-135 (found building 2.54): the Guide said only a PR with a new best estimate is counted, and that more reps
        without one are named in the recap as heaviest yet. A set stronger than every earlier one is counted, a rep more
        past 12 reps to failure included (R72-4, V 2026-11-04: B-2, B-3), and only a heavier set is named heaviest yet (B-6). */

@@ -102,7 +102,7 @@ function highlights(I: Idx): Part {
     most
       ? kv(`Most sets in ${RECENT_WEEKS} weeks`, `${exName(most.id)}, ${most.sets}`, 'liftOpen', { ex: most.id })
       : null,
-    total > 0 ? kv('Lifted in total', `${fmtBig(total)} ${appU()}`) : null
+    total > 0 ? kv('Total lifted', `${fmtBig(total)} ${appU()}`) : null
   ].filter(x => x != null);
   return rows.length > 1 ? html`<h4 class="gl">Highlights</h4>${rows}` : nothing;
 }
@@ -135,7 +135,7 @@ export function recordsSec(I: Idx): TemplateResult {
       }`
     : last
       ? html`<p class="small muted u-m0-0-6">No PR in the last ${RECENT_WEEKS} weeks. Your latest:</p>${prRow(last)}`
-      : html`<p class="muted u-m0">No PRs yet. A lift's first workout sets its baseline.</p>`;
+      : html`<p class="muted u-m0">No PRs yet. Your first workout of a lift sets the mark to beat.</p>`;
   return section({
     sk: 'dash:records',
     key: 'records',
@@ -149,7 +149,7 @@ export function recordsSec(I: Idx): TemplateResult {
     viz: last ? html`<span class="prb">${markup(PR_ICON)}</span>` : nothing,
     help: 'sec-records',
     helpBody:
-      'A weight PR is your heaviest set. A best estimate is what a set is worth for 1 rep. A rep PR is more reps than ever at a weight.',
+      'Weight PR: your heaviest set ever. Rep PR: more reps than ever at that weight. Best Estimate: the most you could likely lift once, going by your sets.',
     body: html`${list}${highlights(I)}<div class="row u-mt10">${
       sortedSessions().length
         ? html`<button type="button" class="btn sm" data-act="bestsOpen">All-Time Bests</button><button type="button" class="btn sm" data-act="rewardsOpen">Rewards</button>`

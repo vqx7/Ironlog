@@ -89,7 +89,7 @@ const TODAY = '2026-10-26';
     // 20 kg bench (44.1 lb) x 9 x 3, the plan's step 10 lb: the bar (45 lb) plus 10 lb steps makes 45, 55, ...; the nearest to 44.1 is 45.
     await log(twice('bench', [8, 12], 20, 9));
     const n = await suggest('bench', p812);
-    ok(Math.abs(lb(n.w) - 45) < EPS && /45\slb is the nearest load in lb/.test(n.text), 'R-2. 20 kg bench (44.1 lb) x 9 on 10 lb steps: 45 lb, the nearest load in lb (r63: 50, "the nearest")', { lb: lb(n.w), text: n.text });
+    ok(Math.abs(lb(n.w) - 45) < EPS && /45\slb is the closest in lb/.test(n.text), 'R-2. 20 kg bench (44.1 lb) x 9 on 10 lb steps: 45 lb, the closest in lb (r63: 50, "the nearest")', { lb: lb(n.w), text: n.text });
     // Lighter day, deload and a return after six weeks: never more than last time's load, and never under the bar (CLAUDE.md,
     // Numbers; tests/r54.js): 20 kg is under the 45 lb bar shown in lb, so the bar, 45, never 50.
     for (const [name, opts, back] of [['a Lighter Day', { light: true }], ['a deload', { deload: true }], ['back after 6 weeks', {}, true]]) {
@@ -106,7 +106,7 @@ const TODAY = '2026-10-26';
     // give 7 there, a rep under the plan's bottom, so the step is taken (2.97's rule; up to 2.96 a 10% cap held it at 100).
     await log(twice('kbSwing', [8, 12], 44, 12));
     const kb = await suggest('kbSwing', p812);
-    ok(Math.abs(lb(kb.w) - 110) < EPS && /hit 12: go to 110\slb/.test(kb.text), 'R-2. 44 kg kettlebell (97 lb) x 12 x 3 on 10 lb steps: 110 lb, the load nearest one step up, said as a step', { lb: lb(kb.w), text: kb.text });
+    ok(Math.abs(lb(kb.w) - 110) < EPS && /hit 12 reps: go to 110\slb/.test(kb.text), 'R-2. 44 kg kettlebell (97 lb) x 12 x 3 on 10 lb steps: 110 lb, the load nearest one step up, said as a step', { lb: lb(kb.w), text: kb.text });
   }
 
   // ---- R-3: back after six weeks off, V's decision 1.
@@ -199,9 +199,9 @@ const TODAY = '2026-10-26';
   // ---- R-5: the Guide.
   if (run('R-5')) {
     const g = await ev(() => { const L = window.__ironlog; L.state.settings.unit = 'lb'; L.render(); L.openModal({ kind: 'guide', open: '' }); const m = document.getElementById('modal'); m.querySelectorAll('details').forEach(d => { d.open = true; }); const t = m.innerText; L.ACT.mClose(); return t; });
-    ok(!/strength holds for about 4 weeks/.test(g) && /The 4 weeks is a rule of thumb for where a break begins: strength falls the longer a lift is left/.test(g) && /Bosquet 2013/.test(g), 'R-5. the Guide\'s break sentence: the 4 weeks is the app\'s convention, strength falling the longer a lift is left (Bosquet 2013), no figure the study does not give', (g.match(/Back after more than[^\n]*/) || [''])[0]);
-    ok(/at most 25% more/.test(g) && /never past the load from before the break/.test(g), 'R-5. the next sets: at most 25% up, and after a break never past the load from before it, as the rule is', (g.match(/The Next Sets Adjust[^\n]*/) || [''])[0]);
-    ok(/Until the lift is back at its load from before the break, each full workout sets the next load: what its sets say fits your usual reps, never lower than the load you did and never past that load, a rule of thumb\./.test(g), 'R-5. the Guide states decision 1\'s way back', (g.match(/Back after more than[^\n]*/) || [''])[0]);
+    ok(!/strength holds for about 4 weeks/.test(g) && /Strength falls the longer a lift is left, but these numbers, and calling it a break at 4 weeks, are rules of thumb/.test(g) && /Bosquet 2013/.test(g), 'R-5. the Guide\'s break sentence: the 4 weeks is the app\'s convention, strength falling the longer a lift is left (Bosquet 2013), no figure the study does not give', (g.match(/Back after more than[^\n]*/) || [''])[0]);
+    ok(/at most 25% more/.test(g) && /never past the weight from before the break/.test(g), 'R-5. the next sets: at most 25% up, and after a break never past the load from before it, as the rule is', (g.match(/The Next Sets Adjust[^\n]*/) || [''])[0]);
+    ok(/until the lift is at its weight from before the break, each full workout sets the next one\. As a rule of thumb, you get what your sets say fits your usual reps, never lighter than you just did and never past that old weight\./.test(g), 'R-5. the Guide states decision 1\'s way back', (g.match(/Back after more than[^\n]*/) || [''])[0]);
   }
 
   // ---- P-S2-1: an injury flag and the break, Lighter day and deload rules (5 lb a step set on the bench, as by hand below).
@@ -237,7 +237,7 @@ const TODAY = '2026-10-26';
     const near = list.filter(x => x.ex[0].exId === 'pullup').map(x => Object.assign({}, x, { date: add(x.date, 18) }));
     await log([...near, ...list.filter(x => x.ex[0].exId !== 'pullup')], { bw: [{ id: 'w1', date: '2026-07-20', kg: 80 }] });
     const g = await read();
-    ok(g.word === 'flat' && /No gain over 8 weeks/.test(g.head), 'P-S2-2. the same pull-ups up to 21 days ago: no gain (a guard)', g);
+    ok(g.word === 'flat' && /No gain in 8 weeks/.test(g.head), 'P-S2-2. the same pull-ups up to 21 days ago: no gain (a guard)', g);
   }
 
   // ---- P-S2-3: bodyweight typed as added load, ticked on the session screen.
@@ -273,7 +273,7 @@ const TODAY = '2026-10-26';
     const b20 = await tick(20, 8);
     await log(loaded, { routine: R, bw });
     const b25 = await tick(25, 8);
-    ok(!b20.asked && b20.done && b25.asked && /more than twice the most added on this exercise/.test(b25.body || ''), 'P-S2-3. the most added before 10 lb: BW+20 logged, BW+25 asked', { b20, b25 });
+    ok(!b20.asked && b20.done && b25.asked && /more than twice the most you've added on this lift/.test(b25.body || ''), 'P-S2-3. the most added before 10 lb: BW+20 logged, BW+25 asked', { b20, b25 });
   }
 
   if (P.errors.length) ok(false, 'no page errors', P.errors);

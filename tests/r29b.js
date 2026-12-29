@@ -108,10 +108,10 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       return { kind: k, head: c.head, said: c.said, act: (document.getElementById('dashSummary') || {}).innerText || '', furthest: gaps[0] ? [L.ML[gaps[0][0]], L.targetNow(gaps[0][0]).lo, a[gaps[0][0]] || 0] : null, chips: vol.querySelectorAll('.chips').length, segs: vol.querySelectorAll('.seg').length, weeks: [...vol.querySelectorAll('[data-act="regionWk"]')].map(b => b.textContent).join(), planned: /Planned/.test(vol.textContent), ring: ch.data.datasets[1].label, chestRow: row ? row.innerText.replace(/\s+/g, ' ') : null, chestUnder: !!(row && row.querySelector('.fill.under')), tags: [...vol.querySelectorAll('.tag')].map(t => t.innerText) }; });
     // Since 3.0 the one thing to do is Stats' Where to Focus: the muscle, the sets it needs a week and what it gets now.
     const n1 = x => Math.round(x * 10) / 10;
-    ok(v.furthest && new RegExp(`Get ${v.furthest[0].toLowerCase()} to ${n1(v.furthest[1])} sets? a week ${n1(v.furthest[2])} lately\\. `).test(v.act.replace(/\s+/g, ' ')), 'Muscles names one thing to do: the muscle furthest short, in sets', v);
+    ok(v.furthest && new RegExp(`Get ${v.furthest[0].toLowerCase()} to ${n1(v.furthest[1])} sets? a week You're at ${n1(v.furthest[2])} weekly sets? lately\\. `).test(v.act.replace(/\s+/g, ' ')), 'Muscles names one thing to do: the muscle furthest short, in sets', v);
     // The coach on this muscle: the planned workouts first (1 of 6 done a week), in the coach's own headline and words.
     const one = x => String(x || '').replace(/\*\*/g, '').replace(/\s+/g, ' ');
-    ok(v.kind === 'workouts' && /Start with your planned workouts: /.test(one(v.said)) && one(v.act).includes(one(v.head)) && one(v.act).includes(one(v.said)), 'and what to do is the coach\'s own advice for it', v);
+    ok(v.kind === 'workouts' && /Hit all your planned workouts first: /.test(one(v.said)) && one(v.act).includes(one(v.head)) && one(v.act).includes(one(v.said)), 'and what to do is the coach\'s own advice for it', v);
     ok(v.ring === 'Minimum 100%' && v.segs === 1 && v.chips === 0 && v.weeks === '2 Weeks,3 Weeks' && !v.planned, 'the ring is the minimum, and Muscles\' one switch is its weeks (no Planned chip: the plan is on Plan)', v);
     ok(v.chestUnder && /^Chest 8 \/ 10-20$/.test(v.chestRow), 'chest\'s bar is its average, under its 10 to 20 target', v.chestRow);
     ok(!v.tags.some(t => /logged and planned|Below target, logged/i.test(t)), 'no tag of logged or planned', v.tags);

@@ -8,22 +8,30 @@ behind it stay one thing; `tests/hygiene.js` checks that each name there is stil
 
 How the app writes: US spelling ("gray", "color", "license"); names in Apple's title style ("Reps in Reserve", "Save for
 Later"); no brackets around an aside, no explanatory tail after a label ("New Machine", never "New Machine, starting
-fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are recorded: say them; "lb" and "kg", never
+fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are recorded: say them; dates with no comma
+after the day ("Tue Sep 22, 2026"); "lb" and "kg", never
 "lbs" or "kgs"; numbers with their unit on one line.
+
+The test for every line (V, 2026-12-28): would one lifter say this to another? Does it say which lift, how much and what to
+do next, wherever the app knows it? Is it clear at a glance between sets, to a beginner too? Casual, clear and specific,
+never cute, never vague ("do more"), never a literal reading of the rule behind it.
 
 | Say | Never say | What it is | Code |
 |---|---|---|---|
 | workout | session (on screen) | One visit's lifting, planned or not, from its first set to **Complete Workout** | `startSession`, `finishNow` |
-| Complete Workout | finish, done (for a workout) | The button that saves a workout: at once with every set ticked, else after its list of what is done and what is left | `finishNow` |
+| Complete Workout | finish, done (for a workout) | The button that saves a workout: at once with every set checked off, else after its list of what is done and what is left | `finishNow` |
 | set | | One go at an exercise: a load and the reps done | `prOfSet` |
 | working set | | A set that counts toward the numbers: not a warm-up, drop or missed set | `isHardIn` |
+| check off | tick | Marking a set done with its checkmark | `finishNow` |
+| weight | load (in a sentence) | What a lift is done at. "Load" stays in the names **Load Step**, **Load Jump %** and suggested load | `greyWIn` |
 | hard set | | A working set within 4 reps of failure; every working set, where sets aren't rated. Said only where a rating says a set was not one | `hardCredit` |
 | warm-up set | ramp-up (on screen) | A lighter set before the working sets; counts nowhere | `isHardIn` |
 | drop set | | A set at about 75% straight after one, half a weekly set; never a PR or target | `isHardIn` |
-| missed set | failed set, 0-rep set | A set ticked at 0 reps: kept and shown, counts toward no volume, PR or target | `setsHeldTo` |
+| missed set | failed set, 0-rep set | A set checked off at 0 reps: kept and shown, counts toward no volume, PR or target | `setsHeldTo` |
 | usual | normal, typical | The load and reps a lift is held to: its plan's, else what it usually does | `atUsualLoad`, `atUsualWork` |
-| target | goal (for one workout) | What a lift's next workout asks: a load and the reps over its sets | `setsHeldTo` |
-| suggested load | recommended load, prefill | The app's load for a row, shown in gray until typed or ticked | `greyWIn` |
+| target | goal (for one workout), what was asked | What a lift's next workout asks: a load and the reps over its sets | `setsHeldTo` |
+| no target | tracked only, nothing to beat | A muscle or a lift that is counted and shown, with nothing to reach | `hasTargetIn` |
+| suggested load | recommended load, prefill | The app's load for a row, shown in gray until typed or checked off | `greyWIn` |
 | goal | | A lift's longer aim the lifter sets (Work Toward) | `withinReachIn` |
 | PR | record (alone), personal best | A set stronger than every earlier one; its kind is said: **Weight PR**, **Rep PR**, **Best Estimate** | `prOfSet` |
 | All-Time Bests | | The board of each lift's best set ever, and the best since a long break beside it | `allTimeBestsIn`, `sinceLongBreak` |
@@ -47,9 +55,12 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | join, separate | merge, combine, link, split | Two of a lift's machines the lifter says are one, and one taken apart again | `machineOf`, `machinesJoined` |
 | equipment | | What a lift that is not a machine lift is done on (a bench, a station, a set of dumbbells, a gym), by the name the lifter gives it | `gearWord`, `machineInUseIn` |
 | variation | copy, alias | A lift made from another with **Make a Variation**: Separate, or counting with it | `liftOfIn`, `itemNameIn` |
-| effort | intensity, RPE (with RIR off) | How hard a set was, said as reps to spare, shown only with Reps in Reserve on | `effScaleOf` |
-| Reps in Reserve | RIR (outside its own setting) | Reps left in the tank at the end of a set | `rirEffIn` |
-| no gain | stalled, stuck, plateaued | A lift being trained whose line over its last weeks rules out a gain of 3% | `TREND_SAID`, `LINE` |
+| effort | intensity, RPE (with RIR off), in the tank | How hard a set was, said as reps to spare, shown only with Reps in Reserve on | `effScaleOf` |
+| Reps in Reserve | RIR (outside its own setting) | How many more reps a lifter could have done when a set ended | `rirEffIn` |
+| ▲ ▼ ▬ • | "Up ·", "no clear change", "too early to call", "nothing going up" | Which way a lift, a muscle or the next part of a line goes, beside its own sets: up in green, down in amber, no gain in 8 weeks or more in gray, and a gray dot where the app can't tell yet (V, 2026-12-28: symbols and colors where the meaning is plain). VoiceOver reads the word | `dirMark`, `DIR_ICON` |
+| no gain | stalled, stuck, plateaued | A lift being trained whose line over its last weeks rules out a gain of 3% | `trendSaid`, `LINE` |
+| stronger, weaker | strength rising, losing strength, going up (of a muscle) | Which way a muscle is going, by its lifts | `wordOfLifts` |
+| go easy on | protect | What an injury does to an area: **Go Easy on My Shoulder** | `cleanBreaks` |
 | Progress | | Stats' opening: the lifts going up, each from its first best set to its latest | `liftsMovingIn`, `cameSaid` |
 | Where to Focus | lagging muscle, weak point | A muscle that needs work, when one does: short of its sets, falling, or with no gain while the others gain clearly more | `weakSpotsIn`, `weakLineOfIn` |
 | Rewards | achievements, badges, trophies | What a lifter has earned and what comes next: PRs, bests and the streak | `rewardsIn`, `crossedIn` |

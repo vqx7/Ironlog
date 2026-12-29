@@ -455,7 +455,7 @@ export const ROUTINE_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (at.d.items.length)
       confirmBox(
         `Delete ${at.d.name}?`,
-        `Its ${count(at.d.items.length, 'exercise')} ${at.d.items.length > 1 ? 'go' : 'goes'} from this routine. Your workouts are kept.`,
+        `Its ${count(at.d.items.length, 'exercise')} ${at.d.items.length > 1 ? 'go' : 'goes'} with it. Your past workouts stay.`,
         'Delete Day',
         go,
         true

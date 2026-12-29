@@ -205,7 +205,7 @@ const res=await page.evaluate(()=>{
    v=log([['rdl',i=>110-2*i]]);
    // A lift in its first 12 weeks is in no muscle's line (3.0: where to focus is a comparison), so the coach names the lift itself; the same fall over 12 weeks, and its muscle is said to fall.
    {const u=log([['rdl',i=>110-2*i]],Array.from({length:13},(_,i)=>-84+7*i));
-    ok(v.words[0]==='down'&&/^Romanian Deadlift is down over 8 weeks\./.test(v.coach)&&v.act&&v.act.ex==='rdl'&&u.words[0]==='down'&&/^Hamstrings: falling over 12 weeks\. Romanian Deadlift is down the most\./.test(u.coach)&&u.act&&u.act.m==='hamstrings','a lift falling has one word, down, and the coach says its muscle falls',[v,u]);}
+    ok(v.words[0]==='down'&&/^Romanian Deadlift: down over 8 weeks\./.test(v.coach)&&v.act&&v.act.ex==='rdl'&&u.words[0]==='down'&&/^Hamstrings: weaker over 12 weeks\. Romanian Deadlift: /.test(u.coach)&&u.act&&u.act.m==='hamstrings','a lift falling has one word, down, and the coach says its muscle falls',[v,u]);}
    v=log([['bench',()=>100],['bbRow',()=>80],['backSquat',()=>120],['ohp',i=>40+0.6*i]]);
    ok(v.words.join()==='flat,flat,flat,up'&&!v.offer&&!/deload|lighter week/i.test(v.coach),'three main lifts holding still at once a week, one up: no lighter week offered for it',v);
    log([['bench',()=>100],['bbRow',()=>80]]);
@@ -220,7 +220,7 @@ const res=await page.evaluate(()=>{
     const fewer=w=>w<4?[11,10,10]:w<8?[10,10,10]:[10,9,9],same=()=>[10,10,10],gaining=w=>170+w*8/12,steady=()=>178,losing=w=>186-w*8/12;
     let b=weighed(fewer,gaining);
     ok(!b.words.includes('down'),'a rep fewer at 8 lb more bodyweight: no bodyweight lift reads down',b);
-    ok(!/sleep|falling/i.test(b.coach),'and the coach sends no one to bed for it',b);
+    ok(!/sleep|recovery|weaker|down/i.test(b.coach),'and the coach sends no one to bed for it',b);
     b=weighed(fewer,steady);ok(b.words[0]==='down','a rep fewer at the same bodyweight still reads down',b);
     b=weighed(same,gaining);ok(!b.words.includes('up'),'the same reps while the scale goes up: the scale alone makes no lift go up',b);
     ok(b.words[0]!=='flat','nor is that said to be no gain',b);
@@ -228,7 +228,7 @@ const res=await page.evaluate(()=>{
     L.state.bodyweights=[];L.invalidate();}
    L.state.settings.bands=keep;if(own)L.state.settings.ownTargets=own;else delete L.state.settings.ownTargets;
    L.state.sessions=[];L.invalidate();
-   ok(!L.lighterOffer()&&/^Log your first workout\. Advice starts after a few workouts\.$/.test(L.coach().text),'nothing logged: nothing said of a lift',L.coach().text);}
+   ok(!L.lighterOffer()&&/^Log your first workout\. After a few, you'll see what to work on here\.$/.test(L.coach().text),'nothing logged: nothing said of a lift',L.coach().text);}
     return out;});
 let f=0;for(const [p,m] of res){console.log((p?'ok  ':'FAIL')+' '+m);if(!p)f++;}
 console.log(errors.length?errors:'no errors');console.log(f?'FAILURES '+f:'ALL PASS');await browser.close();})();

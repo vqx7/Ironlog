@@ -85,7 +85,7 @@ const T = '2026-11-06';
       L.ACT.undo(); await new Promise(q => setTimeout(q, 150));
       const t = document.getElementById('toast'); return t ? t.innerText.replace(/\s+/g, ' ').trim() : '';
     });
-    ok(/^Nothing to undo: /.test(stale) && !/there:/.test(stale), '1. a step with nothing left to take back says why in a plain sentence (2.29: "Nothing to undo there: it has changed since.")', stale);
+    ok(/^Nothing to undo\. That was already undone or changed\.$/.test(stale), '1. a step with nothing left to take back says why in a plain sentence (2.29: "Nothing to undo there: it has changed since.")', stale);
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.browser.close();
   }

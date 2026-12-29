@@ -348,7 +348,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!parkSettle()) return;
     confirmBox(
       'Load demo data?',
-      'Adds 8 weeks of generated workouts tagged as demo, based on your active routine. Your own logs are not changed.',
+      "Adds 8 weeks of made-up workouts, marked as demo, from your current routine. Your own log doesn't change.",
       'Load Demo Data',
       () => {
         demoKeep();

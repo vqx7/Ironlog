@@ -64,7 +64,7 @@ const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s 
   if (!(await page.evaluate(() => !!window.__ironlog))) {
     const lost = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
     note('the visit whose log did not open shows only:', JSON.stringify(lost));
-    ok(/did not open/.test(lost), 'the visit whose log did not open says so over its page, and nothing can be tapped there', lost);
+    ok(/didn't open/.test(lost), 'the visit whose log did not open says so over its page, and nothing can be tapped there', lost);
   } else {
   await closeSheets(page);
   note('the visit whose log did not open:', JSON.stringify({ menu: await menuOf(page), workout: await tickedOf(page) }));

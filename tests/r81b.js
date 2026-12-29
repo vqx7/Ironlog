@@ -56,7 +56,7 @@ const ev = (P, fn, arg) => P.page.evaluate(fn, arg);
       { name: 'Push', items: [['bench', 4, 6, 10], ['incDb', 3, 8, 12], ['ohp', 2, 6, 10], ['pressdown', 3, 10, 15]] },
       { name: 'Pull', items: [['latPulldown', 4, 8, 12], ['cableRow', 3, 8, 12], ['bbCurl', 3, 8, 12]] }] }));
     const r = await ev(P, () => { const L = window.__ironlog; const rk = L.rankDays(); const x = rk.rows.find(r => r.day.name === 'Push'); return L.dayWhy(x); });
-    ok(r.some(t => /Loads your front delts/i.test(t) && /which you protect/.test(t)), "2. Push, which loads front delts as a helper, says it loads them and that they are flagged", r);
+    ok(r.some(t => /Works your injured front delts/i.test(t)), "2. Push, which loads front delts as a helper, says it loads them and that they are flagged", r);
   }
 
   if (run(3)) {

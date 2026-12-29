@@ -52,7 +52,7 @@ const seed = (L, unit, exId, list, rr) => {
     const lw = Math.round(r.squat.n * 0.9 / 2.5) * 2.5;
     ok(r.squat.l === lw && r.squat.d === lw && lw < r.squat.n, '193: the Lighter Day and the deload are the load nearest 90% of the normal day (' + lw + ')', r.squat);
     ok(r.squat.lr.every(v => v === 6) && r.squat.dr.every(v => v === 6), '193: their grey reps are the bottom of the range (6), not last time\'s 4, 4, 3', r.squat);
-    ok(new RegExp('Lighter Workout: about ' + r.squat.l + ' kg for 6-10 with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
+    ok(new RegExp('Lighter Workout: about ' + r.squat.l + ' kg for 6-10 reps, with 3 or more reps in reserve').test(r.squat.lt), '193: the line says about ' + r.squat.l + ' kg', r.squat.lt);
     ok(r.bench.l <= 90 + 1e-9 && r.bench.l < r.bench.n, '193: bench after 100 x 15: the Lighter Day is 90 or under, never above last time', r.bench);
     ok(r.bench.lr.every(v => v === 8), '193: and its grey reps are 8, so one tap never logs 90 x 15 on a "3 or more in reserve" day', r.bench);
     // Through the screen: start a Lighter day and tick the first squat set untyped.
@@ -145,7 +145,7 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     // 17.5 x 15 is 26.3 for one (Epley), which gives 9 at 20 and 5 at 22.5; 17 gives 7 at 22.5, two thirds of 10.
-    ok(r.fly1.pins.w === 17.5 && r.fly1.pins.aim === 15 && /22\.5\skg once every set reaches 17, or after 2 more workouts like this\./.test(r.fly1.pins.text), '196: cable fly 17.5 x 15 on 10-15, 5 kg a pin: stay at 17.5 for 15 or more, 22.5 once every set reaches 17', r.fly1);
+    ok(r.fly1.pins.w === 17.5 && r.fly1.pins.aim === 15 && /22\.5\skg once every set hits 17 reps, or after 2 more workouts like this\./.test(r.fly1.pins.text), '196: cable fly 17.5 x 15 on 10-15, 5 kg a pin: stay at 17.5 for 15 or more, 22.5 once every set reaches 17', r.fly1);
     ok(r.fly2.w === 22.5 && r.fly2.aim >= 7 && r.fly2.aim < 10 && /or more is fine at first/.test(r.fly2.text) && r.fly1.small.w === 20 && r.fly1.small.aim === 10, '196: at 17 in every set, 22.5 kg, whose first reps may be under the range; at 2.5 kg a pin, 15 goes to 20 for 10+', r.fly2);
     ok(Math.abs(r.sq.w - 230) < 1e-6 && r.sq.aim === 5, '196: a 5 x 5 at 225 goes to 230 for 5s (a 2% step is not a large one)', r.sq);
     ok(r.pd.aim >= 10 || r.pd.buildTo, '196: pressdown 42.5 x 12 on 10-12: never "45 for 8+"', r.pd);
@@ -261,7 +261,7 @@ const seed = (L, unit, exId, list, rr) => {
       return out;
     }, [seed.toString()]);
     ok(r.ohp !== 'up' && !/\bup\b/i.test(r.ohpTrend), '200: a press alternating 6, 6, 6 and 5, 5, 4 at 60 kg for 8 weeks is never said to be up', r);
-    ok(r.lat === 'flat' && /No gain over 8 weeks\. Its next target has more weight\./.test(r.page.next) && !/rep range/.test(`${r.page.said} ${r.coach}`), '200: lateral raises held at 15 of 12-15 are told their next target has more weight, not to change the range', { next: r.page.next, coach: r.coach });
+    ok(r.lat === 'flat' && /No gain in 8 weeks\. Your next target is heavier\./.test(r.page.next) && !/rep range/.test(`${r.page.said} ${r.coach}`), '200: lateral raises held at 15 of 12-15 are told their next target is heavier, not to change the range', { next: r.page.next, coach: r.coach });
     await P.ctx.close();
   }
   {
@@ -291,7 +291,7 @@ const seed = (L, unit, exId, list, rr) => {
     const pre = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; return { pick: m && m.pick, text: document.querySelector('#modal') ? document.querySelector('#modal').innerText : '' }; });
     await ev(() => { const L = window.__ironlog; if (L.ui.modal.unit !== 'kg') L.ACT.impUnit({ dataset: { v: 'kg' } }); L.ACT.impGo(); }); await new Promise(r => setTimeout(r, 300));
     const got = await ev(() => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.date === '2026-10-01'); return s ? s.ex.map(b => ({ id: b.exId, sets: b.sets.map(q => [Math.round(q.w * 100) / 100, q.r, q.rir]) })) : null; });
-    ok(pre.pick && pre.pick['Chins'] === 'chinup' && pre.pick['Pull-ups'] === 'pullup' && !/not understood|no weight given/i.test(pre.text), '201: "Chins" is matched to Chin-up and "Pull-ups BW" to Pull-up; nothing refused or unread', { pick: pre.pick, text: pre.text.slice(0, 300) });
+    ok(pre.pick && pre.pick['Chins'] === 'chinup' && pre.pick['Pull-ups'] === 'pullup' && !/couldn't read|Left out|with no weight/i.test(pre.text), '201: "Chins" is matched to Chin-up and "Pull-ups BW" to Pull-up; nothing refused or unread', { pick: pre.pick, text: pre.text.slice(0, 300) });
     const by = id => got && got.find(b => b.id === id);
     ok(by('deadlift') && JSON.stringify(by('deadlift').sets) === '[[180,5,2]]', '201: "Deadlift 180x5 @RPE8" is 180 x 5 at RIR 2', got);
     ok(by('chinup') && by('chinup').sets.length === 3 && by('chinup').sets.every(q => q[0] === 10 && q[1] === 8), '201: "Chins +10 3x8" is 3 sets of 8 with 10 added', by('chinup'));
@@ -325,7 +325,7 @@ const seed = (L, unit, exId, list, rr) => {
       const b = L.suggest('hangingLegRaise', { sets: 3, repMin: 10, repMax: 15, rir: 1, inc: 2.5 }, {});
       return { a: { w: a.w, text: a.text, target: a.target }, b: { w: b.w, kind: b.tgt && b.tgt.kind } };
     }, [seed.toString()]);
-    ok(r.a.w === 0 && !/BW\+/.test(r.a.text + r.a.target) && /Go for 15 or more\./.test(r.a.text), '203: leg raise at bodyweight x 15: more reps, never "BW+2.5 for 10+"', r.a);
+    ok(r.a.w === 0 && !/BW\+/.test(r.a.text + r.a.target) && /Go for 15 reps or more\./.test(r.a.text), '203: leg raise at bodyweight x 15: more reps, never "BW+2.5 for 10+"', r.a);
     ok(r.b.w > 5 && r.b.kind === 'load', '203: once a load has been used, it progresses by load like any lift', r.b);
     await P.ctx.close();
   }
@@ -430,7 +430,7 @@ const seed = (L, unit, exId, list, rr) => {
     // Since r54 (V's one rule) a session clearly under its usual repeats the target, so this bad day is "below usual" and the target is the one it had.
     ok(r.w6.w === 100 && r.w6.kind === 'reps' && /^27\+ reps over 4 sets at 100\skg$/.test(r.w6.target) && /^Last \(Oct 3, below usual\)/.test(r.w6.text || ''), 'W6: 7, 7, 6, 6 then 5, 5, 4, 4: stay at 100 with the target it had, 27+ reps over 4 sets, not "19+ reps"', r.w6);
     ok(r.w6b.w === 60 && r.w6b.kind === 'load' && r.w6b.aim === 15 && /15\+ reps in every set/.test(r.w6b.target), 'W6b: 15, 15, 15 then 14, 14, 14 on a 15 to 20 range, within 3% so it counts: stay at 60 and get back to 15+ in every set, not "43+ reps"', r.w6b);
-    ok(r.run.w < 100 && /100\skg was too heavy for 6-10\.$/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
+    ok(r.run.w < 100 && /100\skg was too heavy for 6-10 reps\.$/.test(r.run.text), 'W6: four sessions in a row under the range at one load drop it', r.run);
     ok(/Beat 24 reps over 4 sets at 100\skg\./.test(r.fl) && !/counts as/.test(r.fl), 'W6: a target with one set under the range beats the reps done, 24 (r32 to r71: "a set under 6 counts as 6"; since r72, V 2026-11-04, 387-B5)', r.fl);
     ok(!/·/.test(r.w7), 'W7: three sessions in 4 days get no trend word', r.w7);
     ok(Math.abs(r.w8.w / 5 - Math.round(r.w8.w / 5)) < 1e-6 && Math.abs(r.w8l / 5 - Math.round(r.w8l / 5)) < 1e-6 && !/225\.5|220\.5\slb for/.test(r.w8.text.split('.').slice(1).join('.')), 'W8: after kg to lb, the next load and the lighter day are on 5 lb steps', r);
@@ -455,7 +455,7 @@ const seed = (L, unit, exId, list, rr) => {
       return ev(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; }); };
     // 100 x 9 at RIR 1 is 10 reps to failure, the same band as last time's 100 x 8: a new best estimate. Then 100 x 8 is weaker.
     const t1 = await tick(0, 100, 9), t2 = await tick(1, 100, 8);
-    ok(/New best estimate/.test(t1) && /Estimated 1RM [\d.]+\skg/.test(t1), 'L2: the PR toast says "estimated 1RM … kg"', t1);
+    ok(/New best estimate/.test(t1) && /Best estimate [\d.]+\skg, was/.test(t1), 'L2: the PR toast says "estimated 1RM … kg"', t1);
     ok(!/PR|best/i.test(t2), 'W3: 100 x 8 after 100 x 9 in the same session is not announced', t2);
     await P.page.fill('.sg input[data-f="r"][data-b="0"][data-s="2"]', '105'); await P.page.dispatchEvent('.sg input[data-f="r"][data-b="0"][data-s="2"]', 'change');
     await P.page.click('[data-act="sDone"][data-b="0"][data-s="2"]'); await new Promise(r => setTimeout(r, 200));

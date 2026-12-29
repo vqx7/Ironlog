@@ -287,7 +287,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
     if (also) await C.page.click('#modal [data-act="mAlso"]'); await C.page.click('#modal [data-act="mOk"]'); await wait(1000); return w; };
   const back = async () => { await C.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100); await fill(C, 'signin', 'friend@example.com', 'another pass 2'); await synced(C); };
   const had = await kept(), asked = await out(false), stay = await kept(); await back(); await out(true); const gone = await kept(); await back();
-  ok(had === 1 && asked && asked.on === 'false' && /Remove Note Pictures Too They are on this phone alone/.test(asked.text) && stay === 1 && gone === 0, 'Sign Out offers to remove note pictures, which are on this phone alone: left off they stay, picked they are gone from the phone', { had, asked, stay, gone });
+  ok(had === 1 && asked && asked.on === 'false' && /Remove Note Pictures Too They're only on this phone/.test(asked.text) && stay === 1 && gone === 0, 'Sign Out offers to remove note pictures, which are on this phone alone: left off they stay, picked they are gone from the phone', { had, asked, stay, gone });
 
   // ---- 8. A confirmation link opened in the browser (not the app) must not upload that browser's data.
   const sess = await (await fetch(fake.base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'v@example.com', password: 'correct horse 1' }) })).json();
@@ -438,7 +438,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const says = t => USE.test(t) && SEES.test(t) && !/only to sign in|only for signing in|shared or sold/.test(t);
   ok([privacy, pOut.tip, guide].every(says) && [privacy, pOut.tip].every(t => /Supabase/.test(t) && KEPT.test(t)) && USE.test(row), 'the privacy note, signed in and out, the email\'s row and the Guide say every use of the email and who sees it, and none says it is only for signing in', { privacy, out: pOut.tip, row, guide: guide.slice(0, 200) });
   await K.page.click('#setPage [data-act="acctDelete"]'); await wait(100);
-  ok(/deleted for good/.test(await text(K, '#modal')), 'Delete asks first and says it is permanent');
+  ok(/deletes your account and the copy of your log in it for good/.test(await text(K, '#modal')), 'Delete asks first and says it is permanent');
   ok(/Its encrypted backups are deleted within 30 days\./.test(await text(K, '#modal')), 'and that the account\'s encrypted backups are deleted within 30 days', await text(K, '#modal'));
   await K.page.click('#modal [data-act="mOk"]'); await wait(1200);
   ok(/Deleting an account is not available yet/.test(await K.ev(() => document.getElementById('toast').innerText)) && !/SUPABASE/.test(await K.ev(() => document.getElementById('toast').innerText)) && fake.users.has('leaver@example.com'), 'before the function is deployed: a clear message, nothing deleted');

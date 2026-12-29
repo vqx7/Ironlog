@@ -14,9 +14,9 @@ import { fmtDayBrief } from './format';
 import { allOutWords } from './linewords';
 import { effTarget, hintBare, hintOnce, lastDup, lineNow, notWarm, setsAbove, whyTarget } from './session';
 import { isMain } from './setkinds';
-import { TREND_SAID } from './trend';
+import { trendSaid } from './trend';
 import { today } from './util';
-import { tipButton } from './view';
+import { dirMark, tipButton } from './view';
 import type { Part } from './view';
 import type { Draft } from './workstate';
 import {
@@ -48,7 +48,7 @@ const cellPart = (c: Cell): TemplateResult =>
 export function needNow(b: DraftBlock, ex: ExerciseLike): Need {
   const t = effTarget(b),
     s = ex.timed ? 's' : '';
-  if (t?.kind === 'reps' && !t.one && (t !== b.tgt || !b.need))
+  if (t?.kind === 'reps' && !t.more && (t !== b.tgt || !b.need))
     return [`${Number(t.total) + 1}${s}+`, Number(t.n) !== 1 ? totalOf(ex) : ex.timed ? '' : 'reps'];
   return b.need ?? [`${b.plan.repMin}${s}+`, ex.timed ? 'a hold' : 'a set'];
 }
@@ -87,7 +87,7 @@ function targetCell(card: readonly DraftBlock[], b: DraftBlock, ex: ExerciseLike
         : w == null
           ? 'Target'
           : `Target, ${load(w)}`;
-  const beat = p?.beat ? { l: 'Beaten', met: true } : { l };
+  const beat = p?.beat ? { l: 'Target beaten', met: true } : { l };
   // Beaten by one heavier set, its count of reps not reached: the set that did it.
   const won = p?.beat && p.by && (p.got == null || p.got < p.of) ? p.by : null;
   if (won) return { ...beat, n: setShort(ex, { w: won.w, r: won.r, u: won.u }), tip };
@@ -135,13 +135,13 @@ function underPart(
       ? allOutWords(ex, { ...b.plan, out: true, sets: 1 })
       : [];
   const off = card.length > 1 ? null : backOffAsk(d, b),
-    word = off && IDX().exStats[b.exId]?.trend.word;
+    way = off ? IDX().exStats[b.exId]?.trend : null;
   const said: (Part | undefined)[] = [
     // The sets its Last column can't show, beside the ones it can.
     b.last && (b.prevOff || lastDup(d, bi)) ? b.last : '',
     why,
     ...how,
-    p?.stays ? 'Fewer sets than usual: the target stays for next time.' : '',
+    p?.stays ? 'Fewer sets than usual, so this target carries over to next time.' : '',
     b.easier ? html`<span class="ez">${b.easier}</span>` : ''
   ];
   const lines = said.flatMap(x => (x == null || x === '' ? [] : [html`<p class="x">${x}</p>`]));
@@ -150,7 +150,7 @@ function underPart(
   const offer =
     off?.w == null
       ? '\u00a0'
-      : html`${word ? `${TREND_SAID[word]}. ` : ''}<button type="button" class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, off.w)}</button> ${tipButton('A little lighter, then build back up. A rule of thumb.', 'Why back off')}`;
+      : html`${way?.word === 'down' || way?.word === 'flat' ? html`${dirMark(way.word, { said: true })} <span class="wd">${trendSaid(way)}. </span>` : ''}<button type="button" class="linkbtn" data-act="bBackOff" data-b=${bi}>Back Off to ${rowLoadBare(b, off.w)}</button> ${tipButton('As a rule of thumb, drop about 10%, then work back up.', 'Why back off')}`;
   return [...lines, html`<p class="x off" aria-hidden=${off?.w == null ? 'true' : nothing}>${offer}</p>`];
 }
 

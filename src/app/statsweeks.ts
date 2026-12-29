@@ -45,7 +45,7 @@ const CARDIO_WEEKS = 8;
 /* How a bodyweight lift is counted, said once on Stats, under Weight Lifted, the one total they are in (V, 2026-12-15:
    the workout shows the sets as done, and only Stats, where totals are, says a share was applied). */
 const BW_SAID =
-  'Totals on bodyweight lifts count all of your bodyweight on pull-ups, chin-ups, and dips, and a share of it on the others.';
+  'Bodyweight lifts count too: all of your bodyweight on pull-ups, chin-ups, and dips, and part of it on the rest.';
 
 /* ---------- the streak and the days ---------- */
 
@@ -117,7 +117,7 @@ function lighterPart(): Part {
 /* ---------- this block and the one before ---------- */
 
 /** What a block is and what its averages count, behind the block length's i. */
-const BLOCK_TIP = `A block runs ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters take a deload. Auto ends a block at a deload, rest, or missed week. Averages count full weeks trained and leave out deload weeks, rest weeks, and weeks with a break.`;
+const BLOCK_TIP = `A block is ${BLOCK_WEEKS_DEFAULT} weeks unless you pick another length, about how often lifters deload. Auto ends one at a deload, a rest week, or a missed week. Averages count only full weeks you trained, not deload weeks, rest weeks, or weeks with a break.`;
 /** The workouts a block's average length needs. */
 const TIMED_LEAST = 2;
 /** A block's average workout in minutes, or nothing to say with too few timed. */
@@ -182,7 +182,7 @@ function liftedPart(): TemplateResult {
   const t = tonnageNow(),
     of = (v: number): string => `${fmtBig(v)} ${appU()}`;
   return html`<h4 class="gl" id="sub-load">Weight Lifted ${tipButton(
-    "Load times reps, warm-ups left out. It drops when the load goes up and reps come down, so it isn't progress on its own.",
+    "Weight times reps, without warm-ups. It can drop when you go heavier for fewer reps, so don't read it as progress on its own.",
     'About weight lifted'
   )}</h4>${kv('This week so far', of(t.now))}${kv('Same day last week', of(t.prev))}${kv('All of last week', of(t.prevFull))}${
     Object.keys(IDX().byEx).some(id => EX(id).bw) ? html`<p class="small muted u-m8-0-0">${BW_SAID}</p>` : nothing

@@ -79,11 +79,11 @@ export function nextSetsIn(M: Model, b: DraftBlock, si: number, lastR: number | 
       ? `set ${n} stopped at ${r}, under your ${rangeWords(p)}`
       : spare != null && spareOver(spare, want) > 0
         ? sc === 'rpe'
-          ? `set ${n} was RPE ${effAt(sc, spare)}, against a target of RPE ${effAt(sc, want)}`
-          : `set ${n} had ${effAt(sc, spare)} ${sc === 'spare' ? 'to spare' : 'in reserve'}, against a target of ${effAt(sc, want)}`
+          ? `set ${n} was RPE ${effAt(sc, spare)} and your plan asks for ${effAt(sc, want)}`
+          : `set ${n} had ${effAt(sc, spare)} reps ${sc === 'spare' ? 'to spare' : 'in reserve'} and your plan asks for ${effAt(sc, want)}`
         : r >= hi + CLEARLY_OFF
-          ? `set ${n} went ${r} reps, past your ${hi}`
-          : `set ${n} showed more strength than a first workout back asks`;
+          ? `set ${n} hit ${r} reps, past your ${hi}`
+          : `set ${n} was easy for a first workout back`;
   // The first session back after a break, up to the load from before it, at the return's own reserve.
   if (r >= lo && backDaysIn(M, b.exId, p, {}) > BACK_DAYS) {
     const pre = suggestCoreIn(M, b.exId, p, {}).top;

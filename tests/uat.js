@@ -88,9 +88,9 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   const t0 = await ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { n: b.sets.length, tgt: b.tgt, text: document.querySelector('#strip-0 > div').innerText.replace(/\s+/g, ' ') }; });
   await ev(() => document.querySelector('[data-act="sDel"][data-b="0"]').click()); await page.waitForTimeout(80);
   const t1 = await ev(() => ({ head: document.querySelector('#blk-0 .bh-sub p').textContent, text: document.querySelector('#strip-0 > div').innerText.replace(/\s+/g, ' ') }));
-  if (t0.tgt?.one && t0.tgt.one[0] < t0.n - 1) {
-    // One rep more is asked of one set, which is still there: the target names it as before.
-    ok(t1.head.includes(`${t0.n - 1} × `) && t1.text === t0.text && t1.text.includes(`+1 on set ${t0.tgt.one[0] + 1}`), 'after − Set the header shows the sets left, and the target the set still asked for one more (' + t1.text + ')');
+  if (t0.tgt?.more) {
+    // One rep more is asked of every set: the target says so as before.
+    ok(t1.head.includes(`${t0.n - 1} × `) && t1.text === t0.text && t1.text.includes('+1 a set'), 'after − Set the header shows the sets left, and the target still asks one more of each (' + t1.text + ')');
   } else if (t0.tgt && t0.tgt.kind === 'reps' && t0.tgt.n === t0.n) {
     const want = t0.tgt.rs.slice(0, t0.n - 1).reduce((a, v) => a + v, 0) + 1;
     /* With the set taken off, the plan is the sets left (the header says so), so the target is over all of them:

@@ -51,14 +51,21 @@ import { extraBlur, extraIs, extrasStart } from './setextras';
 /** With the effort strip about to open, an auto-mark waits this long for it before it marks the set. */
 const STRIP_WAIT_MS = 2000;
 
-/* Where the last touch landed, for the routes auto-mark reads and for a load
-   field's selection (the page's pointerdown, capture phase). A tap on a load
-   field that already has focus places the caret, as any tap does, so the next
-   key no longer replaces the number. */
+/** The fields of a set that a tap makes ready to be typed over: its load, reps, partials and sides. */
+const SET_FIELD = '.sg input[data-f],.xs input[data-xf]';
+
+/* Where the last touch landed, for the routes auto-mark reads and for a set's
+   field (the page's pointerdown, capture phase). On the field that already has
+   focus: where its number is selected, the tap places the caret, as any tap
+   does; where the lifter has typed since, the tap's release selects it again
+   (workoutUp), so a slip is put right by a tap and the number, the keyboard
+   still up: 11 then 13 gave 1113. */
 function noteDown(e: Event): void {
-  W.lastDown = { el: e.target instanceof Element ? e.target : null, t: Date.now() };
-  W.selAgain = null;
-  if (W.replaceNext && e.target === W.replaceNext && document.activeElement === W.replaceNext) W.replaceNext = null;
+  const t = e.target;
+  W.lastDown = { el: t instanceof Element ? t : null, t: Date.now() };
+  const on = t instanceof HTMLInputElement && t === document.activeElement && t.matches(SET_FIELD) ? t : null;
+  W.selAgain = on && W.replaceNext !== on ? on : null;
+  if (on && W.replaceNext === on) W.replaceNext = null;
 }
 
 /* What a field of the session screen typed changes, on every keystroke:
@@ -374,8 +381,8 @@ export function workoutKey(e: KeyboardEvent): boolean {
    135 as 1152.535). The first key does what the selection
    says whatever the screen shows (workoutBeforeInput), so a release that
    still moves the caret cannot splice a digit into the number. A second tap
-   on the focused field places the caret as any tap does, and so does an
-   arrow key, Home or End. Only a tap or Next does this: a field focused
+   while it is selected places the caret as any tap does, and so does an
+   arrow key, Home or End; a tap after typing selects it again (noteDown). Only a tap or Next does this: a field focused
    again by a redraw keeps its caret and its text (a field remade
    mid-number, its focus given back, would take the next digit as a new
    number, 13 then 5 giving 5). iPhone selection
@@ -388,7 +395,7 @@ function workoutFocus(e: FocusEvent): void {
     notePrAtFocus(Number(t.dataset.b), Number(t.dataset.s));
     onSetFocus(t);
   }
-  if (!t.matches('.sg input[data-f],.xs input[data-xf]')) return;
+  if (!t.matches(SET_FIELD)) return;
   // Focused by a touch on it just now (noteDown ran first): its release is still to come.
   if (touched() !== t) return;
   armField(t);
@@ -421,14 +428,14 @@ function armField(t: HTMLInputElement): void {
   W.replaceNext = t;
 }
 
-// A tap released (mouseup, capture phase): on the field it just focused, the selection kept rather than the caret placed.
+// A tap released (mouseup, capture phase): on the field it just focused, or one typed in since, the number selected rather than the caret placed.
 function workoutUp(e: MouseEvent): void {
   const t = W.selAgain;
   if (!t || e.target !== t) return;
   W.selAgain = null;
   if (document.activeElement !== t) return;
   e.preventDefault();
-  t.select();
+  armField(t);
 }
 
 /* The first key in a field just focused replaces its number, and a

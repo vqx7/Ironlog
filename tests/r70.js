@@ -184,7 +184,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     });
     ok(r.sec && r.rows.length === Math.min(3, r.mv.length) && r.rows.every((x, i) => x.id === r.mv[i]), '4. 364 b-2: Today shows Lifts Moving, the lifts Stats\'s summary and the coach call rising, in their order, three at most (r69: no section)', r);
     if (r.sec) {
-      ok(r.sub === `${r.rows[0].name} ${r.rows[0].set}`, '4. its subtitle names the fastest rising lift and its set, never a count', r.sub);
+      ok(r.sub.trim() === `${r.rows[0].name} ${r.rows[0].set}`, '4. its subtitle names the fastest rising lift and its set, never a count', r.sub);
       ok(r.rows.every(x => x.pts.length >= 2 && x.pts[x.pts.length - 1] < x.pts[0]), '4. each line has its sessions and ends higher than it starts (y falls as the reading rises)', r.rows.map(x => x.pts));
       // The set as the app writes a set (setShort through the hook), against the log's own latest heaviest set.
       const sets = await pg.evaluate(w => { const L = window.__ironlog; return w.map((t, i) => { const id = [...document.querySelectorAll('#view .mvrow')][i].dataset.ex; return { shown: document.querySelectorAll('#view .mvrow')[i].querySelector('.mvset').textContent, want: t ? L.setShortOf(id, t.w, t.r) : null }; }); }, r.want);
@@ -296,7 +296,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       // later set is a PR only when it is stronger (a 315 x 1 from 2024 makes a later 255 x 5 no Weight PR); the tip had
       // said an old best never stops a new set counting as one.
       const otip = await pg.evaluate(() => { const b = document.querySelector('#modal [data-tip]'); return b ? b.getAttribute('data-tip') : ''; });
-      ok(!/never stops/.test(otip) && /a later set is a PR only when it(?:'s| is) stronger/i.test(otip), '7. R70-7: the sheet\'s tip says a later set is a PR only when it is stronger than the old best', otip);
+      ok(!/never stops/.test(otip) && /after that, a set has to beat this one to be a PR/i.test(otip), '7. R70-7: the sheet\'s tip says a later set is a PR only when it is stronger than the old best', otip);
       await pg.fill('#modal input[data-pbind="date"]', '2024-03-01'); await pg.dispatchEvent('#modal input[data-pbind="date"]', 'change'); await wait(150);
       await pg.click('#modal [data-act="pastGo"]'); await wait(300);
       const pk = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'picker' ? m.title : null; });

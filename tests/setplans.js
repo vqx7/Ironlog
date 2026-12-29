@@ -95,10 +95,10 @@ const last = r => i => (i === 2 ? r : undefined);
   is(S.ask().lines.map(l => l.sg.target), ['5 reps at 175 lb', '5 reps at 200 lb', '5+ reps at 230 lb'], '1. each set says its reps and its load, never a percent');
   is(E.linesAskIn(S.M(), S.st.exercises.find(e => e.id === S.ex), S.ask().lines), '175×5, 200×5, 230×5+', '1. and the workout in one line');
   is([S.why(0), S.why(1)], ['', ''], '1. a max the lifter typed says nothing of itself');
-  is([S.rule(0), S.rule(2).slice(-65)], [65, 85].map(p => `${p}% of your training max, 270 lb, to the nearest weight you have.`), '1. the share is behind the i');
-  ok(/Do at least 5 reps, then as many more good ones as you can\. .* Use safeties or a spotter\./.test(S.rule(2)), '1. what the all-out set is waits behind its i, and on a squat to use safeties', S.rule(2));
+  is([S.rule(0), S.rule(2).slice(-63)], [65, 85].map(p => `${p}% of your training max, 270 lb, rounded to a weight you have.`), '1. the share is behind the i');
+  ok(/Get at least 5 reps, then as many more good ones as you can\. .* Use safeties or a spotter\./.test(S.rule(2)), '1. what the all-out set is waits behind its i, and on a squat to use safeties', S.rule(2));
   S.go(); S.go(); S.go();
-  is([S.max(), S.why(0)], [[275, 'up'], 'Training max goes up 5 lb, to 275. You made every all-out set.'], '1. a round all made: up 5 lb, said on the next round\'s first set');
+  is([S.max(), S.why(0)], [[275, 'up'], 'Training max goes up 5 lb, to 275. You hit every all-out set.'], '1. a round all made: up 5 lb, said on the next round\'s first set');
   is([S.why(1), S.ask().lines[0].sg.last], ['', 'Last (Jan 5): 175×5.'], '1. said once, and last time is the same week\'s set');
   S.go();
   is([S.max()[1], S.why(0)], ['open', ''], '1. and not again once the round is under way');
@@ -115,24 +115,24 @@ const last = r => i => (i === 2 ? r : undefined);
   const F = squat(P531); for (const r of [3, , , , , , 3, , ,]) F.go(last(r));
   is(F.max(), [275, 'again'], '1. short, then good, then short: the last is the first short round at the max it is on, so the same once more');
   const N = squat('1x3 80%, 1x1+ 95%', { lift: { pmaxBy: 10 * LB } });
-  N.go(i => (i ? 1 : undefined)); is([N.max(), N.why(0)], [[270, 'just'], 'Training max stays at 270 lb. You just made your all-out set: beat it by a rep, or make it 3 rounds in a row, and it goes up.'], '1. one all-out set a round, just made: the same max');
+  N.go(i => (i ? 1 : undefined)); is([N.max(), N.why(0)], [[270, 'just'], 'Training max stays at 270 lb. You got your all-out set with none extra. Beat it by a rep, or get it 3 times in a row, and it goes up.'], '1. one all-out set a round, just made: the same max');
   N.go(i => (i ? 1 : undefined)); N.go(i => (i ? 1 : undefined)); is(N.max(), [280, 'up'], '1. three rounds just made: up, by the step the lifter typed');
   N.go(i => (i ? 3 : undefined)); is(N.max(), [290, 'up'], '1. beaten by a rep or more: up');
   // 230 lb for 13, 245 for 12 and 255 for 10 are bests of 329, 343 and 340: 90% of 343 is 308, 305 in whole fives, over a tenth past 270.
   const O = squat(P531); O.go(last(13)); O.go(last(12)); O.go(last(10));
-  is([O.max(), O.why(0)], [[275, 'up', 305], 'Training max goes up 5 lb, to 275. Your all-out sets were strong enough for 305.'], '1. all-out sets far over the max: up as usual, and the higher one named');
+  is([O.max(), O.why(0)], [[275, 'up', 305], 'Training max goes up 5 lb, to 275. Your all-out sets say you\'re good for 305.'], '1. all-out sets far over the max: up as usual, and the higher one named');
   // An all-out set at another load counts for what it is worth at the one asked: 220 x 7 is 230 x 5.
   const A = squat(P531); A.go(i => (i === 2 ? [220, 7] : undefined)); A.go(); A.go(); is(A.max()[1], 'up', '1. an all-out set done a little lighter for more reps made it');
   const B = squat(P531); B.go(i => (i === 2 ? [200, 5] : undefined)); B.go(); B.go(); is(B.max()[1], 'again', '1. and one done much lighter for the same reps did not');
 }
 {
   const L = squat(P531), d = L.go(i => (i === 1 ? 3 : undefined));
-  is([d.loads[2], d.why[2]], [185, 'You got 3 of 5 at 200 lb, so this set is 185 lb, not 230.'], '1. 3 of 5 on the way up: the all-out set is brought down the same day, and says why');
+  is([d.loads[2], d.why[2]], [185, 'You got 3 of 5 reps at 200 lb, so this set is 185 lb, not 230.'], '1. 3 of 5 on the way up: the all-out set is brought down the same day, and says why');
   L.go(); L.go(); is(L.max()[1], 'again', '1. and that lighter set does not make the round');
   const S = squat(P531); S.go(i => (i ? null : undefined));
   is([S.ask().now.week, S.max()[1]], [1, 'typed'], '1. a workout left after its first set does not do its week');
   S.go(i => (i === 2 ? null : undefined)); S.go(); S.go();
-  is([S.max(), S.why(0)], [[270, 'just'], 'Training max stays at 270 lb. One of your all-out sets was left out.'], '1. a round with an all-out set left out: the same max');
+  is([S.max(), S.why(0)], [[270, 'just'], 'Training max stays at 270 lb. You skipped one of your all-out sets.'], '1. a round with an all-out set left out: the same max');
 }
 
 /* ---------- 2. one heavy set, then lighter ones; a pyramid ---------- */
@@ -141,7 +141,7 @@ const last = r => i => (i === 2 ? r : undefined);
   // 185 for 9 is 77% of a best single and a five 87% (the NSCA's table): 209.
   is(L.loads(), [210, 185], '2. a heavy five put before 3 x 8-10 at 185 for 9, 9, 8: 210 for it, and 185 stays 185');
   const d = L.go(i => (i ? 10 : 5));
-  is([d.target, d.why[1]], [['210 lb for 5 reps', '9 reps on set 4 at 185 lb, one more'], '9, 9, 8 for 3 workouts in a row.'], '2. each kind of set has its own target');
+  is([d.target, d.why[1]], [['210 lb for 5 reps', '185 lb for 10, 10, 9 reps, one more than last time'], 'Same 9, 9, 8 for 3 workouts in a row. Time for one more rep.'], '2. each kind of set has its own target');
   is(L.loads(), [215, 195], '2. five made: 215. Tens on all three: 195. Each goes up on its own reps');
   is(E.linesAskIn(L.M(), L.st.exercises.find(e => e.id === L.ex), L.ask().lines), '215×5, then 3 sets of 8-10 at 195 lb', '2. the workout in one line');
   // 215 for 1 gives a five of about 190 (Epley).
@@ -153,7 +153,7 @@ const last = r => i => (i === 2 ? r : undefined);
   const L = new Lifter({ days: ['1x5, 3x5 -10%'] }).had([[220, 5]], [5, 5], 1);
   is([L.loads(), L.why(1), L.ask().lines[1].sg.target], [[225, 200], '10% lighter than set 1.', '5 reps a set at 200 lb'], '2. fives lighter by a tenth: 225, then 200');
   // A tenth under a five is more than ten reps can be done at: lighter still, and the reason says so.
-  { const T = new Lifter({ days: ['1x5, 4x10 -10%'] }); T.go(() => [210, 5]); const x = T.loads(), y = T.why(1); ok(x[1] < x[0] * 0.9 - 5 && new RegExp(`^10% lighter than set 1 is ${Math.round((x[0] * 0.9) / 5) * 5}\\slb, too heavy for 10 reps\\.$`).test(y), '2. tens written 10% lighter than a five are lighter still, and say why', { x, y }); }
+  { const T = new Lifter({ days: ['1x5, 4x10 -10%'] }); T.go(() => [210, 5]); const x = T.loads(), y = T.why(1); ok(x[1] < x[0] * 0.9 - 5 && new RegExp(`^10% lighter than set 1 is ${Math.round((x[0] * 0.9) / 5) * 5}\\slb, too heavy for 10 reps, so go lighter\\.$`).test(y), '2. tens written 10% lighter than a five are lighter still, and say why', { x, y }); }
   is(L.rule(1), 'When the weight on set 1 changes, these do too.', '2. and that they follow it is behind the i');
   const d = L.go(i => (i ? undefined : 2));
   is([d.loads[1], d.why[1]], [185, '225 lb was too heavy today, so these sets are 185 lb, not 200.'], '2. 2 of 5 at 225: 185 for the rest, as agreed');
@@ -163,7 +163,7 @@ const last = r => i => (i === 2 ? r : undefined);
 }
 {
   const L = new Lifter({ days: ['1x12, 1x10, 1x8, 1x6'] }).had([[185, 9], [185, 9], [185, 9]], [8, 10]);
-  is([L.loads(), L.why(0)], [[140, 160, 180, 200], 'On the way up to 200 lb on set 4.'], '2. a pyramid to 200: a tenth lighter for each set under it, as the sheet shows');
+  is([L.loads(), L.why(0)], [[140, 160, 180, 200], 'Building up to 200 lb on set 4.'], '2. a pyramid to 200: a tenth lighter for each set under it, as the sheet shows');
   L.go(); is(L.loads(), [145, 165, 185, 205], '2. its last set made: 205, and the others with it');
   const s = L.go(i => (i === 1 ? 6 : undefined));
   is([s.loads, L.loads()[3]], [[145, 165, 150, 165], 205], '2. 6 of 10 on the way up: the next sets are what those reps still give, and 205 is asked again next time');
@@ -172,7 +172,7 @@ const last = r => i => (i === 2 ? r : undefined);
   const R = new Lifter({ days: ['1x5, 1x5, 1x5, 1x5, 1x5 top'] }).had([[220, 5]], [5, 5], 1);
   is(R.loads(), [135, 155, 180, 200, 225], '2. five fives with the last marked the heaviest');
   const T = new Lifter({ days: ['1x5, 3x8, 1x5'] }).had([[220, 5]], [5, 5], 1);
-  is([T.loads()[0], T.loads()[2], T.why(2)], [225, 225, 'The same weight and reps as set 1.'], '2. a five at both ends: one weight, and one history');
+  is([T.loads()[0], T.loads()[2], T.why(2)], [225, 225, 'Same weight and reps as set 1.'], '2. a five at both ends: one weight, and one history');
   T.go(i => (i === 2 ? 4 : undefined)); is(T.loads()[0], 225, '2. missed on the last, it is asked again on both');
 }
 
@@ -182,7 +182,7 @@ const last = r => i => (i === 2 ? r : undefined);
   for (let i = 0; i < 5; i++) { const a = L.ask(); seen.push([a.now.week, +a.lines[0].plan.sets, L.loads()[0]]); L.go(() => 9); }
   is(seen, [[1, 3, 185], [2, 4, 185], [3, 5, 185], [4, 3, 150], [1, 3, 185]], '3. more sets a week, then a week 20% lighter: 185, 185, 185, 150, and 185 again');
   const W = new Lifter({ days: ['1x5, 3x8 / 1x5, 3x8 ~20%'] }).had([[220, 5]], [5, 5], 1); W.save(0, [{ exId: 'bench', rr: [8, 8], ps: 3, ln: { i: 1 }, sets: [8, 8, 7].map(r => ({ w: 185 * LB, r })) }]); W.wait(4); W.go(i => (i ? 7 : 4));
-  const a = W.ask(); is([a.now.week, W.loads(), W.why(0)], [2, [180, 150], 'A deload week: 20% less weight.'], '3. a lighter week takes its share off every set: 225 and 185 down to 180 and 150');
+  const a = W.ask(); is([a.now.week, W.loads(), W.why(0)], [2, [180, 150], 'Deload week: 20% less weight.'], '3. a lighter week takes its share off every set: 225 and 185 down to 180 and 150');
   W.go(() => 3); is(W.loads(), [225, 185], '3. and its sets, even missed, say nothing of either weight');
 }
 {
@@ -213,11 +213,11 @@ const last = r => i => (i === 2 ? r : undefined);
 /* ---------- 5. weeks off, a deload, a lighter day, an injury, a hold ---------- */
 {
   const L = squat(P531); L.go(); L.go(undefined, { wait: 40 });
-  is([L.ask().now.week, L.max(), L.why(0)], [1, [240, 'away'], 'Back after 1 month: training max starts lighter, at 240 lb, not 270.'], '5. over four weeks off: week 1, on a max a tenth lighter');
+  is([L.ask().now.week, L.max(), L.why(0)], [1, [240, 'away'], 'Back after 1 month: training max starts lighter, at 240 lb instead of 270.'], '5. over four weeks off: week 1, on a max a tenth lighter');
   L.go(); is([L.ask().now.week, L.max()], [2, [240, 'open']], '5. and on from there');
   const D = squat(P531), d = D.go(undefined, { opts: { deload: true } });
   is([d.loads, d.lines.map(l => !!l.plan.out), D.ask().now.week, D.loads()], [[160, 180, 205], [false, false, false], 1, [175, 200, 230]], '5. a deload: a tenth lighter, no all-out set, and the week still to do');
-  ok(/^Deload: about 160\slb for 5 with 3 or more reps in reserve\. Nothing to beat\.$/.test(d.why[0]) && d.target[0] === '', '5. and it says so', [d.why, d.target]);
+  ok(/^Deload: about 160\slb for 5 reps, with 3 or more reps in reserve\. No target\.$/.test(d.why[0]) && d.target[0] === '', '5. and it says so', [d.why, d.target]);
   const H = new Lifter({ days: ['1x5, 3x8-10'] }).had([[205, 5]], [5, 5], 1).had([[185, 9], [185, 9], [185, 8]], [8, 10], 1), h = H.go(undefined, { opts: { light: true } });
   is([h.loads, h.lines.map(l => +l.plan.sets), H.loads()], [[185, 165], [1, 2], [210, 185]], '5. a lighter day: each line a tenth lighter, half its sets, and nothing moved by it');
   const J = squat(P531); J.go(); J.st.injuries = [{ id: 'j', m: 'j_knee', note: '', date: J.date }];
@@ -228,9 +228,9 @@ const last = r => i => (i === 2 ? r : undefined);
 /* ---------- 6. nothing logged yet ---------- */
 {
   const L = new Lifter({ days: ['1x5, 3x8-10'] }), a = L.ask();
-  is([L.loads(), L.ask().lines[0].sg.text, L.why(1)], [[null, null], 'Pick a weight for 5 reps, about 2 to spare.', 'Set 1 decides this weight.'], '6. a lift never done: no weight made up for any set');
+  is([L.loads(), L.ask().lines[0].sg.text, L.why(1)], [[null, null], 'Pick a weight for 5 reps. Stop with about 2 reps to spare.', 'Do set 1 and this weight fills in.'], '6. a lift never done: no weight made up for any set');
   const d = L.go(i => (i ? undefined : [135, 5]));
-  is([d.loads[1], d.why[1]], [115, 'A guess from set 1. Change it if it feels wrong.'], '6. after 135 x 5, 115 for 8 to 10, and it says it is a guess');
+  is([d.loads[1], d.why[1]], [115, 'Based on set 1. Change it if it feels off.'], '6. after 135 x 5, 115 for 8 to 10, and it says it is a guess');
   ok(a.now.week === 1 && !a.now.max, '6. and no plan max on a plan with no percent');
   const W = new Lifter({ days: ['1x5, 3x5 -10%'] }), w1 = W.go(i => (i ? undefined : [135, 5])); is([w1.loads[1], w1.why[1]], [120, '10% lighter than set 1.'], '6. fives written 10% lighter are that from the first: 120 after 135');
   // Its lighter sets are the heaviest's from the first workout on, when there was no load to ask yet: they never speak for it.
@@ -242,19 +242,19 @@ const last = r => i => (i === 2 ? r : undefined);
   const P = new Lifter({ days: ['1x12, 1x10, 1x8, 1x6'] }), p = P.go(i => (i ? undefined : [100, 12])); is(p.loads.slice(1), [100, 105, 110], '6. a first pyramid from 100 x 12: 100, 105, 110');
   const Q = squat(P531, { max: null }), q = Q.go(i => [[95, 135, 185][i], 5]);
   is([q.lines.map(l => [+l.plan.sets, +l.plan.repMin]), q.target], [[[1, 5], [1, 5], [1, 5]], ['5 reps with a light load', '5 reps, heavier than set 1', '5 reps, about 2 to spare']], '6. percents of no max yet: three fives, each heavier, find it');
-  is(q.why, ['No training max yet. Go heavier each set. Set 3 finds it: 5 reps, about 2 to spare.', '', 'This set finds your training max.'], '6. and say so');
-  is([Q.max(), Q.ask().now.week, Q.why(0)], [[185, 'found'], 1, 'Training max is 185 lb, about 90% of what your 185×5 shows.'], '6. 185 x 5 is a best of 208: a max of 185, and week 1 comes next');
+  is(q.why, ['No training max yet. Go heavier each set. On set 3, do 5 reps with about 2 to spare. That one sets it.', '', 'This one sets your training max.'], '6. and say so');
+  is([Q.max(), Q.ask().now.week, Q.why(0)], [[185, 'found'], 1, 'Training max is 185 lb, about 90% of your best estimate from 185×5.'], '6. 185 x 5 is a best of 208: a max of 185, and week 1 comes next');
   const R = squat(P531, { max: null }); R.go(i => (i < 2 ? [[95, 135][i], 5] : null)); is([R.max(), R.ask().now.find], [null, true], '6. left before its third set, the next workout finds it');
 }
 
 /* ---------- 7. kilograms, body weight, assisted lifts, a stack ---------- */
 {
   const L = squat(P531, { unit: 'kg', max: 120 }); is(L.loads(), [77.5, 90, 102.5], '7. 120 kg: 77.5, 90, 102.5');
-  for (let i = 0; i < 3; i++) L.go(); is([L.max(), L.why(0)], [[122.5, 'up'], 'Training max goes up 2.5 kg, to 122.5. You made every all-out set.'], '7. up 2.5 kg');
+  for (let i = 0; i < 3; i++) L.go(); is([L.max(), L.why(0)], [[122.5, 'up'], 'Training max goes up 2.5 kg, to 122.5. You hit every all-out set.'], '7. up 2.5 kg');
   // 180 lb of body and 60 added: 85% of 240 is 204, 24 added; 65% is 156, under the body alone.
   // The reason never says a share the load isn't at: with nothing added there is nothing lighter, and from 25 lb dumbbells the next are 20.
-  const U = new Lifter({ ex: 'pullup', bw: 180, days: ['1x5, 3x8-10 -10%'] }); U.go(() => [0, 6]); is([U.loads(), U.why(1)], [[0, 0], 'Nothing lighter here, so the same as set 1.'], '7. pull-ups with nothing added: the lighter sets are the same load, and say so');
-  const D = new Lifter({ ex: 'dbCurl', days: ['1x8, 3x10 -10%'] }); D.go(i => [i ? 20 : 25, 8]); is([D.loads()[1], D.why(1)], [20, 'The nearest to 10% lighter than set 1.'], '7. curls at 25 lb: 20 lb is the nearest to a tenth lighter, never said to be a tenth lighter');
+  const U = new Lifter({ ex: 'pullup', bw: 180, days: ['1x5, 3x8-10 -10%'] }); U.go(() => [0, 6]); is([U.loads(), U.why(1)], [[0, 0], 'You have nothing lighter, so it\'s the same as set 1.'], '7. pull-ups with nothing added: the lighter sets are the same load, and say so');
+  const D = new Lifter({ ex: 'dbCurl', days: ['1x8, 3x10 -10%'] }); D.go(i => [i ? 20 : 25, 8]); is([D.loads()[1], D.why(1)], [20, 'About 10% lighter than set 1, as close as your weights get.'], '7. curls at 25 lb: 20 lb is the nearest to a tenth lighter, never said to be a tenth lighter');
   const B = new Lifter({ ex: 'pullup', bw: 180, max: 60, days: [P531] }); is([B.loads(), B.ask().lines[0].sg.target], [[0, 0, 25], '5 reps at BW'], '7. a pull-up with 60 lb: shares of body and load together');
   // With no body weight given its reps say nothing of another load: a short set holds the ones after it to its own load at the most.
   const N = new Lifter({ ex: 'pullup', max: 30, days: ['1x5 60%, 3x5 80%'] }), n = N.loads(), d = N.go(i => (i ? undefined : 1)); is([n, d.loads], [[20, 25], [20, 20]], '7. a pull-up with no body weight given: 1 of 5 at 20 lb, and the rest are 20, not 25');
@@ -274,7 +274,7 @@ const last = r => i => (i === 2 ? r : undefined);
   const P = new Lifter({ days: ['3x8-10'] }).had([[185, 9], [185, 9], [185, 8]], [8, 10]), plain = P.ask().lines; is([plain.length, plain[0].ln, plain[0].sg], [1, undefined, E.suggestIn(P.M(), 'bench', P.plan(0), { before: P.date })], '8. a plain lift is asked exactly what it was, with nothing marked');
   const O = new Lifter({ days: ['3x5+'] }).had([5, 5, 5].map(r => [225, r]), [5, 5]); is([O.loads(), O.ask().lines[0].ln], [[230], { out: true }], '8. three fives with the last all-out: one weight, one mark');
   O.go((i, s) => (s === 2 ? 10 : 5)); is(O.loads(), [245], '8. 5, 5, 10 at 230: 245, by the all-out set, not one step');
-  ok(/Your all-out set at 230\slb got 10 reps, well past your target of 5\. Try 245\slb for 5 reps\. On the last set, do at least 5 reps/.test(O.ask().lines[0].sg.text) && O.why(0) === '', '8. and it says so behind the i, with how to do the last set', O.ask().lines[0].sg.text);
+  ok(/Your all-out set at 230\slb got 10 reps, well past your target of 5\. Try 245\slb for 5 reps\. Last set: get at least 5 reps/.test(O.ask().lines[0].sg.text) && O.why(0) === '', '8. and it says so behind the i, with how to do the last set', O.ask().lines[0].sg.text);
 }
 
 /* ---------- 9. limits, on made-up plans ---------- */

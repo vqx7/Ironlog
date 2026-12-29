@@ -69,13 +69,13 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
     await tab();
     await page.fill('[data-setq]', 'zzz'); await wait(80);
     ok((await text('#setNone')) === 'No setting by that name.', 'a word on no page says so');
-    await page.fill('[data-setq]', 'show what was asked'); await wait(80);
+    await page.fill('[data-setq]', 'show targets in history'); await wait(80);
     await tap('#setTab .nav');
     const at = await ev(() => { const e = document.querySelector('#set-askedShow'), r = e.getBoundingClientRect(); return { here: e.classList.contains('here'), seen: r.top > 60 && r.bottom < innerHeight - 60 }; });
     ok((await text('#view h2')) === 'WORKOUT' || /workout/i.test(await text('#view h2')), 'what it finds opens its page', await text('#view h2'));
     ok(at.here && at.seen, 'with the setting in view and marked', at);
     await tap('.bk');
-    ok((await ev(() => document.querySelector('[data-setq]').value)) === 'show what was asked', 'Back returns to the search as it was left');
+    ok((await ev(() => document.querySelector('[data-setq]').value)) === 'show targets in history', 'Back returns to the search as it was left');
   }
 
   if (run(2)) {

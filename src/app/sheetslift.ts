@@ -156,7 +156,7 @@ export function goalSheet(m: { exId: string }): TemplateResult {
   const e = EX(m.exId);
   const g = e.goal;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="goalH"><div class="sheet-h"><h3 id="goalH">Goal: ${e.name}</h3>${closeX()}</div>
-    <div class="grid2"><label class="field">${e.bw ? `Added Load (${liftU(e)})` : `Load (${liftU(e)}${loadNote(e)})`}<input type="text" inputmode="decimal" id="goalW" value=${g ? fmtWOf(e, loadReadOf(e, g.w, e.goalU)) : ''} placeholder=${e.bw ? '0' : ''}></label>
+    <div class="grid2"><label class="field">${e.bw ? `Added Weight (${liftU(e)})` : `Weight (${liftU(e)}${loadNote(e)})`}<input type="text" inputmode="decimal" id="goalW" value=${g ? fmtWOf(e, loadReadOf(e, g.w, e.goalU)) : ''} placeholder=${e.bw ? '0' : ''}></label>
     <label class="field">Reps<input type="text" inputmode="numeric" id="goalR" value=${g ? String(g.r) : ''}></label></div>
     <div class="row u-mt12"><button class="btn primary" data-act="goalSave">Save</button>${g ? html`<button class="btn danger" data-act="goalClear">Remove Goal</button>` : ''}<button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
@@ -174,7 +174,7 @@ export function planMaxSheet(m: { exId: string; b: number }): TemplateResult | n
   if (!b) return null;
   const e = EX(m.exId);
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Training Max: ${e.name}</h3>${closeX()}</div>
-    <label class="field">${e.bw ? 'Training Max, Added Load' : 'Training Max'} (${liftU(e)})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m.b) ?? ''}></label>
+    <label class="field">${e.bw ? 'Training Max, Added Weight' : 'Training Max'} (${liftU(e)})<input type="text" inputmode="decimal" id="pmVal" value=${planMaxShown(m.b) ?? ''}></label>
     <p class="small muted">${maxFillSaid(e, b.plan)}</p>
     <div class="row u-mt10"><button class="btn primary" data-act="planMaxSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
@@ -224,8 +224,8 @@ export function equipSheet(m: { exId: string; b?: number | undefined }): Templat
       kindable(ex) ? choiceRow('Loaded With', 'liftKind', KIND_CHOICES, kindOf(ex), data) : nothing
     ])}
     <div class="grid2">${ex.assist ? nothing : loadField('max', ex, plan)}${loadField('inc', ex, plan)}${ex.timed ? nothing : loadField('jump', ex, plan)}</div>
-    ${ex.inc == null && gymRack(ex, plan) ? html`<p class="small muted">Following the ${rackKind(ex) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in <b>Settings</b>, <b>Your Gym</b>. A load step typed here replaces them for this lift.</p>` : nothing}
-    ${days.length > 1 ? html`<p class="small muted">Your days had ${andList(days.map(x => `${x}%`))}. It is one number for the lift now.</p>` : nothing}
+    ${ex.inc == null && gymRack(ex, plan) ? html`<p class="small muted">Uses the ${rackKind(ex) === 'dumbbell' ? 'dumbbells' : 'kettlebells'} in <b>Settings</b>, <b>Your Gym</b>. Type a load step here to override them for this lift.</p>` : nothing}
+    ${days.length > 1 ? html`<p class="small muted">Your days had ${andList(days.map(x => `${x}%`))}. It's one number for the whole lift now.</p>` : nothing}
     ${group([
       switchRow('Hold the Weight', holds(ex.id), 'holdTog', {
         sub: marked(all ? ALL_HELD : HOLD_TELLS),
@@ -234,7 +234,7 @@ export function equipSheet(m: { exId: string; b?: number | undefined }): Templat
       }),
       d && b && onPlanMax(cardOf(d.ex, b))
         ? navRow('Training Max', 'bPlanMax', {
-            sub: 'What sets planned by % go by',
+            sub: 'What your % sets go by',
             value: max == null ? 'Not set' : `${max} ${u}`,
             data
           })
@@ -261,7 +261,7 @@ export function machineSheet(m: Extract<Modal, { kind: 'machine' }>): TemplateRe
       return html`<div class="mcitem"><button class="mcrow" data-act="machineSame" data-k=${x.key}><span class="mcl">${name ? html`<b>${name}</b><span class="mcsub">${lastOf(x)}</span>` : lastOf(x)}</span></button></div>`;
     };
     return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Which One Is It?</h3>${closeX()}</div>
-    <p class="small muted">Tap the one that is really the same as ${machineName(b.exId, m.naming) ?? 'this one'}. Their workouts then count as one history. No workout changes.</p>
+    <p class="small muted">Tap the one that's the same as ${machineName(b.exId, m.naming) ?? 'this one'}. Their workouts will count as one history. Your workouts don't change.</p>
     <div class="mclist">${ms.filter(x => x.key !== m.naming).map(same)}</div></div>`;
   }
   // The machine in use: one added and not saved is listed as New machine (by its name once given) until it is saved.
@@ -308,7 +308,7 @@ function machineNameSheet(m: Extract<Modal, { kind: 'machine' }>, exId: string, 
   const word = gearWord(ex).toLowerCase();
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${adding ? addWord(ex) : `This ${gearWord(ex)}`}</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="mcName" maxlength=${LIMITS.name} autocomplete="off" placeholder=${onMachines(ex) ? 'Hammer Strength' : 'Home Gym'} .value=${m.name ?? (machineName(exId, key) || '')} enterkeyhint="next"></label>
-    ${m.taken ? html`<p class="small" role="alert">You already have one named ${m.name}. ${fresh ? 'Use it, or give this one a name of its own.' : `If both are the same ${word}, join them. If not, give this one a name of its own.`}</p>` : nothing}
+    ${m.taken ? html`<p class="small" role="alert">You already have one named ${m.name}. ${fresh ? 'Use it, or give this one another name.' : `If both are the same ${word}, join them. If not, give this one another name.`}</p>` : nothing}
     ${picks.length ? html`<div class="chips u-mt8">${picks.map(n => html`<button type="button" class="chip" data-act="machineChip" data-v=${n}>${n}</button>`)}</div>` : nothing}
     <label class="field u-mt10">How You Set It<input type="text" id="mcSet" maxlength=${LIMITS.machineSet} autocomplete="off" placeholder="Seat 4, wide handle" .value=${m.setup ?? (machineSetup(exId, key) || '')} enterkeyhint="done"></label>
     ${joined.map(x => html`<div class="row spread u-mt10"><span class="small">Joined with ${x.said}</span><button type="button" class="btn sm" data-act="machineApart" data-k=${x.key}>Separate</button></div>`)}
@@ -367,11 +367,11 @@ export function quickSheet(m: {
         : ` Add **${sc === 'rpe' ? 'rpe' : 'rir'} ${one}** at the end for every set, or **@${one}** after one.`;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qkH"><div class="sheet-h"><h3 id="qkH">Type or Dictate</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${ex.name}, in ${liftU(ex)}${loadNote(ex)}${ex.bw ? ', added to bodyweight' : ''}. ${tipButton(
-      `Use the keyboard's microphone to say them. A number alone is reps at the weight before it.${ex.timed ? ' For a hold the number after x is seconds.' : ' **50 x 8 plus 4 partials** and **50 x left 9 right 8** work too.'}${rate}`,
+      `Tap the keyboard's microphone to say them. A number on its own means reps at the weight before it.${ex.timed ? ' For a hold the number after x is seconds.' : ' **50 x 8 plus 4 partials** and **50 x left 9 right 8** work too.'}${rate}`,
       'What can be typed'
     )}</p>
     <label class="field">Sets<textarea rows="3" id="qTxt" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder=${typedExample(ex)} data-first .value=${fieldValue(m.text || '')}></textarea></label>
-    ${read ? html`<p class="small" id="qRead" role="status"><b>${count(read.length, 'set')}:</b> ${read.map(x => setShort(ex, { ...x.set, w: x.w, u: x.u })).join(', ')}</p>` : m.err ? html`<p class="small u-cred_m8-0-0" role="alert">${m.err}</p>` : html`<p class="small muted">Shows the sets first. Nothing is saved until you say so.</p>`}
+    ${read ? html`<p class="small" id="qRead" role="status"><b>${count(read.length, 'set')}:</b> ${read.map(x => setShort(ex, { ...x.set, w: x.w, u: x.u })).join(', ')}</p>` : m.err ? html`<p class="small u-cred_m8-0-0" role="alert">${m.err}</p>` : html`<p class="small muted">You'll see the sets first. Nothing saves until you tap.</p>`}
     <div class="row u-mt8"><button type="button" class="btn primary" data-act="qFill">Fill In</button><button type="button" class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }
 
@@ -388,13 +388,13 @@ export function calibrationSheet(m: {
   if (!b) return null;
   const ex = shownEx(b);
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
-    <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, cable, or spotter.</p>
-    <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>
-    <div class="grid2"><label class="field">${ex.assist ? 'Assist' : 'Load'} (${ex.bw && !ex.assist ? '+' + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m.w != null ? String(m.w) : ''}></label>
-    <label class="field">Usual Stop Rep<input type="text" inputmode="numeric" id="calAt" value=${m.at || ''}></label>
-    <label class="field">Reps Left, Your Call<select id="calPred">${CAL_CALLS.map(v => html`<option value=${String(v)} ?selected=${Number(m.pred) === v}>${v}</option>`)}</select></label>
-    <label class="field">Reps to Failure<input type="text" inputmode="numeric" id="calTot" value=${m.total || ''}></label></div>
+    <p class="small muted u-m0">Shows how well you call your reps left. Go to failure only where it's safe: machines, cables, or with a spotter.</p>
+    <ol class="steps"><li>Use your usual weight.</li><li>Note the rep you'd normally stop at. Then note how many more you think you have.</li><li>Keep going until you can't do another with good form.</li></ol>
+    <div class="grid2"><label class="field">${ex.assist ? 'Help' : 'Weight'} (${ex.bw && !ex.assist ? '+' + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m.w != null ? String(m.w) : ''}></label>
+    <label class="field">Rep You'd Stop At<input type="text" inputmode="numeric" id="calAt" value=${m.at || ''}></label>
+    <label class="field">Reps You Had Left<select id="calPred">${CAL_CALLS.map(v => html`<option value=${String(v)} ?selected=${Number(m.pred) === v}>${v}</option>`)}</select></label>
+    <label class="field">Reps You Got<input type="text" inputmode="numeric" id="calTot" value=${m.total || ''}></label></div>
     ${m.err ? html`<p class="small u-cred_m8-0-0">${m.err}</p>` : ''}
     <div class="row u-mt10"><button class="btn primary" data-act="calSave">Save Set</button><button class="btn" data-act="mCancel">Cancel</button></div>
-    <p class="small muted u-m8-0-0">Saved as a set at 0 RIR, marked as a check.</p></div>`;
+    <p class="small muted u-m8-0-0">Logs as a set at 0 RIR, marked as a check.</p></div>`;
 }

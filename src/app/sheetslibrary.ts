@@ -204,5 +204,5 @@ ${to ? html`<button type="button" class="btn primary fullw" ${tap('pickDo', data
     navRow('Muscles Worked', 'bMus', { data }),
     howToRow(e),
     navRow('Edit Exercise', 'exEdit', { sub: 'Name, muscles, equipment, load step', data })
-  ])}</div><button type="button" class="btn danger fullw u-mt8" ${tap('exDel', data)}>${e.custom ? 'Delete' : 'Hide from Library'}</button>${e.custom ? html`<button type="button" class="linkbtn u-minh44" ${tap('exSuggest', data)} data-tip="Your exercises are only in your log. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : nothing}</div>`;
+  ])}</div><button type="button" class="btn danger fullw u-mt8" ${tap('exDel', data)}>${e.custom ? 'Delete' : 'Hide from Library'}</button>${e.custom ? html`<button type="button" class="linkbtn u-minh44" ${tap('exSuggest', data)} data-tip="Only you can see your exercises. This sends it to the app's owner, who can add it to the library for everyone.">Suggest for the Library</button>` : nothing}</div>`;
 }

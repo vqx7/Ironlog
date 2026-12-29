@@ -148,7 +148,7 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
     const cut = on => { const s = sess(UL, 3, on); s.ex[0].sets = s.ex[0].sets.slice(0, 1); return s; };
     await be(P, UL, W(0), { sessions: weeks(-21, [cut(W(-4))]) });
     const said = await msg(), before = await card();
-    ok(before.title === 'upper a' && said && said.line === 'Last full Upper B: 3 weeks ago Do it today?' && said.go.join() === 'Do Upper B', "4. a workout not done in full for three weeks, once cut short since: said on another's day, with its button", { before, said });
+    ok(before.title === 'upper a' && said && said.line === 'No full Upper B in 3 weeks Do it today?' && said.go.join() === 'Do Upper B', "4. a workout not done in full for three weeks, once cut short since: said on another's day, with its button", { before, said });
     await tap('#notice [data-act="todayOwn"]');
     const its = await card();
     ok(its.title === 'upper b' && its.go.includes('Start Workout') && !(await msg()), "4. its button puts it on today's card, ready to start", { its, msg: await msg() });
@@ -164,7 +164,7 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
     await be(P, UL, W(7), { sessions: [...LEFT.sessions, ...[0, 1, 4].map(i => sess(UL, i, W(i)))] }); off.push(await msg());
     await be(P, UL, W(14), { sessions: [...LEFT.sessions, ...[0, 1, 4, 7, 8, 11].map(i => sess(UL, i % 7, W(i)))] });
     const again = await msg();
-    ok(!off[0] && !off[1] && again && again.title === 'Last full Upper B: 5 weeks ago', '4. put off, it is quiet for two weeks and then says so again', { off, again });
+    ok(!off[0] && !off[1] && again && again.title === 'No full Upper B in 5 weeks', '4. put off, it is quiet for two weeks and then says so again', { off, again });
 
     // Back after four weeks: how long it was, and one tap that marks it as rest.
     const AWAY = { sessions: [-49, -42, -35].flatMap(w => [0, 2, 4].map(i => sess(FB, i, W(w + i)))).concat(sess(FB, 0, W(-28))) };
@@ -175,7 +175,7 @@ const NONE = { bar: 'nothing planned', list: '–', cal: '' };
     const breaks = () => P.page.evaluate(() => (window.__ironlog.state.breaks || []).map(b => [b.k, b.from, b.to]));
     await tap('#notice [data-act="gapRested"]');
     const rested = { breaks: await breaks(), msg: await msg(), streak: await text('.strk') };
-    ok(JSON.stringify(rested.breaks) === JSON.stringify([['rest', W(-27), W(-1)]]) && !rested.msg && /streak is kept/.test(rested.streak), '4. "I Rested" marks every day since as rest in one tap, and the streak is kept', rested);
+    ok(JSON.stringify(rested.breaks) === JSON.stringify([['rest', W(-27), W(-1)]]) && !rested.msg && /streak is safe/.test(rested.streak), '4. "I Rested" marks every day since as rest in one tap, and the streak is kept', rested);
     await tap('#toast [data-act="undo"]');
     ok(!(await breaks()).length && JSON.stringify(await msg()) === JSON.stringify(gap), '4. Undo takes it back, and Today asks again', { breaks: await breaks(), msg: await msg() });
 

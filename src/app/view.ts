@@ -18,7 +18,7 @@ import { numIn, r1, today } from './util';
 import { state, ui } from './store';
 import { trashShown } from './act';
 import { marked } from './marks';
-import { SEARCH_ICON } from './icons';
+import { DIR_ICON, SEARCH_ICON } from './icons';
 
 declare global {
   interface Window {
@@ -439,6 +439,24 @@ interface RowOpts {
 export function rowHead(name: Part, o: Pick<RowOpts, 'sub' | 'tip'>): TemplateResult {
   return html`<span class="a"><b>${o.tip ? withTip(name, o.tip) : name}</b>${o.sub ? html`<span>${o.sub}</span>` : nothing}</span>`;
 }
+/** The mark of each way (dirMark): its shape, its class and its words. */
+const DIR = {
+  up: ['up3', 'Up'],
+  down: ['dn3', 'Down'],
+  flat: ['fl3', 'No gain'],
+  open: ['op3', "Can't tell yet"]
+} as const;
+/** Which way something goes: a mark's name. */
+export type Dir = keyof typeof DIR;
+/* One mark for which way something goes, everywhere the app says it (V, 2026-12-28: symbols and colors over words): an
+   arrow up in green, down in amber, a gray bar for no gain, and a gray dot where the app can't tell or has nothing to say.
+   The shape says it without the color. `said`: the words beside it say it already, so a screen reader hears it once;
+   `plain`: in the color of its line, where up or down is neither good nor bad (bodyweight). */
+/** The mark of a way. */
+export function dirMark(d: Dir, o: { said?: true; plain?: true } = {}): TemplateResult {
+  const [cls, words] = DIR[d];
+  return html`<span class=${`dir ${o.plain ? 'plain' : cls}`} role=${o.said ? nothing : 'img'} aria-label=${o.said ? nothing : words} aria-hidden=${o.said ? 'true' : nothing}>${unsafeHTML(DIR_ICON[d])}</span>`;
+}
 /** A name with its i, which stays on the line of the name's last word. */
 function withTip(name: Part, tip: string): TemplateResult {
   if (typeof name !== 'string') return html`${name} ${tipButton(tip, 'More')}`;
@@ -575,10 +593,13 @@ export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boole
    with it too (a gradient laid over a line's own box needs the box to have a
    height). Its stops take their colours from the stylesheet's tokens. */
 
-/** The points of a small line chart `w` by `h`, `pad` from the top and bottom: the readings spread across, the lowest at the bottom; one reading, or all equal, across the middle. */
-export function sparkPoints(v: readonly number[], w: number, h: number, pad: number): string {
-  const lo = Math.min(...v),
-    hi = Math.max(...v);
+/** The points of a small line chart `w` by `h`, `pad` from the top and bottom: the readings spread across, the lowest at the bottom, in the middle where they span less than `least`; one reading, or all equal, across the middle. */
+export function sparkPoints(v: readonly number[], w: number, h: number, pad: number, least = 0): string {
+  const low = Math.min(...v),
+    high = Math.max(...v),
+    short = Math.max(0, least - (high - low)) / 2,
+    lo = low - short,
+    hi = high + short;
   return v
     .map((y, i) => {
       const x = v.length > 1 ? (i / (v.length - 1)) * w : w / 2;

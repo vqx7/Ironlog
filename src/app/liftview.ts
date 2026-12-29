@@ -3,20 +3,20 @@
    machine's: a weight on another says nothing of this one. */
 
 import { html, nothing } from 'lit-html';
-import type { ExPoint, Exposure } from './model';
+import type { ExPoint, Exposure, Score } from './model';
 import { onMachine } from './model';
-import { IDX, exOn, machineKey, fmtWOf, liftU, listLabel, scored, toDApp, tonnage } from './live';
+import { IDX, exName, exOn, machineKey, fmtWOf, liftU, listLabel, musTrend, scored, toDApp, tonnage } from './live';
 import { estSaid, loadNote } from './loads';
 import { lighter, scoreOf } from './formulas';
 import { ui, state } from './store';
 import { fmtE, setShort, setsFromTo, topSetOf } from './display';
 import { fmtDate } from './format';
 import { isWork } from './setkinds';
-import { EPS_SAME, WEEK_DAYS, addDays, today } from './util';
+import { EPS_SAME, WEEK_DAYS, addDays, andList, today } from './util';
 import { LINE } from './trend';
 import type { LoggedSet } from './types';
-import { rangeKey } from './view';
-import type { Part } from './view';
+import { dirMark, rangeKey } from './view';
+import type { Dir, Part } from './view';
 
 /** What a lift's chart can draw of each workout: its best set, its heaviest weight, all its reps, or all it lifted. */
 export type LiftWhat = 'best' | 'heavy' | 'reps' | 'lifted';
@@ -99,16 +99,12 @@ export function chartReads(exId: string, mk = liftMachineShown(exId), what: Lift
   }
 }
 
-/* A fact in the lifter's own sets, never a verdict the app isn't sure of: "Up" only where the lift's trend says so, with
-   the sets it goes by; any other lift, its first and its latest best set since its last long break. Doing worse is said
-   where something can be done about it, on the card of what is next. */
-/** A lift's first and latest best set since its last long break, lighter weeks aside, as its chart draws them. */
-function firstLast(exId: string, mk: string): readonly [LiftPoint, LiftPoint, number] | null {
+/** A lift's best sets since its last long break, lighter weeks aside, as its chart draws them. */
+function sinceBreak(exId: string, mk: string): readonly LiftPoint[] {
   const { points } = chartReads(exId, mk),
     since = points.slice(Math.max(0, points.map(p => !!p.x.lbr).lastIndexOf(true))),
-    full = since.filter(p => !lighter(p.x)),
-    of = full.length ? full : since;
-  return of.length ? [of[0], of[of.length - 1], of.length] : null;
+    full = since.filter(p => !lighter(p.x));
+  return full.length ? full : since;
 }
 /** The workouts of a lift before its first and latest sets say anything: two are a start and a day. */
 const GAIN_FROM = 3;
@@ -117,30 +113,56 @@ const GAIN_FROM = 3;
 /** How much stronger a lift's latest best set is than its first, as a share of the first: what the row that names both shows. */
 export function gainShown(exId: string): number {
   const mk = liftMachineShown(exId),
-    ends = firstLast(exId, mk);
-  if (!ends || ends[2] < GAIN_FROM || exOn(exId, mk).timed) return 0;
+    of = sinceBreak(exId, mk);
+  if (of.length < GAIN_FROM || exOn(exId, mk).timed) return 0;
   const byReps = chartReads(exId, mk).by === 'reps',
-    [a, z] = [ends[0], ends[1]].map(p => (byReps ? scoreOf(1, p.v) : p.v));
+    [a, z] = [of[0], of[of.length - 1]].map(p => (byReps ? scoreOf(1, p.v) : p.v));
   return a > 0 ? z / a - 1 : 0;
 }
+/* A lift's way in one mark and the lifter's own sets (V, 2026-12-28): up or down, the sets its trend goes by; no gain,
+   the set it has stood around and for how long, since its first and latest would name a rep more on the last day as if it
+   were a gain; else a dot, with its first and its latest best set since its last long break. The mark is only ever the
+   trend's own word, so a lift the app isn't sure of never has an arrow. */
 /** How far a lift has come on machine `mk`, as its page and Stats' Strength say it. */
 export function cameSaid(exId: string, mk = liftMachineShown(exId)): Part {
   const all = IDX().byEx[exId] ?? [],
     ex = exOn(exId, mk),
-    t = IDX().exStats[exId]?.trend;
-  const up = all[all.length - 1]?.mk === mk && t?.word === 'up',
-    rose = (sets: readonly [ExPoint, ExPoint]): Part => html`<span class="up3">Up</span> · ${setsFromTo(ex, sets)}`;
-  if (up && t.ends) return rose(t.ends);
-  const [a, z] = firstLast(exId, mk) ?? [null, null];
-  // Up, with no two sets of the last weeks that show it (the sets after the first gained the reps): its first and latest where those do, else the word alone, never a pair that reads as a fall.
-  if (up)
-    return a && z && z.v > a.v + EPS_SAME
-      ? rose([a.set, z.set])
-      : html`<span class="up3">Up</span> over ${t.weeks} weeks`;
+    t = IDX().exStats[exId]?.trend,
+    word = all[all.length - 1]?.mk === mk ? t?.word : null;
+  const marked = (d: Dir, said: Part): Part => html`${dirMark(d)} ${said}`;
+  if (t && (word === 'up' || word === 'down') && t.ends) return marked(word, setsFromTo(ex, t.ends));
+  const of = sinceBreak(exId, mk),
+    a = of[0],
+    z = of[of.length - 1];
   if (!a || !z) return nothing;
+  // Up or down, with no two sets of the last weeks that show it (the sets after the first gained the reps): its first and latest where those do, else the weeks alone.
+  if (t && (word === 'up' || word === 'down'))
+    return (word === 'up' ? z.v - a.v : a.v - z.v) > EPS_SAME
+      ? marked(word, setsFromTo(ex, [a.set, z.set]))
+      : html`${dirMark(word, { said: true })} ${word === 'up' ? 'Stronger' : 'Weaker'} over ${t.weeks} weeks`;
+  if (t && word === 'flat') {
+    const from = addDays(z.x.date, -LINE.days),
+      late = of.filter(p => p.x.date >= from).sort((p, q) => p.v - q.v),
+      usual = late[Math.floor((late.length - 1) / 2)];
+    return marked('flat', `Around ${setShort(ex, usual.set)} for ${t.weeks} weeks`);
+  }
   const to = setShort(ex, z.set);
-  if (a === z) return `${to} on ${fmtDate(z.x.date)}`;
-  return setShort(ex, a.set) === to ? `${to}, same as ${fmtDate(a.x.date)}` : setsFromTo(ex, [a.set, z.set]);
+  return marked(
+    'open',
+    a === z
+      ? `${to} on ${fmtDate(z.x.date)}`
+      : setShort(ex, a.set) === to
+        ? `${to}, same as ${fmtDate(a.x.date)}`
+        : setsFromTo(ex, [a.set, z.set])
+  );
+}
+
+/** A muscle's strength: its mark and the weeks it covers, its lifts named where they go both ways; nothing where the app can't tell, since its lifts' own numbers stand beside it. */
+export function musSaid(sc: Score): Part {
+  if (sc.word === 'early' || sc.word === 'unclear') return nothing;
+  const names = (ids: readonly string[]): string => andList(ids.map(exName));
+  if (sc.word === 'mixed') return html`${dirMark('up')} ${names(sc.up)}<br>${dirMark('down')} ${names(sc.down)}`;
+  return html`${dirMark(sc.word, { said: true })} ${musTrend(sc)}`;
 }
 
 /** What a lift's chart can show, in order: a weight only where one was ever used, and what was lifted only where it is a weight. */

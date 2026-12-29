@@ -12,7 +12,7 @@ import { LU, bwRate, bwRateSaid, heightTxt, lenD, measAt } from './display';
 import { state } from './store';
 import { weighRow } from './bwnudge';
 import { count, HUNDREDTHS, r1, WEEK_DAYS } from './util';
-import { chartsLoading, rangeChips, section, tipButton } from './view';
+import { chartsLoading, dirMark, rangeChips, section, tipButton } from './view';
 import type { Part } from './view';
 
 /** Waist to height: under WHTR[0] healthy, under WHTR[1] increased risk, else high (NICE 2022). */
@@ -26,22 +26,22 @@ export function whtrBands(f: (x: number) => string, under = 'under'): string {
 const GOAL_SAID = {
   on: 'on track',
   above: 'above it',
-  below: 'below it',
-  early: 'too early to say'
+  below: 'below it'
 } as const;
 /** The bodyweight's rate with its margin and how it stands against the goal, or why there is none. */
 function bwRateText(): TemplateResult {
   const r = bwRate();
   const g = state.settings.bwGoalPct;
   if (!r) return html`<p class="small muted u-mt6">Weigh in to see your weekly change.</p>`;
-  if (r === 'early') return html`<p class="small muted u-mt6">Too early for a rate. Keep weighing in.</p>`;
+  if (r === 'early')
+    return html`<p class="small muted u-mt6">Your weekly change needs ${BODY.least} weigh-ins over ${BODY.over / WEEK_DAYS} weeks, more if they jump around.</p>`;
   const sign = (v: number): string => (v >= 0 ? '+' : '') + r1(v);
-  const { rate, margin } = bwRateSaid(r);
+  const { dir, rate, margin } = bwRateSaid(r);
   const at = g == null ? null : bodyGoal(r, g);
-  return html`<p class="small" style=${`margin-top:6px;${at === 'above' || at === 'below' ? 'color:var(--yellow)' : ''}`}><b>${rate}</b>, ${margin}. ${tipButton(
-    `One line through your weigh-ins of the last ${BODY.days / WEEK_DAYS} weeks, so a single heavy or light day doesn't swing it. ${sign(r.week)}% of your bodyweight a week.`,
+  return html`<p class="small" style=${`margin-top:6px;${at === 'above' || at === 'below' ? 'color:var(--yellow)' : ''}`}><b>${dirMark(dir ?? 'open', { plain: true })} ${rate}</b>, ${margin}. ${tipButton(
+    `Goes by all your weigh-ins from the last ${BODY.days / WEEK_DAYS} weeks, so one heavy or light day doesn't swing it. That's ${sign(r.week)}% of your bodyweight a week.`,
     'How this is worked out'
-  )}${g != null && at ? ` Goal ${g > 0 ? '+' : ''}${+g.toFixed(2)}% a week: ${GOAL_SAID[at]}.` : ''}</p>`;
+  )}${g != null && at ? ` Goal ${g > 0 ? '+' : ''}${+g.toFixed(2)}% a week${at === 'early' ? '' : `: ${GOAL_SAID[at]}`}.` : ''}</p>`;
 }
 
 /* Waist to height: a waist under half your height is the usual cut-off for
@@ -86,14 +86,15 @@ const latest = (): { date: string; kg: number } | undefined =>
 /** Body: the bodyweight's chart, its rate and the tape, and the weight now beside its title. */
 export function bodySec(): TemplateResult {
   const last = latest(),
-    r = last ? bwRate() : null;
+    r = last ? bwRate() : null,
+    way = r && r !== 'early' ? bwRateSaid(r) : null;
   return section({
     sk: 'dash:body',
     key: 'body',
     id: 'sec-body',
     title: 'Body',
     sub: last
-      ? html`<b>${fmtBody(last.kg)} ${bodyU()}</b>${r && r !== 'early' ? ` · ${bwRateSaid(r).rate}` : `, ${fmtDate(last.date)}`}`
+      ? html`<b>${fmtBody(last.kg)} ${bodyU()}</b>${way?.dir ? html` · ${dirMark(way.dir, { plain: true })} ${way.rate}` : `, ${fmtDate(last.date)}`}`
       : 'Bodyweight not logged yet',
     ...(last
       ? {

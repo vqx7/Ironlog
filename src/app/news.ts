@@ -3,12 +3,13 @@
 
 /** The lines, in the order a lifter meets the places. */
 export const NEWS: readonly string[] = [
-  '<b>Today</b> shows the workout to do next. <b>Change</b> has every other way to train.',
-  '<strong>In a workout</strong>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.',
-  '<b>Complete Workout</b> saves at once when every set is done, and lists what is left when some are not. The recap says what you did and what you won.',
+  '<b>Today</b> opens on your next workout. Tap <b>Change</b> to do something else.',
+  "<strong>In a workout</strong>, the exercise you're on stays open. The rest show their target and next set, so you can go in any order.",
+  "<b>Complete Workout</b> saves right away when every set is done, and shows what's left when some aren't. Then the recap shows what you did and any PRs.",
+  '<strong>Same reps three workouts in a row?</strong> The gray numbers now ask for one more rep on every set, for as long as you keep getting it.',
   '<b>+ Partials</b> is over the keypad while you type reps. <b>Left and Right</b> is there too on an exercise done one side at a time.',
-  '<strong>Every exercise has a page</strong>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.',
-  '<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, a muscle that needs work, when one does.',
+  '<strong>Every exercise has its own page</strong> with its chart, PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.',
+  '<b>Stats</b> starts with what matters: <b>Progress</b> shows how far your lifts have come, and <b>Where to Focus</b> names a muscle that needs work.',
   '<b>Rewards</b> keeps your PRs, your streak, and what comes next in one place.',
-  '<b>Settings</b> is seven pages, with a search.'
+  '<b>Settings</b> has a search and seven short pages.'
 ];

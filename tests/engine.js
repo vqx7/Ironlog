@@ -419,10 +419,10 @@ const answers = (calls, [name, at, want]) => {
   return got.length > 0 && got.every(([, , r]) => (want instanceof RegExp ? want.test(r) : r === ser(want)));
 };
 const SCENARIOS = [
-  says(line('Nothing to change yet\\. Advice on weekly sets starts after your second week back\\.'), h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
+  says(line('Set advice starts after your second week back\\. Until then, just hit your targets\\.'), h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [] },
     sessions: [[-77, 60], [-73, 62.5], [-70, 65], [0, 67.5]].map(([n, w], i) => ({ id: 'back' + i, date: day(h.today, n), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } })),
-  says(line('Nothing stands out\\. Every muscle is on target\\.'), (h, o) => str5Log(h, o, (lo, planned) => Math.min(lo, Math.floor(planned)))),
+  says(line('Every muscle is on target'), (h, o) => str5Log(h, o, (lo, planned) => Math.min(lo, Math.floor(planned)))),
   // A bench press in kilograms, then the same weight typed in pounds at another gym (155 lb, the nearest 5 lb load over
   // 70 kg), one more rep there, and a step past it (157.5 lb): the PR reading of a load another unit stands for
   // (prSameLoad, r54), which the wide histories, each made in one unit, may not reach.
@@ -431,24 +431,24 @@ const SCENARIOS = [
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: i < 2 ? w : w * 0.45359237, r, rir: 1, done: true }, { w: i < 2 ? w : w * 0.45359237, r: 8, rir: 1, done: true }] }] })) } }),
   // 2.97: what the coach says of the lifts, on ten weeks of them, no muscle short of sets. The chest's one lift down: in its first 12 weeks it is the lift that is
   // said (3.0), with what comes next for it; the muscle's strength past them (below).
-  says(line('Barbell Bench Press is down over \\d+ weeks\\. Its next target has more weight\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [100 - 2.5 * i, 8] }])),
+  says(line('Barbell Bench Press: down over \\d+ weeks\\. 100 kg×8 to 80 kg×8\\. Your next target is heavier\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [100 - 2.5 * i, 8] }])),
   // A bench press going up beside a DB bench going down: no muscle falls, so the lift is said.
-  says(line('DB Bench Press is down over \\d+ weeks\\. In its next workout, Back Off takes about 10% off to build back up\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [80 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], day: 3, at: i => [40 - i, 8] }])),
+  says(line('DB Bench Press: down over \\d+ weeks\\. 40×8 to 32×8\\. Back off about 10% next time and build back up\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [80 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], day: 3, at: i => [40 - i, 8] }])),
   // Three of four main lifts down: a lighter week, before any one lift.
-  says(line('Check sleep and food first\\. Barbell Row, Barbell Bench Press, and Barbell Back Squat are down over \\d+ weeks\\. A deload is an option\\.'), (h, o) => weeklyLog(h, o, [['bench', 100], ['backSquat', 140], ['bbRow', 90]].map(([id, w]) => ({ id, rr: [6, 10], at: i => [w - 2.5 * i, 8] })).concat([{ id: 'ohp', rr: [6, 10], day: 3, at: i => [40 + 2.5 * i, 8] }]))),
+  says(line('Check sleep and food first\\. Barbell Row, Barbell Bench Press, and Barbell Back Squat are down over \\d+ weeks\\. A deload could help\\.'), (h, o) => weeklyLog(h, o, [['bench', 100], ['backSquat', 140], ['bbRow', 90]].map(([id, w]) => ({ id, rr: [6, 10], at: i => [w - 2.5 * i, 8] })).concat([{ id: 'ohp', rr: [6, 10], day: 3, at: i => [40 + 2.5 * i, 8] }]))),
   // The same load and reps for ten weeks: no gain, and Back Off next; at the top of the range, more weight next. The lift's own page says so (behindNext);
-  // the coach names no lift for standing still, only that no muscle is behind and what is left to try (3.0).
-  says(line('Nothing stands out\\. No muscle is clearly behind the others\\. To get more from one, raise its weekly target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }]),
-    [['behindNext', ['bench'], 'In its next workout, Back Off takes about 10% off to build back up.'], ['weakSpots', [], []]]),
-  says(line('Nothing stands out\\. No muscle is clearly behind the others\\. To get more from one, raise its weekly target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 10] }]),
-    [['behindNext', ['bench'], 'Its next target has more weight.'], ['weakSpots', [], []]]),
+  // the coach names no lift for standing still, only what is left to try (3.0).
+  says(line('Want to bring up a muscle\\?\\.? Raise its weekly target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }]),
+    [['behindNext', ['bench'], 'Back off about 10% next time and build back up.'], ['weakSpots', [], []]]),
+  says(line('Want to bring up a muscle\\?\\.? Raise its weekly target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 10] }]),
+    [['behindNext', ['bench'], 'Your next target is heavier.'], ['weakSpots', [], []]]),
   // A heavy day and a light day of one lift, each its own level: the heavy day up a step a week and the light day flat, one line up.
-  says(line('Nothing stands out\\. Every muscle is on target, and Barbell Bench Press is going up\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [3, 5], sets: 5, at: i => [100 + 2.5 * i, 5] }, { id: 'bench', rr: [8, 12], sets: 4, day: 3, at: () => [70, 10] }])),
+  says(line('Every muscle is on target\\. Barbell Bench Press is going up\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [3, 5], sets: 5, at: i => [100 + 2.5 * i, 5] }, { id: 'bench', rr: [8, 12], sets: 4, day: 3, at: () => [70, 10] }])),
   // Reps alone, on lifts no score compares: a hold and curls past 12 reps, each up; and one with a load changed on the way.
   (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 30 + 3 * i] }, { id: 'dbCurl', rr: [15, 20], at: i => [i < 4 ? 8 : 9, 15 + (i % 4)] }]),
   // A rotation of six workouts on every other day, done three a week for four weeks, the first of them never averaged, so the three read hold a turn and a
   // half: a muscle whose days came round once in them is on plan, not short.
-  says(line('Nothing stands out\\. Every muscle is on plan\\.'), (h, o) => {
+  says(line('Every muscle is on plan'), (h, o) => {
     const LIFTS = [['bench', 'incBench'], ['latPulldown', 'cableRow'], ['backSquat', 'legPress'], ['ohp', 'dbLateral'], ['dbCurl', 'pressdown'], ['rdl', 'lyingCurl']];
     const x = weeklyLog(h, o, LIFTS.flat().map(id => ({ id, rr: [6, 10], at: () => [40, 8] })), { settings: { bands: { ...o.BANDS } } });
     const days = LIFTS.flatMap((ids, i) => [{ id: 'z' + i, name: 'Day ' + i, rest: false, items: ids.map((exId, k) => ({ uid: 'z' + i + k, exId, sets: 5, repMin: 6, repMax: 10, rir: 2, rest: 120, inc: 2.5, ss: null })) }, { id: 'y' + i, name: 'Rest', rest: true, items: [] }]);
@@ -457,8 +457,8 @@ const SCENARIOS = [
     return { ...x, raw: { ...x.raw, routines: [{ id: 'wlR', name: 'Six', schedule: 'cycle', days }], sessions } };
   }),
   // Far past the usual range on the app's own target, and above the most the lifter typed.
-  says(line('Chest: far above the usual range\\. 34 weekly sets lately, 10 to 20 is usual\\. Past about 30, more add little\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], sets: 17, at: i => [60 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], sets: 17, day: 3, at: i => [20 + i, 8] }], { settings: { bands: { ...o.BANDS, ...Object.fromEntries(Object.keys(o.BANDS).filter(m => m !== 'chest').map(m => [m, [0, 60]])) } } })),
-  says(line('Chest: past the most you set\\. 12 weekly sets lately\\. Your target is 4 to 8\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], sets: 12, at: i => [60 + 2.5 * i, 8] }], { settings: { bands: { ...Object.fromEntries(Object.keys(o.BANDS).map(m => [m, [0, 60]])), chest: [4, 8] } } })),
+  says(line('Chest: way over the usual range\\. 34 weekly sets lately, 10 to 20 is usual\\. Past about 30, extra sets do little\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], sets: 17, at: i => [60 + 2.5 * i, 8] }, { id: 'dbBench', rr: [6, 10], sets: 17, day: 3, at: i => [20 + i, 8] }], { settings: { bands: { ...o.BANDS, ...Object.fromEntries(Object.keys(o.BANDS).filter(m => m !== 'chest').map(m => [m, [0, 60]])) } } })),
+  says(line('Chest: over the max you set\\. 12 weekly sets lately\\. Your target is 4 to 8 sets\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], sets: 12, at: i => [60 + 2.5 * i, 8] }], { settings: { bands: { ...Object.fromEntries(Object.keys(o.BANDS).map(m => [m, [0, 60]])), chest: [4, 8] } } })),
   // Blocks that end at a week that ends one (Auto): rest weeks four and nine weeks ago, in fourteen weeks of a bench press going up.
   (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: i => [60 + 2.5 * i, 8] }], { weeks: 14, settings: { blockWeeks: 'auto', restWeeks: [4, 9].map(k => day(monday(h.today), -7 * k)) } }),
   // Hold the Weight on the bench (2.97): five weeks, a break of nine and back at the load eased for it, so the workout before the break is the one
@@ -466,7 +466,7 @@ const SCENARIOS = [
   (h, o) => { const x = weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }, { id: 'plank', rr: [30, 60], at: () => [0, 45] }, { id: 'bbRow', rr: [6, 10], day: 3, at: i => [80, i === 4 ? 0 : 8] }], { weeks: 6 });
     return { ...x, raw: { ...x.raw, exercises: x.raw.exercises.map(e => (['bench', 'plank'].includes(e.id) ? { ...e, hold: true } : e)), sessions: x.raw.sessions.map(q => (q.id.startsWith('wl5') ? q : { ...q, date: day(q.date, -63) })).map(q => (q.id === 'wl5-0' ? { ...q, ex: q.ex.map(b => ({ ...b, sets: b.sets.map(z => (b.exId === 'bench' ? { ...z, w: 90 } : { ...z, r: 30 })) })) } : q)) } }; },
   // Push Me to Progress off: nothing asked, whatever the log holds.
-  says(line('Every weight stays where it is\\. \\*\\*Push Me to Progress\\*\\* is off\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }], { settings: { push: false } })),
+  says(line('Your weights are on hold\\. \\*\\*Push Me to Progress\\*\\* is off\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [100, 8] }], { settings: { push: false } })),
   // A lift's sessions read by the sets their plan gave them (r58, 339 h, from its review): bench planned at 4 on a day of the
   // routine, 100 x 8 x 4 done to a plan of 4, five weeks of 3 sets to a plan of 3 (a set taken off), then 3 sets and 4 to a plan
   // of 4 again: only the session of 3 after the set went back is short (the hold the wide histories, saved without it, never reach).
@@ -539,43 +539,43 @@ const SCENARIOS = [
       ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w, r: 8, rir: 1, done: true }, { w, r: 8, rir: 1, done: true }] }] })) } }))),
   // 3.0: "Where to Focus" (docs/RULES.md, A and N), on lifts done for 16 weeks, past the 12 in which a lift says nothing of its muscle. One muscle falling by
   // itself is its own lift to see to; two, and no more rising, sleep and recovery; while the scale goes down one is enough, and food comes first.
-  says(line('Chest: falling over 12 weeks\\. Barbell Bench Press is down the most\\. Its next target has more weight\\.'), (h, o) => weeklyLog(h, o, [down('bench', 120), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: NO_SCALE })),
-  says(line('Check sleep and recovery first\\. Chest strength is down over 12 weeks\\. Do that before adding sets\\.'), (h, o) => weeklyLog(h, o, [down('bench', 120), down('backSquat', 140, 3)], { weeks: 16, raw: NO_SCALE }),
+  says(line('Chest: weaker over 12 weeks\\. Barbell Bench Press: 116\\.25 kg×8 to 102\\.5 kg×8\\. Your next target is heavier\\.'), (h, o) => weeklyLog(h, o, [down('bench', 120), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: NO_SCALE })),
+  says(line('Check sleep and recovery first\\. Chest strength has dropped over 12 weeks\\. Sort those out before adding sets\\.'), (h, o) => weeklyLog(h, o, [down('bench', 120), down('backSquat', 140, 3)], { weeks: 16, raw: NO_SCALE }),
     [['behindNext', ['bench'], 'Check sleep and recovery before adding sets.'], ['lighterOffer', [], null]]),
-  says(line('Check food and sleep first\\. Chest strength is down over 12 weeks while you lose weight\\. Losing it more slowly tends to keep more\\.'), (h, o) => weeklyLog(h, o, [down('bench', 120), level('backSquat', 140, 3)], { weeks: 16, raw: LOSING(h) }),
+  says(line('Check food and sleep first\\. Chest strength has dropped over 12 weeks while you lose weight\\. Losing weight more slowly tends to keep more strength\\.'), (h, o) => weeklyLog(h, o, [down('bench', 120), level('backSquat', 140, 3)], { weeks: 16, raw: LOSING(h) }),
     [['losing', [], true], ['behindNext', ['bench'], 'Check food and sleep before adding sets.']]),
   // A muscle level while the others rise: more sets first, by raising its target where the app gives it, said with what that costs the others; never a
   // target the lifter typed; the workouts first where they are missed; and its lift's own next step at the top of the usual range.
-  says(line('Chest: no gain over 12 weeks\\. Behind your other muscles at 3 weekly sets\\. More is the first thing to try\\. Raising its target lowers the others\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100, 3, 9), up('bbRow', 60)], { weeks: 16, settings: APP_BANDS(o), raw: NO_SCALE }),
-    [['coach', [], /"raise":\{"m":"chest","to":13\}/], ['weakLineOf', ['chest'], /"said":"Behind your other muscles at 3 weekly sets\. More is the first thing to try\. Raising its target lowers the others\."/], ['weakLineOf', ['quads'], null]]),
-  says(line('Chest: no gain over 12 weeks\\. Behind your other muscles at 3 weekly sets\\. More is the first thing to try\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, settings: APP_BANDS(o), raw: NO_SCALE }),
+  says(line('Chest: no gain in 12 weeks\\. Behind your other muscles at 3 weekly sets\\. Build up to 13 sets a week, a couple at a time\\. Your other targets drop to make room\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100, 3, 9), up('bbRow', 60)], { weeks: 16, settings: APP_BANDS(o), raw: NO_SCALE }),
+    [['coach', [], /"raise":\{"m":"chest","to":13\}/], ['weakLineOf', ['chest'], /"said":"Behind your other muscles at 3 weekly sets\. Build up to 13 sets a week, a couple at a time\. Your other targets drop to make room\."/], ['weakLineOf', ['quads'], null]]),
+  says(line('Chest: no gain in 12 weeks\\. Behind your other muscles at 3 weekly sets\\. Build up to 13 sets a week, a couple at a time\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, settings: APP_BANDS(o), raw: NO_SCALE }),
     [['coach', [], /"raise":\{"m":"chest","to":13\}/]]),
-  says(line('Chest: no gain over 12 weeks\\. Behind your other muscles at 3 weekly sets\\. More is the first thing to try\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, settings: OWN_CHEST(o, 3, 8), raw: NO_SCALE }),
+  says(line('Chest: no gain in 12 weeks\\. Behind your other muscles at 3 weekly sets\\. Try adding a set or two\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, settings: OWN_CHEST(o, 3, 8), raw: NO_SCALE }),
     [['coach', [], /^(?!.*"raise")/]]),
-  says(line('Chest: no gain over 12 weeks\\. Behind your other muscles\\. Start with your planned workouts: 2 of 3 done a week\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60), up('ohp', 40, 5)], { weeks: 16, raw: NO_SCALE })),
-  says(line('Chest: no gain over 12 weeks\\. Barbell Bench Press: In its next workout, Back Off takes about 10% off to build back up\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100, 0, 21), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: NO_SCALE })),
+  says(line('Chest: no gain in 12 weeks\\. Behind your other muscles\\. Hit all your planned workouts first: you\'re averaging 2 of 3 a week\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60), up('ohp', 40, 5)], { weeks: 16, raw: NO_SCALE })),
+  says(line('Chest: no gain in 12 weeks\\. Barbell Bench Press: Back off about 10% next time and build back up\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100, 0, 21), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: NO_SCALE })),
   // Not where to focus: the same level chest with others put first, with the injury open, while the scale goes down, and in its first 12 weeks.
-  says(line('Nothing stands out\\. No muscle is clearly behind the others\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, settings: { profile: { focus: ['quads'] } }, raw: NO_SCALE }), [['weakSpots', [], []]]),
-  says(line('Nothing stands out\\. Every muscle is on target, and Barbell Back Squat is going up\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: { ...NO_SCALE, injuries: [{ id: 'fi', m: 'chest', date: h.today, note: '' }] } }), [['weakSpots', [], []]]),
-  says(line('Nothing stands out\\. No lift is falling while you lose weight\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: LOSING(h) }), [['weakSpots', [], []], ['losing', [], true]]),
-  says(line('Nothing stands out\\. Your lifts are holding while you lose weight\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100)], { raw: LOSING(h) })),
-  says(line('Nothing stands out\\. No muscle is clearly behind the others\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100)], { raw: NO_SCALE }), [['newLift', ['bench'], true], ['losing', [], false]]),
+  says(line('Keep going with quads\\. You raised its weekly target\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, settings: { profile: { focus: ['quads'] } }, raw: NO_SCALE }), [['weakSpots', [], []]]),
+  says(line('Every muscle is on target\\. Barbell Back Squat is going up\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: { ...NO_SCALE, injuries: [{ id: 'fi', m: 'chest', date: h.today, note: '' }] } }), [['weakSpots', [], []]]),
+  says(line('Losing weight, not strength'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100), up('bbRow', 60)], { weeks: 16, raw: LOSING(h) }), [['weakSpots', [], []], ['losing', [], true]]),
+  says(line('Losing weight, holding strength'), (h, o) => weeklyLog(h, o, [level('bench', 100)], { raw: LOSING(h) })),
+  says(line('Want to bring up a muscle\\?\\.? Raise its weekly target\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), up('backSquat', 100)], { raw: NO_SCALE }), [['newLift', ['bench'], true], ['losing', [], false]]),
   // A lift falling whose own next target is all there is to do; and the same bodyweight lift with nothing on the scale, which may be why.
-  says(line('Plank is down over \\d+ weeks\\. Keep to its next target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: STEADY(h) }), [['behindNext', ['plank'], '']]),
-  says(line('Plank is down over \\d+ weeks\\. If you weigh more now, that may be why\\. Weigh in once a week to know\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: NO_SCALE })),
+  says(line('Plank: down over \\d+ weeks\\. 60s to 36s\\. Stick with its next target\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: STEADY(h) }), [['behindNext', ['plank'], '']]),
+  says(line('Plank: down over \\d+ weeks\\. 60s to 36s\\. Put on weight\\? That could be why\\. Weigh in once a week to find out\\.'), (h, o) => weeklyLog(h, o, [{ id: 'plank', rr: [30, 60], at: i => [0, 60 - 3 * i] }], { raw: NO_SCALE })),
   // A muscle short of its target that is getting stronger is never the change, unless the lifter put it first: then two sets at a time.
-  says(line('Nothing stands out\\. Short of sets but still getting stronger: Chest\\.'), (h, o) => weeklyLog(h, o, [up('bench', 60, 0)], { settings: OWN_CHEST(o, 10, 20) }), [['shortLine', a => a[0].chest === 3 && a[1] === 'chest', /"head":"Add 2 sets for chest"/]]),
-  says(line('Add 2 sets for chest\\. Chest: 3 weekly sets lately\\. Your target starts at 13\\.'), (h, o) => weeklyLog(h, o, [up('bench', 60, 0)], { settings: { ...APP_BANDS(o), profile: { focus: ['chest'] } } }), [['coach', [], /"add":\{"m":"chest","exId":"bench","day":"wl0","n":2,"there":true\}/]]),
+  says(line('Getting stronger on fewer sets\\. Chest\\.'), (h, o) => weeklyLog(h, o, [up('bench', 60, 0)], { settings: OWN_CHEST(o, 10, 20) }), [['shortLine', a => a[0].chest === 3 && a[1] === 'chest', /"head":"Add 2 sets for chest"/]]),
+  says(line('Add 2 sets for chest\\. Chest: 3 weekly sets lately\\. Your target is 13 sets or more\\.'), (h, o) => weeklyLog(h, o, [up('bench', 60, 0)], { settings: { ...APP_BANDS(o), profile: { focus: ['chest'] } } }), [['coach', [], /"add":\{"m":"chest","exId":"bench","day":"wl0","n":2,"there":true\}/]]),
   // What a muscle short of its target is told, in its order: the workouts first; the sets done and too few hard enough, in both scales; the sets just added and
   // being done; the plan's own; and sets to add on another day, where its workouts hold as many as one can.
-  says(line('Get chest to 9 sets a week\\. 3 lately\\. Start with your planned workouts: 1 of 3 done a week\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), level('dbBench', 30, 1), level('incBench', 60, 5)], { settings: APP_BANDS(o), raw: NO_SCALE })),
-  ...[[{}, '4 or fewer reps in reserve'], [{ rirScale: 'rpe' }, 'RPE 6 or harder']].map(([scale, hard]) => says(line('Take chest closer to failure\\. 3 weekly sets done lately, 0 hard enough to count\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [60, 8, 6] }], { settings: { ...APP_BANDS(o), ...scale }, raw: NO_SCALE }),
-    [['coach', [], new RegExp(`"why":"Average over your recent full weeks\\. A set counts at ${hard}: sets that end closer to failure build more muscle\\."`)]])),
+  says(line('Get chest to 9 sets a week\\. You\'re at 3 weekly sets lately\\. Hit all your planned workouts first: you\'re averaging 1 of 3 a week\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100), level('dbBench', 30, 1), level('incBench', 60, 5)], { settings: APP_BANDS(o), raw: NO_SCALE })),
+  ...[[{}, '4 or fewer reps in reserve'], [{ rirScale: 'rpe' }, 'RPE 6 or harder']].map(([scale, hard]) => says(line('Push your chest sets closer to failure\\. 3 weekly sets lately, none hard enough to count\\.'), (h, o) => weeklyLog(h, o, [{ id: 'bench', rr: [6, 10], at: () => [60, 8, 6] }], { settings: { ...APP_BANDS(o), ...scale }, raw: NO_SCALE }),
+    [['coach', [], new RegExp(`"why":"Averaged over your recent full weeks\\. A set counts at ${hard}\\. Closer to failure builds more muscle\\."`)]])),
   says(line('Keep going with chest\\. 3 weekly sets lately\\. Your plan has 6 now\\.'), (h, o) => weeklyLog(h, o, [{ ...level('bench', 100), sets: 6, ps: 3, did: 3 }], { settings: OWN_CHEST(o, 6, 20), raw: NO_SCALE })),
-  says(line('Do every planned set for chest\\. Chest: 3 weekly sets lately\\. Your plan has 6\\.'), (h, o) => weeklyLog(h, o, [{ ...level('bench', 100), sets: 6, did: 3 }], { settings: APP_BANDS(o), raw: NO_SCALE })),
-  says(line('Add 2 sets a week on another day: its workouts are full\\. Chest: 11 weekly sets lately\\. Your target starts at 14\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100, 0, 11)], { settings: OWN_CHEST(o, 14, 20), raw: NO_SCALE })),
+  says(line('Finish all your chest sets\\. Chest: 3 weekly sets lately\\. Your plan has 6\\.'), (h, o) => weeklyLog(h, o, [{ ...level('bench', 100), sets: 6, did: 3 }], { settings: APP_BANDS(o), raw: NO_SCALE })),
+  says(line('Add 2 sets a week on another day: its workouts are full\\. Chest: 11 weekly sets lately\\. Your target is 14 sets or more\\.'), (h, o) => weeklyLog(h, o, [level('bench', 100, 0, 11)], { settings: OWN_CHEST(o, 14, 20), raw: NO_SCALE })),
   // Two of the last four weeks with no workout come before any count of sets.
-  says(line('Get a workout in every week\\. That does more than adding sets\\.'), (h, o) => { const x = weeklyLog(h, o, [level('bench', 100)], { raw: NO_SCALE }); return { ...x, raw: { ...x.raw, sessions: x.raw.sessions.filter(q => !/^wl[68]-/.test(q.id)) } }; }, [['coach', [], /"why":"2 of the last 4 weeks had none\./]]),
+  says(line('Get a workout in every week\\. That does more for you than adding sets\\.'), (h, o) => { const x = weeklyLog(h, o, [level('bench', 100)], { raw: NO_SCALE }); return { ...x, raw: { ...x.raw, sessions: x.raw.sessions.filter(q => !/^wl[68]-/.test(q.id)) } }; }, [['coach', [], /"why":"2 of the last 4 weeks had none\./]]),
   // A planned lift left out of its day (V's item 34): the row on three of its last six Mondays, one more done as another row, and the pulldown on none.
   says(null, (h, o) => dayLog(h, o, ['latPulldown', 'bbRow'], [1, 1, 0, 1, 0, 2, 0].map(k => ({ ex: [['latPulldown', 60, 8], ...(k ? [[k === 1 ? 'bbRow' : 'cableRow', 60, 8]] : [])] }))),
     [['skipped', a => a[0].id === 'dlR' && a[2].exId === 'bbRow', { n: 3, of: 6 }], ['skipped', a => a[0].id === 'dlR' && a[2].exId === 'latPulldown', null]]),
@@ -726,7 +726,7 @@ const MACHINE_SCENARIOS = [
   draft: dr && { id: 'mkd', date: day(h.today, dr.at || 0), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ...(dr.editingId ? { editingId: dr.editingId } : {}), ex: dr.ex } } }));
 
 /* 2.95 (items 147 and 171): a variation that counts with the bench and one made from it (Separate), never done, its first
-   load a guess from the bench's last workout; and a workout adding a machine named Home to the chest press. */
+   load based on the bench's last workout; and a workout adding a machine named Home to the chest press. */
 const VARIATION_SCENARIOS = [
   // 2.97: the target saved with a workout (judge.ts). The app raised the last set of a calf raise and the target was
   // beaten; the raise was too much; a much lighter load asked for and done; a target for every set; bodyweight; and a

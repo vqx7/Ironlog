@@ -82,7 +82,7 @@ function strongCsv() {
     ok(['bench', 'deadlift', 'bbRow', 'backSquat', 'legPress'].every(id => a.auto[id].length === 1 && a.auto[id][0].startsWith('2026-09-1')), 'the unmarked deload week is read as lighter on every lift that had it', a.auto);
     ok(a.light.includes('2026-09-14'), 'and the whole week is a lighter week', a.light);
     ok(['bench', 'dl', 'row'].every(k => a[k].word === 'up'), 'bench, deadlift and row (a step a week) read as up, not "nothing measurably rising"', a);
-    ok(a.moveRow.length >= 1 && a.moveRow.every(r => /^[A-Z][a-z]+ [A-Za-z][^·]* Up · /.test(r)) && !/%|needs 3 sessions/.test(a.moveRow.join(' ')), 'Strength names what is up and never says "needs 3 sessions" to someone with ten', a.moveRow);
+    ok(a.moveRow.length >= 1 && a.moveRow.every(r => /^[A-Z][a-z]+ [A-Za-z][^·]* \d+×\d+ to \d+×\d+$/.test(r)) && !/%|needs 3 sessions/.test(a.moveRow.join(' ')), 'Strength names what is up and never says "needs 3 sessions" to someone with ten', a.moveRow);
     ok(a.squat.word === 'up', 'squat 220 to 270 with RPE on a few sets only: read from loads and reps alone, up', a.squat);
     ok(a.press.word === 'up', 'leg press done for 15 reps, past where a 1RM is stated, has a trend', a.press);
     ok(a.ohp.word === 'flat', 'the press that really holds shows no gain', a.ohp);
@@ -92,7 +92,7 @@ function strongCsv() {
       return { push: I.byEx.pressdown.filter(x => x.auto).map(x => x.date), txt: document.getElementById('view').innerText, mv: (document.querySelector('[data-sk="dash:exercise"] summary .sec-s') || {}).textContent || '', heads: Object.keys(I.exStats).map(id => window.__t.lift(id).said).join(' ') }; });
     ok(!au.push.length, 'a lift done at its usual load in a lighter week is not called lighter (the pushdown)', au.push);
     ok(/Last deload or rest week( i)?\s+2 weeks ago/.test(au.txt) && !/No (lighter|deload)/.test(au.txt), 'Consistency names the deload week, never "No lighter week" (since r54 without "(lighter loads)": a lighter week is read from what the lifts did, said in its tip)', (au.txt.match(/[^\n]*deload[^\n]*\n?[^\n]*/i) || [])[0]);
-    ok(/ rising$/.test(au.mv) && !/\d/.test(au.mv), 'Strength\'s line says which muscles are rising, with no count of lifts', au.mv);
+    ok(/^Chest, Upper Back, Quads, and Glutes$/.test(au.mv.trim()) && !/\d/.test(au.mv), 'Strength\'s line says which muscles are rising, with no count of lifts', au.mv);
     ok(!/likely ([+-][\d.]+%) to \1/.test(au.heads), 'no trend range of zero width ("likely +1.9% to +1.9%")', au.heads.slice(0, 300));
     // One rule across the Lifts section: 1RM figures only for a compound lift with sets of 12 or fewer.
     const ls = await ev(async () => { const L = window.__ironlog; const out = {};
@@ -212,7 +212,7 @@ function strongCsv() {
     await ev(() => { const L = window.__ironlog; L.ACT.startFree(); L.ACT.mClose && L.ACT.mClose(); const d = L.state.draft; d.ex = [L.newBlock('bench', { sets: 1, repMin: 6, repMax: 10, rir: 1, rest: 0 })]; d.ex[0].sets[0].w = 60; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].done = true; d._rampAsked = true; d._leftAsked = true; L.ACT.finish(); });
     await wait(300);
     const mix = await ev(() => { const L = window.__ironlog; return { demo: L.state.sessions.filter(s => s.demo).length, real: L.state.sessions.length, lines: L.ui.modal && document.querySelector('#modal .sheet').innerText.split('\n') }; });
-    ok((dm || nd) > 10 && mix.demo === 0 && mix.real === 1 && mix.lines.some(l => /Demo data removed/.test(l)), 'a real session saved while demo data is loaded removes the demo, and the recap says so', { dm, nd, mix });
+    ok((dm || nd) > 10 && mix.demo === 0 && mix.real === 1 && mix.lines.some(l => /Demo data is gone/.test(l)), 'a real session saved while demo data is loaded removes the demo, and the recap says so', { dm, nd, mix });
     await ev(() => window.__ironlog.ACT.mClose());
 
     // The demo: one marked deload week, one missed day.
@@ -239,7 +239,7 @@ function strongCsv() {
     const pk = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const legs = R.days.findIndex(d => /Legs A/.test(d.name));
       const rk = L.rankDays(); const row = rk.rows.find(r => r.i === legs); L.state.injuries = []; L.invalidate(); const rk2 = L.rankDays(); const row2 = rk2.rows.find(r => r.i === legs);
       return { inj: row && row.injS, clean: row2 && row2.injS, joints: row && row.joints, why: row ? L.dayWhy(row, rk.r7).join('. ') : '' }; });
-    ok(pk.inj > pk.clean && pk.joints.includes('j_knee') && /Loads your knee, which you protect/.test(pk.why), 'Pick for Me counts a flagged knee against leg day and says why', pk);
+    ok(pk.inj > pk.clean && pk.joints.includes('j_knee') && /Works your injured knee/.test(pk.why), 'Pick for Me counts a flagged knee against leg day and says why', pk);
     await ev(() => { window.__ironlog.state.injuries = []; window.__ironlog.invalidate(); });
 
     // Swaps: a much harder bodyweight lift is not the pick for a lifter who does not do it.
@@ -314,12 +314,12 @@ function strongCsv() {
     const P = await open('index.html', { touch: true, clock: '2026-10-04T10:00:00' });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     const fs = await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.sessions = []; L.invalidate(); return { sq: L.suggest('backSquat', { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 150, inc: 2.27 }, {}).text, curl: L.suggest('dbCurl', { sets: 2, repMin: 10, repMax: 15, rir: 2, rest: 60, inc: 2.27 }, {}).text }; });
-    ok(/^Pick a weight for 6 to 10 reps, about 2 to spare\.$/.test(fs.sq) && !/Warm up/.test(fs.sq + fs.curl), 'a first session says, in one line per exercise, how to pick a load', fs);
+    ok(/^Pick a weight for 6 to 10 reps. Stop with about 2 reps to spare\.$/.test(fs.sq) && !/Warm up/.test(fs.sq + fs.curl), 'a first session says, in one line per exercise, how to pick a load', fs);
     const pv = await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.folds['today:session'] = true; L.render(); const e = document.querySelector('#view [data-sk="today:session"]'); return e ? e.innerText : ''; });
-    ok(/Warm up on the first big lift/.test(pv), 'and the workout preview says once to warm up on the first big lift', pv.slice(0, 200));
+    ok(/Warm up before your first big lift/.test(pv), 'and the workout preview says once to warm up on the first big lift', pv.slice(0, 200));
     await ev(() => window.__ironlog.impStart({ text: 'Sep 30\nBench press 185x8, 185x8\nLateral raise 1.5x40' })); await wait(300);
     const odd = await ev(() => { const e = document.getElementById('impOdd'); return e ? e.innerText : null; });
-    ok(odd && /Check these/.test(odd) && /x 40/.test(odd) && !/Bench/.test(odd), 'import: a line that reads as 1.5 lb for 40 reps is flagged to check, a normal one is not', odd);
+    ok(odd && /These look off/.test(odd) && /x 40/.test(odd) && !/Bench/.test(odd), 'import: a line that reads as 1.5 lb for 40 reps is flagged to check, a normal one is not', odd);
     await ev(() => window.__ironlog.ACT.mClose());
     // The rest day: the card is the next training day and says so.
     const rest = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const ri = R.days.findIndex(d => d.rest); const prev = ri - 1;
