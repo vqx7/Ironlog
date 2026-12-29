@@ -1560,15 +1560,16 @@ input.need{box-shadow:0 0 0 2px var(--yellow)}
    full and the time reads Go. The page keeps room at its foot so the last row scrolls clear of it. */
 #timer:not(.compact){left:12px;right:12px;bottom:calc(58px + 10px + env(safe-area-inset-bottom,0px));height:76px;border-radius:24px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28);justify-content:flex-start;gap:8px;padding:0 8px 0 10px}
 #timer.done:not(.compact){background:var(--surface);color:var(--ink)}
-#timer .tdial{flex:none;width:56px;height:56px}
+/* The ring gives way to the words where a narrow phone's text is large: the next set's numbers are never cut (NEW-570). */
+#timer .tdial{flex:0 1 56px;min-width:0;height:56px}
 #timer .tdial circle{fill:none;stroke-width:4}
 #timer .tdial .trk{stroke:var(--line)}
 #timer .tdial .trp{stroke:url(#holoG);stroke-linecap:round;transition:stroke-dasharray .25s linear}
-#timer .tcol{flex:1;min-width:0;display:flex;flex-direction:column}
+#timer .tcol{flex:1 0 min-content;min-width:min-content;display:flex;flex-direction:column}
 #timer:not(.compact) .tv{font:800 calc(28*var(--t))/1 var(--display);letter-spacing:.02em}
 #timer.done:not(.compact) .tv{color:var(--volt-line)}
 #timer .tlb{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:calc(12*var(--t));line-height:1.25;color:var(--muted);font-weight:600;margin-top:4px}
-@media (max-width:359px){#timer:not(.compact){gap:8px;padding:0 6px 0 8px}#timer .tdial{width:46px;height:46px}#timer:not(.compact) .tv{font-size:calc(24*var(--t))}#timer .tpill{min-width:44px;padding:0 6px}#timer .tskip{padding:0 4px}}
+@media (max-width:359px){#timer:not(.compact){gap:8px;padding:0 6px 0 8px}#timer .tdial{flex-basis:46px;height:46px}#timer:not(.compact) .tv{font-size:calc(24*var(--t))}#timer .tpill{min-width:44px;padding:0 6px}#timer .tskip{padding:0 4px}}
 #timer .tpill{height:44px;min-width:50px;padding:0 10px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:calc(15*var(--t));color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 #timer .tskip{background:transparent;color:var(--volt-line);min-width:44px;padding:0 6px}
 body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}

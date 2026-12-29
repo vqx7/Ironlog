@@ -21,6 +21,13 @@ const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('F
   // 2. Rest timer: built once, buttons stay the same nodes across ticks.
   const same = await ev(async () => { const a = document.querySelector('#timer [data-act="tStop"]'); await new Promise(r => setTimeout(r, 700)); return !!a && a === document.querySelector('#timer [data-act="tStop"]') && document.contains(a); });
   ok(same, 'timer buttons are not rebuilt every tick');
+  // On the narrowest phone with its text at the largest, the next set's numbers are whole: the ring gives way (NEW-570).
+  const size = page.viewportSize(); await page.setViewportSize({ width: 320, height: 640 });
+  const cut = await ev(async () => { const l = document.querySelector('#timer [data-t="l"]'), was = l.textContent, out = []; document.documentElement.style.fontSize = '21.6px';
+    for (const t of ['Next 165×10', 'Next 187.5×10', 'Next BW+45×12']) { l.textContent = t; const r = document.createRange(); r.selectNodeContents(l); const box = l.getBoundingClientRect(), end = Math.max(...[...r.getClientRects()].map(x => x.right)), low = Math.max(...[...r.getClientRects()].map(x => x.bottom)), bar = document.getElementById('timer'); out.push([t, Math.round(end - box.right), Math.round(low - box.bottom), bar.scrollWidth - bar.clientWidth]); }
+    document.documentElement.style.fontSize = ''; l.textContent = was; return out; });
+  ok(cut.every(x => x[1] <= 0 && x[2] <= 1 && x[3] <= 0), 'a 320 px phone at its largest text shows the next set whole in the rest bar (' + JSON.stringify(cut) + ')');
+  await page.setViewportSize(size);
   // Persisted across reload.
   ok(await ev(() => +localStorage.getItem('ironlog.v1.timer') > Date.now()), 'rest end time saved on this device');
   await page.reload(); await page.waitForFunction(() => window.__ironlog); await page.waitForTimeout(300);

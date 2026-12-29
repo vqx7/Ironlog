@@ -144,6 +144,9 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
     const as = await ev(() => (window.__ironlog.state.exercises.find(e => e.assist) || {}).id);
     await be([work(14, { [as]: [[60, 8, 8, 7]] }), work(7, { [as]: [[50, 8, 8, 8]] })]); await lift(as);
     t = await page(); ok(/Least Help/.test(t) && !/Heaviest/.test(t), 'an assisted lift: the least help, never the heaviest', t.slice(0, 500));
+    // The most a lifter can add is asked of a lift that weight is added to, never of one whose weight is the machine's help (NEW-563).
+    const most = async id => { await lift(id); await ev(x => window.__ironlog.ACT.equipOpen({ dataset: { ex: x } }), id); const r = await ev(() => [...document.querySelectorAll('#modal [data-lf]')].map(e => e.dataset.lf).join()); await tap('#modal [data-act="mClose"]'); return r; };
+    const [mostA, mostP] = [await most(as), await most('pullup')]; ok(mostA === 'inc,jump' && mostP === 'max,inc,jump', 'an assisted lift has no "Heaviest Added" to set; a pull-up has', { mostA, mostP });
     await be([work(14, { pullup: [[25, 8, 8, 7]] }), work(7, { pullup: [[25, 9, 8, 8]] })], { bw: [] }); await lift('pullup');
     ok(/Log your bodyweight to compare sets at different weights/.test(await page()), 'no weigh-in yet: asked for where it matters');
     await tap('#view [data-act="bwOpen"]'); ok(!!(await kind()), 'and one tap away', await kind()); await tap('#modal [data-act="mClose"], #modal [data-act="mCancel"]');

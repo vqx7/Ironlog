@@ -74,7 +74,7 @@ export function bwDueCard(): Part {
     z = prefGet(BWSNOOZE_KEY);
   if (!n || (z && z > t)) return nothing;
   const card = (why: string, gray?: string): TemplateResult =>
-    html`<section class="card bwdue" id="bwDue"><h3>Your Bodyweight</h3><p class="small muted">${why}</p>${bwRow('bwDueVal', html`<button type="button" class="btn sm primary" data-act="addBW" data-in="bwDueVal">Save</button><button type="button" class="btn sm" data-act="bwLater">Later</button>`, gray)}</section>`;
+    html`<section class="card bwdue" id="bwDue"><h3>Your Bodyweight</h3><p class="small muted">${why}</p>${bwRow('bwDueVal', html`<button type="button" class="btn sm" data-act="addBW" data-in="bwDueVal">Save</button><button type="button" class="btn sm" data-act="bwLater">Later</button>`, gray)}</section>`;
   let last: (typeof state.bodyweights)[number] | null = null;
   for (const x of state.bodyweights) if (!last || x.date > last.date) last = x;
   if (last) {
