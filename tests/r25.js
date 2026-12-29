@@ -121,7 +121,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   // Today says one thing at a time (3.0), so the day is the log's own (weeks later it asks about the gap first), and where no
   // note is due the app has asked itself and noted it (the key), not another message standing in its place.
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
-  const asApp = (ua) => async (ctx) => { await ctx.addInitScript(`window.IRONLOG_APP=true;Object.defineProperty(navigator,'standalone',{get:()=>true});${ua ? `Object.defineProperty(navigator,'userAgent',{get:()=>${JSON.stringify(ua)}});` : ''}`); };
+  const asApp = (ua) => async (ctx) => { await ctx.addInitScript(ua => { window.IRONLOG_APP = true; Object.defineProperty(navigator, 'standalone', { get: () => true }); if (ua) Object.defineProperty(navigator, 'userAgent', { get: () => ua }); }, ua || ''); };
   const seeded = await ev(() => { const L = window.__ironlog; const s = JSON.parse(JSON.stringify(L.state)); s.draft = null; s.settings.onboarded = true; return s; });
   const I1 = await open('index.html', { browser, touch: true, state: seeded, setup: asApp(IPHONE), clock: '2026-09-20T10:00:00' });
   await I1.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });

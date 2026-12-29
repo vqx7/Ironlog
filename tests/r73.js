@@ -404,7 +404,7 @@ async function started() {
       ['Take a Break, turned to a rest', 'brk', TAP('brkOpen', { k: 'injury' }), '#injNote', 'left', TAP('brkKind', { k: 'rest' }), /Rest/],
       ['an exercise made bodyweight', 'exEdit', EDIT, NAME, 'My bench', 'L.ui.modal.e.bw=true;' + AGAIN, /Share of Bodyweight/],
       ['an exercise of your own', 'exEdit', EDIT, NAME, 'My bench', 'L.ui.modal.e.custom=true;' + AGAIN, /Suggest for the Library/],
-      ['a goal already set', 'goal', "L.act(()=>{L.state.exercises.find(x=>x.id==='bench').goal={w:120,r:5};});" + OPEN({ kind: 'goal', exId: 'bench' }), '#goalW', '77', '', /Remove Goal/],
+      ['a goal already set', 'goal', ["L.act(()=>{L.state.exercises.find(x=>x.id==='bench').goal={w:120,r:5};});", OPEN({ kind: 'goal', exId: 'bench' })], '#goalW', '77', '', /Remove Goal/],
       ['Type Sets, not read', 'quick', TAP('bQuick', { b: '0' }), '#qTxt', 'zz', TAP('qFill', {}), /That can't be read/],
       ['a calibration set not filled in', 'cal', TAP('bCal', { b: '0' }), '#calAt', '7', TAP('calSave', {}), /Calibration Set/],
       ['a machine already there, named', 'machine', TAP('machineOpen', { b: '0' }) + TAP('machineNaming', { b: '0', k: '0' }), '#mcName', 'Hammer', '', /This /],
@@ -413,7 +413,7 @@ async function started() {
     const held = [], off = [];
     for (const [name, kind, code, field, text, then, shows] of STATES) {
       await clear(); await pg.evaluate(() => { window.ironlogFeedback = undefined; });
-      await js(code); await wait(60); await pg.locator('#modal ' + field).first().fill(text);
+      for (const c of [code].flat()) await js(c); await wait(60); await pg.locator('#modal ' + field).first().fill(text);
       if (then) { await js(then); await wait(250); }
       const r = await pg.evaluate(() => { const m = window.__ironlog.ui.modal; return { kind: m && m.kind, text: document.getElementById('modal').innerText.replace(/\s+/g, ' '), let: document.querySelectorAll('#modal [data-act="mCancel"]').length }; });
       if (r.kind !== kind || !shows.test(r.text)) { off.push({ name, kind: r.kind, text: r.text.slice(0, 120) }); continue; }

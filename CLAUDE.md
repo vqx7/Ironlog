@@ -189,7 +189,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   as touching the workout alone against the whole log, a miss failing the suite);
   `IRONLOG_BROWSER=webkit` runs a suite in WebKit. `tests/run.js` runs them all.
 - `scripts/build.js`: writes the app to `dist/`, and the preview (`--preview`) to `dist-preview/`, with the fonts,
-  libraries, manifest, icons, service worker and Content Security Policy. `scripts/icons.py` draws the icons.
+  libraries, manifest, icons, service worker and Content Security Policy. `scripts/markup.js` reads a page's scripts,
+  comments and their hashes for it, `join.js`, `copy.js` and the tests. `scripts/icons.py` draws the icons.
 - `scripts/cloud-supabase.js` and `supabase.config.json`: accounts and sync for the installed app (the publishable
   key is public; row level security protects the data). The preview uses the test project instead, in a schema of its
   own made from the same SQL (`scripts/preview-sql.js`), and does not build with the live project's settings. The secret key never goes in this repo.

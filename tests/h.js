@@ -16,6 +16,7 @@ const FD = path.join(__dirname, '..', 'node_modules/@fontsource');
 // page's and the build's do (r51), each served from its @fontsource package,
 // named after the face as scripts/build.js names it.
 const cfg = require('../scripts/config');
+const { scriptHashes } = require('../scripts/markup');
 const FACES = [[cfg.FONT_DISPLAY, cfg.FONT_DISPLAY_WEIGHTS], [cfg.FONT_BODY, cfg.FONT_BODY_WEIGHTS]].map(([family, w]) => [family, family.toLowerCase().replace(/ /g, '-'), w.split(';')]);
 let FCSS = '';
 for (const [family, dir, weights] of FACES) for (const w of weights) FCSS += `@font-face{font-family:'${family}';font-weight:${w};src:url(https://fonts.local/${dir}-${w}.woff2) format('woff2');}`;
@@ -68,8 +69,9 @@ const STORED = `window.__stored=()=>{const L=window.__ironlog;return L&&L.stored
 /* What the app says of a lift, read off the lift's own page: the page is opened over the screen shown, read and closed
    again, with the screen as it was. `when` is the line under its name, `came` how far it has come, `tip` what is behind
    the i beside it (how its trend was read), `next` the card of what is next with `why` behind its i, `goal` its goal
-   with `goalTip`, `records` its records, both read whether folded or open, and `said` the first four in one text, for a check that asks only that a lifter is told. */
-const READS = `window.__t={lift(id){const L=window.__ironlog,ui=L.ui,was={pages:(ui.pages||[]).slice(),modal:ui.modal};L.ACT.liftOpen({dataset:{ex:id}});const v=document.getElementById('view'),t=s=>{const e=v.querySelector(s);return e?e.innerText.replace(/\\s+/g,' ').trim():'';},tips=s=>[...v.querySelectorAll(s)].map(e=>e.getAttribute('data-tip')||'').join(' ');const all=s=>{const e=v.querySelector(s);return e?e.textContent.replace(/\\s+/g,' ').trim():'';};const o={when:t('.ph .meta'),came:t('.lp-n .w b'),stand:t('.lp-n'),tip:tips('.lp-n .tipi'),next:t('#liftNext'),why:tips('#liftNext .tipi'),goal:all('[data-sk="lift:goal"]'),goalTip:tips('[data-sk="lift:goal"] .tipi'),records:all('#lift-records'),text:v.innerText.replace(/\\s+/g,' ').trim()};o.said=[o.when,o.came,o.tip,o.next].filter(Boolean).join(' ');ui.pages=was.pages;L.render();return o;}};`;
+   with `goalTip`, `records` its records, both read whether folded or open, and `said` the first four in one text, for a check that asks only that a lifter is told.
+   `lines(el)` is an element's text by its line breaks, each line as plain words. */
+const READS = `window.__t={lift(id){const L=window.__ironlog,ui=L.ui,was={pages:(ui.pages||[]).slice(),modal:ui.modal};L.ACT.liftOpen({dataset:{ex:id}});const v=document.getElementById('view'),t=s=>{const e=v.querySelector(s);return e?e.innerText.replace(/\\s+/g,' ').trim():'';},tips=s=>[...v.querySelectorAll(s)].map(e=>e.getAttribute('data-tip')||'').join(' ');const all=s=>{const e=v.querySelector(s);return e?e.textContent.replace(/\\s+/g,' ').trim():'';};const o={when:t('.ph .meta'),came:t('.lp-n .w b'),stand:t('.lp-n'),tip:tips('.lp-n .tipi'),next:t('#liftNext'),why:tips('#liftNext .tipi'),goal:all('[data-sk="lift:goal"]'),goalTip:tips('[data-sk="lift:goal"] .tipi'),records:all('#lift-records'),text:v.innerText.replace(/\\s+/g,' ').trim()};o.said=[o.when,o.came,o.tip,o.next].filter(Boolean).join(' ');ui.pages=was.pages;L.render();return o;},lines(el){const c=el.cloneNode(true);for(const b of c.querySelectorAll('br'))b.replaceWith('\\u2028');return c.textContent.split('\\u2028').map(x=>x.replace(/\\s+/g,' ').trim());}};`;
 /* Each suite runs once (tests/run.js), most of them on the app as it ships, dist/index.html, which IRONLOG_FILE names. A
    section that needs the page as src/ builds it, with its stand-in account service, opens this one, or the old build named
    on the command line. */
@@ -179,10 +181,8 @@ const offlineLoad = msg => ENGINE === 'webkit' && (msg === 'TypeError: Load fail
    edits an inline script (a version number), runs this on the edited page so
    the policy matches it, the way scripts/build.js makes it match what ships. */
 function cspFix(html, fakeBase) {
-  const crypto = require('crypto');
   if (fakeBase) html = html.replace(/https:\/\/[a-z0-9]+\.supabase\.co wss:\/\/[a-z0-9]+\.supabase\.co/, `${fakeBase} ${fakeBase.replace(/^http/, 'ws')}`);
-  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
-  return html.replace(/script-src 'self'( 'sha256-[^']+')+/, `script-src 'self' ${hashes.join(' ')}`);
+  return html.replace(/script-src 'self'( 'sha256-[^']+')+/, `script-src 'self' ${scriptHashes(html).join(' ')}`);
 }
 /* The standalone and preview builds. tests/run.js builds both once before
    running suites side by side (r44) and sets IRONLOG_BUILT for its children,

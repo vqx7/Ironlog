@@ -336,7 +336,7 @@ const FILE = process.argv[2] || 'index.html';
     const r = await ev(() => {
       const L = window.__ironlog; const S = L.state; S.sessions = []; S.draft = null; L.saveNow();
       L.ACT.rNew(); L.ACT.rNewSave(); const R = L.activeRoutine();
-      for (const d of R.days) if (!d.rest) d.items.push({ uid: 'u' + Math.random(), exId: 'bench', ...L.defPlan('bench') });
+      for (const [i, d] of R.days.entries()) if (!d.rest) d.items.push({ uid: 'u' + i, exId: 'bench', ...L.defPlan('bench') });
       L.invalidate(); L.saveNow();
       return { days: R.days.map(d => d.rest ? 'rest' : 'train').join(' '), plan: L.weekStats().planDays };
     });

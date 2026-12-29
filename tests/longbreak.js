@@ -151,7 +151,7 @@ async function logSet(page, b, s, w, r) {
        best since a long break stands beside the best ever. The lines, then the set at the right. */
     const board = async P => { const got = await P.page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const r = d.querySelector('.nav[data-ex="bench"]'); if (!r) return null;
       const sub = r.querySelector('.a > span'), v = r.querySelector('.v');
-      return { lines: sub ? sub.innerHTML.replace(/<!--[\s\S]*?-->/g, '').split(/<br\s*\/?>/).map(x => x.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean) : [], v: v ? v.textContent.trim() : '' }; });
+      return { lines: sub ? window.__t.lines(sub).filter(Boolean) : [], v: v ? v.textContent.trim() : '' }; });
       return got && Object.assign(got.lines, { v: got.v }); };
     let P = await lifter([['2016-03-01', 'bench', [[315, 1, 0]]], ['2026-10-20', 'bench', [[245, 3, 1]]], ['2026-11-03', 'bench', [[225, 5, 2]]]]);
     let b = await board(P);

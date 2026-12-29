@@ -718,7 +718,7 @@ const HEAVIEST = `window.__heaviest = ids => {
         n++;
         // 3.0: the lift's row has its heaviest set at its end, and under its name the day of it with the best estimate or set;
         // since a break, that break's own on a line under those.
-        const top = s.querySelector('.v b').textContent.trim(), lines = s.querySelector('.a > span').innerHTML.replace(/<!--.*?-->/g, '').split(/<br\s*\/?>/).map(x => x.replace(/&nbsp;/g, ' ').trim());
+        const top = s.querySelector('.v b').textContent.trim(), lines = window.__t.lines(s.querySelector('.a > span'));
         const a = L.allTimeBests(id), b = L.sinceBack(id);
         // The bests its line says: the heaviest, and the best estimate or, where no 1RM is said of it, the best set.
         const older = !!b && [a.heavy, /best estimate /.test(lines[0]) ? a.est : a.top].some(x => !!x && x.date < b.from);

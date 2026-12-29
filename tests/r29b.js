@@ -10,6 +10,7 @@
 const { open } = require('./h');
 const http = require('http');
 const fs = require('fs');
+const { inlineScripts, scriptHashes } = require('../scripts/markup');
 const path = require('path');
 const { engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
@@ -429,8 +430,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     require('./h').build();
     const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
     const meta = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/) || [])[1] || '';
-    const crypto = require('crypto');
-    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+    const inline = scriptHashes(html);
     ok(meta && inline.length >= 3 && inline.every(h => meta.includes(h)), 'the build carries a policy that allows each of its inline scripts by hash', { n: inline.length });
     ok(/script-src 'self' 'sha256-/.test(meta) && !/unsafe-inline[^;]*;\s*style/.test(meta.split('style-src')[0]) && !/unsafe-eval/.test(meta) && /object-src 'none'/.test(meta) && /base-uri 'none'/.test(meta) && !/cdnjs|jsdelivr|unpkg/.test(meta), 'scripts only from this site and those hashes: no unsafe-inline or eval for scripts, no CDNs, no plugins, no base tag', meta.slice(0, 160));
     ok(new RegExp(`connect-src 'self' https://[a-z0-9]+\\.supabase\\.co wss://[a-z0-9]+\\.supabase\\.co ${require('../scripts/config').HIBP_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')};`).test(meta), 'data can go only to this site, the Supabase project, and the breach check', meta.match(/connect-src[^;]+/));
@@ -440,7 +440,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     // The look-ahead scanner can read the app's script as markup now and then;
     // an image tag written in it was fetched as "${m.shot}" (a stray 404).
     // Every inline script: until r49 this read only the first, the library loader, and never the app's.
-    const scripts = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const scripts = inlineScripts(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).map(s => s.text);
     ok(scripts.length >= 2 && scripts.every(t => !/<(img|source|video|audio|iframe)\b/i.test(t)), 'no media tag written literally in the app\'s script (\\x3cimg instead), so nothing is fetched from a template');
     const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
     const server = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(DIST, p.replace(/^\/ironlog\//, '/')); if (!f.startsWith(DIST) || !fs.existsSync(f)) { res.writeHead(404); res.end('nf'); return; } res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });

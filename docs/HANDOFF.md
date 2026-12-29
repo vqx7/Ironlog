@@ -10,7 +10,8 @@ back. Whoever stops pushes both folders, this one and `private/`, rewrites the b
 and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
 
 In the cloud, `private/` is a clone of `ironlog-notes` put inside the repository's folder, as on the laptop. Chromium there is
-the one installed, not Playwright's own, and WebKit is not installed: GitHub's run is the first in WebKit. The cloud's
+the one installed, not Playwright's own, and Playwright's WebKit is not installed: GitHub's run is the first of the
+suites in WebKit. Ubuntu's own WebKitGTK can be installed there and a page read in it, as `tests/screens.js` was for 3.0. The cloud's
 access can change a workflow file (NEW-395), and never does.
 
 V is not a programmer. He reads plain words, version numbers and button names, never file names or tracker numbers. He
@@ -18,13 +19,13 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-Written 2026-12-28, on 3.0's branch before its push.
+Written 2026-12-29, with 3.0's second push.
 
 - 2.92 to 2.98 are live, each merged and approved by V; 2.98, "More kinds of plans" (#172, build r157), since 2026-12-27.
   Main's run on its merge passed and tagged it `v2.98`. CHANGELOG.md says what each holds. Nobody has used 2.98 on a real
   iPhone.
-- **3.0, every screen drawn again as one app** (build r158), is finished on the branch `r158`, off 2.98's last commit, and goes
-  up in one push. V said yes to its drawing on 2026-12-27. It holds the first page, Today and its one message at a time, the
+- **3.0, every screen drawn again as one app** (build r158), is on the branch `r158`, off 2.98's last commit, pull
+  request #173. V said yes to its drawing on 2026-12-27. It holds the first page, Today and its one message at a time, the
   workout with one lift open, partials and two sides, "Complete Workout" and the recap, a page for every lift and muscle, Plan
   as one page, Stats opening on "Progress" and "Where to Focus", Rewards, History, Settings as a search and seven pages, and
   the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved; docs/RULES.md, A, B, L and I, the rules.
@@ -32,13 +33,16 @@ Written 2026-12-28, on 3.0's branch before its push.
   later change touches, again. The weeks of use by taps, on c05a60b9: seven weeks, a deload, an injury, a missed week and a
   change of plan, nothing to fix. The same thread then read what changed since, on 28c9f9e5, with 2.98's training checks
   (213,120 made-up workouts, every ask as in 2.98): yes. After it only looks and words changed (NEW-565). The security brief
-  and the design brief read 3cab780e. Not run here: WebKit, a real iPhone.
+  and the design brief read 3cab780e. Its first full run on GitHub (33d90290) failed on five suites and on the code scanner:
+  text that would not follow an iPhone's Text Size (NEW-568), a button's gray and two "i" buttons 2 px short (NEW-569), two
+  checks a few words behind, one suite past its 15 minutes, and 26 false alarms (NEW-567). All are put right in the second
+  push, and every screen was then read in WebKit here too. Not tried: a real iPhone.
 - **The tests**: size, reach and legibility are held by one suite on every screen (`tests/screens.js`), words by another
   (`tests/wording.js`), both from one list of 167 screens (`tests/sheetstates.js`). Every check that changed is in PENDING.md's
   table with its reason (NEW-554).
 - **The tracker**: of the rows placed in 3.0, 63 are FIXED with their commit and check, 5 are not a problem and 1 was not
-  reproduced; 7 are V's to decide (below). 24 have no release in V's order yet ("after 3.0 (not placed)"). NEW-554 to
-  NEW-566 are new.
+  reproduced; 7 are V's to decide (below). The 24 that had no release were placed by the plan's thread on 2026-12-29, five of them as a
+  question for V; "3.8 (proposed)" means V has not said yes to that release's contents yet. NEW-554 to NEW-569 are new.
 - **Taps** (V, 2026-12-27): `tests/taps.js` does 54 gym actions by their real buttons on 3.0 and on 2.98. None is longer but
   four on a later lift with nothing logged, which opens first: named to V with the preview.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
@@ -97,9 +101,8 @@ the session started from an old copy.
    moved, the questions below and what was not checked. V tries it, merges it and approves it.
 2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now).
 3. After the merge: 2.98's page is already in `baselines/`; 3.0's goes there with the next build.
-4. The 24 rows not placed go to the plan's thread for a release each: the look and the logo (items 25, 122, 125, P-3),
-   the charts (items 89, 102, NEW-505), "Pick for Me" (NEW-502 to NEW-504, NEW-522, NEW-523), the packages (NEW-375,
-   NEW-378) and the rest PENDING.md lists.
+4. The release after 3.0, "3.8 (proposed)", once V says yes to what is in it: the actions' packages first (NEW-375), then the
+   rows that name it.
 5. Left of the tests' own work (V, 2026-12-26 and 2026-12-27): one suite for each part of the app, the suites named after
    releases joined into their part or removed with what covers each, a list V sees first (`tests/SUITES.md`); the rules no
    check holds (item 172); docs/RULES.md at one rule a line (item 73), its entry V read again against 3.0's screens.

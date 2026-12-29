@@ -131,8 +131,8 @@ const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOS
 /* A phone whose clock can be moved: the day a session is done is the day
    the clock says, as on a phone. */
 async function phone(start, o = {}) {
-  const setup = async ctx => { if (o.init) await ctx.addInitScript(o.init); await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T09:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`); };
-  const P = await open(FILE, { browser, realStarter: !!o.realStarter, setup, w: 390, h: 844, touch: !!o.touch });
+  const setup = async ctx => { if (o.init) await ctx.addInitScript(o.init); };
+  const P = await open(FILE, { browser, realStarter: !!o.realStarter, clock: start + 'T09:00:00', setup, w: 390, h: 844, touch: !!o.touch });
   const page = P.page;
   const ev = (f, a) => page.evaluate(f, a);
   const sel = (f, b, s) => `#view .sg input[data-f="${f}"][data-b="${b}"][data-s="${s}"]`;
@@ -1248,7 +1248,7 @@ async function finish() {
     // 3.0: All-Time Bests is a sheet opened from Records; a lift's row has its heaviest set at the right and its lines under its name.
     if (!(await ev(() => document.getElementById('sec-records').open))) { await page.click('#sec-records > summary'); await wait(200); }
     await page.click('#view [data-act="bestsOpen"]'); await wait(250);
-    const row = await ev(() => { const r = document.querySelector('#modal .nav[data-ex="bench"]'); if (!r) return null; const sub = r.querySelector('.a > span'), v = r.querySelector('.v'); const lines = sub ? sub.innerHTML.replace(/<!--[\s\S]*?-->/g, '').split(/<br\s*\/?>/).map(x => x.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean) : []; return [...lines, v ? v.textContent.trim() : '']; });
+    const row = await ev(() => { const r = document.querySelector('#modal .nav[data-ex="bench"]'); if (!r) return null; const sub = r.querySelector('.a > span'), v = r.querySelector('.v'); const lines = sub ? window.__t.lines(sub).filter(Boolean) : []; return [...lines, v ? v.textContent.trim() : '']; });
     ok(row && row.length === 3 && row[2] === '315×1' && /^Heaviest .*315\slb, Mar 1, 2016$/.test(row[0]) && /^Since your break: 145×10\. .*, Nov 17$/.test(row[1]), '17. All-Time Bests: 315 x 1 from 2016 on record, and the best since you came back beside it', row);
     ok(!H.P.errors.length, '17. no page errors', H.P.errors);
     await H.P.ctx.close();

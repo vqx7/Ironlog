@@ -55,8 +55,8 @@ const MON = '2026-11-02';
 const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 async function phone(start, o = {}) {
-  const setup = async ctx => { await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T09:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);  if (o.setup) await ctx.addInitScript(o.setup); };
-  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, setup, w: o.w || 390, h: o.h || 844 });
+  const setup = async ctx => { if (o.setup) await ctx.addInitScript(o.setup); };
+  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, clock: start + 'T09:00:00', setup, w: o.w || 390, h: o.h || 844 });
   if (o.P) {
     P.page.on('pageerror', e => P.errors.push('pageerror: ' + e.message));
     await P.page.route('**/*', require('./h').__serve || (r => r.continue()));

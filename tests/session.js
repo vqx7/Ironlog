@@ -7,11 +7,12 @@
 // in a copy of the page to show its check fails there (PENDING, CA-1). The targets themselves are tests/progression.js's
 // (P-1 to P-37); saving and sync tests/storage-sync.js's. SESSION_ONLY=L-1,L-5 runs some rules.
 const { open, settled, placeOf, asDrawn } = require('./h');
+const { spawn } = require('child_process');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1200) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
 const ONLY = process.env.SESSION_ONLY ? process.env.SESSION_ONLY.split(',') : null;
-const run = id => !ONLY || ONLY.includes(id);
+const run = id => ONLY.includes(id);
 // A moved check named by its rule.
 const okAs = rule => (c, m, x) => ok(c, `${rule}: ${m}`, x);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -73,9 +74,7 @@ async function lifter(o = {}) {
   // the reload (L-19's reopen), run after this one: a value handed to the script, not storage (in this harness an init
   // script that read localStorage as a page reloaded sometimes gave that page an empty storage) and not the tab's name
   // (WebKit gave the reloaded page none, so it opened on the first day: GitHub's WebKit run of 2.59, NEW-143).
-  const T0 = JSON.stringify((o.day || DAY) + 'T10:00:00');
-  const MOVABLE = `(()=>{const R=Date;let off=new R(${T0}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`;
-  const P = await open(FILE, { browser: o.browser, w: o.w || 390, h: 844, rir: o.newInstall ? 'shipped' : 'on', clock: o.movable ? undefined : (o.day || DAY) + 'T10:00:00', setup: async ctx => { if (o.movable) await ctx.addInitScript(MOVABLE); await ctx.addInitScript(TOAST_LOG); await ctx.addInitScript(STRIP_READ); } });
+  const P = await open(FILE, { browser: o.browser, w: o.w || 390, h: 844, rir: o.newInstall ? 'shipped' : 'on', clock: (o.day || DAY) + 'T10:00:00', setup: async ctx => { await ctx.addInitScript(TOAST_LOG); await ctx.addInitScript(STRIP_READ); } });
   P.ev = (f, a) => P.page.evaluate(f, a);
   await P.ev(([items, o, LB]) => {
     const L = window.__ironlog; const S = L.state;
@@ -179,7 +178,7 @@ const mOk = P => P.tap('#modal [data-act="mOk"], #modal [data-act="finSave"]', 2
 const asks = m => !!m && (m.kind === 'confirm' || m.kind === 'finish');
 const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
-(async () => {
+const main = async () => {
   /* ---------- L-1: Today's Start starts the day: its exercises, the plan's sets, the targets in grey ---------- */
   if (run('L-1')) {
     const P = await lifter();
@@ -4323,4 +4322,25 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
 
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
-})().catch(e => { console.log('FAIL the suite stopped:', (e && e.stack) || e); process.exit(1); });
+};
+
+/* The whole suite is two halves at the same time, every other rule in each: one after another it took 806 of its 15 minutes in
+   WebKit on 2.98 and ran out of them on 3.0. The first half prints as it goes, the second once the first is done. */
+async function halves() {
+  const rules = [...new Set([...require('fs').readFileSync(__filename, 'utf8').matchAll(/\brun\('(L-\d+)'\)/g)].map(m => m[1]))];
+  const half = k => {
+    const p = spawn(process.execPath, [__filename, ...process.argv.slice(2)], { env: { ...process.env, SESSION_ONLY: rules.filter((_, i) => i % 2 === k).join(',') }, stdio: ['ignore', 'pipe', 'inherit'] });
+    let held = '', live = k === 0;
+    p.stdout.setEncoding('utf8').on('data', d => { if (live) process.stdout.write(d); else held += d; });
+    return { p, show: () => { live = true; process.stdout.write(held); held = ''; }, done: new Promise(r => p.on('close', code => r(code))) };
+  };
+  const both = [half(0), half(1)];
+  process.on('SIGTERM', () => { both[1].show(); both.forEach(h => h.p.kill()); process.exit(1); });
+  const first = await both[0].done; both[1].show();
+  const second = await both[1].done;
+  console.log(`${rules.length} rules, in two halves`);
+  [first, second].forEach((c, i) => { if (c !== 0) console.log(`FAIL half ${i + 1} ended with ${c}`); });
+  process.exit(first || second ? 1 : 0);
+}
+
+(ONLY ? main() : halves()).catch(e => { console.log('FAIL the suite stopped:', (e && e.stack) || e); process.exit(1); });

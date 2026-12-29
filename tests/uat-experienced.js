@@ -29,8 +29,7 @@ const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOS
 const MON = '2026-11-02';
 
 async function phone(start, w = 390) {
-  const setup = async ctx => { await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T09:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`); };
-  const P = await open(FILE, { browser, setup, w, h: 844 });
+  const P = await open(FILE, { browser, clock: start + 'T09:00:00', w, h: 844 });
   const page = P.page;
   const ev = (f, a) => page.evaluate(f, a);
   const sel = (f, b, s) => `#view .sg input[data-f="${f}"][data-b="${b}"][data-s="${s}"]`;

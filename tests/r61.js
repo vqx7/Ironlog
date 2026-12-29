@@ -80,7 +80,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
         L.openModal({ kind: 'guide', open: '' });
         const m = document.getElementById('modal');
         m.querySelectorAll('details').forEach(d => { d.open = true; });
-        const out = { html: m.innerHTML.replace(/<!--[^]*?-->/g, ''), text: m.innerText };
+        const out = { html: m.innerHTML, text: m.innerText };
         L.ACT.mClose();
         return out;
       }, [unit, rir]);

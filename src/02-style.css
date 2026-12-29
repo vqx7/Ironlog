@@ -27,10 +27,11 @@
    only to a page whose root asks for -apple-system-body), anywhere else the browser's own (16 px unless changed).
    Android's Chrome already draws the whole page larger by the phone's setting. Never smaller than drawn, and at most
    the largest of the iPhone's seven usual sizes (23 px for 17): the five accessibility sizes past it stay there, since
-   a set's row holds a weight, reps and a checkmark side by side. */
+   a set's row holds a weight, reps and a checkmark side by side. Said in em, which on the root is the root's own
+   size: WebKit, the engine of every iPhone browser, takes a rem in a typed property there for 16 px whatever that is. */
 @property --t{syntax:'<length>';inherits:true;initial-value:1px}
 :root{
-  --t:clamp(1px,calc(1rem/16),1.35px);
+  --t:clamp(1px,calc(1em/16),1.35px);
   --bg:#f2f3f5; --surface:#ffffff; --surface-2:#eceef1; --surface-3:#e0e3e8;
   --ink:#0d0f12; --ink-2:#23272d; --muted:#565e69; --line:#d8dce2; --line-soft:#e3e6ea;
   --btn:#ffffff; --btn-b:#dcdfe4; --field:#ffffff; --field-b:#d3d7dd; --card-b:#e3e6ea;
@@ -78,7 +79,7 @@
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
-@supports (font:-apple-system-body){@media (pointer:coarse){:root{font:-apple-system-body;--t:clamp(1px,calc(1rem/17),1.35px)}}}
+@supports (font:-apple-system-body){@media (pointer:coarse){:root{font:-apple-system-body;--t:clamp(1px,calc(1em/17),1.35px)}}}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:{{DARK_BG}}; --surface:#131518; --surface-2:#1c1f23; --surface-3:#272b30;
@@ -799,10 +800,9 @@ body.blkdrag .block .bh h3{font-size:calc(17*var(--t));white-space:nowrap;overfl
 
 /* ---------- logger ---------- */
 .block{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:16px;margin:12px 0;box-shadow:var(--shadow)}
-/* A full-width button keeps exactly what it had while it was named block (r66, PENDING 368): the same declarations, at
-   the card's weight and in the card's place, so every button cascades as before; written apart from the card so a later
-   change to the card no longer reaches buttons. */
-:where(.btn).fullw{background:var(--surface);border:1px solid var(--card-b);border-radius:var(--r-lg);padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+/* A full-width button is a button: its fill and its edge are .btn's, so it matches the one beside it on a page and in a
+   sheet; its corner, room and shadow are the ones it has had since it shared the card's class (r66, PENDING 368). */
+:where(.btn).fullw{border-radius:var(--r-lg);padding:16px;margin:12px 0;box-shadow:var(--shadow)}
 /* A superset is one box (r66, 375): its exercises joined edge to edge, one blue rail down the side, the group's
    letter at the top and A1, A2 on the names. */
 .block.ss{box-shadow:inset 3px 0 0 var(--blue)}
@@ -1435,11 +1435,11 @@ button[data-tip]{-webkit-user-select:none;user-select:none}
 /* A session card's muscle (r70, 172 b) sits beside the exercise's drag handle: its tap area grows to the right and up and down, not left over the handle, and the handle's 44 px sit above it (NEW-57). */
 .bmus::before{left:0;transform:translateY(-50%)}
 .bh .bgrip{z-index:1}
-/* An i keeps its area off the control beside it: off the note at the end of a lift's name, the machine under a line, and the field under its name. */
+/* An i keeps its area off the control beside it: off the note at the end of a lift's name, the machine under a line, the field under its name, and a sheet's ✕ over it. */
 .bh .tipi::before{left:auto;right:-4px;transform:translateY(-50%)}
 .mcline+* .tipi::before{top:-3px;transform:translateX(-50%)}
 .field .tipi::before{top:auto;bottom:-5px;transform:translateX(-50%)}
-.exmus .sheet-h{margin-bottom:14px}
+.sheet-h:has(+* .tipi){margin-bottom:14px}
 .sheet-h .tipi::before{left:auto;right:-4px;transform:translateY(-50%)}
 .grid2:has(.field .tipi),.field:has(.tipi):not(.grid2 *){margin-top:20px}
 .grid2:has(.field .tipi){row-gap:20px}

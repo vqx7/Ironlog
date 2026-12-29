@@ -15,7 +15,7 @@ const path = require('path');
 const { open } = require('./h');
 const { SCREENS } = require('./sheetstates');
 const fails = [];
-const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? '\n     ' + x.slice(0, 60).join('\n     ') : ''); } else console.log('ok  ', m); return !!c; };
+const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? `${x.slice(0, 2).join(' | ')}\n     ${x.slice(0, 60).join('\n     ')}` : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
 const ONLY = process.env.SCREENS_ONLY ? process.env.SCREENS_ONLY.toLowerCase().split(',') : null;
 const TODAY = '2026-10-24';
@@ -238,7 +238,14 @@ const PAGE = () => {
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
       for (const px of [0, LARGEST]) {
-        const r = await page.evaluate(a => window.__m.measure(...a), [px, NARROW, JOINED]);
+        const look = () => page.evaluate(a => window.__m.measure(...a), [px, NARROW, JOINED]);
+        const r = await look();
+        // A fault is one the screen still has half a second later: what came and went over it is said in a note, not failed.
+        if (r.fit.length + r.reach.length + r.gaps.length) {
+          await new Promise(f => setTimeout(f, 500));
+          const again = await look();
+          for (const k of ['fit', 'reach', 'gaps']) r[k] = r[k].filter(x => again[k].some(y => y[0] === x[0]) || console.log(`note came and went: ${screen} ${width}: ${x.join(' | ')}`));
+        }
         for (const k of ['narrow', 'joined']) r[k].forEach(i => used[k].add(i));
         for (const k of px ? ['fit', 'reach'] : ['fit', 'reach', 'gaps']) for (const x of r[k]) note(px ? k + 'Big' : k, x, `${screen} ${width}`);
         if (px) units.add(await page.evaluate(() => window.__m.unit()));

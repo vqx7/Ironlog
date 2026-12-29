@@ -223,7 +223,7 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     await setPage('you');
     if (ok(!!(await Q.page.$(box)), '6. Settings has "Push Me to Progress"')) {
       ok(await Q.page.isChecked(box) && !(await adjOff()), '6. on for every lifter until it is turned off'); await Q.page.click(box); await wait(250);
-      const b = await read(); ok(b.coach === 'Every weight stays where it is. **Push Me to Progress** is off.' && b.why === 'It is in **Settings**, **You**. Records and your streak still count.' && !b.still && !b.due && /Every weight is held, so it isn't read for progress\./.test(b.page) && !/no gain/i.test(b.page), '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
+      const b = await read(); ok(b.coach === 'Every weight stays where it is. **Push Me to Progress** is off.' && b.why === 'It is in **Settings**, **You**. **Records** and your streak still count.' && !b.still && !b.due && /Every weight is held, so it isn't read for progress\./.test(b.page) && !/no gain/i.test(b.page), '6. off: the coach says one thing, no lift is said to have no gain, no lighter week is offered', b);
       ok(await adjOff(), '6. and "Adjust the Next Sets" can\'t be turned on or off'); await shot(Q, 'push-settings-390');
       await tab(Q, 'today'); const t = await text(Q, '#view'); ok(!/no gain|lighter week|deload/i.test(t), '6. Today says neither "no gain" nor "lighter week"', (t.match(/.{40}(no gain|lighter week|deload).{40}/i) || [])[0]); await shot(Q, 'push-today-390');
       await tab(Q, 'dash'); ok(!(await Q.page.$('#dashSummary')), '6. Stats has no advice of the coach\'s at its head');

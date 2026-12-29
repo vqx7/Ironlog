@@ -183,9 +183,9 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   n0 = fake.errors.length;
   await C.reload(); await wait(2500);
   // 3.0: "More" is a page of Settings. The version stands at the right of its first row, and the count of errors under
-  // the name of the row "Diagnostics", read here as one line: "Diagnostics · 3 logged errors".
+  // the name of the row "Diagnostics", or, open, over its list: "3 logged errors".
   const more = async () => { await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(300); return C.ev(() => { const L = window.__ironlog; const said = [...document.querySelectorAll('#diag > summary .a')].map(e => [...e.children].map(x => x.textContent.trim()).join(' · ')); const t = [...document.querySelectorAll('#setPage[data-g="more"] #set-version .v, #setPage p, #setPage li')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).concat(said).filter(x => /^Version|logged error|^rows|^import/.test(x)); const all = L.logBuf.map(e => `${e.a}: ${e.m}`); const net = all.filter(x => /No connection/.test(x)); return { t, log: net, others: all.length - net.length, diag: L.rowsDiag() }; }); };
-  const counted = (m, n) => (n === 0 ? !m.t.some(x => /logged error/.test(x)) : m.t.some(x => new RegExp(`· ${n} logged errors?$`).test(x)));
+  const counted = (m, n) => (n === 0 ? !m.t.some(x => /logged error/.test(x)) : m.t.some(x => new RegExp(`^${n} logged errors?$`).test(x)));
   const nl = await more();
   ok(nl.t.some(x => /^Version/.test(x)) && nl.log.length > 0 && counted(nl, nl.others) && !nl.t.some(x => /No connection/.test(x)) && !since(n0).some(r => /^rows/.test(r.area)), 'NEW-270: a rows request with no signal is no logged error in Settings > More and is not sent; its line stays in the log', { more: nl.t, log: nl.log, sent: since(n0) });
   ok(nl.diag && !/off/i.test(nl.diag.line), 'NEW-270: and the rows stay on for the next sync', nl.diag);

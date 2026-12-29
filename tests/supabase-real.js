@@ -275,4 +275,4 @@ drop function if exists public.docs_frozen(), public.docs_preview_frozen(), publ
   if (!FAKE) psql(`delete from public.records; delete from public.docs; delete from public.app_errors; delete from public.records_preview; delete from public.docs_preview; delete from public.app_errors_preview; delete from public.feedback;`);
   if (fake) await fake.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
-})().catch(e => { console.log('FAIL crash', (e && e.stack) || e); process.exit(1); });
+})().catch(e => { console.log('FAIL crash', (e && e.stack) || e, (e && e.serverSaid) ? 'the server said: ' + e.serverSaid : ''); process.exit(1); });

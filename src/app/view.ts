@@ -217,7 +217,11 @@ function iAlone(el: HTMLElement): boolean {
 export function markupOf(part: Part): string {
   const box = document.createElement('div');
   render(part, box);
-  return box.innerHTML.replace(/<!--[^]*?-->/g, '');
+  const marks = document.createTreeWalker(box, NodeFilter.SHOW_COMMENT),
+    out: Node[] = [];
+  while (marks.nextNode()) out.push(marks.currentNode);
+  for (const m of out) m.parentNode?.removeChild(m);
+  return box.innerHTML;
 }
 
 /* The app's own fixed markup (icons.ts: the logo, the icons drawn in its

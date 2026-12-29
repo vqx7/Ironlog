@@ -47,7 +47,7 @@ const readBack = raw => {
         if ((m = / ([\d.]+) or more is fine at first/.exec(said))) see('the fewest fine at first', !!t && t.r != null && +m[1] === fine(p.repMin), fine(p.repMin));
         // The load that comes next and each way it comes: the reps, the workouts left or the day it is asked again; or that it is too far.
         if (q.why.k === 'more' && q.why.next != null) {
-          m = /([−+]?[\d.]+)[^.]*(?:\.\d+[^.]*)* once every (?:set|hold) reaches ([\d.]+)/.exec(said);
+          m = /([−+]?\d+(?:\.\d+)?)[^.]*(?:\.\d[^.]*)* once every (?:set|hold) reaches ([\d.]+)/.exec(said);
           const { at, left, until, next } = q.why, more = /after (\d) more workouts? like this/.exec(said), day = /(?:again|or) from (\w+ \d+)/.exec(said), far = /is too far from/.test(said);
           const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], when = until && `${months[+until.slice(5, 7) - 1]} ${+until.slice(8)}`;
           see('the next load and when it comes', said.includes(L.loadLabel(ex, next)) && (at != null ? !!m && +m[2] === at : !m && /If your gym has a weight in between, type it\.$/.test(said)) && (left != null ? !!more && +more[1] === left : !more) && (until ? !!day && day[1] === when : !day) && far === (at == null && left == null && !until), `${next} at ${at}, ${left} left, ${until}`);

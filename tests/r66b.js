@@ -97,8 +97,8 @@ async function liftTap(H, act, b) {
 }
 
 async function phone(start, o = {}) {
-  const setup = async ctx => { await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T09:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);  if (o.setup) await ctx.addInitScript(o.setup); };
-  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, setup, w: o.w || 390, h: 844 });
+  const setup = async ctx => { if (o.setup) await ctx.addInitScript(o.setup); };
+  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, clock: start + 'T09:00:00', setup, w: o.w || 390, h: 844 });
   if (o.P) {
     P.page.on('pageerror', e => P.errors.push('pageerror: ' + e.message));
     await P.page.route('**/*', require('./h').__serve || (r => r.continue()));
@@ -499,7 +499,7 @@ const stored = H => H.ev(async secret => {
       // which the menu's Load step button names, and this compares the buttons' look.
       ['an exercise menu', "L.state.settings.onboarded = true; for (const e of L.state.exercises) e.inc = 5 * 0.45359237; L.ui.tab = 'today'; L.render(); document.querySelector('.hero [data-act=\"startSession\"]').click(); L.ACT.bMenu({ dataset: { b: '0' } });"]
     ];
-    const BUTTONS = PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; });
+    const BUTTONS = PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw, .ob-opt:not(.primary)')].map(e => { const cs = getComputedStyle(e); return { page: !e.closest('#modal'), k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; });
     const read = async (file, dark, code) => {
       const P = await open(file, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
       await P.page.evaluate(`(L => { L.state.settings.theme = '${dark ? 'dark' : 'light'}'; ${code} })(window.__ironlog)`);
@@ -517,25 +517,35 @@ const stored = H => H.ev(async secret => {
     const keyed = list => { const seen = {}; return list.map(x => ({ ...x, key: x.k + '#' + (seen[x.k] = (seen[x.k] || 0) + 1) })); };
     // The look of a button is all but where its sheet puts it: its margins and the width it is given.
     const look = s => s.split(';').filter(x => !/^(margin-|width=)/.test(x)).join(';');
+    // A button on a page, on no sheet, has the fill and the edge r65.2 gave its first page's own (.ob-opt), and the rest of
+    // a full-width button's look: beside another button on the page, the two match.
+    const FILL = /^(background-color|border-top-color)=/;
+    const fill = s => s.split(';').filter(x => FILL.test(x)).join(';'), shape = s => look(s).split(';').filter(x => !FILL.test(x)).join(';');
     const { SHEETS } = require('./sheetstates');
     const off = []; let n = 0;
     for (const dark of [false, true]) {
       const old = [];
-      for (const [, code] of STATES) old.push(keyed(await read(R652, dark, code)));
-      const looks = new Set(old.flat().map(x => look(x.s)));
+      const fills = new Set();
+      for (const [, code] of STATES) {
+        const r = await read(R652, dark, code);
+        for (const x of r) if (x.k.startsWith('ob') && x.page) fills.add(fill(x.s));
+        old.push(keyed(r.filter(x => !(x.k.startsWith('ob') && x.page))));
+      }
+      const looks = new Set(old.flat().map(x => look(x.s))), shapes = new Set(old.flat().map(x => shape(x.s)));
+      const known = y => looks.has(look(y.s)) || (y.page && fills.has(fill(y.s)) && shapes.has(shape(y.s)));
       for (const [i, [name, code]] of STATES.entries()) {
         const b = keyed(await read(SOURCE, dark, code));
         n += b.length;
         for (const y of b) {
           const x = old[i].find(z => z.key === y.key);
-          if (x ? x.s !== y.s : !looks.has(look(y.s))) off.push({ name, dark, was: x || null, now: y });
+          if (x ? x.s !== y.s : !known(y)) off.push({ name, dark, was: x || null, now: y });
         }
       }
       // Every sheet the app opens now (tests/sheetstates.js): each full-width button on it looks as one of r65.2's.
       const P = await open(SOURCE, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
       for (const [name, seed, taps] of SHEETS) {
-        await P.page.evaluate(`(async () => { const L = window.__ironlog; L.ui.modal = null; document.getElementById('modal').hidden = true; L.state = L.normalize({ v: L.state.v }); L.ui.pages = []; L.state.settings.theme = '${dark ? 'dark' : 'light'}'; { ${seed} } L.render(); { ${taps} } await new Promise(r => setTimeout(r, 40)); })()`);
-        for (const y of await P.page.evaluate(BUTTONS, PROPS)) { n++; if (!looks.has(look(y.s))) off.push({ name, dark, was: null, now: y }); }
+        await P.page.evaluate(async ([theme, seed, taps]) => { const L = window.__ironlog; L.ui.modal = null; document.getElementById('modal').hidden = true; L.state = L.normalize({ v: L.state.v }); L.ui.pages = []; L.state.settings.theme = theme; const AsyncFunction = (async () => {}).constructor; await new AsyncFunction('L', seed)(L); L.render(); await new AsyncFunction('L', taps)(L); await new Promise(r => setTimeout(r, 40)); }, [dark ? 'dark' : 'light', seed, taps]);
+        for (const y of await P.page.evaluate(BUTTONS, PROPS)) { n++; if (!known(y)) off.push({ name, dark, was: null, now: y }); }
       }
       await P.ctx.close();
     }

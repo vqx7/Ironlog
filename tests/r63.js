@@ -52,7 +52,9 @@ const ITEMS = [
   { id: 2, created_at: '2026-10-24T18:00:00Z', category: 'idea', message: 'Add a\nsecond line', reply_to: null, context: {}, screenshot: null, issue_url: null },
   { id: 3, created_at: '2026-10-23T07:30:00Z', category: 'question', message: 'How is RIR read?', reply_to: 'b@example.com', context: null, screenshot: 'https://example.com/x.png', issue_url: 'https://example.com/not-github' }
 ];
-const FB = reader => `window.ironlogFeedback={send(){return new Promise(()=>{});},isReader(){return Promise.resolve(${reader});},inbox(){return Promise.resolve(${JSON.stringify(ITEMS)});}};`;
+/** A value written into a script's text: a tag's angle brackets and the two line ends a script can't hold as their codes. */
+const inScript = v => JSON.stringify(v).replace(/[<>\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+const FB = reader => `window.ironlogFeedback={send(){return new Promise(()=>{});},isReader(){return Promise.resolve(${reader});},inbox(){return Promise.resolve(${inScript(ITEMS)});}};`;
 const ACC = o => OPEN({ kind: 'account', email: '', pw: '', ...o });
 const CSV = 'Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Distance,Seconds\n2026-10-20,Push,Bench Press (Barbell),1,185,8,0,0\n2026-10-20,Push,Bench Press (Barbell),2,185,7,0,0\n2026-10-20,Push,Triceps Pushdown,1,1,40,0,0\n2026-10-20,Push,Plank,1,0,0,0,60\n2026-10-21,Run,Running,1,0,0,5,1800\n2026-10-22,Pull,Mystery Lift,1,100,10,0,0';
 const NOTE = 'Oct 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120\nsomething unreadable here\nCurls 3x10';

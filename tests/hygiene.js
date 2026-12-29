@@ -44,13 +44,14 @@ const ROOT = path.join(__dirname, '..');
 const appFiles = d => fs.readdirSync(path.join(ROOT, 'src', d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? appFiles(d + '/' + e.name) : /\.ts$/.test(e.name) ? [d + '/' + e.name] : []);
 const SRC_CODE = [...fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.js')), ...appFiles('app')];
 const cfg = require('../scripts/config');
+const { inlineScripts, noComments } = require('../scripts/markup');
 // The top-level declarations of the legacy script in a published build: the
 // function the bundle calls last, found strictly (tests/moved.js held each
 // move to it until r54).
 function legacyNames(file) {
   const acorn = require('acorn');
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const app = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).reduce((a, b) => (b.length > a.length ? b : a), '');
+  const app = inlineScripts(html).map(s => s.text).reduce((a, b) => (b.length > a.length ? b : a), '');
   const top = acorn.parse(app, { ecmaVersion: 'latest' }).body.filter(st => !(st.type === 'ExpressionStatement' && st.directive));
   const call = st => st && st.type === 'ExpressionStatement' && st.expression.type === 'CallExpression' ? st.expression.callee : null;
   const outer = top.length === 1 && call(top[0]);
@@ -233,7 +234,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const texts = [];
   for (const [f, k] of files) {
     const raw = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    if (k === 'page') { const t = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, ''); texts.push([f, { code: t, lits: [t] }]); }
+    if (k === 'page') { const t = noComments(raw).replace(/\/\*[\s\S]*?\*\//g, ''); texts.push([f, { code: t, lits: [t] }]); }
     else texts.push([f, read(raw, k === 'ts')]);
   }
   const near = (t, re) => (t.match(new RegExp('.{0,30}' + re.source + '.{0,30}', re.flags.replace('g', ''))) || [''])[0].trim();
@@ -391,7 +392,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
        string, as tests/engine.js's lists name the functions it calls. */
     const printer = ts.createPrinter({ removeComments: true });
     const T = ['tests', 'scripts'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => printer.printFile(ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, d, f), 'utf8'), ts.ScriptTarget.Latest, true)))).join('\n');
-    const named = n => { const x = n.replace(/\$/g, '\\$'); return new RegExp('\\.' + x + '\\b|[\'"`]' + x + '[\'"`]|\\{[^}]*\\b' + x + '\\b[^}]*\\}\\s*=\\s*(window\\.__ironlog|L|E|require)\\b').test(T); };
+    const named = n => { const x = n.replace(/[\\$]/g, '\\$&'); return new RegExp('\\.' + x + '\\b|[\'"`]' + x + '[\'"`]|\\{[^}]*\\b' + x + '\\b[^}]*\\}\\s*=\\s*(window\\.__ironlog|L|E|require)\\b').test(T); };
     const table = e0 => { let e = e0; while (e && (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e))) e = e.expression; return !!e && (ts.isObjectLiteralExpression(e) || ts.isArrayLiteralExpression(e) || ts.isNewExpression(e)); };
     const imported = new Set(), stmts = [];
     for (const f of SRC_CODE.filter(f => f.startsWith('app/'))) {
@@ -964,7 +965,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const crypto = require('crypto'), { spawnSync } = require('child_process');
     const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
-    const scripts = h => [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const scripts = h => inlineScripts(h).map(s => s.text);
     const pageApp = scripts(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).sort((a, b) => b.length - a.length)[0];
     const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'dist-page.json'), 'utf8'));
     const cloud = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase.config.json'), 'utf8'));
