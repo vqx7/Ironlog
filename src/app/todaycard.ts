@@ -124,7 +124,7 @@ function readyEye(c: Card): string {
     light = breakOn(t);
   if (light?.k === 'deload') {
     const n = spanDays(light);
-    return n > 1 ? `Deload · Day ${spanDays({ from: light.from, to: t })} of ${n}` : 'Deload';
+    return n > 1 ? `Deload Day ${spanDays({ from: light.from, to: t })} of ${n}` : 'Deload';
   }
   if (R.schedule !== 'weekly') return dayLabel(R, c.di);
   return c.di === dayOfWeek(t) || noLog() ? 'Today' : `Planned ${DAYS[c.di]}`;

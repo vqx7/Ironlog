@@ -1,5 +1,5 @@
-/* Demo data (V, of an earlier demo: it "feels shitty and demotivates
-   users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?").
+/* Demo data. An earlier demo discouraged the people who opened it, and the
+   next one had a PR every week, which most people don't (V, 2026-12-13).
    It is an intermediate lifter who follows the active routine and the app's
    own double progression: a set adds reps until all reach the top of the
    range, then the load goes up one real step (usualStep) and the reps start

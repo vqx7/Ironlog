@@ -255,6 +255,9 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     const chest = bars.find(b => b.m === 'chest');
     ok(nums(await text('.lp-n .b'))[0] === chest.n, 'which says the number its bar does', [await text('.lp-n'), chest]);
     ok(await ev(() => { const c = window.Chart.getChart('chMuscle'); return !!c && c.data.datasets.some(d => d.data.some(v => v > 0)); }), 'and draws its weeks');
+    // With Reps in Reserve off nothing is rated or left blank, so the chart's key and a tapped bar name neither.
+    const key = await ev(() => { const c = window.Chart.getChart('chMuscle'), at = c.data.datasets.map((_, datasetIndex) => ({ datasetIndex, index: 2 })); c.tooltip.setActiveElements(at, { x: 0, y: 0 }); c.update('none'); return { key: c.legend.legendItems.map(x => x.text), tip: c.tooltip.dataPoints.map(x => x.dataset.label) }; });
+    ok(/^Weekly Sets(,Target \d+ to \d+)?$/.test(key.key.join()) && key.key.join() === key.tip.join(), 'and with Reps in Reserve off its key and a tapped bar say sets and the target alone', key);
     const lifts = await texts('#view .nav');
     ok(lifts.some(l => /Barbell Bench Press.*Main/.test(l)), 'its lifts, main ones first', lifts);
     await fits("A muscle's page"); await tap('.bk');

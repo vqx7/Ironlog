@@ -5,6 +5,8 @@
 //   b  Every control a finger presses is 44 px high and wide where it answers, touch area and all, but for NARROW's.
 //   c  Two buttons side by side have 8 px between them.
 //   d  Text stands out from what is behind it: 4.5 to 1, or 3 to 1 where it is large. Read in each theme.
+//   f  A button and a row of choices look like one: their box, by its fill or its edge, shows against what is behind it. Read in
+//      each theme. And a message on Today gives its words at least half its width.
 //   e  a and b again with the phone's text at its largest, and no size of text in fixed pixels but FIXED's.
 // A chart drawn on a canvas and the 3D body hold no text or control a page can read, so they are not measured.
 // SCREENS_ONLY=plan,recap runs the screens whose name has one of the words.
@@ -44,6 +46,9 @@ const JOINED = [
 const MEDAL = "the number in a medal, a circle of one size: what it was earned for is under it, in text that grows";
 const FIXED = [['.bdg .m', MEDAL], ['.bdg .m.sm3', MEDAL]];
 
+/* A button drawn as words alone, on purpose, and why. */
+const WORDS = [['.fin2 .skip', '"Skip Remaining" beside "Mark All Done": the quiet one of two (V, 2026-12-25)']];
+
 const ALL = SCREENS.filter(([n]) => !ONLY || ONLY.some(w => n.toLowerCase().includes(w)));
 
 /* ---------- the page's side: what is on the screen, measured ---------- */
@@ -63,6 +68,8 @@ const PAGE = () => {
   const colour = c => { if (!rgba.has(c)) { ctx.canvas.width = ctx.canvas.height = 1; ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; rgba.set(c, [d[0], d[1], d[2], d[3] / 255]); } return rgba.get(c); };
   const over = (a, b) => { const k = a[3] + b[3] * (1 - a[3]); return k ? [0, 1, 2].map(i => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / k).concat(k) : [0, 0, 0, 0]; };
   const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  /** How far a button's box stands from what is behind it, at least: the light theme's own buttons on the page are 1.11 to 1. */
+  const SEEN = 1.08;
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const of = n => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()].filter(b => b.width > 0.5 && b.height > 0.5); };
   /** Each run of text on the screen, with its element and its boxes; a field's own text or its gray as well. */
@@ -176,6 +183,21 @@ const PAGE = () => {
     document.documentElement.classList.remove('seeall');
     return out.all();
   };
+  /** f: a button or a row of choices whose box can't be told from what is behind it; one with a picture or a gradient of its own is seen. */
+  const boxless = quiet => {
+    const out = found();
+    for (const e of root().querySelectorAll('.btn,.seg')) {
+      if (!shown(e) || quiet.some(([q]) => e.matches(q))) continue;
+      const s = getComputedStyle(e); if (s.backgroundImage !== 'none' || s.boxShadow.includes('inset')) continue;
+      const layers = []; let drawn = false; for (let p = e.parentElement; p; p = p.parentElement) { const q = getComputedStyle(p); if (q.backgroundImage !== 'none') { drawn = true; break; } const v = colour(q.backgroundColor); layers.push(v); if (v[3] > 0.995) break; }
+      if (drawn) continue;
+      const back = layers.reverse().reduce((b, v) => over(v, b), [255, 255, 255, 1]), fill = over(colour(s.backgroundColor), back), edge = parseFloat(s.borderTopWidth) ? over(colour(s.borderTopColor), back) : back;
+      const seen = Math.max(ratio(fill, back), ratio(edge, back));
+      if (seen < SEEN) out.add(e, name(e), `its box is ${Math.round(seen * 100) / 100} to 1 against what is behind it, needs ${SEEN}`);
+    }
+    for (const m of root().querySelectorAll('.msg:not(.one)')) { const t = m.querySelector('.t'), w = t.getBoundingClientRect().width / m.getBoundingClientRect().width; if (w < 0.5) out.add(t, words(t.innerText).slice(0, 34), `its words have ${Math.round(w * 100)}% of the message's width`); }
+    return out.all();
+  };
   const first = JSON.stringify(window.__ironlog.state);
   const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   window.__m = {
@@ -193,7 +215,7 @@ const PAGE = () => {
       return words(root().innerText + ' ' + document.getElementById('toast').innerText + ' ' + document.getElementById('timer').innerText);
     },
     async measure(px, narrow, joined) { document.documentElement.style.fontSize = px ? px + 'px' : ''; await frame(); const f = fit(), g = gaps(joined), r = reach(narrow); return { fit: f, reach: r.out, gaps: g.out, narrow: r.used, joined: g.used }; },
-    async faint(theme) { document.documentElement.style.fontSize = ''; document.documentElement.dataset.theme = theme; await frame(); return faint(); },
+    async faint(theme, quiet) { document.documentElement.style.fontSize = ''; document.documentElement.dataset.theme = theme; await frame(); return { faint: faint(), box: boxless(quiet) }; },
     /** The height at which all of the screen shows at once, so few texts need a scroll. */
     tall: () => Math.min(12000, 200 + Math.max(...['html', 'body', '#page', '#view', '.sheet', '.sheet-scroll', '.sheet-scroll>*'].flatMap(q => [...document.querySelectorAll(q)].map(e => Math.ceil(e.scrollHeight / 0.8))))),
     unit: () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t'))
@@ -204,7 +226,7 @@ const PAGE = () => {
   const P = await open(FILE, { w: 390, h: 844, touch: true, clock: TODAY + 'T10:00:00', rir: 'on' });
   const { page } = P;
   await page.evaluate(PAGE);
-  const bad = { fit: new Map(), reach: new Map(), gaps: new Map(), faint: new Map(), fitBig: new Map(), reachBig: new Map() }, missed = [], used = { narrow: new Set(), joined: new Set() }, units = new Set(), kinds = new Set();
+  const bad = { fit: new Map(), reach: new Map(), gaps: new Map(), faint: new Map(), box: new Map(), fitBig: new Map(), reachBig: new Map() }, missed = [], used = { narrow: new Set(), joined: new Set() }, units = new Set(), kinds = new Set();
   // One fault of one element is one line, however many screens it is on: what it said, how bad, and where it was met.
   const note = (k, [el, whose, what], at) => { const l = bad[k].get(el) || bad[k].set(el, [new Set(), new Set(), new Set()]).get(el); l[0].add(`"${whose}"`); l[1].add(what); l[2].add(at); };
   const some = (s, n) => [...s].slice(0, n).join(', ') + (s.size > n ? ` and ${s.size - n} more` : '');
@@ -223,7 +245,7 @@ const PAGE = () => {
       }
     }
     await page.setViewportSize({ width: 390, height: await page.evaluate(() => window.__m.tall()) });
-    for (const theme of ['light', 'dark']) for (const x of await page.evaluate(t => window.__m.faint(t), theme)) note('faint', [`${theme}: ${x[0]}`, x[1], x[2]], screen);
+    for (const theme of ['light', 'dark']) { const r = await page.evaluate(a => window.__m.faint(...a), [theme, WORDS]); for (const k of ['faint', 'box']) for (const x of r[k]) note(k, [`${theme}: ${x[0]}`, x[1], x[2]], screen); }
     await page.setViewportSize({ width: 390, height: 844 });
   }
   console.log(`${ALL.length} screens, each at ${SIZES.map(s => s.join('x')).join(', ')}`);
@@ -232,6 +254,7 @@ const PAGE = () => {
   ok(!bad.reach.size, 'b. every control answers on 44 x 44 px at least, but for the narrow ones named here', list('reach'));
   ok(!bad.gaps.size, 'c. two buttons side by side have 8 px between them, but for the joined ones named here', list('gaps'));
   ok(!bad.faint.size, 'd. text stands out from what is behind it, in the dark and the light theme', list('faint'));
+  ok(!bad.box.size, 'f. a button and a row of choices show their box against what is behind them, in both themes, and a message gives its words half its width', list('box'));
   ok(units.size === 1 && [...units][0] === 1.35, "e. the phone's largest text draws the app's 1.35 times as large", [...units].map(String));
   ok(!bad.fitBig.size, "e. a again, with the phone's text at its largest", list('fitBig'));
   ok(!bad.reachBig.size, "e. b again, with the phone's text at its largest", list('reachBig'));

@@ -16,7 +16,7 @@ import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
 import { parkSettle } from './park';
 import { photoForget, photoRemove } from './photo';
 import { picsClear } from './pics';
-import { AUTH, EMAIL_FOR, EMAIL_SENDER, FB, noSignalSaid } from './providers';
+import { AUTH, EMAIL_FOR, EMAIL_SENDER, FB, noSignalSaid, REPORT_KEPT } from './providers';
 import { rec, TRASH_DAYS } from './records';
 import { rowsDiag } from './rows';
 import { oldCopyErased } from './rowsync';
@@ -98,7 +98,7 @@ function privacyLine(): SetRow {
       'Privacy',
       `Your log is saved to your ${APP_NAME} account`,
       `No ads, no tracking. Your log is saved to your ${APP_NAME} account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner.`,
-      `It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} Nothing is sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days.`
+      `It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} ${REPORT_KEPT} Nothing is sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days.`
     );
   if (AUTH())
     return noteLine(
@@ -106,7 +106,7 @@ function privacyLine(): SetRow {
       'Privacy',
       'Nothing is sent without an account',
       'No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner.',
-      `Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email ${EMAIL_FOR}. ${EMAIL_SENDER} A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.`
+      `Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email ${EMAIL_FOR}. ${EMAIL_SENDER} ${REPORT_KEPT} A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.`
     );
   return noteLine(
     'privacy',

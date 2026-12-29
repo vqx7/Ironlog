@@ -2,11 +2,11 @@
 
 Everything that needs you, in one place, with the exact code to paste. Claude keeps this file current: an item moves to Done only when you confirm it, or when Claude can check it from here (and says how it checked). Build work and decisions are tracked in `PENDING.md`; this file is only what you do by hand. Since 2.92 it lists only what is still open; every step as it stood before is kept word for word in `docs/ARCHIVE.md` ("OWNER.md as it stood at 2.91").
 
-Last updated: 2026-12-27. Live: version 2.96. You merged 2.97 (pull request #169) on 2026-12-27; it goes live once you press **Review deployments**, then **Approve and deploy**, on its run: https://github.com/vqx7/Ironlog/actions/runs/52117307627. Next: 2.98, which waits for your yes to its rules.
+Last updated: 2026-12-29. Live: version 2.98 (pull request #172, merged and approved by you on 2026-12-27). Next: 3.0; you get one message when its preview is ready.
 
 ## Now
 
-1. **The Claude app on GitHub is on again** (you, 2026-12-26), so that 2.97 can be built in the cloud with the laptop off (NEW-395). It can change the files that publish the app; Claude never does, and each release still waits for your approval. Suspend it again when the work leaves the cloud. As it was before, from 2026-12-23: suspended. GitHub refused a workflow change pushed from the laptop, and after you suspended the app it refused the build chat's push with a 403 (11:09). To suspend it: GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**.
+1. **The Claude app on GitHub is on again** (you, 2026-12-26), so that the work can go on in the cloud with the laptop off (NEW-395). It can change the files that publish the app; Claude never does, and each release still waits for your approval. Suspend it again when the work leaves the cloud. As it was before, from 2026-12-23: suspended. GitHub refused a workflow change pushed from the laptop, and after you suspended the app it refused the build chat's push with a 403 (11:09). To suspend it: GitHub > your photo > **Settings** > **Applications** > **Installed GitHub Apps** > **Claude** > **Configure** > **Suspend**.
 2. **Done 2026-12-23: your private notes have their second copy** (NEW-430), in your private repository `ironlog-notes`. Claude on the laptop sends what changed at the end of each session.
 3. **Your project's other documents:** done, nothing to do. They came with the project when it was upgraded on 2026-12-26; your export stays on hold, on your word (2026-12-22).
 4. The live site's lock: steps 1 to 9 below are done (2026-12-22). Left: step 11, the day you first open the preview; the first of the two things to clear, on the older laptop, before you open the preview there; and the branch `gh-pages`, deleted on your word from 2026-12-29.
@@ -148,7 +148,7 @@ Leave **Require branches to be up to date** off: the pull requests are merged on
 
 Built in 2.95.4; it works once these steps are done. A phone's browser (Safari or Chrome, not the GitHub app) is enough for all but the first thing to clear, which is done on each computer you used, and step 9. Why: the live site is served from the branch `gh-pages`, which has no rule, so anything that can write to Ironlog can change the live app with no pull request and no test. The preview also sits on the live site's address, so in the same browser an unmerged pull request's code can read the live app's sign-in and log (an iPhone keeps each home-screen app's storage apart; Safari itself doesn't). The change: GitHub publishes the live site itself, only from `main`, and the preview moves to `https://vqx7.github.io/ironlog-preview/`, off ironapp.org. That changes your decision 3, which named `preview.ironapp.org`: code nobody has merged is then never on Ironlog's own name, and there is no DNS step.
 
-The preview has accounts of its own since 2.95.5 (2.95.4 is the last that used the live app's: don't sign in on that one). Your own account is not in it. The first time, tap **Create Account** there, with any email you own and a password you use nowhere else: no email is sent. **Never type your Ironlog password in the preview, whatever it says.** To see your own log in it, tap **Export Backup (.json)** in Ironlog and restore that file in the preview, in Settings > **Your Data**. That copy then sits on the test server, which the checks of every pull request can reach: fine for your own log, never for anyone else's.
+The preview has accounts of its own since 2.95.5 (2.95.4 is the last that used the live app's: don't sign in on that one). Your own account is not in it. The first time, tap **Create Account** there, with any email you own and a password you use nowhere else: no email is sent. **Never type your Ironlog password in the preview, whatever it says.** To see your own log in it, tap **Back Up to a File** (**Export Backup (.json)** before 3.0) in Ironlog and restore that file in the preview, in Settings > **Your Data**. That copy then sits on the test server, which the checks of every pull request can reach: fine for your own log, never for anyone else's.
 
 **Two things to clear first (about 5 minutes):**
 - Before you delete anything: open ironapp.org and check that your whole log is there, the newest workout and the oldest.
@@ -176,9 +176,9 @@ The preview has accounts of its own since 2.95.5 (2.95.4 is the last that used t
 
 Also yours, any time after the move: in Google Search Console, verify ironapp.org and ask for the old preview address to be removed from results.
 
-## Before the old saving method is taken out (2.96)
+## Before the old documents are deleted
 
-1. On each phone in use, yours and each of the others': Settings > **Your Data** > **Export Backup (.json)**, and keep the files. Nobody has to open the app on set days any more: since your word of 2026-12-22, 2.96 moves an old account by itself the next time it opens the app.
+1. On each phone in use, yours and each of the others': Settings > **Your Data** > **Back Up to a File** (**Export Backup (.json)** before 3.0), and keep the files. Nobody has to open the app on set days any more: since your word of 2026-12-22, 2.96 moves an old account by itself the next time it opens the app.
 2. In Supabase, the live project, **SQL Editor**, run the saved query "Accounts on rows", then "Accounts on documents" (both only read; save them under those names if they are not saved yet), and paste both results to Claude. An account in the second list has not moved. It holds nothing up: 2.96 takes out the old way of saving and keeps a small part that reads an old account when it next opens. You keep all eight that were on it on 2026-12-20, until you say otherwise (2026-12-22, which replaced your condition of the day before):
 
 ```sql
@@ -222,7 +222,7 @@ What the right answer looks like, in short (the whole of it is `SUPABASE.md` Par
 - No other table in `public`; `storage`'s `objects` and `buckets` on, with no policy.
 
 ### E4. Old app errors deleted on the day (2 minutes, before anyone new is invited)
-Status: to do, any time after 2.98 is live. The app's own errors are kept 90 days, but an old one goes only when a new one arrives (NEW-517). This has the database delete them once a day by itself. It deletes nothing of a lifter's log. Supabase, the live project > **SQL Editor** > **New query**, paste, **Run**.
+Status: to do now: 2.98 is live. The app's own errors are kept 90 days, but an old one goes only when a new one arrives (NEW-517). This has the database delete them once a day by itself. It deletes nothing of a lifter's log. Supabase, the live project > **SQL Editor** > **New query**, paste, **Run**.
 
 ```sql
 -- Once a day, the app's own errors older than 90 days are deleted, whether or not a new one arrives (2.98).

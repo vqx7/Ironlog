@@ -6,7 +6,7 @@ One page, replaced in place at the end of every session. It says where the work 
 
 One Claude at a time: since 2026-12-26 a thread of V's Claude project, in the cloud (V's go, 2026-12-26; now the thread
 "Build Ironlog release 3.0"), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
-back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "PAUSED" in `private/README.md`,
+back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "Now" in `private/README.md`,
 and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
 
 In the cloud, `private/` is a clone of `ironlog-notes` put inside the repository's folder, as on the laptop. Chromium there is
@@ -30,13 +30,15 @@ Written 2026-12-28, on 3.0's branch before its push.
   the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved; docs/RULES.md, A, B, L and I, the rules.
 - **How it was checked** (Chromium, in the cloud): every suite once on fed37426, no fault of the app left, then each suite a
   later change touches, again. The weeks of use by taps, on c05a60b9: seven weeks, a deload, an injury, a missed week and a
-  change of plan, nothing to fix. 2.98's training checks are run on the settled code. Not run here: WebKit, a real iPhone.
+  change of plan, nothing to fix. The same thread then read what changed since, on 28c9f9e5, with 2.98's training checks
+  (213,120 made-up workouts, every ask as in 2.98): yes. After it only looks and words changed (NEW-565). The security brief
+  and the design brief read 3cab780e. Not run here: WebKit, a real iPhone.
 - **The tests**: size, reach and legibility are held by one suite on every screen (`tests/screens.js`), words by another
   (`tests/wording.js`), both from one list of 167 screens (`tests/sheetstates.js`). Every check that changed is in PENDING.md's
   table with its reason (NEW-554).
-- **The tracker**: of the rows placed in 3.0, 62 are FIXED with their commit and check, 5 are not a problem and 1 was not
-  reproduced; 7 are V's to decide (below). 23 have no release in V's order yet ("after 3.0 (not placed)"). NEW-554 to
-  NEW-564 are new.
+- **The tracker**: of the rows placed in 3.0, 63 are FIXED with their commit and check, 5 are not a problem and 1 was not
+  reproduced; 7 are V's to decide (below). 24 have no release in V's order yet ("after 3.0 (not placed)"). NEW-554 to
+  NEW-566 are new.
 - **Taps** (V, 2026-12-27): `tests/taps.js` does 54 gym actions by their real buttons on 3.0 and on 2.98. None is longer but
   four on a later lift with nothing logged, which opens first: named to V with the preview.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
@@ -56,7 +58,7 @@ Written 2026-12-28, on 3.0's branch before its push.
   2026-12-26 for the work in the cloud (NEW-395). It never does.
 - `private/` has its second copy, in V's private repository `ironlog-notes` (step 5 below). V's plan, his 172 items and all
   his decisions are there (its README says what is what).
-- `docs/OPERATIONS.md` was read through on 2026-12-28, line by line. Its gaps each have a row; whether ironapp.org renews by
+- `docs/OPERATIONS.md` was read through on 2026-12-29, line by line. Its gaps each have a row; whether ironapp.org renews by
   itself is still not known (NEW-535).
 
 ## First, on the laptop
@@ -95,7 +97,7 @@ the session started from an old copy.
    moved, the questions below and what was not checked. V tries it, merges it and approves it.
 2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now).
 3. After the merge: 2.98's page is already in `baselines/`; 3.0's goes there with the next build.
-4. The 23 rows not placed go to the plan's thread for a release each: the look and the logo (items 25, 122, 125, P-3),
+4. The 24 rows not placed go to the plan's thread for a release each: the look and the logo (items 25, 122, 125, P-3),
    the charts (items 89, 102, NEW-505), "Pick for Me" (NEW-502 to NEW-504, NEW-522, NEW-523), the packages (NEW-375,
    NEW-378) and the rest PENDING.md lists.
 5. Left of the tests' own work (V, 2026-12-26 and 2026-12-27): one suite for each part of the app, the suites named after

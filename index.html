@@ -989,7 +989,7 @@ body.obmode #view{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 /* The first page (firstpage.ts). */
 .ob.f1{gap:0;min-height:0;padding:8px 0 0}
 .f1h{font:800 calc(44*var(--t))/1 var(--display);text-transform:uppercase;margin:6px 0 16px;text-wrap:balance}
-.f1 .pair .btn{min-height:50px}.f1 .btn:not(.primary){background:var(--surface-2);border-color:transparent}
+.f1 .pair .btn{min-height:50px}
 .f1l{justify-content:center;margin-top:8px}
 .f1c{text-align:center;margin-top:14px}
 /* The shortest phones: every way in on screen with no scroll. */
@@ -1135,7 +1135,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-inline:7px
 
 /* ---------- today: the hero is the one inked block ---------- */
 .hero{background:var(--hero-bg),var(--hero);color:var(--on-hero);border:0;border-radius:28px;padding:18px 18px 16px;margin:14px 0 14px;box-shadow:var(--hero-rim),var(--hero-shadow)}
-.hero .eyebrow{color:var(--on-hero);opacity:.7}
+.hero .eyebrow{color:var(--on-hero);opacity:.7;text-wrap:balance}
 .hero h2{font-size:calc(54*var(--t));font-weight:800;line-height:.92;margin:6px 0 8px;letter-spacing:.01em;overflow-wrap:anywhere}
 .hero .muted{color:var(--on-hero);opacity:.72}
 .hero .overb{color:var(--yellow)}
@@ -1206,7 +1206,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-inline:7px
 .hl .s{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.45;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .hl .prb{margin-left:6px}
 .hdel{margin-left:auto}
-.gp .btn.sm:not(.primary){background:var(--surface)}
+.sheet .gp .btn.sm:not(.primary),.sheet .panel .btn:not(.primary){background:var(--surface)}
 .sprog{display:flex;align-items:center;gap:10px;margin:8px 0 2px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
@@ -1256,7 +1256,7 @@ button.ns{cursor:pointer}
 .ns>span{font-size:calc(13.5*var(--t));color:var(--muted);text-align:right}
 .ns .bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .ns .bar i{display:block;height:100%;border-radius:99px;background:var(--holo)}
-.bdg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:10px 0 0}
+.bdg{display:grid;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:10px 0 0}
 .bdg>*{min-height:44px;padding:0;border:0;background:none;font:inherit;text-align:center;font-size:calc(12.5*var(--t));line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
 .bdg>button{cursor:pointer}
 .bdg b{display:block;color:var(--ink);font-size:calc(13.5*var(--t));font-weight:650;margin-top:7px}
@@ -1321,8 +1321,10 @@ button.ns{cursor:pointer}
 .seg.fill button{flex:1 1 0;min-width:0;padding:0 4px}
 .seg.five{gap:2px}
 .seg.five button{padding:0;font-size:calc(13*var(--t))}
-.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2);flex:none}
-.sheet .seg{background:var(--field)}
+/* A row of choices shows its box on whatever it lies on: the page, a panel, a sheet, a panel in a sheet. */
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--field);flex:none}
+.gp .seg,.sheet .seg{background:var(--surface-2)}
+.sheet .gp .seg{background:var(--surface)}
 .seg button{min-width:44px;min-height:44px;padding:0 13px;border:0;border-radius:11px;background:none;color:var(--muted);font:600 calc(14*var(--t)) var(--font);cursor:pointer}
 .seg button.on{background:var(--surface-3);color:var(--ink)}
 .bm-wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
@@ -1606,11 +1608,6 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .msg .bs{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:0 8px 0 46px}
 .msg .x{width:44px;height:44px;margin:-10px 0 0 -6px;border:0;background:none;color:var(--on-hero);opacity:.65;display:grid;place-items:center;flex:none;cursor:pointer}
 .msg .kic{width:34px;height:34px}
-/* One button beside a message that can't be put off stands at its right. */
-@media (min-width:360px){
-.msg:not(:has(>.x)):has(>.bs>.btn:only-child){align-items:center}
-.msg:not(:has(>.x)):has(>.bs>.btn:only-child)>.bs{flex:none;margin:0;padding:0 8px 0 0}
-}
 /* An offer said in one line, without an icon: its button and its ✕ beside it (the account, the app, a photo). */
 .msg.one{align-items:center;flex-wrap:nowrap;gap:0 4px;padding:8px 4px 8px 14px}
 .msg.one>.t{padding:0 4px 0 0}
@@ -14816,6 +14813,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var EMAIL_FOR = "signs you in and gets the answer when you report a problem";
   var EMAIL_SENDER = "Resend, an email service, sends the sign-in emails and sees the address.";
+  var REPORT_KEPT = "A report you send is kept, with your email, in a private GitHub repository.";
   var AUTH = () => window.ironlogAuth && typeof window.ironlogAuth.user === "function" ? window.ironlogAuth : null;
   var FB = () => window.ironlogFeedback && typeof window.ironlogFeedback.send === "function" ? window.ironlogFeedback : null;
 
@@ -23604,6 +23602,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
   }
 
   // src/app/graphs.ts
+  var BLANK = "RIR Blank";
   var CS = {
     legendBox: 10,
     legendGap: 12,
@@ -23984,9 +23983,11 @@ ${actions ? b`<div class="ph-a">${actions}</div>
         position: "right",
         grid: { drawOnChartArea: false }
       };
-      mOpts.plugins.legend.labels.filter = (it) => it.text !== "_bandLo";
+      const rated = state.settings.rirMode !== "off";
+      const named2 = (label) => label !== "_bandLo" && (rated || label !== BLANK);
+      mOpts.plugins.legend.labels.filter = (it) => named2(it.text);
       mOpts.plugins.tooltip = {
-        filter: (it) => !(win[it.dataIndex] || { fut: false }).fut || it.datasetIndex > 1,
+        filter: (it) => named2(it.dataset.label) && (!(win[it.dataIndex] || { fut: false }).fut || it.datasetIndex > 1),
         callbacks: {
           title: (its) => {
             const w2 = its[0] ? win[its[0].dataIndex] : void 0;
@@ -24002,13 +24003,13 @@ ${actions ? b`<div class="ph-a">${actions}</div>
           labels: ax.labels,
           datasets: [
             {
-              label: state.settings.rirMode === "off" ? "Weekly Sets" : "RIR Logged",
+              label: rated ? "RIR Logged" : "Weekly Sets",
               data: confV,
               backgroundColor: ax.off.map((o3) => o3 ? stripes(blue) : blue),
               yAxisID: "y"
             },
             {
-              label: "RIR Blank",
+              label: BLANK,
               data: assumV,
               backgroundColor: ax.off.map((o3) => o3 ? stripes(blue, "55") : blue + "55"),
               yAxisID: "y"
@@ -27471,7 +27472,7 @@ ${months.map(
         "Privacy",
         `Your log is saved to your ${APP_NAME} account`,
         `No ads, no tracking. Your log is saved to your ${APP_NAME} account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner.`,
-        `It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} Nothing is sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days.`
+        `It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} ${REPORT_KEPT} Nothing is sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days.`
       );
     if (AUTH())
       return noteLine(
@@ -27479,7 +27480,7 @@ ${months.map(
         "Privacy",
         "Nothing is sent without an account",
         "No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner.",
-        `Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email ${EMAIL_FOR}. ${EMAIL_SENDER} A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.`
+        `Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email ${EMAIL_FOR}. ${EMAIL_SENDER} ${REPORT_KEPT} A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.`
       );
     return noteLine(
       "privacy",
@@ -30344,7 +30345,7 @@ ${group([
     const R2 = activeRoutine(), t4 = today(), light = breakOn(t4);
     if (light?.k === "deload") {
       const n3 = spanDays(light);
-      return n3 > 1 ? `Deload · Day ${spanDays({ from: light.from, to: t4 })} of ${n3}` : "Deload";
+      return n3 > 1 ? `Deload Day ${spanDays({ from: light.from, to: t4 })} of ${n3}` : "Deload";
     }
     if (R2.schedule !== "weekly") return dayLabel(R2, c4.di);
     return c4.di === dayOfWeek(t4) || noLog() ? "Today" : `Planned ${DAYS[c4.di]}`;
@@ -34070,7 +34071,7 @@ ${detail}`
       sub: b`<b>${exName(all[0].id)}</b>${ex0 && all[0].top ? ` ${setShort(ex0, all[0].top)}` : ""}`,
       viz: all[0].line.length > 1 ? line(all[0].line, SPARK_TOP, "mvgt") : A,
       help: "moving",
-      helpBody: `Lifts moving up, fastest first. Each line is the trend over ${wk ? `the ${wk} weeks` : "the weeks"} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,
+      helpBody: `Lifts moving up, the fastest first, new ones last. Each line is the trend over ${wk ? `the ${wk} weeks` : "the weeks"} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,
       body: b`<div class="mvcard">${rows3}</div>`
     });
   }
@@ -40982,7 +40983,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   var NEWS = [
     "<b>Today</b> shows the workout to do next. <b>Change</b> has every other way to train.",
     "<strong>In a workout</strong>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.",
-    "<b>Complete Workout</b> lists what is done and what is left before it saves. The recap then says what you did and what you won.",
+    "<b>Complete Workout</b> saves at once when every set is done, and lists what is left when some are not. The recap says what you did and what you won.",
     "<b>+ Partials</b> and <b>Left and Right</b> are over the keypad while you type reps.",
     "<strong>Every exercise has a page</strong>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.",
     "<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, a muscle that needs work, when one does.",

@@ -18,6 +18,8 @@ import { rangeKey } from './view';
 import { RIR_CALL_TOP } from './formulas';
 import { liftMachineShown, liftWhatShown, LIFT_CHART, liftRange, chartReads } from './liftview';
 
+/** The sets logged without a rating, as the chart's key names them. */
+const BLANK = 'RIR Blank';
 /** How Stats' charts are drawn (Chart.js settings, set by eye): the legend's
     boxes and gap, the most ticks on each axis, about how many ticks a day
     axis gets, the least gap between two axis labels, the radar's legend box,
@@ -669,9 +671,12 @@ export function mountMuscleChart(m: MuscleKey): void {
       position: 'right',
       grid: { drawOnChartArea: false }
     };
-    mOpts.plugins.legend.labels.filter = it => it.text !== '_bandLo';
+    // Named only where drawn: never the band's lower edge, nor blank ratings where ratings are off.
+    const rated = state.settings.rirMode !== 'off';
+    const named = (label: string | undefined): boolean => label !== '_bandLo' && (rated || label !== BLANK);
+    mOpts.plugins.legend.labels.filter = it => named(it.text);
     mOpts.plugins.tooltip = {
-      filter: it => !(win[it.dataIndex] || { fut: false }).fut || it.datasetIndex > 1,
+      filter: it => named(it.dataset.label) && (!(win[it.dataIndex] || { fut: false }).fut || it.datasetIndex > 1),
       callbacks: {
         title: its => {
           const w = its[0] ? win[its[0].dataIndex] : undefined;
@@ -687,13 +692,13 @@ export function mountMuscleChart(m: MuscleKey): void {
         labels: ax.labels,
         datasets: [
           {
-            label: state.settings.rirMode === 'off' ? 'Weekly Sets' : 'RIR Logged',
+            label: rated ? 'RIR Logged' : 'Weekly Sets',
             data: confV,
             backgroundColor: ax.off.map(o => (o ? stripes(blue) : blue)),
             yAxisID: 'y'
           },
           {
-            label: 'RIR Blank',
+            label: BLANK,
             data: assumV,
             backgroundColor: ax.off.map(o => (o ? stripes(blue, '55') : blue + '55')),
             yAxisID: 'y'

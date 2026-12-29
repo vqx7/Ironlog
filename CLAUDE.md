@@ -16,7 +16,7 @@ working offline, with the log on the phone and an optional account that saves it
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
 own. Build r158, version 3.0, state schema v5.
 
-The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
+The Claude artifact version was retired by V on 2026-09-27 (`docs/ARCHIVE.md`): never work on it or republish it.
 An account is saved by its rows, the one way since 2.96. The suites' stand-in account is those rows on a real Postgres engine
 (`tests/pageaccount.js`), and what saved in documents before is gone from the app (2.98) but for the step that moves an old
 account to its rows.

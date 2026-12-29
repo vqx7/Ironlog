@@ -251,7 +251,7 @@ r66 adds: the sign-up bot check, off until V turns it on (threat 3, `OWNER.md` E
 - **The Stitch drafts** (`docs/design/stitch`): pictures V made with Google Stitch, kept for reference; nothing from them
   is in the app's code. Whether they stay in a public repository goes with the brand and legal check at the launch gate.
 - **Theme names.** "Sunset Coast" and "Main Event" are ordinary phrases; no game's or show's name, logo, font, character
-  or slogan is on screen (V, 2026-11-21; held in CLAUDE.md's rules). The brand-name check before a launch is V's.
+  or slogan is on screen (V, 2026-11-21; held in docs/RULES.md). The brand-name check before a launch is V's.
 
 Tracked for later: **192**, a short privacy policy page, and **189**, a lawyer's review of the notice and terms;
 both before the app goes beyond friends. Decisions pending.

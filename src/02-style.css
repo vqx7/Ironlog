@@ -977,7 +977,7 @@ body.obmode #view{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 /* The first page (firstpage.ts). */
 .ob.f1{gap:0;min-height:0;padding:8px 0 0}
 .f1h{font:800 calc(44*var(--t))/1 var(--display);text-transform:uppercase;margin:6px 0 16px;text-wrap:balance}
-.f1 .pair .btn{min-height:50px}.f1 .btn:not(.primary){background:var(--surface-2);border-color:transparent}
+.f1 .pair .btn{min-height:50px}
 .f1l{justify-content:center;margin-top:8px}
 .f1c{text-align:center;margin-top:14px}
 /* The shortest phones: every way in on screen with no scroll. */
@@ -1123,7 +1123,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-inline:7px
 
 /* ---------- today: the hero is the one inked block ---------- */
 .hero{background:var(--hero-bg),var(--hero);color:var(--on-hero);border:0;border-radius:28px;padding:18px 18px 16px;margin:14px 0 14px;box-shadow:var(--hero-rim),var(--hero-shadow)}
-.hero .eyebrow{color:var(--on-hero);opacity:.7}
+.hero .eyebrow{color:var(--on-hero);opacity:.7;text-wrap:balance}
 .hero h2{font-size:calc(54*var(--t));font-weight:800;line-height:.92;margin:6px 0 8px;letter-spacing:.01em;overflow-wrap:anywhere}
 .hero .muted{color:var(--on-hero);opacity:.72}
 .hero .overb{color:var(--yellow)}
@@ -1194,7 +1194,7 @@ table.t .stick-r{position:sticky;right:0;background:var(--bg);padding-inline:7px
 .hl .s{display:block;font-size:calc(14*var(--t));color:var(--muted);line-height:1.45;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .hl .prb{margin-left:6px}
 .hdel{margin-left:auto}
-.gp .btn.sm:not(.primary){background:var(--surface)}
+.sheet .gp .btn.sm:not(.primary),.sheet .panel .btn:not(.primary){background:var(--surface)}
 .sprog{display:flex;align-items:center;gap:10px;margin:8px 0 2px}
 .sprog .band{flex:1 1 auto;margin:0}
 .sprog span{font:700 calc(13*var(--t)) var(--font);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
@@ -1244,7 +1244,7 @@ button.ns{cursor:pointer}
 .ns>span{font-size:calc(13.5*var(--t));color:var(--muted);text-align:right}
 .ns .bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .ns .bar i{display:block;height:100%;border-radius:99px;background:var(--holo)}
-.bdg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:10px 0 0}
+.bdg{display:grid;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:10px 0 0}
 .bdg>*{min-height:44px;padding:0;border:0;background:none;font:inherit;text-align:center;font-size:calc(12.5*var(--t));line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
 .bdg>button{cursor:pointer}
 .bdg b{display:block;color:var(--ink);font-size:calc(13.5*var(--t));font-weight:650;margin-top:7px}
@@ -1309,8 +1309,10 @@ button.ns{cursor:pointer}
 .seg.fill button{flex:1 1 0;min-width:0;padding:0 4px}
 .seg.five{gap:2px}
 .seg.five button{padding:0;font-size:calc(13*var(--t))}
-.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2);flex:none}
-.sheet .seg{background:var(--field)}
+/* A row of choices shows its box on whatever it lies on: the page, a panel, a sheet, a panel in a sheet. */
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--field);flex:none}
+.gp .seg,.sheet .seg{background:var(--surface-2)}
+.sheet .gp .seg{background:var(--surface)}
 .seg button{min-width:44px;min-height:44px;padding:0 13px;border:0;border-radius:11px;background:none;color:var(--muted);font:600 calc(14*var(--t)) var(--font);cursor:pointer}
 .seg button.on{background:var(--surface-3);color:var(--ink)}
 .bm-wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
@@ -1594,11 +1596,6 @@ body.timer-on main{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .msg .bs{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:0 8px 0 46px}
 .msg .x{width:44px;height:44px;margin:-10px 0 0 -6px;border:0;background:none;color:var(--on-hero);opacity:.65;display:grid;place-items:center;flex:none;cursor:pointer}
 .msg .kic{width:34px;height:34px}
-/* One button beside a message that can't be put off stands at its right. */
-@media (min-width:360px){
-.msg:not(:has(>.x)):has(>.bs>.btn:only-child){align-items:center}
-.msg:not(:has(>.x)):has(>.bs>.btn:only-child)>.bs{flex:none;margin:0;padding:0 8px 0 0}
-}
 /* An offer said in one line, without an icon: its button and its ✕ beside it (the account, the app, a photo). */
 .msg.one{align-items:center;flex-wrap:nowrap;gap:0 4px;padding:8px 4px 8px 14px}
 .msg.one>.t{padding:0 4px 0 0}

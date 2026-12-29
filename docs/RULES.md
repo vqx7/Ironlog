@@ -416,7 +416,7 @@ NEW-544; `lines.ts`, the rules alone; `planmax.ts`, the week and the plan max; `
 - **Nothing logged yet:** the first set's load is the lifter's; the others are guessed from it, on the light side (`firstGuess`). Percentages with
   no max: three heavier sets of five find it (`findMax`), and nothing is found unless all three are done.
 - **A style fills in the lines and is no mode** (`fillStyle`): every line can be changed, and one added or taken out makes the plan "Custom".
-  Picking one is one step for Undo, and over a plan built by hand it asks first. "Same Every Set" brings back the lift's own sets and reps.
+  Picking one is one step for Undo, and over a plan built by hand it asks first. "Straight Sets" brings back the lift's own sets and reps.
 - **Held** ("Hold the Weight"), an injury, a deload, a lighter day and the way back after a break stand over all of it, as on any lift.
 - **The reason says what was done** (NEW-550): of a plan of one set, that set and never "every set"; a load that can't be the share named,
   "The nearest to 10% lighter than set 1." or "Nothing lighter here, so the same as set 1."; reps missed, by their date once the lift was
@@ -424,7 +424,7 @@ NEW-544; `lines.ts`, the rules alone; `planmax.ts`, the week and the plan max; `
 - **An account asks for this build only once a plan needs it** (`levelNeeded`, rowsnotes.ts; `tests/mixed.js` 8): an older build would drop the
   lines of an open workout, so from the first such plan it stops saving, keeps its log and says to update. Never before.
 **The muscles that matter most are one list** (V's yes of 2026-12-25; 2.97, NEW-498; `priorityIn`, profile.ts;
-`tests/priority.js`). "Priority Muscles", in Settings under Your Training: every muscle, any number. It decides what is kept
+`tests/priority.js`). "Priority Muscles", in Settings under "You": every muscle, any number. It decides what is kept
 and said first: "Short on Time" cuts their sets last, "Pick for Me" ranks their days and lifts higher, the coach and the one
 thing Stats' Muscles says to do name them first when they are below target (`shortMusclesIn`),
 and their bars come first there. It moves no weekly target. "Raise Weekly Targets", for two of them at most, is a tap of its
@@ -432,7 +432,7 @@ own (`FOCUS_UP`, `MAINT_SHARE`): theirs about 30% up, the other major muscles' a
 off the list, a muscle's raised target goes back too. A focus muscle or a priority from an older build is in the list.
 **A lift stays at its weight when the lifter says so** (item 148; V's yes of 2026-12-26 to the plan; 2.97; `holdsIn`, model.ts;
 `tests/hold-weight.js`). One rule, set on a lift ("Hold the Weight", in "Weight and Equipment" and under "More" on a lift in Plan; the lift's
-own, so on every day and routine) or for every lift ("Push Me to Progress" off, Settings, Your Training; on for everyone until
+own, so on every day and routine) or for every lift ("Push Me to Progress" off, Settings, "You"; on for everyone until
 turned off). A lift held is asked last time's sets at last time's load, "185 lb, same as last time", with nothing to beat and
 no "+1"; its next sets aren't moved, no RIR check is offered on it, and nothing calls it down, without gain or a weak spot. An
 injury, a lighter day, a deload and the way back after a break come first, as on any lift. PRs, bests, trends and the streak
@@ -452,7 +452,7 @@ no setting to fill them in since 2.97, item 87), and a load the lifter typed, em
 the last set that moved them, and Finish asks about ramp-ups only of sets the app neither asked for nor raised the next
 from (NEW-440). A lift's first set, with nothing today and nothing on the lift, is read against its Heaviest available,
 else ten times the heaviest set logged on any exercise (2.81, NEW-269; `ODD_FIRST`). With Your gym's plates set, a bar lift's loads are ones the bar and those
-plates make (r55.1). A week is the seven days from the day the lifter's week starts (Settings > Your Training, **Week
+plates make (r55.1). A week is the seven days from the day the lifter's week starts (Settings > You, **Week
 Starts On**, Monday unset; `weekStartIn`, model.ts; 2.84, V 2026-12-08), everywhere a week is read; a fixed-weekday
 routine keeps its weekdays. A week is read against the plan it ended with (V, 2026-12-08), the same on its last day and
 every day after: this week the plan in use; a past week the plan kept with it (`weekPlans`, by the week holding its
@@ -546,12 +546,13 @@ switched on.
 
 Today's card has two buttons under its start, each with a dropdown triangle: **Change**
 (another way to train today, **Skip It** among them) and **Take a Break** (a Deload, Rest or Injury, a start and a
-length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
-and on a rest day the start is **Train Anyway**, not orange; one message at a time stands above it, in its kind's
+length, ending by itself; Lighter Day is its one-day deload). A break on today is said in the card's small line
+("Deload Day 2 of 7", "Resting"), with **Take a Break** outlined in its colour; a rest day has no start of its own, only the
+next workout with a small **Start Now**. One message at a time shows in the card, over its start, in its kind's
 colour and icon, each declared once in `notices.ts` with what has to be true, its words, its buttons and how it is put off:
-a log not being saved first, then an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
-never with nothing logged yet, when it is simply the first, weeks since the last workout, a workout not done in full for weeks, the offer of a deload
-(`lighterOfferIn`; V, 2026-12-07, NEW-283, and Looking back, above), and last what is only an offer. Stats answers first (V,
+a log not being saved first, then the demo, weeks since the last workout, a workout moved from earlier in the week (**Skip It**,
+**Do** and its name), never with nothing logged yet, when it is simply the first, a workout not done in full for weeks, the offer of a deload
+(`lighterOfferIn`; V, 2026-12-07, NEW-283, and Looking back, above), and last what is only an offer. An injury has a section of its own. Stats answers first (V,
 2026-12-13, NEW-322), and from 3.0 by results before attendance (V, 2026-12-27; section A, below): it opens on
 **Progress** and **Where to Focus**, which took the place of the three tiles (this week's workouts, the streak, the
 lifts with a PR in 4 weeks, a lift counted once: `liftsWithPR`, as Today counts them; NEW-559), then a
@@ -630,7 +631,7 @@ week long (every other day) can't keep weekdays and doesn't ask. Plan's Schedule
 
 short, plain, specific; the number and the action on screen, the reasons in a tip or How this works; no
 em dashes, hype or exclamation marks; the serial comma in any list of three; estimated minutes only through
-`estMin` ("~N min"); the first-run Set up page stays under 400 characters, in lines of 45 at most. Code comments
+`estMin` ("~N min"). Code comments
 explain why, not what, in full sentences, and tell no history: no tracker row, and a build only where the code reads
 what it saved or does (CA-4, `tests/hygiene.js`); the history is docs/ARCHIVE.md's.
 
@@ -647,7 +648,7 @@ One tap is one message: what one tap says is joined, never one over another, and
 (`toast.ts`; `tests/messages.js`). A sheet is the lifter busy with something else: news and the app's one-time notes
 never show over one, and what a tap in the sheet says stands clear of everything pressed there, its Close included, so a
 tap meant for the sheet never meets Undo (3.0, `tests/messages.js` section 9, every sheet at 390 and 320 px); a one-time note goes through `noteOnce`, never its own wait for the toast (2.78.1). Today
-carries one line above its start card, never two (V, 2026-11-25). Only `toast.ts` looks at the toast
+carries one message in its card, never two (V, 2026-11-25). Only `toast.ts` looks at the toast
 (`tests/hygiene.js`).
 
 With reps in reserve on and left blank on nearly every set of the last three workouts, the recap says once that it
@@ -684,7 +685,7 @@ The exceptions, each with its reason:
 - "Workout discarded" with nothing entered: nothing is lost.
 - An edit discarded ("Edits discarded"), and an edit replaced by **Discard and Start** or **Discard and Edit**: its
   saved session stays as it was.
-- **Finish** and saving an edit: what is saved is in History, where it can be edited again, or deleted with Undo.
+- **Complete Workout** and saving an edit: what is saved is in History, where it can be edited again, or deleted with Undo.
 - **Sign Out**: the log stays in the account.
 - **Erase Everything** keeps Undo for the log; pictures go at once, and its question says so. In an account it takes the log's
   rows and any documents left from before its move.

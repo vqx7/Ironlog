@@ -17,7 +17,7 @@ npm run build            # the installable app, into dist/
 node tests/nextload.js   # one suite; npm test runs them all
 ```
 
-Open `index.html` in a browser: that one file is the whole app, no server needed. "Look Around with Sample Data First" fills it.
+Open `index.html` in a browser: that one file is the whole app, no server needed. "Try the Demo" fills it.
 
 **Your first change.** Find a sentence on "Today" in `src/app/today.ts`, change it, `npm run join`, reload. Never edit
 `index.html` by hand: it is built from `src/`.

@@ -97,7 +97,7 @@ function injuryCard(): TemplateResult | null {
   });
 }
 
-/** Lifts Moving lists three, the fastest first. */
+/** Lifts Moving lists three. */
 const MOVING_ROWS = 3;
 /** The lines, in px: beside a lift's name, and the first lift's beside the title. */
 const SPARK = { w: 80, h: 24, pad: 2 },
@@ -123,7 +123,7 @@ function movingCard(): TemplateResult | null {
     sub: html`<b>${exName(all[0].id)}</b>${ex0 && all[0].top ? ` ${setShort(ex0, all[0].top)}` : ''}`,
     viz: all[0].line.length > 1 ? line(all[0].line, SPARK_TOP, 'mvgt') : nothing,
     help: 'moving',
-    helpBody: `Lifts moving up, fastest first. Each line is the trend over ${wk ? `the ${wk} weeks` : 'the weeks'} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,
+    helpBody: `Lifts moving up, the fastest first, new ones last. Each line is the trend over ${wk ? `the ${wk} weeks` : 'the weeks'} it covers, lighter workouts left out; the set beside it is the heaviest of the latest workout.`,
     body: html`<div class="mvcard">${rows}</div>`
   });
 }

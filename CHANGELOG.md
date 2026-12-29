@@ -9,7 +9,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
 Every screen drawn again as one app. The numbers and the training advice are 2.98's, but for what "Stats" says to focus on.
 
 - **"Today" shows the workout to do next**, with "Start Workout" and "Change" for the other ways to train: another day of your
-  plan, "Short on Time", "Limited Equipment", "Pick for Me", "Freestyle" and "Log Cardio". One message at a time sits above it, with its own buttons: weeks since your last workout,
+  plan, "Short on Time", "Limited Equipment", "Pick for Me", "Freestyle" and "Log Cardio". One message at a time shows in its card, over "Start Workout", with its own buttons: weeks since your last workout,
   a workout not done in full for a while, a deload worth taking, "Only on this phone". A day already trained says "Done".
 - **In a workout, the exercise you are on is open.** Each one ahead is a line with its target and next set, ready to tick, in
   any order. A set's number marks it a warm-up in one tap. "Mark All Done" logs every set left of an exercise.
@@ -40,7 +40,8 @@ Every screen drawn again as one app. The numbers and the training advice are 2.9
 - A message over a sheet stays clear of its buttons, so a tap on "Close" can't land on "Undo". After the app closes in a workout, it
   comes back to the exercise you were on.
 - "Settings", the account and the Guide say the same of your email: it signs you in and gets the answer when you report a problem, and
-  Resend, the service that sends the emails, sees it. "Sign Out" offers to remove note pictures too.
+  Resend, the service that sends the emails, sees it. The privacy note adds that a report you send is kept, with your email, in a private
+  GitHub repository. "Sign Out" offers to remove note pictures too.
 - A second weigh-in on one day says it replaced the first, with "Undo". Saving the spreadsheet no longer says a backup was made.
 
 What is gone or moved:
@@ -52,7 +53,10 @@ What is gone or moved:
 - On "Plan", days are moved with the buttons of "Schedule" and "Day Options", and an exercise is added with "+"; dragging a day, or an
   exercise from the library onto one, is gone. Exercises inside a day still drag.
 - Names: "Complete Workout" was "Finish", "Freestyle" was "Blank Session", "Straight Sets" and "Top Set + Back-Offs" were
-  "Same Every Set" and "Heavy, Then Lighter", "Training Max" was "Plan Max", "You" was "Your Training".
+  "Same Every Set" and "Heavy, Then Lighter", "Training Max" was "Plan Max", "You" was "Your Training", "Look" was "Appearance",
+  "Back Up to a File" was "Export Backup" and "Weekly Sets" was "Weekly Volume".
+- "Train Anyway" on a rest day: "Start Now" on the next workout, or "Change", does its job.
+- The sections of "Settings" can no longer be put in an order of your own: they are seven pages. "Today" and "Stats" still can.
 - A phone still on 2.98 is asked to update once your log has partials, two sides, a goal's day or a cleared injury, so it
   can't drop them.
 
