@@ -93,6 +93,24 @@ const g8={...await grid(),chips:await ev(()=>[...document.querySelectorAll('[dat
 await page.click('[data-act="chartRange"][data-id="heat"][data-v="all"]');await page.waitForTimeout(150);
 const gAll=await grid();
 ok(g8.n===28&&g8.chips.join()==='4 Weeks,6 Months,All'&&gAll.n>56&&/^Mon, Jan 5/.test(gAll.first),'the day grid shows 4 weeks, and All reaches back to the first workout '+JSON.stringify({g8,gAll}));
+// Every chart with ranges, by every range it offers (item 88): each shows the weeks its name says, or the whole log
+// from its first entry.
+await ev(()=>{const L=window.__ironlog;L.state.bodyweights=Array.from({length:38},(_,k)=>({id:'w'+k,date:L.addDays('2026-01-05',k*7),kg:80+k*.1}));L.ui.rng={};L.ui.folds['dash:body']=true;L.ui.folds['dash:sub:load']=true;L.invalidate();L.render();});await page.waitForTimeout(200);
+const ranged=async(id,canvas)=>{const out=[];for(const v of await ev(id=>[...document.querySelectorAll(`[data-act="chartRange"][data-id="${id}"]`)].map(b=>b.dataset.v),id)){
+  await page.click(`[data-act="chartRange"][data-id="${id}"][data-v="${v}"]`);await page.waitForTimeout(100);
+  out.push(await ev(([id,canvas])=>{const c=Chart.getChart(document.getElementById(canvas)),x=c.scales.x,on=document.querySelector(`[data-act="chartRange"][data-id="${id}"].on`);
+    return {name:on.textContent,weeks:c.data.labels.length||Math.round((x.max-x.min+1)/7),first:c.data.labels[0]||x.min,last:c.data.labels.at(-1)};},[id,canvas]));}
+  return out;};
+const bw=await ranged('bw','chBW'),vol=await ranged('vol','chVol');
+// Their numbers, worked out from the log on its own: each week's sets times reps, by a log with an empty week in it.
+await ev(()=>{const L=window.__ironlog;L.ui.rng.vol='all';L.ui.rng.muscle='all';L.state.sessions=L.state.sessions.filter(s=>L.weekStart(s.date)!=='2026-03-02');L.invalidate();L.render();});await page.waitForTimeout(150);
+const own=await ev(()=>{const L=window.__ironlog,c=Chart.getChart(document.getElementById('chVol')),k=c.data.datasets[0].data,lb=L.state.settings.unit==='lb';
+  const wk=c.data.labels.map((_,i)=>L.addDays('2026-01-05',i*7)),want=wk.map(w=>L.state.sessions.filter(s=>L.weekStart(s.date)===w).flatMap(s=>s.ex).filter(x=>x.exId==='bench').flatMap(x=>x.sets).filter(t=>t.done!==false).reduce((a,t)=>a+t.w*t.r,0)*(lb?2.20462:1));
+  const only=wk.map(w=>L.state.sessions.filter(s=>L.weekStart(s.date)===w).every(s=>s.ex.every(x=>x.exId==='bench')));
+  return wk.map((w,i)=>[w,k[i],want[i],only[i]]).filter(x=>x[3]);});
+ok(own.length>15&&own.some(x=>x[0]==='2026-03-02'&&!x[1])&&own.every(x=>Math.abs((x[1]||0)-x[2])<=Math.max(1,x[2]*.005)),'and each week\'s weight lifted is its own sets times reps, an empty week nothing: '+JSON.stringify(own.slice(0,12)));
+ok(bw.map(r=>r.name).join()==='8 Weeks,6 Months,All'&&bw.map(r=>r.weeks).join()==='8,26,38'&&bw[2].first===0,'the bodyweight chart shows the weeks each range says: '+JSON.stringify(bw));
+ok(vol.map(r=>r.name).join()==='8 Weeks,6 Months,All'&&vol.map(r=>r.weeks).join()==='8,26,38'&&vol.every(r=>r.last==='This wk')&&vol[2].first==='Jan 5','weight lifted, week by week, too: '+JSON.stringify(vol));
 await page.screenshot({path:'screenshots/n_stats_long.png',fullPage:true});
 ok(!errors.length,'B: no console errors '+errors.join('|'));
 await ctx.close();

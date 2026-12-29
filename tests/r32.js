@@ -455,7 +455,7 @@ const seed = (L, unit, exId, list, rr) => {
       return ev(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; }); };
     // 100 x 9 at RIR 1 is 10 reps to failure, the same band as last time's 100 x 8: a new best estimate. Then 100 x 8 is weaker.
     const t1 = await tick(0, 100, 9), t2 = await tick(1, 100, 8);
-    ok(/New best estimate/.test(t1) && /estimated 1RM [\d.]+\skg/.test(t1), 'L2: the PR toast says "estimated 1RM … kg"', t1);
+    ok(/New best estimate/.test(t1) && /Estimated 1RM [\d.]+\skg/.test(t1), 'L2: the PR toast says "estimated 1RM … kg"', t1);
     ok(!/PR|best/i.test(t2), 'W3: 100 x 8 after 100 x 9 in the same session is not announced', t2);
     await P.page.fill('.sg input[data-f="r"][data-b="0"][data-s="2"]', '105'); await P.page.dispatchEvent('.sg input[data-f="r"][data-b="0"][data-s="2"]', 'change');
     await P.page.click('[data-act="sDone"][data-b="0"][data-s="2"]'); await new Promise(r => setTimeout(r, 200));

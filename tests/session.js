@@ -4032,7 +4032,7 @@ const mAlt = P => P.tap('#modal [data-act="mAlt"]', 250);
     let m = await P.modal();
     const typed = await P.ev(() => (document.getElementById('varName') || {}).value);
     const picked = await P.ev(() => [...document.querySelectorAll('#modal [data-act="varKind"]')].map(x => x.dataset.v + ':' + x.getAttribute('aria-pressed')));
-    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts With Barbell Bench Press Same history, targets and PRs Separate Own history, targets and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
+    ok62(m && m.kind === 'variation' && /^Make a Variation ✕ Name/.test(m.text) && /Counts With Barbell Bench Press Same history, targets, and PRs Separate Own history, targets, and PRs/.test(m.text) && typed === 'Barbell Bench Press' && JSON.stringify(picked) === '["with:false","own:true"]' && m.buttons.includes('Make and Swap In') && m.buttons.includes('Cancel'), 'its sheet: a name to start from, Counts with or Separate (Separate picked), Make and Swap In', { m, typed, picked });
     // The original's own name is not a variation.
     await P.tap('#modal [data-act="varMake"]', 250);
     ok62((await P.modal() || {}).kind === 'variation' && /^An exercise already has that name\. Pick another\.$/.test(await P.toast()), 'its own name unchanged: "An exercise already has that name. Pick another.", nothing made', await P.toast());

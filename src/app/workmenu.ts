@@ -59,7 +59,7 @@ export function wkmenuSheet(): TemplateResult | null {
       ? row(
           'chkOpen',
           'How Do You Feel?',
-          chkSaid(d.chk) || 'Sleep, soreness and energy, then a lighter day if you want one'
+          chkSaid(d.chk) || 'Sleep, soreness, and energy, then a lighter day if you want one'
         )
       : nothing,
     d.ex.some(b => b.prevL?.length && !b.same && b.sets.some(s => !s.done && !s.warm))

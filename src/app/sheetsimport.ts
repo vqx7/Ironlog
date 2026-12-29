@@ -35,12 +35,12 @@ const frame = (t: string, body: TemplateResult) =>
   html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
 
 /** What the first step's tip says can be imported. */
-const WHAT_TIP = `Notes: a date on its own line, then an exercise a line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
+const WHAT_TIP = `Notes: a date on its own line, then an exercise a line with its sets, like 185x8, 185x7, or 3x10 @ 120, and your weight, like bodyweight 182. A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
 
 function inputStep(m: ImpInputModal): TemplateResult {
   return frame(
     'Import Workouts',
-    html`<p class="small muted u-m0-0-8">Notes, a spreadsheet or another app's export. You check it before it is saved.</p>
+    html`<p class="small muted u-m0-0-8">Notes, a spreadsheet, or another app's export. You check it before it is saved.</p>
     <label class="btn primary fullw u-posrel">Choose a File<input type="file" id="impFile" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,text/plain,application/json" class="u-posabs_w1_h1_o0"></label>
     <p class="small muted u-m10-0-4">or paste it</p>
     <textarea id="impText" aria-label="Paste your log" class="u-minh160_fs14" placeholder=${'Sep 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120'}>${m.text || ''}</textarea>
@@ -55,7 +55,7 @@ function mapStep(m: ImpPreviewModal): TemplateResult {
   const tab = m.tab;
   const head = (tab && tab.rows[0]) || [];
   const opt = (f: string, label: string, need?: boolean) =>
-    html`<label class="field">${label}${need ? '' : html` <span class="muted">(Optional)</span>`}<select data-mapf=${f}><option value="">None</option>${head.map(
+    html`<label class="field">${label}${need ? '' : html` <span class="muted">Optional</span>`}<select data-mapf=${f}><option value="">None</option>${head.map(
       (h, i) =>
         html`<option value=${String(i)} ?selected=${!!tab && tab.map[f] === i}>${String(h || 'Column ' + (i + 1)).slice(0, COL_CHARS)}</option>`
     )}</select></label>`;

@@ -570,7 +570,7 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
       `${week} of ${t.lo}-${t.hi} ${span}${x.def > 0 ? `, ${r1(x.def)} short of target` : ', at or above target'}.`
     );
   else if (aim) out.push(`${week} ${span}. ${aim.lo} to ${aim.hi} a week is usual.`);
-  else out.push(`${week} ${span} (tracked only, no target).`);
+  else out.push(`${week} ${span}. Tracked only, with no target.`);
   out.push(
     x.last == null
       ? `Not trained hard in the last ${RECOVERY.window / WEEK_DAYS} weeks.`
@@ -896,7 +896,7 @@ export function trimPlanIn(
     if (x.keep === 0 && !x.started) changes.push(`Skip ${name}`);
     else
       changes.push(
-        `${name}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? ` (${x.done} done)` : ''}`
+        `${name}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? `, ${x.done} done` : ''}`
       );
   }
   return { bl, changes, est: cost(), over: !fits() };

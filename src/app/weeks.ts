@@ -770,7 +770,7 @@ function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
    how many planned workouts were done is still said as it was (adherenceIn). */
 /** What makes a week count, and what never ends the streak, as Rewards and Stats' Consistency both say it. */
 export const STREAK_RULE =
-  'A week counts with as many workouts as your plan has, of any kind. A deload, rest or injury never ends it.';
+  'A week counts with as many workouts as your plan has, of any kind. A deload, rest, or injury never ends it.';
 /** The week starting `ws` as the streak reads it: weekDoneIn's answer, a short week with a lighter day or an injury looked after read as one that asked nothing. */
 function weekForStreakIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const was = weekDoneIn(M, ws);

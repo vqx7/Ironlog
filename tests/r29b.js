@@ -189,7 +189,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = 105; b.sets[0].r = 8; b.sets[0].rir = 2; L.render(); });
       await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
       const t = await ev(() => document.getElementById('toast').innerText);
-      ok(/^Weight PR: Barbell Bench Press, .*heaviest before .*best estimate now \d+\)$/.test(t), 'the toast says Weight PR, what it beat, and the new best estimate', t);
+      ok(/^Weight PR: Barbell Bench Press, .*\. Heaviest before .*, best estimate now \d+$/.test(t), 'the toast says Weight PR, what it beat, and the new best estimate', t);
     } else ok(false, 'could not build a session block for the toast check');
     ok(!P.errors.length, 'no page errors (PRs)', P.errors);
     await P.browser.close();
@@ -334,7 +334,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       L.state.settings.onboarded = true; L.ACT.startFree(); L.ACT.mClose(); const d = L.state.draft; d.ex = [L.newBlock('pullup', { sets: 1, repMin: 6, repMax: 10, rir: 2, rest: 0 })]; d.ex[0].sets[0].w = 5 * 0.45359237; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].rir = 2; L.render(); return true; });
     await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
     const bt = await ev(() => document.getElementById('toast').innerText);
-    ok(/^Weight PR: Pull-Up/.test(bt) && /heaviest before BW\b/.test(bt) && !/before 0/.test(bt), '6. a weighted pull-up past bodyweight says heaviest before BW, never 0 lb', bt);
+    ok(/^Weight PR: Pull-Up/.test(bt) && /Heaviest before BW\b/.test(bt) && !/before 0/.test(bt), '6. a weighted pull-up past bodyweight says heaviest before BW, never 0 lb', bt);
     // 5. A heavier set that did not raise the estimate is no PR (one PR on every screen, r58): no PR mark on the chart, a plain point.
     const tt = await ev(async () => { const L = window.__ironlog; L.state.draft = null;
       const S = (id, d, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w, r, rir: 0, warm: false }] }] });

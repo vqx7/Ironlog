@@ -226,7 +226,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
             : `take ${fmtWIn(M, w - top)} ${UIn(M)} of help off`;
       const most = y.cap != null && w >= y.cap - EPS_SAME ? ', the heaviest available,' : '';
       if (ex.timed)
-        return `${did('reached', `${plan.repMax}s`)}: ${go}${ex.bw ? ' (a plate or a vest)' : ''}${most} and aim for ${plan.repMin}s+.`;
+        return `${did('reached', `${plan.repMax}s`)}: ${go}${ex.bw ? ', a plate or a vest' : ''}${most || (ex.bw ? ',' : '')} and aim for ${plan.repMin}s+.`;
       if (y.run) {
         const three =
           y.rir != null
@@ -251,7 +251,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
           : `You did ${reps} last time, ${ex.timed ? `${repStep(ex)}s` : 'one rep'} more than before.`;
       }
       const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, what)} at ${at}`;
-      const over = y.over ? ` (a ${what} past ${plan.repMax}${s} counts as ${plan.repMax}${s})` : '';
+      const over = y.over ? `, a ${what} past ${plan.repMax}${s} counting as ${plan.repMax}${s}` : '';
       return y.end
         ? [`${beat}${over}.`, STAYS[y.end] && `${STAYS[y.end]}, so the ${ex.timed ? 'seconds' : 'reps'} go up.`]
             .filter(Boolean)
@@ -314,7 +314,7 @@ const HARDER: Record<End, string> = {
   heaviest: NO_MORE,
   fixed: NO_MORE,
   unhelped: 'To make it harder: do the lift without the machine.',
-  bodyweight: `To make it harder: add a little load, a belt or a vest, and type it, or ${SLOW}.`,
+  bodyweight: `To make it harder: add a little load, a belt, or a vest, and type it, or ${SLOW}.`,
   core: CAN_LOAD
 };
 

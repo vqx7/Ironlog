@@ -49,8 +49,9 @@ const errors = [];
     const P = await open(FILE, { w: 390, h: 844, touch: true, clock: '2026-12-18T10:00:00' });
     await P.page.evaluate(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'kept', date: '2026-12-10', t: 1, dayName: 'Kept', ex: [{ exId: 'bench', note: '', sets: [{ w: 80, r: 8, rir: null, warm: false, drop: false }] }] }); L.state = L.normalize(L.state); L.saveNow(); });
     await wait(300);
-    // The next start throws part way: the page's first listeners can't be added.
-    await P.page.addInitScript(() => { const add = window.addEventListener; let n = 0; window.addEventListener = function (k, ...a) { if (k === 'appinstalled' && !n++) throw new Error('made to fail'); return add.call(this, k, ...a); }; });
+    // The next start throws part way: the page's first listeners can't be added (the app's own, once the page is there;
+    // the packaged copy has one of its own in its head).
+    await P.page.addInitScript(() => { const add = window.addEventListener; let n = 0; window.addEventListener = function (k, ...a) { if (k === 'appinstalled' && document.body && !n++) throw new Error('made to fail'); return add.call(this, k, ...a); }; });
     await P.page.reload(); await wait(1200);
     const got = await P.page.evaluate(() => { const e = document.getElementById('lost'); return e && { says: e.querySelector('p').textContent, buttons: [...e.querySelectorAll('button')].map(b => b.textContent), tall: Math.min(...[...e.querySelectorAll('button')].map(b => b.getBoundingClientRect().height)), rest: [...document.body.children].filter(c => c.id !== 'lost').every(c => c.hasAttribute('inert')) }; });
     ok(got && /couldn't start\. Your log is still on this phone\./.test(got.says) && got.buttons.join() === 'Try Again,Save My Log' && got.tall >= 44 && got.rest, 'a start that fails says so, with "Try Again" and "Save My Log", and nothing else to tap', got);

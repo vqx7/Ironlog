@@ -133,7 +133,7 @@ ${
 }
 ${subsection(
   'today:tape',
-  `Tape measurements (${LU()})`,
+  `Tape Measurements (${LU()})`,
   html`<div class="grid2 u-aiend">${heightField()}<span></span></div>
 <div class="grid3 u-mt10">${MEAS.map(([k, l]) => html`<label class="field">${l}${inUnit(LU(), html`<input type="text" inputmode="decimal" id=${'ms_' + k}>`)}</label>`)}</div>
 ${whtrLine(true)}

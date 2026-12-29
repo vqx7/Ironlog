@@ -193,7 +193,7 @@ const shut = async P => { if (P.errors.length) ok(false, 'no error on the page',
   }
   if (run(7)) {
     const P = await planPage(FILE, { items: ITEMS }); await plan(P, 'u1'); await tap(P, '.ied [data-act="styleOpen"]'); await wait(200);
-    is(await ev(P, () => [...document.querySelectorAll('#modal [data-act="stylePick"] span')].map(e => e.innerText)), ['3 × 8-10', '1 × 5, then 3 × 8-10', '12, 10, 8, 6 reps, heavier each set', '3 weeks of 5, 3 and 1 reps, from a training max', 'Your own sets, percentages and weeks'], '7. nothing logged: the sheet makes up no weight'); ok(/Weights show after your first workout\./.test((await text(P, '#modal p')).join()), '7. and says when they come');
+    is(await ev(P, () => [...document.querySelectorAll('#modal [data-act="stylePick"] span')].map(e => e.innerText)), ['3 × 8-10', '1 × 5, then 3 × 8-10', '12, 10, 8, 6 reps, heavier each set', '3 weeks of 5, 3, and 1 reps, from a training max', 'Your own sets, percentages, and weeks'], '7. nothing logged: the sheet makes up no weight'); ok(/Weights show after your first workout\./.test((await text(P, '#modal p')).join()), '7. and says when they come');
     await tap(P, '#modal [data-act="stylePick"][data-k="heavy"]'); await wait(250); is([(await rows(P)).map(x => x[1]), (await text(P, '.ied .rwn')).join()], [['–', '–'], 'Weights show after your first workout.'], '7. a dash for each, and the same line');
     await style(P, 'u1', '531'); is([await said(P, 'u1'), await P.page.inputValue('.ied [data-pmax]'), (await text(P, '.ied .grid3 p.two'))[0]], ['5/3/1, no training max yet', '', 'Type about 90% of your best, or leave it blank: your first workout finds it.'], '7. "5/3/1": no max made up, and what to do about it');
     await shut(P);

@@ -447,7 +447,7 @@ const FILE = process.argv[2] || 'index.html';
     const s1 = await tick(0, 155, 8), s2 = await tick(1, 157.5, 8), s3 = await tick(2, 155, 9);
     ok(Math.abs(s1.w - lb(155)) < 1e-9 && s1.pr == null && !/PR|best/i.test(s1.toast), 'live: 155 lb x 8 after 70 kg x 8 is not marked or announced (r53: Weight PR)', s1);
     ok(s2.pr === 'Weight PR' && /Weight PR: Barbell Bench Press/.test(s2.toast), 'live: 157.5 lb x 8 is a weight PR', s2);
-    ok(s3.pr === 'Best' && /estimated 1RM 199\slb; was 192\)/.test(s3.toast), 'live: 155 lb x 9 is a new best estimate, 199 lb as logged (155 lb x 9), was 192 (70 kg x 8)', s3);
+    ok(s3.pr === 'Best' && /Estimated 1RM 199\slb, was 192$/.test(s3.toast), 'live: 155 lb x 9 is a new best estimate, 199 lb as logged (155 lb x 9), was 192 (70 kg x 8)', s3);
     await ev(() => { const L = window.__ironlog; L.state.draft = null; L.state.settings.unit = 'kg'; L.saveNow(); L.render(); });
   }
 

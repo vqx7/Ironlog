@@ -280,15 +280,15 @@ export function prBeat(exId: string, s: DraftSet, at: ReadDay, before: readonly 
   if (!m || !j) return '';
   const { ex } = m;
   if (j.type === 'e1RM') {
-    if (!estSaid(ex)) return ' (your strongest set yet)';
+    if (!estSaid(ex)) return '. Your strongest set yet';
     const was = wasE(ex, j.value, j.prev);
-    return ` (estimated 1RM ${fmtE(ex, j.value)} ${liftU(ex)}${was ? `; was ${was}` : ''})`;
+    return `. Estimated 1RM ${fmtE(ex, j.value)} ${liftU(ex)}${was ? `, was ${was}` : ''}`;
   }
   if (j.type === 'Weight PR') {
-    const was = ex.assist ? `less help than ever` : `heaviest before ${listLabel(ex, j.prevW, j.prevU, !ex.bw)}`;
-    return ` (${was}${estSaid(ex) && j.value != null ? `; best estimate now ${fmtE(ex, j.value)}` : ''})`;
+    const was = ex.assist ? 'Less help than ever' : `Heaviest before ${listLabel(ex, j.prevW, j.prevU, !ex.bw)}`;
+    return `. ${was}${estSaid(ex) && j.value != null ? `, best estimate now ${fmtE(ex, j.value)}` : ''}`;
   }
-  return j.prevR ? ` (was ${j.prevR} ${ex.timed ? 's' : 'reps'})` : ' (heaviest yet)';
+  return j.prevR ? `. Was ${j.prevR} ${ex.timed ? 's' : 'reps'}` : '. Heaviest yet';
 }
 
 /* ---------- loads as shown ---------- */

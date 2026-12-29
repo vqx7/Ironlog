@@ -59,7 +59,7 @@ import { NEWS } from './news';
 import { state } from './store';
 import { appU } from './live';
 import { UNDO_DAYS } from './storage';
-import { AUTH, FB } from './providers';
+import { AUTH, EMAIL_FOR, EMAIL_SENDER, FB } from './providers';
 import { halfLbl } from './effort';
 import { FAR_ABOVE } from './targets';
 import { whtrBands } from './statsbody';
@@ -135,7 +135,7 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
   const accts = !!AUTH();
   const where = accts
     ? `<p><b>Without an Account</b> your log is on this phone only: deleting the app deletes it. Tap <b>Back Up to a File</b> in <b>Settings</b>, <b>Your Data</b>, and keep it in Files.</p>
-   <p><b>With an Account</b> it is saved there too, and signing in on any device brings it back, with your profile photo if you add one. Only you and the app owner can see them. Your email is used only to sign in and reset your password; nothing is shared or sold. <b>Continue Without an Account</b> on the first page keeps everything on the phone, and the account can be added any time from the menu.</p>`
+   <p><b>With an Account</b> it is saved there too, and signing in on any device brings it back, with your profile photo if you add one. Only you and the app owner can see them. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} Nothing is sold. <b>Continue Without an Account</b> on the first page keeps everything on the phone, and the account can be added any time from the menu.</p>`
     : `<p><b>Your Log</b> is saved in this browser only: clearing its data deletes it. Tap <b>Back Up to a File</b> in <b>Settings</b>, <b>Your Data</b>.</p>`;
   const report = FB()
     ? '<p><b>Report a Problem</b> is in the menu at the top right and in <b>Settings</b>, <b>Help</b>. It needs an account, and never includes your workouts.</p>'
@@ -216,7 +216,7 @@ export function guideSheet(m: { open?: string | undefined }): TemplateResult {
    <p><b>Lighter Workouts You Did Not Mark</b>, such as an imported deload, are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} workouts and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A workout with half or more of its lifts done lighter, marked or read, is a lighter workout, and a week with more than half its workouts lighter is left out of the weekly averages. Lighter workouts in a row against the same earlier workouts, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again; the week they began in stays a deload week, unless most of the lifts lighter that week stayed there too. Rules of thumb.</p>
    <p><b>An Exercise Stopped Early</b>, or cut by <b>Short on Time</b>, is read by the rule above: with fewer sets than usual it sets no target, and still counts toward its trend. <b>Complete Workout</b> asks first when sets are left.</p>
    <p><b>Make It Lighter</b>, offered after a low <b>How Do You Feel?</b> in the <b>Workout</b> ⋯ menu, changes only the exercises not started yet. What you already did at full effort still sets next time's target.</p>
-   <p><b>An Injury</b> flagged on a muscle or a joint, a knee, hip, shoulder, elbow or wrist, with <b>Take a Break</b> pauses targets for exercises that load it and caps their load at last time. Flagged for a week or two, the card asks after it how you are. Cleared, you pick: <b>Ease Back In</b>, the first workout of each of those lifts at ${shareWords(LIGHTER_SET_SHARE)} the sets and about ${pctOf(LIGHT_SHARE)}%, or <b>Pick Up Where I Left Off</b>, the targets from before.</p>
+   <p><b>An Injury</b> flagged on a muscle or a joint, a knee, hip, shoulder, elbow, or wrist, with <b>Take a Break</b> pauses targets for exercises that load it and caps their load at last time. Flagged for a week or two, the card asks after it how you are. Cleared, you pick: <b>Ease Back In</b>, the first workout of each of those lifts at ${shareWords(LIGHTER_SET_SHARE)} the sets and about ${pctOf(LIGHT_SHARE)}%, or <b>Pick Up Where I Left Off</b>, the targets from before.</p>
    <p><b>Changes Apply at Once</b>: a new load step, rep range, or heaviest load reaches the exercises in your workout that you have not started yet.</p>`
     ],
     [

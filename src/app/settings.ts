@@ -57,7 +57,7 @@ function effortRows(): SetList['rows'] {
         ],
         {
           sub: `RIR: reps you could still have done. A set at ${HARD_RIR} or less counts`,
-          tip: 'Off hides RIR: every working set counts toward weekly sets, and estimates use reps alone. On: a set without RIR counts too, so skipping it on some sets is fine; no PR, trend, or target needs it. Calibrated shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.',
+          tip: 'Off hides RIR: every working set counts, and estimates use reps alone. On: an unrated set counts too; nothing needs a rating. Calibrated shifts RIR you call at 4 or less by your usual miss on calibration sets: at most 2 reps. Compounds and isolation lifts each use their own once they have 2. Your log never changes.',
           was: 'effort (rir) rpe'
         }
       )

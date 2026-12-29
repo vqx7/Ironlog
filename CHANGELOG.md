@@ -348,7 +348,7 @@ exercise further down that has nothing logged yet, which opens first.
   "Equipment", with the same sheet. Its pencil names the one in use and keeps its numbers; "Add Equipment" or "Add a
   Machine" starts a new one, said "First time on [name]". "New Machine or Gym" is gone.
 - "Make a Variation": a copy of a lift under a new name, either "Separate" (its own history, targets and PRs, its first
-  load a guess from the lift it came from) or "Counts With" the lift (the same history, targets and PRs under the new
+  load a guess from the lift it came from) or "Counts With" the lift (the same history, targets, and PRs under the new
   name). In a workout, "Make and Swap In".
 - A related lift's first load reads "A guess from [lift]: about ...".
 - A lift's name keeps its i beside its last word.

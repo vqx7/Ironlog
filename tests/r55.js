@@ -500,7 +500,7 @@ const LB = 0.45359237;
     await log([sx('h1', '2026-09-24', 'bench', [6, 10], xs(70, [9, 9, 8, 8])), sx('h2', '2026-10-01', 'bench', [6, 10], xs(70, [11, 11, 9, 10]))]);
     await benchStep(2.5);
     const n5 = await next('bench', P4);
-    ok(n5.target === '40+ reps over 4 sets at 70 kg' && /a set past 10 counts as 10/.test(n5.text), 'after 70 x 11, 11, 9 and 10 on 6 to 10: 40+ reps over 4 sets, the 11s counted as 10 (r54 asked 42+, past what the range holds): ' + n5.target, n5);
+    ok(n5.target === '40+ reps over 4 sets at 70 kg' && /, a set past 10 counting as 10\./.test(n5.text), 'after 70 x 11, 11, 9 and 10 on 6 to 10: 40+ reps over 4 sets, the 11s counted as 10 (r54 asked 42+, past what the range holds): ' + n5.target, n5);
     await start('bench');
     for (let si = 0; si < 4; si++) { await typ(W(si), 70); await typ(R(si), 10); await tick(si); }
     await finish(); let rc = null;

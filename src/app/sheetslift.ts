@@ -131,7 +131,7 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     ])}
     <h4 class="gl">Change</h4>
     ${group([
-      it ? row('setsOpen', 'Sets, Reps and Rest', itemSaid(it.r.days[it.di], it.it, e), { uid: it.it.uid }) : nothing,
+      it ? row('setsOpen', 'Sets, Reps, and Rest', itemSaid(it.r.days[it.di], it.it, e), { uid: it.it.uid }) : nothing,
       row('bSwap', 'Swap', 'Another lift for the same muscles'),
       row('varOpen', 'Make a Variation', 'Same lift, another grip or tempo'),
       nx ? row('bSs', linked ? 'Unlink Superset' : 'Superset with Next', itemName(nx)) : nothing
@@ -140,13 +140,13 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     <button type="button" class="linkbtn tall u-mt8" data-act="bMenuDo" data-op="fbOpen" data-b=${String(m.b)}>Report a Problem</button></div>`;
 }
 
-/** "Sets, Reps and Rest" of a workout's lift: its plan's editor (planlines.ts), the workout open following it. */
+/** "Sets, Reps, and Rest" of a workout's lift: its plan's editor (planlines.ts), the workout open following it. */
 export function setsSheet(m: { uid: string }): TemplateResult | null {
   const f = findItem(m.uid),
     day = f?.r.days[f.di];
   if (!f || !day) return null;
   const begun = state.draft?.ex.some(b => b.exId === f.it.exId && b.sets.some(x => x.done));
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssH"><div class="sheet-h"><h3 id="ssH">Sets, Reps and Rest</h3>${closeX()}</div>
+  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssH"><div class="sheet-h"><h3 id="ssH">Sets, Reps, and Rest</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${itemName(f.it)}. ${begun ? 'Changes your plan from next time on.' : 'Changes today and your plan from now on.'}</p>
     <div class="ied">${setsPart(day, f.it, shownEx(f.it))}</div></div>`;
 }
@@ -388,7 +388,7 @@ export function calibrationSheet(m: {
   if (!b) return null;
   const ex = shownEx(b);
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
-    <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
+    <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, cable, or spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>
     <div class="grid2"><label class="field">${ex.assist ? 'Assist' : 'Load'} (${ex.bw && !ex.assist ? '+' + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m.w != null ? String(m.w) : ''}></label>
     <label class="field">Usual Stop Rep<input type="text" inputmode="numeric" id="calAt" value=${m.at || ''}></label>

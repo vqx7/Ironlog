@@ -527,7 +527,7 @@ const TABLE = {
   dayGone: fixed('tap', 'That routine day no longer exists', 'a routine change on a day removed meanwhile'),
   dayChanged: fixed(
     'tap',
-    'That day changed. Edit it in Plan.',
+    'That day changed. Edit it in **Plan**.',
     "a workout's change kept in the plan on a day changed meanwhile"
   ),
 

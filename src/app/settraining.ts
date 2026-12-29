@@ -147,7 +147,7 @@ function trainingRows(): SetList['rows'] {
     ),
     setSwitch('push', 'Push Me to Progress', {
       sub: "Off: every lift stays at last time's weight",
-      tip: 'Off, nothing asks for more. Records and your streak still count. To hold one lift only, switch on **Hold the Weight** under its **More** in **Plan**.'
+      tip: 'Off, nothing asks for more. **Records** and your streak still count. To hold one lift only, switch on **Hold the Weight** under its **More** in **Plan**.'
     }),
     setRow('priority', 'Priority Muscles', priorityPart(), 'focus raise weekly targets'),
     {
@@ -169,7 +169,7 @@ function bodyRows(): SetList['rows'] {
       'bw',
       'Bodyweight',
       navRow('Bodyweight', 'bwOpen', {
-        sub: 'Counted on pull-ups, dips and push-ups',
+        sub: 'Counted on pull-ups, dips, and push-ups',
         value: last ? `${fmtBody(last.kg)} ${bodyU()}` : 'Not set'
       }),
       'weight weigh-in measurements'
@@ -250,7 +250,7 @@ export function targetLists(): SetList[] {
   ];
 }
 /** What the numbers on the page are, for its explanation. */
-export const TARGETS_HOW = `Weekly sets: a working set counts 1 for its main muscle and 0.5 for a helper. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`;
+export const TARGETS_HOW = `Weekly sets: a working set counts 1 for its main muscle and 0.5 for a helper. Each target is what your plan holds, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes yours off.`;
 
 /* ---------- what changes them ---------- */
 

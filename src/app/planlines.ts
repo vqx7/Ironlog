@@ -335,7 +335,7 @@ const maxFor = (d: Day, it: PlanItem): number | null => {
 
 /** What a style gives, in the lift's own weights where it has any. */
 function styleSaid(d: Day, it: PlanItem, ex: ExerciseLike, k: StylePick): string {
-  if (k === 'custom') return 'Your own sets, percentages and weeks';
+  if (k === 'custom') return 'Your own sets, percentages, and weeks';
   const like = { ...it, sp: styled(it, k) },
     [lines] = weeksOf(like),
     { weeks } = weekAsks(it.exId, planOn(d, like), nextTime(), maxFor(d, it)),
@@ -358,7 +358,7 @@ function styleSaid(d: Day, it: PlanItem, ex: ExerciseLike, k: StylePick): string
     case '531':
       return known
         ? `Week 1: ${lines.map((p, i) => `${at(ws[i], i === lines.length - 1)} × ${p.lo}`).join(', ')} or more`
-        : '3 weeks of 5, 3 and 1 reps, from a training max';
+        : '3 weeks of 5, 3, and 1 reps, from a training max';
   }
 }
 

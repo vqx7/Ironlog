@@ -923,7 +923,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       d.editingId
         ? 'The saved workout stays as it was.'
         : done || cardio
-          ? `${goes}It stays in Recently Deleted for ${TRASH_DAYS} days.`
+          ? `${goes}It stays in **Recently Deleted** for ${TRASH_DAYS} days.`
           : 'What you typed goes with it.',
       'Discard',
       out,

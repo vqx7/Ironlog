@@ -12,7 +12,7 @@ import { FB_ASK, FB_CATS, FB_HINT, FB_IMG_MB, FB_MAX, FB_SHOT_RE, FB_TITLE, FB_W
 import { ENV, backupDue, saveStateNow } from './storage';
 import { acct, cloud } from './store';
 import type { AccountModal, AcctMode, FeedbackModal, FbItem } from './modals';
-import { AUTH, FB } from './providers';
+import { AUTH, EMAIL_FOR, FB } from './providers';
 import { markup, tipButton } from './view';
 import { CAMERA_ICON, MENU_ICON } from './icons';
 import { photoUrl } from './photo';
@@ -143,7 +143,7 @@ function fbItem(x: FbItem): TemplateResult {
     x.issue_url && x.issue_url.startsWith(TICKETS_AT)
       ? html`<p class="small u-m4-0-0"><a href=${x.issue_url} target="_blank" rel="noopener">GitHub issue</a></p>`
       : nothing;
-  return html`<li><div class="u-minw0_f1"><p class="small u-m0"><span class=${'tag ' + (TAG[String(x.category)] || 'blue')}>${String(x.category)}</span> <span class="muted">${String(
+  return html`<li><div class="u-minw0_f1"><p class="small u-m0"><span class=${'tag ' + (TAG[String(x.category)] || 'blue')}>${FB_CATS.find(([k]) => k === x.category)?.[1] ?? String(x.category)}</span> <span class="muted">${String(
     x.created_at || ''
   )
     .slice(0, STAMP_CHARS)
@@ -217,7 +217,7 @@ export function acctSheet(m: AccountModal): TemplateResult {
     m.mode === 'signin'
       ? html`${email}${pw('Password', 'current-password', false)}${err}${m.needCode ? codeField(m) : nothing}${check}${go('Sign In')}<div class="row spread">${link('forgot', 'Forgot password?')}${link('signup', 'Create an Account')}</div>`
       : m.mode === 'signup'
-        ? html`${email}${pw('Password, 8 or more characters', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It signs you in, and gets the answer when you report a problem.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
+        ? html`${email}${pw('Password, 8 or more characters', 'new-password', true)}${err}${check}${go('Create Account')}<p class="small muted u-m0">An email confirms the address. It ${EMAIL_FOR}.</p><div class="row">${link('signin', 'I Have an Account')}</div>`
         : m.mode === 'forgot'
           ? html`${email}${err}${check}${go('Email me a reset link')}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link('signin', 'Back to Sign In')}</div>`
           : m.mode === 'newpw'

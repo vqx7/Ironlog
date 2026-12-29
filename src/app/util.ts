@@ -280,3 +280,5 @@ export function putById<T extends { id: string }>(list: T[], items: readonly T[]
 
 /** A count and its noun: "1 set", "2 sets". */
 export const count = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`;
+/** How often a rotation of so many days comes round, in words. */
+export const everyDays = (n: number): string => (n === 1 ? 'every day' : `every ${n} days`);

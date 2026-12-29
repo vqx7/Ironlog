@@ -150,7 +150,7 @@ export const picsShown = (ids: readonly string[] | undefined): string[] => (ids 
 function picRefusal(f: Blob): string | null {
   const type = (f.type || '').toLowerCase();
   if (type === 'image/svg+xml' || !type.startsWith('image/'))
-    return 'Only photos can be added: JPEG, PNG, HEIC or WebP.';
+    return 'Only photos can be added: JPEG, PNG, HEIC, or WebP.';
   if (f.size > PIC_IN_MAX) return 'That file is too large to be a photo.';
   return null;
 }

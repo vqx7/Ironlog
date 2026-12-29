@@ -447,13 +447,12 @@ const tapAway = P => P.page.mouse.click(195, 420);
   }
 
   if (run(9)) {
-    const { SHEETS } = require('./sheetstates');
+    const { SCREENS } = require('./sheetstates');
     for (const [w, h] of [[390, 844], [320, 568]]) {
       const P = await open(FILE, { w, h, touch: true, clock: '2026-10-24T10:00:00' });
       const S0 = await P.page.evaluate(() => JSON.stringify(window.__ironlog.state));
       let seen = 0; const pressed = [], titled = [], closed = [];
-      for (const [name, seed, taps] of SHEETS) {
-        if (/3D/.test(name)) continue;
+      for (const [name, seed, taps] of SCREENS) {
         const r = await P.page.evaluate(async ([S0, seed, taps]) => {
           const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms)), Run = Object.getPrototypeOf(async () => {}).constructor;
           L.state = L.normalize(JSON.parse(S0)); Object.assign(L.ui, { pages: [], modal: null, tab: 'today' }); L.invalidate();

@@ -63,7 +63,7 @@ export function firstPage(): TemplateResult {
       x =>
         html`<div class="nav"><span class="a"><b>${x.name}</b><span>${x.plan}</span></span><span class="v"><b>${fmtWApp(fromDApp(x.at[u]))} ${u}</b>${x.need}</span></div>`
     ),
-    'Today, for example'
+    'Today, for Example'
   )}</div>
 ${acct.user ? nothing : html`<p class="small muted">No account needed.</p>`}
 ${

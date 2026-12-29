@@ -211,7 +211,7 @@ function askReplace(d: Draft, ok: string, go: () => void): void {
     d.editingId ? 'Discard Your Changes?' : 'Discard the Workout in Progress?',
     d.editingId
       ? 'The saved workout stays as it was.'
-      : `Its sets done stay in Recently Deleted for ${TRASH_DAYS} days.`,
+      : `Its sets done stay in **Recently Deleted** for ${TRASH_DAYS} days.`,
     ok,
     () => discardFor(go),
     true

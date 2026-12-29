@@ -785,7 +785,7 @@ export function coachIn(M: Model): CoachLine {
     return {
       head: 'Every weight stays where it is',
       said: '**Push Me to Progress** is off.',
-      why: 'It is in **Settings**, **You**. Records and your streak still count.',
+      why: 'It is in **Settings**, **You**. **Records** and your streak still count.',
       act: null
     };
   const lighterWk = lighterOfferIn(M);

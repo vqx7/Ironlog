@@ -264,7 +264,7 @@ export function viewHistory(): TemplateResult {
     html`${gone && !hid('trash') ? navRow('Recently Deleted', 'trashOpen', { value: String(gone) }) : nothing}${navRow(
       'Import Workouts',
       'impOpen',
-      { sub: 'From notes, a spreadsheet or another app' }
+      { sub: 'From notes, a spreadsheet, or another app' }
     )}`
   )}</div>${tabFoot('history')}`;
   const cal = html`<button type="button" class="btn sm" data-act="calOpen">Calendar</button>`;
@@ -323,7 +323,7 @@ ${months.map(
       : html`<div class="card" role="status"><p class="u-m0">Nothing found.</p><div class="row u-mt10"><button type="button" class="btn sm" data-act="histClear">Show All</button></div></div>`
   }${
     shown.length > page.length
-      ? html`<button type="button" class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown.length - page.length)} More (${page.length} of ${shown.length})</button>`
+      ? html`<button type="button" class="btn fullw u-mt10" data-act="histMore">${shown.length - page.length > HIST_PAGE ? `Show ${HIST_PAGE} More of ${shown.length - page.length}` : `Show the Last ${shown.length - page.length}`}</button>`
       : nothing
   }${foot}`;
 }

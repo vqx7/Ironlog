@@ -163,7 +163,7 @@ function strongCsv() {
       L.state.sessions = [S('x1', '2026-09-20', 265, 3, 0), S('x2', '2026-09-27', 215, 6, 1)]; L.invalidate();
       const est = L.allTimeBests('bench').est.v;
       return { under: L.prBeat('bench', { w: 225 * LB, r: 7, rir: 1 }, '2026-10-04'), over: L.prBeat('bench', { w: 225 * LB, r: 9, rir: 1 }, '2026-10-04'), was: Math.round(est / LB) }; });
-    ok(t.under === '' && new RegExp(`; was ${t.was}\\)$`).test(t.over) && !/reps to failure/.test(t.over), 'no toast for a set better than the last but not the strongest, and the one said beside a stronger set names the best before it beat, so it never reads wrong beside a higher overall best', t);
+    ok(t.under === '' && new RegExp(`, was ${t.was}$`).test(t.over) && !/reps to failure/.test(t.over), 'no toast for a set better than the last but not the strongest, and the one said beside a stronger set names the best before it beat, so it never reads wrong beside a higher overall best', t);
 
     // Labels that contradicted each other: "301 → 300.7 · up".
     const lt = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const S = (id, d, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'backSquat', sets: [{ w: w * LB, r, rir: 1, warm: false }] }] });

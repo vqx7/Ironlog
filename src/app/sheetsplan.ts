@@ -29,7 +29,7 @@ import type { NewRoutine } from './routines';
 import { closeX } from './sheetsmisc';
 import { state } from './store';
 import type { Day, Routine } from './types';
-import { count, WEEK_DAYS } from './util';
+import { count, everyDays, WEEK_DAYS } from './util';
 import { group, navRow, tap, tipButton } from './view';
 import type { Part } from './view';
 import { planEvidenceNote, planVolume, planVolumeTip, volumeRows } from './volume';
@@ -98,7 +98,7 @@ export function whenTrainSheet(m: { k: string; on: readonly number[]; from?: str
   return sheet(
     'whenH',
     r.name,
-    html`<p class="small muted u-m0-0-8">${week ? count(work.length, 'workout') + ' a week' : `${count(work.length, 'workout')} every ${r.days.length} days`} · ${lo === hi ? estMin(lo) : `${lo} to ${hi} min`} · ${TEMPLATES.find(t => t.key === m.k)?.who}</p>${
+    html`<p class="small muted u-m0-0-8">${week ? count(work.length, 'workout') + ' a week' : `${count(work.length, 'workout')} ${everyDays(r.days.length)}`} · ${lo === hi ? estMin(lo) : `${lo} to ${hi} min`} · ${TEMPLATES.find(t => t.key === m.k)?.who}</p>${
       week
         ? html`<p class="gl">When Do You Train?</p>${weekdayChips(m.on)}
 <p class="small muted" role="status">${ready ? 'With no set days, the next workout waits until you train.' : `Pick ${work.length} days. ${m.on.length} picked.`}</p>

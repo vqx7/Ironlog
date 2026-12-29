@@ -197,7 +197,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(/^v@example\.com .*Sign Out$/.test((await text(A, '#set-email')) || '') && !(await A.ev(() => document.querySelector('#setPage [data-act="acctOpen"]'))), 'Your data shows who is signed in', await text(A, '#set-email'));
   await openSet(A, 'more');
   const pIn = await note(A, '#privacy');
-  ok(pIn.line === 'Privacy Your log is saved to your Ironlog account' && pIn.tip.startsWith("No ads, no tracking. Your log is saved to your Ironlog account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner. It is stored in a Supabase database.") && pIn.tip.includes("An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days."), 'the privacy line says where the log goes, and its i who can see it and what an app error sends (the line\'s words before r69, "syncs to" since 2.78.2 "is saved to", app errors since 2.79)', pIn);
+  ok(pIn.line === 'Privacy Your log is saved to your Ironlog account' && pIn.tip.startsWith("No ads, no tracking. Your log is saved to your Ironlog account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner. It is stored in a Supabase database.") && pIn.tip.includes("An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days."), 'the privacy line says where the log goes, and its i who can see it and what an app error sends (the line\'s words before r69, "syncs to" since 2.78.2 "is saved to", app errors since 2.79)', pIn);
   ok(/Saved to your account/.test(await A.ev(() => document.getElementById('saveState').getAttribute('aria-label'))), 'the header says Saved to your account (Synced before 2.78.2)');
   await openData(A);
   ok(/Saved to Your Account/.test(await A.ev(() => document.getElementById('view').innerText)) && !/Claude account/i.test(await A.ev(() => document.getElementById('view').innerText)), 'Settings says "your account", never "Claude account", in the installed app');
@@ -431,6 +431,12 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const privacy = await K.ev(() => { const e = document.querySelector('#privacy .tipi'); return e ? e.getAttribute('data-tip') : null; });
   await openData(K);
   ok(!!privacy && /Backups of the database are encrypted and kept for 30 days at most\./.test(privacy), 'signed in, the privacy note says the database\'s backups are encrypted and kept for 30 days at most', privacy);
+  // Every use of the email and every service that sees it, wherever the app explains the account (NEW-519): the note
+  // signed in and signed out, the row that shows the address, and the Guide.
+  const USE = /signs you in and gets the answer when you report a problem/i, SEES = /Resend, an email service, sends the sign-in emails and sees the address/;
+  const row = await text(K, '#setPage'), guide = await K.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide', open: '' }); const t = document.querySelector('#modal').textContent; L.ACT.mClose(); return t; });
+  const says = t => USE.test(t) && SEES.test(t) && !/only to sign in|only for signing in|shared or sold/.test(t);
+  ok([privacy, pOut.tip, guide].every(says) && [privacy, pOut.tip].every(t => /Supabase/.test(t)) && USE.test(row), 'the privacy note, signed in and out, the email\'s row and the Guide say every use of the email and who sees it, and none says it is only for signing in', { privacy, out: pOut.tip, row, guide: guide.slice(0, 200) });
   await K.page.click('#setPage [data-act="acctDelete"]'); await wait(100);
   ok(/deleted for good/.test(await text(K, '#modal')), 'Delete asks first and says it is permanent');
   ok(/Its encrypted backups are deleted within 30 days\./.test(await text(K, '#modal')), 'and that the account\'s encrypted backups are deleted within 30 days', await text(K, '#modal'));

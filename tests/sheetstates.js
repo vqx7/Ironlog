@@ -1,6 +1,6 @@
 // Every sheet the app opens, in the states a lifter meets it in, as [name, the log and tab, the taps that open the
-// sheet, what the sheet must show]: read by tests/r62.js (each drawn with nothing undefined) and tests/wording.js
-// (each sheet's names in title style). The seeds are code run in the page with L, the app's window.__ironlog.
+// sheet, what the sheet must show], and below them every screen: read by tests/screens.js (size, reach, legibility),
+// tests/r62.js (each drawn with nothing undefined), tests/wording.js and tests/messages.js. The seeds are code run in the page with L, the app's window.__ironlog.
 // The starter routine's ids are made at random, so they are fixed: a failure names the same routine on every run.
 const FIX = "const m={};L.state.routines.forEach((r,i)=>{m[r.id]='R'+i;r.id='R'+i;});L.state.activeRoutineId=m[L.state.activeRoutineId]||L.state.activeRoutineId;L.state.sessions.forEach(s=>{if(m[s.routineId])s.routineId=m[s.routineId];});L.saveNow();";
 const DEMO = 'L.state.settings.onboarded=true;L.makeDemo();' + FIX;
@@ -108,4 +108,102 @@ const SHEETS = [
   ['the exercise menu of the last lift', DEMO + START, "L.ACT.bMenu({dataset:{b:String(L.state.draft.ex.length-1)}});", /Remove from Today/]
 ];
 
-module.exports = { SHEETS, FIX, DEMO, KG, DARK, ACTIVE, DAY, START, TAP, OPEN, SAVED };
+/* ---------- the screens: [name, the log and tab, the taps, what it must show] ---------- */
+const T = d => `L.addDays(L.today(),${d})`;
+const OWN = DEMO + 'L.state.sessions.forEach(s=>{delete s.demo;});L.invalidate();L.saveNow();';
+// A routine on fixed weekdays, Monday first, trained in full each of the last weeks; TODAY is a Saturday.
+const WEEKDAYS = (days, skip = '') => DEMO + `{const names=${JSON.stringify(days)},ex=['incBench','backSquat','bbRow'];
+  const R={id:'W',name:'Upper and Lower',schedule:'weekly',days:names.map((n,i)=>n?{id:'w'+i,name:n,items:ex.map((e,k)=>({uid:'w'+i+k,exId:e,sets:3,repMin:6,repMax:10,rir:2,rest:120,ss:null}))}:{id:'w'+i,name:'Rest',rest:true,items:[]})};
+  const mon=L.weekStart(L.today()),done=[];for(let w=-7;w<=0;w++)names.forEach((n,i)=>{const on=L.addDays(mon,w*7+i);if(n&&on<L.today()&&!(${skip || 'false'}))done.push({id:'d'+w+i,date:on,t:Date.parse(on+'T18:00:00Z'),routineId:'W',dayId:'w'+i,dayName:n,ex:ex.map(e=>({exId:e,sets:[1,2,3].map(()=>({w:60,r:8,rir:null,done:true}))}))});});
+  Object.assign(L.state,{routines:[R],activeRoutineId:'W',sessions:done,cardio:[],breaks:[]});L.state=L.normalize(L.state);L.invalidate();L.saveNow();}`;
+const UL = ['Upper Body A', 'Lower Body A', null, 'Upper Body B', null, 'Lower Body B', null];
+const BREAK = (k, from, to) => `L.state.breaks=[{id:'b',k:'${k}',from:${T(from)},to:${T(to)}}];L.saveNow();`;
+const TAB = (tab, more = '') => `L.ui.tab='${tab}';L.render();` + more;
+const TICK = (b, s) => `document.querySelector('[data-act="sDone"][data-b="${b}"][data-s="${s}"]').click();await wait(80);`;
+const TABS = [
+  ['Today, a workout ready', DEMO, '', /Start Workout/i],
+  ['Today, every section shown', DEMO, "L.ACT.secEdit({dataset:{v:'today'}});document.querySelectorAll('#view [role=switch][aria-checked=false],#view input[type=checkbox]:not(:checked)').forEach(x=>x.click());await wait(60);L.ACT.pageUp();await wait(120);", /Coach/i],
+  ['Today, the demo', 'L.makeDemo();L.saveNow();', '', /This is demo data/],
+  ['Today, done', WEEKDAYS(UL) + "{const s=JSON.parse(JSON.stringify(L.state.sessions.find(x=>x.dayId==='w5')));s.id='now';s.date=L.today();s.t=Date.now()-36e5;s.durMin=62;s.ex[0].sets[0].w=80;L.state.sessions.push(s);L.state=L.normalize(L.state);L.invalidate();L.saveNow();}", '', /See Workout[\s\S]*Train Again/],
+  ['Today, skipped', WEEKDAYS(UL) + `L.state.breaks=[{id:L.today()+':W:w5:1',k:'skip',on:L.today(),r:'W',day:'w5',t:1}];L.saveNow();`, '', /Skipped/i],
+  ['Today, a rest day', WEEKDAYS(['Upper Body A', null, 'Lower Body A', null, 'Upper Body B', null, null]), '', /Rest Day/i],
+  ['Today, resting', DEMO + BREAK('rest', -1, 5), '', /End It Early/],
+  ['Today, a deload', DEMO + BREAK('deload', -1, 5), '', /Deload/i],
+  ['Today, Freestyle', DEMO + "L.state.settings.todayStart='free';L.saveNow();", '', /Freestyle/i],
+  ['Today, a day with nothing in it', DEMO + 'L.activeRoutine().days.forEach(d=>{if(!d.rest)d.items=[];});L.invalidate();L.saveNow();', '', /Take a Break/],
+  ['Today, a workout in progress', DEMO + START, 'L.ACT.wkAway();', /Resume/],
+  ['Today, a workout moved from an earlier day', WEEKDAYS(UL, 'w===0&&i===3'), '', /Moved from Thursday[\s\S]*Skip It[\s\S]*Do Lower Body B/],
+  ['Today, a workout left for weeks', WEEKDAYS(UL, 'w>-4&&i===3') + BREAK('rest', 9, 10) + "L.state.breaks.push({id:L.today()+':W:w3:1',k:'skip',on:L.addDays(L.today(),-1),r:'W',day:'w3',t:1});L.invalidate();L.saveNow();", '', /Last full Upper Body B: 4 weeks ago[\s\S]*Do Upper Body B/],
+  ['Today, back after weeks', WEEKDAYS(UL, 'w>-3'), '', /weeks since your last workout[\s\S]*I Rested/],
+  ['Today, a deload asked', WEEKDAYS(UL), '', /A deload\?/],
+  ['Today, an account offered', OWN, '', /Only on this phone[\s\S]*Create Account/],
+  ['Today, not saving to the account', OWN, "Object.assign(L.cloud,{on:true,status:'offline',err:'x'});L.render();", /Not saving to your account/],
+  ['Today, an injury', DEMO + "L.state.injuries=[{id:'i1',m:'chest',note:'Sore since Monday',date:L.today(),ask:L.today()},{id:'i2',m:'j_knee',note:'',date:L.today()}];L.invalidate();L.saveNow();", '', /It.s Better/],
+  ['the first page', 'L.saveNow();', '', /./],
+  ['the first page, days a week', 'L.saveNow();', TAP('obDays', {}), /days/i],
+  ['the first page, every routine', 'L.saveNow();', TAP('obAll', {}), /./],
+  ['Plan', DEMO, TAB('program'), /Other Routines/i],
+  ['Plan, a lift open', DEMO, TAB('program', "L.ACT.dFold({dataset:{id:L.activeRoutine().days[1].id,on:'1'}});L.ACT.toggleItem({dataset:{uid:L.activeRoutine().days[1].items[0].uid}});"), /Remove/],
+  ['Plan, a superset', DEMO, TAB('program', "L.ACT.dFold({dataset:{id:L.activeRoutine().days[0].id,on:'1'}});L.ACT.ssToggle({dataset:{uid:L.activeRoutine().days[0].items[0].uid}});"), /Superset/i],
+  ['Stats', DEMO, TAB('dash'), /Where to Focus/i],
+  ['Stats, nothing logged', "L.state.settings.onboarded=true;L.saveNow();", TAB('dash'), /./],
+  ["a lift's page", DEMO, TAB('dash', TAP('liftOpen', { ex: 'bench' })), /Records/i],
+  ["a muscle's page", DEMO, TAB('dash', TAP('muscleOpen', { m: 'chest' })), /Chest/i],
+  ['Rewards', DEMO, TAB('dash', TAP('rewardsOpen', {})), /streak/i],
+  ['the sections of a tab', DEMO, TAB('dash', TAP('secEdit', { v: 'dash' })), /./],
+  ['History', DEMO, TAB('history'), /./],
+  ['History, a workout open', DEMO, TAB('history', "L.ACT.histToggle({dataset:{id:L.sortedSessions().slice(-1)[0].id}});"), /Edit/],
+  ['Settings', DEMO, TAB('settings'), /Your Gym/],
+  ['Settings, a search', DEMO, TAB('settings', "{const q=document.querySelector('[data-setq]');q.value='rest';q.dispatchEvent(new Event('input',{bubbles:true}));}"), /Rest Timer/],
+  ...['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'].map(g => [`Settings, ${g}`, DEMO, TAB('settings', TAP('setOpen', { g })), /./])
+];
+const WORKOUT = [
+  ['the workout, its first lift open', DEMO + START, '', /Complete Workout/],
+  ['the workout, a lift ahead open', DEMO + START, TAP('bOpen', { b: '1' }), /Complete Workout/],
+  ['the workout, a superset', DEMO + START, TAP('bSs', { b: '0' }), /Superset/i],
+  ['the workout, rest showing', DEMO + START, TICK(0, 0), /\+15[\s\S]*Skip/],
+  ['the workout, a lift on a named machine', DEMO + "{const e=L.state.exercises.find(x=>x.id==='legPress');e.machines={0:'Hammer Strength',m2:'Cybex'};L.activeRoutine().days.forEach(d=>{if(!d.rest&&d.items[0])d.items.unshift({...d.items[0],uid:'m'+d.id,exId:e.id,ss:null});});L.state=L.normalize(L.state);L.invalidate();}" + START, '', /Machine: Hammer Strength/],
+  ['the workout, every set of a lift done', DEMO + START, TAP('markAll', { b: '0' }) + 'await wait(100);' + TAP('bOpen', { b: '0' }), /Complete Workout/],
+  ['the workout, a set being typed', DEMO + START, "document.querySelector('.sg input').focus();", /Complete Workout/],
+  ['a saved workout edited', DEMO, "L.ACT.histEdit({dataset:{id:L.sortedSessions().slice(-1)[0].id}});", /./],
+  ['a message with Undo', DEMO, "L.ACT.histDel({dataset:{id:L.sortedSessions().slice(-1)[0].id}});await wait(60);{const b=document.querySelector('#modal:not([hidden]) [data-act=\"mOk\"]');if(b)b.click();}", /Undo/]
+];
+// The sheets tests/sheetstates.js doesn't open, by their kind.
+const DAY0 = 'const R=L.activeRoutine(),D=R.days.find(d=>d.items.length),IT=D.items[0];';
+const KIND = (name, kind, rest = '', seed = DEMO, want = /./) => [name, seed, `${DAY0}L.openModal({kind:'${kind}'${rest}});`, want];
+const MORE = [
+  KIND("a library lift's sheet", 'libOne', ",exId:'bench',from:null"),
+  KIND("what a lift trains", 'liftWhat', ",exId:'bench'"),
+  ["a lift's notes", DEMO, TAP('liftOpen', { ex: 'bench' }) + TAP('liftNotes', { ex: 'bench' }), /Note/],
+  KIND('your bests', 'bests'),
+  KIND("a week's sets", 'weekSets'),
+  KIND('how long a block is', 'blockLen'),
+  KIND('a routine', 'routine', ',id:R.id'),
+  KIND('when a routine is trained', 'sched'),
+  KIND("a day's options", 'dayOpts', ',id:D.id'),
+  KIND("a day's order", 'dayOrder', ',id:D.id'),
+  KIND('a rest day', 'restDay', ',id:R.days.find(d=>d.rest).id'),
+  KIND('where a day goes', 'dayPlace', ',id:D.id'),
+  KIND('a new name', 'rename', ",of:'day',id:D.id"),
+  KIND('a day added', 'addDay'),
+  KIND('a day from a routine', 'dayFrom', ",v:'ready',at:0,name:'Push'"),
+  KIND('a day copied', 'dayFrom', ",v:'copy',at:0,name:'Push'"),
+  KIND('what the plan asks of each muscle', 'planSets'),
+  KIND("how a lift's sets go", 'setStyle', ',uid:IT.uid'),
+  KIND("a lift's sets", 'sets', ',uid:IT.uid'),
+  ["a lift's sets, a line and More open", DEMO, `${DAY0}${"L.ACT.setsOpen({dataset:{uid:IT.uid}});L.ACT.lnOpen({dataset:{uid:IT.uid,i:'0',l:'0',k:'0'}});L.ACT.moreOpen({dataset:{uid:IT.uid}});"}`, /./],
+  KIND('a training max', 'planMax', ',exId:IT.exId,b:0', DEMO + START, /Training Max/),
+  KIND('a picture on a lift', 'pic', ",id:'x',at:0", DEMO + START, /Remove Picture/),
+  KIND('a profile photo', 'photo', '', DEMO, /Profile Photo/),
+  KIND('the problem reports', 'fbInbox', ",items:[{id:'1',created_at:'2026-10-20T10:00:00Z',category:'bug',message:'The timer stops when the phone locks.',reply_to:'a@example.com',issue_url:null}]", DEMO, /Feedback Inbox/),
+  ['what is left at Complete Workout', DEMO + START, TICK(0, 0) + "document.querySelector('[data-act=\"finish\"]').click();", /./],
+  KIND('a weigh-in', 'bw'),
+  ['a check-in', DEMO + START, TAP('chkOpen', {}), /./],
+  ["the workout's menu", DEMO + START, TAP('wkMenu', {}), /Save for Later/],
+  ['another workout for today', DEMO, DAY + "L.ACT.startAltOpen({dataset:{day:di}});", /./],
+  ['Recently Deleted', DEMO, "L.ACT.histDel({dataset:{id:L.sortedSessions().slice(-1)[0].id}});await wait(60);{const b=document.querySelector('#modal:not([hidden]) [data-act=\"mOk\"]');if(b)b.click();}await wait(60);" + TAP('trashOpen', {}), /./]
+];
+/** Every screen: the tabs, the workout, every sheet and page, by the same four things. */
+const SCREENS = [...TABS, ...WORKOUT, ...SHEETS.filter(([n]) => !/3D/.test(n)), ...MORE];
+
+module.exports = { SCREENS, SHEETS, FIX, DEMO, KG, DARK, ACTIVE, DAY, START, TAP, OPEN, SAVED };

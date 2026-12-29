@@ -1879,6 +1879,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     }
   }
   var count = (n3, one, many = one + "s") => `${n3} ${n3 === 1 ? one : many}`;
+  var everyDays = (n3) => n3 === 1 ? "every day" : `every ${n3} days`;
 
   // src/app/library.ts
   var MUSCLES = [
@@ -4734,7 +4735,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   }
   var STR_REST = 5, STR_NEAR = 0.97;
   var S = PROFILE_PLAN.strength, B = PROFILE_PLAN.both, F = PROFILE_PLAN.first;
-  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth. Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? "to spare" : "in reserve"}, rules of thumb. Strength favors heavy compounds with no gain, or near your best, in **Pick for Me**. Nothing changes until **Apply**. Sources are in the **Guide**.`;
+  var profGoalTip = (spare) => `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? "to spare" : "in reserve"}, ${S.rest / MINUTE_S} minutes' rest: heavier loads build more strength. Both: ${B.repMin} to ${B.repMax} reps, ${B.rir} ${spare ? "to spare" : "in reserve"}. Strength favors heavy compounds with no gain, or near your best, in **Pick for Me**. Nothing changes until **Apply**. Sources are in the **Guide**.`;
   var profExpTip = (spare) => `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps. Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation}, a rule of thumb: easier to judge, further from failure. **Apply** raises ${spare ? "the reps to spare" : "reps in reserve"} to that and keeps your ranges. Sources are in the **Guide**.`;
   var PRIORITY_TIP = "The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favors them, and **Coach** and **Stats** name them first.";
   var RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the others then ask for maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum at most: in a study, younger adults kept their size on a third of their sets. Targets you typed stay put; tap it again to put them back.`;
@@ -7342,7 +7343,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
   function picRefusal(f3) {
     const type = (f3.type || "").toLowerCase();
     if (type === "image/svg+xml" || !type.startsWith("image/"))
-      return "Only photos can be added: JPEG, PNG, HEIC or WebP.";
+      return "Only photos can be added: JPEG, PNG, HEIC, or WebP.";
     if (f3.size > PIC_IN_MAX) return "That file is too large to be a photo.";
     return null;
   }
@@ -10737,7 +10738,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         const go = !ex.assist ? up : w2 === 0 ? "try it without help" : other ? up : `take ${fmtWIn(M3, w2 - top)} ${UIn(M3)} of help off`;
         const most2 = y2.cap != null && w2 >= y2.cap - EPS_SAME ? ", the heaviest available," : "";
         if (ex.timed)
-          return `${did2("reached", `${plan.repMax}s`)}: ${go}${ex.bw ? " (a plate or a vest)" : ""}${most2} and aim for ${plan.repMin}s+.`;
+          return `${did2("reached", `${plan.repMax}s`)}: ${go}${ex.bw ? ", a plate or a vest" : ""}${most2 || (ex.bw ? "," : "")} and aim for ${plan.repMin}s+.`;
         if (y2.run) {
           const three = y2.rir != null ? light(y2.rir) : y2.run.length ? `You did ${y2.run.map((r4) => `${r4}${s3}`).join(", ")} at ${was} ${STUCK_RUN} workouts in a row.` : `${all} reached ${plan.repMax}${s3} at ${was}, ${STUCK_RUN} workouts in a row.`;
           return one ? three : `${three} If ${what} ${(a2.from ?? 0) + 1} is too ${ex.assist ? "hard" : "heavy"}, your next ${what}s go back to ${was}.`;
@@ -10750,7 +10751,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
           return y2.one.run ? `${reps} for ${STUCK_RUN} workouts in a row.` : `You did ${reps} last time, ${ex.timed ? `${repStep(ex)}s` : "one rep"} more than before.`;
         }
         const beat = `Beat ${t4?.total}${ex.timed ? "s" : " reps"} ${overSets(Number(t4?.n), plan, what)} at ${at2}`;
-        const over2 = y2.over ? ` (a ${what} past ${plan.repMax}${s3} counts as ${plan.repMax}${s3})` : "";
+        const over2 = y2.over ? `, a ${what} past ${plan.repMax}${s3} counting as ${plan.repMax}${s3}` : "";
         return y2.end ? [`${beat}${over2}.`, STAYS[y2.end] && `${STAYS[y2.end]}, so the ${ex.timed ? "seconds" : "reps"} go up.`].filter(Boolean).join(" ") : `${beat}${over2}. When ${one ? "you reach" : `every ${what} at that load reaches`} ${plan.repMax}${s3}${one ? " at that load" : ""}, ${ex.assist ? "take some help off" : "add load"}.`;
       }
       case "line":
@@ -10781,7 +10782,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     heaviest: NO_MORE,
     fixed: NO_MORE,
     unhelped: "To make it harder: do the lift without the machine.",
-    bodyweight: `To make it harder: add a little load, a belt or a vest, and type it, or ${SLOW}.`,
+    bodyweight: `To make it harder: add a little load, a belt, or a vest, and type it, or ${SLOW}.`,
     core: CAN_LOAD
   };
   var sentence = (t4) => t4.charAt(0).toUpperCase() + t4.slice(1);
@@ -12551,7 +12552,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
         `${week} of ${t4.lo}-${t4.hi} ${span}${x2.def > 0 ? `, ${r1(x2.def)} short of target` : ", at or above target"}.`
       );
     else if (aim) out.push(`${week} ${span}. ${aim.lo} to ${aim.hi} a week is usual.`);
-    else out.push(`${week} ${span} (tracked only, no target).`);
+    else out.push(`${week} ${span}. Tracked only, with no target.`);
     out.push(
       x2.last == null ? `Not trained hard in the last ${RECOVERY.window / WEEK_DAYS} weeks.` : `Last trained hard ${agoTxt(x2.last)}, ${x2.rec.r < 1 ? "may still be recovering" : "recovered"}.`
     );
@@ -12741,7 +12742,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       if (x2.keep === 0 && !x2.started) changes.push(`Skip ${name}`);
       else
         changes.push(
-          `${name}: ${x2.done + x2.undone} → ${x2.done + x2.keep} set${x2.done + x2.keep === 1 ? "" : "s"}${x2.done ? ` (${x2.done} done)` : ""}`
+          `${name}: ${x2.done + x2.undone} → ${x2.done + x2.keep} set${x2.done + x2.keep === 1 ? "" : "s"}${x2.done ? `, ${x2.done} done` : ""}`
         );
     }
     return { bl, changes, est: cost(), over: !fits() };
@@ -13230,7 +13231,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const open = !!d3 && !d3.editingId && weekStartIn(M3, d3.date) === ws;
     return open && n3 + 1 >= need && ws === addDays(weekStartIn(M3, M3.today()), -WEEK_DAYS) ? "waits" : "short";
   }
-  var STREAK_RULE = "A week counts with as many workouts as your plan has, of any kind. A deload, rest or injury never ends it.";
+  var STREAK_RULE = "A week counts with as many workouts as your plan has, of any kind. A deload, rest, or injury never ends it.";
   function weekForStreakIn(M3, ws) {
     const was = weekDoneIn2(M3, ws);
     if (was !== "short") return was;
@@ -14121,7 +14122,7 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
       return {
         head: "Every weight stays where it is",
         said: "**Push Me to Progress** is off.",
-        why: "It is in **Settings**, **You**. Records and your streak still count.",
+        why: "It is in **Settings**, **You**. **Records** and your streak still count.",
         act: null
       };
     const lighterWk = lighterOfferIn(M3);
@@ -14813,6 +14814,8 @@ loadScript(['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min
     const m3 = e5 && typeof e5 === "object" && "message" in e5 ? e5.message : null;
     return typeof m3 === "string" && m3 ? m3 : or;
   }
+  var EMAIL_FOR = "signs you in and gets the answer when you report a problem";
+  var EMAIL_SENDER = "Resend, an email service, sends the sign-in emails and sees the address.";
   var AUTH = () => window.ironlogAuth && typeof window.ironlogAuth.user === "function" ? window.ironlogAuth : null;
   var FB = () => window.ironlogFeedback && typeof window.ironlogFeedback.send === "function" ? window.ironlogFeedback : null;
 
@@ -21719,7 +21722,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     dayGone: fixed("tap", "That routine day no longer exists", "a routine change on a day removed meanwhile"),
     dayChanged: fixed(
       "tap",
-      "That day changed. Edit it in Plan.",
+      "That day changed. Edit it in **Plan**.",
       "a workout's change kept in the plan on a day changed meanwhile"
     ),
     // ---- Starting a workout.
@@ -23483,7 +23486,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
     const last = latestBw();
     const t4 = today();
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
-    <p class="small">${m3.ex ? `${m3.ex} counts` : "Pull-ups, dips and push-ups count"} it, plus any weight you add. In a workout, type only what you add.</p>
+    <p class="small">${m3.ex ? `${m3.ex} counts` : "Pull-ups, dips, and push-ups count"} it, plus any weight you add. In a workout, type only what you add.</p>
     <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField("bwSheetVal", { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap("bwSheetVal")}</div>
     <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} .value=${m3.date || t4} max=${t4}></label><label class="field">Waist (${LU()})${i4(LU(), b`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
     <p class="small muted">Optional.${last ? ` Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}.` : ""}</p>
@@ -24635,7 +24638,7 @@ ${actions ? b`<div class="ph-a">${actions}</div>
       b`${gone2 && !hid("trash") ? navRow("Recently Deleted", "trashOpen", { value: String(gone2) }) : A}${navRow(
         "Import Workouts",
         "impOpen",
-        { sub: "From notes, a spreadsheet or another app" }
+        { sub: "From notes, a spreadsheet, or another app" }
       )}`
     )}</div>${tabFoot("history")}`;
     const cal = b`<button type="button" class="btn sm" data-act="calOpen">Calendar</button>`;
@@ -24681,7 +24684,7 @@ ${months.map(
         (e5) => e5.id,
         (e5) => e5.s ? workoutCard(e5, x2) : cardioCard(e5)
       )}`
-    )}${shown3.length ? A : b`<div class="card" role="status"><p class="u-m0">Nothing found.</p><div class="row u-mt10"><button type="button" class="btn sm" data-act="histClear">Show All</button></div></div>`}${shown3.length > page.length ? b`<button type="button" class="btn fullw u-mt10" data-act="histMore">Show ${Math.min(HIST_PAGE, shown3.length - page.length)} More (${page.length} of ${shown3.length})</button>` : A}${foot}`;
+    )}${shown3.length ? A : b`<div class="card" role="status"><p class="u-m0">Nothing found.</p><div class="row u-mt10"><button type="button" class="btn sm" data-act="histClear">Show All</button></div></div>`}${shown3.length > page.length ? b`<button type="button" class="btn fullw u-mt10" data-act="histMore">${shown3.length - page.length > HIST_PAGE ? `Show ${HIST_PAGE} More of ${shown3.length - page.length}` : `Show the Last ${shown3.length - page.length}`}</button>` : A}${foot}`;
   }
   function historyInput(t4) {
     if (t4.dataset.hq == null) return false;
@@ -26024,15 +26027,15 @@ ${months.map(
     if (!m3 || !j3) return "";
     const { ex } = m3;
     if (j3.type === "e1RM") {
-      if (!estSaid(ex)) return " (your strongest set yet)";
+      if (!estSaid(ex)) return ". Your strongest set yet";
       const was = wasE(ex, j3.value, j3.prev);
-      return ` (estimated 1RM ${fmtE(ex, j3.value)} ${liftU(ex)}${was ? `; was ${was}` : ""})`;
+      return `. Estimated 1RM ${fmtE(ex, j3.value)} ${liftU(ex)}${was ? `, was ${was}` : ""}`;
     }
     if (j3.type === "Weight PR") {
-      const was = ex.assist ? `less help than ever` : `heaviest before ${listLabel(ex, j3.prevW, j3.prevU, !ex.bw)}`;
-      return ` (${was}${estSaid(ex) && j3.value != null ? `; best estimate now ${fmtE(ex, j3.value)}` : ""})`;
+      const was = ex.assist ? "Less help than ever" : `Heaviest before ${listLabel(ex, j3.prevW, j3.prevU, !ex.bw)}`;
+      return `. ${was}${estSaid(ex) && j3.value != null ? `, best estimate now ${fmtE(ex, j3.value)}` : ""}`;
     }
-    return j3.prevR ? ` (was ${j3.prevR} ${ex.timed ? "s" : "reps"})` : " (heaviest yet)";
+    return j3.prevR ? `. Was ${j3.prevR} ${ex.timed ? "s" : "reps"}` : ". Heaviest yet";
   }
   var loadIn2 = (ex, w2) => w2 == null ? "" : fmtWOf(ex, ex && ex.assist ? -w2 : w2);
   function loadOut(ex, given) {
@@ -27468,7 +27471,7 @@ ${months.map(
         "Privacy",
         `Your log is saved to your ${APP_NAME} account`,
         `No ads, no tracking. Your log is saved to your ${APP_NAME} account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner.`,
-        "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email signs you in and gets the answer to a problem you report; nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days."
+        `It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} Nothing is sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days.`
       );
     if (AUTH())
       return noteLine(
@@ -27476,7 +27479,7 @@ ${months.map(
         "Privacy",
         "Nothing is sent without an account",
         "No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner.",
-        "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most; the email signs you in and gets the answer to a problem you report. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account."
+        `Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email ${EMAIL_FOR}. ${EMAIL_SENDER} A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.`
       );
     return noteLine(
       "privacy",
@@ -27534,7 +27537,7 @@ ${months.map(
       setRow(
         "email",
         "Email",
-        b`<div class="nav">${rowHead(typeof u4.email === "string" ? u4.email : "", { sub: "Signs you in, and gets the answer when you report a problem" })}<button type="button" class="btn sm" data-act="acctSignOut">Sign Out</button></div>`,
+        b`<div class="nav">${rowHead(typeof u4.email === "string" ? u4.email : "", { sub: upFirst(EMAIL_FOR) })}<button type="button" class="btn sm" data-act="acctSignOut">Sign Out</button></div>`,
         "sign out signed in as"
       )
     ];
@@ -27584,7 +27587,7 @@ ${months.map(
           setRow(
             "impOpen",
             "Import Workouts",
-            navRow("Import Workouts", "impOpen", { sub: "Notes, a spreadsheet or another app" }),
+            navRow("Import Workouts", "impOpen", { sub: "Notes, a spreadsheet, or another app" }),
             "notes spreadsheet csv another app hevy strong fitnotes"
           ),
           setRow(
@@ -27722,7 +27725,7 @@ ${rows3 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows3.line}</p>
           setRow(
             "resetAll",
             "Erase Everything",
-            b`<button type="button" class="nav red" data-act="resetAll">${rowHead("Erase Everything", { sub: "Every workout, routine and setting" })}</button>`
+            b`<button type="button" class="nav red" data-act="resetAll">${rowHead("Erase Everything", { sub: "Every workout, routine, and setting" })}</button>`
           )
         ]
       }
@@ -27777,7 +27780,7 @@ ${rows3 ? b`<p class="small muted u-m0-0-6" id="rowsLine">${rows3.line}</p>
         "Erase everything?",
         `All routines, workouts, custom exercises, and body data will be deleted${cloud.on ? " on this phone and in your account" : " on this device"}.
 
-Pictures on this phone go too, and **Undo** does not bring them back. Back up to a file first to keep a copy.`,
+Pictures on this phone go too. **Undo** does not bring them back, so back up to a file first.`,
         "Erase Everything",
         () => {
           act(
@@ -28170,7 +28173,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
       ),
       setSwitch("push", "Push Me to Progress", {
         sub: "Off: every lift stays at last time's weight",
-        tip: "Off, nothing asks for more. Records and your streak still count. To hold one lift only, switch on **Hold the Weight** under its **More** in **Plan**."
+        tip: "Off, nothing asks for more. **Records** and your streak still count. To hold one lift only, switch on **Hold the Weight** under its **More** in **Plan**."
       }),
       setRow("priority", "Priority Muscles", priorityPart(), "focus raise weekly targets"),
       {
@@ -28191,7 +28194,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
         "bw",
         "Bodyweight",
         navRow("Bodyweight", "bwOpen", {
-          sub: "Counted on pull-ups, dips and push-ups",
+          sub: "Counted on pull-ups, dips, and push-ups",
           value: last ? `${fmtBody(last.kg)} ${bodyU()}` : "Not set"
         }),
         "weight weigh-in measurements"
@@ -28246,7 +28249,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
       }
     ];
   }
-  var TARGETS_HOW = `Weekly sets: a working set counts 1 for its main muscle and 0.5 for a helper. Each target is what your plan holds for the muscle, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, or a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes your numbers off.`;
+  var TARGETS_HOW = `Weekly sets: a working set counts 1 for its main muscle and 0.5 for a helper. Each target is what your plan holds, up to the usual ${USUAL_RANGE[0]} to ${USUAL_RANGE[1]}, a little lower for glutes, rear delts, calves, and abs, which compounds work too. Type a number to aim for your own. **Default Targets** takes yours off.`;
   var targetsRead = () => MK.map((m3) => targetNow(m3)?.lo);
   function setPriority(pri, focus, up) {
     const s3 = state.settings;
@@ -28418,7 +28421,7 @@ Pictures on this phone go too, and **Undo** does not bring them back. Back up to
           ],
           {
             sub: `RIR: reps you could still have done. A set at ${HARD_RIR} or less counts`,
-            tip: "Off hides RIR: every working set counts toward weekly sets, and estimates use reps alone. On: a set without RIR counts too, so skipping it on some sets is fine; no PR, trend, or target needs it. Calibrated shifts RIR you call at 4 or less, 0 included, by your typical miss on calibration sets: at most 2 reps, less while you have few. Compounds and isolation lifts each use their own once they have 2. Your log never changes.",
+            tip: "Off hides RIR: every working set counts, and estimates use reps alone. On: an unrated set counts too; nothing needs a rating. Calibrated shifts RIR you call at 4 or less by your usual miss on calibration sets: at most 2 reps. Compounds and isolation lifts each use their own once they have 2. Your log never changes.",
             was: "effort (rir) rpe"
           }
         )
@@ -29012,7 +29015,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     return maxFill(it.exId, planOn(d3, it), today())?.max ?? EX(it.exId).pmax ?? null;
   };
   function styleSaid(d3, it, ex, k2) {
-    if (k2 === "custom") return "Your own sets, percentages and weeks";
+    if (k2 === "custom") return "Your own sets, percentages, and weeks";
     const like = { ...it, sp: styled(it, k2) }, [lines] = weeksOf(like), { weeks } = weekAsks(it.exId, planOn(d3, like), nextTime(), maxFor(d3, it)), ws = weeks[0].map((a2) => a2.sg.w);
     const u4 = ex.bw ? "" : ` ${liftU(ex)}`, at2 = (w2, last) => w2 == null ? "" : `${loadLabel(ex, w2)}${last ? u4 : ""}`, known = ws.every((w2) => w2 != null);
     const reps = (p3) => setsSaid(ex, p3).replace(/^\d+ × /, "");
@@ -29024,7 +29027,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
       case "pyramid":
         return known ? lines.map((p3, i5) => `${at2(ws[i5], i5 === lines.length - 1)} × ${reps(p3)}`).join(", ") : `${lines.map(reps).join(", ")} reps, heavier each set`;
       case "531":
-        return known ? `Week 1: ${lines.map((p3, i5) => `${at2(ws[i5], i5 === lines.length - 1)} × ${p3.lo}`).join(", ")} or more` : "3 weeks of 5, 3 and 1 reps, from a training max";
+        return known ? `Week 1: ${lines.map((p3, i5) => `${at2(ws[i5], i5 === lines.length - 1)} × ${p3.lo}`).join(", ")} or more` : "3 weeks of 5, 3, and 1 reps, from a training max";
     }
   }
   function styleSheet(m3) {
@@ -29306,7 +29309,7 @@ ${pageTitle("", P2.name, A)}<div id="setPage" data-g=${p3.g}>${P2.lists().map((l
     const n3 = trainDaysOf(R2);
     if (!n3) return "No exercises yet";
     const sets = Math.round(R2.days.reduce((a2, d3) => a2 + (d3.rest ? 0 : daySets(d3)), 0) * weekFactor(R2)), whole2 = R2.schedule === "weekly" || R2.days.length === WEEK_DAYS;
-    return whole2 ? `${count(plannedPerWeek(R2), "workout")} a week · ${count(sets, "set")}` : `${count(n3, "workout")} every ${R2.days.length} days · about ${count(sets, "set")} a week`;
+    return whole2 ? `${count(plannedPerWeek(R2), "workout")} a week · ${count(sets, "set")}` : `${count(n3, "workout")} ${everyDays(R2.days.length)} · about ${count(sets, "set")} a week`;
   }
   var LETTERS2 = 2;
   var dayNow = (R2) => R2.id !== state.activeRoutineId ? -1 : R2.schedule === "weekly" ? dayOfWeek(today()) : cycleState(R2).next;
@@ -32166,7 +32169,7 @@ ${titlePart(r4.title)}
       const goes = done ? `${count(done, "set")} ${done === 1 ? "goes" : "go"} with it. ` : cardio ? "Its cardio goes with it. " : "";
       confirmBox(
         d3.editingId ? "Discard Your Changes?" : "Discard This Workout?",
-        d3.editingId ? "The saved workout stays as it was." : done || cardio ? `${goes}It stays in Recently Deleted for ${TRASH_DAYS} days.` : "What you typed goes with it.",
+        d3.editingId ? "The saved workout stays as it was." : done || cardio ? `${goes}It stays in **Recently Deleted** for ${TRASH_DAYS} days.` : "What you typed goes with it.",
         "Discard",
         out,
         true,
@@ -32491,7 +32494,7 @@ ${titlePart(r4.title)}
     const top = one && r0 ? b`<p class="small muted u-m0-0-4">${span(r0)}${c0 ? c0.replace(/^ Same stretch: /, ": ") : "."}</p>` : A;
     return b`${top}${rows3.map(
       (r4) => b`<div class="u-p6-0_bb1-solid-line"><div class="row spread"><b>${names[r4.k]}</b><span class="num">${Math.abs(r4.d) < mdc(r4.k) ? b`<span class="tag">Within Tape Error</span> ` : A}${sgn(r4.d)} ${LU()}</span></div><p class="small muted u-m2-0-0">${one ? "" : `${span(r4)}, `}${sizeWhat(r4)}.${one ? "" : ctx3(r4)}</p></div>`
-    )}<p class="small muted hastip u-mt8" data-tip="Same spot, same time of day, before training, relaxed or flexed the same way each time. Under about 1 cm on arms, thighs, calves, and neck (1.5 cm on the chest) is within what a tape repeats to.">How to Measure</p>`;
+    )}<p class="small muted hastip u-mt8" data-tip="Same spot, same time of day, before training, relaxed or flexed the same way each time. Under about 1 cm on arms, thighs, calves, and neck, or 1.5 cm on the chest, is within what a tape repeats to.">How to Measure</p>`;
   }
   function rirCoverLine(I2) {
     const rc = I2.rirCov;
@@ -33024,7 +33027,7 @@ ${bws.length ? b`<ul class="bw-list" aria-label="Recent bodyweights">${bws.slice
       )}</ul>${bws.length > BODY_SHOWN.weights ? b`<p class="small muted u-m4-0-0">${bws.length - BODY_SHOWN.weights} older on Stats.</p>` : A}` : A}
 ${subsection(
         "today:tape",
-        `Tape measurements (${LU()})`,
+        `Tape Measurements (${LU()})`,
         b`<div class="grid2 u-aiend">${heightField()}<span></span></div>
 <div class="grid3 u-mt10">${MEAS.map(([k2, l4]) => b`<label class="field">${l4}${inUnit(LU(), b`<input type="text" inputmode="decimal" id=${"ms_" + k2}>`)}</label>`)}</div>
 ${whtrLine(true)}
@@ -33239,7 +33242,7 @@ ${ms.length ? b`<div class="scroll-x u-mt10"><table class="t"><tr><th>Date</th>$
       SHOWN.map(
         (x2) => b`<div class="nav"><span class="a"><b>${x2.name}</b><span>${x2.plan}</span></span><span class="v"><b>${fmtWApp(fromDApp(x2.at[u4]))} ${u4}</b>${x2.need}</span></div>`
       ),
-      "Today, for example"
+      "Today, for Example"
     )}</div>
 ${acct.user ? A : b`<p class="small muted">No account needed.</p>`}
 ${back ? b`${signIn}<button type="button" class="btn fullw u-mt8" data-act="obKept">Continue Without an Account</button>` : b`<button type="button" class="btn primary big fullw" data-act="obDays">Pick a Routine</button>
@@ -35072,7 +35075,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
     async fbCopy() {
       const m3 = reportOpen();
       if (!m3) return;
-      const txt = asText(m3.cat, m3.msg && m3.msg.trim() ? m3.msg.trim() : "(Write it here)", fbContext(m3));
+      const txt = asText(m3.cat, m3.msg && m3.msg.trim() ? m3.msg.trim() : "Write it here", fbContext(m3));
       if (!await copied(txt)) {
         closeModal();
         openModal({
@@ -35109,7 +35112,7 @@ ${JSON.stringify(ctx3, null, 1)}`;
       const msg = String(m3.msg || "").trim().slice(0, FB_MAX);
       const reply = acct.user && acct.user.email || "";
       if (msg.length < FB_MIN) {
-        m3.err = `A few more words, please (${FB_MIN} characters or more).`;
+        m3.err = `A few more words, please: ${FB_MIN} characters or more.`;
         renderModal();
         return;
       }
@@ -37687,7 +37690,7 @@ ${group(n3 ? readyRows(n3) : readyRows())}${group([
     return sheet2(
       "whenH",
       r4.name,
-      b`<p class="small muted u-m0-0-8">${week ? count(work.length, "workout") + " a week" : `${count(work.length, "workout")} every ${r4.days.length} days`} · ${lo === hi ? estMin(lo) : `${lo} to ${hi} min`} · ${TEMPLATES.find((t4) => t4.key === m3.k)?.who}</p>${week ? b`<p class="gl">When Do You Train?</p>${weekdayChips(m3.on)}
+      b`<p class="small muted u-m0-0-8">${week ? count(work.length, "workout") + " a week" : `${count(work.length, "workout")} ${everyDays(r4.days.length)}`} · ${lo === hi ? estMin(lo) : `${lo} to ${hi} min`} · ${TEMPLATES.find((t4) => t4.key === m3.k)?.who}</p>${week ? b`<p class="gl">When Do You Train?</p>${weekdayChips(m3.on)}
 <p class="small muted" role="status">${ready2 ? "With no set days, the next workout waits until you train." : `Pick ${work.length} days. ${m3.on.length} picked.`}</p>
 <button type="button" class="btn primary fullw" data-act="whenSet" ?disabled=${!ready2}>Train on These Days</button>
 <button type="button" class="btn fullw u-mt8" data-act="whenAny">No Set Days</button>` : b`<p class="small muted">The next workout waits until you train.</p><button type="button" class="btn primary fullw" data-act="whenAny">Use This Routine</button>`}
@@ -38313,7 +38316,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       live2 ? row(
         "chkOpen",
         "How Do You Feel?",
-        chkSaid(d3.chk) || "Sleep, soreness and energy, then a lighter day if you want one"
+        chkSaid(d3.chk) || "Sleep, soreness, and energy, then a lighter day if you want one"
       ) : A,
       d3.ex.some((b2) => b2.prevL?.length && !b2.same && b2.sets.some((s3) => !s3.done && !s3.warm)) ? row("wkSame", "Same as Last Time", "Fills every set left with last time's") : A
     ];
@@ -39221,7 +39224,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   function askReplace(d3, ok, go) {
     confirmBox(
       d3.editingId ? "Discard Your Changes?" : "Discard the Workout in Progress?",
-      d3.editingId ? "The saved workout stays as it was." : `Its sets done stay in Recently Deleted for ${TRASH_DAYS} days.`,
+      d3.editingId ? "The saved workout stays as it was." : `Its sets done stay in **Recently Deleted** for ${TRASH_DAYS} days.`,
       ok,
       () => discardFor(go),
       true
@@ -39711,7 +39714,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     ])}
     <h4 class="gl">Change</h4>
     ${group([
-      it ? row("setsOpen", "Sets, Reps and Rest", itemSaid(it.r.days[it.di], it.it, e5), { uid: it.it.uid }) : A,
+      it ? row("setsOpen", "Sets, Reps, and Rest", itemSaid(it.r.days[it.di], it.it, e5), { uid: it.it.uid }) : A,
       row("bSwap", "Swap", "Another lift for the same muscles"),
       row("varOpen", "Make a Variation", "Same lift, another grip or tempo"),
       nx ? row("bSs", linked ? "Unlink Superset" : "Superset with Next", itemName(nx)) : A
@@ -39723,7 +39726,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const f3 = findItem(m3.uid), day = f3?.r.days[f3.di];
     if (!f3 || !day) return null;
     const begun = state.draft?.ex.some((b2) => b2.exId === f3.it.exId && b2.sets.some((x2) => x2.done));
-    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssH"><div class="sheet-h"><h3 id="ssH">Sets, Reps and Rest</h3>${closeX()}</div>
+    return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssH"><div class="sheet-h"><h3 id="ssH">Sets, Reps, and Rest</h3>${closeX()}</div>
     <p class="small muted u-m0-0-8">${itemName(f3.it)}. ${begun ? "Changes your plan from next time on." : "Changes today and your plan from now on."}</p>
     <div class="ied">${setsPart(day, f3.it, shownEx(f3.it))}</div></div>`;
   }
@@ -39870,7 +39873,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     if (!b2) return null;
     const ex = shownEx(b2);
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Calibration Set: ${ex.name}</h3>${closeX()}</div>
-    <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, a cable or a spotter.</p>
+    <p class="small muted u-m0">Checks how well you judge reps in reserve. Go to failure only where it is safe: a machine, cable, or spotter.</p>
     <ol class="steps"><li>Use your normal working weight.</li><li>At the rep where you would usually stop, note that rep and how many you think are left.</li><li>Keep going until you cannot complete a rep with good form.</li></ol>
     <div class="grid2"><label class="field">${ex.assist ? "Assist" : "Load"} (${ex.bw && !ex.assist ? "+" + liftU(ex) : liftU(ex)})<input type="text" inputmode="decimal" id="calW" value=${m3.w != null ? String(m3.w) : ""}></label>
     <label class="field">Usual Stop Rep<input type="text" inputmode="numeric" id="calAt" value=${m3.at || ""}></label>
@@ -40929,7 +40932,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   function fbItem(x2) {
     const shot = x2.screenshot && FB_SHOT_RE.test(x2.screenshot) ? b`\x3cimg class="fbthumb" src=${x2.screenshot} alt="Screenshot">` : A;
     const ticket = x2.issue_url && x2.issue_url.startsWith(TICKETS_AT) ? b`<p class="small u-m4-0-0"><a href=${x2.issue_url} target="_blank" rel="noopener">GitHub issue</a></p>` : A;
-    return b`<li><div class="u-minw0_f1"><p class="small u-m0"><span class=${"tag " + (TAG[String(x2.category)] || "blue")}>${String(x2.category)}</span> <span class="muted">${String(
+    return b`<li><div class="u-minw0_f1"><p class="small u-m0"><span class=${"tag " + (TAG[String(x2.category)] || "blue")}>${FB_CATS.find(([k2]) => k2 === x2.category)?.[1] ?? String(x2.category)}</span> <span class="muted">${String(
       x2.created_at || ""
     ).slice(0, STAMP_CHARS).replace(
       "T",
@@ -40969,7 +40972,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
       wait: "Check Your Email",
       where: m3.title || "Email Confirmed"
     };
-    const b2 = m3.mode === "signin" ? b`${email}${pw("Password", "current-password", false)}${err}${m3.needCode ? codeField(m3) : A}${check}${go("Sign In")}<div class="row spread">${link("forgot", "Forgot password?")}${link("signup", "Create an Account")}</div>` : m3.mode === "signup" ? b`${email}${pw("Password, 8 or more characters", "new-password", true)}${err}${check}${go("Create Account")}<p class="small muted u-m0">An email confirms the address. It signs you in, and gets the answer when you report a problem.</p><div class="row">${link("signin", "I Have an Account")}</div>` : m3.mode === "forgot" ? b`${email}${err}${check}${go("Email me a reset link")}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link("signin", "Back to Sign In")}</div>` : m3.mode === "newpw" ? b`${pw("New password, 8 or more characters", "new-password", true)}${err}${go("Save new password")}` : m3.mode === "wait" ? b`<p class="u-m0">We sent a confirmation email to <b>${m3.email || ""}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m3)}<p class="small muted waitline u-m0" aria-live="polite">${m3.busy ? "Checking" : "Waiting for the confirmation"}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m3.busy}>I Have Confirmed</button><div class="row">${link("signup", "Use a Different Email")}</div>` : m3.mode === "where" ? b`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>` : b`<p class="u-m0">${marked(m3.msg || "")}</p><button type="button" class="btn primary fullw" data-act="mCancel">OK</button>`;
+    const b2 = m3.mode === "signin" ? b`${email}${pw("Password", "current-password", false)}${err}${m3.needCode ? codeField(m3) : A}${check}${go("Sign In")}<div class="row spread">${link("forgot", "Forgot password?")}${link("signup", "Create an Account")}</div>` : m3.mode === "signup" ? b`${email}${pw("Password, 8 or more characters", "new-password", true)}${err}${check}${go("Create Account")}<p class="small muted u-m0">An email confirms the address. It ${EMAIL_FOR}.</p><div class="row">${link("signin", "I Have an Account")}</div>` : m3.mode === "forgot" ? b`${email}${err}${check}${go("Email me a reset link")}<p class="small muted u-m0">Set the new password from the email's link, then sign in here.</p><div class="row">${link("signin", "Back to Sign In")}</div>` : m3.mode === "newpw" ? b`${pw("New password, 8 or more characters", "new-password", true)}${err}${go("Save new password")}` : m3.mode === "wait" ? b`<p class="u-m0">We sent a confirmation email to <b>${m3.email || ""}</b>. Type its code here, or tap its link and come back: ${APP_NAME} signs you in by itself. The code and link last ${minutesSaid(EMAIL_LINK_MIN)}.</p>${codeField(m3)}<p class="small muted waitline u-m0" aria-live="polite">${m3.busy ? "Checking" : "Waiting for the confirmation"}</p>${err}${check}<button type="button" class="btn fullw" data-act="acctWaitNow" ?disabled=${!!m3.busy}>I Have Confirmed</button><div class="row">${link("signup", "Use a Different Email")}</div>` : m3.mode === "where" ? b`<p class="u-m0">Where do you use ${APP_NAME}?</p><button type="button" class="btn primary fullw" data-act="acctWhere" data-v="app">The Home-Screen App</button><button type="button" class="btn fullw" data-act="acctWhere" data-v="here">Here in This Browser</button>` : b`<p class="u-m0">${marked(m3.msg || "")}</p><button type="button" class="btn primary fullw" data-act="mCancel">OK</button>`;
     const cancel = m3.mode === "sent" || m3.mode === "where" ? A : b`<button type="button" class="btn fullw" data-act="mCancel">Cancel</button>`;
     const title = T2[m3.mode] || "Account";
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-label=${title}><div class="sheet-h"><h3>${title}</h3>${closeX()}</div>${testAcctLine(m3.mode)}<form class="stack" id="acctForm" novalidate>${b2}${cancel}</form></div>`;
@@ -40978,10 +40981,10 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   // src/app/news.ts
   var NEWS = [
     "<b>Today</b> shows the workout to do next. <b>Change</b> has every other way to train.",
-    "<b>In a workout</b>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.",
+    "<strong>In a workout</strong>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.",
     "<b>Complete Workout</b> lists what is done and what is left before it saves. The recap then says what you did and what you won.",
     "<b>+ Partials</b> and <b>Left and Right</b> are over the keypad while you type reps.",
-    "<b>Every exercise has a page</b>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.",
+    "<strong>Every exercise has a page</strong>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.",
     "<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, a muscle that needs work, when one does.",
     "<b>Rewards</b> keeps your PRs, your streak, and what comes next in one place.",
     "<b>Settings</b> is seven pages, with a search."
@@ -41027,7 +41030,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const kg2 = appU() === "kg";
     const accts = !!AUTH();
     const where = accts ? `<p><b>Without an Account</b> your log is on this phone only: deleting the app deletes it. Tap <b>Back Up to a File</b> in <b>Settings</b>, <b>Your Data</b>, and keep it in Files.</p>
-   <p><b>With an Account</b> it is saved there too, and signing in on any device brings it back, with your profile photo if you add one. Only you and the app owner can see them. Your email is used only to sign in and reset your password; nothing is shared or sold. <b>Continue Without an Account</b> on the first page keeps everything on the phone, and the account can be added any time from the menu.</p>` : `<p><b>Your Log</b> is saved in this browser only: clearing its data deletes it. Tap <b>Back Up to a File</b> in <b>Settings</b>, <b>Your Data</b>.</p>`;
+   <p><b>With an Account</b> it is saved there too, and signing in on any device brings it back, with your profile photo if you add one. Only you and the app owner can see them. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} Nothing is sold. <b>Continue Without an Account</b> on the first page keeps everything on the phone, and the account can be added any time from the menu.</p>` : `<p><b>Your Log</b> is saved in this browser only: clearing its data deletes it. Tap <b>Back Up to a File</b> in <b>Settings</b>, <b>Your Data</b>.</p>`;
     const report = FB() ? "<p><b>Report a Problem</b> is in the menu at the top right and in <b>Settings</b>, <b>Help</b>. It needs an account, and never includes your workouts.</p>" : "<p><b>Report a Problem</b> is in the menu at the top right and in <b>Settings</b>, <b>Help</b>. Here it copies the details for a message instead of sending them, and never includes your workouts.</p>";
     const T2 = [
       [
@@ -41105,7 +41108,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
    <p><b>Lighter Workouts You Did Not Mark</b>, such as an imported deload, are spotted from the numbers: a lift's heaviest weight at least ${pctOf(1 - LIGHTER_LOAD)}% under its previous ${numWord(LIGHTER_REF)} workouts and its strength at least ${pctOf(1 - LIGHTER_READING)}% under. Kept in <b>History</b>; like a deload, no target or trend. A workout with half or more of its lifts done lighter, marked or read, is a lighter workout, and a week with more than half its workouts lighter is left out of the weekly averages. Lighter workouts in a row against the same earlier workouts, ${numWord(NEW_LEVEL.sessions)} or more over ${NEW_LEVEL.days / WEEK_DAYS} weeks or more, are a new level, not a deload, and count again; the week they began in stays a deload week, unless most of the lifts lighter that week stayed there too. Rules of thumb.</p>
    <p><b>An Exercise Stopped Early</b>, or cut by <b>Short on Time</b>, is read by the rule above: with fewer sets than usual it sets no target, and still counts toward its trend. <b>Complete Workout</b> asks first when sets are left.</p>
    <p><b>Make It Lighter</b>, offered after a low <b>How Do You Feel?</b> in the <b>Workout</b> ⋯ menu, changes only the exercises not started yet. What you already did at full effort still sets next time's target.</p>
-   <p><b>An Injury</b> flagged on a muscle or a joint, a knee, hip, shoulder, elbow or wrist, with <b>Take a Break</b> pauses targets for exercises that load it and caps their load at last time. Flagged for a week or two, the card asks after it how you are. Cleared, you pick: <b>Ease Back In</b>, the first workout of each of those lifts at ${shareWords(LIGHTER_SET_SHARE)} the sets and about ${pctOf(LIGHT_SHARE)}%, or <b>Pick Up Where I Left Off</b>, the targets from before.</p>
+   <p><b>An Injury</b> flagged on a muscle or a joint, a knee, hip, shoulder, elbow, or wrist, with <b>Take a Break</b> pauses targets for exercises that load it and caps their load at last time. Flagged for a week or two, the card asks after it how you are. Cleared, you pick: <b>Ease Back In</b>, the first workout of each of those lifts at ${shareWords(LIGHTER_SET_SHARE)} the sets and about ${pctOf(LIGHT_SHARE)}%, or <b>Pick Up Where I Left Off</b>, the targets from before.</p>
    <p><b>Changes Apply at Once</b>: a new load step, rep range, or heaviest load reaches the exercises in your workout that you have not started yet.</p>`
       ],
       [
@@ -41199,11 +41202,11 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   var COL_CHARS = 30;
   var draws = 0;
   var frame = (t4, body) => b`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t4}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
-  var WHAT_TIP = `Notes: a date on its own line, then an exercise a line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
+  var WHAT_TIP = `Notes: a date on its own line, then an exercise a line with its sets, like 185x8, 185x7, or 3x10 @ 120, and your weight, like bodyweight 182. A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
   function inputStep2(m3) {
     return frame(
       "Import Workouts",
-      b`<p class="small muted u-m0-0-8">Notes, a spreadsheet or another app's export. You check it before it is saved.</p>
+      b`<p class="small muted u-m0-0-8">Notes, a spreadsheet, or another app's export. You check it before it is saved.</p>
     <label class="btn primary fullw u-posrel">Choose a File<input type="file" id="impFile" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,text/plain,application/json" class="u-posabs_w1_h1_o0"></label>
     <p class="small muted u-m10-0-4">or paste it</p>
     <textarea id="impText" aria-label="Paste your log" class="u-minh160_fs14" placeholder=${"Sep 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120"}>${m3.text || ""}</textarea>
@@ -41216,7 +41219,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
   function mapStep(m3) {
     const tab = m3.tab;
     const head = tab && tab.rows[0] || [];
-    const opt = (f3, label, need) => b`<label class="field">${label}${need ? "" : b` <span class="muted">(Optional)</span>`}<select data-mapf=${f3}><option value="">None</option>${head.map(
+    const opt = (f3, label, need) => b`<label class="field">${label}${need ? "" : b` <span class="muted">Optional</span>`}<select data-mapf=${f3}><option value="">None</option>${head.map(
       (h3, i5) => b`<option value=${String(i5)} ?selected=${!!tab && tab.map[f3] === i5}>${String(h3 || "Column " + (i5 + 1)).slice(0, COL_CHARS)}</option>`
     )}</select></label>`;
     return frame(
@@ -41549,11 +41552,11 @@ ${group(liftRows(day))}
     <label class="field">Name<input type="text" data-ebind="name" maxlength=${LIMITS.exName} value=${e5.name}></label>
     <div class="grid2"><label class="field">Primary Muscle<select data-ebind="primary">${e5.primary ? "" : b`<option value="" selected disabled>Pick one</option>`}${MUSCLES.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.primary === k2}>${l4}</option>`)}</select></label>
     <label class="field">Equipment<select data-ebind="equip">${EQUIP.map(([k2, l4]) => b`<option value=${k2} ?selected=${e5.equip === k2}>${l4}</option>`)}</select></label></div>
-    <label class="field"><span>Movement</span> ${tipButton("Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or raise. It sets setup time in estimates, the RIR calibration group, and what **Short on Time** keeps.", "About movement")}<select data-ebind="kind"><option value="" ?selected=${!e5.kind}>Automatic (${autoCompound({ name: e5.name, primary: e5.primary, timed: e5.timed || void 0 }) ? "compound" : "isolation"})</option><option value="compound" ?selected=${e5.kind === "compound"}>Compound</option><option value="iso" ?selected=${e5.kind === "iso"}>Isolation</option></select></label>
+    <label class="field"><span>Movement</span> ${tipButton(`Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or raise. It sets setup time in estimates${rirOff() ? "" : ", which lifts share an **RIR Check**,"} and what **Short on Time** keeps.`, "About movement")}<select data-ebind="kind"><option value="" ?selected=${!e5.kind}>Automatic (${autoCompound({ name: e5.name, primary: e5.primary, timed: e5.timed || void 0 }) ? "compound" : "isolation"})</option><option value="compound" ?selected=${e5.kind === "compound"}>Compound</option><option value="iso" ?selected=${e5.kind === "iso"}>Isolation</option></select></label>
     ${loadField2()}
     <div><p class="small muted">Helper Muscles (Count as Half a Set)</p><div class="chips">${MUSCLES.filter(([k2]) => k2 !== e5.primary).map(([k2, l4]) => b`<button class=${"chip " + (e5.secondary.includes(k2) ? "on" : "")} data-act="secToggle" data-m=${k2}>${l4}</button>`)}</div></div>
     ${MUSCLES.some(([k2]) => k2 === e5.primary) ? b`<div class="exbody"><button type="button" class="linkbtn tall" data-act="exBodyTog" aria-expanded=${String(!!ui.exBody)}>${ui.exBody ? "Hide Body" : "Show on Body"}</button>${ui.exBody ? b`${exBodyFlat(e5, true)}${exMusLegend(e5)}` : ""}</div>` : ""}
-    <label class="check-inline"><input type="checkbox" data-ebind="bw" aria-labelledby="lt-ex-bw" ?checked=${!!e5.bw}>${labelTip("lt-ex-bw", "Bodyweight Exercise", "Log only what you add (0 for bodyweight). Your logged bodyweight is added for estimates and weight lifted.")}</label>
+    <label class="check-inline"><input type="checkbox" data-ebind="bw" aria-labelledby="lt-ex-bw" ?checked=${!!e5.bw}>${labelTip("lt-ex-bw", "Bodyweight Exercise", "Log only what you add, 0 for none. Your logged bodyweight is added for estimates and weight lifted.")}</label>
     ${e5.bw ? b`<label class="check-inline"><input type="checkbox" data-ebind="assist" aria-labelledby="lt-ex-assist" ?checked=${!!e5.assist}>${labelTip("lt-ex-assist", "Assisted: A Machine Takes Weight Off", "For an assisted machine: type the help it gives; less help is progress.")}</label>` : ""}
     ${e5.bw ? b`<label class="field">${labelTip("lt-ex-bwfRaw", "Share of Bodyweight Moved (%)", "Measured only for push-ups: 64%, on force plates. Pull-ups and dips count all of it; the rest are segment-mass estimates.")}<input type="text" inputmode="numeric" data-ebind="bwfRaw" aria-labelledby="lt-ex-bwfRaw" value=${e5.bwfRaw || ""}></label>` : ""}
     <label class="check-inline"><input type="checkbox" data-ebind="perSide" aria-labelledby="lt-ex-perSide" ?checked=${!!e5.perSide}>${labelTip("lt-ex-perSide", "One Side at a Time: Reps per Side", "Reps are logged for one side. One set still counts as one set; weight lifted counts both sides.")}</label>
@@ -41576,7 +41579,7 @@ ${group(liftRows(day))}
     const main = m3.edit ? "Save" : m3.b != null ? "Make and Swap In" : "Make Variation";
     return b`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m3.edit ? "Edit Variation" : "Make a Variation"}</h3>${closeX()}</div>
     <label class="field">Name<input type="text" id="varName" maxlength=${LIMITS.exName} autocomplete="off" .value=${m3.name} enterkeyhint="done"></label>
-    ${m3.edit ? b`<p class="small u-mt10"><b>Counts With ${o3.name}</b><br><span class="muted">Same history, targets and PRs</span></p>` : b`<div class="mclist u-mt10">${choice("with", `Counts With ${o3.name}`, "Same history, targets and PRs")}${choice("own", "Separate", "Own history, targets and PRs")}</div>`}
+    ${m3.edit ? b`<p class="small u-mt10"><b>Counts With ${o3.name}</b><br><span class="muted">Same history, targets, and PRs</span></p>` : b`<div class="mclist u-mt10">${choice("with", `Counts With ${o3.name}`, "Same history, targets, and PRs")}${choice("own", "Separate", "Own history, targets, and PRs")}</div>`}
     <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
   }
   function exMusSheet(m3) {
@@ -41732,7 +41735,7 @@ ${m3.more ? b`<div class="grid2"><select data-mbind="m" aria-label="Muscle"><opt
 <p class="small muted u-m0-0-8">${[ML[e5.primary], ...e5.secondary.map((k2) => ML[k2])].join(", ")}<br>${facts.join(" · ")}${e5.custom ? " · yours" : ""}</p>${e5.note ? b`<p class="small">${e5.note}</p>` : A}
 ${to ? b`<button type="button" class="btn primary fullw" ${tap("pickDo", data)}>Add to ${to}</button>` : A}
 <div class="u-mt12">${group([
-      xs ? navRow("Chart, Bests and History", "liftOpen", {
+      xs ? navRow("Chart, Bests, and History", "liftOpen", {
         sub: `Last done ${fmtDate(xs[xs.length - 1]?.date ?? "")}`,
         data
       }) : A,

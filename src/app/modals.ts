@@ -291,7 +291,7 @@ export type Modal =
   | (SheetBase & { kind: 'planMax'; exId: string; b: number })
   // "Weight and Equipment": all that the weight of a workout's lift goes by, from the block it is on.
   | (SheetBase & { kind: 'equip'; exId: string; b?: number | undefined })
-  // "Sets, Reps and Rest" of a workout's lift: its item in the routine.
+  // "Sets, Reps, and Rest" of a workout's lift: its item in the routine.
   | (SheetBase & { kind: 'sets'; uid: string })
   /* The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.
      While it is: whether the one it is the same as is being picked (`join`), and where the name typed is another machine's

@@ -196,7 +196,7 @@ export function libOneSheet(m: { exId: string; from: PickerSheet | null }): Temp
 ${to ? html`<button type="button" class="btn primary fullw" ${tap('pickDo', data)}>Add to ${to}</button>` : nothing}
 <div class="u-mt12">${group([
     xs
-      ? navRow('Chart, Bests and History', 'liftOpen', {
+      ? navRow('Chart, Bests, and History', 'liftOpen', {
           sub: `Last done ${fmtDate(xs[xs.length - 1]?.date ?? '')}`,
           data
         })

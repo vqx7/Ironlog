@@ -9,6 +9,7 @@
 
 import { html } from 'lit-html';
 import { LIMITS } from './records';
+import { rirOff } from './effort';
 import type { TemplateResult } from 'lit-html';
 import { EQUIP, ML, MUSCLES, autoCompound, platesMode } from './library';
 import { barKg, EX, fmtWOf, liftU } from './live';
@@ -57,11 +58,11 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
     <label class="field">Name<input type="text" data-ebind="name" maxlength=${LIMITS.exName} value=${e.name}></label>
     <div class="grid2"><label class="field">Primary Muscle<select data-ebind="primary">${e.primary ? '' : html`<option value="" selected disabled>Pick one</option>`}${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${e.primary === k}>${l}</option>`)}</select></label>
     <label class="field">Equipment<select data-ebind="equip">${EQUIP.map(([k, l]) => html`<option value=${k} ?selected=${e.equip === k}>${l}</option>`)}</select></label></div>
-    <label class="field"><span>Movement</span> ${tipButton('Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or raise. It sets setup time in estimates, the RIR calibration group, and what **Short on Time** keeps.', 'About movement')}<select data-ebind="kind"><option value="" ?selected=${!e.kind}>Automatic (${autoCompound({ name: e.name, primary: e.primary, timed: e.timed || undefined }) ? 'compound' : 'isolation'})</option><option value="compound" ?selected=${e.kind === 'compound'}>Compound</option><option value="iso" ?selected=${e.kind === 'iso'}>Isolation</option></select></label>
+    <label class="field"><span>Movement</span> ${tipButton(`Compound: a press, row, pull-up, squat, or hinge. Isolation: one joint, like a curl or raise. It sets setup time in estimates${rirOff() ? '' : ', which lifts share an **RIR Check**,'} and what **Short on Time** keeps.`, 'About movement')}<select data-ebind="kind"><option value="" ?selected=${!e.kind}>Automatic (${autoCompound({ name: e.name, primary: e.primary, timed: e.timed || undefined }) ? 'compound' : 'isolation'})</option><option value="compound" ?selected=${e.kind === 'compound'}>Compound</option><option value="iso" ?selected=${e.kind === 'iso'}>Isolation</option></select></label>
     ${loadField()}
     <div><p class="small muted">Helper Muscles (Count as Half a Set)</p><div class="chips">${MUSCLES.filter(([k]) => k !== e.primary).map(([k, l]) => html`<button class=${'chip ' + (e.secondary.includes(k) ? 'on' : '')} data-act="secToggle" data-m=${k}>${l}</button>`)}</div></div>
     ${MUSCLES.some(([k]) => k === e.primary) ? html`<div class="exbody"><button type="button" class="linkbtn tall" data-act="exBodyTog" aria-expanded=${String(!!ui.exBody)}>${ui.exBody ? 'Hide Body' : 'Show on Body'}</button>${ui.exBody ? html`${exBodyFlat(e, true)}${exMusLegend(e)}` : ''}</div>` : ''}
-    <label class="check-inline"><input type="checkbox" data-ebind="bw" aria-labelledby="lt-ex-bw" ?checked=${!!e.bw}>${labelTip('lt-ex-bw', 'Bodyweight Exercise', 'Log only what you add (0 for bodyweight). Your logged bodyweight is added for estimates and weight lifted.')}</label>
+    <label class="check-inline"><input type="checkbox" data-ebind="bw" aria-labelledby="lt-ex-bw" ?checked=${!!e.bw}>${labelTip('lt-ex-bw', 'Bodyweight Exercise', 'Log only what you add, 0 for none. Your logged bodyweight is added for estimates and weight lifted.')}</label>
     ${e.bw ? html`<label class="check-inline"><input type="checkbox" data-ebind="assist" aria-labelledby="lt-ex-assist" ?checked=${!!e.assist}>${labelTip('lt-ex-assist', 'Assisted: A Machine Takes Weight Off', 'For an assisted machine: type the help it gives; less help is progress.')}</label>` : ''}
     ${e.bw ? html`<label class="field">${labelTip('lt-ex-bwfRaw', 'Share of Bodyweight Moved (%)', 'Measured only for push-ups: 64%, on force plates. Pull-ups and dips count all of it; the rest are segment-mass estimates.')}<input type="text" inputmode="numeric" data-ebind="bwfRaw" aria-labelledby="lt-ex-bwfRaw" value=${e.bwfRaw || ''}></label>` : ''}
     <label class="check-inline"><input type="checkbox" data-ebind="perSide" aria-labelledby="lt-ex-perSide" ?checked=${!!e.perSide}>${labelTip('lt-ex-perSide', 'One Side at a Time: Reps per Side', 'Reps are logged for one side. One set still counts as one set; weight lifted counts both sides.')}</label>
@@ -92,8 +93,8 @@ export function variationSheet(m: Extract<Modal, { kind: 'variation' }>): Templa
     <label class="field">Name<input type="text" id="varName" maxlength=${LIMITS.exName} autocomplete="off" .value=${m.name} enterkeyhint="done"></label>
     ${
       m.edit
-        ? html`<p class="small u-mt10"><b>Counts With ${o.name}</b><br><span class="muted">Same history, targets and PRs</span></p>`
-        : html`<div class="mclist u-mt10">${choice('with', `Counts With ${o.name}`, 'Same history, targets and PRs')}${choice('own', 'Separate', 'Own history, targets and PRs')}</div>`
+        ? html`<p class="small u-mt10"><b>Counts With ${o.name}</b><br><span class="muted">Same history, targets, and PRs</span></p>`
+        : html`<div class="mclist u-mt10">${choice('with', `Counts With ${o.name}`, 'Same history, targets, and PRs')}${choice('own', 'Separate', 'Own history, targets, and PRs')}</div>`
     }
     <div class="row u-mt10"><button class="btn primary" data-act="varMake">${main}</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }

@@ -39,7 +39,7 @@ import {
 import { state, ui } from './store';
 import { say, sayWith } from './toast';
 import type { Day, PlanItem, Routine } from './types';
-import { count, dayOfWeek, numIn, today, WEEK_DAYS } from './util';
+import { count, dayOfWeek, everyDays, numIn, today, WEEK_DAYS } from './util';
 import { dragDrop, group, minPart, navRow, pageTitle, tap } from './view';
 import type { Field, Part } from './view';
 import { planVolume, sessionCapNote } from './volume';
@@ -58,7 +58,7 @@ function weekSaid(R: Routine): string {
     whole = R.schedule === 'weekly' || R.days.length === WEEK_DAYS;
   return whole
     ? `${count(plannedPerWeek(R), 'workout')} a week · ${count(sets, 'set')}`
-    : `${count(n, 'workout')} every ${R.days.length} days · about ${count(sets, 'set')} a week`;
+    : `${count(n, 'workout')} ${everyDays(R.days.length)} · about ${count(sets, 'set')} a week`;
 }
 /** A day's short name this long is letters, shown large; longer is a word. */
 const LETTERS = 2;

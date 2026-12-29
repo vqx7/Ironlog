@@ -16,7 +16,7 @@ import { confirmBox, render, rerenderKeepScroll, setSaveState } from './page';
 import { parkSettle } from './park';
 import { photoForget, photoRemove } from './photo';
 import { picsClear } from './pics';
-import { AUTH, FB, noSignalSaid } from './providers';
+import { AUTH, EMAIL_FOR, EMAIL_SENDER, FB, noSignalSaid } from './providers';
 import { rec, TRASH_DAYS } from './records';
 import { rowsDiag } from './rows';
 import { oldCopyErased } from './rowsync';
@@ -47,7 +47,7 @@ import { cloudStop, cloudSync, cq, photoSyncSoon, setCloud } from './sync';
 import { timings } from './timing';
 import type { TimedPart } from './timing';
 import { say } from './toast';
-import { DAY_MIN, HOUR_MIN, MINUTE_S, SECOND_MS, count, iso } from './util';
+import { DAY_MIN, HOUR_MIN, MINUTE_S, SECOND_MS, count, iso, upFirst } from './util';
 import { navRow, rowHead } from './view';
 import type { Part } from './view';
 
@@ -98,7 +98,7 @@ function privacyLine(): SetRow {
       'Privacy',
       `Your log is saved to your ${APP_NAME} account`,
       `No ads, no tracking. Your log is saved to your ${APP_NAME} account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner.`,
-      "It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email signs you in and gets the answer to a problem you report; nothing is shared or sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days."
+      `It is stored in a Supabase database. Database rules let each account read and write only its own data. The person who runs that database, the app owner, can see stored data and your email address, as with any app without end-to-end encryption. Backups of the database are encrypted and kept for 30 days at most. Your email ${EMAIL_FOR}. ${EMAIL_SENDER} Nothing is sold. A new password is checked against known breaches with only the first 5 characters of its hash; the password never leaves the phone. Backup files go only where you save them. An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days.`
     );
   if (AUTH())
     return noteLine(
@@ -106,7 +106,7 @@ function privacyLine(): SetRow {
       'Privacy',
       'Nothing is sent without an account',
       'No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner.',
-      "Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most; the email signs you in and gets the answer to a problem you report. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account."
+      `Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email ${EMAIL_FOR}. ${EMAIL_SENDER} A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account.`
     );
   return noteLine(
     'privacy',
@@ -197,7 +197,7 @@ function accountRows(): SetList['rows'] {
     setRow(
       'email',
       'Email',
-      html`<div class="nav">${rowHead(typeof u.email === 'string' ? u.email : '', { sub: 'Signs you in, and gets the answer when you report a problem' })}<button type="button" class="btn sm" data-act="acctSignOut">Sign Out</button></div>`,
+      html`<div class="nav">${rowHead(typeof u.email === 'string' ? u.email : '', { sub: upFirst(EMAIL_FOR) })}<button type="button" class="btn sm" data-act="acctSignOut">Sign Out</button></div>`,
       'sign out signed in as'
     )
   ];
@@ -276,7 +276,7 @@ export function dataLists(): SetList[] {
         setRow(
           'impOpen',
           'Import Workouts',
-          navRow('Import Workouts', 'impOpen', { sub: 'Notes, a spreadsheet or another app' }),
+          navRow('Import Workouts', 'impOpen', { sub: 'Notes, a spreadsheet, or another app' }),
           'notes spreadsheet csv another app hevy strong fitnotes'
         ),
         setRow(
@@ -455,7 +455,7 @@ export function moreLists(): SetList[] {
         setRow(
           'resetAll',
           'Erase Everything',
-          html`<button type="button" class="nav red" data-act="resetAll">${rowHead('Erase Everything', { sub: 'Every workout, routine and setting' })}</button>`
+          html`<button type="button" class="nav red" data-act="resetAll">${rowHead('Erase Everything', { sub: 'Every workout, routine, and setting' })}</button>`
         )
       ]
     }
@@ -512,7 +512,7 @@ export const DATA_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) =
     if (!parkSettle()) return;
     confirmBox(
       'Erase everything?',
-      `All routines, workouts, custom exercises, and body data will be deleted${cloud.on ? ' on this phone and in your account' : ' on this device'}.\n\nPictures on this phone go too, and **Undo** does not bring them back. Back up to a file first to keep a copy.`,
+      `All routines, workouts, custom exercises, and body data will be deleted${cloud.on ? ' on this phone and in your account' : ' on this device'}.\n\nPictures on this phone go too. **Undo** does not bring them back, so back up to a file first.`,
       'Erase Everything',
       () => {
         act(

@@ -96,7 +96,7 @@ an older build reads it.
 | `sheet:routine` | Keep | A routine of the lifter's: what can be done with the one Plan shows, and the way to use another or see its days. New in 3.0 |
 | `sheet:routineNew` | Keep | A new routine |
 | `sheet:sched` | Keep | **Schedule**: the workouts on set weekdays or in order (item 49). New in 3.0 |
-| `sheet:sets` | Keep | **Sets, Reps and Rest** of a workout's lift: its plan, the workout open following it. New in 3.0 |
+| `sheet:sets` | Keep | **Sets, Reps, and Rest** of a workout's lift: its plan, the workout open following it. New in 3.0 |
 | `sheet:setStyle` | Keep | Set Style: a lift's sets filled in as one kind, or built by hand, 2.98 |
 | `sheet:short` | Keep | Short on Time |
 | `sheet:startAlt` | Keep | Change: another way to train today, **Skip It** among them |

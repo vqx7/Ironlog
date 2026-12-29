@@ -278,7 +278,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const m = reportOpen();
     if (!m) return;
     // A report opened from the crash screen is already written, so the copy carries it.
-    const txt = asText(m.cat, m.msg && m.msg.trim() ? m.msg.trim() : '(Write it here)', fbContext(m));
+    const txt = asText(m.cat, m.msg && m.msg.trim() ? m.msg.trim() : 'Write it here', fbContext(m));
     if (!(await copied(txt))) {
       closeModal();
       openModal({
@@ -317,7 +317,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       .slice(0, FB_MAX);
     const reply = (acct.user && acct.user.email) || '';
     if (msg.length < FB_MIN) {
-      m.err = `A few more words, please (${FB_MIN} characters or more).`;
+      m.err = `A few more words, please: ${FB_MIN} characters or more.`;
       renderModal();
       return;
     }
