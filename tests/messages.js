@@ -456,7 +456,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
         const r = await P.page.evaluate(async ([S0, seed, taps]) => {
           const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms)), Run = Object.getPrototypeOf(async () => {}).constructor;
           L.state = L.normalize(JSON.parse(S0)); Object.assign(L.ui, { pages: [], modal: null, tab: 'today' }); L.invalidate();
-          await new Run('L', seed + '\nL.render();')(L); await new Run('L', taps)(L); await w(120);
+          await new Run('L', seed + '\nL.render();')(L); await new Run('L', 'wait', taps)(L, w); await w(120);
           const sh = document.querySelector('#modal:not([hidden]) .sheet'); if (!sh) return null;
           const t = document.getElementById('toast'), all = [...sh.querySelectorAll('button, input, select, textarea, a')], title = sh.querySelector('h3'), x = sh.querySelector('.sheet-h button');
           const meets = (a, e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.left < a.right - 1 && b.right > a.left + 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1; };
