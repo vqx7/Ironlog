@@ -41,7 +41,8 @@ fresh"), no coined phrases, no "as shown" or any shorthand for which numbers are
 | Training Max | plan max, TM, 1RM (for this) | What a lift's percentages are of: about 90% of its best, moved by the app once a round | `planNowIn`, `maxStart` |
 | week (of a plan) | cycle, phase, microcycle | One of the weeks a lift's plan has, done in turn: "Week 2 of 3" | `weeksOf` |
 | load step | increment | How far a lift's load moves at a time | `stepLoadIn` |
-| Heaviest Available | max load | The heaviest the lifter's gym has for a lift | `liftMax` |
+| Heaviest Available | max load | The heaviest the lifter's gym has for a lift; on a pull-up or a dip, where a weight is added to the body, **Heaviest Added** | `liftMax` |
+| Back Up to a File | export, Export Backup | The whole log as a file, kept wherever the lifter saves it | `export` |
 | machine | | A machine, cable or Smith station, by the name the lifter gives it | `machineInUseIn` |
 | join, separate | merge, combine, link, split | Two of a lift's machines the lifter says are one, and one taken apart again | `machineOf`, `machinesJoined` |
 | equipment | | What a lift that is not a machine lift is done on (a bench, a station, a set of dumbbells, a gym), by the name the lifter gives it | `gearWord`, `machineInUseIn` |

@@ -23,25 +23,20 @@ Written 2026-12-28, on 3.0's branch before its push.
 - 2.92 to 2.98 are live, each merged and approved by V; 2.98, "More kinds of plans" (#172, build r157), since 2026-12-27.
   Main's run on its merge passed and tagged it `v2.98`. CHANGELOG.md says what each holds. Nobody has used 2.98 on a real
   iPhone.
-- **3.0, every screen drawn again as one app**, is built in the cloud's copy, 40 commits on 2.98's last one, and not pushed
-  yet; it goes up once, as the branch `r158`. V said yes to its drawing on 2026-12-27. Built: the first page, Today and its
-  one message at a time, the workout with one lift open, partials and two sides, "Complete Workout" and the recap, a page
-  for every lift and muscle, Plan as one page, Stats opening on "Progress" and "Where to Focus", Rewards, History, Settings
-  as a search and seven pages, and the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved;
-  docs/RULES.md, A, B, L and I, the rules.
-- **What its own checks say** (2026-12-28, the source in Chromium): the 14 suites written for it pass (`complete`, `days`,
-  `first-open`, `history-page`, `lift-order`, `lift-page`, `plan-week`, `rewards`, `said`, `set-extras`, `settings-page`,
-  `stats-page`, `taps`, `workout-menu`). Many older suites still fail on the new screens and are being brought up to them
-  (NEW-554). `tests/hygiene.js` fails 27 checks: 26 on the module map, the inventory, the suites' list
-  and counts the code has to meet, and CLAUDE.md's build line, which is ahead of `config.ts` until it is raised. Nothing has run in WebKit or on GitHub.
-- **Owed before the one push:** the older suites, hygiene clean, `config.ts` at r158 and 3.0 (CLAUDE.md already says
-  so, and hygiene's check of its build line fails until then), `tests/wording.js` 11's ceiling lowered to the 64
-  words in brackets left, the security brief on what 3.0 adds near saving (docs/OPERATIONS.md), and the claims check on
-  the message to V.
-- **The tracker**: of the 96 rows placed in 3.0, 34 are FIXED with their commit and check, 2 are closed as not a
-  problem and not reproduced, 28 stay open in 3.0 with what is left (13 of them built with only a check owed), 7 moved to
-  the release the plan's order gives (3.8, 4.3, the launch gate), 22 have no release in that order yet ("after 3.0 (not
-  placed)": the plan's thread places them), and 3 stay V's. NEW-555 to NEW-562 are new.
+- **3.0, every screen drawn again as one app** (build r158), is finished on the branch `r158`, off 2.98's last commit, and goes
+  up in one push. V said yes to its drawing on 2026-12-27. It holds the first page, Today and its one message at a time, the
+  workout with one lift open, partials and two sides, "Complete Workout" and the recap, a page for every lift and muscle, Plan
+  as one page, Stats opening on "Progress" and "Where to Focus", Rewards, History, Settings as a search and seven pages, and
+  the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved; docs/RULES.md, A, B, L and I, the rules.
+- **How it was checked** (Chromium, in the cloud): every suite once on fed37426, no fault of the app left, then each suite a
+  later change touches, again. The weeks of use by taps, on c05a60b9: seven weeks, a deload, an injury, a missed week and a
+  change of plan, nothing to fix. 2.98's training checks are run on the settled code. Not run here: WebKit, a real iPhone.
+- **The tests**: size, reach and legibility are held by one suite on every screen (`tests/screens.js`), words by another
+  (`tests/wording.js`), both from one list of 167 screens (`tests/sheetstates.js`). Every check that changed is in PENDING.md's
+  table with its reason (NEW-554).
+- **The tracker**: of the rows placed in 3.0, 62 are FIXED with their commit and check, 5 are not a problem and 1 was not
+  reproduced; 7 are V's to decide (below). 23 have no release in V's order yet ("after 3.0 (not placed)"). NEW-554 to
+  NEW-564 are new.
 - **Taps** (V, 2026-12-27): `tests/taps.js` does 54 gym actions by their real buttons on 3.0 and on 2.98. None is longer but
   four on a later lift with nothing logged, which opens first: named to V with the preview.
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
@@ -96,14 +91,11 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 3.0: what is owed before the push (above), then the one push as `r158`, the one full run in both browsers, the preview,
-   and one message to V with what changed, what is gone or moved, the four questions below and what was not checked.
-   V tries it, merges it and approves it.
+1. 3.0: the one full run in both browsers on GitHub, the preview, and one message to V with what changed, what is gone or
+   moved, the questions below and what was not checked. V tries it, merges it and approves it.
 2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now).
-3. The rows 3.0 built with only a check owed turn FIXED as their suite passes on 3.0: `tests/wording.js` (items 9, 58, 110
-   and 117, NEW-371), `tests/set-cards.js` (item 30, NEW-470), `tests/bodyweight.js` (NEW-491), the account suites
-   (NEW-520); NEW-408, NEW-417, NEW-418 and the text size (P-S4-7) have no check yet.
-4. The 22 rows not placed go to the plan's thread for a release each: the look and the logo (items 25, 122, 125, P-3),
+3. After the merge: 2.98's page is already in `baselines/`; 3.0's goes there with the next build.
+4. The 23 rows not placed go to the plan's thread for a release each: the look and the logo (items 25, 122, 125, P-3),
    the charts (items 89, 102, NEW-505), "Pick for Me" (NEW-502 to NEW-504, NEW-522, NEW-523), the packages (NEW-375,
    NEW-378) and the rest PENDING.md lists.
 5. Left of the tests' own work (V, 2026-12-26 and 2026-12-27): one suite for each part of the app, the suites named after
@@ -117,9 +109,9 @@ the session started from an old copy.
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- With 3.0's preview, four questions, each with a recommendation: Plan has no sections to hide any more (NEW-557); the five
+- With 3.0's preview, five questions, each with a recommendation: Plan has no sections to hide any more (NEW-557); the five
   pictures on the first page are gone (NEW-558); weekly set targets and hiding a section are further away in Settings
-  (NEW-560); whether any setting of "You" is useless to him, since none was cut (item 76).
+  (NEW-560); days on "Plan" are moved with buttons, not dragged (NEW-564); whether any setting of "You" is useless to him, since none was cut (item 76).
 - Told with the preview, no answer needed: Stats' three tiles gave way to "Progress" (NEW-559), the names changed
   (NEW-561), the recap's first line (NEW-562), 13 replay scripts taken out (NEW-556), and the four actions one tap longer.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).

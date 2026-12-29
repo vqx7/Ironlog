@@ -37,6 +37,10 @@ Every screen drawn again as one app. The numbers and the training advice are 2.9
   named days becomes a routine.
 - **Text follows your phone's Text Size.**
 - If the app can't start, it says so, with "Try Again" and "Save My Log".
+- A message over a sheet stays clear of its buttons, so a tap on "Close" can't land on "Undo". After the app closes in a workout, it
+  comes back to the exercise you were on.
+- "Settings", the account and the Guide say the same of your email: it signs you in and gets the answer when you report a problem, and
+  Resend, the service that sends the emails, sees it. "Sign Out" offers to remove note pictures too.
 - A second weigh-in on one day says it replaced the first, with "Undo". Saving the spreadsheet no longer says a backup was made.
 
 What is gone or moved:
@@ -44,7 +48,9 @@ What is gone or moved:
 - The five pictures on the first page, and the three tiles at the top of "Stats". The week and the streak are in
   "Consistency", the PRs under "Progress".
 - "Plan" has no sections to hide. "Weekly Set Targets" is a page under "You", and hiding a section is under "Look" or
-  "Edit Sections" at the foot of a tab.
+  "Edit Sections" at the foot of a tab. The demo data is under "Help", the app for your Home Screen too.
+- On "Plan", days are moved with the buttons of "Schedule" and "Day Options", and an exercise is added with "+"; dragging a day, or an
+  exercise from the library onto one, is gone. Exercises inside a day still drag.
 - Names: "Complete Workout" was "Finish", "Freestyle" was "Blank Session", "Straight Sets" and "Top Set + Back-Offs" were
   "Same Every Set" and "Heavy, Then Lighter", "Training Max" was "Plan Max", "You" was "Your Training".
 - A phone still on 2.98 is asked to update once your log has partials, two sides, a goal's day or a cleared injury, so it

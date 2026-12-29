@@ -540,16 +540,18 @@ answers worked out outside the app). Every rule here works for a lifter who neve
 ## V. V's rulings on screen
 
 3.0 redrew every screen. Its rules are sections A, B, L and I, below; where a sentence of this entry and one of those
-disagree about a 3.0 screen, that one is the newer. Corrected here for 3.0: Stats' opening. The rest of this entry was
-not read again line by line against 3.0's screens (2026-12-28).
+disagree about a 3.0 screen, that one is the newer. Read again against 3.0's screens on 2026-12-28 and put right where
+they changed: Today's card and its message, Stats' opening, the workout's menu, a lift's strip and where effort is
+switched on.
 
 Today's card has two buttons under its start, each with a dropdown triangle: **Change**
 (another way to train today, **Skip It** among them) and **Take a Break** (a Deload, Rest or Injury, a start and a
 length, ending by itself; Lighter Day is its one-day deload); a break on today is a pill in its date line's place,
-and on a rest day the start is **Train Anyway**, not orange; the card carries one banner at most, in its kind's
-colour and icon: an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**), never with nothing logged yet, when it is simply the first,
-then the offer of a lighter week
-(`lighterOfferIn`; V, 2026-12-07, NEW-283, and Looking back, above). Stats answers first (V,
+and on a rest day the start is **Train Anyway**, not orange; one message at a time stands above it, in its kind's
+colour and icon, each declared once in `notices.ts` with what has to be true, its words, its buttons and how it is put off:
+a log not being saved first, then an injury's ask, a workout carried over from earlier in the week (**Skip It**, **Do X Instead**),
+never with nothing logged yet, when it is simply the first, weeks since the last workout, a workout not done in full for weeks, the offer of a deload
+(`lighterOfferIn`; V, 2026-12-07, NEW-283, and Looking back, above), and last what is only an offer. Stats answers first (V,
 2026-12-13, NEW-322), and from 3.0 by results before attendance (V, 2026-12-27; section A, below): it opens on
 **Progress** and **Where to Focus**, which took the place of the three tiles (this week's workouts, the streak, the
 lifts with a PR in 4 weeks, a lift counted once: `liftsWithPR`, as Today counts them; NEW-559), then a
@@ -575,20 +577,19 @@ Appearance, changing colours and Today's art only, never a layout, flow or numbe
 app on screen (V, 2026-11-21); "on target", the 1RM display and mid-workout
 adjustments on by default are V's calls; each pill of the step strip is plain minus and plus around one number, what a
 tap adds or takes off: on the load what the lift goes up by from there, the same as its target (`stepLoadIn`), with both
-numbers where plus and minus differ, "10 | 20 lb" (2.98), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); above a
-workout's first lift only its name, its ? and one **Workout** button, whose sheet holds the date, Check-in, Short on
-time, Bodyweight, Save for later and Discard (Discard also beside Finish; a past workout or an edit keeps its date
-and minutes in sight), and a lift's target box the target, then last time's date and the heaviest set on one line, each whole, a line each
-when they do not fit (V, 2026-12-02, UAT-6, `wkmenuSheet`; NEW-272, `factsLine`); under a lift's name its muscle,
-sets and range, and effort on one line, on the unit badge's row below the name and the three round buttons, with no
+numbers where plus and minus differ (2.98), 1 on reps, said with its unit in one even line, "10 lb", "1 rep" (V, 2026-11-30, NEW-266); above a
+workout's first lift only its name and its menu, whose sheet holds **Short on Time**, **Limited Equipment**, **How Do You Feel?**,
+**Same as Last Time**, the date, bodyweight, effort, the rest timer, **Save for Later** and **Discard** (Discard also at the workout's foot; a past workout or an edit keeps its date
+and minutes in sight), and the lift that is open one strip: the target, last time and the heaviest set (V, 2026-12-02, UAT-6, `wkmenuSheet`;
+3.0, `workstrip.ts`); under a lift's name its
+sets and range, effort where it is on, and what today asks of it, on one line, with no
 rest seconds, which the rest timer says as it starts (V, 2026-12-02, UAT-15); a rest belongs to the set it follows,
 however that set was logged, and goes when the set is unticked (`restAfter`, worksets.ts; NEW-482, NEW-483); a new install starts with reps in reserve
 off and auto-mark on, a phone already in use keeping what it has, and with RIR off nothing a lifter reads names it but
-Settings' Effort (RIR), what turns it on and the Guide, a saved set's own rating kept with it and not shown (`calledStr`,
+Settings' **Reps in Reserve**, what turns it on and the Guide, a saved set's own rating kept with it and not shown (`calledStr`,
 display.ts, NEW-512; `tests/whole-log.js` 4): effort is said as reps to spare (`effScaleOf`, format.ts, the
 one scale the screens and the engine's lines read; tests/wording.js 6, NEW-276); where a lifter meets it, it is
-switched either way by its name, **Reps in Reserve**, with Undo: the workout's ? ends with **Turn On** or, on, **Turn Off**
-(rating is optional), and the recap after the next workout says so once on the phone, a line where it applies
+switched either way by its name, **Reps in Reserve**, with Undo: a switch in the workout's menu, Settings' page **Workout**, and the recap after the next workout says so once on the phone, a line where it applies
 and not a message (Messages, below; V, 2026-12-03, NEW-275, NEW-277, NEW-278); the top bar sits at the top of every tab and scrolls away with the page, its
 pull-down opening the calendar only with the page at its top (V, 2026-11-12, NEW-138), out of the bar's bottom edge with the bar in view above it (V, 2026-11-12, NEW-142).
 
@@ -618,7 +619,7 @@ lets go in every state it can change to, signed out partway included: Cancel, or
 **A ready-made routine asks one thing, when it is trained** (item 49; 2.97, NEW-419; `whenTrainSheet`, `onWeekdays`;
 `tests/set-days.js`). All were made as rotations, so one workout done a day late moved every week after it. Each one a week
 long now asks "When Do You Train?" as it is picked: weekdays, as many as it has workouts, its usual ones on, and each workout
-keeps its day (Fixed Weekdays); or "No Set Days", and it is the rotation it was, the next workout waiting. One that isn't a
+keeps its day (**Set Weekdays**); or "No Set Days", and it is the rotation it was, the next workout waiting. One that isn't a
 week long (every other day) can't keep weekdays and doesn't ask. Plan's Schedule changes it later.
 
 **Sources:** V's rulings of 2026-11-12, 2026-11-21, 2026-11-30, 2026-12-02, 2026-12-03, 2026-12-05, 2026-12-07, 2026-12-23; releases 2.77.1, 2.95.6, 2.95.7; tracker rows NEW-283, NEW-322, NEW-280, NEW-266, UAT-6, NEW-272, UAT-15, NEW-276, NEW-275, NEW-277, NEW-278, NEW-138, NEW-142, NEW-407, NEW-420, NEW-421, NEW-434, NEW-436.
@@ -644,7 +645,8 @@ news about the log from storage and sync, or a one-time tip shown when nothing e
 where it applies (a card, a line on the item, a tip), never in a message, and nothing repeats what is on screen.
 One tap is one message: what one tap says is joined, never one over another, and news about the log is never lost
 (`toast.ts`; `tests/messages.js`). A sheet is the lifter busy with something else: news and the app's one-time notes
-never show over one, and a one-time note goes through `noteOnce`, never its own wait for the toast (2.78.1). Today
+never show over one, and what a tap in the sheet says stands clear of everything pressed there, its Close included, so a
+tap meant for the sheet never meets Undo (3.0, `tests/messages.js` section 9, every sheet at 390 and 320 px); a one-time note goes through `noteOnce`, never its own wait for the toast (2.78.1). Today
 carries one line above its start card, never two (V, 2026-11-25). Only `toast.ts` looks at the toast
 (`tests/hygiene.js`).
 
@@ -655,7 +657,7 @@ that it can be turned on.
 Every message is declared once, in the registry (`messages.ts`, 2.94; master plan, Change 7): its words, whose it is
 (a tap's answer, news about the log, a note said once, a PR), when it is raised, its Undo and how long it stays.
 Nothing raises one outside it (`tests/hygiene.js` section 11), its words follow docs/GLOSSARY.md and the wording checks
-read each one, and refresh, reopening, a tab switch and a sign-in never repeat one (`tests/messages.js` section 8).
+read each one, a PR's among them, which says the set, then what it beat, in sentences of their own and no brackets ("Weight PR: Barbell Bench Press, 195×8. Heaviest before 185 lb"), and refresh, reopening, a tab switch and a sign-in never repeat one (`tests/messages.js` section 8).
 
 **Sources:** V's rulings of 2026-11-10, 2026-11-25; releases 2.48, 2.78.1; walkthrough items 2, 9, 22, 77 (2.94).
 
@@ -863,9 +865,10 @@ lb and kg only, never "lbs" or "kgs", and none of the words that make text read 
 (seamless, leverage, journey, unleash and the like), each held by `tests/wording.js` section 11 (2.93).
 
 3.0 went through every screen's words, the Guide and What's New as one author. No words in brackets around an aside
-(V, 2026-12-19 and 2026-12-20): 64 are left in what the source holds, counted on 2026-12-28 as `tests/wording.js` 11
-counts them (254 at 2.94), and the number may only fall; the suite's own ceiling is lowered to it with the older
-suites (NEW-554). The names 3.0 changed, one word for one thing (docs/GLOSSARY.md): **Complete Workout** (was Finish),
+(V, 2026-12-19 and 2026-12-20): 47 are left in what the source holds, nearly all in names of exercises, counted as `tests/wording.js` 11
+counts them (254 at 2.94), and the number may only fall. A list of three has its last comma, and a week's count is "weekly sets",
+each held there too. The suite reads all 167 screens, sheets and pages (`tests/sheetstates.js`), not the main ones alone.
+What the email is for and who sees it is one sentence, read by every place that says it (`providers.ts`). The names 3.0 changed, one word for one thing (docs/GLOSSARY.md): **Complete Workout** (was Finish),
 **Freestyle** (was Blank Session), **Deload** for a planned lighter week or a day of one, **Straight Sets** and
 **Top Set + Back-Offs** (were Same Every Set and Heavy, Then Lighter), **Training Max** (was Plan Max), **You** (was
 Your Training), **Reps in Reserve** as the section's name, **Weekly Sets** (was Weekly Volume), **Progress**,
@@ -902,7 +905,8 @@ or a wheel turned just before it, a fling included for as long as it lasts, so t
 its lines by stepping its size down (`fitLines`, view.ts): an exercise's name two lines beside its card's buttons from
 375 px up (NEW-274). A number and its unit never split across lines (`keepUnits`, view.ts, where text is drawn, across
 the text a template splits; NEW-273): a suite reads that space as `\s` or builds the line `asDrawn` (tests/h.js). Rows of seven (the
-week bar, the calendar, Consistency) reach 44 px from 375 px phones up; at 320 px seven cannot. No code moves a sheet
+week bar, the calendar, Consistency, Plan's week) reach 44 px from 375 px phones up; at 320 px seven cannot. What else may be
+narrower is named one by one in `tests/screens.js`, which holds size, reach, the 8 px between buttons and legibility on every screen. No code moves a sheet
 with the on-screen keyboard (Safari does not shrink the page for it, and code that did fought iOS): a sheet you
 type in opens tall, its fields at the top, so they are never under it (PENDING 322). The page's fields are fitted
 by `frame.ts` (the screen frame, above), which moves nothing iOS moves. No browser here has an on-screen
@@ -910,7 +914,7 @@ keyboard, so a change to how sheets meet it is tried on V's phone before a relea
 
 **Sources:** the bugs and conventions docs/ARCHIVE.md lists; tracker rows NEW-274, NEW-273, 322.
 
-**Tests:** `tests/h.js`, `tests/charts-layout.js`, `tests/gym-ux.js`, `tests/design.js`.
+**Tests:** `tests/screens.js`, `tests/h.js`, `tests/charts-layout.js`, `tests/gym-ux.js`, `tests/design.js`.
 
 ## O. One source (V, r49)
 
