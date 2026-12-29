@@ -21,7 +21,7 @@ Every screen drawn again as one app. The numbers and the training advice are 2.9
 - **Every exercise has a page**: its chart, its PRs, every workout, its notes and what to do next. On a machine exercise it
   shows one machine at a time and says which. Tap its name in "Plan", "Stats" or "History". Muscles have a page too.
 - **"Stats" opens with "Progress"**, how far your lifts have come, and **"Where to Focus"**, a muscle that needs work, when
-  one does. A muscle is named only when it is clearly behind your others or clearly falling. One muscle falling is put
+  one does: short of its weekly sets, clearly falling, or clearly behind your others. One muscle falling is put
   down to its own exercises, not to sleep. While you are losing weight, holding a lift counts as the result to want.
   "Consistency", with this week and the streak, is now the last section.
 - **"Rewards"** keeps your PRs, each lift's gain since its start, plates on the bar, goals reached, your streak and a title by
@@ -56,12 +56,18 @@ What is gone or moved:
   "Same Every Set" and "Heavy, Then Lighter", "Training Max" was "Plan Max", "You" was "Your Training", "Look" was "Appearance",
   "Back Up to a File" was "Export Backup" and "Weekly Sets" was "Weekly Volume".
 - "Train Anyway" on a rest day: "Start Now" on the next workout, or "Change", does its job.
-- The sections of "Settings" can no longer be put in an order of your own: they are seven pages. "Today" and "Stats" still can.
+- "Copy Last" on each exercise. "Same as Last Time" does it, in an exercise's menu for that one and in the "Workout" menu for
+  every one, a tap more.
+- "History" has no filter by exercise and no totals for each week: an exercise's workouts are on its own page. The "?" on
+  "Today", "Plan", "Stats" and in a workout is gone; its text is in the Guide.
+- A ready-made routine is used as soon as it is picked, with "Undo". A missed day says where its workout moved, not "missed".
+- The sections of "Settings" can no longer be put in an order of your own: they are seven pages. "Today" and "Stats" still can,
+  in "Edit Sections" and no longer by dragging on the page.
 - A phone still on 2.98 is asked to update once your log has partials, two sides, a goal's day or a cleared injury, so it
   can't drop them.
 
-Nothing a lifter does in a workout, or on most training days, takes more taps than in 2.98, but for four things on an
-exercise further down that has nothing logged yet, which opens first.
+Of the 55 things a lifter does most at the gym (tests/taps.js), five take one tap more than in 2.98: four on an exercise further
+down that has nothing logged yet, which opens first, and "Same as Last Time" on one exercise. The rest take the same or fewer.
 
 ## 2.98
 

@@ -511,6 +511,15 @@ const main = async () => {
     await P.tap('#view [data-act="wkMenu"]', 250);
     ok(!(await P.ev(() => !!document.querySelector('#modal [data-op="wkSame"]'))), 'L-13: with every set filled, the row is no longer offered');
     await P.close();
+    /* The same for one exercise alone, in its own menu ("⋯"), as 2.98's button on each did: the others keep today's ask. */
+    const Q = await lifter({ settings: { autoDone: false } });
+    await start(Q);
+    const row = async () => { await Q.tap('#view [data-act="bMenu"][data-b="0"]', 250); return Q.ev(() => document.querySelector('#modal [data-op="finSame"]')?.textContent ?? null); };
+    const name = await row();
+    await Q.tap('#modal [data-op="finSame"]', 250);
+    const one = await Q.draft(), first = await Q.rows(0);
+    ok(name === 'Same as Last Time' && first.map(x => `${x.w}${x.r}`).join() === '~185~8,~185~8,~185~7' && one.ex[0].same && !one.ex[1].same && !one.ex[0].sets.some(x => x.done) && await row() === null, 'L-13: an exercise\'s own menu fills in that exercise alone, and then no longer offers it', { name, first, same: one.ex.map(b => !!b.same) });
+    await Q.close();
   }
 
   /* ---------- L-14: the rest timer ---------- */

@@ -12,7 +12,7 @@ import { RIRTIP_KEY, prefSet } from './storage';
 import { state, ui } from './store';
 import { act } from './act';
 import { cardsOf } from './session';
-import { leftMin, rowBlank } from './worksets';
+import { canRepeat, leftMin, rowBlank } from './worksets';
 import { choiceRow, group, navRow, switchRow } from './view';
 import { closeX } from './sheetsmisc';
 import { openModal, rerenderKeepScroll } from './page';
@@ -62,9 +62,7 @@ export function wkmenuSheet(): TemplateResult | null {
           chkSaid(d.chk) || 'Sleep, soreness, and energy, then a lighter day if you want one'
         )
       : nothing,
-    d.ex.some(b => b.prevL?.length && !b.same && b.sets.some(s => !s.done && !s.warm))
-      ? row('wkSame', 'Same as Last Time', "Fills every set left with last time's")
-      : nothing
+    d.ex.some(canRepeat) ? row('wkSame', 'Same as Last Time', "Fills every set left with last time's") : nothing
   ];
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wkmH"><div class="sheet-h"><h3 id="wkmH">Workout</h3>${closeX()}</div>
     ${change.some(x => x !== nothing) ? group(change, d.editingId ? 'Change This Workout' : 'Change Today') : nothing}

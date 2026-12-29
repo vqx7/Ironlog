@@ -26821,6 +26821,7 @@ ${months.map(
     }
     return due && { b: due.b, si: due.si };
   }
+  var canRepeat = (b2) => !!b2.prevL?.length && !b2.same && b2.sets.some((s3) => !s3.done && isMain(s3));
   function restNext(bi) {
     const d3 = state.draft, b2 = d3?.ex[bi];
     if (!d3) return "";
@@ -31508,7 +31509,7 @@ ${titlePart(r4.title)}
     el?.focus();
   }
   function sameAsLast(blocks2) {
-    const left2 = blocks2.filter((b2) => b2.prevL?.length && b2.sets.some((s3) => !s3.done && isMain(s3)));
+    const left2 = blocks2.filter(canRepeat);
     if (!left2.length) {
       say("noLastTime");
       return;
@@ -38322,7 +38323,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
         "How Do You Feel?",
         chkSaid(d3.chk) || "Sleep, soreness, and energy, then a lighter day if you want one"
       ) : A,
-      d3.ex.some((b2) => b2.prevL?.length && !b2.same && b2.sets.some((s3) => !s3.done && !s3.warm)) ? row("wkSame", "Same as Last Time", "Fills every set left with last time's") : A
+      d3.ex.some(canRepeat) ? row("wkSame", "Same as Last Time", "Fills every set left with last time's") : A
     ];
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wkmH"><div class="sheet-h"><h3 id="wkmH">Workout</h3>${closeX()}</div>
     ${change2.some((x2) => x2 !== A) ? group(change2, d3.editingId ? "Change This Workout" : "Change Today") : A}
@@ -39709,7 +39710,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     const row = (o3, l4, sub, data = {}) => navRow(l4, "bMenuDo", { sub, data: { op: o3, b: String(m3.b), ...data } });
     return b`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bmH"><div class="sheet-h"><h3 id="bmH">${itemName(b2)}</h3>${closeX()}</div>
     <h4 class="gl">Today's Sets</h4>
-    <div class="mg">${op("wAdd", "+ Warm-Up Set")}${op("dropAdd", "+ Drop Set", { at: after2 })}${op("bQuick", "Type or Dictate")}${op("bNote", "Note or Picture")}${e5.timed ? A : op("xOpen", "+ Partials", { at: after2, k: "pt" })}${e5.perSide ? op("xOpen", "Left and Right", { at: after2, k: "lr" }) : A}${rirShow(e5) ? op("bCal", "RIR Check", { at: after2 }) : A}</div>
+    <div class="mg">${op("wAdd", "+ Warm-Up Set")}${op("dropAdd", "+ Drop Set", { at: after2 })}${op("bQuick", "Type or Dictate")}${card2.some(canRepeat) ? op("finSame", "Same as Last Time") : A}${op("bNote", "Note or Picture")}${e5.timed ? A : op("xOpen", "+ Partials", { at: after2, k: "pt" })}${e5.perSide ? op("xOpen", "Left and Right", { at: after2, k: "lr" }) : A}${rirShow(e5) ? op("bCal", "RIR Check", { at: after2 }) : A}</div>
     ${group([
       row("equipOpen", "Weight and Equipment", `${gearSaid(b2.exId)}, ${stepsSaid(b2.exId, b2.plan)}`),
       row("liftOpen", "About This Lift", "Chart, bests, every workout", { ex: b2.exId }),
@@ -40987,7 +40988,7 @@ ${m3.weekly ? weekdayChips(on) : b`<div class="wd7" role="group" aria-label="Wor
     "<b>Today</b> shows the workout to do next. <b>Change</b> has every other way to train.",
     "<strong>In a workout</strong>, the exercise you are on is open. Each one ahead shows its target and next set, ready to tick, in any order.",
     "<b>Complete Workout</b> saves at once when every set is done, and lists what is left when some are not. The recap says what you did and what you won.",
-    "<b>+ Partials</b> and <b>Left and Right</b> are over the keypad while you type reps.",
+    "<b>+ Partials</b> is over the keypad while you type reps, with <b>Left and Right</b> beside it on an exercise done one side at a time.",
     "<strong>Every exercise has a page</strong>: its chart, its PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.",
     "<b>Stats</b> opens with <b>Progress</b>, how far your lifts have come, and <b>Where to Focus</b>, a muscle that needs work, when one does.",
     "<b>Rewards</b> keeps your PRs, your streak, and what comes next in one place.",

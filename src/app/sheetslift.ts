@@ -54,7 +54,7 @@ import { cardOf } from './session';
 import { isMain } from './setkinds';
 import { loadNote } from './loads';
 import { effShow, rirScale } from './effort';
-import { onPlanMax, stepAt, stepTo, typedSets, typedInto } from './worksets';
+import { canRepeat, onPlanMax, stepAt, stepTo, typedSets, typedInto } from './worksets';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { HOWTO_SEARCH } from './config';
@@ -122,7 +122,7 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     navRow(l, 'bMenuDo', { sub, data: { op: o, b: String(m.b), ...data } });
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bmH"><div class="sheet-h"><h3 id="bmH">${itemName(b)}</h3>${closeX()}</div>
     <h4 class="gl">Today's Sets</h4>
-    <div class="mg">${op('wAdd', '+ Warm-Up Set')}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('xOpen', '+ Partials', { at: after, k: 'pt' })}${e.perSide ? op('xOpen', 'Left and Right', { at: after, k: 'lr' }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
+    <div class="mg">${op('wAdd', '+ Warm-Up Set')}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${card.some(canRepeat) ? op('finSame', 'Same as Last Time') : nothing}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('xOpen', '+ Partials', { at: after, k: 'pt' })}${e.perSide ? op('xOpen', 'Left and Right', { at: after, k: 'lr' }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
     ${group([
       row('equipOpen', 'Weight and Equipment', `${gearSaid(b.exId)}, ${stepsSaid(b.exId, b.plan)}`),
       row('liftOpen', 'About This Lift', 'Chart, bests, every workout', { ex: b.exId }),

@@ -48,6 +48,8 @@ const ACTIONS = [
   { n: 'a set added to a later lift', was: 1, one: true, go98: ['[data-act="sAdd"]' + B(3)], go: ['[data-act="bOpen"]' + B(3), '[data-act="sAdd"]' + B(3)], done: `${ex(3)}.sets.length === 4` },
   { n: "a later lift's muscles", was: 1, one: true, go98: ['[data-act="bMus"]' + B(3)], go: ['[data-act="bOpen"]' + B(3), '[data-act="bMus"]' + B(3)], done: `!!document.querySelector('#modal .sheet')` },
   { n: "a later lift's rest started by hand", was: 1, one: true, go98: ['[data-act="tStart"]' + B(3)], go: ['[data-act="bOpen"]' + B(3), '[data-act="tStart"]' + B(3)], done: `!!document.querySelector('#timer:not([hidden])')` },
+  // As V agreed it on the drawing: the button on each lift became a row of the Workout menu, and of the lift's own menu.
+  { n: "last time's sets repeated on a lift", was: 1, one: true, go98: ['[data-act="fillLast"]' + B(0)], go: menu('finSame'), done: `${ex(0)}.same || ${ex(0)}.sets.every(s => +s.r > 0)` },
   { n: 'a lift moved down', was: 2, go: menu('bDown'), done: `${ex(1)}.exId === 'bench'` },
   { n: 'a lift swapped', was: 3, go: [...menu('bSwap'), '#pickList [data-act="pickDo"]'], done: `${ex(0)}.exId !== 'bench'` },
   { n: 'a lift taken out of the workout', was: 2, go: menu('bDel'), done: `${ex(0)}.exId !== 'bench'` },

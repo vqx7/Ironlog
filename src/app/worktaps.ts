@@ -85,7 +85,8 @@ import {
   stepTo,
   keepNext,
   toGray,
-  appAsk
+  appAsk,
+  canRepeat
 } from './worksets';
 import { finish, finishNow, letGo } from './workfinish';
 import { LIMITS, EFFORT_TOP, TRASH_DAYS } from './records';
@@ -172,7 +173,7 @@ export function toField(d: Draft, b: DraftBlock, si: number): void {
 }
 /** "Same as Last Time": the sets left of some blocks show last time's in gray, load and reps, with Undo. */
 export function sameAsLast(blocks: readonly DraftBlock[]): void {
-  const left = blocks.filter(b => b.prevL?.length && b.sets.some(s => !s.done && isMain(s)));
+  const left = blocks.filter(canRepeat);
   if (!left.length) {
     say('noLastTime');
     return;

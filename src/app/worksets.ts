@@ -1492,6 +1492,9 @@ export function setDue(d: Draft): { b: DraftBlock; si: number } | null {
   }
   return due && { b: due.b, si: due.si };
 }
+/** Whether "Same as Last Time" has something to do on a block: main sets left, last time's to show, and not shown yet. */
+export const canRepeat = (b: DraftBlock): boolean =>
+  !!b.prevL?.length && !b.same && b.sets.some(s => !s.done && isMain(s));
 /** What the rest card says comes after the rest of lift bi: the next set's numbers as its row shows them, "Next 175×10", or the next lift's name; empty when nothing is left. */
 export function restNext(bi: number): string {
   const d = state.draft,
