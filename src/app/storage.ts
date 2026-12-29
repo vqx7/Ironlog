@@ -10,6 +10,7 @@
 
 import { APP_VERSION, STORAGE_ID } from './config';
 import { daysBetween, today, uid, DAY_MS } from './util';
+import { regionUnit } from './region';
 import { arr, fixId, parseJson, rec } from './records';
 import type { Rec } from './records';
 import type { LogEntry } from './types';
@@ -87,20 +88,23 @@ export const WKVIEW_KEY = KEY + '.wkView';
 export const REGION_KEY = KEY + '.regionWk';
 /** The muscle map's view, flat or 3D, per device. */
 export const MAPVIEW_KEY = KEY + '.mapView';
-/** Today's lines dismissed on this device: Create account (acctBar), Get the app (installBar), the new icon. */
+/** Today's lines dismissed on this device: Create Account, Get the app, the new icon. */
 export const ACCT_LATER = KEY + '.acctLater',
   INSTALL_LATER = KEY + '.installLater',
   ICON_NOTE = KEY + '.icon25';
 /** This browser has installed the app (its appinstalled event): its tabs no longer offer Get the app. */
 export const APP_INSTALLED = KEY + '.appInstalled';
-/** The first pages on this device: the account page passed (Continue without an account), and held open after a sign-out. */
-export const OB_ACCT = KEY + '.obAcct',
-  OB_OUT = KEY + '.signedOut';
+/** The first page held open on this device after a sign-out that left the log on it. */
+export const OB_OUT = KEY + '.signedOut';
 /** A weigh-in asked about on this device: snoozed until a date (Later), and the session's first ask answered (Not now). */
 export const BWSNOOZE_KEY = KEY + '.bwSnooze',
   BWASK_KEY = KEY + '.bwAsk';
 /** The deload ask on Today put off (Not Now) on this device: the date, so it asks again only after the next break. */
 export const DELOAD_ASK_KEY = KEY + '.deloadAsk';
+/** The last day of a lighter spell the lifter said was no lighter week (recap.ts). */
+export const LIGHT_NO_KEY = KEY + '.lightNo';
+/** Today's messages put off (✕) that ask again after a wait: each by its name, with how often and until when (notices.ts). */
+export const NUDGE_KEY = KEY + '.nudge';
 /** The line under the first set logged by a tap on its gray reps, said once on this device. */
 export const GRAYTIP_KEY = KEY + '.grayTip';
 /** The recap's line that reps in reserve can be turned on, said once on this device while it is off. */
@@ -156,7 +160,7 @@ interface Device {
    that lacks what another tab saved, and anything kept from it would go over the log in the database, here and in the
    account. Its page says so in one line over everything, and the next start reads the log. */
 /** What a tab that cannot reach its log says (above), on its page and its menu. */
-export const LOST_LINE = 'Your log did not open: close and reopen the app';
+export const LOST_LINE = "Your log didn't open. Close the app and open it again";
 /** Marks this tab as one that cannot reach its log, after the start (above): nothing more is saved or synced, and its page says so. */
 export function logLost(e: unknown): void {
   log('storage', e);
@@ -215,7 +219,7 @@ const logEntryIn = (v: unknown): LogEntry | null => {
     t: E.t,
     a: E.a,
     // An entry kept by a build that cleaned nothing is cleaned as it is read.
-    m: E.m.startsWith('{') ? E.m : E.m.split(SERVER).map(logClean).join(SERVER),
+    m: E.m.startsWith('{') ? noteClean(E.m) : E.m.split(SERVER).map(logClean).join(SERVER),
     v: E.v,
     ...(typeof E.s === 'string' ? { s: framesOf(E.s) } : {}),
     ...(typeof E.n === 'number' && Number.isInteger(E.n) && E.n > 1 ? { n: E.n } : {})
@@ -251,6 +255,20 @@ export function logClean(t: unknown): string {
   // writing a frame ("start@https://ironapp.org/index.html") are none.
   return said.replace(/[^\s@"/:]+@[^\s@"/:]+\.\p{L}{2,}/gu, '(email)');
 }
+/** An id or a code, as the app's own notes hold them: no space, quote mark or @ in it. */
+const NOTE_ID = /^[\w:./-]*$/;
+/** An error with no message, as JSON, whole or cut short: the app's own notes are ids and counts, so any other text in one is left out, whoever wrote it. */
+const noteClean = (note: string): string => {
+  let out = '',
+    at = 0;
+  // Each text between quote marks, and the last one where the note was cut before its closing mark.
+  for (const m of note.matchAll(/"((?:[^"\\]|\\.)*)("|$)/g)) {
+    const [whole, text = '', end = ''] = m;
+    out += `${note.slice(at, m.index)}"${NOTE_ID.test(text) ? text : '...'}${end}`;
+    at = m.index + whole.length;
+  }
+  return out + note.slice(at);
+};
 /** The places in the code of an error's stack, a line each, the first few. The rest of a stack is the message over again
     (Chrome and Android begin it so), and that can quote what the lifter typed over several lines. */
 export const framesOf = (stack: string): string =>
@@ -303,8 +321,7 @@ export function log(area: string, err: unknown): void {
     const E = rec(err);
     // What an account server said that the app does not show (serverSaid, scripts/cloud-supabase.js) is kept here.
     const said = E && typeof E.serverSaid === 'string' ? `${SERVER}${logClean(E.serverSaid)})` : '';
-    // An object with no message is the app's own note of ids and counts: kept as it is.
-    const m = (E && !E.message ? JSON.stringify(err) : logClean(E ? E.message : err)) + said;
+    const m = (E && !E.message ? noteClean(JSON.stringify(err)) : logClean(E ? E.message : err)) + said;
     // Where it broke, not only what it said: the places travel with a problem report, so a crash can be found in the code without the phone.
     const st = E && typeof E.stack === 'string' ? framesOf(E.stack) : '';
     const t = new Date().toISOString(),
@@ -1193,7 +1210,7 @@ export function saveStateNow(): { cls: string; txt: string } {
     txt = LOST_LINE;
   } else if (!device.ok) {
     cls = 'bad';
-    txt = 'Not saving: export a backup';
+    txt = 'Not saving: back up to a file';
   } else if (cloud.on && cloud.status === 'synced') {
     cls = 'ok';
     txt = 'Saved to your account';
@@ -1236,7 +1253,10 @@ export function storageStart(fromDb: { log: Rec | null } | null): void {
   window.addEventListener('error', e => log('uncaught', (e.error as unknown) || e.message));
   // The reason a promise was rejected with: the same cast.
   window.addEventListener('unhandledrejection', e => log('promise', e.reason as unknown));
-  setState(fromDb ? opened(fromDb.log) : load());
+  const st = fromDb ? opened(fromDb.log) : load();
+  // A new install, with nothing saved on this phone yet, starts in its region's unit (region.ts).
+  if (!device.hadLocal && device.ok) st.settings.unit = regionUnit() ?? st.settings.unit;
+  setState(st);
   // The logs kept aside for other accounts, listed once read (Your data).
   asideStart().catch((e: unknown) => {
     log('aside', e);

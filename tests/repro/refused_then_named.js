@@ -2,10 +2,10 @@
 // the refused documents are still not on the phone.
 // The lifter: a workout with two sets done; the phone has no room at the moment Finish is tapped (the save is
 // refused, as tests/storage-sync.js S-3 makes a full phone refuse it); room comes back; the next tap is a setting
-// (Settings > Appearance > Theme). The rule the suite holds (S-3): "once a save succeeds, every change made meanwhile
+// (Settings > Look > Theme). The rule the suite holds (S-3): "once a save succeeds, every change made meanwhile
 // is saved", and the menu says Not saving until then.
 // Then the app is ended with no hide (a crash, or the system ending it) and opened again.
-const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
+const { H, FILE, which, wait, ok, note, done, stored, closeSheets, setTheme } = require('./phone.js');
 (async () => {
   const P = await H.open(FILE, { clock: '2026-12-08T10:00:00', check: false });
   const { page, browser, ctx } = P;
@@ -61,19 +61,13 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
   });
   await page.click('#view [data-act="finish"]');
   await wait(300);
-  for (let k = 0; k < 5; k++) {
-    const m = await page.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
-    if (!m) break;
-    if (m === 'confirm') await page.click('#modal [data-act="mOk"]');
-    else await page.evaluate(() => window.__ironlog.ACT.mClose());
-    await wait(250);
-  }
+  await closeSheets(page);
   const inMem = await page.evaluate(id => window.__ironlog.state.sessions.some(x => x.id === id) && !window.__ironlog.state.draft, wid);
   ok(inMem, '(setup) the workout is finished in the open app: a session in History, no workout open');
   const m1 = await menu();
-  ok(m1 === 'Not saving: export a backup', 'the save the phone refused is said: "Not saving: export a backup"', m1);
+  ok(m1 === 'Not saving: back up to a file', 'the save the phone refused is said: "Not saving: back up to a file"', m1);
 
-  // Room comes back, and the lifter changes a setting: Settings > Appearance > Theme.
+  // Room comes back, and the lifter changes a setting: Settings > Look > Theme.
   await page.evaluate(() => {
     window.__full = false;
   });
@@ -89,18 +83,14 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
     await page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]');
     await wait(400);
   } else {
-    await page.click('#tabs [data-tab="settings"]');
-    await wait(200);
-    await page.evaluate(() => document.querySelectorAll('#view details').forEach(d => (d.open = true)));
-    await wait(150);
-    await page.selectOption('#view select[data-bind="theme"]', 'light');
+    await setTheme(page, 'light');
     await wait(400);
   }
   const m2 = await menu();
   const st2 = await stored(page);
   const on2 = !!st2 && st2.sessions.some(x => x.id === wid);
   note('after the next tap: the menu says', JSON.stringify(m2), '; stored theme', st2 && st2.settings.theme, '; stored sessions', st2 ? st2.sessions.length : null, '; stored workout open', !!(st2 && st2.draft));
-  ok(m2 !== 'Not saving: export a backup', '(setup) the menu no longer says Not saving once a save went through', m2);
+  ok(m2 !== 'Not saving: back up to a file', '(setup) the menu no longer says Not saving once a save went through', m2);
   ok(on2, 'S-3\'s rule: once a save succeeds, every change made meanwhile is saved: the finished workout is on the phone', {
     menu: m2,
     storedSessions: st2 ? st2.sessions.map(x => x.id) : null,
@@ -130,7 +120,7 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
     const st3 = await stored(page);
     const m3 = await menu();
     note('after the page is hidden with no room on the phone: stored sessions', st3.sessions.length, '; the menu says', JSON.stringify(m3));
-    ok(st3.sessions.some(x => x.id === wid) || m3 === 'Not saving: export a backup', 'hidden with no room: the finished workout is on the phone, or the menu says Not saving again', { menu: m3, storedSessions: st3.sessions.length });
+    ok(st3.sessions.some(x => x.id === wid) || m3 === 'Not saving: back up to a file', 'hidden with no room: the finished workout is on the phone, or the menu says Not saving again', { menu: m3, storedSessions: st3.sessions.length });
   }
   // The app ended with no hide (the page crashes; nothing runs), then opened again.
   await wait(1200);

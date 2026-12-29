@@ -140,7 +140,7 @@ export async function photoSet(f: Blob): Promise<string | null> {
   if ('why' in j) return j.why;
   const u = photoOf(await dataUrl(j.blob));
   if (!u) return 'This phone could not prepare the photo.';
-  if (!prefSet(PHOTO_KEY, u)) return 'The photo could not be kept on this phone (storage full or blocked).';
+  if (!prefSet(PHOTO_KEY, u)) return 'The photo could not be kept on this phone: storage is full or blocked.';
   changedHere();
   return null;
 }

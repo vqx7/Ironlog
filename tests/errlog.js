@@ -147,7 +147,7 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   const s1 = await said();
   ok(/"a":"load"/.test(s1.kept) && /"a":"load"/.test(s1.report) && /"load"/.test(s1.copied) && !typedIn(s1).length, "the damaged save's error is in the phone's log, a problem report and Diagnostics, with nothing typed in it", { where: typedIn(s1), s1 });
   await A.ev(() => { const L = window.__ironlog; const e = (() => { try { JSON.parse('my secret\nat squat 300'); } catch (x) { return x; } })(); L.log('import', e);
-    L.log('note', new Error("The log's copy couldn't be read, and isn't replaced")); L.log('sync-flush', { code: 'raced', ids: ['u1'] });
+    L.log('note', new Error("The log's copy couldn't be read, and isn't replaced")); L.log('sync-flush', { code: 'raced', ids: ['u1'] }); L.log('odd', { code: 'E1', hint: 'my secret plan b', who: 'jane@example.com', n: 3 }); L.logBuf.push({ t: new Date().toISOString(), a: 'older', v: 'r154', m: '{"ids":["u1"],"details":"my secret plan b' });
     const said = new Error('Something went wrong with your account.'); said.serverSaid = 'invalid input: "secret"'; L.log('account', said);
     // In the page's own copy too, so an error it records as it goes (WebKit's cancelled requests) writes this one with it.
     L.logBuf.push({ t: new Date().toISOString(), a: 'load', v: 'r154', m: 'Unexpected token \'m\', "my secret plan b" is not valid JSON', s: 'SyntaxError: Unexpected token \'m\', "my secret\nplan b" is not valid JSON\n    at f (https://ironapp.org/index.html:12:3)' }); localStorage.setItem('ironlog.v1.log', JSON.stringify(L.logBuf)); });
@@ -155,6 +155,7 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   const s2 = await said();
   const line = a => JSON.parse(s2.kept).filter(x => x.a === a).slice(-1)[0] || {};
   ok(line('import').m && !typedIn(s2).length, 'nor does a file read wrongly, over two lines, or an entry an older build kept with the words in it', { where: typedIn(s2), import: line('import'), load: line('load') });
+  ok(line('odd').m === '{"code":"E1","hint":"...","who":"...","n":3}' && line('older').m === '{"ids":["u1"],"details":"...', 'an error with no message keeps its ids and counts alone, and one an older build kept whole is cleaned as it is read', { odd: line('odd'), older: line('older') });
   ok(/index\.html:12:3/.test(line('load').s) && line('note').m === "The log's copy couldn't be read, and isn't replaced" && line('sync-flush').m === '{"code":"raced","ids":["u1"]}' && /^Something went wrong with your account\. \(server: invalid input: "\.\.\."\)$/.test(line('account').m), "the app's own words, its notes of ids and the place in the code stay", { load: line('load'), note: line('note'), sync: line('sync-flush'), account: line('account') });
 
   // ---- An error met as the app starts on a phone that turns out to be signed out: dropped, and not sent once the
@@ -181,8 +182,10 @@ const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\ud
   await C.page.route(/\/rest\/v1\/rpc\/records(_preview)?_/, r => r.abort('internetdisconnected'));
   n0 = fake.errors.length;
   await C.reload(); await wait(2500);
-  const more = async () => { await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(300); return C.ev(() => { const L = window.__ironlog; const t = [...document.querySelectorAll('#view p, #view li')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(x => /^Version|logged error|^rows|^import/.test(x)); const all = L.logBuf.map(e => `${e.a}: ${e.m}`); const net = all.filter(x => /No connection/.test(x)); return { t, log: net, others: all.length - net.length, diag: L.rowsDiag() }; }); };
-  const counted = (m, n) => (n === 0 ? !m.t.some(x => /logged error/.test(x)) : m.t.some(x => new RegExp(`· ${n} logged errors?$`).test(x)));
+  // 3.0: "More" is a page of Settings. The version stands at the right of its first row, and the count of errors under
+  // the name of the row "Diagnostics", or, open, over its list: "3 logged errors".
+  const more = async () => { await C.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }); await wait(300); return C.ev(() => { const L = window.__ironlog; const said = [...document.querySelectorAll('#diag > summary .a')].map(e => [...e.children].map(x => x.textContent.trim()).join(' · ')); const t = [...document.querySelectorAll('#setPage[data-g="more"] #set-version .v, #setPage p, #setPage li')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).concat(said).filter(x => /^Version|logged error|^rows|^import/.test(x)); const all = L.logBuf.map(e => `${e.a}: ${e.m}`); const net = all.filter(x => /No connection/.test(x)); return { t, log: net, others: all.length - net.length, diag: L.rowsDiag() }; }); };
+  const counted = (m, n) => (n === 0 ? !m.t.some(x => /logged error/.test(x)) : m.t.some(x => new RegExp(`^${n} logged errors?$`).test(x)));
   const nl = await more();
   ok(nl.t.some(x => /^Version/.test(x)) && nl.log.length > 0 && counted(nl, nl.others) && !nl.t.some(x => /No connection/.test(x)) && !since(n0).some(r => /^rows/.test(r.area)), 'NEW-270: a rows request with no signal is no logged error in Settings > More and is not sent; its line stays in the log', { more: nl.t, log: nl.log, sent: since(n0) });
   ok(nl.diag && !/off/i.test(nl.diag.line), 'NEW-270: and the rows stay on for the next sync', nl.diag);

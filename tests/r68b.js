@@ -66,6 +66,8 @@ async function finish(page) {
     const m = await page.evaluate(() => { const m = window.__ironlog.ui.modal; return m && { kind: m.kind, upd: m.upd || null }; });
     if (!m) break;
     if (m.kind === 'confirm') { await page.click('#modal [data-act="mOk"]'); continue; }
+    // "Complete Workout" asks in one sheet where something needs an answer (3.0): saved as it is.
+    if (m.kind === 'finish') { await page.click('#modal [data-act="finSave"]'); continue; }
     if (m.kind === 'recap') upd = m.upd;
     break;
   }
@@ -175,10 +177,12 @@ async function finish(page) {
     await wait(150);
     const upd = await finish(P.page);
     ok(upd && upd.dayName === 'Arms' && upd.add.some(x => x.exId === 'facePull'), '5. Finish offers to add the face pull to Arms', upd);
-    await P.page.evaluate(() => window.__ironlog.ACT.applyUpd({ dataset: {} }));
-    await wait(150);
+    // 3.0's recap asks about each change by itself under "Changed Today": "Add to Plan" or "Only Today" (2.98: one button for them all).
+    const asked = await P.page.evaluate(() => [...document.querySelectorAll('#modal .ask3')].map(x => x.querySelector('p').textContent + ': ' + [...x.querySelectorAll('button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' / ')));
+    await P.page.click('#modal .ask3 [data-act="recapKeep"][data-v="1"]');
+    await wait(200);
     const mon = await P.page.evaluate(() => window.__ironlog.state.routines[0].days[0].items.map(i => i.exId + (i.pm ? ':pm' : '')));
-    ok(mon.join() === 'bench,ohp,dbCurl:pm,facePull:pm', '5. accepted, the face pull joins the second workout', mon);
+    ok(mon.join() === 'bench,ohp,dbCurl:pm,facePull:pm', '5. accepted, the face pull joins the second workout', { mon, asked });
     ok(!P.errors.length, '5. no page errors', P.errors);
     await P.ctx.close();
   }
@@ -231,10 +235,13 @@ async function finish(page) {
   // ---- 8. A date past this week shows the day's first workout.
   if (run(8)) {
     const P = await weekPage('2026-11-03T10:00:00', twoR(), [wkSess('w1', '2026-11-02', 0, 'Dmon', 'Push', { pw: 4 })]);
-    await P.page.evaluate(() => window.__ironlog.ACT.wkGo({ dataset: { date: '2026-11-09', day: '0' } }));
-    await wait(150);
-    const c = await card(P.page);
-    ok(c && c.name === 'Push' && c.part === null && /Viewing Mon, Nov 9/.test(c.eye), '8. next Monday, opened ahead, shows Push, its first workout', c);
+    // 3.0 opens a day ahead as a sheet of its own, the day's workouts in their order, each with its start (2.98 put the day's first workout on Today's card under "Viewing Mon, Nov 9").
+    await P.page.evaluate(() => window.__ironlog.ACT.dayOpen({ dataset: { date: '2026-11-09' } }));
+    await wait(200);
+    const c = await P.page.evaluate(() => { const m = document.querySelector('#modal .sheet'), go = m ? [...m.querySelectorAll('[data-act="altGo"][data-go="startSession"]')] : [], R = window.__ironlog.state.routines[0];
+      const names = go.map(b => { const d = R.days[+b.dataset.day]; return b.dataset.part === '2' ? d.pmName : d.name; });
+      return m && go.length ? { name: names[0], part: go[0].dataset.part || null, eye: m.querySelector('h3').textContent.trim(), all: go.map((b, i) => names[i] + ':' + b.dataset.day + ':' + (b.dataset.part || '')).join(' '), text: m.innerText.replace(/\s+/g, ' ').slice(0, 200) } : null; });
+    ok(c && c.name === 'Push' && c.part === null && /^Mon Nov 9$/.test(c.eye) && c.all === 'Push:0: Arms:0:2' && /^Mon Nov 9 ✕ Push · 2 exercises · 6 sets · /.test(c.text), '8. next Monday, opened ahead, shows Push, its first workout', c);
     await P.ctx.close();
   }
 
@@ -244,13 +251,13 @@ async function finish(page) {
     const r = await P.page.evaluate(() => {
       const L = window.__ironlog;
       const it = (uid, exId, extra) => ({ uid, exId, sets: 4, repMin: 8, repMax: 12, rir: 2, rest: 90, inc: 2.5, ss: null, ...(extra || {}) });
-      const txt = p => String(p).replace(/<[^>]+>/g, '').trim();
+      const txt = p => new DOMParser().parseFromString(String(p), 'text/html').body.textContent.trim();
       const two = { id: 'D1', name: 'Chest', rest: false, items: [it('a', 'bench'), it('b', 'incBench'), it('c', 'cableFly', { pm: true }), it('d', 'machPress', { pm: true })] };
       const one = { ...two, items: two.items.map(i => ({ ...i, pm: undefined })) };
       return { two: txt(L.sessionCapNote(two)), one: txt(L.sessionCapNote(one)) };
     });
-    ok(!/Heavy for one workout/i.test(r.two), '9. 8 chest sets in the morning and 8 in the evening: no flag for one workout', r);
-    ok(/Heavy for One Workout: Chest 16 Sets/.test(r.one), '9. (a guard) the same 16 sets in one workout are flagged', r);
+    ok(!/A Lot for One Workout/i.test(r.two), '9. 8 chest sets in the morning and 8 in the evening: no flag for one workout', r);
+    ok(/A Lot for One Workout: Chest 16 Sets/.test(r.one), '9. (a guard) the same 16 sets in one workout are flagged', r);
     await P.ctx.close();
   }
 
@@ -258,12 +265,15 @@ async function finish(page) {
   if (run(10)) {
     let P = await weekPage('2026-11-04T10:00:00', twoR(), [wkSess('w1', '2026-11-03', 0, 'Dmon', 'Push', { pw: 4 })]);
     let b = await bar(P.page);
-    ok(/^Mon Nov 2: Push, done Tue; Arms, missed/.test(b[0].label) && /miss/.test(b[0].cls), '10. Monday, Push done Tuesday and Arms not done: each named, the day still missed', b[0]);
+    // 3.0: a workout not done is not missed, it moves on to the next free day; its own day says where ("Moved to Wednesday") and the day it moved to names it (tests/days.js).
+    ok(/^Mon Nov 2: Push, done Tuesday; Moved to Wednesday\./.test(b[0].label) && /\bmv\b/.test(b[0].cls) && /^Wed Nov 4: Arms, today\./.test(b[2].label), '10. Monday, Push done Tuesday and Arms not done: each said, the day marked moved, and Arms named on Wednesday', [b[0], b[2]]);
     await P.ctx.close();
-    P = await weekPage('2026-11-03T10:00:00', weekR(), [wkSess('w1', '2026-11-02', 1, 'Dtue', 'Pull', { pw: 3 })]);
+    /* Monday's own Push is done too, so nothing is owed on Tuesday: in 3.0 a workout not done moves on to the next free
+       day, and with Push left undone it would be Tuesday's ("Push, today"), planned again for that reason. */
+    P = await weekPage('2026-11-03T10:00:00', weekR(), [wkSess('w0', '2026-11-02', 0, 'Dmon', 'Push', { pw: 3 }), wkSess('w1', '2026-11-02', 1, 'Dtue', 'Pull', { pw: 3, t: Date.parse('2026-11-02T17:00:00') })]);
     b = await bar(P.page);
     ok(/^Tue Nov 3: Pull, done Mon/.test(b[1].label) && !/\bplan\b/.test(b[1].cls), '10. Tuesday, its Pull done Monday: done Mon, not planned', b[1]);
-    ok(/^Wed Nov 4: Legs, planned/.test(b[2].label) && /\bplan\b/.test(b[2].cls), '10. (a guard) Wednesday still planned', b[2]);
+    ok(/^Wed Nov 4: Legs\./.test(b[2].label) && /\bplan\b/.test(b[2].cls), '10. (a guard) Wednesday still planned', b[2]);
     ok(!P.errors.length, '10. no page errors', P.errors);
     await P.ctx.close();
   }
@@ -328,12 +338,13 @@ async function finish(page) {
 
   // ---- 13. The second review of r68 (on 16d07ff): a day's two workouts through Today, Change day, Plan and Pick for me.
   if (run(13)) {
-    const note = page => page.evaluate(() => { const n = document.querySelector('#view .hero .hero-note'); return n ? n.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    // What Today says of the day (3.0): the card's own words, then the week bar's words for today (2.98 said a workout done in a note on the card).
+    const note = page => page.evaluate(() => { const h = document.querySelector('#view .hero'), w = document.querySelector('#wkbar .w.today'), out = []; for (let t = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), n; (n = t.nextNode());) { const x = n.textContent.replace(/\s+/g, ' ').trim(); if (x) out.push(x); } return out.join(' ') + ' | ' + (w ? w.getAttribute('aria-label') : ''); });
     // Monday: only the second workout (Arms) done; Today offers Push and must not say Push was done.
     const arms = wkSess('w2', '2026-11-02', 0, 'Dmon', 'Arms', { part: 2, pw: 4, t: Date.parse('2026-11-02T10:00:00'), ex: [{ exId: 'dbCurl', rr: [8, 12], sets: [{ w: 10, r: 10, rir: 2 }] }] });
     let P = await weekPage('2026-11-02T12:00:00', twoR(), [arms]);
     let c = await card(P.page), n = await note(P.page);
-    ok(c && c.name === 'Push' && !/Push done today/.test(n), '13. Arms done, Push not: Today offers Push without "Push done today."', { c, n });
+    ok(c && c.name === 'Push' && c.eye === 'Mon Nov 2 · Today' && / \| Mon Nov 2: Arms, done; Push, today\./.test(n) && !/Push,? done|· Done/i.test(n), '13. Arms done, Push not: Today offers Push without "Push done today."', { c, n });
     await P.ctx.close();
     // Change day, Push done and Arms not: "Mon: Push" shows and starts Push.
     P = await weekPage('2026-11-02T12:00:00', twoR(), [wkSess('w1', '2026-11-02', 0, 'Dmon', 'Push', { pw: 4 })]);
@@ -360,11 +371,12 @@ async function finish(page) {
     const R2 = weekR([it('a3', 'backSquat', { pm: true, sets: 5 }), it('a4', 'legExt', { pm: true, sets: 4 })]); R2.days[0].pmName = 'Legs2';
     P = await weekPage('2026-11-02T12:00:00', R2, []);
     await P.page.evaluate(() => window.__ironlog.ACT.pickToday({ dataset: {} })); await wait(200);
-    const cards = await P.page.evaluate(() => [...document.querySelectorAll('#modal .pcard')].map(x => ({ title: ((x.querySelector('b') || {}).textContent || '').trim(), reasons: [...x.querySelectorAll('li')].map(l => l.textContent) })));
+    // 3.0's Pick for Me: a row a workout, its reasons in one line under its name; a tap puts it on Today's card, whose Start Workout starts it (2.98: a card each, with its own Start).
+    const cards = await P.page.evaluate(() => [...document.querySelectorAll('#modal [data-act="dayPick"]')].map(x => ({ title: ((x.querySelector('b') || {}).textContent || '').trim(), reasons: ((x.querySelector('.a > span') || {}).textContent || '').split('. ').map(l => l.trim()).filter(Boolean) })));
     const sq = cards.find(x => /Legs2/.test(x.title)), push = cards.find(x => /Push/.test(x.title));
     ok(sq && sq.reasons.some(r => /^Quads/.test(r)) && (!push || !push.reasons.some(r => /^Quads/.test(r))), '13. Pick for Me: the second workout is its own card, argued from its quads; Push is not', cards);
-    const b2 = await P.page.$('#modal .pcard [data-act="startSession"][data-part="2"]');
-    if (b2) { await b2.click(); await wait(200); }
+    const b2 = await P.page.$('#modal [data-act="dayPick"][data-i="0"][data-part="2"]');
+    if (b2) { await b2.click(); await wait(250); await P.page.click('#view .hero [data-act="startSession"][data-part="2"].big'); await wait(200); }
     const d = await P.page.evaluate(() => { const d = window.__ironlog.state.draft; return d && { name: d.dayName, part: d.part || null, ex: d.ex.map(b => b.exId) }; });
     ok(b2 && d && d.part === 2 && d.name === 'Legs2' && d.ex.join() === 'backSquat,legExt', '13. its Start starts the second workout', d);
     await P.ctx.close();

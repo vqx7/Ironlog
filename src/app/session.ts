@@ -7,14 +7,13 @@ import type { DraftBlock, DraftSet, LineMark, Session, SessionEx, Target, Unit }
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
-import { effAt, fmtDate, LIGHT_RIR, repsEach } from './format';
+import { effAt, fmtDate, LIGHT_RIR } from './format';
 import type { EffScale } from './format';
 import { cleanChk, picIds, LIMITS } from './records';
 import { goalOf } from './judge';
-import type { Suggestion } from './model';
 import { savedName } from './machines';
 import type { Joinable } from './machines';
-import { isMain } from './setkinds';
+import { isMain, extrasOf } from './setkinds';
 
 /* ---------- loads and targets ---------- */
 
@@ -29,9 +28,12 @@ export function effTarget(b: DraftBlock): Target | null | undefined {
   if (!t || t.kind !== 'reps') return t;
   const nw = b.sets.filter(isMain).length;
   if (!Array.isArray(t.rs) || !(nw > 0) || nw >= Number(t.n)) return t;
-  const { one, ...all } = { ...t, n: nw, total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0) };
-  // With the set asked for one more taken off, what is asked is more than the others had together.
-  return one && one[0] < nw ? { ...all, one } : all;
+  return {
+    ...t,
+    n: nw,
+    total: t.rs.slice(0, nw).reduce((a, v) => a + v, 0),
+    ...(t.more ? { more: t.more.slice(0, nw) } : {})
+  };
 }
 
 /** What a target's reason is read from: a block in the session (its hint)
@@ -56,44 +58,21 @@ interface TargetReason {
     comes off too. */
 export function whyTarget(b: TargetReason | null | undefined): string {
   if (!b) return '';
-  // A session block renames the suggestion's text to hint, so take either.
-  const h = (b.hint || b.text || '').trim(),
-    l = (b.last || '').trim();
-  const reason = (l && h.startsWith(l) ? h.slice(l.length) : h).replace(b.reason || '', '').trim();
+  const reason = hintBare(b)
+    .replace(b.reason || '', '')
+    .trim();
   const basis = b.basis
-    ? ` The target comes from your last full session, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
+    ? ` The target comes from your last full workout, ${fmtDate(b.basis)}; one with fewer sets or reps than usual, or done lighter, does not set one.`
     : '';
   return (reason + basis).trim();
 }
 
-/** What a lift is asked, in one line: its target alone, else, with none (a deload, a lighter day, a way back, an injury),
-    its reason. Today's Workout Preview and Stats' Next Session both say it. */
-export function askLine(sg: Suggestion): string {
-  if (sg.target) return sg.target;
-  return sg.inj ? 'Injury flagged: start light, stop on pain.' : whyTarget({ text: sg.text, last: sg.last });
-}
-
-/** The target as worded on the block, with the sets it counts brought down to today's (effTarget), and, once the app
-    has raised its sets (raisedByApp), the load its reps count at, `at`, in place of the one it was set at.
-    effTarget gives back a target whenever the block has one, and with none
-    the function returns before e is read, as the ! says. cleanTgt lets total
-    be null, which Number reads as 0, as JavaScript would add it. */
-export function targetText(b: DraftBlock, at?: string | null): string | undefined {
-  const t = b.tgt,
-    e = effTarget(b)!;
-  if (!t || !b.target) return b.target;
-  // Only a lift counted in reps is ever raised (nextSetsIn leaves a timed hold as it is).
-  if (at)
-    return e.kind === 'reps'
-      ? `${Number(e.total) + 1}+ reps ${overSets(Number(e.n), t === e ? b.plan : null)}${at}`
-      : `${repsEach({ ...b.plan, out: b.ln?.out }, e.repMin ?? 0)}${at}`;
-  if (t === e) return b.target;
-  if (e.one) return b.target;
-  const m = / at (.+?)(?:, (?:one|\d+s) more)?$/.exec(b.target);
-  if (!m) return b.target;
-  const hold = /^\d+s/.test(b.target),
-    n = Number(e.n);
-  return `${Number(e.total) + 1}${hold ? 's+' : '+ reps'} ${overSets(n, null, hold ? 'hold' : 'set')} at ${m[1]}`;
+/** What the engine says of a lift today without last time's sets, which every screen shows on their own. */
+export function hintBare(b: TargetReason): string {
+  // A session block renames the suggestion's text to hint, so take either.
+  const h = (b.hint || b.text || '').trim(),
+    l = (b.last || '').trim();
+  return (l && h.startsWith(l) ? h.slice(l.length) : h).trim();
 }
 
 /* "Over your first 3 sets" only when the plan has more sets than that, so
@@ -183,15 +162,6 @@ export function lastCell(b: DraftBlock, i: number, dup?: boolean): string {
   return !dup && Array.isArray(b.prev) && i >= 0 && i < b.prev.length ? b.prev[i] : '';
 }
 
-/** The Last line above the sets: shortened to the session's name and date (up
-    to the closing bracket) while the column shows the sets, else whole. */
-export function lastHead(b: DraftBlock, dup?: boolean): string {
-  const t = b.last || '';
-  if (dup || !Array.isArray(b.prev) || !b.prev.length || b.prevOff) return t;
-  const k = t.indexOf('):');
-  return k > 0 ? t.slice(0, k + 1) : t;
-}
-
 /* ---------- a lift's lines of sets ---------- */
 
 /* A lift planned as more than one kind of set (one heavy, then three lighter) is a block for each line of them, side by
@@ -233,6 +203,20 @@ export function lineNow(card: readonly DraftBlock[]): DraftBlock | null {
 /** How many of a lift's sets come before block `b`'s own on its card: a line's rows are numbered through the lift. */
 export const setsAbove = (card: readonly DraftBlock[], b: DraftBlock): number =>
   card.slice(0, Math.max(0, card.indexOf(b))).reduce((t, x) => t + x.sets.filter(isMain).length, 0);
+/** A set's number: its place among the lift's working sets, over every part of its card. A warm-up and a drop set have none. */
+export function setNo(card: readonly DraftBlock[], b: DraftBlock, si: number): number | null {
+  const s = b.sets[si];
+  return s && isMain(s) ? setsAbove(card, b) + b.sets.slice(0, si + 1).filter(isMain).length : null;
+}
+/** What a set is called, the same on its row, in a question and to a screen reader: "Set 3", or "Warm-up" and "Drop set", which say which one they are where there are more. */
+export function setName(card: readonly DraftBlock[], b: DraftBlock, si: number): string {
+  const n = setNo(card, b, si),
+    s = b.sets[si];
+  if (n != null || !s) return `Set ${n ?? si + 1}`;
+  const alike = b.sets.filter(x => !isMain(x) && !!x.warm === !!s.warm),
+    name = s.warm ? 'Warm-up' : 'Drop set';
+  return alike.length > 1 ? `${name} ${alike.indexOf(s) + 1}` : name;
+}
 
 /* ---------- the same lift twice ---------- */
 
@@ -291,7 +275,8 @@ export function savedEx(b: DraftBlock): SessionEx {
         // What the app asked of it as it was ticked (391), after the id, as normalize writes it.
         ...(s.sg && isMain(s) && !s.cal ? { sg: [...s.sg] } : {}),
         // The unit its load was entered in, last, as normalize writes it.
-        ...(s.u && s.w ? { u: s.u } : {})
+        ...(s.u && s.w ? { u: s.u } : {}),
+        ...extrasOf(s)
       })),
     // The note's pictures and the variation it was done as; put last by lastFields once the plan's sets and a new-machine mark are on.
     ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),
@@ -368,7 +353,6 @@ export interface DraftLike {
   /** An edit's measured minutes, kept as the saved session had them. */
   durMin?: number | null | undefined;
   /** Finish has asked about the sets left, or the ramp-up sets, once (this visit). */
-  _leftAsked?: boolean | undefined;
   _rampAsked?: boolean | undefined;
 }
 
@@ -417,7 +401,7 @@ export function draftSession(d: DraftLike, empty?: boolean): Session | null {
     date: d.date,
     dayIdx: d.dayIdx,
     dayId: d.dayId || null,
-    dayName: (d.dayName || '').trim() || 'Session',
+    dayName: (d.dayName || '').trim() || 'Workout',
     routineId: d.routineId,
     ex,
     notes: d.notes || '',
@@ -646,7 +630,7 @@ export const deloadNote = (sc: EffScale): string =>
   `Deload: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
 /** A lighter session's opening note, its effort in the scale given. */
 export const lighterNote = (sc: EffScale): string =>
-  `Lighter session: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
+  `Lighter workout: ${shareWords(LIGHTER_SET_SHARE)} sets, about ${pctOf(LIGHT_SHARE)}% of the weight, ${effLeastShort(sc, LIGHT_RIR)}.`;
 
 /* RIR is picked from a strip of 0 to RIR_CALL_TOP instead of the phone's
    dropdown wheel (open, spin, confirm on every set). The cell shows the
@@ -658,14 +642,14 @@ export const RIR_OPTS: readonly string[] = Array.from({ length: RIR_CALL_TOP + 1
 export const RIR_HALF_OPTS: readonly string[] = Array.from({ length: 2 * RIR_CALL_TOP + 1 }, (_, i) => String(i / 2));
 
 /* A line said on every exercise is said once (not the first-time
-   paragraph on all 8 exercises, nor "Half the usual sets, nothing to beat."
+   paragraph on all 8 exercises, nor "Half the usual sets, no target."
    on each of a lighter day's). Later exercises keep what is theirs:
    the load and the reps. */
 const HINT_ONCE: readonly string[] = [
-  'Half the usual sets, nothing to beat.',
+  'Half the usual sets, no target.',
   "Next time's load is worked out from this.",
   'If the first set is off, change the load.',
-  'Next time picks up from here.'
+  'Next time builds on what you do today.'
 ];
 
 /** A suggestion's hint as the session screen shows it: once a line has been

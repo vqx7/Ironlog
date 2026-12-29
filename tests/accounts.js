@@ -47,9 +47,14 @@ fs.cpSync(DIST, tmp, { recursive: true });
     devices.push(d); return d;
   }
   const logOn = (D, id, w) => D.ev(([id, w]) => { const L = window.__ironlog; const R = L.state.routines[0]; L.state.sessions.push({ id, date: '2026-09-25', dayIdx: 0, dayId: R.days[0].id, dayName: 'Chest', routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w, r: 8, rir: 2 }] }] }); L.invalidate(); L.saveNow(); L.render(); }, [id, w]);
-  const openData = D => D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => d.open = true); });
+  // 3.0: Settings is seven pages. The account, and the backups, are on "Your Data"; the privacy line is on "More".
+  const openSet = (D, g) => D.ev(g => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g } }); }, g);
+  const openData = D => openSet(D, 'data');
+  // 3.0: Today's card holds one message at a time, the most pressing first. A log whose last workout is weeks old has that
+  // one first; its "Not Now" lets the next one show, which is the line about the account.
+  const pastGap = async D => { if (await D.ev(() => !!document.querySelector('#notice[data-k^="gap:"]'))) { await D.page.click('#notice [data-act="gapNo"]'); await wait(200); } };
   const text = (D, sel) => D.ev(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
-  // A note in Your data and its i: since r69 the note is one short line and every word it said is in the i (V, 2026-11-03).
+  // A note in Settings and its i: since r69 the note is one short line and every word it said is in the i (V, 2026-11-03).
   const note = (D, sel) => D.ev(s => { const e = document.querySelector(s); if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('.tipi').forEach(x => x.remove()); const i = e.querySelector('.tipi'); return { line: c.textContent.replace(/\s+/g, ' ').trim(), tip: i ? i.getAttribute('data-tip') : '' }; }, sel);
   const synced = D => D.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
   async function fill(D, mode, email, pw) {
@@ -63,48 +68,46 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const rowsOf = email => { const u = fake.users.get(email); return u ? fake.saved().filter(r => r.user_id === u.id) : []; };
   const sessIn = rows => { const out = []; for (const r of rows) if (/\/s-\d/.test(r.path)) { try { for (const s of JSON.parse(r.data.json).sessions || []) out.push(s.id); } catch (e) { /* not a session chunk */ } } return out.sort(); };
 
-  // ---- 0. First run (r22): its own pages. Page 1 is the account; Continue without an account leads to Set up.
+  // ---- 0. First run (r22): its own pages. Since 3.0 the first asks for nothing, an account included: it says so, shows
+  // the ways to start, and has "Sign In" for whoever has one. "Pick a Routine" leads to the routines and the units.
   const W = await device(null, false, true); await wait(600);
   const pg = D => D.ev(() => { const p = document.getElementById('obPage'); return p ? p.dataset.step : null; });
-  ok((await pg(W)) === 'acct', 'first run opens on the account page, not Today');
-  ok(await W.ev(() => { const c = document.querySelector('#obPage [data-act="acctOpen"][data-mode="signup"]'), s = document.querySelector('#obPage [data-act="acctOpen"][data-mode="signin"]'); return !!c && !!s && c.classList.contains('primary') && c.getBoundingClientRect().height >= 44 && s.getBoundingClientRect().height >= 44; }), 'Create Account is the main button, with I Have an Account under it');
-  // r31.2 (V, 2026-10-06), r33: the first page shows what the app does (since r33 a swipeable tour, tested in
-  // tests/r33.js), then the account with one short line on what it is for, and Continue without an account as a plain link, not a
-  // button like the others. No tagline under the wordmark (r29.4 still holds).
-  const obCopy = await W.ev(() => { const t = document.querySelector('#obPage .ob-top'), c = document.querySelector('#obPage .ob-card'), f = [...document.querySelectorAll('#obPage .ob-slide')], n = document.querySelector('#obPage [data-act="obAcctLater"]');
-    return { top: t ? [...t.children].map(e => e.tagName).join(',') : null, feats: f.map(li => li.querySelector('h2').innerText.trim()), shown: f.every(li => !!li.querySelector('.obv')), ps: c ? [...c.querySelectorAll('p')].map(p => p.innerText) : [], h: c && c.querySelector('h2') ? c.querySelector('h2').textContent : null,
-      notNow: n ? { btn: n.classList.contains('btn'), link: n.classList.contains('linkbtn'), h: Math.round(n.getBoundingClientRect().height), text: n.innerText.trim() } : null, fits: (document.getElementById('page')||document.documentElement).scrollHeight <= window.innerHeight + 2 }; });
-  ok(obCopy.top === 'H1' && obCopy.feats.length === 5 && obCopy.shown, 'the first page shows the wordmark, then the tour of what the app does, each slide with its picture', obCopy);
-  ok(obCopy.h === 'Save Your Log' && obCopy.ps.length === 1 && obCopy.ps[0] === 'Backed up, on every device', 'Save your log says in one short line what the account is for', obCopy.ps);
-  ok(obCopy.notNow && !obCopy.notNow.btn && obCopy.notNow.link && obCopy.notNow.h >= 44 && obCopy.notNow.text === 'Continue Without an Account', 'Continue Without an Account is a plain link, worded for what it does, not a third button', obCopy.notNow);
+  ok((await pg(W)) === 'start', 'first run opens on the first page, not Today');
+  ok(await W.ev(() => { const s = [...document.querySelectorAll('#obPage [data-act="acctOpen"]')], p = [...document.querySelectorAll('#obPage .btn.primary')]; return s.length === 1 && s[0].dataset.mode === 'signin' && s[0].textContent.trim() === 'Sign In' && s[0].getBoundingClientRect().height >= 44 && p.length === 1 && p[0].dataset.act === 'obDays' && /No account needed\./.test(document.getElementById('obPage').innerText); }), 'the first page needs no account and says so: "Pick a Routine" is the main button, with Sign In a 44 px link');
+  // The page itself, its two example lifts and its ways to start, is tests/first-open.js's.
+  const obCopy = await W.ev(() => ({ fits: (document.getElementById('page')||document.documentElement).scrollHeight <= window.innerHeight + 2 }));
   ok(obCopy.fits, 'the whole first page fits a 390 x 844 screen without scrolling');
-  ok(await W.ev(() => getComputedStyle(document.querySelector('.tabs')).display === 'none' && getComputedStyle(document.querySelector('header.top')).display === 'none' && !document.getElementById('acctBar') && !document.querySelector('.hero')), 'the setup pages stand alone: no tabs, header, second prompt or session card');
-  await W.page.click('#obPage [data-act="obAcctLater"]'); await wait(150);
-  ok((await pg(W)) === 'start' && await W.ev(() => !document.querySelector('#obPage [data-bind="userName"]') && document.querySelectorAll('#obPage [data-act="obUnit"]').length === 2 && ['obSample', 'obFree', 'obOwn'].every(a => document.querySelector(`#obPage [data-act="${a}"]`)) && !!document.querySelector('#obPage [data-act="impOpen"]')), 'Continue Without an Account: Set up asks the units (no name since r69), then how to start (routine, log now, build, import)');
+  ok(await W.ev(() => getComputedStyle(document.querySelector('.tabs')).display === 'none' && getComputedStyle(document.querySelector('header.top')).display === 'none' && !document.getElementById('notice') && !document.querySelector('.hero')), 'the setup pages stand alone: no tabs, header, second prompt or session card');
+  ok((await pg(W)) === 'start' && await W.ev(() => !document.querySelector('#obPage input, #obPage textarea, #obPage select') && ['obDays', 'rNew', 'impOpen', 'obFree'].every(a => { const e = document.querySelector(`#obPage [data-act="${a}"]`); return !!e && e.getBoundingClientRect().height >= 44; })), 'the first page asks for nothing typed (no name since r69) and has every way to start: routine, build, import, log now');
+  await W.page.click('#obPage [data-act="obDays"]'); await wait(150);
+  ok((await pg(W)) === 'days' && await W.ev(() => document.querySelectorAll('#obPage [data-act="obUnit"]').length === 2), '"Pick a Routine" asks the units, on the page with the routines');
+  await W.page.click('#obPage [data-act="pageUp"]'); await wait(150);
+  ok((await pg(W)) === 'start', 'Back goes back to the first page');
   await W.page.reload(); await W.page.waitForFunction(() => window.__ironlog && document.getElementById('obPage') && document.getElementById('obPage').dataset.step !== undefined, null, { timeout: 15000 }); await wait(600);
-  ok((await pg(W)) === 'start', 'Continue Without an Account is remembered on this device after a relaunch');
-  await W.page.click('#obPage [data-act="obAcctBack"]'); await wait(150);
-  ok((await pg(W)) === 'acct', '‹ Account goes back to the account page');
-  // A new person signs up from page 1: once the email is confirmed, Set up follows by itself.
-  await W.page.click('#obPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+  ok((await pg(W)) === 'start', 'after a relaunch the first page is the same: still no account asked for');
+  // A new person signs up from page 1, by "Sign In", then "Create an Account" on its sheet: once the email is confirmed,
+  // the page with the ways to start follows by itself.
+  await W.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await W.page.click('#modal [data-act="acctMode"][data-mode="signup"]'); await wait(100);
   await fill(W, 'signup', 'newbie@example.com', 'first pass 1');
   ok((await sheet(W) || {}).mode === 'wait', 'Create Account on page 1 goes to Check Your Email');
   fake.confirm('newbie@example.com');
   await W.page.click('#modal [data-act="acctWaitNow"]').catch(() => {}); await wait(1500);
-  ok(await synced(W) && !(await sheet(W)) && (await pg(W)) === 'start' && !(await W.ev(() => document.querySelector('#obPage [data-act="obAcctBack"]'))), 'confirmed: signed in and on Set up, with no way back to the account page', await pg(W));
+  ok(await synced(W) && !(await sheet(W)) && (await pg(W)) === 'start' && !(await W.ev(() => document.querySelector('#obPage [data-act="acctOpen"]'))), 'confirmed: signed in and on the first page, which no longer offers a sign-in', await W.ev(() => document.getElementById('obPage').innerText.replace(/\s+/g, ' ')));
+  await W.page.click('#obPage [data-act="obDays"]'); await wait(150);
   await W.page.click('#obPage [data-act="obUnit"][data-v="kg"]'); await wait(100);
-  await W.page.click('#obPage [data-act="obSample"]'); await wait(150);
-  await W.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await W.page.click('#modal [data-act="whenAny"]'); await wait(300);
+  // Every ready-made routine is listed under "All … Routines"; one picked asks when it is done, "No Set Days" here.
+  const pickUl4 = async D => { await D.page.click('#obPage [data-act="obAll"]'); await wait(200); await D.page.click('#obPage [data-act="tplPick"][data-k="ul4"]'); await D.page.click('#modal [data-act="whenAny"]'); await wait(300); };
+  await pickUl4(W);
   ok(await W.ev(() => { const L = window.__ironlog; return !document.getElementById('obPage') && L.state.settings.onboarded && L.state.settings.unit === 'kg' && L.ui.tab === 'today' && !!document.querySelector('.hero') && getComputedStyle(document.querySelector('.tabs')).display !== 'none'; }), 'kg and a routine picked: Today opens with the tabs back');
-  // r32: after Continue without an account, the first Today does not ask again; the line comes back after a session.
+  // r32: set up without an account, the first Today does not ask for one; the line comes after a workout.
   {
     const W4 = await device(null, false, true); await wait(600);
-    await W4.page.click('#obPage [data-act="obAcctLater"]'); await wait(150);
-    await W4.page.click('#obPage [data-act="obSample"]'); await wait(150);
-    await W4.page.click('#modal [data-act="tplPick"][data-k="ul4"]'); await W4.page.click('#modal [data-act="whenAny"]'); await wait(300);
-    const first = await W4.ev(() => ({ today: !!document.querySelector('.hero'), bar: !!document.getElementById('acctBar') }));
+    await W4.page.click('#obPage [data-act="obDays"]'); await wait(150);
+    await pickUl4(W4);
+    const first = await W4.ev(() => ({ today: !!document.querySelector('.hero'), bar: !!document.querySelector('#notice[data-k="signup"]') }));
     ok(first.today && !first.bar, 'r32: right after Continue Without an Account, Today does not offer the account again', first);
-    const after = await W4.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'w4', date: L.today(), dayIdx: 0, dayId: null, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: null, warm: false, drop: false }] }] }); L.invalidate(); L.saveNow(); L.render(); return !!document.getElementById('acctBar'); });
+    const after = await W4.ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'w4', date: L.today(), dayIdx: 0, dayId: null, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: null, warm: false, drop: false }] }] }); L.invalidate(); L.saveNow(); L.render(); return !!document.querySelector('#notice[data-k="signup"]'); });
     ok(after, 'r32: once a session is saved, the slim account line is back');
     await W4.ctx.close();
   }
@@ -121,11 +124,12 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // ---- 1. Signed out: the phone works as before, and Settings offers an account.
   const A = await device();
   await logOn(A, 'sA1', 100);
-  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await wait(200);
-  ok(/Only on this phone/.test((await text(A, '#acctBar')) || ''), 'Today: signed out, a slim line offers to set up sync');
-  ok(await A.ev(() => { const b = document.getElementById('acctBar'), h = document.querySelector('.hero'); return !!b && !!h && b.getBoundingClientRect().bottom <= h.getBoundingClientRect().top + 1 && b.getBoundingClientRect().height < 70; }), 'Today: the line sits above the session card and stays slim');
-  await A.page.click('#acctBar [data-act="acctLater"]'); await wait(150);
-  ok(!(await A.ev(() => document.getElementById('acctBar'))), 'Not now hides it');
+  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); }); await wait(200); await pastGap(A);
+  ok(/Only on this phone/.test((await text(A, '#notice[data-k="signup"]')) || ''), 'Today: signed out, a slim line offers to set up sync');
+  ok(await A.ev(() => { const n = document.querySelector('#notice[data-k="signup"]'), t = n.querySelector('.t'), b = [...n.querySelectorAll('.bs button')]; return t.innerText.replace(/\s+/g, ' ').trim() === 'Only on this phone' && b.length === 1 && b[0].textContent.trim() === 'Create Account' && b[0].dataset.act === 'acctOpen' && b[0].dataset.mode === 'signup'; }), 'it says in one short line that the log is on this phone alone, with Create Account its one button', await text(A, '#notice'));
+  ok(await A.ev(() => { const b = document.querySelector('.hero #notice[data-k="signup"]'), h = document.querySelector('.hero [data-act="startSession"]'); return !!b && !!h && b.getBoundingClientRect().bottom <= h.getBoundingClientRect().top + 1 && h.getBoundingClientRect().bottom <= window.innerHeight && b.getBoundingClientRect().height < 70; }), 'Today: the line sits above the session card and stays slim', await A.ev(() => [document.getElementById('notice').getBoundingClientRect().height, document.querySelector('.hero [data-act="startSession"]').getBoundingClientRect().bottom]));
+  await A.page.click('#notice [data-act="acctLater"]'); await wait(150);
+  ok(!(await A.ev(() => document.querySelector('#notice[data-k="signup"]'))), 'Not now hides it');
   // NEW-140 (V, 2026-11-12): it says what it hid and where that stays, and the menu at the top right has both.
   const said = await A.ev(() => document.getElementById('toast').innerText.replace(/\s+/g, ' ').trim());
   ok(said.startsWith('Hidden. Sign In and Create Account stay in the menu at the top right.'), 'Not now says what it hid and where it stays (NEW-140)', said);
@@ -133,17 +137,19 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(await A.ev(() => !!document.querySelector('#modal #menuAcct [data-act="acctOpen"][data-mode="signin"]') && !!document.querySelector('#modal #menuAcct [data-act="acctOpen"][data-mode="signup"]')), 'and the menu at the top right has Sign in and Create Account');
   await A.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
   await A.page.reload(); await A.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); await wait(800);
-  ok(!(await A.ev(() => document.getElementById('acctBar'))), 'and it stays hidden after a relaunch');
+  ok(!(await A.ev(() => document.querySelector('#notice[data-k="signup"]'))) && await A.ev(() => !!document.querySelector('.hero') && !document.querySelector('#notice[data-k^="gap:"]')), 'and it stays hidden after a relaunch');
   await openData(A);
-  // r34.2: signed out, the account panel is the one line on where the log is (no second storage line).
-  ok(await A.ev(() => { const p = document.getElementById('acctPanel'), i = document.getElementById('syncInfo'), d = document.getElementById('dataSec'); return !!p && !i && d.querySelector('.panel') === p && /Saved on this (phone|device) only/.test(p.innerText); }), 'Your data: the account panel is at the top, and says once where the log is');
-  ok(/Create Account/.test(await text(A, '#acctPanel')) && /Sign In/.test(await text(A, '#acctPanel')), 'signed out: Your data offers Create Account and Sign in');
+  // r34.2: signed out, one line says where the log is (no second storage line), and it is the page's first row, the way to an account under it.
+  ok(await A.ev(() => { const d = document.querySelector('#setPage[data-g="data"]'), rows = d ? [...d.querySelectorAll('.set')] : [], p = d && d.querySelector('#syncInfo'); return !!p && rows[0].contains(p) && !!rows[1].querySelector('[data-act="acctOpen"]') && /Saved on This (Phone|Device) Only/.test(p.innerText) && (d.innerText.match(/Saved on This/gi) || []).length === 1; }), 'Your data: the account panel is at the top, and says once where the log is', await text(A, '#setPage'));
+  ok(/Create Account/.test(await text(A, '#set-signIn')) && /Sign In/.test(await text(A, '#set-signIn')), 'signed out: Your data offers Create Account and Sign in');
+  await openSet(A, 'more');
   const pOut = await note(A, '#privacy');
-  ok(/nothing sent without an account/.test(pOut.line) && pOut.tip.startsWith('No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner. Opening or updating the app downloads it'), 'signed out: the privacy line says nothing leaves the phone, its i every word it said before r69 and the rest', pOut);
+  ok(/Nothing is sent without an account/.test(pOut.line) && pOut.tip.startsWith('No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner. Opening or updating the app downloads it'), 'signed out: the privacy line says nothing leaves the phone, its i every word it said before r69 and the rest', pOut);
   ok(!(await A.ev(() => window.__ironlog.cloudState().on)) && fake.log.filter(l => l.startsWith('GET /rest') || l.startsWith('POST /rest')).length === 0, 'signed out: no requests to the database');
 
   // ---- 2. Create an account.
-  await A.page.click('#acctPanel [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+  await openData(A);
+  await A.page.click('#setPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
   ok((await sheet(A)).mode === 'signup', 'Create Account opens the sign-up sheet');
   const ac = await A.ev(() => [...document.querySelectorAll('#modal input')].map(i => i.type + ':' + i.autocomplete).join(' '));
   ok(ac === 'email:email password:new-password', 'fields let the phone fill and save the password (' + ac + ')');
@@ -173,7 +179,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(!(await A.ev(() => window.__ironlog.acctWaiting())) && !(await A.ev(() => localStorage.getItem('ironlog.v1.acctWait'))), 'closing the sheet stops waiting and forgets the password');
 
   // ---- 3. Sign in before confirming, then with a wrong password.
-  await A.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await A.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(A, 'signin', 'v@example.com', 'correct horse 1');
   ok(/Confirm your email first/.test((await sheet(A)).err), 'before confirming: told to open the link first');
   fake.confirm('v@example.com');
@@ -188,22 +194,24 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(sessIn(rowsOf('v@example.com')).join() === 'sA1', 'the phone\'s existing session is now in the account', sessIn(rowsOf('v@example.com')));
   ok(rowsOf('v@example.com').some(r => /\/core$/.test(r.path)), 'routines and settings (core) are in the account too');
   await openData(A);
-  ok(/Signed in as v@example\.com/.test(await text(A, '#acctPanel')), 'Your data shows who is signed in');
+  ok(/^v@example\.com .*Sign Out$/.test((await text(A, '#set-email')) || '') && !(await A.ev(() => document.querySelector('#setPage [data-act="acctOpen"]'))), 'Your data shows who is signed in', await text(A, '#set-email'));
+  await openSet(A, 'more');
   const pIn = await note(A, '#privacy');
-  ok(pIn.line === 'Privacy: your log is saved to your Ironlog account.' && pIn.tip.startsWith("No ads, no tracking. Your log is saved to your Ironlog account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner. It is stored in a Supabase database.") && pIn.tip.includes("An app error sends its version, the screen, the error's own words and the browser, never your log; errors are deleted after 90 days."), 'the privacy line says where the log goes, and its i who can see it and what an app error sends (the line\'s words before r69, "syncs to" since 2.78.2 "is saved to", app errors since 2.79)', pIn);
+  ok(pIn.line === 'Privacy Your log is saved to your Ironlog account' && pIn.tip.startsWith("No ads, no tracking. Your log is saved to your Ironlog account. Only you and the app's owner can see it. Reports you send and app errors go to the app owner. It is stored in a Supabase database.") && pIn.tip.includes("An app error sends its version, the screen, the error's own words, and the browser, never your log; errors are deleted after 90 days."), 'the privacy line says where the log goes, and its i who can see it and what an app error sends (the line\'s words before r69, "syncs to" since 2.78.2 "is saved to", app errors since 2.79)', pIn);
   ok(/Saved to your account/.test(await A.ev(() => document.getElementById('saveState').getAttribute('aria-label'))), 'the header says Saved to your account (Synced before 2.78.2)');
-  ok(/Saved to your account and on this device/i.test(await A.ev(() => document.getElementById('view').innerText)) && !/Claude account/i.test(await A.ev(() => document.getElementById('view').innerText)), 'Settings says "your account", never "Claude account", in the installed app');
-  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
-  ok(!(await A.ev(() => document.getElementById('acctBar'))), 'signed in: no prompt on Today');
+  await openData(A);
+  ok(/Saved to Your Account/.test(await A.ev(() => document.getElementById('view').innerText)) && !/Claude account/i.test(await A.ev(() => document.getElementById('view').innerText)), 'Settings says "your account", never "Claude account", in the installed app');
+  await A.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
+  ok(!(await A.ev(() => document.querySelector('#notice[data-k="signup"], #notice [data-act="acctOpen"]'))), 'signed in: no prompt on Today');
   // 2.33 (ST-2): signed in on the built app, with its own account script, Today offers a profile photo once; Not now ends it.
-  ok(/^Add a profile photo\./.test((await text(A, '#photoBar')) || ''), 'signed in: one line on Today offers a profile photo (2.33)', await text(A, '#photoBar'));
-  await A.page.click('#photoBar [data-act="photoLater"]'); await wait(150);
-  ok(!(await A.ev(() => document.getElementById('photoBar'))), 'and Not now hides it');
+  ok(/^Add a profile photo /.test((await text(A, '#notice[data-k="photo"]')) || ''), 'signed in: one line on Today offers a profile photo (2.33)', await text(A, '#notice'));
+  await A.page.click('#notice [data-act="photoLater"]'); await wait(150);
+  ok(!(await A.ev(() => document.querySelector('#notice[data-k="photo"]'))), 'and Not now hides it');
 
   // ---- 5. A second phone signs in and gets the log; changes flow both ways.
   const B = await device();
   await openData(B);
-  await B.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await B.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(B, 'signin', 'v@example.com', 'correct horse 1');
   ok(await synced(B), 'second phone: signed in and synced');
   ok((await B.ev(() => window.__ironlog.state.sessions.map(s => s.id).join())) === 'sA1', 'second phone receives the first phone\'s session');
@@ -218,7 +226,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const C = await device();
   await logOn(C, 'sC1', 60);
   await openData(C);
-  await C.page.click('#acctPanel [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+  await C.page.click('#setPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
   await fill(C, 'signup', 'friend@example.com', 'another pass 2');
   fake.confirm('friend@example.com');
   // Item 61a: after opening the link, "I have confirmed" signs in with what was just typed.
@@ -237,33 +245,49 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // ---- 7. Sign out (r33, V): like any app with an account. Sign out removes the phone's copy (it is in the
   // account); keeping a copy is the quiet second choice. Either way the app opens on the first page.
   await openData(B);
-  await B.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
+  await B.page.click('#setPage [data-act="acctSignOut"]'); await wait(100);
   const so = await B.ev(() => { const m = document.getElementById('modal'); const ok = m.querySelector('[data-act="mOk"]'), alt = m.querySelector('[data-act="mAlt"]'); return { t: m.innerText.replace(/\s+/g, ' '), ok: ok && ok.innerText.trim(), okPrimary: ok && ok.classList.contains('primary'), alt: alt && alt.innerText.trim(), altLink: alt && alt.classList.contains('linkbtn') && !alt.classList.contains('btn'), altH: alt && Math.round(alt.getBoundingClientRect().height) }; });
   ok(so.ok === 'Sign Out' && so.okPrimary && /saved in your account/.test(so.t) && !/shared/i.test(so.t), 'Sign Out is the main button and says the log is in the account, with no shared-phone talk', so);
   ok(so.alt === 'Sign Out, Keep a Copy on This Phone' && so.altLink && so.altH >= 44, 'keeping a copy on the phone is the quiet second choice, a 44 px link', so);
   await B.page.click('#modal [data-act="mAlt"]'); await wait(800);
   ok(!(await B.ev(() => window.__ironlog.cloudState().on)) && (await B.ev(() => window.__ironlog.state.sessions.map(s => s.id).join())) === 'sB1', 'keep: signed out, the log stays on the phone');
-  ok((await pg(B)) === 'acct' && await B.ev(() => document.body.classList.contains('obmode')), 'keep: the app opens on the first page');
+  ok((await pg(B)) === 'back' && await B.ev(() => document.body.classList.contains('obmode')), 'keep: the app opens on the first page');
+  ok(await B.ev(() => { const b = [...document.querySelectorAll('#obPage .btn')], n = b[1]; return b.length === 2 && b[0].dataset.act === 'acctOpen' && b[0].dataset.mode === 'signin' && b[0].classList.contains('primary') && n.dataset.act === 'obKept' && !n.classList.contains('primary') && n.getBoundingClientRect().height >= 44 && n.innerText.trim() === 'Continue Without an Account'; }), 'keep: Sign In is its main button, and Continue Without an Account the quiet second one, worded for what it does');
   await B.page.reload(); await B.page.waitForFunction(() => window.__ironlog); await B.page.waitForFunction(() => document.getElementById('obPage') || document.querySelector('.tabs:not([hidden])') && !document.body.classList.contains('obmode'), null, { timeout: 8000 }).catch(() => {}); await wait(300);
-  ok((await pg(B)) === 'acct', 'keep: still the first page after the app is reopened', await B.ev(() => ({ ob: document.body.classList.contains('obmode'), flag: localStorage.getItem('ironlog.v1.signedOut'), html: document.getElementById('view').innerHTML.slice(0, 200) })));
-  await B.page.click('#obPage [data-act="obAcctLater"]'); await wait(200);
+  ok((await pg(B)) === 'back', 'keep: still the first page after the app is reopened', await B.ev(() => ({ ob: document.body.classList.contains('obmode'), flag: localStorage.getItem('ironlog.v1.signedOut'), html: document.getElementById('view').innerHTML.slice(0, 200) })));
+  await B.page.click('#obPage [data-act="obKept"]'); await wait(200);
   ok((await pg(B)) === null && await B.ev(() => window.__ironlog.ui.tab === 'today' && !document.body.classList.contains('obmode')), 'keep: Continue Without an Account opens the log kept on the phone');
   await openData(B);
-  ok(/Create Account/.test(await text(B, '#acctPanel')), 'keep: Your data offers sign-in again');
+  ok(/Create Account/.test((await text(B, '#set-signIn')) || ''), 'keep: Your data offers sign-in again');
   await logOn(B, 'sB-local', 90); await wait(1500);
   ok(!sessIn(rowsOf('v@example.com')).includes('sB-local'), 'after signing out, nothing more is sent');
   await openData(C);
-  await C.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100);
+  await C.page.click('#setPage [data-act="acctSignOut"]'); await wait(100);
   await C.page.click('#modal [data-act="mOk"]'); await wait(1000);
   ok((await C.ev(() => window.__ironlog.state.sessions.length)) === 0 && !(await C.ev(() => window.__ironlog.cloudState().on)), 'remove: signed out and the log is gone from the phone');
   ok(sessIn(rowsOf('friend@example.com')).join() === 'sC1', 'remove: the account still holds the log');
-  // A removed phone is a fresh start: the setup pages, account first. Signing back in there brings the log back.
-  ok((await C.ev(() => (document.getElementById('obPage') || {}).dataset || {})).step === 'acct', 'remove: the phone opens on the account page, like a new install');
+  // A removed phone is a fresh start: the first page, as on a new install. Signing back in there brings the log back.
+  ok((await C.ev(() => (document.getElementById('obPage') || {}).dataset || {})).step === 'start', 'remove: the phone opens on the first page, like a new install');
   await C.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(C, 'signin', 'friend@example.com', 'another pass 2');
   ok(await synced(C) && (await C.ev(() => window.__ironlog.state.sessions.map(s => s.id).join())) === 'sC1', 'signing back in restores the log from the account');
   // A different account on a phone that held another person's log starts over as a merge, never a continuation.
   ok((await C.ev(() => window.__ironlog.cloudState().acct)) === fake.users.get('friend@example.com').id, 'sync notes are tied to the signed-in account');
+
+  // Note pictures are in no account: Sign Out says so and offers to take them off this phone too, off unless picked (NEW-520).
+  const kept = () => C.ev(async () => { let n = 0; for (const { name } of await indexedDB.databases()) { const db = await new Promise((res, rej) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); if (db.objectStoreNames.contains('pics')) n += await new Promise(res => { const q = db.transaction('pics').objectStore('pics').count(); q.onsuccess = () => res(q.result); }); db.close(); } return n; });
+  await C.ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '0' } })); await wait(300);
+  await C.page.click('#view [data-act="bNote"][data-b="0"]'); await wait(150);
+  const seat = await C.ev(async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; c.getContext('2d').fillRect(0, 0, 400, 300); const b = await new Promise(r => c.toBlob(r, 'image/png')); return Array.from(new Uint8Array(await b.arrayBuffer())); });
+  await C.page.setInputFiles('#modal input[type="file"][data-pic="0"]', { name: 'seat.png', mimeType: 'image/png', buffer: Buffer.from(seat) });
+  await C.page.waitForFunction(() => (window.__ironlog.state.draft.ex[0].pics || []).length === 1, null, { timeout: 5000 });
+  await C.page.click('#modal [data-act="noteSave"]'); await wait(150);
+  await C.page.click('#view [data-act="discard"]'); await wait(150); if (await C.page.$('#modal [data-act="mOk"]')) { await C.page.click('#modal [data-act="mOk"]'); await wait(300); }
+  const out = async also => { await openData(C); await C.page.click('#setPage [data-act="acctSignOut"]'); await wait(100); const w = await C.ev(() => { const x = document.querySelector('#modal [data-act="mAlso"]'); return x && { on: x.getAttribute('aria-checked') || String(x.checked), text: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
+    if (also) await C.page.click('#modal [data-act="mAlso"]'); await C.page.click('#modal [data-act="mOk"]'); await wait(1000); return w; };
+  const back = async () => { await C.page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100); await fill(C, 'signin', 'friend@example.com', 'another pass 2'); await synced(C); };
+  const had = await kept(), asked = await out(false), stay = await kept(); await back(); await out(true); const gone = await kept(); await back();
+  ok(had === 1 && asked && asked.on === 'false' && /Remove Note Pictures Too They're only on this phone/.test(asked.text) && stay === 1 && gone === 0, 'Sign Out offers to remove note pictures, which are on this phone alone: left off they stay, picked they are gone from the phone', { had, asked, stay, gone });
 
   // ---- 8. A confirmation link opened in the browser (not the app) must not upload that browser's data.
   const sess = await (await fetch(fake.base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'v@example.com', password: 'correct horse 1' }) })).json();
@@ -287,7 +311,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const W2 = await device();
   await logOn(W2, 'sW2', 70);
   await openData(W2);
-  await W2.page.click('#acctPanel [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+  await W2.page.click('#setPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
   await fill(W2, 'signup', 'auto@example.com', 'auto pass 12');
   ok((await sheet(W2) || {}).mode === 'wait' && await W2.ev(() => window.__ironlog.acctWaiting() && !!localStorage.getItem('ironlog.v1.acctWait')), 'after sign-up the app waits (a marker without the password is kept)');
   await W2.ev(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(700);
@@ -326,7 +350,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // ---- 9. Password reset: request, then the emailed link opened in a browser.
   await openData(D);
   await D.page.click('#modal [data-act="mClose"]').catch(() => {});
-  await D.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await D.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await D.page.click('#modal [data-act="acctMode"][data-mode="forgot"]'); await wait(100);
   await fill(D, 'forgot', 'v@example.com');
   sh = await sheet(D);
@@ -355,7 +379,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // Old password no longer works; the new one does.
   const G = await device();
   await openData(G);
-  await G.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await G.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(G, 'signin', 'v@example.com', 'correct horse 1');
   ok(/Wrong email or password/.test((await sheet(G)).err), 'the old password is refused after a reset');
   await fill(G, 'signin', null, 'new horse 3');
@@ -365,7 +389,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const H = await device(null, true);
   await H.page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => {});
   await openData(H);
-  await H.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await H.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(H, 'signin', 'v@example.com', 'new horse 3');
   ok(await synced(H), 'installed-app device: signed in and synced');
   await H.ctx.setOffline(true); H.st.offline = true;
@@ -394,25 +418,33 @@ fs.cpSync(DIST, tmp, { recursive: true });
   const K = await device();
   await logOn(K, 'sK1', 70);
   await openData(K);
-  await K.page.click('#acctPanel [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+  await K.page.click('#setPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
   await fill(K, 'signup', 'leaver@example.com', 'bye bye 123'); fake.confirm('leaver@example.com');
   await K.page.click('#modal [data-act="mClose"]');
-  await K.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await K.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(K, 'signin', 'leaver@example.com', 'bye bye 123');
   ok(await synced(K) && sessIn(rowsOf('leaver@example.com')).join() === 'sK1', 'a third account is set up and synced');
   await openData(K);
   // The nightly backup (2.95.1) keeps the account's data, encrypted, for up to 30 days: the privacy note says so, and
   // so does Delete, whose "deleted for good" would otherwise leave it out.
+  await openSet(K, 'more');
   const privacy = await K.ev(() => { const e = document.querySelector('#privacy .tipi'); return e ? e.getAttribute('data-tip') : null; });
+  await openData(K);
   ok(!!privacy && /Backups of the database are encrypted and kept for 30 days at most\./.test(privacy), 'signed in, the privacy note says the database\'s backups are encrypted and kept for 30 days at most', privacy);
-  await K.page.click('#acctPanel [data-act="acctDelete"]'); await wait(100);
-  ok(/deleted for good/.test(await text(K, '#modal')), 'Delete asks first and says it is permanent');
+  // Every use of the email and every service that sees it, wherever the app explains the account (NEW-519): the note
+  // signed in and signed out, the row that shows the address, and the Guide.
+  const USE = /signs you in and gets the answer when you report a problem/i, SEES = /Resend, an email service, sends the sign-in emails and sees the address/, KEPT = /A report you send is kept, with your email, in a private GitHub repository/;
+  const row = await text(K, '#setPage'), guide = await K.ev(() => { const L = window.__ironlog; L.openModal({ kind: 'guide', open: '' }); const t = document.querySelector('#modal').textContent; L.ACT.mClose(); return t; });
+  const says = t => USE.test(t) && SEES.test(t) && !/only to sign in|only for signing in|shared or sold/.test(t);
+  ok([privacy, pOut.tip, guide].every(says) && [privacy, pOut.tip].every(t => /Supabase/.test(t) && KEPT.test(t)) && USE.test(row), 'the privacy note, signed in and out, the email\'s row and the Guide say every use of the email and who sees it, and none says it is only for signing in', { privacy, out: pOut.tip, row, guide: guide.slice(0, 200) });
+  await K.page.click('#setPage [data-act="acctDelete"]'); await wait(100);
+  ok(/deletes your account and the copy of your log in it for good/.test(await text(K, '#modal')), 'Delete asks first and says it is permanent');
   ok(/Its encrypted backups are deleted within 30 days\./.test(await text(K, '#modal')), 'and that the account\'s encrypted backups are deleted within 30 days', await text(K, '#modal'));
   await K.page.click('#modal [data-act="mOk"]'); await wait(1200);
   ok(/Deleting an account is not available yet/.test(await K.ev(() => document.getElementById('toast').innerText)) && !/SUPABASE/.test(await K.ev(() => document.getElementById('toast').innerText)) && fake.users.has('leaver@example.com'), 'before the function is deployed: a clear message, nothing deleted');
   fake.deployDelete(true);
   await openData(K);
-  await K.page.click('#acctPanel [data-act="acctDelete"]'); await wait(100);
+  await K.page.click('#setPage [data-act="acctDelete"]'); await wait(100);
   await K.page.click('#modal [data-act="mOk"]'); await wait(1500);
   ok(!fake.users.has('leaver@example.com') && fake.saved().every(r => !/sK1/.test(JSON.stringify(r.data))), 'deployed: the account and its synced log are gone from the server');
   ok(!(await K.ev(() => window.__ironlog.cloudState().on)) && !(await K.ev(() => window.__ironlog.acctUser())), 'the phone is signed out and no longer syncing');
@@ -422,7 +454,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // ---- 13b. Problem reports (PENDING 58; signed in only since r25): only the owner reads.
   const openFb = async (D, cat) => {
     // Since r27 from the menu at the top right; the kind is picked in the sheet.
-    await D.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'settings'; L.render(); });
+    await D.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.pages = []; L.render(); });
     await D.page.click('#saveState'); await wait(60);
     await D.page.click('#modal .mnu[data-act="fbOpen"]'); await wait(80);
     if (cat && cat !== 'bug' && await D.ev(() => !!document.querySelector('#modal [data-act="fbCat"]'))) { await D.page.click(`#modal [data-act="fbCat"][data-v="${cat}"]`); await wait(60); }
@@ -441,11 +473,11 @@ fs.cpSync(DIST, tmp, { recursive: true });
   ok(/Sign in to send a report/.test(qs.t) && qs.signin && !qs.box && fake.feedback.length === 0, 'signed out: Report a Problem asks to sign in, and nothing can be sent', qs);
   // The server refuses a signed-out report even if the app were bypassed.
   ok(await Q.ev(async (base) => { const r = await fetch(base + '/rest/v1/feedback', { method: 'POST', headers: { apikey: 'x', 'Content-Type': 'application/json' }, body: JSON.stringify({ category: 'bug', message: 'spam spam spam spam' }) }); return r.status === 401; }, fake.base) && fake.feedback.length === 0, 'the database refuses a report without an account');
-  ok(/Reports you send go to the app owner/.test(await Q.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); const p = document.getElementById('privacy'); return p.innerText + ' ' + p.querySelector('.tipi').getAttribute('data-tip'); })), 'the privacy line says reports go to the app owner (in its i since r69)');
+  ok(/Reports you send go to the app owner/.test(await Q.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); const p = document.getElementById('privacy'); return p.innerText + ' ' + p.querySelector('.tipi').getAttribute('data-tip'); })), 'the privacy line says reports go to the app owner (in its i since r69)');
   // Signed in.
   const R2 = await device();
   await openData(R2);
-  await R2.page.click('#acctPanel [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+  await R2.page.click('#setPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
   await fill(R2, 'signin', 'auto@example.com', 'auto pass 12');
   await synced(R2);
   fake.feedbackTables(false);
@@ -514,7 +546,7 @@ fs.cpSync(DIST, tmp, { recursive: true });
   // ---- 14. Layout: the sheet and panel fit a small phone.
   await G.page.setViewportSize({ width: 320, height: 640 });
   await openData(G);
-  await G.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(100); await G.page.click('#modal [data-act="mCancel"]').catch(() => {});
+  await G.page.click('#setPage [data-act="acctSignOut"]'); await wait(100); await G.page.click('#modal [data-act="mCancel"]').catch(() => {});
   await G.page.keyboard.press('Escape').catch(() => {});
   await G.ev(() => window.__ironlog.ui.modal && document.querySelector('#modal [data-act="mCancel"]') && document.querySelector('#modal [data-act="mCancel"]').click());
   const fit = await G.ev(() => (document.getElementById('page')||document.documentElement).scrollWidth <= window.innerWidth);

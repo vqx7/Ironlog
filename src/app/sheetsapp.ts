@@ -9,21 +9,16 @@
    short picture guide for the browser in use. Nothing shows once installed
    or in the plain source file. */
 
-import { html, nothing, svg } from 'lit-html';
-/* The date field follows the date in use even when the lifter's pick was refused (a future date): drawn again in place, an attribute would leave the refused date showing. */
-import { live } from 'lit-html/directives/live.js';
+import { html, svg } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { APP_NAME, SITE_DIR_FALLBACK, SITE_HOST } from './config';
 import { ADD_ICON, SHARE_ICON } from './icons';
-import { activeRoutine, cycleState } from './live';
-import { sessionsOn } from './display';
-import { dayLabel, dayParts, dayWorkout } from './routines';
-import { count, parse, today, WEEK_DAYS } from './util';
 import { acct, cloud, state } from './store';
 import { AUTH } from './providers';
 import { markup, tipButton } from './view';
 import { closeX } from './sheetsmisc';
-import type { Routine } from './types';
+
+/* The date field follows the date in use even when the lifter's pick was refused (a future date): drawn again in place, an attribute would leave the refused date showing. */
 
 /* Where this copy of the app lives, for the install pictures and steps, so
    they stay right when the app moves to its own domain. */
@@ -88,71 +83,20 @@ export function installSheet(m: { how?: string | undefined }): TemplateResult {
   else if (how === 'ios-other')
     body = html`<ol class="isteps">${step(1, html`Open <b>${siteHost() + siteDir()}</b> in Safari.`)}${step(2, html`Tap <b>⋯</b>, then <b>Share</b>, then <b>Add to Home Screen</b>.`)}</ol>`;
   else
-    body = html`<ol class="isteps">${step(1, html`Open your browser's menu (⋮ or ⋯).`)}${step(2, html`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
+    body = html`<ol class="isteps">${step(1, html`Open your browser's menu, ⋮ or ⋯.`)}${step(2, html`Choose <b>Install App</b> or <b>Add to Home Screen</b>, then confirm.`)}</ol>`;
   /* The reasons go in a tip. One line stays on screen only when it
      matters: a log already kept in this browser does not follow the app. */
   const tip =
     (ios
       ? 'An iPhone installs web apps only from the Share menu; Apple allows no install button. If **Add to Home Screen** is not in the list, scroll down or tap **More**. Keep **Open as Web App** on if it is shown. '
       : '') +
-    `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or export a backup here and import it there.`;
+    `Then open ${APP_NAME} from your home screen: it starts full screen and works offline. A log kept in this browser does not move by itself: sign in inside the app, or back up to a file here and restore it there.`;
   const hasLog = state.sessions.some(x => !x.demo) && !acct.user;
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet-h"><h3 id="instH">${ios ? 'Add to Home Screen' : `Install ${APP_NAME}`}</h3>${tipButton(tip, 'About installing')}<button class="ib u-mlauto" aria-label="Close" data-act="mClose">✕</button></div>${installPic(how)}${body}${
     hasLog
       ? AUTH()
         ? html`<p class="small u-m10-0-0">Your log here does not move by itself: create an account first, then sign in in the app.</p><button type="button" class="btn fullw u-mt10" data-act="acctOpen" data-mode="signup">Create Account</button>`
-        : html`<p class="small u-m10-0-0">Your log here does not move by itself: export a backup here and import it in the app.</p>`
+        : html`<p class="small u-m10-0-0">Your log here does not move by itself: back up to a file here and restore it in the app.</p>`
       : ''
   }<button type="button" class="btn primary fullw u-mt14" data-act="mClose">Done</button></div>`;
-}
-
-/* ---------- a past workout, date first ----------
-   The phone was left at home, so the sets are on paper or in memory. The
-   date comes first and everything is read as of that day: which routine day
-   was due, last time's numbers and targets, and PRs. */
-/** The routine's day due on a past date (its weekday, or the cycle as it stood then), or -1 when that is a rest day or an empty one. */
-function pastDue(R: Routine, date: string): number {
-  const ok = (i: number): boolean => {
-    const d = R.days[i];
-    return !!d && !d.rest && d.items.length > 0;
-  };
-  if (R.schedule === 'weekly') {
-    const i = (parse(date).getDay() + WEEK_DAYS - 1) % WEEK_DAYS;
-    return ok(i) ? i : -1;
-  }
-  const cs = cycleState(R, date);
-  return ok(cs.next) ? cs.next : -1;
-}
-
-/** Log a past workout: its date, the sessions already on it, and the routine's days with the one due then first, or Freestyle. */
-export function pastSheet(m: { date: string; old?: true | undefined }): TemplateResult {
-  /* Add an old best (V 2026-11-03: "Why cant we add single old bests"): a date, then the lift, then its
-     one set typed and Finish, so it is saved as any past workout is and every screen reads it alike: All-time bests
-     shows it; as a lift's only history it is where the return after a break starts (V: "targets then start
-     from them"); recent sessions lead once there are some, and it is a record like any set: a later set is a PR only when
-     stronger (A PR, CLAUDE.md), whatever break came between. */
-  if (m.old)
-    return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Add a Best from Before</h3>${closeX()}</div>
-  <label class="field">When You Lifted It<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
-  <button class="btn fullw primary u-mt12" data-act="pastGo" data-day="free">Choose the Lift</button>
-  <p class="small muted u-m10-0-0">Then type the load and reps and tap Finish. ${tipButton(
-    "Saved as a one-set past workout on that date, and shown in **All-Time Bests**. If it's all you've logged for that lift, your next load starts from it, lighter for the time since; recent sessions take over once you have them. A later set is a PR only when it's stronger.",
-    'About bests from before'
-  )}</p></div>`;
-  const R = activeRoutine();
-  const due = pastDue(R, m.date);
-  const on = sessionsOn(m.date).map(x => x.dayName || 'Session');
-  // On a fixed-weekday routine, each of a day's workouts, not one button for both.
-  const weekly = R.schedule === 'weekly';
-  const opts = R.days
-    .flatMap((d0, i) =>
-      (weekly ? dayParts(d0) : [1 as const]).map(part => ({ d: weekly ? dayWorkout(d0, part) : d0, i, part }))
-    )
-    .filter(x => !x.d.rest && x.d.items.length > 0)
-    .sort((a, b) => +(b.i === due) - +(a.i === due));
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastH"><div class="sheet-h"><h3 id="pastH">Log a Past Workout</h3>${closeX()}</div>
-  <label class="field">Date<input type="date" data-pbind="date" .value=${live(m.date)} max=${today()}></label>
-  ${on.length ? html`<p class="small muted u-m6-0-0">Already logged that day: ${on.join(', ')}.</p>` : ''}
-  <div class="stack u-mt12">${opts.map(({ d, i, part }) => html`<button class=${'btn fullw' + (i === due && part === 1 ? ' primary' : '') + ' pastday'} data-act="pastGo" data-day=${String(i)} data-part=${part === 2 ? '2' : nothing}><span>${dayLabel(R, i)}: ${d.name}</span>${i === due && part === 1 ? html`<small>due then</small>` : html`<small>${count(d.items.length, 'exercise')}</small>`}</button>`)}<button class="btn fullw pastday" data-act="pastGo" data-day="free"><span>Freestyle</span><small>any exercises</small></button></div>
-  <p class="small muted u-m10-0-0">Quick entry: type each set. ${tipButton('No rest timer or clock. A set counts as done once its reps are typed. Last time, targets, and PRs are read as of that date.', 'About quick entry')}</p></div>`;
 }

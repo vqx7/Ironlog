@@ -2,7 +2,7 @@
 // the account from the open app; the phone's notes are then written saying the account's copy is the phone's, while
 // the phone does not hold the session; opened again, the phone reads the session as deleted here and takes it out of
 // the account.
-const { H, FILE, which, wait, ok, note, done, stored, cloudOf, synced } = require('./phone.js');
+const { H, FILE, which, wait, ok, note, done, stored, cloudOf, synced, closeSheets, setTheme } = require('./phone.js');
 (async () => {
   const C = cloudOf();
   const P = await H.open(FILE, { clock: '2026-12-08T10:00:00', check: false, setup: C.setup('u1') });
@@ -57,24 +57,14 @@ const { H, FILE, which, wait, ok, note, done, stored, cloudOf, synced } = requir
   });
   await page.click('#view [data-act="finish"]');
   await wait(300);
-  for (let k = 0; k < 5; k++) {
-    const m = await page.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
-    if (!m) break;
-    if (m === 'confirm') await page.click('#modal [data-act="mOk"]');
-    else await page.evaluate(() => window.__ironlog.ACT.mClose());
-    await wait(250);
-  }
+  await closeSheets(page);
   await wait(3000);
   ok(C.sessionsIn('u1').some(x => x.id === wid), '(setup) the finished workout reached the account from the open app, the phone refusing its own save', { menu: await menu(), account: C.sessionsIn('u1').map(x => x.id) });
 
   await page.evaluate(() => {
     window.__full = false;
   });
-  await page.click('#tabs [data-tab="settings"]');
-  await wait(200);
-  await page.evaluate(() => document.querySelectorAll('#view details').forEach(d => (d.open = true)));
-  await wait(150);
-  await page.selectOption('#view select[data-bind="theme"]', 'light');
+  await setTheme(page, 'light');
   await wait(3500);
   const st = await stored(page);
   const notes = await page.evaluate(() => {

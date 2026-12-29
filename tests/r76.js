@@ -71,9 +71,9 @@ const T = '2026-11-06';
     const u4 = await undo();
     ok(/nothing left to undo/i.test(u4), '1. (a guard) with nothing kept, Undo says so', u4);
 
-    // Settings' button names the change it would take back, not a count.
+    // Settings' button ("Undo the Last Change", on "Your Data" in 3.0) names the change it would take back, not a count.
     await del();
-    const btn = await ev(async () => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); await new Promise(q => setTimeout(q, 150)); const b = document.querySelector('#view [data-act="undo"]'); return b ? { text: b.textContent.replace(/\s+/g, ' ').trim(), tip: b.dataset.tip || '' } : null; });
+    const btn = await ev(async () => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); await new Promise(q => setTimeout(q, 150)); const b = document.querySelector('#view [data-act="undo"]'); return b ? { text: b.textContent.replace(/\s+/g, ' ').trim(), tip: [b, ...b.closest('.set, div').querySelectorAll('[data-tip]')].map(e => e.dataset.tip || '').join(' ') + ' ' + b.textContent } : null; });
     ok(btn && /workout deleted/i.test(btn.text) && !/available/i.test(btn.text), '1. Settings\' Undo button names the change it takes back (2.29: "Undo last delete or reset (N available)")', btn);
     ok(btn && !/not undoable/i.test(btn.tip), '1. its tip no longer says edits cannot be undone, which was wrong (goals, plans and units are undoable)', btn);
 
@@ -85,7 +85,7 @@ const T = '2026-11-06';
       L.ACT.undo(); await new Promise(q => setTimeout(q, 150));
       const t = document.getElementById('toast'); return t ? t.innerText.replace(/\s+/g, ' ').trim() : '';
     });
-    ok(/^Nothing to undo: /.test(stale) && !/there:/.test(stale), '1. a step with nothing left to take back says why in a plain sentence (2.29: "Nothing to undo there: it has changed since.")', stale);
+    ok(/^Nothing to undo\. That was already undone or changed\.$/.test(stale), '1. a step with nothing left to take back says why in a plain sentence (2.29: "Nothing to undo there: it has changed since.")', stale);
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.browser.close();
   }

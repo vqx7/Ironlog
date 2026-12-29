@@ -11,7 +11,9 @@ import type {
   Exercise,
   Goal,
   Gym,
+  LastSets,
   LineMark,
+  Need,
   Plan,
   Profile,
   Routine,
@@ -230,11 +232,13 @@ export interface Trend {
   /** The change in percent a week and its 90% margin, null with no line yet. */
   week: number | null;
   margin: number | null;
+  /** The change with the scale's own part left out, on a lift that moves the body, for reading it beside other lifts; absent or null where it is no other. */
+  beside?: number | null;
   /** Each workout's height on the line, oldest first, for a small chart. */
   line: number[];
   /** The sets a change is said in, the earlier and the later; null when they don't show it. */
   ends: [ExPoint, ExPoint] | null;
-  /** The plan max (kg) at the start and now, over `weeks`, of a lift done by percents of it with no all-out set: its sets follow the plan, so they say nothing of the lifter. */
+  /** The training max (kg) at the start and now, over `weeks`, of a lift done by percents of it with no all-out set: its sets follow the plan, so they say nothing of the lifter. */
   max?: [number, number] | undefined;
 }
 
@@ -267,6 +271,39 @@ export type Pr =
   | (PrBase & { type: 'e1RM'; w: number; u: Unit | null; r: number; value: number; prev: number })
   | (PrBase & { type: 'Rep PR'; w: number; u: Unit | null; r: number; prevR: number });
 
+/** What a reward is of. */
+type RewardKind = 'streak' | 'prs' | 'up' | 'plates' | 'goal' | 'title';
+/** A reward reached: its kind and step (weeks, PRs, percent, plates a side, a title's weeks; 0 for a goal), the lift it is of, the goal, and the workout that reached it. */
+export interface Earned {
+  kind: RewardKind;
+  n: number;
+  exId?: string;
+  goal?: { w: number; r: number; u?: Unit | undefined };
+  date: string;
+  sid: string;
+  /** Held by the lift's first workout: where the lift starts, so no workout crossed it. */
+  first?: true;
+}
+/** A reward in sight: the step next, how much of the way from the last one reached is done (0 to 1), and what it is counted by now. */
+export interface InSight {
+  kind: Exclude<RewardKind, 'title'>;
+  n: number;
+  exId?: string;
+  goal?: { w: number; r: number; u?: Unit | undefined };
+  share: number;
+  /** A streak's weeks now, PRs so far, a lift's percent now, the heaviest set of late (kg), a goal's percent. */
+  now: number;
+  /** Plates: the weight that takes (kg). */
+  load?: number;
+}
+/** What every lift's sets and the PRs have earned, each lift's rewards in sight and the count of PRs, on the date they were read (rewards.ts). */
+export interface LogRewards {
+  on: string;
+  all: Earned[];
+  next: InSight[];
+  prs: number;
+}
+
 /** A muscle's strength from its lifts' words (idxScores): its word (`mixed` with lifts going both ways), the lifts up and down, how many were read, whether they train it only as a helper, and the weeks covered. */
 export interface Score {
   m: string;
@@ -297,6 +334,7 @@ export interface LighterWeek {
 
 /** Everything IDX() builds once per change. Three values are added after it is
     built, by the readers that need them: rack steps (`_rack`, rackStep), the
+    load jump each lift's days say (`_jump`, jumpOfDays), the
     routine each past week was trained on (`weekRid`, weekRoutine) and the
     sessions a week it planned then, where its sessions recorded it (`weekPw`). */
 export interface Idx {
@@ -309,6 +347,7 @@ export interface Idx {
   sessVol: { date: string; vol: number; hard: number; id: string; day: string }[];
   weekSets: Partial<Record<string, Record<string, number>>>;
   weekConf: Partial<Record<string, Record<string, number>>>;
+  weekDone: Partial<Record<string, Record<string, number>>>;
   weekHard: Partial<Record<string, number>>;
   dayMus: Partial<Record<string, Record<string, number>>>;
   dayMeta: Partial<Record<string, Record<string, DayMeta>>>;
@@ -317,6 +356,7 @@ export interface Idx {
   lightWk: Partial<Record<string, LighterWeek>>;
   rirCov: { logged: number; total: number };
   _rack?: Record<string, number | null>;
+  _jump?: Record<string, { at: number | null; all: readonly number[] }>;
   weekRid?: Record<string, string | null>;
   weekPw?: Record<string, number>;
 }
@@ -396,9 +436,8 @@ export type Why =
   /** Reps missed on a day under the lift's usual: the step up waits; `on`, that day, where the lift was done since. */
   | { k: 'missed'; on: string | null }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to
-      go up to; `one`, one set asks for more (Target's `one`): the reps last time, and whether three workouts in a row were
-      the same or the last one got its rep more. */
-  | { k: 'beat'; over: boolean; end?: End | null; one?: { reps: readonly number[]; run: boolean } }
+      go up to; `more`, every set asks for one rep more: last time's reps, and whether three workouts in a row were the same. */
+  | { k: 'beat'; over: boolean; end?: End | null; more?: { reps: readonly number[]; run: boolean } }
   /** One line of a lift of several, or of weeks or percentages. */
   | { k: 'line'; y: LineWhy };
 
@@ -408,7 +447,7 @@ export type LineWhy =
   | { k: 'lighter'; by: number; of: SetSpan; near: boolean; full: number | null }
   | { k: 'climb'; to: number; of: SetSpan }
   | { k: 'level'; of: SetSpan }
-  /** The plan's percent (`pc`) of the lift's plan max; `now`, how that came to be, on the first set of a round alone. */
+  /** The plan's percent (`pc`) of the lift's training max; `now`, how that came to be, on the first set of a round alone. */
   | { k: 'max'; pc: number; max: number; now: MaxNow | null }
   /** A lighter week, by this share. */
   | { k: 'week'; by: number }
@@ -424,7 +463,7 @@ export type LineWhy =
   /** A guess on a lift never done before today, from the set done today, the `set`th; or with none done yet, nothing to say it by. */
   | { k: 'guess'; set: number }
   | { k: 'wait' }
-  /** The workout that finds a plan max, the `set`th of its `n` sets. */
+  /** The workout that finds a training max, the `set`th of its `n` sets. */
   | { k: 'find'; set: number; n: number };
 /** A set done: its load and reps. */
 export interface Done {
@@ -437,14 +476,14 @@ export interface CountedBy {
   cut: boolean;
 }
 
-/** Why a plan max is what it is: typed or filled in; the round it is for still open; a lift held at its weight; found by a first workout (from `set`); up, the same or down after a round that ended so (`short`, the set that fell short, of how many weeks); or lighter after `days` away. */
+/** Why a training max is what it is: typed or filled in; the round it is for still open; a lift held at its weight; found by a first workout (from `set`); up, the same or down after a round that ended so (`short`, the set that fell short, of how many weeks); or lighter after `days` away. */
 type MaxWhy =
   | { k: 'typed' | 'held' | 'open' }
   | { k: 'found'; set: Done }
   | ({ k: 'up' | 'just' | 'back'; from: number } & CountedBy)
   | { k: 'again'; from: number; short: { week: number; of: number; r: number; lo: number } | null }
   | { k: 'away'; from: number; days: number };
-/** A lift's plan max (kg) as its next workout takes it, why, and a higher one its all-out sets were strong enough for, or null. */
+/** A lift's training max (kg) as its next workout takes it, why, and a higher one its all-out sets were strong enough for, or null. */
 export interface MaxNow {
   w: number;
   why: MaxWhy;
@@ -466,7 +505,7 @@ export type End = 'heaviest' | 'fixed' | 'unhelped' | 'bodyweight' | 'core';
     injury, a close variation started from (`kin`), a drop below the range
     (`down`), the heaviest load available (`capped`), and the weeks off for a
     lift back after a break. */
-export interface Ask {
+export interface Ask extends LastSets {
   w: number | null;
   lastR: number[];
   /** The load `lastR` were done at, or are asked at: reps for that load alone (rowask.ts greyRIn). */
@@ -477,11 +516,11 @@ export interface Ask {
   /** The load was moved off the one the case gave, to the nearest the lifter can make: on their plates, their rack, or in the unit on screen. */
   near?: 'plates' | 'rack' | 'unit' | undefined;
   top?: number | undefined;
-  prev?: string[] | undefined;
-  prevOff?: true | undefined;
   basis?: string | null | undefined;
   /** The reps are getting easier at this load (setread.ts), for the note under the target. */
   drift?: Drift | null | undefined;
+  /** The load every planned set at the top of the plan brings next, on a lift asked for more reps at the load it is on. */
+  brings?: number | undefined;
   inj?: string | undefined;
   kin?: string | undefined;
   down?: boolean | undefined;
@@ -501,10 +540,20 @@ export interface LineAsk {
   ln: LineMark | undefined;
   sg: Suggestion;
 }
+/** A lift's ask beside its name (askwords.ts briefIn): its loads, what its sets are to give, and whether that is about an injury. */
+export interface Brief {
+  load: string;
+  need: string;
+  hurt?: true;
+}
 /** An ask with its words (askwords.ts wordedIn), as every screen reads it: the whole sentence, and the target alone. */
 export interface Suggestion extends Ask {
   text: string;
   target: string;
+  /** What stands over it in the workout where it is no target: the first time, a start after a long time away, or the area an injury protects. */
+  head?: string | undefined;
+  /** The same target in the fewest words, for the strip and Today's list. */
+  need?: Need | undefined;
   /** The part of `text` the workout says under the target, not behind its i: a set that isn't asked as the ones before it were. */
   reason?: string | undefined;
   /** The note under the target: harder reps to try, or reps getting easier. */
@@ -573,6 +622,10 @@ interface Caches {
   _units: Map<string, Map<number, Unit | null>> | null;
   /** What each week read so far was (weeks.ts weekReadIn), on the date it was read, since the week under way is read as it stands. */
   _weeks: { on: string; at: Map<string, WeekRead> } | null;
+  /** Every week of the log before last week as the streak reads it (weeks.ts weeksWasIn), from the log's first week, on the date it was read. */
+  _was: { on: string; list: { ws: string; was: 'met' | 'none' | 'short' | 'waits' }[]; from: string } | null;
+  /** What the lifts and the PRs have earned (rewards.ts). */
+  _rewards: LogRewards | null;
   /** Each lift's sessions with working sets and the machine each is on (liftKeysIn), by lift. */
   _keys: Map<string, LiftKey[]> | null;
   /** The hard sets a week per muscle of the plan in use (targets.ts planNowIn) and of each past week's (weeks.ts weekPlannedIn, by its first day), null for one in Freestyle. */
@@ -602,6 +655,8 @@ export function freshCaches(): Caches {
     _plates: null,
     _units: null,
     _weeks: null,
+    _was: null,
+    _rewards: null,
     _keys: null,
     _plans: new Map<string, Readonly<Record<string, number>> | null>()
   };
@@ -676,9 +731,12 @@ export function restDaysOfWeekIn(M: Model, ws: string): number {
   return n;
 }
 
+/** The injuries being looked after: flagged and not cleared. A cleared one is kept only for the weeks it covered (types.ts Injury). */
+export const openInjuries = <J extends { to?: string | undefined }>(all: readonly J[] | undefined): J[] =>
+  (all || []).filter(x => x.to === undefined);
 /** The muscles and joints the lifter has flagged as injured. */
 export function injuredSetIn(M: Model): Set<string> {
-  return new Set((M.s.injuries || []).map(x => x.m));
+  return new Set(openInjuries(M.s.injuries).map(x => x.m));
 }
 
 /** The flagged injury an exercise loads (its main muscle, a helper or a joint), or null. */
@@ -686,8 +744,8 @@ export function exInjuryIn(M: Model, ex: Pick<Exercise, 'name' | 'primary' | 'se
   return loadsArea(ex, injuredSetIn(M));
 }
 
-/** The area of `areas` an exercise loads (its main muscle, a helper or a joint), or null. */
-function loadsArea(
+/** The area of `s` an exercise loads (its main muscle, a helper or a joint), or null. */
+export function loadsArea(
   ex: Pick<Exercise, 'name' | 'primary' | 'secondary' | 'equip'>,
   s: ReadonlySet<string>
 ): string | null {

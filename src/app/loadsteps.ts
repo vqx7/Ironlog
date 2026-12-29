@@ -5,7 +5,7 @@
 import type { Plan } from './types';
 import type { Ask, ExerciseLike, Model } from './model';
 
-import { UIn, liftModelIn, everySet } from './model';
+import { UIn, liftModelIn, everySet, sortedSessionsIn } from './model';
 import { IDXIn, liftReadIn, loadUnitIn } from './logindex';
 import { capOfIn, gymRackIn, gymStepIn, loadFloorIn, loadsFloorAt, plateGridIn, rackTolIn } from './gym';
 import {
@@ -218,14 +218,40 @@ function spacingIn(
   return { small, big: small * Math.ceil((rows[1][1] * k) / small - EPS_SAME), from: rows[1][0] * k };
 }
 
+/* "Load Jump %" is the lift's, on every day. Until it is typed on the lift, the days of its plans that have one say it, as
+   the builds before it was the lift's kept it: where they differ, the day trained last. A blank day says nothing. */
+/** What the days of a lift's plans say its load jump is, in percent: the one that stands, null with none, and each one there is. */
+export function jumpOfDaysIn(M: Model, exId: string): { at: number | null; all: readonly number[] } {
+  const I = IDXIn(M),
+    kept = (I._jump ??= {})[exId];
+  if (kept) return kept;
+  const days = M.s.routines
+    .flatMap(r => r.days)
+    .flatMap(d => d.items.flatMap(it => (it.exId === exId && it.jump != null ? [{ id: d.id, jump: it.jump }] : [])));
+  const of = (id: string | null | undefined): number | undefined => days.find(d => d.id === id)?.jump;
+  const last = [...sortedSessionsIn(M)].reverse().find(s => of(s.dayId) != null),
+    out = { at: of(last?.dayId) ?? days[0]?.jump ?? null, all: [...new Set(days.map(d => d.jump))] };
+  I._jump[exId] = out;
+  return out;
+}
+/** A lift's load jump in percent, typed on it or said by its plans' days; null where none is. */
+export const jumpIn = (M: Model, ex: ExerciseLike): number | null => ex.jump ?? jumpOfDaysIn(M, ex.id).at;
+
 /* How far a lift usually goes up from load `w`, the biggest first (nextload.ts Lift.sizes): the step typed on it, exactly;
    else its equipment's at that load and every smaller one (STEPS), an assisted lift's read by the size of its help. None on
-   a rack or Your gym's stack, where the next load there is comes next. A percent typed in the plan (jumpOf) comes before
+   a rack or Your gym's stack, where the next load there is comes next. A percent typed (jumpIn) comes before
    them, a share of the load in whole steps of the lift's spacing, one at least. */
 /** The sizes a lift's load goes up by from `w` (kg), the biggest first; `body` is what is moved besides the load. */
-function sizesIn(M: Model, ex: ExerciseLike, plan: Plan, w: number, body: number): readonly number[] {
+function sizesIn(
+  M: Model,
+  ex: ExerciseLike,
+  plan: Plan,
+  w: number,
+  body: number,
+  jump = jumpIn(M, ex) ?? plan.jump
+): readonly number[] {
   const typed = typedStepIn(M, ex, plan),
-    share = jumpOf(plan),
+    share = jumpOf(jump),
     kind = stepKind(ex);
   const listed = typed == null && (rackKind(ex) != null || (kind === 'stack' && gymStepIn(M, ex) != null));
   const k = (UIn(M) === 'kg' ? 1 : LB) * sideShare(ex);
@@ -399,7 +425,7 @@ export const nearestTo = (M: Model, ex: ExerciseLike, plan: Plan, from: number, 
    in hand (sizesIn), so a bar takes no small plates for them; a stack's in the loads it has. */
 /** The lift's loads around `from` (kg) in its own steps. */
 function easyIn(M: Model, ex: ExerciseLike, plan: Plan, from: number): Loads {
-  const [step] = stepKind(ex) === 'stack' ? [] : sizesIn(M, ex, { ...plan, jump: undefined }, from, 0);
+  const [step] = stepKind(ex) === 'stack' ? [] : sizesIn(M, ex, plan, from, 0, 0);
   return loadsIn(M, ex, plan, from, neverMovesIn(M, ex, plan) ? unitStepIn(M) : step);
 }
 /** The lift's heaviest load at or under `to` and under `from` (kg), at least its lightest; `from` itself where nothing is lighter. */
@@ -443,7 +469,7 @@ const onLoad = (res: Ask, w: number): Ask => ({
    so 26 or more, not 30. Where no set changes by a whole rep, last time's reps stand. */
 function moveIn(M: Model, ex: ExerciseLike, plan: Plan, res: Ask, nw: number): Ask {
   const out = onLoad(res, nw),
-    { one: _one, ...t } = res.tgt ?? { kind: 'load' as const };
+    { more: _more, ...t } = res.tgt ?? { kind: 'load' as const };
   if (res.w == null || t.kind !== 'reps') return out;
   const at = t.w ?? res.w,
     rs = t.rs || [],
@@ -529,5 +555,7 @@ export function usualStepIn(
   if (typed != null) return typed;
   const from = at == null ? null : ownLoadIn(M, ex, plan, at),
     up = from == null ? null : stepUp(ruleLiftIn(M, ex, plan, from), from, fails);
-  return up != null && from != null ? up - from : gapAt(spacingIn(M, ex, plan), at ?? 0);
+  if (up != null && from != null) return up - from;
+  // Never done: dumbbells go by the rack's own step, not by the way from nothing to its lightest.
+  return (at == null ? rackStepIn(M, ex) : null) ?? gapAt(spacingIn(M, ex, plan), at ?? 0);
 }

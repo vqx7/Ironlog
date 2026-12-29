@@ -4,6 +4,80 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 3.0
+
+Every screen drawn again as one app, and every line in it worded again. The weights and targets are 2.98's, but for exercises that
+got stuck on a weight; what "Stats" says to focus on is new.
+
+- **"Today" shows the workout to do next**, with "Start Workout" and "Change" for the other ways to train: another day of your
+  plan, "Short on Time", "Limited Equipment", "Pick for Me", "Freestyle" and "Log Cardio". One message at a time shows in its card, over "Start Workout", with its own buttons: weeks since your last workout,
+  a workout not done in full for a while, a deload worth taking, "Only on this phone". A day already trained says "Done".
+- **In a workout, the exercise you are on is open.** Each one ahead is a line with its target and next set, ready to tick, in
+  any order. A set's number marks it a warm-up in one tap. "Mark All Done" logs every set left of an exercise.
+- **"Complete Workout"** saves at once when every set is done. With sets left, it lists what is done and what is left first.
+  The recap then says what you did, each exercise once, and what you won: "16 sets, all hard, 1 missed" if you rated them,
+  "16 sets" if you didn't. A change you made to the workout is asked about once for your plan, each change by itself.
+- **"+ Partials" and "Left and Right"** are over the keypad while you type reps, and in the exercise's menu. Partials are
+  kept beside the set and never count toward a target, a PR or weight lifted. With two sides, the weaker one is the set's reps.
+- **Every exercise has a page**: its chart, its PRs, every workout, its notes and what to do next. On a machine exercise it
+  shows one machine at a time and says which. Tap its name in "Plan", "Stats" or "History". Muscles have a page too.
+- **"Stats" opens with "Progress"**, how far your lifts have come, and **"Where to Focus"**, a muscle that needs work, when
+  one does: short of its weekly sets, clearly falling, or clearly behind your others. One muscle falling is put
+  down to its own exercises, not to sleep. While you are losing weight, holding a lift counts as the result to want.
+  "Consistency", with this week and the streak, is now the last section.
+- **An exercise no longer gets stuck on a light weight.** After the same reps three workouts in a row, or on a weight new to you that
+  gave fewer reps than your plan, the gray numbers ask for one more rep on every set each workout, until the next weight. When a
+  rep doesn't come, they go back to last time's. Before, a curl could go from 20 lb to 25 and back for good.
+- **How an exercise or a muscle is going is a mark and a color** where a sentence stood: an arrow up or down, a bar for no gain,
+  a gray dot while it can't be told yet.
+- **"Rewards"** keeps your PRs, each lift's gain since its start, plates on the bar, goals reached, your streak and a title by
+  weeks trained, with what comes next. Everything is counted from your log, so an edit or an import changes it.
+- **"Plan" is one page**: the week as seven tiles, each day opening to its exercises and weights, "Day Options" to move, copy,
+  rename or rest a day, and the library over the day it adds to.
+- **"History"** has a head for each month, chips to narrow it, and "Do Again", "Edit" and "Delete" on each workout. An edit
+  saved comes back to its workout.
+- **"Settings" is a search and seven pages**: "You", "Your Gym", "Workout", "Look", "Your Data", "Help" and "More". A setting
+  is found by the name it had before. None was removed.
+- **The first page** shows two example exercises and the ways to start: "Pick a Routine", "Build Your Own", "Import",
+  "Log a Workout Now" or the demo. It starts in lb or kg by your phone's region. An imported file that is one week of
+  named days becomes a routine.
+- A tap on a number you typed selects it, so typing replaces it: reps and sides as weights already did.
+- In a superset, the rest starts once the round is done, whichever exercise you do first.
+- A tap on "+" or a checkmark as the rest timer comes up lands on the button you meant.
+- **Text follows your phone's Text Size.**
+- If the app can't start, it says so, with "Try Again" and "Save My Log".
+- A message over a sheet stays clear of its buttons, so a tap on "Close" can't land on "Undo". After the app closes in a workout, it
+  comes back to the exercise you were on.
+- "Settings", the account and the Guide say the same of your email: it signs you in and gets the answer when you report a problem, and
+  Resend, the service that sends the emails, sees it. The privacy note adds that a report you send is kept, with your email, in a private
+  GitHub repository. "Sign Out" offers to remove note pictures too.
+- A second weigh-in on one day says it replaced the first, with "Undo". Saving the spreadsheet no longer says a backup was made.
+
+What is gone or moved:
+
+- The five pictures on the first page, and the three tiles at the top of "Stats". The week and the streak are in
+  "Consistency", the PRs under "Progress".
+- "Plan" has no sections to hide. "Weekly Set Targets" is a page under "You", and hiding a section is under "Look" or
+  "Edit Sections" at the foot of a tab. The demo data is under "Help", the app for your Home Screen too.
+- On "Plan", days are moved with the buttons of "Schedule" and "Day Options", and an exercise is added with "+"; dragging a day, or an
+  exercise from the library onto one, is gone. Exercises inside a day still drag.
+- Names: "Complete Workout" was "Finish", "Freestyle" was "Blank Session", "Straight Sets" and "Top Set + Back-Offs" were
+  "Same Every Set" and "Heavy, Then Lighter", "Training Max" was "Plan Max", "You" was "Your Training", "Look" was "Appearance",
+  "Back Up to a File" was "Export Backup" and "Weekly Sets" was "Weekly Volume".
+- "Train Anyway" on a rest day: "Start Now" on the next workout, or "Change", does its job.
+- "Copy Last" on each exercise. "Same as Last Time" does it, in an exercise's menu for that one and in the "Workout" menu for
+  every one, a tap more.
+- "History" has no filter by exercise and no totals for each week: an exercise's workouts are on its own page. The "?" on
+  "Today", "Plan", "Stats" and in a workout is gone; its text is in the Guide.
+- A ready-made routine is used as soon as it is picked, with "Undo". A missed day says where its workout moved, not "missed".
+- The sections of "Settings" can no longer be put in an order of your own: they are seven pages. "Today" and "Stats" still can,
+  in "Edit Sections" and no longer by dragging on the page.
+- A phone still on 2.98 is asked to update once your log has partials, two sides, a goal's day or a cleared injury, so it
+  can't drop them.
+
+Of the 55 things a lifter does most at the gym (tests/taps.js), five take one tap more than in 2.98: four on an exercise further
+down that has nothing logged yet, which opens first, and "Same as Last Time" on one exercise. The rest take the same or fewer.
+
 ## 2.98
 
 - **More kinds of plans.** Every exercise in "Plan" has a "Set Style": "Same Every Set", "Heavy, Then Lighter", "Pyramid", "5/3/1" or
@@ -299,7 +373,7 @@ described in `docs/ARCHIVE.md` and the tracker's history.
   "Equipment", with the same sheet. Its pencil names the one in use and keeps its numbers; "Add Equipment" or "Add a
   Machine" starts a new one, said "First time on [name]". "New Machine or Gym" is gone.
 - "Make a Variation": a copy of a lift under a new name, either "Separate" (its own history, targets and PRs, its first
-  load a guess from the lift it came from) or "Counts With" the lift (the same history, targets and PRs under the new
+  load a guess from the lift it came from) or "Counts With" the lift (the same history, targets, and PRs under the new
   name). In a workout, "Make and Swap In".
 - A related lift's first load reads "A guess from [lift]: about ...".
 - A lift's name keeps its i beside its last word.

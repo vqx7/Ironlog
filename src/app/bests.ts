@@ -1,13 +1,16 @@
 /* A lift's bests: its bests up to a date (a past session's, read as it was then),
    the sessions a set is judged a PR against, its all-time bests, and the lifts a new one is within reach of. Each takes
    the model first (model.ts) and reads the index of the log. */
+
 import type { ExPoint, ExStat, Exposure, ExerciseLike, Model, Pr } from './model';
-import { EPS_SAME } from './util';
-import { EXIn, everySet } from './model';
-import { REACH_REPS, prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
+import { EPS_SAME, daysBetween } from './util';
+import { EXIn, everySet, onMachine, exOnIn } from './model';
+import { prSameLoad, sameRR, scoreOf, seeLoads, statedE1 } from './formulas';
 import type { Unit } from './types';
 import { prAdd, prOfSet, prReadIn, prSoFar } from './prs';
+import { bwLoadIn, scoredIn } from './setread';
 import { IDXIn, liftReadIn } from './logindex';
+
 /* The bests a lift had up to a date, for a past session entered after later
    ones: the same fields exStats gives for the whole log. No "easier"
    read, since that is about the lift now. */
@@ -59,7 +62,7 @@ type BestAt = { p: ExPoint; date: string; sid: string };
    on or before it only (a past workout's Heaviest line never names a set
    from after its day). */
 /** A lift's records: its best set by its score, the best a 1RM is stated from with that estimate (`v`), its heaviest set, its rep records and the newest of their dates. */
-interface Records {
+export interface Records {
   top: BestAt | null;
   est: (BestAt & { v: number }) | null;
   heavy: BestAt | null;
@@ -76,15 +79,21 @@ export function allTimeBestsIn(M: Model, id: string, upTo?: string): (Records & 
   return { ex, ...recordsOfIn(M, ex, exps) };
 }
 
+/** A lift's records on one of its machines, whichever is in use; null with nothing logged on it. */
+export function bestsOnIn(M: Model, id: string, mk: string): Records | null {
+  const exps = onMachine(IDXIn(M).byEx[id] || [], mk);
+  return exps.length ? recordsOfIn(M, exOnIn(M, id, mk), exps) : null;
+}
+
 /* The best since you came back (V 2026-11-10: an old best is never denied, never made a goal, and the
    lifter sees when they hit new numbers): a lift's records over its sessions since its last long break, read as the
    board reads them (since a new machine or gym too), with the day it came back. None when it has had no long break,
    so a lift trained on through deloads and short breaks shows its bests as before. */
-/** A lift's records since it came back from its last long break, and the day it came back; null with no long break. */
+/** A lift's records since it came back from its last long break, the day it came back and how many days it was away; null with no long break. */
 export function sinceBackIn(
   M: Model,
   id: string
-): (Pick<Records, 'top' | 'est' | 'heavy'> & { from: string; first: boolean }) | null {
+): (Pick<Records, 'top' | 'est' | 'heavy'> & { from: string; away: number; first: boolean }) | null {
   const all = IDXIn(M).byEx[id];
   const exps = all ? liftReadIn(M, id) : [];
   // Its last long break on the machine, read on every machine (markBreaks).
@@ -92,7 +101,14 @@ export function sinceBackIn(
   if (!i) return null;
   const back = exps.slice(i);
   const r = recordsOfIn(M, EXIn(M, id), back);
-  return { from: back[0].date, top: r.top, est: r.est, heavy: r.heavy, first: back.length === 1 };
+  return {
+    from: back[0].date,
+    away: daysBetween(exps[i - 1].date, back[0].date),
+    top: r.top,
+    est: r.est,
+    heavy: r.heavy,
+    first: back.length === 1
+  };
 }
 
 /** A lift's records over some of its sessions (in date order), each dated when first reached. */
@@ -106,7 +122,11 @@ function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Rec
   for (const x of exps) {
     // Drop sets are left out, as the board's help says, a block of drop sets alone too.
     if (x.dropOnly) continue;
-    const { scored, base } = prReadIn(M, ex, x.date);
+    /* A standing record is read at the bodyweight of its day, and a day before the first weigh-in at that first one, the
+       nearest known: an old set keeps its place and its estimate. (The PRs listed for such a day stay as judged then:
+       prs.ts prReadIn.) */
+    const scored = scoredIn(M, ex),
+      base = bwLoadIn(M, ex, x.date);
     const at = { date: x.date, sid: x.sid };
     // Judged at the load it stands for (`j`): the same weight in the other unit is no heavier.
     const sets = everySet(x).map(p => ({ p, j: prSameLoad(p.w, p.u ?? null, seen), ...at }));
@@ -137,48 +157,10 @@ function recordsOfIn(M: Model, ex: ExerciseLike, exps: readonly Exposure[]): Rec
   return { top, est, heavy, front, last: dates[dates.length - 1] };
 }
 
-/** A lift a PR is within reach of (withinReachIn): its last top set, and the reps more at that load that make one, with its kind. */
-interface Reach {
-  id: string;
-  p: ExPoint;
-  k: number;
-  type: Pr['type'];
-}
-/* The lifts being trained now whose next session can set a PR with a rep or two more than their last top set, at its
-   load and effort, judged by the one PR rule against the sessions on the machine in use (prOfSet): something to work
-   toward that a set in the next session makes, never a prediction. A last session done lighter, a timed hold, a
-   lift with no reps logged and one with fewer sessions than a trend needs are left out. Smallest gap first, then by name. */
-/** Sessions of a lift before a PR is said to be near: its first ones set the record, every set a PR (a convention). */
-const REACH_FROM = 3;
-/** The lifts a PR is within REACH_REPS reps of, as Stats' Work Toward lists them. */
-export function withinReachIn(M: Model): Reach[] {
-  const I = IDXIn(M);
-  const out: Reach[] = [];
-  for (const [id, st] of Object.entries(I.exStats)) {
-    const ex = EXIn(M, id);
-    if (!st || !st.current || !st.fresh || ex.timed) continue;
-    const xs = liftReadIn(M, id);
-    // Within reach of a record needs a record to be near: a lift's first sessions set its baseline, every set a PR.
-    if (xs.length < REACH_FROM) continue;
-    const last = xs[xs.length - 1];
-    if (!last || last.light || last.deload) continue;
-    // The top set: the heaviest, then the most reps at it.
-    const p = everySet(last)
-      .filter(q => q.r > 0)
-      .reduce<ExPoint | null>(
-        (a, q) => (!a || q.w > a.w + EPS_SAME || (Math.abs(q.w - a.w) <= EPS_SAME && q.r > a.r) ? q : a),
-        null
-      );
-    if (!p) continue;
-    const h = prSoFar();
-    for (const x of xs) if (!x.dropOnly) prAdd(h, x);
-    for (let k = 1; k <= REACH_REPS; k++) {
-      const pr = prOfSet(ex, h, prReadIn(M, ex, M.today()), [], { ...p, r: p.r + k });
-      if (pr) {
-        out.push({ id, p, k, type: pr.type });
-        break;
-      }
-    }
-  }
-  return out.sort((a, b) => a.k - b.k || EXIn(M, a.id).name.localeCompare(EXIn(M, b.id).name));
+/** The PR that set `p` of a lift would be if it were the next one done, by the one PR rule (prOfSet) against its workouts on the machine in use, or null. */
+export function prNextIn(M: Model, id: string, p: ExPoint): Pr['type'] | null {
+  const ex = EXIn(M, id),
+    h = prSoFar();
+  for (const x of liftReadIn(M, id)) if (!x.dropOnly) prAdd(h, x);
+  return prOfSet(ex, h, prReadIn(M, ex, M.today()), [], p)?.type ?? null;
 }

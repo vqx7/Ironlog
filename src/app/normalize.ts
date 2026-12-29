@@ -19,6 +19,7 @@ import type {
   Ease,
   Exercise,
   Goal,
+  GoalMet,
   Injury,
   LineMark,
   LoggedSet,
@@ -37,7 +38,6 @@ import type {
   WeekPlan
 } from './types';
 import type { DraftLike } from './session';
-
 import { machineKeys } from './model';
 import type { State } from './store';
 import {
@@ -92,6 +92,7 @@ import {
   KNOWN_BLOCK,
   KNOWN_SEX,
   KNOWN_SESS,
+  KNOWN_SET,
   KNOWN_DAY,
   MEAS_MAX_CM,
   STATE_VERSION,
@@ -127,14 +128,15 @@ import {
   DEFAULT_HIDDEN,
   DSEC_FOLDED,
   DSEC_KEYS,
-  HIDEABLE_KEYS,
+  HIDDEN_KEPT,
   SEC_TABS,
   defaultOrder,
   bwEveryKept,
   blockWeeksKept,
   styleKept
 } from './layout';
-import { isMain, isWork } from './setkinds';
+import { isMain, isWork, extrasOf } from './setkinds';
+import type { LoadIn } from './types';
 
 declare global {
   interface Window {
@@ -194,7 +196,7 @@ function planNums(p: Rec): Pick<Plan, 'sets' | 'repMin' | 'repMax' | 'rir' | 're
   };
 }
 
-/** A plan's load jump in percent, within its bound, absent unless set, so older plans keep their hash. */
+/** The load jump of a plan or a lift in percent, within its bound, absent unless set, so older ones keep their hash. */
 function jumpOf(p: Rec): { jump?: number } {
   const jump = Number(p.jump);
   return p.jump != null && p.jump !== '' && isNum(jump) ? { jump: Math.min(Math.max(jump, 0), LIMITS.jumpPct) } : {};
@@ -208,7 +210,7 @@ const shareIn = (v: unknown, [lo, hi]: readonly number[]): number | undefined =>
   return isNum(n) && n >= lo && n <= hi ? r3(n) : undefined;
 };
 
-/** The marks of a line, on a plan or on a workout: all-out, the heaviest, lighter by a share, or a percent of the plan max. */
+/** The marks of a line, on a plan or on a workout: all-out, the heaviest, lighter by a share, or a percent of the training max. */
 function lineMarks(l: Rec): Pick<SetLine, 'out' | 'top' | 'off' | 'pc'> {
   const off = shareIn(l.off, LIMITS.lighter),
     pc = shareIn(l.pc, LIMITS.share);
@@ -427,7 +429,7 @@ export function cleanSess(raw: unknown, si: number): Session {
       dayIdx: clampN(ss.dayIdx, 0, MAX_DAYS - 1, 0),
       dayId: typeof ss.dayId === 'string' ? fixId(ss.dayId) : null,
       durMin: Number.isFinite(durMin) && durMin >= 1 && durMin <= LIMITS.minutes ? Math.round(durMin) : null,
-      dayName: typeof ss.dayName === 'string' ? ss.dayName : 'Session',
+      dayName: typeof ss.dayName === 'string' ? ss.dayName : 'Workout',
       routineId: typeof ss.routineId === 'string' && ss.routineId ? fixId(ss.routineId) : '',
       notes: typeof ss.notes === 'string' ? ss.notes : '',
       demo: !!ss.demo,
@@ -479,9 +481,10 @@ export function cleanSess(raw: unknown, si: number): Session {
                         // What the app asked of it, after the id, where a build before 2.61 keeps it.
                         ...(sg ? { sg } : {}),
                         // The unit its load was entered in, last, where a build that stores none keeps it.
-                        ...unitField(clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u)
+                        ...unitField(clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
+                        ...extrasRead(x, Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
                       },
-                      KNOWN_SETF
+                      KNOWN_SET
                     )
                   ];
                 }),
@@ -838,6 +841,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.rirHalf === true ? { rirHalf: true } : {}),
     // Adjusting the next sets is on unless turned off; only false is stored, so older saves hash as before.
     ...(st.autoAdj === false ? { autoAdj: false } : {}),
+    ...(st.fillFrom === 'mine' ? { fillFrom: 'mine' as const } : {}),
     // Push Me to Progress is on unless turned off, stored as the one above.
     ...(st.push === false ? { push: false } : {}),
     // The weigh-in reminder in days (0 off); absent is every BW_EVERY_DEFAULT days.
@@ -869,7 +873,7 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.bwUnit === 'kg' || st.bwUnit === 'lb' ? { bwUnit: st.bwUnit } : {}),
     // RIR: on (as logged), cal (on, shifted by your calibration sets), off.
     rirMode: pick(st.rirMode, ['on', 'off', 'cal'] as const) ?? 'on',
-    hidden: h ? [...new Set(strings(h, k => HIDEABLE_KEYS.has(k)))] : [],
+    hidden: h ? [...new Set(strings(h, k => HIDDEN_KEPT.has(k)))] : [],
     onboarded: st.onboarded === true,
     calSnooze: typeof st.calSnooze === 'string' && isDate(st.calSnooze) ? st.calSnooze : null,
     // Legacy fold flag from older builds; unused, kept so old saves round-trip.
@@ -903,6 +907,7 @@ export const OPTIONAL_SETTINGS = [
   'askedShow',
   'rirHalf',
   'autoAdj',
+  'fillFrom',
   'push',
   'bwEvery',
   'blockWeeks',
@@ -937,14 +942,14 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
   const incK = isNum(inc) && inc >= 0 ? Math.min(inc, LIMITS.step) : null,
     maxK = isNum(ml) && ml > 0 ? Math.min(ml, LOAD_MAX) : undefined,
     barK = isNum(bar) && bar > 0 ? Math.min(bar, LIMITS.barKg) : undefined;
-  // On an assisted lift a plan max may be help, under 0.
+  // On an assisted lift a training max may be help, under 0.
   const pm = numOr(e.pmax, NaN),
     pmBy = numOr(e.pmaxBy, NaN),
     maxP = isNum(pm) ? clampN(pm, LOAD_MIN, LOAD_MAX, 0) : undefined,
     upP = isNum(pmBy) && pmBy > 0 ? Math.min(pmBy, LIMITS.step) : undefined;
   const goal =
     g && isNum(gw) && gw >= 0 && gw <= LOAD_MAX && gr >= 1 && gr <= LIMITS.goalReps && !e.timed && !e.assist
-      ? { w: gw, r: gr }
+      ? { w: gw, r: gr, ...(g && isDate(g.on) ? { on: String(g.on) } : {}) }
       : undefined;
   return keepExtra(e0, {
     id: fixId(e.id),
@@ -1004,12 +1009,27 @@ function cleanExercise(e0: unknown, e: Rec, name: string): Exercise {
     hold: e.hold === true ? true : undefined,
     // The machines said to be one: absent until two are, last.
     machineIs: machineJoins(e.machineIs),
-    // The plan max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
+    // The training max its percentages are of, the day it was typed, and how far it goes up a round, last: absent until a plan of percentages has one.
     pmax: maxP,
     pmaxU: unitField(maxP ?? null, e.pmaxU).u,
     pmaxOn: typeof e.pmaxOn === 'string' && isDate(e.pmaxOn) ? e.pmaxOn : undefined,
-    pmaxBy: upP
+    pmaxBy: upP,
+    // The share its load goes up by, last: absent until it is typed.
+    ...jumpOf(e),
+    // The goals reached and since replaced, last: absent until there is one.
+    ...goalsMetOf(e.goalsMet)
   });
+}
+/** A lift's reached goals as stored: each a load and reps a goal can have, the unit and the day it was set, the newest LIMITS.goalsMet. */
+function goalsMetOf(v: unknown): { goalsMet?: GoalMet[] } {
+  const out = (arr(v) || []).flatMap((x0): GoalMet[] => {
+    const x = rec(x0),
+      w = x ? numOr(x.w, NaN) : NaN,
+      r = x ? Math.round(numOr(x.r, NaN)) : NaN;
+    if (!x || !isNum(w) || w < 0 || w > LOAD_MAX || !(r >= 1 && r <= LIMITS.goalReps)) return [];
+    return [{ w, r, ...(x.u === 'kg' || x.u === 'lb' ? { u: x.u } : {}), on: isDate(x.on) ? String(x.on) : '' }];
+  });
+  return out.length ? { goalsMet: out.slice(-LIMITS.goalsMet) } : {};
 }
 
 /* Two logs joined (a first sign-in, a log kept aside: sync.ts) take every exercise of both by id, and a lift both hold
@@ -1228,8 +1248,12 @@ function goalField(g: Rec | null): { goal?: Goal } {
   const to = isNum(g.to) ? { to: clampN(g.to, LOAD_MIN, LOAD_MAX, 0) } : {};
   return r > 0 && n > 0 ? { goal: { kind: g.kind, w, r, n, ...to } } : {};
 }
-/** A set's fields this build reads, so one it drops as unreadable is not kept as a field it does not know. */
-const KNOWN_SETF: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u']);
+/** A set's partials and its two sides' reps as read (setkinds.ts extrasOf), nothing where it has none. */
+function extrasRead(x: Rec, r: number | null): ReturnType<typeof extrasOf> {
+  const n = (v: unknown): number => Math.round(clampN(v, 0, LIMITS.reps, 0)),
+    [a, b] = arr(x.lr) ?? [];
+  return extrasOf({ r, pt: n(x.pt), ...(isNum(a) && isNum(b) ? { lr: [n(a), n(b)] } : {}) });
+}
 
 /* The unit a load was entered in, kept beside it. A load of 0 (or none) has none. A number typed or made in a unit lies
    on that unit's 0.05 steps and on no other's (unitOnGrid), so its number gives its unit, and the log is saved and sent
@@ -1271,12 +1295,32 @@ function cleanDraftSet(x0: unknown): DraftSet[] {
         // The load the app put in it, null for one the lifter typed or emptied.
         ...(x.ap === null ? { ap: null } : isNum(x.ap) ? { ap: clampN(x.ap, LOAD_MIN, LOAD_MAX, 0) } : {}),
         // The unit its load was entered in, last.
-        ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u)
+        ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
+        ...extrasRead(x, x.r == null || x.r === '' ? null : Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
       },
-      KNOWN_SETF
+      KNOWN_SET
     )
   ];
 }
+/** A list of reps, a row each, null where a row has none; undefined when it is no list. */
+const repsOf = (v: unknown): (number | null)[] | undefined =>
+  arr(v)
+    ?.slice(0, LIMITS.sets)
+    .map(x => {
+      const n = numOr(x, NaN);
+      return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
+    });
+
+/** A list of loads, each with the unit it was entered in; undefined when it is no list of them. */
+const loadsOf = (v: unknown): LoadIn[] | undefined => {
+  const a = arr(v)
+    ?.slice(0, LIMITS.sets)
+    .flatMap((x): LoadIn[] => {
+      const [w, u] = arr(x) ?? [];
+      return isNum(w) ? [[clampN(w, LOAD_MIN, LOAD_MAX, 0), u === 'kg' || u === 'lb' ? u : null]] : [];
+    });
+  return a?.length ? a : undefined;
+};
 
 /** A block of the workout in progress as normalize reads it, or none when it is not one. */
 function cleanDraftBlock(b0: unknown): DraftBlock[] {
@@ -1297,7 +1341,7 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
     sw = Number(b.sw),
     lastW = Number(b.lastW);
   const prev = arr(b.prev),
-    lastR = arr(b.lastR),
+    need = arr(b.need) ?? [],
     keepRR = arr(b.keepRR),
     ln = rec(b.lastNote);
   return [
@@ -1320,17 +1364,19 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
               .slice(0, LIMITS.sets)
               .map(x => x.slice(0, LIMITS.lastText))
           : undefined,
+        // Their reps and their day; absent in older drafts.
+        prevR: repsOf(b.prevR)?.filter(r => r != null),
+        prevL: loadsOf(b.prevL),
+        prevOn: typeof b.prevOn === 'string' && isDate(b.prevOn) ? b.prevOn : undefined,
         prevOff: b.prevOff === true ? true : undefined,
         target: typeof b.target === 'string' ? b.target : '',
+        // The target in the fewest words: its number and what it is of, or what stands over it.
+        ...(typeof need[0] === 'string' && typeof need[1] === 'string' ? { need: [need[0], need[1]] } : {}),
+        ...(typeof b.head === 'string' && b.head ? { head: b.head } : {}),
         easier: typeof b.easier === 'string' ? b.easier : null,
         tgt: cleanTgt(rec(b.tgt)),
         // Last time's reps per set: shown as placeholders, so numbers only.
-        lastR: lastR
-          ? lastR.slice(0, LIMITS.sets).map(v => {
-              const n = numOr(v, NaN);
-              return isNum(n) && n >= 0 ? Math.min(n, LIMITS.reps) : null;
-            })
-          : [],
+        lastR: repsOf(b.lastR) ?? [],
         // The load they are for; absent in older drafts.
         lastW: b.lastW == null || !isNum(lastW) ? undefined : clampN(b.lastW, LOAD_MIN, LOAD_MAX, 0),
         swappedFrom: typeof b.swappedFrom === 'string' ? fixId(b.swappedFrom) : null,
@@ -1360,6 +1406,7 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
               }
             : undefined,
         adjOff: b.adjOff === true ? true : undefined,
+        ...(b.same === true ? { same: true as const } : {}),
         // Editing a saved session keeps the rep range it was logged under.
         keepRR:
           b.keepRR === undefined
@@ -1427,7 +1474,7 @@ function cleanDraft(d: Rec, date: string): DraftLike {
     // The workout closed on this phone just before this one was started here; absent otherwise.
     ...(typeof d.follows === 'string' && d.follows ? { follows: fixId(d.follows) } : {}),
     durMin: Number.isFinite(durMin) && durMin >= 1 ? Math.round(durMin) : null,
-    dayName: typeof d.dayName === 'string' ? d.dayName : 'Session',
+    dayName: typeof d.dayName === 'string' ? d.dayName : 'Workout',
     routineId: typeof d.routineId === 'string' && d.routineId ? fixId(d.routineId) : '',
     notes: typeof d.notes === 'string' ? d.notes : '',
     editingId: typeof d.editingId === 'string' ? fixId(d.editingId) : null,
@@ -1442,7 +1489,6 @@ function cleanDraft(d: Rec, date: string): DraftLike {
     part: d.part === 2 ? (2 as const) : undefined,
     // Finish's two questions once answered (sets left, ramp-ups), kept as they came: builds up to 2.27 passed them
     // through with every field of the draft and write them still, so every build keeps them alike (tests/storage-sync.js, S-12).
-    _leftAsked: typeof d._leftAsked === 'boolean' ? d._leftAsked : undefined,
     _rampAsked: typeof d._rampAsked === 'boolean' ? d._rampAsked : undefined,
     // A past workout typed in after the fact: no rest timer, no clock, no check-in.
     past: d.past === true ? true : undefined,
@@ -1813,7 +1859,7 @@ function cleanWeekPlans(listed: unknown[]): WeekPlan[] {
 }
 
 /** An injury's fields this build knows that may be absent: one that is not a date is dropped, not kept as unknown. */
-const INJURY_KNOWN: ReadonlySet<string> = new Set(['ask']);
+const INJURY_KNOWN: ReadonlySet<string> = new Set(['ask', 'to']);
 /** The injuries a save holds, each checked. */
 function cleanInjuries(listed: unknown[]): Injury[] {
   /* As the weigh-ins: numbered among those kept, each a muscle or a joint (the filter), the '' never reached. Every
@@ -1835,7 +1881,9 @@ function cleanInjuries(listed: unknown[]): Injury[] {
           note: typeof x.note === 'string' ? x.note : '',
           date: typeof x.date === 'string' && isDate(x.date) ? x.date : '',
           // The day Today asks how to come back: absent unless a length was picked, so older injuries hash as before.
-          ...(isDate(x.ask) ? { ask: String(x.ask) } : {})
+          ...(isDate(x.ask) ? { ask: String(x.ask) } : {}),
+          // The day it was cleared: absent while it is looked after.
+          ...(isDate(x.to) ? { to: String(x.to) } : {})
         },
         INJURY_KNOWN
       );
@@ -1845,8 +1893,14 @@ function cleanInjuries(listed: unknown[]): Injury[] {
      then the earlier id), the other's note where its own is empty, and the ask of the one flagged later, so nothing
      typed is lost. */
   const first = (a: Injury, b: Injury): boolean => a.date < b.date || (a.date === b.date && a.id < b.id);
+  /* One being looked after an area: a cleared one is a record of days past, kept beside it, once by its id. */
   const byArea = new Map<string, Injury>();
+  const past = new Map<string, Injury>();
   for (const j of all) {
+    if (j.to !== undefined) {
+      if (!past.has(j.id)) past.set(j.id, j);
+      continue;
+    }
     const was = byArea.get(j.m);
     if (!was) {
       byArea.set(j.m, j);
@@ -1859,13 +1913,13 @@ function cleanInjuries(listed: unknown[]): Injury[] {
     if (ask !== undefined) joined.ask = ask;
     byArea.set(j.m, joined);
   }
-  // Each area once, where it first stood in the list.
+  // Each area once, where it first stood in the list; the cleared ones after, the newest LIMITS.injuriesPast.
   const out: Injury[] = [];
   for (const j of all) {
-    const k = byArea.get(j.m);
+    const k = j.to === undefined ? byArea.get(j.m) : undefined;
     if (k && !out.includes(k)) out.push(k);
   }
-  return out;
+  return [...out, ...[...past.values()].slice(-LIMITS.injuriesPast)];
 }
 
 /** The log's lists absent when empty, which a fresh log does not hold. */

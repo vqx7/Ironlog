@@ -82,7 +82,7 @@ function strongCsv(weeks, name) {
       const I = L.IDX();
       return { sq: { w: Math.round(sq.w / LB), text: sq.text, lastR: sq.lastR }, be: { w: Math.round(be.w / LB), text: be.text, lastR: be.lastR },
         prs: I.prs.filter(p => p.date === '2026-09-30').map(p => [p.exId, p.type]), sqBest: Math.round(I.exStats.backSquat.bestAll / LB),
-        sqTrend: { word: I.exStats.backSquat.trend.word, n: I.exStats.backSquat.trend.n }, bench: L.exHeadline('bench') };
+        sqTrend: { word: I.exStats.backSquat.trend.word, n: I.exStats.backSquat.trend.n }, bench: window.__t.lift('bench').said };
     }, LB);
     ok(r.sq.w === 340 && !/Drop to|below your/.test(r.sq.text), 'squat 405 x 1 then 335 x 5 x 5: the target builds on the 5 x 5 (340 lb), never "drop to 345"', r.sq);
     ok(JSON.stringify(r.sq.lastR) === '[5,5,5,5,5]', 'grey reps follow the five working sets, not the single', r.sq.lastR);
@@ -124,7 +124,7 @@ function strongCsv(weeks, name) {
     ok(r2.B.w === 230 && !/Drop|below/.test(r2.B.text), 'two triples at 255 then 225 x 5 x 5: 230 for 5s, never "drop to 230"', r2.B);
     ok(r2.Bu.w === 335 && /^Last \(Sep 30, below usual\)/.test(r2.Bu.text) && !/Drop/.test(r2.Bu.text), 'the same after 330 x 5 x 5: the 225s are far under the usual, so the target from 330 repeats (r54, V\'s one rule), never "drop to 230"', r2.Bu);
     // ---- 7. Three sessions in nine days are not a trend.
-    ok(r.sqTrend.word === 'early' && /Too early to tell/.test(r.bench) && /A trend needs 6 workouts of the lift over 4 weeks/.test(r.bench), 'three sessions over 9 days give no trend, and the lift says what a trend needs', { t: r.sqTrend, h: r.bench });
+    ok(r.sqTrend.word === 'early' && /You get an arrow after 7 workouts over 4 weeks or more, if the change is clear\./.test(r.bench), 'three sessions over 9 days give no trend, and the lift says what a trend needs', { t: r.sqTrend, h: r.bench });
     ok(!/over 6 weeks/.test(r.bench), 'no "over 6 weeks" for data that spans 9 days', r.bench);
     // The 5 x 5 plan reads as one number of reps, in the session and its texts.
     const blk = await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const b = document.querySelector('.hero [data-act="startSession"]:not([data-light])'); b.click(); return [...document.querySelectorAll('section.block .bh-sub p.small')].map(s => s.innerText).join(' | '); });
@@ -142,7 +142,7 @@ function strongCsv(weeks, name) {
     await ev(() => window.__ironlog.ACT.impGo()); await wait(200);
     const a = await ev(LB => {
       const L = window.__ironlog; const I = L.IDX(); const x = I.byEx.backSquat; const s = I.exStats.backSquat;
-      return { dl: x.filter(q => q.date >= '2026-08-31').map(q => [q.date, Math.round(q.topL / LB), !!q.auto, !!q.keep]), word: s.trend.word, light: Object.keys(I.lightWk), head: L.exHeadline('backSquat') };
+      return { dl: x.filter(q => q.date >= '2026-08-31').map(q => [q.date, Math.round(q.topL / LB), !!q.auto, !!q.keep]), word: s.trend.word, light: Object.keys(I.lightWk), head: window.__t.lift('backSquat').said };
     }, LB);
     ok(a.dl.length === 3 && a.dl.every(q => q[2] && !q[3]), 'all three squat sessions of the deload week read as lighter, not as a new level', a.dl);
     ok(a.light.includes('2026-08-31'), 'that week is a lighter week', a.light);
@@ -163,7 +163,7 @@ function strongCsv(weeks, name) {
       const linked = st.sessions.filter(s => s.routineId === R.id).length;
       const sq = tr.map(d => d.items.find(i => i.exId === 'backSquat'));
       const bi = tr.map(d => d.items.find(i => i.exId === 'bench')).find(Boolean); const bench = bi && [bi.sets, bi.repMin, bi.repMax];
-      L.ui.tab = 'dash'; L.render(); const dash = (document.getElementById('view').innerText + ' ' + ((document.querySelector('#adhLine') || {}).textContent || '') + ' ' + ((document.querySelector('#adhLine .tipi') || { getAttribute: () => '' }).getAttribute('data-tip') || '')).replace(/\s+/g, ' '); // adherence moved into Consistency (V 2026-10-13), folded; its sentence in full is the line's i since r69
+      L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const dash = document.getElementById('view').innerText.replace(/\s+/g, ' '); // adherence is in Consistency (V 2026-10-13): 3.0 says "Planned workouts, N weeks: X of Y"
       L.ui.tab = 'today'; L.render(); const hero = (document.querySelector('.hero') || {}).innerText || '';
       return { sqRir: sq.map(i => i && i.rir), bench, routines: st.routines.map(r => r.name), name: R.name, days: R.days.map(d => d.rest ? 'Rest' : d.name), items: tr.map(d => d.items.map(i => i.exId)), sq: sq.map(i => i && [i.sets, i.repMin, i.repMax]),
         linked, n: st.sessions.length, coach: L.coach().text, dash, hero: hero.replace(/\s+/g, ' '), toast: document.getElementById('toast').innerText, tab: L.ui.tab };
@@ -175,10 +175,10 @@ function strongCsv(weeks, name) {
     ok(a.sqRir.every(q => q >= 1), 'one failure set in the file does not make the plan go to failure (squat RIR stays at the default)', a.sqRir);
     ok(!/below target|is getting/.test(a.coach), 'the coach does not call the importer below a target fitted from their own log', a.coach);
     ok(JSON.stringify(a.bench) === '[3,8,10]', 'bench moved from 5 x 5 to 3 sets of 8 to 10 three weeks ago: the routine has the program now (3 x 8-10)', a.bench);
-    ok(/\(\d+\/\d+\)/.test((a.dash.match(/Adherence[^)]*\)/) || [''])[0]), 'adherence counts are whole numbers', (a.dash.match(/Adherence[^)]*\)/) || [''])[0]);
+    ok(/Planned workouts, \d+ weeks? \d+ of \d+(?![.\d])/.test(a.dash), 'adherence counts are whole numbers', (a.dash.match(/Planned workouts.{0,30}/) || [''])[0]);
     ok(a.linked === a.n, 'every imported session joins its day, so the cycle, streak and adherence read them', { linked: a.linked, n: a.n });
     ok(!/Lat Pulldown/.test(a.coach) && !/Lat Pulldown/.test(a.dash), 'the coach never asks for sets on a lift never done', a.coach);
-    ok(!/Adherence[^%]*69%|\(11\/16\)/.test(a.dash), 'adherence is not measured against a routine never picked', (a.dash.match(/Adherence[^)]*\)/) || [''])[0]);
+    ok(!/Planned workouts, \d+ weeks? (11 of 16)|\b69%/.test(a.dash), 'adherence is not measured against a routine never picked', (a.dash.match(/Planned workouts.{0,30}/) || [''])[0]);
     // r35: the day list left the card, so only the title (shown in capitals) names the day.
     ok(/Workout [AB]/i.test(a.hero) && !/Upper A/i.test(a.hero), 'Today offers the next workout from the file', a.hero.slice(0, 160));
     ok(/Your routine: [^.]*Workout A/.test(a.toast) && /Change it in Plan\./.test(a.toast), 'a note says the routine was made from the import and where to change it', a.toast);
@@ -210,7 +210,7 @@ function strongCsv(weeks, name) {
     await ev(t => window.__ironlog.impStart({ text: t }), 'Sep 1\nBench press 185x8, 185x8\n\nSep 3\nSquat 225x5, 225x5\n\nSep 5\nDeadlift 315x5'); await wait(300);
     await ev(() => window.__ironlog.ACT.impGo()); await wait(300);
     const a = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; return { kind: m && m.kind, imported: m && m.imported, t: document.getElementById('modal').innerText, n: L.state.sessions.length }; });
-    ok(a.kind === 'templates' && a.imported && /pick the routine you follow/.test(a.t) && a.n === 3, 'when no day repeats the routine picker opens and says why', a);
+    ok(a.kind === 'templates' && a.imported && /Pick the one you follow/.test(a.t) && a.n === 3, 'when no day repeats the routine picker opens and says why', a);
     await page.click('#modal [data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
     const b = await ev(() => { const L = window.__ironlog; return { name: L.state.routines.find(r => r.id === L.state.activeRoutineId).name, n: L.state.routines.length }; });
     ok(b.n === 1 && /Full body/.test(b.name), 'the pick replaces the starter', b);
@@ -231,10 +231,10 @@ function strongCsv(weeks, name) {
     // 9. The first-time line asks for one load, and fits bodyweight lifts.
     const ft = await ev(() => { const L = window.__ironlog; const p = { sets: 3, repMin: 8, repMax: 12, rir: 3, rest: 90, inc: 5 * 0.45359237 };
       return { w: L.suggest('legPress', p).text, bw: L.suggest('pushup', p).text, as: L.suggest('assistPullup', p).text, five: L.suggest('legPress', { ...p, repMin: 5, repMax: 5, rir: 2 }).text }; });
-    ok(ft.w === 'First time: pick a load for 8 to 12 reps, about 3 to spare.', 'first time: a load for 8 to 12 reps with 3 to spare, in one short line (V, 2026-11-14: never "about 15 times")', ft.w);
-    ok(!/load you/.test(ft.bw) && /bodyweight/i.test(ft.bw), 'first time on push-ups: no load to pick', ft.bw);
-    ok(/help/.test(ft.as) && !/load you/.test(ft.as), 'first time on an assisted machine: set the help', ft.as);
-    ok(/for 5 reps,/.test(ft.five) && !/5 to 5/.test(ft.five), 'a one-number range reads "5 reps", never "5 to 5"', ft.five);
+    ok(ft.w === 'Pick a weight for 8 to 12 reps. Stop with about 3 reps to spare.', 'first time: a load for 8 to 12 reps with 3 to spare, in one short line (V, 2026-11-14: never "about 15 times")', ft.w);
+    ok(!/load you|\bweight\b/i.test(ft.bw) && /bodyweight/i.test(ft.bw), 'first time on push-ups: no load to pick', ft.bw);
+    ok(/help/.test(ft.as) && !/load you|weight you|pick a weight/i.test(ft.as), 'first time on an assisted machine: set the help', ft.as);
+    ok(/for 5 reps\./.test(ft.five) && !/5 to 5/.test(ft.five), 'a one-number range reads "5 reps", never "5 to 5"', ft.five);
 
     // 3. Make it lighter after an exercise is done keeps that exercise full.
     const ml = await ev(() => {
@@ -245,11 +245,12 @@ function strongCsv(weeks, name) {
       return { light0: !!b.light, dLight: !!d.light, sets0: b.sets.filter(x => !x.warm && x.done).length, n0, others: d.ex.slice(1).map(x => !!x.light), name: d.dayName, card: (document.getElementById('readyCard') || {}).innerText || '', cal: L.calDueIdx(d) };
     });
     ok(!ml.light0 && !ml.dLight && ml.sets0 === ml.n0 && ml.others.every(Boolean), 'Make It Lighter changes only the exercises not started; the session is not marked lighter', ml);
-    ok(/Made lighter/.test(ml.card) && !/\(lighter\)/.test(ml.name), 'the check-in says it was made lighter instead of offering it again', ml.card);
+    ok(/are lighter now/.test(ml.card) && !/\(lighter\)/.test(ml.name), 'the check-in says it was made lighter instead of offering it again', ml.card);
     ok(ml.cal === -1, 'no "take one set to failure" after two low check-in answers', ml.cal);
     const exId = await ev(() => window.__ironlog.state.draft.ex[0].exId);
     await ev(() => { const L = window.__ironlog; const d = L.state.draft; d._leftAsked = true; d._rampAsked = true; L.ACT.finish(); });
     await wait(200);
+    if (await ev(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) { await ev(() => document.querySelector('#modal [data-act="finSave"]').click()); await wait(200); }
     const nx = await ev(id => { const L = window.__ironlog; const s = L.state.sessions[L.state.sessions.length - 1]; const p = { sets: 4, repMin: 6, repMax: 10, rir: 1, rest: 90, inc: 5 * 0.45359237 }; const g = L.suggest(id, p);
       return { sLight: !!s.light, b0: !!s.ex[0].light, w: Math.round(g.w / 0.45359237), text: g.text }; }, exId);
     ok(!nx.sLight && !nx.b0 && nx.w > 185 && !/Beat/.test(nx.text), 'next time the exercise done at full effort adds load (every set reached 10)', nx);
@@ -260,9 +261,10 @@ function strongCsv(weeks, name) {
       const L = window.__ironlog; L.ACT.startFree(); if (L.ui.modal) L.ACT.mClose(); const d = L.state.draft;
       d.ex = [L.newBlock('machPress', { sets: 2, repMin: 8, repMax: 12, rir: 1, rest: 0 })];
       const w = d.ex[0].sets.filter(x => !x.warm); w[0].w = null; w[0].r = 8; w[0].done = true; w[1].w = 100 * 0.45359237; w[1].r = 8; w[1].done = true; d.ex[0].sw = null;
-      d._leftAsked = true; L.ACT.finish(); const m = L.ui.modal; return m && m.title;
+      d._leftAsked = true; L.ACT.finish(); const m = L.ui.modal, el = document.getElementById('modal');
+      return { kind: m && m.kind, add: !!el.querySelector('[data-act="finWeight"]'), said: el.innerText.replace(/\s+/g, ' ') };
     });
-    ok(fl === 'Add the missing loads?', 'a set ticked with no load: "Add the missing loads?" comes first, never "these look like ramp-up sets"', fl);
+    ok(fl.kind === 'finish' && fl.add && /No weight/i.test(fl.said) && !/ramp|warm/i.test(fl.said), 'a set ticked with no load: "Add the missing loads?" comes first, never "these look like ramp-up sets"', fl);
     ok(P.errors.length === 0, 'no page errors (session flows)', P.errors);
     await P.browser.close();
   }
@@ -288,10 +290,10 @@ function strongCsv(weeks, name) {
       st.sessions = days.map(d => ses(d, [['dbCurl', [[35, 10], [35, 9]], [8, 12]], ['dbLateral', [[20, 12], [20, 11], [20, 10]], [10, 15]]]));
       L.state = L.normalize(st); L.invalidate(); out.flat = ['dbCurl', 'dbLateral'].map(id => L.IDX().exStats[id].trend.word);
       st.sessions = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ses(['2026-08-10', '2026-08-17', '2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'][i], [['bench', [[100 + 0.25 * i, 8], [100 + 0.25 * i, 8], [100 + 0.25 * i, 8]], [6, 10]]]));
-      L.state = L.normalize(st); L.invalidate(); out.slow = L.exHeadline('bench');
+      L.state = L.normalize(st); L.invalidate(); L.saveNow(); out.slow = window.__t.lift('bench').said;
       // 10. Two weeks trained of the last four, every other one missed; and back after three weeks off.
       const last4 = dates => { st.sessions = dates.map(d => ses(d, [['bench', [[185, 8], [185, 8], [185, 8]]]])); L.state = L.normalize(st); L.invalidate();
-        const avg = L.actualAvg4(); return { weeks: avg && avg._weeks, missed: avg && avg._missed, coach: L.coach().text, txt: avg && L.avgWeeksTxt(avg) }; };
+        const avg = L.actualAvg4(); return { weeks: avg && avg._weeks, missed: avg && avg._missed, coach: L.coach().text, why: L.coach().why, txt: avg && L.avgWeeksTxt(avg) }; };
       out.avg = last4(['2026-08-25', '2026-09-08', '2026-09-22']); out.off = last4(['2026-09-01', '2026-09-29']);
       out.lib = ['t bar row', 'tbar', 'T-bar'].map(q => L.libFiltered(q, '', '', '').map(e => e.name)); out.libDb = L.libFiltered('db curl', '', '', '').map(e => e.name);
       out.span = [L.repSpan(5, 5, '-'), L.repSpan(8, 12, '-'), L.rangeWords({ repMin: 5, repMax: 5 })];
@@ -304,9 +306,9 @@ function strongCsv(weeks, name) {
     ok(r.coach.tone !== 'red', 'no red deload call from lifts that hold', r.coach);
     ok(r.flat.join() === 'flat,flat', 'curls and lateral raises identical for 8 weeks show no gain', r.flat);
     ok(/Up over/.test(r.slow) && !/No clear change/.test(r.slow), 'a small steady rise reads as up, not "no clear change" beside a range above zero', r.slow);
-    ok(r.avg.weeks === 2 && r.avg.missed === 2 && /trained in 2 of the last 4 weeks/.test(r.avg.coach), 'two weeks trained of four: the coach says so before any set count', r.avg);
+    ok(r.avg.weeks === 2 && r.avg.missed === 2 && /^Get a workout in every week\./.test(r.avg.coach) && /^2 of the last 4 weeks had none\./.test(r.avg.why), 'two weeks trained of four: the coach says so before any set count', r.avg);
     ok(/2 weeks you trained of the last 4/.test(r.avg.txt), 'the average says which weeks it covers', r.avg.txt);
-    ok(r.off.weeks === 1 && r.off.missed === 0 && !/of the last 4 weeks/.test(r.off.coach), 'three weeks off are a break, not weeks missed: the weeks are judged from the return', r.off);
+    ok(r.off.weeks === 1 && r.off.missed === 0 && !/Get a workout in every week|weeks had none/.test(r.off.coach), 'three weeks off are a break, not weeks missed: the weeks are judged from the return', r.off);
     ok(r.lib.every(n => n.includes('Landmine T-Bar Row')) && r.libDb.includes('DB Curl'), 'library search ignores hyphens and spaces: "t bar row", "tbar", and "T-bar" find Landmine T-Bar Row; "db curl" finds DB Curl', r.lib);
     ok(r.span[0] === '5' && r.span[1] === '8-12' && r.span[2] === 'target of 5', 'one-number ranges read as one number', r.span);
     ok(P.errors.length === 0, 'no page errors (numbers)', P.errors);
@@ -335,12 +337,12 @@ function strongCsv(weeks, name) {
     const P = await open('index.html', { clock: '2026-10-05T07:00:00', realStarter: true, w: 320, h: 700 });
     const ev = (f, a) => P.page.evaluate(f, a);
     const a = await ev(() => { const L = window.__ironlog; try { localStorage.setItem('ironlog.v1.obAcct', 'later'); } catch (e) { /* none */ } L.render(); const o = document.getElementById('obSafety'); return { ob: o ? o.innerText : '', over: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth }; });
-    const b = await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.sessions = []; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); const s = document.getElementById('safety');
+    const b = await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.sessions = []; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); const s = document.getElementById('safety');
       L.ACT.guideOpen && L.ACT.guideOpen({ dataset: {} }); const g = document.getElementById('modal') ? document.getElementById('modal').innerText : '';
       return { set: s ? s.innerText + ' ' + (s.querySelector('.tipi') || { getAttribute: () => '' }).getAttribute('data-tip') : '', tip: L.SAFETY_TXT, guide: /estimates from your log, not medical or coaching advice/i.test(g) || /estimates from your log, not medical or coaching advice/.test(document.body.innerHTML) }; });
     ok(/Suggestions are estimates, not advice/.test(a.ob), 'first-run page: one short line says suggestions are estimates, not advice (the full notice on a tap)', a.ob);
-    ok(/not medical or coaching advice/.test(b.set) && /stop on pain/i.test(b.set), 'Settings, Your data: what suggestions are, beside the privacy line (stop on pain in its i since r69)', b.set);
-    ok(/doctor/.test(b.tip) && /own risk/.test(b.tip) && !/\u2014/.test(b.tip), 'its i says: estimates that can be wrong, technique and safety bars, stop on pain, a doctor before starting, at your own risk (no em dash)', b.tip);
+    ok(/not medical or coaching advice/.test(b.set) && /and stop on pain/i.test(b.set), 'Settings, Your data: what suggestions are, beside the privacy line (and stop if it hurts in its i since r69)', b.set);
+    ok(/doctor/.test(b.tip) && /own risk/.test(b.tip) && !/\u2014/.test(b.tip), 'its i says: estimates that can be wrong, technique and safety bars, and stop if it hurts, a doctor before starting, at your own risk (no em dash)', b.tip);
     ok(!a.over, 'no sideways scroll at 320 px with the notice');
     await P.browser.close();
   }
@@ -354,28 +356,28 @@ function strongCsv(weeks, name) {
       st.sessions = Array.from({ length: weeks }, (_, i) => { const d = new Date(Date.UTC(2026, 9, 1 - 7 * (weeks - 1 - i))).toISOString().slice(0, 10); const n = i >= weeks - 2 ? 6 : 3;
         return { id: 'rw' + i, date: d, dayIdx: 0, dayId: R.days[0].id, routineId: R.id, dayName: 'Upper A', ex: [{ exId: 'bench', rr: [6, 10], note: '', sets: Array.from({ length: n }, () => ({ w: 135 * LB, r: 8, rir: 1, warm: false, drop: false })) }] }; });
       L.state = L.normalize(st); L.invalidate(); L.saveNow(); L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); }, [LB, weeks]);
-    const read = () => ev(() => { const L = window.__ironlog; const sec = document.querySelector('#view [data-mkey="volume"]') || document.body; const on = sec.querySelector('[data-act="regionWk"].on');
-      const chest = [...sec.querySelectorAll('.mrow')].find(r => r.children[1] && r.children[1].textContent === 'Chest'); const n = on ? parseInt(on.textContent, 10) : 4; const avg = L.avgWeeks(n);
+    const read = () => ev(() => { const L = window.__ironlog; const sec = document.querySelector('#view [data-sk="dash:volume"]') || document.body; const on = sec.querySelector('[data-act="regionWk"].on');
+      const chest = sec.querySelector('.mrow[data-m="chest"]'); const n = on ? parseInt(on.textContent, 10) : 4; const avg = L.avgWeeks(n);
       const radar = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
       return { chips: [...sec.querySelectorAll('[data-act="regionWk"]')].map(b => b.innerText), on: on ? on.innerText : null, text: (sec.innerText + ' ' + [...sec.querySelectorAll('.tipi')].map(i => i.getAttribute('data-tip')).join(' ')).replace(/\s+/g, ' '), chest: chest ? parseFloat(chest.querySelector('.r').textContent) : null, avg: avg ? Math.round(avg.chest * 10) / 10 : null, label: L.regionSrc().label, ring: radar ? radar.data.datasets.map(d => d.label) : null, coach: L.coach().text }; });
     await seed(6);
     const a4 = await read();
-    ok(a4.chips.join() === '2 wk,4 wk,8 wk' && a4.on === '4 wk' && /Average of the Last/.test(a4.text) && /Hard sets a week, 4-week average/.test(a4.text) && /Your last 4 full weeks\./.test(a4.text) && a4.chest === a4.avg && a4.label === 'your 4-week average', 'Muscles averages the last 2, 4, or 8 full weeks, and opens on 4: the radar and the bars on the same weeks', a4);
+    ok(a4.chips.join() === '2 Weeks,4 Weeks,5 Weeks' && a4.on === '4 Weeks' && /Weekly sets, average of the last 4 weeks\./.test(a4.text) && a4.chest === a4.avg && a4.label === 'your 4-week average', 'Muscles averages the last 2, 4, or 8 full weeks, and opens on 4: the radar and the bars on the same weeks', a4);
     ok(Array.isArray(a4.ring) && a4.ring.some(l => /^Minimum/.test(l)) && !a4.ring.some(l => /\d-\d{2}\b/.test(l)), 'the radar\'s ring is each region\'s minimum, not a sum of ranges like 14-66', a4.ring);
     await P.page.click('[data-act="regionWk"][data-v="2"]'); await wait(150);
     const a2 = await read();
-    ok(a2.on === '2 wk' && /Hard sets a week, 2-week average/.test(a2.text) && /Your last 2 full weeks\./.test(a2.text) && a2.label === 'your 2-week average' && a2.chest === a2.avg && a2.chest > a4.chest, '2 weeks averages the last two full weeks, the radar and the bars alike (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest, label: a2.label });
+    ok(a2.on === '2 Weeks' && /Weekly sets, average of the last 2 weeks\./.test(a2.text) && a2.label === 'your 2-week average' && a2.chest === a2.avg && a2.chest > a4.chest, '2 weeks averages the last two full weeks, the radar and the bars alike (more chest sets here than the 4-week average)', { a4: a4.chest, a2: a2.chest, label: a2.label });
     ok(a2.coach === a4.coach, 'the choice changes Muscles only, never the coach', { a4: a4.coach, a2: a2.coach });
     await P.page.click('[data-act="regionWk"][data-v="8"]'); await wait(150);
     const a8 = await read();
     // The log began on a Thursday, so its first week is not a full week (r29), and since r54 a log's first week is left out however it began: 5 full weeks after it.
-    ok(a8.on === '8 wk' && /5-week average/.test(a8.text) && /The 5 full weeks after your first week\./.test(a8.text) && a8.chest === a8.avg, '8 weeks with 5 full weeks after the first says it uses the 5 there are', a8.text.slice(0, 300));
+    ok(a8.on === '5 Weeks' && /Weekly sets, average of the last 5 weeks\./.test(a8.text) && a8.chest === a8.avg, '8 weeks with 5 full weeks after the first says it uses the 5 there are', a8.text.slice(0, 300));
     await P.page.reload(); await P.page.waitForFunction(() => window.__ironlog); await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true; L.render(); });
-    ok((await read()).on === '8 wk', 'the choice is kept on this phone after a reload');
+    ok((await read()).on === '5 Weeks', 'the choice is kept on this phone after a reload');
     await P.page.click('[data-act="regionWk"][data-v="4"]'); await wait(150);
     await ev(() => { const L = window.__ironlog; const s = L.state.sessions; s.splice(0, s.length - 1); s[0].date = '2026-10-05'; L.invalidate(); L.render(); });
     const n0 = await read();
-    ok(/This week so far/.test(n0.text) && n0.chips.length === 0 && n0.chest === null, 'no full week yet: the radar says this week so far, no bar claims an average, and the week chips (which would change nothing) are hidden', n0);
+    ok(/This week so far/.test(n0.text) && /Weekly sets, this week so far\./.test(n0.text) && !/average of/i.test(n0.text) && n0.chips.length === 0 && n0.chest === 6, 'no full week yet: the radar says this week so far, no bar claims an average, and the week chips (which would change nothing) are hidden', n0);
     // The reviewer's case: 10 weekly sessions, a deload week and a missed week inside the 4-week window.
     await seed(10);
     await ev(() => { const L = window.__ironlog; const s = L.state.sessions; const wk = d => L.weekStart(d);
@@ -383,7 +385,7 @@ function strongCsv(weeks, name) {
       L.state.sessions = s.filter(x => wk(x.date) !== '2026-09-07'); L.invalidate(); L.saveNow(); L.render(); });
     await P.page.click('[data-act="regionWk"][data-v="4"]'); await wait(150);
     const dm = await read();
-    ok(!/full weeks? logged so far/.test(dm.text) && /3-week average/.test(dm.text) && /The 3 weeks you trained of the last 5, a lighter week left out\./.test(dm.text), 'a deload and a missed week in the window: it says the weeks trained and the lighter week left out, never "logged so far"', dm.text.slice(0, 400));
+    ok(!/full weeks? logged so far/.test(dm.text) && /average of 3 weeks trained/.test(dm.text) && /The 3 weeks you trained of the last 5, a deload week left out\./.test(dm.text), 'a deload and a missed week in the window: it says the weeks trained and the lighter week left out, never "logged so far"', dm.text.slice(0, 400));
     ok(P.errors.length === 0, 'no page errors (region weeks)', P.errors);
     await P.browser.close();
   }

@@ -35,12 +35,12 @@ const frame = (t: string, body: TemplateResult) =>
   html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="impH"><div class="sheet-h"><h3 id="impH">${t}</h3>${closeX()}</div><div class="sheet-scroll">${body}</div></div>`;
 
 /** What the first step's tip says can be imported. */
-const WHAT_TIP = `Notes: a date on its own line, then an exercise a line with its sets (185x8, 185x7, or 3x10 @ 120), and your weight (bodyweight 182). A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
+const WHAT_TIP = `Notes: a date on its own line, then one exercise per line with its sets, like 185x8, 185x7, or 3x10 @ 120. Your weight too, like bodyweight 182. A spreadsheet: a file or pasted cells, sets or weigh-ins. Another app: its CSV export. Handwriting: in Photos, press and hold it, tap Copy, and paste. ${APP_NAME}'s backup restores your whole log.`;
 
 function inputStep(m: ImpInputModal): TemplateResult {
   return frame(
     'Import Workouts',
-    html`<p class="small muted u-m0-0-8">Notes, a spreadsheet or another app's export. You check it before it is saved.</p>
+    html`<p class="small muted u-m0-0-8">Notes, a spreadsheet, or another app's export. You check it before it saves.</p>
     <label class="btn primary fullw u-posrel">Choose a File<input type="file" id="impFile" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,text/plain,application/json" class="u-posabs_w1_h1_o0"></label>
     <p class="small muted u-m10-0-4">or paste it</p>
     <textarea id="impText" aria-label="Paste your log" class="u-minh160_fs14" placeholder=${'Sep 20\nBench press 185x8, 185x7, 185x6\nLat pulldown 3x10 @ 120'}>${m.text || ''}</textarea>
@@ -55,7 +55,7 @@ function mapStep(m: ImpPreviewModal): TemplateResult {
   const tab = m.tab;
   const head = (tab && tab.rows[0]) || [];
   const opt = (f: string, label: string, need?: boolean) =>
-    html`<label class="field">${label}${need ? '' : html` <span class="muted">(Optional)</span>`}<select data-mapf=${f}><option value="">None</option>${head.map(
+    html`<label class="field">${label}${need ? '' : html` <span class="muted">Optional</span>`}<select data-mapf=${f}><option value="">None</option>${head.map(
       (h, i) =>
         html`<option value=${String(i)} ?selected=${!!tab && tab.map[f] === i}>${String(h || 'Column ' + (i + 1)).slice(0, COL_CHARS)}</option>`
     )}</select></label>`;
@@ -103,7 +103,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
     'Check the import',
     html`${
       r.sessions.length || !r.weighIns?.length
-        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">${b.sessions.length === 1 ? 'session' : 'sessions'}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? 'set' : 'sets'}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? 'exercise' : 'exercises'}</div></div></div>`
+        ? html`<div class="kpis"><div class="kpi"><div class="v">${b.sessions.length}</div><div class="l">${b.sessions.length === 1 ? 'workout' : 'workouts'}</div></div><div class="kpi"><div class="v">${nSets}</div><div class="l">${nSets === 1 ? 'set' : 'sets'}</div></div><div class="kpi"><div class="v">${names.length}</div><div class="l">${names.length === 1 ? 'exercise' : 'exercises'}</div></div></div>`
         : nothing
     }
   ${date0 ? html`<p class="small muted u-m6-0-0">${fmtDate(date0)}${dates.length > 1 && dateN ? ' to ' + fmtDate(dateN) : ''}</p>` : nothing}
@@ -116,7 +116,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
   )}</div>${
     m.unitKnown
       ? nothing
-      : html`<p class="small muted u-m4-0-0">${r.mixed ? 'It names both kg and lb. A line with neither is read in the unit picked here; check this.' : 'It does not say which; check this.'}</p>`
+      : html`<p class="small muted u-m4-0-0">${r.mixed ? 'It has both kg and lb. Lines with neither use the unit you pick here.' : "It doesn't say which one. Pick it here."}</p>`
   }</div>
   ${
     b.days.size
@@ -134,7 +134,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
   ${noDate ? html`<label class="field u-mt10">No date found. Log it on<input type="date" data-impdate value=${m.date} max=${today()}></label>` : nothing}
   ${unsure.length ? html`<p class="small u-m12-0-4_fw650">Check these exercises</p>${unsure.map(row)}` : nothing}
   ${sure.length ? html`<details class="subsec u-mt8"><summary>${sure.length} matched</summary>${sure.map(row)}</details>` : nothing}
-  ${nUnread ? html`<details class="subsec u-mt8"><summary>${nUnread} line${nUnread === 1 ? '' : 's'} not understood</summary><ul class="small u-m6-0-0_pl18">${(r.unread || []).map(l => html`<li>${l}</li>`)}</ul></details>` : nothing}
+  ${nUnread ? html`<details class="subsec u-mt8"><summary>${nUnread} line${nUnread === 1 ? '' : 's'} it couldn't read</summary><ul class="small u-m6-0-0_pl18">${(r.unread || []).map(l => html`<li>${l}</li>`)}</ul></details>` : nothing}
   ${r.skipped ? html`<p class="small muted u-m6-0-0">${r.skipped} row${r.skipped === 1 ? '' : 's'} without an exercise, date, or reps were skipped.</p>` : nothing}${
     b.cardio.length
       ? html`<p class="small u-m6-0-0">Cardio: ${b.cardio.length} entr${b.cardio.length === 1 ? 'y' : 'ies'} (${andList(
@@ -147,13 +147,13 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
           SHOWN.cardio
         )}${b.cardio.length > SHOWN.cardio ? ', and more' : ''}). Distances are read in ${m.unit === 'kg' ? 'km' : 'miles'}, with the unit above.</p>`
       : nothing
-  }${b.cardioNoTime ? html`<p class="small muted u-m6-0-0">${b.cardioNoTime} cardio entr${b.cardioNoTime === 1 ? 'y' : 'ies'} without a time left out: minutes are needed.</p>` : nothing}
+  }${b.cardioNoTime ? html`<p class="small muted u-m6-0-0">${b.cardioNoTime} cardio entr${b.cardioNoTime === 1 ? 'y' : 'ies'} left out, because they have no minutes.</p>` : nothing}
   ${w0 && wN ? html`<p class="small u-m6-0-0" id="impWeighIns">${count(b.weighIns.length, 'weigh-in')}: ${weighed(w0)}${wN === w0 ? '' : ` to ${weighed(wN)}`}.</p>` : nothing}
   ${b.weighInsHad ? html`<p class="small muted u-m6-0-0">${count(b.weighInsHad, 'weigh-in')} skipped: your log has one ${b.weighInsHad === 1 ? 'that day' : 'on those days'}.</p>` : nothing}
   ${b.weighInsOff ? html`<p class="small u-m6-0-0_cyellow">${count(b.weighInsOff, 'weigh-in')} left out: the weight or the date can't be right. Check the unit.</p>` : nothing}
-  ${b.bad.length ? html`<p class="small u-m6-0-0_cyellow">Not imported, no weight given: ${andList(b.bad, SHOWN.bad)}. Write the load in, like 3x10 @ 60, and read it again.</p>` : nothing}
-  ${b.odd.length ? html`<p class="small u-m6-0-0_cyellow" id="impOdd">Check these, they look misread: ${andList(b.odd, SHOWN.odd)}. Fix the line and read it again if they are wrong.</p>` : nothing}
-  ${b.timedOff ? html`<p class="small u-m6-0-0_cyellow">${b.timedOff} timed set${b.timedOff === 1 ? ' was' : 's were'} left out: the exercise chosen counts reps. Pick a timed one to keep them.</p>` : nothing}
+  ${b.bad.length ? html`<p class="small u-m6-0-0_cyellow">Left out, with no weight: ${andList(b.bad, SHOWN.bad)}. Add the weight, like 3x10 @ 60, and read it again.</p>` : nothing}
+  ${b.odd.length ? html`<p class="small u-m6-0-0_cyellow" id="impOdd">These look off: ${andList(b.odd, SHOWN.odd)}. Fix the line and read it again if they're wrong.</p>` : nothing}
+  ${b.timedOff ? html`<p class="small u-m6-0-0_cyellow">${b.timedOff} timed set${b.timedOff === 1 ? ' was' : 's were'} left out, because the exercise you picked counts reps. Pick a timed one to keep them.</p>` : nothing}
   ${r.cut ? html`<p class="small u-m6-0-0_cyellow">Only the first ${IMP_MAX_ROWS.toLocaleString()} rows were read. Split the file to import the rest.</p>` : nothing}
   ${
     b.sessions.length
@@ -174,7 +174,7 @@ function previewStep(m: ImpPreviewModal): TemplateResult {
   }
   <button class="btn primary fullw u-mt12" data-act="impGo" ?disabled=${!(b.sessions.length || b.cardio.length || b.weighIns.length)}>Import ${andList(
     [
-      b.sessions.length || !(b.cardio.length || b.weighIns.length) ? count(b.sessions.length, 'Session') : '',
+      b.sessions.length || !(b.cardio.length || b.weighIns.length) ? count(b.sessions.length, 'Workout') : '',
       b.cardio.length ? `${b.cardio.length} Cardio` : '',
       b.weighIns.length ? count(b.weighIns.length, 'Weigh-In') : ''
     ]

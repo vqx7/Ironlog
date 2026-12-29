@@ -45,8 +45,10 @@ const OLD = '13f77cdf1d6c1d993b4a7edd9d35104dd65d69e5';
 // The source of 2.78.2 (build r127), the last build on which the documents decide every account.
 const DOCS_DECIDE = '4094416377777222f458ddd4524b55980232eb19';
 // The highest level this build syncs at (rowsnotes.ts LEVEL), and the one it asks an account for while no lift is planned as
-// more than one kind of set, or all-out (levelNeeded): a build below what is asked stops and says to update.
-const LEVEL = 5, PLAIN = 4;
+// more than one kind of set, or all-out (levelNeeded): a build below what is asked stops and says to update. 3.0 syncs at
+// 7: it keeps a set's partials and two sides (6), and the day a goal was set, the goals reached and the day an injury
+// was cleared (7) (docs/RULES.md, "A layout names the level of build it asks for"; 5 on 2.98).
+const LEVEL = 7, PLAIN = 4;
 // The source of 2.95.9 (build r153), the build before 2.96: an account of it may still be in its documents, its rows copied beside them.
 const LAST = 'b30f55c4b23d8f5197dc610dbe8836ced615b4d4';
 /** A history whose account starts on the build before, still in its documents, and is moved to its rows by the action 'switch' (simlib.js o.from). */
@@ -411,7 +413,8 @@ const CASES = {
   /* A build writes an account's first layout at the level its log needs, as it raises any layout below it (levelRaised): a
      phone on a build that would drop what this one keeps stops before it writes the account. */
   async 'the first layout says the level of the build that writes it'(dir, R) {
-    const lv7 = copyWith(dir, [[/const LEVEL_PLAIN = \d+;/, 'const LEVEL_PLAIN = 7;'], [/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
+    // 3.0 declares the plain level in one statement with the two levels above it, so it is found by its name alone.
+    const lv7 = copyWith(dir, [[/\bLEVEL_PLAIN = \d+;/, 'LEVEL_PLAIN = 7;'], [/(export )?const LEVEL = \d+;/, 'export const LEVEL = 7;']]);
     try {
       const name = acct(), r = await history({ dirs: [lv7, lv7], rows: R, name, script: [{ p: 0, op: 'check' }] });
       const L = JSON.parse(((await r.C.rows()).find(x => x.kind === 'meta' && x.id === 'layout') || { body: 'null' }).body);
@@ -671,7 +674,7 @@ const EDGE = {
     await rounds(r);
     const out = kept ? [] : ['the app kept no name on m3 (the case set itself up wrong)'];
     for (const P of r.phones) { const b = P.state().sessions.find(x => x.id === 'm3').ex[0]; if (b.mc !== kept) out.push(`m3 on ${P.name} names ${JSON.stringify(b.mc)}, not the kept ${JSON.stringify(kept)}`); }
-    return [...out, ...holds(r, 'm3', 'log', 'typed on B'), ...toldOf(r, /edited on two devices/)];
+    return [...out, ...holds(r, 'm3', 'log', 'typed on B'), ...toldOf(r, /on two devices/)];
   },
   // A session finished on A, both in step; its note then typed on both, A's later: A's note is kept on both and the clash said.
   async 'the later edit of a session lately a workout is kept, and said'(dir, R) {
@@ -685,7 +688,7 @@ const EDGE = {
     await A.sync();
     B.off = false; await B.tick(); await B.sync();
     await rounds(r);
-    return [...holds(r, 'k1', 'log', 'typed on A, the later edit'), ...(toldOf(r, /edited on two devices/).length ? [] : ['no phone said the clash'])];
+    return [...holds(r, 'k1', 'log', 'typed on A, the later edit'), ...(toldOf(r, /on two devices/).length ? [] : ['no phone said the clash'])];
   },
   /* A record the account holds deleted for good, brought back on a phone that then signs in for the first time (a
      backup restored there): the lifter's own, kept beside the account's log and saved to it (REV31-B5). */
@@ -919,7 +922,7 @@ const EDGE = {
     await rounds(r, 3, [A, B2]);
     const out = [];
     for (const P of [A, B2]) { const d = P.state().draft; if (!d || d.id !== 'k1' || !d.ex[0].sets[0].done) out.push(`${P.name} shows ${d ? 'workout ' + d.id + ' with set 1 ' + (d.ex[0].sets[0].done ? 'ticked' : 'not ticked') : 'no workout'}, not k1 with set 1 ticked`); }
-    out.push(...toldOf({ phones: [B2] }, /edited on two devices|closed on another device/));
+    out.push(...toldOf({ phones: [B2] }, /on two devices|closed on another device/));
     return out;
   },
   /* A write the account takes over a copy the phone had not seen (an edit landing between the phone's read and its
@@ -999,7 +1002,7 @@ const EDGE = {
       const tag = `deleted first on ${'AB'[first]}, offline, and a day later on ${'AB'[1 - first]}: `;
       const days = r.phones.map(P => (P.state().trash.find(t => t.id === 's4') || {}).date);
       if (days.some(d => d !== days[1 - first]) || !days[1 - first]) out.push(tag + `Recently deleted dates s4 ${days.join(' and ')}, not the later deletion's day on both`);
-      out.push(...[...said(r), ...holds(r, 's4', 'trash'), ...toldOf(r, /edited on two devices/)].map(x => tag + x));
+      out.push(...[...said(r), ...holds(r, 's4', 'trash'), ...toldOf(r, /on two devices/)].map(x => tag + x));
     }
     return out;
   },
@@ -1167,7 +1170,7 @@ const EDGE = {
       const tag = 'deleted on both unseen: ';
       const at = r.phones.map(P => (P.state().trash.find(t => t.id === 's1') || {}).at);
       if (new Set(at).size !== 1) out.push(tag + `Recently deleted holds s1 at ${at.join(' and ')}`);
-      out.push(...[...said(r), ...holds(r, 's1', 'trash'), ...toldOf(r, /edited on two devices/)].map(x => tag + x));
+      out.push(...[...said(r), ...holds(r, 's1', 'trash'), ...toldOf(r, /on two devices/)].map(x => tag + x));
     }
     return out;
   },
@@ -1256,7 +1259,7 @@ const EDGE = {
       await rounds(r);
       const tag = `${P.name} synced first: `;
       out.push(...holds(r, 's1', 'log', 'typed on A, later').map(x => tag + x));
-      if (!toldOf(r, /edited on two devices/).length) out.push(tag + 'no phone said the clash');
+      if (!toldOf(r, /on two devices/).length) out.push(tag + 'no phone said the clash');
     }
     return out;
   }
@@ -1281,7 +1284,7 @@ const MEET_PATHS = {
     return [r, A, B];
   },
 };
-const saidTwo = r => (toldOf(r, /edited on two devices/).length ? [] : ['no phone said the two edits']);
+const saidTwo = r => (toldOf(r, /on two devices/).length ? [] : ['no phone said the two edits']);
 /** Each behaviour of the one rule, by the steps that stage it and what every phone then holds. */
 const MEET_WAYS = {
   'a change made on one side only stands': {
@@ -1675,7 +1678,7 @@ async function everyPart() {
     {
       // Each phone of an account switched to its rows says nothing of a clash where two phones made the same change.
       const r = await history({ dirs: [ROOT, ROOT], rows: R, name: acct(), strict: true, switched: true, script: [S6(0, 'off'), S6(1, 'off'), S6(0, 'note', { id: 's1', v: 'same' }), S6(1, 'note', { id: 's1', v: 'same' }), S6(0, 'on'), S6(1, 'on'), S6(0, 'check')] });
-      const clash = r.phones.flatMap(P => P.toasts).filter(t => /edited on two devices/.test(t));
+      const clash = r.phones.flatMap(P => P.toasts).filter(t => /on two devices/.test(t));
       ok(said(r).length === 0 && clash.length === 0, 'the same change made on two phones is no clash, and nothing is said', { said: said(r), clash });
     }
     {

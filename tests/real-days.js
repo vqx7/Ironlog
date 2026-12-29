@@ -28,7 +28,7 @@ const day = (n, from = T) => {
   return d.toISOString().slice(0, 10);
 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-/** What the app says of a log: each lift's next target, the week, the streak, History's lines and the trend's word. */
+/** What the app says of a log: each lift's next target, the week, the streak and History's lines. */
 const read = (P, ids) =>
   P.page.evaluate(ids => {
     const L = window.__ironlog,
@@ -50,18 +50,20 @@ const read = (P, ids) =>
         ws
           .flatMap(s => s.ex.flatMap(e => e.sets.map(q => L.tonnage(L.EX(e.exId), q, s.date))))
           .reduce((a, x) => a + x, 0) / 0.45359237
-      ),
-      words: Object.fromEntries(
-        ids.map(id => [
-          id,
-          L.exHeadline(id)
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-        ])
       )
     };
   }, ids);
+/* What each lift's own page says of it (3.0: the page replaced Stats' line for a lift, which began with the trend's
+   word). `words` is how far it has come, which starts "Up" where the lift is going up and never says a fall; `said`
+   is that with what is behind its i and the card of what is next, where "Down over N weeks" is said. */
+const told = (P, ids) =>
+  P.page.evaluate(
+    ids => ({
+      words: Object.fromEntries(ids.map(id => [id, window.__t.lift(id).came])),
+      said: Object.fromEntries(ids.map(id => [id, window.__t.lift(id).said]))
+    }),
+    ids
+  );
 
 (async () => {
   const P = await open(file, { clock: `${T}T18:00:00`, w: 390, h: 844 });
@@ -316,9 +318,10 @@ const read = (P, ids) =>
       const cut = log.slice(0, (k + 1) * 3);
       const off = Math.round((Date.parse(day(-1)) - Date.parse(cut[cut.length - 1].date)) / 864e5);
       await put(cut.map(x => ({ ...x, date: day(off, x.date) })));
-      const r = await read(P, IDS);
+      const r = await told(P, IDS);
       return {
         words: r.words,
+        said: r.said,
         today: await say(() => document.querySelector('#view').innerText.replace(/\s+/g, ' ')),
         coach: await say(() => window.__ironlog.coach().text)
       };
@@ -326,7 +329,7 @@ const read = (P, ids) =>
     const mid = await until(13),
       end = await until(23);
     ok(!IDS.some(id => /^Up/.test(mid.words[id])), '2. at the end of the bad month no lift reads "Up"', mid.words);
-    ok(!IDS.some(id => /^Down/.test(end.words[id])), '2. two months later none reads "Down"', end.words);
+    ok(!IDS.some(id => /\bDown over \d+ weeks/.test(end.said[id])), '2. two months later none reads "Down"', end.said);
   }
   if (run(3)) {
     const base = steady();
@@ -358,7 +361,7 @@ const read = (P, ids) =>
     await wait(200);
     const pm = await say(() => ({
       w: +document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]').placeholder,
-      hint: document.querySelector('#blk-0 .hint').innerText
+      hint: document.querySelector('#strip-0').innerText
     }));
     ok(
       pm.w === 195 && /Earlier today/.test(pm.hint),
@@ -395,7 +398,8 @@ const read = (P, ids) =>
           [215, 3]
         ],
         ['', 'best estimate', '', '', ''],
-        /Best Estimate 242\slb, 195×8/,
+        // 3.0's recap says the estimate, then the set that made it on a line of its own, then every set of the lift (tests/complete.js, "at two weights the set that made the estimate is named before the list"); 2.98 had a comma between the first two.
+        /Best Estimate 242\slb\s195×8/,
         /215×3/
       ],
       // 225 x 3 is a max of 238; 185 x 10, lighter, one of 247.
@@ -414,7 +418,7 @@ const read = (P, ids) =>
       ]
     ]) {
       await put(base, { sets: sets.length, only: 'bench' });
-      await page.click('#view .hero [data-act="startSession"]');
+      await page.click('#view [data-act="startSession"]');
       await wait(200);
       const said = [];
       for (const [k, [w, r]] of sets.entries()) {
@@ -432,12 +436,11 @@ const read = (P, ids) =>
         const t = await say(() => (document.getElementById('toast') || {}).innerText || '');
         said.push((/best estimate|weight pr|rep pr/i.exec(t) || [''])[0].toLowerCase());
       }
-      await page.evaluate(() => window.__ironlog.ACT.finish());
-      for (let k = 0; k < 4; k++) {
-        await wait(150);
-        if (!(await say(() => (window.__ironlog.ui.modal || {}).kind === 'confirm'))) break;
-        await page.click('#modal [data-act="mOk"]');
-      }
+      // "Complete Workout": with every set done it saves and the recap follows; its one sheet opens only where sets are left.
+      await page.click('[data-act="finish"]');
+      await wait(150);
+      if (await say(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) await page.click('#modal [data-act="finSave"]');
+      await page.waitForFunction(() => (window.__ironlog.ui.modal || {}).kind === 'recap');
       const recap = await say(() => ({
         pr: (document.getElementById('recapPR') || {}).innerText || '',
         all: (document.getElementById('modal') || {}).innerText || ''

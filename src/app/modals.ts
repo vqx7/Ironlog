@@ -3,7 +3,7 @@
    kind says what it holds, and an action reads a sheet's fields only after
    checking its kind. */
 
-import type { DraftBlock, Exercise } from './types';
+import type { Exercise, Day } from './types';
 import type { RoutineUpdate } from './plans';
 import type { ImpMap, ImpRead } from './importing';
 
@@ -21,12 +21,15 @@ export interface ConfirmSheet {
   okLabel: string;
   danger?: boolean | undefined;
   alt?: { label: string; quiet?: boolean | undefined; only?: boolean | undefined } | null | undefined;
+  /** Something the first answer can also do, off until switched on. */
+  also?: { label: string; sub: string; on: boolean } | undefined;
 }
 
 /** A question as it is open: what its answers do, and what closing it without one does (a question the sync asked reads that as Cancel). */
 interface ConfirmModal extends SheetBase, ConfirmSheet {
   kind: 'confirm';
-  fn: () => void;
+  /** The first answer, told whether "also" was switched on. */
+  fn: (also: boolean) => void;
   alt?: { label: string; fn: () => void; quiet?: boolean | undefined; only?: boolean | undefined } | null | undefined;
   onClose?: (() => void) | undefined;
   answered?: boolean | undefined;
@@ -42,13 +45,21 @@ export interface TextSheet {
   backup?: true | undefined;
 }
 
-/** The picker as it is open: what it adds to or swaps, its search and muscle, and its title. */
+/** The exercise library as it is open: what it adds to or swaps, its search and filters, and its title. */
 export interface PickerSheet {
   mode: string;
   title: string;
   q?: string | undefined;
+  /** The muscle, and the equipment, the list is narrowed to under More Filters. */
   m?: string | undefined;
-  /** The day of the routine shown in Plan (addDay). */
+  e?: string | undefined;
+  /** The part of the body its chip narrows the list to, or the lifter's own exercises. */
+  part?: string | undefined;
+  /** Narrowed to the most common lifts, or the less common. */
+  common?: string | undefined;
+  /** More Filters open. */
+  more?: boolean | undefined;
+  /** The day of the routine shown in Plan the lift goes on (addDay, library). */
   day?: number | undefined;
   /** Added to that day's second workout (addDay on a fixed-weekday routine). */
   pm?: true | undefined;
@@ -56,6 +67,8 @@ export interface PickerSheet {
   uid?: string | undefined;
   /** The session's exercise swapped (swapBlock). */
   b?: number | undefined;
+  /** The sets the lift is added with, the library closed once it is (addDay from the coach's "Other Lifts"). */
+  sets?: number | undefined;
   /** Added with one set row (addBlock from Add an old best, 380). */
   one?: true | undefined;
 }
@@ -90,13 +103,29 @@ export interface ExEditSheet {
   moreOpen?: boolean | undefined;
 }
 
-/** What the recap after Finish shows: its lines, the PRs, a note, and the routine's update when the session changed the day. */
+/** What the recap of a workout just saved shows (recap.ts). */
 export interface RecapSheet {
   title: string;
+  /** The day it was saved under. */
+  on: string;
+  /** What was done and how long it took, in a line. */
+  meta: string;
+  prs: readonly { name: string; was: string; what: string; more: readonly string[] }[];
+  /** Each lift done, its sets, and what it won, if anything. */
+  did: readonly { name: string; sets: string; got: string; pr?: string | undefined }[];
+  /** The week against its plan, and the streak it makes; null where neither says anything. */
+  week: { done: number; of: number; title: string; line: string } | null;
+  /** What else there is to know. */
   lines: readonly string[];
-  prs?: readonly { name: string; what: string; was?: string | undefined }[] | undefined;
-  note?: string | undefined;
-  upd?: RoutineUpdate | null | undefined;
+  /** The way to Rewards, with what the workout earned or the reward closest; none after a first workout. */
+  rewards?: string | undefined;
+  /** The days it asks about: "Was this a lighter week?" */
+  lighter?: { from: string; to: string } | undefined;
+  /** What the workout changed of its day, each kept in the plan or not. */
+  upd: RoutineUpdate | null;
+  /** The ones kept so far, and the day as it was before. */
+  kept: string[];
+  was?: Day | undefined;
   /** Say, once on this phone, that reps in reserve can be switched: from 'off', turned on; from 'on', it is optional;
       'blank', on and left blank on nearly every set of the last workouts, it can be turned off. */
   rirTip?: 'on' | 'off' | 'blank' | undefined;
@@ -189,7 +218,11 @@ export interface BreakSheet {
   to: string;
   wk: string;
   end?: true | undefined;
+  /** The days are being picked on the calendar, whatever their number. */
+  cal?: true | undefined;
   area: string;
+  /** The body and the muscles shown, to flag a muscle. */
+  body?: true | undefined;
   len: number;
   /** An injury's note as typed, kept while the sheet is drawn again. */
   note: string;
@@ -205,7 +238,7 @@ export type Modal =
   | ImpPreviewModal
   | (SheetBase & { kind: 'install'; how?: string | undefined })
   | (SheetBase & {
-      kind: 'icon' | 'routineNew' | 'cardio' | 'pickToday' | 'pickEx' | 'checkin' | 'wkmenu' | 'photo';
+      kind: 'icon' | 'cardio' | 'pickToday' | 'pickEx' | 'checkin' | 'wkmenu' | 'photo' | 'sched' | 'planSets';
     })
   | (SheetBase & BreakSheet & { kind: 'brk' })
   // Back from an injury: the injury record, and how to come back.
@@ -215,24 +248,51 @@ export type Modal =
   | (SheetBase & { kind: 'guide'; open?: string | undefined })
   | (SheetBase & { kind: 'calendar'; ym: string; top?: true | undefined })
   /* old: Add an old best, a past Freestyle workout of one lift and one set. */
-  | (SheetBase & { kind: 'past' | 'daypick'; date: string; old?: true | undefined })
+  | (SheetBase & { kind: 'past' | 'day'; date: string; old?: true | undefined })
   | (SheetBase & { kind: 'fbInbox'; items: FbItem[] | null; err?: string | undefined })
   | (SheetBase & ExEditSheet & { kind: 'exEdit' })
-  | (SheetBase & { kind: 'exhist' | 'exMus' | 'goal'; exId: string })
+  | (SheetBase & { kind: 'exMus' | 'goal' | 'liftWhat'; exId: string })
+  | (SheetBase & { kind: 'liftNotes'; exId: string; mk: string })
+  | (SheetBase & { kind: 'libOne'; exId: string; from: PickerSheet | null })
   | (SheetBase & { kind: 'bmenu'; b: number })
-  | (SheetBase & RecapSheet & { kind: 'recap'; sid?: string | undefined })
-  | (SheetBase & { kind: 'templates'; from?: string | undefined; imported?: boolean | undefined })
+  | (SheetBase & RecapSheet & { kind: 'recap'; sid: string })
+  | (SheetBase & { kind: 'finish' })
+  /* Stats' own sheets: All-Time Bests, Week by Week and Block Length. */
+  | (SheetBase & { kind: 'bests' | 'weekSets' | 'blockLen' })
+  /* days: the days a week the ready-made routines are listed for; 0 for all of them. */
+  | (SheetBase & {
+      kind: 'templates';
+      from?: string | undefined;
+      imported?: boolean | undefined;
+      days?: number | undefined;
+    })
   // A ready-made routine picked: the weekdays its workouts are on, Monday 0, or none.
   | (SheetBase & { kind: 'whenTrain'; k: string; from?: string | undefined; on: readonly number[] })
-  | (SheetBase & { kind: 'inc'; exId: string; plan: DraftBlock['plan']; typed?: boolean | undefined })
+  // "Build Your Own": its name, the days its workouts are on, and their names in order, as typed so far.
+  | (SheetBase & {
+      kind: 'routineNew';
+      from?: string | undefined;
+      name: string;
+      weekly: boolean;
+      on: readonly number[];
+      names: string[];
+    })
+  // A routine, and a day of the one Plan shows, by id: what can be done with it.
+  | (SheetBase & { kind: 'routine' | 'dayOpts' | 'dayOrder' | 'restDay'; id: string })
+  | (SheetBase & { kind: 'rename'; of: 'routine' | 'day' | 'pm'; id: string })
+  | (SheetBase & { kind: 'dayPlace'; id: string; copy?: true | undefined })
+  // A new day: its weekday, and, once it starts from another, its name as typed.
+  | (SheetBase & { kind: 'addDay'; at?: number | undefined })
+  | (SheetBase & { kind: 'dayFrom'; v: 'ready' | 'copy'; at: number; name: string })
   | (SheetBase & { kind: 'quick'; b: number; text?: string | undefined; err?: string | undefined })
-  | (SheetBase & { kind: 'max'; exId: string; b?: number | undefined })
   // What a planned exercise's sets can be filled in as, by its place in the routine.
   | (SheetBase & { kind: 'setStyle'; uid: string })
-  // The plan max of a lift whose plan takes percents of one, from its card in a workout.
+  // The training max of a lift whose plan takes percents of one, from its card in a workout.
   | (SheetBase & { kind: 'planMax'; exId: string; b: number })
-  // What a session's exercise holds in its load column, and the unit its weights are marked in: the block it is on.
-  | (SheetBase & { kind: 'unit'; b: number })
+  // "Weight and Equipment": all that the weight of a workout's lift goes by, from the block it is on.
+  | (SheetBase & { kind: 'equip'; exId: string; b?: number | undefined })
+  // "Sets, Reps, and Rest" of a workout's lift: its item in the routine.
+  | (SheetBase & { kind: 'sets'; uid: string })
   /* The machines a session's lift was done on, to pick today's (390 C): the block it is on, and the machine being named.
      While it is: whether the one it is the same as is being picked (`join`), and where the name typed is another machine's
      (`taken`, its key), what was typed. */
@@ -276,8 +336,10 @@ export type Modal =
   | (SheetBase & { kind: 'pic'; id: string; at: number | null; ro?: true | undefined })
   // Your bodyweight, asked for where a bodyweight lift reads it: the lift that asked, when one did.
   | (SheetBase & { kind: 'bw'; ex?: string | undefined; date?: string | undefined })
+  | (SheetBase & { kind: 'trash' })
   | (SheetBase & { kind: 'startAlt'; di?: number | undefined; free?: boolean | undefined; part?: 2 | undefined })
-  | (SheetBase & { kind: 'eq'; day: number; equip: string[]; part?: 2 | undefined })
+  /** Limited equipment for a day of the plan, or, `now`, for the workout open. */
+  | (SheetBase & { kind: 'eq'; day: number; equip: string[]; part?: 2 | undefined; now?: true })
   | (SheetBase & TextSheet & { kind: 'text' });
 
 /** A sheet's kind. */

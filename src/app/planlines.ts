@@ -10,7 +10,7 @@ import { act } from './act';
 import { ALL_HELD, HOLD_TELLS } from './askwords';
 import { curRoutineB, effTgt, findItem, maxFillSaid, rirShow } from './display';
 import { effName, effShow, rirOff } from './effort';
-import { JUMP_TIP, leadOf, sourceOf } from './formulas';
+import { leadOf, sourceOf } from './formulas';
 import { LINE_OFF } from './lines';
 import type { LinesNow } from './lineasks';
 import { outsSaid, planSaid, setsSaid, STYLE_NAMES } from './linewords';
@@ -31,13 +31,14 @@ import {
   sameWeeksSaid,
   saidLoad,
   weekAsks,
-  weekSaid
+  weekSaid,
+  liftJump
 } from './live';
 import { marked } from './marks';
 import type { ExerciseLike, LineAsk } from './model';
 import { closeModal, confirmBox, openModal, rerenderKeepScroll } from './page';
 import { onMax } from './planmax';
-import { LIMITS } from './records';
+import { LIMITS, REST_CHOICES_S } from './records';
 import { planOn, rirTgtTip, weeksOf } from './routines';
 import {
   addLine,
@@ -60,15 +61,16 @@ import { closeX } from './sheetsmisc';
 import { state, ui } from './store';
 import { say, sayWith } from './toast';
 import type { Day, PlanItem, SetLine } from './types';
-import { count, numIn, PERCENT, pctOf, r1, r3, today, upFirst } from './util';
+import { clockOf, count, numIn, PERCENT, pctOf, r1, r3, today, upFirst } from './util';
 import { fieldValue } from './view';
 import type { Field, Part } from './view';
 import { holdLift, putPlanMax, refreshEx, syncDraftPlan, typedMax } from './worksets';
 import type { Tap } from './workstate';
+import { loadField } from './liftload';
 
 /** The styles as "Set Style" lists them. */
 const STYLES: Readonly<Record<StylePick, string>> = {
-  same: 'Same Every Set',
+  same: 'Straight Sets',
   heavy: STYLE_NAMES.heavy,
   pyramid: STYLE_NAMES.pyramid,
   '531': STYLE_NAMES['531'],
@@ -88,8 +90,8 @@ const num = (v: string | undefined): number => +(v ?? NaN);
 /** A share as a percent, as its field and its line show it. */
 const pcOf = (share: number): string => String(r1(share * PERCENT));
 
-/** "Next Time": what the next workout asks, a lighter week's own weights in one. */
-const nextTime = (): { before: string; deload: boolean } => ({ before: today(), deload: deloadToday() });
+/** "Next Time": what the next workout asks, a lighter week's own weights in one; with today's done, that is a later day's. */
+export const nextTime = (): { deload: boolean } => ({ deload: deloadToday() });
 
 /* ---------- what is open ---------- */
 
@@ -103,7 +105,7 @@ export function itemSaid(d: Day, it: PlanItem, ex: ExerciseLike): string {
   const weeks = weeksOf(it),
     now = weeks.length > 1 ? linesNow(it.exId, planOn(d, it), today(), false) : null;
   const said = planSaid(ex, it, weeks, now);
-  return now ? said : `${said}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ''}rest ${it.rest}s`;
+  return now ? said : `${said}, ${rirShow(ex) ? `${effTgt(it.rir)}, ` : ''}rest ${clockOf(+it.rest)}`;
 }
 
 /* ---------- drawing ---------- */
@@ -137,20 +139,20 @@ function weightNote({ ex, weeks, asks }: Shown, k: number, i: number): string {
     lead = leadOf(lines),
     from = sourceOf(lines, i),
     s = ex.timed ? 's' : '',
-    by = `up when every set reaches ${p.hi}${s}.`;
+    by = `up once every set hits ${p.hi}${s || ' reps'}.`;
   const heavy = lines[lead],
     ofHeavy =
       heavy.pc != null
         ? 'your heaviest set'
         : `the ${heavy.lo}${ex.timed ? '-second' : '-rep'} ${heavy.n === 1 ? 'set' : 'sets'}`;
   if (from === 'pc') return '';
-  if (p.top) return `The heaviest. It goes ${by}${lead > 0 ? ' The sets before it build up to it.' : ''}`;
+  if (p.top) return `Your heaviest. It goes ${by}${lead > 0 ? ' The sets before it build up to it.' : ''}`;
   // Lighter than its percent, for its reps: the workout's own words.
   if (why.k === 'line' && why.y.k === 'lighter' && why.y.full != null) return reason ?? '';
-  if (p.off != null && from === 'off') return `Lighter than ${ofHeavy}, and it moves when that does.`;
+  if (p.off != null && from === 'off') return `Lighter than ${ofHeavy}. It goes up when that does.`;
   if (from === 'off')
-    return `On the way up: about ${pctOf(LINE_OFF)}% lighter for each step before ${ofHeavy}, and it moves when that does.`;
-  return `Goes by its own reps: ${by}${lead === i || (lines.length === 1 && weeks.length === 1) ? '' : ` Never heavier than ${ofHeavy}.`}`;
+    return `Building up: about ${pctOf(LINE_OFF)}% lighter for each step before ${ofHeavy}. It goes up when that does.`;
+  return `Moves on its own: ${by}${lead === i || (lines.length === 1 && weeks.length === 1) ? '' : ` It never goes heavier than ${ofHeavy}.`}`;
 }
 
 /** Where a line's weight comes from, as its field offers it: a lift's only line has no other to be measured from. */
@@ -182,7 +184,7 @@ function lineBody(S: Shown, at: LineAt, k: number, i: number): TemplateResult {
       ([k, l]) => html`<option value=${k} .selected=${live(k === from)}>${l}</option>`
     )}</select></label>${share == null ? nothing : field('pc', 'Percent', pcOf(share), { dec: true })}</div>
     ${note ? html`<p class="small muted">${note}</p>` : nothing}
-    <div class="grid3">${field('rest', 'Rest (s)', p.rest == null ? '' : String(p.rest), { ph: String(it.rest) })}${ex.timed ? nothing : html`<label class="check-inline two"><input type="checkbox" data-lnout=${it.uid} data-w=${key} data-i=${String(at.i)} .checked=${live(!!p.out)}>All-Out Last Set</label>`}</div>
+    <div class="grid3"><label class="field">Rest<select data-ln="rest" data-uid=${it.uid} data-w=${key} data-i=${String(at.i)}>${restChoices(p.rest ?? null, +it.rest)}</select></label>${ex.timed ? nothing : html`<label class="check-inline two"><input type="checkbox" data-lnout=${it.uid} data-w=${key} data-i=${String(at.i)} .checked=${live(!!p.out)}>All-Out Last Set</label>`}</div>
     ${p.out ? outsNote([[p]]) : nothing}
     <div class="rwx">${go('↑', 'Move these sets up', '-1', at.i > 0)}${go('↓', 'Move these sets down', '1', at.i < many - 1)}<span class="sp"></span>${canRemove(it, at) ? html`<button type="button" class="linkbtn q" data-act="lnDel" data-uid=${it.uid} data-w=${key} data-i=${String(at.i)}>Remove These Sets</button>` : nothing}</div></div>`;
 }
@@ -245,9 +247,9 @@ function rowsPart(S: Shown): TemplateResult {
     <div class="tools">${addButton('lnAdd', it.uid, '0', roomForLine(it), '+ Different Sets')}${addButton('wkAdd', it.uid, null, roomForWeek(it), '+ Week')}</div>${shut ? outsNote(weeks) : nothing}`;
 }
 
-/** The plan max of a lift with a percent in its plan, and what it is. */
+/** The training max of a lift with a percent in its plan, and what it is. */
 function maxPart(d: Day, it: PlanItem, ex: ExerciseLike, now: LinesNow): TemplateResult {
-  return html`<div class="grid3 u-mt8"><label class="field">Plan Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now.max ? fmtWOf(ex, now.max.w) : '')}></label><p class="small muted two">${maxFillSaid(ex, planOn(d, it))}</p></div>`;
+  return html`<div class="grid3 u-mt8"><label class="field">Training Max (${liftU(ex)})<input type="text" inputmode="decimal" data-pmax=${it.uid} .value=${fieldValue(now.max ? fmtWOf(ex, now.max.w) : '')}></label><p class="small muted two">${maxFillSaid(ex, planOn(d, it))}</p></div>`;
 }
 
 /** What "More" has inside, and what of it was changed from the usual, in words. */
@@ -256,15 +258,15 @@ function moreSaid(d: Day, it: PlanItem, ex: ExerciseLike): { inside: string; cha
     own = !max || weeksOf(it).some(w => w.some(p => p.pc == null));
   const inside = [
     own && (rirOff() ? 'reps to spare' : `target ${effName()}`),
-    max && 'plan max step',
+    max && 'training max step',
     'load step',
     'hold',
     !it.sp && !ex.timed && 'all-out'
   ];
   const changed = [
-    max && ex.pmaxBy != null && `plan max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
+    max && ex.pmaxBy != null && `training max step ${fmtWOf(ex, ex.pmaxBy)} ${liftU(ex)}`,
     ex.inc != null && `load step ${fmtWOf(ex, liftStep(ex, planOn(d, it)))} ${liftU(ex)}`,
-    it.jump != null && `load jump ${it.jump}%`,
+    liftJump(ex) != null && `load jump ${liftJump(ex)}%`,
     holds(it.exId) && 'weight held',
     !it.sp && !!it.out && 'all-out last set'
   ];
@@ -280,13 +282,24 @@ function morePart(d: Day, it: PlanItem, ex: ExerciseLike, on: boolean): Template
   return html`<div class="rws mr"><div class=${on ? 'rw open' : 'rw'}>${opener('moreOpen', { uid: it.uid }, on, html`<span class="a">More${on ? nothing : html`<small class="in">${inside}${changed ? html`<i>${changed}</i>` : nothing}</small>`}</span>`)}${
     on
       ? html`<div class="rwb"><div class="grid2">${pcOnly ? nothing : html`<label class="field"><span class="hastip" data-tip=${rirTgtTip(rirOff())}>${rirOff() ? 'Reps to Spare' : `Target ${effName()}`}</span><input type="text" inputmode="decimal" data-it="rir" data-uid=${it.uid} .value=${fieldValue(effShow(it.rir))}></label>`}
-    ${onMax(it.sp) ? html`<label class="field">Plan Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : '')} placeholder="auto"></label>` : nothing}
-    <label class="field">Load Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="inc" data-uid=${it.uid} .value=${fieldValue(fmtWOf(ex, liftStep(ex, planOn(d, it))))} data-tip="Applies to this exercise on every day and routine"></label>
-    ${ex.timed || pcOnly ? nothing : html`<label class="field"><span class="hastip" data-tip=${JUMP_TIP}>Load Jump %</span><input type="text" inputmode="decimal" data-it="jump" data-uid=${it.uid} .value=${fieldValue(it.jump != null ? String(it.jump) : '')} placeholder="auto"></label>`}</div>
+    ${onMax(it.sp) ? html`<label class="field">Training Max Step (${liftU(ex)})<input type="text" inputmode="decimal" data-it="maxBy" data-uid=${it.uid} .value=${fieldValue(ex.pmaxBy != null ? fmtWOf(ex, ex.pmaxBy) : '')} placeholder="auto"></label>` : nothing}
+    ${loadField('inc', ex, planOn(d, it))}${ex.timed || pcOnly ? nothing : loadField('jump', ex, planOn(d, it))}</div>
     <label class="check-inline"><input type="checkbox" data-holdit=${it.uid} .checked=${live(held)} ?disabled=${!pushes()}>Hold the Weight</label>${held ? html`<p class="small muted u-m0">${marked(pushes() ? HOLD_TELLS : ALL_HELD)}</p>` : nothing}
     ${plain && !ex.timed ? html`<label class="check-inline"><input type="checkbox" data-outit=${it.uid} .checked=${live(!!it.out)}>All-Out Last Set</label>${it.out ? outsNote(weeksOf(it)) : nothing}` : nothing}</div>`
       : nothing
   }</div></div>`;
+}
+
+/** A rest's choices, as clock times: the one kept among them whatever it is, and first, where some sets can keep the lift's own (`same`), that. */
+function restChoices(now: number | null, same?: number): TemplateResult[] {
+  const list =
+    now == null || REST_CHOICES_S.includes(now) ? REST_CHOICES_S : [...REST_CHOICES_S, now].sort((a, b) => a - b);
+  return [
+    ...(same == null
+      ? []
+      : [html`<option value="" .selected=${live(now == null)}>Lift's Rest, ${clockOf(same)}</option>`]),
+    ...list.map(s => html`<option value=${String(s)} .selected=${live(s === now)}>${s ? clockOf(s) : 'None'}</option>`)
+  ];
 }
 
 /** A planned exercise's sets, opened: its style, its rest, its lines or weeks, and "More". */
@@ -295,7 +308,7 @@ export function setsPart(d: Day, it: PlanItem, ex: ExerciseLike): TemplateResult
     { now, weeks: asks } = weekAsks(it.exId, planOn(d, it), nextTime()),
     S: Shown = { d, it, ex, open, weeks: weeksOf(it), asks, now };
   return html`<div class="grid3 hd"><div class="field two" id=${`ss-${it.uid}`}>Set Style<button type="button" class="selb" data-act="styleOpen" data-uid=${it.uid} aria-haspopup="dialog" aria-label=${`Set Style: ${STYLES[styleOf(it)]}`}>${STYLES[styleOf(it)]}<span class="chev" aria-hidden="true"></span></button></div>
-    <label class="field">Rest (s)<input type="text" inputmode="numeric" data-it="rest" data-uid=${it.uid} .value=${fieldValue(String(it.rest))}></label></div>
+    <label class="field">Rest<select data-it="rest" data-uid=${it.uid}>${restChoices(+it.rest)}</select></label></div>
     ${
       it.sp
         ? html`${onMax(it.sp) ? maxPart(d, it, ex, now) : nothing}${rowsPart(S)}`
@@ -313,7 +326,7 @@ const maxInUse = (it: PlanItem): boolean =>
   [curRoutineB(), activeRoutine()].some(R =>
     R.days.some(d => d.items.some(x => x.uid !== it.uid && x.exId === it.exId && onMax(x.sp)))
   );
-/** The plan max a lift takes on as its plan first asks percents of one: about 90% of its best of late, else the one it had. */
+/** The training max a lift takes on as its plan first asks percents of one: about 90% of its best of late, else the one it had. */
 const maxFor = (d: Day, it: PlanItem): number | null => {
   const now = linesNow(it.exId, planOn(d, it), today(), false).max;
   if (onMax(it.sp) || maxInUse(it)) return now?.w ?? EX(it.exId).pmax ?? null;
@@ -322,7 +335,7 @@ const maxFor = (d: Day, it: PlanItem): number | null => {
 
 /** What a style gives, in the lift's own weights where it has any. */
 function styleSaid(d: Day, it: PlanItem, ex: ExerciseLike, k: StylePick): string {
-  if (k === 'custom') return 'Your own sets, percentages and weeks';
+  if (k === 'custom') return 'Your own sets, percentages, and weeks';
   const like = { ...it, sp: styled(it, k) },
     [lines] = weeksOf(like),
     { weeks } = weekAsks(it.exId, planOn(d, like), nextTime(), maxFor(d, it)),
@@ -345,7 +358,7 @@ function styleSaid(d: Day, it: PlanItem, ex: ExerciseLike, k: StylePick): string
     case '531':
       return known
         ? `Week 1: ${lines.map((p, i) => `${at(ws[i], i === lines.length - 1)} × ${p.lo}`).join(', ')} or more`
-        : '3 weeks of 5, 3 and 1 reps, from a plan max';
+        : '3 weeks of 5, 3, and 1 reps, from a training max';
   }
 }
 
@@ -386,7 +399,7 @@ function changed(
       const had = onMax(it.sp),
         max = maxFor(d, it);
       f(it, d);
-      // A plan's first percent fills the lift's plan max in; typed over freely.
+      // A plan's first percent fills the lift's training max in; typed over freely.
       const e = state.exercises.find(x => x.id === it.exId);
       if (!had && onMax(it.sp) && !maxInUse(it) && e && max != null)
         Object.assign(e, { pmax: max, pmaxU: liftU(EX(e.id)), pmaxOn: today() });
@@ -549,7 +562,7 @@ export function linesInput(t: Field): boolean {
   return true;
 }
 
-/** The share of the plan max a line starts at: what it asks now, to the nearest 5%, so its weight stays about where it was. */
+/** The share of the training max a line starts at: what it asks now, to the nearest 5%, so its weight stays about where it was. */
 function pcNow(d: Day, it: PlanItem, at: LineAt): number {
   const { weeks } = weekAsks(it.exId, planOn(d, it), { before: today() }),
     k = at.week ?? 0,
@@ -601,7 +614,7 @@ export function linesChange(t: Field): boolean {
   return true;
 }
 
-/** "Plan Max" typed in Plan: kept where it isn't the one shown. */
+/** "Training Max" typed in Plan: kept where it isn't the one shown. */
 function maxTyped(t: Field): void {
   const f = findItem(t.dataset.pmax),
     d = f?.r.days[f.di];
@@ -616,7 +629,7 @@ function maxTyped(t: Field): void {
   if (t.value.trim() === (max ? fmtWOf(ex, max.w) : '')) return;
   putPlanMax(ex.id, typed, liftU(ex));
 }
-/** "Plan Max Step" typed: how far the lift's plan max goes up after a good round, or by itself where blank. */
+/** "Training Max Step" typed: how far the lift's training max goes up after a good round, or by itself where blank. */
 export function maxByTyped(exId: string, n: number | null): void {
   const e = state.exercises.find(x => x.id === exId),
     ex = EX(exId);

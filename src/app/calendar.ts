@@ -1,8 +1,6 @@
-/* The month calendar: any date one tap away. A day with a
-   session opens it in History, a day with two asks which, an empty past day
-   logs a workout for it (as in the week bar), and today opens Today (calDay,
-   in actsstart.ts with what it opens). A day ahead shows the workout
-   the routine plans on it and opens Today on that workout, for a year ahead. It sits inline in This week on
+/* The month calendar: any date one tap away. A tap on a
+   day opens it (dayOpen, as in the week bar): what was done on it or is due,
+   for a year ahead; an empty past day logs a workout for it. It sits inline in This week on
    Today (Week or Month), and opens as a sheet from History's Calendar
    button and a Consistency square; drawn by lit-html. A pull down on the week bar
    opens it from the top, following the finger (week.ts), never rising from
@@ -12,12 +10,11 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { MONTHS, WD2 } from './format';
-import { today, monthOf, dayOfWeek, WEEK_DAYS } from './util';
-import { weekFrom } from './live';
+import { today, monthOf, dayOfMonth, dayOfWeek, WEEK_DAYS } from './util';
+import { dayStates, weekFrom } from './live';
 import { firstDate } from './charts';
 import { state, ui } from './store';
-import { doneElsewhere, fmtDateLong, planAhead, sessionsOn } from './display';
-import type { PlannedDay } from './display';
+import { daySaid, fmtDateLong } from './display';
 
 /* How far ahead the calendar goes: a year, as far as a lifter
    plans. */
@@ -47,67 +44,38 @@ function monthEnd(ym: string): string {
   const [y = 0, mo = 1] = ym.split('-').map(Number);
   return `${ym}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`;
 }
-/** The training days the routine plans in a month after today (a rest day, or a day with nothing in it, is none). */
-function plannedIn(ym: string): Record<string, PlannedDay> {
-  const out: Record<string, PlannedDay> = {};
-  // A day whose workout was done earlier this week is not planned any more, as the bar and This week say.
-  const moved = doneElsewhere();
-  for (const [d, p] of Object.entries(planAhead(monthEnd(ym))))
-    if (d.startsWith(ym) && !p.day.rest && p.day.items.length && !moved[d]) out[d] = p;
-  return out;
-}
-/** How many training days the routine plans in a month after today. */
+/** How many days of a month after today have a workout due. */
 export function monthPlanned(ym: string): number {
-  return Object.keys(plannedIn(ym)).length;
+  return dayStates(`${ym}-01`, monthEnd(ym)).filter(x => x.at === 'ahead' && x.due.length).length;
 }
 
 /** The month's header and grid, for the sheet (inline false) and This week (inline true). */
 export function calBody(ym: string, inline: boolean): TemplateResult {
   const [y = 0, mo = 1] = ym.split('-').map(Number);
-  const dim = new Date(y, mo, 0).getDate();
   // The columns start on the day the lifter's week starts.
   const from = weekFrom(),
     lead = (dayOfWeek(`${ym}-01`) - from + WEEK_DAYS) % WEEK_DAYS;
   const t = today();
-  const cd: Record<string, number> = {};
-  for (const c of state.cardio) cd[c.date] = (cd[c.date] || 0) + c.min;
   const { min, max } = calBounds();
   const cur = monthOf(t);
-  // The days ahead show the workout planned on them, a tap away on Today (wkGo, as the week bar's days ahead).
-  const plan = ym >= cur ? plannedIn(ym) : {};
-  const cells: TemplateResult[] = [];
-  let n = 0;
-  for (let i = 1; i <= dim; i++) {
-    const d = `${ym}-${String(i).padStart(2, '0')}`;
-    const ss = sessionsOn(d);
-    const c = cd[d] || 0;
-    if (ss.length) n += ss.length;
+  const days = dayStates(`${ym}-01`, monthEnd(ym));
+  const n = days.reduce((a, s) => a + s.done.length, 0);
+  // Each day in its one set of words, and a tap opens it (dayOpen, as in the week bar).
+  const cells = days.map(s => {
+    const { d, at, due } = s,
+      k = s.done.length,
+      what = daySaid(s);
     const cls = [
       'cd',
-      ss.length ? 'on' : '',
-      !ss.length && c ? 'cardio' : '',
-      d === t ? 'today' : '',
-      d > t ? 'fut' : ''
+      k ? 'on' : s.cardio ? 'cardio' : '',
+      at === 'today' ? 'today' : at === 'ahead' ? (due.length ? 'fut plan' : 'fut') : ''
     ]
       .filter(Boolean)
       .join(' ');
-    const what = ss.length
-      ? ss.map(x => x.dayName || 'Session').join(', ')
-      : c
-        ? `cardio ${c} min`
-        : d > t
-          ? ''
-          : 'nothing logged';
-    const inner = html`<span class="n">${i}</span><span class="x">${ss.length > 1 ? '×' + ss.length : ''}</span>`;
-    const p = d > t ? plan[d] : undefined;
-    cells.push(
-      p
-        ? html`<button type="button" class=${cls + ' plan'} data-act="wkGo" data-date=${d} data-day=${p.di} aria-label=${`${fmtDateLong(d)}: ${p.day.name}, planned. Open on Today`} data-tip=${p.day.name}>${inner}</button>`
-        : d > t
-          ? html`<span class=${cls} aria-hidden="true">${inner}</span>`
-          : html`<button type="button" class=${cls} data-act="calDay" data-date=${d} aria-label=${fmtDateLong(d) + ': ' + what} data-tip=${what && what !== 'nothing logged' ? what : nothing}>${inner}</button>`
-    );
-  }
+    const inner = html`<span class="n">${dayOfMonth(d)}</span><span class="x">${k > 1 ? '×' + k : ''}</span>`;
+    const label = `${fmtDateLong(d)}: ${what}`;
+    return html`<button type="button" class=${cls} data-act="dayOpen" data-date=${d} aria-label=${label} data-tip=${what || nothing}>${inner}</button>`;
+  });
   const inl = inline ? '1' : nothing;
   const title = `${MONTHS[mo - 1]} ${y}`;
   return html`<div class="cal-h"><button class="ib" data-act="calMonth" data-v="-1" data-inline=${inl} aria-label="Previous month" ?disabled=${ym <= min}>‹</button>${
@@ -118,8 +86,8 @@ export function calBody(ym: string, inline: boolean): TemplateResult {
 <div class="cal-g">${Array.from({ length: WEEK_DAYS }, (_, i) => html`<span class="wd">${WD2[(from + i) % WEEK_DAYS]}</span>`)}${Array.from({ length: lead }, () => html`<span></span>`)}${cells}</div>
 <div class="row spread u-mt10"><p class="small muted u-m0">${
     ym > cur
-      ? planWords(Object.keys(plan).length)
-      : `${n ? `${n} session${n === 1 ? '' : 's'}` : 'No sessions'}${ym === cur ? ' so far' : ''}`
+      ? planWords(days.filter(s => s.at === 'ahead' && s.due.length).length)
+      : `${n ? `${n} workout${n === 1 ? '' : 's'}` : 'No workouts'}${ym === cur ? ' so far' : ''}`
   }</p>${
     ym !== cur
       ? html`<button class="btn sm" data-act="calMonth" data-v="now" data-inline=${inl}>This Month</button>`

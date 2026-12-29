@@ -109,7 +109,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const checked = await held(async () => { await menu('bCal'); label = await page.evaluate(() => document.querySelector('#calW').parentElement.textContent.trim()); await page.fill('#calW', '30'); await page.fill('#calAt', '8'); await page.fill('#calTot', '10'); await page.tap('#modal [data-act="calSave"]'); await wait(300); });
     ok(field.lb === -30 && field.shown === '30' && JSON.stringify(typed) === JSON.stringify(field), '5. (a guard) 30 of help on the assisted pull-up, in the field or by Type Sets: stored as 30 less than bodyweight, shown as 30', { field, typed });
     ok(JSON.stringify(checked) === JSON.stringify(field), '5. a calibration set with 30 of help is stored the same, not as 30 lb added (NEW-436)', { field, checked });
-    ok(/^Assist \(lb\)/.test(label), '5. and its sheet asks for the help: "Assist (lb)" (NEW-436)', label);
+    ok(/^Help \(lb\)/.test(label), '5. and its sheet asks for the help: "Help (lb)" (NEW-436)', label);
     await start(['-', '-'], 'assistPullup'); await menu('bCal'); await page.fill('#calW', ''); await page.fill('#calAt', '8'); await page.fill('#calTot', '10'); await page.tap('#modal [data-act="calSave"]'); await wait(150);
     ok(await page.evaluate(() => { const m = window.__ironlog.ui.modal; return !!m && m.kind === 'cal' && /Enter the help/.test(document.querySelector('#modal').textContent); }), '5. with no help given it asks for it and saves nothing (NEW-436)');
     const calW = async rows => { await start(rows); await menu('bCal'); return page.evaluate(() => document.querySelector('#calW').value); };

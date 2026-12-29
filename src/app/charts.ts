@@ -8,7 +8,10 @@ import { isDate, daysBetween, today, WEEK_DAYS } from './util';
    'base' is the chart's own first window (8 weeks, 12 for the grid). */
 export const RANGES: readonly (readonly [string, number])[] = [
   ['base', 0],
+  ['6w', 6],
+  ['3m', 13],
   ['6m', 26],
+  ['1y', 52],
   ['all', Infinity]
 ];
 
@@ -33,5 +36,5 @@ export const HALF_YEAR_WEEKS = 26,
 
 /** The weeks a window chip shows. */
 export function rangeWeeks(k: string, base: number): number {
-  return k === 'all' ? Infinity : k === '6m' ? HALF_YEAR_WEEKS : base;
+  return (k !== 'base' && RANGES.find(r => r[0] === k)?.[1]) || base;
 }

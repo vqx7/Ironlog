@@ -32,6 +32,7 @@ const DIST = OUT ? path.resolve(OUT) : path.join(ROOT, PREVIEW ? 'dist-preview' 
 // The name, the build and the storage identifier come from src/app/config.ts
 // (r49), the one place they are defined.
 const cfg = require('./config');
+const { outsideScripts, scriptHashes } = require('./markup');
 // Cache names: the live worker deletes every old cache starting with the
 // storage identifier and "-", so the preview's caches must never start with it.
 const CACHE_PREFIX = PREVIEW ? 'ilpreview-' : `${cfg.STORAGE_ID}-`;
@@ -125,7 +126,7 @@ html = replaceOnce(html, `<link href="${cfg.FONTS_CSS}" rel="stylesheet">`, '<li
 // limited to <link> tags passed an @import). Read as a browser would: CSS
 // escapes (\67 for g, \. for .) and URL escapes (%2e) decoded, in any case.
 {
-  const outside = html.replace(/<script>[\s\S]*?<\/script>/g, '')
+  const outside = outsideScripts(html)
     .replace(/\\([0-9a-fA-F]{1,6})\s?/g, (m, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/\\(.)/g, '$1')
     .replace(/%([0-9a-fA-F]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)))
@@ -223,7 +224,7 @@ html = replaceOnce(html, '</body>', boot + '</body>', 'closing body tag');
    site would share the log's storage, and any framing page could lay its own
    buttons over the app's. */
 
-const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+const hashes = scriptHashes(html);
 must(hashes.length >= 3, 'expected the head, app and boot inline scripts');
 const sbHost = cloudCfg ? cloudCfg.url.replace(/^https:\/\//, '') : null;
 /* The sign-up bot check (r66, PENDING 378; src/app/captcha.ts): Cloudflare Turnstile's script, and the frame it

@@ -96,10 +96,10 @@ interface SyncCtx {
 }
 /** What the phone says when the account holds nothing this build can read (its rows lost): the account needs
     attention, and the log is kept. */
-const ROWS_LOST = 'Your account holds nothing this app can read. Your log stays on this phone. Report a problem.';
+const ROWS_LOST = "This app can't read what's in your account. Your log is safe on this phone. Report a problem.";
 /** What the phone says when a part of an account still in documents cannot be read, so it is not moved. */
 const ROWS_PART =
-  'Part of your account could not be read. Nothing in it was changed, and your log stays on this phone. Report a problem.';
+  "Part of your account can't be read. Nothing in it changed, and your log is safe on this phone. Report a problem.";
 let ctx: SyncCtx | null = null;
 /** Starts the rows' sync with what sync.ts tells it (above). */
 export function rowsyncStart(c: SyncCtx): void {
@@ -598,7 +598,7 @@ export async function rowSync(): Promise<void> {
     // Stopped at the gate: no fault, started again by the queue (sync.ts step, through S.fail).
     if (!isMoved(e)) log('rows-sync', e);
     if (/rows_limit/.test(said(e)))
-      S.status('offline', 'Your account is full. Export a backup and delete old demo data.');
+      S.status('offline', 'Your account is full. Back up to a file and delete old demo data.');
     else S.fail(e);
   }
 }

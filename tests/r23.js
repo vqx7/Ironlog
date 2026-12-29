@@ -81,7 +81,7 @@ function xlsx(rows) {
     await openImp(A);
     await A.page.fill('#impText', NOTES); await A.page.click('[data-act="impRead"]'); await wait(300);
     const pv = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m.step, text: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
-    ok(pv.step === 'preview' && /2 sessions/.test(pv.text) && /20 sets/.test(pv.text) && /1 line not understood/.test(pv.text), 'notes: the preview counts 2 sessions and 20 sets, and lists the line it did not understand', pv.text.slice(0, 200));
+    ok(pv.step === 'preview' && /2 workouts/.test(pv.text) && /20 sets/.test(pv.text) && /1 line it couldn't read/.test(pv.text), 'notes: the preview counts 2 sessions and 20 sets, and lists the line it did not understand', pv.text.slice(0, 200));
     ok(await ev(() => /Some random thought here/.test(document.getElementById('modal').innerHTML)), 'the line not understood is shown, not dropped silently');
     await A.page.click('[data-act="impGo"]'); await wait(300);
     const got = await sessTxt(ev);
@@ -105,7 +105,7 @@ function xlsx(rows) {
     const A = await page({ unit: 'kg' }); const ev = (f, a) => A.page.evaluate(f, a);
     await choose(A, file(nm, text));
     const m = await ev(() => { const m = window.__ironlog.ui.modal; return { step: m.step, known: m.unitKnown, skipped: m.res.skipped, cardio: m.res.cardio, t: document.getElementById('modal').innerText.replace(/\s+/g, ' ') }; });
-    ok(m.step === 'preview' && !m.known && /does not say which; check this/.test(m.t) && m.skipped === 1 && m.cardio === 1, `${nm}: preview asks the unit (Strong does not write it), leaves out the rest timer and the run`, m);
+    ok(m.step === 'preview' && !m.known && /doesn't say which one. Pick it here/.test(m.t) && m.skipped === 1 && m.cardio === 1, `${nm}: preview asks the unit (Strong does not write it), leaves out the rest timer and the run`, m);
     await A.page.click('[data-act="impUnit"][data-v="lb"]'); await wait(80); await A.page.click('[data-act="impGo"]'); await wait(300);
     const got = await sessTxt(ev);
     ok(JSON.stringify(got) === JSON.stringify(['2026-09-10 Evening Workout: Barbell Bench Press [W43.1x10 83.9x8@2 83.9x7@1]; Lat Pulldown [63.5x10]; Plank [0x60]', '2026-09-12 Legs: Barbell Back Squat [102.1x5 D83.9x8]']),
@@ -190,11 +190,11 @@ function xlsx(rows) {
   // ---- Entry points, and a backup file still restores the whole log.
   {
     const A = await page(); const ev = (f, a) => A.page.evaluate(f, a);
-    ok(await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); return !!document.querySelector('#view [data-act="impOpen"]') && /Replaces Everything/.test(document.getElementById('view').innerText); }), 'Settings: Import workouts, and Restore a backup says it replaces everything');
+    ok(await ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelector('#view [data-act="setOpen"][data-g="data"]').click(); return !!document.querySelector('#view [data-act="impOpen"]') && /Restore from a File\s+Replaces everything here/.test(document.getElementById('view').innerText); }), 'Settings: Import workouts, and Restore a backup says it replaces everything');
     ok(await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); return !!document.querySelector('#view [data-act="impOpen"]'); }), 'History offers Import workouts');
     const bk = await ev(() => { const s = JSON.parse(JSON.stringify(window.__ironlog.state)); s.sessions = [{ id: 'bk1', date: '2026-09-20', dayIdx: 0, dayId: null, dayName: 'X', routineId: '', notes: '', ex: [{ exId: 'bench', sets: [{ w: 100, r: 5, rir: 1, warm: false, drop: false }] }] }]; return JSON.stringify({ app: 'ironlog', state: s }); });
     await choose(A, file('backup.json', bk));
-    ok(/Replace all data/.test(await ev(() => document.getElementById('modal').innerText)), 'a backup chosen in the import sheet asks before replacing everything');
+    ok(/Replace everything here with this backup/.test(await ev(() => document.getElementById('modal').innerText)), 'a backup chosen in the import sheet asks before replacing everything');
     await A.ctx.close();
   }
 
@@ -204,13 +204,13 @@ function xlsx(rows) {
     const lbTxt = () => ev(() => { const L = window.__ironlog; return L.state.sessions.filter(s => !s.demo).sort((a, b) => a.date < b.date ? -1 : 1).map(s => s.date + ': ' + s.ex.map(b => L.EX(b.exId).name + ' [' + b.sets.map(x => Math.round(x.w / 0.45359237) + 'x' + x.r).join(' ') + ']').join('; ')); });
     const paste = async t => { await openImp(A); await A.page.fill('#impText', t); await A.page.click('[data-act="impRead"]'); await wait(300); return ev(() => document.getElementById('modal').innerText.replace(/\s+/g, ' ')); };
     let pv = await paste('Sep 20\nBench press 185\n10/10/10\nCurl 30\n12/10\nLeg press 270: 12/10/10\nSquat 225x5\nPull ups\n10/10/10\nDips\n12,10');
-    ok(/1 session/.test(pv) && !/not understood/.test(pv), 'a load then a line of reps (10/10/10, 12/10) is reps, not a date; "270: 12/10/10" is three sets', pv.slice(0, 160));
+    ok(/1 workout\b/.test(pv) && !/not understood|couldn't read/i.test(pv), 'a load then a line of reps (10/10/10, 12/10) is reps, not a date; "270: 12/10/10" is three sets', pv.slice(0, 160));
     await A.page.click('[data-act="impGo"]'); await wait(300);
     let got = await lbTxt();
     ok(JSON.stringify(got) === JSON.stringify(['2026-09-20: Barbell Bench Press [185x10 185x10 185x10]; DB Curl [30x12 30x10]; Leg Press [270x12 270x10 270x10]; Barbell Back Squat [225x5]; Pull-Up [0x10 0x10 0x10]; Dips (Chest Lean) [0x12 0x10]']), 'every lift on Sep 20 with its load and reps', got);
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.saveNow(); L.invalidate(); });
     pv = await paste('Sep 21\nLateral raises 3x15\nRow 135x8\n3x10\nPull ups 3x8');
-    ok(/Not imported, no weight given: Lateral raises\b/.test(pv) && /3x10 @ 60/.test(pv), 'a bare 3x15 on a weighted lift is not read as 3 lb: it is named and the fix is shown', pv);
+    ok(/Left out, with no weight: Lateral raises\b/.test(pv) && /3x10 @ 60/.test(pv), 'a bare 3x15 on a weighted lift is not read as 3 lb: it is named and the fix is shown', pv);
     await A.page.click('[data-act="impGo"]'); await wait(300);
     got = await lbTxt();
     ok(JSON.stringify(got) === JSON.stringify(['2026-09-21: Barbell Row [135x8 135x10 135x10 135x10]; Pull-Up [0x8 0x8 0x8]']), 'a bare 3x10 under a loaded line is 3 sets at that load; on a bodyweight lift it is sets of reps', got);
@@ -226,8 +226,9 @@ function xlsx(rows) {
     ok(await ev(() => !window.__ironlog.EX('pullup').assist && /added weight/.test(document.getElementById('toast').innerText)), 'turning Assisted on for a lift with added-weight sets is refused, and it says why');
     const mid = await ev(LB => { const L = window.__ironlog; L.state.bodyweights.push({ id: 'bw2', date: '2026-09-01', kg: 180 * LB }); L.state.sessions.push({ id: 'am', date: '2026-09-16', dayIdx: 0, dayId: null, dayName: 'X', routineId: '', free: true, notes: '', ex: [{ exId: 'assistPullup', sets: [10, 10, 9].map(r => ({ w: -60 * LB, r, rir: 1, warm: false, drop: false })) }] }); L.invalidate(); return L.suggest('assistPullup', { sets: 3, repMin: 8, repMax: 12, rir: 1, inc: 5 * LB }).text; }, LB);
     ok(/take some help off\.$/.test(mid) && !/add load/.test(mid), 'assisted, mid-range: the target says to take help off, not add load', mid);
-    const bh = await ev(() => { const d = document.createElement('div'); d.innerHTML = window.__ironlog.bestsBoard().html; const t = [...d.querySelectorAll('details')].find(x => /Assisted Pull-Up/.test(x.textContent)); return t ? t.querySelector('th').textContent + ' / ' + t.querySelector('td').textContent : null; });
-    ok(/^Assist \/ BW−\d+\slb$/.test(bh || ''), 'All-Time Bests: an assisted lift is headed Assist, as in the workout, its rows read BW−x and their unit (NEW-407)', bh);
+    // All-Time Bests lists a lift in one line and opens its page: there its records are "Least Help", then its most reps at each weight.
+    const bh = await ev(() => { const L = window.__ironlog; L.ui.folds['lift:records'] = true; L.ACT.bestsOpen({ dataset: {} }); document.querySelector('#modal .nav[data-ex="assistPullup"]').click(); const rec = [...document.querySelectorAll('#lift-records .nav b')].map(e => e.textContent); const t = rec.find(x => x === 'Least Help'), row = document.querySelector('#lift-records h4 + .gp .nav b'); const out = t && row ? t + ' / ' + row.textContent : rec.join('|'); L.ui.pages = []; L.render(); return out; });
+    ok(/^Least Help \/ BW−\d+\slb$/.test(bh || ''), 'All-Time Bests: an assisted lift is headed Assist, as in the workout, its rows read BW−x and their unit (NEW-407)', bh);
     ok(!A.errors.length, 'no console errors (second review)', A.errors);
     await A.ctx.close();
   }
@@ -243,8 +244,8 @@ function xlsx(rows) {
     ok(sg.dw === -70, 'deload: 90% of 120 lb lifted is 108, so 72 lb of help, and 70 is the pin nearest it', sg.dw);
     await ev(() => { const L = window.__ironlog; L.state.draft = { id: 'd1', startedAt: Date.now(), date: '2026-09-28', dayIdx: 0, dayId: null, dayName: 'Free', routineId: '', free: true, deload: false, light: false, cardio: [], notes: '', editingId: null, ex: [L.newBlock('assistPullup', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 5 * 0.45359237 })] }; L.ui.tab = 'today'; L.render(); });
     // What the number is: "machine help", a chip under the name until r69, the load heading's tip until 2.66, since then the
-    // load column's heading (Assist) beside the exercise's badge (lb).
-    const row = await ev(() => { const f = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); return { v: f.value, ph: f.placeholder, head: document.querySelector('#blk-0 .sg.head .lh').innerText.trim(), badge: document.querySelector('#blk-0 [data-act="unitOpen"]').textContent.trim() }; });
+    // load column's heading (Assist) beside the exercise's badge (lb), which opens Weight and Equipment in 3.0.
+    const row = await ev(() => { const f = document.querySelector('.sg input[data-f="w"][data-b="0"][data-s="0"]'); return { v: f.value, ph: f.placeholder, head: document.querySelector('#blk-0 .sg.head .lh').innerText.trim(), badge: document.querySelector('#blk-0 .ubadge').textContent.trim() }; });
     // Grey until typed since r25: the suggested help shows as the field's grey number.
     ok(row.v === '' && row.ph === '50' && /^ASSIST$/i.test(row.head) && row.badge === 'lb', 'in a session: the load field shows the assistance (50) in grey, headed Assist, the badge lb', row);
     await A.page.fill('.sg input[data-f="w"][data-b="0"][data-s="0"]', '50'); await A.page.dispatchEvent('.sg input[data-f="w"][data-b="0"][data-s="0"]', 'input');
@@ -277,15 +278,15 @@ function xlsx(rows) {
     const t = await ev(() => { const L = window.__ironlog; L.makeDemo(); L.state.settings.hidden = []; L.ui.tab = 'today'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const wk = document.querySelector('[data-mkey="week"]'), gl = document.querySelector('[data-mkey="tiles"]');
       return { sub: wk.querySelector('.sec-s').textContent, week: wk.innerText.replace(/\s+/g, ' '), tiles: gl.querySelectorAll('.tile').length, glance: gl.innerText.replace(/\s+/g, ' '), prTile: gl.querySelector('[data-sec="records"]') ? 1 : 0 }; });
-    ok(/sessions$/.test(t.sub) && !/sets/.test(t.sub), 'This week header: sessions only (the sets are in the card once)', t.sub);
-    ok(/hard sets logged of \d+ planned/.test(t.week) && /lifted/.test(t.week) && !/vs last week|%\s*$/.test(t.week.split('lifted')[1] || ''), 'This week: hard sets against planned, and weight lifted with no percent against last week (r30: heavier loads for fewer reps read as decline)', t.week);
+    ok(/\S (tomorrow|on (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\w*)$/.test(t.sub) && !/\bsets\b|\d/.test(t.sub), 'This week header: sessions only (the sets are in the card once)', t.sub);
+    ok(/Weekly Sets i? ?\d+ of \d+ /.test(t.week) && /Lifted [\d,]+\s(kg|lb)$/.test(t.week) && !/vs last week|%\s*$/.test(t.week.split('Lifted')[1] || ''), 'This week: hard sets against planned, and weight lifted with no percent against last week (r30: heavier loads for fewer reps read as decline)', t.week);
     ok(t.tiles === 2 && !/lifted this week/.test(t.glance) && t.prTile, 'At a Glance: the streak and PRs; weight lifted moved out', t);
     await A.page.click('[data-mkey="tiles"] [data-sec="records"]'); await wait(300);
     ok(await ev(() => window.__ironlog.ui.tab === 'dash' && document.getElementById('sec-records') && document.getElementById('sec-records').open), 'the PR tile opens Records (2.90)');
     await ev(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); });
-    ok(await ev(() => { const b = document.querySelector('.wklift'); return !!b && b.getBoundingClientRect().height >= 44; }), 'the weight-lifted line is a 44 px tap target');
-    await A.page.click('.wklift'); await wait(300);
-    ok(await ev(() => window.__ironlog.ui.tab === 'dash' && document.getElementById('sub-load') && document.getElementById('sub-load').open && !!document.getElementById('chVol')), 'a tap on it opens Weight Lifted, week by week, on Stats');
+    ok(await ev(() => { const b = document.querySelector('.wknum [data-sec="load"]'); return !!b && b.getBoundingClientRect().height >= 44; }), 'the weight-lifted line is a 44 px tap target');
+    await A.page.click('.wknum [data-sec="load"]'); await wait(300);
+    ok(await ev(() => window.__ironlog.ui.tab === 'dash' && document.getElementById('sec-consistency') && document.getElementById('sec-consistency').open && /Weight Lifted/i.test(document.getElementById('sec-consistency').innerText) && !!window.Chart.getChart('chVol')), 'a tap on it opens Weight Lifted, week by week, on Stats');
     await A.ctx.close();
   }
   console.log(fails.length ? `FAILURES ${fails.length}` : 'ALL PASS');

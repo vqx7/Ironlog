@@ -1,6 +1,6 @@
 /* Plans with more than one kind of set, weeks and percentages: the rules alone, with no log in them (V, 2026-12-27). A
    lift's plan is lines of sets (types.ts SetLine). A line's load comes from one of three places: its own reps, by the
-   next-load rule (nextload.ts); a share of the heaviest line's load; or a share of the lift's plan max. So only a line on
+   next-load rule (nextload.ts); a share of the heaviest line's load; or a share of the lift's training max. So only a line on
    its own reps, and the max, have a number that moves; every other set is worked out from one of them each workout. No
    rating is needed anywhere.
    What is evidence and what is a choice: docs/EVIDENCE.md, Plans with more than one kind of set. */
@@ -15,7 +15,7 @@ import { BACK_OFF, FAILED_DAYS, gives, lands, lighterThan, nearest, PAST, shareO
 
 /** How much lighter a line on the way up is for each line it is away from the heaviest (practice: 5 to 15%). */
 export const LINE_OFF = 0.1;
-/** The plan max found for a lift, as a share of its estimate (practice: 85 to 90%, room to add weight each round). */
+/** The training max found for a lift, as a share of its estimate (practice: 85 to 90%, room to add weight each round). */
 export const MAX_START = 0.9;
 /** How far a max goes up after a good round, as a share of it, in whole steps (a choice near the usual 5 and 10 lb). */
 const MAX_UP = 0.025;
@@ -115,7 +115,7 @@ export const shareLoad = (L: Loads, max: number, p: number): number => loadNear(
 
 /* Each line's load for one workout, before anything is done. A line on its own reps after the heaviest never goes over
    it. A lighter week takes its share off every load, whatever it came from. */
-/** The loads of a lift's lines: `own`, the number of a line on its own reps; `max`, the plan max; `off`, how much lighter the week is. Null where nothing says one. */
+/** The loads of a lift's lines: `own`, the number of a line on its own reps; `max`, the training max; `off`, how much lighter the week is. Null where nothing says one. */
 export function loadsOf(
   L: Loads,
   lines: readonly SetLine[],
@@ -199,25 +199,25 @@ export function firstGuess(L: Loads, sets: readonly Done[], p: Range, cap: numbe
   return cap == null ? x : Math.min(cap, x);
 }
 
-/* ---------- the plan max ---------- */
+/* ---------- the training max ---------- */
 
 /* A max is of all a lift moves, as every share is, and is kept as a load: less the body weight, where the lift moves it.
    So it can be help on an assisted lift, and never under none added on any other. */
-/** Load `x` as a plan max: down to whole steps of `unit` (5 lb or 2.5 kg). */
+/** Load `x` as a training max: down to whole steps of `unit` (5 lb or 2.5 kg). */
 function wholeMax(L: Loads, x: number, unit: number): number {
   const m = Math.floor(x / unit + EPS) * unit;
   if (L.body > 0) return L.below(0) == null ? Math.max(0, m) : m;
   return Math.max(unit, m);
 }
-/** The plan max a lift's estimate gives, `est` being of all that is moved. */
+/** The training max a lift's estimate gives, `est` being of all that is moved. */
 export const maxStart = (L: Loads, est: number, unit: number): number =>
   wholeMax(L, shareOf(est - L.body, L.body, MAX_START), unit);
-/** The plan max that sets done stand for, by the best of them; null with no rep done. */
+/** The training max that sets done stand for, by the best of them; null with no rep done. */
 function maxOf(L: Loads, sets: readonly Done[], unit: number): number | null {
   const b = bestOf(L, sets);
   return b && maxStart(L, estOf(L, b), unit);
 }
-/** The plan max of a lift that had none, from the workout that finds it: only once its sets are all done (FIND). */
+/** The training max of a lift that had none, from the workout that finds it: only once its sets are all done (FIND). */
 export const findMax = (L: Loads, sets: readonly Done[], unit: number): number | null =>
   sets.length < FIND.sets ? null : maxOf(L, sets, unit);
 /** The higher max to offer after a round, or null: what its all-out sets stand for, where that is far over the one there is. */

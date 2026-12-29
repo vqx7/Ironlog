@@ -239,7 +239,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const crash = !!(t && t.dataset && t.dataset.crash);
     const last = crash ? logBuf.filter(x => x.a === 'render').slice(-1)[0] : null;
     const TABS: Record<string, string> = {
-      today: state.draft ? 'Session' : 'Today',
+      today: state.draft ? 'Workout' : 'Today',
       program: 'Plan',
       dash: 'Stats',
       history: 'History',
@@ -262,7 +262,8 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
      adds it in a build. */
   exSuggest() {
     const m = ui.modal;
-    const e = m && m.kind === 'exEdit' ? state.exercises.find(x => x.id === m.e.id) : null;
+    const id = m && (m.kind === 'exEdit' ? m.e.id : m.kind === 'libOne' ? m.exId : '');
+    const e = id ? state.exercises.find(x => x.id === id) : null;
     if (!e || sheetHeld()) return;
     const sec = (e.secondary || []).map(k => ML[k]).filter(Boolean);
     const msg =
@@ -277,7 +278,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const m = reportOpen();
     if (!m) return;
     // A report opened from the crash screen is already written, so the copy carries it.
-    const txt = asText(m.cat, m.msg && m.msg.trim() ? m.msg.trim() : '(Write it here)', fbContext(m));
+    const txt = asText(m.cat, m.msg && m.msg.trim() ? m.msg.trim() : 'Write it here', fbContext(m));
     if (!(await copied(txt))) {
       closeModal();
       openModal({
@@ -316,7 +317,7 @@ export const REPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       .slice(0, FB_MAX);
     const reply = (acct.user && acct.user.email) || '';
     if (msg.length < FB_MIN) {
-      m.err = `A few more words, please (${FB_MIN} characters or more).`;
+      m.err = `A few more words, please: ${FB_MIN} characters or more.`;
       renderModal();
       return;
     }

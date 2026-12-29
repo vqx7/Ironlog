@@ -3,21 +3,19 @@
    screen starts it on a tick and stops it with the session. */
 
 import { html, render } from 'lit-html';
-import { pad, r1, PERCENT } from './util';
+import { clockOf, r1, PERCENT } from './util';
 import { KEY, log, prefDel, prefGet, prefSet } from './storage';
 import { state } from './store';
 import { say, sayOnce } from './toast';
 
 /** The timer's times, in milliseconds: the bar redrawn, a second, a tip waiting for the toast before it to go, and the first wait before it. */
-const TIMER_MS = { tick: 250, second: 1000, tipFirst: 600, tipShow: 6000 } as const;
+const TIMER_MS = { tick: 250, second: 1000, tipFirst: 600, tipShow: 6000, lets: 350 } as const;
 /** What +15 adds, in seconds. */
 const ADD_S = 15;
 /** The beep: two tones (G5 then C6), when each starts after the first, its gain at the peak, its rise, its fall and its length, in seconds, and the quiet a gain ramps from and to. */
 const BEEP = { hz: [784, 1046], at: [0, 0.22], peak: 0.25, rise: 0.02, fall: 0.18, len: 0.2, quiet: 0.0001 } as const;
 /** The vibration when the rest is over, in milliseconds: on, off, on. */
 const BUZZ = [200, 100, 200] as const;
-/** The seconds in a minute. */
-const MINUTE_S = 60;
 
 /** The rest timer: when it ends (an absolute time, so a hidden tab comes back right), the interval drawing it, whether it has sounded, its full length, what comes after it, and the lift it was started on. */
 export const timer: {
@@ -152,7 +150,12 @@ export function startTimer(sec: number, next?: string, of?: string, row?: string
   timer.fired = false;
   primeAudio();
   const el = bar();
-  if (el) el.hidden = false;
+  if (el?.hidden) {
+    el.hidden = false;
+    // Reps typed, then a button tapped: leaving the field ticks the set, and the bar comes up under the finger. It lets that tap through to the button it was made at.
+    el.classList.add('new');
+    setTimeout(() => el.classList.remove('new'), TIMER_MS.lets);
+  }
   timerBuild();
   timerSave();
   if (!timer.iv) timer.iv = setInterval(tick, TIMER_MS.tick);
@@ -257,7 +260,7 @@ export function tick(): void {
   document.body.classList.toggle('timer-on', !el.hidden);
   const v = el.querySelector('[data-t="v"]'),
     l = el.querySelector('[data-t="l"]');
-  const txt = Math.floor(left / MINUTE_S) + ':' + pad(left % MINUTE_S);
+  const txt = clockOf(left);
   if (v && el.dataset.mode === 'c') {
     const t = left ? txt : 'Go';
     if (v.textContent !== t) v.textContent = t;
@@ -266,7 +269,7 @@ export function tick(): void {
     const t = left ? txt : 'Go';
     if (v.textContent !== t) v.textContent = t;
     // Once the rest is over the line says only that (V, 2026-11-04: no next set on the time-up card).
-    const lt = left ? 'Rest' + (timer.next ? ' · ' + timer.next : '') : 'Rest done';
+    const lt = left ? timer.next || 'Rest' : 'Rest done';
     if (l.textContent !== lt) l.textContent = lt;
   }
   el.classList.toggle('done', !left);

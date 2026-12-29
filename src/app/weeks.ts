@@ -10,6 +10,7 @@ import {
   activeRoutineIn,
   deloadDayIn,
   isRestWeekIn,
+  pushesIn,
   restDayIn,
   restDaysOfWeekIn,
   sortedSessionsIn,
@@ -21,7 +22,7 @@ import { addDays, andList, dayOfWeek, daysBetween, EPS, WEEK_DAYS, SUNDAY, PERCE
 import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE } from './formulas';
 import { sessCmp } from './records';
 import { firstDate } from './charts';
-import { fmtDateFrom } from './format';
+import { fmtDateFrom, workoutName } from './format';
 import { IDXIn, dateIndexIn, weekSessionsIn } from './logindex';
 import { MK, REGIONS } from './library';
 import { BLOCK_WEEKS_DEFAULT } from './layout';
@@ -68,11 +69,15 @@ interface AvgMeta {
   _ff: boolean;
   _back: boolean;
   _conf: Record<string, number>;
+  /** Every working set done, however easy it was rated. */
+  _done: Record<string, number>;
+  /** What the plan held in those weeks, as it was then. */
+  _held: Record<string, number>;
   _mix: Record<string, boolean>;
 }
 
-/** A weekly average: hard sets a week per muscle, with what it says about itself (AvgMeta). */
-type WeeklyAvg = Record<string, number> & AvgMeta;
+/** A weekly average: sets a week per muscle, with what it says about itself (AvgMeta). */
+export type WeeklyAvg = Record<string, number> & AvgMeta;
 
 /* Where the weeks are counted from: the log's first session, or the first
    after its last break of more than BACK_DAYS with nothing logged (else a
@@ -118,13 +123,13 @@ export function firstFullWeekIn(M: Model): string | null {
    from then on would read below target, and be told to add sets, for the
    month it stayed in the average. */
 /** Why the first week is left out of the averages, in the Guide's words. */
-export const FIRST_WEEK_REASON = 'the week your loads are found, when sets usually end well short of failure';
+export const FIRST_WEEK_REASON = 'the week you find your weights, so most sets end early';
 
 /** The same, as the coach, the radar's tip and Volume say it. */
-const FIRST_WEEK_WHY = `Your first week is left out of the weekly averages: it is ${FIRST_WEEK_REASON}.`;
+const FIRST_WEEK_WHY = `Your first week isn't in the averages. It's ${FIRST_WEEK_REASON}.`;
 
 /** The same for a first week back after a break of more than 4 weeks (logStartIn). */
-const BACK_WEEK_WHY = `Your first week back after a break of more than ${BACK_DAYS / WEEK_DAYS} weeks is left out of the weekly averages: like a first week, it is ${FIRST_WEEK_REASON}.`;
+const BACK_WEEK_WHY = `Your first week back after more than ${BACK_DAYS / WEEK_DAYS} weeks off isn't in the averages. Like a first week, it's ${FIRST_WEEK_REASON}.`;
 
 /** The first week the weekly averages count, or null with nothing logged. */
 export function avgFirstWeekIn(M: Model): string | null {
@@ -180,7 +185,7 @@ export function avgWeeksTxt(
 /** The weeks an average or a block leaves out, in words ("a lighter week and 2 rest weeks left out"), or '' with none. */
 export function leftOutTxt(light: number, rest: number, brk: number): string {
   const out = [
-    light ? (light === 1 ? 'a lighter week' : `${light} lighter weeks`) : '',
+    light ? (light === 1 ? 'a deload week' : `${light} deload weeks`) : '',
     rest ? (rest === 1 ? 'a rest week' : `${rest} rest weeks`) : '',
     brk ? (brk === 1 ? 'a week with a break' : `${brk} weeks with a break`) : ''
   ].filter(Boolean);
@@ -231,7 +236,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   const cur = weekStartIn(M, M.today());
   let weeks = 0;
   const tot: Record<string, number> = {},
-    con: Record<string, number> = {};
+    con: Record<string, number> = {},
+    all: Record<string, number> = {};
   const ff = avgFirstWeekIn(M);
   const back = judgedFromIn(M, addDays(cur, -WEEK_DAYS * 2 * n));
   /* The last n weeks, but a lighter week among them is skipped and the
@@ -282,6 +288,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
     for (const m in ws) tot[m] = (tot[m] || 0) + ws[m];
     const wc = I.weekConf[wk] || {};
     for (const m in wc) con[m] = (con[m] || 0) + wc[m];
+    const wa = I.weekDone[wk] || {};
+    for (const m in wa) all[m] = (all[m] || 0) + wa[m];
   }
   // Only lighter weeks in reach: those, rather than nothing.
   if (!weeks && extra && !lightToo) return avgWeeksIn(M, n, true);
@@ -290,13 +298,18 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   // dividing by 4 when only 2 weeks were logged halved every muscle and
   // produced false "under band" flags after any break.
   const out: Record<string, number> = {},
-    conf: Record<string, number> = {};
+    conf: Record<string, number> = {},
+    done: Record<string, number> = {};
   for (const m in tot) out[m] = tot[m] / weeks;
   for (const m in con) conf[m] = con[m] / weeks;
+  for (const m in all) done[m] = all[m] / weeks;
   // Workouts a week over the same weeks, and those the weeks asked: read before how the sets were done (setsAdviceIn).
   const sess = used.reduce((a, wk) => a + weekSessionsIn(M, wk), 0) / weeks;
   const need = used.every(wk => weekPlanIn(M, wk).r) ? used.reduce((a, wk) => a + weekNeedIn(M, wk), 0) / weeks : null;
   const ask = weeksAskIn(M, used);
+  const held: Record<string, number> = {};
+  for (const m of MK)
+    held[m] = used.reduce((a, wk) => a + (weekPlannedIn(M, wk)?.[m] ?? 0) * weekShareIn(M, wk), 0) / weeks;
   Object.defineProperty(out, '_sess', { value: sess, enumerable: false });
   Object.defineProperty(out, '_need', { value: need, enumerable: false });
   Object.defineProperty(out, '_ask', { value: ask, enumerable: false });
@@ -312,8 +325,10 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   // Cut short by a first week back after a break, not the log's first.
   Object.defineProperty(out, '_back', { value: ffHit && logBackIn(M), enumerable: false });
   Object.defineProperty(out, '_conf', { value: conf, enumerable: false });
+  Object.defineProperty(out, '_done', { value: done, enumerable: false });
+  Object.defineProperty(out, '_held', { value: held, enumerable: false });
   Object.defineProperty(out, '_mix', { value: cycleMixIn(M, used, out, ask), enumerable: false });
-  // The thirteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
+  // The fifteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
   return out as WeeklyAvg;
 }
 
@@ -388,6 +403,11 @@ function weeksAskIn(M: Model, weeks: readonly string[]): MuscleSets {
 function paceShare(R: Routine, sess: number): number {
   const most = workoutsAWeek(R);
   return most ? Math.min(most, Math.max(plannedPerWeek(R), sess)) / most : 1;
+}
+/** The workouts a week a cycle in use holds its sets at, `sess` done, where that is under the average Plan counts by; null where Plan's number is the one to reach. */
+export function slowerPaceIn(M: Model, sess: number): number | null {
+  const R = activeRoutineIn(M);
+  return paceShare(R, sess) < 1 ? Math.max(plannedPerWeek(R), sess) : null;
 }
 /** The hard sets a week the plan in use holds for a muscle at `sess` workouts a week, or null with no plan followed. */
 export function planAtPaceIn(M: Model, m: MuscleKey, sess: number): number | null {
@@ -466,7 +486,7 @@ export function weeksAvgIn(M: Model, wks: readonly string[]): Record<string, num
    fell in the weeks averaged (cycleMixIn). */
 /** Why a muscle reads on plan though short of its target, behind an i on the map, Volume, Muscles and the coach. */
 export const ON_PLAN_TIP =
-  'Your routine runs as a cycle, so some weeks hold fewer of the days that train a muscle. Every session and set it had due in these weeks was done, and over the whole cycle it reaches the target.';
+  'Your routine runs as a cycle, so some weeks have fewer days for a muscle. You did everything it had due, and it hits its target over the full cycle.';
 
 /** Weekly sets as the screens hand them on: an average carries what its weeks asked and the muscles on plan in it. */
 export type WeeklySets = MuscleSets & { readonly _ask?: MuscleSets; readonly _mix?: Readonly<Record<string, boolean>> };
@@ -733,9 +753,9 @@ function weekLowIn(M: Model, ws: string): 'lighter' | 'rest' | 'off' | null {
   return kind === 'rest' || kind === 'lighter' ? kind : weekSessionsIn(M, ws) ? null : 'off';
 }
 
-/* Whether a week met its plan, for the streak, adherence and the reason under a streak of 0. A workout of last week still
-   open makes its week wait, neither met nor short, where finishing it is all the week lacks: until the end of this
-   week, when it counts as it stands. Never cached: a workout opened or closed changes no saved session. */
+/* Whether a week met its plan: what was done against what it asked, for adherence. A workout of last week still open
+   makes its week wait, neither met nor short, where finishing it is all the week lacks: until the end of this week,
+   when it counts as it stands. Never cached: a workout opened or closed changes no saved session. */
 /** Whether the week starting `ws` had the sessions it asked for ('met'), asked none ('none'), fell short ('short'), or waits on a workout left open ('waits'). */
 function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const need = weekNeedIn(M, ws),
@@ -746,6 +766,25 @@ function weekDoneIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
   const open = !!d && !d.editingId && weekStartIn(M, d.date) === ws;
   return open && n + 1 >= need && ws === addDays(weekStartIn(M, M.today()), -WEEK_DAYS) ? 'waits' : 'short';
 }
+/* The streak forgives what adherence counts: a short week with a day the lifter set as lighter, or a day an injury was
+   being looked after, neither adds to it nor ends it. A deload, a rest and an injury never count against a lifter there;
+   how many planned workouts were done is still said as it was (adherenceIn). */
+/** What makes a week count, and what never ends the streak, as Rewards and Stats' Consistency both say it. */
+export const STREAK_RULE =
+  'Do as many workouts as your plan has, any kind, and the week counts. A deload, rest, or injury never ends your streak.';
+/** The week starting `ws` as the streak reads it: weekDoneIn's answer, a short week with a lighter day or an injury looked after read as one that asked nothing. */
+function weekForStreakIn(M: Model, ws: string): 'met' | 'none' | 'short' | 'waits' {
+  const was = weekDoneIn(M, ws);
+  if (was !== 'short') return was;
+  const spared =
+    hurtWeekIn(M, ws) || Array.from({ length: WEEK_DAYS }, (_, i) => addDays(ws, i)).some(x => deloadDayIn(M, x));
+  return spared ? 'none' : 'short';
+}
+/** Whether an injury was being looked after on a day of the week starting `ws`: flagged by its end, and not cleared before it began. */
+function hurtWeekIn(M: Model, ws: string): boolean {
+  const end = addDays(ws, SUNDAY);
+  return (M.s.injuries || []).some(j => !!j.date && j.date <= end && (j.to === undefined || j.to >= ws));
+}
 
 /** The sessions a past week planned as it is known to have ended (weekPlanKnownIn), or null when nothing says, or it was a
     Freestyle week, which asks one session and is said by its sessions alone. */
@@ -754,11 +793,8 @@ export function weekRecordedIn(M: Model, ws: string): number | null {
   return P && P.r ? P.n : null;
 }
 
-/** The weeks the streak looks back over: two years of them. */
-const STREAK_WEEKS = 104;
-
 /* Consecutive weeks in which you trained at least as many days as the routine
-   plans (weekDoneIn). The current week joins the streak once it is met, and does not break
+   plans (weekForStreakIn). The current week joins the streak once it is met, and does not break
    it before it is over. Rest weeks are skipped, and so is last week while it waits on a workout left open. */
 export function weekStreakIn(M: Model): { weeks: number; best: number; need: number; thisWeek: number; done: boolean } {
   const need = planOf(M.s).n;
@@ -768,29 +804,49 @@ export function weekStreakIn(M: Model): { weeks: number; best: number; need: num
   const needNow = weekNeedIn(M, cur);
   const done = needNow > 0 && thisWeek >= needNow;
   if (!M.s.sessions.length) return { weeks: 0, best: 0, need, thisWeek: 0, done: false };
-  const first = weekStartIn(M, sortedSessionsIn(M)[0].date);
-  let run: number | null = null,
-    cnt = 0,
+  let cnt = 0,
     best = 0;
-  for (let k = 1; k <= STREAK_WEEKS; k++) {
-    const wk = addDays(cur, -WEEK_DAYS * k);
-    if (wk < first) break;
-    const was = weekDoneIn(M, wk);
-    if (was === 'none' || was === 'waits') continue;
-    if (was === 'met') {
-      cnt++;
-      best = Math.max(best, cnt);
-    } else {
-      if (run == null) run = cnt;
-      cnt = 0;
-    }
+  for (const w of weeksWasIn(M)) {
+    if (w.was === 'none' || w.was === 'waits') continue;
+    cnt = w.was === 'met' ? cnt + 1 : 0;
+    best = Math.max(best, cnt);
   }
-  if (run == null) run = cnt;
-  const weeks = run + (done ? 1 : 0);
+  const weeks = cnt + (done ? 1 : 0);
   return { weeks, best: Math.max(best, weeks), need, thisWeek, done };
 }
 
-/** The planned sessions done and asked for over the last AVG_WEEKS full weeks, and how many of these weeks count, for adherence: each week's as the streak reads it, its extra sessions not counted. */
+/** A week of the log as the streak reads it (weekForStreakIn). */
+interface WeekWas {
+  ws: string;
+  was: 'met' | 'none' | 'short' | 'waits';
+}
+/* The whole log, not its last two years: a best run from three years back is still the lifter's best (Rewards). The
+   weeks before last are read once a change of the log and a day, with the analytics; last week alone can wait on the
+   workout open, so it is read each time. */
+/** Every week of the log before this one, oldest first, as the streak reads each. */
+export function weeksWasIn(M: Model): WeekWas[] {
+  const on = M.today(),
+    last = addDays(weekStartIn(M, on), -WEEK_DAYS);
+  if (!M.c._was || M.c._was.on !== on) {
+    const list: WeekWas[] = [];
+    const day0 = M.s.sessions.reduce((d, s) => (!d || s.date < d ? s.date : d), '');
+    if (day0)
+      for (let ws = weekStartIn(M, day0); ws < last; ws = addDays(ws, WEEK_DAYS))
+        list.push({ ws, was: weekForStreakIn(M, ws) });
+    M.c._was = { on, list, from: day0 ? weekStartIn(M, day0) : '' };
+  }
+  const { list, from } = M.c._was;
+  return from && from <= last ? [...list, { ws: last, was: weekForStreakIn(M, last) }] : list;
+}
+/** The workout that gave the week starting `ws` the workouts it asked for, its last one needed: its day and id; null for a week that did not have them. */
+export function weekMetByIn(M: Model, ws: string): { date: string; sid: string } | null {
+  const need = weekNeedIn(M, ws),
+    end = addDays(ws, SUNDAY);
+  const by = sortedSessionsIn(M).filter(x => x.date >= ws && x.date <= end)[need - 1];
+  return need > 0 && by ? { date: by.date, sid: by.id } : null;
+}
+
+/** The planned sessions done and asked for over the last AVG_WEEKS full weeks, and how many of these weeks count, for adherence: each week's as it was, a short one with an injury or a lighter day too, its extra sessions not counted. */
 export function adherenceIn(M: Model): { weeks: number; done: number; need: number } {
   const cur = weekStartIn(M, M.today());
   const first = firstFullWeekIn(M);
@@ -844,16 +900,16 @@ interface StreakWhy {
   open?: true;
   day?: string | undefined;
 }
-/** The reason to say beside the streak: last week's workout still open, or, at 0, what the week that ended it lacked; null when there is nothing to say, or when that week is the log's first, part of a week. */
+/** The reason to say beside the streak: last week's workout still open, or, at 0, what the week that ended it lacked; null when there is nothing to say, or when that week is the log's first, part of a week. A lifter who turned Push Me to Progress off is never told what was missed. */
 export function streakWhyIn(M: Model): StreakWhy | null {
   const last = addDays(weekStartIn(M, M.today()), -WEEK_DAYS);
   const d = M.s.draft;
   if (d && weekDoneIn(M, last) === 'waits')
-    return { text: `${d.dayName || 'A workout'} from ${DAYS[dayOfWeek(d.date)]} is still open`, open: true };
+    return { text: `${workoutName(d, 'A workout')} from ${DAYS[dayOfWeek(d.date)]} is still open`, open: true };
   const first = firstFullWeekIn(M);
-  if (!first || weekStreakIn(M).weeks > 0) return null;
+  if (!first || !pushesIn(M) || weekStreakIn(M).weeks > 0) return null;
   let ws = last;
-  while (ws >= first && weekDoneIn(M, ws) !== 'short') ws = addDays(ws, -WEEK_DAYS);
+  while (ws >= first && weekForStreakIn(M, ws) !== 'short') ws = addDays(ws, -WEEK_DAYS);
   if (ws < first) return null;
   const when = ws === last ? 'last week' : `the week of ${fmtDateFrom(ws, M.today())}`;
   const n = weekSessionsIn(M, ws),
@@ -904,10 +960,10 @@ export function recentLighterIn(M: Model, days: number): string | null {
 
 /** What a lighter week is, in the words the Guide and Stats say it (idxLightWeeks, lighterTally). */
 export const LIGHTER_WEEK_WORDS =
-  'more than half its sessions done lighter, two or more deload sessions done lighter at its end, or one done lighter in a deload of 2 days or more you set';
+  'more than half of its workouts lighter, two or more lighter deload workouts in a row at its end, or a lighter workout in a deload of 2 days or more that you set';
 
 /** The tip beside Consistency's line on the last lighter week: what counts, and what reads it. */
-export const LIGHTER_WEEK_TIP = `Lighter week: ${LIGHTER_WEEK_WORDS}. Rest weeks and weeks with nothing trained count too. Left out of weekly averages; no lighter week offered within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
+export const LIGHTER_WEEK_TIP = `A week counts as a deload when most of its workouts were lighter, or when you set one. The **Guide** has the full rule. Rest weeks and weeks off count here too. They stay out of your averages, and no deload is suggested within ${DELOAD_GAP_DAYS / WEEK_DAYS} weeks of one.`;
 
 /* The last lighter week, said in Consistency on Stats, by the averages' and
    the offer of a lighter week's own reading, so it never names a week they count

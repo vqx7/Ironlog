@@ -50,7 +50,8 @@ const readRows = raw => {
       if (ex.timed) continue;
       if (t && t.kind === 'load' && !stays) see('a new load: the target\'s own reps', grays.every(r => r === (t.r ?? t.repMin)), { grays, want: t.r ?? t.repMin });
       if (t && t.kind === 'load' && stays) see('the same load, for the top of the plan or more: that or last time\'s more', grays.every((r, i) => r >= t.repMin && (r === t.repMin || !!b.basis || !!b.prevOff || (last[i] && last[i].r === r))), { grays, last, want: t.repMin });
-      if (t && t.kind === 'reps' && !b.basis && !b.prevOff) b.sets.forEach((_, i) => { const x = last[i]; if (x && x.w === L.typedLabel(ex, t.w, L.effU(b, i))) see('last time\'s load: last time\'s reps', grays[i] === x.r || (x.r < p.repMin && grays[i] === p.repMin), { i, gray: grays[i], last: x }); });
+      // One more where the target asks every set for one (3.0; nextload.ts, oneMore).
+      if (t && t.kind === 'reps' && !b.basis && !b.prevOff) b.sets.forEach((_, i) => { const x = last[i]; if (x && x.w === L.typedLabel(ex, t.w, L.effU(b, i))) see('last time\'s load: last time\'s reps', grays[i] === x.r + (t.more && x.r < p.repMax ? 1 : 0) || (x.r < p.repMin && grays[i] === p.repMin), { i, gray: grays[i], last: x }); });
       if (!(w0 > 0) || !t || ex.assist) continue;
       // The first row at loads up and down from the one asked: more load never shows more reps, and less never fewer (a load the app would ask about, under the bar, apart).
       let was = null;

@@ -68,7 +68,7 @@ export interface Exercise {
   bwf?: number | undefined;
   maxLoad?: number | undefined;
   barKg?: number | undefined;
-  goal?: { w: number; r: number } | undefined;
+  goal?: LiftGoal | undefined;
   /** The unit this lift's equipment is marked in, when the lifter set it on the lift; absent, the app's unit. */
   unit?: 'kg' | 'lb' | undefined;
   /** The names the lifter gave the machines this lift was done on, by each machine's key (machineKeys); absent until one is named. */
@@ -105,16 +105,20 @@ export interface Exercise {
   /** The lift's machines the lifter said are one (Join): each joined machine's key, with the key of the one it counts as
       (model.ts machineOf). No workout changes. Last, where a build before it keeps the fields it does not know. */
   machineIs?: Record<string, string> | undefined;
-  /** The plan max (kg, a load: less the body weight where the lift moves it) every percent of its plans is of, as typed or filled in, the unit it was in and the day; what the rounds done since made of it is read from the log (planmax.ts). */
+  /** The training max (kg, a load: less the body weight where the lift moves it) every percent of its plans is of, as typed or filled in, the unit it was in and the day; what the rounds done since made of it is read from the log (planmax.ts). */
   pmax?: number | undefined;
   pmaxU?: Unit | undefined;
   pmaxOn?: string | undefined;
-  /** How far the plan max goes up after a good round (kg), as typed in `pmaxU`; absent, about 2.5%. */
+  /** How far the training max goes up after a good round (kg), as typed in `pmaxU`; absent, about 2.5%. */
   pmaxBy?: number | undefined;
+  /** The share its load goes up by, in percent ("Load Jump %"), on every day; absent until typed, when its plan's days say it (loadsteps.ts jumpOfIn). */
+  jump?: number | undefined;
+  /** The goals reached and since replaced or removed, oldest first (GoalMet); absent until there is one. Last. */
+  goalsMet?: GoalMet[] | undefined;
 }
 
 /** One line of a lift's plan: `n` sets of `lo` to `hi` reps. Where its load comes from (formulas.ts `sourceOf`): `off`, a
-    share under the heaviest line's (0.1 is 10% lighter); `pc`, a share of the lift's plan max; neither, its own reps.
+    share under the heaviest line's (0.1 is 10% lighter); `pc`, a share of the lift's training max; neither, its own reps.
     `top` marks the heaviest line, where the fewest reps wouldn't say it; `out`, that its last set is an all-out one;
     `rest` its rest in seconds, absent where it is the lift's. */
 export interface SetLine {
@@ -129,10 +133,10 @@ export interface SetLine {
 }
 /** What one line of a lift was, on a workout's exercise: its marks (SetLine's), and what the plan made of them that day.
     `i`, its place after the lift's first line, absent on the first; `wk`, the week of the plan it is, of how many;
-    `max`, the plan max its percent was taken of (kg); `at`, the load the plan asked (kg) where it takes a share of
+    `max`, the training max its percent was taken of (kg); `at`, the load the plan asked (kg) where it takes a share of
     another's, or in a lighter week, so its sets say nothing of a number of their own (what was asked once a set that day
     fell short is not kept: it is lighter); `held`, that the app itself asked it lighter that day, after a set that fell
-    short; `find`, that it is the workout that finds the lift's plan max; `less`, how much lighter its week was; `all`, on a lift of several lines, weeks or percentages, the
+    short; `find`, that it is the workout that finds the lift's training max; `less`, how much lighter its week was; `all`, on a lift of several lines, weeks or percentages, the
     sets the lift had that day over all its lines, and how many of them all-out, since a line left out is not saved. */
 export interface LineMark extends Pick<SetLine, 'out' | 'top' | 'off' | 'pc'> {
   i?: number | undefined;
@@ -234,7 +238,13 @@ export interface LoggedSet {
   /** The unit `w` was entered in; last, where a build before it keeps the unknown field. Saved only where the number
       does not give it (merge.ts storedJson); read with it always (normalize.ts unitField). */
   u?: Unit | undefined;
+  /** Partials done after its full reps. A set of partials alone has 0 reps. */
+  pt?: number | undefined;
+  /** The reps of each side, left first, where they differ on a lift done one side at a time: `r` is the weaker side's. */
+  lr?: Sides | undefined;
 }
+/** The reps of a set's two sides, left first. */
+export type Sides = [number, number];
 
 /** A set's load and reps as the app asked them (LoggedSet's sg). */
 export type Asked = [number | null, number | null];
@@ -349,6 +359,22 @@ export interface Measurement {
   neck?: number | undefined;
 }
 
+/** A lift's goal: a load (added load on a bodyweight lift) for a number of reps, and the day it was set, from which a
+    set can reach it (rewards.ts); a goal set before that day was kept has none, and any set reaches it. */
+export interface LiftGoal {
+  w: number;
+  r: number;
+  on?: string | undefined;
+}
+/** A goal reached and since replaced or removed, kept so that what it earned stays (rewards.ts): its load, reps, the
+    unit it was set in and the day it was set. The day it was reached is read from the log each time. */
+export interface GoalMet {
+  w: number;
+  r: number;
+  u?: Unit | undefined;
+  on: string;
+}
+
 /** An injury the lifter flagged: a muscle or a joint (`m`), since `date` ('' when a damaged save had none: normalize.ts). */
 export interface Injury {
   id: string;
@@ -357,6 +383,9 @@ export interface Injury {
   date: string;
   /** The day Today asks how to come back, after a length picked when it was flagged; absent until cleared. */
   ask?: string | undefined;
+  /** The day it was cleared: absent while it is looked after. Kept after, so the weeks it covered stay known and a
+      streak does not fall the day the lifter heals (weeks.ts weekDoneIn); nothing else reads a cleared one. */
+  to?: string | undefined;
 }
 
 /** Days off the plan or done lighter, from `from` to `to`, both included (breaks.ts). Its id is its first day, as a day
@@ -456,6 +485,8 @@ interface EngineSettings {
   blockWeeks?: 'auto' | 4 | 5 | 8 | undefined;
   /** Push Me to Progress turned off: every lift is held (model.ts holdsIn), and the coach asks for nothing. Absent, on. */
   push?: false | undefined;
+  /** "Mark All Done Fills In": 'mine', the sets left show the last set done, its load and reps, in gray ("My Last Set"); absent, what the app suggests. */
+  fillFrom?: 'mine' | undefined;
 }
 
 /** Every setting as normalize() keeps it: the engine's, and the rest
@@ -618,6 +649,9 @@ export interface DraftSet {
   ap?: number | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u), absent with no load; last, as there. */
   u?: Unit | undefined;
+  /** Its partials and its two sides' reps (LoggedSet). */
+  pt?: number | undefined;
+  lr?: Sides | undefined;
 }
 
 /** One entry of the error log Settings can copy: when, the area, the message, the build, and the first lines of the stack. */
@@ -644,9 +678,26 @@ export interface Target {
   to?: number | undefined;
   /** The reps to expect of each set at a load that gives fewer than the plan's at first (in gray on a rep range; a plan of one number shows that number). */
   r?: number | undefined;
-  /** The one set asked for more reps than last time (counted from 0) and the reps asked of it, after three workouts the same; absent otherwise. */
-  one?: [number, number] | undefined;
+  /** The reps asked of each set where they are one more than last time's (nextload.ts oneMore); absent otherwise. */
+  more?: readonly number[] | undefined;
 }
+
+/** A load in kg and the unit it was entered in, null with none stored. */
+export type LoadIn = readonly [number, Unit | null];
+
+/** Last time's sets as a workout shows them: each as said ("260×6"), for the Last column, with their reps and their day,
+    and whether some of that day's are not among them. */
+export interface LastSets {
+  prev?: string[] | undefined;
+  prevR?: number[] | undefined;
+  /** The load of each, with the unit it was entered in. */
+  prevL?: LoadIn[] | undefined;
+  prevOn?: string | undefined;
+  prevOff?: true | undefined;
+}
+
+/** A target beside its load: the number to reach, then what it is of ("18+", "total reps"). */
+export type Need = readonly [string, string];
 
 /** One exercise in the session in progress: its plan, its rows, the target
     and suggestion it started with, an adjustment made mid-session,
@@ -656,7 +707,7 @@ export interface Target {
     trimmed on builds up to r53, and is neither written nor read now. An edit
     from History keeps the saved range (`keepRR`); an exercise held for an
     injury carries its key (`inj`). */
-export interface DraftBlock {
+export interface DraftBlock extends LastSets {
   /** The exercise's own id in this session, which a move or a merge keeps; absent on a session begun on a build before r46. */
   bid?: string | undefined;
   exId: string;
@@ -683,13 +734,17 @@ export interface DraftBlock {
   full?: number | undefined;
   tgt?: Target | null | undefined;
   target?: string | undefined;
+  /** What stands over the strip's number where it is no target (Suggestion's `head`). */
+  head?: string | undefined;
+  /** The same target in the fewest words, for the strip. */
+  need?: Need | undefined;
   /** The next sets adjusted from a set: at the row it came from, whose id (`rid`) keeps it on that row when rows are added above; the load they take and the one they had, the reps the estimate expects there, up or down, and why. */
   adj?: NextSetsAdj | null | undefined;
   /** Keep as it was: no adjustment for this exercise for the rest of the session. */
   adjOff?: boolean | undefined;
+  /** "Same as Last Time": its sets left show last time's in gray, load and reps, in place of today's ask. */
+  same?: true | undefined;
   sw?: number | null | undefined;
-  prev?: string[] | undefined;
-  prevOff?: boolean | undefined;
   last?: string | undefined;
   /** The suggestion's words, shown under the exercise when it has no target. */
   hint?: string | undefined;

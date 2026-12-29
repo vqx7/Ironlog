@@ -92,7 +92,8 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     D.has = id => page.evaluate(id => window.__ironlog.state.sessions.some(s => s.id === id) && ((window.__ironlog.storedText ? window.__ironlog.storedText() : localStorage.getItem('ironlog.v1')) || '').includes(id), id);
     // The phone's sign-in as if it had sat closed past its expiry: the server's token expired, and the phone's record of it says so too.
     D.expire = async email => { fake.expireTokens(email); await page.evaluate(() => { const k = 'ironlog.auth'; const s = JSON.parse(localStorage.getItem(k)); s.expires_at = Math.floor(Date.now() / 1000) - 10; localStorage.setItem(k, JSON.stringify(s)); }); };
-    D.openData = () => page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
+    // Settings > Your Data, where the account is (3.0): a row with its email and "Sign Out", and one for where the save stands.
+    D.openData = async () => { await page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); }); await page.click('#view [data-act="setOpen"][data-g="data"]'); await wait(100); };
     D.text = sel => page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
     // The first toast after `since` other than the ones listed, waited for up to ms.
     D.answer = async (since, ms, not) => { const end = Date.now() + ms; while (Date.now() < end) { const t = (await D.toasts()).find(x => x.at >= since && !not.includes(x.text)); if (t) return t; await wait(250); } return null; };
@@ -264,9 +265,9 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     await D.page.reload(); await D.ready(); await wait(5000);
     const menu = await D.menu();
     await D.openData();
-    const panel = await D.text('#acctPanel'), info = await D.text('#syncInfo');
+    const panel = await D.text('#view .nav:has([data-act="acctSignOut"])'), info = await D.text('#syncInfo');
     const v = { user: await D.user(), menu, panel, info };
-    ok(v.user === 'away@example.com' && menu === 'Offline, saved on this device' && /^Signed in as away@example\.com/.test(panel || '') && /Waiting to Save/.test(info || '') && /It reaches your account once back online\./.test(info || ''), 'it says it is signed in and waiting, in the words a signed-in phone uses offline (r63: "Saved on this phone only. Create an account")', v);
+    ok(v.user === 'away@example.com' && menu === 'Offline, saved on this device' && /^away@example\.com .*Sign Out$/.test(panel || '') && /Waiting to Save/.test(info || '') && /Saved on this phone\. Your account gets it once back online/.test(info || ''), 'it says it is signed in and waiting, in the words a signed-in phone uses offline (r63: "Saved on this phone only. Create an account")', v);
     ok(await D.has('sE1'), 'the log stays on the phone');
     await D.log('sE2');
     await D.ctx.setOffline(false); D.st.offline = false;
@@ -286,7 +287,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     await D.log('sF1'); await D.ev(() => window.__ironlog.flush()); await D.allSent();
     await D.ctx.setOffline(true); D.st.offline = true;
     await D.openData();
-    await D.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150);
+    await D.page.click('#view [data-act="acctSignOut"]'); await wait(150);
     const t = Date.now();
     await D.page.click('#modal [data-act="mAlt"]');
     const out = await D.answer(t, 10000, []);
@@ -299,7 +300,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
 
   /* F7, the signal gone for a while: a sync tried without it ends "offline" and leaves nothing unsent, so "Sign Out" asks
      its usual question, as it does once the app is opened again with no signal; with a change made since, it says so.
-     2.96 said "Some changes have not reached your account" of a log the account held whole, four seconds after the signal
+     2.96 said "Some changes haven't reached your account" of a log the account held whole, four seconds after the signal
      went and on every open without one (NEW-472). The workout is typed, ticked and finished on the screen: what "Finish"
      saves is what the next open reads, or it reads as changed and is sent again. */
   const f7b = only('f7b', async () => {
@@ -314,7 +315,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
       await D.page.click(`#blk-0 [data-act="sDone"][data-s="${s}"]`); await wait(200);
     }
     await D.page.click('#view [data-act="finish"]'); await wait(300);
-    for (let k = 0; k < 5; k++) { const kind = await D.ev(() => { const m = window.__ironlog.ui.modal; return m ? m.kind : null; }); if (!kind) break; if (kind === 'confirm') await D.page.click('#modal [data-act="mOk"]'); else await D.ev(() => window.__ironlog.ACT.mClose()); await wait(300); }
+    for (let k = 0; k < 5; k++) { const kind = await D.ev(() => { const m = window.__ironlog.ui.modal; return m ? m.kind : null; }); if (!kind) break; if (kind === 'confirm') await D.page.click('#modal [data-act="mOk"]'); else if (kind === 'finish') await D.page.click('#modal [data-act="finSave"]'); else await D.ev(() => window.__ironlog.ACT.mClose()); await wait(300); }
     await D.ev(() => window.__ironlog.flush()); await D.allSent();
     // The one workout, its fields in one order.
     const one = () => D.ev(() => { const by = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, by(v[k])])) : Array.isArray(v) ? v.map(by) : v); const s = window.__ironlog.state.sessions; return { n: s.length, id: (s[0] || {}).id, t: JSON.stringify(by(s[0] || null)) }; });
@@ -324,7 +325,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     // The app left and come back to, which tries a sync at once.
     for (const v of ['hidden', 'visible']) await D.ev(v => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
     const offline = () => until(async () => (await D.cloud()).status === 'offline', 15000, 100);
-    const asks = async () => { await D.openData(); await D.page.click('#acctPanel [data-act="acctSignOut"]'); await wait(150); return (await D.text('#modal')) || ''; };
+    const asks = async () => { await D.openData(); await D.page.click('#view [data-act="acctSignOut"]'); await wait(150); return (await D.text('#modal')) || ''; };
     const usual = t => /^Sign out\? Your log is saved in your account\./.test(t) && /Sign Out, Keep a Copy on This Phone/.test(t);
     const tried = await offline(), all = await asks();
     ok(tried && usual(all), 'everything sent, then no signal and a sync tried: "Sign Out" asks its usual question, and never says changes are missing from the account (2.96: "Not in Your Account Yet")', { tried, all });
@@ -334,7 +335,7 @@ const MENU = () => { const el = document.getElementById('saveState'); return el 
     ok(again && usual(reopened), 'opened again with no signal, "Sign Out" asks its usual question too (2.96: "Not in Your Account Yet")', { again, reopened });
     await D.log('sG2');
     const some = await asks();
-    ok(/^Not in Your Account Yet Some changes have not reached your account\./.test(some), 'a workout logged since, not sent: it says so', some);
+    ok(/^Not in Your Account Yet Some changes haven't reached your account\./.test(some), 'a workout logged since, not sent: it says so', some);
     await D.ev(() => { const L = window.__ironlog; L.ACT.mClose(); L.state.sessions = L.state.sessions.filter(s => s.id !== 'sG2'); L.invalidate(); L.saveNow(); });
     await asks();
     const t = Date.now();

@@ -1,34 +1,28 @@
 /* Words and numbers as the screens and the engine's sentences say them:
    dates, times, durations, rep ranges and counts, and the date words the
    engine uses. Durations are worded only by estMin, which tests/hygiene.js
-   enforces. Layer 2, beside the engine whose sentences use it; a few words here read the clock (fmtDateRow and
+   enforces. Layer 2, beside the engine whose sentences use it; a few words here read the clock (fmtDate, whenWords and
    todayEye) and so may never be reached from the engine (tests/hygiene.js). */
 
 import type { Plan } from './types';
-import { parse, today, yearOf, r1, r3 } from './util';
+import { WEEK_DAYS, dayOfWeek, daysBetween, parse, today, yearOf, r1, r3 } from './util';
 import { EFFORT_TOP } from './records';
 import { isMissed } from './setkinds';
 
+/* ---------- a workout's name ---------- */
+
+/** A workout's name as a screen says it. Older builds wrote "(deload)" or "(lighter)" after the day's name; the workout's own marks say that, as a tag. */
+export const workoutName = (s: { dayName?: string | null | undefined }, none = 'Workout'): string =>
+  (s.dayName || none).replace(/ \((?:lighter|deload)\)$/i, '');
+/** The tag beside it: a deload workout, or one made lighter. */
+export const easyTag = (s: { deload?: boolean | undefined; light?: boolean | undefined }): string =>
+  s.deload ? 'Deload' : s.light ? 'Lighter' : '';
+
 /* ---------- dates and times ---------- */
 
-// History rows sit under a week header, so the year only shows when it is not this one.
-export const fmtDateRow = (s: string): string =>
-  parse(s).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    ...(yearOf(s) === yearOf(today()) ? {} : { year: 'numeric' })
-  });
-
-/* Today's date without the comma (V): "Mon Oct 12". Built from two
-   parts so every locale keeps its own day and month words. */
+/** Today's date, as Today's card says it. */
 export function todayEye(): string {
-  const d = new Date();
-  return (
-    d.toLocaleDateString(undefined, { weekday: 'short' }) +
-    ' ' +
-    d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  );
+  return fmtDayDate(today());
 }
 
 /* A session's start time, for telling two sessions on one day apart. */
@@ -108,12 +102,13 @@ export const stampShort = (t: string): string => t.slice(STAMP_FROM, STAMP_TO).r
    once there is a log is real and stays a number. */
 export const NIL = '–';
 
-/** A count of hard sets in words: "3.5 hard sets". */
-export const hardSets = (n: number): string => `${r1(n)} hard set${r1(n) === 1 ? '' : 's'}`;
+/** A muscle's sets of a week in words: "3.5 weekly sets". */
+export const weeklySets = (n: number): string => `${r1(n)} weekly set${r1(n) === 1 ? '' : 's'}`;
 
 /** A missed set's mark after the set (V: "300 × 0, missed"), in
     History, the Last line and wherever a saved set is listed. */
-export const missedTag = (s: { r: number | string | null }): string => (isMissed(s) ? ' missed' : '');
+export const missedTag = (s: { r: number | string | null; pt?: number | undefined }): string =>
+  isMissed(s) ? ' missed' : '';
 
 /** A number to at most three decimals, without trailing zeros. */
 export const fmtG = (v: number): string => String(r3(v));
@@ -180,11 +175,19 @@ const fmtDay = (s: string): string => fmtWith('d', { month: 'short', day: 'numer
 export const fmtDateFrom = (s: string, now: string): string =>
   yearOf(s) === yearOf(now) ? fmtDay(s) : fmtWith('dy', { month: 'short', day: 'numeric', year: 'numeric' }, s);
 
+/** How long a day of the year names one day alone. */
+const DAY_ALONE_DAYS = 300;
+/** A date where a label holds one word of it: "Oct 17", or, too long ago for the day to say which year, the year alone. */
+export const fmtDayBrief = (s: string, now: string): string =>
+  daysBetween(s, now) > DAY_ALONE_DAYS ? String(yearOf(s)) : fmtDay(s);
+
 /* Every date on screen follows that one rule, not fifty places each writing a date
    without its year, which read last year's Dec 15 as this year's. It reads the clock, so a function of the model
    says its dates with fmtDateFrom and the model's today instead. */
 /** A date as "Oct 17", with its year when it is not this year's ("Dec 15, 2025"). */
 export const fmtDate = (s: string): string => fmtDateFrom(s, today());
+/** The same with its weekday, without a comma (V): "Mon Oct 12". */
+export const fmtDayDate = (s: string): string => `${fmtWith('wd', { weekday: 'short' }, s)} ${fmtDate(s)}`;
 
 /* ---------- effort ---------- */
 
@@ -225,3 +228,10 @@ export const effLeast = (scale: EffScale, rir: number): string =>
   scale === 'rpe'
     ? `RPE ${effAt(scale, rir)} or less`
     : `${effAt(scale, rir)} or more reps ${scale === 'spare' ? 'to spare' : 'in reserve'}`;
+
+/** A date ahead as a lifter says it: tomorrow, its weekday within the week, else its weekday and date. */
+export function whenWords(d: string): string {
+  const n = daysBetween(today(), d);
+  if (n === 1) return 'tomorrow';
+  return n < WEEK_DAYS ? WEEKDAYS[dayOfWeek(d)] : fmtDayDate(d);
+}

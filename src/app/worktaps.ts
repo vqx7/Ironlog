@@ -10,39 +10,30 @@ import { parkedHere, unpark } from './park';
 import { CARDIOL } from './library';
 import { linkToggle } from './routines';
 import { DROP_START, WARM_RAMP, LIGHT_SHARE, repStep } from './formulas';
-import { today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
+import { count, today, numIn, uid, EPS, pctOf, HUNDREDTHS } from './util';
+import { fmtDateFrom } from './format';
 import { cleanDraftCardio, LOAD_MAX } from './normalize';
-
-import { CHK_Q } from './coach';
 import { BWASK_KEY, GRAYTIP_KEY, prefGet, prefSet } from './storage';
 import {
-  effU,
   effW,
   EX,
   fromDOf,
-  greyU,
-  greyW,
   heavierLoad,
   liftU,
   lighterLoad,
   lightZero,
   oddLoad,
-  saidLoad,
   toDOf,
   itemName,
   greyR,
-  lastRFor,
   oddReps
 } from './live';
-import { state, ui } from './store';
-import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setsAbove } from './session';
+import { showTab, state, ui } from './store';
+import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setName, draftCardio } from './session';
 import { onUnitSteps, unitOnGrid } from './units';
-import type { Unit } from './types';
-import type { DraftBlock, DraftSet } from './types';
-
+import type { Unit, DraftBlock, DraftSet } from './types';
 import { setShort } from './display';
 import { coarse } from './env';
-
 import {
   W,
   blkIdx,
@@ -55,9 +46,10 @@ import {
   keepOpen,
   ordBack,
   redraw,
+  openAhead,
   FOLD_MS
 } from './workstate';
-import type { Tap } from './workstate';
+import type { Draft, Tap } from './workstate';
 import {
   noteAsked,
   adjSync,
@@ -65,7 +57,9 @@ import {
   prRetell,
   prSaid,
   autoFold,
-  appMade,
+  foldSoon,
+  heldDraw,
+  warmFolded,
   freeLoad,
   draftEntered,
   keepLiftMachine,
@@ -83,24 +77,29 @@ import {
   setDone,
   stepCard,
   restNext,
+  shownAs,
   CAL_OFFER,
   doneChanged,
   onLiftDraw,
+  orderUp,
+  liftStays,
   prOfBatch,
   stepTo,
   keepNext,
-  toGray
+  toGray,
+  appAsk,
+  canRepeat
 } from './worksets';
-import { finish, finishNow } from './workfinish';
-import { LIMITS, EFFORT_TOP } from './records';
-
-import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
-
+import { finish, finishNow, letGo } from './workfinish';
+import { LIMITS, EFFORT_TOP, TRASH_DAYS } from './records';
+import { closeModal, confirmBox, render, rerenderKeepScroll } from './page';
 import { say, sayWith } from './toast';
-import { startTimer, stopTimer, wakeOff } from './timer';
+import { startTimer, stopTimer, timer, wakeOff } from './timer';
 import { stripIs } from './workout';
 import { pageTo } from './frame';
-import { isMain, isMissed, isWork } from './setkinds';
+import { isMain, isMissed, isWork, hasReps } from './setkinds';
+import { showWorkout } from './history';
+
 /** After an auto-mark, a tap on that set's checkmark within this many milliseconds confirms it rather than undoing it. */
 const AUTO_CONFIRM_MS = 15000;
 /** An exercise a tick moved up goes back when its sets are all unticked within this many milliseconds. */
@@ -109,98 +108,138 @@ const REORDER_BACK_MS = 30000;
 // The block a tap names by its data-b, or null.
 const tapBlock = (t: Tap): DraftBlock | null => (state.draft && state.draft.ex[Number(t.dataset.b)]) || null;
 
-/* − Set. It takes the last row that holds nothing of the
-   lifter's (no tick, no reps, no RIR, and a load that is only the app's
-   suggestion), quietly. When every row holds something, it no longer
-   removes the last one on a single tap: it asks first, naming the set, and
-   Undo still follows; the last row not ticked goes first, a logged set only
-   after. Found again when confirmed: a cloud refresh may have replaced the
-   session while the question was open. The last set takes the exercise with it (item 130): an exercise is never left
-   with no sets, so − Set on its one set removes it as Remove from Workout does, asking first if the set holds
-   anything, with Undo. */
+/** A set of the workout, by its block and its place in it. */
+interface At {
+  b: DraftBlock;
+  si: number;
+}
+/** The sets not done of some blocks, warm-ups and drop sets too. */
+export const leftIn = (blocks: readonly DraftBlock[]): At[] =>
+  blocks.flatMap(b => b.sets.flatMap((s, si) => (s.done ? [] : [{ b, si }])));
+/** Whether a set is for a tap of its own: no weight or reps to take, or a number far off, asked about where it is. */
+export function unfit(d: Draft, b: DraftBlock, si: number): boolean {
+  const s = b.sets[si],
+    ex = EX(b.exId),
+    x = shownAs(d, b, si);
+  return (
+    (!ex.bw && !ex.timed && x.w == null) ||
+    (!hasReps(s) && !(Number(x.r) > 0)) ||
+    (isMissed(s) && isMain(s) && lightZero(b, si, d.date)) ||
+    (s.w != null && isMain(s) && !!oddLoad(b, si, d.date)) ||
+    !!oddReps(b, s)
+  );
+}
+/** Logs sets as their rows show them, in one change with Undo, and gives them. What each shows is read before any is ticked: a tick can move the gray numbers after it, and the lifter did what was on the screen at the tap. */
+export function logRows(d: Draft, rows: readonly At[]): DraftSet[] {
+  const shown = rows.map(x => ({ ...x, s: x.b.sets[x.si], as: shownAs(d, x.b, x.si) }));
+  act(
+    () => {
+      for (const x of shown) noteAsked(d, x.b, x.si);
+      for (const { b, si, s, as } of shown) {
+        setLoad(s, as.w, as.u, s.ap === null ? 'me' : 'app');
+        s.r = as.r;
+        s.done = true;
+        assessSet(d.ex.indexOf(b), si);
+      }
+    },
+    { inProgress: true, undo: true }
+  );
+  return shown.map(x => x.s);
+}
+/** Opens lift bi of the workout by hand: one with sets left is the lift you are on from then. It stays where it was on the screen. */
+function openLift(bi: number): void {
+  const d = state.draft,
+    b = d?.ex[bi];
+  if (!d || !b) return;
+  const card = cardOf(d.ex, b),
+    left = !card.every(blockDone);
+  for (const x of card) {
+    if (left) openAhead.add(x);
+    blkOpen(d.ex.indexOf(x), x);
+  }
+  (left ? onLiftDraw : heldDraw)(bi, redraw);
+}
+/** Goes to a set that needs a number of its own, its lift open and the field that lacks it marked and focused. */
+export function toField(d: Draft, b: DraftBlock, si: number): void {
+  const bi = d.ex.indexOf(b),
+    ex = EX(b.exId);
+  const f = !(Number(shownAs(d, b, si).w) > 0) && (ex.assist || (!ex.bw && !ex.timed)) ? 'w' : 'r',
+    field = (): HTMLInputElement | null =>
+      document.querySelector(`.sg input[data-f="${f}"][data-b="${bi}"][data-s="${si}"]`);
+  if (!field()) openLift(bi);
+  W.needAt = { b: blkRef(bi), s: si };
+  redraw();
+  const el = field();
+  el?.scrollIntoView({ block: 'center' });
+  el?.focus();
+}
+/** "Same as Last Time": the sets left of some blocks show last time's in gray, load and reps, with Undo. */
+export function sameAsLast(blocks: readonly DraftBlock[]): void {
+  const left = blocks.filter(canRepeat);
+  if (!left.length) {
+    say('noLastTime');
+    return;
+  }
+  act(
+    () => {
+      for (const b of left) {
+        b.same = true;
+        appAsk(b);
+      }
+    },
+    { inProgress: true, undo: true }
+  );
+  const days = [...new Set(left.map(b => b.prevOn))];
+  rerenderKeepScroll();
+  sayWith('filledSame', { from: days.length === 1 && days[0] ? fmtDateFrom(days[0], today()) : null });
+}
+/** Puts a set just unticked back to its gray numbers, where they are the ones it holds. */
+function backToGray(d: Draft, b: DraftBlock, si: number): void {
+  const s = b.sets[si];
+  if (s.r != null && +s.r === greyR(b, si)) s.r = null;
+  freeLoad(b, si, d.date);
+}
+/** After sets of a lift were logged or skipped together: it folds after its moment once done, and the screen stays where it was. */
+function settled(d: Draft, b: DraftBlock): void {
+  const card = cardOf(d.ex, b);
+  W.onSet = null;
+  if (card.every(blockDone)) foldSoon(card);
+  onLiftDraw(d.ex.indexOf(b), redraw);
+  if (W.foldT) clearTimeout(W.foldT);
+  const ref = blkRef(d.ex.indexOf(b));
+  W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
+}
+
+/* − Set. It takes the last row that holds nothing of the lifter's (no tick, no reps, no RIR, and a load that is only
+   the app's suggestion), quietly. When every row holds something, the last one not ticked goes, a logged set only after,
+   with Undo and no question (V, 2026-12-25). The last set takes the exercise with it (item 130): an exercise is never
+   left with no sets, so it is then removed as Remove from Today does, asking first if the set holds anything. */
 function setRemove(t: Tap): void {
   const d = state.draft;
   const bi = Number(t.dataset.b);
   const b = d && d.ex[bi];
   if (!d || !b || !b.sets.length) return;
-  // The last set of one line of a lift's plan takes that line with it, its others staying.
-  const lines = cardOf(d.ex, b).length > 1;
-  if (b.sets.length === 1 && !lines) {
-    blockRemove(t);
-    return;
-  }
-  let i = -1;
-  for (let k = b.sets.length - 1; k >= 0; k--)
-    if (rowBlank(b.sets[k])) {
-      i = k;
-      break;
-    }
-  if (i >= 0) {
-    const last = b.sets.length === 1;
-    act(() => setOut(b, i), { inProgress: true, undo: last });
+  const lastOf = (want: (x: DraftSet) => boolean): number => b.sets.reduce((k, x, i) => (want(x) ? i : k), -1);
+  const blank = lastOf(rowBlank),
+    open = lastOf(x => !x.done);
+  if (blank >= 0 && b.sets.length > 1) {
+    act(() => setOut(b, blank), { inProgress: true });
     rerenderKeepScroll();
-    if (last) say('setRemoved');
+  } else removeSet(b, blank >= 0 ? blank : open >= 0 ? open : b.sets.length - 1);
+}
+/** Takes one set out of a lift, with Undo: a lift's only one takes the lift with it. */
+function removeSet(b: DraftBlock, si: number): void {
+  const d = state.draft,
+    x = b.sets[si];
+  if (!d || !x) return;
+  // The last set of one line of a lift's plan takes that line with it, its others staying.
+  if (b.sets.length === 1 && cardOf(d.ex, b).length === 1) {
+    blockRemove({ dataset: { b: String(d.ex.indexOf(b)) } });
     return;
   }
-  for (let k = b.sets.length - 1; k >= 0; k--)
-    if (!b.sets[k].done) {
-      i = k;
-      break;
-    }
-  if (i < 0) i = b.sets.length - 1;
-  const x = b.sets[i],
-    ex = EX(b.exId),
-    did = d.id,
-    exId = b.exId,
-    n = setsAbove(cardOf(d.ex, b), b) + b.sets.slice(0, i + 1).filter(isMain).length;
-  const what = `${x.warm ? 'Warm-up' : x.drop ? 'Drop set' : 'Set ' + n}`;
-  // The load as the row shows it: typed, else the grey load the set would take, never 0.
-  const shown = x.w ?? effW(b, i, d.date),
-    shownU = x.w != null ? (x.u ?? null) : effU(b, i, d.date);
-  const val =
-    +(x.r ?? 0) > 0
-      ? // No load anywhere on a loaded lift: the reps alone, never a 0 the row does not show.
-        shown == null && !ex.bw && !ex.timed
-        ? `${x.r} rep${Number(x.r) === 1 ? '' : 's'}`
-        : setShort(ex, { w: shown ?? 0, r: x.r, u: shownU })
-      : x.w != null
-        ? saidLoad(ex, x.w, x.u)
-        : '';
-  // What the question names, so a set another phone changed while it is open is left as it is now.
-  const asked = [x.done, x.r, x.w];
-  // A warm-up's or a drop set's load is typed only when the lifter put it there, not when the app gave it as it was added.
-  const typed = +(x.r ?? 0) > 0 || x.rir != null || (x.w != null && !appMade(x)) || isMain(x);
-  confirmBox(
-    `Remove ${what.toLowerCase()}?`,
-    `${itemName(b)}${val ? `: ${val}` : ''}, ${x.done ? 'logged' : typed ? 'typed, not ticked' : 'not ticked'}. **Undo** is offered right after.`,
-    'Remove Set',
-    () => {
-      const dd = state.draft;
-      const bb = dd && dd.id === did && dd.ex.includes(b) ? b : null;
-      const at = bb ? bb.sets.indexOf(x) : -1;
-      const xx = bb && bb.exId === exId ? bb.sets[at] : null;
-      if (!bb || !xx || xx.done !== asked[0] || xx.r !== asked[1] || xx.w !== asked[2]) {
-        say('setChanged');
-        rerenderKeepScroll();
-        return;
-      }
-      act(() => setOut(bb, at), {
-        inProgress: true,
-        undo:
-          bb.sets.length === 1 ||
-          (() => {
-            const d3 = state.draft;
-            if (!d3 || d3.id !== did || !d3.ex.includes(bb)) return false;
-            bb.sets.splice(Math.min(at, bb.sets.length), 0, xx);
-            adjSync(bb);
-            return true;
-          })
-      });
-      rerenderKeepScroll();
-      say(xx.done ? 'loggedSetRemoved' : 'setRemoved');
-    },
-    true
-  );
+  act(() => setOut(b, si), { inProgress: true, undo: true });
+  rerenderKeepScroll();
+  say(x.done ? 'loggedSetRemoved' : 'setRemoved');
 }
 
 /** A set taken out of a block, and with its last one the block, a line of its lift's plan. Called inside a change given to act. */
@@ -263,7 +302,7 @@ function blockRemove(t: Tap): void {
     if (ui.modal) closeModal();
     confirmBox(
       `Remove ${itemName(blk)}?`,
-      `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} ${logged + typed === 1 ? 'goes' : 'go'} with it. **Undo** is offered right after.`,
+      `${logged ? `${logged} logged set${logged === 1 ? '' : 's'}` : ''}${logged && typed ? ' and ' : ''}${typed ? `${typed} typed set${typed === 1 ? '' : 's'}` : ''} ${logged + typed === 1 ? 'goes' : 'go'} with it. You can **Undo** it right after.`,
       'Remove Exercise',
       go,
       true
@@ -285,7 +324,7 @@ function cardioRemove(t: Tap): void {
       min = c.min;
     confirmBox(
       `Remove ${(CARDIOL[c.kind || ''] || 'entry').toLowerCase()}?`,
-      `${c.min ? c.min + ' min' : 'An entry with your notes'}. **Undo** is offered right after.`,
+      `${c.min ? c.min + ' min' : 'An entry with your notes'}. You can **Undo** it right after.`,
       'Remove',
       () => {
         const dd = state.draft;
@@ -356,11 +395,11 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (W.lastAuto && Date.now() - W.lastAuto.t < AUTO_CONFIRM_MS && s.done) {
       W.lastAuto = null;
       W.onSet = null;
-      onLiftDraw(bi, redraw);
+      onLiftDraw(bi, redraw, si);
       return;
     }
     const b = d.ex[bi];
-    const noReps = !s.done && !(+(s.r ?? 0) > 0) && !isMissed(s);
+    const noReps = !s.done && !hasReps(s);
     const lr = noReps && b ? greyR(b, si) : null;
     if (noReps && (lr == null || !(lr > 0))) {
       say('enterRepsFirst');
@@ -380,8 +419,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         if (lr != null) s.r = Math.round(lr);
         setDone(bi, si, !was);
         if (!was || !b) return;
-        if (s.r != null && +s.r === greyR(b, si)) s.r = null;
-        freeLoad(b, si, d.date);
+        backToGray(d, b, si);
         const o = ordBack.get(b);
         if (o && !b.sets.some(x => x.done) && Date.now() - o.t < REORDER_BACK_MS) {
           ordBack.delete(b);
@@ -392,59 +430,20 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     if (was) rerenderKeepScroll();
   },
-  // Numbers, placeholders and the progress bar all depend on which rows are working sets, so the block is drawn again.
-  sWarm(t) {
-    const s = draftSet(t);
-    const b = tapBlock(t);
-    if (!s || !b) return;
-    act(
-      () => {
-        if (isMain(s)) s.warm = true;
-        else if (s.warm) {
-          s.warm = false;
-          s.drop = true;
-        } else s.drop = false;
-        adjSync(b);
-      },
-      { inProgress: true }
-    );
-    rerenderKeepScroll();
-  },
-  fillLast(t) {
-    const b = tapBlock(t);
-    if (!b) return;
-    const todo = b.sets
-      .map((s, i) => [s, lastRFor(b, i)] as const)
-      .filter(([s, lr]) => !s.done && isMain(s) && s.r == null && lr != null);
-    if (!todo.length) {
-      say('nothingToFill');
-      return;
-    }
-    act(
-      () => {
-        for (const [s, lr] of todo) s.r = lr;
-      },
-      { inProgress: true, undo: true }
-    );
-    rerenderKeepScroll();
-    sayWith('filledLastReps', { n: todo.length });
-  },
   /* The new working set copies the last working set's load, not a drop set's
      (DROP_START) or a warm-up's. Grey by default: the new row shows the load above
      it, or what the last set ticked asks for, as a planned row under it would
      have (V: after 300 x 1, + Set copied 300). Filled in, it takes that load, the app's as a load carried down is,
      so − Set takes the row back as it came and a load typed above moves it. */
   sAdd(t) {
-    const bi = Number(t.dataset.b);
     const d = state.draft;
     const b = tapBlock(t);
     if (!d || !b) return;
     act(
       () => {
-        const ld = b.sets.reduce((k, x, i) => (x.done && isWork(x) && !x.drop ? i : k), -1);
-        const row = newRow();
-        b.sets.push(row);
-        if (ld >= 0) assessSet(bi, ld);
+        const ld = b.sets.reduce((k, y, i) => (y.done && isWork(y) && !y.drop ? i : k), -1);
+        b.sets.push(newRow());
+        if (ld >= 0) assessSet(d.ex.indexOf(b), ld);
       },
       { inProgress: true }
     );
@@ -507,6 +506,26 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     onLiftDraw(bi, redraw);
   },
+  // A set's number: working, warm-up, drop, working, the row where it was.
+  sWarm(t) {
+    const s = draftSet(t);
+    const b = tapBlock(t);
+    if (!s || !b) return;
+    act(
+      () => {
+        if (isMain(s)) {
+          s.warm = true;
+          W.warmRow.add(s);
+        } else if (s.warm) {
+          s.warm = false;
+          s.drop = true;
+        } else s.drop = false;
+        adjSync(b);
+      },
+      { inProgress: true }
+    );
+    heldDraw(Number(t.dataset.b), redraw, Number(t.dataset.s));
+  },
   sDel: setRemove,
   /* Warm-ups go in at the top, already flagged, so they stay out of every
      analytic, and are seeded from the working load; each new one goes after
@@ -544,6 +563,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     act(
       () => {
         const row = newRow({ warm: true });
+        W.warmRow.add(row);
         // A load the app made, with the unit it was made in.
         madeLoad(row, w);
         b.sets.splice(at, 0, row);
@@ -555,139 +575,93 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     say('warmupAdded');
   },
   // The load the last working set was, or will be (a grey load counts); a missed set's is passed over.
-  /* Done with an exercise that has sets left (V: "Ask:
-     log or skip"): one question, then every set left ticked as it shows (its
-     load and reps, typed or grey; a 0 typed is a missed set, as a tick logs
-     it), or every set left taken off. Either is one change with one Undo. A
-     warm-up or a drop set left is a set left like any other, logged as it
-     is; the target repeats only when a working set is skipped (V's one
-     rule), so the question says so only then (a warm-up alone is no set whose skip
-     repeats the target, and Log does not take it off).
-     Logging stops before anything is ticked when a set left has no weight
-     or reps to take, looks far off, or is a 0 at a weight well under the
-     working load (each is ticked on its own, where it is asked about). */
-  bDoneAll(t) {
-    const bi = Number(t.dataset.b);
-    const d = state.draft;
-    const b = d && d.ex[bi];
+  /* One tap marks every set left of a lift done, as each row shows, with Undo (V,
+     item 10). A set with no weight or reps to take, or one far off, stops it before anything is logged: its field is
+     marked, and the message names it. A warm-up with nothing to take is left as it is. */
+  markAll(t) {
+    const d = state.draft,
+      b = tapBlock(t);
     if (!d || !b) return;
-    const leftNow = (): { s: DraftSet; si: number }[] => b.sets.map((s, si) => ({ s, si })).filter(x => !x.s.done);
-    const left = leftNow();
-    if (!left.length) return;
-    const ex = EX(b.exId);
-    const n = left.length;
-    const setsOf = (k: number): string => `${k} set${k === 1 ? '' : 's'}`;
-    const sets = setsOf(n);
-    // Only a working set skipped leaves the lift short of its usual sets; a warm-up or a drop set is not one.
-    const repeats = left.some(x => isMain(x.s))
-      ? ' Skipped sets are fewer than usual, so the target repeats next time.'
-      : '';
-    const blocked = left.find(
-      ({ s, si }) =>
-        (!ex.bw && !ex.timed && s.w == null && greyW(b, si, d.date) == null) ||
-        (!(+(s.r ?? 0) > 0) && !isMissed(s) && !((greyR(b, si) ?? 0) > 0)) ||
-        (isMissed(s) && isMain(s) && lightZero(b, si, d.date)) ||
-        (s.w != null && isMain(s) && oddLoad(b, si, d.date)) ||
-        oddReps(b, s)
+    const card = cardOf(d.ex, b),
+      rows = leftIn(card).filter(({ b: x, si }) => !x.sets[si].warm || !unfit(d, x, si));
+    const bad = rows.find(({ b: x, si }) => unfit(d, x, si));
+    if (bad) {
+      toField(d, bad.b, bad.si);
+      sayWith('markNeeds', { set: setName(cardOf(d.ex, bad.b), bad.b, bad.si) });
+      return;
+    }
+    if (!rows.length) return;
+    const said = rows.map(({ b: x, si }) => setShort(EX(x.exId), shownAs(d, x, si))),
+      alike = said.every(x => x === said[0]);
+    // The first of a lift ahead of untouched ones: it moves up as with a checkmark, in the same change, so one Undo takes back both.
+    const first = !card.some(x => x.sets.some(s => s.done));
+    let done: DraftSet[] = [];
+    liftStays(d, b, () => {
+      act(
+        () => {
+          done = logRows(d, rows);
+          if (first) orderUp(d, b);
+        },
+        { inProgress: true, undo: true }
+      );
+      settled(d, b);
+    });
+    sayWith('setsLogged', { sets: count(rows.length, 'set'), at: alike ? said[0] : null });
+    // A PR said as a tick says it (prOfBatch).
+    prOfBatch(d.ex.indexOf(b), done);
+  },
+  // The sets not done go, with Undo; a line of the lift's plan with none done goes with them.
+  skipLeft(t) {
+    const d = state.draft,
+      b = tapBlock(t);
+    if (!d || !b) return;
+    const card = cardOf(d.ex, b),
+      n = leftIn(card).filter(({ b: x, si }) => !x.sets[si].warm).length;
+    act(
+      () => {
+        for (const x of card) {
+          x.sets = x.sets.filter(y => y.done);
+          if (x.sets.some(y => !y.warm)) adjSync(x);
+          else lineOut(x);
+        }
+      },
+      { inProgress: true, undo: true }
     );
-    // What each set left shows, as the question names it: one load and reps for all of them, or each in turn.
-    const saidOf = (rows: typeof left): string[] =>
-      rows.map(({ s, si }) =>
-        setShort(ex, {
-          w: s.w ?? greyW(b, si, d.date) ?? 0,
-          r: isMissed(s) || +(s.r ?? 0) > 0 ? s.r : Math.round(greyR(b, si) ?? 0),
-          u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date)
-        })
-      );
-    const said = saidOf(left);
-    const alike = said.every(x => x === said[0]) ? said[0] : null;
-    const listed = said.join(', ');
-    const ref = blkRef(bi);
-    const after = (): void => {
-      rerenderKeepScroll();
-      if (W.foldT) clearTimeout(W.foldT);
-      W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
-    };
-    /* The question can stay open while another phone changes this exercise: what is done, and what is then said, is of the
-       sets left as it is answered. Nothing is said to be done where nothing was. */
-    const changed = (): void => {
-      rerenderKeepScroll();
-      say('doneChanged');
-    };
-    const placeNow = (): number => (state.draft ? state.draft.ex.indexOf(b) : -1);
-    const skip = (): void => {
-      const k = leftNow().length;
-      if (placeNow() < 0 || !k) {
-        changed();
-        return;
-      }
+    settled(d, card.find(x => d.ex.includes(x)) ?? b);
+    sayWith('setsSkipped', { sets: count(n, 'set') });
+  },
+  // The one line of a lift's warm-ups ticked, or, all ticked, unticked.
+  warmDone(t) {
+    const d = state.draft,
+      b = tapBlock(t);
+    if (!d || !b) return;
+    const bi = d.ex.indexOf(b),
+      n = warmFolded(d, b),
+      warm = b.sets.slice(0, n);
+    if (warm.every(x => x.done))
       act(
         () => {
-          b.sets = b.sets.filter(x => x.done);
+          warm.forEach((x, i) => {
+            x.done = false;
+            backToGray(d, b, i);
+          });
         },
-        { inProgress: true, undo: true }
-      );
-      after();
-      sayWith('setsSkipped', { sets: setsOf(k) });
-    };
-    const log = (): void => {
-      const rows = leftNow(),
-        at = placeNow();
-      if (at < 0 || saidOf(rows).join(', ') !== listed) {
-        changed();
-        return;
-      }
-      /* What each set shows is read before any is ticked: a tick can adjust the
-         grey numbers of the sets after it (a set far easier than planned moves
-         the next ones), and the lifter did what was on the screen when Done was
-         tapped, not what one tick would have changed it to. */
-      const shown = rows.map(({ s, si }) => ({
-        s,
-        si,
-        w: s.w ?? greyW(b, si, d.date),
-        u: s.w != null ? (s.u ?? null) : greyU(b, si, d.date),
-        r: isMissed(s) || +(s.r ?? 0) > 0 ? s.r : Math.round(greyR(b, si) ?? 0)
-      }));
-      act(
-        () => {
-          // What each was asked as Done was tapped, before a set's adjustment changes the ones after it (391).
-          for (const x of shown) noteAsked(d, b, x.si);
-          for (const x of shown) {
-            setLoad(x.s, x.w, x.u, x.s.ap === null ? 'me' : 'app');
-            x.s.r = x.r;
-            x.s.done = true;
-            assessSet(at, x.si);
-          }
-          b.sets = b.sets.filter(x => x.done);
-        },
-        { inProgress: true, undo: true }
-      );
-      after();
-      sayWith('setsLogged', { sets, at: alike || null });
-      // Its PR said as a tick says it, joined to the message (prOfBatch).
-      prOfBatch(
-        at,
-        shown.map(x => x.s)
-      );
-    };
-    /* Skip the Rest leads; the other answer names what it logs (V, 2026-12-14: never "as shown"): "Log 2 at 185×8"
-       when the sets left show one load and reps, else "Log These 2", each named in the question. */
-    if (blocked)
-      confirmBox(
-        `${itemName(b)}: ${sets} left`,
-        `Set ${blocked.si + 1} has no weight or reps to take, or looks far off, so tick it on its own.\n\nOr skip the rest.${repeats}`,
-        'Skip the Rest',
-        skip
+        { inProgress: true }
       );
     else
-      confirmBox(
-        `${itemName(b)}: ${sets} left`,
-        `${alike ? `Skip them, or log ${n === 1 ? 'it' : 'them'} at ${alike}.` : `Skip them, or log them: ${listed}.`}${repeats}`,
-        'Skip the Rest',
-        skip,
-        false,
-        { label: alike ? `Log ${n} at ${alike}` : `Log These ${n}`, fn: log }
+      logRows(
+        d,
+        leftIn([b]).filter(x => x.si < n)
       );
+    W.onSet = null;
+    onLiftDraw(bi, redraw, n);
+  },
+  // The warm-ups as rows, a tap on their numbers' line away.
+  warmOpen(t) {
+    const b = tapBlock(t);
+    if (!b) return;
+    for (const s of b.sets) if (s.warm) W.warmRow.add(s);
+    redraw();
   },
   dropAdd(t) {
     const d = state.draft;
@@ -711,6 +685,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     });
     if (at < 0) at = b.sets.length - 1;
     while (at + 1 < b.sets.length && b.sets[at + 1].drop) at++;
+    // A drop set is done straight after its set, so the rest that set started ends.
+    if (timer.of === b.bid) stopTimer();
     act(
       () => {
         const row = newRow({ drop: true });
@@ -788,20 +764,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       W.foldT = setTimeout(() => autoFold(rf), FOLD_MS.effort);
     }
   },
-  bOpen(t) {
-    const bi = Number(t.dataset.b);
-    const b = tapBlock(t);
-    if (!b) return;
-    blkOpen(bi, b);
-    rerenderKeepScroll();
-    const el = document.getElementById('blk-' + bi);
-    if (el)
-      try {
-        el.scrollIntoView({ block: 'nearest' });
-      } catch (e) {
-        // Scrolling is best effort; the exercise is open either way.
-      }
-  },
+  bOpen: t => openLift(Number(t.dataset.b)),
   /* Save for later: the workout is saved as it goes, so this only
      steps away to Today, which offers it back; the tab, Back and opening the
      app again all open the workout. */
@@ -813,7 +776,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   wkResume() {
     ui.away = null;
-    ui.tab = 'today';
+    showTab('today');
     pageTo(0);
     render();
   },
@@ -821,7 +784,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   parkBack() {
     if (!unpark()) return;
     ui.away = null;
-    ui.tab = 'today';
+    showTab('today');
     pageTo(0);
     render();
   },
@@ -876,37 +839,6 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     rerenderKeepScroll();
   },
   cDraftDel: cardioRemove,
-  // The Workout sheet, from its button beside the workout's name.
-  wkMenu() {
-    if (state.draft) openModal({ kind: 'wkmenu' });
-  },
-  // The check-in's sheet, from the Workout sheet.
-  chkOpen() {
-    if (state.draft) openModal({ kind: 'checkin' });
-  },
-  /* The check-in: answering the last of the three closes its sheet, as it
-     folded the check-in away when it was on the session. */
-  chk(t) {
-    const d = state.draft;
-    if (!d) return;
-    const k = t.dataset.k || '',
-      v = Number(t.dataset.v);
-    const c: Record<string, number> = Object.assign({}, d.chk || {});
-    const was = CHK_Q.every(([q]) => c[q]);
-    if (c[k] === v) delete c[k];
-    else c[k] = v;
-    act(
-      () => {
-        d.chk = Object.keys(c).length ? c : undefined;
-      },
-      { inProgress: true }
-    );
-    if (ui.modal && ui.modal.kind === 'checkin') {
-      if (!was && CHK_Q.every(([q]) => c[q])) closeModal();
-      else renderModal();
-    }
-    rerenderKeepScroll();
-  },
   /* The check-in's lighter session: only the exercises not
      started become lighter (b.light: half their sets, about 90% loads, 3+
      RIR, no target); the session itself is not marked, so work already done
@@ -924,7 +856,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       () => {
         if ((d.notes || '') === (d.note0 || ''))
           d.notes =
-            d.note0 = `Made lighter after the check-in: exercises not started, half sets at about ${pctOf(LIGHT_SHARE)}% of the weight.`;
+            d.note0 = `Went lighter after the check-in: half the sets at about ${pctOf(LIGHT_SHARE)}% of the weight on exercises not started yet.`;
         for (const b of todo) {
           b.light = true;
           const work = b.sets.filter(x => !x.warm);
@@ -962,53 +894,55 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     if (b && d && +b.plan.rest > 0) startTimer(+b.plan.rest, restNext(d.ex.indexOf(b)), b.bid);
   },
-  /* A session with nothing in it goes at once; one with anything entered
-     (sets, reps, cardio, a note) asks first. An edit always asks, since the
-     saved sets are already in it. */
+  /* With nothing entered it goes at once; anything typed or done asks first, since a tap never loses what the lifter put in.
+     Its sets go to Recently Deleted (letGo, workfinish.ts). An edit asks once something is changed: its saved workout stays
+     as it was. */
   discard() {
     const d = state.draft;
     if (!d) return;
-    /* What was entered in a workout and then discarded comes back with Undo. Not while a workout set aside waits to
-       come back in its place: a step taken before it would put this one back over it, and its copy is let go once it
-       is saved. Nor for an edit: its saved session stays as it was, and a step would bring the old edit back after a
-       newer edit of the session is saved, and write over it, as a set-aside edit would (park.ts). */
-    const out = (keep = false): void => {
-      act(
-        () => {
-          state.draft = null;
-        },
-        { inProgress: true, undo: keep }
-      );
+    const parked = parkedHere(),
+      done = d.ex.reduce((n, b) => n + b.sets.filter(s => s.done).length, 0),
+      cardio = !d.editingId && draftCardio(d).length > 0,
+      edited = !!d.editingId && editFp0.get(d.id) !== editFp(d),
+      empty = !d.editingId && !draftEntered(d);
+    const out = (): void => {
+      const { editingId } = d;
+      letGo(!parked && !empty);
       stopTimer();
       wakeOff();
-      // A workout set aside for this one comes back, offered on Today.
-      if (unpark()) setTimeout(() => say('workoutBack'), 0);
-      pageTo(0);
-      render();
+      // A workout set aside for this one comes back in its place, offered on Today, and says so: one message.
+      const back = unpark();
+      if (editingId) {
+        // Back where Edit was tapped: its card in History.
+        showTab('history');
+        showWorkout(editingId);
+      } else {
+        pageTo(0);
+        render();
+      }
+      if (back) say('workoutBack');
+      else say(d.editingId ? (edited ? 'editsDiscarded' : 'noChanges') : empty ? 'discardedEmpty' : 'workoutDiscarded');
     };
-    if (!d.editingId && !draftEntered(d)) {
+    if (d.editingId ? !edited : empty) {
       out();
-      say('discardedEmpty');
       return;
     }
-    if (d.editingId && editFp0.get(d.id) === editFp(d)) {
-      out();
-      say('noChanges');
-      return;
-    }
+    const goes = done
+      ? `${count(done, 'set')} ${done === 1 ? 'goes' : 'go'} with it. `
+      : cardio
+        ? 'Its cardio goes with it. '
+        : '';
     confirmBox(
-      'Discard this session?',
+      d.editingId ? 'Discard Your Changes?' : 'Discard This Workout?',
       d.editingId
-        ? 'Your edits will be lost. The saved session stays as it was.'
-        : 'Sets and cardio logged in this session will not be saved.',
+        ? 'The saved workout stays as it was.'
+        : done || cardio
+          ? `${goes}It stays in **Recently Deleted** for ${TRASH_DAYS} days.`
+          : "You'll lose what you typed.",
       'Discard',
-      () => {
-        // A workout set aside comes back in its place and says so (out), which is then the one message.
-        const parked = parkedHere();
-        out(!parked && !d.editingId);
-        if (!parked) say(d.editingId ? 'editsDiscarded' : 'workoutDiscarded');
-      },
-      true
+      out,
+      true,
+      { label: 'Keep Going', fn: () => {}, only: true }
     );
   },
   finish: () => finish(),

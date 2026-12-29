@@ -55,9 +55,9 @@ import { arr, BW_MAX_KG, BW_MIN_KG, parseJson } from './records';
 import { cloudStop } from './sync';
 import { realCount } from './chunks';
 import { activeRoutine, appU, bodyU, EX, freeMode, IDX, saidLoad } from './live';
-import { cloud, setState, state, ui } from './store';
+import { cloud, setState, showTab, state, ui } from './store';
 import type { ImpInputModal, ImpPreviewModal, ImpTable } from './modals';
-import type { Bodyweight, CardioEntry, Exercise, Unit } from './types';
+import type { Bodyweight, CardioEntry, Exercise, Unit, Sides } from './types';
 import type { State } from './store';
 import { act } from './act';
 import { isDayLabel, machineLabels, newItem } from './display';
@@ -67,7 +67,7 @@ import { parkSettle } from './park';
 import type { Tap } from './workstate';
 import { pickName } from './machines';
 import { pageTo } from './frame';
-import { isMain } from './setkinds';
+import { isMain, extrasOf } from './setkinds';
 
 /** A name's match to the library: the share of words in common it needs to be picked, and what a word of equipment or of a variant that differs costs. */
 const MATCH = { pickAt: 0.6, eqOff: 0.5, modOff: 0.7, shown: 8 } as const;
@@ -202,7 +202,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
           // Said on the sheet: a phone that cannot open .xlsx, or a sheet that cannot be read.
           inputStep(
             e instanceof Error && e.message === 'old'
-              ? 'This phone cannot open .xlsx files. Save the sheet as CSV and try again.'
+              ? "This phone can't open .xlsx files. Save the sheet as CSV and try again."
               : e instanceof Error && e.message === 'big'
                 ? 'That spreadsheet is too large to read here. Save the sheet you need as CSV and try again.'
                 : 'That spreadsheet could not be read. Save it as CSV and try again.'
@@ -210,7 +210,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
           return;
         }
       } else if (/\.(xls|numbers|pdf|docx?)$/.test(nm)) {
-        inputStep('Save it as CSV (or copy the cells and paste them here) and try again.');
+        inputStep('Save it as CSV, or copy the cells and paste them here, and try again.');
         return;
       } else text = await f.text();
     } else text = String((input && input.text) || '');
@@ -239,7 +239,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
       }
     }
     if (!rows || !rows[0]) {
-      inputStep('That could not be read.');
+      inputStep("Couldn't read that.");
       return;
     }
     const map = impHeader(rows[0]);
@@ -253,7 +253,7 @@ export async function impStart(input: { file?: File | undefined; text?: string |
     );
   } catch (e) {
     log('import', e);
-    inputStep('That could not be read.');
+    inputStep("Couldn't read that.");
   }
 }
 
@@ -316,6 +316,9 @@ interface BuiltSet {
   drop: boolean;
   /** The unit the file wrote its load in. */
   u?: Unit | undefined;
+  /** Its partials and its two sides' reps (LoggedSet). */
+  pt?: number;
+  lr?: Sides;
 }
 /** A session as an import would save it (normalize completes it). */
 interface BuiltSession {
@@ -511,7 +514,8 @@ export function impBuild(m: ImpPreviewModal): ImpBuilt {
               drop: s.drop && !s.warm,
               // The row's unit, else the file's: the unit the load was written in. A number no lifter types there (60 kg
               // written as 132.28 lb) was rounded from the other unit, so it is in neither (loadsteps.ts unitOfIn).
-              u: onStep(s.w, TYPED_STEP) ? (s.u ?? m.unit) : undefined
+              u: onStep(s.w, TYPED_STEP) ? (s.u ?? m.unit) : undefined,
+              ...extrasOf(s)
             }));
       if (!sets || !sets.length) {
         if (!bad.includes(it.name)) bad.push(it.name);
@@ -904,7 +908,10 @@ export function routineFromLog(
   const grouped = groupSessions(rec, named, offS);
   let groups = grouped.groups;
   const pop = grouped.pop;
-  groups = groups.filter(g => g.list.length >= IMPORT_REPEATS);
+  /* A file too short for anything to come twice, a week of notes headed Push, Pull and Legs, names its days itself:
+     each is a day, by its name. Where some come again, those are the routine and a workout done once is not. */
+  const once = named && groups.length > 1 && groups.every(g => g.list.length === 1);
+  if (!once) groups = groups.filter(g => g.list.length >= IMPORT_REPEATS);
   if (
     !groups.length ||
     groups.length > FROM_LOG.days ||
@@ -970,11 +977,11 @@ export function importData(text: string, after?: () => void): void {
     return;
   }
   const body =
-    `This backup has ${clean.sessions.length} session${clean.sessions.length === 1 ? '' : 's'} and ${clean.routines.length} routine${clean.routines.length === 1 ? '' : 's'}.` +
+    `This backup has ${clean.sessions.length} workout${clean.sessions.length === 1 ? '' : 's'} and ${clean.routines.length} routine${clean.routines.length === 1 ? '' : 's'}.` +
     (dropped ? ` ${dropped} damaged record${dropped === 1 ? ' was' : 's were'} skipped.` : '') +
     ' It replaces everything in the app. **Undo** can step it back.';
   confirmBox(
-    'Replace all data?',
+    'Replace everything here with this backup?',
     body,
     'Replace My Data',
     () => {
@@ -986,7 +993,7 @@ export function importData(text: string, after?: () => void): void {
         { undo: true, whole: true }
       );
       closeModal();
-      ui.tab = 'today';
+      showTab('today');
       render();
       say('backupImported');
       if (after) after();
@@ -1098,7 +1105,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const inf = made.v;
     if (inf) {
       closeModal();
-      ui.tab = 'today';
+      showTab('today');
       ui.todayDay = null;
       pageTo(0);
       render();
@@ -1114,7 +1121,7 @@ export const IMPORT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     closeModal();
     // Where what came in is shown: History, or for weigh-ins alone Stats, which charts them.
-    ui.tab = b.sessions.length || b.cardio.length ? 'history' : 'dash';
+    showTab(b.sessions.length || b.cardio.length ? 'history' : 'dash');
     pageTo(0);
     render();
     if (first && b.sessions.length) {

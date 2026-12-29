@@ -24,13 +24,13 @@ import {
   sameAsk
 } from './lines';
 import { LIGHT_SHARE, leadOf, lighterSets, sourceOf } from './formulas';
-import { lastOf, liftReadIn, sinceLongBreakOnIn } from './logindex';
+import { lastOf, lastSets, liftReadIn, sinceLongBreakOnIn } from './logindex';
 import { onMax, planNowIn } from './planmax';
 import { weeksOf } from './routines';
 import { ruleLiftIn } from './loadsteps';
 import { shareOf } from './nextload';
 import { isMain } from './setkinds';
-import { typedLabelIn } from './loads';
+import { doneSaidIn } from './loads';
 import { unitStepIn } from './units';
 import { daysBetween, EPS_SAME, HUNDREDTHS } from './util';
 
@@ -71,7 +71,7 @@ function linesNextIn(M: Model, exId: string, plan: Plan, T: string): LinesNow {
   }
   return { ...at, lines: weeksOf(plan)[k], off: sp.weeks[k].off ?? 0, find: false };
 }
-/** Whether a day of a lift is one line of plain sets, with no weeks and no plan max. */
+/** Whether a day of a lift is one line of plain sets, with no weeks and no training max. */
 const plainDay = (now: LinesNow): boolean =>
   now.lines.length === 1 && now.lines[0].pc == null && now.of === 1 && !now.off && !now.find;
 
@@ -225,15 +225,14 @@ export function askThemIn(
         said = (a: Ask): LineAsk => ({ plan: ask, ln, sg: wordedIn(M, ex, ask, { ...a, from }) });
       if (alike.length === 1) return from ? said(mine.sg) : { plan: ask, ln, sg: mine.sg };
       const sg = partOf(mine.sg, at, ask.sets),
-        one = sg.tgt?.one;
+        more = sg.tgt?.more?.slice(at, at + ask.sets);
       if (!sg.tgt || sg.w == null) return said(sg);
-      // Lines on one number: the first says why it is that, but for a count over all of their sets, which is no line's; and one more rep is asked of the line it falls in.
-      if (one && one[0] >= at && one[0] < at + ask.sets)
-        return said({ ...sg, tgt: { ...toBeat(sg.w), ...{ kind: 'load', one: [one[0] - at, one[1]] } } });
+      // Lines on one number: the first says why it is that, but for a count over all of their sets, which is no line's; and one more rep is asked of every line.
+      if (more?.length) return said({ ...sg, tgt: { ...toBeat(sg.w), kind: 'load', more } });
       if (!at && sg.why.k !== 'beat') return said({ ...sg, tgt: toBeat(sg.w) });
     }
     const x = share ? lastLineIn(M, exId, p, i, T) : null,
-      L0 = x && lastOf([x], x, q => `${typedLabelIn(M, ex, q.w, q.u)}×${q.r}`, M.today(), p.lo);
+      L0 = x && lastOf([x], x, q => doneSaidIn(M, ex, q), M.today(), p.lo);
     const line = ((): LineWhy | null => {
       if (easy && !find && w != null) return { k: 'easy line', name: lightWord(day) };
       if (said[i]) return said[i];
@@ -266,9 +265,9 @@ export function askThemIn(
     })();
     const why: Why = inj ? { k: 'injury' } : line ? { k: 'line', y: line } : { k: 'first' };
     const last = L0
-      ? { last: L0.line, prev: L0.prev, prevOff: L0.prevOff }
+      ? { last: L0.line, ...lastSets(L0) }
       : mine
-        ? { last: mine.sg.last, prev: mine.sg.prev, prevOff: mine.sg.prevOff }
+        ? { last: mine.sg.last, ...lastSets(mine.sg) }
         : { last: '' };
     // An injury flag holds a line at or under what the lift was last done at.
     const held = inj && w != null ? Math.min(w, before?.topW ?? w) : w;
@@ -298,7 +297,9 @@ const topDone = (sets: readonly Done[] | undefined): number | null =>
 const partOf = (sg: Suggestion, at: number, n: number): Suggestion => ({
   ...sg,
   lastR: sg.lastR.slice(at, at + n),
-  prev: sg.prev?.slice(at, at + n)
+  prev: sg.prev?.slice(at, at + n),
+  prevR: sg.prevR?.slice(at, at + n),
+  prevL: sg.prevL?.slice(at, at + n)
 });
 
 /** What a lift is asked under its plan: whether it eases back, where the plan stands, and every line of it. Today, Plan, Stats, the coach and a workout's start all ask here, with the plan's own sets: those of an easy day are fewer (linesNowIn). `given`, the lines left of the lift it is done in place of today, as they are. */
@@ -316,7 +317,7 @@ export function askLinesIn(
   return { ease, now, lines: askThemIn(M, exId, plan, now, opts) };
 }
 
-/** What every week of a lift's plan asks, a line each, and where the plan stands. The week that comes next is asked as the workout asks it; any other, as on an ordinary day at the plan max there is. `max`, one tried in place of the lift's (kg), or null for none. */
+/** What every week of a lift's plan asks, a line each, and where the plan stands. The week that comes next is asked as the workout asks it; any other, as on an ordinary day at the training max there is. `max`, one tried in place of the lift's (kg), or null for none. */
 export function weekAsksIn(
   M: Model,
   exId: string,
@@ -373,7 +374,7 @@ export function linesElsewhere(lines: readonly LineToday[], off = 0): LinesNow {
   );
   return { lines: own, off, ...{ find: false, week: 1, of: 1, begins: false, max: null } };
 }
-/** Where the plan of a card on percentages stands on day `T`, its plan max with it, or null on any other. */
+/** Where the plan of a card on percentages stands on day `T`, its training max with it, or null on any other. */
 export function cardMaxIn(M: Model, card: readonly DraftBlock[], T: string): PlanNow | null {
   const [{ exId, plan }] = card,
     lines = card.map(lineOfBlock),
@@ -381,7 +382,7 @@ export function cardMaxIn(M: Model, card: readonly DraftBlock[], T: string): Pla
   if (!lines.some(p => p.pc != null)) return null;
   return planNowIn(M, EXIn(M, exId), { ...plan, sp: { weeks: Array.from({ length: of }, () => ({ lines })) } }, T);
 }
-/** The best estimate a lift shows of late (kg, of all it moves), and the plan max it fills in, about 90% of it; null with nothing to estimate from. */
+/** The best estimate a lift shows of late (kg, of all it moves), and the training max it fills in, about 90% of it; null with nothing to estimate from. */
 export function maxFillIn(M: Model, exId: string, plan: Plan, T: string): { best: number; max: number } | null {
   const ex = EXIn(M, exId);
   M = liftModelIn(M, ex);

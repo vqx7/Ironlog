@@ -242,7 +242,7 @@ const PATHS = (s, k) => {
 
     // Stats: the average session, and "planned" only while estimates are the model's own.
     // Since 2.90 the average workout is a row of This Block vs Last, beside the block before; the plan's minutes stay on Today and Plan.
-    const tile = async () => q(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:consistency'] = true; L.ui.folds['dash:sub:block'] = true; L.render(); const k = [...document.querySelectorAll('#sub-block tr')].find(x => /Average workout/.test(x.textContent)); return k ? { row: k.textContent.replace(/\s+/g, ' '), stats: document.getElementById('view').textContent } : null; });
+    const tile = async () => q(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:consistency'] = true; L.ui.folds['dash:sub:block'] = true; L.render(); const h = document.getElementById('sub-block'); const after = []; for (let n = h && h.nextElementSibling; n; n = n.nextElementSibling) after.push(n); const k = after.flatMap(n => n.tagName === 'TABLE' ? [...n.querySelectorAll('tr')] : [n]).find(x => /Average workout/.test(x.textContent)); return k ? { row: k.textContent.replace(/\s+/g, ' '), stats: document.getElementById('view').textContent } : null; });
     let t1 = await tile();
     ok(t1 && /\d+\smin/.test(t1.row) && !/planned ~\d+\smin/.test(t1.stats), 'Stats: with your pace in use, the average workout in minutes and no "planned" beside it (it would be your average again)' + T, t1 && t1.row);
     await setup([['2026-10-01', 4], ['2026-10-05', 4], ['2026-10-08', 4]]);

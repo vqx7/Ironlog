@@ -14,9 +14,9 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
-own. Build r157, version 2.98, state schema v5.
+own. Build r158, version 3.0, state schema v5.
 
-The Claude artifact version was retired by V on 2026-09-27 (`OWNER.md` Done): never work on it or republish it.
+The Claude artifact version was retired by V on 2026-09-27 (`docs/ARCHIVE.md`): never work on it or republish it.
 An account is saved by its rows, the one way since 2.96. The suites' stand-in account is those rows on a real Postgres engine
 (`tests/pageaccount.js`), and what saved in documents before is gone from the app (2.98) but for the step that moves an old
 account to its rows.
@@ -169,6 +169,16 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   sheets), `events.ts` (the listeners and the one table of actions) and `main.ts`, the bundle's entry: the only
   module that runs anything as it is imported, it starts the page in its order and fills `window.__ironlog`. A
   change made inside another change is part of it (`act`, r60): one Undo step and one save.
+  3.0 (r158) drew every screen again as one app, and its modules are: the first pages (`firstpage.ts`, with `region.ts` for
+  the unit a new install starts in) and a start that fails (`startfail.ts`, `fileout.ts`); Today's card and its one message
+  at a time (`todaycard.ts`, `notices.ts`; what is due and what each day was is `due.ts`), the body (`body.ts`) and a day's
+  sheets, Change among them (`sheetsday.ts`); in a workout the strip over the open lift (`workstrip.ts`), the "Workout" menu
+  (`workmenu.ts`), partials and two sides (`setextras.ts`), "Complete Workout" (`finishsheet.ts`) and the recap (`recap.ts`);
+  a lift's page and a muscle's (`liftpage.ts`, `liftview.ts`, `liftload.ts`, `musclepage.ts`); Stats by section
+  (`statsrecords.ts`, `statsmuscles.ts`, `statsweeks.ts`, `statsbody.ts`, the coach's one change in `change.ts`, weekly sets
+  drawn in `volume.ts`); Rewards (`rewards.ts` counts them from the log, `rewardspage.ts` draws them); Plan's days (`days.ts`)
+  and the library (`sheetslibrary.ts`); Settings as a search and seven pages (`setrows.ts`, one setting one row, with
+  `settraining.ts`, `setgym.ts` and `setdata.ts`), "Edit Sections" (`editsections.ts`) and "What's New" (`news.ts`).
 - `src/01-head.html`, `src/02-style.css`, `src/03-body.html`, `src/99-tail.html`: the page head, styles, markup and
   close.
 - `index.html`: the whole app, built from `src/` by `npm run join` (`scripts/join.js`) and committed, because the
@@ -179,7 +189,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   as touching the workout alone against the whole log, a miss failing the suite);
   `IRONLOG_BROWSER=webkit` runs a suite in WebKit. `tests/run.js` runs them all.
 - `scripts/build.js`: writes the app to `dist/`, and the preview (`--preview`) to `dist-preview/`, with the fonts,
-  libraries, manifest, icons, service worker and Content Security Policy. `scripts/icons.py` draws the icons.
+  libraries, manifest, icons, service worker and Content Security Policy. `scripts/markup.js` reads a page's scripts,
+  comments and their hashes for it, `join.js`, `copy.js` and the tests. `scripts/icons.py` draws the icons.
 - `scripts/cloud-supabase.js` and `supabase.config.json`: accounts and sync for the installed app (the publishable
   key is public; row level security protects the data). The preview uses the test project instead, in a schema of its
   own made from the same SQL (`scripts/preview-sql.js`), and does not build with the live project's settings. The secret key never goes in this repo.
@@ -234,7 +245,7 @@ lines, then `ALL PASS` (the fuzz suite prints `fuzz clean`). Type check: `npx ts
   the push, every suite that uses the package runs here (for supabase-js, the account suites).
 - A check that fails on GitHub writes each failing line as an annotation, readable without a sign-in:
   `/repos/vqx7/Ironlog/check-runs/<job id>/annotations`. The laptop's token can't read check runs: there, read the run's
-  jobs (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then its `/jobs`) and `gh run view --job <id> --log-failed`. A suite stopped at the 15-minute limit (20 for engine) says so, with the
+  jobs (`gh api "repos/vqx7/Ironlog/actions/runs?head_sha=<sha>"`, then its `/jobs`) and `gh run view --job <id> --log-failed`. A suite stopped for time (twice what it last took on GitHub, 15 minutes at least; `tests/times.json`) says so, with the
   last check it passed; teardown goes through `settle` (`tests/h.js`), which names a step that stalls.
 - Nothing is published by hand. If the workflow can't run, the live site stays as it is, and installed apps open from
   their own copy. A bad release is taken back by a pull request that reverts it.

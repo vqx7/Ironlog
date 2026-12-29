@@ -5,9 +5,8 @@
 
 import type { DraftBlock, DraftSet, OpenWorkout, Session } from './types';
 import type { Model } from './model';
-
 import { EXIn, liftModelIn } from './model';
-import { effWIn, oddLoadIn, oddRepsIn } from './oddloads';
+import { effWIn, oddLoadIn, oddRepsIn, repeatedIn } from './oddloads';
 import { bwRefLoadIn, rirEstIn } from './setread';
 import type { ReadDay } from './setread';
 import { E1_MAX_REPS, E1_MAX_RIR, fitE, rtfAt } from './formulas';
@@ -61,7 +60,12 @@ const lastLoadOf = (b: DraftBlock): number | null =>
 export function greyRIn(M: Model, b: DraftBlock | null | undefined, si: number): number | null {
   const s = b && b.sets[si];
   if (!b || !s) return null;
-  return !isMain(s) ? warmDropRIn(M, b, si) : repsAtIn(M, b, si, effWIn(M, b, si, dateOf(M)));
+  if (!isMain(s)) return warmDropRIn(M, b, si);
+  const w = effWIn(M, b, si, dateOf(M)),
+    mine = repeatedIn(M, b, si);
+  // A load typed over the repeated one is read as any typed load is.
+  if (mine?.r != null && (w == null || mine.w == null || sameLoad(w, mine.w))) return mine.r;
+  return repsAtIn(M, b, si, w);
 }
 
 /** The reps asked of working row `si` at load `w` (above), whatever load the row holds. */
@@ -92,8 +96,9 @@ function repsAtIn(M: Model, b: DraftBlock, si: number, w: number | null): number
         ? { from: 0, r: t.r }
         : null;
   const next = byApp ? (above(byApp.from, true) ?? byApp.r) : null;
-  // The one set asked for more than last time, the same three workouts running (nextload.ts oneMore).
-  if (t?.one && there && t.one[0] === b.sets.slice(0, si).filter(isMain).length) return t.one[1];
+  // One rep more than last time (nextload.ts oneMore).
+  const more = there ? t?.more?.[b.sets.slice(0, si).filter(isMain).length] : undefined;
+  if (more) return more;
   // On a jump taken for want of any other way up, a plan of one number is asked for the fewest reps fine there.
   const few = next != null && toLoad && +(t.repMin ?? 0) < lo;
   // A hold with nothing to beat (a deload, a return) is asked for less than its plan says, which last time's seconds hold (suggestTimedIn).

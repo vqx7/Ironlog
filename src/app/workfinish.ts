@@ -2,122 +2,76 @@
    (sets not done, ramp-up sets, reps with no checkmark, loads or help
    missing), the session saved as the log keeps it, and the recap. */
 
-import { act, liftedAt } from './act';
+import { act, liftedAt, toTrash } from './act';
 import { unpark } from './park';
 import { isCompound, noE1 } from './library';
 import { withPlanSets, pwOf } from './routines';
-import { estMin } from './format';
 import { rtfAt, longBreak, RIR_CALL_TOP, PACE_LO } from './formulas';
-import { putById, andList, today, iso, r1, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
+import { putById, today, iso, uid, EPS_SAME, MINUTE_S, SECOND_MS } from './util';
 import { cleanCardio, keepExtra } from './normalize';
-import { KNOWN_BLOCK, KNOWN_SESS, cleanChk } from './records';
+import { KNOWN_BLOCK, KNOWN_SESS, KNOWN_SET, cleanChk } from './records';
 import type { Rec } from './records';
-import { estSaid, loadNote } from './loads';
-import { PR_BEST } from './prs';
 import { stripDemo } from './chunks';
-import { demoRestore, device, prefGet, prefSet, RIRBLANK_KEY, RIRTIP_KEY } from './storage';
+import { demoRestore } from './storage';
 import {
   activeRoutine,
   bwLoad,
-  EX,
   freeMode,
-  hardCredit,
   IDX,
   invalidate,
-  liftU,
   effU,
   effW,
   lightZero,
   machineToSave,
   oddLoad,
   rirEff,
-  rirHalfOn,
   routineUpdates,
   sessModelMin,
   sinceBack,
-  listLabel,
   itemName,
   shownEx,
   oddReps
 } from './live';
-import { state, ui } from './store';
-import { cardsOf, joinAdjacent, savedEx, draftCardio, withNew, lastFields, setLoad, typedMin } from './session';
-import type { DraftSet, CardioEntry, LineMark, SessionEx, Session, Unit } from './types';
-import { setShort, fmtDateLong, fmtE, itemOfSet, wasE } from './display';
-import { W, blkOpen, blkRef, redraw } from './workstate';
+import { state, ui, showTab } from './store';
+import {
+  cardsOf,
+  joinAdjacent,
+  savedEx,
+  draftCardio,
+  withNew,
+  lastFields,
+  setLoad,
+  typedMin,
+  draftSession
+} from './session';
+import type { DraftSet, CardioEntry, SessionEx, Session, Unit } from './types';
+import { setShort } from './display';
 import type { Draft } from './workstate';
-import type { Pr } from './model';
-import { blockProgress, calDueIdx, draftPlanMin, noteAsked, rowBlank, setDone, settleLoad } from './worksets';
+import { blockProgress, calDueIdx, draftPlanMin, noteAsked, setDone, settleLoad } from './worksets';
 import { confirmBox, openModal, render } from './page';
 import { stopTimer, wakeOff } from './timer';
 import { say, undoToastHide } from './toast';
+import { keyed } from './plans';
 import type { RoutineUpdate } from './plans';
 import { pageTo } from './frame';
-import { isMain, isMissed, isWork } from './setkinds';
+import { isMain, hasReps } from './setkinds';
+import { recapOf } from './recap';
+import { showWorkout } from './history';
 
 /** An unmarked set lighter than a session's first top set reads as a warm-up at Finish under this share of the top load, when neither its RIR nor the best estimate says (a convention). */
 const WARM_SHARE = { compound: 0.75, isolation: 0.8 } as const;
 /** A session open longer than this many minutes was left open, so it is not timed. */
 const TIMED_MAX_MIN = 360;
 
-/* A lift back after a long break whose session beat every set since it came back, under its older best (V 2026-11-10: the lifter knows when they hit new numbers; an old best is never the goal). Said in the recap as
-   Heaviest yet is, not counted as a PR: the heaviest set since if this session made it, else the set behind the best
-   estimate since. The first session back has nothing since to beat; a lift with a PR or Heaviest yet this session
-   is named there already. Read by the session, not its date, so a second session the same day never claims the
-   first's set. */
-/* The recap is the session's own: each of its lines names a lift as the session did it, a counted variation by its
-   own name ("Lean Lateral Raise: Rep PR" beside "Target beaten: Lean Lateral Raise"). Records across
-   time, in Stats, keep the lift's name, since the lift holds them. */
-/** The name the session `ex` did lift `id` as in that set: the item's whose set it is (itemOfSet), else the lift's. */
-function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: number } | null): string {
-  const b = itemOfSet(ex, id, set);
-  return b ? itemName(b) : EX(id).name;
-}
-/** The recap's Best since you came back: each lift of the session that beat its sets since it came back, as "Bench 255×3". */
-function backBests(ex: readonly SessionEx[], prAll: readonly Pr[], sid: string): string[] {
-  const out: string[] = [];
-  for (const id of new Set(ex.map(b => b.exId))) {
-    if (prAll.some(p => p.exId === id && (p.big || p.type === 'Weight PR'))) continue;
-    const r = sinceBack(id);
-    if (!r || r.first) continue;
-    const set = r.heavy && r.heavy.sid === sid ? r.heavy.p : r.est && r.est.sid === sid ? r.est.p : null;
-    if (set) out.push(`${doneName(ex, id, set)} ${setShort(EX(id), set)}`);
-  }
-  return out;
-}
-
-/** The lifts the recap's Heaviest yet line names before "and N more". */
-const HEAVIEST_SHOWN = 4;
-/** Reps in reserve left blank on nearly every set: at least this share of the working sets of the last this many
-    workouts, the one finished included, unrated (a convention, docs/EVIDENCE.md; V, walkthrough items 2 and 58). */
-const RIR_BLANK = { workouts: 3, share: 0.9 } as const;
-
 /* ---------- Finish ---------- */
 
 /** A set with reps and no tick (a typed 0, a missed set, among them): kept only when marked done. */
-const typedNotDone = (s: DraftSet): boolean => !s.done && (+(s.r ?? 0) > 0 || isMissed(s));
-
-/** Sets counted by lift, those of all its lines together, leaving out a lift with none: how Finish names them. */
-function setsBy<B extends { exId: string; ln?: LineMark | undefined }>(
-  ex: readonly B[],
-  name: (b: B) => string,
-  count: (b: B) => number
-): { n: number; name: string }[] {
-  return cardsOf(ex)
-    .map(c => ({ n: c.reduce((a, b) => a + count(b), 0), name: name(c[0]) }))
-    .filter(x => x.n > 0);
-}
-/** Lifts with their sets counted, in words: "Bench Press (2 sets)". */
-const setsNamed = (list: readonly { n: number; name: string }[]): string[] =>
-  list.map(({ n, name }) => `${name} (${n} set${n > 1 ? 's' : ''})`);
-/** The sets with reps and no tick, by exercise, as Finish names them. */
-const uncheckedIn = (d: Draft): { n: number; name: string }[] =>
-  setsBy(d.ex, itemName, b => b.sets.filter(typedNotDone).length);
+export const typedNotDone = (s: DraftSet): boolean => !s.done && hasReps(s);
 
 /* Each set with reps and no tick is ticked in turn; one far off asks first, and once it is logged the rest are ticked
    and the session saved, with no second tap on Finish. Fix it leaves the workout open there. */
 /** Marks the sets with reps and no tick done, then saves (above). */
-function markAll(shown?: Map<DraftSet, { w: number | null; u: Unit | null }>): void {
+export function markAll(shown?: Map<DraftSet, { w: number | null; u: Unit | null }>): void {
   const dd = state.draft;
   if (!dd) return;
   /* The load each row shows is read once, as Mark them done is tapped, as Done for the rest reads it: a set asked about
@@ -151,70 +105,6 @@ function markAll(shown?: Map<DraftSet, { w: number | null; u: Unit | null }>): v
           );
       }
   saveAfterRamps();
-}
-
-/* Sets left untouched when something was done (finish says when), asked once. With sets that have reps and no tick
-   besides, the two are one question: those named, to mark done or leave out with the rest. True when it asked, and
-   Finish waits on the answer. */
-/** Asks about sets left untouched, and those with reps and no tick with them (above). */
-function askSetsLeft(d: Draft): boolean {
-  let n = 0,
-    left = 0,
-    typedWork = 0,
-    any = false,
-    short = false;
-  for (const b of d.ex)
-    for (const x of b.sets) {
-      if (x.warm) continue;
-      n++;
-      if (!x.done && !x.drop) short = true;
-      if (x.done) any = true;
-      else if (rowBlank(x)) left++;
-      else if (typedNotDone(x)) typedWork++;
-    }
-  if (!any || left === 0) return false;
-  const asked = (): void => {
-    const dd = state.draft;
-    if (dd) dd._leftAsked = true;
-  };
-  // Only a working set left out leaves a lift short of its usual sets; a drop set is not one.
-  const fewer = short
-    ? ' An exercise with fewer sets than usual does not set your next target, and still counts toward its trend.'
-    : '';
-  const typed = uncheckedIn(d);
-  if (typed.length) {
-    const total = typed.reduce((a, u) => a + u.n, 0);
-    confirmBox(
-      `${left + typedWork} of ${n} sets not done`,
-      `${andList(setsNamed(typed))} ${typed.length > 1 ? 'have' : 'has'} reps and no checkmark. ${left > 1 ? `The other ${left} are empty and left out.` : 'The other set is empty and left out.'}${fewer}`,
-      `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
-      () => {
-        asked();
-        markAll();
-      },
-      false,
-      {
-        label: 'Save Without Them',
-        fn: () => {
-          asked();
-          saveAfterRamps();
-        }
-      }
-    );
-    return true;
-  }
-  confirmBox(
-    `${left} of ${n} sets not done`,
-    `Finish now and ${left === 1 ? 'it is' : 'they are'} left out.${fewer}`,
-    'Finish Now',
-    () => {
-      asked();
-      finish();
-    },
-    false,
-    { label: 'Keep Going', fn: () => {} }
-  );
-  return true;
 }
 
 /** Asks about done sets that look like ramp-ups (finish says which); true when it asked. */
@@ -281,7 +171,7 @@ function askRamps(d: Draft): boolean {
       saveAfterRamps();
     };
     confirmBox(
-      'These look like ramp-up sets.',
+      'These look like warm-up sets.',
       `${[...new Set(ramps.map(r => r.bi))]
         .map(bi => {
           const rs = ramps.filter(r => r.bi === bi);
@@ -314,73 +204,53 @@ function askRamps(d: Draft): boolean {
   return false;
 }
 
-/** Asks about sets with reps and no tick (finish says how); true when it asked. */
-function askUnchecked(d: Draft): boolean {
-  const unchecked = uncheckedIn(d);
-  if (!unchecked.length) return false;
-  const total = unchecked.reduce((a, u) => a + u.n, 0);
-  confirmBox(
-    'Some sets are not marked done.',
-    `${total} set${total > 1 ? 's have' : ' has'} reps entered but no checkmark, so ${total > 1 ? 'they' : 'it'} will not be saved: ${setsNamed(unchecked).join(', ')}.`,
-    `Mark ${total > 1 ? 'Them' : 'It'} Done and Save`,
-    () => markAll(),
-    false,
-    { label: 'Save Without Them', fn: saveAfterRamps }
-  );
-  return true;
-}
-
 /* Ramp-up sets are asked about last, once the sets to save are settled (one just marked done among them), and then the
    session is saved. */
 /** Asks about ramp-up sets once, then saves. */
-function saveAfterRamps(): void {
+export function saveAfterRamps(): void {
   const d = state.draft;
   if (!d) return;
   if (!d._rampAsked && askRamps(d)) return;
   finishNow();
 }
 
-/* Finish asks one thing at a time and never the same thing twice: sets left, with those holding reps and no tick
-   (one question), then ramp-up sets, then it saves. Sets left: finishing with half the planned sets untouched is never
-   saved without a word. Asked once, only when something was done, and not for
-   an edit or a past workout typed in afterwards. Ramp-up sets logged as work
+/* "Complete Workout" saves at once when there is nothing left to say: every set done, each with its weight. Else its
+   sheet (finishsheet.ts) lists what is done, filled in and left, one place to settle all of it (V, 2026-12-25), and
+   ramp-up sets are asked about last. A past workout or an edit was done before it was typed in: sets left untouched
+   there are no question, unless nothing at all is marked. Ramp-up sets logged as work
    count as hard sets and inflate weekly volume: a done working set before
    the first set at the exercise's top load is a likely warm-up when it was
    easy (logged at 5+ RIR, or with no RIR 5+ reps short of what the best
    estimate says that load allows; with neither, under 75% of the top load on
    a compound lift or 80% on isolation work), never one logged at 4 RIR or
    less (hard pyramid sets stay working sets), never a weighted set with no
-   load (asked about below as a missing load), and never a set at the
+   load, and never a set at the
    load the app suggested or one the app itself raised the load after.
-   Asked once per session; either answer moves on. Only sets marked
-   done are saved, but sets with reps and no tick are counted first and the
-   lifter may keep them, a typed 0 (a missed set) among them, warm-ups
-   too; reps or a load far off ask first, as when ticked (not 110 reps put
-   off once saved here). */
+   Asked once per workout; either answer moves on. Only sets marked done are saved. */
+/** Whether the workout has something to settle before it is saved: sets filled in and not marked, done with no weight or help, or, in one being done, left. */
+function toSettle(d: Draft): boolean {
+  const sets = d.ex.flatMap(b => b.sets.map(s => ({ s, ex: shownEx(b) })));
+  const lacks = ({ s, ex }: (typeof sets)[number]): boolean =>
+    !!s.done && !s.warm && (ex.assist ? s.w == null : !ex.bw && Number(s.r) > 0 && !(Number(s.w) > 0));
+  if (sets.some(x => typedNotDone(x.s) || lacks(x))) return true;
+  const work = sets.filter(x => !x.s.warm);
+  if (!sets.some(x => x.s.done)) return !!work.length && !draftCardio(d).length;
+  return !d.past && !d.editingId && work.some(x => !x.s.done);
+}
+/** What the button that saves the workout is called, and the sheet it opens. */
+export const finishName = (d: Draft): string =>
+  d.editingId ? 'Save Changes' : d.past ? 'Save Workout' : 'Complete Workout';
+/** "Complete Workout": saved, or its sheet first (above). */
 export function finish(): void {
   const d = state.draft;
   if (!d) return;
-  if (!d._leftAsked && !d.editingId && !d.past && askSetsLeft(d)) return;
-  if (askUnchecked(d)) return;
-  saveAfterRamps();
+  if (toSettle(d)) openModal({ kind: 'finish' });
+  else saveAfterRamps();
 }
 
-/* Nothing is marked trimmed (V's one rule): an
-   exercise with fewer sets than usual, stopped early, Short on time, typed
-   in afterwards or edited, is read so from the log (logindex.ts, idxShort),
-   so it sets no target and still counts toward its trend. savedEx
-   (session.ts) is one source with a first link keeping another device's
-   workout; side by side, the same lift is saved as one exercise
-   (V), apart each stays where it was done; on a day of a routine each
-   lift keeps the sets its plan gave it (withPlanSets). A blank load on
-   a weighted lift would save silently as a real 0 set, which drags down
-   volume load and still counts toward your weekly sets: asked as "add them"
-   first, Add loads going back to the first one, opened, its
-   load field focused. */
-export function finishNow(): void {
-  const d = state.draft;
-  if (!d) return;
-  const ex = lastFields(
+/** The lifts of the workout as they are saved: the sets done, each lift with its plan's sets, machine and place. */
+const liftsSaved = (d: Draft): ReturnType<typeof savedEx>[] =>
+  lastFields(
     withNew(
       withPlanSets(joinAdjacent(d.ex.map(savedEx).filter(b => b.sets.length)), d, state.routines, {
         routineId: activeRoutine().id,
@@ -390,6 +260,43 @@ export function finishNow(): void {
       machineToSave
     )
   );
+
+/* A workout discarded, or replaced by another started or edited. Its sets done go to Recently Deleted as the workout they
+   were, and its cardio as its entries, so no tap on Discard loses a set; Undo brings the workout back open, and takes
+   them out of there again. An edit's changes go with none of this: its saved workout stays as it was. No Undo while a
+   workout set aside waits to come back in its place (`undo` false): a step taken before it would put this one back
+   over it. */
+/** Takes the workout in progress off the log (above). */
+export function letGo(undo = true): void {
+  const d = state.draft;
+  if (!d) return;
+  act(
+    () => {
+      if (!d.editingId) {
+        for (const c of draftCardio(d)) toTrash('cardio', cleanCardio(c));
+        const s = draftSession(d);
+        const it = s && { ...s, ex: liftsSaved(d), durMin: minutesOf(d).kept };
+        if (it) toTrash('session', it);
+      }
+      state.draft = null;
+    },
+    { undo: undo && !d.editingId }
+  );
+}
+
+/* Nothing is marked trimmed (V's one rule): an
+   exercise with fewer sets than usual, stopped early, Short on time, typed
+   in afterwards or edited, is read so from the log (logindex.ts, idxShort),
+   so it sets no target and still counts toward its trend. savedEx
+   (session.ts) is one source with a first link keeping another device's
+   workout; side by side, the same lift is saved as one exercise
+   (V), apart each stays where it was done; on a day of a routine each
+   lift keeps the sets its plan gave it (withPlanSets). */
+/** Saves the workout: the sets done, and its cardio alone where no lift was done. */
+export function finishNow(): void {
+  const d = state.draft;
+  if (!d) return;
+  const ex = liftsSaved(d);
   const cardio = draftCardio(d).map(c => cleanCardio(c));
   if (!ex.length) {
     if (cardio.length && !d.editingId) {
@@ -410,99 +317,25 @@ export function finishNow(): void {
     say('markOneSet');
     return;
   }
-  const nameOf = (b: { exId: string }): string => shownEx(b).name;
-  const blanks = setsNamed(
-    setsBy(ex, nameOf, b => (shownEx(b).bw ? 0 : b.sets.filter(s => !(+s.w > 0) && isWork(s)).length))
-  );
-  const help = setsNamed(
-    setsBy(d.ex, nameOf, b => (shownEx(b).assist ? b.sets.filter(s => s.done && !s.warm && s.w == null).length : 0))
-  );
-  const save = (): void => saveSession(d, ex, cardio);
-  if (blanks.length || help.length)
-    confirmBox(
-      blanks.length ? 'Add the missing loads?' : 'Add the help you used?',
-      [
-        blanks.length
-          ? `${andList(blanks)} ${blanks.length > 1 ? 'have' : 'has'} reps but no weight. Saved like this, they count as hard sets but give no estimate, PR, or weight lifted.`
-          : '',
-        help.length
-          ? `${andList(help)} ${help.length > 1 ? 'have' : 'has'} no help typed, so saved like this ${help.length > 1 ? 'they read' : 'it reads'} as no help, your full bodyweight.`
-          : ''
-      ]
-        .filter(Boolean)
-        .join(' '),
-      blanks.length ? 'Add Loads' : 'Add the Help',
-      () => {
-        const dr = state.draft;
-        if (!dr) return;
-        for (let bi = 0; bi < dr.ex.length; bi++) {
-          const b = dr.ex[bi];
-          const e = EX(b.exId);
-          if (e.bw && !e.assist) continue;
-          const si = b.sets.findIndex(x => x.done && (e.assist ? x.w == null : !(+(x.w ?? 0) > 0)));
-          if (si < 0) continue;
-          blkOpen(bi, b);
-          render();
-          W.needAt = { b: blkRef(bi), s: si };
-          redraw();
-          const f = document.querySelector<HTMLElement>(`[data-f="w"][data-b="${bi}"][data-s="${si}"]`);
-          if (f) {
-            f.scrollIntoView({ block: 'center' });
-            f.focus();
-          }
-          return;
-        }
-      },
-      false,
-      { label: 'Save Anyway', fn: save }
-    );
-  else save();
+  saveSession(d, ex, cardio);
 }
 
-/** The recap's counts: working sets, missed sets and hard sets as the week counts them. */
-function setCounts(ex: ReturnType<typeof savedEx>[], date: string): { work: number; miss: number; hard: number } {
-  const work = ex.reduce((a, b) => a + b.sets.filter(isWork).length, 0),
-    miss = ex.reduce((a, b) => a + b.sets.filter(q => isMain(q) && isMissed(q)).length, 0),
-    hard = r1(
-      ex.reduce((a, b) => {
-        const e = EX(b.exId);
-        return a + b.sets.reduce((c, q) => c + hardCredit(q, e, date), 0);
-      }, 0)
-    );
-  return { work, miss, hard };
+/* Timed by the clock from when the lifting began (begunAt), or, begun on a build that keeps no begunAt, from
+   when it was opened, as that build times it, to its last set ticked or entered (act.ts liftedAt); kept when it began on
+   the day it is saved on (one set up the day before is moved to the day it begins, session.ts clockStart), so one that
+   runs past midnight keeps its minutes, while a past workout logged later, or one moved to another date by hand, is not
+   timed by it. A past workout and an edit from History take the minutes typed beside the date. */
+/** A workout's minutes: `raw`, by the clock, whole, 0 when its sets went in within a minute, null when it is not timed or was left open; `kept`, those to save. */
+function minutesOf(d: Draft): { raw: number | null; kept: number | null } {
+  if (d.editingId || d.past) return { raw: null, kept: typedMin(d) };
+  const began = beganAt(d);
+  if (!d.startedAt || !began || iso(new Date(began)) !== d.date) return { raw: null, kept: null };
+  const m = Math.round(((liftedAt(d.id) ?? Date.now()) - began) / (MINUTE_S * SECOND_MS)),
+    raw = m >= 0 && m <= TIMED_MAX_MIN ? m : null;
+  return { raw, kept: raw || null };
 }
-
-/** A PR as the recap says it: the lift by `name`, the name the session did it as, what was done, and what it beat. */
-function recapPr(pr: Pr, name: string): { name: string; what: string; was: string } {
-  const e = EX(pr.exId);
-  if (pr.type === 'Weight PR') {
-    /* The set's own estimate is said only when it is the workout's best for the lift: after 155 x 7 (186), 145 x 10 set a
-       higher one (193), and Stats names that. */
-    const best = IDX().byEx[pr.exId]?.find(x => x.sid === pr.sid)?.best;
-    const own = pr.value != null && estSaid(e) && !(best != null && best > pr.value + EPS_SAME);
-    return {
-      name,
-      what: `Weight PR, ${setShort(e, pr)}${own && pr.value != null ? `, best estimate ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}` : ''}`,
-      was: e.assist
-        ? 'less help than ever'
-        : isFinite(pr.prevW ?? NaN)
-          ? `heaviest before ${listLabel(e, pr.prevW ?? 0, pr.prevU, !e.bw)}`
-          : ''
-    };
-  }
-  if (pr.type === 'e1RM' && !estSaid(e)) return { name, what: `PR, ${setShort(e, pr)}`, was: 'your strongest set yet' };
-  return pr.type === 'e1RM'
-    ? {
-        name,
-        what: `${PR_BEST} ${fmtE(e, pr.value)} ${liftU(e)}${loadNote(e)}, ${setShort(e, pr)}`,
-        was: wasE(e, pr.value, pr.prev) ? `was ${wasE(e, pr.value, pr.prev)}` : ''
-      }
-    : {
-        name,
-        what: `${e.timed ? 'Time' : 'Rep'} PR, ${setShort(e, pr)}`,
-        was: pr.prevR ? `was ${pr.prevR} ${e.timed ? 's' : 'reps'} at this load or heavier` : 'heaviest yet'
-      };
-}
+/** When a workout's lifting began, or when it was opened; 0 when neither is known. */
+const beganAt = (d: Draft): number => d.begunAt || d.startedAt || 0;
 
 /* The session saved, then the recap. Timed only when started and finished
    today in this app; an edit keeps whatever the original session measured.
@@ -526,44 +359,8 @@ function recapPr(pr: Pr, name: string): { name: string; what: string; was: strin
    best estimate is said once, quietly, not counted as a PR; the PR
    moment is its own gold block, each with what it beat. */
 
-/** Whether reps in reserve was left blank on nearly every working set of the last RIR_BLANK.workouts workouts saved. */
-function mostlyBlank(): boolean {
-  const last = [...state.sessions]
-    .filter(x => !x.demo)
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-    .slice(0, RIR_BLANK.workouts);
-  if (last.length < RIR_BLANK.workouts) return false;
-  let all = 0,
-    blank = 0;
-  for (const x of last)
-    for (const b of x.ex)
-      for (const st of b.sets)
-        if (isWork(st)) {
-          all++;
-          if (st.rir == null) blank++;
-        }
-  return all > 0 && blank >= all * RIR_BLANK.share;
-}
-
 function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioEntry[]): void {
-  /* Timed by the clock from when the lifting began (begunAt), or, begun on a build that keeps no begunAt, from
-     when it was opened, as that build times it, to its last set ticked or entered; kept when it began on the day it is saved on (one set up the
-     day before is moved to the day it begins, session.ts clockStart), so one that runs past
-     midnight keeps its minutes, while a past workout logged later, or one moved to another date by hand, is not timed
-     by it. A past workout and an edit from History take the minutes typed beside the date. */
-  const began = d.begunAt || d.startedAt || 0;
-  // It ends at its last set ticked or entered on this phone (act.ts liftedAt), else now, as before that was kept.
-  const ended = liftedAt(d.id) ?? Date.now();
-  // The minutes by the clock, whole, and none past TIMED_MAX_MIN (left open); 0 when the sets went in within a minute.
-  const rawMin =
-    d.editingId || d.past || !d.startedAt || !began || iso(new Date(began)) !== d.date
-      ? null
-      : ((): number | null => {
-          const m = Math.round((ended - began) / (MINUTE_S * SECOND_MS));
-          return m >= 0 && m <= TIMED_MAX_MIN ? m : null;
-        })();
-  const clockMin = rawMin != null && rawMin >= 1 ? rawMin : null;
-  const durMin = d.editingId || d.past ? typedMin(d) : clockMin;
+  const { raw: rawMin, kept: durMin } = minutesOf(d);
   // Records carrying fields a newer build stored (keepExtra) are plain objects of their fields, as normalize builds them.
   const exR: (SessionEx & Rec)[] = ex.map(b => ({ ...b }));
   const sess: Session & Rec = {
@@ -571,7 +368,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     date: d.date,
     dayIdx: d.dayIdx,
     dayId: d.dayId || null,
-    dayName: (d.dayName || '').trim() || 'Session',
+    dayName: (d.dayName || '').trim() || 'Workout',
     routineId: d.routineId,
     ex: exR,
     notes: d.notes || '',
@@ -608,7 +405,7 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   const editing = !!d.editingId;
   act(() => {
     const was = d.editingId ? state.sessions.find(x => x.id === d.editingId) : null;
-    const t0 = was ? was.t : began || Date.now();
+    const t0 = was ? was.t : beganAt(d) || Date.now();
     if (t0) sess.t = t0;
     const pw = d.editingId || d.free ? undefined : pwOf(state.routines, d.routineId);
     if (pw) sess.pw = pw;
@@ -618,7 +415,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
     if (!d.editingId) putById(state.cardio, cardio);
     if (!d.editingId && calDueIdx(d) >= 0 && !d.ex.some(b => b.sets.some(x => x.cal && x.done)))
       state.settings.calSnooze = today();
-    upd = d.editingId ? null : routineUpdates(d);
+    // Each lift added and each pairing gets its id here, once: the recap's choices then make the same day whichever are kept.
+    const read = d.editingId ? null : routineUpdates(d);
+    upd = read && keyed(read, uid);
     if (d.editingId) {
       const i = state.sessions.findIndex(s => s.id === d.editingId);
       if (i >= 0) {
@@ -633,6 +432,9 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
             used.add(ob);
             // Its own new-machine mark is the edit's to keep or take off, so it is not carried from the copy saved before.
             keepExtra(ob, b, KNOWN_BLOCK);
+            // And each of its sets, by its row's id, so an edit here loses nothing another phone's build knows.
+            const sets = new Map(ob.sets.flatMap(x => (x.rid ? [[x.rid, x] as const] : [])));
+            for (const x of b.sets) keepExtra(sets.get(x.rid ?? ''), x, KNOWN_SET);
           }
         });
         state.sessions[i] = sess;
@@ -659,66 +461,17 @@ function saveSession(d: Draft, ex: ReturnType<typeof savedEx>[], cardio: CardioE
   undoToastHide();
   // A workout set aside for this one comes back now, offered on Today.
   const back = unpark();
-  const prAll = IDX().prs.filter(
-    p => (p.sid ? p.sid === sess.id : p.date === sess.date) && ex.some(b => b.exId === p.exId)
-  );
-  const prs = prAll.filter(p => p.big);
-  // A heavier set than any before that is no PR: the session's own judgement, or one beside the PR counted.
-  const heavier = prAll.flatMap(p => {
-    const set = p.big ? p.heavy : p.type === 'Weight PR' ? p : null;
-    if (!set) return [];
-    const e = EX(p.exId);
-    return [`${doneName(ex, p.exId, set)} ${setShort(e, set)}`];
-  });
-  const backBest = backBests(ex, prAll, sess.id);
-  // Read with the session saved, as of its day, as the week counts it.
-  const { work, miss, hard } = setCounts(ex, sess.date);
   ui.todayDay = null;
-  pageTo(0);
-  render();
   if (editing) {
+    // Back where Edit was tapped: its card in History.
+    showTab('history');
+    showWorkout(sess.id);
     say('sessionUpdated');
     if (back) say('workoutBack');
     return;
   }
+  pageTo(0);
+  render();
   if (back) say('workoutBack');
-  const lines = [
-    `${work} working set${work === 1 ? '' : 's'}, ${hard} ${rirHalfOn() ? 'counted toward the week' : 'counted as hard'}${miss ? `, and ${miss} missed` : ''}`
-  ];
-  // A session dated in the past says where it went, since it is not at the top of History.
-  if (sess.date !== today()) lines.unshift(`Saved under ${fmtDateLong(sess.date)}`);
-  if (sess.durMin) lines.push(`${sess.durMin} minutes${pmDraft && !sess.free ? `, planned ${estMin(pmDraft)}` : ''}`);
-  else if (untimed)
-    lines.push('Not timed: the sets went in faster than they can be lifted. Add its minutes by editing it in History.');
-  if (beaten.length) lines.push(`Target${beaten.length === 1 ? '' : 's'} beaten: ${andList(beaten, HEAVIEST_SHOWN)}`);
-  if (heavier.length) lines.push(`Heaviest yet: ${andList(heavier, HEAVIEST_SHOWN)}`);
-  if (backBest.length) lines.push(`Best since you came back: ${andList(backBest, HEAVIEST_SHOWN)}`);
-  const prList = prs.map(p => recapPr(p, doneName(ex, p.exId, p)));
-  if (cardio.length) lines.push(`Cardio and mobility: ${cardio.reduce((a, c) => a + c.min, 0)} min`);
-  if (demoGone) lines.push('Demo data removed, so your stats show only your own sessions');
-  // A phone refusing saves kept none of it: the sheet never says saved, and says where to export.
-  if (!device.ok) lines.unshift('Export a backup from the menu.');
-  /* A lifter who starts with RIR off (a new install's default, V 2026-12-03) is told once, on the first workout he
-     finishes, that he can rate his sets: after a workout, not during one, and in the recap, where it applies. */
-  const first = prefGet(RIRTIP_KEY) ? undefined : state.settings.rirMode === 'off' ? ('off' as const) : ('on' as const);
-  if (first) prefSet(RIRTIP_KEY, '1');
-  /* With reps in reserve on and left blank on nearly every set of the last workouts, the lifter is told once that it can
-     be turned off (V, 2026-12-20: existing users get the one-time note), after a workout, where it applies. */
-  const blankTip = !first && state.settings.rirMode !== 'off' && !prefGet(RIRBLANK_KEY) && mostlyBlank();
-  if (blankTip) prefSet(RIRBLANK_KEY, '1');
-  const rirTip = first ?? (blankTip ? ('blank' as const) : undefined);
-  openModal({
-    kind: 'recap',
-    title: device.ok ? 'Session Saved' : 'Not Saved on This Phone',
-    lines,
-    prs: prList,
-    note: prs.length
-      ? ''
-      : state.sessions.filter(x => !x.demo).length <= 1
-        ? 'Your first session: these are your starting numbers.'
-        : 'No PRs this time.',
-    upd,
-    rirTip,
-    sid: sess.id
-  });
+  openModal(recapOf(d, sess, { cardio, beaten, planned: sess.free ? 0 : pmDraft, untimed, demoGone, upd }));
 }

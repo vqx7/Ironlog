@@ -15,7 +15,7 @@ export const PLATE_MODES: readonly (readonly [string, string])[] = [
   ['auto', 'Automatic'],
   ['bar', 'Barbell: Bar Plus Plates per Side'],
   ['side', 'Plates per Side, No Bar'],
-  ['sleeve', 'One Sleeve (Landmine)'],
+  ['sleeve', 'Landmine, One Sleeve'],
   ['none', 'None']
 ];
 

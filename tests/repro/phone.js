@@ -40,4 +40,51 @@ const synced = (page, ms = 10000) =>
   page
     .waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: ms })
     .then(() => true, () => false);
-module.exports = { H, FILE, FILES, which, wait, ok, note, done, stored, cloudOf, synced };
+/** Answers or closes whatever sheets are open: a question by its button, "Complete Workout" by its "Save", any other closed. */
+const closeSheets = async pg => {
+  for (let k = 0; k < 6; k++) {
+    const m = await pg.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
+    if (!m) break;
+    if (m === 'confirm') await pg.click('#modal [data-act="mOk"]');
+    else if (m === 'finish') await pg.click('#modal [data-act="finSave"]');
+    else await pg.evaluate(() => window.__ironlog.ACT.mClose());
+    await wait(250);
+  }
+};
+/** Settings > Look > Theme, by taps (3.0's Settings is pages; `setTo` is a choice's button). */
+const setTheme = async (pg, v) => {
+  await pg.click('#tabs [data-tab="settings"]');
+  await wait(200);
+  await pg.click('#view [data-act="setOpen"][data-g="look"]');
+  await wait(200);
+  await pg.click(`#view [data-act="setTo"][data-s="theme"][data-v="${v}"]`);
+};
+/** What 3.0 opens over its tabs, one after another, each named as it is drawn: Settings' pages, the page of every lift the
+    log knows, a muscle's, Rewards, and the sheets of all-time bests and of Recently Deleted. 2.98 drew all of it on the tabs. */
+async function* overTabs(page) {
+  const all = await page.evaluate(() => {
+    const L = window.__ironlog, S = L.state;
+    const lifts = [...new Set([...S.sessions.flatMap(s => s.ex.map(b => b.exId)), ...S.exercises.filter(e => e.custom).map(e => e.id)])];
+    return [
+      ...['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'].map(g => ({ k: 'set', tab: 'settings', g })),
+      ...lifts.map(ex => ({ k: 'lift', tab: 'dash', ex })),
+      { k: 'muscle', tab: 'dash', m: 'chest' },
+      { k: 'rewards', tab: 'dash' },
+      { act: 'bestsOpen', tab: 'dash' },
+      { act: 'trashOpen', tab: 'history' }
+    ];
+  });
+  for (const x of all) {
+    await page.evaluate(x => {
+      const L = window.__ironlog;
+      Object.assign(L.ui, { tab: x.tab, pages: x.act ? [] : [x], modal: null });
+      L.render();
+      if (x.act) L.ACT[x.act]({ dataset: {} });
+      document.querySelectorAll('details').forEach(d => (d.open = true));
+    }, x);
+    await wait(150);
+    yield x.act || [x.k, x.g || (x.ex ? 'of ' + all.indexOf(x) : '')].join(' ').trim();
+  }
+  await page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.render(); });
+}
+module.exports = { H, FILE, FILES, which, wait, ok, note, done, stored, cloudOf, synced, closeSheets, setTheme, overTabs };

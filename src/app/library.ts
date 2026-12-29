@@ -129,6 +129,14 @@ export const REGIONS: readonly (readonly [string, readonly MuscleKey[]])[] = [
   ['Posterior', ['hamstrings', 'glutes', 'abductors']],
   ['Calves', ['calves', 'tibialis']]
 ];
+/** The regions that are the legs. */
+const LEGS = ['Quads', 'Posterior', 'Calves'];
+/** The parts of the body lifters train together, each with its muscles: the regions, the legs as one. */
+export const PARTS: readonly (readonly [string, readonly MuscleKey[]])[] = [
+  ...REGIONS.filter(r => !LEGS.includes(r[0]) && r[0] !== 'Core'),
+  ['Legs', REGIONS.filter(r => LEGS.includes(r[0])).flatMap(r => r[1])],
+  ...REGIONS.filter(r => r[0] === 'Core')
+];
 
 /* ---------- joints ---------- */
 
@@ -310,6 +318,13 @@ export const BWF: Readonly<Record<string, number>> = {
   crunch: 0.3,
   russianTwist: 0.4,
   copenhagen: 0.5
+};
+/** The machine that builds up to a lift many can't do once at first: offered under it until a first rep is logged. */
+export const EASIER: Readonly<Record<string, string>> = {
+  pullup: 'assistPullup',
+  chinup: 'assistPullup',
+  dips: 'assistDip',
+  triDips: 'assistDip'
 };
 
 // id, name, primary, secondary, equipment, flags (b = bodyweight plus added load, r = less common), note

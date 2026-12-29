@@ -44,13 +44,14 @@ const ROOT = path.join(__dirname, '..');
 const appFiles = d => fs.readdirSync(path.join(ROOT, 'src', d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? appFiles(d + '/' + e.name) : /\.ts$/.test(e.name) ? [d + '/' + e.name] : []);
 const SRC_CODE = [...fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.js')), ...appFiles('app')];
 const cfg = require('../scripts/config');
+const { inlineScripts, noComments } = require('../scripts/markup');
 // The top-level declarations of the legacy script in a published build: the
 // function the bundle calls last, found strictly (tests/moved.js held each
 // move to it until r54).
 function legacyNames(file) {
   const acorn = require('acorn');
   const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const app = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).reduce((a, b) => (b.length > a.length ? b : a), '');
+  const app = inlineScripts(html).map(s => s.text).reduce((a, b) => (b.length > a.length ? b : a), '');
   const top = acorn.parse(app, { ecmaVersion: 'latest' }).body.filter(st => !(st.type === 'ExpressionStatement' && st.directive));
   const call = st => st && st.type === 'ExpressionStatement' && st.expression.type === 'CallExpression' ? st.expression.callee : null;
   const outer = top.length === 1 && call(top[0]);
@@ -233,7 +234,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   const texts = [];
   for (const [f, k] of files) {
     const raw = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    if (k === 'page') { const t = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, ''); texts.push([f, { code: t, lits: [t] }]); }
+    if (k === 'page') { const t = noComments(raw).replace(/\/\*[\s\S]*?\*\//g, ''); texts.push([f, { code: t, lits: [t] }]); }
     else texts.push([f, read(raw, k === 'ts')]);
   }
   const near = (t, re) => (t.match(new RegExp('.{0,30}' + re.source + '.{0,30}', re.flags.replace('g', ''))) || [''])[0].trim();
@@ -391,7 +392,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
        string, as tests/engine.js's lists name the functions it calls. */
     const printer = ts.createPrinter({ removeComments: true });
     const T = ['tests', 'scripts'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => printer.printFile(ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, d, f), 'utf8'), ts.ScriptTarget.Latest, true)))).join('\n');
-    const named = n => { const x = n.replace(/\$/g, '\\$'); return new RegExp('\\.' + x + '\\b|[\'"`]' + x + '[\'"`]|\\{[^}]*\\b' + x + '\\b[^}]*\\}\\s*=\\s*(window\\.__ironlog|L|E|require)\\b').test(T); };
+    const named = n => { const x = n.replace(/[\\$]/g, '\\$&'); return new RegExp('\\.' + x + '\\b|[\'"`]' + x + '[\'"`]|\\{[^}]*\\b' + x + '\\b[^}]*\\}\\s*=\\s*(window\\.__ironlog|L|E|require)\\b').test(T); };
     const table = e0 => { let e = e0; while (e && (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e))) e = e.expression; return !!e && (ts.isObjectLiteralExpression(e) || ts.isArrayLiteralExpression(e) || ts.isNewExpression(e)); };
     const imported = new Set(), stmts = [];
     for (const f of SRC_CODE.filter(f => f.startsWith('app/'))) {
@@ -964,7 +965,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   {
     const crypto = require('crypto'), { spawnSync } = require('child_process');
     const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
-    const scripts = h => [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const scripts = h => inlineScripts(h).map(s => s.text);
     const pageApp = scripts(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).sort((a, b) => b.length - a.length)[0];
     const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'dist-page.json'), 'utf8'));
     const cloud = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase.config.json'), 'utf8'));
@@ -1298,7 +1299,7 @@ const MSGS = (() => {
 // and its words; one that offers Undo now, or is gone, fails too, so the list stays true. A change that deletes and says
 // nothing is outside what this reads (the register says how those were audited).
 {
-  const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten)\b|Recently Deleted\*\*$/i;
+  const DONE = /\b(removed|deleted|discarded|cleared|erased|filled|loaded|skipped|trimmed|forgotten|gone)\b|Recently Deleted\*\*$/i;
   // Not an action: the change was not made.
   const NONE = /\bNothing (was|to)\b/;
   const EXCEPT = [
@@ -1307,7 +1308,7 @@ const MSGS = (() => {
     ['logCleared', 'Log cleared'],
     ['accountDeleted', 'Account deleted'],
     ['demoNeverSaved', 'Demo data cleared. It never goes into an account.'],
-    ['parkedRemoved', 'The workout set aside was removed'],
+    ['parkedRemoved', 'The workout you set aside is gone'],
     ['discardedEmpty', 'Workout discarded'],
     ['editsDiscarded', 'Edits discarded']
   ];
@@ -1389,8 +1390,9 @@ const MSGS = (() => {
 // 13. A modifier is never a layout class by accident (2.95.1, NEW-357): the menu button's mark for a photo was "ph",
 // also the page headings' class, so the button took their margins and bottom alignment and sat out of line on every
 // wide screen. A class that modifies another (".ssb.ph") and is also a rule of its own that lays a box out (".ph", with
-// display, margin, padding, position, alignment, flex, size, grid or gap) brings that layout with it. The two that do
-// it on purpose, each extending the layout it names, are listed with why; any other fails.
+// display, margin, padding, position, alignment, flex, size, grid or gap) brings that layout with it. What does it on
+// purpose, extending the layout it names, is listed with why; any other fails. One is listed since 3.0: the other was
+// the meta line of a day's card in Plan, which the new Plan doesn't have.
 {
   const css = require('../scripts/join').fill(fs.readFileSync(path.join(ROOT, 'src/02-style.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
@@ -1398,7 +1400,6 @@ const MSGS = (() => {
   const own = new Set();
   for (const [, sel, body] of rules) for (const one of sel.split(',')) if (/^\s*\.[\w-]+\s*$/.test(one) && LAYOUT.test(body)) own.add(one.trim().slice(1));
   const MEANT = new Map([
-    ['dmeta.row', 'a day card\'s meta line is laid out as a row, and its rule only keeps it on one line'],
     ['btn.dd', 'the "Change" button on Today is a dropdown button, and .dd is that component\'s own class']
   ]);
   const found = new Set();
@@ -1452,12 +1453,13 @@ const MSGS = (() => {
 // 15. An exercise of a workout or a plan is named as it is done (NEW-377): a variation that counts with another lift is
 // held as that lift (exId) named by the variation (vr), so a line that reads the name from the item's exId says the
 // wrong one, as 2.95 to 2.95.2 did in many places. The item's name is itemName's or shownEx's; what is about the lift
-// itself, across workouts, is named by the lift: the two listed here, and the sheets of a lift's own settings, which
-// hold its id and no item (`m.exId`).
+// itself, across workouts, is named by the lift: the places listed here, and the sheets of a lift's own settings, which
+// hold its id and no item (`m.exId`). Since 3.0 the PRs' rows are in statsrecords.ts, and a reward is a third.
 {
   const LIFTS = new Map([
-    ['stats.ts', 'a row of Recent PRs, a record the lift holds'],
-    ['today.ts', 'the latest PR on Today, a record the lift holds']
+    ['statsrecords.ts', 'a row of Recent PRs and the latest one in the section\'s line, a record the lift holds'],
+    ['today.ts', 'the latest PR on Today, a record the lift holds'],
+    ['rewardspage.ts', 'a reward of a lift (plates a side, up from its start, a goal reached), earned across its workouts']
   ]);
   const bad = [], used = new Set();
   const dir = path.join(ROOT, 'src', 'app');

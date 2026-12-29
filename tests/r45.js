@@ -124,11 +124,15 @@ const PW = 'correct horse 45';
     d.ex.push({ ...JSON.parse(JSON.stringify(b0)) }); const j = d.ex.length - 1; d.ex.splice(j - 1, 0, d.ex.splice(j, 1)[0]); L.saveNow(); L.render();
     const later = d.ex.map((b, i) => ({ b, i })).filter(x => x.b.exId === b0.exId).pop().i;
     const cells = i => [...document.querySelectorAll(`#blk-${i} .sg:not(.head) .ls`)].map(c => c.textContent);
-    const hint = i => (document.querySelector(`#blk-${i} .hint .tp`) || {}).textContent;
+    // 3.0: a lift ahead shows its next set alone, so each block is opened and then read, all its rows; what its Last column
+    // can't show is the first line under its strip's numbers.
+    const hint = i => (document.querySelector(`#strip-${i} .x`) || {}).textContent;
     const ph = i => [...document.querySelectorAll(`#blk-${i} .sg:not(.head) input[data-f="r"]`)].map(x => x.placeholder);
-    return { i0, later, first: cells(i0), second: cells(later), h0: hint(i0), h1: hint(later), last: b0.last, prev: b0.prev, ph0: ph(i0), ph1: ph(later), lastR: b0.lastR, repMin: d.ex[later].plan.repMin, copy: !!document.querySelector(`#blk-${later} [data-act="fillLast"]`) }; });
+    const read = i => { L.ACT.bOpen({ dataset: { b: String(i) } }); return { cells: cells(i), hint: hint(i), ph: ph(i), strip: !!document.getElementById('strip-' + i) }; };
+    const r0 = read(i0), r1 = read(later);
+    return { i0, later, first: r0.cells, second: r1.cells, h0: r0.hint, h1: r1.hint, strips: [r0.strip, r1.strip], last: b0.last, prev: b0.prev, ph0: r0.ph, ph1: r1.ph, lastR: b0.lastR, repMin: d.ex[later].plan.repMin, copy: !!document.querySelector(`#blk-${later} [data-act="fillLast"]`) }; });
   ok(dup.later > dup.i0 + 1 && dup.first[0] === dup.prev[0] && dup.second.every(c => c === '–') && (dup.h1 || '').split(' · ')[0] === dup.last && (dup.h0 || '').split(' · ')[0] !== dup.last, 'the first block shows last time beside its rows; the later one shows dashes and the whole Last line', dup);
-  ok(dup.ph0[0] === String(dup.lastR[0]) && dup.ph1[0] === String(dup.repMin) && !dup.copy, 'its grey reps do not repeat the first block\'s either: the bottom of the range, and no Copy Last', dup);
+  ok(dup.ph0[0] === String(dup.lastR[0] + 1) && dup.ph1[0] === String(dup.repMin) && !dup.copy, 'its grey reps do not repeat the first block\'s either: the bottom of the range, and no Copy Last', dup);
   await G.ctx.close();
 
   // ---- 8. Auto-reorder (V 2026-10-13): the first set ticked on an exercise below untouched ones moves it up, to just after the last one touched.
@@ -138,7 +142,9 @@ const PW = 'correct horse 45';
     L.state.settings.onboarded = true; L.state.settings.autoDone = true; L.makeDemo(); L.saveNow(); L.render(); document.querySelector('[data-act="startSession"]').click(); await w(100);
     const d = L.state.draft; d.ex.forEach(b => { if (b.plan) delete b.plan.ss; }); L.saveNow(); L.render();
     const ids = () => d.ex.map(b => b.exId); const before = ids();
-    const top = i => document.getElementById('blk-' + i).getBoundingClientRect().top;
+    // 3.0: a lift ahead opens around the row ticked, so what is held on the screen is that row (worksets.ts heldDraw), where
+    // 2.98's card kept its shape and its top said the same.
+    const top = i => document.querySelector(`[data-act="sDone"][data-b="${i}"][data-s="0"]`).getBoundingClientRect().top;
     document.getElementById('blk-2').scrollIntoView(); await w(50); const t0 = top(2); document.querySelector('[data-act="sDone"][data-b="2"][data-s="0"]').click();
     const still = ids().join() === before.join(); await w(2000);
     const one = { ids: ids(), dy: Math.abs(top(0) - t0), done: d.ex[0].sets[0].done };
@@ -213,7 +219,7 @@ const PW = 'correct horse 45';
     await B.page.evaluate(() => window.__ironlog.flush()); await wait(300);
     await A.page.evaluate(() => window.__ironlog.sync()); await wait(500);
     const t3 = await saidSince(A, m0);
-    ok(hadEdit && /edit in progress was closed on another device/.test(t3) && !/saved on another/.test(t3), 'an edit closed on the other phone says so, not saved', t3);
+    ok(hadEdit && /Your edit was closed on another device/.test(t3) && !/saved on another/.test(t3), 'an edit closed on the other phone says so, not saved', t3);
     ok(!A.errors.length && !B.errors.length, 'no page errors (two phones)', [...A.errors, ...B.errors]);
     await A.ctx.close(); await B.ctx.close();
   }
@@ -249,9 +255,9 @@ const PW = 'correct horse 45';
   const I = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: async (ctx) => { await ctx.addInitScript(b => { localStorage.setItem('ironlog.v1', b); }, bad); } });
   const kept = await I.page.evaluate(() => ({ aside: (localStorage.getItem('ironlog.v1.unreadable') || '').length, first: !!document.getElementById('obPage'), diag: window.__ironlog.state.sessions.length }));
   ok(kept.aside === bad.length && kept.first && kept.diag === 0, 'a truncated save is kept aside at start, and the app opens fresh', kept);
-  await I.page.evaluate(() => { const L = window.__ironlog; L.ACT.obAcctLater && L.ACT.obAcctLater(); L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); });
+  await I.page.evaluate(() => { const L = window.__ironlog; L.ACT.obAcctLater && L.ACT.obAcctLater(); L.state.settings.onboarded = true; L.saveNow(); L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
   const panel = await I.page.evaluate(() => { const p = document.getElementById('unreadPanel'); return p ? p.innerText : ''; });
-  ok(/could not be read/.test(panel) && /Restore It/.test(panel) && /Show Its Text/.test(panel) && /Forget It/.test(panel), 'Settings, Your data offers the save kept aside: Restore, Show Its Text, Forget', panel);
+  ok(/can't be opened by this version/.test(panel) && /Restore It/.test(panel) && /Show Its Text/.test(panel) && /Delete It/.test(panel), 'Settings, Your data offers the save kept aside: Restore, Show Its Text, Delete', panel);
   await I.page.click('[data-act="unreadShow"]'); await wait(80);
   const shown = await I.page.evaluate(() => (document.getElementById('mText') || {}).value || '');
   ok(shown === bad, 'Show Its Text shows the save exactly, as text'); await I.page.evaluate(() => window.__ironlog.ACT.mClose());
@@ -269,7 +275,7 @@ const PW = 'correct horse 45';
   ok(after.n > 10 && after.aside === null, 'restored: the sessions are back and the copy aside is gone', after);
   // Damaged records in the save itself are counted in Diagnostics at start (behind its own tap since 2.93, opened here).
   const J = await open('index.html', { browser, clock: '2026-10-13T10:00:00', setup: async (ctx) => { await ctx.addInitScript(d => { localStorage.setItem('ironlog.v1', d); }, dmg); } });
-  const dg = await J.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:more'] = true; L.render(); const f = document.getElementById('diag'); if (f) f.open = true; return document.querySelector('[data-mkey="more"]').innerText; });
+  const dg = await J.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'more' } }); const f = document.getElementById('diag'); if (f) f.open = true; return document.getElementById('view').innerText; });
   ok(/2 damaged records were skipped when the save was read/.test(dg), 'Diagnostics says how many damaged records the save held', dg.slice(0, 300));
   ok(!I.errors.length && !J.errors.filter(e => !/load/.test(e)).length, 'no page errors', [I.errors, J.errors]);
   await I.ctx.close(); await J.ctx.close();

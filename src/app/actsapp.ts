@@ -16,31 +16,38 @@ import { plainTemplate } from './normalize';
 import { appU, shownEx, fmtWApp, IDX, liftU, loadOf, noBody, sortedSessions } from './live';
 import { LB } from './units';
 import { statedE1 } from './formulas';
-import { state, ui } from './store';
+import { showTab, state, ui } from './store';
 import { act, trashShown, undoStep } from './act';
 import { draftBack } from './worksets';
-import { isStandalone, installKind } from './env';
+import { installKind } from './env';
+import { fileOut } from './fileout';
 import { distShow, distU, machineLabels, machineName } from './display';
 import {
   closeModal,
+  closePage,
+  closeSheets,
   confirmBox,
   leaveSheet,
   openModal,
+  openPage,
   render,
   renderModal,
   rerenderKeepScroll,
   setSaveState,
-  sheetBack
+  sheetBack,
+  openLift,
+  openMuscle
 } from './page';
 import { stopTimer, timerAdd, timerSub } from './timer';
 import { say, sayWith, toastHide } from './toast';
-import { obActive } from './today';
+import { obActive } from './firstpage';
 import type { Tap } from './workstate';
 import { csvGuard } from './importing';
 import { pageTo } from './frame';
 import { rirOff } from './effort';
 import type { FixedId } from './messages';
-import { isMain } from './setkinds';
+import { isMain, sidesOf } from './setkinds';
+import { openSettings } from './settings';
 
 /** Lets go of what Recently deleted no longer keeps: entries past their days, on this phone and in the account, and a ready-made routine an earlier build kept though it was removed unchanged. At start. */
 export function trashTidy(): void {
@@ -66,10 +73,7 @@ function markExported(): void {
 }
 
 /** An error's name, else ''. */
-const nameIs = (e: unknown, n: string): boolean => e instanceof Error && e.name === n;
 
-/** How long after a download link is clicked its address is let go, in milliseconds. */
-const LINK_MS = 1000;
 /* Everything in this app lives in one browser, so "did the backup actually
    land" is the single question that matters. The downloads capability confirms
    the save, so that path marks the export itself. The anchor fallback confirms
@@ -85,43 +89,17 @@ async function exportFile(
   fallbackTitle: string,
   fallbackHelp: string
 ): Promise<void> {
-  /* The installed app on a phone: the share sheet is how a file reaches Files
-     or iCloud Drive (a download link inside a home-screen app on iOS opens a
-     preview with nowhere to save). A completed share is taken as saved. */
-  try {
-    const file = typeof File === 'function' ? new File([data], filename, { type: mime }) : null;
-    if (file && isStandalone() && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: filename });
-        if (onSaved) onSaved();
-        say(okMsg);
-        return;
-      } catch (e) {
-        if (nameIs(e, 'AbortError')) {
-          say('saveCancelled');
-          return;
-        }
-        log('export', e);
-      }
-    }
-  } catch (e) {
-    log('export', e);
+  const went = await fileOut(data, filename, mime);
+  if (went === 'shared') {
+    if (onSaved) onSaved();
+    say(okMsg);
+    return;
   }
-  let clicked = false;
-  try {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data], { type: mime }));
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(a.href);
-      a.remove();
-    }, LINK_MS);
-    clicked = true;
-  } catch (e) {
-    log('export', e);
+  if (went === 'cancelled') {
+    say('saveCancelled');
+    return;
   }
+  const clicked = went === 'clicked';
   // Shown as text instead, a backup's copy records the backup as its download would (onSaved), and no other text's does.
   const asText = (): void =>
     openModal({
@@ -139,11 +117,12 @@ async function exportFile(
   // Only the lifter can see whether the download landed.
   confirmBox(
     'Did the file download?',
-    `Look for ${filename}. If nothing appeared, the browser blocked the download. Copy the text instead.`,
+    `Look for ${filename}. If it's not there, the browser blocked it. Copy the text instead.`,
     'Yes, I Have the File',
     () => {
       if (onSaved) onSaved();
-      say('backupRecorded');
+      // Only a backup brings a log back, so only one is said as recorded.
+      say(onSaved ? 'backupRecorded' : okMsg);
     },
     false,
     {
@@ -207,7 +186,10 @@ export function exportCSV(): Promise<void> | undefined {
       'calibration',
       'typed_load',
       'typed_unit',
-      'machine'
+      'machine',
+      'partials',
+      'left',
+      'right'
     ]
   ];
   /* The machine a set was done on (390 C), the same on every row of it, so a file read back keeps each machine's sessions
@@ -260,7 +242,10 @@ export function exportCSV(): Promise<void> | undefined {
           ex.timed ? 'seconds' : 'reps',
           s.cal ? `stop at ${s.cal.at}, called ${s.cal.pred} left` : '',
           ...typed(ex, { w: +s.w || 0, u: s.u }),
-          machineOf.get(`${ss.id}|${b.exId}`) || ''
+          machineOf.get(`${ss.id}|${b.exId}`) || '',
+          s.pt || '',
+          // Both sides' reps, only where they differ: "reps" is the weaker side's.
+          ...(sidesOf(s) ?? ['', ''])
         ]);
       });
     }
@@ -288,10 +273,7 @@ export function exportCSV(): Promise<void> | undefined {
       c.min,
       c.hr == null ? '' : c.hr,
       'minutes',
-      '',
-      '',
-      '',
-      ''
+      ...['', '', '', '', '', '', '']
     ]);
   if (rows.length === 1) {
     say('noSessionsToExport');
@@ -349,7 +331,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   photoDel() {
     confirmBox(
       'Remove your profile photo?',
-      'It goes from your account and every phone signed in to it. Add a new one any time.',
+      "It's removed from your account and every phone signed in to it. You can add a new one any time.",
       'Remove',
       () => {
         photoRemove();
@@ -374,6 +356,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const k = t && t.dataset && t.dataset.g;
     if (ui.modal) closeModal();
     openModal({ kind: 'guide', open: k || '' });
+    if (k) document.querySelector(`#modal .gsec[data-g="${k}"]`)?.scrollIntoView({ block: 'start' });
   },
   menuOpen() {
     if (ui.modal && ui.modal.kind === 'menu') {
@@ -427,12 +410,19 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   goLayout() {
     if (ui.modal) closeModal();
-    ui.tab = 'settings';
-    ui.folds['settings:layout'] = true;
-    pageTo(0);
-    render();
-    const el = document.querySelector('#view > [data-mkey="layout"]');
-    if (el) el.scrollIntoView({ block: 'start' });
+    openSettings('look', 'sections-today');
+  },
+  secEdit(t) {
+    if (ui.modal) closeModal();
+    openPage({ k: 'sections', tab: t.dataset.v ?? ui.tab });
+  },
+  pageUp() {
+    closePage();
+  },
+  // The streak's own page, from Today's streak, Stats' tile and the recap.
+  rewardsOpen() {
+    if (ui.modal) closeSheets();
+    openPage({ k: 'rewards', tab: ui.tab });
   },
   /* Reps in reserve switched where a lifter meets it, the workout's ? and the recap's one-time line, either way and
      with Undo (Settings' Effort (RIR) has the other ways to use it). A switch in either place is the lifter's choice
@@ -453,12 +443,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   goBackup() {
     if (ui.modal) closeModal();
-    ui.tab = 'settings';
-    ui.folds['settings:data'] = true;
-    pageTo(0);
-    render();
-    const el = document.getElementById('dataSec');
-    if (el) el.scrollIntoView({ block: 'start' });
+    openSettings('data');
   },
   /* Every tile, summary row and map detail lands on the matching dashboard
      section, opened even if you had folded it, with the relevant muscle or
@@ -468,42 +453,34 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const raw = el0 ? el0.getAttribute('data-sec') : t.dataset.sec || null,
       m = el0 ? el0.getAttribute('data-m') : t.dataset.m || null,
       ex = el0 ? el0.getAttribute('data-ex') : t.dataset.ex || null;
-    const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
-    if (sec && state.settings.hidden.includes('dash:' + sec)) {
-      say('sectionHidden');
+    if (ex) {
+      openLift(ex);
       return;
     }
-    // A muscle opens its weeks one by one, under Muscles.
-    const muscle = m && MK.some(k => k === m) ? m : null;
-    if (muscle) ui.dashMuscle = muscle;
-    const sub = raw !== sec ? raw : sec === 'volume' && muscle ? 'trend' : null;
-    if (ex) ui.dashEx = ex;
-    if (sec) {
-      ui.folds['dash:' + sec] = true;
-      if (sub) ui.folds['dash:sub:' + sub] = true;
+    // A muscle opens its own page, whatever is hidden on Stats.
+    if (m && MK.some(k => k === m)) {
+      openMuscle(m);
+      return;
     }
-    ui.tab = 'dash';
+    const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
+    showTab('dash');
+    // A section put away is brought back where it was put away.
+    if (sec && state.settings.hidden.includes('dash:' + sec)) {
+      openPage({ k: 'sections', tab: 'dash' });
+      sayWith('sectionHidden', { section: HIDEABLE.find(x => x[0] === 'dash' && x[1] === sec)?.[2] ?? '' });
+      return;
+    }
+    if (sec) ui.folds['dash:' + sec] = true;
     pageTo(0);
     render();
-    if (sec) {
-      try {
-        const el = document.getElementById('sec-' + sec);
-        if (el) {
-          if (el instanceof HTMLDetailsElement) el.open = true;
-          const inner = sub ? document.getElementById('sub-' + sub) : null;
-          if (inner instanceof HTMLDetailsElement) inner.open = true;
-          const tgt = inner || el;
-          if (tgt.scrollIntoView) tgt.scrollIntoView({ block: 'start' });
-        }
-      } catch (e) {
-        // Scrolling there is best effort.
-      }
-    }
+    if (sec)
+      (document.getElementById('sub-' + raw) ?? document.getElementById('sec-' + sec))?.scrollIntoView({
+        block: 'start'
+      });
   },
   // The sheet closed first: a question left open reads as Cancel, so the sync waiting on it does not wait forever.
   crashRetry() {
-    ui.tab = 'today';
-    ui.planView = 'routine';
+    showTab('today');
     try {
       closeModal();
     } catch (e) {
@@ -564,10 +541,16 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   mOk() {
     const m = ui.modal;
-    const fn = m && m.kind === 'confirm' ? m.fn : null;
-    if (m && m.kind === 'confirm') m.answered = true;
+    if (m?.kind !== 'confirm') return;
+    m.answered = true;
     closeModal();
-    if (fn) fn();
+    m.fn(!!m.also?.on);
+  },
+  mAlso() {
+    const m = ui.modal;
+    if (m?.kind !== 'confirm' || !m.also) return;
+    m.also.on = !m.also.on;
+    renderModal();
   },
   mAlt() {
     const m = ui.modal;

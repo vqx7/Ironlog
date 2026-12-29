@@ -10,10 +10,19 @@ import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
 import { EXIn, UIn, easingIn, exInjuryIn, holdsIn, liftModelIn, liftUIn, newMachineNameIn, pushesIn } from './model';
 import { behind } from './trend';
-import { IDXIn, brokeAfterIn, lastOf, liftOffIn, liftReadIn, missedReadIn, sinceLongBreakOnIn } from './logindex';
+import {
+  IDXIn,
+  brokeAfterIn,
+  lastOf,
+  lastSets,
+  liftOffIn,
+  liftReadIn,
+  missedReadIn,
+  sinceLongBreakOnIn
+} from './logindex';
 import { capOfIn, gymRackIn } from './gym';
 import { inUnitIn, kgOfIn, loadReadIn } from './units';
-import { typedLabelIn } from './loads';
+import { doneSaidIn } from './loads';
 import { addDays, daysBetween, isDate, r1, EPS, EPS_SAME, WEEK_DAYS } from './util';
 import {
   BACK_DAYS,
@@ -100,8 +109,9 @@ export type SuggestOpts = {
   ease?: boolean | undefined;
   backOff?: boolean | undefined;
 };
-/** A lighter session's name in the engine's lines: a deload, a lift easing back after an injury, else a lighter day. */
-export const lightWord = (o: SuggestOpts): string => (o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Day');
+/** A lighter workout's name in the engine's lines: a deload, a lift easing back after an injury, else a workout made lighter. */
+export const lightWord = (o: SuggestOpts): string =>
+  o.deload ? 'Deload' : o.ease ? 'Ease Back In' : 'Lighter Workout';
 
 /** What coreAskIn works out once for a lift and hands to each of its cases in turn. */
 interface SuggestCtx extends NextCtx {
@@ -251,8 +261,7 @@ function askIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null): A
     plan,
     {
       top: base.top,
-      prev: base.prev,
-      prevOff: base.prevOff,
+      ...lastSets(base),
       w,
       why: opts.deload || opts.light ? { k: 'light', name: lightWord(opts) } : { k: 'back' },
       lastR: Array<number>(n).fill(+plan.repMin),
@@ -344,7 +353,7 @@ function sgSameDayIn(M: Model, C: SuggestCtx): Ask | null {
   /* Earlier that day in another rep range (a heavy morning, a light evening), or in one not on record (an import):
      that range's own rules read it. */
   if (!(last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))) return null;
-  const sets = last.pts.map(p => `${typedLabelIn(M, ex, p.w, p.u)}×${p.r}`).join(', ');
+  const sets = last.pts.map(p => doneSaidIn(M, ex, p)).join(', ');
   return { ...was, w: top, why: { k: 'same', sets, today: T === M.today() }, tgt: null, same: true };
 }
 
@@ -550,7 +559,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
      (tp, below): a set past the plan's count is left out (else 80 x 10 x 4
      and a fifth set of 8 hold the load and ask 41+ reps over 4). */
   const planPts = topPts.slice(0, Math.max(1, +plan.sets || topPts.length));
-  const L0 = lastOf(seen, last, p => `${typedLabelIn(M, ex, p.w, p.u)}×${p.r}`, M.today(), +plan.repMin);
+  const L0 = lastOf(seen, last, p => doneSaidIn(M, ex, p), M.today(), +plan.repMin);
   const was = { top, lastR: L0.lastR, basis: L0.basis, last: L0.line };
   /* Injured area: no target to chase, load capped at last time, and a reminder
      to stop short. No target is set, so nothing in this session reads as
@@ -558,8 +567,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   if (injM)
     return {
       ...was,
-      prev: L0.prev,
-      prevOff: L0.prevOff,
+      ...lastSets(L0),
       w: top,
       why: { k: 'injury' },
       lastW: L0.lastW,
@@ -603,7 +611,7 @@ function coreAskIn(M: Model, exId: string, plan: Plan, opts?: SuggestOpts | null
   const res = (opts.backOff && sgBackOffIn(M, C, usual)) || usual;
   // A target for every set counts no fewer sets than last time's, as one of reps in total does.
   const tgt = res.tgt && res.tgt.kind === 'load' ? { ...res.tgt, n: tp.length } : res.tgt;
-  return res.last ? { ...res, tgt, prev: L0.prev, prevOff: L0.prevOff, lastW: L0.lastW } : { ...res, tgt };
+  return res.last ? { ...res, tgt, ...lastSets(L0), lastW: L0.lastW } : { ...res, tgt };
 }
 
 /* The way back after a break (V's decision 1 of 2026-10-27). The first session back
@@ -784,7 +792,11 @@ function sgDownIn(M: Model, C: Pick<NextCtx, 'ex' | 'plan' | 'noAdd' | 'prevBest
     top,
     w,
     why: stuck ? { k: 'stuck' } : { k: 'heavy', at },
-    tgt: { ...atLoadOf(plan, w, down.k === 'heavy' ? down.r : lo, prevBest), ...(stuck ? { to: top } : {}) },
+    tgt: {
+      ...atLoadOf(plan, w, down.k === 'heavy' ? down.r : lo, prevBest),
+      ...(down.k === 'heavy' && down.r > lo ? { repMin: down.r } : {}),
+      ...(stuck ? { to: top } : {})
+    },
     down: true
   };
 }
@@ -808,11 +820,8 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     felt = says?.out ? says.reps : planPts.map(p => feltOf(p, spare)),
     least = Math.min(...(says?.out ? says.reps : planPts.map(p => p.r)));
   const to = buildingTo(tries),
-    s = goOn(
-      L,
-      { w: at, felt: [...felt] },
-      { to, fails: failsOf(L, tries, T), row: rowAt(tries, at, hi), out: says?.out ? spare : null }
-    );
+    fails = failsOf(L, tries, T),
+    s = goOn(L, { w: at, felt: [...felt] }, { to, fails, row: rowAt(tries, at, hi), out: says?.out ? spare : null });
   // A bad day that sets no target leaves the one before it to repeat, where that is at this load too.
   const down = sgDownIn(M, C, tries),
     repeats = down?.why.k === 'bad day' && last !== a?.x && s.k !== 'up' && Math.abs(at - (down.w ?? at)) < EPS_SAME;
@@ -865,14 +874,19 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     };
   const beat = beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
     capped = L.above(at) == null && !noAdd,
-    set = oneMore(L, tries);
-  if (set == null || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, capped };
+    // The last workout's reps say what to add only at the load asked: a day that sets no target (one heavy set, say) may be at another.
+    more = !!a && Math.abs(a.w - at) < EPS_SAME && oneMore(L, tries),
+    // What the same rule asks after a workout with every planned set at the top.
+    full = goOn(L, { w: at, felt: Array.from({ length: +plan.sets }, () => hi) }, { to, fails }),
+    brings = full.k === 'up' ? { brings: full.w } : {};
+  if (!more || !a || beat.why.k !== 'beat') return { ...was, w: at, ...beat, ...brings, capped };
   return {
     ...was,
     w: at,
     ...beat,
-    why: { ...beat.why, one: { reps: a.reps, run: !!sameThree(tries) } },
-    tgt: beat.tgt && { ...beat.tgt, one: [set, Math.min(a.reps[set] + repStep(ex), hi)] },
+    ...brings,
+    why: { ...beat.why, more: { reps: a.reps, run: !!sameThree(tries) } },
+    tgt: beat.tgt && { ...beat.tgt, more: a.reps.map(r => Math.max(r, Math.min(r + repStep(ex), hi))) },
     capped
   };
 }
@@ -1020,13 +1034,11 @@ function suggestTimedIn(
   /* The load held, read on the equipment of the lift's unit as any lift's is (P-42): 50 lb a hand held, the lift in
      kg, is 22.5 kg, never 22.7; typed in the lift's unit it is as typed. Last time is still quoted as typed. */
   const at = loadReadIn(M, top, unitOfIn(M, ex, top));
-  const held = (p: ExPoint): string => `${typedLabelIn(M, ex, p.w, p.u)} for ${p.r}s`;
-  const L0 = lastOf(all, last, held, M.today());
+  const L0 = lastOf(all, last, p => doneSaidIn(M, ex, p), M.today());
   // What every case of a hold done before says of last time, and the load it was held at.
   const was = {
     top,
-    prev: L0.prev,
-    prevOff: L0.prevOff,
+    ...lastSets(L0),
     w: at,
     lastR: L0.lastR,
     lastW: Math.abs(L0.lastW - top) < EPS_SAME ? at : L0.lastW,
@@ -1043,7 +1055,7 @@ function suggestTimedIn(
   if (opts.before && last.date === opts.before && last.rr && sameRR(last.rr, [+plan.repMin, +plan.repMax]))
     return {
       ...was,
-      why: { k: 'same', sets: ws.map(held).join(', '), today: opts.before === M.today() },
+      why: { k: 'same', sets: ws.map(p => doneSaidIn(M, ex, p)).join(', '), today: opts.before === M.today() },
       same: true
     };
   /* Back after a break, as any lift is (not a plank seven weeks off asked

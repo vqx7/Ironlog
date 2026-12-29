@@ -6,7 +6,7 @@
 // the app is reopened. What should happen: the session logged after is in History.
 // On the build before, the log itself is in localStorage, so clearing it loses the whole log at once (the old,
 // known limit); it is run only to show that.
-const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
+const { H, FILE, which, wait, ok, note, done, stored, closeSheets } = require('./phone.js');
 (async () => {
   const P = await H.open(FILE, { clock: '2026-12-08T10:00:00', check: false });
   const { browser, ctx } = P;
@@ -24,12 +24,7 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
       await wait(700);
     }
     await pg.click('#view [data-act="finish"]'); await wait(300);
-    for (let k = 0; k < 5; k++) {
-      const m = await pg.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
-      if (!m) break;
-      if (m === 'confirm') await pg.click('#modal [data-act="mOk"]'); else await pg.evaluate(() => window.__ironlog.ACT.mClose());
-      await wait(250);
-    }
+    await closeSheets(pg);
     await wait(600);
   };
   await page.evaluate(() => { const L = window.__ironlog; localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); L.act(() => { L.state.settings.onboarded = true; L.state.settings.lastExport = '2026-12-07'; }); L.ui.tab = 'today'; L.render(); });
@@ -58,7 +53,7 @@ const { H, FILE, which, wait, ok, note, done, stored } = require('./phone.js');
   await page.evaluate(() => { const L = window.__ironlog; localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); if (L.ui.modal) L.ACT.mClose(); });
   await workout(page, 2);
   const m = await menu(page);
-  ok((await page.evaluate(() => window.__ironlog.state.sessions.length)) === 2 && m !== 'Not saving: export a backup', '(setup) a second workout is finished; the menu does not say Not saving', { menu: m });
+  ok((await page.evaluate(() => window.__ironlog.state.sessions.length)) === 2 && m !== 'Not saving: back up to a file', '(setup) a second workout is finished; the menu does not say Not saving', { menu: m });
   await wait(800);
   await page.close();
   T = await H.tab(P, FILE);

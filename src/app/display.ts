@@ -2,12 +2,12 @@
    that shows them, so each is said one way. */
 
 import { IN, KM_MI, FT_IN } from './units';
-import { NIL, fmtDate, fmtWith, missedTag, hardSets } from './format';
-import { bestFit, fitE, scoreOf, E1_MAX_REPS, RECENT_DAYS, BEST_WEEKS, TAPE_WEEKS } from './formulas';
-import { BODY, TREND_SAID, bodyRate, trendSaid } from './trend';
+import { NIL, WEEKDAYS, fmtDate, fmtWith, missedTag, weeklySets, workoutName } from './format';
+import { scoreOf, RECENT_DAYS, TAPE_WEEKS } from './formulas';
+import { BODY, bodyRate, trendSaid } from './trend';
 import type { Line } from './trend';
-import { MK, ML, isCommon, loadMode, nameMatch } from './library';
-import { dayParts, dayWorkout, partOf, routineEmpty, routineSig, sessDayIdx } from './routines';
+import { MK, ML, isCommon, loadMode, nameMatch, EASIER } from './library';
+import { routineEmpty, routineSig, sessDayIdx } from './routines';
 import { rec } from './records';
 import { REGION_WKS, REGION_WK_DEFAULT } from './layout';
 import {
@@ -25,12 +25,11 @@ import {
   WEEK_DAYS,
   SUNDAY,
   dayOfWeek,
-  weekPlace
+  count
 } from './util';
 import { estSaid, loadNote } from './loads';
 import { MAX_START } from './lines';
 import { MAX_BLANK } from './linewords';
-import { goalOk } from './goals';
 import { avgWeeksTxt } from './weeks';
 import { undoNext } from './act';
 import { SIZE_MAP } from './coach';
@@ -43,18 +42,17 @@ import {
   avgFirstWeek,
   avgWeeks,
   bodyU,
+  breakOn,
   bwRef,
-  bwRefLoad,
-  cycleState,
   dateIndex,
   dayMinutes,
   defPlan,
   draftMachine,
   EX,
+  exName,
   IDX,
-  isRestWeek,
+  itemName,
   liftMachines,
-  liftRead,
   liftU,
   listLabel,
   loadLabel,
@@ -62,23 +60,23 @@ import {
   maxFill,
   logBack,
   muscleStatus,
-  restDay,
   scored,
   sortedSessions,
   toDApp,
   toDBody,
   toDOf,
   weeksAvg,
-  weekFrom,
-  weekStart
+  weekStart,
+  todayCard
 } from './live';
 import { state, ui } from './store';
-import { skipsIn } from './breaks';
+import type { DayState, Picked, Card } from './due';
 import { metSt } from './targets';
-import { NEW_MACHINE, machineOf, everySet } from './model';
+import { NEW_MACHINE, machineOf, everySet, loadsArea } from './model';
 import type { ExPoint, Exposure, ExerciseLike, Pr } from './model';
-import type { Day, Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, Unit } from './types';
-import { isMain } from './setkinds';
+import type { Exercise, LoggedSet, Measurement, Plan, PlanItem, Routine, Session, SessionEx, Unit } from './types';
+import { isMain, sidesOf } from './setkinds';
+import { PR_BEST } from './prs';
 
 /** The words on an Undo button (Settings, and the first page after Erase everything): the change it takes back, named as its message named it, not "Undo last delete or reset (N available)". */
 export function undoLabel(): string {
@@ -94,15 +92,6 @@ export function noLog(): boolean {
 /** The sessions logged on a date, in the order done. */
 export const sessionsOn = (d: string): Session[] => dateIndex().byDate[d] || [];
 
-/** A load lifted is written in thousands (12k) from K_FROM, whole below it. */
-const K_FROM = 10000,
-  K = 1000;
-/** A load lifted, in the unit on screen: whole, and in thousands from K_FROM. */
-export function fmtK(kg: number): string {
-  const v = Math.round(toDApp(kg) ?? 0);
-  return v >= K_FROM ? Math.round(v / K) + 'k' : v.toLocaleString();
-}
-
 /** The unit cardio distances are shown in: km with kg, miles with lb. */
 export const distU = (): 'km' | 'mi' => (appU() === 'kg' ? 'km' : 'mi');
 
@@ -110,36 +99,83 @@ export const distU = (): 'km' | 'mi' => (appU() === 'kg' ? 'km' : 'mi');
 export const distShow = (km: number): number =>
   Math.round((appU() === 'kg' ? km : km / KM_MI) * HUNDREDTHS) / HUNDREDTHS;
 
-/** One set, short: the load and reps (185×8), or the hold (BW for 45s), its load as entered in its unit; with `named`, the load's unit said in any unit. */
+/** What a set can hold besides its load and reps (LoggedSet). */
+type Extras = Pick<LoggedSet, 'pt' | 'lr'>;
+/** One set, short: the load and reps (185×8), or the hold (BW for 45s), its load as entered in its unit, then its two sides where they differ (50×9 left and 8 right) and its partials (185×8 with 4 partials); with `named`, the load's unit said in any unit. */
 export function setShort(
   ex: Pick<Exercise, 'bw' | 'timed' | 'unit'>,
-  x: { w: number | string | null | undefined; r: number | string | null; u: Unit | null | undefined },
+  x: { w: number | string | null | undefined; r: number | string | null; u: Unit | null | undefined } & Extras,
   named?: boolean
 ): string {
   // A set is quoted as entered (225 lb), its unit named when it is not the app's (listLabelIn), in any screen's list.
-  const l = listLabel(ex, +(x.w ?? 0) || 0, x.u, named);
-  return ex.timed ? `${l} for ${x.r}s` : `${l}×${x.r}`;
+  const l = listLabel(ex, +(x.w ?? 0) || 0, x.u, named),
+    of = (r: number | string | null): string => (ex.timed ? `${r}s` : String(r)),
+    lr = sidesOf(x),
+    did = lr ? `${of(lr[0])} left and ${of(lr[1])} right` : of(x.r),
+    at = ex.timed ? ' for ' : '×';
+  if (!x.pt) return `${l}${at}${did}`;
+  return Number(x.r) > 0 ? `${l}${at}${did} with ${count(x.pt, 'partial')}` : `${l}${at}${count(x.pt, 'partial')}`;
 }
+/** How far a lift has come, from one of its best sets to a later one: "195×6 to 205×5". Where the weight went one way and the set the other ("195×6 to 175×10", the better set), what each is worth for 1 rep says it, on a lift a 1RM is said of. */
+export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]): string {
+  const [from, to] = [a, z].map(p => scoreOf(p.load, p.r));
+  return estSaid(ex) && (z.load - a.load) * (to - from) < 0
+    ? `Best estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
+    : `${setShort(ex, a)} to ${setShort(ex, z)}`;
+}
+/** The easier version of a lift not one rep of which was ever logged, in the workout open too; '' for any other. */
+export function easierOf(exId: string): string {
+  const did = (b: {
+    exId: string;
+    sets: readonly { r: number | string | null; done?: boolean | undefined }[];
+  }): boolean => b.exId === exId && b.sets.some(x => x.done !== false && Number(x.r) > 0);
+  const id = EASIER[exId] ?? '';
+  return id && !state.draft?.ex.some(did) && !state.sessions.some(s => s.ex.some(did)) ? id : '';
+}
+/** A set's partials and sides as its row says them under it: "3 partials", "Left 9, right 8"; '' with neither. */
+export function extrasSaid(ex: Pick<Exercise, 'timed'>, x: { r: number | string | null } & Extras): string {
+  const lr = sidesOf(x),
+    s = ex.timed ? 's' : '',
+    full = lr ? `Left ${lr[0]}${s}, right ${lr[1]}${s}` : x.pt && Number(x.r) > 0 ? count(Number(x.r), 'rep') : '';
+  return [full, x.pt ? count(x.pt, 'partial') : ''].filter(Boolean).join(', ');
+}
+/** Sets as done, in a line: "200×5, 200×5", warm-ups left out; `called`, each with the reps in reserve logged on it. */
+export const setsDone = (
+  ex: Pick<Exercise, 'bw' | 'timed' | 'unit'>,
+  sets: readonly ({
+    w: number | null;
+    r: number | string | null;
+    u?: Unit | undefined;
+    warm?: boolean | undefined;
+    rir?: number | string | null | undefined;
+    cal?: LoggedSet['cal'] | null;
+  } & Extras)[],
+  called = false
+): string =>
+  sets
+    .filter(x => !x.warm)
+    .map(x => setShort(ex, { ...x, u: x.u }) + missedTag(x) + (called ? calledStr(ex, x) : ''))
+    .join(', ');
 
 /** The effort called on a set and whether it was a calibration set, after its reps; nothing while reps in reserve is off, the rating kept with the set for when it is on. */
 function calledStr(
   ex: Pick<Exercise, 'timed'>,
-  x: Pick<LoggedSet, 'cal'> & { rir?: number | string | null | undefined }
+  x: { cal?: LoggedSet['cal'] | null; rir?: number | string | null | undefined }
 ): string {
   if (rirOff()) return '';
   const said = ex.timed ? '' : effShow(x.rir);
-  return `${said ? ` @${rirScale() === 'rpe' ? 'RPE ' : ''}${said}` : ''}${x.cal ? ' (RIR Check)' : ''}`;
+  return `${said ? ` @${rirScale() === 'rpe' ? 'RPE ' : ''}${said}` : ''}${x.cal ? ', RIR Check' : ''}`;
 }
 
 /** One saved set as History lists it: its mark, load and reps, missed, the effort called and a calibration set. */
 export function setStr(
   ex: Pick<Exercise, 'bw' | 'timed'>,
-  x: Pick<LoggedSet, 'w' | 'warm' | 'drop' | 'cal' | 'u'> & {
+  x: Pick<LoggedSet, 'w' | 'warm' | 'drop' | 'cal' | 'u' | 'pt' | 'lr'> & {
     r: number | string | null;
     rir?: number | string | null | undefined;
   }
 ): string {
-  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { w: x.w, r: x.r, u: x.u })}${missedTag(x)}${calledStr(ex, x)}`;
+  return `${x.warm ? '(W) ' : x.drop ? '(D) ' : ''}${setShort(ex, { ...x, u: x.u })}${missedTag(x)}${calledStr(ex, x)}`;
 }
 
 /* ---------- moved with Plan and Stats ---------- */
@@ -231,9 +267,9 @@ export function loadColWord(ex: ExerciseLike): string {
   return m === 'bw' ? 'Added' : m === 'each' ? 'Each' : m === 'side' ? 'Per side' : m === 'stack' ? 'Stack' : 'Total';
 }
 
-/** A date written out: "Sat, Oct 24, 2026". */
+/** A date written out: "Sat Oct 24, 2026", no comma after the day (V, item 169). */
 export const fmtDateLong = (s: string): string =>
-  fmtWith('l', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }, s);
+  fmtWith('l', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }, s).replace(',', '');
 
 /** A session's best set, as a record is judged (bests.ts): the strongest by its score, or, where no score compares its loads, the heaviest, then the one of more reps. */
 export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
@@ -244,24 +280,13 @@ export function topSetOf(ex: ExerciseLike, x: Exposure): ExPoint | null {
   }, null);
 }
 
-/* What a lift's charts draw, on Stats and in its history sheet: a point a workout, its best set. Where a 1RM is said of
-   the lift, and most of its workouts have one, the height is that estimate. Else it is weight and reps as one score,
-   which has no unit a lifter knows, so the chart says the set in its place; and where no score compares its loads, the
-   reps at the load it is on now. */
-/** What a lift's charts draw (above): each workout's best set and its height, and whether the heights are its estimated 1RM. */
-export function chartReads(exId: string): { est: boolean; reads: { x: Exposure; set: ExPoint; v: number }[] } {
-  const ex = EX(exId),
-    all = IDX().byEx[exId] || [];
-  const est = estSaid(ex) && all.filter(x => x.best != null).length * 2 >= all.length,
-    byScore = scored(ex),
-    now = all.length ? all[all.length - 1].topW : 0;
-  const reads = all.flatMap(x => {
-    const set = byScore || Math.abs(x.topW - now) < EPS_SAME ? topSetOf(ex, x) : null;
-    return set && set.r > 0
-      ? [{ x, set, v: byScore ? ((est ? x.best : null) ?? scoreOf(set.load, set.r)) : set.r }]
-      : [];
-  });
-  return { est, reads };
+/** A PR as its row says it: its kind, with the number a best estimate comes to, and the set it was. */
+export function prWords(p: Pr): { tag: string; val: string } {
+  const ex = EX(p.exId);
+  // A best estimate is said as one only where a 1RM is said of the lift (estSaid); on any other it is a PR, said as its set.
+  const best = p.type === 'e1RM' && estSaid(ex);
+  const est = best ? `${PR_BEST} ${fmtE(ex, p.value)} ${liftU(ex)}` : 'PR';
+  return { tag: ex.timed && p.type === 'Rep PR' ? 'Time PR' : p.type === 'e1RM' ? est : p.type, val: setShort(ex, p) };
 }
 
 /* A lift's trend in words, the one line Stats, the coach, the workout and Pick for Me say it by (trend.ts): its word,
@@ -276,7 +301,7 @@ export function trendLine(exId: string): string {
     if (!t.max) return '';
     const [from, now] = t.max.map(w => loadLabel(ex, w)),
       unit = ex.bw ? '' : ` ${liftU(ex)}`;
-    return from === now ? `Plan max ${now}${unit}` : `Plan max ${from} to ${now}${unit} over ${t.weeks} weeks`;
+    return from === now ? `Training max ${now}${unit}` : `Training max ${from} to ${now}${unit} over ${t.weeks} weeks`;
   }
   return a && z ? `${trendSaid(t)}: ${setShort(ex, a)} to ${setShort(ex, z)}` : trendSaid(t);
 }
@@ -301,6 +326,11 @@ export function itemOfSet<
     : undefined;
   return did || of[0];
 }
+/** The name a workout's exercises `ex` did lift `id` as in that set: the item's whose set it is (itemOfSet), else the lift's. */
+export function doneName(ex: readonly SessionEx[], id: string, set: { w: number; r: number } | null): string {
+  const b = itemOfSet(ex, id, set);
+  return b ? itemName(b) : EX(id).name;
+}
 
 /* The last 28 days, today included, and the 28 before: the one window for
    sessions and PRs on Today, the Stats tiles and Recent PRs. The 4
@@ -315,11 +345,21 @@ export function prsWithin(days: number): Pr[] {
 }
 /* Muscles on target, as the map and Stats' Muscles both count them: of the muscles with a target (a tracked-only one has
    none, so it is in neither number), those whose weekly average meets it (metSt). */
-/** The muscles with a target, and those of them on target, by the weekly average given. */
-export function onTarget(avg: Readonly<Record<string, number>>): { n: number; of: number } {
-  const tg = Object.values(muscleStatus(avg)).filter(x => x.st !== 'track');
-  return { n: tg.filter(metSt).length, of: tg.length };
+/** The muscles with a target and those of them on target: by the weekly average given, or with none yet (a first week,
+    the first week back), by this week so far, which `sets` then holds and `soFar` says. */
+export function onTarget(avg: Readonly<Record<string, number>> | null): {
+  n: number;
+  of: number;
+  soFar: boolean;
+  sets: Readonly<Record<string, number>>;
+} {
+  const sets = avg ?? IDX().weekSets[weekStart(today())] ?? {};
+  const tg = Object.values(muscleStatus(sets, !avg)).filter(x => x.st !== 'track');
+  return { n: tg.filter(metSt).length, of: tg.length, soFar: !avg, sets };
 }
+/** That count in words: "5 of 12 on target", and "so far" while it is of this week alone; with no muscle given a target, it says that. */
+export const onTargetSaid = (t: { n: number; of: number; soFar: boolean }): string =>
+  t.of ? `${t.n} of ${t.of} on target${t.soFar ? ' so far' : ''}` : 'No targets set';
 /** The lifts with a counted PR among the PRs given: a lift with three PRs in a window is one lift that moved, the count Today and Stats both show. */
 export const liftsWithPR = (prs: readonly Pr[]): number => new Set(prs.map(p => p.exId)).size;
 /** "lift" or "lifts" for a count of them, as the PR tiles say it. */
@@ -371,17 +411,19 @@ export function bwRate(): Line | 'early' | null {
 }
 /** Half the last digit the weekly rate shows (a tenth of a unit): less reads flat. */
 const BW_FLAT = 0.05;
-/** The bodyweight's weekly rate in words, in the scale's unit: "Down about 0.9 lb a week" with "give or take 0.3"; while
-    its range still holds zero, a lift's own words, "No clear change", with "give or take 0.4 lb a week". */
-export function bwRateSaid(r: Line): { rate: string; margin: string } {
+/** The bodyweight's weekly rate in the scale's unit: which way, "0.9 lb a week", and "give or take 0.3"; while its range
+    still holds zero, no way is said, and the number has its sign. */
+export function bwRateSaid(r: Line): { dir: 'up' | 'down' | null; rate: string; margin: string } {
   const inUnit = (pct: number): number => toDBody(((bwRef() ?? 0) * pct) / PERCENT) ?? 0;
   const v = inUnit(r.week),
     m = Math.max(Math.abs(inUnit(r.margin)), 2 * BW_FLAT);
   const margin = `give or take ${m.toFixed(1)}`,
-    week = `${bodyU()} a week`;
+    week = `${bodyU()} a week`,
+    by = Math.abs(v).toFixed(1),
+    dir = v > 0 ? 'up' : 'down';
   return Math.abs(r.week) <= r.margin || Math.abs(v) < BW_FLAT
-    ? { rate: TREND_SAID.unclear, margin: `${margin} ${week}` }
-    : { rate: `${v > 0 ? 'Up' : 'Down'} about ${Math.abs(v).toFixed(1)} ${week}`, margin };
+    ? { dir: null, rate: `${+by ? (v > 0 ? '+' : '−') : ''}${by} ${week}`, margin }
+    : { dir, rate: `${by} ${week}`, margin };
 }
 
 /** A height kept in cm, as the lifter reads it: 5'10" with lb, 178 cm with kg. */
@@ -409,11 +451,11 @@ export function findItem(uidv: string | undefined): { r: Routine; di: number; i:
     }
   return null;
 }
-/** What a lift's "Plan Max" is, by its field: every percent of its plan is of it, and about how much it is by the lift's best of late, or what to type where there is none. */
+/** What a lift's "Training Max" is, by its field: every percent of its plan is of it, and about how much it is by the lift's best of late, or what to type where there is none. */
 export function maxFillSaid(ex: ExerciseLike, plan: Plan): string {
   const fill = maxFill(ex.id, plan, today());
   return fill
-    ? `Every percent is of this. About ${pctOf(MAX_START)}% of your best lately, ${fmtE(ex, fill.best)} ${liftU(ex)}.`
+    ? `Your percentages go by this. About ${pctOf(MAX_START)}% of your best lately, ${fmtE(ex, fill.best)} ${liftU(ex)}, is a good start.`
     : MAX_BLANK;
 }
 /** A new plan item for an exercise, at its default plan, its fields in the order normalize() writes them (no superset). */
@@ -454,8 +496,6 @@ export function libFiltered(q: string | null | undefined, m: string, e: string, 
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/* ---------- where the cycle stands: cycleStateIn in pick.ts ---------- */
-
 /** The timed sessions the average session needs (a convention). */
 const AVG_SESSIONS = 3;
 
@@ -488,70 +528,29 @@ export function sessionLength(): { avg: number; n: number; plan: number | null }
    date is dropped when the heaviest set was the lift's last session, since
    the Last line beside it already carries that date. upTo reads it as of a
    past workout's date. */
-/** "Heaviest 225×5, Oct 3": a lift's heaviest set, or '' before one. */
-export function bestLine(exId: string, upTo?: string): string {
-  const r = allTimeBests(exId, upTo);
-  if (!r || !r.heavy) return '';
-  const ex = r.ex;
-  const exps = (IDX().byEx[exId] || []).filter(x => !upTo || x.date <= upTo);
-  const last = exps[exps.length - 1];
-  // Its year when not this one, as the board says it.
-  const when = last && r.heavy.date === last.date ? '' : `, ${fmtDate(r.heavy.date)}`;
-  return `Heaviest ${setShort(ex, r.heavy.p)}${loadNote(ex)}${when}`;
+/** A lift's heaviest set and its day, or null before one. */
+export function heaviestSet(exId: string, upTo?: string): { set: ExPoint; date: string } | null {
+  const h = allTimeBests(exId, upTo)?.heavy;
+  return h ? { set: h.p, date: h.date } : null;
 }
 
 /** "Best 230×8, Oct 20": a lift's best set, as All-Time Bests has it, with its date; empty with nothing logged. */
 export function bestSetLine(exId: string): string {
   const r = allTimeBests(exId);
-  return r && r.top ? `Best ${setShort(r.ex, r.top.p)}${loadNote(r.ex)}, ${fmtDate(r.top.date)}` : '';
+  return r?.top ? `Best ${setShort(r.ex, r.top.p)}, ${fmtDate(r.top.date)}` : '';
 }
 
-/* A goal is a load for a number of reps (225 x 5), as lifters say it. Where
-   it stands: reached when a working set matched it (that load or more, those
-   reps or more); otherwise the best estimate from the last 12 weeks against
-   what the goal takes done to failure, by the same estimate the targets use
-   (fitE), so a goal at any reps compares with sets at any reps. No
-   date to reach it (V: guide, do not predict); on a lift whose estimate
-   is a load anyone lifts, the gap is said as a load as well (goalLine). */
-/** Where a lift's goal stands: the goal, the date a set reached it, how close the best estimate of 12 weeks is, and whether a weigh-in is missing; null with no goal. */
-export function goalState(exId: string): {
-  g: { w: number; r: number };
-  hit: string | null;
-  pct: number | null;
-  cur: number | null;
-  need: number | null;
-  /** Whether `cur` comes from a set of few enough reps to state a 1RM from (E1_MAX_REPS). */
-  stated: boolean;
-  noBw: boolean;
-} | null {
-  const ex = EX(exId);
-  const g0 = ex && ex.goal;
-  if (!g0 || !goalOk(ex)) return null;
-  // Set in the other unit, the goal is the load of this unit's equipment it reads as (loadReadIn): 100 kg is 220 lb.
-  const g = { w: loadReadOf(ex, g0.w, ex.goalU), r: g0.r };
-  // Since a new machine or gym (liftRead): a goal reached at another machine is not reached here.
-  const exps = liftRead(exId);
-  const bw = bwRefLoad(ex);
-  // With no weigh-in a bodyweight lift has no load to compare: say so rather than a number read from the added load alone.
-  const noBw = !!ex.bw && !((bwRef() ?? 0) > 0);
-  /* Read on the other unit's equipment a goal can read heavier than it was set (225 lb reads 102.5 kg), so a set at it as
-     set reaches it too: a change of unit never takes a goal reached away. */
-  const reach = Math.min(g0.w, g.w) - EPS_SAME;
-  let hit: string | null = null;
-  for (const x of exps) {
-    if (everySet(x).some(p => p.w >= reach && p.r >= g.r)) {
-      hit = x.date;
-      break;
-    }
-  }
-  const need = fitE(g.w + bw, g.r, 0);
-  const from = addDays(today(), -WEEK_DAYS * BEST_WEEKS);
-  // Every set of the last BEST_WEEKS weeks, a lighter day's and a deload's too, by weight and reps alone as the bests read them.
-  const best = bestFit(exps.filter(x => x.date >= from).flatMap(everySet), () => 0);
-  const cur = best?.est ?? null;
-  const pct = !noBw && need && cur ? Math.min(PERCENT, (cur / need) * PERCENT) : null;
-  return { g, hit, pct, cur, need, stated: !!best && best.set.r <= E1_MAX_REPS, noBw };
+/** How many of an injury's lifts are named; the rest are a count. */
+const HELD_NAMED = 2;
+/** What an injury does to the routine: the lifts that load the area, kept from going up; empty where none does. */
+export function heldSaid(area: string): string {
+  const only = new Set([area]),
+    ids = new Set(activeRoutine().days.flatMap(d => d.items.map(it => it.exId))),
+    held = [...ids].filter(id => loadsArea(EX(id), only)).map(exName);
+  if (!held.length) return '';
+  return `${andList(held, HELD_NAMED)} won't go up until it's better.`;
 }
+
 /** A goal in words: "225 lb × 5", in the lift's own frame (its load entered in `u`, the lift's goal's unit unless given). */
 export function goalWords(
   ex: ExerciseLike,
@@ -704,241 +703,42 @@ export function sizeRows(): SizeRow[] {
 /** The hard sets a week a tape row's muscles got, with the weeks trained of the weeks between when any went untrained. */
 export function sizeWhat(r: Pick<SizeRow, 'weeks' | 'span' | 'sets' | 'mus'>): string {
   if (!r.weeks) return 'no logged training in between';
-  const base = `${hardSets(r.sets)} a week for ${andList(r.mus.map(m => ML[m] || m))}`;
+  const base = `${weeklySets(r.sets)} for ${andList(r.mus.map(m => ML[m] || m))}`;
   return r.weeks < r.span
     ? `${base}, in the ${r.weeks} week${r.weeks === 1 ? '' : 's'} you trained of ${r.span}`
     : base;
 }
 
-/* ---------- what is planned on a date (Today, the week bar and the calendar) ---------- */
+/* ---------- a day, in words ---------- */
 
-/* The cycle day that falls on each date from today on. After a session the
-   calendar walks the cycle one day per day, rest days included; a missed day
-   waits (Today offers the next training day, whatever the date). A rest day
-   taken (Take a Break, or a rest week an older build marked) holds the cycle where
-   it is: its date has no day, and the day after it goes on where the cycle
-   stood, as the lifter's next session will (329's look-ahead, V 2026-10-25:
-   "do what is sensible"). A workout skipped today moves the cycle on today, so
-   the next one is ready now. */
-/** The cycle's day index on each of the next `days` dates (a cycle routine), none on a rest day, the cycle held through it. */
-export function cycleProjection(R: Routine, days?: number): Record<string, number> {
-  const n = R.days.length;
-  const t = today();
-  const cs = cycleState(R);
-  const out: Record<string, number> = {};
-  let idx: number, start: string;
-  if (cs.lastDate === t && !cs.skipped) {
-    idx = (cs.last + 1) % n;
-    start = addDays(t, 1);
-  } else if (cs.restToday) {
-    idx = cs.restIdx;
-    start = t;
-  } else {
-    idx = cs.next;
-    start = t;
-  }
-  for (let k = 0; k < (days || WEEK_DAYS); k++) {
-    const d = addDays(start, k);
-    if (restDay(d)) continue;
-    out[d] = idx;
-    idx = (idx + 1) % n;
-  }
-  return out;
+/* One set of words for a day, whichever screen it is on: "Push, done", "Push, today", "Push, from Monday",
+   "Moved to Friday", "Push, still to do", "Push, skipped", "Rest day", "Nothing logged". A workout of an earlier day is
+   said as moved only where Today offers it now; one that waits behind it is still to do, since only today's is sure. */
+/** A workout planned on a day, in words: what became of it, or that it is due. */
+function partSaid(x: DayState['own'][number], s: DayState): string {
+  if (x.is === 'done') return `${x.name}, done${x.on ? ` ${WEEKDAYS[dayOfWeek(x.on)]}` : ''}`;
+  if (x.is === 'skipped') return `${x.name}, skipped`;
+  return x.is === 'today' && s.at !== 'today' ? `Moved to ${WEEKDAYS[dayOfWeek(today())]}` : `${x.name}, still to do`;
 }
-
-/** A routine's day planned on a date: its index and the day. */
-export interface PlannedDay {
-  di: number;
-  day: Day;
+/** A workout due on a day, in words: today, or the day it moved on from. */
+function dueSaid(x: DayState['due'][number], s: DayState): string {
+  if (s.at === 'today') return `${x.name}, today`;
+  return activeRoutine().schedule !== 'weekly' || x.di === dayOfWeek(s.d)
+    ? x.name
+    : `${x.name}, from ${WEEKDAYS[x.di]}`;
 }
-/* What is planned on each date of this week: {di, day}, or nothing for a
-   past day of a cycle. */
-/** This week's planned day on each of its dates. */
-export function weekPlan(R: Routine): Record<string, PlannedDay> {
-  const cur = weekStart(today());
-  const out: Record<string, PlannedDay> = {};
-  if (R.schedule === 'weekly') {
-    for (let i = 0; i < WEEK_DAYS; i++) {
-      // A fixed-weekday routine's day is the date's weekday, wherever the lifter's week starts.
-      const d = addDays(cur, i),
-        di = dayOfWeek(d),
-        day = R.days[di];
-      // A rest day plans nothing, as a rest week does.
-      if (day && !restDay(d)) out[d] = { di, day };
-    }
-    return out;
-  }
-  // A week from tomorrow at the latest, where the projection starts after a session today.
-  const pj = cycleProjection(R, WEEK_DAYS + 1);
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const d = addDays(cur, i);
-    const di = pj[d];
-    const day = di == null ? undefined : R.days[di];
-    if (di != null && day) out[d] = { di, day };
-  }
-  return out;
-}
-
-/* A fixed-weekday routine's week, slot by slot (V's rulings of 2026-11-02): each weekday's
-   workouts in order (a day's first, then its second), each with the date it was done on this week, or null. A
-   session fills the slot of the day and workout it was started from, whatever date it was done on, so Monday's
-   Push done on Tuesday fills Monday's slot; one session fills one slot, the earliest first. A rest week plans
-   none (weekPlan), and a cycle has no slots (it walks on instead, cycleState). */
-/** One planned workout of this week on a fixed-weekday routine, and when it was done. */
-interface WeekSlot {
-  di: number;
-  part: 1 | 2;
-  day: Day;
-  doneOn: string | null;
-}
-/** This week's slots on a fixed-weekday routine (above), up to today: none on a cycle or in a rest week. */
-export function weekSlots(R: Routine): WeekSlot[] {
-  if (R.schedule !== 'weekly') return [];
-  const cur = weekStart(today());
-  const plan = weekPlan(R);
-  // A workout skipped is not owed this week: it has no slot, so it is neither offered nor missed.
-  const sk = weekSkipped(R);
-  const out: WeekSlot[] = [];
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const p = plan[addDays(cur, i)];
-    if (!p) continue;
-    for (const part of dayParts(p.day))
-      if (!sk.has(`${p.di}:${part}`)) out.push({ di: p.di, part, day: dayWorkout(p.day, part), doneOn: null });
-  }
-  const end = addDays(cur, WEEK_DAYS - 1);
-  const mine = state.sessions
-    .filter(s => s.routineId === R.id && !s.free && s.date >= cur && s.date <= end)
-    .slice()
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.t || 0) - (b.t || 0)));
-  for (const s of mine) {
-    const di = sessDayIdx(R, s),
-      part = partOf(s);
-    const slot = out.find(x => x.di === di && x.part === part && !x.doneOn);
-    if (slot) slot.doneOn = s.date;
-  }
-  return out;
-}
-
-/** This week's workouts skipped on a fixed-weekday routine, each as its day and workout ("2:1"); none on a cycle. */
-export function weekSkipped(R: Routine): Set<string> {
-  const out = new Set<string>();
-  if (R.schedule !== 'weekly') return out;
-  const cur = weekStart(today());
-  for (const k of skipsIn(state.breaks, R.id, cur, addDays(cur, SUNDAY))) {
-    const di = R.days.findIndex(d => d.id === k.day);
-    if (di >= 0) out.add(`${di}:${k.part || 1}`);
-  }
-  return out;
-}
-
-/* A fixed-weekday routine adapts (V, 2026-11-02) to a slipped day. A workout done on another day fills
-   its own slot (weekSlots), so its day stops reading missed, and Today offers the earliest workout this week still
-   to do, else today's; once today's is done, today or earlier, the next one this week ("show what is up next if
-   something was completed already"). A rest day with nothing behind keeps its card. Today's own workout is a tap
-   away on the note (and in the week bar), for a lifter who would rather move on. */
-/** The week's workout Today offers on a fixed-weekday routine, and why; null for the card as before. */
-function weekOffer(R: Routine, wd: number): { di: number; part: 1 | 2; kind: 'behind' | 'today' | 'ahead' } | null {
-  const slots = weekSlots(R);
-  const todo = slots.filter(x => !x.doneOn);
-  // Earlier and later in the lifter's week, which can start on any day.
-  const from = weekFrom(),
-    at = (di: number): number => weekPlace(di, from);
-  const behind = todo.find(x => at(x.di) < at(wd));
-  if (behind) return { di: behind.di, part: behind.part, kind: 'behind' };
-  const mine = todo.find(x => x.di === wd);
-  if (mine) return { di: wd, part: mine.part, kind: 'today' };
-  // A rest day with nothing behind keeps its card; today's workout skipped moves on as one done would.
-  const skippedToday = [...weekSkipped(R)].some(k => k.startsWith(`${wd}:`));
-  if (!slots.some(x => x.di === wd) && !skippedToday) return null;
-  const next = todo.find(x => at(x.di) > at(wd));
-  return next ? { di: next.di, part: next.part, kind: 'ahead' } : null;
-}
-/* The workout Today offers with none picked, one rule for every screen that names it: the card, the line under Today
-   that says a hidden Workout preview has something to show, and Stats' Next session. On a fixed-weekday routine the
-   week's workout due (weekOffer: one still to do, else today's, else the next), outside a rest week; else today's
-   weekday; on a cycle, its next day. */
-/** The day Today offers with none picked (above), the workout of it, and why when it is the week's due one. */
-export function offeredDay(R: Routine): { di: number; part: 1 | 2; offer: ReturnType<typeof weekOffer> } {
-  const wd = dayOfWeek(today());
-  if (R.schedule !== 'weekly') return { di: R.days.length ? cycleState(R).next : 0, part: 1, offer: null };
-  const offer = isRestWeek(weekStart(today())) ? null : weekOffer(R, wd);
-  return { di: offer ? offer.di : wd, part: offer ? offer.part : 1, offer };
-}
-
-/** The next day due that holds lift `exId`, in the order Today offers the days (offeredDay): on a fixed-weekday routine
-    outside a rest week, this week's workouts still to do, earliest first, then next week's from its first day; else from
-    the day Today offers, round the routine. */
-export function nextDueWith(R: Routine, exId: string): Routine['days'][number] | null {
-  const has = (d: Routine['days'][number] | undefined): boolean =>
-    !!d && !d.rest && d.items.some(it => it.exId === exId);
-  const n = R.days.length;
-  if (!n) return null;
-  if (R.schedule === 'weekly' && !isRestWeek(weekStart(today()))) {
-    const from = weekFrom(),
-      at = (di: number): number => weekPlace(di, from);
-    const todo = [
-      ...new Set(
-        weekSlots(R)
-          .filter(x => !x.doneOn)
-          .map(x => x.di)
-      )
-    ].sort((a, b) => at(a) - at(b));
-    const due = todo.map(di => R.days[di]).find(has);
-    const first = R.days
-      .map((d, di) => ({ d, di }))
-      .sort((a, b) => at(a.di) - at(b.di))
-      .find(x => has(x.d));
-    return due || (first ? first.d : null);
-  }
-  const start = offeredDay(R).di;
-  for (let k = 0; k < n; k++) {
-    const d = R.days[(start + k) % n];
-    if (has(d)) return d;
-  }
-  return null;
-}
-
-/** This week's days ahead on a fixed-weekday routine whose every workout was done on another day, each with the workouts
-    and the day they were done, as the bar reads them (weekSlots): This week and the calendar say so rather than offer them
-    again (not "Legs B, planned" under the bar's "Legs B, done Wed"). */
-export function doneElsewhere(): Record<string, { name: string; on: string }[]> {
-  const R = activeRoutine();
-  const cur = weekStart(today());
-  const out: Record<string, { name: string; on: string }[]> = {};
-  if (R.schedule !== 'weekly' || isRestWeek(cur)) return out;
-  const slots = weekSlots(R);
-  for (let i = 0; i < WEEK_DAYS; i++) {
-    const d = addDays(cur, i);
-    const mine = slots.filter(x => x.di === dayOfWeek(d));
-    if (d > today() && mine.length && !sessionsOn(d).length && mine.every(x => x.doneOn && x.doneOn !== d))
-      out[d] = mine.map(x => ({ name: x.day.name, on: x.doneOn || '' }));
-  }
-  return out;
-}
-
-/* Looking ahead (329, V 2026-10-20: "future days, and the coming weeks and
-   months, show the planned workout, and a tap opens it"): what the routine
-   in use plans on each date after today up to a date, by weekday on a weekly
-   routine, and on a cycle by walking it from today as the week bar does
-   (cycleProjection: every day in turn, rest days included, as if each were
-   done). A rest day taken ahead plans nothing, and a cycle waits through
-   it. */
-/** The routine in use's planned day on each date from tomorrow to `to`, rest days taken left out. */
-export function planAhead(to: string): Record<string, PlannedDay> {
-  const R = activeRoutine();
-  const t = today();
-  const out: Record<string, PlannedDay> = {};
-  const n = to > t ? daysBetween(t, to) : 0;
-  if (!n || !R.days.length) return out;
-  const pj = R.schedule === 'weekly' ? null : cycleProjection(R, n + 2);
-  for (let k = 1; k <= n; k++) {
-    const d = addDays(t, k);
-    if (restDay(d)) continue;
-    const di = pj ? pj[d] : dayOfWeek(d);
-    const day = di == null ? undefined : R.days[di];
-    if (di != null && day) out[d] = { di, day };
-  }
-  return out;
+/** What a day was, is or will be, in words (above); '' for a day ahead with nothing on it. */
+export function daySaid(s: DayState): string {
+  const said: string[] = [];
+  if (s.done.length) said.push(`${s.done.map(x => workoutName(x)).join(', ')}, done`);
+  if (s.live) said.push('Workout in progress');
+  else if (s.rest === 'taken' && !said.length) said.push(s.at === 'past' ? 'Rested' : 'Resting');
+  else if (s.due.length) said.push(...s.due.map(x => dueSaid(x, s)));
+  else if (!said.length) said.push(...(s.own.length ? s.own.map(x => partSaid(x, s)) : s.rest ? ['Rest day'] : []));
+  const light = s.due.length && breakOn(s.d)?.k === 'deload' ? ', lighter' : '';
+  const what = said.join('; ') + light;
+  if (s.cardio) return `${what}${what ? ', cardio' : 'Cardio'} ${s.cardio} min`;
+  return what || (s.at === 'past' ? 'Nothing logged' : s.at === 'today' ? 'Nothing logged yet' : '');
 }
 
 /* A lift's machines by name (V, 2026-11-15: "a list of all my frequently used machines ... The dates will get confusing
@@ -979,7 +779,7 @@ export function canAddMachine(exId: string): boolean {
 
 /** The names of a lift's machines it has: those it was done on, and the one the session in progress marks new (a name
     kept from a workout discarded is no machine's, so it is never offered or said). */
-function machineNamesOf(e: Exercise): Record<string, string> {
+export function machineNamesOf(e: Exercise): Record<string, string> {
   if (!e.machines) return {};
   const has = new Set(liftMachines(e.id).map(x => x.key));
   const pend = newMachineKey();
@@ -1073,3 +873,10 @@ export function machineNameChoices(exId: string): string[] {
     .slice(0, MACHINE_CHOICES)
     .map(c => c.name);
 }
+
+/* ---------- Today's card ---------- */
+
+/** The day the lifter put on the card, from Change; null while Today's own stands. */
+const picked = (): Picked | null => (typeof ui.todayDay === 'number' ? { di: ui.todayDay, part: ui.todayPart } : null);
+/** What Today's card is about now. */
+export const cardNow = (): Card => todayCard(picked(), state.settings.todayStart === 'free');

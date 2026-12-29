@@ -55,8 +55,8 @@ const MON = '2026-11-02';
 const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 async function phone(start, o = {}) {
-  const setup = async ctx => { await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T09:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);  if (o.setup) await ctx.addInitScript(o.setup); };
-  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, setup, w: o.w || 390, h: o.h || 844 });
+  const setup = async ctx => { if (o.setup) await ctx.addInitScript(o.setup); };
+  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, clock: start + 'T09:00:00', setup, w: o.w || 390, h: o.h || 844 });
   if (o.P) {
     P.page.on('pageerror', e => P.errors.push('pageerror: ' + e.message));
     await P.page.route('**/*', require('./h').__serve || (r => r.continue()));
@@ -118,7 +118,7 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
       const recap = await finish(H);
       const got = await H.ev(() => window.__ironlog.state.sessions[0].durMin);
       ok(got === c.want, `1. ${c.name}: saved ${c.want == null ? 'untimed' : c.want + ' minutes'}`, { got });
-      if (c.want == null) ok(/Not timed/.test(recap) && !/\b5 minutes\b/.test(recap), '1. ... and the recap says it was not timed, not 5 minutes', recap.slice(0, 400));
+      if (c.want == null) ok(/No minutes saved/.test(recap) && !/\b5\smin(utes)?\b/.test(recap), '1. ... and the recap says it was not timed, not 5 minutes', recap.slice(0, 400));
       await H.P.ctx.close();
     }
     // A past workout takes the minutes typed; an edit from History shows them and takes a change.
@@ -154,7 +154,8 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
   if (run(2)) {
     // Each line drawn: the element (its tag, id and classes, and those of two ancestors), the side and the colour, sorted; a section's line drawn by its summary's ::before is read as well.
     const lines = H => H.ev(() => {
-      const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].filter(c => !/^u-|^on$|^open$|^done$/.test(c)).map(c => '.' + c).join('');
+      // A History card's id is its workout's (the demo log makes new ones on each page), so it is left out of the name.
+      const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id.replace(/^h-.+/, 'h') : '') + [...e.classList].filter(c => !/^u-|^on$|^open$|^done$/.test(c)).map(c => '.' + c).join('');
       const path = e => [e, e.parentElement, e.parentElement && e.parentElement.parentElement].filter(Boolean).map(name).reverse().join('>');
       const out = [];
       for (const e of document.querySelectorAll('#view *')) {
@@ -374,7 +375,7 @@ const tickAll = H => H.ev(() => { const L = window.__ironlog; L.act(() => { for 
     const recap = await finish(H);
     const s = await H.ev(() => { const s = window.__ironlog.state.sessions[0]; return s && { durMin: s.durMin, drops: s.ex.reduce((a, b) => a + b.sets.filter(x => x.drop).length, 0) }; });
     ok(s && s.drops === 9 && s.durMin === 17, '6. 3 lifts of a top set and 3 drops, lifted in 17 minutes at 3 minutes\' rest, are saved as 17 minutes', s);
-    ok(/17 minutes/.test(recap) && !/Not timed/.test(recap), '6. ... and the recap says 17 minutes', recap.slice(0, 300));
+    ok(/\b17\smin\b/.test(recap) && !/No minutes saved/.test(recap), '6. ... and the recap says 17 minutes', recap.slice(0, 300));
     await H.P.ctx.close();
   }
 

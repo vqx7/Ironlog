@@ -72,6 +72,8 @@ const shown = page => page.evaluate(() => {
     prev: !!q('[data-act="wkStep"][data-v="-1"]') && !q('[data-act="wkStep"][data-v="-1"]').disabled,
     next: !!q('[data-act="wkStep"][data-v="1"]') && !q('[data-act="wkStep"][data-v="1"]').disabled,
     days: [...sec.querySelectorAll('.wkdays .wkday')].map(e => ({ text: e.innerText.replace(/\s+/g, ' ').trim(), act: e.getAttribute('data-act'), date: e.getAttribute('data-date'), tag: e.tagName, h: e.getBoundingClientRect().height })),
+    // 3.0: the week's sets are a number of their own ("39 of 145" against this week's plan, "145" for a week before).
+    sets: (q('#wkSets') || { innerText: '' }).innerText.trim(),
     text: sec.innerText,
     band: !!q('.band'),
     wide: (document.getElementById('page')||document.documentElement).scrollWidth > window.innerWidth
@@ -84,10 +86,11 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     const P = await lifter();
     const { page } = P;
     const a = await shown(page);
-    ok(a && a.head.toLowerCase() === 'nov 9 to nov 15' && a.prev && a.next, '1. This week has ‹ and › and names the week by its dates', a && { head: a.head, prev: a.prev, next: a.next });
+    // 3.0 names a week once, in the section's title: this week is "This Week", its days carrying their dates.
+    ok(a && a.title === 'This Week' && a.days.length === 7 && /^Mon 9 /.test(a.days[0].text) && /^Sun 15 /.test(a.days[6].text) && a.prev && a.next, '1. This Week has ‹ and ›, and its days say their dates', a && { title: a.title, days: a.days.map(d => d.text), prev: a.prev, next: a.next });
     await tap(page, '[data-act="wkStep"][data-v="-1"]'); await wait(100);
     const b = await shown(page);
-    ok(b && b.head.toLowerCase() === 'nov 2 to nov 8' && b.title === 'Nov 2 to Nov 8', '1. ‹ steps to last week, named by its dates in the heading and the title', b && { head: b.head, title: b.title });
+    ok(b && b.title === 'Nov 2 to Nov 8' && b.text.split('Nov 2 to Nov 8').length === 2, '1. ‹ steps to last week, named by its dates in the title, once', b && { head: b.head, title: b.title, text: b.text.slice(0, 120) });
     ok(b && b.days.length === 7 && b.days[0].date === '2026-11-02' && b.days[6].date === '2026-11-08', '1. the week shown is that week, Monday to Sunday', b && b.days.map(d => d.date));
     // Back to the first week with a session, where ‹ stops.
     for (let k = 0; k < 12; k++) { await tap(page, '[data-act="wkStep"][data-v="-1"]'); await wait(40); }
@@ -98,7 +101,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     await tap(page, '[data-act="wkView"][data-v="month"]'); await wait(80);
     await tap(page, '[data-act="wkView"][data-v="week"]'); await wait(80);
     const d = await shown(page);
-    ok(d && d.head.toLowerCase() === 'nov 9 to nov 15' && d.title === 'This Week', '1. Week, picked again after Month, opens on this week', d && { head: d.head, title: d.title });
+    ok(d && d.title === 'This Week' && d.days.length === 7 && d.days[0].date === '2026-11-09' && d.days[6].date === '2026-11-15', '1. Week, picked again after Month, opens on this week', d && { title: d.title, days: d.days.map(x => x.date) });
     // A year ahead, where › stops.
     for (let k = 0; k < 54; k++) { await tap(page, '[data-act="wkStep"][data-v="1"]'); await wait(20); }
     const e = await shown(page);
@@ -113,15 +116,25 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     const a = await shown(page);
     const log = await page.evaluate(() => window.__ironlog.state.sessions.filter(s => s.date >= '2026-11-09' && s.date <= '2026-11-15').map(s => [s.date, s.dayName]));
     const byDate = Object.fromEntries((a ? a.days : []).map(d => [d.date, d]));
+    // What a tap on the calendar's day does, for each day of this week (the month, then back to the week).
+    const cal = await page.evaluate(() => { const L = window.__ironlog; L.ui.wkView = 'month'; L.render(); const o = Object.fromEntries([...document.querySelectorAll('.cal-inline [data-date]')].map(c => [c.getAttribute('data-date'), c.getAttribute('data-act')])); L.ui.wkView = 'week'; L.render(); return o; });
+    await wait(100);
+    // A day ahead, tapped: 3.0 opens the day (2.98 showed it on Today's card), with the workout due on it and "Do It Today".
+    const ahead = a ? a.days.filter(d => d.date > DAY) : [];
+    await tap(page, '.wkdays [data-date="2026-11-12"]'); await wait(200);
+    const due = await page.evaluate(() => { const m = window.__ironlog.ui.modal, s = document.querySelector('#modal .sheet'); return { kind: m && m.kind, date: m && m.date, head: s ? (s.querySelector('.dayh') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() : '', go: s ? [...s.querySelectorAll('[data-act="altGo"][data-go="startSession"]')].map(b => b.innerText.trim() + ' ' + b.dataset.day) : [] }; });
+    await page.evaluate(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); }); await wait(150);
     ok(a && a.days.length === 7 && a.days.map(d => d.text.slice(0, 3)).join() === 'Mon,Tue,Wed,Thu,Fri,Sat,Sun', '2. seven rows, Monday to Sunday', a && a.days.map(d => d.text));
-    ok(log.length > 0 && log.every(([dt, nm]) => byDate[dt] && byDate[dt].text.includes(nm) && byDate[dt].act === 'calDay'), '2. a day with a session shows its name and opens it as the calendar does', { log, days: a && a.days });
-    ok(a && a.days.filter(d => d.date > DAY).every(d => d.tag === 'SPAN' ? !/planned/.test(d.text) : d.act === 'wkGo' && /, planned$/.test(d.text)) && a.days.filter(d => d.date > DAY).some(d => d.act === 'wkGo'), '2. a day ahead shows the workout planned on it, opening it on Today, or nothing', a && a.days.filter(d => d.date > DAY));
+    ok(log.length > 0 && log.every(([dt, nm]) => byDate[dt] && byDate[dt].text.includes(nm + ', done') && byDate[dt].act === 'dayOpen' && cal[dt] === 'dayOpen'), '2. a day with a session shows its name and opens it as the calendar does', { log, days: a && a.days, cal });
+    ok(a && ahead.every(d => d.tag === 'BUTTON' && d.act === 'dayOpen') && ahead.map(d => d.text).join('|') === 'Thu 12 Shoulders|Fri 13 Legs B: posterior|Sat 14 Arms|Sun 15 Rest day' && due.kind === 'day' && due.date === '2026-11-12' && /^Shoulders · \d+ exercises · \d+ sets · /.test(due.head) && due.go.join() === 'Do It Today 3', '2. a day ahead shows the workout planned on it, a tap opening the day with it to do today, or says a rest day', { ahead, due });
     ok(a && a.days.every(d => d.tag === 'SPAN' || d.h >= 44), '2. every row a tap is 44 px tall or more', a && a.days.map(d => d.h));
     ok(a && !a.wide, '2. no sideways scroll at 390 px', a && a.wide);
     // A day with a session: the tap opens it in History (one session) as the calendar's day does.
     const one = log.find(([dt]) => log.filter(x => x[0] === dt).length === 1);
     if (one) {
+      // The day opens first in 3.0 (its sets, in a sheet); "Open in History" there goes on to History.
       await tap(page, `.wkdays [data-date="${one[0]}"]`); await wait(200);
+      await tap(page, '#modal [data-act="wkOpen"]'); await wait(200);
       const where = await page.evaluate(() => ({ tab: window.__ironlog.ui.tab, modal: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind }));
       ok(where.tab === 'history', '2. a tap on a day with a session opens History', where);
     }
@@ -142,19 +155,20 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     });
     await tap(page, '[data-act="wkStep"][data-v="-1"]'); await wait(100);
     const a = await shown(page);
-    ok(a && a.sub === (want.rec ? `${want.n} of ${want.rec} sessions` : `${want.n} sessions`), '3. a week before reads its sessions against what was planned then, or alone with no record of it', { sub: a && a.sub, want });
-    ok(a && new RegExp(`\\b${String(want.hard).replace('.', '\\.')} hard sets? logged`).test(a.text) && /lifted/.test(a.text), '3. and its hard sets and weight lifted', { text: a && a.text, want });
+    ok(a && a.sub === (want.rec ? `${want.n} of ${want.rec} workouts` : `${want.n} workouts`), '3. a week before reads its sessions against what was planned then, or alone with no record of it', { sub: a && a.sub, want });
+    ok(a && a.sets === String(want.hard) && /Weekly Sets/.test(a.text) && /Lifted\s+[\d,]+\slb/.test(a.text), '3. and its hard sets and weight lifted', { sets: a && a.sets, text: a && a.text, want });
     ok(a && !a.band, '3. no bar against this week\'s plan on another week', a && a.band);
     // Next week: what is planned.
     await tap(page, '[data-act="wkStep"][data-v="1"]'); await wait(40);
     await tap(page, '[data-act="wkStep"][data-v="1"]'); await wait(100);
     const b = await shown(page);
-    const planned = b ? b.days.filter(d => d.act === 'wkGo').length : -1;
-    ok(b && b.head.toLowerCase() === 'nov 16 to nov 22' && b.sub === (planned ? `${planned} planned` : 'Nothing planned') && !/hard sets? logged/.test(b.text), '3. a week ahead names the workouts planned in it', b && { head: b.head, sub: b.sub, planned });
+    // The days of it that name a workout (a rest day says "Rest day").
+    const planned = b ? b.days.filter(d => !/ Rest day$/.test(d.text)).length : -1;
+    ok(b && b.title === 'Nov 16 to Nov 22' && b.days.length === 7 && planned === 6 && b.sub === (planned ? `${planned} planned` : 'Nothing planned') && !b.sets && !/Weekly Sets|Lifted/.test(b.text), '3. a week ahead names the workouts planned in it', b && { title: b.title, sub: b.sub, planned, text: b.text.slice(0, 200) });
     // This week keeps what it had: the bar, the sets line and the title.
     await tap(page, '[data-act="wkStep"][data-v="-1"]'); await wait(100);
     const c = await shown(page);
-    ok(c && c.title === 'This Week' && c.band && /hard sets logged of \d+ planned/.test(c.text) && /lifted/.test(c.text), '3. this week keeps its bar, its sets against the plan and its weight lifted', c && { title: c.title, band: c.band, text: c.text.slice(0, 300) });
+    ok(c && c.title === 'This Week' && /^\d+(\.\d)? of \d+(\.\d)?$/.test(c.sets) && /Weekly Sets/.test(c.text) && /Lifted\s+[\d,]+\slb/.test(c.text), '3. this week keeps its sets against the plan and its weight lifted', c && { title: c.title, sets: c.sets, text: c.text.slice(0, 300) });
     ok(!P.errors.length, '3. no page error', P.errors);
     await P.browser.close();
   }
@@ -296,20 +310,22 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     await drag([[box.x - 60, box.y], [box.x - 20, box.y + 6], [box.x + 40, box.y + 10], [box.x + 90, box.y + 14]]);
     const e = await sheet();
     ok(!e.open || e.kind !== 'calendar', '4. a sideways move opens nothing', e);
-    // A tap on a day still does what it did: today opens Today.
+    // A tap on a day still does what a tap does: in 3.0 the day opens, in its sheet (2.98 went to Today for today).
     const t = await page.evaluate(() => { const b = document.querySelector('#wkbar .w.today'); if (!b) return { x: 0, y: 0 }; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await page.evaluate(() => { window.__ironlog.ui.tab = 'history'; window.__ironlog.render(); });
     await page.touchscreen.tap(t.x, t.y); await wait(300);
-    const f = await page.evaluate(() => ({ tab: window.__ironlog.ui.tab, modal: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind }));
-    ok(f.tab === 'today' && f.modal !== 'calendar', '4. a tap on a day in the bar still opens it', f);
+    const f = await page.evaluate(() => ({ tab: window.__ironlog.ui.tab, modal: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, date: window.__ironlog.ui.modal && window.__ironlog.ui.modal.date }));
+    ok(f.modal === 'day' && f.date === DAY, '4. a tap on a day in the bar still opens it', f);
+    await page.evaluate(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); }); await wait(200);
     // A tap whose finger drifts 2 px down is still a tap: the pull claims the move, and the day still opens. Only in
     // Chromium, whose touches here are the browser's own input: in WebKit the suite's touches are made by the page's
     // script (tests/h.js), and a touch made so never becomes a tap in any build.
     if (ENGINE === 'chromium') {
       await page.evaluate(() => { window.__ironlog.ui.tab = 'history'; window.__ironlog.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); }); await wait(100);
       await touch('touchStart', t.x, t.y); await touch('touchMove', t.x, t.y + 2); await wait(16); await touch('touchEnd', 0, 0); await wait(300);
-      const f2 = await page.evaluate(() => ({ tab: window.__ironlog.ui.tab, modal: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind }));
-      ok(f2.tab === 'today' && f2.modal !== 'calendar', '4. a tap on a day whose finger drifts 2 px down still opens it', f2);
+      const f2 = await page.evaluate(() => ({ tab: window.__ironlog.ui.tab, modal: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, date: window.__ironlog.ui.modal && window.__ironlog.ui.modal.date }));
+      ok(f2.modal === 'day' && f2.date === DAY, '4. a tap on a day whose finger drifts 2 px down still opens it', f2);
+      await page.evaluate(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); }); await wait(200);
     } else console.log('note week section 4: the tap whose finger drifts 2 px runs in Chromium, where the suite\'s touches are the browser\'s own');
     // History's Calendar button still opens the calendar from the bottom, as every sheet.
     await page.evaluate(() => { window.__ironlog.ui.tab = 'history'; window.__ironlog.render(); });
@@ -361,17 +377,23 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     await wait(200);
     const a = await page.evaluate(() => {
       const L = window.__ironlog; const name = L.activeRoutine().days[4].name;
-      const row = document.querySelector('.wkdays [data-date="2026-11-13"]');
-      const bar = document.querySelector('#wkbar [data-date="2026-11-13"]');
+      /* 3.0 (tests/days.js): the workout is said once, on the day it was done ("Legs B: posterior, done" on Wednesday), and
+         no day ahead names it again; Friday, free now, takes a workout that moved on. 2.98 said "done Wed" on Friday. */
+      const txt = e => (e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), lab = e => (e ? e.getAttribute('aria-label') || '' : '');
+      const at = d => ({ row: txt(document.querySelector(`.wkdays [data-date="${d}"]`)), bar: lab(document.querySelector(`#wkbar [data-date="${d}"]`)) });
+      const wed = at('2026-11-11'), fri = at('2026-11-13'), later = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'].map(at);
       L.ui.wkView = 'month'; L.render();
-      const cell = document.querySelector('.cal-inline [data-date="2026-11-13"]');
-      const out = { name, row: row && row.innerText.replace(/\s+/g, ' '), rowAct: row && row.getAttribute('data-act'), bar: bar && bar.getAttribute('aria-label'), cellPlan: !!cell && cell.classList.contains('plan') };
+      const cells = ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'].map(d => lab(document.querySelector(`.cal-inline [data-date="${d}"]`)));
       L.ui.wkView = 'week'; L.render();
-      return out;
+      return { name, wed, fri, later, cells };
     });
-    ok(a && /done Wed/.test(a.bar || ''), '6. the bar says Friday\'s workout was done Wednesday', a);
-    ok(a && a.row && a.row.includes(a.name + ', done Wed') && a.rowAct !== 'wkGo', '6. This week says so too, and its row offers no second start', a);
-    ok(a && !a.cellPlan, '6. the month calendar does not show it planned on Friday', a);
+    // What Friday's row offers when tapped: the workout that moved there, never the one done.
+    await tap(page, '.wkdays [data-date="2026-11-13"]'); await wait(200);
+    a.offer = await page.evaluate(() => { const s = document.querySelector('#modal .sheet'); return s ? { head: (s.querySelector('.dayh') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim(), go: [...s.querySelectorAll('[data-act="altGo"][data-go="startSession"]')].map(b => b.dataset.day) } : null; });
+    await page.evaluate(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); }); await wait(150);
+    ok(a && a.wed.bar.includes(`: ${a.name}, done.`) && a.fri.bar && a.later.every(x => !x.bar.includes(a.name)), '6. the bar says Friday\'s workout done on Wednesday, and on no day after', a);
+    ok(a && a.wed.row.endsWith(` ${a.name}, done`) && a.fri.row && a.later.every(x => !x.row.includes(a.name)) && a.offer && !a.offer.head.includes(a.name) && !a.offer.go.includes('4'), '6. This week says so too, and its row offers no second start', a);
+    ok(a && a.cells[0].endsWith(`: ${a.name}, done`) && a.cells.slice(1).every(c => c && !c.includes(a.name)), '6. the month calendar does not show it planned on Friday', a);
     ok(!P.errors.length, '6. no page error', P.errors);
     await P.browser.close();
   }
@@ -393,9 +415,9 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       const sub = ws => { L.ui.wkWs = ws; L.render(); return document.querySelector('[data-sk="today:week"] .sec-s').innerText; };
       return { kept: sub('2026-11-02'), empty: sub('2026-10-26'), none: sub('2026-10-19') };
     });
-    ok(a && a.kept === '6 of 6 sessions', '7. a past week whose sessions recorded its plan reads against it', a);
-    ok(a && a.empty === '0 sessions', '7. an empty past week, with nothing to say what was planned then, says its sessions alone', a);
-    ok(a && /^\d+ sessions?$/.test(a.none) && !/ of /.test(a.none), '7. so does a week whose sessions recorded no plan, never against the routine now', a);
+    ok(a && a.kept === '6 of 6 workouts', '7. a past week whose sessions recorded its plan reads against it', a);
+    ok(a && a.empty === '0 workouts', '7. an empty past week, with nothing to say what was planned then, says its sessions alone', a);
+    ok(a && /^\d+ workouts?$/.test(a.none) && !/ of /.test(a.none), '7. so does a week whose sessions recorded no plan, never against the routine now', a);
     ok(!P.errors.length, '7. no page error', P.errors);
     await P.browser.close();
   }
@@ -421,7 +443,10 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     const where = [];
     for (const t of ['today', 'stats', 'history', 'settings']) {
       where.push(await page.evaluate(async t => {
-        const L = window.__ironlog; L.ui.tab = t; L.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0);
+        const L = window.__ironlog; L.ui.tab = t; L.render();
+        // Settings' first page fits the screen in 3.0, with nothing to scroll: its "You" page is opened, which is longer.
+        if (t === 'settings') L.ACT.setOpen({ dataset: { g: 'you' } });
+        (document.getElementById('page')||document.documentElement).scrollTo(0, 0);
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const bar = () => document.querySelector('header.top').getBoundingClientRect();
         const top = Math.round(bar().top);
@@ -432,7 +457,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     }
     ok(where.every(w => w.top === 0), '9. the top bar is at the top of every tab', where);
     ok(where.every(w => w.y > 52 && w.after === 52 - w.y), '9. scrolled down, it goes up with the page, as far as the page went, and takes none of the screen', where);
-    await page.evaluate(() => { window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
+    await page.evaluate(() => { window.__ironlog.ui.pages = []; window.__ironlog.ui.tab = 'today'; window.__ironlog.render(); (document.getElementById('page')||document.documentElement).scrollTo(0, 0); });
     await wait(100);
     const touch = await touchDriver(page);
     const box = await page.evaluate(() => { const r = document.getElementById('wkbar').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -496,7 +521,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       const sub = (document.querySelector('[data-sk="today:week"] .sec-s') || { innerText: '' }).innerText;
       return { last: L.weekNeed('2026-12-07'), free: L.weekNeed('2026-11-30'), part: L.weekNeed('2026-11-23'), weeks: st.weeks, sub };
     });
-    ok(mon.last === 3 && mon.weeks === 2 && mon.sub === '3 of 3 sessions', '10. the Monday after, that week reads 3 of 3 as it did on Sunday, and the streak keeps it', mon);
+    ok(mon.last === 3 && mon.weeks === 2 && mon.sub === '3 of 3 workouts', '10. the Monday after, that week reads 3 of 3 as it did on Sunday, and the streak keeps it', mon);
     ok(mon.free === 1, '10. a week trained in Freestyle asked one session', mon);
     const fr = await Q.page.evaluate(() => {
       const L = window.__ironlog; L.act(() => { L.state.settings.todayStart = 'free'; });
@@ -544,13 +569,16 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       // A plan kept with the week of Sunday Nov 29, as a change of plan that week would have kept it.
       S.weekPlans = [{ id: '2026-11-29', r: '', n: 1 }];
       L.state = L.normalize(S); L.invalidate(); L.saveNow();
-      // The setting, by its control in Settings > Your Training.
-      L.ui.tab = 'settings'; L.ui.folds['settings:profile'] = true; L.render();
-      const sel = document.querySelector('select[data-bind="weekFrom"]');
+      // The setting, by its control in Settings > You (3.0; Settings > Your Training on the one long page before).
+      L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'you' } });
+      const sel = document.querySelector('#view select[data-set="weekFrom"]');
       const opts = sel ? [...sel.options].map(o => o.textContent.trim()) : [];
       if (sel) { sel.value = '6'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
       const set = L.state.settings.weekFrom;
-      L.ui.tab = 'today'; L.ui.folds['today:week'] = true; L.ui.wkView = 'week'; L.render();
+      L.ui.pages = []; L.ui.tab = 'today'; L.ui.folds['today:week'] = true; L.ui.wkView = 'week'; L.render();
+      // 3.0: the week's count is the ring's on Today's card; This Week's line says what is still to come, and the count once nothing is.
+      const ring = () => { const e = document.querySelector('#view .hero .ring'); return e ? e.getAttribute('aria-label') || '' : ''; };
+      const ring1 = ring();
       const bar = [...document.querySelectorAll('#wkbar .w')].map(b => ((b.querySelector('.wd') || {}).textContent || '') + ' ' + ((b.querySelector('.dn') || {}).textContent || ''));
       const sub = (document.querySelector('[data-sk="today:week"] .sec-s') || { innerText: '' }).innerText;
       const ws = L.weekStart('2026-12-08'), need = L.weekNeed(ws), past = L.weekNeed('2026-11-29');
@@ -558,6 +586,7 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       L.act(() => { L.state.breaks = L.withSpan(L.state.breaks || [], { k: 'rest', from: '2026-12-10', to: '2026-12-10' }); });
       L.render();
       const sub2 = (document.querySelector('[data-sk="today:week"] .sec-s') || { innerText: '' }).innerText;
+      const ring2 = ring();
       const st = L.weekStreak();
       L.ui.wkView = 'month'; L.render();
       const g = document.querySelector('.cal-inline .cal-g') || document.querySelector('.cal-g');
@@ -566,12 +595,12 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
       const lead = kids.slice(7).findIndex(x => x.textContent.trim() !== '');
       // Back to Monday: the plan kept on Sunday Nov 29 belongs to the week of Monday Nov 30.
       L.act(() => { delete L.state.settings.weekFrom; });
-      return { opts, set, bar, sub, ws, need, past, sub2, streak: st.weeks, head, lead, monday: L.weekNeed('2026-11-30'), saved: __stored() };
+      return { opts, set, bar, sub, ring1, ws, need, past, sub2, ring2, streak: st.weeks, head, lead, monday: L.weekNeed('2026-11-30'), saved: __stored() };
     }, [R3, ses]);
-    ok(r.opts.join() === 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday' && r.set === 6, '11. Settings > Your Training has Week Starts On, any day, and Sunday sets it', { opts: r.opts, set: r.set });
+    ok(r.opts.join() === 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday' && r.set === 6, '11. Settings > You has Week Starts On, any day, and Sunday sets it', { opts: r.opts, set: r.set });
     ok(r.bar.join() === 'Su 6,Mo 7,Tu 8,We 9,Th 10,Fr 11,Sa 12', "11. Today's week bar starts on Sunday", r.bar);
-    ok(r.ws === '2026-12-06' && r.need === 3 && /^2 of 3 sessions/.test(r.sub), '11. This Week is Sunday Dec 6 to Saturday: Legs on Sunday and Push on Tuesday done, 2 of 3', r);
-    ok(/^2 of 2 sessions/.test(r.sub2) && r.streak === 3, "11. a rest on Thursday leaves the week asking 2, done, and the streak reads Sunday's weeks (3, this one with them)", r);
+    ok(r.ws === '2026-12-06' && r.need === 3 && /^2 of 3 workouts this week/.test(r.ring1) && r.sub === 'Pull on Thursday', '11. This Week is Sunday Dec 6 to Saturday: Legs on Sunday and Push on Tuesday done, 2 of 3', r);
+    ok(/^2 of 2 workouts/.test(r.sub2) && /^2 of 2 workouts this week/.test(r.ring2) && r.streak === 3, "11. a rest on Thursday leaves the week asking 2, done, and the streak reads Sunday's weeks (3, this one with them)", r);
     ok(r.head.join() === 'Su,Mo,Tu,We,Th,Fr,Sa' && r.lead === 2, "11. the calendar's columns start on Sunday: December 1, a Tuesday, is the third", { head: r.head, lead: r.lead });
     ok(r.past === 1 && r.monday === 1, '11. a plan kept with the week of Sunday Nov 29 reads with it, and with the week of Monday Nov 30 once the week starts on Monday', r);
     ok(!P.errors.length, '11. no page error', P.errors);
@@ -614,26 +643,30 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
         L.state = L.normalize(JSON.parse(JSON.stringify(S))); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
       }, [R, sessions, breaks]);
       await wait(200);
-      P.card = () => P.page.evaluate(() => { const h = document.querySelector('#view .hero'); const t = e => ((e || {}).textContent || '').replace(/\s+/g, ' ').trim(); return { title: t(h && h.querySelector('h2')), banner: t(h && h.querySelector('.kban')) }; });
+      // Today's card: its workout, the notice on it (3.0's "#notice": "Moved from Sunday"; "Carried over" on 2.98's banner), and the workout named as next under one done today.
+      P.card = () => P.page.evaluate(() => { const h = document.querySelector('#view .hero'); const t = e => ((e || {}).textContent || '').replace(/\s+/g, ' ').trim(); return { title: t(h && h.querySelector('h2')), banner: t(h && h.querySelector('#notice')), next: t(h && h.querySelector('.nxt b')) }; });
       return P;
     };
     // Sunday Dec 6, the week's first day, last week's five done: nothing of this week is behind.
     let P = await on('2026-12-06', FIVE, [0, 1, 2, 3, 4].map(i => ses(FIVE, 'a' + i, '2026-11-3' + (i === 0 ? '0' : ''), i)).map((x, i) => ({ ...x, date: ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'][i] })));
     const a = await P.card();
-    ok(a.title !== 'Chest' && !/Carried over/i.test(a.banner), "12. Sunday, the week's first day: Monday's workout is not carried over (REV49-6)", a);
+    ok(a.title !== 'Chest' && !/Carried over|Left over from/i.test(a.banner), "12. Sunday, the week's first day: Monday's workout is not carried over (REV49-6)", a);
     // The same Sunday, Bench Heavy on Sundays and Light on Wednesdays: Next Session is today's Heavy.
     await P.page.evaluate(([R, sessions]) => {
       const L = window.__ironlog; L.act(() => { L.state.routines = [R]; L.state.activeRoutineId = R.id; L.state.sessions = sessions; });
-      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
+      L.render();
     }, [HL, [ses(HL, 'h1', '2026-11-22', 6, 80, 5), ses(HL, 'l1', '2026-11-25', 2, 50, 13), ses(HL, 'h2', '2026-11-29', 6, 80, 5), ses(HL, 'l2', '2026-12-02', 2, 50, 13)]]);
     await wait(400);
-    const next = await P.page.evaluate(() => { const e = document.querySelector('#nextLine'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; });
+    // What the lift is asked next is on its own page in 3.0 (Stats' "Next Session" line before).
+    const next = await P.page.evaluate(() => { const p = window.__t.lift('bench'); return p ? p.next : null; });
     ok(next && /175\slb/.test(next) && !/110\slb/.test(next), "12. Next Session is the Heavy day's, due today, not Wednesday's Light (REV49-6)", next);
     // The weekday letters over Consistency's and Take a Break's columns.
     const letters = await P.page.evaluate(() => {
-      const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const heat = [...document.querySelectorAll('#view .heat-h span')].map(e => e.textContent.trim()).join('');
+      const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'dash'; L.ui.folds['dash:consistency'] = true; L.render();
+      const heat = [...document.querySelectorAll('#view [data-sk="dash:consistency"] .cwk > b')].map(e => e.textContent.trim()).join('');
+      // Take a Break's days are its "Pick the Days" (3.0: one sheet, a length picked first).
       L.ui.tab = 'today'; L.render(); L.ACT.brkOpen({ dataset: { k: 'rest' } });
+      const len = document.querySelector('#modal select[data-bind="brkFor"]'); if (len) { len.value = '0'; len.dispatchEvent(new Event('change', { bubbles: true })); }
       const brk = [...document.querySelectorAll('#modal .brk-wk .brk-wl')].map(e => e.textContent.trim()).join('');
       const cells = [...document.querySelectorAll('#modal .brk-wk .brk-d')];
       const first = cells[0] ? cells[0].getAttribute('data-d') : null;
@@ -645,15 +678,16 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     // Monday Dec 7, Sunday's Legs not done: it is carried over.
     P = await on('2026-12-07', SUN, [ses(SUN, 'b1', '2026-12-02', 2)]);
     const b = await P.card();
-    ok(b.title === 'Legs' && /Carried over from Sun/i.test(b.banner), "12. Monday: Sunday's Legs, earlier this week and not done, is carried over (REV49-6)", b);
+    ok(b.title === 'Legs' && /^Left over from Sunday/.test(b.banner), "12. Monday: Sunday's Legs, earlier this week and not done, is carried over (REV49-6)", b);
     await P.browser.close();
     // Wednesday Dec 9: Chest done Monday, a rest day Tuesday, Arms done early today; Wednesday's Shoulders let go with Skip It.
     P = await on('2026-12-09', THREE, [ses(THREE, 's1', '2026-12-07', 0), ses(THREE, 's2', '2026-12-09', 4)], [{ id: '2026-12-08', k: 'rest', from: '2026-12-08', to: '2026-12-08' }]);
+    // Today's card in 3.0 shows Arms, done, and names Shoulders as next (it stood as the card's own title before): its sheet has "Skip It".
     const c0 = await P.card();
     await P.page.click('#view .hero [data-act="startAltOpen"]'); await wait(200);
     await P.page.click('#modal [data-act="altGo"][data-go="skipIt"]'); await wait(300);
     const c = await P.page.evaluate(() => { const L = window.__ironlog; const s = L.weekStreak(); return { skips: (L.state.breaks || []).filter(x => x.k === 'skip').map(x => x.on), need: L.weekNeed('2026-12-06'), done: L.weekSessions('2026-12-06'), met: s.done }; });
-    ok(c0.title === 'Shoulders' && c.skips.join() === '2026-12-09' && c.need === 2 && c.done === 2 && c.met, "12. Skip It keeps the skip on Wednesday, the workout's day, so the week asks 2 and is met (REV49-7)", { card: c0, ...c });
+    ok(c0.next === 'Shoulders' && c.skips.join() === '2026-12-09' && c.need === 2 && c.done === 2 && c.met, "12. Skip It keeps the skip on Wednesday, the workout's day, so the week asks 2 and is met (REV49-7)", { card: c0, ...c });
     ok(!P.errors.length, '12. no page error', P.errors);
     await P.browser.close();
   }

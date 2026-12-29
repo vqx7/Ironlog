@@ -2,7 +2,7 @@
    the other copy became, or saved as a session of their own), and what is said of it. Between phones and between
    tabs alike. */
 
-import { fmtDate } from './format';
+import { fmtDate, workoutName } from './format';
 import { rec } from './records';
 import { unionById } from './chunks';
 import { Hx, canon, heldBoth, merge3List, mergeSession, recordKey } from './merge';
@@ -35,7 +35,7 @@ export function draftNote(prev: unknown, kept?: Kept, where = 'on another device
     if (!d) fx.say('editClosedElsewhere');
     else if (d.editingId) {
       const s = state.sessions.find(x => x.id === d.editingId);
-      if (s) fx.sayWith('editingElsewhere', { day: s.dayName || 'a workout', date: fmtDate(s.date) });
+      if (s) fx.sayWith('editingElsewhere', { day: workoutName(s, 'a workout'), date: fmtDate(s.date) });
       else fx.say('editingOtherElsewhere');
     } else fx.say('editReplacedElsewhere');
     return;

@@ -14,16 +14,17 @@
 
 import { APP_NAME, EMAIL_LINK_MIN, NET_MS } from './config';
 import { minutesSaid } from './util';
-import { ACCT_LATER, OB_ACCT, OB_OUT, KEY, log, prefDel, prefGet, prefSet, undoForget } from './storage';
+import { ACCT_LATER, OB_OUT, KEY, log, prefDel, prefGet, prefSet, undoForget } from './storage';
 import { parseJson, rec } from './records';
 import { cloudDecided, cloudSync, cloudInit, cloudStop, cq, hasUnsent, signInAgain } from './sync';
 import { accountWork } from './gate';
 import { photoForget, photoPending, photoSignOut } from './photo';
+import { picsClear, picsKept } from './pics';
 import { parkSettle } from './park';
 import { normalize } from './normalize';
 import { unreadForget } from './logstore';
 import { canon } from './merge';
-import { acct, cloud, setState, state, ui } from './store';
+import { acct, cloud, setState, showTab, state, ui } from './store';
 import type { AccountModal, AcctMode } from './modals';
 import { AUTH, codeOf, said, withTimeout } from './providers';
 import { isStandalone } from './env';
@@ -40,7 +41,7 @@ import {
 } from './page';
 import { say, sayWith } from './toast';
 import { settingsSyncLine } from './settings';
-import { obOutClear } from './today';
+import { obOutClear } from './firstpage';
 import { NO_ANSWER, fbCheckReader } from './report';
 import { captchaTake, captchaWait } from './captcha';
 import type { Tap } from './workstate';
@@ -204,7 +205,7 @@ async function waitTry(manual: boolean): Promise<void> {
       waitStop();
       if (m) {
         m.mode = 'signin';
-        m.err = 'That password did not work. Sign in with the one you chose.';
+        m.err = "That password didn't work. Sign in with the one you chose.";
       }
     } else if (m && manual)
       m.err = un ? 'Not confirmed yet. Type the code from the email, or open its link.' : failed(e, 'Try again.');
@@ -668,7 +669,7 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const del = A.deleteAccount;
     confirmBox(
       'Delete your account?',
-      'Your account and the copy of your log saved in it are deleted for good. Its encrypted backups are deleted within 30 days.\n\nThe copy on this phone stays; export a backup first to keep one elsewhere. Problem reports you sent are kept.',
+      'This deletes your account and the copy of your log in it for good. Its encrypted backups are deleted within 30 days.\n\nThe log on this phone stays. To keep another copy, back up to a file first. Problem reports you sent are kept.',
       'Delete Account',
       async () => {
         say('accountDeleting');
@@ -702,8 +703,8 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // A workout set aside for an edit comes back into the log first, so it goes where the log goes (parkSettle).
     if (!parkSettle()) return;
     const NOT_IN =
-      'Some changes have not reached your account. Connect to the internet and sign out again, or sign out and keep them on this phone.';
-    const out = async (remove: boolean): Promise<void> => {
+      "Some changes haven't reached your account. Get online and sign out again, or sign out and keep them on this phone.";
+    const out = async (remove: boolean, pics = false): Promise<void> => {
       // Send anything not yet synced first, so signing out never loses work.
       // Offline there is nothing to wait for (not 15 s with no sign of anything happening).
       if (cloud.on && navigator.onLine !== false) {
@@ -753,11 +754,8 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
          the app stays as it is after it: sending someone mid-workout to the
          first page would read as the session lost. */
       const mid = !gone && !!state.draft;
-      if (!mid) {
-        // Per device only: storage that refuses it shows the first page as before.
-        prefSet(OB_OUT, '1');
-        prefDel(OB_ACCT);
-      }
+      // A log left on this phone waits behind the first page. Per device only: storage that refuses it opens the log.
+      if (!mid && !gone) prefSet(OB_OUT, '1');
       // The phone's copy goes with the sign-out: an empty log, saved, and no Undo back into the account's (undoForget).
       if (gone)
         act(
@@ -768,8 +766,12 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           },
           { whole: true }
         );
+      if (gone && pics)
+        picsClear().catch((e: unknown) => {
+          log('pics-clear', e);
+        });
       if (!mid) {
-        ui.tab = 'today';
+        showTab('today');
         pageTo(0);
       }
       render();
@@ -784,9 +786,14 @@ export const ACCOUNT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       'Sign out?',
       'Your log is saved in your account. Sign in on any phone to pick it up again.',
       'Sign Out',
-      () => out(true),
+      also => out(true, also),
       false,
-      { label: 'Sign Out, Keep a Copy on This Phone', fn: () => out(false), quiet: true }
+      { label: 'Sign Out, Keep a Copy on This Phone', fn: () => out(false), quiet: true },
+      undefined,
+      // Pictures are in no account: they stay here for the next sign-in, unless the lifter says otherwise.
+      picsKept()
+        ? { label: 'Remove Note Pictures Too', sub: "They're only on this phone. Leave this off to keep them" }
+        : undefined
     );
   }
 };

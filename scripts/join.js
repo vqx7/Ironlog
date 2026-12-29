@@ -31,11 +31,11 @@ const ENTRY = "import './app/main';\n";
 // could end the script) stops the build. tests/hygiene.js reads the style
 // sheet through this too, as the page holds it.
 function inScriptArray(t, at, len) {
-  for (const s of t.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
-    const a = s.index + '<script>'.length, z = a + s[1].length;
+  for (const s of require('./markup').inlineScripts(t)) {
+    const a = s.at, z = a + s.text.length;
     if (at < a || at + len > z) continue;
     const SENT = '__IRONLOG_LIST__';
-    const js = (s[1].slice(0, at - a) + SENT + s[1].slice(at - a + len)).replace(/\{\{\w+\}\}/g, '0');
+    const js = (s.text.slice(0, at - a) + SENT + s.text.slice(at - a + len)).replace(/\{\{\w+\}\}/g, '0');
     let ast; try { ast = require('acorn').parse(js, { ecmaVersion: 'latest' }); } catch (e) { return false; }
     let found = false;
     // The array is a value of its own: not the key of a property access, and not inside a template.

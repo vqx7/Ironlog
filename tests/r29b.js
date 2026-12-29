@@ -10,11 +10,14 @@
 const { open } = require('./h');
 const http = require('http');
 const fs = require('fs');
+const { inlineScripts, scriptHashes } = require('../scripts/markup');
 const path = require('path');
 const { engine } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const LB = 0.45359237;
+// Since 3.0 the first page's Pick a Routine asks the days a week; All Routines lists every one.
+const firstPick = async (page, k) => { await page.evaluate(() => { const L = window.__ironlog; L.ACT.obDays(); L.ACT.obAll(); }); await page.click(`#obPage [data-act="tplPick"][data-k="${k}"]`); await page.click('#modal [data-act="whenAny"]'); await wait(200); };
 const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '', ex: [{ exId, sets: sets.map(([w, r, rir]) => ({ w, r, rir, warm: false })) }] });
 
 (async () => {
@@ -39,12 +42,11 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     // and an install from before r29 still on the six-day starter is replaced too.
     const P = await open('index.html', { touch: true, clock: '2026-10-03T11:30:00', realStarter: true });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
-    await ev(() => { const L = window.__ironlog; L.ACT.obSample(); });
-    await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
+    await firstPick(page, 'full3');
     const a = await ev(() => window.__ironlog.state.routines.map(r => r.name));
     ok(a.length === 1 && a[0] === 'Full body, 3 days', 'picking Full body replaces the untouched starter', a);
-    await ev(() => { const L = window.__ironlog; const old = L.routineFromTemplate('legacy'); L.state.routines = [old]; L.state.activeRoutineId = old.id; L.state.settings.onboarded = false; L.render(); L.ACT.obSample(); });
-    await page.click('[data-act="tplPick"][data-k="ppl6"]'); await page.click('#modal [data-act="whenAny"]'); await wait(200);
+    await ev(() => { const L = window.__ironlog; const old = L.routineFromTemplate('legacy'); L.state.routines = [old]; L.state.activeRoutineId = old.id; L.state.settings.onboarded = false; L.render(); });
+    await firstPick(page, 'ppl6');
     const b = await ev(() => window.__ironlog.state.routines.map(r => r.name));
     ok(b.length === 1 && b[0] === 'Push / pull / legs, 6 days', 'the pre-r29 six-day starter, untouched, is replaced as well', b);
     ok(!P.errors.length, 'no page errors (pick)', P.errors);
@@ -57,8 +59,8 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
     for (const k of ['ul4', 'full3', 'db3']) {
       const r = await ev(async (k) => {
-        const L = window.__ironlog; L.state.settings.onboarded = false; L.state.sessions = []; L.state.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); L.ui.tab = 'today'; L.render(); L.ACT.obSample();
-        await new Promise(r => setTimeout(r, 50)); document.querySelector(`[data-act="tplPick"][data-k="${k}"]`).click(); document.querySelector('[data-act="whenAny"]').click(); await new Promise(r => setTimeout(r, 50));
+        const L = window.__ironlog; L.state.settings.onboarded = false; L.state.sessions = []; L.state.settings.bands = JSON.parse(JSON.stringify(L.BANDS)); L.ui.tab = 'today'; L.render(); L.ACT.obDays(); L.ACT.obAll();
+        await new Promise(r => setTimeout(r, 50)); document.querySelector(`#obPage [data-act="tplPick"][data-k="${k}"]`).click(); await new Promise(r => setTimeout(r, 50)); document.querySelector('#modal [data-act="whenAny"]').click(); await new Promise(r => setTimeout(r, 50));
         L.ui.folds['today:map'] = true; L.render();
         const card = document.querySelector('#view > [data-mkey="map"]');
         const cls = [...card.querySelectorAll('.mm')].map(g => [...g.classList].find(c => c.startsWith('st-')));
@@ -100,13 +102,18 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     await wait(400);
     // Muscles (2.90): the radar, a bar a muscle over the same weeks, and one thing to do, the muscle furthest under its target.
     const v = await ev(() => { const L = window.__ironlog; const vol = document.querySelector('#view > [data-mkey="volume"]'); const ch = window.Chart.getChart(document.getElementById('chRadar'));
-      const row = [...vol.querySelectorAll('.mrow')].find(d => /^Chest/.test(d.children[1] ? d.children[1].innerText : ''));
+      const row = [...vol.querySelectorAll('.mrow')].find(d => /^Chest/.test(d.children[0] ? d.children[0].innerText : ''));
       const a = L.actualAvg4(), st = L.muscleStatus(a); const gaps = Object.keys(st).filter(m => st[m].st === 'under').map(m => [m, L.targetNow(m).lo - (a[m] || 0)]).sort((x, y) => y[1] - x[1]);
-      return { said: gaps[0] ? L.setsAdvice(a, { m: gaps[0][0], got: a[gaps[0][0]] || 0 }).said : null, act: (vol.querySelector('.sactp') || {}).innerText || '', furthest: gaps[0] ? [L.ML ? L.ML[gaps[0][0]] : gaps[0][0], gaps[0][1]] : null, chips: vol.querySelectorAll('.chips').length, weeks: [...vol.querySelectorAll('[data-act="regionWk"]')].map(b => b.textContent).join(), planned: /Planned/.test(vol.textContent), ring: ch.data.datasets[1].label, chestRow: row ? row.innerText.replace(/\s+/g, ' ') : null, chestUnder: !!(row && row.querySelector('.fill.under')), tags: [...vol.querySelectorAll('.tag')].map(t => t.innerText) }; });
-    ok(v.furthest && new RegExp(`${v.furthest[0]} ${Math.round(v.furthest[1] * 10) / 10} sets? a week short of \\d+\\. `).test(v.act.replace(/\s+/g, ' ')), 'Muscles names one thing to do: the muscle furthest short, in sets', v);
-    ok(v.act.includes(v.said), 'and what to do is the coach\'s own advice for it', v);
-    ok(v.ring === 'Minimum (100%)' && v.chips === 1 && v.weeks === '2 wk,4 wk,8 wk' && !v.planned, 'the ring is the minimum, and Muscles\' one switch is its weeks (no Planned chip: the plan is on Plan)', v);
-    ok(v.chestUnder && /^Chest 8 ?\/10-20/.test(v.chestRow), 'chest\'s bar is its average, under its 10 to 20 target', v.chestRow);
+      const c = L.coach(), k = gaps[0] ? L.setsAdvice(a, { m: gaps[0][0], got: a[gaps[0][0]] || 0 }).k : null;
+      return { kind: k, head: c.head, said: c.said, act: (document.getElementById('dashSummary') || {}).innerText || '', furthest: gaps[0] ? [L.ML[gaps[0][0]], L.targetNow(gaps[0][0]).lo, a[gaps[0][0]] || 0] : null, chips: vol.querySelectorAll('.chips').length, segs: vol.querySelectorAll('.seg').length, weeks: [...vol.querySelectorAll('[data-act="regionWk"]')].map(b => b.textContent).join(), planned: /Planned/.test(vol.textContent), ring: ch.data.datasets[1].label, chestRow: row ? row.innerText.replace(/\s+/g, ' ') : null, chestUnder: !!(row && row.querySelector('.fill.under')), tags: [...vol.querySelectorAll('.tag')].map(t => t.innerText) }; });
+    // Since 3.0 the one thing to do is Stats' Where to Focus: the muscle, the sets it needs a week and what it gets now.
+    const n1 = x => Math.round(x * 10) / 10;
+    ok(v.furthest && new RegExp(`Get ${v.furthest[0].toLowerCase()} to ${n1(v.furthest[1])} sets? a week You're at ${n1(v.furthest[2])} weekly sets? lately\\. `).test(v.act.replace(/\s+/g, ' ')), 'Muscles names one thing to do: the muscle furthest short, in sets', v);
+    // The coach on this muscle: the planned workouts first (1 of 6 done a week), in the coach's own headline and words.
+    const one = x => String(x || '').replace(/\*\*/g, '').replace(/\s+/g, ' ');
+    ok(v.kind === 'workouts' && /Hit all your planned workouts first: /.test(one(v.said)) && one(v.act).includes(one(v.head)) && one(v.act).includes(one(v.said)), 'and what to do is the coach\'s own advice for it', v);
+    ok(v.ring === 'Minimum 100%' && v.segs === 1 && v.chips === 0 && v.weeks === '2 Weeks,3 Weeks' && !v.planned, 'the ring is the minimum, and Muscles\' one switch is its weeks (no Planned chip: the plan is on Plan)', v);
+    ok(v.chestUnder && /^Chest 8 \/ 10-20$/.test(v.chestRow), 'chest\'s bar is its average, under its 10 to 20 target', v.chestRow);
     ok(!v.tags.some(t => /logged and planned|Below target, logged/i.test(t)), 'no tag of logged or planned', v.tags);
     const vm = await ev(() => !window.__ironlog.ACT.volMode);
     ok(vm, 'Volume has no modes any more, so none can come back (2.90)', vm);
@@ -172,9 +179,9 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     // The PR list: a heavier set that also beat the estimate is one weight PR that notes it.
     const f = await ev(() => { const L = window.__ironlog; L.state.sessions.push({ id: 'c', date: '2026-10-01', dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: 105, r: 8, rir: 2, warm: false }] }] }); L.invalidate();
       const p = L.IDX().prs.filter(x => x.exId === 'bench' && x.date === '2026-10-01'); L.ui.tab = 'dash'; L.ui.folds['dash:records'] = true; L.render();
-      const list = [...document.querySelectorAll('#sec-records .prrow .prk')].map(t => t.innerText).filter(t => /PR|estimate/i.test(t)); return { p, list }; });
+      const list = [...document.querySelectorAll('#sec-records .nav .a > span')].map(t => t.innerText).filter(t => /PR|estimate/i.test(t)); return { p, list, all: document.getElementById('sec-records').textContent }; });
     ok(f.p.length === 1 && f.p[0].type === 'Weight PR' && f.p[0].value != null && f.p[0].prevW === 100, 'one PR for the session: Weight PR, with the new best estimate and the old heaviest kept', f.p);
-    ok(f.list.includes('Weight PR') && !f.list.includes('e1RM'), 'the PR list says Weight PR and Best estimate, never e1RM', f.list);
+    ok(f.list.includes('Weight PR · Oct 1') && !/e1RM/i.test(f.all), 'the PR list says Weight PR and Best estimate, never e1RM', f.list);
     // Live in a session: the toast names the weight PR and the estimate it set.
     await ev(() => { const L = window.__ironlog; L.state.sessions = L.state.sessions.filter(s => s.id !== 'c'); L.invalidate(); L.state.settings.onboarded = true; L.ACT.startFree(); L.ACT.mClose();
       const d = L.state.draft; d.ex = [L.newBlock ? L.newBlock('bench', { sets: 1, repMin: 6, repMax: 10, rir: 2, rest: 0 }) : null].filter(Boolean); L.render(); });
@@ -183,7 +190,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = 105; b.sets[0].r = 8; b.sets[0].rir = 2; L.render(); });
       await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
       const t = await ev(() => document.getElementById('toast').innerText);
-      ok(/^Weight PR: Barbell Bench Press, .*heaviest before .*best estimate now \d+\)$/.test(t), 'the toast says Weight PR, what it beat, and the new best estimate', t);
+      ok(/^Weight PR: Barbell Bench Press, .*\. Heaviest before .*, best estimate now \d+$/.test(t), 'the toast says Weight PR, what it beat, and the new best estimate', t);
     } else ok(false, 'could not build a session block for the toast check');
     ok(!P.errors.length, 'no page errors (PRs)', P.errors);
     await P.browser.close();
@@ -242,14 +249,15 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
        waits for the weight (PENDING 344; tests/r60.js section 4), and Finish's question stays the net for such a set. */
     await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = null; b.sw = null; b.sets[0].r = 8; b.sets[0].done = true; L.saveNow(); L.render(); });
     await wait(100);
-    await ev(() => window.__ironlog.ACT.finishNow()); await wait(100);
-    const m = await ev(() => { const x = window.__ironlog.ui.modal; return x && { title: x.title, ok: x.okLabel, alt: x.alt && x.alt.label, body: x.body }; });
-    ok(m && m.title === 'Add the missing loads?' && m.ok === 'Add Loads' && m.alt === 'Save Anyway' && /reps but no weight/.test(m.body), 'Finish with a set ticked and no weight asks to add it first', m);
-    await page.click('[data-act="mOk"]'); await wait(200);
+    // Since 3.0 Complete Workout opens its sheet: the lift's row says what its set can't be and offers Add Weight.
+    await page.click('#view [data-act="finish"]'); await wait(100);
+    const m = await ev(() => { const x = document.querySelector('#modal .sheet'); return x && { title: x.querySelector('h3').innerText, add: [...x.querySelector('ul.rv li').querySelectorAll('[data-act="finWeight"]')].map(b => b.innerText).join(), save: x.querySelector('[data-act="finSave"]').innerText, body: x.querySelector('ul.rv li').innerText.replace(/\s+/g, ' ') }; });
+    ok(m && m.title === 'Complete Workout' && m.add === 'Add Weight' && m.save === 'Save 1 Set' && /No weight on 1 set, so it can't be a PR/.test(m.body), 'Finish with a set ticked and no weight asks to add it first', m);
+    await page.click('#modal [data-act="finWeight"]'); await wait(200);
     const f = await ev(() => { const a = document.activeElement; return { saved: window.__ironlog.state.sessions.length, focus: a && a.dataset ? a.dataset.f + a.dataset.b + a.dataset.s : null, need: a && a.classList.contains('need') }; });
     ok(f.saved === 0 && f.focus === 'w00' && f.need, 'Add loads saves nothing and puts the cursor in that load, outlined', f);
-    await ev(() => window.__ironlog.ACT.finishNow()); await wait(100);
-    await page.click('[data-act="mAlt"]'); await wait(300);
+    await page.click('#view [data-act="finish"]'); await wait(100);
+    await page.click('#modal [data-act="finSave"]'); await wait(300);
     const s = await ev(() => window.__ironlog.state.sessions.length);
     ok(s === 1, 'Save anyway saves the session', s);
     ok(!P.errors.length, 'no page errors (missing loads)', P.errors);
@@ -291,8 +299,9 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
   {
     const P = await open('index.html', { touch: true, clock: '2026-10-03T11:30:00', realStarter: true });
     const { page } = P; const ev = (f, a) => page.evaluate(f, a);
-    const n = await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'program'; L.ui.folds['program:days'] = true; L.render(); return [...document.querySelectorAll('.dmeta')].map(d => d.innerText.replace(/\s+/g, ' ').trim()); });
-    ok(n.some(x => x === 'Rest Day') && !n.some(x => /Rest day Rest day/i.test(x)), 'a rest day says Rest day once, on its checkbox', n);
+    const n = await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.ui.tab = 'program'; L.ui.folds['program:days'] = true; L.render(); const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); return { rest: R.days.filter(d => d.rest).length, marks: [...document.querySelectorAll('#view .w7 button.off')].map(d => d.innerText.replace(/\s+/g, ' ').trim()), all: document.getElementById('view').innerText.replace(/\s+/g, ' ') }; });
+    // Since 3.0 a rest day is a box in the week's strip: its place and the one word.
+    ok(n.rest === 3 && n.marks.length === n.rest && n.marks.every(x => /^\d+ Rest$/.test(x)) && !/Rest day Rest day|Rest Rest/i.test(n.all), 'a rest day says Rest day once, on its checkbox', n);
     await P.browser.close();
   }
 
@@ -326,29 +335,30 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
       L.state.settings.onboarded = true; L.ACT.startFree(); L.ACT.mClose(); const d = L.state.draft; d.ex = [L.newBlock('pullup', { sets: 1, repMin: 6, repMax: 10, rir: 2, rest: 0 })]; d.ex[0].sets[0].w = 5 * 0.45359237; d.ex[0].sets[0].r = 8; d.ex[0].sets[0].rir = 2; L.render(); return true; });
     await page.click('[data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
     const bt = await ev(() => document.getElementById('toast').innerText);
-    ok(/^Weight PR: Pull-Up/.test(bt) && /heaviest before BW\b/.test(bt) && !/before 0/.test(bt), '6. a weighted pull-up past bodyweight says heaviest before BW, never 0 lb', bt);
+    ok(/^Weight PR: Pull-Up/.test(bt) && /Heaviest before BW\b/.test(bt) && !/before 0/.test(bt), '6. a weighted pull-up past bodyweight says heaviest before BW, never 0 lb', bt);
     // 5. A heavier set that did not raise the estimate is no PR (one PR on every screen, r58): no PR mark on the chart, a plain point.
-    const tt = await ev(() => { const L = window.__ironlog; L.state.draft = null;
+    const tt = await ev(async () => { const L = window.__ironlog; L.state.draft = null;
       const S = (id, d, w, r) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w, r, rir: 0, warm: false }] }] });
       // 100x10 sets the estimate; 102.5x3 is heavier but a lower estimate in its own band... (band 1-5 has no earlier set, so it is a best there). Use 101x5 after 100x6 in the same band.
       L.state.sessions = [S('a', '2026-09-13', 100, 6), S('b', '2026-09-20', 100, 6), S('c', '2026-09-27', 100.5, 4)]; L.invalidate();
       const p = L.IDX().prs.find(x => x.date === '2026-09-27');
-      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.ui.folds['dash:exercise'] = true; L.render();
+      // Since 3.0 a lift's chart is on its own page.
+      L.ui.tab = 'dash'; L.render(); L.ACT.liftOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 300));
       const ch = window.Chart.getChart(document.getElementById('chEx')); const i = ch.data.datasets[0].data.length - 1;
       const lab = ch.options.plugins.tooltip.callbacks.afterLabel({ datasetIndex: 0, dataIndex: i });
       return { type: p && p.type, value: p && p.value, big: p && p.big, lab, style: ch.data.datasets[0].pointStyle[i] }; });
     ok(tt.type === 'Weight PR' && tt.value == null && tt.big === false && tt.lab === '' && tt.style === 'circle', '5. a heavier set that did not raise the estimate (Heaviest yet, no PR) has no PR mark or label on the chart', tt);
     // 9. The radar draws at most 200%; the tooltip and the table keep the real share.
     // Obliques, with no target by default, given one as Set a target gives it (since 2.73 a target is the lifter's by its record, not its number).
-    const rc = await ev(() => { const L = window.__ironlog; const b = L.state.settings.bands; b.abs = [1, 26]; b.obliques = [1, 10]; L.state.settings.ownTargets = ['obliques'];
+    const rc = await ev(async () => { const L = window.__ironlog; const b = L.state.settings.bands; b.abs = [1, 26]; b.obliques = [1, 10]; L.state.settings.ownTargets = ['obliques'];
       const out = []; for (let k = 1; k <= 4; k++) { const d = new Date(2026, 9, 3 - 7 * k - 4).toISOString().slice(0, 10); out.push({ id: 'r' + k, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'cableCrunch', sets: Array.from({ length: 10 }, () => ({ w: 50, r: 12, rir: 2, warm: false })) }] }); }
-      L.state.sessions = out; L.invalidate(); L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.folds['dash:volume'] = true; L.render();
+      L.state.sessions = out; L.invalidate(); L.ui.pages = []; L.ui.tab = 'dash'; L.ui.volMode = 'region'; L.ui.folds['dash:volume'] = true; L.render(); await new Promise(r => setTimeout(r, 300));
       const ch = window.Chart.getChart(document.getElementById('chRadar')); const i = ch.data.labels.indexOf('Core'); const ds = ch.data.datasets[0];
       const tip = ch.options.plugins.tooltip.callbacks.label({ dataset: ds, dataIndex: i, formattedValue: String(ds.data[i]) });
       // Since 2.90 the bars under the radar say each muscle's real sets (the region table was cut).
-      const row = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].find(r => r.children[1] && r.children[1].textContent === 'Abs');
+      const row = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].find(r => r.children[0] && r.children[0].textContent === 'Abs');
       return { plotted: ds.data[i], max: ch.options.scales.r.max, tip, row: row ? row.textContent.replace(/\s+/g, ' ') : '' }; });
-    ok(rc.plotted === 200 && rc.max === 200 && /: 500%$/.test(rc.tip) && /^Abs ?10 ?\/1-26$/.test(rc.row), '9. a region far past a small minimum is drawn at 200% while the tooltip says 500% and the bar its real 10 sets', rc);
+    ok(rc.plotted === 200 && rc.max === 200 && /: 500%$/.test(rc.tip) && /^Abs ?10 \/ 1-26$/.test(rc.row), '9. a region far past a small minimum is drawn at 200% while the tooltip says 500% and the bar its real 10 sets', rc);
     // 13. On an average, a muscle with a minimum and no sets is amber on the map and counted below in the legend and the summary alike.
     const mp = await ev(() => { const L = window.__ironlog; L.state.settings.bands = JSON.parse(JSON.stringify(L.BANDS));
       const out = []; for (let k = 1; k <= 4; k++) { const d = new Date(2026, 9, 3 - 7 * k - 4).toISOString().slice(0, 10); out.push({ id: 'm' + k, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: Array.from({ length: 12 }, () => ({ w: 80, r: 8, rir: 2, warm: false })) }] }); }
@@ -362,14 +372,14 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     ok(mp.lats === 'st-under' && mp.n > 0 && mp.n === mp.m && mp.on === mp.x && !/so far/.test(mp.sub), '13. untrained lats on an average are amber, and the legend and the summary count the same on target and below', mp);
     // 4. Volume rows: no sets is none whatever the target, on the week; amber on an average with a minimum.
     const vr = await ev(() => { const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.folds['dash:volume'] = true;
-      L.ui.volMode = 'avg'; L.render(); const row = n => { const r = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].find(x => x.innerText.startsWith(n)); return r ? r.querySelector('.plate').className : null; };
+      L.ui.volMode = 'avg'; L.render(); const row = n => { const r = [...document.querySelectorAll('#view [data-mkey="volume"] .mrow')].find(x => x.innerText.startsWith(n)); const f = r && r.querySelector('.band > .fill'); return f ? f.className : null; };
       const avgLats = row('Lats');
       L.state.sessions.push({ id: 'thisweek', date: '2026-09-29', dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', ex: [{ exId: 'bench', sets: [{ w: 80, r: 8, rir: 2, warm: false }] }] }); L.invalidate();
       // This week is Today's map since 2.90 (Stats reads whole weeks): an untrained muscle there is none, not below.
       L.ui.tab = 'today'; L.ui.mapSrc = 'week'; L.ui.folds['today:map'] = true; L.render(); const mm = document.querySelector('#view .mm[data-m="lats"]'); const wkLats = mm ? [...mm.classList].find(c => c.startsWith('st-')) : null;
       L.ui.tab = 'dash'; L.state.settings.bands.traps = [0, 16]; L.state.settings.ownTargets = [...(L.state.settings.ownTargets || []), 'traps']; L.render(); const avgTraps = row('Traps');
       return { avgLats, wkLats, avgTraps }; });
-    ok(/yellow/.test(vr.avgLats) && /none/.test(vr.wkLats) && /none/.test(vr.avgTraps), '4. untrained with a minimum is amber on the average, grey this week on Today\'s map, and grey with a minimum of 0', vr);
+    ok(/\bunder\b/.test(vr.avgLats) && /none/.test(vr.wkLats) && /\bnone\b/.test(vr.avgTraps), '4. untrained with a minimum is amber on the average, grey this week on Today\'s map, and grey with a minimum of 0', vr);
     // 11. Choosing Barbell as the plate helper shows Bar for this lift at once.
     const ed = await ev(async () => { const L = window.__ironlog; L.ACT.exEdit({ dataset: { ex: 'cableRow' } }); document.querySelectorAll('#modal details').forEach(d => d.open = true);
       const before = !!document.querySelector('[data-ebind="barRaw"]'); const sel = document.querySelector('[data-ebind="plates"]'); sel.value = 'bar'; sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -420,8 +430,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     require('./h').build();
     const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
     const meta = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/) || [])[1] || '';
-    const crypto = require('crypto');
-    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+    const inline = scriptHashes(html);
     ok(meta && inline.length >= 3 && inline.every(h => meta.includes(h)), 'the build carries a policy that allows each of its inline scripts by hash', { n: inline.length });
     ok(/script-src 'self' 'sha256-/.test(meta) && !/unsafe-inline[^;]*;\s*style/.test(meta.split('style-src')[0]) && !/unsafe-eval/.test(meta) && /object-src 'none'/.test(meta) && /base-uri 'none'/.test(meta) && !/cdnjs|jsdelivr|unpkg/.test(meta), 'scripts only from this site and those hashes: no unsafe-inline or eval for scripts, no CDNs, no plugins, no base tag', meta.slice(0, 160));
     ok(new RegExp(`connect-src 'self' https://[a-z0-9]+\\.supabase\\.co wss://[a-z0-9]+\\.supabase\\.co ${require('../scripts/config').HIBP_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')};`).test(meta), 'data can go only to this site, the Supabase project, and the breach check', meta.match(/connect-src[^;]+/));
@@ -431,7 +440,7 @@ const sess = (id, date, exId, sets) => ({ id, date, dayIdx: 0, dayId: null, dayN
     // The look-ahead scanner can read the app's script as markup now and then;
     // an image tag written in it was fetched as "${m.shot}" (a stray 404).
     // Every inline script: until r49 this read only the first, the library loader, and never the app's.
-    const scripts = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const scripts = inlineScripts(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).map(s => s.text);
     ok(scripts.length >= 2 && scripts.every(t => !/<(img|source|video|audio|iframe)\b/i.test(t)), 'no media tag written literally in the app\'s script (\\x3cimg instead), so nothing is fetched from a template');
     const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
     const server = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(DIST, p.replace(/^\/ironlog\//, '/')); if (!f.startsWith(DIST) || !fs.existsSync(f)) { res.writeHead(404); res.end('nf'); return; } res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });

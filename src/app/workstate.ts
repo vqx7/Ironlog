@@ -39,6 +39,12 @@ interface WorkState {
      or FOLD_MS.effort once its effort is picked), not on the tick: the lifter
      sees the tick and the effort strip first. Until then it is drawn open. */
   foldWait: WeakSet<DraftBlock>;
+  /** Lifts with nothing logged left open above the one just started, since folding them would move what is under the finger (onLiftDraw). */
+  stay: WeakSet<DraftBlock>;
+  /** The warm-ups shown as rows, not in one line (warmFolded): opened by a tap on it, or made from another set today. */
+  warmRow: WeakSet<DraftSet>;
+  /** The set whose partials, or two sides, are being typed under it (setextras.ts). */
+  extra: { b: BlkRef | null; s: number; pt: boolean; lr: boolean } | null;
   // The load field a tap just focused, whose selection is made again when the tap is released.
   selAgain: HTMLInputElement | null;
   // The load field just focused whose number the first key replaces (and backspace clears), until a key, a tap on it or leaving it.
@@ -62,6 +68,9 @@ export const W: WorkState = {
   onSet: null,
   grayAt: null,
   foldWait: new WeakSet<DraftBlock>(),
+  stay: new WeakSet<DraftBlock>(),
+  warmRow: new WeakSet<DraftSet>(),
+  extra: null,
   selAgain: null,
   replaceNext: null
 };
@@ -140,12 +149,26 @@ export function blkShut(bi: number, b: DraftBlock): void {
   blkOpenObj.delete(b);
 }
 
+/** Forgets that a block was folded by hand. */
+export function blkUnshut(bi: number, b: DraftBlock): void {
+  ui.blkShut.delete(blkKey(bi, b));
+  blkShutObj.delete(b);
+}
+
+/** Blocks opened by hand while they had sets left: once done they fold as the others do. */
+export const openAhead = new WeakSet<DraftBlock>();
+/** Forgets that a block was opened by hand. */
+export function blkUnopen(bi: number, b: DraftBlock): void {
+  ui.blkOpen.delete(blkKey(bi, b));
+  blkOpenObj.delete(b);
+  openAhead.delete(b);
+}
+
 /** Opens a block again after it folded, by its place and the block itself. */
 export function blkOpen(bi: number, b: DraftBlock): void {
   ui.blkOpen.add(blkKey(bi, b));
   blkOpenObj.add(b);
-  ui.blkShut.delete(blkKey(bi, b));
-  blkShutObj.delete(b);
+  blkUnshut(bi, b);
 }
 
 /** Runs a change to the session's exercise order and carries each block's open state to its new place. */
@@ -237,6 +260,12 @@ export function draftSet(t: Tap): DraftSet | null {
   const b = state.draft && state.draft.ex[Number(t.dataset.b)];
   return (b && b.sets[Number(t.dataset.s)]) || null;
 }
+
+/** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
+const TOUCH_MS = 700;
+/** What was touched just now, if not `t` itself: where the lifter went as `t` was left. */
+export const touched = (t?: Element): Element | null =>
+  Date.now() - W.lastDown.t < TOUCH_MS && W.lastDown.el !== t ? W.lastDown.el : null;
 
 /** The effort strip open under a set this visit: the block, held, and the row; a full redraw closes it. */
 interface StripAt {

@@ -3,9 +3,9 @@
    and reps alone, for every lifter, whether they rate their sets or not. The same line reads the weigh-ins. */
 
 import type { Exposure, ExerciseLike, ExPoint, Model, Trend, TrendWord } from './model';
-import { addDays, daysBetween, mean, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
+import { addDays, daysBetween, mean, upFirst, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { BACK_DAYS, atLoad, lighter, scoreOf, sameAsked } from './formulas';
-import { scoredIn } from './setread';
+import { bwLoadIn, bwRefLoadIn, scoredIn } from './setread';
 
 /** A lift's line, in days and workouts (tried on lifters of known change; the exact numbers are choices): its last `days`
     (12 weeks; at 8 a lifter who gains reads up far less often, at 16 a turn shows later), a word from `workouts` over
@@ -96,6 +96,8 @@ interface Said<D extends Dot> {
   f: Line | null;
   use: readonly D[];
 }
+/** Whether a line rules out a real gain: at the top of its margin it still climbs less than a real change over the whole stretch. */
+const noGain = (f: { week: number; margin: number }): boolean => f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS);
 /** What a stretch of readings says on its own. */
 function stretchSays<D extends Dot>(use: readonly D[]): Said<D> {
   const f = use.length >= LINE.workouts ? lineOf(use) : null;
@@ -103,7 +105,7 @@ function stretchSays<D extends Dot>(use: readonly D[]): Said<D> {
     if (!f || f.days < LINE.from) return 'early';
     if (f.week - f.margin > 0) return 'up';
     if (f.week + f.margin < 0 && (-f.week * f.days) / WEEK_DAYS >= REAL_PCT) return 'down';
-    return f.days >= LINE.hold && f.week + f.margin < REAL_PCT / (LINE.days / WEEK_DAYS) ? 'flat' : 'unclear';
+    return f.days >= LINE.hold && noGain(f) ? 'flat' : 'unclear';
   })();
   return { word, f, use };
 }
@@ -149,7 +151,7 @@ function trendSays<D extends Dot>(use: readonly D[]): Said<D> {
 
 /** A lift's trend with nothing to read. */
 const NO_TREND: Trend = { word: null, weeks: 0, week: null, margin: null, n: 0, line: [], ends: null };
-/** The same, with how its plan max went over the last 12 weeks where the lift is done by percents of one alone. */
+/** The same, with how its training max went over the last 12 weeks where the lift is done by percents of one alone. */
 function maxTrend(all: readonly Exposure[]): Trend {
   const last = all[all.length - 1],
     by = last ? all.filter(x => x.ln?.max != null && x.date >= addDays(last.date, -LINE.days)) : [],
@@ -166,7 +168,7 @@ function maxTrend(all: readonly Exposure[]): Trend {
 function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   let from = 0;
   for (let i = 1; i < all.length; i++) if (daysBetween(all[i - 1].date, all[i].date) > BACK_DAYS) from = i;
-  // Of sets at a percent of a plan max only the all-out ones say how strong the lifter is: the plan itself moves the rest.
+  // Of sets at a percent of a training max only the all-out ones say how strong the lifter is: the plan itself moves the rest.
   const says = (x: Exposure): boolean => !x.share || (!!x.out && x.ln?.max != null);
   const real = all.slice(from).filter(x => !lighter(x) && !x.held && !x.building && !x.dropOnly && says(x));
   const last = real[real.length - 1];
@@ -175,32 +177,55 @@ function workoutsRead(all: readonly Exposure[], scored: boolean): Exposure[] {
   return real.filter(x => x.date >= since && (scored || Math.abs(x.topW - last.topW) < EPS_SAME));
 }
 
+/** The share of its reps or seconds a lift with no estimate keeps at a share of its load: that share to the power 2.5, a rule of thumb: by the formula of reps, 3 at 15 reps and 2.5 at 20; a hold's seconds, about 2 (Frey Law 2010: 1.6 for the grip, 2.3 for the trunk). By a square root, which every browser works out to the same last digit, as a power of a fraction isn't. */
+const repsFor = (share: number): number => share * share * Math.sqrt(share);
 /** A lift's trend (Trend) from its sessions in date order. The index says its word only of a lift being trained now (logindex.ts idxLiftIn). */
 export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]): Trend {
   const scored = scoredIn(M, ex);
   const reads = workoutsRead(all, scored);
   const worth = (p: ExPoint): number => (scored ? scoreOf(p.load, p.r) : p.r);
-  /* A workout's reading is the average of its first planned sets at its working load, not its best set: a lifter who has
-     set 1 at the top of the range and keeps adding reps to the sets after it is getting stronger. Where the planned sets
-     changed, as many as the smaller plan, since a fourth or fifth set is done tired. A planned set left out is read at
-     what it usually is beside the sets done, for the same reason: skipping the last set is no rise. */
-  const did = reads.map(x => atLoad(x.pts, x.topW).map(worth));
-  const sets = Math.min(Math.max(...did.map(v => v.length)), ...reads.map(x => x.ps ?? x.topN)),
-    whole = did.flatMap(v => (v.length >= sets ? [v.slice(0, sets)] : []));
-  const ofWhole = (n: number): number => mean(whole.map(v => mean(v) / mean(v.slice(0, n))));
   // One level for each thing asked, on each machine (formulas.ts sameAsked).
   const levelOf = (x: Exposure): number =>
     reads.findIndex(
       y => y.mk === x.mk && ((!x.rr && !y.rr) || sameAsked({ ...y, share: undefined }, { ...x, share: undefined }))
     );
-  const dots = reads.flatMap((x, i) => {
-    const own = did[i].slice(0, sets),
-      v = own.length ? mean(own) * (own.length < sets ? ofWhole(own.length) : 1) : 0;
-    return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: String(levelOf(x)) }] : [];
-  });
-  if (!dots.length) return maxTrend(all);
-  // A reading by reps alone, or by seconds, swings by more than that from one day to the next: every workout stays.
-  const { word, f, use } = trendSays(scored ? steady(dots) : dots);
+  /* A workout's reading is the average of its first planned sets at its working load, not its best set: a lifter who has
+     set 1 at the top of the range and keeps adding reps to the sets after it is getting stronger. Where the planned sets
+     changed, as many as the smaller plan, since a fourth or fifth set is done tired. A planned set left out is read at
+     what it usually is beside the sets done, for the same reason: skipping the last set is no rise. */
+  const says = (of: (p: ExPoint, x: Exposure) => number): Said<Dot & { x: Exposure }> => {
+    const did = reads.map(x => atLoad(x.pts, x.topW).map(p => of(p, x)));
+    const sets = Math.min(Math.max(...did.map(v => v.length)), ...reads.map(x => x.ps ?? x.topN)),
+      whole = did.flatMap(v => (v.length >= sets ? [v.slice(0, sets)] : []));
+    const ofWhole = (n: number): number => mean(whole.map(v => mean(v) / mean(v.slice(0, n))));
+    const dots = reads.flatMap((x, i) => {
+      const own = did[i].slice(0, sets),
+        v = own.length ? mean(own) * (own.length < sets ? ofWhole(own.length) : 1) : 0;
+      return v > 0 ? [{ x, d: daysBetween(reads[0].date, x.date), v, k: String(levelOf(x)) }] : [];
+    });
+    // A reading by reps alone, or by seconds, swings by more than that from one day to the next: every workout stays.
+    return trendSays(scored ? steady(dots) : dots);
+  };
+  const latest = says(worth),
+    ref = bwRefLoadIn(M, ex);
+  /* A bodyweight lift is read at the latest weigh-in, so the scale alone never makes it go up (V). Read so alone, a
+     lifter gaining weight at the same strength does fewer reps and is told it falls. So it is read once more, each
+     workout at its own day's bodyweight, and one not going up is said by the kinder of the two. */
+  const own =
+    ref > 0
+      ? says((p, x) => {
+          const share = p.load > 0 ? (p.load - ref + bwLoadIn(M, ex, x.date)) / p.load : 1;
+          return worth(p) * (scored ? Math.max(share, 0) : repsFor(Math.max(share, 0)));
+        })
+      : latest;
+  const kinder = latest.word !== 'up' && !!own.f && !!latest.f && own.f.week > latest.f.week,
+    word = kinder && own.word === 'up' ? 'unclear' : kinder ? own.word : latest.word,
+    { f, use } = kinder ? own : latest,
+    // Reps or seconds alone, by a rule of thumb, are at most level.
+    week = f && (kinder && !scored ? Math.min(f.week, Math.max(latest.f?.week ?? 0, 0)) : f.week),
+    // Beside other lifts, the scale's part is left out: pull-ups that go up as the lifter gets lighter leave no curl behind.
+    beside = own.f && latest.f && (scored ? own.f.week : Math.min(own.f.week, latest.f.week));
+  if (!use.length) return maxTrend(all);
   /* What a change is said in: the better set of the first two workouts and of the last two, never pounds of an estimated
      1RM, and only where the second is the better one of a rise, the lesser one of a fall, on one machine. */
   const best = (two: readonly (typeof use)[number][]): { p: ExPoint; mk: string } =>
@@ -212,7 +237,8 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   return {
     word,
     weeks: Math.round((use[use.length - 1].d - use[0].d) / WEEK_DAYS),
-    week: f && f.week,
+    week,
+    beside,
     margin: f && f.margin,
     n: use.length,
     line: f ? f.heights : [],
@@ -220,36 +246,44 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   };
 }
 
-/** Each word as the screens say it. */
-export const TREND_SAID: Readonly<Record<TrendWord, string>> = {
-  up: 'Up',
-  down: 'Down',
-  flat: 'No gain',
-  unclear: 'No clear change',
-  early: 'Too early to tell'
-};
-/** A lift's word with the weeks it covers, "No gain over 10 weeks"; empty where none is said of it. */
+/* A lift logged the same every time has no swing, yet its strength is known no better for it: tests a few days apart differ
+   by 2 to 3% (docs/EVIDENCE.md, Sigvaldsen 2023). At 2%, a lift done twice a week for 12 weeks has this margin. Far under
+   it, one light lift logged the same for months outweighs every other lift of its muscle, and hides that they fall. */
+/** The least margin a line is read with beside others, in percent a week. */
+const MARGIN_LEAST = 0.2;
+/** Several lifts' lines read as one: their rates (or, as the others a muscle is compared with, their rates `beside` it), each counting by how sure it is, as one slope through all their workouts would; null where none has a line. */
+export function together(ts: readonly Trend[], beside?: true): { week: number; margin: number } | null {
+  const of = ts.flatMap(t =>
+    t.word && t.word !== 'early' && t.week != null && t.margin != null
+      ? [{ week: (beside && t.beside) ?? t.week, by: 1 / Math.max(t.margin, MARGIN_LEAST) ** 2 }]
+      : []
+  );
+  const all = of.reduce((s, t) => s + t.by, 0);
+  return all > 0 ? { week: of.reduce((s, t) => s + t.week * t.by, 0) / all, margin: 1 / Math.sqrt(all) } : null;
+}
+/** How much wider than a lift's own margin a muscle must stand clear to be named at the top of Stats (a choice, tried on lifters of known change): a dozen muscles are read at once, and at the lift's margin one of them is always odd by chance. */
+export const STANDS_OUT = 1.5;
+
+/** A lift's word with the weeks it covers, "No gain in 10 weeks"; empty where the app can't tell, which its mark says. */
 export const trendSaid = (t: Pick<Trend, 'word' | 'weeks'>): string =>
-  !t.word ? '' : t.word === 'early' ? TREND_SAID.early : `${TREND_SAID[t.word]} over ${t.weeks} weeks`;
+  t.word === 'up' || t.word === 'down'
+    ? `${upFirst(t.word)} over ${t.weeks} weeks`
+    : t.word === 'flat'
+      ? `No gain in ${t.weeks} weeks`
+      : '';
 /** Whether a lift or a muscle shows no gain in months or a fall: what Back Off is offered for, a weak spot, and what Pick for Me and Short on Time read. */
 export const behind = (x: { word: TrendWord | 'mixed' | null } | null | undefined): boolean =>
   x?.word === 'flat' || x?.word === 'down';
 
-/** A muscle's word from its lifts' words: any up and none down is up, any down and none up is down, both are mixed; else no gain if any lift says it. */
-export const wordOfLifts = (words: readonly (TrendWord | null)[]): TrendWord | 'mixed' => {
-  const up = words.includes('up'),
-    down = words.includes('down');
-  return up && down
-    ? 'mixed'
-    : up
-      ? 'up'
-      : down
-        ? 'down'
-        : words.includes('flat')
-          ? 'flat'
-          : words.includes('unclear')
-            ? 'unclear'
-            : 'early';
+/** A muscle's word from its lifts' trends: any up and none down is up, any down and none up is down, both are mixed. Else no gain where a lift says it and the others don't leave it open: read as one line, a real gain is ruled out as for a lift, or they all say it. */
+export const wordOfLifts = (ts: readonly Trend[]): TrendWord | 'mixed' => {
+  const said = ts.map(t => t.word).filter(w => w !== 'early'),
+    up = said.includes('up'),
+    down = said.includes('down'),
+    all = together(ts);
+  if (up || down) return up && down ? 'mixed' : up ? 'up' : 'down';
+  if (said.includes('flat') && (said.every(w => w === 'flat') || (all && noGain(all)))) return 'flat';
+  return said.length ? 'unclear' : 'early';
 };
 
 /** The weigh-ins a bodyweight rate reads: the last `days`, at least `least` of them over `over` days, none when the last is more than `stale` days old, and no rate with a margin past `margin` percent a week (choices, tried on made-up weigh-ins). */

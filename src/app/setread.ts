@@ -1,20 +1,26 @@
 /* Reading a set: its effort as RIR (typed, a RIR check, or the lift's usual), the
    RIR checks' calibration, whether it was hard, the bodyweight it is read with, its load and the weight
    lifted. Each function that reads the log, the date or a cache takes the model first (model.ts). */
-import type { Bodyweight, OpenSet, OpenWorkout, Rir } from './types';
+
+import type { Bodyweight, OpenSet, OpenWorkout, Rir, Sides } from './types';
 import type { CalStats, CalSummary, CheckSet, Efforts, ExerciseLike, Model, RatedSet } from './model';
 import { bwShare, isCompound, loadMode, noE1 } from './library';
 import { addDays, median, WEEK_DAYS } from './util';
 import { EXIn, rirHalfOnIn } from './model';
 import { E1_MAX_RIR, HARD_RIR, HALF_SET } from './formulas';
-
 import { EFFORT_TOP } from './records';
-import { isWork, setCredit } from './setkinds';
+import { isWork, setCredit, isDone, sidesOf } from './setkinds';
+
 /** A set's effort as these read it: its RIR as typed, and whether it was a RIR check. */
 type Effort = { rir?: Rir; cal?: unknown };
 
 /** A set as the hard-set count reads it: a working set's reps, marks and effort. */
-type CountedSet = Effort & { r: number | string | null; warm?: boolean | undefined; drop?: boolean | undefined };
+type CountedSet = Effort & {
+  r: number | string | null;
+  warm?: boolean | undefined;
+  drop?: boolean | undefined;
+  pt?: number | undefined;
+};
 
 /** A set's load and reps as typed, as the load and tonnage read them. */
 type LoadedSet = {
@@ -22,10 +28,11 @@ type LoadedSet = {
   r?: number | string | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u). */
   u?: 'kg' | 'lb' | null | undefined;
+  lr?: Sides | undefined;
 };
 
 /** The bodyweight logged on or before a date, or null. */
-function bwKnownAtIn(M: Model, date: string): number | null {
+export function bwKnownAtIn(M: Model, date: string): number | null {
   let best: Bodyweight | null = null;
   for (const b of M.s.bodyweights) if (b.date <= date && (!best || b.date >= best.date)) best = b;
   return best ? best.kg : null;
@@ -340,7 +347,7 @@ export const rirEstIn = (M: Model, s: Effort, ex: ExerciseLike | null | undefine
    A drop set is half a set: one heavy set with three drops is not four sets of work. */
 /** Whether a working set was hard, read as of its workout's day. */
 export const isHardIn = (M: Model, s: CountedSet, ex: ExerciseLike | null | undefined, at: ReadDay): boolean => {
-  if (!isWork(s)) return false;
+  if (!isDone(s)) return false;
   const q = rirEffIn(M, s, ex, at);
   return q == null || q <= HARD_RIR;
 };
@@ -358,7 +365,7 @@ export const isHardIn = (M: Model, s: CountedSet, ex: ExerciseLike | null | unde
 /** A set's weekly credit: a hard set's (a drop set half), or with sets past HARD_RIR as half a set on, half of it; read as of its workout's day. */
 export function hardCreditIn(M: Model, s: CountedSet, ex: ExerciseLike | null | undefined, at: ReadDay): number {
   if (isHardIn(M, s, ex, at)) return setCredit(s);
-  if (!rirHalfOnIn(M) || !isWork(s)) return 0;
+  if (!rirHalfOnIn(M) || !isDone(s)) return 0;
   const q = rirEffIn(M, s, ex, at);
   return q != null && q > HARD_RIR ? setCredit(s) * HALF_SET : 0;
 }
@@ -411,5 +418,7 @@ export function tonnageIn(M: Model, ex: ExerciseLike, s: LoadedSet, date?: strin
   const known = ex?.bw ? bwKnownAtIn(M, date || M.today()) : null;
   const bl = known != null ? known * bwShare(ex) : 0;
   const load = m === 'bw' ? Math.max(0, bl + w) : m === 'each' || m === 'side' ? w * 2 : w;
-  return load * (Number(s.r) || 0) * (ex.perSide ? 2 : 1);
+  // A lift done one side at a time moves it once a side, each side by its own reps.
+  const [a, b] = (ex.perSide && sidesOf(s)) || [s.r, ex.perSide ? s.r : 0];
+  return load * ((Number(a) || 0) + (Number(b) || 0));
 }

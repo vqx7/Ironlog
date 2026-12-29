@@ -2,7 +2,7 @@
 // signed in and synced, a workout of six sets finished (the database's write numbers pass 6); localStorage cleared;
 // the app opened (still signed in to the stand-in account); a second workout logged and saved to the account; the app
 // reopened. What should happen: the second workout is in History and in the account.
-const { H, FILE, which, wait, ok, note, done, cloudOf, synced } = require('./phone.js');
+const { H, FILE, which, wait, ok, note, done, cloudOf, synced, closeSheets } = require('./phone.js');
 (async () => {
   const C = cloudOf();
   const P = await H.open(FILE, { clock: '2026-12-08T10:00:00', check: false, setup: C.setup('u1') });
@@ -20,12 +20,7 @@ const { H, FILE, which, wait, ok, note, done, cloudOf, synced } = require('./pho
       await wait(700);
     }
     await pg.click('#view [data-act="finish"]'); await wait(300);
-    for (let k = 0; k < 5; k++) {
-      const m = await pg.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null));
-      if (!m) break;
-      if (m === 'confirm') await pg.click('#modal [data-act="mOk"]'); else await pg.evaluate(() => window.__ironlog.ACT.mClose());
-      await wait(250);
-    }
+    await closeSheets(pg);
     await wait(600);
   };
   const settle = async pg => { await synced(pg); await pg.evaluate(() => window.__ironlog.flush()); await wait(2500); await synced(pg); };

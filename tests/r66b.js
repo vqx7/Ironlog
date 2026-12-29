@@ -83,9 +83,22 @@ const MON = '2026-11-02';
 const addD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const SECRET = 'IRONLOG-SECRET-GPS-34.0522N-118.2437W';
 
+/* "Complete Workout" opens a sheet in 3.0, whose Save saves the sets logged. */
+async function saveSheet(page) {
+  await wait(150);
+  if (await page.$('#modal [data-act="finSave"]')) { await page.click('#modal [data-act="finSave"]'); await wait(150); }
+}
+
+/* A button under a lift's sets, on the lift opened as a tap on its name opens it. */
+async function liftTap(H, act, b) {
+  const sel = `#view [data-act="${act}"][data-b="${b}"]`;
+  if (!(await H.page.$(sel))) { await H.ev(b => window.__ironlog.ACT.bOpen({ dataset: { b: String(b) } }), b); await wait(150); }
+  await H.page.click(sel); await wait(200);
+}
+
 async function phone(start, o = {}) {
-  const setup = async ctx => { await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T09:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`);  if (o.setup) await ctx.addInitScript(o.setup); };
-  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, setup, w: o.w || 390, h: 844 });
+  const setup = async ctx => { if (o.setup) await ctx.addInitScript(o.setup); };
+  const P = o.P ? { ...o.P, page: await o.P.ctx.newPage(), errors: [] } : await open(o.file || FILE, { browser, clock: start + 'T09:00:00', setup, w: o.w || 390, h: 844 });
   if (o.P) {
     P.page.on('pageerror', e => P.errors.push('pageerror: ' + e.message));
     await P.page.route('**/*', require('./h').__serve || (r => r.continue()));
@@ -212,7 +225,7 @@ const stored = H => H.ev(async secret => {
     // Discard asks when nothing but pictures were added (here a note too; checked alone below).
     // Finish: a set ticked so the session saves.
     await H.ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = 225 * 0.45359237; b.sets[0].r = 8; b.sets[0].done = true; L.saveNow(); L.render(); });
-    await H.page.click('#view [data-act="finish"]');
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
     for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const s = await H.ev(() => { const s = window.__ironlog.state.sessions[0]; return s && { pics: s.pics, ex: s.ex.map(b => ({ exId: b.exId, pics: b.pics, keys: Object.keys(b) })), keys: Object.keys(s) }; });
@@ -256,7 +269,7 @@ const stored = H => H.ev(async secret => {
       await H.page.click('#modal [data-act="picRemove"]'); await wait(150);
       await H.page.click('#modal [data-act="mOk"]'); await wait(150);
     }
-    await H.page.click('#view [data-act="finish"]'); await wait(300);
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page); await wait(300);
     for (let k = 0; k < 4; k++) { const m = await H.modal(); if (!m) break; if (m.kind === 'confirm') await H.page.click('#modal [data-act="mOk"]'); else await H.ev(() => window.__ironlog.ACT.mClose()); await wait(150); }
     const off = () => H.ev(id => { const s = window.__ironlog.state.sessions.find(x => x.id === id); return s ? { saved: true, pics: s.pics || null, ex0: s.ex[0].pics || null, keys: Object.keys(s).includes('pics') } : { saved: false }; }, sid);
     const off1 = await off();
@@ -284,23 +297,19 @@ const stored = H => H.ev(async secret => {
     await H.P.ctx.close();
   }
 
-  // ---- 2. Done with sets left.
+  // ---- 2. Done with sets left. In 3.0 the question is two buttons under the lift's sets, each one tap with Undo:
+  // "Mark All Done" (it logs what each set shows) and, once a set is done, "Skip Remaining".
   if (run(2)) {
     const H = await phone(MON);
     const hist = [0, 7].map((k, i) => ({ id: 'h' + i, date: addD(MON, -14 + k), dayIdx: 0, dayId: 'D1', dayName: 'Push', routineId: 'R1', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [1, 2, 3].map(() => ({ w: 225 * LB, r: 8, rir: 2, warm: false, drop: false })) }] }));
     await seed(H, { sessions: hist });
     await H.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(150);
-    ok(!(await H.page.$('#view [data-act="bDoneAll"][data-b="0"]')), '2. no Done before a set is done');
+    ok(!(await H.page.$('#view [data-act="skipLeft"][data-b="0"]')), '2. no Skip Remaining before a set is done');
     // Set 1 done by hand, then Done: Log them as shown.
     await H.ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].r = 9; L.render(); });
     await H.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
-    ok(!!(await H.page.$('#view [data-act="bDoneAll"][data-b="0"]')), '2. Done shows once a set is done and sets are left');
-    await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
-    let q = await H.modal();
-    // Since 2.94 (item 5): Skip the Rest leads, and the other answer names what it logs, never "as shown".
-    const btns = await H.ev(() => [...document.querySelectorAll('#modal .sheet button')].map(b => b.innerText.trim()).filter(t => t && t !== '✕'));
-    ok(q && q.kind === 'confirm' && /2 sets left/.test(q.title) && btns[0] === 'Skip the Rest' && btns[1] === 'Log 2 at 225×8' && !/as shown/i.test(q.text), '2. one question: Skip the Rest first, or Log 2 at 225×8, naming what it logs', { q, btns });
-    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    ok(!!(await H.page.$('#view [data-act="skipLeft"][data-b="0"]')), '2. Done shows once a set is done and sets are left');
+    await liftTap(H, 'markAll', 0);
     ok(/2 sets logged at 225×8/.test(await H.ev(() => (document.getElementById('toast') || {}).textContent || '')), '2. Log says what it logged: "2 sets logged at 225×8"');
     let d = await H.draft();
     const b0 = d.ex[0];
@@ -312,8 +321,7 @@ const stored = H => H.ev(async secret => {
     // once ticked; Log takes what set 3 showed when Done was tapped, 225 x 8 (it took 245 x 9 before this was fixed).
     await H.ev(() => { const L = window.__ironlog; const s = L.state.draft.ex[0].sets; s[1].w = 225 * 0.45359237; s[1].r = 12; s[1].rir = 5; L.render(); });
     const shown3 = await H.ev(() => { const w = document.querySelector('[data-f="w"][data-b="0"][data-s="2"]'), r = document.querySelector('[data-f="r"][data-b="0"][data-s="2"]'); return [w.value || w.placeholder, r.value || r.placeholder]; });
-    await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
-    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    await liftTap(H, 'markAll', 0);
     d = await H.draft();
     const got3 = [String(Math.round(d.ex[0].sets[2].w / LB)), String(d.ex[0].sets[2].r)];
     ok(JSON.stringify(got3) === JSON.stringify(shown3) && shown3[0] === '225', '2. Log ticks each set at what it showed when Done was tapped, not what a tick before it changed it to', { shown3, got3 });
@@ -322,23 +330,19 @@ const stored = H => H.ev(async secret => {
     // Skip them on the press.
     await H.ev(() => { const L = window.__ironlog; const b = L.state.draft.ex[1]; b.sets[0].w = 135 * 0.45359237; b.sets[0].r = 8; L.render(); });
     await H.page.click('#view [data-act="sDone"][data-b="1"][data-s="0"]'); await wait(150);
-    await H.page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
-    q = await H.modal();
-    ok(q && /1 set left/.test(q.title), '2. the press asks about its 1 set left', q);
-    await H.page.click('#modal [data-act="mOk"]'); await wait(200);
+    await liftTap(H, 'skipLeft', 1);
     d = await H.draft();
     ok(d.ex[1].sets.length === 1 && d.ex[1].sets[0].done, '2. Skip: the set left is taken off, the done one kept', d.ex[1].sets);
     // A set left typed far off (a slipped digit, 3000) is not logged blind: it is ticked on its own, where it is asked about; only Skip is offered.
     await H.ev(() => { const L = window.__ironlog; const d = L.state.draft; d.ex.push(L.newBlock('dbRow', { sets: 2, repMin: 8, repMax: 12, rir: 2, rest: 90, inc: 2.5 })); const b = d.ex[d.ex.length - 1]; b.sets[0].w = 30; b.sets[0].r = 10; b.sets[0].done = true; b.sets[1].w = 300; b.sets[1].r = 10; L.render(); });
     const k = d.ex.length;
-    await H.page.click(`#view [data-act="bDoneAll"][data-b="${k}"]`); await wait(150);
-    q = await H.modal();
-    ok(q && /looks far off/.test(q.text) && /Set 2/.test(q.text) && !(await H.page.$('#modal [data-act="mAlt"]')), '2. a set left typed far off: it names it, says to tick it on its own, and offers only Skip', q);
-    await H.ev(() => window.__ironlog.ACT.mClose());
+    await liftTap(H, 'markAll', k);
+    const far = { toast: await H.toast(), modal: await H.modal(), sets: (await H.draft()).ex[k].sets.map(x => !!x.done), skip: !!(await H.page.$(`#view [data-act="skipLeft"][data-b="${k}"]`)) };
+    ok(/Set 2 needs a weight and reps/.test(far.toast) && !far.modal && JSON.stringify(far.sets) === '[true,false]' && far.skip, '2. a set left typed far off: Mark All Done logs nothing and names it, and Skip Remaining is still there', far);
     // Finish with the bench in full and the press skipped: the next week the press repeats its target.
-    await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150); await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    await liftTap(H, 'markAll', 0);
     await H.ev(() => { const L = window.__ironlog; L.state.draft.ex.pop(); L.render(); });
-    await H.page.click('#view [data-act="finish"]');
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
     for (let j = 0; j < 5; j++) { await wait(150); const m = await H.modal(); if (!m || m.kind !== 'confirm') break; await H.page.click('#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const saved = await H.ev(() => window.__ironlog.state.sessions.find(s => s.date === '2026-11-02').ex.map(b => [b.exId, b.sets.length]));
@@ -359,8 +363,7 @@ const stored = H => H.ev(async secret => {
     await H.ev(() => { const L = window.__ironlog; L.state.draft.ex[0].sets[0].r = 8; L.render(); });
     await H.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(150);
     await H.page.fill('[data-f="r"][data-b="0"][data-s="1"]', '0'); await H.ev(() => document.activeElement && document.activeElement.blur()); await wait(150);
-    await H.page.click('#view [data-act="bDoneAll"][data-b="0"]'); await wait(150);
-    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    await liftTap(H, 'markAll', 0);
     let d = await H.draft();
     const got = d.ex[0].sets.map(x => [x.done, Math.round(x.w / LB), x.r]);
     ok(JSON.stringify(got) === JSON.stringify([[true, 225, 8], [true, 225, 0], [true, 225, 8]]), '2. a 0 typed in a set left is logged as a missed set (225 x 0), the others as shown', got);
@@ -370,20 +373,10 @@ const stored = H => H.ev(async secret => {
     await H.ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '1' } })); await wait(150);
     await H.page.fill('[data-f="w"][data-b="1"][data-s="0"]', '95'); await H.ev(() => document.activeElement && document.activeElement.blur()); await wait(150);
     const wShown = await H.ev(() => { const w = document.querySelector('[data-f="w"][data-b="1"][data-s="0"]'), r = document.querySelector('[data-f="r"][data-b="1"][data-s="0"]'); return [Number(w.value || w.placeholder), Number(r.value || r.placeholder)]; });
-    await H.page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
-    const q = await H.modal();
-    ok(q && /1 set left/.test(q.title) && !/target repeats/.test(q.text) && /Log 1 at /.test(q.text) && !/as shown/i.test(q.text), '2. a warm-up alone left: one question, nothing said of the target, its Log naming what it logs', q);
-    await H.page.click('#modal [data-act="mAlt"]'); await wait(200);
+    await liftTap(H, 'markAll', 1);
     d = await H.draft();
     const wu = d.ex[1].sets[0];
     ok(d.ex[1].sets.length === 3 && wu.warm && wu.done && Math.round(wu.w / LB) === wShown[0] && wu.r === wShown[1] && wShown[0] > 0, '2. ... Log keeps it, ticked as a warm-up at what it showed', { shown: wShown, sets: d.ex[1].sets.map(x => [x.warm, x.done, Math.round(x.w / LB), x.r]) });
-    // A drop set alone left is not a working set short either: nothing said of the target.
-    await H.ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '1' } })); await wait(150);
-    await H.page.click('#view [data-act="dropAdd"][data-b="1"]'); await wait(150);
-    await H.page.click('#view [data-act="bDoneAll"][data-b="1"]'); await wait(150);
-    const qd = await H.modal();
-    ok(qd && /1 set left/.test(qd.title) && !/target repeats/.test(qd.text), '2. a drop set alone left: nothing said of the target', qd);
-    await H.ev(() => window.__ironlog.ACT.mClose());
     ok(!H.P.errors.length, '2. no page errors (a 0 typed, a warm-up left)', H.P.errors);
     await H.P.ctx.close();
   }
@@ -435,26 +428,28 @@ const stored = H => H.ev(async secret => {
     await seed(H);
     await H.ev(() => { const L = window.__ironlog; L.state.routines[0].days[0].items.push({ uid: 'u3', exId: 'pullup', sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120, inc: 0, ss: null }); L.state = L.normalize(L.state); L.saveNow(); L.render(); });
     const t0 = await H.ev(() => document.getElementById('view').innerText);
-    ok(/Your bodyweight/.test(t0) && !!(await H.page.$('#bwDue')), '4. no weigh-in and pull-ups in the routine: Today asks from the first day', t0.slice(0, 400));
+    ok(/Your Bodyweight/.test(t0) && !!(await H.page.$('#bwDue')), '4. no weigh-in and pull-ups in the routine: Today asks from the first day', t0.slice(0, 400));
     await H.page.click('#bwDue [data-act="bwLater"]'); await wait(120);
     ok(!(await H.page.$('#bwDue')), '4. Later puts it off');
     await H.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(150);
     const d = await H.draft();
     const pb = d.ex.findIndex(b => b.exId === 'pullup');
+    // Each lift ahead is a line in 3.0: the line under a lift shows once it is opened.
+    await H.ev(i => window.__ironlog.ACT.bOpen({ dataset: { b: String(i) } }), pb); await wait(150);
     const warn = await H.ev(i => { const e = document.querySelector(`#blk-${i} .bwwarn`); return e ? e.innerText : ''; }, pb);
     ok(/counts only the weight you add/.test(warn), '4. the pull-ups say they count only the weight added', warn);
     ok(!(await H.ev(() => !!document.querySelector('#blk-0 .bwwarn'))), '4. the bench says nothing about bodyweight');
     await H.page.click(`#blk-${pb} [data-act="bwOpen"]`); await wait(150);
     const m = await H.modal();
-    ok(m && m.kind === 'bw' && /you type only what you add/.test(m.text) && /Optional/.test(m.text), '4. Set it opens the bodyweight sheet: what it counts, optional', m);
+    ok(m && m.kind === 'bw' && /In a workout, type only what you add\./.test(m.text) && /Optional/.test(m.text), '4. Set it opens the bodyweight sheet: what it counts, optional', m);
     await H.ev(() => { document.getElementById('bwSheetVal').value = '180'; });
     await H.page.click('#modal [data-act="addBW"]'); await wait(200);
     const after = await H.ev(i => ({ modal: !!window.__ironlog.ui.modal, warn: !!document.querySelector(`#blk-${i} .bwwarn`), bw: window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237)) }), pb);
     ok(!after.modal && !after.warn && after.bw.join() === '180', '4. saved: the sheet closes, the line goes, one weigh-in of 180', after);
     await H.go('settings');
-    await H.ev(() => document.querySelectorAll('#view details:not([open]) > summary').forEach(x => x.click())); await wait(120);
-    const st = await H.ev(() => { const e = document.getElementById('bwSet'); return e ? e.parentElement.innerText : ''; });
-    ok(/Latest 180/.test(st), '4. Settings holds the bodyweight field, with the latest', st.slice(0, 200));
+    await H.ev(() => window.__ironlog.ACT.setOpen({ dataset: { g: 'you' } })); await wait(120);
+    const st = await H.ev(() => { const e = document.getElementById('set-bw'); return e ? e.innerText : ''; });
+    ok(/Bodyweight[\s\S]*\b180\slb/.test(st), '4. Settings holds the bodyweight field, with the latest', st.slice(0, 200));
     ok(!H.P.errors.length, '4. no page errors', H.P.errors);
     await H.P.ctx.close();
     // Adding a bodyweight lift to a plan day says so, without a sheet in the way: since 2.48 on Plan under the lift (the
@@ -465,7 +460,7 @@ const stored = H => H.ev(async secret => {
     await wait(150);
     await H2.page.click('#modal [data-act="pickDo"][data-ex="pullup"]'); await wait(250);
     const said = await H2.ev(() => { const L = window.__ironlog; const t = document.getElementById('toast'); const w = [...document.querySelectorAll('#view .bwwarn')].find(x => x.offsetParent !== null); return { modal: L.ui.modal && L.ui.modal.kind, toast: t && !t.hidden ? t.innerText : '', line: w ? w.textContent : '', added: L.state.routines[0].days[0].items.some(i => i.exId === 'pullup') }; });
-    ok(said.added && !said.modal && /counts only the weight you add/.test(said.line), '4. adding pull-ups to a plan day says it counts bodyweight, on Plan under the lift, no sheet in the way', said);
+    ok(said.added && said.modal === 'picker' && /counts only the weight you add/.test(said.line), '4. adding pull-ups to a plan day says it counts bodyweight, on Plan under the lift, no sheet in the way', said);
     await H2.P.ctx.close();
   }
 
@@ -478,6 +473,8 @@ const stored = H => H.ev(async secret => {
       for (const t of ['today', 'program', 'history', 'settings', 'dash']) { L.ui.tab = t; L.render(); await new Promise(r => setTimeout(r, 60)); out.both += document.querySelectorAll('.btn.block').length; }
       L.ui.tab = 'today'; L.render(); L.ACT.pastOpen({ dataset: {} }); await new Promise(r => setTimeout(r, 100));
       out.both += document.querySelectorAll('.btn.block').length;
+      // Log a Past Workout has no full-width button in 3.0; the account sheet's is read.
+      L.ACT.mClose(); L.ACT.acctOpen({ dataset: { mode: 'signup' } }); await new Promise(r => setTimeout(r, 100));
       out.full = [...document.querySelectorAll('#modal .btn.fullw')].map(b => Math.round(b.getBoundingClientRect().width - b.parentElement.getBoundingClientRect().width + parseFloat(getComputedStyle(b.parentElement).paddingLeft) + parseFloat(getComputedStyle(b.parentElement).paddingRight)));
       return out;
     });
@@ -502,13 +499,14 @@ const stored = H => H.ev(async secret => {
       // which the menu's Load step button names, and this compares the buttons' look.
       ['an exercise menu', "L.state.settings.onboarded = true; for (const e of L.state.exercises) e.inc = 5 * 0.45359237; L.ui.tab = 'today'; L.render(); document.querySelector('.hero [data-act=\"startSession\"]').click(); L.ACT.bMenu({ dataset: { b: '0' } });"]
     ];
+    const BUTTONS = PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw, .ob-opt:not(.primary)')].map(e => { const cs = getComputedStyle(e); return { page: !e.closest('#modal'), k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; });
     const read = async (file, dark, code) => {
       const P = await open(file, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
       await P.page.evaluate(`(L => { L.state.settings.theme = '${dark ? 'dark' : 'light'}'; ${code} })(window.__ironlog)`);
       await wait(250);
       // Paired by what each button does, in order: the look is compared, while the words on them are held to the rules of
       // the build under test (tests/wording.js), not to r65.2's.
-      const got = await P.page.evaluate(PROPS => [...document.querySelectorAll('.btn.block, .btn.fullw')].map(e => { const cs = getComputedStyle(e); return { k: (e.dataset.act || e.tagName) + (e.dataset.op ? ':' + e.dataset.op : ''), t: e.innerText.trim().slice(0, 30), s: PROPS.map(p => p + '=' + cs.getPropertyValue(p)).join(';') }; }), PROPS);
+      const got = await P.page.evaluate(BUTTONS, PROPS);
       await P.ctx.close();
       return got;
     };
@@ -517,19 +515,39 @@ const stored = H => H.ev(async secret => {
        Variation, 2.95; the account's and import's Cancel, 2.95.6) looks exactly as one r65.2 draws in one of these states,
        in the same light or dark. A kind taken out since has no look left to compare (New Machine or Gym, 2.95). */
     const keyed = list => { const seen = {}; return list.map(x => ({ ...x, key: x.k + '#' + (seen[x.k] = (seen[x.k] || 0) + 1) })); };
+    // The look of a button is all but where its sheet puts it: its margins and the width it is given.
+    const look = s => s.split(';').filter(x => !/^(margin-|width=)/.test(x)).join(';');
+    // A button on a page, on no sheet, has the fill and the edge r65.2 gave its first page's own (.ob-opt), and the rest of
+    // a full-width button's look: beside another button on the page, the two match.
+    const FILL = /^(background-color|border-top-color)=/;
+    const fill = s => s.split(';').filter(x => FILL.test(x)).join(';'), shape = s => look(s).split(';').filter(x => !FILL.test(x)).join(';');
+    const { SHEETS } = require('./sheetstates');
     const off = []; let n = 0;
     for (const dark of [false, true]) {
       const old = [];
-      for (const [, code] of STATES) old.push(keyed(await read(R652, dark, code)));
-      const looks = new Set(old.flat().map(x => x.s));
+      const fills = new Set();
+      for (const [, code] of STATES) {
+        const r = await read(R652, dark, code);
+        for (const x of r) if (x.k.startsWith('ob') && x.page) fills.add(fill(x.s));
+        old.push(keyed(r.filter(x => !(x.k.startsWith('ob') && x.page))));
+      }
+      const looks = new Set(old.flat().map(x => look(x.s))), shapes = new Set(old.flat().map(x => shape(x.s)));
+      const known = y => looks.has(look(y.s)) || (y.page && fills.has(fill(y.s)) && shapes.has(shape(y.s)));
       for (const [i, [name, code]] of STATES.entries()) {
         const b = keyed(await read(SOURCE, dark, code));
         n += b.length;
         for (const y of b) {
           const x = old[i].find(z => z.key === y.key);
-          if (x ? x.s !== y.s : !looks.has(y.s)) off.push({ name, dark, was: x || null, now: y });
+          if (x ? x.s !== y.s : !known(y)) off.push({ name, dark, was: x || null, now: y });
         }
       }
+      // Every sheet the app opens now (tests/sheetstates.js): each full-width button on it looks as one of r65.2's.
+      const P = await open(SOURCE, { browser, w: 390, h: 844, dark, clock: '2026-11-02T09:00:00' });
+      for (const [name, seed, taps] of SHEETS) {
+        await P.page.evaluate(async ([theme, seed, taps]) => { const L = window.__ironlog; L.ui.modal = null; document.getElementById('modal').hidden = true; L.state = L.normalize({ v: L.state.v }); L.ui.pages = []; L.state.settings.theme = theme; const AsyncFunction = (async () => {}).constructor; await new AsyncFunction('L', seed)(L); L.render(); await new AsyncFunction('L', taps)(L); await new Promise(r => setTimeout(r, 40)); }, [dark ? 'dark' : 'light', seed, taps]);
+        for (const y of await P.page.evaluate(BUTTONS, PROPS)) { n++; if (!known(y)) off.push({ name, dark, was: null, now: y }); }
+      }
+      await P.ctx.close();
     }
     ok(n > 50 && !off.length, `5. all ${n} full-width buttons, light and dark, look exactly as on r65.2`, off.slice(0, 3));
   }
@@ -563,7 +581,7 @@ const stored = H => H.ev(async secret => {
     d = await H.draft();
     const [A, B] = d.pics;
     await H.ev(b => { const L = window.__ironlog; const d = L.state.draft; d.pics = d.pics.filter(x => x !== b); const s = d.ex[0].sets[0]; s.w = 100; s.r = 8; s.done = true; L.saveNow(); L.render(); }, B);
-    await H.page.click('#view [data-act="finish"]');
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
     for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     // A second session the same day, with C, then deleted (it waits in Recently deleted).
@@ -572,7 +590,7 @@ const stored = H => H.ev(async secret => {
     await add('#view input[type="file"][data-pic="n"]');
     const C = (await H.draft()).pics[0];
     await H.ev(() => { const L = window.__ironlog; const s = L.state.draft.ex[0].sets[0]; s.w = 100; s.r = 8; s.done = true; L.saveNow(); L.render(); });
-    await H.page.click('#view [data-act="finish"]');
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
     for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const dbg = await H.ev(c => ({ C: c, draft: !!window.__ironlog.state.draft, ss: window.__ironlog.state.sessions.map(s => [s.date, s.pics]), modal: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind }), C);
@@ -649,15 +667,15 @@ const stored = H => H.ev(async secret => {
   // ---- 9. NEW-30: a reps target beaten by heavier sets.
   if (run(9)) {
     const CASES = [
-      { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 15], [1000, 15], [1000, 14]], beat: true, line: /^Beaten: 44 reps at that load or heavier, last time 36/ },
-      { name: 'leg press 990 x 13 x 3 after 990 x 12 x 3 (a guard)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 13], [990, 13], [990, 13]], beat: true, line: /^Beaten: 39 reps at that load, last time 36/ },
-      { name: 'bench 235 x 9 x 3 after 225 x 8 x 3', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 9], [235, 9], [235, 9]], beat: true, line: /^Beaten: 27 reps at that load or heavier, last time 24/ },
-      { name: 'bench 235 x 6 x 3 after 225 x 8 x 3 (heavier, fewer reps, a lower estimate)', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 6], [235, 6], [235, 6]], beat: false, line: /Heavier than target/ },
+      { name: 'leg press 1,000 x 15, 15, 14 after 990 x 12 x 3', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 15], [1000, 15], [1000, 14]], beat: true, line: /^\[met\] Target beaten i 44 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'leg press 990 x 13 x 3 after 990 x 12 x 3 (a guard)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 13], [990, 13], [990, 13]], beat: true, line: /^\[met\] Target beaten i 39 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'bench 235 x 9 x 3 after 225 x 8 x 3', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 9], [235, 9], [235, 9]], beat: true, line: /^\[met\] Target beaten i 27 of 25 reps \| Last, Oct 26 24 reps / },
+      { name: 'bench 235 x 6 x 3 after 225 x 8 x 3 (heavier, fewer reps, a lower estimate)', ex: 'bench', rr: [6, 10], step: 5, last: [225, 8], sets: [[235, 6], [235, 6], [235, 6]], beat: false, line: /^Target, 225\slb i 18 of 25 reps \| Last, Oct 26 24 reps / },
       /* Loads mixed: the next target reads only the sets at the target's load (the review of r66), so the line and the
          recap do too, as r65.2 did; counting the heavier set said Beaten while the next target repeated. */
-      { name: 'leg press 1,000 x 13, then 990 x 12 twice, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 13], [990, 12], [990, 12]], beat: false, line: /^24 of 37 reps so far at that load$/ },
-      { name: 'leg press 990 x 12 twice, then 1,000 x 13, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 12], [990, 12], [1000, 13]], beat: false, line: /^24 of 37 reps so far at that load$/ },
-      { name: 'lateral raise 25 x 16, then 20 x 15 twice, after 20 x 15 x 3 (loads mixed)', ex: 'dbLateral', rr: [12, 20], step: 5, last: [20, 15], sets: [[25, 16], [20, 15], [20, 15]], beat: false, line: /^30 of 46 reps so far at that load$/ }
+      { name: 'leg press 1,000 x 13, then 990 x 12 twice, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[1000, 13], [990, 12], [990, 12]], beat: false, line: /^Target, 990\slb i 24 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'leg press 990 x 12 twice, then 1,000 x 13, after 990 x 12 x 3 (loads mixed)', ex: 'legPress', rr: [10, 15], step: 10, last: [990, 12], sets: [[990, 12], [990, 12], [1000, 13]], beat: false, line: /^Target, 990\slb i 24 of 37 reps \| Last, Oct 26 36 reps / },
+      { name: 'lateral raise 25 x 16, then 20 x 15 twice, after 20 x 15 x 3 (loads mixed)', ex: 'dbLateral', rr: [12, 20], step: 5, last: [20, 15], sets: [[25, 16], [20, 15], [20, 15]], beat: false, line: /^Target, 20\slb i 30 of 46 reps \| Last, Oct 26 45 reps / }
     ];
     for (const c of CASES) {
       const H = await phone(MON);
@@ -672,15 +690,18 @@ const stored = H => H.ev(async secret => {
         await H.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${k}"]`); await wait(120);
         const m = await H.modal(); if (m) await H.ev(() => window.__ironlog.ACT.mClose());
       }
-      const line = await H.ev(() => { const e = document.getElementById('tp-0'); return e ? e.innerText : ''; });
-      await H.page.click('#view [data-act="finish"]');
+      // The line over the sets in 3.0: what the sets are to give or have given, marked once reached, beside last time's.
+      const line = await H.ev(() => [...document.querySelectorAll('#strip-0 > div')].map(c => (c.classList.contains('met') ? '[met] ' : '') + c.innerText.replace(/\s+/g, ' ').trim()).join(' | ') + ' || ' + [...document.querySelectorAll('#strip-0 p.x')].map(e => e.innerText).join(' '));
+      await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
       for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
       await wait(150);
       const recap = await H.ev(() => (document.getElementById('modal') || {}).innerText || '');
-      // The recap names a target beaten and says nothing of one missed (V, 2026-12-13).
-      const said = (recap.match(/Targets? beaten: [^\n]+/) || [''])[0];
+      // The recap names a target beaten and says nothing of one missed (V, 2026-12-13): in 3.0 as a tag beside the lift's name.
+      const said = await H.ev(() => { const won = [...document.querySelectorAll('#modal .rcd .hl')].filter(h => [...h.querySelectorAll('.tag')].some(t => t.innerText.trim() === 'Target beaten')).map(h => h.querySelector('.n').innerText.trim()); return won.length ? `Target beaten: ${won.join(', ')}` : ''; });
       const named = await H.ev(id => window.__ironlog.EX(id).name, c.ex);
-      ok(c.line.test(line) && (c.beat ? said === `Target beaten: ${named}` : said === '' && !/ of \d+ exercise targets?/.test(recap)), `9. ${c.name}: ${c.beat ? 'beaten' : 'not beaten'}, on the screen and in the recap`, { line, said, named });
+      // 3.0's recap names a lift once, with the most it won: each lift beaten here made a PR, so it is under New PR.
+      const prs = await H.ev(() => [...document.querySelectorAll('#modal #recapPR .p .l b')].map(e => e.innerText.trim()));
+      ok(c.line.test(line) && (c.beat ? said === '' && prs.join() === named : said === '' && !/ of \d+ exercise targets?/.test(recap)), `9. ${c.name}: ${c.beat ? 'beaten' : 'not beaten'}, on the screen and in the recap`, { line, said, named, prs });
       // Beaten is never said of a target the next session asks again: a week on, the target has moved.
       if (c.beat) {
         await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); window.__setClock('2026-11-09T09:00:00'); L.invalidate(); L.ui.tab = 'today'; L.render(); }); await wait(150);
@@ -771,7 +792,7 @@ const stored = H => H.ev(async secret => {
     const held = [d.ex[0].pics || [], d.ex[1].pics || []];
     ok(held[0].length === 3 && held[1].length === 3, '11. three pictures on each bench\'s note', held.map(x => x.length));
     await H.ev(() => { const L = window.__ironlog; const LB = 0.45359237; for (const b of L.state.draft.ex.slice(0, 2)) { b.sets[0].w = 225 * LB; b.sets[0].r = 8; b.sets[0].done = true; } L.saveNow(); L.render(); });
-    await H.page.click('#view [data-act="finish"]');
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
     for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     const want = [...held[0], ...held[1]];
@@ -861,7 +882,9 @@ const stored = H => H.ev(async secret => {
     await page.goto(fake.base + '/ironlog/'); await page.waitForFunction(() => window.__ironlog && document.getElementById('obPage'), null, { timeout: 15000 });
     const H = { page, P: { errors }, ev: (f, a) => page.evaluate(f, a) };
     const synced = () => page.waitForFunction(() => { const L = window.__ironlog; return L.acctUser() && L.cloudState().on && L.cloudState().status === 'synced'; }, null, { timeout: 20000 }).then(() => true, () => false);
-    await page.click('#obPage [data-act="acctOpen"][data-mode="signup"]'); await wait(100);
+    // The first page has "Sign In"; a new account is a tap from that sheet.
+    await page.click('#obPage [data-act="acctOpen"][data-mode="signin"]'); await wait(100);
+    await page.click('#modal [data-act="acctMode"][data-mode="signup"]'); await wait(100);
     await page.fill('#modal [data-abind="email"]', 'pics@example.com'); await page.fill('#modal [data-abind="pw"]', 'a good pass 9');
     await page.click('#modal [data-act="acctSubmit"]'); await wait(800);
     fake.confirm('pics@example.com');
@@ -872,7 +895,7 @@ const stored = H => H.ev(async secret => {
     await wait(300);
     await pickFile(H, '#view input[type="file"][data-pic="n"]', 'n.jpg', 'image/jpeg', await jpegWithSecret(H));
     const pid = await H.ev(() => (window.__ironlog.state.draft.pics || [])[0] || null);
-    await page.click('#view [data-act="finish"]');
+    await page.click('#view [data-act="finish"]'); await saveSheet(page);
     for (let k = 0; k < 5; k++) { await wait(200); const q = await H.ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? m.title || '' : null; }); if (q == null) break; await page.click(/sets not done/.test(q) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     await wait(1500); await synced();
@@ -916,7 +939,7 @@ const stored = H => H.ev(async secret => {
     const errs = await H.ev(() => window.__ironlog.logBuf.filter(x => x.a === 'pics-write').length);
     ok(errs === 1, '14. the refusal is logged once, not for every picture', errs);
     await H.ev(() => { const L = window.__ironlog; const s = L.state.draft.ex[0].sets[0]; s.w = 100; s.r = 8; s.done = true; L.saveNow(); L.render(); });
-    await H.page.click('#view [data-act="finish"]');
+    await H.page.click('#view [data-act="finish"]'); await saveSheet(H.page);
     for (let k = 0; k < 5; k++) { await wait(150); const q = await H.modal(); if (!q || q.kind !== 'confirm') break; await H.page.click(/sets not done/.test(q.title) ? '#modal [data-act="mOk"]' : '#modal [data-act="mAlt"]'); }
     await H.ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     await H.page.reload(); await H.page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart); await wait(500);

@@ -6,7 +6,8 @@
 //      set targets), with no bodyweight note over it, since Today's card asks right there.
 //   2  Adding pull-ups to a Plan day: the message says what was added, and Plan asks under the pull-ups (since 2.48, the
 //      message rule in toast.ts: an ask lives where it applies; 2.47 put it in the message as a second sentence).
-//   3  Adding a ready-made routine on Plan (not made active): its "Tap Make active" stays, nothing over it or in it.
+//   3  Adding a ready-made routine on Plan: its own message stays ("is your routine now", with Undo; "Tap Make Active"
+//      until 3.0, which uses the routine picked at once), nothing over it or in it.
 //   4  Adding pull-ups in a session: no note, since the session's card and the line under the lift ask.
 //   5  Guards: with a weigh-in, nothing about bodyweight; on Plan the line is under the day's first bodyweight lift only.
 //   7  Three bodyweight lifts never done in one session: the first-time paragraph on the first, a short line on the
@@ -26,6 +27,7 @@
 //      Bests, that its totals count your bodyweight (all of it on pull-ups, chin-ups and dips, a share on push-ups and
 //      the rest), and nowhere else on Stats; the workout shows the sets as done, with no share of bodyweight; the Guide
 //      lists each share and where it comes from; pull-ups, chin-ups and dips count the whole body, as the note says.
+//  14  A second weigh-in on a day takes the first one's place and says so, and Undo brings the first back (3.0, NEW-491).
 // BODYWEIGHT_ONLY=1,2 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -57,13 +59,21 @@ async function pickPullups(P, mode) {
   await wait(200);
   await P.page.click('#modal [data-act="pickDo"][data-ex="pullup"]'); await wait(300);
 }
+// Settings' way to a weigh-in (3.0): "You", then its "Bodyweight" row, which opens the bodyweight sheet. The row's words are returned.
+async function fromSettings(P) {
+  await P.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); }); await wait(150);
+  await P.page.click('#view [data-act="setOpen"][data-g="you"]'); await wait(200);
+  const row = await P.page.evaluate(() => { const r = document.querySelector('#view [data-act="bwOpen"]'); if (r) r.scrollIntoView({ block: 'center' }); return r ? r.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  await P.page.click('#view [data-act="bwOpen"]'); await wait(250);
+  return row;
+}
 
 (async () => {
   if (run(1)) {
     const P = await phone();
-    // The first page's Pick a ready-made routine, then Full body, 3 days, trained (its day B has pull-ups).
-    await P.page.evaluate(() => window.__ironlog.ACT.obSample({ dataset: {} })); await wait(250);
-    await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await P.page.click('#modal [data-act="whenAny"]'); await wait(300);
+    // The first page's "Pick a Routine", then Full body, 3 days, trained (its day B has pull-ups).
+    await P.page.click('#obPage [data-act="obDays"]'); await wait(250);
+    await P.page.click('#obPage [data-act="tplPick"][data-k="full3t"]'); await wait(250); await P.page.click('#modal [data-act="whenAny"]'); await wait(300);
     const t = await toastNow(P);
     const card = await P.page.evaluate(() => !!document.getElementById('bwDue'));
     ok(/is ready/.test(t) && !NOTE.test(t), '1. the routine\'s own message stays, with no bodyweight note over it (2.46: "Pull-up counts your bodyweight ..." in its place)', t);
@@ -88,16 +98,18 @@ async function pickPullups(P, mode) {
     await wait(250);
     await P.page.click('#modal [data-act="tplPick"][data-k="full3t"]'); await P.page.click('#modal [data-act="whenAny"]'); await wait(300);
     const t = await toastNow(P);
-    ok(/Tap Make Active/.test(t) && !NOTE.test(t), '3. adding a ready-made routine on Plan keeps "Tap Make Active", nothing over it (2.46: the note alone)', t);
+    ok(/is your routine now\./.test(t) && /Undo/.test(t) && !NOTE.test(t), '3. adding a ready-made routine on Plan keeps its own message ("is your routine now", with Undo), nothing over it (2.46: the note alone)', t);
     await P.ctx.close(); await P.browser.close();
   }
 
   if (run(4)) {
     const P = await phone({ onboarded: true });
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(250);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(250);
     await P.page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
     await pickPullups(P, 'addBlock');
     const t = await toastNow(P);
+    // The pull-ups are the last lift, a line until opened: opened, as a lifter does on reaching them.
+    await P.page.evaluate(() => { const L = window.__ironlog; const i = L.state.draft.ex.findIndex(b => b.exId === 'pullup'); if (i >= 0 && !document.querySelector(`#blk-${i} [data-act="bFold"]`)) L.ACT.bOpen({ dataset: { b: String(i) } }); }); await wait(200);
     const line = await P.page.evaluate(() => { const L = window.__ironlog; const i = L.state.draft.ex.findIndex(b => b.exId === 'pullup'); const e = document.querySelector(`#blk-${i} .bwwarn`); return { i, line: e ? e.innerText : '' }; });
     ok(!NOTE.test(t), '4. adding pull-ups in a session raises no bodyweight toast (2.46: "Pull-up counts your bodyweight ...")', t);
     ok(line.i >= 0 && /counts only the weight you add/.test(line.line), '4. a guard: the line under the pull-ups still says it', line);
@@ -137,11 +149,14 @@ async function pickPullups(P, mode) {
     await pickPullups(P, 'addBlock');
     const line = await P.page.evaluate(() => { const L = window.__ironlog; const d = L.state.draft; const i = d.ex.findIndex(b => b.exId === 'pullup'); const e = document.querySelector(`#blk-${i} .bwwarn`); return { editing: d.editingId, i, line: e ? e.innerText.replace(/\s+/g, ' ').trim() : '' }; });
     ok(line.editing === 's1' && line.i >= 0 && /counts only the weight you add/.test(line.line) && /Add Bodyweight/.test(line.line), '6. REV11-2: pull-ups added while editing a saved session get the line under them, with Add Bodyweight (2.47: nothing said anywhere until saved)', line);
-    let sheet = '';
+    /* 3.0's sheet has the weigh-in's date as a field ("Saved as the weigh-in for Nov 8, 2026" in words before): it opens
+       on the session's day, and Save dates the weigh-in that day. */
+    const sheet = { text: '', day: '', saved: [] };
     if (line.line) { await P.page.click(`#blk-${line.i} .bwwarn [data-act="bwOpen"]`); await wait(200);
-      sheet = await P.page.evaluate(() => { const m = document.getElementById('modal'); return m ? m.innerText.replace(/\s+/g, ' ') : ''; }); }
-    const nov8 = await P.page.evaluate(() => window.__ironlog.fmtDate('2026-11-08'));
-    ok(sheet.includes(`Saved as the weigh-in for ${nov8}`), '6. and its Add Bodyweight saves the weigh-in for the session\'s day, as the session\'s Bodyweight button does', sheet.slice(0, 300));
+      Object.assign(sheet, await P.page.evaluate(() => { const m = document.getElementById('modal'), d = document.querySelector('#modal input#bwSheetDate'); return { text: m ? m.innerText.replace(/\s+/g, ' ') : '', day: d ? d.value : '' }; }));
+      await P.page.fill('#modal input#bwSheetVal', '180'); await P.page.click('#modal [data-act="addBW"]'); await wait(250);
+      sheet.saved = await P.page.evaluate(() => window.__ironlog.state.bodyweights.map(b => [b.date, Math.round(b.kg / 0.45359237)].join(' '))); }
+    ok(/^Your Bodyweight/.test(sheet.text) && sheet.day === '2026-11-08' && sheet.saved.join() === '2026-11-08 180', '6. and its Add Bodyweight saves the weigh-in for the session\'s day, as the session\'s Bodyweight button does', sheet);
     ok(!P.errors.length, '6. no page errors', P.errors);
     await P.ctx.close(); await P.browser.close();
   }
@@ -152,9 +167,15 @@ async function pickPullups(P, mode) {
       S.routines = [{ id: 'R1', name: 'Mine', schedule: 'cycle', days: [{ id: 'A', name: 'Bodyweight', rest: false, items: ['pullup', 'dips', 'pushup'].map((exId, k) => ({ uid: 'A' + k, exId, sets: 3, repMin: 6, repMax: 12, rir: 2, rest: 120, ss: null })) }] }];
       S.activeRoutineId = 'R1'; S.sessions = []; L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     await wait(150);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(300);
-    const hints = await P.page.evaluate(() => [0, 1, 2].map(i => { const e = document.querySelector(`#blk-${i} p.hint`); return e ? e.textContent.trim() : ''; }));
-    ok(hints.length === 3 && hints.every(h => h === 'First time: bodyweight only, 6 to 12 reps, about 2 to spare.'), '7. three new bodyweight lifts: one short first-time line on each (2.48: a paragraph three times; V, 2026-11-14: one short line)', hints);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(300);
+    /* What a lift never done is told is its strip in 3.0, read with the lift open: "First time" over the least a set, and
+       one line of what to do. */
+    const strips = n => P.page.evaluate(async n => { const L = window.__ironlog, out = [];
+      for (let i = 0; i < n; i++) { if (!document.querySelector(`#blk-${i} [data-act="bFold"]`)) { L.ACT.bOpen({ dataset: { b: String(i) } }); await new Promise(r => setTimeout(r, 120)); }
+        const e = document.getElementById(`strip-${i}`); out.push(e ? [...e.querySelectorAll('.l, p.x')].map(x => x.textContent.trim()).join(': ') : ''); }
+      return out; }, n);
+    const hints = await strips(3);
+    ok(hints.length === 3 && hints.every(h => h === 'First time: Bodyweight only, 6 to 12 reps. Stop with about 2 reps to spare.'), '7. three new bodyweight lifts: one short first-time line on each (2.48: a paragraph three times; V, 2026-11-14: one short line)', hints);
     await P.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); L.render(); });
     /* Each kind of first session says its own paragraph once: a new loaded lift's does not stand for a bodyweight or
        assisted lift's, whose advice differs (an easier version; setting the help). Leg extensions, then pull-ups, dips,
@@ -163,9 +184,9 @@ async function pickPullups(P, mode) {
       S.routines[0].days[0].items = ['legExt', 'pullup', 'dips', 'assistPullup', 'assistDip'].map((exId, k) => ({ uid: 'B' + k, exId, sets: 3, repMin: 6, repMax: 12, rir: 2, rest: 120, ss: null }));
       L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     await wait(150);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(300);
-    const mixed = await P.page.evaluate(() => [0, 1, 2, 3, 4].map(i => { const e = document.querySelector(`#blk-${i} p.hint`); return e ? e.textContent.trim() : ''; }));
-    ok(mixed[0] === 'First time: pick a load for 6 to 12 reps, about 2 to spare.' && mixed[1] === 'First time: bodyweight only, 6 to 12 reps, about 2 to spare.' && mixed[2] === mixed[1] && mixed[3] === 'First time: set the help for 6 to 12 reps, about 2 to spare.' && mixed[4] === mixed[3], '7. a new loaded lift, two bodyweight and two assisted: each kind\'s paragraph once, then its short line', mixed);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(300);
+    const mixed = await strips(5);
+    ok(mixed[0] === 'First time: Pick a weight for 6 to 12 reps. Stop with about 2 reps to spare.' && mixed[1] === 'First time: Bodyweight only, 6 to 12 reps. Stop with about 2 reps to spare.' && mixed[2] === mixed[1] && mixed[3] === 'First time: Set enough help to get 6 to 12 reps. Stop with about 2 reps to spare.' && mixed[4] === mixed[3], '7. a new loaded lift, two bodyweight and two assisted: each kind\'s paragraph once, then its short line', mixed);
     ok(!P.errors.length, '7. no page errors', P.errors);
     await P.ctx.close(); await P.browser.close();
   }
@@ -190,12 +211,14 @@ async function pickPullups(P, mode) {
     ok(before.u === 'lb' && reach === true && after.u === 'kg' && after.set === 'kg' && after.field === '90.7' && /Latest 81\.6\skg/.test(after.text) && after.app === 'lb' && after.lift === 'lb' && /^Bodyweight in kg/.test(t1),
       '8. the unit beside the field, tapped: weigh-ins in kg, 200 typed in lb shown as 90.7 kg, the latest 180 lb as 81.6 kg, the app and the lifts still in lb, with Undo', { before, reach, after, t1 });
     await P.page.click('#modal [data-act="addBW"]'); await wait(250);
-    const saved = await P.page.evaluate(() => { const L = window.__ironlog; const b = [...L.state.bodyweights].sort((a, b) => (a.date < b.date ? 1 : -1))[0]; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); const s = document.getElementById('bwSet'); if (s) s.scrollIntoView(); return { kg: b.kg, line: s ? s.parentElement.innerText : '' }; });
-    await wait(150);
+    const saved = await P.page.evaluate(() => { const L = window.__ironlog; const b = [...L.state.bodyweights].sort((a, b) => (a.date < b.date ? 1 : -1))[0]; return { kg: b.kg }; });
+    // Settings in 3.0: "You" has the bodyweight as a row with the latest weigh-in, and the row opens the sheet.
+    saved.row = await fromSettings(P);
+    saved.line = await P.page.evaluate(() => { const m = document.querySelector('#modal .sheet'); return m ? m.innerText : ''; });
     // The number typed, converted and never read again in the other unit: 200 lb exactly, read in kg as 90.7 (REV17-1).
-    ok(Math.abs(saved.kg - 200 * 0.45359237) < 1e-9 && /Latest 90\.7\skg/.test(saved.line), '8. saved as the 200 typed, converted (90.7 kg shown), and Settings reads it in kg', saved);
-    await P.page.click('#bwSet [data-act="bodyUnit"]'); await wait(250);
-    const back = await P.page.evaluate(() => { const L = window.__ironlog; return { set: 'bwUnit' in L.state.settings, line: document.getElementById('bwSet').parentElement.innerText }; });
+    ok(Math.abs(saved.kg - 200 * 0.45359237) < 1e-9 && /^Bodyweight .*90\.7\skg$/.test(saved.row) && /Latest 90\.7\skg/.test(saved.line), '8. saved as the 200 typed, converted (90.7 kg shown), and Settings reads it in kg', saved);
+    await P.page.click('#modal [data-act="bodyUnit"]'); await wait(250);
+    const back = await P.page.evaluate(() => { const L = window.__ironlog; return { set: 'bwUnit' in L.state.settings, line: document.querySelector('#modal .sheet').innerText }; });
     ok(!back.set && /Latest 200\slb/.test(back.line), '8. tapped again, weigh-ins follow the app\'s unit again and the setting is gone: 90.7 kg reads 200 lb', back);
     await P.page.click('#toast [data-act="undo"]'); await wait(250);
     const undone = await P.page.evaluate(() => window.__ironlog.state.settings.bwUnit || null);
@@ -206,13 +229,13 @@ async function pickPullups(P, mode) {
 
   if (run(9)) {
     /* REV17-1: a number typed, the unit tapped, then Undo: the field shows what was typed again, in the unit it was typed
-       in, and Save stores that (180 lb, never 81.6 lb); tapped there and back it is still 180 (no drift). On Today's Body
-       card and the sheet alike. */
+       in, and Save stores that (180 lb, never 81.6 lb); tapped there and back it is still 180 (no drift). On the sheet, and
+       on the sheet as Settings opens it (3.0: "You", "Bodyweight"; a field on Settings' own page before). */
     const P = await phone({ onboarded: true, bw: 181 });
     const out = {};
     for (const [where, open, q] of [
       ['the sheet', () => P.page.evaluate(() => window.__ironlog.openModal({ kind: 'bw' })), '#modal input#bwSheetVal'],
-      ['Settings', () => P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); document.getElementById('bwSetVal').scrollIntoView({ block: 'center' }); }), '#view input#bwSetVal']
+      ['Settings', () => fromSettings(P), '#modal input#bwSheetVal']
     ]) {
       await open(); await wait(250);
       await P.page.click(q); await P.page.fill(q, ''); await P.page.keyboard.type('180');
@@ -238,8 +261,8 @@ async function pickPullups(P, mode) {
 
   if (run(10)) {
     /* The scale's unit beside a weigh-in field takes 44 px or more each way, and no other control lies in the points that
-       reach it, at 390 and 320 px: on Today's Body card (the Date field above the weight at 320), in Settings (the goal
-       and the reminder above the weigh-in) and in the sheet. A tap at the bottom of a control just above it does what
+       reach it, at 390 and 320 px: on Today's Body card (the Date field above the weight at 320), in Settings (since 3.0
+       its "Bodyweight" row opens the sheet: the field on the page itself is gone) and in the sheet. A tap at the bottom of a control just above it does what
        that control does, never switching the scale. */
     const out = {};
     for (const w of [390, 320]) {
@@ -247,7 +270,7 @@ async function pickPullups(P, mode) {
       await P.page.setViewportSize({ width: w, height: 844 });
       for (const [where, show, id] of [
         ["Today's Body card", () => P.page.evaluate(() => { const L = window.__ironlog; L.state.settings.hidden = (L.state.settings.hidden || []).filter(k => k !== 'today:body'); L.ui.tab = 'today'; L.ui.folds['today:body'] = true; L.render(); }), 'bwVal'],
-        ['Settings', () => P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }), 'bwSetVal'],
+        ['Settings', () => fromSettings(P), 'bwSheetVal'],
         ['the sheet', () => P.page.evaluate(() => window.__ironlog.openModal({ kind: 'bw' })), 'bwSheetVal']
       ]) {
         await show(); await wait(250);
@@ -281,13 +304,16 @@ async function pickPullups(P, mode) {
 
   if (run(11)) {
     /* The workout's ask for bodyweight says what it is in a few words; why it counts is in its i (V, 2026-11-14: no
-       over-explaining). */
+       over-explaining). Since 3.0 the workout asks only where Today could not (tests/said.js, "and the workout opened
+       right after does not ask the same again"): the pull-ups here are added on the day, to a plan with none. */
     const P = await phone({ onboarded: true });
     await P.page.evaluate(() => { const L = window.__ironlog; const S = L.state;
-      S.routines = [{ id: 'R1', name: 'Mine', schedule: 'cycle', days: [{ id: 'A', name: 'Pull', rest: false, items: [{ uid: 'A0', exId: 'pullup', sets: 3, repMin: 6, repMax: 12, rir: 2, rest: 120, ss: null }] }] }];
+      S.routines = [{ id: 'R1', name: 'Mine', schedule: 'cycle', days: [{ id: 'A', name: 'Pull', rest: false, items: [{ uid: 'A0', exId: 'latPulldown', sets: 3, repMin: 6, repMax: 12, rir: 2, rest: 120, ss: null }] }] }];
       S.activeRoutineId = 'R1'; S.sessions = []; L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     await wait(150);
-    await P.page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(300);
+    await P.page.click('#view [data-act="startSession"]:not([data-light])'); await wait(300);
+    await pickPullups(P, 'addBlock');
+    if (await P.page.evaluate(() => !!window.__ironlog.ui.modal)) { await P.page.click('#modal [data-act="mClose"]'); await wait(200); }
     const words = await P.page.evaluate(() => { const p = document.querySelector('#bwAsk p'); if (!p) return ''; const c = p.cloneNode(true); c.querySelectorAll('button').forEach(b => b.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); });
     ok(words === 'Your Bodyweight, for bodyweight lifts', '11. the workout asks for bodyweight in a few words, its reasons in its i', words);
     ok(!P.errors.length, '11. no page errors', P.errors);
@@ -303,7 +329,10 @@ async function pickPullups(P, mode) {
     await P.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '135'); await P.page.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '10');
     await P.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(250);
     await P.page.click('#view [data-act="finish"]'); await wait(300);
-    for (let k = 0; k < 4 && await P.page.evaluate(() => !!window.__ironlog.ui.modal); k++) { await P.page.click('#modal [data-act="mOk"], #modal [data-act="mClose"], #modal .x').catch(() => {}); await wait(250); }
+    // "Complete Workout" asks about the sets left in one sheet: saved as it is. Then the recap is closed.
+    for (let k = 0; k < 4 && await P.page.evaluate(() => !!window.__ironlog.ui.modal); k++) {
+      const tap = await P.page.evaluate(() => ['finSave', 'recapKeep', 'mOk', 'mClose'].map(a => `#modal [data-act="${a}"]`).find(q => document.querySelector(q)) || '#modal .x');
+      await P.page.click(tap).catch(() => {}); await wait(250); }
     const saved = await P.page.evaluate(() => window.__ironlog.state.sessions.length);
     await P.page.evaluate(() => { const L = window.__ironlog; L.closeModal && L.closeModal(); L.ui.tab = 'today'; L.render(); }); await wait(200);
     const free = await P.page.evaluate(() => window.__ironlog.state.settings.todayStart);
@@ -330,7 +359,7 @@ async function pickPullups(P, mode) {
       L.state = L.normalize(S); L.invalidate(); L.ui.tab = 'dash'; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
     await wait(300);
     const said = await P.page.evaluate(() => [...document.querySelectorAll('#view p, #view span, #view li')].filter(e => !e.children.length || e.tagName === 'P').map(e => e.textContent.trim()).filter(t => /bodyweight on pull-ups|counts? your bodyweight|share of (your )?bodyweight/i.test(t)));
-    ok(said.length === 1 && /all of your bodyweight on pull-ups, chin-ups, and dips/.test(said[0]) && /a share of it on the others/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
+    ok(said.length === 1 && /all of your bodyweight on pull-ups, chin-ups, and dips/.test(said[0]) && /part of it on the rest/.test(said[0]), 'Stats says once that a bodyweight lift\'s totals count your bodyweight: all of it on pull-ups, chin-ups and dips, a share on push-ups and the rest', said);
     // The workout: pull-ups shown as done, with no share of bodyweight anywhere on the screen.
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await wait(150);
@@ -344,6 +373,18 @@ async function pickPullups(P, mode) {
     ok(/Bodyweight Lifts in Totals/.test(guide) && /all of it on pull-ups, chin-ups, and dips/.test(guide) && /64% on a push-up/.test(guide) && /70% with the feet raised/.test(guide) && /body-segment/.test(guide), 'the Guide lists how each bodyweight lift is counted and where it comes from', guide.slice(0, 200));
     const errs = P.errors.filter(e => !/Failed to load resource/.test(e));
     ok(!errs.length, 'no page errors (13)', errs);
+    await P.browser.close();
+  }
+
+  if (run(14)) {
+    const P = await phone({ onboarded: true });
+    const weigh = async v => { await P.page.evaluate(() => window.__ironlog.openModal({ kind: 'bw' })); await wait(200); await P.page.fill('#modal input[inputmode="decimal"]', v); await P.page.click('#modal [data-act="addBW"]'); await wait(250); return { said: await toastNow(P), lb: await P.page.evaluate(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237))) }; };
+    const one = await weigh('181'), two = await weigh('179');
+    ok(one.lb.join() === '181' && !/Undo/.test(one.said) && two.lb.join() === '179' && /replaced/.test(two.said) && /Undo/.test(two.said), "14. the day's second weigh-in replaces the first, and says so", { one, two });
+    await P.page.click('#toast [data-act="undo"]').catch(() => {}); await wait(250);
+    const back = await P.page.evaluate(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237)));
+    ok(back.join() === '181', '14. Undo brings the first back', back);
+    ok(!P.errors.length, '14. no page errors', P.errors);
     await P.browser.close();
   }
 

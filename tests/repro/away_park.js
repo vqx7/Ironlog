@@ -64,7 +64,7 @@ const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s 
   if (!(await page.evaluate(() => !!window.__ironlog))) {
     const lost = await page.evaluate(() => { const el = document.getElementById('lost'); return el ? el.innerText.replace(/\s+/g, ' ').trim() : ''; });
     note('the visit whose log did not open shows only:', JSON.stringify(lost));
-    ok(/did not open/.test(lost), 'the visit whose log did not open says so over its page, and nothing can be tapped there', lost);
+    ok(/didn't open/.test(lost), 'the visit whose log did not open says so over its page, and nothing can be tapped there', lost);
   } else {
   await closeSheets(page);
   note('the visit whose log did not open:', JSON.stringify({ menu: await menuOf(page), workout: await tickedOf(page) }));
@@ -118,7 +118,7 @@ const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s 
       const m = await page.evaluate(() => { const u = window.__ironlog.ui.modal; return u ? { kind: u.kind, title: u.title || '', ok: (document.querySelector('#modal [data-act="mOk"]') || {}).innerText || '' } : null; });
       if (!m) break;
       sheets.push(m);
-      if (m.kind === 'confirm') await page.click('#modal [data-act="mOk"]'); else await page.evaluate(() => window.__ironlog.ACT.mClose());
+      if (m.kind === 'confirm') await page.click('#modal [data-act="mOk"]'); else if (m.kind === 'finish') await page.click('#modal [data-act="finSave"]'); else await page.evaluate(() => window.__ironlog.ACT.mClose());
       await wait(400);
     }
     note('the second Finish:', JSON.stringify({ clicked, sheets, tab: await page.evaluate(() => window.__ironlog.ui.tab) }));

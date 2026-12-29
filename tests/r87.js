@@ -29,6 +29,10 @@ const run = n => !ONLY || ONLY.includes(String(n));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const DAY = '2026-11-09';
 
+/** The lifts on screen: those open, those of the open that fold by their name, and those that are a line (ahead or done). */
+const shape = D => D.page.evaluate(() => { const all = [...document.querySelectorAll('#view section.block')], open = all.filter(s => !s.classList.contains('folded') && !s.classList.contains('ah')); return { n: all.length, open: open.length, named: open.filter(s => s.querySelector('h3 [data-act="bFold"]')).length, lines: all.filter(s => s.classList.contains('ah') || s.classList.contains('folded')).length }; });
+/** Opens lift bi where it is a line, then folds it by its name: folded by hand. */
+const foldByHand = async (D, bi) => { if (await D.page.$(`#view #blk-${bi} [data-act="bOpen"]`)) { await D.page.click(`#view #blk-${bi} [data-act="bOpen"]`); await wait(300); } await D.page.click(`#view #blk-${bi} [data-act="bFold"]`); await wait(300); };
 /** The app with the demo log as the lifter's own, in kg, on Today. */
 async function app(o = {}) {
   const D = await open(FILE, { w: 390, h: 844, dark: !!o.dark, clock: DAY + 'T10:00:00' });
@@ -50,23 +54,23 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
   if (run(1)) {
     const D = await app();
     await D.page.click('[data-act="startSession"]'); await wait(500);
-    const n = await D.page.evaluate(() => window.__ironlog.state.draft.ex.length);
-    const btns = await D.page.evaluate(() => [...document.querySelectorAll('#view section.block:not(.folded) .bh-btns [data-act="bFold"]')].length);
-    ok(n >= 3 && btns === n, '1. every exercise not done has the fold button at its top right', { n, btns });
+    const at = await shape(D);
+    ok(at.n >= 3 && at.open === 1 && at.named === 1 && at.lines === at.n - 1, '1. the lift open folds by its name, and every other lift not done is already a line', at);
+    await D.page.click('#view [data-act="bOpen"][data-b="1"]'); await wait(300);
     // A load typed in the second lift, then the lift folded.
     await D.page.fill('#view input[data-f="w"][data-b="1"][data-s="0"]', '40'); await wait(300);
     const before = await draftEx(D);
     await D.page.click('#view [data-act="bFold"][data-b="1"]'); await wait(300);
-    const row = await D.page.evaluate(() => { const s = document.getElementById('blk-1'); const b = s && s.querySelector('.bfold'); return s && { folded: s.classList.contains('folded'), text: b ? b.innerText.replace(/\s+/g, ' ').trim() : '', tick: !!(b && b.querySelector('.bf-ck:not(.bf-todo)')), label: b && b.getAttribute('aria-label') }; });
+    const row = await D.page.evaluate(() => { const s = document.getElementById('blk-1'); const b = s && s.querySelector('.ahn'); return s && { folded: s.classList.contains('ah'), name: b ? b.querySelector('b').innerText.trim() : '', text: b ? b.querySelector('span').innerText.replace(/\s+/g, ' ').trim() : '', rows: s.querySelectorAll('.sg:not(.head)').length, tick: !!s.querySelector('.bf-ck:not(.bf-todo), .sg.done'), ex: window.__ironlog.exName(window.__ironlog.state.draft.ex[1].exId) }; });
     const sets1 = await D.page.evaluate(() => window.__ironlog.state.draft.ex[1].sets.filter(s => !s.warm && !s.drop).length);
-    ok(row && row.folded && new RegExp(`0 of ${sets1} sets`).test(row.text) && !row.tick, '1. tapped, an exercise not done folds to one row: its name, 0 of its sets done, no tick', row);
+    ok(row && row.folded && row.name.endsWith(row.ex) && new RegExp(`^${sets1} × \\d`).test(row.text) && row.rows === 1 && !row.tick, '1. tapped, an exercise not done folds to a line: its name, how many sets it asks, its next set alone, no tick', row);
     ok(await draftEx(D) === before, '1. folding changes nothing in the workout', { before, after: await draftEx(D) });
     await D.page.click('#view #blk-1 [data-act="bOpen"]'); await wait(300);
     const back = await D.page.evaluate(() => { const f = document.querySelector('#view input[data-f="w"][data-b="1"][data-s="0"]'); return { folded: document.getElementById('blk-1').classList.contains('folded'), w: f && f.value }; });
     ok(!back.folded && back.w === '40', '1. tapped again, it opens with the load typed as it was', back);
     // The lift the pills are on, folded by hand: the pills go to the next lift not folded.
     const on0 = await pillsOn(D);
-    await D.page.click(`#view [data-act="bFold"][data-b="${on0[0]}"]`); await wait(300);
+    await foldByHand(D, on0[0]);
     const on1 = await pillsOn(D);
     ok(on0.length === 1 && on1.length === 1 && on1[0] !== on0[0], '1. the lift the pills are on, folded by hand: they go to the next lift not folded', { on0, on1 });
     // A blank session: each exercise added, as a lifter adds it from the picker, has its fold button.
@@ -77,8 +81,8 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
       await wait(200); await D.page.fill('#pickQ', q); await wait(200); await D.page.click(`#modal [data-act="pickDo"][data-ex="${id}"]`); await wait(300);
       await D.page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
     }
-    const blank = await D.page.evaluate(() => ({ n: window.__ironlog.state.draft.ex.length, btns: [...document.querySelectorAll('#view section.block:not(.folded) .bh-btns [data-act="bFold"]')].length }));
-    ok(blank.n === 2 && blank.btns === 2, '1. in a blank session, each exercise added has the fold button', blank);
+    const blank = await shape(D);
+    ok(blank.n === 2 && blank.open === 1 && blank.named === 1 && blank.lines === 1, '1. in a blank session, each exercise added is a line or folds by its name, one open', blank);
     ok(!D.errors.length, '1. no page errors', D.errors);
     await D.browser.close();
   }
@@ -154,11 +158,11 @@ const pillsOn = D => D.page.evaluate(() => [...document.querySelectorAll('#view 
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'kg'; L.state.settings.timerMode = 'auto'; L.makeDemo(); for (const x of L.state.sessions) delete x.demo; for (const x of L.state.bodyweights) delete x.demo; localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); L.saveNow(); L.invalidate(); L.ui.tab = 'today'; L.render(); });
     await wait(300); await D.page.click('[data-act="startSession"]'); await wait(500);
     const names = await D.page.evaluate(() => window.__ironlog.state.draft.ex.slice(0, 3).map(b => window.__ironlog.exName(b.exId)));
-    await D.page.click('#blk-1 [data-act="bFold"]'); await wait(300);
+    await foldByHand(D, 1);
     const n = await D.page.evaluate(() => window.__ironlog.state.draft.ex[0].sets.length);
     for (let si = 0; si < n; si++) { await D.page.click(`#view [data-act="sDone"][data-b="0"][data-s="${si}"]`); await wait(250); }
     const rest = await D.page.evaluate(() => ((document.getElementById('timer') || {}).textContent || '').replace(/\s+/g, ' '));
-    ok(rest.includes('next: ' + names[2]) && !rest.includes(names[1] + ' '), `5. after the lift above a lift folded by hand is done, the rest card names the one after it (${names[2]})`, rest.slice(0, 120));
+    ok(rest.includes('Next: ' + names[2]) && !rest.includes(names[1] + ' '), `5. after the lift above a lift folded by hand is done, the rest card names the one after it (${names[2]})`, rest.slice(0, 120));
     await wait(1800);
     const r = await D.page.evaluate(() => ({ pills: [...document.querySelectorAll('#view .stepr')].map(e => +e.closest('[id^="blk-"]').id.slice(4)), top2: Math.round(document.getElementById('blk-2').getBoundingClientRect().top), bar: Math.round((document.querySelector('.wkbar, #wkbar') || document.body).getBoundingClientRect().bottom) }));
     ok(JSON.stringify(r.pills) === '[2]' && r.top2 < 150, '5. the screen brings that lift up and the pills are on it', r);

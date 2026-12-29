@@ -10,6 +10,7 @@
 import { picsStart, picsTidy } from './pics';
 import { ACT, eventListeners, pageListeners } from './events';
 import { afterSheet, renderInner, sectionsStart, SHEETS } from './screens';
+import { startFailed } from './startfail';
 import { pullStart } from './week';
 import { APP_NAME, SITE_HOST, THREE_URLS } from './config';
 import { html, render as drawLine } from 'lit-html';
@@ -31,7 +32,11 @@ import {
   noE1,
   patternOf,
   profHeavy,
-  TRACK_ONLY
+  TRACK_ONLY,
+  kindFields,
+  kindOf,
+  kindable,
+  platesMode
 } from './library';
 import {
   defaultRoutine,
@@ -80,18 +85,16 @@ import {
   workLoad
 } from './formulas';
 import { comeDown, expected, goOn, lands, oneMore, setsLeft } from './nextload';
-import * as lines from './lines';
 import { EXTRA_MAX, sessCmp } from './records';
 import { dbListOf, gymClean, platesPerSide } from './gym';
 import { goalOf } from './judge';
-import { kindFields, kindOf, kindable, platesMode } from './library';
 import { FOCUS_MAX, PROF_DAYS, profClean } from './profile';
 import { editFp, hintOnce, joinAdjacent, overSets, savedEx, whyTarget } from './session';
 import { sameExOnce } from './machines';
 import { estInLoad, loadNote, loadWords } from './loads';
 import { impDate, impFromTable, impFromText, impHeader, impNorm, impRows, impTextSets, impXlsx } from './importing';
 import { fmtDate, rangeWords, repSpan, sessTm } from './format';
-import { sessionWord } from './logindex';
+import { sessionWord, sessionTag } from './logindex';
 import { avgWeeksTxt } from './weeks';
 import { chunksOf } from './chunks';
 import { Hx, storedJson } from './merge';
@@ -118,9 +121,11 @@ import {
   capOf,
   coach,
   cycleState,
+  dayStates,
+  offeredDay,
   dateIndex,
   dayMinutes,
-  dayReasons,
+  dayWhy,
   daysOff,
   defPlan,
   deloadToday,
@@ -274,10 +279,41 @@ import {
   weekStart,
   weekStats,
   weekStreak,
+  rewards,
+  crossed,
   greyR,
   asked,
-  lastRFor
+  lastRFor,
+  cycleProjection,
+  weekPlan,
+  weekSlots,
+  weekSkipped,
+  planAhead,
+  goalState,
+  skipped,
+  bestsOn,
+  exOn,
+  machineKey,
+  todayCard,
+  logGap,
+  lapsed,
+  nextWith,
+  dueThen,
+  setsBefore,
+  fullWeeks,
+  shortLine,
+  weakLineOf,
+  newLift,
+  lighterDone,
+  losing,
+  weakSpots,
+  jumpOfDays,
+  liftJump,
+  brief,
+  askSaid
 } from './live';
+import { changedDay, keyed } from './plans';
+import { goalGap } from './goals';
 import { bodyGoal, bodyRate } from './trend';
 import { ownBand } from './targets';
 import { joinExercises, keepExtra, normalize, plainTemplate, starterRoutine, starterSigs } from './normalize';
@@ -323,14 +359,10 @@ import { noteOnce, say, sayWith, toast, toastHide, toastPending, undoToastHide }
 import { timer, timerResume, wakeOn } from './timer';
 import { tipsStart } from './tips';
 import { howToUrl } from './sheetslift';
-import { liftTrend } from './sheetsexercise';
 import { installSheet, siteHost } from './sheetsapp';
 import {
-  bestLine,
-  cycleProjection,
   effTgt,
   fmtDateLong,
-  goalState,
   libFiltered,
   noLog,
   prsWithin,
@@ -343,11 +375,7 @@ import {
   setStr,
   sizeRows,
   sizeWhat,
-  tonnageNow,
-  weekPlan,
-  weekSlots,
-  weekSkipped,
-  planAhead
+  tonnageNow
 } from './display';
 import { markupOf, viewStart } from './view';
 import {
@@ -355,6 +383,7 @@ import {
   closeModal,
   lostShow,
   openModal,
+  pageStart,
   render,
   rerenderKeepScroll,
   setRoot,
@@ -362,11 +391,15 @@ import {
   setSheets
 } from './page';
 import { updateStart } from './update';
-import { bwEvery, profApplyList, SAFETY_TXT } from './settings';
-import { planEvidenceNote, sessionCapNote } from './plan';
-import { bestsBoard, exHeadline, goalLine, whtrLine } from './stats';
+import { bwEvery } from './bwnudge';
+import { SAFETY_TXT } from './setdata';
+import { profApplyList } from './settraining';
+import { planEvidenceNote, sessionCapNote } from './volume';
+import { bestsBoard } from './statsrecords';
+import { whtrLine } from './statsbody';
 import { B3, B3_PARTS, exMusParts, map3dColors, map3dPick } from './map';
-import { bwDueCard, obActive, obGate, obTour, parseHeight } from './today';
+import { parseHeight } from './body';
+import { obActive, obGate } from './firstpage';
 import {
   adjOn,
   blockProgress,
@@ -392,7 +425,7 @@ import {
 import { readyCard } from './workout';
 import { fbContext, fbShrink } from './report';
 import { rowsBusy, rowsDiag } from './rows';
-import { LEVEL } from './rowsnotes';
+import { LEVEL, levelNeeded } from './rowsnotes';
 import { errlogStart } from './errlog';
 import { timed } from './timing';
 import { accountStart, acctInit, syncLine, waiting } from './account';
@@ -423,6 +456,7 @@ import {
 } from './breaks';
 import { frameSettle, frameStart, pageTo, pageY } from './frame';
 import { setCredit } from './setkinds';
+import * as lines from './lines';
 
 declare global {
   interface Window {
@@ -499,6 +533,7 @@ function exposeForTests(): void {
     rowsDiag,
     // The level of sync this build asks an account for (rowsnotes.ts LEVEL), which the suites write layouts around.
     rowsLevel: LEVEL,
+    levelNeeded,
     undoNext,
     liftRead,
     draftMachine,
@@ -527,7 +562,6 @@ function exposeForTests(): void {
     log,
     dateIndex,
     sessionsOn,
-    bestLine,
     whyTarget,
     recent4w,
     weekSessions,
@@ -578,14 +612,22 @@ function exposeForTests(): void {
     sessCmp,
     avgWeeks,
     weekStreak,
+    rewards,
+    crossed,
     weekRecorded,
-    coach,
+    // The change as one sentence too, for the suites.
+    coach: () => {
+      const c = coach();
+      return { ...c, text: [c.head, c.said].filter(Boolean).join('. ') };
+    },
     noLog,
     adjOn,
     bwAt,
     // The first block of a lift's card: the suites ask for lifts of plain sets, which have one.
     newBlock: (...a: Parameters<typeof newBlocks>) => newBlocks(...a)[0],
     newBlocks,
+    dayStates,
+    offeredDay,
     cycleState,
     sortedSessions,
     addDays,
@@ -600,7 +642,6 @@ function exposeForTests(): void {
     setStr,
     libExercises,
     obGate,
-    obTour,
     andList,
     starterRoutine,
     starterSigs,
@@ -668,7 +709,6 @@ function exposeForTests(): void {
     patternOf,
     noE1,
     whtrLine: (p: Parameters<typeof whtrLine>[0]) => markupOf(whtrLine(p)),
-    exHeadline: (id: string) => markupOf(exHeadline(id)),
     remainMin,
     shortPlan,
     weekPlan,
@@ -819,9 +859,8 @@ function exposeForTests(): void {
     routineClutter,
     // Given a row's block too, as the suites call it for any build.
     rowBlank: (_b: DraftBlock, x: DraftBlock['sets'][number]) => rowBlank(x),
-    dayReasons,
+    dayWhy,
     impTextSets,
-    liftTrend: (id: string) => markupOf(liftTrend(id)),
     prsWithin,
     activeRoutine,
     rackStep,
@@ -884,13 +923,11 @@ function exposeForTests(): void {
     BACK_DAYS,
     sessTm,
     effTgt,
-    bwDueCard: () => markupOf(bwDueCard()),
     applyPick,
     joinAdjacent,
     sameExOnce,
     savedEx,
     goalState,
-    goalLine: (id: string) => markupOf(goalLine(id)),
     bwRefLoad,
     ML,
     exMusParts,
@@ -962,6 +999,31 @@ function exposeForTests(): void {
     liftsMoving,
     lighterOffer,
     behindNext,
+    skipped,
+    bestsOn,
+    exOn,
+    machineKey,
+    todayCard,
+    logGap,
+    lapsed,
+    nextWith,
+    dueThen,
+    setsBefore,
+    fullWeeks,
+    shortLine,
+    weakLineOf,
+    newLift,
+    lighterDone,
+    losing,
+    weakSpots,
+    jumpOfDays,
+    liftJump,
+    brief,
+    askSaid,
+    changedDay,
+    keyed,
+    sessionTag,
+    goalGap,
     // Stats' Within Reach, the same way.
     withinReach,
     // Whether a bodyweight lift has no weigh-in to read, so tests/engine.js compares it with Node's.
@@ -979,6 +1041,7 @@ function exposeForTests(): void {
 
 /** The first draw, then what waits on the page being up: the screen kept on, the rest timer, the account, Undo's steps and the pictures. */
 function firstDraw(): void {
+  pageStart();
   render();
   // The page's start, from the moment it began to load to its first draw (timing.ts).
   timed('start', performance.now());
@@ -1104,6 +1167,7 @@ async function start(): Promise<void> {
 if (framed()) refuseFramed();
 else
   start().catch((e: unknown) => {
-    // A start that failed part way is in the error log, which Settings shows once the page can draw.
+    // A start that failed part way is in the error log, and the page says so, with a way to try again and to keep the log.
     log('start', e);
+    startFailed();
   });

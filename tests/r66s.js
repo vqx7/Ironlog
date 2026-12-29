@@ -55,7 +55,8 @@ const files = (req, res) => {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__ironlog && window.__libs && window.__libs.chart, null, { timeout: 15000 });
     await page.evaluate(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.userName = 'Framecheck'; L.makeDemo(); L.saveNow(); L.ui.tab = 'history'; L.render(); localStorage.setItem('ironlog.v1.installLater', '1'); localStorage.setItem('ironlog.v1.tipWake', '1'); });
-    const names = await page.evaluate(() => { const L = window.__ironlog; return [...new Set(L.state.sessions.flatMap(s => s.ex.map(b => L.exName(b.exId))))].slice(0, 6); });
+    // The lifts and the workouts of the log: 3.0's History names a workout, its lifts on the workout's own page.
+    const names = await page.evaluate(() => { const L = window.__ironlog; return [...[...new Set(L.state.sessions.flatMap(s => s.ex.map(b => L.exName(b.exId))))].slice(0, 6), ...new Set(L.state.sessions.map(s => s.dayName))]; });
     const top = await page.evaluate(() => document.getElementById('view').innerText);
     ok(names.length >= 3 && names.some(n => top.includes(n)), 'the app opened on its own draws the log (a guard)', { names, top: top.slice(0, 200) });
     // The app's own tab is closed before the frames open, so what storage holds after is what the frames left. It is

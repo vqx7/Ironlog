@@ -46,7 +46,8 @@ const FILE = process.argv[2] || 'index.html';
     await ev(() => { const L = window.__ironlog; for (const b of L.state.draft.ex) b.sets.forEach(x => { x.w = 60; x.r = 8; x.done = true; }); L.saveNow(); });
     await ev(() => window.__ironlog.ACT.finish()); await wait(400);
     const recap = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'recap' ? { upd: m.upd && m.upd.add.map(a => [a.exId, a.plan.sets]), text: document.getElementById('modal').innerText } : { kind: m && m.kind }; });
-    if (recap.upd) { await page.click('#modal [data-act="applyUpd"]'); await wait(200); }
+    // Each change is asked on its own in 3.0: "Add to Plan" tapped on both.
+    if (recap.upd) for (const k of recap.upd.keys()) { await page.click(`#modal [data-act="recapKeep"][data-k="a${k}"][data-v="1"]`); await wait(200); }
     const day = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); return Object.fromEntries(R.days[0].items.filter(i => i.exId === 'frontSquat' || i.exId === 'backSquat').map(i => [i.exId, i.sets])); });
     return { d0, added, recap, day };
   };
@@ -57,7 +58,7 @@ const FILE = process.argv[2] || 'index.html';
 
   const light = await run('light');
   ok(light.d0 && light.d0.light && light.added.every(a => a.plan === 2), 'a lighter day: each squat is added at half its sets (3 to 2), as built in r30', light.added);
-  ok(/Update Upper A/.test(light.recap.text || '') && JSON.stringify(light.recap.upd) === JSON.stringify([['frontSquat', 3], ['backSquat', 3]]), 'a lighter day: Finish offers to add each squat at its normal-day sets, not the half', light.recap.upd);
+  ok(/Changed Today/i.test(light.recap.text || '') && (light.recap.text.match(/Add to Plan/g) || []).length === 2 && /Upper A stays as it is unless you choose otherwise\./.test(light.recap.text) && ['Front Squat', 'Barbell Back Squat'].every(n => light.recap.text.includes(`Added ${n}, 3 × `)) && JSON.stringify(light.recap.upd) === JSON.stringify([['frontSquat', 3], ['backSquat', 3]]), 'a lighter day: Finish offers to add each squat at its normal-day sets, not the half', light.recap.upd);
   ok(light.day.frontSquat === 3 && light.day.backSquat === 3, 'a lighter day: after Update, Upper A has each squat at 3 sets', light.day);
 
   const deload = await run('deload');
@@ -81,7 +82,7 @@ const FILE = process.argv[2] || 'index.html';
       await ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '0', light: '1' } })); await wait(150);
       await ev((sets) => { const L = window.__ironlog; const d = L.state.draft; d.ex = d.ex.filter(b => b.exId === 'bench'); for (const b of d.ex) b.sets = sets.map(([w, r]) => ({ w, r, rir: null, warm: false, drop: false, done: true })); L.saveNow(); }, sets);
       await ev(() => window.__ironlog.ACT.finish()); await wait(400);
-      const r = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; const sid = L.state.sessions[L.state.sessions.length - 1].id; return { recap: m && m.kind === 'recap' ? (document.getElementById('recapPR') || { innerText: '' }).innerText : null, lines: m && m.kind === 'recap' ? m.lines : null, prs: L.IDX().prs.filter(p => p.sid === sid && p.big).map(p => p.type), exp: L.IDX().byEx.bench.slice(-1).map(x => ({ light: x.light })) }; });
+      const r = await ev(() => { const L = window.__ironlog; const m = L.ui.modal; const sid = L.state.sessions[L.state.sessions.length - 1].id; return { recap: m && m.kind === 'recap' ? (document.getElementById('recapPR') || { innerText: '' }).innerText : null, lines: m && m.kind === 'recap' ? [...document.querySelectorAll('#modal .rcd .hl')].map(x => x.innerText.replace(/\s+/g, ' ').trim()) : null, prs: L.IDX().prs.filter(p => p.sid === sid && p.big).map(p => p.type), exp: L.IDX().byEx.bench.slice(-1).map(x => ({ light: x.light })) }; });
       await ev(() => window.__ironlog.ACT.mClose()); await wait(100);
       return r;
     };
@@ -112,7 +113,7 @@ const FILE = process.argv[2] || 'index.html';
   ok(pr.strong.exp[0].light === false, 'that session counts as a full one for the bench press', pr.strong.exp);
   ok(pr.recent === 1, 'Recent PRs counts it', pr.recent);
   const w130 = '130';
-  ok(pr.single.prs.length === 0 && pr.single.exp[0].light === true && (pr.single.lines || []).some(l => /^Heaviest yet: Barbell Bench Press /.test(l) && l.includes(w130)), 'a lighter day with a heavy single, 130 x 1, heavier than ever but not stronger: no PR, the recap says Heaviest yet, as on any day, and the session stays lighter', pr.single);
+  ok(pr.single.prs.length === 0 && pr.single.exp[0].light === true && (pr.single.lines || []).some(l => /^Barbell Bench Press Heaviest yet /.test(l) && l.includes(w130 + '×1')), 'a lighter day with a heavy single, 130 x 1, heavier than ever but not stronger: no PR, the recap says Heaviest yet, as on any day, and the session stays lighter', pr.single);
   ok(JSON.stringify(pr.after) === '[100,100,120]', 'the trend still reads 100, 100, and 120: the single does not move it', pr.after);
   ok(pr.usual.prs.length === 0 && pr.usual.exp[0].light === false, 'a lighter day done at the usual load, 120 x 8 again: no PR, and a full session for the lift all the same', pr.usual);
   // Since r72 (V, 2026-11-04, R72-4 then "Strict: not counted"): 100 x 18 reads no stronger than at 12 to failure, 140 under 120 x 8's 154, so it is no counted PR; r53 to r71 counted it (160 by Epley at 18).
@@ -315,7 +316,7 @@ const FILE = process.argv[2] || 'index.html';
     await ev(() => { const L = window.__ironlog; L.state.injuries = []; L.invalidate(); L.saveNow(); });
     return { lighterDay, prDay, repDay, afterDeload, thisWeek, markedLate, deloadFull, twoLight, oneDeload, fourDay, lightLate, deloadEarly, freeDeload, injured };
   })();
-  const ALL3 = '["backSquat","bench","rdl"]', asks = c => /^Barbell Bench Press, Barbell Back Squat, and Romanian Deadlift are down over \d weeks\. Check sleep and food first\. A lighter week is an option\.$/.test(c.coach || ''), hush = c => !/lighter week/.test(c.coach || '');
+  const ALL3 = '["backSquat","bench","rdl"]', asks = c => /^Check sleep and food first\. Barbell Bench Press, Barbell Back Squat, and Romanian Deadlift are down over \d weeks\. A deload could help\.$/.test(c.coach || ''), hush = c => !!c.coach && !/lighter week|deload could help/i.test(c.coach);
   ok(JSON.stringify(coach.lighterDay.down) === ALL3 && asks(coach.lighterDay), 'one Lighter Day after a poor night does not keep the offer away: three main lifts down over seven weeks, and the coach offers a lighter week', coach.lighterDay);
   // Since r54 (V's one rule) the one set at a heavier load than usual is short of its usual by its sets, not lighter, so its PR is in the line's own stretch.
   ok(JSON.stringify(coach.prDay.prs) === '["Weight PR"]' && coach.prDay.light === false && coach.prDay.short === 'sets' && coach.prDay.down.includes('backSquat') && !coach.prDay.down.includes('bench'), 'the same Lighter Day with the bench at 120 x 8, one set: a weight PR on a session short of its usual sets, and the bench no longer reads down', coach.prDay);

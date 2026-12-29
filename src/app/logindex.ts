@@ -3,7 +3,7 @@
    neither reads the other. Each function that reads the log, the date or a cache takes the model as its first
    parameter (model.ts). */
 
-import type { Session, SessionEx, SetLine, Unit } from './types';
+import type { LastSets, Session, SessionEx, SetLine, Unit } from './types';
 import type {
   DateIndex,
   DayMeta,
@@ -20,6 +20,7 @@ import type {
   Drift,
   TrendWord
 } from './model';
+import { doneSaidIn } from './loads';
 import { MK, SLOW_RECOVERY, onMachines } from './library';
 import { addDays, daysBetween, lastThat, r1, removeWhere, EPS, EPS_SAME, MILLIONTHS, mean } from './util';
 import {
@@ -80,7 +81,7 @@ import { hardCreditIn, isHardIn, rirEffIn, rirEstIn, tonnageIn, scoredIn, readLo
 import { atUsualLoad, atUsualWork, builtOn, idxShort } from './usual';
 import { judge } from './judge';
 import { idxPRsIn } from './prs';
-import { countsOf, isWork, setCredit } from './setkinds';
+import { countsOf, isWork, setCredit, isDone } from './setkinds';
 
 /** The lifts done in a week with no label, those of them read lighter, and those of these read since as a new level (idxAutoLighter). */
 type WeekCount = { n: number; l: number; up: number };
@@ -109,6 +110,8 @@ export const PICK_DAYS = 7;
 
 /** Recovery's rule of thumb (used only for ranking, by Pick for me) takes a day off when every hard set of a muscle stopped at RECOVERY_EASY_RIR or more in reserve. */
 const RECOVERY_EASY_RIR = 3;
+/** How far the last set at a load falls under the first, as a share of it, before resting longer is said (a rule of thumb). */
+const FADE_SHARE = 0.25;
 
 /* IDX() is everything the screens read, built once per change, in steps,
    each below (tests/r36.js compares every number on random histories). */
@@ -195,6 +198,7 @@ export function IDXIn(M: Model): Idx {
     sessVol: V.sessVol,
     weekSets: V.weekSets,
     weekConf: V.weekConf,
+    weekDone: V.weekDone,
     weekHard: V.weekHard,
     dayMus: V.dayMus,
     dayMeta: V.dayMeta,
@@ -328,10 +332,11 @@ export function sinceLongBreakOnIn(M: Model, exId: string, xs: readonly Exposure
   return xs.slice();
 }
 
-/** Where idxSessionsIn adds up a session's hard sets: its week's (ws, wc and weekHard), its day's (dm, dx), and the start of the recent weeks RIR is counted over. */
+/** Where idxSessionsIn adds up a session's hard sets: its week's (ws, wc, wa and weekHard), its day's (dm, dx), and the start of the recent weeks RIR is counted over. */
 type Tally = {
   ws: Record<string, number>;
   wc: Record<string, number>;
+  wa: Record<string, number>;
   dm: Record<string, number>;
   dx: Record<string, DayMeta>;
   weekHard: Record<string, number>;
@@ -348,13 +353,13 @@ function tallyIn(
   novel: boolean,
   T: Tally
 ): { logged: number; total: number; hard: number } {
-  const { ws, wc, dm, dx, weekHard, wk, recentFrom } = T;
+  const { ws, wc, wa, dm, dx, weekHard, wk, recentFrom } = T;
   const mus: [string, number][] = [[ex.primary, 1], ...ex.secondary.map((m): [string, number] => [m, HELPER_CREDIT])];
   let n = 0,
     total = 0,
     sum = 0;
   for (const s of b.sets) {
-    if (!isWork(s)) continue;
+    if (!isDone(s)) continue;
     // A saved set's RIR is a number or null, never '' (normalize), so the
     // test for '' never passes here; it is the test written for rows of a
     // session too, read through String so it holds for any value.
@@ -363,6 +368,7 @@ function tallyIn(
       total++;
       if (logged) n++;
     }
+    for (const [m, f] of mus) wa[m] = (wa[m] || 0) + f * setCredit(s);
     const hard = isHardIn(M, s, ex, ss.date);
     const cr = hard ? setCredit(s) : hardCreditIn(M, s, ex, ss.date);
     if (!cr) continue;
@@ -518,7 +524,7 @@ function liftOfIn(
     return { x: one.x, none: one.none ? [one.none] : [] };
   }
   /* A line whose load follows another's says nothing of a number of its own, the first time too, when there was no load
-     to take a share of yet; but in the workout that finds the plan max, where each load was the lifter's to pick. */
+     to take a share of yet; but in the workout that finds the training max, where each load was the lifter's to pick. */
   const lines = parts.map(lineOf),
     shares = new Set<SessionEx>(),
     asks: SessionEx[] = [];
@@ -579,6 +585,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
   // most working sets are, but guessing a value would be inventing data -- so
   // the two are tracked apart and the dashboard shows how much of your volume
   // is assumption rather than measurement.
+  // weekDone: every working set, however easy it was rated: what was done, beside what counts.
   // dayMus: hard sets per muscle per date, counted like weekSets. Pick for me
   // reads recovery and the last 7 days from it.
   // dayMeta: per date and muscle, what changes recovery time: sets taken to
@@ -588,6 +595,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     sessVol: Idx['sessVol'] = [],
     weekSets: Record<string, Record<string, number>> = {},
     weekConf: Record<string, Record<string, number>> = {},
+    weekDone: Record<string, Record<string, number>> = {},
     dayMus: Record<string, Record<string, number>> = {},
     dayMeta: Record<string, Record<string, DayMeta>> = {},
     weekHard: Record<string, number> = {};
@@ -601,13 +609,14 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     const wk = weekStartIn(M, ss.date);
     const ws = weekSets[wk] || (weekSets[wk] = {});
     const wc = weekConf[wk] || (weekConf[wk] = {});
+    const wa = weekDone[wk] || (weekDone[wk] = {});
     const dm = dayMus[ss.date] || (dayMus[ss.date] = {});
     const dx = dayMeta[ss.date] || (dayMeta[ss.date] = {});
     for (const b of sameExOnce(ss.ex)) {
       // The record as stored: each past session is read as logged, not as the machine in use now has its settings.
       const ex = exStoredIn(M, b.exId);
       const novel = !seenEx.has(b.exId);
-      const rc = tallyIn(M, ss, b, ex, novel, { ws, wc, dm, dx, weekHard, wk, recentFrom });
+      const rc = tallyIn(M, ss, b, ex, novel, { ws, wc, wa, dm, dx, weekHard, wk, recentFrom });
       rirLogged += rc.logged;
       rirTotal += rc.total;
       hard += rc.hard;
@@ -621,7 +630,7 @@ function idxSessionsIn(M: Model, sessions: readonly Session[]) {
     }
     sessVol.push({ date: ss.date, vol, hard, id: ss.id, day: ss.dayName });
   }
-  return { byEx, missed, sessVol, weekSets, weekConf, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
+  return { byEx, missed, sessVol, weekSets, weekConf, weekDone, dayMus, dayMeta, weekHard, rirLogged, rirTotal };
 }
 
 /* Each of a lift's sessions back from a break, read as liftOffIn reads it: more than BACK_DAYS (or LONG_BREAK_DAYS)
@@ -981,11 +990,17 @@ function idxLiftIn(M: Model, id: string, exps: Exposure[]): ExStat {
     if (l3.every(x => x.topReps >= l3[0].topReps) && b >= a && c >= b && c - a >= 1) easier = drift(r1(a), r1(c));
   /* Widening set-to-set drop-off at an unchanged load: the top set still goes
      up but the back sets fall away. That is a fatigue or rest-length signal,
-     not lost strength, and no other number here shows it. */
+     not lost strength, and no other number here shows it. Said only once the last set is FADE_SHARE under the first:
+     14, 13, 12 is how sets go. */
   const first = l3 ? l3[0].drop : null,
     last = l3 ? l3[DRIFT_N - 1].drop : null;
   const fade =
-    l3 && l3.every(x => x.drop != null) && first != null && last != null && last - first >= 2
+    l3 &&
+    l3.every(x => x.drop != null) &&
+    first != null &&
+    last != null &&
+    last - first >= 2 &&
+    last >= FADE_SHARE * atLoad(l3[DRIFT_N - 1].pts, l3[0].topW)[0].r
       ? drift(first, last)
       : null;
   // best: the top estimate in the current rep range, which is what targets compare against. bestAll ignores rep range.
@@ -1032,7 +1047,7 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
     const own = direct.get(m),
       of = own ?? helped.get(m) ?? [];
     if (!own && of.length < HELPER_LIFTS) continue;
-    const word = wordOfLifts(of.map(id => exStats[id].trend.word));
+    const word = wordOfLifts(of.map(id => exStats[id].trend));
     const is = (w: TrendWord): string[] => of.filter(id => exStats[id].trend.word === w);
     // The weeks it covers: the longest of the lifts its word comes from.
     const from = word === 'mixed' ? [...is('up'), ...is('down')] : is(word);
@@ -1053,10 +1068,12 @@ function idxScoresIn(M: Model, exStats: Record<string, ExStat>): Score[] {
    of a lift and its chart say it: short of its usual by its sets or
    its reading, lighter (tagged or read from its loads), a deload, or
    nothing for a full session. */
-/** A lift's session in a word or two: fewer sets, below usual, lighter, deload, or empty for a full one. */
-export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'deload'>): string {
+/** A lift's session in a word or two: fewer sets, lowered weight (every set its plan has done, the last of them at less), below usual, lighter, deload, or empty for a full one. */
+export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'deload' | 'ps' | 'pts' | 'all'>): string {
   return x.short === 'sets'
-    ? 'fewer sets'
+    ? x.ps && everySet(x).length >= x.ps
+      ? 'lowered weight'
+      : 'fewer sets'
     : x.short === 'reading'
       ? 'below usual'
       : x.light || x.auto
@@ -1066,9 +1083,15 @@ export function sessionWord(x: Pick<Exposure, 'short' | 'light' | 'auto' | 'delo
           : '';
 }
 
-/** A session's word as its tag says it, a name in title style: Fewer Sets, Below Usual, Lighter, Deload. */
+/** A session's word as its tag says it, a name in title style: Fewer Sets, Lowered Weight, Below Usual, Lighter, Deload. */
 export const sessionTag = (word: string): string =>
-  ({ 'fewer sets': 'Fewer Sets', 'below usual': 'Below Usual', lighter: 'Lighter', deload: 'Deload' })[word] ?? word;
+  ({
+    'fewer sets': 'Fewer Sets',
+    'lowered weight': 'Lowered Weight',
+    'below usual': 'Below Usual',
+    lighter: 'Lighter',
+    deload: 'Deload'
+  })[word] ?? word;
 
 /* Each lift's word in the sessions given (History: its row says fewer
    sets where a lift had fewer than its usual, and its open panel names each
@@ -1090,6 +1113,15 @@ export function sessionWordsIn(M: Model, sids: readonly string[]): Record<string
 const atWorkLoad = (x: Exposure, w: number): ExPoint[] =>
   x.raised ? x.pts.filter(p => p.w > w - EPS_SAME) : atLoad(x.pts, w);
 
+/** Last time's sets alone, of anything that holds them. */
+export const lastSets = ({ prev, prevR, prevL, prevOn, prevOff }: LastSets): LastSets => ({
+  prev,
+  prevR,
+  prevL,
+  prevOn,
+  prevOff
+});
+
 /* "Last" is the most recent session of a lift, whatever kind (V's
    rule): a session short of its usual, lighter, or a deload is what you did
    last, so it is what you look back at, labelled for what it was (fewer
@@ -1108,10 +1140,8 @@ export function lastOf(
   fmt: (p: ExPoint) => string,
   now: string,
   repMin?: number
-): {
+): LastSets & {
   line: string;
-  prev: string[];
-  prevOff: true | undefined;
   lastR: number[];
   lastW: number;
   basis: string | null;
@@ -1150,18 +1180,35 @@ export function lastOf(
      Last is the set row n repeats: a top single or a pyramid's other loads
      would push every set down a row. prevOff says some sets
      are left out, a missed one too, so the line above the sets keeps
-     listing them. */
+     listing them. prevR and prevOn: their reps and their day, for the strip over the sets. */
   const rl = builtOn(rec, repMin || 0);
   const rp = atWorkLoad(rec, rl);
   const shown = rp.length ? rp : rec.pts;
   return {
     line,
     prev: shown.map(fmt).slice(0, LIMITS.sets),
+    prevR: shown.map(p => p.r).slice(0, LIMITS.sets),
+    prevL: shown.map(p => [p.w, p.u] as const).slice(0, LIMITS.sets),
+    prevOn: rec.date,
     prevOff: shown.length < rec.pts.length || miss.length > 0 || undefined,
     lastR: (wp.length ? wp : repsFrom.pts).map(p => fl(p.r)),
     lastW: wl,
     basis: rec !== base ? base.date : null
   };
+}
+
+/** The sets a saved workout's lift followed, for the Last column as it is edited: the lift's workout before it on the same machine, a line of its plan that line's; null with none. */
+export function setsBeforeIn(M: Model, s: Session, b: Pick<SessionEx, 'exId' | 'ln'>): LastSets | null {
+  const every = IDXIn(M).byEx[b.exId] || [],
+    own = every.find(x => x.sid === s.id),
+    was = (own ? every.slice(0, every.indexOf(own)).filter(x => x.mk === own.mk) : every)
+      .filter(x => x.date <= s.date && x.sid !== s.id)
+      .pop();
+  if (!was) return null;
+  const line = b.ln && was.others?.find(x => x.ln?.i === b.ln?.i && x.ln?.pc === b.ln?.pc),
+    x = line || was,
+    ex = EXIn(M, b.exId);
+  return lastSets(lastOf([x], x, p => doneSaidIn(M, ex, p), M.today()));
 }
 
 // Sessions in the week, not days: two plan days done on one day are two of the week's sessions.

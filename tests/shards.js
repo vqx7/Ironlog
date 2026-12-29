@@ -3,8 +3,8 @@
 // suite in the list, and on 2.95.6 the longest took 37 minutes while others took 17. Every shard works out the same split
 // for itself, so each run is in exactly one of them (tests/hygiene.js checks it).
 // tests/times.json holds the seconds each run took on GitHub ("session" on the source, "session dist" on the standalone
-// build), read from the log of 2.95.6's run (67c1007c). They only decide the split: one that is out of date makes a
-// shard longer, never leaves a suite out, and a suite with none counts as a middling one.
+// build), read from the log of 3.0's run on 1c4c5505. They decide the split, where one that is out of date makes a shard
+// longer, never leaves a suite out, and a suite with none counts as a middling one; and how long a suite may take (limitOf).
 const TIMES = require('./times.json');
 /** The name a run's time is kept under: its suite, and whether it is the standalone build's. */
 const nameOf = x => x.s + (x.env.IRONLOG_FILE ? ' dist' : '');
@@ -19,4 +19,6 @@ function share(runs, n, browser, times = TIMES[browser] || {}) {
   }
   return { shards: load.map((_, k) => runs.filter((x, i) => at.get(i) === k)), load };
 }
-module.exports = { share, nameOf };
+/** The seconds a run may take before it is stopped as hung: twice what it last took on GitHub, 15 minutes at least. */
+const limitOf = (x, browser) => Math.max(900, 2 * ((TIMES[browser] || {})[nameOf(x)] || 0));
+module.exports = { share, nameOf, limitOf };

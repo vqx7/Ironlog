@@ -115,7 +115,8 @@ const PLAN = [
       await P.page.waitForTimeout(150);
       // What each lift shows before anything is typed.
       const shown = await ev(([EXS, LB]) => { const L = window.__ironlog; const d = L.state.draft;
-        return EXS.map(e => { const bi = d.ex.findIndex(b => b.exId === e.id); const b = d.ex[bi];
+        // A lift after the first shows one line until it is opened (3.0): each is opened, then its rows read.
+        return EXS.map(e => { const bi = d.ex.findIndex(b => b.exId === e.id); const b = d.ex[bi]; L.ACT.bOpen({ dataset: { b: String(bi) } });
           const rows = b.sets.map((x, i) => { const f = document.querySelector(`.sg input[data-f="w"][data-b="${bi}"][data-s="${i}"]`); const r = document.querySelector(`.sg input[data-f="r"][data-b="${bi}"][data-s="${i}"]`); return { w: f.value || f.placeholder, filled: f.value !== '', rph: r.placeholder }; });
           return { id: e.id, bi, rows, n: b.sets.length, last: b.last, target: b.target, basis: b.basis || null, tgtW: b.tgt && b.tgt.w != null ? Math.round(b.tgt.w / LB * 100) / 100 : null, sw: b.sw == null ? null : Math.round(b.sw / LB * 100) / 100 }; }); }, [EXS, LB]);
       for (const e of EXS) {
@@ -158,9 +159,9 @@ const PLAN = [
           // r32: one set under the range among the others reads as the bottom of the range.
           const okN = repsFrom.reps.length >= 2 && repsFrom.reps.filter(r => r < e.min).length === 1;
           const want = repsFrom.reps.map(r => okN ? Math.max(r, e.min) : r);
-          // The same reps at one load three full workouts in a row: one rep more on the first set of the fewest.
+          // The same reps at one load three full workouts in a row: one rep more on every set short of the top.
           const three = h.filter(x => x.kind === 'full').slice(-3), alike = three.length === 3 && recent.kind === 'full' && three.every(x => x.load === three[0].load && x.reps.join() === three[0].reps.join());
-          const least = Math.min(...want); if (alike && least >= e.min && least < e.max) want[want.indexOf(least)]++;
+          if (alike && Math.min(...want) >= e.min) want.forEach((r, i) => { if (r < e.max) want[i]++; });
           const rph = s.rows.slice(0, want.length).map(r => +r.rph);
           ok(JSON.stringify(rph) === JSON.stringify(want.slice(0, s.rows.length)), T + W + e.id + ' grey reps are ' + want.join(',') + ' (' + (alike ? 'three alike, one more' : repsFrom !== recent ? 'last full session' : 'Last') + ')', rph);
         }
@@ -179,6 +180,7 @@ const PLAN = [
       for (let bi = 0; bi < plan.length; bi++) {
         const e = EXS.find(x => x.id === plan[bi].id); const r = step.reps(e); const reps = Array.from({ length: plan[bi].n }, (_, i) => Array.isArray(r) ? r[Math.min(i, r.length - 1)] : r);
         typed[e.id] = reps;
+        await ev(bi => window.__ironlog.ACT.bOpen({ dataset: { b: String(bi) } }), bi);
         for (let si = 0; si < reps.length; si++) {
           const sel = `.sg input[data-f="r"][data-b="${bi}"][data-s="${si}"]`;
           await P.page.fill(sel, String(reps[si])); await P.page.dispatchEvent(sel, 'input'); await P.page.dispatchEvent(sel, 'change');
@@ -190,7 +192,8 @@ const PLAN = [
       const pre = await ev(([LB]) => { const L = window.__ironlog; return L.state.draft.ex.map(b => ({ id: b.exId, w: b.sets.map(x => Math.round((x.w == null ? 0 : x.w) / LB * 100) / 100), done: b.sets.every(x => x.done), cut: !!b.cut })); }, [LB]);
       ok(pre.every(b => b.done), T + W + 'every set is ticked');
       await ev(() => window.__ironlog.ACT.finish()); await P.page.waitForTimeout(150);
-      for (let k = 0; k < 4; k++) { if (!(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await P.page.waitForTimeout(150); }
+      // "Complete Workout" asks on one sheet where something is left to answer (3.0): saved from it as it stands.
+      for (let k = 0; k < 4; k++) { const kind = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind; }); if (kind !== 'confirm' && kind !== 'finish') break; await ev(kind => document.querySelector(`#modal [data-act="${kind === 'finish' ? 'finSave' : 'mOk'}"]`).click(), kind); await P.page.waitForTimeout(150); }
       const saved = await ev(([LB]) => { const L = window.__ironlog; const s = L.state.sessions[L.state.sessions.length - 1]; return { date: s.date, deload: !!s.deload, ex: s.ex.map(b => ({ id: b.exId, w: b.sets.map(x => Math.round(x.w / LB * 100) / 100), r: b.sets.map(x => x.r), cut: !!b.cut })) }; }, [LB]);
       ok(saved.date === date && !(await ev(() => window.__ironlog.state.draft)), T + W + 'the session is saved under this week\'s date');
       for (const b of saved.ex) {
@@ -211,7 +214,7 @@ const PLAN = [
     const P = await open('index.html', { browser, touch: true, clock: '2026-11-23T10:00:00', state });
     const drop = await P.page.evaluate(([LB]) => { const L = window.__ironlog; const b = L.newBlock('bench', { sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB }, {}); return { w: Math.round(b.sw / LB * 100) / 100, text: b.hint, target: b.target }; }, [LB]);
     const lastBench = hist.bench.filter(h => h.kind === 'full').slice(-1)[0].load;
-    ok(drop.w < lastBench && drop.w > 0 && Math.abs(drop.w / 5 - Math.round(drop.w / 5)) < 1e-9 && /\slb was too heavy for 6-10\./.test(drop.text || ''), T + 'three sessions under the range at the same load: bench drops from ' + lastBench + ' to ' + drop.w + ', on a 5 lb step', drop);
+    ok(drop.w < lastBench && drop.w > 0 && Math.abs(drop.w / 5 - Math.round(drop.w / 5)) < 1e-9 && /\slb was too heavy for 6-10 reps\./.test(drop.text || ''), T + 'three sessions under the range at the same load: bench drops from ' + lastBench + ' to ' + drop.w + ', on a 5 lb step', drop);
     allErrors.push(...P.errors);
     await P.ctx.close();
     ok(!allErrors.length, T + 'no page errors in ten weeks (' + allErrors.join(' | ') + ')');

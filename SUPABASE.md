@@ -883,7 +883,7 @@ revoke all on function public.app_errors_trim() from public, anon, authenticated
 create trigger app_errors_trim after insert on public.app_errors for each statement execute function public.app_errors_trim();
 ```
 
-   To check: New query, `select public.docs_guarded(), public.docs_preview_guarded();` answers `true` twice. Open the preview signed in: Settings > "More" shows "Saving by rows since", with the day.
+   To check: New query, `select public.docs_guarded(), public.docs_preview_guarded();` answers `true` twice.
 
 3. The errors, when you want to read them: New query, paste this, Run, then **Save** it as "App errors":
 

@@ -7,7 +7,8 @@ import { today, isDate, yearOf, DAY_MS, isoDateOf, HOUR_MIN, MINUTE_S, SECOND_MS
 import { CARDIO, CWHEN } from './library';
 import { KM_MI, LB } from './units';
 import { EFFORT_TOP, LIMITS } from './records';
-import type { Unit } from './types';
+import type { Sides, Unit } from './types';
+import { extrasOf } from './setkinds';
 
 /** One set read from a table row, in the row's unit (u) when the row says it. */
 type ImpSet = {
@@ -18,6 +19,9 @@ type ImpSet = {
   drop: boolean;
   timed: boolean;
   u: 'kg' | 'lb' | null;
+  /** Its partials and its two sides' reps (LoggedSet), from the app's own file. */
+  pt?: number;
+  lr?: Sides;
 };
 /** An exercise of an imported session, in order of first appearance. */
 type ImpItem = { name: string; sets: ImpSet[]; note: string; ss?: string; machine?: string };
@@ -805,7 +809,10 @@ export function impFromTable(rows: readonly (readonly unknown[])[], map: Record<
     cUnit = col('unit'),
     cTyped = col('typed_load'),
     cTypedU = col('typed_unit'),
-    cMachine = col('machine');
+    cMachine = col('machine'),
+    cPart = col('partials'),
+    cLeft = col('left'),
+    cRight = col('right');
   const at = (r: readonly unknown[], i: number | null): string =>
     i == null ? '' : csvUnguard(String(r[i] == null ? '' : r[i]).trim());
   let lastDate: string | null = null,
@@ -893,6 +900,12 @@ export function impFromTable(rows: readonly (readonly unknown[])[], map: Record<
     // An assisted lift's help is typed below 0, so a typed load below 0 is read where the row's own load is below 0 too.
     const asTyped = tuK && tw != null && (tw >= 0 || w < 0) ? { w: tw, u: tuK } : null;
     const set = rowSet(cell, asTyped ? asTyped.w : w, reps, secs, missed, numTypes, asTyped ? asTyped.u : rowUnit(r));
+    const left = num(at(r, cLeft)),
+      right = num(at(r, cRight));
+    Object.assign(
+      set,
+      extrasOf({ r: set.r, pt: num(at(r, cPart)) || undefined, ...(left && right ? { lr: [left, right] } : {}) })
+    );
     const k = date + '|' + name;
     if (!S.has(k)) S.set(k, { date, name, items: new Map<string, ImpItem>(), note: '' });
     // Made just above when it was missing, so it is there (the !).
@@ -1048,12 +1061,17 @@ export interface TypedSet {
   u?: Unit | undefined;
   /** Reps typed alone, with no load before them: at the load the row they go in shows (parseSets). */
   alone?: true;
+  /** Its partials and its two sides' reps (LoggedSet). */
+  pt?: number;
+  lr?: Sides;
 }
 /* Typed or dictated sets. Examples it reads:
    "235x5, 5, 4 rir 1"   three sets at 235, RIR 1 on each
    "185x8@2 205x6@1"      load changes mid-exercise, RIR per set
    "225 for 5 5 4 at 1"   "for" and "at" work like x and @ (RIR 1 on the last set)
    "bw x 10, bw+25 x 6"   bodyweight exercises, added load after the plus
+   "50x8 plus 4 partials"   half reps after the full ones, or "50x12 partials" alone
+   "50 x left 9 right 8"    the two sides of one set, the weaker one its reps
    A bare number after the first set repeats the last load. Anything it
    cannot read returns null. rpe: effort is entered as RPE (Settings),
    so @8 is RPE 8, read as RIR 2; "rpe 8" at the end is RPE in either mode, as
@@ -1083,6 +1101,11 @@ export function readSets(
       .replace(/(\d+(?:\.\d+)?)\s*(?:kgs?|kilos?|kilograms?)\b(?=\s*x)/g, '$1k')
       .replace(/(\d+(?:\.\d+)?)\s*(?:lbs?|pounds?)\b(?=\s*x)/g, '$1p');
   s = s.replace(/\breps?\b/g, '').replace(/\blbs?\b|\bkgs?\b/g, '');
+  // The two sides of a set, then its partials, each as a mark on its reps: "9|8", "8~4".
+  s = s
+    .replace(/\bleft\s*(\d{1,3})\s*(?:and|[,/])?\s*right\s*(\d{1,3})\b/g, '$1|$2')
+    .replace(/\b(\d{1,3})\s*left\s*(?:and|[,/])?\s*(\d{1,3})\s*right\b/g, '$1|$2')
+    .replace(/(?:\s*(?:plus|and|with|[+,]))?\s*(?<!\d)(\d{1,2})\s*partials?\b/g, '~$1');
   let allRir: number | null = null;
   const m = s.match(/\b(rir|rpe)\s*(\d+(?:\.\d+)?)\s*$/);
   if (m) {
@@ -1097,7 +1120,8 @@ export function readSets(
     .trim();
   if (!s) return null;
   const toks = s.split(/[\s,;/]+/).filter(Boolean);
-  const re = /^(?:(bw)(?:\+(\d+(?:\.\d+)?)([kp])?)?x|(\d+(?:\.\d+)?)([kp])?x)?(\d{1,3})(?:@(\d+(?:\.\d+)?))?$/;
+  const re =
+    /^(?:(bw)(?:\+(\d+(?:\.\d+)?)([kp])?)?x|(\d+(?:\.\d+)?)([kp])?x)?(?:(\d{1,3})(?:\|(\d{1,3}))?)?(?:@(\d+(?:\.\d+)?))?(?:~(\d{1,2}))?$/;
   // A number marked with its unit is that many kilograms or pounds; one with none is in the lift's unit (conv).
   const read = (v: number, u: string | undefined): number => (u === 'k' ? v : u === 'p' ? v * LB : conv(v));
   // The unit of each load: the one named, else the one conv reads in (convU); the default load's own (defU).
@@ -1109,7 +1133,7 @@ export function readSets(
   for (const t of toks) {
     const g = t.match(re);
     if (!g) return null;
-    const [, bw, added, addedU, load, loadU, reps, at] = g;
+    const [, bw, added, addedU, load, loadU, one, other, at, half] = g;
     if (bw) {
       w = added ? read(+added, addedU) : 0;
       wu = added ? unitOf(addedU) : null;
@@ -1117,13 +1141,21 @@ export function readSets(
       w = read(+load, loadU);
       wu = unitOf(loadU);
     }
-    const r = +(reps || '');
-    if (!(r >= 1 && r <= TYPED.reps)) return null;
+    const sides: Sides | null = one && other ? [+one, +other] : null,
+      r = sides ? Math.min(...sides) : +(one || ''),
+      pt = +(half || '');
+    // Partials alone are a set of their own, with no full rep.
+    if (!(r >= (pt ? 0 : 1) && Math.max(r, ...(sides ?? [])) <= TYPED.reps)) return null;
     const rir = at != null ? (rpe ? fromRpe(+at) : +at) : allRir;
     if (rir != null && !(rir >= 0 && rir <= EFFORT_TOP)) return null;
     if (w == null && !ex.bw) return null;
     if (bw || load != null) alone = false;
-    out.push({ w: w == null ? 0 : w, r, rir, ...(w && wu ? { u: wu } : {}), ...(alone ? { alone } : {}) });
+    out.push({
+      ...{ w: w == null ? 0 : w, r, rir },
+      ...(w && wu ? { u: wu } : {}),
+      ...(alone ? { alone } : {}),
+      ...extrasOf({ r, pt, ...(sides ? { lr: sides } : {}) })
+    });
   }
   return out.length && out.length <= TYPED.sets ? out : null;
 }

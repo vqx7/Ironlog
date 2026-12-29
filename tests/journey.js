@@ -57,7 +57,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     // 5. Swap an untouched trimmed exercise: its count stays.
     const ti = after4.ex.findIndex(b => b.sets.length < n4(b.exId) && b.sets.every(x => !x.done && x.r == null && x.rir == null));
     const swapTo = async (bi) => { await ev(b => window.__ironlog.ACT.bSwap({ dataset: { b: String(b) } }), bi); await page.waitForTimeout(80);
-      const id = await ev(() => { const inS = new Set(window.__ironlog.state.draft.ex.map(b => b.exId)); const el = [...document.querySelectorAll('#pickList .pick[data-ex]')].find(p => !inS.has(p.dataset.ex)); el.click(); return el.dataset.ex; }); await page.waitForTimeout(150); return id; };
+      const id = await ev(() => { const inS = new Set(window.__ironlog.state.draft.ex.map(b => b.exId)); const el = [...document.querySelectorAll('#pickList [data-act="pickDo"][data-ex]')].find(p => !inS.has(p.dataset.ex)); el.click(); return el.dataset.ex; }); await page.waitForTimeout(150); return id; };
     if (ti >= 0) {
       const n5 = after4.ex[ti].sets.length; const id5 = await swapTo(ti); const b5 = (await D()).ex[ti];
       ok(b5.exId === id5 && b5.sets.length === n5 && !b5.cut, T + 'a swap on a trimmed exercise keeps its ' + n5 + ' sets, with no mark', { n: b5.sets.length, cut: b5.cut });
@@ -73,11 +73,13 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     await ev(() => document.querySelector('[data-act="sDel"][data-b="0"]') ? document.querySelector('[data-act="sDel"][data-b="0"]').click() : window.__ironlog.ACT.sDel({ dataset: { b: '0' } }));
     await page.waitForTimeout(80);
     ok((await D()).ex[0].sets.length === n7 && !(await ev(() => window.__ironlog.ui.modal)), T + '+ Set then − Set leaves the exercise as it was, without a prompt');
-    // − Set until only filled rows remain: then it asks, and Cancel keeps the logged sets.
-    for (let k = 0; k < 8; k++) { if (await ev(() => !!window.__ironlog.ui.modal)) break; await ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); }
-    const m7 = await ev(() => { const m = window.__ironlog.ui.modal; return m ? m.kind : null; });
-    await closeModal();
-    ok(m7 === 'confirm' && (await D()).ex[0].sets.filter(x => x.done).length === 2, T + '− Set never takes a logged set without asking', m7);
+    // − Set until a logged set goes: 3.0 asks nothing, says so and offers Undo, which puts it back.
+    const done7 = async () => (await D()).ex[0].sets.filter(x => x.done).length;
+    const said7 = () => ev(() => (document.getElementById('toast') || {}).innerText || '');
+    for (let k = 0; k < 8; k++) { if ((await done7()) < 2) break; await ev(() => window.__ironlog.ACT.sDel({ dataset: { b: '0' } })); await page.waitForTimeout(60); }
+    const m7 = await said7(), less = await done7();
+    await page.click('#toast button'); await page.waitForTimeout(150);
+    ok(less === 1 && /Logged set removed/.test(m7) && /Undo/.test(m7) && (await done7()) === 2, T + '− Set never takes a logged set without a way back: "Logged set removed", and Undo puts it back', { less, m7 });
 
     // 8. Move an exercise; a finished one opened again stays open.
     await ev(() => { const L = window.__ironlog; L.ACT.bOpen({ dataset: { b: '0' } }); L.ACT.bDown({ dataset: { b: '0' } }); });
@@ -88,7 +90,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     // 8b. Add an exercise after the trim and log a set on it: it is not trimmed. One never logged, so this session is its own
     // usual and a full one (since r54 every lift Short on time left with fewer sets than usual reads as short of it).
     await ev(() => window.__ironlog.ACT.pickSession()); await page.waitForTimeout(80);
-    const added = await ev(() => { const L = window.__ironlog; const inS = new Set(L.state.draft.ex.map(b => b.exId)); const el = [...document.querySelectorAll('#pickList .pick[data-ex]')].find(p => !inS.has(p.dataset.ex) && !(L.IDX().byEx[p.dataset.ex] || []).length); el.click(); return el.dataset.ex; });
+    const added = await ev(() => { const L = window.__ironlog; const inS = new Set(L.state.draft.ex.map(b => b.exId)); const el = [...document.querySelectorAll('#pickList [data-act="pickDo"][data-ex]')].find(p => !inS.has(p.dataset.ex) && !(L.IDX().byEx[p.dataset.ex] || []).length); el.click(); return el.dataset.ex; });
     await page.waitForTimeout(150);
     const at = () => ev((id) => window.__ironlog.state.draft.ex.findIndex(b => b.exId === id), added);
     const a0 = await at();
@@ -121,6 +123,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     const exp = await ev(() => { const L = window.__ironlog; const d = L.state.draft; return d.ex.map(b => { const n = b.sets.filter(x => x.done || (!x.warm && +x.r > 0)).length; return { id: b.exId, n, w: b.sets.map((x, i) => (x.done || +x.r > 0) ? L.effW(b, i) : null).filter(v => v != null), cut: false }; }).filter(x => x.n); });
     const n0 = await ev(() => window.__ironlog.state.sessions.length);
     await ev(() => window.__ironlog.ACT.finish()); await page.waitForTimeout(150);
+    if (await ev(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) { await ev(() => document.querySelector('#modal [data-act="finSave"]').click()); await page.waitForTimeout(150); }
     for (let k = 0; k < 4; k++) { const m = await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm' ? document.getElementById('modal').innerText : null; }); if (!m) break; await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await page.waitForTimeout(150); }
     const saved = await ev(() => { const L = window.__ironlog; return L.state.sessions[L.state.sessions.length - 1]; });
     ok((await ev(() => window.__ironlog.state.sessions.length)) === n0 + 1 && !(await ev(() => window.__ironlog.state.draft)), T + 'Finish saves one session and closes it');
@@ -131,7 +134,8 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
 
     // 11. History and the calendar find it.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'history'; L.render(); L.ACT.calOpen(); }); await page.waitForTimeout(80);
-    await ev(() => document.querySelector('#modal [data-act="calDay"][data-date="2026-09-20"]').click()); await page.waitForTimeout(150);
+    await ev(() => document.querySelector('#modal [data-act="dayOpen"][data-date="2026-09-20"]').click()); await page.waitForTimeout(150);
+    await ev(() => document.querySelector('#modal [data-act="wkOpen"]').click()); await page.waitForTimeout(150);
     ok(await ev((id) => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.id === L.ui.histOpen); return L.ui.tab === 'history' && !!s && s.date === '2026-09-20'; }, saved.id), T + 'the calendar opens the session from today in History');
 
     // 12. Edit it from History: change one rep, save. Same number of sessions, the rep changed, loads kept.
@@ -140,6 +144,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     await ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '0' } })); await page.waitForTimeout(60);
     await type(R(0, 0), '9'); await blur();
     await ev(() => window.__ironlog.ACT.finish()); await page.waitForTimeout(150);
+    if (await ev(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) { await ev(() => document.querySelector('#modal [data-act="finSave"]').click()); await page.waitForTimeout(150); }
     for (let k = 0; k < 4; k++) { if (!(await ev(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev(() => document.querySelector('#modal [data-act="mOk"]').click()); await page.waitForTimeout(150); }
     const ed = await ev((id) => { const L = window.__ironlog; const s = L.state.sessions.find(x => x.id === id); return { n: L.state.sessions.length, r: s && s.ex[0].sets[0].r, w: s && s.ex[0].sets.map(x => x.w) }; }, saved.id);
     ok(ed.n === n0 + 1 && ed.r === 9 && JSON.stringify(ed.w) === JSON.stringify(saved.ex[0].sets.map(x => x.w)), T + 'editing the saved session changes the rep and nothing else', ed);
@@ -180,6 +185,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
   ok(nd && JSON.stringify(nd.ex.map(b => b.sets.map(x => [x.w, x.r, !!x.done]))) === JSON.stringify(old.draft.ex.map(b => b.sets.map(x => [x.w, x.r, !!x.done]))), 'r24 session in progress: every set, load and tick is the same after the update');
   ok(await ev2(() => [...document.querySelectorAll('.sg input[data-f="w"][data-b="0"]')].every(f => f.value !== '' || f.placeholder !== '')), 'r24 session: its filled-in loads still show');
   await ev2(() => window.__ironlog.ACT.finish()); await N.page.waitForTimeout(150);
+    if (await ev2(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) { await ev2(() => document.querySelector('#modal [data-act="finSave"]').click()); await N.page.waitForTimeout(150); }
   for (let k = 0; k < 4; k++) { if (!(await ev2(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev2(() => document.querySelector('#modal [data-act="mOk"]').click()); await N.page.waitForTimeout(150); }
   const s2 = await ev2(() => { const L = window.__ironlog; return L.state.sessions[L.state.sessions.length - 1]; });
   ok(s2 && s2.date === '2026-09-20' && s2.ex[0].sets[0].w === 50 && s2.ex[0].sets[0].r === 8 && s2.ex.some(b => b.sets.some(x => x.r === 10)), 'r24 session: Finish saves the logged set and offers to keep the typed one', s2 && s2.ex.slice(0, 2));
@@ -200,6 +206,7 @@ const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log
     ok(nd5 && JSON.stringify(nd5.ex.map(b => [b.sw, b.sets.map(x => [x.w, x.r, !!x.done])])) === JSON.stringify(old5.draft.ex.map(b => [b.sw, b.sets.map(x => [x.w, x.r, !!x.done])])), BV + ' session in progress: every set, load, tick and suggestion is the same after the update');
     ok(await ev5(() => { const f = document.querySelector('.sg input[data-f="w"][data-b="1"][data-s="0"]') || document.querySelector('.sg input[data-f="w"][data-b="1"]'); return !!f && f.value === '' && f.placeholder !== ''; }), BV + ' session: an empty load still shows its grey number');
     await ev5(() => window.__ironlog.ACT.finish()); await N5.page.waitForTimeout(150);
+    if (await ev5(() => (window.__ironlog.ui.modal || {}).kind === 'finish')) { await ev5(() => document.querySelector('#modal [data-act="finSave"]').click()); await N5.page.waitForTimeout(150); }
     for (let k = 0; k < 4; k++) { if (!(await ev5(() => { const m = window.__ironlog.ui.modal; return m && m.kind === 'confirm'; }))) break; await ev5(() => document.querySelector('#modal [data-act="mOk"]').click()); await N5.page.waitForTimeout(150); }
     const s5 = await ev5(() => { const L = window.__ironlog; return L.state.sessions[L.state.sessions.length - 1]; });
     ok(s5 && s5.date === '2026-09-20' && s5.ex.every(b => b.sets.every(x => x.w != null)) && s5.ex[0].sets[0].r === 8 && s5.ex[0].sets[0].w === old5.draft.ex[0].sets[0].w, BV + ' session: Finish saves with every load written, none empty', s5 && s5.ex.slice(0, 2));

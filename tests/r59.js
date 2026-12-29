@@ -73,7 +73,8 @@ const WK = 'L.weekStart(L.today())';
 const SCREENS = [
   // The first pages (a new install).
   ['today', 'the first page, with an account service', '', null, null, AUTH],
-  ['today', 'Set up, after Continue Without an Account', '', 'L.ACT.obAcctLater();L.render();', null, AUTH],
+  // 3.0's first page asks for no account before it goes on (2.98 had "Continue Without an Account" first): its next page, "Pick a Routine".
+  ['today', 'Pick a Routine, from the first page with an account service', '', 'L.ACT.obDays({dataset:{}});await new Promise(r=>setTimeout(r,150));', null, AUTH],
   ['today', 'Set up, the source build (no account service)', ''],
   ['today', 'Set up in kg, a name typed', "L.state.settings.unit='kg';L.state.settings.userName='Vee';L.saveNow();"],
   ['today', 'Set up, the preview', '', null, 'preview'],
@@ -152,7 +153,7 @@ const SCREENS = [
     L.saveNow(); await new Promise(r => setTimeout(r, 950));
     L.render(); await new Promise(r => setTimeout(r, 60));
     // The installed build asks about an account before Set up (it has an account service): passed as a lifter passes it.
-    const later = document.querySelector('#view [data-act="obAcctLater"]'); if (later) { later.click(); await new Promise(r => setTimeout(r, 80)); }
+    const later = document.querySelector('#view [data-act="obKept"]'); if (later) { later.click(); await new Promise(r => setTimeout(r, 80)); }
     document.querySelectorAll('#view details').forEach(d => { d.open = true; });
     await new Promise(r => setTimeout(r, 60));
     for (const [s, v] of Object.entries(typed || {})) { const f = document.querySelector(s); if (f) f.value = v; }
@@ -176,8 +177,11 @@ const SCREENS = [
     ['Cleared (an injury), then Ease Back In', '#modal [data-act="injBackGo"]', 1, "L.state.injuries=[{id:'i1',m:'chest',note:'',date:'2026-10-20'}];L.ACT.injClear({dataset:{id:'i1'}});"],
     // Before Build my own routine, whose routine has no exercises for demo data to be made from.
     ['Clear Demo and Set Up', '#view [data-act="demoStart"]', 0, FIRST + 'L.makeDemo();'],
-    ['Units on Set up', '#obPage [data-act="obUnit"][data-v="kg"]', 0, FIRST],
-    ['Build My Own Routine', '#obPage [data-act="obOwn"]', 0, FIRST]
+    /* 3.0's first page: the unit is on its next page, "Pick a Routine" (first-open.js); "Build Your Own" is the first
+       page's own button and asks for the workouts' names first, so the routine is made by "Create" in its sheet
+       (plan-week.js 5). 2.98 had both on the Set up page, and "Build My Own Routine" made the routine at once. */
+    ['Units on Set up', '[data-act="obUnit"][data-v="kg"]', 0, FIRST + "L.state.settings.unit='lb';L.ACT.obDays({dataset:{}});"],
+    ['Build My Own Routine', '#modal [data-act="rNewSave"]', 0, FIRST + "L.ui.pages=[];L.render();document.querySelector('#obPage [data-act=\"rNew\"]').click();"]
   ];
   for (const c of cases) {
     const r = await probe(...c);
@@ -201,8 +205,7 @@ const SCREENS = [
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, prep || '']);
   for (const [name, sel, value, prep] of [
-    ['the height', '#view [data-bind="height"]', "6'1", "L.state.settings.unit='lb';"],
-    ['the Set up page\'s bodyweight', '#obBw', '181', FIRST]
+    ['the height', '#view [data-bind="height"]', "6'1", "L.state.settings.unit='lb';"]
   ]) {
     const r = await field(name, sel, value, prep);
     if (r.missing) { ok(false, `2. ${name}: its field is on Today`, r); continue; }
@@ -232,9 +235,14 @@ const SCREENS = [
     const r = await ev(async () => {
       const L = window.__ironlog; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 60));
       for (const d of document.querySelectorAll('#view details:not([open])')) d.querySelector('summary').click(); await new Promise(r => setTimeout(r, 60));
-      document.getElementById('bwDate').value = '2026-10-20'; document.getElementById('bwVal').value = '179.6';
-      document.querySelector('#view [data-act="addBW"]:not([data-in])').click(); await new Promise(r => setTimeout(r, 120));
-      const bw = { val: document.getElementById('bwVal').value, date: document.getElementById('bwDate').value, saved: L.state.bodyweights.some(b => b.date === '2026-10-20' && Math.abs(L.fmtW(b.kg) - 179.6) < 0.05) };
+      // 3.0: the Body card's row logs today's weight; one for another date is typed in the sheet "Date, Waist" opens, and the sheet opened again is the fresh one (2.98: a date field beside the weight on the card).
+      const sheet = async () => { document.querySelector('#view [data-act="bwOpen"]').click(); await new Promise(r => setTimeout(r, 120)); };
+      await sheet();
+      document.getElementById('bwSheetDate').value = '2026-10-20'; document.getElementById('bwSheetVal').value = '179.6';
+      document.querySelector('#modal [data-act="addBW"][data-in="bwSheetVal"]').click(); await new Promise(r => setTimeout(r, 120));
+      const shut = !L.ui.modal; await sheet();
+      const bw = { val: document.getElementById('bwSheetVal').value, date: document.getElementById('bwSheetDate').value, card: document.getElementById('bwVal').value, shut, saved: L.state.bodyweights.some(b => b.date === '2026-10-20' && Math.abs(L.fmtW(b.kg) - 179.6) < 0.05) };
+      L.ACT.mClose(); await new Promise(r => setTimeout(r, 60));
       for (const d of document.querySelectorAll('#view details:not([open])')) d.querySelector('summary').click(); await new Promise(r => setTimeout(r, 60));
       document.getElementById('ms_arm').value = '15';
       document.querySelector('#view [data-act="addMeas"]').click(); await new Promise(r => setTimeout(r, 120));
@@ -246,8 +254,12 @@ const SCREENS = [
   await P.page.context().close();
   }
 
-  // ---- 4. Looking ahead (PENDING 329): the calendar's days ahead show the workout planned and open it on Today; its months go
+  // ---- 4. Looking ahead (PENDING 329): the calendar's days ahead show the workout planned and open it; its months go
   // on past this one. r58 left days ahead blank and untappable and stopped at this month: fails there.
+  // Since 3.0 every day of the calendar opens its own sheet (dayOpen): a day ahead with a workout is marked planned and
+  // named in its label ("Mon, Oct 26, 2026: Chest"), and its sheet has the date as its title, the workout with its
+  // lifts, and "Do It Today". 2.98 marked a planned day by its action (wkGo), with the routine's day on the cell, and a
+  // tap put the day on Today's card under "Viewing <date>".
   if (run(4)) {
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
     const q = (f, a) => Q.page.evaluate(f, a);
@@ -261,46 +273,51 @@ const SCREENS = [
       const next = document.querySelector('#modal [data-act="calMonth"][data-v="1"]');
       const out = { nextOn: !!next && !next.disabled };
       // The days left this month: Oct 25 (a Sunday) to 31.
-      const ahead = [...document.querySelectorAll('#modal .cd.fut')].map(e => ({ d: e.dataset.date || null, btn: e.tagName === 'BUTTON', act: e.dataset.act || null, day: e.dataset.day || null, label: e.getAttribute('aria-label') || '' }));
+      const ahead = [...document.querySelectorAll('#modal .cd.fut')].map(e => ({ d: e.dataset.date || null, btn: e.tagName === 'BUTTON', act: e.dataset.act || null, plan: e.classList.contains('plan'), label: e.getAttribute('aria-label') || '' }));
       out.oct = ahead;
       const want = d => { const wd = (new Date(d + 'T12:00:00').getDay() + 6) % 7; const day = R.days[wd]; return day && !day.rest && day.items.length ? { wd, name: day.name } : null; };
-      out.octOk = ahead.length === 7 && ahead.every((e, i) => { const d = `2026-10-${25 + i}`; const w = want(d); return w ? e.btn && e.act === 'wkGo' && e.d === d && e.day === String(w.wd) && e.label.includes(w.name + ', planned') : !e.btn; });
+      out.octOk = ahead.length === 7 && ahead.every((e, i) => { const d = `2026-10-${25 + i}`; const w = want(d); return w ? e.btn && e.act === 'dayOpen' && e.d === d && e.plan && e.label.endsWith(': ' + w.name) : !e.plan && e.d === d && /: Rest day$/.test(e.label); });
       if (next) { next.click(); await new Promise(r => setTimeout(r, 100)); }
       out.title = (document.getElementById('calH') || {}).textContent;
-      const nov = [...document.querySelectorAll('#modal .cd')].map(e => ({ d: e.dataset.date || null, act: e.dataset.act || null }));
-      const planned = nov.filter(e => e.act === 'wkGo').map(e => e.d);
+      const nov = [...document.querySelectorAll('#modal .cd')].map(e => ({ d: e.dataset.date || null, act: e.dataset.act || null, plan: e.classList.contains('plan') }));
+      const planned = nov.filter(e => e.plan && e.act === 'dayOpen').map(e => e.d);
       const wantNov = []; for (let i = 1; i <= 30; i++) { const d = `2026-11-${String(i).padStart(2, '0')}`; if (want(d) && !(d >= '2026-11-09' && d <= '2026-11-15')) wantNov.push(d); }
       out.novOk = planned.join() === wantNov.join();
       out.line = [...document.querySelectorAll('#modal .row.spread p')].map(p => p.textContent).join('|');
       out.wantN = wantNov.length;
-      // A day ahead tapped: Today, on that day's workout, saying the date.
+      // A day ahead tapped: its sheet, on that day's workout, saying the date.
       const tap = document.querySelector(`#modal .cd[data-date="${wantNov[wantNov.length - 1]}"]`);
       if (tap) { tap.click(); await new Promise(r => setTimeout(r, 150)); }
       const d = wantNov[wantNov.length - 1]; const w = want(d);
-      out.today = { tab: L.ui.tab, modal: !!L.ui.modal, name: (document.querySelector('#view .hero h2') || {}).textContent, eye: (document.querySelector('#view .hero .eyebrow') || {}).textContent, want: w && w.name, date: L.fmtDate(d) };
+      const sh = document.querySelector('#modal .sheet'), go = sh && sh.querySelector('[data-act="altGo"][data-go="startSession"]');
+      out.today = { kind: L.ui.modal && L.ui.modal.kind, name: ((sh && sh.querySelector('.dayh b')) || {}).textContent, eye: ((sh && sh.querySelector('h3')) || {}).textContent, go: go ? go.textContent.trim() : null, day: go ? go.dataset.day : null, want: w && w.name, wantDay: w && String(w.wd), date: new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + L.fmtDate(d) };
       return out;
     });
-    ok(cal.nextOn && cal.octOk, '4. the calendar: this month\'s days ahead each show the workout the weekly plan has on them, a tap away (wkGo), its rest days not', cal);
+    ok(cal.nextOn && cal.octOk, '4. the calendar: this month\'s days ahead each show the workout the weekly plan has on them, a tap away (dayOpen), its rest days named rest days', cal);
     ok(cal.title === 'November 2026' && cal.novOk && cal.line.startsWith(`${cal.wantN} planned`), '4. Next month goes on to November, its planned days marked (the rest week marked ahead left out), and its line says how many are planned', cal);
-    ok(cal.today.tab === 'today' && !cal.today.modal && cal.today.name === cal.today.want && (cal.today.eye || '').includes(cal.today.date), '4. a planned day ahead tapped opens Today on that day\'s workout, which says the date', cal.today);
+    ok(cal.today.kind === 'day' && cal.today.name === cal.today.want && cal.today.eye === cal.today.date && cal.today.go === 'Do It Today' && cal.today.day === cal.today.wantDay, '4. a planned day ahead tapped opens that day\'s sheet on its workout, which says the date', cal.today);
     // A cycle: the days ahead walk the cycle from today, as the week bar's do.
     const cyc = await q(async () => {
       const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); R.schedule = 'cycle'; delete L.state.settings.restWeeks; L.state = L.normalize(L.state); L.invalidate(); L.saveNow();
       L.ui.tab = 'today'; L.ui.todayDay = null; L.ui.wkView = 'month'; L.ui.calYm = '2026-11'; L.render(); await new Promise(r => setTimeout(r, 100));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const pj = L.cycleProjection(R, 40);
-      const cells = [...document.querySelectorAll('#view .cal-inline .cd[data-act="wkGo"]')].map(e => [e.dataset.date, +e.dataset.day]);
+      // Each planned day with the workout its label names: the demo's days have a name each, so the name is the day of the cycle.
+      const cells = [...document.querySelectorAll('#view .cal-inline .cd.plan[data-act="dayOpen"]')].map(e => [e.dataset.date, R.days.findIndex(x => (e.getAttribute('aria-label') || '').endsWith(': ' + x.name))]);
       const want = Object.entries(pj).filter(([d, i]) => d.startsWith('2026-11') && !R.days[i].rest && R.days[i].items.length).map(([d, i]) => [d, i]);
       const out = { inline: (document.querySelector('#view .cal-inline h4') || {}).textContent, ok: JSON.stringify(cells) === JSON.stringify(want), n: cells.length, title: (document.querySelector('[data-sk="today:week"] .sec-t') || {}).textContent, sub: (document.querySelector('[data-sk="today:week"] .sec-s') || {}).textContent };
       // One of them tapped: the card says the date and the cycle's day.
       const last = want[want.length - 1];
       const b = last && document.querySelector(`#view .cal-inline .cd[data-date="${last[0]}"]`); if (b) { b.click(); await new Promise(r => setTimeout(r, 150)); }
-      out.eye = (document.querySelector('#view .hero .eyebrow') || {}).textContent; out.wantEye = last ? `Viewing ${L.fmtDate(last[0])} · Day ${last[1] + 1}` : null;
-      out.name = (document.querySelector('#view .hero h2') || {}).textContent; out.wantName = last ? R.days[last[1]].name : null;
+      const sh = document.querySelector('#modal .sheet'), go = sh && sh.querySelector('[data-act="altGo"][data-go="startSession"]');
+      out.kind = L.ui.modal && L.ui.modal.kind;
+      out.eye = ((sh && sh.querySelector('h3')) || {}).textContent; out.wantEye = last ? new Date(last[0] + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + L.fmtDate(last[0]) : null;
+      out.name = ((sh && sh.querySelector('.dayh b')) || {}).textContent; out.wantName = last ? R.days[last[1]].name : null;
+      out.day = go ? go.dataset.day : null; out.wantDay = last ? String(last[1]) : null;
       return out;
     });
     ok(cyc.inline === 'November 2026' && cyc.ok && cyc.n > 0 && cyc.title === 'November 2026' && cyc.sub === `${cyc.n} planned`, '4. This week as a month goes ahead too: a cycle\'s November shows the days the cycle reaches from today, and the title says how many are planned', cyc);
-    ok(!!cyc.wantEye && (cyc.eye || '').endsWith(cyc.wantEye) && cyc.name === cyc.wantName, '4. a cycle\'s day ahead tapped opens Today on it, saying the date and the day of the cycle', cyc);
+    ok(!!cyc.wantEye && cyc.kind === 'day' && cyc.eye === cyc.wantEye && cyc.name === cyc.wantName && cyc.day === cyc.wantDay, '4. a cycle\'s day ahead tapped opens its sheet, saying the date and the workout of that day of the cycle', cyc);
     ok(!Q.errors.length, '4. no page errors', Q.errors);
     await Q.page.context().close();
   }
@@ -342,14 +359,17 @@ const SCREENS = [
         // Today's weigh-in is 181, none on Oct 22.
         L.state.bodyweights = L.state.bodyweights.filter(b => b.date !== '2026-10-22' && b.date !== '2026-10-24');
         L.state.bodyweights.push({ id: 'T' + name.length, date: '2026-10-24', kg: L.fromD(181), demo: false }); L.saveNow(); L.render(); await w(60);
-        // Body opened as a lifter opens it, by its heading.
+        // Body opened as a lifter opens it, by its heading. On 3.0 a weigh-in for another day is typed in the sheet "Date, Waist" opens
+        // (2.98 had the date on the card): its date and weight are what a draw must keep, and its Save is the Log.
         for (const d of document.querySelectorAll('#view details:not([open])')) d.querySelector('summary').click();
         await w(60);
-        const de = document.getElementById('bwDate'); de.value = '2026-10-22'; de.dispatchEvent(new Event('input', { bubbles: true })); de.dispatchEvent(new Event('change', { bubbles: true }));
-        const f = document.getElementById('bwVal'); f.value = '180.2'; f.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#view [data-act="bwOpen"]').click(); await w(120);
+        const de = document.getElementById('bwSheetDate'); de.value = '2026-10-22'; de.dispatchEvent(new Event('input', { bubbles: true })); de.dispatchEvent(new Event('change', { bubbles: true }));
+        const f = document.getElementById('bwSheetVal'); f.value = '180.2'; f.dispatchEvent(new Event('input', { bubbles: true }));
         redraw(); await w(100);
-        const date = document.getElementById('bwDate').value;
-        document.querySelector('#view [data-act="addBW"]:not([data-in])').click(); await w(150);
+        const date = document.getElementById('bwSheetDate').value;
+        document.querySelector('#modal [data-act="addBW"][data-in="bwSheetVal"]').click(); await w(150);
+        if (L.ui.modal) { L.ACT.mClose(); await w(60); }
         out[name] = { date, oct22: L.state.bodyweights.filter(b => b.date === '2026-10-22').map(b => L.fmtW(b.kg)), oct24: L.state.bodyweights.filter(b => b.date === '2026-10-24').map(b => L.fmtW(b.kg)) };
       }
       return out;
@@ -371,29 +391,36 @@ const SCREENS = [
     const q = (f, a) => Q.page.evaluate(f, a);
     await q(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); R.schedule = 'weekly'; L.state = L.normalize(L.state); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render(); });
     await wait(150);
-    // A planned day in a month ahead (its first, or its last), tapped on the calendar sheet: what the card says.
+    // A planned day in a month ahead (its first, or its last), tapped on the calendar sheet. 3.0 opens a day ahead as its own
+    // sheet (2.98 put it on Today's card, under "Viewing" and its date): the sheet's title is where its date is said (eye),
+    // its workout's name is h2, and its day of the routine is on its start button.
     const openDay = (ym, first) => q(async ([ym, first]) => {
       const L = window.__ironlog; const w = ms => new Promise(r => setTimeout(r, ms));
-      L.ui.todayDay = null; L.ui.todayAt = null; L.ui.tab = 'today'; L.render(); await w(60);
+      while (L.ui.modal) { document.querySelector('#modal [data-act="mClose"]').click(); await w(80); }
+      L.ui.todayDay = null; L.ui.tab = 'today'; L.render(); await w(60);
       L.ACT.calOpen({ dataset: { ym } }); await w(100);
-      const cells = [...document.querySelectorAll('#modal .cd[data-act="wkGo"]')]; const cell = first ? cells[0] : cells.pop();
+      const cells = [...document.querySelectorAll('#modal .cd.plan[data-act="dayOpen"]')]; const cell = first ? cells[0] : cells.pop();
       if (!cell) return { none: true };
-      const d = cell.dataset.date, di = +cell.dataset.day; cell.click(); await w(150);
-      return { d, di, eye: (document.querySelector('#view .hero .eyebrow') || {}).textContent || '', h2: (document.querySelector('#view .hero h2') || {}).textContent || '' };
+      const d = cell.dataset.date; cell.click(); await w(150);
+      const go = document.querySelector('#modal [data-act="altGo"][data-go="startSession"]');
+      return { d, di: go ? +go.dataset.day : -1, kind: L.ui.modal && L.ui.modal.kind, eye: (document.querySelector('#modal .sheet h3') || {}).textContent || '', h2: (document.querySelector('#modal .dayh b') || {}).textContent || '' };
     }, [ym, first]);
     if (run(8)) {
       const a = await openDay('2027-03', true);
+      // The day's sheet closed by its ✕, then the same day chosen another way: Change, Pick for Me, its row (2.98's row had
+      // a Preview button, pickView; 3.0's row is the tap, dayPick, and puts the day on Today's card).
       const r = a.none ? a : await q(async di => {
         const L = window.__ironlog; const w = ms => new Promise(r => setTimeout(r, ms));
+        document.querySelector('#modal [data-act="mClose"]').click(); await w(100);
         document.querySelector('#view [data-act="startAltOpen"]').click(); await w(100);
         const pick = document.querySelector('#modal [data-act="altGo"][data-go="pickToday"]'); if (!pick) return { noPick: true };
         pick.click(); await w(150);
-        const pv = document.querySelector(`#modal [data-act="pickView"][data-day="${di}"]`); if (!pv) return { noPreview: true };
+        const pv = document.querySelector(`#modal [data-act="dayPick"][data-i="${di}"]`); if (!pv) return { noPreview: true };
         pv.click(); await w(150);
         return { eye: (document.querySelector('#view .hero .eyebrow') || {}).textContent || '', h2: (document.querySelector('#view .hero h2') || {}).textContent || '', want: L.activeRoutine().days[di].name, at: L.ui.todayAt || null };
       }, a.di);
       ok(!a.none && a.eye.includes('Mar'), '8. a planned day in March tapped on the calendar says its date', a);
-      ok(!r.none && !r.noPick && !r.noPreview && r.h2 === r.want && !r.eye.includes('Mar') && r.at === null, '8. then Change, Pick for Me, Preview of the same day: the card shows that day for this week, the March date gone', r);
+      ok(!r.none && !r.noPick && !r.noPreview && r.h2 === r.want && !r.eye.includes('Mar') && r.at === null, '8. then Change, Pick for Me, the same day tapped: the card shows that day for this week, the March date gone', r);
     }
     if (run(9)) {
       const far = await openDay('2027-10', false), near = await openDay('2026-11', false);
@@ -522,7 +549,8 @@ const SCREENS = [
         L.state = L.normalize(L.state); L.invalidate(); L.saveNow();
         L.ui.modal = null; L.ui.tab = 'history'; L.render(); await w(60);
         L.ACT.calOpen({ dataset: { ym: '2026-11' } }); await w(100);
-        const got = [...document.querySelectorAll('#modal .cd[data-act="wkGo"]')].map(e => [e.dataset.date, +e.dataset.day]);
+        // 3.0's calendar names each planned day ahead (2.98's cell carried the day's place in the routine): the place is the named day's.
+        const got = [...document.querySelectorAll('#modal .cd.plan[data-act="dayOpen"]')].map(e => [e.dataset.date, R.days.findIndex(d => !d.rest && d.name === e.dataset.tip)]);
         L.ACT.mClose(); await w(50);
         return got;
       }, [date, di, rest || null]);
@@ -574,13 +602,16 @@ const SCREENS = [
       // The evening weigh-in, 181, on today, Oct 24; then Oct 22 chosen for another and left unsaved.
       const f = document.getElementById('bwVal'); f.value = '181'; f.dispatchEvent(new Event('input', { bubbles: true }));
       document.querySelector('#view [data-act="addBW"]:not([data-in])').click(); await w(150); await openAll();
-      const de = document.getElementById('bwDate'); de.value = '2026-10-22'; de.dispatchEvent(new Event('change', { bubbles: true }));
+      // 3.0 has the weigh-in's date in the sheet "Date, Waist" opens (2.98 had it on the card): the date is chosen there and
+      // left unsaved, the sheet as it was, as the card's field was left.
+      document.querySelector('#view [data-act="bwOpen"]').click(); await w(120);
+      const de = document.getElementById('bwSheetDate'); de.value = '2026-10-22'; de.dispatchEvent(new Event('input', { bubbles: true })); de.dispatchEvent(new Event('change', { bubbles: true }));
       // The next morning, the page left open; it draws again (Month tapped on the week).
       (() => { const T = '2026-10-25T07:30:00'; const R = Date; const off = new R(T).getTime() - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } window.Date = D; })();
       document.querySelector('#view [data-act="wkView"][data-v="month"]').click(); await w(120); await openAll();
-      const morning = document.getElementById('bwDate').value;
-      const f2 = document.getElementById('bwVal'); f2.value = '179.4'; f2.dispatchEvent(new Event('input', { bubbles: true }));
-      document.querySelector('#view [data-act="addBW"]:not([data-in])').click(); await w(150);
+      const morning = document.getElementById('bwSheetDate').value;
+      const f2 = document.getElementById('bwSheetVal'); f2.value = '179.4'; f2.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#modal [data-act="addBW"][data-in="bwSheetVal"]').click(); await w(150);
       return { morning, list: L.state.bodyweights.filter(b => b.date >= '2026-10-22').map(b => [b.date, L.fmtW(b.kg)]).sort() };
     });
     ok(r.morning === '2026-10-25', '16. the morning after, Body\'s date reads the new day, not yesterday nor a date chosen last night', r);
@@ -633,11 +664,16 @@ const SCREENS = [
       // The next morning, the app brought back to the screen; the weight typed at once, nothing tapped before Log.
       (() => { const T = '2026-10-25T07:30:00'; const R = Date; const off = new R(T).getTime() - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } window.Date = D; })();
       document.dispatchEvent(new Event('visibilitychange')); await w(150);
-      const de = document.getElementById('bwDate'), f2 = document.getElementById('bwVal');
-      const morning = de ? de.value : null, eyebrow = (document.querySelector('#view .hero .eyebrow') || {}).textContent || '';
+      const f2 = document.getElementById('bwVal');
+      const eyebrow = (document.querySelector('#view .hero .eyebrow') || {}).textContent || '';
       if (f2) { f2.value = '179.4'; f2.dispatchEvent(new Event('input', { bubbles: true })); }
       const log = document.querySelector('#view [data-act="addBW"]:not([data-in])'); if (log) log.click(); await w(150);
-      return { sameDay, morning, eyebrow, list: L.state.bodyweights.filter(b => b.date >= '2026-10-22').map(b => [b.date, L.fmtW(b.kg)]).sort() };
+      const list = L.state.bodyweights.filter(b => b.date >= '2026-10-22').map(b => [b.date, L.fmtW(b.kg)]).sort();
+      // 3.0's Body has its date in the sheet "Date, Waist" opens (2.98 had it on the card): read there, after the Log, so that
+      // nothing is tapped before the weigh-in typed at once.
+      await openAll(); const dw = document.querySelector('#view [data-act="bwOpen"]'); if (dw) { dw.click(); await w(120); }
+      const de = document.getElementById('bwSheetDate'), morning = de ? de.value : null;
+      return { sameDay, morning, eyebrow, list };
     });
     ok(r.sameDay.same && r.sameDay.text === '18', '18. brought back the same day, Today is not drawn again and what is being typed stays', r.sameDay);
     ok(r.morning === '2026-10-25' && /Sun/.test(r.eyebrow), '18. brought back the next morning, Today is drawn for the new day, Body\'s date with it', r);
@@ -668,11 +704,13 @@ const SCREENS = [
           document.dispatchEvent(new Event('visibilitychange')); await w(150);
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(150);
         } else await w(70000);
-        const de = document.getElementById('bwDate');
-        const out = { modal: !!L.ui.modal, today: L.today(), date: de ? de.value : null, meas: (document.querySelector('#view [data-act="addMeas"]') || {}).textContent || '', eyebrow: (document.querySelector('#view .hero .eyebrow') || {}).textContent || '' };
+        const out = { modal: !!L.ui.modal, today: L.today(), date: null, meas: (document.querySelector('#view [data-act="addMeas"]') || {}).textContent || '', eyebrow: (document.querySelector('#view .hero .eyebrow') || {}).textContent || '' };
         const f2 = document.getElementById('bwVal'); if (f2) { f2.value = '179.4'; f2.dispatchEvent(new Event('input', { bubbles: true })); }
         const log = document.querySelector('#view [data-act="addBW"]:not([data-in])'); if (log) log.click(); await w(150);
         out.list = L.state.bodyweights.filter(b => b.date >= '2026-10-22').map(b => [b.date, L.fmtW(b.kg)]).sort();
+        // Body's date, in the sheet "Date, Waist" opens on 3.0 (on the card on 2.98), read after the Log as in section 18.
+        await openAll(); const dw = document.querySelector('#view [data-act="bwOpen"]'); if (dw) { dw.click(); await w(120); }
+        const de = document.getElementById('bwSheetDate'); out.date = de ? de.value : null;
         return out;
       }, between);
       const ok2 = !r.modal && r.today === '2026-10-25' && r.date === '2026-10-25' && /Oct 25/.test(r.meas) && /Sun/.test(r.eyebrow) && JSON.stringify(r.list) === JSON.stringify([['2026-10-24', '181'], ['2026-10-25', '179.4']]);

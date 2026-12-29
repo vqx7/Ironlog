@@ -138,6 +138,13 @@ declare global {
   }
 }
 
+/** What an account's email is for, said the same wherever it is asked for or explained. */
+export const EMAIL_FOR = 'signs you in and gets the answer when you report a problem';
+/** Who sends the account's emails, and so sees the address (SUPABASE.md, Sender). */
+export const EMAIL_SENDER = 'Resend, an email service, sends the sign-in emails and sees the address.';
+/** Where a problem report goes, the email with it (supabase/functions/feedback-to-issue). */
+export const REPORT_KEPT = 'A report you send is kept, with your email, in a private GitHub repository.';
+
 /* The build's cloud script defines window.ironlogAuth when a backend is
    configured; in the plain source file there is none, and nothing below
    shows. An account is optional: without one the app works

@@ -171,11 +171,46 @@ const stream = seed => () => {
           },
           [u, workouts, DAYS, TODAY, LB]
         );
+        // The plates each side of the bar held on each barbell lift, by the day a number of them was first lifted.
+        const [bar, by] = u === 'lb' ? [45, 1] : [20, 0.5],
+          barbells = {};
+        for (const w of workouts)
+          for (const [exId, l] of w.ex.filter(([id]) => ['bench', 'ohp', 'bbRow', 'backSquat', 'rdl'].includes(id)))
+            for (let n = 1; bar + 2 * n * bar <= l * by; n++) {
+              const on = new Date(Date.parse(TODAY + 'T12:00:00Z') - w.ago * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+              barbells[exId] ??= [];
+              barbells[exId][n - 1] ??= `${n} Plate${n > 1 ? 's' : ''} a Side ${on}`;
+            }
+        for (const k of Object.keys(barbells)) barbells[k] = barbells[k].sort().join(' | ');
         const read = await everyScreen(page);
         // What each lift is asked next in the words a lifter reads, not in the kilograms the app keeps.
         for (const k of Object.keys(read)) if (/ next target$/.test(k)) delete read[k];
         return Object.assign(
           read,
+          // A lift's page (3.0) keeps its records behind folds and sets a date beside a load, so it is read piece by piece, each apart, with what its i's say.
+          // Its plates a side go by the gym's own bar and plate, 45 lb or 20 kg, which are no halves: those rows are held to the workouts instead (`barbells`).
+          await ev(([u, barbells]) => {
+            const L = window.__ironlog,
+              was = L.ui.pages.slice(),
+              out = {};
+            for (const id of new Set(L.state.sessions.flatMap(s => s.ex.map(b => b.exId)))) {
+              L.ACT.liftOpen({ dataset: { ex: id } });
+              const view = document.getElementById('view'),
+                pieces = (el, skip = []) => {
+                  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT),
+                    said = [];
+                  while (w.nextNode()) if (!skip.some(b => b.contains(w.currentNode))) said.push(w.currentNode.data);
+                  return said.join(' ').replace(/\s+/g, ' ').trim();
+                };
+              const rows = [...view.querySelectorAll('[data-act="wkOpen"]')].filter(b => /Plates? a Side/.test(b.textContent));
+              const got = rows.map(b => pieces(b)).sort().join(' | ');
+              if (got !== (barbells[id] || '')) out[`${id}'s plates in ${u}`] = `${got || 'none'}, not ${barbells[id] || 'none'}`;
+              out[`${id}'s page`] = [pieces(view, rows), ...[...view.querySelectorAll('[data-tip]')].map(e => e.dataset.tip)].join(' ').replace(/\s+/g, ' ').trim();
+              L.ui.pages = was.slice();
+            }
+            L.render();
+            return out;
+          }, [u, barbells]),
           await ev(() => {
             const L = window.__ironlog;
             return Object.fromEntries(
@@ -192,9 +227,9 @@ const stream = seed => () => {
       // A screen's words and numbers, each load with its unit's name read as the same word.
       const parts = t => t.replace(/\b(lb|kg)\b/g, 'UNIT').match(/[\d,]*\.?\d+k?|[^\d\s]+/g) || [];
       const num = t => (/^[\d,]*\.?\d+k?$/.test(t) ? parseFloat(t.replace(/,/g, '')) * (t.endsWith('k') ? 1000 : 1) : null);
-      const off = [];
+      const off = [...Object.entries(lb), ...Object.entries(kg)].filter(([k]) => /'s plates in /.test(k));
       for (const k of Object.keys(lb)) {
-        const [a, b] = [parts(lb[k]), parts(kg[k])];
+        const [a, b] = [parts(lb[k]), parts(kg[k] ?? '')];
         const i = a.findIndex((t, j) => {
           if (t === b[j]) return false;
           const [x, y] = [num(t), num(b[j] ?? '')];

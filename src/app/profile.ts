@@ -95,12 +95,12 @@ const S = PROFILE_PLAN.strength,
    the routine picker on a first run) and Priority Muscles (in Settings). */
 /** Goal's tip, effort in reps to spare while reps in reserve is off. */
 export const profGoalTip = (spare: boolean): string =>
-  `Size keeps the defaults. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest, as heavier loads gave more strength for similar growth (sources in the **Guide**). Both: ${B.repMin} to ${B.repMax} reps and ${B.rir} ${spare ? 'to spare' : 'in reserve'}, rules of thumb. Strength favours stalled or near-best compounds in **Pick for Me**. Nothing changes until **Apply**.`;
+  `Size: the usual sets and reps. Strength: new barbell, Smith, and machine compounds start at ${S.repMin} to ${S.repMax} reps, ${S.rir} ${spare ? 'to spare' : 'in reserve'}, ${S.rest / MINUTE_S} minutes' rest, because heavier weight builds more strength. **Pick for Me** favors compounds with no gain or near your best. Both: ${B.repMin} to ${B.repMax} reps, ${B.rir} ${spare ? 'to spare' : 'in reserve'}. Nothing changes until you tap **Apply**. The **Guide** has the sources.`;
 /** Years lifting's tip, effort in reps to spare while reps in reserve is off. */
 export const profExpTip = (spare: boolean): string =>
-  `Under 1 year, whatever the goal: new exercises start at ${F.repMin} to ${F.repMax} reps (sources in the **Guide**). Compounds stop ${F.rirCompound} reps short and isolation lifts ${F.rirIsolation} (a rule of thumb: easier to judge, further from failure). **Apply** raises ${spare ? 'the reps to spare' : 'reps in reserve'} to that and keeps your ranges.`;
+  `Under 1 year, whatever your goal, new exercises start at ${F.repMin} to ${F.repMax} reps, with ${F.rirCompound} to spare on compounds and ${F.rirIsolation} on isolation lifts. As a rule of thumb, that keeps you away from failure while you learn. **Apply** raises ${spare ? 'your reps to spare' : 'your reps in reserve'} to that and keeps your rep ranges. The **Guide** has the sources.`;
 /** Priority Muscles' tip. */
 export const PRIORITY_TIP =
-  'The ones you most want to bring up. **Short on Time** keeps their sets longest, **Pick for Me** favours them, and **Coach** and **Stats** name them first.';
+  '**Short on Time** cuts their sets last, **Pick for Me** favors them, and **Coach** and **Stats** name them first.';
 /** Raise Weekly Targets' tip. */
-export const RAISE_TIP = `Up to ${numWord(FOCUS_MAX)} of them. Their weekly targets rise about ${pctOf(FOCUS_UP - 1)}%; the others then ask for maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum at most (in a study, younger adults kept their size on a third of their sets; sources in the **Guide**). Targets you typed stay put; tap it again to put them back.`;
+export const RAISE_TIP = `Pick up to ${numWord(FOCUS_MAX)}. Their weekly targets go up about ${pctOf(FOCUS_UP - 1)}%. The rest drop to maintenance, ${shareWords(MAINT_SHARE)} of their usual minimum at most. As a rule of thumb, that's enough to keep your size. Targets you typed stay. Tap a muscle again to put them back.`;

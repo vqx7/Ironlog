@@ -32,8 +32,7 @@ const MAIN = ['bench', 'backSquat', 'rdl', 'bbRow', 'latPulldown'];
 
 // A page whose clock can be moved, on the starter routine (Upper / lower, 4 days), in kg unless told.
 async function lifter(start, profile) {
-  const setup = async ctx => { await ctx.addInitScript(`(()=>{const R=Date;let off=new R(${JSON.stringify(start + 'T08:00:00')}).getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`); };
-  const P = await open(FILE, { realStarter: true, setup });
+  const P = await open(FILE, { realStarter: true, clock: start + 'T08:00:00' });
   const ev = (f, a) => P.page.evaluate(f, a);
   await ev(([profile, start]) => {
     const L = window.__ironlog; L.state.settings.onboarded = true; L.state.settings.unit = 'kg'; L.saveNow();

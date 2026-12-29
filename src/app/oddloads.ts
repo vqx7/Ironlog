@@ -13,7 +13,7 @@ import { EPS, pctOf, timesWord } from './util';
 import { LIGHTER_LOAD, sinceLongBreak } from './formulas';
 import { unitOnGrid } from './units';
 import { bwAtIn, bwLoadIn } from './setread';
-import { isMain, isMissed, isWork } from './setkinds';
+import { isMain, isMissed, isWork, mostReps } from './setkinds';
 
 /* ---------- a row's grey load ---------- */
 
@@ -38,9 +38,35 @@ export function greyFromIn(M: Model, b: DraftBlock, si: number, date: string): n
   }
   return -1;
 }
+/* The lifter can have the gray repeat a set done instead of the app's ask, load and reps together: last time's, row by
+   row as the Last column shows them ("Same as Last Time", on the block), or the last set done above it ("Mark All Done
+   Fills In: My Last Set", a setting; V, 2026-12-25). What is seen is what a tap saves either way. A block is one kind of
+   set, so a heavy set never fills in the lighter ones after it; a missed set is no set to repeat. */
+/** The set whose numbers row `si` shows in gray by the lifter's choice, or null where it shows the app's (above). */
+export function repeatedIn(
+  M: Model,
+  b: DraftBlock,
+  si: number
+): { w: number | null; u: Unit | null; r: number | null } | null {
+  const s = b.sets[si];
+  if (!s || !isMain(s)) return null;
+  const past = b.prevL;
+  if (b.same && past?.length) {
+    const k = Math.min(b.sets.slice(0, si).filter(isMain).length, past.length - 1);
+    return { w: past[k][0], u: past[k][1], r: b.prevR?.[k] ?? null };
+  }
+  if (M.s.settings.fillFrom !== 'mine') return null;
+  for (let i = si - 1; i >= 0; i--) {
+    const x = b.sets[i];
+    if (x.done && isMain(x) && Number(x.r) > 0) return { w: x.w, u: x.u ?? null, r: Number(x.r) };
+  }
+  return null;
+}
 /** The load row `si` of block `b` shows in grey on a workout of `date` (above). */
 export function greyWIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): number | null {
   if (!b) return null;
+  const mine = repeatedIn(M, b, si);
+  if (mine) return mine.w;
   const i = greyFromIn(M, b, si, date);
   if (i == null) return null;
   if (i < 0) return b.sw == null ? null : b.sw;
@@ -57,6 +83,8 @@ export function effWIn(M: Model, b: DraftBlock | null | undefined, si: number, d
 /** The unit of a row's grey load (greyWIn): the unit stored with the row it is carried from, or the one the app made it in. */
 export function greyUIn(M: Model, b: DraftBlock | null | undefined, si: number, date: string): Unit | null {
   if (!b) return null;
+  const mine = repeatedIn(M, b, si);
+  if (mine) return mine.u;
   const i = greyFromIn(M, b, si, date);
   if (i == null) return null;
   if (i < 0) return b.sw == null ? null : unitOnGrid(b.sw);
@@ -159,8 +187,8 @@ function underBarIn(M: Model, b: DraftBlock, si: number, date: string): string |
   if (!(bar > 0) || w >= bar - rackTolIn(M)) return null;
   const say = (x: number): string => `${loadLabelIn(M, ex, x)} ${UIn(M)}`;
   return (ex.barKg ?? 0) > 0
-    ? `${say(w)} is under this lift's ${say(bar)} bar.`
-    : `${say(w)} is under the ${say(bar)} bar set in **Settings**.`;
+    ? `${say(w)} is lighter than this lift's ${say(bar)} bar.`
+    : `${say(w)} is lighter than the ${say(bar)} bar set in **Settings**.`;
 }
 
 /** The heaviest load of any working set logged on or before `date`, on any exercise, in kilograms; 0 with none. */
@@ -201,7 +229,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
   if (top > 0 && load > top * ODD_SESSION + EPS)
     return `${say(w)} is more than three times your heaviest set today, ${say(topW)}.`;
   if (top > 0 && load * ODD_SESSION < top - EPS)
-    return `${say(w)} is under a third of your heaviest set today, ${say(topW)}.`;
+    return `${say(w)} is less than a third of your heaviest set today, ${say(topW)}.`;
   /* After a long break with nothing since, the lift starts fresh: a load from years ago is no measure of a
      slipped digit today, as on a lift never done. Once it is back, every session counts, so a load the lifter has
      lifted before is never called more than twice the heaviest logged (285 after 135 last week, 315 in 2016). */
@@ -216,7 +244,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
         bestW = p.w;
       }
   if (best > 0 && load > Math.max(best, top) * ODD_BEST + EPS)
-    return `${say(w)} is more than twice the heaviest logged on this exercise, ${say(bestW)}.`;
+    return `${say(w)} is more than twice your heaviest ever on this lift, ${say(bestW)}.`;
   /* Nothing today and nothing on the lift (a lift never done, or fresh after a long break): its load is read against
      what the log does know, so a first set is never taken unasked. Its Heaviest available first, the gym's own word;
      else the heaviest set logged on any exercise, ten times over: an extra digit. A log of light lifts alone can make a
@@ -226,11 +254,11 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
   if (top === 0 && best === 0 && !ex.bw) {
     const mx = liftMaxIn(M, ex);
     if (mx != null) {
-      if (w > mx + EPS) return `${say(w)} is more than this exercise's heaviest available, ${say(mx)}.`;
+      if (w > mx + EPS) return `${say(w)} is more than the heaviest you have for this lift, ${say(mx)}.`;
     } else {
       const most = heaviestLoggedIn(M, date);
       if (most > 0 && w > most * ODD_FIRST + EPS)
-        return `${say(w)} is more than ${timesWord(ODD_FIRST)} the heaviest logged on any exercise, ${say(most)}.`;
+        return `${say(w)} is more than ${timesWord(ODD_FIRST)} your heaviest on any lift, ${say(most)}.`;
     }
   }
   if (ex.bw && w > 0) {
@@ -243,7 +271,7 @@ export function oddLoadIn(M: Model, b: DraftBlock, si: number, date: string): st
       if (i !== si && x.done && isWork(x) && !x.drop && x.w != null) most = Math.max(most, x.w);
     });
     if (most > 0 && w > most * ODD_ADDED_BEST + EPS)
-      return `${say(w)} is more than ${timesWord(ODD_ADDED_BEST)} the most added on this exercise, ${say(most)}.`;
+      return `${say(w)} is more than ${timesWord(ODD_ADDED_BEST)} the most you've added on this lift, ${say(most)}.`;
   }
   return under;
 }
@@ -253,11 +281,10 @@ export const ODD_REPS = 30,
   ODD_REPS_TIMES = 2;
 /** Whether reps are far past anything logged on the lift and its range (a typo: 105 for 10), asked about before they count (not 100 x 105 saved with a gold "Rep PR" and next time asked to beat 124 reps). */
 export function oddRepsIn(M: Model, b: DraftBlock, s: DraftSet): boolean {
-  const r = +(s.r ?? 0);
+  const r = mostReps(s);
   if (!(r > ODD_REPS)) return false;
-  // Logged once on this exercise in this workout, at as many reps or more, it is no longer far off (V, 2026-12-20).
-  if (b.sets.some(x => x !== s && x.done && +(x.r ?? 0) >= r)) return false;
-  let best = 0;
+  // The sets done in this workout count as logged: a number confirmed once on a lift is no longer far off, and 32 after 31 isn't either (V, 2026-12-20).
+  let best = Math.max(0, ...b.sets.map(x => (x !== s && x.done ? mostReps(x) : 0)));
   for (const x of IDXIn(M).byEx[b.exId] || []) for (const p of everySet(x)) best = Math.max(best, p.r);
   return r > ODD_REPS_TIMES * Math.max(+b.plan.repMax || 0, best);
 }

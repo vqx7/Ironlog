@@ -81,7 +81,7 @@ const histOf = pg => pg.evaluate(() => window.__ironlog.state.sessions.filter(s 
     await B.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.tab = 'today'; L.render(); }); await wait(300);
     await B.click('#view [data-act="wkResume"]', { timeout: 3000 }).catch(() => {}); await wait(500); await closeSheets(B);
     await B.click('#view [data-act="finish"]', { timeout: 3000 }).catch(() => {}); await wait(500);
-    for (let k = 0; k < 6; k++) { const m = await B.evaluate(() => (window.__ironlog.ui.modal ? window.__ironlog.ui.modal.kind : null)); if (!m) break; if (m === 'confirm') await B.click('#modal [data-act="mOk"]'); else await B.evaluate(() => window.__ironlog.ACT.mClose()); await wait(400); }
+    await closeSheets(B);
     await wait(1200);
     const h2 = await histOf(B);
     note('the lifter finishes the workout that came back:', JSON.stringify({ history: h2, open: await tickedOf(B) }));

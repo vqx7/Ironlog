@@ -5,7 +5,7 @@
 //      not under every lift: at the start, the first lift; after a tick or a load typed on another lift, that lift; once
 //      it is done, the lift the screen brings up next (the next one below not done; lifts found by their exercise, as a
 //      first tick moves a lift up on a timer, NEW-102); in a superset, every lift of the group with a set left (they are done
-//      together); after a reload, the first lift with a set left; guard: a lift done shows none.
+//      together); after a reload, the lift the lifter was in the middle of; guard: a lift done shows none.
 //   2  NEW-98 with NEW-64's rule (GitHub's run of 2.38: tests/r45.js saw a lift move 93 px when the pills left the lift
 //      above it): a tick or a load typed on another lift moves that lift's row by nothing on screen.
 //   3  REV7-1 (the review of 2.38): a lift done but for an unticked warm-up hands the pills to the next lift.
@@ -77,8 +77,8 @@ const tick = async (D, bi, si) => { await D.page.click(`#view [data-act="sDone"]
     ok(next > 0 && JSON.stringify(after) === `[${next}]`, '1. with the second lift done, they go to the lift the screen brings up next, the one below it not done', { after, next });
     ok(!after.includes(await at(X2)), '1. (a guard) a lift done shows none', after);
     await D.page.reload(); await D.page.waitForFunction(() => window.__ironlog, null, { timeout: 15000 }); await wait(600);
-    const first = await D.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(b => b.sets.some(s => !s.done && !s.warm)));
-    ok(JSON.stringify(await pillsOn(D)) === `[${first}]`, '1. after a reload, the first lift with a set left', { on: await pillsOn(D), first });
+    const mid = await D.page.evaluate(() => { const ex = window.__ironlog.state.draft.ex; return ex.findLastIndex(b => b.sets.some(s => s.done && !s.warm) && b.sets.some(s => !s.done && !s.warm)); });
+    ok(mid > 0 && JSON.stringify(await pillsOn(D)) === `[${mid}]`, '1. after a reload, the lift the lifter was in the middle of, not one skipped above it', { on: await pillsOn(D), mid });
     await D.browser.close();
   }
   if (run(1)) {
@@ -260,7 +260,7 @@ const tick = async (D, bi, si) => { await D.page.click(`#view [data-act="sDone"]
     ok(is(await D.on(), 0, 'Warm-up'), '5. (a guard) a warm-up added before starting is the first set to do', await D.on());
     await D.check(1);
     const card = await D.page.evaluate(() => { const t = document.getElementById('timer'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; });
-    ok(is(await D.on(), 2, 'Set 2') && /next set 2/.test(card), '5. a warm-up left unticked above set 1, done: the buttons are on set 2, the set the rest card names (NEW-420)', { on: await D.on(), card });
+    ok(is(await D.on(), 2, 'Set 2') && /Next 135×10(?!\d)/.test(card), '5. a warm-up left unticked above set 1, done: the buttons are on set 2, the set the rest card names (NEW-420)', { on: await D.on(), card });
     await D.browser.close();
 
     // Sets logged another way move the buttons on too.

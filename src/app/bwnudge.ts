@@ -12,18 +12,20 @@
        toast.ts);
      - a quiet line on the first bodyweight lift still open in a session
        (not on each one, which V found a wall of text), until one is logged, whose Add bodyweight opens a small sheet;
-     - a field in Settings, always there, beside the weigh-in reminder.
+     - a row in Settings, always there, above the weigh-in reminder.
    A weigh-in saved here is the same weigh-in as Today's. */
 
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 import type { DirectiveResult } from 'lit-html/directive.js';
+import { BW_EVERY_DEFAULT, bwEveryKept } from './layout';
 import { state, ui } from './store';
-import { EX, bodyU, fmtBody, fromDBody } from './live';
+import { EX, activeRoutine, bodyU, fmtBody, freeMode, fromDBody } from './live';
 import { closeX } from './sheetsmisc';
 import { openModal } from './page';
-import { fmtDate } from './format';
+import { WEEKDAYS, fmtDate } from './format';
+import { LU } from './display';
 import { isDate, numIn, today } from './util';
 
 /** The weigh-ins that count: a demo's are not the lifter's. */
@@ -77,25 +79,42 @@ export function bodyField(
   );
 }
 
-/** The latest weigh-in the lifter logged, if any. */
-const latestBw = (): { date: string; kg: number } | undefined =>
-  state.bodyweights.filter(b => !b.demo).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-
-/** The bodyweight sheet: what it is for, the latest weigh-in, the field, Save and Cancel; from a session, dated the session's day. */
-export function bwSheet(m: { ex?: string | undefined; date?: string | undefined }): TemplateResult {
+/** A weigh-in's own line: its field, its unit, and the buttons after it. */
+export function bwRow(id: string, buttons: TemplateResult, grey?: string): TemplateResult {
   const last = latestBw();
-  const on = m.date && m.date !== today() ? `the weigh-in for ${fmtDate(m.date)}` : "today's weigh-in";
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
-    <p class="small">${m.ex ? `${m.ex} counts` : 'Pull-ups, dips, and push-ups count'} your bodyweight, plus any weight you add on a belt or vest; you type only what you add. Without a bodyweight, they count only the added load.</p>
-    <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSheetVal', { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap('bwSheetVal')}</div>
-    <p class="small muted">Optional. ${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}. ` : ''}Saved as ${on}.</p>
-    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal" data-date=${m.date || nothing}>Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+  return html`<div class="bwr">${bodyField(id, { placeholder: last ? fmtBody(last.kg) : 'Weight', grey, label: `Bodyweight (${bodyU()})` })}${bodyUnitTap(id)}${buttons}</div>`;
 }
 
-/** Settings' bodyweight line: the latest weigh-in or none, and a field to log one. */
-export function bwSettings(): TemplateResult {
+/** The body's own row on Today and on Stats: a weight to log for today, and the sheet for another day or a waist. */
+export function weighRow(): TemplateResult {
+  const now = state.bodyweights.some(b => b.date === today());
+  return bwRow(
+    'bwVal',
+    html`<button type="button" class="btn sm primary" data-act="addBW">${now ? 'Update' : 'Log'}</button><button type="button" class="linkbtn tall" data-act="bwOpen">Date, Waist</button>`
+  );
+}
+
+/** The latest weigh-in the lifter logged, if any. */
+export const latestBw = (): { date: string; kg: number } | undefined =>
+  state.bodyweights.filter(b => !b.demo).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+
+/** A waist field's id in the bodyweight sheet, and its date's. */
+export const BW_SHEET = { date: 'bwSheetDate', waist: 'bwSheetWaist' } as const;
+/** The bodyweight sheet: what it is for, the weight, its date and a waist, Save and Cancel; from a workout, dated the workout's day. */
+export function bwSheet(m: { ex?: string | undefined; date?: string | undefined }): TemplateResult {
   const last = latestBw();
-  return html`<div class="row bwrow u-mt8" id="bwSet"><label class="field u-f1_m0" for="bwSetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSetVal', { placeholder: last ? fmtBody(last.kg) : 'Not set', grey: last ? fmtBody(last.kg) : undefined })}</label>${bodyUnitTap('bwSetVal')}<button class="btn sm primary" data-act="addBW" data-in="bwSetVal">${last ? 'Log' : 'Set'}</button></div><p class="small muted u-m4-0-0">${last ? `Latest ${fmtBody(last.kg)} ${bodyU()}. ` : 'Not set: bodyweight lifts count only the weight you add. '}Optional.</p>`;
+  const t = today();
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Your Bodyweight</h3>${closeX()}</div>
+    <p class="small">${m.ex ? `${m.ex} counts` : 'Pull-ups, dips, and push-ups count'} it, plus any weight you add. In a workout, type only what you add.</p>
+    <div class="row bwrow"><label class="field u-f1_m0" for="bwSheetVal"><span>Bodyweight<span class="vh"> (${bodyU()})</span></span>${bodyField('bwSheetVal', { placeholder: last ? fmtBody(last.kg) : `Weight (${bodyU()})` })}</label>${bodyUnitTap('bwSheetVal')}</div>
+    <div class="grid2 u-mt10"><label class="field">Date<input type="date" id=${BW_SHEET.date} .value=${m.date || t} max=${t}></label><label class="field">Waist (${LU()})${keyed(LU(), html`<input type="text" inputmode="decimal" id=${BW_SHEET.waist}>`)}</label></div>
+    <p class="small muted">Optional.${last ? ` Latest ${fmtBody(last.kg)} ${bodyU()}, ${fmtDate(last.date)}.` : ''}</p>
+    <div class="row u-mt10"><button class="btn primary" data-act="addBW" data-in="bwSheetVal">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
+}
+
+/** How often the weigh-in reminder asks, in days (0 never; BW_EVERY_DEFAULT when unset). */
+export function bwEvery(): 0 | 7 | 14 | 30 {
+  return bwEveryKept(state.settings.bwEvery) ?? BW_EVERY_DEFAULT;
 }
 
 /** The taps: open the bodyweight sheet from a lift's line. */
@@ -107,3 +126,15 @@ export const BW_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap }) => 
     openModal({ kind: 'bw', ex: id ? EX(id).name : undefined, date: d && isDate(d) && d <= today() ? d : undefined });
   }
 };
+
+/** The first lift that counts the lifter's bodyweight: one the routine plans, with its weekday where the week has them, else one already logged; null with neither. */
+export function bwLift(): { id: string; on: string } | null {
+  const R = activeRoutine();
+  const planned = freeMode()
+    ? null
+    : (R.days.flatMap((d, i) => d.items.flatMap(it => (EX(it.exId).bw ? [{ id: it.exId, i }] : [])))[0] ?? null);
+  const id = planned?.id ?? state.sessions.flatMap(s => (s.demo ? [] : s.ex)).find(b => EX(b.exId).bw)?.exId;
+  return id ? { id, on: planned && R.schedule === 'weekly' ? ` on ${WEEKDAYS[planned.i]}` : '' } : null;
+}
+/** Whether Today is where a first weigh-in is asked for (body.ts bwDueCard), put off or not: the workout then opens without asking the same again. */
+export const bwFirstOnToday = (): boolean => !!bwEvery() && !state.bodyweights.length && !!bwLift();

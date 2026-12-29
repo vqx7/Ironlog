@@ -5,15 +5,24 @@
 import { act } from './act';
 import { CARDIOL, CWHENL } from './library';
 import { today, numIn, isDate, EPS } from './util';
-
 import { log } from './storage';
 import { EX, fromDOf, liftU } from './live';
 import { state, ui } from './store';
-
 import { drawing, fieldShown } from './view';
 import type { Field } from './view';
-
-import { W, blkIdx, blkRef, setRef, draftSet, greyIn, needHere, onRedraw, redraw, unloaded } from './workstate';
+import {
+  W,
+  blkIdx,
+  blkRef,
+  setRef,
+  draftSet,
+  greyIn,
+  needHere,
+  onRedraw,
+  redraw,
+  touched,
+  unloaded
+} from './workstate';
 import {
   acceptGrey,
   autoPending,
@@ -32,26 +41,31 @@ import {
   loadOut
 } from './worksets';
 import { LIMITS, within } from './records';
-
-import { rerenderKeepScroll } from './page';
-
+import { rerenderKeepScroll, renderModal } from './page';
 import { say, sayWith } from './toast';
 import { drawNow } from './workout';
 import { onDayMoved, setLoad } from './session';
-import { isMissed } from './setkinds';
-/** A touch this many milliseconds ago is where the lifter went (an iPhone's buttons never take focus). */
-const TOUCH_MS = 700;
+import { hasReps } from './setkinds';
+import { extraBlur, extraIs, extrasStart } from './setextras';
+
 /** With the effort strip about to open, an auto-mark waits this long for it before it marks the set. */
 const STRIP_WAIT_MS = 2000;
 
-/* Where the last touch landed, for the routes auto-mark reads and for a load
-   field's selection (the page's pointerdown, capture phase). A tap on a load
-   field that already has focus places the caret, as any tap does, so the next
-   key no longer replaces the number. */
+/** The fields of a set that a tap makes ready to be typed over: its load, reps, partials and sides. */
+const SET_FIELD = '.sg input[data-f],.xs input[data-xf]';
+
+/* Where the last touch landed, for the routes auto-mark reads and for a set's
+   field (the page's pointerdown, capture phase). On the field that already has
+   focus: where its number is selected, the tap places the caret, as any tap
+   does; where the lifter has typed since, the tap's release selects it again
+   (workoutUp), so a slip is put right by a tap and the number, the keyboard
+   still up: 11 then 13 gave 1113. */
 function noteDown(e: Event): void {
-  W.lastDown = { el: e.target instanceof Element ? e.target : null, t: Date.now() };
-  W.selAgain = null;
-  if (W.replaceNext && e.target === W.replaceNext && document.activeElement === W.replaceNext) W.replaceNext = null;
+  const t = e.target;
+  W.lastDown = { el: t instanceof Element ? t : null, t: Date.now() };
+  const on = t instanceof HTMLInputElement && t === document.activeElement && t.matches(SET_FIELD) ? t : null;
+  W.selAgain = on && W.replaceNext !== on ? on : null;
+  if (on && W.replaceNext === on) W.replaceNext = null;
 }
 
 /* What a field of the session screen typed changes, on every keystroke:
@@ -66,6 +80,14 @@ function noteDown(e: Event): void {
 export function workoutInput(t: Field): boolean {
   const d = state.draft;
   if (!d) return false;
+  // "Type or Dictate" shows what it reads as it is typed.
+  const m = ui.modal;
+  if (t.id === 'qTxt' && m?.kind === 'quick') {
+    m.text = t.value;
+    m.err = undefined;
+    renderModal();
+    return true;
+  }
   if (t.dataset.cf && d.cardio) {
     const c = d.cardio[Number(t.dataset.c)];
     if (!c) return true;
@@ -113,7 +135,7 @@ export function workoutInput(t: Field): boolean {
       { inProgress: true, soon: true }
     );
     W.onSet = setRef(bi, si);
-    onLiftDraw(bi, redraw);
+    onLiftDraw(bi, redraw, si);
     return true;
   }
   const b = t.dataset.bind;
@@ -185,12 +207,13 @@ export function workoutChange(t: Field): boolean {
         });
       return true;
     }
-    const near = (sel: string): boolean =>
-      !d.past && !!W.lastDown.el && Date.now() - W.lastDown.t < TOUCH_MS && !!W.lastDown.el.closest(sel);
+    const near = (sel: string): boolean => !d.past && !!touched(t)?.closest(sel);
     if (s.done && s.r == null) {
       setDone(bi, si, false);
       t.dataset.cleared = '1';
-    } else if ((state.settings.autoDone || d.past) && !s.done && (+(s.r ?? 0) > 0 || isMissed(s))) {
+    } else if (!s.done && (extraIs(bi, si) || touched(t)?.closest('#kbar'))) {
+      // Its partials or sides are being typed: it is marked as the lifter leaves those (setextras.ts).
+    } else if ((state.settings.autoDone || d.past) && !s.done && hasReps(s)) {
       const toRir = near(`.rirb[data-b="${bi}"][data-s="${si}"]`);
       const toW = !toRir && near(`.sg input[data-f="w"][data-b="${bi}"][data-s="${si}"]`);
       /* Leaving the field for the set's own minus or plus ticks it, as leaving it any other way does: the pills stay on
@@ -244,7 +267,7 @@ export function workoutChange(t: Field): boolean {
        missed set the lifter never logged). */
     const typed = needHere(bi, si) && s.w != null;
     if (typed) W.needAt = null;
-    const need = typed && (+(s.r ?? 0) > 0 || isMissed(s));
+    const need = typed && hasReps(s);
     if (s.done) {
       if (doneChanged(bi, si, 'w')) return true;
     } else if (rf) setDone(bi, si, true, true);
@@ -318,8 +341,7 @@ export function workoutKey(e: KeyboardEvent): boolean {
     if (nx)
       try {
         nx.focus();
-        if (nx.dataset.f === 'w') armLoad(nx);
-        else nx.select();
+        armField(nx);
       } catch (x) {
         // Focus is best effort; the set is typed either way.
       }
@@ -345,7 +367,7 @@ export function workoutKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-/* A tap on a load field shows its number selected (V: a grey load
+/* A tap on a field of a set shows its number selected, its load, its reps, its partials or a side's (V: a grey load
    was an empty field under a hint, so it could
    not be edited in place and backspace did nothing, while a filled one took
    the caret where tapped, 165 then 1 giving 1615). A grey load is put in the
@@ -359,13 +381,13 @@ export function workoutKey(e: KeyboardEvent): boolean {
    135 as 1152.535). The first key does what the selection
    says whatever the screen shows (workoutBeforeInput), so a release that
    still moves the caret cannot splice a digit into the number. A second tap
-   on the focused field places the caret as any tap does, and so does an
-   arrow key, Home or End. Only a tap or Next does this: a field focused
+   while it is selected places the caret as any tap does, and so does an
+   arrow key, Home or End; a tap after typing selects it again (noteDown). Only a tap or Next does this: a field focused
    again by a redraw keeps its caret and its text (a field remade
    mid-number, its focus given back, would take the next digit as a new
    number, 13 then 5 giving 5). iPhone selection
    behaviour is to be tried on V's phone before this ships. */
-// A field of the session screen focused (focusin): on a tap, a load field's number selected, a grey one put in to be typed over.
+// A field of the session screen focused (focusin): on a tap, a set's number selected, a grey load put in to be typed over.
 function workoutFocus(e: FocusEvent): void {
   const t = e.target;
   if (!(t instanceof HTMLInputElement)) return;
@@ -373,49 +395,50 @@ function workoutFocus(e: FocusEvent): void {
     notePrAtFocus(Number(t.dataset.b), Number(t.dataset.s));
     onSetFocus(t);
   }
-  if (!t.matches('.sg input[data-f="w"]')) return;
+  if (!t.matches(SET_FIELD)) return;
   // Focused by a touch on it just now (noteDown ran first): its release is still to come.
-  if (W.lastDown.el !== t || Date.now() - W.lastDown.t > TOUCH_MS) return;
-  armLoad(t);
+  if (touched() !== t) return;
+  armField(t);
   W.selAgain = t;
 }
 
-/* A set's field focused on the lift minus and plus are on makes it the set you are on, drawn at once so the
-   strip and the mark follow; the strip stays where it is, so nothing moves. A field on another lift waits for a number
-   typed, which moves the pills there, keeping the lift tapped in place. Drawn before the load field is made
-   ready to be typed over (armLoad), whose grey number a draw would take back out. */
+/* A set's field focused makes it the set you are on, and its lift the one you are on: a lift ahead opens around the
+   field, which is the same one and stays where it was under the finger, the keyboard up (onLiftDraw). Drawn before the
+   load field is made ready to be typed over (armField), whose grey number a draw would take back out. */
 function onSetFocus(t: HTMLInputElement): void {
   const d = state.draft;
   const bi = Number(t.dataset.b),
     si = Number(t.dataset.s);
   const b = d && d.ex[bi];
-  if (!d || !b || !b.sets[si] || d.editingId || !liftsOn(d).has(b) || stepAt(b, bi) === si) return;
+  if (!d || !b || !b.sets[si] || d.editingId || (liftsOn(d).has(b) && stepAt(b, bi) === si)) return;
   W.onSet = setRef(bi, si);
-  redraw();
+  onLiftDraw(bi, redraw, si);
 }
 
-// A load field made ready to be typed over, on a tap or Next: a grey load put in, the number selected, and the first key replacing it.
-function armLoad(t: HTMLInputElement): void {
-  if (!t.value && /\d/.test(t.placeholder)) {
+/* A set's field made ready to be typed over, on a tap or Next: the number selected, and the first key replacing it. A
+   grey load is put in first; grey reps are not, since leaving their field empty is what takes them (workoutBlur). */
+function armField(t: HTMLInputElement): void {
+  if (t.dataset.f === 'w' && !t.value && /\d/.test(t.placeholder)) {
     t.value = t.placeholder;
     greyIn.add(t);
     fieldShown(t, true);
   }
+  if (!t.value) return;
   t.select();
   W.replaceNext = t;
 }
 
-// A tap released (mouseup, capture phase): on the load field it just focused, the selection kept rather than the caret placed.
+// A tap released (mouseup, capture phase): on the field it just focused, or one typed in since, the number selected rather than the caret placed.
 function workoutUp(e: MouseEvent): void {
   const t = W.selAgain;
   if (!t || e.target !== t) return;
   W.selAgain = null;
   if (document.activeElement !== t) return;
   e.preventDefault();
-  t.select();
+  armField(t);
 }
 
-/* The first key in a load field just focused replaces its number, and a
+/* The first key in a field just focused replaces its number, and a
    backspace or delete clears it, as the selection on it says (above). The
    whole number is selected and the key's edit made over it as the browser's
    own editing (execCommand), so the field's input, and its change when it is
@@ -466,6 +489,7 @@ function workoutBlur(e: FocusEvent): void {
   if (!(t instanceof HTMLInputElement)) return;
   if (W.replaceNext === t) W.replaceNext = null;
   if (W.selAgain === t) W.selAgain = null;
+  if (t.matches('.xs input') && extraBlur(t, e.relatedTarget)) return;
   // A grey load left untouched goes back to grey: nothing was typed.
   if (greyIn.has(t)) {
     greyTyped(t);
@@ -480,6 +504,7 @@ function workoutBlur(e: FocusEvent): void {
     setTimeout(autoPending, 0);
     return;
   }
+  if (t.matches('.sg input[data-f]') && extraBlur(t, e.relatedTarget)) return;
   // A reps field left as it was (empty, so its grey reps, or holding the set's own reps) confirms that number.
   if (!t.matches('.sg input[data-f="r"]') || (t.value.trim() && !sameReps(t))) return;
   if (t.dataset.cleared) {
@@ -491,8 +516,7 @@ function workoutBlur(e: FocusEvent): void {
     si = Number(t.dataset.s);
   const to = e.relatedTarget;
   if (to instanceof HTMLElement && to.dataset.b === t.dataset.b && to.dataset.s === t.dataset.s) return;
-  const dn = W.lastDown;
-  const dest = to instanceof Element ? to : Date.now() - dn.t < TOUCH_MS && dn.el !== t ? dn.el : null;
+  const dest = to instanceof Element ? to : touched(t);
   if (
     dest &&
     !dest.closest('.sg input[data-f]') &&
@@ -508,6 +532,7 @@ function workoutBlur(e: FocusEvent): void {
 /** Adds the session screen's listeners to the page: where a touch lands and is released (capture), a field left, a field focused, and a key about to change one. Called once at start, after the page's own. */
 export function workoutStart(): void {
   onRedraw(drawNow);
+  extrasStart();
   // A workout set up on an earlier day and begun today reads its exercises again for today, as the date field does.
   onDayMoved(d => {
     for (const b of d.ex) refreshBlock(b);

@@ -6,12 +6,11 @@
 import { html } from 'lit-html';
 import { LIMITS } from './records';
 import type { TemplateResult } from 'lit-html';
-import { count, today } from './util';
-import { cardsOf } from './session';
-import { fmtDate, sessTm } from './format';
+import { today } from './util';
 import { CARDIO } from './library';
-import { distU, sessionsOn } from './display';
+import { distU } from './display';
 import { marked } from './marks';
+import { group, switchRow } from './view';
 import type { ConfirmSheet, TextSheet } from './modals';
 
 /** The close button every sheet has in its header. */
@@ -23,7 +22,7 @@ export const closeX = (): TemplateResult => html`<button class="ib" aria-label="
 /** The question sheet: a blank line in its body starts a paragraph, so a long question reads in short ones. */
 export function confirmSheet(m: ConfirmSheet): TemplateResult {
   const alt = m.alt;
-  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3></div>${m.body.split('\n\n').map(p => html`<p>${marked(p)}</p>`)}<div class="row u-mt12"><button class=${'btn ' + (m.danger ? 'danger' : 'primary')} data-act="mOk">${m.okLabel}</button>${alt && !alt.quiet ? html`<button class="btn" data-act="mAlt">${alt.label}</button>` : ''}${alt && alt.only ? '' : html`<button class="btn" data-act="mCancel">Cancel</button>`}</div>${alt && alt.quiet ? html`<button class="linkbtn alt-quiet" data-act="mAlt">${alt.label}</button>` : ''}</div>`;
+  return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.title}</h3></div>${m.body.split('\n\n').map(p => html`<p>${marked(p)}</p>`)}${m.also ? group(switchRow(m.also.label, m.also.on, 'mAlso', { sub: m.also.sub })) : ''}<div class="row u-mt12"><button class=${'btn ' + (m.danger ? 'danger' : 'primary')} data-act="mOk">${m.okLabel}</button>${alt && !alt.quiet ? html`<button class="btn" data-act="mAlt">${alt.label}</button>` : ''}${alt && alt.only ? '' : html`<button class="btn" data-act="mCancel">Cancel</button>`}</div>${alt && alt.quiet ? html`<button class="linkbtn alt-quiet" data-act="mAlt">${alt.label}</button>` : ''}</div>`;
 }
 
 /** The text sheet: read-only text with Copy, or a field to paste into with Import. */
@@ -33,16 +32,6 @@ export function textSheet(m: TextSheet): TemplateResult {
     <div class="row u-mt10">${m.readonly ? html`<button class="btn primary" data-act="copyText">Copy</button>` : html`<button class="btn primary" data-act="importText">Import</button>`}${m.readonly ? html`<button class="btn" data-act="mClose">Close</button>` : html`<button class="btn" data-act="mCancel">Cancel</button>`}</div></div>`;
 }
 
-/** The sheet of a day with more than one session: each opens in History. */
-export function dayPickSheet(m: { date: string }): TemplateResult {
-  const ss = sessionsOn(m.date);
-  return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="sheet-h"><h3 id="dpH">${fmtDate(m.date)}: ${ss.length} Sessions</h3>${closeX()}</div>
-    <div class="stack">${ss.map(
-      x =>
-        html`<button class="btn fullw pastday" data-act="wkOpen" data-id=${x.id}><span>${x.dayName}</span><small>${[sessTm(x), count(cardsOf(x.ex).length, 'exercise')].filter(Boolean).join(', ')}</small></button>`
-    )}</div></div>`;
-}
-
 /** Cardio or mobility logged on its own, outside a session. */
 export function cardioSheet(): TemplateResult {
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>Log Cardio or Mobility</h3>${closeX()}</div>
@@ -50,6 +39,6 @@ export function cardioSheet(): TemplateResult {
     <div class="grid2 u-mt8"><label class="field">Minutes<input type="text" inputmode="numeric" id="cMin"></label><label class="field">Avg Heart Rate<input type="text" inputmode="numeric" id="cHr" placeholder="optional"></label></div>
     <label class="field u-mt8">Distance (${distU()})<input type="text" inputmode="decimal" id="cDist" placeholder="optional"></label>
     <label class="field u-mt8">Note<input type="text" id="cNote" maxlength=${LIMITS.cardioNote} placeholder="e.g. 3.2 mph, 12% incline"></label>
-    <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the session. Cardio never counts as a lifting session or toward your streak.">Logged on its own.</p>
+    <p class="small muted hastip" data-tip="For cardio before or after lifting, add it inside the workout. Cardio never counts as a workout or toward your streak.">Logged on its own.</p>
     <div class="row u-mt10"><button class="btn primary" data-act="cardioSave">Save</button><button class="btn" data-act="mCancel">Cancel</button></div></div>`;
 }

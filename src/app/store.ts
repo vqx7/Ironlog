@@ -8,11 +8,13 @@
    field, written by sync.ts and a few account actions. */
 
 import type { FixedId, MsgVals, ValuedId } from './messages';
-import type { DbRack, EngineState, Measurement, Settings } from './types';
+import type { DbRack, EngineState, Measurement, Settings, MuscleKey } from './types';
 import type { BlkRef, DraftLike } from './session';
+import { rec } from './records';
 import type { Trashed } from './records';
 import type { Modal } from './modals';
 import type { SetsOpen } from './setplan';
+import { MK } from './library';
 
 /** The whole log as normalize() returns it: the fields the engine and the
     analytics read, typed field by field since 3b (EngineState), the settings
@@ -146,6 +148,41 @@ export const HIST_PAGE = 25;
 
 /** What the screens are showing, field by field: a field set only once
     a screen needs it is optional. */
+/** A page opened inside a tab, over the tab's own screen (page.ts openPage): its kind, and what it is of. */
+export type Page =
+  | { k: 'sections'; tab: string }
+  | { k: 'days'; tab: string; all?: boolean | undefined }
+  | { k: 'lift'; tab: string; ex: string }
+  | { k: 'muscle'; tab: string; m: MuscleKey }
+  | { k: 'rewards'; tab: string }
+  | { k: 'set'; tab: string; g: SetKey; at?: string };
+/** The pages of Settings (settings.ts), in the order the tab lists them. */
+export const SET_KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more', 'targets'] as const;
+/** One of Settings' pages. */
+export type SetKey = (typeof SET_KEYS)[number];
+/** Something the browser kept for the app, as the page of this build it is, made new field by field; null for anything else. */
+export function pageOf(v: unknown): Page | null {
+  const p = rec(v);
+  if (!p || typeof p.tab !== 'string') return null;
+  const tab = p.tab,
+    m = MK.find(x => x === p.m),
+    g = SET_KEYS.find(x => x === p.g);
+  switch (p.k) {
+    case 'sections':
+    case 'rewards':
+      return { k: p.k, tab };
+    case 'days':
+      return { k: 'days', tab, ...(typeof p.all === 'boolean' ? { all: p.all } : {}) };
+    case 'lift':
+      return typeof p.ex === 'string' ? { k: 'lift', tab, ex: p.ex } : null;
+    case 'muscle':
+      return m ? { k: 'muscle', tab, m } : null;
+    case 'set':
+      return g ? { k: 'set', tab, g, ...(typeof p.at === 'string' ? { at: p.at } : {}) } : null;
+    default:
+      return null;
+  }
+}
 interface Ui {
   /** The tab shown before this one (Back's entry, and where a report from Settings says it came from). */
   prevTab?: string | null | undefined;
@@ -153,39 +190,37 @@ interface Ui {
   /** Exercises folded by hand in an edit of a saved session, which opens on every exercise. */
   blkShut: Set<unknown>;
   help: Set<unknown>;
+  /** The tab on show, changed through showTab alone. */
   tab: string;
+  /** The pages open inside the tab, the one on show last; none while the tab's own screen shows. */
+  pages: readonly Page[];
   todayDay: unknown;
   /** Of the day Today shows (todayDay), its second workout (2) on a fixed-weekday routine; null for the first. */
   todayPart?: 1 | 2 | null | undefined;
   mapSel: unknown;
   mapSrc: unknown;
   prevOpen: boolean;
-  planView: string;
-  histEx: string;
+  /** What is typed in History's search, and the chip that is on. */
+  histQ: string;
+  /** What Settings' search holds. */
+  setQ: string;
+  histChip: string;
   histLimit: number;
   wkOpen: boolean;
-  libQ: string;
-  libM: string;
-  libE: string;
-  libKind: string;
   bRoutine: unknown;
-  bLibOpen: boolean;
-  bLibQ: string;
-  bLibM: string;
-  bTarget: number;
   openItem: unknown;
   /** What of the exercise open in Plan is open (setplan.ts). */
   setsOpen: SetsOpen | null;
-  dashEx: unknown;
-  dashMuscle: string;
   histOpen: unknown;
   modal: Modal | null;
   /** Which sections are open this visit, by their key (view.ts's isOpen). */
   folds: Partial<Record<string, boolean>>;
-  /** The range each chart's chips picked this visit, by the chart's id (graphs.ts's rangeKey). */
+  /** The range each chart's chips picked this visit, by the chart's id (view.ts's rangeKey). */
   rng: Partial<Record<string, string>>;
   /** The equipment Limited equipment last started with, which it opens on next. */
   eqLast: string[] | null;
+  /** How reps in reserve were used before the workout's switch turned them off, this visit. */
+  rirWas?: Settings['rirMode'] | undefined;
   /** Your gym's dumbbell fields as typed, until they make a rack. */
   gymDb?: Partial<DbRack> | null | undefined;
   /** The unit Your gym is labelled in, chosen before anything is saved there. */
@@ -196,8 +231,6 @@ interface Ui {
   exBody?: boolean | undefined;
   /** Your training's fold in the first-run routine picker opened. */
   obProf?: boolean | undefined;
-  /** The date a day of the plan was opened for from the week bar or the calendar, said on Today's card when past this week. */
-  todayAt?: { d: string | undefined; di: number } | null | undefined;
   /** The month This week shows, when moved off this one. */
   calYm?: string | undefined;
   /** This week on Today as the week or the month (remembered on this device). */
@@ -211,8 +244,10 @@ interface Ui {
   /** The day Plan has open: its id, '' for none, unset for the routine's target day. */
   dayFocus?: string | undefined;
   /** Stats' bests list shown whole. */
-  bestsAll?: boolean | undefined;
-  /** Stats' lists shown whole this visit, by their key (the lifts up, the PRs of 4 weeks). */
+  /** The machine a lift's page shows, by lift, and what its chart does, as picked this visit. */
+  liftMk?: Partial<Record<string, string>> | undefined;
+  liftWhat?: string | undefined;
+  /** Lists shown whole this visit, by their key (Stats' lifts up and PRs of 4 weeks, a lift's workouts). */
   dashMore?: Partial<Record<string, boolean>> | undefined;
   /** The workout stepped away from to Today with Save for later, by its id, so a workout that replaces it (finished and another started elsewhere) opens as any does; any other way back to the tab clears it. */
   away?: string | null | undefined;
@@ -222,28 +257,20 @@ export const ui: Ui = {
   blkOpen: new Set(),
   blkShut: new Set(),
   tab: 'today',
+  pages: [],
   todayDay: null,
   mapSel: null,
   mapSrc: null,
   prevOpen: false,
   help: new Set(),
-  planView: 'routine',
-  histEx: '',
+  histQ: '',
+  setQ: '',
+  histChip: '',
   histLimit: HIST_PAGE,
   wkOpen: false,
-  libQ: '',
-  libM: '',
-  libE: '',
-  libKind: '',
   bRoutine: null,
-  bLibOpen: false,
-  bLibQ: '',
-  bLibM: '',
-  bTarget: 0,
   openItem: null,
   setsOpen: null,
-  dashEx: null,
-  dashMuscle: 'chest',
   histOpen: null,
   modal: null,
   folds: {},
@@ -252,8 +279,14 @@ export const ui: Ui = {
   refix: null
 };
 
-/** Whether the screen shows the workout in progress: Today's tab with a workout open, unless the lifter stepped away with Save for later. */
-export const sessionShown = (): boolean => ui.tab === 'today' && !!state.draft && !awayFrom();
+/** Shows a tab's own screen, whatever page was open inside the one before it. */
+export function showTab(tab: string): void {
+  ui.tab = tab;
+  ui.pages = [];
+}
+
+/** Whether the screen shows the workout in progress: Today's tab with a workout open and no page over it, unless the lifter stepped away with Save for later. */
+export const sessionShown = (): boolean => ui.tab === 'today' && !ui.pages.length && !!state.draft && !awayFrom();
 
 /** Whether the workout in progress is the one the lifter stepped away from with Save for later. */
 export const awayFrom = (): boolean => !!state.draft && !!ui.away && ui.away === state.draft.id;

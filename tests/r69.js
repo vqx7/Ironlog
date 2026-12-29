@@ -58,7 +58,13 @@ const own = (page, sel) => page.evaluate(s => { const e = document.querySelector
 const tipOf = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); const i = e && e.querySelector('.tipi'); return i ? i.getAttribute('data-tip') : null; }, sel);
 // A blank session holding the exercises given, each on its own plan.
 const FREE = ids => `const L=window.__ironlog;L.ui.tab='today';L.ACT.startFree();L.ACT.mClose();{const d=L.state.draft;for(const id of ${JSON.stringify(ids)})d.ex.push(L.newBlock(id,L.planFor(id,null,null,false,d.date),{before:d.date}));L.saveNow();L.render();}`;
-const startToday = async page => { await page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await page.click('#view .hero [data-act="startSession"]:not([data-light])'); await wait(200); };
+const startToday = async page => { await page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await page.click('#view .hero [data-act="startSession"]'); await wait(200); };
+// One of Settings' pages, opened.
+const setPage = async (page, g) => { await page.evaluate(g => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g } }); }, g); await wait(150); };
+// Stats' planned workouts line, its label and its count.
+const planned = page => page.evaluate(() => { const k = [...document.querySelectorAll('#sec-consistency .kv')].find(x => /Planned workouts/.test(x.textContent)); return k ? [...k.children].map(c => c.textContent.trim()).join(' ').replace(/\s+/g, ' ') : null; });
+// A lift of the workout opened, where it is a line.
+const openLift = async (page, bi) => { if (await page.$(`#view #blk-${bi} [data-act="bOpen"]`)) { await page.click(`#view #blk-${bi} [data-act="bOpen"]`); await wait(150); } };
 
 // A section that throws on a build without what it reads (a button that is not there) is a failure, and the rest run.
 const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section threw: ' + String(e && e.message).split('\n')[0]); } };
@@ -69,17 +75,24 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   // ---- 1. No greeting, no Name field; a stored name kept.
   if (run(1)) await guard(async () => {
     const P = await open(FILE, { browser, clock: NOW, realStarter: true });
-    const ob = await P.page.evaluate(() => { const L = window.__ironlog; try { localStorage.setItem('ironlog.v1.obAcct', 'later'); } catch (e) { /* a guard */ } L.render(); const o = document.getElementById('obPage'); return { step: o && o.dataset.step, name: !!(o && o.querySelector('[data-bind="userName"]')), units: o ? o.querySelectorAll('[data-act="obUnit"]').length : 0, text: o ? o.innerText : '' }; });
+    // The first pages: the way to start, then how many days a week, where the units are asked.
+    const first = () => P.page.evaluate(() => { try { localStorage.setItem('ironlog.v1.obAcct', 'later'); } catch (e) { /* a guard */ } const o = document.getElementById('obPage'); return { step: o && o.dataset.step, name: !!(o && o.querySelector('[data-bind="userName"], input[type="text"]')), units: o ? o.querySelectorAll('[data-act="obUnit"]').length : 0, text: o ? o.innerText : '' }; });
+    const at0 = await first();
+    await P.page.click('#obPage [data-act="obDays"]'); await wait(200);
+    const at1 = await first();
+    const ob = { step: at0.step, name: at0.name || at1.name, units: at1.units, text: at0.text + ' ' + at1.text };
     ok(ob.step === 'start' && !ob.name && ob.units === 2 && !/\bName\b/.test(ob.text), '1. the Set up page asks no name, and still the units', ob);
     await P.ctx.close();
     const D = await demo('today', { name: 'V' });
     const t = await D.page.evaluate(() => ({ hello: !!document.querySelector('.hero .hello'), first: ((document.querySelector('.hero .hero-t') || {}).innerText || '').split('\n')[0], eye: (document.querySelector('.hero .eyebrow') || {}).innerText }));
     ok(!t.hello && t.first === t.eye && /TUE NOV 3/i.test(t.first), '1. Today opens on the day, with no greeting, a name stored or not', t);
-    await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); });
-    await openAll(D.page);
-    const s = await D.page.evaluate(() => ({ field: !!document.querySelector('#view [data-bind="userName"]'), units: !!document.querySelector('#view [data-bind="unit"]') }));
+    const names = [];
+    for (const g of ['you', 'gym']) { await setPage(D.page, g); names.push(await D.page.evaluate(() => !!document.querySelector('#view [data-bind="userName"], #view [data-set="userName"], #view input[aria-label="Name"]') || [...document.querySelectorAll('#view b, #view label')].some(e => e.textContent.trim() === 'Name'))); }
+    const s = { field: names.some(Boolean), units: await D.page.evaluate(() => document.querySelectorAll('#view [data-s="unit"]').length === 2) };
     ok(!s.field && s.units, '1. Settings, General has no Name field (Units still there)', s);
-    await D.page.selectOption('#view [data-bind="theme"]', 'dark'); await wait(150);
+    await setPage(D.page, 'look');
+    await D.page.click('#view [data-act="setTo"][data-s="theme"][data-v="light"]'); await wait(150);
+    await D.page.click('#view [data-act="setTo"][data-s="theme"][data-v="dark"]'); await wait(150);
     const kept = await D.page.evaluate(() => { const L = window.__ironlog; L.saveNow(); const raw = JSON.parse(__stored()); return { theme: raw.settings.theme, name: raw.settings.userName, norm: L.normalize(raw).settings.userName }; });
     ok(kept.theme === 'dark' && kept.name === 'V' && kept.norm === 'V', '1. a name an earlier build stored stays in the log through a change and a save', kept);
     ok(!D.errors.length, '1. no page errors', D.errors);
@@ -89,13 +102,13 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   // ---- 2. A tab's foot.
   if (run(2)) await guard(async () => {
     const D = await demo('today');
-    const f = await D.page.evaluate(() => { const m = document.getElementById('moreLine'); return m ? { text: m.innerText.replace(/\s+/g, ' ').trim(), chips: [...m.querySelectorAll('[data-act="secShow"]')].map(b => b.textContent.trim()), link: (m.querySelector('[data-act="goLayout"]') || {}).textContent } : null; });
+    const f = await D.page.evaluate(() => { const m = document.getElementById('moreLine'); return m ? { text: m.innerText.replace(/\s+/g, ' ').trim(), chips: [...m.querySelectorAll('[data-act="secShow"]')].map(b => b.textContent.trim()), link: (m.querySelector('[data-act="secEdit"]') || {}).textContent } : null; });
     ok(f && !/Add to this tab/.test(f.text) && f.link === 'Edit Sections' && f.chips.length >= 1 && f.chips.every(c => /^\+ /.test(c)), '2. the foot: the + chips with no heading, then "Edit Sections"', f);
     const k = await D.page.evaluate(() => document.querySelector('#moreLine [data-act="secShow"]').dataset.k);
     await D.page.click('#moreLine [data-act="secShow"]'); await wait(150);
     ok(!(await D.page.evaluate(k => window.__ironlog.state.settings.hidden.includes(k), k)), '2. a chip still shows its section, one tap', k);
-    await D.page.click('#moreLine [data-act="goLayout"]'); await wait(150);
-    ok(await D.page.evaluate(() => window.__ironlog.ui.tab === 'settings' && !!document.querySelector('#view > [data-mkey="layout"]') && document.querySelector('#view > [data-mkey="layout"]').open), '2. Edit Sections opens Settings with Layout open');
+    await D.page.click('#moreLine [data-act="secEdit"]'); await wait(150);
+    ok(await D.page.evaluate(() => (document.querySelector('#view h2') || {}).textContent === 'Today' && document.querySelectorAll('#view #secList [data-act="secSwitch"][data-k^="today:"]').length > 2), '2. Edit Sections opens that tab\'s sections, each with its switch');
     await D.page.evaluate(() => window.__ironlog.ACT.menuOpen()); await wait(100);
     const menu = await D.page.evaluate(() => document.getElementById('modal').innerText);
     ok(/Show, Hide, or Reorder Sections/.test(menu), '2. the menu keeps its item "Show, Hide, or Reorder Sections"', menu);
@@ -122,17 +135,18 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ];
     for (const [id, head, words] of want) {
       const bi = await D.page.evaluate(id => window.__ironlog.state.draft.ex.findIndex(b => b.exId === id), id);
+      await openLift(D.page, bi);
       const h = await D.page.evaluate(bi => document.querySelector(`#blk-${bi} .sg.head .lh`).innerText.trim(), bi);
-      await D.page.$eval(`#view [data-act="unitOpen"][data-b="${bi}"]`, e => e.scrollIntoView({ block: 'center' })); await wait(100);
-      await D.page.click(`#view [data-act="unitOpen"][data-b="${bi}"]`); await wait(200);
-      const t = await D.page.evaluate(() => [...document.querySelectorAll('#modal .sheet > p')].map(p => p.textContent.trim()).join(' | '));
+      await D.page.$eval(`#view [data-act="equipOpen"][data-b="${bi}"]`, e => e.scrollIntoView({ block: 'center' })); await wait(100);
+      await D.page.click(`#view [data-act="equipOpen"][data-b="${bi}"]`); await wait(200);
+      const t = await D.page.evaluate(() => [...document.querySelectorAll('#modal [data-act="machineOpen"] .a > span')].map(p => p.textContent.trim()).join(' | '));
       await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(120);
-      ok(head.test(h) && t === words, `3. ${id}: the load heading reads ${h}, and its badge's sheet says "${words}" and nothing more (V, 2026-11-14)`, { h, t });
+      ok(head.test(h) && t === words, `3. ${id}: the load heading reads ${h}, and its badge's sheet says "${words}" of what it is done on`, { h, t });
     }
     const row = await D.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'dbRow'));
     const rh = await D.page.evaluate(bi => document.querySelectorAll(`#blk-${bi} .sg.head span`)[3].innerText.trim(), row);
     const rt = await tapTip(D.page, `#blk-${row} .sg.head span:nth-child(4)`);
-    ok(/REPS\/SIDE/i.test(rh) && rt === 'Reps per side: reps for one side; do the same on the other. One set still counts as one set.', '3. a lift done one side at a time: Reps/side, and a tap says reps per side in full', { rh, rt });
+    ok(/REPS\/SIDE/i.test(rh) && rt === 'Count the reps on one side, then do the same on the other. Both sides together are one set.', '3. a lift done one side at a time: Reps/side, and a tap says reps per side in full', { rh, rt });
     const curl = await D.page.evaluate(() => window.__ironlog.state.draft.ex.findIndex(b => b.exId === 'dbCurl'));
     await D.page.fill(`#view input[data-f="w"][data-b="${curl}"][data-s="0"]`, '25'); await D.page.dispatchEvent(`#view input[data-f="w"][data-b="${curl}"][data-s="0"]`, 'change'); await wait(100);
     ok(await D.page.evaluate(bi => Math.abs(window.__ironlog.state.draft.ex[bi].sets[0].w - 25 * 0.45359237) < 1e-9, curl), '3. 25 typed on the curls is stored as 25 lb, per dumbbell, as before');
@@ -165,7 +179,7 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(/^0 sets done, started 6:00 PM/.test(c.meta) && c.count === '0' && !c.bar, '4. a blank session with nothing in it: no bar, the count said as before', c);
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.draft = null; L.saveNow(); const R = L.activeRoutine(); const di = String(R.days.findIndex(x => !x.rest && x.items.length)); L.ACT.pastOpen({ dataset: { date: '2026-11-02' } }); L.ACT.pastGo({ dataset: { day: di } }); L.render(); }); await wait(200);
     const p = await D.page.evaluate(() => ({ kick: document.querySelector('#view .ph .kick').textContent, meta: document.querySelector('#view .ph .meta').innerText.trim(), bar: !!document.querySelector('#view .sprog') }));
-    ok(/Past Workout/.test(p.kick) && /^For Mon, Nov 2, 2026/.test(p.meta) && !/sets? done/.test(p.meta) && p.bar, '4. a past workout: the date it is for, the count the bar\'s', p);
+    ok(/Past Workout/.test(p.kick) && /^For Mon Nov 2, 2026/.test(p.meta) && !/sets? done/.test(p.meta) && p.bar, '4. a past workout: the date it is for, the count the bar\'s', p);
     ok(!D.errors.length, '4. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -175,6 +189,8 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     const D = await demo('today');
     await D.page.evaluate(() => { const L = window.__ironlog; L.state.bodyweights = []; L.invalidate(); L.saveNow(); });
     await D.page.evaluate(FREE(['bench', 'pullup', 'dips', 'pushup'])); await wait(200);
+    // The bench done, the pull-ups are the lift the screen has open.
+    await D.page.evaluate(() => { const L = window.__ironlog; for (const s of L.state.draft.ex[0].sets) { s.w = 60; s.r = 8; s.done = true; } L.saveNow(); L.render(); }); await wait(200);
     const w = () => D.page.evaluate(() => [...document.querySelectorAll('#view .bwwarn')].map(e => e.closest('section.block').id));
     const a = await w();
     ok(a.join() === 'blk-1', '5. no weigh-in: the line once, on the pull-ups, the first bodyweight lift', a);
@@ -195,10 +211,10 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     await startToday(D.page);
     // Since 2.81 the Check-in button is in the Workout sheet, beside the date (V, 2026-12-02; tests/session.js L-51).
     await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
-    const top = await D.page.evaluate(() => ({ fold: !!document.querySelector('#view [data-sk="logger:checkin"]'), btn: ((document.querySelector('#modal [data-op="chkOpen"]') || {}).textContent || '').trim(), date: !!document.querySelector('#modal input[data-bind="draftDate"]') }));
-    ok(!top.fold && top.btn === 'Check-In' && top.date, '6. the session opens with no check-in above the exercises, and a Check-in button beside the date in the Workout sheet', top);
+    const top = await D.page.evaluate(() => ({ fold: !!document.querySelector('#view [data-sk="logger:checkin"]'), btn: ((document.querySelector('#modal [data-op="chkOpen"] b') || {}).textContent || '').trim(), date: !!document.querySelector('#modal input[data-bind="draftDate"]') }));
+    ok(!top.fold && top.btn === 'How Do You Feel?' && top.date, '6. the session opens with no check-in above the exercises, and a Check-in button beside the date in the Workout sheet', top);
     await D.page.click('#modal [data-op="chkOpen"]'); await wait(150);
-    const sh = await D.page.evaluate(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, rows: [...document.querySelectorAll('#modal .ci-row')].map(r => r.querySelector('span').textContent + ':' + r.querySelectorAll('[data-act="chk"]').length) }));
+    const sh = await D.page.evaluate(() => ({ kind: window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind, rows: [...document.querySelectorAll('#modal .sheet > .stk')].map(r => r.querySelector('b').textContent + ':' + r.querySelectorAll('[data-act="chk"]').length) }));
     ok(sh.kind === 'checkin' && sh.rows.length === 3, '6. its sheet asks the three questions', sh);
     await D.page.click('#modal [data-act="chk"][data-k="sleep"][data-v="1"]'); await wait(120);
     await D.page.click('#modal [data-act="chk"][data-k="energy"][data-v="1"]'); await wait(120);
@@ -206,11 +222,13 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     ok(JSON.stringify(two.chk) === '{"sleep":1,"energy":1}' && two.open && two.on === 'sleep1,energy1', '6. two answers saved on the session as before, shown pressed, the sheet still open', two);
     ok(two.light, '6. two low answers: the session offers Make It Lighter at its top, as before', two);
     await D.page.click('#modal [data-act="chk"][data-k="joints"][data-v="3"]'); await wait(150);
+    const stayed = await D.page.evaluate(() => !!window.__ironlog.ui.modal);
+    await D.page.click('#modal .btn.primary'); await wait(150);
     const three0 = await D.page.evaluate(() => ({ chk: window.__ironlog.state.draft.chk, open: !!window.__ironlog.ui.modal }));
     await D.page.click('#view [data-act="wkMenu"]'); await wait(200);
-    const three = { ...three0, label: await D.page.evaluate(() => document.querySelector('#modal [data-op="chkOpen"]').getAttribute('aria-label')) };
+    const three = { ...three0, label: await D.page.evaluate(() => document.querySelector('#modal [data-op="chkOpen"] .a > span').textContent) };
     await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(100);
-    ok(JSON.stringify(three.chk) === '{"sleep":1,"energy":1,"joints":3}' && !three.open && /^Check-in: /.test(three.label), '6. the third answer saves and closes the sheet, as it folded the check-in away', three);
+    ok(JSON.stringify(three.chk) === '{"sleep":1,"energy":1,"joints":3}' && stayed && !three.open && /^sleep low, soreness fresh, energy low$/.test(three.label), '6. the third answer is saved, the sheet stays until Done, and its button reads the answers', three);
     await wkOp(D.page, 'chkOpen');
     await D.page.click('#modal [data-act="chk"][data-k="joints"][data-v="3"]'); await wait(120);
     ok(await D.page.evaluate(() => JSON.stringify(window.__ironlog.state.draft.chk) === '{"sleep":1,"energy":1}'), '6. tapping an answer again clears it, as before');
@@ -220,11 +238,11 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
     // Finish with one set ticked: the check-in is saved with the session.
     await D.page.evaluate(() => { const L = window.__ironlog; const b = L.state.draft.ex[0]; b.sets[0].w = b.sets[0].w ?? 0; b.sets[0].r = 8; b.sets[0].done = true; L.saveNow(); L.render(); });
     await D.page.click('#view [data-act="finish"]');
-    for (let k = 0; k < 6; k++) { await wait(150); const q = await D.page.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind; }); if (q !== 'confirm') break; await D.page.click('#modal [data-act="mOk"]'); }
+    for (let k = 0; k < 6; k++) { await wait(150); const q = await D.page.evaluate(() => { const m = window.__ironlog.ui.modal; return m && m.kind; }); if (q !== 'confirm' && q !== 'finish') break; await D.page.click(q === 'finish' ? '#modal [data-act="finSave"]' : '#modal [data-act="mOk"]'); }
     const saved = await D.page.evaluate(() => { const S = window.__ironlog.state; const s = S.sessions.find(x => x.date === '2026-11-03'); return { draft: !!S.draft, chk: s && s.chk }; });
     ok(!saved.draft && JSON.stringify(saved.chk) === '{"sleep":1,"energy":1}', '6. Finish saves the check-in with the session', saved);
     await D.page.evaluate(() => { const L = window.__ironlog; L.ACT.mClose && L.ACT.mClose(); const R = L.activeRoutine(); const di = String(R.days.findIndex(x => !x.rest && x.items.length)); L.ACT.pastOpen({ dataset: { date: '2026-11-01' } }); L.ACT.pastGo({ dataset: { day: di } }); L.render(); }); await wait(200);
-    ok(await D.page.evaluate(() => !!window.__ironlog.state.draft && window.__ironlog.state.draft.past && !document.querySelector('#view [data-act="chkOpen"]') && !/Check-in/.test(document.getElementById('view').innerText) && (window.__ironlog.ACT.wkMenu(), !document.querySelector('#modal [data-op="chkOpen"]'))), '6. a past workout has no check-in, in its Workout sheet either');
+    ok(await D.page.evaluate(() => !!window.__ironlog.state.draft && window.__ironlog.state.draft.past && !document.querySelector('#view [data-act="chkOpen"]') && !/Check-in|How Do You Feel/.test(document.getElementById('view').innerText) && (window.__ironlog.ACT.wkMenu(), !document.querySelector('#modal [data-op="chkOpen"]'))), '6. a past workout has no check-in, in its Workout sheet either');
     await D.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(100);
     ok(!D.errors.length, '6. no page errors', D.errors);
     await D.ctx.close();
@@ -240,15 +258,15 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
       const c = window.Chart && window.Chart.getChart(document.getElementById('chRadar'));
       return { on: on ? on.textContent : null, line, tip, ring: c ? c.data.datasets.map(d => d.label) : null, label: window.__ironlog.regionSrc().label, sub: sec.querySelector('summary .sec-s').textContent, short: !!sec.querySelector('.sactp') }; });
     if (run(7)) {
-      ok(card.on === '4 wk', '7. the weeks read are named short, on the chip pressed: "4 wk"', card.on);
+      ok(card.on === '4 Weeks', '7. the weeks read are named, on the chip pressed: "4 Weeks"', card.on);
       // 2.94 (V's item 170 b): an average shows its number and how many weeks it is of; the weeks in full are a tap away.
-      ok(card.line === 'Hard sets a week, 4-week average' && card.tip === 'The 4 weeks you trained of the last 5, a lighter week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum (100%)'), '7. the line under the radar names the average, the weeks in full in its i, and its legend how to read the ring', card);
-      ok(card.label === 'your average over the 4 weeks you trained of the last 5, a lighter week left out', '7. (a guard) the weeks read are the same', card.label);
+      ok(card.line === 'Weekly sets, average of 4 weeks trained. The line marks where your target starts.' && card.tip === 'The 4 weeks you trained of the last 5, a deload week left out.' && Array.isArray(card.ring) && card.ring.includes('Minimum 100%'), '7. the line under the radar names the average, the weeks in full in its i, and its legend how to read the ring', card);
+      ok(card.label === 'your average over the 4 weeks you trained of the last 5, a deload week left out', '7. (a guard) the weeks read are the same', card.label);
       // Today's map, its average picked, a muscle tapped: the same, its number and how many weeks, the weeks in its i.
       const mp = await D.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.mapSrc = 'avg'; L.ui.mapSel = 'chest'; L.ui.folds['today:map'] = true; L.render();
         const p = document.querySelector('.bm-detail p'); if (!p) return null; const c = p.cloneNode(true); c.querySelectorAll('.tipi').forEach(b => b.remove()); const b = p.querySelector('.tipi');
         return { text: c.textContent.replace(/\s+/g, ' ').trim(), tip: b ? b.dataset.tip : null }; });
-      ok(mp && /^[\d.]+ hard sets? a week, 4-week average, /.test(mp.text) && !/you trained|last 5/.test(mp.text) && mp.tip === card.tip, '7. the map\'s muscle names its average the same way, the weeks in its i', mp);
+      ok(mp && /^[\d.]+ weekly sets?, 4-week average, /.test(mp.text) && !/you trained|last 5/.test(mp.text) && mp.tip === card.tip, '7. the map\'s muscle names its average the same way, the weeks in its i', mp);
     }
     if (run(10)) {
       ok(/^(\d+) of \1 on target$/.test(card.sub) && !card.short, '10. every muscle inside its target: "N of N on target" beside the title, and no muscle named short', card);
@@ -260,10 +278,9 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   // ---- 8. Stats, Muscles: a muscle's strength trend, in words (Strength Return on Volume cut in 2.90).
   if (run(8)) await guard(async () => {
     const D = await demo('dash');
-    await D.page.evaluate(() => { const L = window.__ironlog; L.ui.dashMuscle = 'chest'; L.ui.folds['dash:volume'] = true; L.ui.folds['dash:sub:trend'] = true; L.render(); });
-    await openAll(D.page);
-    const h = await D.page.evaluate(() => { const p = [...document.querySelectorAll('#sub-trend p.headline')].find(x => /^Chest\./.test(x.textContent.trim())); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
-    ok(h && /Strength trend unclear|No clear strength change|Strength (rising|falling)/.test(h) && !/[+-]\d+(\.\d)?%/.test(h), '8. a muscle\'s Week by Week line says its strength trend in words, with no percentage', h);
+    await D.page.evaluate(() => window.__ironlog.ACT.muscleOpen({ dataset: { m: 'chest' } })); await wait(200);
+    const h = await D.page.evaluate(() => { const p = [...document.querySelectorAll('#view p.kv')].find(x => /^Strength/.test(x.textContent.trim())); return p ? p.querySelector('b').textContent.replace(/\s+/g, ' ').trim() : null; });
+    ok(h && /^(Stronger|Weaker|No gain|Can't tell yet|Some up, some down|Holding)\b/.test(h) && !/[+-]\d+(\.\d)?%/.test(h), '8. a muscle\'s Week by Week line says its strength trend in words, with no percentage', h);
     ok(!D.errors.length, '8. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -272,20 +289,18 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   if (run(9)) await guard(async () => {
     const D = await demo('dash');
     await openAll(D.page);
-    const a = await D.page.evaluate(() => { const p = document.getElementById('adhLine'); const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); const i = p.querySelector('.tipi'); return { line: q.textContent.replace(/\s+/g, ' ').trim(), tip: i && i.getAttribute('data-tip'), sub: (document.querySelector('[data-mkey="consistency"] .sec-s') || {}).textContent }; });
-    ok(a.line === 'Adherence, 4 weeks: 24 of 24', '9. "Adherence, 4 weeks: 24 of 24"', a);
-    ok(a.tip === 'Adherence, previous 4 full weeks: 100% of planned sessions (24/24)' && /100% adherence/.test(a.sub), '9. the percentage and the full sentence in its i, the percentage still on the fold', a);
-    const t = await tapTip(D.page, '#adhLine .tipi');
-    ok(!!t && t === a.tip, '9. a tap on the i shows it', t);
+    const a = { line: await planned(D.page) };
+    ok(a.line === 'Planned workouts, 4 weeks 24 of 24', '9. "Planned workouts, 4 weeks": 24 of 24', a);
     // One full week since the log began, the week of Oct 26: singular.
-    const one = await D.page.evaluate(() => { const L = window.__ironlog; const S = L.state; const R = L.activeRoutine(); const days = R.days.map((d, i) => [d, i]).filter(([d]) => !d.rest && d.items.length);
+    await D.page.evaluate(() => { const L = window.__ironlog; const S = L.state; const R = L.activeRoutine(); const days = R.days.map((d, i) => [d, i]).filter(([d]) => !d.rest && d.items.length);
       const mk = (id, date, di) => ({ id, date, dayIdx: di, dayId: R.days[di].id, dayName: R.days[di].name, routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w: 60, r: 8, rir: 1, done: true }] }] });
       S.sessions = []; let n = 0; for (const ws of ['2026-10-26']) days.slice(0, 3).forEach(([, di], k) => S.sessions.push(mk('o' + n++, L.addDays(ws, k), di)));
       L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.render(); for (let k = 0; k < 2; k++) { document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); }
-      const p = document.getElementById('adhLine'); const q = p.cloneNode(true); q.querySelectorAll('.tipi').forEach(x => x.remove()); const i = p.querySelector('.tipi'); return { line: q.textContent.replace(/\s+/g, ' ').trim(), tip: i && i.getAttribute('data-tip') }; });
-    ok(/^Adherence, 1 week: 3 of \d+$/.test(one.line) && /^Adherence, previous 1 full week: \d+% of planned sessions \(3\/\d+\)$/.test(one.tip), '9. one full week: "Adherence, 1 week", in the singular, its i too', one);
-    const free = await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.todayStart = 'free'; L.state.activeRoutineId = null; L.state = L.normalize(L.state); L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); return ((document.getElementById('adhLine') || {}).textContent || '').trim(); });
-    ok(/^Adherence: /.test(free) && !/\d+ of \d+/.test(free), '9. (a guard) the other states read as before', free);
+    });
+    const l1 = await planned(D.page);
+    ok(/^Planned workouts, 1 week 3 of \d+$/.test(l1 || ''), '9. one full week: "Planned workouts, 1 week", in the singular', l1);
+    const free = await D.page.evaluate(() => { const L = window.__ironlog; L.state.settings.todayStart = 'free'; L.state.activeRoutineId = null; L.state = L.normalize(L.state); L.invalidate(); L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); L.render(); return ((document.getElementById('sec-consistency') || {}).textContent || '').replace(/\s+/g, ' ').trim(); });
+    ok(/Consistency/.test(free) && !/Planned workouts/.test(free), '9. (a guard) with no plan followed, no planned workouts are counted', free.slice(0, 300));
     ok(!D.errors.length, '9. no page errors', D.errors);
     await D.ctx.close();
   });
@@ -293,18 +308,18 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   // ---- 11. Settings, Your data: the privacy and suggestions notes.
   if (run(11)) await guard(async () => {
     const D = await demo('settings');
-    await openAll(D.page);
+    await setPage(D.page, 'more');
     const SAFETY = await D.page.evaluate(() => window.__ironlog.SAFETY_TXT);
     // The source page has no account service; the built app has one, signed out here (signed in: tests/accounts.js).
     const auth = await D.page.evaluate(() => !!window.ironlogAuth);
     const want = auth
-      ? ['Privacy: nothing sent without an account.', "No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most; the email is used only to sign in and reset your password. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account."]
-      : ['Privacy: your log stays on this device.', "No account, no ads, no tracking. Your log stays on this device and is sent nowhere. Reports you send go to the app owner. Ironlog has no server. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. Backup files go only where you save them. Deleting the app or this site's data deletes your log, so keep a backup file."];
+      ? ['Privacy Nothing is sent without an account', "No ads, no tracking, and nothing sent without an account. Reports you send go to the app owner. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. With an account, your log and email are stored in a Supabase database, readable by your account and by the app owner, with encrypted backups kept for 30 days at most. The email signs you in and gets the answer when you report a problem. Resend, an email service, sends the sign-in emails and sees the address. A report you send is kept, with your email, in a private GitHub repository. A new password is checked against known breaches with only the first 5 characters of its hash. Deleting the app or this site's data deletes the copy on this device, so keep a backup file or an account."]
+      : ['Privacy Your log stays on this device', "No account, no ads, no tracking. Your log stays on this device and is sent nowhere. Reports you send go to the app owner. Ironlog has no server. Opening or updating the app downloads it from GitHub Pages, which, like any website host, sees your IP address; after that it works offline. Backup files go only where you save them. Deleting the app or this site's data deletes your log, so keep a backup file."];
     const p = { line: await own(D.page, '#privacy'), tip: await tipOf(D.page, '#privacy') };
     ok(p.line === want[0], `11. the privacy note, one short line${auth ? ' (the built app, signed out)' : ''}`, p.line);
     ok(p.tip === want[1], '11. its i: every word the note said, then the explanation', p.tip);
     const s = { line: await own(D.page, '#safety'), tip: await tipOf(D.page, '#safety') };
-    ok(s.line === 'Suggestions: estimates, not medical or coaching advice.', '11. the suggestions note, one short line', s.line);
+    ok(s.line === 'Suggestions Estimates, not medical or coaching advice', '11. the suggestions note, one short line', s.line);
     ok(s.tip === 'Estimates from your log, not medical or coaching advice. Train within your limits and stop on pain. ' + SAFETY, '11. its i: every word the note said, then the full notice', s.tip);
     const t = await tapTip(D.page, '#privacy .tipi');
     ok(!!t && t === p.tip, '11. a tap on the i shows it', t);
@@ -316,10 +331,10 @@ const guard = async f => { try { await f(); } catch (e) { ok(false, 'a section t
   // "as long as we are not ... overriding what was already aligned").
   if (run(12)) await guard(async () => {
     const D = await demo('settings');
-    await openAll(D.page);
-    const r = await D.page.evaluate(() => { const sel = document.querySelector('#view [data-bind="rirMode"]'); const sec = sel.closest('.sec-b'); return /Reps in Reserve \(RIR\): reps you could still have done\. RIR 4 or less is a hard set\./.test(sec.innerText); });
+    await setPage(D.page, 'workout');
+    const r = await D.page.evaluate(() => { const sec = document.getElementById('set-rirMode'); return /RIR: reps you had left\. A set counts at 4 or less/.test(sec.innerText); });
     ok(r, '12. (a guard) the line saying what RIR is stays above the setting (V, r27)', r);
-    await D.page.selectOption('#view [data-bind="rirMode"]', 'off'); await wait(150);
+    await D.page.click('#view [data-act="setTo"][data-s="rirMode"][data-v="off"]'); await wait(150);
     ok(await D.page.evaluate(() => window.__ironlog.state.settings.rirMode === 'off'), '12. the setting still sets RIR off');
     ok(!D.errors.length, '12. no page errors', D.errors);
     await D.ctx.close();

@@ -164,7 +164,7 @@ const vLog = mon => {
       for (const mode of ['region', 'trend', 'load', 'week', 'avg']) {
         await P.page.evaluate(m => { const L = window.__ironlog; L.ui.volMode = m; L.render(); }, mode);
         await wait(300);
-        const r = await P.page.evaluate(() => {
+        const read = () => P.page.evaluate(() => {
           const out = { charts: [], over: [], cut: [] };
           for (const c of document.querySelectorAll('#view canvas')) {
             const ch = window.Chart.getChart(c); if (!ch || !c.clientWidth) continue;
@@ -193,6 +193,17 @@ const vLog = mon => {
           }
           return out;
         });
+        const r = await read();
+        /* 3.0 draws a lift's chart on the lift's page and a muscle's weekly sets on the muscle's (2.98 drew both on Stats,
+           and this pass read them there): each page is opened and its chart read the same way, so the five charts are still held. */
+        for (const go of ["L.ACT.liftOpen({ dataset: { ex: 'bench' } })", "L.ACT.muscleOpen({ dataset: { m: 'chest' } })"]) {
+          await P.page.evaluate(`(() => { const L = window.__ironlog; ${go}; })()`);
+          await P.page.waitForFunction(() => [...document.querySelectorAll('#view canvas')].some(c => c.clientWidth && window.Chart && window.Chart.getChart(c)), null, { timeout: 15000 }).catch(() => {});
+          await wait(300);
+          const q = await read();
+          for (const k of ['charts', 'over', 'cut']) r[k].push(...q[k]);
+          await P.page.evaluate(() => window.__ironlog.ACT.pageUp()); await wait(200);
+        }
         ok(r.charts.length > 0, `2. ${w} px, ${mode}: the charts drew (${r.charts.join(', ')})`);
         ok(!r.over.length, `2. ${w} px, ${mode}: no chart writes one text over another`, r.over);
         ok(!r.cut.length, `2. ${w} px, ${mode}: every dot is drawn whole`, r.cut);
@@ -326,12 +337,17 @@ const vLog = mon => {
     await wait(150);
     return P;
   };
-  const card = page => page.evaluate(() => { const h = document.querySelector('#view .hero'); const st = h && h.querySelector('[data-act="startSession"]'); return h ? { name: ((h.querySelector('h2') || {}).textContent || '').trim(), eye: ((h.querySelector('.eyebrow') || {}).textContent || '').replace(/\s+/g, ' ').trim(), note: ((h.querySelector('.hero-note') || h.querySelector('.kban') || {}).textContent || '').replace(/\s+/g, ' ').trim(), day: st ? st.dataset.day : null, part: st ? st.dataset.part || null : null } : null; });
+  /* Today's card. 3.0 says a workout still to do from an earlier day in the card's one message (#notice: "Moved from
+     Monday", with Skip It and Do Pull), and the workout after one done as a line at its foot with a small "Start Now"
+     (.nxt); 2.98 said them in a banner and in a note under the title. Words are read as written, a space between parts. */
+  const card = page => page.evaluate(() => { const h = document.querySelector('#view .hero'); const st = h && h.querySelector('[data-act="startSession"]');
+    const said = e => { const out = []; if (e) for (let w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) { const x = n.textContent.replace(/\s+/g, ' ').trim(); if (x) out.push(x); } return out.join(' '); };
+    return h ? { name: ((h.querySelector('h2') || {}).textContent || '').trim(), eye: ((h.querySelector('.eyebrow') || {}).textContent || '').replace(/\s+/g, ' ').trim(), note: said(h.querySelector('#notice')), next: said(h.querySelector('.nxt .a')), big: !!h.querySelector('[data-act="startSession"].big'), day: st ? st.dataset.day : null, part: st ? st.dataset.part || null : null } : null; });
   const bar = page => page.evaluate(() => [...document.querySelectorAll('#wkbar .w')].map(w => ({ cls: w.className, label: w.getAttribute('aria-label') || '' })));
   const finishNow = async page => {
     await page.evaluate(() => { const L = window.__ironlog; for (const b of L.state.draft.ex) for (const x of b.sets) { x.w = x.w == null ? 50 * 0.45359237 : x.w; x.r = x.r || 10; x.done = true; } L.saveNow(); L.render(); });
     await page.click('#view [data-act="finish"]');
-    for (let k = 0; k < 6; k++) { await wait(150); const kind = await page.evaluate(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind); if (kind !== 'confirm') break; await page.click('#modal [data-act="mOk"]'); }
+    for (let k = 0; k < 6; k++) { await wait(150); const kind = await page.evaluate(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind); if (kind === 'finish') { await page.click('#modal [data-act="finSave"]'); continue; } if (kind !== 'confirm') break; await page.click('#modal [data-act="mOk"]'); }
     await page.evaluate(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); });
     await wait(150);
   };
@@ -340,9 +356,15 @@ const vLog = mon => {
     // Plan: a second workout added to Monday, named, and an exercise moved into it.
     const P = await weekPage('2026-11-02T08:00:00', weekR(), []);
     const pg = P.page;
-    await pg.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; L.ui.dayFocus = 'Dmon'; for (const k of ['routine', 'schedule', 'days']) L.ui.folds['program:' + k] = true; L.render(); });
+    // 3.0's Plan: the week as tiles, a day opened under them, and "Day Options" for what is done to the day (2.98: one long page with each day's fields on it).
+    const kindNow = () => pg.evaluate(() => { const m = window.__ironlog.ui.modal; return m ? m.kind : null; });
+    const closeAll = async () => { for (let k = 0; k < 4 && await kindNow(); k++) { await pg.evaluate(() => window.__ironlog.ACT.mClose()); await wait(150); } };
+    // Monday's Day Options: the library closed goes back to it; else Monday's tile, then the button under its exercises.
+    const dayOptions = async () => { if (await kindNow() === 'picker') { await pg.click('#modal [data-act="mClose"]'); await wait(250); } if (await kindNow() === 'dayOpts') return; await closeAll(); if (!(await pg.$('.pd .pb [data-act="dayOpts"]'))) { await pg.click('.w7 button:nth-child(1)'); await wait(400); } await pg.click('.pd .pb [data-act="dayOpts"]'); await wait(250); };
+    await pg.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
     await wait(150);
-    const addBtn = await pg.$('#view [data-act="pickDay"][data-day="0"][data-part="2"]');
+    await dayOptions();
+    const addBtn = await pg.$('#modal [data-act="pickDay"][data-day="0"][data-part="2"]');
     ok(!!addBtn && /Add a Second Workout/.test(await addBtn.innerText()), '5. Plan offers "Add a second workout" on a weekday');
     if (addBtn) {
       await addBtn.click(); await wait(150);
@@ -350,13 +372,18 @@ const vLog = mon => {
     }
     const mon = await pg.evaluate(() => { const d = window.__ironlog.state.routines[0].days[0]; return d.items.map(i => i.exId + (i.pm ? ':pm' : '')); });
     ok(JSON.stringify(mon) === '["bench","ohp","dbCurl:pm"]', '5. the curl goes into Monday\'s second workout', mon);
-    const pmIn = await pg.$('#view input[data-daypm="0"]');
+    // The second workout's name: "Rename Push 2" in Day Options, then the name's own sheet.
+    await dayOptions();
+    const pmRow = await pg.$('#modal [data-act="renameOpen"][data-of="pm"]');
+    if (pmRow) { await pmRow.click(); await wait(250); }
+    const pmIn = pmRow ? await pg.$('#modal #rnmName') : null;
     ok(!!pmIn, "5. with a second workout, the day asks the second workout's name");
-    if (pmIn) { await pg.fill('#view input[data-daypm="0"]', 'Arms'); await pg.dispatchEvent('#view input[data-daypm="0"]', 'change'); await wait(150); }
+    if (pmIn) { await pg.fill('#modal #rnmName', 'Arms'); await pg.locator('#modal .btn', { hasText: 'Save' }).first().click(); await wait(250); }
+    await closeAll();
     // Move the press into the second workout through Move to.
     await pg.evaluate(() => { const L = window.__ironlog; L.ui.openItem = 'a2'; L.render(); }); await wait(100);
     const opts = await pg.evaluate(() => { const s = document.querySelector('#view select[data-moveto="a2"]'); return s ? [...s.options].map(o => o.value + '|' + o.textContent) : []; });
-    ok(opts.includes('0:2|Mon: Arms (second workout)'), '5. Move to lists each weekday\'s second workout', opts.slice(0, 4));
+    ok(opts.includes('0:2|Mon: Arms') && opts.includes('0|Mon: Push'), '5. Move to lists each weekday\'s second workout', opts.slice(0, 4));
     if (opts.some(o => o.startsWith('0:2|'))) { await pg.selectOption('#view select[data-moveto="a2"]', '0:2'); await wait(150); }
     const mon2 = await pg.evaluate(() => { const d = window.__ironlog.state.routines[0].days[0]; return { items: d.items.map(i => i.exId + (i.pm ? ':pm' : '')), name: d.pmName }; });
     ok(mon2.name === 'Arms' && JSON.stringify(mon2.items) === '["bench","dbCurl:pm","ohp:pm"]', '5. ... and moves the press there, the second workout named Arms', mon2);
@@ -371,8 +398,10 @@ const vLog = mon => {
     const d1 = await pg.evaluate(() => { const d = window.__ironlog.state.draft; return { ex: d.ex.map(b => b.exId), part: d.part || null }; });
     ok(JSON.stringify(d1) === '{"ex":["bench"],"part":null}', '5. ... with the first workout\'s exercises only', d1);
     await finishNow(pg);
+    // 3.0's card is the second workout, ready, under today's date; that the first is done is said of the day wherever days are (the week bar's Monday: "Push, done; Arms, today"). 2.98 said it in a note on the card.
     const c2 = await card(pg);
-    ok(c2 && c2.name === 'Arms' && c2.part === '2' && /Push done today\. Next: the day's second workout\./.test(c2.note), '5. then Today offers Arms, the day\'s second workout, and says why', c2);
+    if (c2) c2.mon = (await bar(pg))[0];
+    ok(c2 && c2.name === 'Arms' && c2.part === '2' && c2.big && c2.eye === 'Mon Nov 2 · Today' && /^Mon Nov 2: Push, done; Arms, today\./.test(c2.mon.label) && /\bon\b/.test(c2.mon.cls), '5. then Today offers Arms, the day\'s second workout, and says why', c2);
     await pg.click('#view .hero [data-act="startSession"]'); await wait(200);
     const d2 = await pg.evaluate(() => { const d = window.__ironlog.state.draft; return { ex: d.ex.map(b => b.exId), part: d.part || null, name: d.dayName }; });
     ok(JSON.stringify(d2) === '{"ex":["dbCurl","ohp"],"part":2,"name":"Arms"}', '5. ... started with its own exercises, as the second workout', d2);
@@ -392,9 +421,13 @@ const vLog = mon => {
     }
     // To a cycle: one workout a day again, every exercise kept.
     await pg.evaluate(() => { const L = window.__ironlog; L.state.settings.hidden = L.state.settings.hidden.filter(k => k !== 'program:schedule'); L.ui.folds['program:schedule'] = true; L.ui.tab = 'program'; L.ui.bRoutine = 'RW'; L.render(); }); await wait(100);
-    const hasSel = !!(await pg.$('#view select[data-bind="rSchedule"]'));
+    // 3.0: "Schedule" on Plan opens a sheet, "Set Weekdays" or "In Order, Any Day" (2.98: a dropdown in a fold of Plan).
+    const sched = await pg.$('#view [data-act="schedOpen"]');
+    if (sched) { await sched.click(); await wait(250); }
+    const kinds = sched ? await pg.evaluate(() => [...document.querySelectorAll('#modal .seg button')].map(b => b.innerText.trim() + (b.getAttribute('aria-pressed') === 'true' || b.classList.contains('on') ? '*' : ''))) : [];
+    const hasSel = kinds.length === 2 && /\*$/.test(kinds[0]) && /^In Order, Any Day$/i.test(kinds[1]);
     ok(hasSel, '5. Plan shows the schedule');
-    if (hasSel) { await pg.selectOption('#view select[data-bind="rSchedule"]', 'cycle'); await wait(150); }
+    if (hasSel) { await pg.click('#modal .seg button:nth-child(2)'); await wait(250); }
     const cyc = await pg.evaluate(() => { const R = window.__ironlog.state.routines[0]; const d = R.days[0]; return { sch: R.schedule, items: d.items.map(i => i.exId + (i.pm ? ':pm' : '')), pm: d.pmName || null }; });
     ok(cyc.sch === 'cycle' && JSON.stringify(cyc.items) === '["bench","dbCurl","ohp"]' && cyc.pm === null, '5. switched to a cycle, Monday is one workout again with every exercise', cyc);
     ok(!P.errors.length, '5. no page errors', P.errors);
@@ -402,31 +435,34 @@ const vLog = mon => {
   }
 
   if (run(6)) {
-    // Tuesday, nothing done this week: Monday's Push first, today's Pull a tap away. Since 2.83 (NEW-283) the card says it
-    // as a banner, "Carried over from Mon", with Skip It and Do Pull Instead, where a note said it before.
+    // Tuesday, nothing done this week: Monday's Push first, today's Pull a tap away. Since 3.0 the card says it in its one
+    // message, "Moved from Monday", with Skip It and Do Pull (2.83 to 2.98: a banner, "Carried over from Mon", "Do Pull
+    // Instead"), and a workout not done on its day is not marked missed: it moves on to the next free day, and each day
+    // says where its workout went or came from (tests/days.js). One workout is due a day: once one is done the card says
+    // "Done" and names the next, with a small "Start Now".
     // A lifter who trained last week: one with nothing logged missed nothing, and is offered Push as the first (r64.js 5).
     let P = await weekPage('2026-11-03T08:00:00', weekR(), [wkSess('w0', '2026-10-28', 2, 'Dwed', 'Legs')]);
     let c = await card(P.page);
-    ok(c && c.name === 'Push' && c.day === '0' && /Planned Mon/.test(c.eye) && /Carried over from Mon/.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
+    ok(c && c.name === 'Push' && c.day === '0' && c.big && /Planned Mon/.test(c.eye) && /^Left over from Monday Pull is up after this one\./.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
     const own = await P.page.$('#view .hero [data-act="todayOwn"]');
-    ok(!!own && /^Do Pull Instead$/.test((await own.innerText()).trim()), "6. ... with today's Pull a tap away");
+    ok(!!own && /^Do Pull$/.test((await own.innerText()).trim()), "6. ... with today's Pull a tap away");
     let b = await bar(P.page);
-    ok(/miss/.test(b[0].cls), '6. ... and Monday reads missed, as it is', b[0]);
+    ok(/\bmv\b/.test(b[0].cls) && /^Mon Nov 2: Moved to Tuesday\./.test(b[0].label) && /^Tue Nov 3: Push, today\./.test(b[1].label) && /^Wed Nov 4: Pull, from Tuesday\./.test(b[2].label), '6. ... and Monday reads moved to Tuesday, as it is, with Pull moved on to Wednesday', b.slice(0, 3));
     // Push done on Tuesday, from the card.
     await P.page.click('#view .hero [data-act="startSession"]'); await wait(200);
     await finishNow(P.page);
     const s0 = await P.page.evaluate(() => window.__ironlog.state.sessions.map(s => ({ date: s.date, di: s.dayIdx, name: s.dayName })));
     ok(s0.length === 2 && s0[1].di === 0 && s0[1].date === '2026-11-03', "6. Push done on Tuesday is saved as Monday's workout", s0);
     c = await card(P.page);
-    ok(c && c.name === 'Pull' && c.day === '1', '6. then Today moves on to Pull, today\'s', c);
+    ok(c && c.name === 'Push' && c.eye === 'Tue Nov 3 · Done' && !c.big && /^Next, tomorrow Pull 1 exercise · 3 sets · /.test(c.next) && c.day === '1', '6. then Today says Push done and moves on to Pull, next', c);
     b = await bar(P.page);
-    ok(!/miss/.test(b[0].cls) && /moved/.test(b[0].cls) && /Push, done Tue/.test(b[0].label) && /on/.test(b[1].cls), '6. Monday no longer reads missed: "Push, done Tue", and Tuesday reads trained', [b[0], b[1]]);
+    ok(!/\b(miss|mv|plan)\b/.test(b[0].cls) && /^Mon Nov 2: Push, done Tuesday\./.test(b[0].label) && /\bon\b/.test(b[1].cls) && /^Tue Nov 3: Push, done\./.test(b[1].label), '6. Monday no longer reads missed: "Push, done Tue", and Tuesday reads trained', [b[0], b[1]]);
     ok(!P.errors.length, '6. no page errors (Tuesday)', P.errors);
     await P.ctx.close();
     // Wednesday with Pull not done: Pull first; today's Legs a tap away, and the tap shows it.
     P = await weekPage('2026-11-04T08:00:00', weekR(), [wkSess('w1', '2026-11-03', 0, 'Dmon', 'Push')]);
     c = await card(P.page);
-    ok(c && c.name === 'Pull' && /Carried over from Tue/.test(c.note), '6. Wednesday with Pull not done: Pull first', c);
+    ok(c && c.name === 'Pull' && c.big && /^Left over from Tuesday Legs is up after this one\./.test(c.note), '6. Wednesday with Pull not done: Pull first', c);
     const ownB = await P.page.$('#view .hero [data-act="todayOwn"]');
     if (ownB) { await ownB.click(); await wait(150); }
     c = await card(P.page);
@@ -435,12 +471,14 @@ const vLog = mon => {
     // Monday with Push done: the next one up.
     P = await weekPage('2026-11-02T18:00:00', weekR(), [wkSess('w1', '2026-11-02', 0, 'Dmon', 'Push')]);
     c = await card(P.page);
-    ok(c && c.name === 'Pull' && /Next up · Tue/.test(c.eye) && /Push done today\. Next up: Pull, planned Tue\./.test(c.note), '6. Monday after Push: Today shows the next one up, Pull, planned Tue', c);
+    ok(c && c.name === 'Push' && c.eye === 'Mon Nov 2 · Done' && !c.big && /^Next, tomorrow Pull 1 exercise · 3 sets · /.test(c.next) && c.day === '1', '6. Monday after Push: Today says Push done and shows the next one up, Pull, tomorrow', c);
     await P.ctx.close();
     // A guard: Saturday, a rest day, every workout done: the rest day's card.
     P = await weekPage('2026-11-07T10:00:00', weekR(), [wkSess('w1', '2026-11-02', 0, 'Dmon', 'Push'), wkSess('w2', '2026-11-03', 1, 'Dtue', 'Pull'), wkSess('w3', '2026-11-04', 2, 'Dwed', 'Legs')]);
-    c = await P.page.evaluate(() => { const h = document.querySelector('#view .hero'); return h ? { name: ((h.querySelector('h2') || {}).textContent || '').trim(), start: !!h.querySelector('[data-act="startSession"]') } : null; });
-    ok(c && c.name === 'Rest' && !c.start, '6. a guard: a rest day with nothing behind keeps its card', c);
+    // 3.0's rest day card names the next workout in a line at its foot, with a small "Start Now": no large start, and nothing said as moved.
+    c = await card(P.page);
+    if (c) c.start = c.big || /Left over from|Carried over/.test(c.note);
+    ok(c && c.name === 'Rest' && !c.start && c.eye === 'Sat Nov 7 · Rest Day' && /^Next, Monday Push 2 exercises · 6 sets · /.test(c.next) && c.day === '0', '6. a guard: a rest day with nothing behind keeps its card', c);
     await P.ctx.close();
   }
 
@@ -472,18 +510,21 @@ const vLog = mon => {
         S.settings.onboarded = true; S.settings.unit = u; L.makeDemo(); L.invalidate(); L.ui.tab = 'today'; L.render();
         L.ACT.guideOpen(document.createElement('button'));
         const guide = (document.querySelector('#modal') || {}).textContent || '';
-        L.ui.modal = { kind: 'inc', exId: 'bench', plan: { sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 150 } }; L.render();
-        const inc = (document.querySelector('#modal') || {}).textContent || '';
+        // A lift's load step is a field of "Weight and Equipment" in 3.0, one sheet where 2.98 had three (docs/INVENTORY.md, sheet:equip); blank, it shows the step the lift's equipment gives.
+        L.ACT.mClose(); L.ACT.equipOpen({ dataset: { ex: 'bench' } });
+        const sheet = document.querySelector('#modal .sheet'), field = sheet && sheet.querySelector('input[data-lf="inc"]');
+        const inc = L.ui.modal && L.ui.modal.kind === 'equip' && sheet ? sheet.innerText : '';
+        const step = field ? { label: field.closest('label').innerText.trim(), blank: field.placeholder, typed: field.value } : null;
         L.ui.modal = null; L.render();
-        return { guide, inc };
+        return { guide, inc, step };
       }, unit);
       const g = r.guide.replace(/\s+/g, ' ');
       const steps = unit === 'lb' ? /Load Steps: the target and the plus and minus buttons move a lift by the same step\..*Leg machines loaded with plates\s*5\slb; 10 from 100\slb; 20 from 300\slb; 40 from 1,000\slb\s*Barbell, Smith machine, and other machines loaded with plates\s*5\slb; 10 from 100\slb; 20 from 500\slb\s*Machine stack, cable, or assisted machine\s*10\slb; 20 from 500\slb\s*Dumbbells, each\s*5\slb/ : /Leg machines loaded with plates\s*2\.5\skg; 5 from 50\skg; 10 from 140\skg; 20 from 450\skg\s*Barbell, Smith machine, and other machines loaded with plates\s*2\.5\skg; 5 from 50\skg; 10 from 230\skg\s*Machine stack, cable, or assisted machine\s*5\skg; 10 from 230\skg\s*Dumbbells, each\s*2\skg/;
       ok(steps.test(g), `8. the Guide gives the load steps by equipment, in ${unit}`, g.match(/Load Steps[^.]*\./));
       if (unit === 'lb') {
-        ok(/Fixed Weekdays: a workout done on another day counts for its own day/.test(g) && /Add a Second Workout/.test(g), '8. the Guide says how fixed weekdays adapt and where the second workout is added', g.match(/Fixed Weekdays[^<]{0,300}/));
+        ok(/Set Weekdays: a workout done on another day counts for its own day/.test(g) && /Add a Second Workout/.test(g), '8. the Guide says how fixed weekdays adapt and where the second workout is added', g.match(/Set Weekdays[^<]{0,300}/));
         ok(/a plain day one done on another day/.test(g), '8. the Guide names the week bar\'s plain day, a workout done on another day', g.match(/a red ring[^.]*\./));
-        ok(/Your target weight and the plus and minus buttons move by this much\./.test(r.inc) && !/machine or dumbbells/.test(r.inc), '8. the load step sheet fits a barbell lift, not only a machine or dumbbells', r.inc.replace(/\s+/g, ' '));
+        ok(/^Weight and Equipment\s+✕?\s*Barbell Bench Press, on every day it's planned\./.test(r.inc) && r.step && r.step.label === 'Load Step (lb)' && r.step.typed === '' && r.step.blank === '10' && !/machine or dumbbells/.test(r.inc), '8. the load step sheet fits a barbell lift, not only a machine or dumbbells', [r.inc.replace(/\s+/g, ' '), r.step]);
       }
       await P.ctx.close();
     }

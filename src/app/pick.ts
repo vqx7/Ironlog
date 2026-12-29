@@ -15,12 +15,10 @@
    - Injured muscles are avoided; priority muscles and those behind (trend.ts) count more;
      the cycle order and lifts already known and progressing get a nudge.
    None of this is a fixed rule of physiology: it is a transparent ranking,
-   and its weights are conventions (docs/EVIDENCE.md, Pick for me). The
-   routine's cycle and a day's planned sets, which the screens read too, are
-   here as well, as the ranking reads them. */
+   and its weights are conventions (docs/EVIDENCE.md, Pick for me). What is
+   due is due.ts's to say. */
 
 import { behind, trendSaid } from './trend';
-import { skipsIn } from './breaks';
 import type { Model, ExerciseLike, ExStat } from './model';
 import {
   EXIn,
@@ -45,10 +43,10 @@ import { priorityIn, STR_NEAR, STR_REST } from './profile';
 import { measureIn, targetNowIn } from './targets';
 import { HARD_EX, JK, JL, LONG_IDS, LONG_TRIAL, MK, ML, isCompound, loadMode, patternOf, profHeavy } from './library';
 import { HELPER_CREDIT, leadOf, LIGHTER_SET_SHARE, SESSION_CAP, SHORT_MIN_SETS, setSecs, setupSecs } from './formulas';
-import { dayParts, dayWorkout, itemsCreditIn, nextTrainIdx, partOf, planSets, sessDayIdx } from './routines';
-import { sessCmp } from './records';
-import { addDays, andList, dayOfWeek, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
-import { agoTxt, min5 } from './format';
+import { dayParts, dayWorkout, itemsCreditIn, partOf, planSets } from './routines';
+import { addDays, andList, count, daysBetween, r1, MINUTE_S, PERCENT, WEEK_DAYS } from './util';
+import { offeredDayIn } from './due';
+import { WEEKDAYS, agoTxt, min5 } from './format';
 import type { ReadDay } from './setread';
 import { isHardIn } from './setread';
 import { setCredit } from './setkinds';
@@ -140,95 +138,7 @@ const SWAP_RANK = {
 /** Short on time's order (Short on time, docs/EVIDENCE.md): priority muscles first, then those behind, then compound lifts, then the earlier exercise; and the steps taken by the end of each of its three passes, past which it stops (a guard against a loop). */
 const TRIM = { priority: 4, behind: 2, compound: 1, order: 0.01, stops: [500, 1000, 1500] } as const;
 
-/* ---------- the routine's cycle and a day's sets ---------- */
-
-/* Where the lifter is in the cycle. Next up is the first training day after
-   the last one logged, so a missed day moves with them instead of being
-   skipped. A rest day right after the last session counts as scheduled only
-   while the calendar says they are inside it. asOf reads the cycle as it
-   stood on a past date (sessions up to that day), which is what a past
-   workout entered late was due to be. */
-/** A routine's cycle: the day last logged and its date, the next day due, the days done this time round, and a rest day due today. */
-export function cycleStateIn(
-  M: Model,
-  R: Routine,
-  asOf?: string | null
-): {
-  last: number;
-  lastDate: string | null;
-  next: number;
-  done: Set<number>;
-  restToday: boolean;
-  restIdx: number;
-  skipped: boolean;
-  skips: Set<number>;
-} {
-  const n = R.days.length;
-  const T = asOf || M.today();
-  /* A workout skipped (breaks.ts) moves the cycle on as one done on its date does, at the moment it was skipped among
-     the day's sessions, so the next one is ready the same day and a workout done or skipped after it moves the cycle on
-     from there. */
-  const mine: { s: { date: string; t?: number | null | undefined; id: string }; i: number; skip?: true }[] = [
-    ...M.s.sessions
-      .filter(x => x.routineId === R.id && (!asOf || x.date <= asOf))
-      .map(x => ({ s: x, i: sessDayIdx(R, x) })),
-    ...skipsIn(M.s.breaks, R.id, '', T).map(k => ({
-      s: { date: k.on, t: k.t, id: k.day },
-      i: R.days.findIndex(d => d.id === k.day),
-      skip: true as const
-    }))
-  ]
-    .filter(x => x.i >= 0)
-    .sort((a, b) => sessCmp(a.s, b.s));
-  const L = mine[mine.length - 1];
-  if (!L)
-    return {
-      last: -1,
-      lastDate: null,
-      next: nextTrainIdx(R, -1),
-      done: new Set(),
-      restToday: false,
-      restIdx: -1,
-      skipped: false,
-      skips: new Set()
-    };
-  const next = nextTrainIdx(R, L.i);
-  const done = new Set<number>();
-  // The days of this round let go with Skip It rather than done, said as skipped.
-  const skips = new Set<number>();
-  if (next > L.i) {
-    done.add(L.i);
-    if (L.skip) skips.add(L.i);
-    let prev = L.i;
-    for (let k = mine.length - 2; k >= 0; k--) {
-      const m = mine[k];
-      if (!m) break;
-      if (m.i < prev) {
-        done.add(m.i);
-        if (m.skip) skips.add(m.i);
-        prev = m.i;
-      } else break;
-    }
-  }
-  let run = 0;
-  for (let k = 1; k < n; k++) {
-    const d = R.days[(L.i + k) % n];
-    if (d && d.rest) run++;
-    else break;
-  }
-  const since = daysBetween(L.s.date, T);
-  const restToday = since >= 1 && since <= run;
-  return {
-    last: L.i,
-    lastDate: L.s.date,
-    next,
-    done,
-    restToday,
-    restIdx: restToday ? (L.i + since) % n : -1,
-    skipped: !!L.skip,
-    skips
-  };
-}
+/* ---------- a day's sets ---------- */
 
 /** The hard sets a routine day plans per muscle, as the weekly plan counts them (routines.ts itemsCreditIn): a lift's main muscle in full, each helper at HELPER_CREDIT. */
 export function sessionMuscleSetsIn(
@@ -311,12 +221,6 @@ function lastHardIn(M: Model, m: string, at: string = M.today()): number | null 
   return null;
 }
 
-/** When a muscle was last trained hard, in words. */
-function lastHitTxtIn(M: Model, m: string): string {
-  const k = lastHardIn(M, m);
-  return k == null ? `not trained hard in ${RECOVERY.window / WEEK_DAYS} weeks` : `last hard ${agoTxt(k)}`;
-}
-
 /* ---------- Pick for me, before a session ---------- */
 
 /** Hard sets per main muscle a routine day plans, direct only (the muscles a day's reasons name), as the weekly plan counts them. */
@@ -335,19 +239,21 @@ interface DayRow {
   fat: number;
   injS: number;
   since: number | null;
-  plan: boolean;
+  /** The workout Today offers, and why it is the one (due.ts offeredDayIn): today's own, one from earlier in the week, or the next; false for the others. */
+  plan: 'today' | 'behind' | 'ahead' | false;
   ready: number;
   dir: Record<string, number>;
   joints: string[];
   /** The flagged muscles the day loads, helpers included, heaviest first. */
   injM: string[];
+  /** The muscle it brings most of what the last 7 days fell short by, and the sets short; none where nothing is. */
+  lacks: { m: string; n: number } | null;
 }
 
 /** The active routine's training days ranked for today, with the plan's next day, the week's hard sets per muscle, and a deload week. */
 export function rankDaysIn(M: Model): {
   R: Routine;
   rows: DayRow[];
-  planIdx: number;
   r7: Record<string, number>;
   deload: boolean;
 } {
@@ -360,8 +266,8 @@ export function rankDaysIn(M: Model): {
   const deload = deloadTodayIn(M);
   const f = deload ? LIGHTER_SET_SHARE : 1;
   const weekly = R.schedule === 'weekly';
-  // Today's place in a weekly routine, Monday first (Date counts from Sunday).
-  const planIdx = weekly ? dayOfWeek(t) : cycleStateIn(M, R).next;
+  // What is due is what Today offers, a workout from earlier in the week included.
+  const due = offeredDayIn(M, R);
   // Each workout's last date, by day and workout (a day's second workout is ranked on its own).
   const lastDone: Record<string, string> = {};
   for (const x of M.s.sessions) {
@@ -390,6 +296,8 @@ export function rankDaysIn(M: Model): {
       wR = 0,
       wT = 0;
     const injM: string[] = [];
+    let lacks: DayRow['lacks'] = null,
+      most = 0;
     for (const [m, w0] of Object.entries(ms)) {
       const w = w0 * f;
       const rc = recoveryIn(M, m);
@@ -400,7 +308,12 @@ export function rankDaysIn(M: Model): {
       }
       const aim = measureIn(M, m);
       const def = aim ? Math.max(0, aim.lo - (r7[m] || 0)) : 0;
-      fill += Math.min(w, def) * (pri.has(m) || lag.has(m) ? DAY_RANK.focus : 1);
+      const got = Math.min(w, def);
+      if (got > most && got >= 1) {
+        most = got;
+        lacks = { m, n: def };
+      }
+      fill += got * (pri.has(m) || lag.has(m) ? DAY_RANK.focus : 1);
       fat += w * (1 - rc.r);
       if (aim) over += Math.max(0, (r7[m] || 0) + w - aim.hi);
     }
@@ -421,12 +334,13 @@ export function rankDaysIn(M: Model): {
     for (const it of jHit) injS += planSets(it) * f;
     const last = lastDone[`${day.id}:${part}`];
     const since = last ? daysBetween(last, t) : null;
+    const planned = i === due.di && part === due.part && (weekly ? due.offer?.kind || false : 'ahead');
     const score =
       fill -
       DAY_RANK.fatigue * fat -
       injS -
       DAY_RANK.over * over +
-      (i === planIdx ? DAY_RANK.plan : 0) +
+      (planned ? DAY_RANK.plan : 0) +
       Math.min(since == null ? DAY_RANK.sinceCap : since, DAY_RANK.sinceCap) * DAY_RANK.sinceStep;
     const joints: string[] = [];
     for (const it of jHit) {
@@ -442,47 +356,54 @@ export function rankDaysIn(M: Model): {
       fat,
       injS,
       since,
-      plan: i === planIdx,
+      plan: planned,
       ready: wT ? wR / wT : 1,
       dir,
       injM: injM.sort((a, b) => (ms[b] || 0) - (ms[a] || 0)),
+      lacks,
       joints
     });
   });
-  rows.sort((a, b) => b.score - a.score || +b.plan - +a.plan || a.i - b.i || a.part - b.part);
-  return { R, rows, planIdx, r7, deload };
+  rows.sort((a, b) => b.score - a.score || +!!b.plan - +!!a.plan || a.i - b.i || a.part - b.part);
+  return { R, rows, r7, deload };
 }
 
-/** Why a day ranks where it does: the plan, a flagged joint, its two main muscles' week and recovery, and when it was last done. */
-export function dayReasonsIn(M: Model, x: DayRow, r7: Readonly<Record<string, number>>): string[] {
-  const inj = injuredSetIn(M);
-  const out: string[] = [];
+/** The last time a muscle was trained hard, in words: "Chest last trained 7 days ago", "Glutes trained yesterday". */
+function lastTrainedIn(M: Model, m: string): string {
+  const k = lastHardIn(M, m),
+    name = ML[m] || m;
+  if (k == null) return `${name} not trained in ${RECOVERY.window / WEEK_DAYS} weeks`;
+  return `${name} ${k <= RECOVERY.stopAfter ? '' : 'last '}trained ${agoTxt(k)}`;
+}
+/** Why a day ranks where it does, in a few words each, the most telling first: that it is the one planned, an injury it
+    loads, when its main muscles were last trained (the least rested of them), the muscle it brings most of what the
+    last 7 days fell short by, and a workout not done for long. */
+export function dayWhyIn(M: Model, x: DayRow): string[] {
+  const inj = injuredSetIn(M),
+    on = WEEKDAYS[x.i],
+    out: string[] = [];
+  if (x.plan)
+    out.push(
+      x.plan === 'today'
+        ? 'Planned today'
+        : x.plan === 'behind'
+          ? `Moved from ${on}`
+          : activeRoutineIn(M).schedule === 'weekly'
+            ? `Planned ${on}`
+            : 'Next in your routine'
+    );
+  const hurt = [...x.joints.map(j => JL[j] || j), ...x.injM.map(m => ML[m] || m)].map(w => w.toLowerCase());
+  if (hurt.length) out.push(`Works your injured ${andList(hurt)}`);
   const main = Object.entries(x.dir)
+    .filter(([m]) => !inj.has(m))
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2)
-    .map(([m]) => m);
-  if (x.plan) out.push(activeRoutineIn(M).schedule === 'weekly' ? 'Planned for today.' : 'Next in your cycle.');
-  if (x.joints && x.joints.length)
-    out.push(`Loads your ${andList(x.joints.map(j => (JL[j] || j).toLowerCase()))}, which you flagged.`);
-  /* A flagged muscle the day loads, as a helper or past its two largest, is
-     said as a flagged joint is (with front delts flagged, Push says so, its
-     presses loading them). */
-  const injOther = x.injM.filter(m => !main.includes(m));
-  if (injOther.length) out.push(`Loads ${andList(injOther.map(m => ML[m] || m))}, which you flagged as injured.`);
-  for (const m of main) {
-    if (inj.has(m)) {
-      out.push(`Loads ${ML[m]}, which you flagged as injured.`);
-      continue;
-    }
-    const rc = recoveryIn(M, m);
-    const t = targetNowIn(M, m);
-    const tired = rc.r < 1 ? ` Likely still recovering (about ${rc.need} day${rc.need === 1 ? '' : 's'}).` : '';
-    out.push(
-      `${ML[m]}: ${r1(r7[m] || 0)}${t ? ` of ${t.lo}-${t.hi}` : ''} hard sets in 7 days, ${lastHitTxtIn(M, m)}.${tired}`
-    );
-  }
-  if (x.since != null && x.since >= DAY_RANK.sayAfter) out.push(`Last done ${x.since} days ago.`);
-  else if (x.since == null) out.push('Not logged yet.');
+    .map(([m]) => m)
+    .sort((a, b) => recoveryIn(M, a).r - recoveryIn(M, b).r);
+  if (main[0]) out.push(lastTrainedIn(M, main[0]));
+  if (x.lacks) out.push(`${ML[x.lacks.m]} ${count(Math.ceil(x.lacks.n), 'set')} short in the last 7 days`);
+  if (x.since == null) out.push('Not done yet');
+  else if (x.since >= DAY_RANK.sayAfter) out.push(`Last done ${agoTxt(x.since)}`);
   return out;
 }
 
@@ -641,7 +562,7 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
   const out: string[] = [];
   const name = ML[x.m];
   const week = `${name}: ${r1(x.r7)}`,
-    span = 'hard sets in the last 7 days, counting this session';
+    span = 'sets in the last 7 days, counting this workout';
   const t = targetNowIn(M, x.m),
     aim = measureIn(M, x.m);
   if (t)
@@ -649,31 +570,31 @@ export function exReasonsIn(M: Model, x: ExPick): string[] {
       `${week} of ${t.lo}-${t.hi} ${span}${x.def > 0 ? `, ${r1(x.def)} short of target` : ', at or above target'}.`
     );
   else if (aim) out.push(`${week} ${span}. ${aim.lo} to ${aim.hi} a week is usual.`);
-  else out.push(`${week} ${span} (tracked only, no target).`);
+  else out.push(`${week} ${span}. No target set.`);
   out.push(
     x.last == null
       ? `Not trained hard in the last ${RECOVERY.window / WEEK_DAYS} weeks.`
-      : `Last trained hard ${agoTxt(x.last)}, ${x.rec.r < 1 ? 'may still be recovering' : 'recovered'}.`
+      : `Last trained hard ${agoTxt(x.last)}, ${x.rec.r < 1 ? 'may still be recovering' : 'rested'}.`
   );
   if (x.inSess > 0)
     out.push(
-      `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this session${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP}-set line for one workout` : ''}.`
+      `${r1(x.inSess)} set${r1(x.inSess) === 1 ? '' : 's'} for it already in this workout${x.inSess >= SESSION_CAP ? `, past the ${SESSION_CAP} or so that help in one workout` : ''}.`
     );
   if (x.n) {
     const said = x.st ? trendSaid(x.st.trend) : '';
     out.push(`Logged ${x.n} time${x.n === 1 ? '' : 's'}.${said ? ` ${said}.` : ''}`);
-  } else out.push('New to you: the first session sets its baseline.');
+  } else out.push('New to you. The first workout sets the mark to beat.');
   if (LONG_IDS.has(x.e.id))
     out.push(
       LONG_TRIAL.has(x.e.id)
-        ? 'Trains a two-joint muscle at a long length, which beat the shorter-length version in trials.'
-        : 'Puts a two-joint muscle at a long length (a mechanical case, not trial-tested).'
+        ? "Works the muscle while it's stretched, which tends to build more."
+        : "Works the muscle while it's stretched."
     );
   if (priorityIn(M).some(p => p === x.m)) out.push('One of your priority muscles.');
   if (x.sp)
     out.push(
       x.sp === 'behind'
-        ? `Strength focus: ${x.st?.trend.word === 'down' ? 'down lately' : 'no gain lately'}, and ${STR_REST} days or more since last done.`
+        ? `Strength focus: not going up, and ${STR_REST} days or more since last done.`
         : `Strength focus: within ${Math.round((1 - STR_NEAR) * PERCENT)}% of your best, and ${STR_REST} days or more since last done.`
     );
   return out;
@@ -756,16 +677,24 @@ interface EqSwap {
   hard?: boolean;
 }
 
+/** A swap in Limited equipment much harder than the lift it replaces is done for these. */
+export const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
+
 /* Limited equipment: the day's plan with each exercise whose equipment is
    off swapped for its closest match that is on, or left out when none is. */
-/** A day's plan with only this equipment. */
-export function eqPlanIn(M: Model, day: Day, equip: ReadonlySet<string>): EqSwap[] {
-  const keep = new Set(day.items.filter(it => equip.has(EXIn(M, it.exId).equip)).map(it => it.exId));
+/** A day's plan with only this equipment; `begun`, lifts that stay whatever they need. */
+export function eqPlanIn(
+  M: Model,
+  day: Pick<Day, 'items'>,
+  equip: ReadonlySet<string>,
+  begun: ReadonlySet<string> = new Set()
+): EqSwap[] {
+  const fits = (id: string): boolean => begun.has(id) || equip.has(EXIn(M, id).equip);
+  const keep = new Set(day.items.filter(it => fits(it.exId)).map(it => it.exId));
   const used = new Set(keep);
   const out: EqSwap[] = [];
   for (const it of day.items) {
-    const ex = EXIn(M, it.exId);
-    if (equip.has(ex.equip)) {
+    if (fits(it.exId)) {
       out.push({ it, to: it.exId, from: null });
       continue;
     }
@@ -967,7 +896,7 @@ export function trimPlanIn(
     if (x.keep === 0 && !x.started) changes.push(`Skip ${name}`);
     else
       changes.push(
-        `${name}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? ` (${x.done} done)` : ''}`
+        `${name}: ${x.done + x.undone} → ${x.done + x.keep} set${x.done + x.keep === 1 ? '' : 's'}${x.done ? `, ${x.done} done` : ''}`
       );
   }
   return { bl, changes, est: cost(), over: !fits() };

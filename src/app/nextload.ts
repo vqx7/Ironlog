@@ -149,8 +149,7 @@ export interface Failed {
                          once or twice                                   the third in a row
      missed              the same again; far too few reps, lighter now   one number of reps: about 10% off;
                                                                          a range, no rep gained: the load its reps suit
-     made (in the plan)  the same, one rep more in all                   the same reps each time: one rep more on the
-                                                                         first set with the fewest
+     made (in the plan)  the same again, one rep more in all             the same reps each time: one rep more a set
      top (every set)     the next load, once the reps say it fits        the next load
 
    `comeDown`, `oneMore` and `goOn` are its three rows. A plan of one number is missed by any set under it, a range only
@@ -200,10 +199,11 @@ export function comeDown(L: Lift, T: readonly Try[], changed = false): Step | nu
       .filter((t, i, all) => t.w < w - EPS_SAME && madeAll(t, lo) && !all.slice(i + 1).some(u => same(u.w, t.w)))
       .map(t => t.w),
     to = fits == null ? null : Math.max(fits, ...held);
+  // The reps the load that was too heavy says of the lighter one, within the plan: 25 lb for 5 is 20 lb for 11, not for 8.
   const down = (x: number): Step => ({
     k: 'heavy',
     w: x,
-    r: suits != null || x > (fits ?? x) ? lo : expected(L, from, most(a.felt), x)
+    r: Math.max(lo, Math.min(hi, Math.floor((lands(L, from, most(a.felt), x) ?? lo) + EPS)))
   });
   if (under(best, lo)) return to == null ? null : down(to);
   if (stuck && lo === hi) {
@@ -304,22 +304,20 @@ export function goOn(
   return { k: 'up', w: Math.max(x, past ?? x), past: past != null && past > x + EPS_SAME, run: !ready, big: !near };
 }
 
-/* One rep more (V, 2026-12-27). Gray is last time's reps, so a tap saves nothing that wasn't done; that is also why a
-   lifter who only taps repeats 9, 9, 8 for good. On a rep range, the same reps at one load STUCK_RUN workouts in a row,
-   and the next asks for one rep more on the first set with the fewest; and when it comes, the workout after asks for the
-   next one, on the set that is then the lowest. When it doesn't, the gray is back until three are the same again. Read
-   from the log: nothing is saved for it. */
-/** The planned set (from 0) that asks for one rep more than last time, or null; `T`, the lift's workouts since its last break, oldest first. */
-export function oneMore(L: Lift, T: readonly Try[]): number | null {
-  const run = T.slice(-STUCK_RUN),
-    a = run[run.length - 1],
-    b = run[run.length - 2];
-  if (!a || a.over != null || L.lo === L.hi || !a.reps.length) return null;
-  const low = least(a.reps);
-  if (low >= L.hi || comeDown(L, T) || goOn(L, a).k !== 'beat') return null;
-  if (run.length === STUCK_RUN && alike(run)) return a.reps.indexOf(low);
-  const was = b && b.over == null && same(b.w, a.w) ? oneMore(L, T.slice(0, -1)) : null;
-  return b && was != null && (a.reps[was] ?? 0) > b.reps[was] ? a.reps.indexOf(low) : null;
+/* One rep more (V, 2026-12-27; every set, 2026-12-29). Gray is last time's reps, so a tap saves nothing that wasn't done;
+   that is also why a lifter who only taps would do the same for good. So on a rep range every set short of the top asks for
+   one rep more, each workout for as long as they come, as a range is climbed in the programs lifters run. It starts at the
+   first workout up at a load that gave fewer reps than the plan, and after the same reps STUCK_RUN workouts in a row.
+   Read from the log: nothing is saved for it. */
+/** Whether a lift's sets ask for one rep more than last time; `T`, its workouts since its last break, oldest first. */
+export function oneMore(L: Lift, T: readonly Try[]): boolean {
+  const a = T[T.length - 1],
+    b = T[T.length - 2];
+  if (!a || a.over != null || L.lo === L.hi || !a.reps.length || least(a.reps) >= L.hi) return false;
+  if (comeDown(L, T) || goOn(L, a).k !== 'beat') return false;
+  if (sameThree(T)) return true;
+  if (!b || b.w < a.w - EPS_SAME) return !!b && most(a.felt) < L.lo;
+  return same(b.w, a.w) && oneMore(L, T.slice(0, -1)) && a.reps.every((r, i) => r >= L.hi || r > (b.reps[i] ?? 0));
 }
 
 /** The reps of each of a lift's last STUCK_RUN workouts where they were the same in all of them, or null. */
@@ -332,7 +330,9 @@ const alike = (run: readonly Try[]): boolean =>
   run.every(t => t.over == null && same(t.w, run[0].w) && t.reps.join() === run[0].reps.join());
 
 /** Whether every set of a workout at its load was in the plan. */
-const madeAll = (t: Try, lo: number): boolean => t.over == null && least(t.reps) >= lo;
+const madeAll = (t: Try, lo: number): boolean => t.over == null && madeThere(t, lo);
+/** The same of the sets at its load alone, whatever load failed before them that day. */
+const madeThere = (t: Try, lo: number): boolean => least(t.reps) >= lo;
 
 /** Whether the last STUCK_RUN workouts of a lift ended the same way, every set at the top of the plan `hi` or the same reps in each: they count then, also where the lifter left before the last sets. */
 function endedAlike(T: readonly Try[], hi: number): boolean {

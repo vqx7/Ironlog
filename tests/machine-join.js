@@ -187,7 +187,7 @@ const SPLIT = legPress(
     await tap('#modal [data-act="machineJoin"]');
     const which = await sheet();
     ok(
-      which.rows.length === 1 && /^Hammer Dec 11/.test(which.rows[0]) && /No workout changes/.test(which.text),
+      which.rows.length === 1 && /^Hammer Dec 11/.test(which.rows[0]) && /Your workouts don.t change/.test(which.text),
       '1. "Join with Another Machine" lists the lift\'s others, and says no workout changes',
       which
     );
@@ -251,7 +251,8 @@ const SPLIT = legPress(
     await stop();
   });
 
-  // ---- 2. A name already in use, typed for a machine being added, for one renamed, and in a note.
+  // ---- 2. A name already in use, typed for a machine being added and for one renamed. (Since 3.0 a machine is named in
+  // its own sheet alone, no longer in the note's.)
   await part('2', async () => {
     const list = () =>
       ev(() => {
@@ -314,22 +315,6 @@ const SPLIT = legPress(
       joined.n === 1 && JSON.stringify(joined.is) === '{"m2":"0"}' && joined.on === '0' && setup['0'] === 'Seat 4',
       '2. "Join Them" joins them, and the setup typed goes with it',
       { joined, setup }
-    );
-    await stop();
-
-    await start(SPLIT);
-    await ev(() => window.__ironlog.ACT.bNote({ dataset: { b: '0' } }));
-    await wait(150);
-    await page.fill('#modal #mcName', 'Hammer Strength');
-    await page.fill('#modal #mNote', 'Felt good');
-    await tap('#modal [data-act="noteSave"]');
-    const noted = await sheet();
-    ok(
-      /You already have one named Hammer Strength\./.test(noted.text) &&
-        (await ev(() => window.__ironlog.state.draft.ex[0].note)) === 'Felt good' &&
-        (await list()).names.m2 === 'Hammer',
-      "2. the same name typed in the note's sheet: the note saved, then asked",
-      noted
     );
     await stop();
   });

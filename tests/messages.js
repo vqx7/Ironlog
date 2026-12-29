@@ -30,6 +30,9 @@
 //      with a log and an open workout, and signing in on a second phone with a log of its own, say each message once;
 //      reloading either phone, opening it again in a new tab, and going through every tab say nothing said before. A
 //      guard: 2.93 holds it (item 2's two offers on refresh were ended in 2.78.1), and the registry must keep it.
+//   9  Over a sheet a message covers nothing that is pressed (3.0; item 77): on every sheet, at 390 and 320 px, a short
+//      one is off every button and field, and off the title too where the sheet leaves room above it; a long one leaves
+//      Close alone, so a tap on it never meets the Undo (2.98: 5 px of it at 390 px, 13 at 320, after a lift's unit changed).
 // MESSAGES_ONLY=1,3 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -60,7 +63,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
     await P.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
     await wait(150);
     await P.page.evaluate(() => { const L = window.__ironlog; L.openModal({ kind: 'picker', mode: 'addDay', day: 0, title: 'Add', q: '', m: '' }); }); await wait(200);
-    await P.page.fill('#pickQ', 'Band Face Pull'); await P.page.click('#pickList .pick.new'); await wait(100);
+    await P.page.fill('#pickQ', 'Band Face Pull'); await P.page.click('#pickList [data-act="exNewFromPicker"]'); await wait(100);
     await P.page.selectOption('[data-ebind="primary"]', 'rearDelts');
     await P.page.click('[data-act="exSave"]'); await wait(200);
     let m = await shown(P);
@@ -88,7 +91,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
   if (run(2)) {
     // News about the log, covered by a tap's message before it could be read, comes back once that message has gone.
     let P = await phone();
-    const NEWS = 'Sets ticked on another device were saved in History.';
+    const NEWS = 'Sets you did on another device are saved in History.';
     await P.page.evaluate(n => window.__ironlog.toast(n, null, null, 'notice'), NEWS);
     await wait(300); await tapAway(P); await wait(50);
     await P.page.evaluate(() => window.__ironlog.toast('Copied'));
@@ -170,11 +173,11 @@ const tapAway = P => P.page.mouse.click(195, 420);
     const hide = () => P.page.evaluate(() => { const L = window.__ironlog; if (L.toastHide) L.toastHide(); else document.getElementById('toast').hidden = true; });
     // News raised while a sheet is open waits for it to close.
     await sheet(); await wait(200);
-    await news('1 item was edited on two devices. The later edit was kept.'); await wait(150);
+    await news('You edited something on two devices. The later edit was kept.'); await wait(150);
     const over = await shown(P);
     await close(); await wait(250);
     const after = await shown(P);
-    ok(!over.text && /edited on two devices/.test(after.text), '6. news raised while a sheet is open waits, and shows once the sheet closes (2.78: over the sheet)', { over, after });
+    ok(!over.text && /on two devices/.test(after.text), '6. news raised while a sheet is open waits, and shows once the sheet closes (2.78: over the sheet)', { over, after });
     await hide(); await tapAway(P); await wait(100);
     // News showing when a sheet opens goes, and comes back once it closes.
     await news('Signed in. Saving your log to your account.'); await wait(150);
@@ -238,8 +241,8 @@ const tapAway = P => P.page.mouse.click(195, 420);
     const onFinish = await Q.page.evaluate(() => { const t = document.getElementById('toast'), m = document.getElementById('modal'); return { sheet: !m.hidden, toast: t.hidden ? '' : t.textContent }; });
     await wait(4200);
     const mark = await Q.page.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.tipWake'));
-    ok(/locked screen/.test(said), '6. the locked-screen note shows at the first rest', said);
-    ok(onFinish.sheet && !/locked screen/.test(onFinish.toast), '6. Finish\'s sheet opening sends the note away: it never sits over the sheet (2.78: 6 seconds over Finish and the recap)', onFinish);
+    ok(/With your phone locked/.test(said), '6. the locked-screen note shows at the first rest', said);
+    ok(onFinish.sheet && !/With your phone locked/.test(onFinish.toast), '6. Finish\'s sheet opening sends the note away: it never sits over the sheet (2.78: 6 seconds over Finish and the recap)', onFinish);
     ok(mark === null, '6. gone before it could be read, the note is left to be said at a later rest', { mark });
     await Q.ctx.close(); await Q.browser.close();
 
@@ -253,7 +256,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
       await R.page.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
       return R;
     };
-    const record = R => R.page.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && /locked screen/.test(t.textContent)) window.__said.push({ tab: window.__ironlog.ui.tab, workout: !!window.__ironlog.state.draft }); }).observe(t, { attributes: true, childList: true, subtree: true }); });
+    const record = R => R.page.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && /With your phone locked/.test(t.textContent)) window.__said.push({ tab: window.__ironlog.ui.tab, workout: !!window.__ironlog.state.draft }); }).observe(t, { attributes: true, childList: true, subtree: true }); });
     const tipMark = R => R.page.evaluate(() => localStorage.getItem(window.__ironlog.KEY + '.tipWake'));
     // The last set ticked and Finish tapped at once, before the note's first look: the rest is over by the time Finish's
     // sheet and the recap have gone, so the note goes unsaid and stays due (2.78.1 said it on Today after the workout).
@@ -261,7 +264,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
     await record(F);
     await F.page.click('[data-act="sDone"]'); await wait(300);
     await F.page.click('[data-act="finish"]'); await wait(800);
-    await F.page.evaluate(() => { const b = document.querySelector('#modal .btn.primary'); if (b) b.click(); }); await wait(3000);
+    await F.page.evaluate(() => { const b = document.querySelector('#modal [data-act="finSave"]'); if (b) b.click(); }); await wait(3000);
     await F.page.evaluate(() => window.__ironlog.ACT.mClose()); await wait(4500);
     const late = { said: await F.page.evaluate(() => window.__said), saved: await F.page.evaluate(() => window.__ironlog.state.sessions.length), mark: await tipMark(F) };
     ok(late.saved === 1 && late.said.length === 0 && late.mark === null, '6. Finish tapped as the rest began: the note is not said after the workout, with no rest to be about, and stays due', late);
@@ -301,7 +304,8 @@ const tapAway = P => P.page.mouse.click(195, 420);
       const log = (window.__seen = []);
       setInterval(() => {
         const t = document.getElementById('toast'), m = document.getElementById('modal');
-        log.push({ lines: [...document.querySelectorAll('.acctbar')].filter(e => e.getClientRects().length).map(e => e.id),
+        // 3.0: every line of Today's is a message on its card (.msg), its kind in data-k.
+        log.push({ lines: [...document.querySelectorAll('#view .msg')].filter(e => e.getClientRects().length).map(e => e.dataset.k),
           by: t && !t.hidden ? t.dataset.by || 'tap' : '', text: t && !t.hidden ? t.textContent : '', sheet: !!m && !m.hidden, step: window.__step || '' });
       }, 40);
     });
@@ -311,20 +315,20 @@ const tapAway = P => P.page.mouse.click(195, 420);
     const step = async (name, f, ms) => { await page.evaluate(n => { window.__step = n; }, name); await f(); await wait(ms || 900); };
     const all = [];
     await page.goto(fake.base + '/ironlog/'); await wait(2500);
-    await step('Continue Without an Account', () => page.click('[data-act="obAcctLater"]'));
-    await step('Pick a Ready-Made Routine', () => page.click('[data-act="obSample"]'));
+    await step('Pick a Routine', () => page.click('#obPage [data-act="obDays"]'));
+    await step('all of them', () => page.click('#obPage [data-act="obAll"]'));
     await step('a routine picked', async () => { await page.click('[data-act="tplPick"][data-k="full3"]'); await page.click('[data-act="whenAny"]'); }, 1500);
     await step('Start Session', () => page.click('.hero [data-act="startSession"]'), 1200);
     for (let i = 0; i < 3; i++) await step('a set ticked', async () => { const w = await page.$$('.sg input[data-f="w"]'); await w[i].fill('50'); await page.evaluate(() => document.activeElement.blur()); await page.click(`[data-act="sDone"][data-b="0"][data-s="${i}"]`); }, 700);
     await step('Finish', () => page.click('[data-act="finish"]'), 1200);
-    await step('Finish anyway', async () => { const b = await page.$('#modal .btn.primary'); if (b) await b.click(); }, 2000);
+    await step('Finish anyway', async () => { const b = await page.$('#modal [data-act="finSave"]'); if (b) await b.click(); }, 2000);
     await step('the recap closed', () => page.evaluate(() => window.__ironlog.ACT.mClose()), 1500);
     all.push(...(await page.evaluate(() => window.__seen)));
     await step('opened again', () => page.reload(), 3000);
     all.push(...(await page.evaluate(() => window.__seen)));
     const two = all.filter(x => x.lines.length > 1);
     // Whose message it is, as the toast marks it; on a build before the mark, the rest timer's note by its words.
-    const overSheet = all.filter(x => x.sheet && (x.by === 'news' || x.by === 'note' || /locked screen/.test(x.text)));
+    const overSheet = all.filter(x => x.sheet && (x.by === 'news' || x.by === 'note' || /With your phone locked/.test(x.text)));
     const saved = await page.evaluate(() => window.__ironlog.state.sessions.filter(x => !x.demo).length);
     ok(saved === 1 && all.some(x => x.lines.length === 1), '7. the first visit runs end to end: a workout saved, and Today offers its one line', { saved, lines: [...new Set(all.map(x => x.lines.join('+')))] });
     ok(!two.length, '7. Today never shows two lines at once, read every 40 ms through the first visit (2.78: two after the first workout)', two.slice(0, 3));
@@ -380,7 +384,7 @@ const tapAway = P => P.page.mouse.click(195, 420);
         L.state.sessions.push({ id: id + k, date, dayIdx: 0, dayId: R.days[0].id, dayName: R.days[0].name, routineId: R.id, notes: '', ex: [{ exId: 'bench', sets: [{ w, r: 8, rir: null, warm: false, drop: false, done: true }] }] });
       L.invalidate(); L.saveNow(); L.render();
     }, [id, w]);
-    const openWorkout = async D => { await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); }); await D.page.click('.hero [data-act="startSession"]'); await wait(400); };
+    const openWorkout = async D => { await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); }); await D.page.click('.hero [data-act="startSession"]'); await wait(400); };
     const fill = async (D, email, pw) => {
       await D.page.fill('#modal [data-abind="email"]', email); await D.page.fill('#modal [data-abind="pw"]', pw);
       await D.page.click('#modal [data-act="acctSubmit"]');
@@ -388,8 +392,8 @@ const tapAway = P => P.page.mouse.click(195, 420);
     };
     const synced = D => D.page.waitForFunction(() => { const c = window.__ironlog.cloudState(); return c.on && c.status === 'synced'; }, null, { timeout: 15000 }).then(() => true, () => false);
     const acctSheet = async (D, mode) => {
-      await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.folds['settings:data'] = true; L.render(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); });
-      await D.page.click(`#acctPanel [data-act="acctOpen"][data-mode="${mode}"]`); await wait(150);
+      await D.ev(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g: 'data' } }); });
+      await D.page.click(`#setPage [data-act="acctOpen"][data-mode="${mode}"]`); await wait(150);
     };
     // The same words said twice in one visit: a repeat. The lifter's own taps are none here, so every message counts.
     const twice = list => { const seen = new Set(), out = []; for (const m of list) { if (seen.has(m.text)) out.push(m); seen.add(m.text); } return out; };
@@ -440,6 +444,36 @@ const tapAway = P => P.page.mouse.click(195, 420);
     if (process.env.MSG8_SHOW) console.log(JSON.stringify({ aSign, aRe, aOpen, aTabs, bSign, bRe, q }, null, 1));
     ok(!errors.length, '8. no page errors', errors);
     await browser.close(); if (fake.close) fake.close();
+  }
+
+  if (run(9)) {
+    const { SCREENS } = require('./sheetstates');
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      const P = await open(FILE, { w, h, touch: true, clock: '2026-10-24T10:00:00' });
+      const S0 = await P.page.evaluate(() => JSON.stringify(window.__ironlog.state));
+      let seen = 0; const pressed = [], titled = [], closed = [];
+      for (const [name, seed, taps] of SCREENS) {
+        const r = await P.page.evaluate(async ([S0, seed, taps]) => {
+          const L = window.__ironlog, w = ms => new Promise(r => setTimeout(r, ms)), Run = Object.getPrototypeOf(async () => {}).constructor;
+          L.state = L.normalize(JSON.parse(S0)); Object.assign(L.ui, { pages: [], modal: null, tab: 'today' }); L.invalidate();
+          await new Run('L', seed + '\nL.render();')(L); await new Run('L', 'wait', taps)(L, w); await w(120);
+          const sh = document.querySelector('#modal:not([hidden]) .sheet'); if (!sh) return null;
+          const t = document.getElementById('toast'), all = [...sh.querySelectorAll('button, input, select, textarea, a')], title = sh.querySelector('h3'), x = sh.querySelector('.sheet-h button');
+          const meets = (a, e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.left < a.right - 1 && b.right > a.left + 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1; };
+          const said = e => (e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 30);
+          L.toast('Set removed', true); await w(30); const a = t.getBoundingClientRect(), room = sh.getBoundingClientRect().top >= a.bottom;
+          const out = { hidden: t.hidden, press: all.filter(e => meets(a, e)).map(said), title: room && !!title && meets(a, title) };
+          L.toast('Incline Barbell Bench Press in kg, its weights and its next steps with it, on every day', true); await w(30);
+          out.close = !!x && meets(t.getBoundingClientRect(), x); t.hidden = true; return out;
+        }, [S0, seed, taps]);
+        if (!r) continue;
+        seen++; if (r.hidden || r.press.length) pressed.push([name, r]); if (r.title) titled.push(name); if (r.close) closed.push(name);
+      }
+      ok(seen > 80 && !pressed.length, `9. at ${w} px a message over a sheet is off everything pressed there`, { seen, pressed: pressed.slice(0, 6) });
+      ok(!titled.length, `9. at ${w} px it is off the title of every sheet with room above it`, titled);
+      ok(!closed.length, `9. at ${w} px a long one leaves Close alone`, closed);
+      await P.browser.close();
+    }
   }
 
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS');

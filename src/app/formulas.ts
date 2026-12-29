@@ -4,7 +4,7 @@
    is said beside it; CLAUDE.md's Evidence base has the sources. */
 
 import type { Exercise, Plan, Point, Rir, SetLine } from './types';
-import { daysBetween, isNum, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
+import { daysBetween, EPS, EPS_SAME, PERCENT, WEEK_DAYS } from './util';
 import { LB, TYPED_STEP, onStep } from './units';
 import { LOAD_STEPS, isCompound } from './library';
 
@@ -213,7 +213,7 @@ export function leadOf(lines: readonly SetLine[]): number {
 
 /* A line before the heaviest can't move alone: each light set would climb until it was hard, and tire the heavy one. One
    after it goes by its own reps: a fixed 10% leaves many plans out of their reps. */
-/** Where the load of line `i` comes from: its own reps, a share under the heaviest line's (typed, or because it is on the way up to it), or a share of the plan max. */
+/** Where the load of line `i` comes from: its own reps, a share under the heaviest line's (typed, or because it is on the way up to it), or a share of the training max. */
 export function sourceOf(lines: readonly SetLine[], i: number): 'own' | 'off' | 'pc' {
   const lead = leadOf(lines);
   if (lines[i].pc != null) return 'pc';
@@ -342,11 +342,8 @@ const SLIVER_COMPOUND = 0.025,
 export const sliverOf = (ex: Parameters<typeof isCompound>[0]): number =>
   isCompound(ex) ? SLIVER_COMPOUND : SLIVER_ISOLATION;
 
-/** The share of the load a lift goes up by where its plan sets one ("Load Jump %", plan.jump; V: "the progression should be overridable in the planner"); null where it doesn't, or is 0: one step (loadsteps.ts sizesIn). */
-export function jumpOf(plan: { jump?: number | string | null | undefined } | null | undefined): number | null {
-  const v = plan?.jump;
-  return v != null && isNum(+v) && +v > 0 ? +v / PERCENT : null;
-}
+/** A load jump typed ("Load Jump %"; V: "the progression should be overridable in the planner") as a share of the load; null where none is, or it is 0: one step (loadsteps.ts sizesIn). */
+export const jumpOf = (pct: number | null | undefined): number | null => (pct ? pct / PERCENT : null);
 
 /* Back after more than 4 weeks off a lift (a convention; else after 6
    weeks away the app asks for the next load up, as if no time had passed). Strength falls the longer training stops (Bosquet

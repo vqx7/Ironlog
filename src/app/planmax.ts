@@ -1,4 +1,4 @@
-/* Which week of a lift's plan comes next, and what its plan max is now (V, 2026-12-27; the rules are lines.ts's). Both
+/* Which week of a lift's plan comes next, and what its training max is now (V, 2026-12-27; the rules are lines.ts's). Both
    are read from the log each time and counted nowhere else, so a workout deleted, edited or logged on another phone is
    right by itself. The max is the lift's and the weeks are the day's: a lift with percentages on two days ends its round
    when both have done their last week, and until then the finished day does its last week again. */
@@ -52,7 +52,7 @@ export interface PlanNow {
   max: MaxNow | null;
 }
 
-/** Whether a plan takes any set as a percent of the plan max. */
+/** Whether a plan takes any set as a percent of the training max. */
 export const onMax = (sp: SetPlan | undefined): boolean =>
   !!sp && [...sp.weeks.flatMap(w => w.lines), ...(sp.every ?? [])].some(l => l.pc != null);
 

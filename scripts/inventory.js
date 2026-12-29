@@ -67,7 +67,8 @@ function moduleMap() {
 }
 
 /* The features a lifter meets, read from the code: the sections each tab draws (each a call to section() with its sk
-   and title, Settings' groups through G()), the sheets (modals.ts, one kind each), and the settings (types.ts). */
+   and title, Settings' pages from its one list, PAGES), the sheets (modals.ts, one kind each), and the settings
+   (types.ts). */
 function features() {
   const sections = [];
   for (const [f, src] of sources) {
@@ -78,10 +79,13 @@ function features() {
         for (const p of n.arguments[0].properties) if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name)) o[p.name.text] = p.initializer;
         if (o.sk && ts.isStringLiteral(o.sk)) sections.push({ id: o.sk.text, title: o.title && ts.isStringLiteralLike(o.title) ? o.title.text : '(set as it is drawn)', file: f });
       }
-      if (f === 'settings.ts' && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'G' && n.arguments.length >= 2 && ts.isStringLiteral(n.arguments[0])) {
-        const t = n.arguments[1];
-        sections.push({ id: 'settings:' + n.arguments[0].text, title: ts.isStringLiteralLike(t) ? t.text : '(set as it is drawn)', file: f });
-      }
+      // Settings' pages (3.0; its groups, drawn through G(), before): each entry of PAGES, by its key and its name.
+      if (f === 'settings.ts' && ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'PAGES' && n.initializer && ts.isObjectLiteralExpression(n.initializer))
+        for (const p of n.initializer.properties)
+          if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && ts.isObjectLiteralExpression(p.initializer)) {
+            const t = p.initializer.properties.find(q => ts.isPropertyAssignment(q) && ts.isIdentifier(q.name) && q.name.text === 'name');
+            sections.push({ id: 'settings:' + p.name.text, title: t && ts.isStringLiteralLike(t.initializer) ? t.initializer.text : '(set as it is drawn)', file: f });
+          }
       ts.forEachChild(n, visit);
     };
     visit(sf);

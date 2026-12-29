@@ -1,4 +1,4 @@
-// RC50-5: a save the phone refuses (the menu says "Not saving: export a backup"), room comes back, the
+// RC50-5: a save the phone refuses (the menu says "Not saving: back up to a file"), room comes back, the
 // page is hidden (the log is then written whole, sync.ts wholeOnHide) and shown again. What does the menu say?
 //   node tests/repro/menu_after_hide.js <page|->
 const { H, FILE, which, wait, ok, note, done } = require('./fault.js');
@@ -22,7 +22,7 @@ const { H, FILE, which, wait, ok, note, done } = require('./fault.js');
   await wait(200);
   await page.evaluate(() => { window.__full = true; const L = window.__ironlog; L.act(() => { L.state.settings.userName = 'refused'; }, { core: true }); });
   await wait(200);
-  ok((await label()) === 'Not saving: export a backup', '(setup) the refused save is said: Not saving', await label());
+  ok((await label()) === 'Not saving: back up to a file', '(setup) the refused save is said: Not saving', await label());
   // Room comes back; the page is hidden and shown.
   await page.evaluate(() => {
     window.__full = false;

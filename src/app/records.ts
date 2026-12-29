@@ -27,6 +27,12 @@ export const V_PER_SIDE = 2,
 /** The effort scale's top: RIR is stored from 0 to EFFORT_TOP, and RPE is EFFORT_TOP less it (RPE 10 is RIR 0). */
 export const EFFORT_TOP = 10;
 
+/** The rests a lift can be given, in seconds: none, a quarter minute apart to three minutes, half a minute apart to six,
+    then the long ones up to the most kept (LIMITS.restS). Picked as clock times, the way the timer counts them. */
+export const REST_CHOICES_S: readonly number[] = [
+  0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240, 270, 300, 330, 360, 420, 480, 600, 900, 1200, 1800
+];
+
 /** The bounds a stored value is kept within, by the cleaners here and by
     normalize(): past them a number is a slip or damage, not training, and is
     brought back to the bound (or, where normalize says so, dropped). */
@@ -46,7 +52,7 @@ export const LIMITS = {
   /** The weeks of a lift's plan, and the lines of sets in one. */
   weeks: 16,
   lines: 20,
-  /** A line's share of the plan max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
+  /** A line's share of the training max, and how much lighter a line or a week may be: past these a set is not one of that lift's. */
   share: [0.1, 1.5],
   lighter: [0.01, 0.9],
   /** A session's or a cardio entry's minutes. */
@@ -95,6 +101,10 @@ export const LIMITS = {
   bwShare: 1.5,
   /** The reps of a lift goal. */
   goalReps: 30,
+  /** The cleared injuries kept for the weeks they covered: the newest. */
+  injuriesPast: 60,
+  /** The reached goals a lift keeps once replaced: the newest. */
+  goalsMet: 40,
   /** A Last column entry, in characters. */
   lastText: 40,
   /** A bodyweight goal, in percent a week either way. */
@@ -233,6 +243,8 @@ export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr', 'out
   KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal', 'ln']),
   // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, the variation it is done as, and which line of its plan it is.
   KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr', 'ln']),
+  // A set, in the log or a workout in progress: what the app asked of it, the load it put there, its unit, its partials and its two sides.
+  KNOWN_SET: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u', 'pt', 'lr']),
   // A saved session, and one an edit saves over: its notes' pictures and its part of the day, absent when none.
   KNOWN_SESS: ReadonlySet<string> = new Set(['pics', 'part']),
   // A routine's day: the name of its second workout, absent when none.
@@ -278,9 +290,9 @@ export function cleanTgt(t: Raw): Target | null {
     r = numOr(t.r, NaN);
   if (isNum(to)) o.to = to;
   if (isNum(r) && r >= 1) o.r = Math.min(r, LIMITS.reps);
-  const [set, more] = (arr(t.one) || []).map(v => numOr(v, NaN));
-  if (Number.isInteger(set) && set >= 0 && set < LIMITS.sets && Number.isInteger(more) && more >= 1)
-    o.one = [set, Math.min(more, LIMITS.reps)];
+  const more = (arr(t.more) || []).map(v => numOr(v, NaN));
+  if (more.length && more.every(n => Number.isInteger(n) && n >= 1))
+    o.more = more.slice(0, LIMITS.sets).map(n => Math.min(n, LIMITS.reps));
   const rs = arr(t.rs);
   if (rs)
     o.rs = rs.slice(0, LIMITS.sets).map(v => {

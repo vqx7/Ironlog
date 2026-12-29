@@ -8,32 +8,36 @@
 import { addDays, isDate, monthOf, today, uid } from './util';
 import { EQUIP } from './library';
 import { dayWorkout, planOn, sessDayIdx } from './routines';
-import { sessCmp } from './records';
+import { TRASH_DAYS } from './records';
 import type { DraftBlock, Plan, SessionEx } from './types';
 import { cardsOf, deloadNote, lighterNote, editFp, freeDraft, newRow } from './session';
 import { lineOfSaved, linesElsewhere } from './lineasks';
 import type { DraftLike } from './session';
-import { estMin, min5 } from './format';
-import { activeRoutine, eqPlan, exName, deloadToday, itemName, linesNow, planFor } from './live';
-import { HIST_PAGE, state, ui } from './store';
+import { estMin, min5, fmtDate, workoutName } from './format';
+import { activeRoutine, eqPlan, deloadToday, linesNow, planFor, setsBefore } from './live';
+import { showTab, state, ui } from './store';
 import { act } from './act';
 import { parkDraft } from './park';
 import { sessionsOn } from './display';
 import { calBounds } from './calendar';
-import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll } from './page';
+import { closeModal, confirmBox, openModal, render, renderModal, rerenderKeepScroll, closeSheets } from './page';
 import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
-import type { Tap } from './workstate';
+import type { Tap, Draft } from './workstate';
 import { draftEntered, keepLiftMachine, newBlocks, repairSupersets, shortPlan, takeBackMachine } from './worksets';
-import { swapPlan } from './actspick';
+import { swapPlan, eqNow } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
 import { rirScale } from './effort';
-import { isWork } from './setkinds';
+import { withSpan } from './breaks';
+import { extrasOf, setsDoneOf } from './setkinds';
+import { letGo } from './workfinish';
+import { HARD_SWAP } from './pick';
+import { eqSaid } from './workmenu';
+import { showDay } from './plan';
+import { showWorkout } from './history';
 
-/** A swap in Limited equipment much harder than the lift it replaces is done for these. */
-const HARD_SWAP = { repMin: 3, repMax: 6, rir: 2 } as const;
 /** The longest name Do again gives a blank session. */
 const AGAIN_CHARS = 40;
 /** A month as the calendar keys it (YYYY-MM). */
@@ -50,6 +54,8 @@ const MONTH_RE = /^\d{4}-\d{2}$/;
    session's own, read from nothing. */
 /** Opens the session screen on a new session in progress: one started now (live), or a past workout or an edit, with the cards `cards` makes. */
 function begin(d: DraftLike, live: boolean, cards?: () => DraftBlock[]): void {
+  // From Plan as from Today: the workout shows.
+  showTab('today');
   ui.away = null;
   act(
     () => {
@@ -112,7 +118,7 @@ function pastDraft(date: string, di: number | null, part: 1 | 2 = 1): { d: Draft
 function resumeOpen(): boolean {
   if (!state.draft) return false;
   ui.away = null;
-  ui.tab = 'today';
+  showTab('today');
   pageTo(0);
   render();
   say('workoutOpenFirst');
@@ -124,12 +130,8 @@ function startFree(): void {
   if (resumeOpen()) return;
   // In a week marked as a deload, a blank session is one too, as a routine day and Do again are, not at full sets.
   const dl = deloadToday();
-  ui.tab = 'today';
-  begin(
-    { ...freeDraft(dl ? 'Freestyle (deload)' : 'Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' },
-    true
-  );
-  openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' });
+  begin({ ...freeDraft('Freestyle'), deload: dl, notes: dl ? deloadNote(rirScale()) : '' }, true);
+  openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Workout', q: '', m: '' });
 }
 
 /** A routine day started: lighter (half the sets at about 90% loads, one easy day), or in a deload week (the same for the whole week, and flagged so it never counts against a lift's trend or stall read). */
@@ -154,7 +156,7 @@ function startSession(t: Tap): void {
       dayIdx: di,
       dayId: d.id,
       ...(part === 2 ? { part: 2 as const } : {}),
-      dayName: d.name + (light ? ' (lighter)' : deload ? ' (deload)' : ''),
+      dayName: d.name,
       routineId: R.id,
       deload,
       light,
@@ -169,43 +171,26 @@ function startSession(t: Tap): void {
   );
 }
 
-/** A day in the top bar: today or ahead opens Today on it. */
-function wkGo(t: Tap): void {
+/** A day tapped on the week bar, This Week, the calendar or Stats: the workout in progress on it; a past day with none, to log one for its date; else what was done on it and what is due (daySheet). */
+function dayOpen(t: Tap): void {
   const d = t.dataset.date;
-  ui.tab = 'today';
-  ui.away = null;
-  if (!state.draft) {
-    const R = activeRoutine();
-    const di = t.dataset.day != null ? Number(t.dataset.day) : null;
-    const on = d === today() || di == null || !R.days[di] ? null : di;
-    ui.todayDay = on;
-    ui.todayPart = null;
-    // The date it was opened for, said on the card when past this week.
-    ui.todayAt = on == null ? null : { d, di: on };
-  }
-  if (ui.modal) closeModal();
-  pageTo(0);
-  render();
+  if (!d || !isDate(d)) return;
+  const dr = state.draft;
+  if (dr && !dr.editingId && dr.date === d) {
+    if (ui.modal) closeModal();
+    showTab('today');
+    ui.away = null;
+    pageTo(0);
+    render();
+  } else if (d < today() && !sessionsOn(d).length) pastOpen({ dataset: { date: d } });
+  else openModal({ kind: 'day', date: d });
 }
 
-/** A saved session opened in History, with enough rows loaded to reach it. */
+/** A saved workout opened in History. */
 function wkOpen(t: Tap): void {
-  if (ui.modal && ui.modal.kind === 'daypick') closeModal();
-  const id = t.dataset.id;
-  ui.tab = 'history';
-  ui.histEx = '';
-  ui.histOpen = id;
-  // An older session may be past the first page of History: load enough rows to reach it.
-  const at = [...state.sessions].sort((a, b) => sessCmp(b, a)).findIndex(x => x.id === id);
-  ui.histLimit = Math.max(HIST_PAGE, at + 1);
-  pageTo(0);
-  render();
-  try {
-    const el = document.querySelector(`[data-act="histToggle"][data-id="${id}"]`);
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
-  } catch (e) {
-    // Scrolling is best effort.
-  }
+  if (ui.modal) closeModal();
+  showTab('history');
+  showWorkout(t.dataset.id ?? '');
 }
 
 /** Log a past workout: from an empty past day in the top bar (that date), or from History (yesterday, changeable in the sheet). */
@@ -213,22 +198,24 @@ function wkOpen(t: Tap): void {
 function oldBestOpen(): void {
   openModal({ kind: 'past', date: today(), old: true });
 }
-/* A workout open discarded for another started in its place (Discard and Start, Discard and Edit): a new workout goes
-   with an Undo step, as Discard keeps one, said once the other is open; with that one open, Undo asks for it to be
-   finished or discarded first and keeps the step. An edit's changes go with none: its saved session stays as
-   it was (docs/RULES.md U). */
+/** The workout open discarded for another started or edited in its place, said once the other is open; with that one open, Undo asks for it to be finished or discarded first and keeps the step. */
 function discardFor(go: () => void): void {
-  const d = state.draft;
-  const keep = !!d && !d.editingId;
-  if (keep)
-    act(
-      () => {
-        state.draft = null;
-      },
-      { inProgress: true, undo: true }
-    );
+  const keep = !state.draft?.editingId;
+  letGo();
   go();
   if (keep) say('workoutDiscarded');
+}
+/** Asks before the workout open is discarded for another. */
+function askReplace(d: Draft, ok: string, go: () => void): void {
+  confirmBox(
+    d.editingId ? 'Discard Your Changes?' : 'Discard the Workout in Progress?',
+    d.editingId
+      ? 'The saved workout stays as it was.'
+      : `Its sets done stay in **Recently Deleted** for ${TRASH_DAYS} days.`,
+    ok,
+    () => discardFor(go),
+    true
+  );
 }
 
 function pastOpen(t: Tap | null | undefined): void {
@@ -270,27 +257,6 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       sheet.ym = ym;
       renderModal();
     }
-  },
-  calDay(t) {
-    const d = t.dataset.date;
-    if (!d || !isDate(d) || d > today()) return;
-    if (ui.modal) closeModal();
-    const ss = sessionsOn(d);
-    const one = ss.length === 1 ? ss[0] : undefined;
-    if (one) {
-      wkOpen({ dataset: { id: one.id } });
-      return;
-    }
-    // Two-a-days: a day with more than one session asks which.
-    if (ss.length > 1) {
-      openModal({ kind: 'daypick', date: d });
-      return;
-    }
-    if (d === today()) {
-      wkGo({ dataset: { date: d } });
-      return;
-    }
-    pastOpen({ dataset: { date: d } });
   },
   startFree,
   /* The session is built first so the sheet can preview what gets trimmed. If
@@ -413,12 +379,12 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           p.repMin = b.rr[0];
           p.repMax = Math.max(b.rr[0], b.rr[1]);
         }
-        const n = b.sets.filter(isWork).length;
+        const n = setsDoneOf(b);
         return { ...p, ...(n ? { sets: n } : {}), ...(b.ln?.out ? { out: true } : {}) };
       };
       const cards = (): DraftBlock[] =>
         cardsOf(s.ex).flatMap(c => newBlocks(c[0].exId, plan(c), { deload, before: today() }, c[0].vr));
-      ui.tab = 'today';
+      showTab('today');
       begin(
         day
           ? {
@@ -428,7 +394,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               dayIdx: day0 ? R.days.indexOf(day0) : -1,
               dayId: day.id,
               ...(part === 2 ? { part: 2 as const } : {}),
-              dayName: day.name + (deload ? ' (deload)' : ''),
+              dayName: day.name,
               routineId: R.id,
               deload,
               light: false,
@@ -437,7 +403,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
               editingId: null,
               ex: []
             }
-          : { ...freeDraft(s.free ? s.dayName : `Again: ${s.dayName}`.slice(0, AGAIN_CHARS), []), deload },
+          : { ...freeDraft(s.free ? workoutName(s) : `Again: ${workoutName(s)}`.slice(0, AGAIN_CHARS), []), deload },
         true,
         cards
       );
@@ -461,33 +427,22 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   todayOwn(t) {
     ui.todayDay = Number(t.dataset.day);
     ui.todayPart = t.dataset.part === '2' ? 2 : 1;
-    ui.todayAt = null;
     pageTo(0);
     render();
   },
-  // Another day of the plan on the card (the old Change day list); in a blank-session Today it shows that day's card.
+  // Another workout of the plan put on Today's card, from Change or Pick for Me.
   dayPick(t) {
-    const i = Number(t.dataset.i);
     closeModal();
-    ui.todayDay = i;
+    showTab('today');
+    ui.todayDay = Number(t.dataset.i);
     // The workout picked, its first named as one (tapping Push must not show Arms once Push was done).
     ui.todayPart = t.dataset.part === '2' ? 2 : 1;
-    ui.todayAt = null;
     pageTo(0);
     render();
   },
   /* Pick for me, before a session: rank the routine's days for today. */
   pickToday() {
     openModal({ kind: 'pickToday' });
-  },
-  pickView(t) {
-    closeModal();
-    ui.todayDay = Number(t.dataset.day);
-    ui.todayPart = t.dataset.part === '2' ? 2 : 1;
-    ui.todayAt = null;
-    ui.tab = 'today';
-    pageTo(0);
-    render();
   },
   /* Limited equipment: pick what is available, preview the swaps, start. */
   eqOpen(t) {
@@ -500,6 +455,19 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       equip: (ui.eqLast || EQUIP.map(x => x[0])).slice(),
       ...(t.dataset.part === '2' ? { part: 2 as const } : {})
     });
+  },
+  // From the "Workout" menu: for the workout open.
+  eqNow() {
+    const d = state.draft;
+    if (d) openModal({ kind: 'eq', day: -1, now: true, equip: (d.equip ?? ui.eqLast ?? EQUIP.map(x => x[0])).slice() });
+  },
+  eqUse() {
+    const m = ui.modal,
+      d = state.draft;
+    if (!m || m.kind !== 'eq' || !d) return;
+    ui.eqLast = m.equip.slice();
+    closeModal();
+    eqNow(d, m.equip);
   },
   eqToggle(t) {
     const m = ui.modal;
@@ -552,9 +520,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         return nb;
       });
     const sw = eqPlan(day, eq).filter(x => x.from);
-    const note = sw.length
-      ? 'Limited equipment: ' + sw.map(x => `${itemName(x.it)} → ${x.to ? exName(x.to) : 'left out'}`).join('; ') + '.'
-      : '';
+    const note = sw.length ? 'Limited equipment: ' + sw.map(eqSaid).join('; ') + '.' : '';
     begin(
       {
         id: uid(),
@@ -563,7 +529,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         dayIdx: m.day,
         dayId: day.id,
         ...(m.part === 2 ? { part: 2 as const } : {}),
-        dayName: day.name + (deload ? ' (deload)' : ''),
+        dayName: day.name,
         routineId: R.id,
         deload,
         light: false,
@@ -581,6 +547,33 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   pastOpen,
   oldBestOpen,
+  // I Rested, on the past-workout sheet: its date marked as a rest day, so it is not missed.
+  restedOn() {
+    const m = ui.modal;
+    if (!m || m.kind !== 'past') return;
+    const d = m.date;
+    closeModal();
+    act(
+      () => {
+        state.breaks = withSpan(state.breaks || [], { k: 'rest', from: d, to: d });
+      },
+      { core: true, undo: true }
+    );
+    render();
+    sayWith('breakSet', { kind: 'rest', dates: fmtDate(d) });
+  },
+  // Edit in Plan: the Plan tab with its days open, on the day given.
+  planDay(t) {
+    closeSheets();
+    showTab('program');
+    ui.bRoutine = state.activeRoutineId;
+    const d = t.dataset.day == null ? null : activeRoutine().days[Number(t.dataset.day)];
+    if (d && !d.rest) showDay(d.id);
+    else {
+      render();
+      pageTo(0);
+    }
+  },
   pastGo(t) {
     const m = ui.modal;
     if (!m || m.kind !== 'past') return;
@@ -590,7 +583,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const go = (): void => {
       stopTimer();
       wakeOff();
-      ui.tab = 'today';
+      showTab('today');
       ui.todayDay = null;
       const past = pastDraft(date, di, part);
       begin(past.d, false, past.cards);
@@ -598,26 +591,17 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         openModal(
           m.old
             ? { kind: 'picker', mode: 'addBlock', title: 'The Lift of Your Best from Before', q: '', m: '', one: true }
-            : { kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Session', q: '', m: '' }
+            : { kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Workout', q: '', m: '' }
         );
     };
     closeModal();
     const d = state.draft;
     // The workout open is set aside and comes back when this one is saved or discarded; else asked, as before.
     if (d && parkDraft()) go();
-    else if (d && (d.editingId || draftEntered(d)))
-      confirmBox(
-        'Replace the session in progress?',
-        d.editingId
-          ? 'Editing a saved session. The edits will be lost.'
-          : 'An unsaved session is open. Starting this one discards it.',
-        'Discard and Start',
-        () => discardFor(go),
-        true
-      );
+    else if (d && (d.editingId || draftEntered(d))) askReplace(d, 'Discard and Start', go);
     else go();
   },
-  wkGo,
+  dayOpen,
   wkOpen,
   histEdit(t) {
     const s = state.sessions.find(x => x.id === t.dataset.id);
@@ -663,6 +647,7 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             keepRR: b.rr || null,
             light: b.light ? true : undefined,
             hint: 'Editing saved sets.',
+            ...setsBefore(s, b),
             lastR: [],
             sets: b.sets.map(x =>
               newRow({
@@ -677,7 +662,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
                 // What the app asked of it when it was first ticked (391): an edit keeps it.
                 ...(x.sg ? { sg: [...x.sg] } : {}),
                 // The unit its load was entered in: an edit keeps it.
-                ...(x.u ? { u: x.u } : {})
+                ...(x.u ? { u: x.u } : {}),
+                ...extrasOf(x)
               })
             ),
             ...(b.nw ? { nw: true as const } : {}),
@@ -690,21 +676,12 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
         })
       };
       editFp0.set(d.id, editFp(d));
-      ui.tab = 'today';
+      showTab('today');
       begin(d, false);
     };
     // The workout open is set aside and comes back when the edit is saved or cancelled; else asked, as before.
     if (state.draft && parkDraft()) go();
-    else if (state.draft)
-      confirmBox(
-        'Replace the session in progress?',
-        state.draft.editingId
-          ? 'Editing a saved session. The edits will be lost.'
-          : 'An unsaved session is open. Editing this one discards it.',
-        'Discard and Edit',
-        () => discardFor(go),
-        true
-      );
+    else if (state.draft) askReplace(state.draft, 'Discard and Edit', go);
     else go();
   }
 };

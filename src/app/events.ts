@@ -8,11 +8,12 @@ import { LIMITS, within } from './records';
 import { BW_ACTS } from './bwnudge';
 import { isDate, today } from './util';
 import { bwShare } from './library';
-import { ui } from './store';
+import { showTab, ui } from './store';
 import type { ExEdit } from './modals';
-import { drawnBeforeToday, fieldOf, fitLines } from './view';
+import { fieldOf, fitLines } from './view';
 import {
   closeModal,
+  drawNewDay,
   leaveSheet,
   modalFocusables,
   pageBack,
@@ -27,12 +28,25 @@ import { log } from './storage';
 import { tick, wakeOn } from './timer';
 import { chartsResize } from './graphs';
 import type { Tap } from './workstate';
-import { HISTORY_ACTS, HISTORY_BINDS } from './history';
-import { SETTINGS_ACTS, SETTINGS_BINDS, bandChange, bandInput, gymField } from './settings';
-import { PLAN_ACTS, PLAN_BINDS, planChange, planInput } from './plan';
+import { HISTORY_ACTS, historyInput } from './history';
+import { DATA_ACTS } from './setdata';
+import { GYM_ACTS, gymField } from './setgym';
+import { setTo } from './setrows';
+import { SETTINGS_ACTS, setSearch } from './settings';
+import { TRAINING_ACTS, bandChange, bandInput } from './settraining';
+import { PLAN_ACTS, planChange, planInput } from './plan';
+import { loadChange, loadInput } from './liftload';
+import { EXTRA_ACTS, extraChange, extraInput } from './setextras';
+import { FINISH_ACTS } from './finishsheet';
+import { RECAP_ACTS } from './recap';
 import { LINE_ACTS } from './planlines';
-import { DASH_ACTS, DASH_BINDS } from './stats';
-import { TODAY_ACTS, TODAY_BINDS, todayChange } from './today';
+import { DASH_ACTS } from './stats';
+import { SECTION_ACTS } from './editsections';
+import { TODAY_ACTS } from './today';
+import { BODY_ACTS, BODY_BINDS } from './body';
+import { FIRST_ACTS } from './firstpage';
+import { CHANGE_ACTS } from './change';
+import { NOTICE_ACTS } from './notices';
 import { BREAK_ACTS, BREAK_BINDS } from './actsbreak';
 import { MAP_ACTS } from './map';
 import { workoutChange, workoutInput, workoutKey } from './workfields';
@@ -42,13 +56,14 @@ import { REPORT_ACTS, reportChange, reportInput } from './report';
 import { IMPORT_ACTS, importChange } from './importflow';
 import { DEMO_ACTS } from './demo';
 import { APP_ACTS, photoChange } from './actsapp';
-import { ROUTINE_ACTS } from './actsroutine';
+import { ROUTINE_ACTS, weekdayPicked } from './actsroutine';
 import { PICK_ACTS } from './actspick';
 import { START_ACTS } from './actsstart';
 import { LIFT_ACTS } from './actslift';
 import { PIC_ACTS, picChange } from './notepics';
 import { WORKOUT_ACTS } from './worktaps';
 import { justScrolled, pageTo, screenKey, screenPlace, screenPlaceDrop } from './frame';
+import { WKMENU_ACTS } from './workmenu';
 
 /** How often a page on the screen checks whether the day has turned, in milliseconds. */
 const NEW_DAY_MS = 30000;
@@ -62,10 +77,18 @@ type Act = (t: Tap) => void;
 export const ACT: Readonly<Record<string, Act>> = {
   ...HISTORY_ACTS,
   ...SETTINGS_ACTS,
+  ...TRAINING_ACTS,
+  ...GYM_ACTS,
+  ...DATA_ACTS,
   ...PLAN_ACTS,
   ...LINE_ACTS,
   ...DASH_ACTS,
   ...TODAY_ACTS,
+  ...BODY_ACTS,
+  ...FIRST_ACTS,
+  ...NOTICE_ACTS,
+  ...CHANGE_ACTS,
+  ...SECTION_ACTS,
   ...MAP_ACTS,
   ...WORKOUT_ACTS,
   ...UPDATE_ACTS,
@@ -78,6 +101,10 @@ export const ACT: Readonly<Record<string, Act>> = {
   ...PICK_ACTS,
   ...START_ACTS,
   ...LIFT_ACTS,
+  ...EXTRA_ACTS,
+  ...FINISH_ACTS,
+  ...RECAP_ACTS,
+  ...WKMENU_ACTS,
   ...PIC_ACTS,
   ...BW_ACTS,
   ...BREAK_ACTS,
@@ -144,14 +171,14 @@ export function pageListeners(): void {
     const v = document.getElementById('view');
     if (v) fitLines(v);
   });
-  // Back on a new day, or on the screen as one begins, the screen is drawn again for it (drawnBeforeToday).
+  // Back on a new day, or on the screen as one begins, what is open is drawn again for it (drawNewDay).
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     wakeOn();
-    if (!ui.modal && drawnBeforeToday()) rerenderKeepScroll();
+    drawNewDay();
   });
   setInterval(() => {
-    if (document.visibilityState === 'visible' && !ui.modal && drawnBeforeToday()) rerenderKeepScroll();
+    if (document.visibilityState === 'visible') drawNewDay();
   }, NEW_DAY_MS);
   // Pictures another tab of the app kept: read when its change arrives or this page comes back to the front, and drawn if any are new.
   const picsAgain = (): void => {
@@ -190,10 +217,9 @@ function onClick(e: MouseEvent): void {
   const tab = el.closest('#tabs button');
   if (tab instanceof HTMLElement) {
     const was = screenKey();
-    ui.tab = tab.dataset.tab || '';
+    showTab(tab.dataset.tab || '');
     // Back to the tab from anywhere opens the workout in progress (V: Today defaults to it).
     ui.away = null;
-    if (ui.tab === 'program') ui.planView = 'routine';
     // The screen already on show goes to its top, as a phone app's tab does; another opens where it was left (item 53).
     if (screenKey() === was) screenPlaceDrop();
     render();
@@ -240,13 +266,21 @@ function onInput(e: Event): void {
   if (!t) return;
   const m = ui.modal;
   sheetTyped(t);
-  if (t.id === 'incVal' && m && m.kind === 'inc') m.typed = true;
   // A weigh-in typed over the number kept across a switch of the scale's unit is the lifter's own now (bodyField).
   if (ui.bwKept && t.id === ui.bwKept.id) ui.bwKept = undefined;
   // The session screen's: a set's load and reps, cardio, the name, the notes.
   if (workoutInput(t)) return;
   // Plan's fields: an exercise's numbers, a day's name, the routine's name, the searches.
   if (planInput(t)) return;
+  // History's search.
+  if (historyInput(t)) return;
+  // Settings' search.
+  if (t.dataset.setq != null) {
+    setSearch(t);
+    return;
+  }
+  // A lift's load step, load jump and heaviest load, on whichever screen or sheet (src/app/liftload.ts).
+  if (loadInput(t) || extraInput(t)) return;
   if (t.dataset.band) {
     bandInput(t);
     return;
@@ -260,11 +294,12 @@ function onInput(e: Event): void {
     editorSet(m.e, t.dataset.ebind, t.value);
     return;
   }
-  // The picker's list drawn again in place (src/app/sheetspicker.ts), so the search field keeps the focus and the keyboard; the list goes back to its top.
+  // The library's list drawn again in place (src/app/sheetslibrary.ts), so the search field keeps the focus and the keyboard; the list goes back to its top.
   const mb = t.dataset.mbind;
   if (mb && m && m.kind === 'picker') {
     if (mb === 'q') m.q = t.value;
-    else if (mb === 'm') m.m = t.value;
+    else if (mb === 'm' || mb === 'e') m[mb] = t.value;
+    else if (mb === 'day') m.day = Number(t.value);
     renderModal();
     const pl = document.getElementById('pickList');
     if (pl) pl.scrollTop = 0;
@@ -288,12 +323,13 @@ function onChange(e: Event): void {
   if (importChange(t)) return;
   // Plan's fields: an exercise's numbers, a day's name and rest day, Move to.
   if (planChange(t)) return;
+  if (loadChange(t) || extraChange(t)) return;
   if (t.dataset.gym) {
     gymField(t);
     return;
   }
-  // Today's: the Set up page's bodyweight.
-  if (todayChange(t)) return;
+  // A setting typed or picked where it stands.
+  if (t.dataset.set && setTo(t.dataset.set, t.value)) return;
   if (t.dataset.band) {
     bandChange(t);
     return;
@@ -325,9 +361,12 @@ function onChange(e: Event): void {
   if (workoutChange(t)) return;
   const b = t.dataset.bind;
   if (!b) return;
-  // The moved screens' fields (History and Settings; Plan and Stats; Today): each change through act.
-  const own =
-    HISTORY_BINDS[b] || SETTINGS_BINDS[b] || PLAN_BINDS[b] || DASH_BINDS[b] || TODAY_BINDS[b] || BREAK_BINDS[b];
+  if (b === 'dayAt') {
+    weekdayPicked(Number(t.dataset.i), t.value);
+    return;
+  }
+  // The fields of the body and of a break: each change through act.
+  const own = BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 

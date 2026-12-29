@@ -1,5 +1,5 @@
-/* Demo data (V, of an earlier demo: it "feels shitty and demotivates
-   users"; and of the next, 2026-12-13: "Are most people hitting weekly PRs?").
+/* Demo data. An earlier demo discouraged the people who opened it, and the
+   next one had a PR every week, which most people don't (V, 2026-12-13).
    It is an intermediate lifter who follows the active routine and the app's
    own double progression: a set adds reps until all reach the top of the
    range, then the load goes up one real step (usualStep) and the reps start
@@ -26,7 +26,7 @@ import { cleanSess } from './normalize';
 import { demoKeep } from './storage';
 import { cloudStop } from './sync';
 import { activeRoutine, EX, exBarKg, lighterLoad, usualStep, weekStart } from './live';
-import { acct, cloud, state, ui } from './store';
+import { acct, cloud, showTab, state } from './store';
 import type { Day, Plan, Routine } from './types';
 import { act } from './act';
 import { confirmBox, render } from './page';
@@ -298,7 +298,7 @@ export function makeDemo(): void {
               date,
               dayIdx: di,
               dayId: d.id,
-              dayName: d.name + ' (deload)',
+              dayName: d.name,
               routineId: R.id,
               ex,
               notes: deloadNote(rirScale()),
@@ -348,7 +348,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!parkSettle()) return;
     confirmBox(
       'Load demo data?',
-      'Adds 8 weeks of generated sessions tagged as demo, based on your active routine. Your own logs are not changed.',
+      "Adds 8 weeks of made-up workouts, marked as demo, from your current routine. Your own log doesn't change.",
       'Load Demo Data',
       () => {
         demoKeep();
@@ -360,7 +360,7 @@ export const DEMO_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
           },
           { undo: true }
         );
-        ui.tab = 'dash';
+        showTab('dash');
         pageTo(0);
         render();
         say('demoLoaded');

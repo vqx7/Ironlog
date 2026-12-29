@@ -106,7 +106,7 @@ const SCREENS = [
   }
 
   // Plan with a day of three or more exercises open, and Add exercises aimed at it (sections 2 and 4).
-  const OPEN = "const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);const d=R.days.find(d=>d.items.length>2);L.ui.dayFocus=d.id;L.ui.bTarget=R.days.indexOf(d);";
+  const OPEN = "if(L.ui.modal)L.ACT.mClose();L.ui.pages=[];L.ui.bRoutine=L.state.activeRoutineId;const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);const d=R.days.find(d=>d.items.length>2);L.ui.dayFocus=d.id;L.ui.bTarget=R.days.indexOf(d);";
   if (run(2) || run(3)) {
   const P = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
   const ev = (f, a) => P.page.evaluate(f, a);
@@ -132,21 +132,21 @@ const SCREENS = [
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, undo, prep || '']);
   const cases = [
-    ['iUp', '#view .day:not(.rest) .dbody:not([hidden]) [data-act="iUp"]:not([disabled])', 0, OPEN],
-    ['iDown', '#view .dbody:not([hidden]) [data-act="iDown"]:not([disabled])', 0, OPEN],
+    ['iUp', '#modal [data-act="iMove"][data-by="-1"]:not([disabled])', 0, OPEN + 'L.ACT.dayOrder({dataset:{id:d.id}});'],
+    ['iDown', '#modal [data-act="iMove"][data-by="1"]:not([disabled])', 0, OPEN + 'L.ACT.dayOrder({dataset:{id:d.id}});'],
     ['iDel', '#view [data-act="iDel"]', 1, OPEN + 'L.ui.openItem=d.items[0].uid;'],
     ['ssToggle', '#view [data-act="ssToggle"]', 0, OPEN + 'L.ui.openItem=d.items[0].uid;'],
-    ['libAdd', '#view #bLib [data-act="libAdd"]', 0, OPEN],
-    ['dAdd', '#view [data-act="dAdd"]', 0],
-    ['dAddRest', '#view [data-act="dAddRest"]', 0],
-    ['dUp', '#view [data-act="dUp"]:not([disabled])', 0, 'window.__libs.sortable=false;'],
-    ['dDown', '#view [data-act="dDown"]:not([disabled])', 0, 'window.__libs.sortable=false;'],
-    ['dDel', '#view .dbody:not([hidden]) [data-act="dDel"]', 1, OPEN + 'window.__libs.sortable=true;'],
-    ['rDup', '#view [data-act="rDup"]', 0],
-    ['rActive', '#view [data-act="rActive"]', 0, "L.ui.bRoutine=L.state.routines.find(r=>r.id!==L.state.activeRoutineId).id;"],
-    ['rDel', '#view [data-act="rDel"]', 1, "L.ui.bRoutine=L.state.routines.find(r=>r.id!==L.state.activeRoutineId).id;"],
+    ['libAdd', '#modal [data-act="pickDo"]', 1, OPEN + 'L.ACT.pickDay({dataset:{day:String(R.days.indexOf(d))}});'],
+    ['dAdd', '#modal [data-act="addDayGo"][data-v="empty"]', 1, "if(L.ui.modal)L.ACT.mClose();L.ACT.addDayOpen({dataset:{}});"],
+    ['dAddRest', '#modal [data-act="dAddRest"]', 1, "if(L.ui.modal)L.ACT.mClose();L.ACT.schedOpen({dataset:{}});"],
+    ['dUp', '#modal [data-act="dMove"][data-by="-1"]:not([disabled])', 0, "if(L.ui.modal)L.ACT.mClose();L.ACT.schedOpen({dataset:{}});"],
+    ['dDown', '#modal [data-act="dMove"][data-by="1"]:not([disabled])', 0, "if(L.ui.modal)L.ACT.mClose();L.ACT.schedOpen({dataset:{}});"],
+    ['dDel', '#modal [data-act="dDel"]', 1, OPEN + 'L.ACT.dayOpts({dataset:{id:d.id}});'],
+    ['rDup', '#modal [data-act="rDup"]', 1, "if(L.ui.modal)L.ACT.mClose();L.ACT.routineOpen({dataset:{id:L.state.activeRoutineId}});"],
+    ['rActive', '#view [data-act="rActive"]', 1, "L.ui.bRoutine=L.state.routines.find(r=>r.id!==L.state.activeRoutineId).id;"],
+    ['rDel', '#modal [data-act="rDel"]', 1, "if(L.ui.modal)L.ACT.mClose();L.ui.pages=[];L.ui.bRoutine=L.state.routines.find(r=>r.id!==L.state.activeRoutineId).id;L.ACT.routineOpen({dataset:{id:L.ui.bRoutine}});"],
     ['rClean', '#view [data-act="rClean"]', 1, "L.state.routines.push({id:'blank1',name:'Blank',schedule:'cycle',days:[{id:'bd1',name:'Day',rest:false,items:[]}]});"],
-    ['exDel', '#view [data-act="exDel"][data-ex="c_r58"]', 1, "L.state.exercises.push({...L.state.exercises.find(e=>e.id==='bench'),id:'c_r58',name:'R58 lift',custom:true});L.state=L.normalize(L.state);L.ui.planView='library';"]
+    ['exDel', '#modal [data-act="exDel"][data-ex="c_r58"]', 1, "L.state.exercises.push({...L.state.exercises.find(e=>e.id==='bench'),id:'c_r58',name:'R58 lift',custom:true});L.state=L.normalize(L.state);L.ui.pages=[];L.ui.planView='library';L.ACT.libOne({dataset:{ex:'c_r58'}});"]
   ];
   for (const c of cases) {
     const r = await probe(...c);
@@ -163,34 +163,40 @@ const SCREENS = [
     document.querySelectorAll('#view details').forEach(d => { d.open = true; });
     const el = document.querySelector(sel); if (!el) return { name, missing: sel };
     const idx0 = L.IDX(); const u0 = L.undoStack.length; const s0 = JSON.stringify(L.state); const e0 = JSON.stringify(L.cloud.editAt);
-    if (el.type === 'checkbox') el.checked = !el.checked;
-    else { el.value = value; if (el.tagName === 'INPUT') el.dispatchEvent(new Event('input', { bubbles: true })); }
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    await new Promise(r => setTimeout(r, 950));
+    if (el.tagName === 'BUTTON') el.click();
+    else if (el.type === 'checkbox') el.checked = !el.checked;
+    else { el.value = value; if (el.tagName === 'INPUT' || el.tagName === 'SELECT') el.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (el.tagName !== 'BUTTON') el.dispatchEvent(new Event('change', { bubbles: true }));
+    // A name is typed in its sheet and saved there.
+    if (el.id === 'rnmName') document.querySelector('#modal [data-act="renameSave"]').click();
+    // A load's field is saved once the typing pauses, and noted for the sync after that.
+    await new Promise(r => setTimeout(r, el.dataset.lf ? 2500 : 950));
     const s1 = JSON.stringify(L.state);
     return { name, changed: s1 !== s0, saved: (L.storedIs ? L.storedIs(L.state) : localStorage.getItem(KEY) === L.storedJson(L.state)), undo: L.undoStack.length - u0, wantUndo: undo, dropped: L.IDX() !== idx0, noted: JSON.stringify(L.cloud.editAt) !== e0 };
   }, [name, sel, value, undo, prep || '']);
   const ITEM = OPEN + 'L.ui.openItem=d.items[0].uid;', MORE = ITEM + 'L.ui.setsOpen={uid:d.items[0].uid,more:true};';
   for (const [name, sel, value, undo, prep] of [
     ['sets', '#view [data-it="sets"]', '5', 0, ITEM], ['rep min', '#view [data-it="repMin"]', '4', 0, ITEM], ['rep max', '#view [data-it="repMax"]', '15', 0, ITEM],
-    ['target RIR', '#view [data-it="rir"]', '3', 0, MORE], ['rest', '#view [data-it="rest"]', '137', 0, ITEM], ['load step', '#view [data-it="inc"]', '2.5', 0, MORE],
-    ['load jump', '#view [data-it="jump"]', '4', 0, MORE], ['Move to', '#view [data-moveto]', '0', 0, OPEN.replace('R.days.find(d=>d.items.length>2)', 'R.days.filter(d=>d.items.length>2)[1]') + 'L.ui.openItem=d.items[0].uid;'],
-    ['a day\'s name', '#view .dbody:not([hidden])', null, 0, null], ['the routine\'s name', '#view [data-bind="routineName"]', 'R58 plan', 0], ['Schedule', '#view [data-bind="rSchedule"]', 'weekly', 1, "L.state.settings.hidden=L.state.settings.hidden.filter(k=>k!=='program:schedule');const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);R.schedule='cycle';R.days=R.days.slice(0,6);"]
+    ['target RIR', '#view [data-it="rir"]', '3', 0, MORE], ['rest', '#view [data-it="rest"]', '165', 0, ITEM], ['load step', '#view [data-lf="inc"]', '2.5', 0, MORE],
+    ['load jump', '#view [data-lf="jump"]', '4', 0, MORE], ['Move to', '#view [data-moveto]', '0', 1, OPEN.replace('R.days.find(d=>d.items.length>2)', 'R.days.filter(d=>d.items.length>2)[1]') + 'L.ui.openItem=d.items[0].uid;'],
+    ['a day\'s name', '#modal #rnmName', null, 0, OPEN + 'L.ACT.renameOpen({dataset:{of:"day",id:d.id}});'], ['the routine\'s name', '#modal #rnmName', 'R58 plan', 0, "if(L.ui.modal)L.ACT.mClose();L.ACT.renameOpen({dataset:{of:'routine',id:L.state.activeRoutineId}});"], ['Schedule', '#modal [data-act="schedKind"][data-v="weekly"]', 'weekly', 1, "if(L.ui.modal)L.ACT.mClose();L.ui.bRoutine=L.state.activeRoutineId;L.state.settings.hidden=L.state.settings.hidden.filter(k=>k!=='program:schedule');const R=L.state.routines.find(r=>r.id===L.state.activeRoutineId);R.schedule='cycle';R.days=R.days.slice(0,6);L.ACT.schedOpen({dataset:{}});"]
   ]) {
     // A day's name is the input in the open day's header.
-    const s = name === 'a day\'s name' ? '#view .day [data-dayname]' : sel;
+    const s = sel;
     const r = await field(name, s, name === 'a day\'s name' ? 'Push R58' : value, undo, prep);
     if (r.missing) { ok(false, `2. the ${name} field is on Plan`, r); continue; }
     ok(r.changed && r.saved && r.dropped && r.noted && r.undo === r.wantUndo, `2. ${name}: changed, saved, the caches dropped and the edit noted for the sync${r.wantUndo ? ', with one Undo step' : ''}`, r);
   }
   {
-    const r = await field('Rest day', '#view [data-dayrest]', null, 1);
+    const r = await field('Rest day', '#modal [data-act="dayRest"]', null, 1, OPEN + 'L.ACT.dayOpts({dataset:{id:d.id}});');
     ok(r.changed && r.saved && r.dropped && r.noted && r.undo === 1, '2. Rest day: changed, saved, the caches dropped, the edit noted for the sync, with one Undo step', r);
   }
   // A minimum typed above the maximum raises the maximum when it is left (r30).
   {
     const r = await ev(async open => {
-      const L = window.__ironlog; (new Function('L', open))(L); const it = L.state.routines.find(x => x.id === L.state.activeRoutineId).days.find(x => x.items.length > 2).items[0];
+      const L = window.__ironlog; L.ui.planView = 'routine'; (new Function('L', open))(L); const it = L.state.routines.find(x => x.id === L.state.activeRoutineId).days.find(x => x.items.length > 2).items[0];
+      // The case above left this day a rest day, which opens no exercise.
+      L.state.routines.find(x => x.id === L.state.activeRoutineId).days.find(x => x.items.length > 2).rest = false;
       L.ui.openItem = it.uid; it.repMin = 6; it.repMax = 10; L.saveNow(); L.ui.tab = 'program'; L.render(); await new Promise(r => setTimeout(r, 60));
       const el = document.querySelector('#view [data-it="repMin"]'); el.value = '12'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
       await new Promise(r => setTimeout(r, 200));
@@ -199,9 +205,9 @@ const SCREENS = [
     ok(r.min === 12 && r.max === 12 && r.shown === '12', '2. a rep minimum typed above the maximum raises the maximum, shown at once', r);
   }
   // Stats' taps change what it shows, never the log.
-  for (const [name, sel] of [['dashMore', '[data-act="dashMore"]'], ['regionWk', '[data-act="regionWk"][data-v="8"]'], ['chartRange', '[data-act="chartRange"]'], ['bestsAll', '[data-act="bestsAll"]']]) {
+  for (const [name, sel] of [['dashMore', '[data-act="dashMore"]'], ['regionWk', '[data-act="regionWk"][data-v="8"]'], ['chartRange', '[data-act="chartRange"]'], ['bestsAll', '[data-act="bestsOpen"]']]) {
     const r = await ev(async ([name, sel]) => {
-      const L = window.__ironlog; L.ui.tab = 'dash'; L.ui.dashMore = {}; L.ui.regionWk = 4; L.ui.bestsAll = false; L.ui.dashEx = 'bench'; L.saveNow(); L.render(); await new Promise(r => setTimeout(r, 60));
+      const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'dash'; L.ui.dashMore = {}; L.ui.regionWk = 4; L.ui.bestsAll = false; L.ui.dashEx = 'bench'; L.saveNow(); L.render(); await new Promise(r => setTimeout(r, 60));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const el = document.querySelector('#view ' + sel); if (!el) return { name, missing: sel };
       const s0 = JSON.stringify(L.state); const saved0 = __stored();
@@ -212,20 +218,22 @@ const SCREENS = [
   }
 
   // ---- 3. Drawn by lit-html and kept between draws: the searches keep their focus and text as they filter.
-  for (const [where, sel, typed, list] of [['Plan', '#view [data-bind="bLibQ"]', 'curl', '#view #bLib > li'], ['the library', '#view [data-bind="libQ"]', 'curl', '#view #libList .hitem']]) {
+  // One library in 3.0, a sheet: opened over a day of Plan, and to look through.
+  for (const [where, sel, typed, list] of [['Plan', '#modal #pickQ', 'curl', '#modal .nav.lb'], ['the library', '#modal #pickQ', 'curl', '#modal .nav.lb']]) {
     const r = await ev(async ([where, sel, typed, list]) => {
-      const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = where === 'Plan' ? 'routine' : 'library'; L.ui.bLibQ = ''; L.ui.libQ = ''; L.render(); await new Promise(r => setTimeout(r, 60));
-      document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const head = document.querySelector('#view .ph'); const f = document.querySelector(sel); const n0 = document.querySelectorAll(list).length;
-      f.focus(); f.value = typed; f.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 120));
+      const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'program'; L.render(); await new Promise(r => setTimeout(r, 60));
+      if (where === 'Plan') { const R = L.state.routines.find(r => r.id === L.ui.bRoutine); L.ACT.pickDay({ dataset: { day: String(R.days.findIndex(d => !d.rest)) } }); } else L.ACT.planLib({ dataset: {} });
+      await new Promise(r => setTimeout(r, 60));
+      const head = document.querySelector('#modal .sheet-h'); const f = document.querySelector(sel); const n0 = document.querySelectorAll(list).length;
+      f.focus(); f.value = typed; f.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 250));
       const again = document.querySelector(sel); const rows = [...document.querySelectorAll(list)].map(e => e.textContent);
-      return { same: again === f && document.querySelector('#view .ph') === head, focus: document.activeElement === again, text: again.value === typed, n0, n: rows.length, all: rows.every(t => /curl/i.test(t)) };
+      return { same: again === f && document.querySelector('#modal .sheet-h') === head, focus: document.activeElement === again, text: again.value === typed, n0, n: rows.length, all: rows.every(t => /curl/i.test(t)), rows: rows.filter(t => !/curl/i.test(t)).slice(0, 4) };
     }, [where, sel, typed, list]);
     ok(r.same && r.focus && r.text && r.n > 0 && r.n < r.n0 && r.all, `3. ${where}: a search being typed keeps its element, focus and text while the list filters to it`, r);
   }
   {
     const r = await ev(async () => {
-      const L = window.__ironlog; L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 60));
+      const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 60));
       const head = document.querySelector('#view .ph'), sel = document.querySelector('#view [data-bind="dashEx"]');
       L.render(); await new Promise(r => setTimeout(r, 60));
       return document.querySelector('#view .ph') === head && document.querySelector('#view [data-bind="dashEx"]') === sel;
@@ -239,7 +247,7 @@ const SCREENS = [
   // ---- 4. Drags on Plan (guards: each passes on r57, whose page was drawn fresh).
   if (run(4)) {
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00', touch: true });
-    // Tall enough that a drag from Add exercises reaches the day without the page scrolling under the finger.
+    // Tall enough that a drag to the day's last exercise needs no scrolling under the finger.
     await Q.page.setViewportSize({ width: 390, height: 3000 });
     const tp = await touchDriver(Q.page);
     const q = (f, a) => Q.page.evaluate(f, a);
@@ -248,13 +256,10 @@ const SCREENS = [
     // What the page shows against what the log says.
     const read = () => q(() => {
       const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId);
-      const d = R.days.find(x => x.id === document.querySelector('#view .day .dbody:not([hidden])').closest('.day').dataset.did);
+      const d = R.days.find(x => x.id === document.querySelector('#view .pd .pb').closest('.pd').dataset.did);
       const saved = JSON.parse(__stored()); const sR = saved.routines.find(r => r.id === R.id);
       return {
-        dom: [...document.querySelectorAll('#view .dbody:not([hidden]) ul.items > li')].map(e => e.dataset.uid), log: d.items.map(i => i.uid), ex: d.items.map(i => i.exId),
-        days: [...document.querySelectorAll('#view #dayList > section.day')].map(e => e.dataset.did), logDays: R.days.map(x => x.id),
-        labels: [...document.querySelectorAll('#view #dayList .dlabel')].map(e => e.textContent),
-        lib: [...document.querySelectorAll('#view #bLib > li')].map(e => e.dataset.ex),
+        dom: [...document.querySelectorAll('#view .pd .pb ul.items > li')].map(e => e.dataset.uid), log: d.items.map(i => i.uid), ex: d.items.map(i => i.exId),
         savedSame: JSON.stringify(sR) === JSON.stringify(R),
         ghost: document.querySelectorAll('.sortable-ghost,.sortable-chosen,.sortable-drag').length
       };
@@ -263,7 +268,8 @@ const SCREENS = [
       await Q.page.locator(from).first().scrollIntoViewIfNeeded();
       const gb = await Q.page.locator(from).first().boundingBox(), tb = await Q.page.locator(to).first().boundingBox();
       const x0 = gb.x + gb.width / 2, y0 = gb.y + gb.height / 2, x1 = tb.x + 24, y1 = below ? tb.y + tb.height - 4 : tb.y + 4;
-      await tp('touchStart', x0, y0); await wait(60);
+      // An exercise is held, then moved.
+      await tp('touchStart', x0, y0); await wait(320);
       for (let k = 1; k <= 20; k++) { await tp('touchMove', x0 + (x1 - x0) * k / 20, y0 + (y1 - y0) * k / 20); await wait(25); if (mid && k === 12) { await q(() => window.__ironlog.render()); await wait(40); } }
       /* The finger rests where it drops, as a finger does: SortableJS reads where a touch drag is every 50 ms
          (_emulateDragOver), so a touch lifted 25 ms after its last move could end before the drag reached the day,
@@ -273,31 +279,20 @@ const SCREENS = [
     };
     const s0 = await read();
     // An exercise dragged from first to last in its day.
-    await drag('#view .dbody:not([hidden]) ul.items > li:first-child .grip', '#view .dbody:not([hidden]) ul.items > li:last-child', true);
+    await drag('#view .pd .pb ul.items > li:first-child .pl', '#view .pd .pb ul.items > li:last-child', true);
     const s1 = await read();
     ok(s1.log[0] !== s0.log[0] && s1.log.length === s0.log.length && [...s1.log].sort().join() === [...s0.log].sort().join() && s1.dom.join() === s1.log.join() && s1.savedSame && !s1.ghost,
       '4. an exercise dragged down its day moves in the log, once, and the page shows the log\'s order with no drag left behind', { s0: s0.log, s1 });
     // Then the arrows still move the exercises the page shows.
-    await Q.page.locator('#view .dbody:not([hidden]) [data-act="iDown"]').first().click(); await wait(200);
+    // The arrows are in Day Options, Reorder Exercises.
+    await q(open => { const L = window.__ironlog; L.ACT.dayOrder({ dataset: { id: L.ui.dayFocus } }); }, OPEN); await wait(100);
+    await Q.page.locator('#modal [data-act="iMove"][data-by="1"]').first().click(); await wait(200);
+    await q(() => window.__ironlog.ACT.mClose()); await wait(200);
     const s2 = await read();
     ok(s2.dom.join() === s2.log.join() && s2.log[0] === s1.log[1] && s2.log[1] === s1.log[0], '4. after the drag, ↓ moves the exercise the page shows, and the page follows the log', { s1: s1.log, s2 });
-    // An exercise dragged from Add exercises into the day: a new item there, the list as it was.
-    const libEx = s2.lib[0];
-    await drag('#view #bLib > li:first-child .grip', '#view .dbody:not([hidden]) ul.items > li:first-child', false);
-    const s3 = await read();
-    ok(s3.log.length === s2.log.length + 1 && s3.ex.includes(libEx) && s3.dom.join() === s3.log.join() && s3.lib.join() === s2.lib.join() && s3.savedSame && !s3.ghost,
-      '4. an exercise dragged from Add Exercises into the day is added there once, and the list stays as it was, with no copy left in it', { libEx, s2: s2.log.length, s3 });
-    // A day dragged below the next one: the days in the log's order, renumbered.
-    await drag('#view #dayList > section.day:nth-child(1) .dgrip', '#view #dayList > section.day:nth-child(2)', true);
-    const s4 = await read();
-    ok(s4.logDays[0] === s3.logDays[1] && s4.logDays[1] === s3.logDays[0] && s4.days.join() === s4.logDays.join() && s4.labels[0] === 'Day 1' && s4.savedSame && !s4.ghost,
-      '4. a day dragged below the next one swaps with it in the log, and the page shows the days in that order, renumbered', { s3: s3.logDays, s4 });
-    // A day moved by the arrow keys on its handle, the handle keeping the focus.
-    await Q.page.locator('#view .dgrip[data-di="0"]').focus(); await Q.page.keyboard.press('ArrowDown'); await wait(250);
-    const s5 = await read(); const foc = await q(() => document.activeElement && document.activeElement.dataset.di);
-    ok(s5.logDays[1] === s4.logDays[0] && s5.days.join() === s5.logDays.join() && foc === '1' && s5.savedSame, '4. ↓ on a day\'s handle moves the day, and the handle keeps the focus in its new place', { s4: s4.logDays, s5: s5.logDays, foc });
+    const s5 = await read();
     // A draw in the middle of a drag (a sync bringing another phone's change) drops the drag.
-    await drag('#view .dbody:not([hidden]) ul.items > li:first-child .grip', '#view .dbody:not([hidden]) ul.items > li:last-child', true, true);
+    await drag('#view .pd .pb ul.items > li:first-child .pl', '#view .pd .pb ul.items > li:last-child', true, true);
     const s6 = await read();
     ok(s6.log.join() === s5.log.join() && s6.dom.join() === s6.log.join() && !s6.ghost && s6.savedSame, '4. a draw mid-drag puts the exercise back, with nothing saved and no drag left behind', { s5: s5.log, s6 });
     ok(!Q.errors.length, '4. no page errors', Q.errors);
@@ -313,11 +308,11 @@ const SCREENS = [
       L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 100));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const sec = document.querySelector('#view [data-mkey="volume"]');
-      const row = sec && [...sec.querySelectorAll('.card p')].find(e => /Shoulder/.test(e.textContent));
+      const row = sec && [...sec.querySelectorAll('p')].find(e => /Shoulder/.test(e.textContent));
       const bar = sec && [...sec.querySelectorAll('.mrow')].some(e => /Shoulder/.test(e.textContent));
       return { broke: /Something broke/.test(document.getElementById('view').innerText), row: row ? row.innerText.replace(/\s+/g, ' ').trim() : null, bar, log: L.logBuf.filter(x => x.a === 'render').length };
     });
-    ok(!r.broke && !r.log && r.row && /^Injured, targets paused: .*Shoulder/.test(r.row) && !r.bar, '5. Stats draws with a joint flagged as injured, naming the joint as injured with no sets or target', r);
+    ok(!r.broke && !r.log && r.row && /^Targets paused for injury: .*Shoulder/.test(r.row) && !r.bar, '5. Stats draws with a joint flagged as injured, naming the joint as injured with no sets or target', r);
     const tips = await Q.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.heightCm = 177.8; L.state.settings.unit = 'lb';
       L.state.measurements.push({ id: 'm9', date: '2026-10-20', demo: false, waist: 84 }); L.state = L.normalize(L.state); L.saveNow();
@@ -337,16 +332,18 @@ const SCREENS = [
     const Q = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
     const r = await Q.page.evaluate(async () => {
       const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.saveNow();
-      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.ui.folds['dash:sub:lift'] = true; L.render(); await new Promise(r => setTimeout(r, 200));
+      // A lift's numbers are on its own page in 3.0: the number at the top, its Records and its chart.
+      L.ACT.liftOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 300));
       document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const sec = document.querySelector('#view [data-mkey="exercise"]');
-      const tile = [...sec.querySelectorAll('.kpi')].find(k => /Best/.test(k.textContent));
+      await new Promise(r => setTimeout(r, 100));
+      const sec = document.getElementById('view');
+      const tile = sec.querySelector('.lp-n');
       const tip = tile && tile.querySelector('[data-tip]');
-      const head = [...sec.querySelectorAll('table.t th')].map(t => t.textContent);
-      const ch = window.Chart && window.Chart.getChart(document.getElementById('chEx'));
-      return { text: /e1RM/.test(sec.innerText), tile: tile ? tile.querySelector('.l').textContent : null, tip: tip ? tip.dataset.tip : null, head, chart: ch ? ch.data.datasets[0].label : null };
+      const head = [...sec.querySelectorAll('#lift-records .nav .a b')].map(t => t.textContent);
+      const ch = document.getElementById('chEx');
+      return { text: /e1RM/.test(sec.innerText), tile: tile ? tile.innerText.replace(/\s+/g, ' ').trim() : null, tip: tip ? tip.dataset.tip : null, head, chart: ch ? ch.getAttribute('aria-label') : null };
     });
-    ok(!r.text && r.tile && /^Best estimate \(lb\)/.test(r.tile) && r.tip && /estimated one-rep max \(e1RM\)/.test(r.tip) && r.head.includes('Best Estimate') && r.chart === 'Best estimate (lb)',
+    ok(!r.text && r.tile && /^\d+(\.\d+)? ?lb .*Best estimate for 1 rep/.test(r.tile) && r.tip && /^Best estimate, or e1RM: the most you could likely lift once\b.*Not a tested max/.test(r.tip) && r.head.includes('Best Estimate') && /^Best Estimate by workout: \d+(\.\d+)?\slb on /.test(r.chart),
       '6. Lifts says Best estimate on its tile, its table and its chart, never e1RM, the tile\'s tip saying it is an estimated one-rep max (e1RM)', r);
     await Q.page.context().close();
   }
@@ -439,19 +436,15 @@ const SCREENS = [
       const list = I.prs.filter(p => p.sid === 'p2').map(p => ({ type: p.type, big: p.big }));
       // The live toast's reading of a set of 122 x 3 to failure: a best for 1 to 5 reps, weaker than 100 x 10.
       const live = L.livePR('bench', { w: 122, r: 3, rir: 0, warm: false, drop: false, done: true }, '2026-10-15');
-      L.ui.tab = 'dash'; L.ui.dashEx = 'bench'; L.render(); await new Promise(r => setTimeout(r, 300));
+      // A lift's chart is on its own page in 3.0.
+      L.ACT.liftOpen({ dataset: { ex: 'bench' } }); await new Promise(r => setTimeout(r, 300));
       const ch = window.Chart && window.Chart.getChart(document.getElementById('chEx'));
       const styles = ch ? ch.data.datasets[0].pointStyle : null;
-      L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 200));
-      document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const pv = document.querySelector('#view [data-mkey="session"]');
-      const tag = pv && /Barbell Bench Press/.test(pv.innerText) ? /PR Last Time/.test(pv.innerText) : 'no preview';
-      return { list, live, styles, tag };
+      return { list, live, styles };
     });
     ok(r.list.length === 1 && r.list[0].type === 'Weight PR' && !r.list[0].big, '8. the setup: 120 x 3 after 100 x 10 is a heavier set, not a PR (Heaviest yet)', r.list);
     ok(r.live == null, '8. the toast and the row\'s PR mark: a best for its reps that is weaker than an earlier set is no PR (r57 announced it as a new best estimate)', r.live);
     ok(Array.isArray(r.styles) && r.styles[1] === 'circle', '8. the Lifts chart marks no PR on the heavier set that was not one (r57 drew it as a PR diamond)', r.styles);
-    ok(r.tag === false, '8. the workout preview says no PR Last Time after it (r57 did)', r.tag);
     // The toast and the list read one rule, set by set: a best within its band of reps, weaker than an earlier set, is neither; one stronger than every earlier set is both (a guard).
     const pr = await Q.page.evaluate(() => {
       const L = window.__ironlog; const s = L.state;
@@ -481,19 +474,24 @@ const SCREENS = [
     await q(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.makeDemo(); L.state.settings.hidden = []; L.saveNow(); });
     // How Stats' Recent average and Plan's Weekly volume show a muscle, the map's count, and the muscle's status.
     const look = m => q(async m => {
-      const L = window.__ironlog; const row = sel => { const r = [...document.querySelectorAll(sel + ' .mrow')].find(e => e.children[1] && e.children[1].textContent === L.ML[m]); return r ? r.querySelector('.r').textContent : null; };
+      const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = [];
+      // A row's count, and the words "No target" where it has none.
+      const row = sel => { const r = [...document.querySelectorAll(sel + ' .mrow')].find(e => e.children[0] && e.children[0].textContent === L.ML[m]); return r ? r.querySelector('.r').textContent.replace(' / ', '/') + (/No target/.test(r.textContent) ? ' No target' : '') : null; };
       L.ui.tab = 'dash'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       // Since 2.90 a muscle with no target is under Show N More on Stats: it is opened as a lifter taps it.
       const more = document.querySelector('#view [data-mkey="volume"] [data-act="dashMore"][data-k="tracked"]'); if (more) { more.click(); await new Promise(r => setTimeout(r, 100)); }
       const stats = row('#view [data-mkey="volume"]');
-      L.ui.tab = 'program'; L.ui.planView = 'routine'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const plan = row('#view [data-mkey="pvol"]');
+      // Plan's weekly sets are a sheet in 3.0.
+      L.ui.tab = 'program'; L.ui.planView = 'routine'; L.render(); await new Promise(r => setTimeout(r, 100));
+      document.querySelector('#view [data-act="pvolOpen"]').click(); await new Promise(r => setTimeout(r, 100));
+      const plan = row('#modal');
+      L.ACT.mClose();
       L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 100));
       const map = (document.querySelector('#view [data-mkey="map"] .sec-s') || {}).textContent || '';
       return { stats, plan, map, st: L.muscleStatus(L.actualAvg4())[m].st };
     }, m);
     const traps = await look('traps'), chest = await look('chest');
-    ok(/tracked$/.test(traps.stats || '') && /tracked$/.test(traps.plan || '') && traps.st === 'track', '9. traps, given no target, is tracked only on Stats and Plan, with no target', traps);
+    ok(/No target$/.test(traps.stats || '') && /No target$/.test(traps.plan || '') && traps.st === 'track', '9. traps, given no target, sets count, no target on Stats and Plan, with no target', traps);
     ok(/\/10-20$/.test(chest.stats || '') && chest.st !== 'track', '9. chest keeps its default target, 10 to 20', chest);
     ok(/of 12 on target/.test(traps.map), '9. the muscle map counts the 12 muscles with a target', traps.map);
     // A target typed before r58 for traps counts as it did on r57; one typed for serratus does not, as r57
@@ -504,39 +502,40 @@ const SCREENS = [
     await q(() => { const L = window.__ironlog; L.state.settings.bands.traps = [8, 14]; L.state.settings.bands.serratus = [3, 6]; L.saveNow(); L.invalidate(); });
     await Q.page.reload(); await Q.page.waitForFunction(() => window.__ironlog && window.__ironlog.state); await Q.page.waitForTimeout(300);
     const tt = await look('traps'), ts = await look('serratus');
-    ok(/\/8-14$/.test(tt.stats || '') && /\/8-14$/.test(tt.plan || '') && tt.st !== 'track' && /tracked$/.test(ts.stats || '') && ts.st === 'track' && /of 13 on target/.test(ts.map),
+    ok(/\/8-14$/.test(tt.stats || '') && /\/8-14$/.test(tt.plan || '') && tt.st !== 'track' && /No target$/.test(ts.stats || '') && ts.st === 'track' && /of 13 on target/.test(ts.map),
       '9. a target typed for traps (8 to 14) counts on Stats, Plan and the map; one typed for serratus before r58, which r57 never counted, does not', { tt, ts });
     await q(() => { const L = window.__ironlog; L.state.settings.ownTargets = [...(L.state.settings.ownTargets || []), 'serratus']; L.saveNow(); L.invalidate(); });
     const ts2 = await look('serratus');
     ok(/\/3-6$/.test(ts2.stats || '') && ts2.st !== 'track' && /of 14 on target/.test(ts2.map), '9. given a target (Set a Target), serratus counts with the numbers it had, 3 to 6', ts2);
     await q(() => { const L = window.__ironlog; delete L.state.settings.ownTargets; L.saveNow(); L.invalidate(); });
-    // Settings: a muscle with no target offers Set a target; with it set, the boxes and Track only.
+    // Weekly Set Targets is a page of Settings in 3.0: every muscle has two boxes, and a number typed in one gives it a target.
     const ui1 = await q(async () => {
       const L = window.__ironlog; L.state.settings.bands.traps = [...L.BANDS.traps]; L.state.settings.bands.serratus = [...L.BANDS.serratus]; delete L.state.settings.ownTargets; L.saveNow(); L.invalidate();
-      L.ui.tab = 'settings'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const rowOf = m => [...document.querySelectorAll('#view [data-sk="settings:bands"] tr')].find(tr => tr.firstElementChild && tr.firstElementChild.textContent.startsWith(L.ML[m]));
-      const r0 = rowOf('forearms'), c0 = rowOf('chest');
-      const out = { offer: !!(r0 && r0.querySelector('[data-act="tgtSet"]')), boxes: !!(r0 && r0.querySelector('input[data-band]')), chestOffer: !!(c0 && c0.querySelector('[data-act="tgtSet"],[data-act="tgtOff"]')), chestBoxes: !!(c0 && c0.querySelector('input[data-band]')) };
-      const b0 = r0 && r0.querySelector('[data-act="tgtSet"]'); if (!b0) return out;
-      b0.click(); await new Promise(r => setTimeout(r, 200));
-      const r1 = rowOf('forearms');
-      out.after = { boxes: r1.querySelectorAll('input[data-band]').length, off: !!r1.querySelector('[data-act="tgtOff"]'), own: (L.state.settings.ownTargets || []).slice(), saved: (JSON.parse(__stored()).settings.ownTargets || []).slice(), st: L.muscleStatus({ forearms: 0 })['forearms'].st };
-      const box = r1.querySelector('input[data-band][data-bi="0"]'); box.value = '9'; box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true }));
-      await new Promise(r => setTimeout(r, 200));
+      if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.bandsGo({ dataset: {} }); await new Promise(r => setTimeout(r, 100));
+      const all = document.querySelector('#setPage [data-act="prioAll"]'); if (all) { all.click(); await new Promise(r => setTimeout(r, 100)); }
+      const rowOf = m => document.querySelector('#set-' + m);
+      const boxes = m => [...rowOf(m).querySelectorAll('input[data-band]')];
+      const bare = m => ({ empty: boxes(m).length === 2 && boxes(m).every(b => b.value === '' && b.placeholder === '–'), said: /Counted, with no target/.test(rowOf(m).textContent), off: !!rowOf(m).querySelector('[data-act="tgtOff"]') });
+      const out = { forearms: bare('forearms'), chest: { boxes: boxes('chest').length, said: /Counted, with no target/.test(rowOf('chest').textContent), off: !!rowOf('chest').querySelector('[data-act="tgtOff"]') } };
+      const type = async v => { const box = boxes('forearms')[0]; box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 1500)); };
+      await type('4');
+      out.after = { boxes: boxes('forearms').length, off: !!rowOf('forearms').querySelector('[data-act="tgtOff"]'), own: (L.state.settings.ownTargets || []).slice(), saved: (JSON.parse(__stored()).settings.ownTargets || []).slice(), st: L.muscleStatus({ forearms: 0 })['forearms'].st };
+      await type('9');
       out.typed = L.state.settings.bands.forearms.slice();
       const u0 = L.undoStack.length;
       rowOf('forearms').querySelector('[data-act="tgtOff"]').click(); await new Promise(r => setTimeout(r, 300));
-      out.off = { own: L.state.settings.ownTargets || null, band: L.state.settings.bands.forearms.slice(), app: [...L.BANDS.forearms], undo: L.undoStack.length - u0, offer: !!rowOf('forearms').querySelector('[data-act="tgtSet"]') };
+      const now = bare('forearms');
+      out.off = { own: L.state.settings.ownTargets || null, band: L.state.settings.bands.forearms.slice(), app: [...L.BANDS.forearms], undo: L.undoStack.length - u0, offer: now.empty && now.said && !now.off };
       return out;
     });
-    ok(ui1.offer && !ui1.boxes && !ui1.chestOffer && ui1.chestBoxes, '9. Weekly Set Targets: forearms, with no target, offers Set a Target and no boxes; chest has its boxes and no such choice', ui1);
+    ok(ui1.forearms.empty && ui1.forearms.said && !ui1.forearms.off && ui1.chest.boxes === 2 && !ui1.chest.said && !ui1.chest.off, '9. Weekly Set Targets: forearms, with no target, has two empty boxes and says it is counted with no target; chest has its boxes and says no such thing', ui1);
     ok(!!ui1.after && ui1.after.boxes === 2 && ui1.after.off && ui1.after.own.join() === 'forearms' && ui1.after.saved.join() === 'forearms' && ui1.after.st === 'under', '9. Set a Target gives forearms its boxes, at once, saved, and its target counts (no sets reads under it)', ui1.after);
-    ok(!!ui1.off && ui1.typed[0] === 9 && ui1.off.own == null && ui1.off.band.join() === ui1.off.app.join() && ui1.off.undo === 1 && ui1.off.offer, '9. Track Only takes the target off (back to the app\'s numbers, the setting gone), with an Undo step', ui1);
+    ok(!!ui1.off && ui1.typed[0] === 9 && ui1.off.own == null && ui1.off.band.join() === ui1.off.app.join() && ui1.off.undo === 1 && ui1.off.offer, '9. Remove Target takes the target off (back to the app\'s numbers, the setting gone), with an Undo step', ui1);
     // Default targets takes every target the lifter gave back off, with an Undo step.
     const def = await q(async () => {
       const L = window.__ironlog; L.state.settings.ownTargets = ['forearms', 'neck']; L.saveNow(); L.invalidate();
-      L.ui.tab = 'settings'; L.render(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('#view details').forEach(d => { d.open = true; });
-      const bd = document.querySelector('#view [data-act="bandsDefault"]'); if (bd.disabled) return { disabled: true };
+      L.ui.pages = []; L.ui.tab = 'settings'; L.render(); L.ACT.bandsGo({ dataset: {} }); await new Promise(r => setTimeout(r, 100));
+      const bd = document.querySelector('#setPage [data-act="bandsDefault"]'); if (bd.disabled) return { disabled: true };
       bd.click(); await new Promise(r => setTimeout(r, 300));
       const after = L.state.settings.ownTargets || null; L.ACT.undo(); await new Promise(r => setTimeout(r, 300));
       return { after, back: (L.state.settings.ownTargets || []).join() };
@@ -544,11 +543,12 @@ const SCREENS = [
     ok(def.after == null && def.back === 'forearms,neck', '9. Default Targets takes the targets given back off, and Undo puts them back', def);
     // The muscle map's legend says what Tracked only means for every such muscle, not only the four tracked since r29 (the review of r58).
     const tip = await q(async () => {
-      const L = window.__ironlog; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 150));
+      const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'today'; L.render(); await new Promise(r => setTimeout(r, 150));
+      document.querySelectorAll('#view details').forEach(d => { d.open = true; });
       const i = document.querySelector('#view .bm-legend .st-track'); return i && i.parentElement.dataset.tip.replace(/\*\*/g, ''); // as shown: the marks gone
     });
     // Reworded in 2.34 (99, V 2026-11-08: plainer, not longer); the same two things said.
-    ok(tip === 'Counted, no weekly target, so never marked under or over. Set one in Settings, Weekly Set Targets.', '9. the map\'s Tracked only tip covers every muscle with no target and says how to give one', tip);
+    ok(tip === 'Sets count, but there\'s no target to hit. Set one in Settings, Weekly Set Targets.', '9. the map\'s No target tip covers every muscle with no target and says how to give one', tip);
     ok(!Q.errors.length, '9. no page errors', Q.errors);
     await Q.page.context().close();
   }

@@ -28,6 +28,10 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
 (async () => {
   const { browser, page, errors } = await open(process.argv[2] || 'index.html', { clock: '2026-10-02T12:00:00' });
   const ev = (f, a) => page.evaluate(f, a);
+  // A lift's load step typed in a workout: its "Weight and Equipment" opened from its card, the number typed, the sheet closed.
+  await ev(() => { window.__step = (ex, b, v) => { const A = window.__ironlog; A.ACT.equipOpen({ dataset: { ex, b } }); const el = document.querySelector('#modal input[data-lf="inc"]'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); A.ACT.mClose(); };
+    // An exercise of the routine in use opened on Plan: its day unfolded (3.0 shows a day at a time), then its own row.
+    window.__plan = uid => { const A = window.__ironlog; A.ui.tab = 'program'; A.ui.openItem = null; A.render(); const day = A.activeRoutine().days.find(d => d.items.some(i => i.uid === uid)); A.ACT.dFold({ dataset: { id: day.id, on: '1' } }); document.querySelector(`#view [data-act="toggleItem"][data-uid="${uid}"]`).click(); }; });
   // A fresh state with the given sessions and exercise changes, in lb or kg.
   await ev(() => {
     /* real: the app's default steps. Otherwise a bar, Smith, machine or cable lift with no step of its own gets the
@@ -165,8 +169,8 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     window.__reset('lb', [window.__sess('2026-09-28', 'bench', 185 * LB, [10, 10, 10], { rr: [6, 10] }), window.__sess('2026-09-28', 'rdl', 135 * LB, [10, 10, 10], { rr: [6, 10] })], null, s => { const R = s.routines[0]; R.days[0].items = [{ uid: 'b1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB, ss: null }, { uid: 'r1', exId: 'rdl', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 0, inc: 5 * LB, ss: null }]; });
     A.ui.tab = 'today'; A.ui.todayDay = 0; A.render(); A.ACT.startSession({ dataset: { day: '0' } });
     const d = A.state.draft; out.before = d.ex[0].tgt.w / LB;
-    // The session's load step sheet.
-    A.ACT.bInc({ dataset: { b: '0' } }); document.getElementById('incVal').value = '10'; A.ACT.incSave();
+    // The workout's "Weight and Equipment" (3.0; "Load Step" was a sheet of its own), where the lift's step is typed.
+    window.__step('bench', '0', '10');
     out.afterStep = A.state.draft.ex[0].tgt.w / LB;
     // A set done on the second lift, then its rep range changed in Plan: it keeps its plan.
     const b2 = A.state.draft.ex[1]; b2.sets[0].r = 10; b2.sets[0].w = 140 * LB; b2.sets[0].done = true;
@@ -176,7 +180,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
   // A rep range edited in Plan mid-session: the untouched exercise follows, the started one does not.
   await ev(() => { const A = window.__ironlog; A.ui.tab = 'program'; A.render(); });
   const planEdit = await ev(() => {
-    const A = window.__ironlog; const set = (uid, k, v) => { A.ui.openItem = uid; A.render(); const el = document.querySelector(`[data-it="${k}"][data-uid="${uid}"]`); if (!el) return false; el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+    const A = window.__ironlog; const set = (uid, k, v) => { window.__plan(uid); const el = document.querySelector(`[data-it="${k}"][data-uid="${uid}"]`); if (!el) return false; el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; };
     const okB = set('b1', 'repMin', 12) && set('b1', 'repMax', 15); const okR = set('r1', 'repMin', 12);
     const d = A.state.draft; return { okB, okR, b: [d.ex[0].plan.repMin, d.ex[0].plan.repMax, d.ex[0].tgt && d.ex[0].tgt.repMin], r: [d.ex[1].plan.repMin] };
   });
@@ -304,10 +308,10 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const sg = A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 });
     return { w: sg.w / LB, kind: sg.tgt && sg.tgt.kind, total: sg.tgt && sg.tgt.total, text: sg.text, target: sg.target };
   }, [LB]);
-  ok(near(r13.w, 25) && !/add 0/.test(r13.text) && /This load doesn't change, so go for 12 or more\./.test(r13.text) && /for 12 or more/.test(r13.target) && !/heavier/i.test(r13.text + r13.target), '13. step 0: same 25 lb, 12 or more in every set, never "add 0 lb"', r13);
+  ok(near(r13.w, 25) && !/add 0/.test(r13.text) && /This weight is fixed, so go for 12 reps or more\./.test(r13.text) && /for 12 or more/.test(r13.target) && !/heavier/i.test(r13.text + r13.target), '13. step 0: same 25 lb, 12 or more in every set, never "add 0 lb"', r13);
 
   const r13b = await ev(([LB]) => { const A = window.__ironlog; window.__reset('lb', [window.__sess('2026-09-28', 'dbCurl', 25 * LB, [5, 5, 5], { rr: [8, 12] })]); return A.suggest('dbCurl', { sets: 3, repMin: 8, repMax: 12, rir: 1, rest: 60, inc: 0 }).text; }, [LB]);
-  ok(/This load doesn't change, so the reps go up\./.test(r13b) && !/12/.test(r13b), '13. step 0 below the range: more reps than last time, nothing about 12', r13b);
+  ok(/This weight is fixed, so add reps instead\./.test(r13b) && !/12/.test(r13b), '13. step 0 below the range: more reps than last time, nothing about 12', r13b);
 
   // ---- 14. Pick for me in a deload session.
   const r14 = await ev(([LB]) => {
@@ -358,7 +362,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const unknown = { chest: A.rolling7('chest'), name: A.EX('gone1').name };
     return { before, said: said.replace(/\s+/g, ' '), kept: kept ? { archived: !!kept.archived } : null, after, unknown };
   });
-  ok(r17.before.calves === 4 && r17.before.chest === 0 && /hidden from the library/.test(r17.said) && r17.kept && r17.kept.archived && r17.after.name === 'My Calf Machine' && r17.after.calves === 4 && r17.after.chest === 0,
+  ok(r17.before.calves === 4 && r17.before.chest === 0 && /It leaves the library\. Your routines and past workouts keep it\./.test(r17.said) && r17.kept && r17.kept.archived && r17.after.name === 'My Calf Machine' && r17.after.calves === 4 && r17.after.chest === 0,
     '17. a custom exercise whose only session is in Recently Deleted, deleted from the library: hidden, not removed; the session restored is still My Calf Machine, its 4 sets on calves, none on chest', r17);
   ok(r17.unknown.chest === 0 && r17.unknown.name === 'Deleted exercise', '17. a session naming a lift the log does not hold counts to no muscle, never to chest', r17.unknown);
 
@@ -371,11 +375,11 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     const its = [{ uid: 'p1', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }, { uid: 'p2', exId: 'bench', sets: 3, repMin: 6, repMax: 10, rir: 1, rest: 120, inc: 5 * LB }];
     const setUp = () => window.__reset('lb', [window.__sess('2026-09-28', 'bench', 135 * LB, [10, 10, 10], { rr: [6, 10], rid: 'R9', did: 'A' })], null,
       s => { s.routines = [{ id: 'R9', name: 'Two days', schedule: 'cycle', days: [{ id: 'A', name: 'A', rest: false, items: [{ ...its[0] }] }, { id: 'B', name: 'B', rest: false, items: [{ ...its[1] }] }] }]; s.activeRoutineId = 'R9'; }, true);
-    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This load doesn't change/.test(g.text) }; }); };
+    const both = () => { A.invalidate(); const R = A.state.routines.find(r => r.id === 'R9'); return R.days.map(d => { const it = d.items[0]; const g = A.suggest('bench', it); return { w: Math.round(g.w / LB * 100) / 100, fixed: /This weight is fixed/.test(g.text) }; }); };
     const out = {};
     // Plan: day A's step typed 0.
-    setUp(); A.ui.tab = 'program'; A.ui.openItem = 'p1'; A.ui.setsOpen = { uid: 'p1', more: true }; A.render(); await wait(150);
-    const f = document.querySelector('input[data-it="inc"][data-uid="p1"]');
+    setUp(); window.__plan('p1'); document.querySelector('#view [data-act="moreOpen"][data-uid="p1"]').click(); await wait(150);
+    const f = document.querySelector('#view input[data-lf="inc"][data-ex="bench"]');
     if (f) { f.value = '0'; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); await wait(1200); }
     out.plan = { field: !!f, inc: A.EX('bench').inc, days: both() };
     // The exercise editor: 0.
@@ -384,7 +388,7 @@ const near = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-6
     // A session's Load step: 0, then 5 after it.
     setUp(); A.saveNow(); A.ui.tab = 'today'; A.render(); A.ACT.startSession({ dataset: { day: '0', light: '0' } }); await wait(150);
     const bi = A.state.draft ? A.state.draft.ex.findIndex(b => b.exId === 'bench') : -1;
-    const sheet = async v => { A.ACT.bInc({ dataset: { b: String(bi) } }); await wait(80); const el = document.getElementById('incVal'); if (el) el.value = v; A.ACT.incSave(); await wait(100); };
+    const sheet = async v => { window.__step('bench', String(bi), v); await wait(100); };
     await sheet('0');
     out.session = { inc: A.EX('bench').inc, days: both(), toasts: (document.getElementById('toast') || {}).innerText || '' };
     await sheet('5');

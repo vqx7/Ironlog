@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
+const { noComments } = require('./markup');
 
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'src', 'app');
@@ -17,8 +18,7 @@ const ATTRS = /\b(data-tip|aria-label|placeholder|title|data-h-label)\s*=\s*"([^
 
 // Text of markup: tags and lit-html's markers out, entities read, spacing collapsed.
 function textOf(markup) {
-  return markup
-    .replace(/<!--[\s\S]*?-->/g, ' ')
+  return noComments(markup, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')

@@ -14,6 +14,18 @@ export const LOCKUP = `<span class="vh">${APP_NAME}</span>${MARK_SVG}<span class
 export const PR_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>';
 
+/** Which way something goes: up, down, level, or not known yet. Told apart by their shapes; the color is the style sheet's (.dir). */
+export const DIR_ICON = {
+  up: '<svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 1 9.6 9H.4z"/></svg>',
+  down: '<svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 9 .4 1h9.2z"/></svg>',
+  flat: '<svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x=".6" y="3.8" width="8.8" height="2.6" rx=".6"/></svg>',
+  open: '<svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="1.9"/></svg>'
+} as const;
+
+/** A page with lines: a lift's note. */
+export const NOTE_ICON =
+  '<svg class="nic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.6 3h10.8A1.6 1.6 0 0 1 17 4.6v7.2L11.8 17H4.6A1.6 1.6 0 0 1 3 15.4V4.6A1.6 1.6 0 0 1 4.6 3Z"/><path d="M11.8 17v-3.6a1.6 1.6 0 0 1 1.6-1.6H17M6.5 7h7M6.5 10.2h3.5"/></svg>';
+
 /** A camera: the badge on the menu's profile photo, which picks one. */
 export const CAMERA_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -25,6 +37,10 @@ export const MENU_ICON =
 /** The iPhone share symbol and the add-to-home-screen square, for the install steps. */
 export const SHARE_ICON =
   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+/** The magnifier of a search field. */
+export const SEARCH_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>';
+/** Add, on an iPhone's share sheet. */
 export const ADD_ICON =
   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
 
@@ -36,9 +52,6 @@ export const SUN_ART =
 
 /* Take a Break (V 2026-12-07: "a little downward triangle on it ... to denote a drop-down", and an icon and a
    colour for each kind of break so the choices differ at a glance). Stroked in the text's colour (.bi). */
-/** A button that opens a sheet of choices: its small down triangle. */
-export const DD_ICON =
-  '<svg class="ddt" viewBox="0 0 10 6" aria-hidden="true" focusable="false"><path d="M0 0h10L5 6z"/></svg>';
 /** Change: two arrows passing. */
 export const SWAP_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
@@ -59,12 +72,12 @@ export const INJURY_ICON =
 /** A workout carried over to today: an arrow turning forward. */
 export const CARRY_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 18v-5a5 5 0 0 1 5-5h11M16 4l4 4-4 4"/></svg>';
-/** Picking up where you left off: an arrow up and on. */
-export const UP_ICON =
-  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg>';
-/** Done right: a tick. */
-export const TICK_ICON =
-  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
+/** Time passed: a clock. */
+export const CLOCK_ICON =
+  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+/** Something wrong: an exclamation mark in a circle. */
+export const WARN_ICON =
+  '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></svg>';
 /** Close or Not Now: a cross. */
 export const X_ICON =
   '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>';

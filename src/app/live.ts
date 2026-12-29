@@ -9,11 +9,13 @@
    given LIVE. */
 
 import type { ExerciseLike, Model } from './model';
-import { freshCaches, pushesIn, holdsIn } from './model';
-import { state } from './store';
-import { today } from './util';
 import {
+  freshCaches,
+  pushesIn,
+  holdsIn,
   EXIn,
+  exOnIn,
+  machineKeyIn,
   appUIn,
   bodyUIn,
   liftUIn,
@@ -38,6 +40,8 @@ import {
   weekFromIn,
   weekStartIn
 } from './model';
+import { state } from './store';
+import { today } from './util';
 import {
   fromDAppIn,
   fromDBodyIn,
@@ -52,14 +56,13 @@ import {
   typedBoundOfIn
 } from './units';
 import { defPlanIn, planCreditIn, planSetsPerWeekIn, plannedSetsIn, profPlanIn, profRuleIn } from './routines';
-import { planForIn, routineUpdatesIn } from './plans';
+import { planForIn, routineUpdatesIn, skippedIn } from './plans';
 import { priorityIn } from './profile';
 import { hasTargetIn, measureIn, ownTargetIn, targetOnIn, targetNowIn, underUsualIn, unrecordedFitIn } from './targets';
 import { barKgIn, barReadOfIn, capOfIn, exBarKgIn, gymRackIn, liftMaxIn, rackTolIn } from './gym';
 import { fmtBodyIn, fmtWAppIn, fmtWOfIn, listLabelIn, loadLabelIn, saidLoadIn, typedLabelIn } from './loads';
 import {
-  cycleStateIn,
-  dayReasonsIn,
+  dayWhyIn,
   eqPlanIn,
   exReasonsIn,
   rankDaysIn,
@@ -75,6 +78,21 @@ import {
   swapCandsIn
 } from './pick';
 import {
+  cardIn,
+  cycleProjectionIn,
+  cycleStateIn,
+  dayStatesIn,
+  gapIn,
+  lapsedIn,
+  nextWithIn,
+  offeredDayIn,
+  planAheadIn,
+  weekPlanIn,
+  weekSkippedIn,
+  weekSlotsIn,
+  dueThenIn
+} from './due';
+import {
   IDXIn,
   dateIndexIn,
   draftMachineIn,
@@ -82,8 +100,11 @@ import {
   liftReadIn,
   machineToSaveIn,
   sessionWordsIn,
+  setsBeforeIn,
   weekSessionsIn
 } from './logindex';
+import { goalStateIn } from './goals';
+import { crossedIn, rewardsIn } from './rewards';
 import { dayMinutesIn, paceIn, paceRatiosIn, sessModelMinIn } from './time';
 import {
   actualAvg4In,
@@ -92,6 +113,7 @@ import {
   avgWeeksIn,
   blocksIn,
   firstFullWeekIn,
+  fullWeeksIn,
   lastLighterWeekIn,
   logBackIn,
   logStartIn,
@@ -112,17 +134,24 @@ import {
 import {
   coachIn,
   liftsMovingIn,
+  newLiftIn,
+  lighterDoneIn,
   lighterOfferIn,
   musTrendIn,
   behindNextIn,
+  losingIn,
+  weakSpotsIn,
   setsAdviceIn,
-  shortMusclesIn
+  shortLineIn,
+  weakLineOfIn,
+  shortMusclesIn,
+  withinReachIn
 } from './coach';
-import { easierTextIn } from './askwords';
+import { askSaidIn, briefIn, easierTextIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
 import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
 import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
-import { hasLoadIn, heavierLoadIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
+import { hasLoadIn, heavierLoadIn, jumpIn, jumpOfDaysIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
 import { nextSetsIn, bwNoLoadIn } from './adjust';
@@ -143,7 +172,7 @@ import {
   rirUsualIn,
   tonnageIn
 } from './setread';
-import { allTimeBestsIn, prBeforeIn, sinceBackIn, statsUpToIn, withinReachIn } from './bests';
+import { allTimeBestsIn, bestsOnIn, prBeforeIn, sinceBackIn, statsUpToIn } from './bests';
 import { prReadIn } from './prs';
 
 /** The one model the app runs on: the store's log, the phone's date, and the caches. */
@@ -252,6 +281,8 @@ export const plannedSets = live(plannedSetsIn);
 export const profPlan = live(profPlanIn);
 export const profRule = live(profRuleIn);
 export const routineUpdates = live(routineUpdatesIn);
+/** How many of a day's last workouts left a planned lift out (skippedIn). */
+export const skipped = live(skippedIn);
 export const hasTarget = live(hasTargetIn);
 /** What a muscle with no target is weighed by too: its target, else its usual range (measureIn). */
 export const measure = live(measureIn);
@@ -283,6 +314,8 @@ export const listLabel = live(listLabelIn);
 export const saidLoad = live(saidLoadIn);
 export const IDX = live(IDXIn);
 export const allTimeBests = live(allTimeBestsIn);
+/** A lift's records on one of its machines, by its key. */
+export const bestsOn = live(bestsOnIn);
 export const sinceBack = live(sinceBackIn);
 export const bwAt = live(bwAtIn);
 export const bwLoad = live(bwLoadIn);
@@ -295,17 +328,37 @@ export const dateIndex = live(dateIndexIn);
 export const hardCredit = live(hardCreditIn);
 export const isHard = live(isHardIn);
 export const liftRead = live(liftReadIn);
+/** Where a lift's goal stands on the live log (goals.ts). */
+export const goalState = live(goalStateIn);
 /** The lifts a PR is within reach of, as Stats' Work Toward lists them. */
 export const withinReach = live(withinReachIn);
 export const draftMachine = live(draftMachineIn);
 export const liftMachines = live(liftMachinesIn);
+/** A lift with one of its machines' settings, by its key; and the machine it is on now. */
+export const exOn = live(exOnIn);
+export const machineKey = live(machineKeyIn);
 export const machineToSave = live(machineToSaveIn);
 export const cycleState = live(cycleStateIn);
+export const cycleProjection = live(cycleProjectionIn);
+export const weekPlan = live(weekPlanIn);
+export const weekSlots = live(weekSlotsIn);
+export const weekSkipped = live(weekSkippedIn);
+/** The workout Today offers with none picked, the one every screen calls due. */
+export const offeredDay = live(offeredDayIn);
+/** What Today's card is about (cardIn); a gap in the log worth asking about (gapIn); and the workout of the split longest left alone (lapsedIn). */
+export const todayCard = live(cardIn);
+export const logGap = live(gapIn);
+export const lapsed = live(lapsedIn);
+export const nextWith = live(nextWithIn);
+export const planAhead = live(planAheadIn);
+/** What each date was, is or will be: the one reading the week bar, This Week and the calendar draw. */
+export const dayStates = live(dayStatesIn);
+export const dueThen = live(dueThenIn);
 export const sessionMuscleSets = live(sessionMuscleSetsIn);
 export const rolling7 = live(rolling7In);
 export const recovery = live(recoveryIn);
 export const rankDays = live(rankDaysIn);
-export const dayReasons = live(dayReasonsIn);
+export const dayWhy = live(dayWhyIn);
 export const sessionMuscles = live(sessionMusclesIn);
 export const rankExercises = live(rankExercisesIn);
 export const exReasons = live(exReasonsIn);
@@ -324,6 +377,7 @@ export const rirEff = live(rirEffIn);
 export const rirEst = live(rirEstIn);
 export const rirUsual = live(rirUsualIn);
 export const sessionWords = live(sessionWordsIn);
+export const setsBefore = live(setsBeforeIn);
 export const statsUpTo = live(statsUpToIn);
 export const tonnage = live(tonnageIn);
 export const weekSessions = live(weekSessionsIn);
@@ -339,6 +393,7 @@ export const avgWait = live(avgWaitIn);
 export const avgWeeks = live(avgWeeksIn);
 export const firstFullWeek = live(firstFullWeekIn);
 export const lastLighterWeek = live(lastLighterWeekIn);
+export const fullWeeks = live(fullWeeksIn);
 export const logBack = live(logBackIn);
 export const logStart = live(logStartIn);
 export const muscleStatus = live(muscleStatusIn);
@@ -358,17 +413,28 @@ export const weekRecorded = live(weekRecordedIn);
 export const weekRoutine = live(weekRoutineIn);
 export const weekStats = live(weekStatsIn);
 export const weekStreak = live(weekStreakIn);
+/** What the live log has earned and what is in sight (rewards.ts). */
+export const rewards = live(rewardsIn);
+/** What a workout of the live log crossed (rewards.ts). */
+export const crossed = live(crossedIn);
 export const weeksAvg = live(weeksAvgIn);
 export const coach = live(coachIn);
 export const setsAdvice = live(setsAdviceIn);
 export const shortMuscles = live(shortMusclesIn);
+export const shortLine = live(shortLineIn);
+export const weakLineOf = live(weakLineOfIn);
 export const liftsMoving = live(liftsMovingIn);
+export const newLift = live(newLiftIn);
 /** The lighter week worth offering today, and why, or null (lighterOfferIn). */
 export const lighterOffer = live(lighterOfferIn);
+/** The days a workout may have been a lighter week's, never said (lighterDoneIn). */
+export const lighterDone = live(lighterDoneIn);
 /** A muscle's strength in words (musTrendIn). */
 export const musTrend = live(musTrendIn);
 /** What to do next for a lift with no gain or going down (behindNextIn). */
 export const behindNext = live(behindNextIn);
+export const losing = live(losingIn);
+export const weakSpots = live(weakSpotsIn);
 export const daysOff = live(daysOffIn);
 export const easierText = live(easierTextIn);
 export const heavierLoad = live(heavierLoadIn);
@@ -378,6 +444,8 @@ export const tapLoad = live(tapLoadIn);
 export const liftStep = live(liftStepIn);
 /** How far a lift goes up from a load, for the demo's log. */
 export const usualStep = live(usualStepIn);
+export const jumpOfDays = live(jumpOfDaysIn);
+export const liftJump = live(jumpIn);
 /** Whether a load is one the lift has. */
 export const hasLoad = live(hasLoadIn);
 export const oddLoad = live(oddLoadIn);
@@ -405,6 +473,10 @@ export const linesNow = live(linesNowIn);
 export const askThem = live(askThemIn);
 /** What a card of the workout open is asked now, from the sets done on it. */
 export const askCard = live(askCardIn);
+/** What a lift is asked, short enough to stand beside its name (briefIn). */
+export const brief = live(briefIn);
+/** What a line of a lift's sets is asked, in full (askSaidIn). */
+export const askSaid = live(askSaidIn);
 /** What a lift of several lines is asked, in one line (linesAskIn). */
 export const linesAsk = live(linesAskIn);
 /** What every week of a lift's plan asks (weekAsksIn); a week in one line; and weeks that come out at one weight. */
@@ -415,5 +487,5 @@ export const sameWeeksSaid = live(sameWeeksSaidIn);
 export const leadAsk = live(leadAskIn);
 /** Where the plan of a card on percentages stands, or null on any other. */
 export const cardMax = live(cardMaxIn);
-/** The plan max a lift's own best of late fills in (lineasks.ts maxFillIn). */
+/** The training max a lift's own best of late fills in (lineasks.ts maxFillIn). */
 export const maxFill = live(maxFillIn);

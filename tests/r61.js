@@ -80,7 +80,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
         L.openModal({ kind: 'guide', open: '' });
         const m = document.getElementById('modal');
         m.querySelectorAll('details').forEach(d => { d.open = true; });
-        const out = { html: m.innerHTML.replace(/<!--[^]*?-->/g, ''), text: m.innerText };
+        const out = { html: m.innerHTML, text: m.innerText };
         L.ACT.mClose();
         return out;
       }, [unit, rir]);
@@ -107,7 +107,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // A step too big for the range: the reps that bring it, never more than 5 past the top (PAST, 2.97).
     ok(text.includes('the target says how many reps in every set bring the next one, never more than 5 past the top'), '2. the Guide: the reps that bring a big step are never more than 5 past the top', text.match(/When the Next Weight Is a Big Jump[^.]*\.[^.]*\./));
     // A new level needs three lighter sessions in a row as well as two weeks (NEW_LEVEL, r31).
-    ok(text.includes('Lighter sessions in a row against the same earlier sessions, three or more over 2 weeks or more, are a new level, not a deload'), '2. the Guide: a new level is three or more lighter sessions in a row against the same earlier sessions over 2 weeks or more (since r72, 387-C1 and R72-1)', text.match(/Lighter sessions in a row[^.]*\./));
+    ok(text.includes("If three or more in a row, over 2 weeks or more, are lighter than the same earlier workouts, that's your new level, not a deload"), '2. the Guide: a new level is three or more lighter sessions in a row against the same earlier sessions over 2 weeks or more (since r72, 387-C1 and R72-1)', text.match(/If three or more in a row[^.]*\./));
     ok(!P.errors.length, '2. no page errors', P.errors);
     await P.ctx.close();
   }
@@ -119,22 +119,22 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       const P = await open(FILE, { browser, clock: '2026-10-24T10:00:00' });
       const ev = (f, a) => P.page.evaluate(f, a);
       const wait = ms => new Promise(r => setTimeout(r, ms));
-      await ev(u => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.unit = u; S.settings.autoDone = false; L.state = L.normalize(S); L.saveNow(); L.ui.tab = 'settings'; L.render(); }, unit);
+      await ev(u => { const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; S.settings.unit = u; S.settings.autoDone = false; L.state = L.normalize(S); L.saveNow(); L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'gym' } }); }, unit);
       await wait(100);
       // A field typed into and left, in a folded section or not: its text, then its input and change events, as the keyboard sends them.
       const typeIn = async (q, v) => { await ev(([q, v]) => { const e = document.querySelector(q); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [q, String(v)]); await wait(100); };
       const fieldOf = q => ev(q => (document.querySelector(q) || {}).value, q);
-      const R = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const di = R.days.findIndex(x => !x.rest && x.items.length); return { di, uid: R.days[di].items[0].uid }; });
+      const R = await ev(() => { const L = window.__ironlog; const R = L.state.routines.find(r => r.id === L.state.activeRoutineId); const di = R.days.findIndex(x => !x.rest && x.items.length); return { di, did: R.days[di].id, uid: R.days[di].items[0].uid, ex: R.days[di].items[0].exId }; });
       // The step Plan's field sets: the lift's own, on every day and routine (since 2.75).
       const itemOf = uid => ev(uid => { const L = window.__ironlog; const it = L.state.routines.flatMap(r => r.days).flatMap(d => d.items).find(i => i.uid === uid); return L.state.exercises.find(e => e.id === it.exId).inc; }, uid);
-      // The bar in Settings: 120 lb or 60 kg typed; a bar is kept up to 50 kg.
-      const barQ = '#view input[data-bind="barKg"]';
+      // The bar in Settings, on "Your Gym": 120 lb or 60 kg typed; a bar is kept up to 50 kg.
+      const barQ = '#view input[data-set="barKg"]';
       await typeIn(barQ, unit === 'lb' ? 120 : 60);
       const bar = { field: await fieldOf(barQ), kg: await ev(() => window.__ironlog.state.settings.barKg) };
-      // The first lift's load step on Plan: 1200 lb or 600 kg typed; a step is kept up to 500 kg.
-      await ev(uid => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.openItem = uid; L.ui.setsOpen = { uid, more: true }; L.render(); }, R.uid);
+      // The first lift's load step on Plan, under its day, its line and "More": 1200 lb or 600 kg typed; a step is kept up to 500 kg.
+      await ev(R => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.pages = []; L.ui.dayFocus = R.did; L.ui.openItem = R.uid; L.ui.setsOpen = { uid: R.uid, more: true }; L.render(); }, R);
       await wait(150);
-      const stepQ = `#view input[data-it="inc"][data-uid="${R.uid}"]`;
+      const stepQ = `#view input[data-lf="inc"][data-ex="${R.ex}"]`;
       await typeIn(stepQ, unit === 'lb' ? 1200 : 600);
       const step = { field: await fieldOf(stepQ), kg: await itemOf(R.uid) };
       // A set's load in a session: 30000 lb or 20000 kg typed; a load is kept up to 20,000 lb (9,071.8 kg).
@@ -353,15 +353,18 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
        answers the option's words and the machine the sheet marked. */
     const menu = async (words, to) => {
       await P.page.click('#blk-0 [data-act="bMenu"]'); await wait(100);
-      const label = await ev(() => [...document.querySelectorAll('#modal [data-op="machineOpen"]')].map(x => x.textContent.trim()).join('|'));
+      // 3.0: the menu's "Weight and Equipment" holds the row, named Machine, that opens the machines' sheet.
+      await P.page.click('#modal [data-op="equipOpen"]'); await wait(120);
+      const label = await ev(() => [...document.querySelectorAll('#modal [data-act="machineOpen"] .a b')].map(x => x.textContent.trim()).join('|'));
       if (!label) { await ev(() => window.__ironlog.ACT.mClose()); return { label, on: null }; }
-      await P.page.click('#modal [data-op="machineOpen"]'); await wait(150);
+      await P.page.click('#modal [data-act="machineOpen"]'); await wait(150);
       const on = await ev(() => { const b = document.querySelector('#modal [data-act="machinePick"][aria-pressed="true"]'); return b ? b.dataset.k : null; });
       const k = to || (on === 'new' ? '0' : 'new');
       // A new machine is added from Add a machine, here with no name (2.70); one listed is tapped.
       if (words && k === 'new') { await P.page.click('#modal [data-act="machineNaming"][data-k="new"]'); await wait(120); await P.page.click('#modal [data-act="machineNameSave"]'); await wait(150); }
       else if (words) { await P.page.click(`#modal [data-act="machinePick"][data-k="${k}"]`); await wait(150); }
-      else await ev(() => window.__ironlog.ACT.mClose());
+      // 3.0: the machines' sheet closes back to "Weight and Equipment": each sheet still open is closed.
+      await ev(() => { const L = window.__ironlog; for (let i = 0; i < 3 && L.ui.modal; i++) L.ACT.mClose(); });
       return { label, on };
     };
     const before = await block();
@@ -385,8 +388,10 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
       const sv = L.state.sessions.find(x => x.date === '2026-10-15'); const I = L.IDX(); const st = I.exStats.legPress;
       const sg = L.suggest('legPress', { sets: 3, repMin: 8, repMax: 12, rir: 2, rest: 120, inc: 5 }, {});
       const bests = L.allTimeBests('legPress');
+      // 3.0: the lift's own page says its trend (how far it has come) and its heaviest set, where the exercise sheet did.
+      const pg = window.__t.lift('legPress');
       return { keys: sv ? Object.keys(sv.ex[0]) : null, nw: sv && sv.ex[0].nw, mc: sv && sv.ex[0].mc, sid: sv && sv.id, prs: I.prs.filter(p => p.exId === 'legPress' && p.sid === (sv && sv.id)).length, oldPrs: I.prs.filter(p => p.exId === 'legPress').length,
-        n: st.n, best: st.bestAll, trend: st.trend, line: L.liftTrend('legPress'), bestDate: bests && bests.est && bests.est.date, heavy: L.bestLine('legPress'), target: sg.target, w: sg.w, exps: I.byEx.legPress.length, hist: L.state.sessions.length };
+        n: st.n, best: st.bestAll, trend: st.trend, line: pg.tip, bestDate: bests && bests.est && bests.est.date, heavy: (/Heaviest \d\S*/.exec(pg.records) || [''])[0], target: sg.target, w: sg.w, exps: I.byEx.legPress.length, hist: L.state.sessions.length };
     });
     ok(fin.nw === true && fin.mc === fin.sid && fin.keys && fin.keys.slice(-3).join() === 'ps,nw,mc', '5. Finish saves the mark on the exercise, after the sets its plan gave it, and last the machine it began, named by the session (2.70: every machine lift\'s session names its machine)', fin);
     ok(fin.prs === 0 && fin.bestDate === '2026-10-15' && /280/.test(fin.heavy) && fin.n === 7 && fin.exps === 7 && fin.hist === 7,

@@ -77,16 +77,45 @@ const ALL = P.join(' ');
     const openAll = () => ev(() => { document.querySelectorAll('details').forEach(d => d.open = true); });
     // Every tab with every section open.
     for (const t of ['today', 'program', 'dash', 'history', 'settings']) {
-      await ev(t => { const L = window.__ironlog; L.ui.tab = t; for (const k of Object.keys(L.ui.folds)) delete L.ui.folds[k]; L.ui.dashEx = 'xsx'; L.ui.histOpen = (L.state.sessions[L.state.sessions.length - 1] || {}).id; L.render(); }, t);
+      await ev(t => { const L = window.__ironlog; L.ui.tab = t; L.ui.pages = []; for (const k of Object.keys(L.ui.folds)) delete L.ui.folds[k]; L.ui.histOpen = (L.state.sessions[L.state.sessions.length - 1] || {}).id; L.render(); }, t);
       await openAll(); await ev(() => window.__ironlog.render()); await openAll(); await wait(60);
       bad.push(...await scan(t));
     }
+    // 3.0's pages, each over its tab: a lift's and a muscle's, Rewards, Settings' seven, and the lists of sections.
+    const pages = [
+      ['the lift\'s page', 'dash', () => { window.__ironlog.ACT.liftOpen({ dataset: { ex: 'xsx' } }); }],
+      ['a muscle\'s page', 'dash', () => { window.__ironlog.ACT.muscleOpen({ dataset: { m: 'chest' } }); }],
+      ['Rewards', 'dash', () => { window.__ironlog.ACT.rewardsOpen({ dataset: {} }); }],
+      ['Today\'s sections', 'today', () => { window.__ironlog.ACT.secEdit({ dataset: { v: 'today' } }); }],
+      ['Stats\' sections', 'dash', () => { window.__ironlog.ACT.secEdit({ dataset: { v: 'dash' } }); }],
+      ...['you', 'gym', 'workout', 'look', 'data', 'help', 'more'].map(g => [`Settings, ${g}`, 'settings', g])
+    ];
+    for (const [name, tab, f] of pages) {
+      await ev(t => { const L = window.__ironlog; L.ui.tab = t; L.ui.pages = []; L.render(); }, tab);
+      if (typeof f === 'string') await ev(g => window.__ironlog.ACT.setOpen({ dataset: { g } }), f); else await ev(f);
+      await openAll(); await wait(60); if (await ev(() => !window.__ironlog.ui.pages.length)) notOpen.push(name); bad.push(...await scan(name));
+    }
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); });
     // Sheets that show what was typed.
     const sheets = [
       ['menu', () => { window.__ironlog.ACT.menuOpen(); }],
       ['guide', () => { window.__ironlog.ACT.guideOpen({ dataset: {} }); document.querySelectorAll('#modal details').forEach(d => d.open = true); }],
       ['exercise editor', () => { window.__ironlog.ACT.exEdit({ dataset: { ex: 'xsx' } }); }],
-      ['exercise history', () => { window.__ironlog.openModal({ kind: 'exhist', exId: 'xsx' }); }],
+      ['the lift\'s notes', () => { window.__ironlog.ACT.liftNotes({ dataset: { ex: 'xsx' } }); }],
+      ['what a lift\'s chart shows', () => { window.__ironlog.ACT.liftWhatOpen({ dataset: { ex: 'xsx' } }); }],
+      ['a lift\'s weight and equipment', () => { window.__ironlog.ACT.equipOpen({ dataset: { ex: 'xsx' } }); }],
+      ['a lift in the library', () => { window.__ironlog.ACT.libOne({ dataset: { ex: 'xsx' } }); }],
+      ['a lift\'s sets, reps and rest', () => { window.__ironlog.ACT.setsOpen({ dataset: { uid: 'xi1' } }); }],
+      ['a lift\'s set style', () => { window.__ironlog.ACT.styleOpen({ dataset: { uid: 'xi1' } }); }],
+      ['all-time bests', () => { window.__ironlog.ACT.bestsOpen({ dataset: {} }); }],
+      ['week by week', () => { window.__ironlog.ACT.weekSetsOpen({ dataset: {} }); }],
+      ['the routine', () => { const L = window.__ironlog; L.ACT.routineOpen({ dataset: { id: L.activeRoutine().id } }); }],
+      ['rename the routine', () => { const L = window.__ironlog; L.ACT.renameOpen({ dataset: { of: 'routine', id: L.activeRoutine().id } }); }],
+      ['rename a day', () => { const L = window.__ironlog; L.ACT.renameOpen({ dataset: { of: 'day', id: L.activeRoutine().days.find(d => !d.rest).id } }); }],
+      ['day options', () => { const L = window.__ironlog; L.ACT.dayOpts({ dataset: { id: L.activeRoutine().days.find(d => !d.rest).id } }); }],
+      ['move a day', () => { const L = window.__ironlog; L.ACT.dayPlace({ dataset: { id: L.activeRoutine().days.find(d => !d.rest).id } }); }],
+      ['a day\'s order', () => { const L = window.__ironlog; L.ACT.dayOrder({ dataset: { id: L.activeRoutine().days.find(d => !d.rest).id } }); }],
+      ['a new day, from another', () => { window.__ironlog.openModal({ kind: 'dayFrom', v: 'copy', at: -1, name: '' }); }],
       ['goal', () => { window.__ironlog.openModal({ kind: 'goal', exId: 'bench' }); }],
       ['routine picker', () => { window.__ironlog.openModal({ kind: 'templates', from: 'plan' }); }],
       ['take a break, an injury', () => { window.__ironlog.ACT.brkOpen({ dataset: { k: 'injury' } }); }],
@@ -96,25 +125,27 @@ const ALL = P.join(' ');
       ['calendar', () => { window.__ironlog.ACT.calOpen({ dataset: {} }); }],
       ['past workout', () => { const L = window.__ironlog; L.ACT.pastOpen({ dataset: { date: L.addDays(L.today(), -1) } }); }],
       ['limited equipment', () => { const L = window.__ironlog; const R = L.activeRoutine(); L.ACT.eqOpen({ dataset: { day: String(R.days.findIndex(d => !d.rest)) } }); }],
-      ['delete routine', () => { const L = window.__ironlog; L.state.routines.push(L.routineFromTemplate('ul4')); L.ui.bRoutine = L.state.activeRoutineId; L.ui.tab = 'program'; L.render(); L.ACT.rDel(); }]
+      ['delete routine', () => { const L = window.__ironlog; L.state.routines.push(L.routineFromTemplate('ul4')); L.ui.bRoutine = L.state.activeRoutineId; L.ui.tab = 'program'; L.ui.pages = []; L.render(); L.ACT.rDel({ dataset: { id: L.state.activeRoutineId } }); }]
     ];
     for (const [name, f] of sheets) {
       await ev(f); await wait(80); if (await ev(() => document.getElementById('modal').hidden)) notOpen.push(name); bad.push(...await scan(name)); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
     }
     await ev(() => { const L = window.__ironlog; delete L.state.settings.todayStart; L.state.routines = L.state.routines.filter(r => r.id === L.state.activeRoutineId || L.state.sessions.some(s => s.routineId === r.id)); });
     // Plan with the custom exercise open, the library, and Add exercises, with the payload typed into each search.
-    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.planView = 'routine'; const R = L.activeRoutine(); const it = R.days.flatMap(d => d.items).find(i => i.exId === 'xsx'); L.ui.openItem = it && it.uid; L.ui.folds['program:library'] = true; L.ui.folds['program:days'] = true; L.render(); });
+    await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.pages = []; const R = L.activeRoutine(); const d = R.days.find(d => d.items.some(i => i.exId === 'xsx')), it = d.items.find(i => i.exId === 'xsx'); L.ui.dayFocus = d.id; L.ui.openItem = it.uid; L.ui.setsOpen = { uid: it.uid, more: true }; L.render(); });
     await openAll(); await wait(60); bad.push(...await scan('plan, item open'));
-    for (const sel of ['[data-bind="bLibQ"]']) if (await B.page.$(sel)) { await B.page.fill(sel, P[0]); await wait(80); bad.push(...await scan('plan, add exercises search')); await B.page.fill(sel, P[2].slice(0, 30)); await wait(80); bad.push(...await scan('plan, add exercises search 2')); } else notOpen.push('add exercises search');
-    await ev(() => { const L = window.__ironlog; L.ui.planView = 'library'; L.render(); }); await openAll();
-    if (await B.page.$('[data-bind="libQ"]')) { await B.page.fill('[data-bind="libQ"]', P[1]); await wait(80); bad.push(...await scan('exercise library search')); } else notOpen.push('library search');
-    await ev(() => { const L = window.__ironlog; L.ui.planView = 'routine'; L.ui.libQ = ''; L.ui.bLibQ = ''; L.render(); });
+    // The library, over the day it adds to and from Plan's own row: one sheet, its search #pickQ.
+    for (const [name, f] of [['plan, add exercises search', () => { const L = window.__ironlog; L.ACT.pickDay({ dataset: { day: String(L.activeRoutine().days.findIndex(d => !d.rest)) } }); }], ['exercise library search', () => window.__ironlog.ACT.planLib({ dataset: {} })]]) {
+      await ev(f); await wait(80);
+      if (await B.page.$('#pickQ')) { await B.page.fill('#pickQ', P[0]); await wait(80); bad.push(...await scan(name)); await B.page.fill('#pickQ', P[2].slice(0, 30)); await wait(80); bad.push(...await scan(name + ' 2')); await B.page.fill('#pickQ', P[1]); await wait(80); bad.push(...await scan(name + ' 3')); } else notOpen.push(name);
+      await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
+    }
     // The session in progress, its exercise menu, and Pick for me.
-    await ev(p => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); const R = L.activeRoutine(); const day = R.days.find(d => d.items.some(i => i.exId === 'xsx'));
+    await ev(p => { const L = window.__ironlog; L.ui.tab = 'today'; L.ui.pages = []; L.render(); const R = L.activeRoutine(); const day = R.days.find(d => d.items.some(i => i.exId === 'xsx'));
       L.state.draft = { id: 'dx', date: L.today(), dayIdx: R.days.indexOf(day), dayId: day.id, dayName: day.name, routineId: R.id, notes: p.join(' '), startedAt: Date.now(), ex: day.items.slice(0, 3).map(i => ({ ...L.newBlock(i.exId, { ...i }, {}), note: p.join(' ') })), cardio: [] };
       L.saveNow(); L.render(); }, P);
     await openAll(); await wait(60); bad.push(...await scan('session'));
-    for (const [name, f] of [['exercise menu', () => window.__ironlog.ACT.bMenu({ dataset: { b: '0' } })], ['muscles worked', () => window.__ironlog.ACT.bMus({ dataset: { b: '0' } })], ['pick for me', () => window.__ironlog.ACT.pickEx()], ['exercise note', () => window.__ironlog.ACT.bNote({ dataset: { b: '0' } })], ['swap', () => window.__ironlog.ACT.bSwap({ dataset: { b: '0' } })], ['load step', () => window.__ironlog.ACT.bInc({ dataset: { b: '0' } })], ['add exercise', () => window.__ironlog.ACT.pickSession()]]) {
+    for (const [name, f] of [['exercise menu', () => window.__ironlog.ACT.bMenu({ dataset: { b: '0' } })], ['muscles worked', () => window.__ironlog.ACT.bMus({ dataset: { b: '0' } })], ['pick for me', () => window.__ironlog.ACT.pickEx()], ['exercise note', () => window.__ironlog.ACT.bNote({ dataset: { b: '0' } })], ['swap', () => window.__ironlog.ACT.bSwap({ dataset: { b: '0' } })], ['weight and equipment', () => window.__ironlog.ACT.equipOpen({ dataset: { b: '0' } })], ['the workout\'s menu', () => window.__ironlog.ACT.wkMenu({ dataset: {} })], ['Complete Workout, sets left', () => window.__ironlog.ACT.finish({ dataset: {} })], ['add exercise', () => window.__ironlog.ACT.pickSession()]]) {
       await ev(f); await wait(80); if (await ev(() => document.getElementById('modal').hidden)) notOpen.push(name); bad.push(...await scan(name)); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
     }
     // The picker's search with the payload typed (its list redraws on every key).
@@ -124,6 +155,10 @@ const ALL = P.join(' ');
     // The recap after Finish, with the session's notes and names in it.
     await ev(() => { const L = window.__ironlog; const d = L.state.draft; d.ex.forEach(b => b.sets.forEach(s => { s.r = 8; s.done = true; })); L.saveNow(); L.ACT.finishNow(); }); await wait(150);
     if (await ev(() => document.getElementById('modal').hidden)) notOpen.push('recap'); bad.push(...await scan('recap')); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
+    // That workout deleted: Recently Deleted lists it under its name.
+    await ev(() => { const L = window.__ironlog; L.ACT.histDel({ dataset: { id: 'dx' } }); L.ACT.mOk({ dataset: {} }); }); await wait(100);
+    await ev(() => window.__ironlog.ACT.trashOpen({ dataset: {} })); await wait(80);
+    if (await ev(p => !p.some(x => document.getElementById('modal').textContent.includes(x)), P)) notOpen.push('Recently Deleted with the typed name'); bad.push(...await scan('Recently Deleted')); await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
     // A machine named and set up with a payload (2.92, item 106): the Machine sheet, the name sheet with the names given
     // on other lifts offered as chips, the toast that says the name, and the session card that shows the machine in use.
     await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); const day = R.days.find(d => !d.rest);
@@ -140,7 +175,7 @@ const ALL = P.join(' ');
         await ev(() => { const L = window.__ironlog; L.state.draft.ex.push(L.newBlock('xsx', { exId: 'xsx', sets: 2, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2.26796185 }, {})); L.saveNow(); L.render(); });
         await openAll(); await wait(60); bad.push(...await scan('session with a named machine'));
         // The toast that says a lift's name as its unit is switched: the lifter's own custom exercise, its name a payload.
-        await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex.findIndex(x => x.exId === 'xsx'); const u = L.state.exercises.find(x => x.id === 'xsx').unit === 'kg' ? 'lb' : 'kg'; L.ACT.liftUnit({ dataset: { b: String(b), v: u } }); });
+        await ev(() => { const L = window.__ironlog; const b = L.state.draft.ex.findIndex(x => x.exId === 'xsx'); const u = L.state.exercises.find(x => x.id === 'xsx').unit === 'kg' ? 'lb' : 'kg'; L.ACT.liftUnit({ dataset: { b: String(b), ex: 'xsx', v: u } }); });
         await wait(80); bad.push(...await scan('a toast naming the lift'));
         if (!(await ev(() => /pwnb/.test(document.getElementById('toast').innerText)))) notOpen.push('toast with the typed lift name');
       } else notOpen.push('machine name sheet');
