@@ -240,11 +240,11 @@ export const KNOWN_ITEM: ReadonlySet<string> = new Set(['jump', 'pm', 'vr', 'out
   KNOWN_CARDIO: ReadonlySet<string> = new Set(['dist']),
   KNOWN_MEAS: ReadonlySet<string> = new Set(MEAS.map(x => x[0])),
   // A saved session's exercise: the injury it was held for, the sets its plan gave it, a new machine or equipment, the machine it was done on and whether the app kept that name, its note's pictures, the variation it was done as, what it was asked, and which line of its plan it was.
-  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal', 'ln']),
+  KNOWN_SEX: ReadonlySet<string> = new Set(['inj', 'ps', 'nw', 'mc', 'kp', 'pics', 'vr', 'goal', 'ln', 'wu']),
   // An exercise of a workout in progress, and one an edit saves over: a new machine or equipment, true or absent, the machine picked and whether the app kept that name, its note's pictures, the variation it is done as, and which line of its plan it is.
-  KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr', 'ln']),
+  KNOWN_BLOCK: ReadonlySet<string> = new Set(['nw', 'mc', 'kp', 'pics', 'vr', 'ln', 'wk']),
   // A set, in the log or a workout in progress: what the app asked of it, the load it put there, its unit, its partials and its two sides.
-  KNOWN_SET: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u', 'pt', 'lr']),
+  KNOWN_SET: ReadonlySet<string> = new Set(['sg', 'nx', 'ap', 'u', 'pt', 'lr', 'wr']),
   // A saved session, and one an edit saves over: its notes' pictures and its part of the day, absent when none.
   KNOWN_SESS: ReadonlySet<string> = new Set(['pics', 'part']),
   // A routine's day: the name of its second workout, absent when none.

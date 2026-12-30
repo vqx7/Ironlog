@@ -338,7 +338,7 @@ const vLog = mon => {
     return P;
   };
   /* Today's card. 3.0 says a workout still to do from an earlier day in the card's one message (#notice: "Moved from
-     Monday", with Skip It and Do Pull), and the workout after one done as a line at its foot with a small "Start Now"
+     Monday", with Skip Push and Do Pull), and the workout after one done as a line at its foot with a small "Start Now"
      (.nxt); 2.98 said them in a banner and in a note under the title. Words are read as written, a space between parts. */
   const card = page => page.evaluate(() => { const h = document.querySelector('#view .hero'); const st = h && h.querySelector('[data-act="startSession"]');
     const said = e => { const out = []; if (e) for (let w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) { const x = n.textContent.replace(/\s+/g, ' ').trim(); if (x) out.push(x); } return out.join(' '); };
@@ -436,14 +436,14 @@ const vLog = mon => {
 
   if (run(6)) {
     // Tuesday, nothing done this week: Monday's Push first, today's Pull a tap away. Since 3.0 the card says it in its one
-    // message, "Moved from Monday", with Skip It and Do Pull (2.83 to 2.98: a banner, "Carried over from Mon", "Do Pull
+    // message, "Moved from Monday", with Skip Push and Do Pull (2.83 to 2.98: a banner, "Carried over from Mon", "Do Pull
     // Instead"), and a workout not done on its day is not marked missed: it moves on to the next free day, and each day
     // says where its workout went or came from (tests/days.js). One workout is due a day: once one is done the card says
     // "Done" and names the next, with a small "Start Now".
     // A lifter who trained last week: one with nothing logged missed nothing, and is offered Push as the first (r64.js 5).
     let P = await weekPage('2026-11-03T08:00:00', weekR(), [wkSess('w0', '2026-10-28', 2, 'Dwed', 'Legs')]);
     let c = await card(P.page);
-    ok(c && c.name === 'Push' && c.day === '0' && c.big && /Planned Mon/.test(c.eye) && /^Left over from Monday Pull is up after this one\./.test(c.note) && /Skip It/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
+    ok(c && c.name === 'Push' && c.day === '0' && c.big && /Planned Mon/.test(c.eye) && /^Left over from Monday Pull is up after this one\./.test(c.note) && /Skip Push/.test(c.note), "6. Tuesday with Monday's Push not done: Today offers Push, planned Mon, still to do", c);
     const own = await P.page.$('#view .hero [data-act="todayOwn"]');
     ok(!!own && /^Do Pull$/.test((await own.innerText()).trim()), "6. ... with today's Pull a tap away");
     let b = await bar(P.page);

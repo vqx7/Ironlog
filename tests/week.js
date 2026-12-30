@@ -36,6 +36,10 @@
 //      Sunday's workout not done is, Next Session is the day due first, a workout let go with Skip It is kept on its own
 //      day, and the weekday letters over Consistency's and Take a Break's columns start on Sunday. Each fails on
 //      4e67cbf, the first build of 2.84.
+//  13  A plan owes nothing from before it was begun (3.1): six months of workouts from another app and a plan picked today,
+//      Today says what is due and nothing missed, left over or behind, and Stats asks for no weekly sets; the streak stays.
+//      It counts from the first full week after its first workout. A lifter with a plan who logs workouts of their own is
+//      still counted by it. Fails on 3.0, which held today's plan against all of them.
 // WEEK_ONLY=1,4 runs some sections.
 const { open, touchDriver, ENGINE } = require('./h');
 const fails = [];
@@ -692,6 +696,33 @@ const tap = (page, sel) => page.evaluate(sel => { const e = document.querySelect
     await P.browser.close();
   }
 
+  if (run(13)) {
+    /* Mondays and Tuesdays since July, a Thursday every other week, on no plan; then a fixed week of four picked on Wednesday Dec 23. `after`: the
+       workouts done since, [date, day of the plan, or null for one of their own]; `here`, whether the old ones were logged in the app. */
+    const at = async (clock, after = [], here = false) => {
+      const P = await open(FILE, { w: 390, h: 844, clock: clock + 'T17:30:00', rir: 'hide' });
+      const got = await P.page.evaluate(([after, here]) => {
+        const L = window.__ironlog, S = L.state, LB = 0.45359237, A = ['bench', 'bbRow', 'ohp'], B = ['backSquat', 'rdl', 'standCalf'], add = (d, n) => new Date(Date.parse(d + 'T12:00Z') + n * 864e5).toISOString().slice(0, 10);
+        const day = (id, name, ex) => ({ id, name, rest: !ex, items: (ex || []).map((exId, i) => ({ uid: id + i, exId, sets: 3, repMin: 6, repMax: 10, rir: 2, rest: 120, ss: null })) });
+        S.routines = [{ id: 'R1', name: 'Upper Lower', schedule: 'weekly', days: [day('D1', 'Upper A', A), day('D2', 'Lower A', B), day('D3', 'Rest'), day('D4', 'Upper B', A), day('D5', 'Lower B', B), day('D6', 'Rest'), day('D7', 'Rest')] }]; S.activeRoutineId = 'R1';
+        const one = (date, ex, plan) => ({ id: 's' + date, date, dayIdx: plan ? +plan[1] - 1 : 0, dayId: plan, dayName: plan ? 'x' : 'Mine', routineId: plan ? 'R1' : '', ...(plan ? { pw: 4 } : { free: true }), notes: '', ex: ex.map(exId => ({ exId, rr: plan || here ? [6, 10] : null, ...(plan ? { ps: 3 } : {}), sets: [8, 8, 7].map(r => ({ w: 135 * LB, r, rir: null, u: 'lb' })) })) });
+        S.sessions = []; for (let w = 0; w < 25; w++) { const m = add('2026-07-06', 7 * w); S.sessions.push(one(m, A)); if (w < 24) S.sessions.push(one(add(m, 1), B)); if (w < 24 && w % 2) S.sessions.push(one(add(m, 3), A)); }
+        for (const [d, plan] of after) S.sessions.push(one(d, plan === 'D5' || plan === 'D2' ? B : A, plan));
+        Object.assign(S.settings, { onboarded: true, unit: 'lb' }); for (const k of ['.installLater', '.tipWake', '.iconSeen']) localStorage.setItem(L.KEY + k, '1');
+        L.state = L.normalize(S); L.invalidate(); L.saveNow(); const read = tab => { L.ui.tab = tab; L.render(); for (const d of document.querySelectorAll('#view details')) d.open = true; return document.getElementById('view').innerText.replace(/\s+/g, ' '); };
+        return { today: read('today'), stats: read('dash') };
+      }, [after, here]);
+      ok(!P.errors.length, '13. no page errors', P.errors.slice(0, 2)); await P.browser.close(); return got;
+    };
+    const owes = t => (t.match(/left over|carried over|missed|behind|planned mon|\b\d ?\/ ?4\b|\d of 4\b/gi) || []), a = await at('2026-12-23');
+    ok(/Start (Workout|Now)/i.test(a.today) && !owes(a.today).length, '13. six months of workouts brought in and a plan picked today: Today has the workout to do and owes nothing', [owes(a.today), a.today.slice(0, 400)]);
+    ok(!/sets a week|averaging/i.test(a.stats.split(/Work Toward/i)[1]?.split(/Exercises|All-Time/i)[0] ?? ''), '13. Stats asks for no weekly sets by a plan not begun', a.stats.slice(0, 500));
+    ok(/25[- ]week/i.test(a.today + a.stats), '13. the 25-week streak stays', a.today.slice(0, 200));
+    const first = [['2026-12-24', 'D4'], ['2026-12-25', 'D5']], b = await at('2026-12-26', first); ok(!owes(b.today).filter(x => !/4/.test(x)).length && !/missed/i.test(b.stats), "13. its first two workouts done on Thursday and Friday: Monday and Tuesday weren't missed", owes(b.today));
+    const c = await at('2027-01-04', [...first, ['2026-12-28', 'D1'], ['2026-12-29', 'D2'], ['2026-12-31', 'D4'], ['2027-01-01', 'D5']]); ok(/\b0 ?\/ ?4\b/.test(c.today), '13. after a full week on it the week is counted by it: 0/4 on Monday', c.today.slice(0, 300));
+    const d = await at('2027-01-04', [...first, ['2026-12-28', 'D1']]); ok(/1 of 4|missed/i.test(d.today + d.stats), '13. and a full week cut short says so', [d.today.slice(0, 300), d.stats.slice(0, 400)]);
+    const e = await at('2027-01-06', [...first, ['2026-12-28', 'D1'], ['2026-12-29', 'D2'], ['2026-12-31', null], ['2027-01-01', null], ['2027-01-04', null]], true); ok(/\b1 ?\/ ?4\b/.test(e.today), '13. one who logs workouts of their own beside the plan is still counted by it: 1/4', e.today.slice(0, 300));
+  }
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');
   process.exit(fails.length ? 1 : 0);
 })();

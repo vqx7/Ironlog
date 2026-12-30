@@ -240,6 +240,8 @@ export interface Trend {
   ends: [ExPoint, ExPoint] | null;
   /** The training max (kg) at the start and now, over `weeks`, of a lift done by percents of it with no all-out set: its sets follow the plan, so they say nothing of the lifter. */
   max?: [number, number] | undefined;
+  /** Whether it made a counted PR in the last weeks no gain takes to say (trend.ts sincePR). */
+  won?: true;
 }
 
 /** What every PR keeps: its day and session, its lift, and whether it is
@@ -332,11 +334,18 @@ export interface LighterWeek {
   last: string;
 }
 
-/** Everything IDX() builds once per change. Three values are added after it is
+/** Where plans begin in a log (due.ts, plansBegunIn): the date of the first workout on one, '' for none yet; and the first done in the app with one in use, and that plan, null for none yet. */
+export interface PlansBegun {
+  from: string;
+  here: { date: string; r: string } | null;
+}
+
+/** Everything IDX() builds once per change. These are added after it is
     built, by the readers that need them: rack steps (`_rack`, rackStep), the
     load jump each lift's days say (`_jump`, jumpOfDays), the
     routine each past week was trained on (`weekRid`, weekRoutine) and the
-    sessions a week it planned then, where its sessions recorded it (`weekPw`). */
+    sessions a week it planned then, where its sessions recorded it (`weekPw`),
+    and where plans begin (`plansBegun`, plansBegunIn). */
 export interface Idx {
   byEx: Partial<Record<string, Exposure[]>>;
   /** Each lift's workouts with every set missed: no exposure, since no volume, PR, estimate or trend reads them; the load asked next does. */
@@ -359,6 +368,7 @@ export interface Idx {
   _jump?: Record<string, { at: number | null; all: readonly number[] }>;
   weekRid?: Record<string, string | null>;
   weekPw?: Record<string, number>;
+  plansBegun?: PlansBegun;
 }
 
 /** The sessions on each date, in sessCmp order, and the count per week (dateIndex). */
@@ -416,8 +426,8 @@ export type Why =
   | { k: 'back off' }
   /** Every set at the top of the range, so the next load; `cap`, the heaviest load there is; `run`, that it comes
       because they were three workouts in a row, though it may give only a few reps, with the reps of each where all three
-      were the same (else none); `big`, a jump a weight in between would ease; `rir`, the reserve the sets were rated where that, not their reps, says so. */
-  | { k: 'up'; cap: number | null; run: readonly number[] | null; big: boolean; rir: number | null }
+      were the same (else none), and `on`, the day of the last of the three where the lift was done since; `big`, a jump a weight in between would ease; `rir`, the reserve the sets were rated where that, not their reps, says so. */
+  | { k: 'up'; cap: number | null; run: readonly number[] | null; on: string | null; big: boolean; rir: number | null }
   /** Every set at the top of the range and this load again, for the top or more: the `next` load comes once every set reaches `at`
       (null: too big a jump to say), after `left` more workouts like the last, or, where it came back down, from the day
       `until`; or there is none (`end`); `far`, one asked for by its reps alone; `rir`, the reserve the sets were rated where that, not their reps, says so. */
@@ -436,8 +446,8 @@ export type Why =
   /** Reps missed on a day under the lift's usual: the step up waits; `on`, that day, where the lift was done since. */
   | { k: 'missed'; on: string | null }
   /** Beat last time's reps; `over`, a set went past the top of the range and counts as the top; `end`, there is no load to
-      go up to; `more`, every set asks for one rep more: last time's reps, and whether three workouts in a row were the same. */
-  | { k: 'beat'; over: boolean; end?: End | null; more?: { reps: readonly number[]; run: boolean } }
+      go up to; `more`, every set asks for one rep more: last time's reps, whether three workouts in a row were the same, and the day of the last of them where the lift was done since. */
+  | { k: 'beat'; over: boolean; end?: End | null; more?: { reps: readonly number[]; run: boolean; on: string | null } }
   /** One line of a lift of several, or of weeks or percentages. */
   | { k: 'line'; y: LineWhy };
 

@@ -754,10 +754,16 @@ export function mapCard(): TemplateResult {
   const I = IDX();
   const avg = actualAvg4();
   const src = ui.mapSrc === 'week' || !avg ? 'week' : 'avg';
-  const st = muscleStatus(src === 'avg' ? avg : I.weekSets[weekStart(today())] || {}, src === 'week');
+  const read = muscleStatus(src === 'avg' ? avg : I.weekSets[weekStart(today())] || {}, src === 'week'),
+    // With a target on no muscle the map is of what was trained and what wasn't.
+    aims = MK.some(m => read[m].st !== 'track'),
+    st: Record<string, MuscleStatus> = aims
+      ? read
+      : Object.fromEntries(MK.map(m => [m, { ...read[m], st: read[m].v > 0 ? 'in' : 'none' }]));
   const S = (m: string): MuscleStatus => st[m] || { v: 0, lo: 0, hi: 0, by: null, st: 'none' };
   // "1 hard set", and no target for a tracked-only muscle.
-  const tgt = (m: string): string => (S(m).st === 'track' ? ', no target' : `, target ${r1(S(m).lo)} to ${S(m).hi}`);
+  const tgt = (m: string): string =>
+    !aims ? '' : S(m).st === 'track' ? ', no target' : `, target ${r1(S(m).lo)} to ${S(m).hi}`;
   const lab = (m: string): string =>
     noLog() ? `${ML[m]}: nothing logged yet${tgt(m)}` : `${ML[m]}: ${weeklySets(S(m).v)}${tgt(m)}`;
   const fig = (view: 'f' | 'b', label: string): TemplateResult =>
@@ -792,7 +798,9 @@ export function mapCard(): TemplateResult {
                   ? x.by === 'own'
                     ? `${r1(x.v - x.hi)} above target`
                     : 'Way over the usual range'
-                  : 'On target';
+                  : aims
+                    ? 'On target'
+                    : 'Trained';
     const way = sc ? musSaid(sc) : nothing,
       tr = way === nothing ? nothing : html`<br>${way}${sc?.indirect ? ', going by lifts that help it' : ''}`;
     const tagCls =
@@ -846,10 +854,12 @@ export function mapCard(): TemplateResult {
     }<button class=${on(src === 'week')} data-act="mapSrc" data-v="week" aria-pressed=${String(src === 'week')}>This Week</button></div></div>
 ${stage}
 <div class="bm-legend small">${
-      src === 'week'
-        ? html`<span class="hastip" data-tip="Not at target yet, but the week isn't over, so you're not behind."><i class="st-part"></i>Under Way ${counts['part']}</span>`
-        : html`<span><i class="st-under"></i>Below Target ${counts['under']}</span>${counts['plan'] ? html`<span class="hastip" data-tip=${ON_PLAN_TIP}><i class="st-plan"></i>On Plan ${counts['plan']}</span>` : nothing}`
-    }<span><i class="st-in"></i>On Target ${counts['in']}</span><span><i class="st-over"></i>Above ${counts['over']}</span><span><i class="st-none"></i>${src === 'week' ? 'Not Yet' : 'None'} ${counts['none']}</span>${
+      !aims
+        ? nothing
+        : src === 'week'
+          ? html`<span class="hastip" data-tip="Not at target yet, but the week isn't over, so you're not behind."><i class="st-part"></i>Under Way ${counts['part']}</span>`
+          : html`<span><i class="st-under"></i>Below Target ${counts['under']}</span>${counts['plan'] ? html`<span class="hastip" data-tip=${ON_PLAN_TIP}><i class="st-plan"></i>On Plan ${counts['plan']}</span>` : nothing}`
+    }<span><i class="st-in"></i>${aims ? 'On Target' : 'Trained'} ${counts['in']}</span>${aims ? html`<span><i class="st-over"></i>Above ${counts['over']}</span>` : nothing}<span><i class="st-none"></i>${src === 'week' ? 'Not Yet' : 'None'} ${counts['none']}</span>${
       counts['track']
         ? html`<span class="hastip" data-tip="Sets count, but there's no target to hit. Set one in **Settings**, **Weekly Set Targets**."><i class="st-track"></i>No Target ${counts['track']}</span>`
         : nothing

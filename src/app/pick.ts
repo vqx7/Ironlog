@@ -638,6 +638,16 @@ function swapScoreIn(M: Model, o: ExerciseLike, e: Exercise): number {
   return s;
 }
 
+/** How many words two lifts' names share, which settles a tie: for an incline press, the incline one before the decline. */
+function sharedWords(a: ExerciseLike, b: ExerciseLike): number {
+  const has = new Set(a.name.toLowerCase().split(/\s+/));
+  return new Set(
+    b.name
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(x => has.has(x))
+  ).size;
+}
 /** The replacements for a lift, best first: same main muscle and kind of set, with this equipment only when given, and none of those excluded. */
 export function swapCandsIn(
   M: Model,
@@ -665,7 +675,14 @@ export function swapCandsIn(
       other: po && po === patternOf(e) ? 0 : 1,
       s: swapScoreIn(M, o, e)
     }))
-    .sort((a, b) => a.held - b.held || a.other - b.other || b.s - a.s || a.e.name.localeCompare(b.e.name))
+    .sort(
+      (a, b) =>
+        a.held - b.held ||
+        a.other - b.other ||
+        b.s - a.s ||
+        sharedWords(o, b.e) - sharedWords(o, a.e) ||
+        a.e.name.localeCompare(b.e.name)
+    )
     .map(({ e, s }) => ({ e, s }));
 }
 

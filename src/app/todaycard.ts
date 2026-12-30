@@ -20,22 +20,24 @@ import {
   deloadToday,
   easesBack,
   IDX,
+  wasDue,
   pushes,
   shownEx,
   streakWhy,
+  weekNeed,
   weekStats,
   weekStreak,
   spans,
   weekStart
 } from './live';
-import { bestSetLine, doneName, effTgt, noLog, rirShow, setShort } from './display';
+import { bestSetLine, doneName, effTgt, noLog, planWaits, rirShow, setShort } from './display';
 import { linesSaid } from './linewords';
 import { noticePart, gapAsked } from './notices';
 import { keptUntil, parkedHere } from './park';
 import { awayFrom, state } from './store';
 import { BACK_RIR, LIGHT_SHARE } from './formulas';
 import { heroRing } from './week';
-import { markup, minPart } from './view';
+import { markup, minPart, section } from './view';
 import type { Part } from './view';
 import type { Ask, Brief } from './model';
 import type { Day, Session } from './types';
@@ -128,7 +130,7 @@ function readyEye(c: Card): string {
     return n > 1 ? `Deload Day ${spanDays({ from: light.from, to: t })} of ${n}` : 'Deload';
   }
   if (R.schedule !== 'weekly') return dayLabel(R, c.di);
-  return c.di === dayOfWeek(t) || noLog() ? 'Today' : `Planned ${DAYS[c.di]}`;
+  return c.di === dayOfWeek(t) || !wasDue(R, c.di) ? 'Today' : `Planned ${DAYS[c.di]}`;
 }
 /** A workout to start, or a day with none in it. */
 function readyCard(c: Card): TemplateResult {
@@ -250,6 +252,9 @@ function restedSince(): boolean {
   const last = state.sessions.reduce((d, x) => (x.date > d ? x.date : d), '');
   return spans().some(b => b.k === 'rest' && b.to < today() && b.to >= last);
 }
+/** What a week that already counts says: done, or counted with workouts of the plan still to come, where the plan is not held to yet. */
+export const weekInSaid = (w: ReturnType<typeof weekStats>): string =>
+  w.planDays > w.doneDays ? 'This week counts' : 'Done for the week';
 /** The streak in words: how many weeks, and what keeps it going; null before the first workout, while a gap in the log is asked about, whose answer decides it, and with no streak for a lifter who turned Push Me to Progress off. */
 export function streakSaid(): { weeks: number; title: string; line: string } | null {
   if (noLog() || gapAsked()) return null;
@@ -258,9 +263,12 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
   const why = streakWhy(),
     b = breakOn(today()),
     w = weekStats(),
-    more = Math.max(0, w.planDays - w.doneDays),
+    cur = weekStart(today()),
+    // Against what the week asks, which is one workout until the plan is held to (weekNeed).
+    more = Math.max(0, weekNeed(cur) - w.doneDays),
     // Its first week, all of the log so far: nothing was ever lost.
-    first = !weeks && !state.sessions.some(x => !x.demo && x.date < weekStart(today()));
+    first = !weeks && !state.sessions.some(x => !x.demo && x.date < cur);
+  if (!weeks && planWaits()) return null;
   const kept = !!weeks && restedSince();
   const title = kept
     ? `Your ${weeks}-week streak is safe`
@@ -276,7 +284,7 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
     : b?.k === 'rest'
       ? 'Paused while you rest'
       : !more
-        ? 'Done for the week'
+        ? weekInSaid(w)
         : weeks
           ? `${count(more, 'more workout', 'more workouts')} this week for a ${weeks + 1}-week streak`
           : `${count(more, 'more workout', 'more workouts')} this week to start ${first ? 'your streak' : 'a new streak'}`;
@@ -286,7 +294,7 @@ export function streakSaid(): { weeks: number; title: string; line: string } | n
 export function streakPart(): Part {
   const s = streakSaid();
   return s
-    ? html`<button type="button" class="strk" data-act="rewardsOpen">${s.weeks ? html`<span class="n">${s.weeks}</span>` : nothing}<span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
+    ? html`<button type="button" class="strk" data-mkey="streak" data-act="rewardsOpen">${s.weeks ? html`<span class="n">${s.weeks}</span>` : nothing}<span class="a"><b>${s.title}</b><span>${s.line}</span></span><i class="go"></i></button>`
     : nothing;
 }
 
@@ -330,11 +338,21 @@ export function previewPart(c: Card): TemplateResult {
     ),
     back = asks.some(a => a.why.k === 'back'),
     first = asks.some(a => a.why.k === 'first' || a.why.k === 'kin');
-  return html`<div class="pvw" data-sk="today:session"><div class="lh2"><h3>Workout Preview</h3><span>${back ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today` : count(daySets(asStarted(c.day)), 'set')}</span></div>${liftRows(c.day)}${
-    back
-      ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Today's sets decide your next weights.</p>`
-      : first
-        ? html`<p class="small muted u-m8-0-0">Warm up before your first big lift.</p><p class="small muted u-m8-0-0">This time, ${sparePart(c, asks)}. After that, ${APP_NAME} picks your weights.</p>`
-        : nothing
-  }${breakOn(today())?.k === 'deload' ? html`<div class="row u-mt10">${endBreak()}</div>` : nothing}</div>`;
+  return section({
+    sk: 'today:session',
+    key: 'session',
+    title: 'Workout Preview',
+    // Open, so today's weights are read with no tap; its line says what the workout holds once folded, as the card above does.
+    def: true,
+    sub: back
+      ? `About ${pctOf(1 - LIGHT_SHARE)}% lighter today`
+      : html`<span class="shut">${count(c.day.items.length, 'exercise')} · ${count(daySets(asStarted(c.day)), 'set')}</span>`,
+    body: html`<div class="pvw">${liftRows(c.day)}${
+      back
+        ? html`<p class="small muted u-m8-0-0">Stop with ${count(BACK_RIR, 'rep')} to spare. Today's sets decide your next weights.</p>`
+        : first
+          ? html`<p class="small muted u-m8-0-0">Warm up before your first big lift.</p><p class="small muted u-m8-0-0">This time, ${sparePart(c, asks)}. After that, ${APP_NAME} picks your weights.</p>`
+          : nothing
+    }${breakOn(today())?.k === 'deload' ? html`<div class="row u-mt10">${endBreak()}</div>` : nothing}</div>`
+  });
 }

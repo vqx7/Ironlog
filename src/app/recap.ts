@@ -38,7 +38,7 @@ import {
   weekStats
 } from './live';
 import { state, ui } from './store';
-import { doneName, fmtDateLong, fmtE, itemOfSet, setShort, setStr, wasE } from './display';
+import { doneName, fmtDateLong, fmtE, itemOfSet, planWaits, setShort, setStr, wasE } from './display';
 import { cardsOf, joined } from './session';
 import { rirOff } from './effort';
 import { closeX } from './sheetsmisc';
@@ -164,7 +164,9 @@ function rirTipNow(): RecapSheet['rirTip'] {
    History lists them, and the most it won. Only what was beaten is said, never what was not (V, 2026-12-13). */
 /** Each lift of the workout, its sets and what it won. */
 function didIn(sess: Session, prAll: readonly Pr[], beaten: readonly string[]): RecapSheet['did'] {
-  return cardsOf(sess.ex).map(c => {
+  // A lift swapped for another after its warm-ups has nothing to say.
+  const cards = cardsOf(sess.ex).filter(c => c.some(x => x.sets.some(isMain)));
+  return cards.map(c => {
     const b = joined(c),
       ex = shownEx(b),
       name = itemName(c[0]),
@@ -264,7 +266,7 @@ export function recapOf(
       .join(' · '),
     prs,
     did: did.filter(q => !q.pr),
-    week: streak && { done: w.doneDays, of: w.planDays, title: streak.title, line: streak.line },
+    week: streak && { done: w.doneDays, of: planWaits() ? 0 : w.planDays, title: streak.title, line: streak.line },
     lines,
     rewards: firstEver
       ? undefined

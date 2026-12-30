@@ -4,6 +4,44 @@ Each release published live, newest first, in plain words. From 2.95.1 each is t
 (`v2.95.1`) when it goes live; 2.92 to 2.95 are known by their pull requests (#140 to #143). Earlier releases are
 described in `docs/ARCHIVE.md` and the tracker's history.
 
+## 3.1
+
+Your workout, your way. Every page can be laid out by you again, and the exercise you are on tells you more with less tapping. The weights and
+targets are 3.0's, but for plans made from an imported log.
+
+- **Every page is yours to lay out.** Hold a section's title on "Today" or "Stats" and drag it. "Edit Sections" is at the bottom of
+  every tab, "Plan" and "Settings" too, with a grip, up and down buttons and a switch for each section. "Default Layout" puts back that tab
+  alone, with "Undo".
+- **A section stays open or folded as you left it**, on that phone. Before, each one folded again every time the app opened. Today's
+  exercises, under "Workout Preview", can be folded too.
+- **On "Plan", hold a day to move the whole workout**, rest days staying where they are, and hold an exercise in "Exercise Library" to drag it
+  into a day. "+", "Move To" and "Day Options" still do the same jobs. An open exercise has up and down buttons.
+- **An order made in 2.98 or 3.0 is used as it is.** 3.0 dropped the order of "Plan", and put "Consistency" back under "Body" on "Stats" each
+  time it was moved above it.
+- **Your warm-ups come back.** The ones you did last time on that day of your plan wait in one line above the first set, with their weights and
+  reps. One check logs them all; a tap on the line opens them. Any as heavy as today's first set wait until the weight is back up, so a deload
+  has the lighter ones. If you never warm up on an exercise, there is no line.
+- **A set's number looks like the button it is**: one tap makes the set a warm-up. That no longer uses up one of your planned sets.
+- **"185×9 is a PR"** stands beside an exercise's heaviest set when today's target, or one more rep, would be one. It goes once the PR is made or out of reach.
+- **The exercise's name stays at the top while you scroll its sets**, with its menu. A message no longer covers it.
+- **"Swap For" comes first in an exercise's menu**, with the three closest exercises: two taps, with "Undo". "Another Lift" opens the whole list.
+- **An injury is one line on "Today"**: "Knee, since Dec 9". It opens with a tap, on the day it starts, and when it is time to say how it feels, so "It's
+  Better" is one tap more on the days between.
+- **A log from another app is read fairly.** The plan made from it takes its sets and reps from your last six workouts of an exercise, not
+  only the latest, and leaves out warm-ups the other app didn't mark. Your weeks before your first workout on a plan are not
+  held to it, so nothing you did before is called missed, and neither is Monday when you start on a Wednesday.
+- **Your first weigh-in counts for the pull-ups, dips and push-ups you did before it.** Weight lifted in those weeks goes up once, and the message says so. PRs don't change.
+- **"Push Me to Progress" off sets no weekly targets either.** "Stats" and "Plan" show your sets with nothing called missed or below target. A target you typed still counts.
+- **"No gain" waits 8 weeks after a PR.** Before, an exercise could set a PR and still be offered "Back Off" the next week.
+- **"Same 9, 8, 8 for 3 workouts in a row" says up to which day** when you've had a lower one since, and where reps past the top of your range
+  don't count toward a target, it says so beside the target.
+- Searching for an exercise lists names that match first: "chin" finds "Chin-Up", not every machine. "Next step up" in "Weight and Equipment" goes by your
+  working weight during warm-ups. "Back Off" names the weight it goes to.
+- An exercise dragged by its handle in a workout stays under your finger wherever you are on the page, and the first tap after a drag works.
+
+Nothing you could do in 3.0 is gone. A phone still on 3.0 is asked to update once you move a part of "Plan" or hide a section 3.0 can't, so it
+can't undo it.
+
 ## 3.0
 
 Every screen drawn again as one app, and every line in it worded again. The weights and targets are 2.98's, but for exercises that

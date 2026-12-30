@@ -340,7 +340,7 @@ const LB = 0.45359237;
     await typ(Rb(0, 0), 10); await tick(0); await tick(1);
     await ev(() => { const d = window.__ironlog.state.draft; d.ex = d.ex.slice(0, 1); });
     await finish(); const hq = await modal();
-    ok(hq && hq.kind === 'finish' && /10 reps, 100×8\s+1 set filled in but not marked done/.test(hq.text) && !/hard sets?\b|No weight|Add Weight/i.test(hq.text), 'a warm-up of 10 reps with no load: Finish does not say it counts as a hard set (r54 asked for its load, saying so)', hq);
+    ok(hq && hq.kind === 'finish' && /10 reps(, 100×8)+\s+1 set filled in but not marked done/.test(hq.text) && !/hard sets?\b|No weight|Add Weight/i.test(hq.text), 'a warm-up of 10 reps with no load: Finish does not say it counts as a hard set (r54 asked for its load, saying so)', hq);
     await ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.state.draft = null; L.state.sessions = L.state.sessions.filter(q => q.date !== '2026-10-15'); L.invalidate(); L.saveNow(); L.render(); });
     // A long timed hold is asked about in seconds.
     await ev(() => { const L = window.__ironlog; L.ACT.startSession({ dataset: { day: '0', light: '0' } }); const d = L.state.draft; const b = L.newBlock('plank', L.planFor('plank', L.activeRoutine(), null), {}); d.ex = [b]; b.sets.length = 1; d._rampAsked = true; L.saveNow(); L.render(); });
@@ -462,7 +462,7 @@ const LB = 0.45359237;
     for (const sc of [undefined, 'rpe']) {
       await ev(sc => { const L = window.__ironlog; if (sc) L.state.settings.rirScale = sc; else delete L.state.settings.rirScale; L.saveNow(); }, sc);
       await ev(di => { const L = window.__ironlog; L.ACT.startSession({ dataset: { day: di, light: '1' } }); const d = L.state.draft; d.ex = d.ex.filter(b => b.exId === 'bbRow'); L.ui.tab = 'today'; L.saveNow(); L.render(); }, await dayOf('bbRow'));
-      const hd = await ev(() => { const b = document.getElementById('blk-0'); return { head: b.querySelector('.bh .small').innerText, hint: document.getElementById('strip-0').innerText.replace(/\s+/g, ' ') }; });
+      const hd = await ev(() => { const b = document.getElementById('blk-0'); return { head: b.querySelector('.bh-sub .small').innerText, hint: document.getElementById('strip-0').innerText.replace(/\s+/g, ' ') }; });
       const want = sc === 'rpe' ? 'RPE 7 or less' : '3+ RIR';
       const said = sc === 'rpe' ? 'RPE 7 or less' : '3 or more reps in reserve';
       ok(hd.head.includes('@' + want) && hd.hint.includes(said), 'a Lighter Day' + (sc ? ' on the RPE scale' : '') + ': the header says @' + want + ' and the line under it ' + said + ' (r54: the plan\'s effort in the header' + (sc ? ', and "reps in reserve" on the RPE scale' : '') + ')', hd);
@@ -736,7 +736,7 @@ const LB = 0.45359237;
         const b = { exId: pick(['bench', 'pullup', 'plank', 'c_x']), plan: pick([undefined, {}, { repMin: 6, repMax: 10 }, { repMin: '8', repMax: '12' }, { repMin: 0, repMax: 5 }, { repMin: 5 }]),
           sets: Array.from({ length: Math.floor(rnd() * 6) }, () => ({ w: pick([null, 0, 52.5, -20, 100]), r: pick([null, '', 0, 8, '8', 8.5, '10']), rir: pick([null, '', 0, 2, '1.5', undefined]), done: rnd() < 0.7, warm: pick([undefined, false, true]), drop: pick([undefined, false, true]), cal: pick([undefined, null, { at: 9, pred: 2 }]) })) };
         if (rnd() < 0.5) b.keepRR = pick([undefined, null, [6, 10]]); if (rnd() < 0.3) b.light = pick([true, false]); if (rnd() < 0.3) b.inj = pick(['chest', '', null]); if (rnd() < 0.5) b.note = pick(['', 'felt good', undefined]);
-        const a = ser(r54(b)), c = ser(L.savedEx(b)); n++; if (a !== c && bad.length < 3) bad.push({ a, c });
+        const a = ser(r54(b)), c = ser((({ wu, ...x }) => x)(L.savedEx(b))); n++; if (a !== c && bad.length < 3) bad.push({ a, c });
       }
       return { n, bad }; }, "b=>({exId:b.exId,note:b.note||'',rr:b.keepRR!==undefined?b.keepRR:(b.plan&&+b.plan.repMin>0&&+b.plan.repMax>0?[+b.plan.repMin,+b.plan.repMax]:null),light:b.light?true:undefined,...(b.inj?{inj:b.inj}:{}),sets:b.sets.filter(s=>s.done).map(s=>({w:s.w==null?0:s.w,r:+s.r,rir:s.rir==null||s.rir===''?null:+s.rir,warm:!!s.warm,drop:!!s.drop&&!s.warm,cal:s.cal&&!s.warm?s.cal:undefined}))})");
     ok(same.n === 3000 && same.bad.length === 0, 'Finish saves an exercise exactly as r54 did: r54\'s own line and savedEx agree on 3,000 random exercises, key order and blank fields included', same.bad);

@@ -7,6 +7,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { act, toTrash } from './act';
+import { pickAddDay } from './actspick';
 import { bwWarn } from './bwnudge';
 import { hasWorkout, shortNames } from './days';
 import { curRoutineB, findItem, routineClutter } from './display';
@@ -15,6 +16,7 @@ import { fmtDate, repSpan } from './format';
 import { askLines, brief, cycleState, dayMinutes, EX, invalidate, itemName, shownEx, skipped } from './live';
 import { plainTemplate } from './normalize';
 import { confirmBox, render, rerenderKeepScroll } from './page';
+import { pageDragEnd } from './pagedrag';
 import { parkedNames } from './park';
 import { itemSaid, linesChange, linesInput, maxByTyped, nextTime, setsPart } from './planlines';
 import { arr, EFFORT_TOP, LIMITS, rec, TRASH_DAYS } from './records';
@@ -36,12 +38,13 @@ import {
   trainOn,
   weekFactor
 } from './routines';
+import { libraryPart, planLibrary } from './sheetslibrary';
 import { state, ui } from './store';
 import { say, sayWith } from './toast';
 import type { Day, PlanItem, Routine } from './types';
 import { count, dayOfWeek, everyDays, numIn, today, WEEK_DAYS } from './util';
-import { dragDrop, group, minPart, navRow, pageTitle, tap } from './view';
-import type { Field, Part } from './view';
+import { dragDrop, group, minPart, navRow, pageTitle, placed, section, tabFoot, tap } from './view';
+import type { Field, Part, SortableEnd } from './view';
 import { planVolume, sessionCapNote } from './volume';
 import { syncDraftPlan } from './worksets';
 import type { Tap } from './workstate';
@@ -100,6 +103,9 @@ function itemPart(R: Routine, day: Day, di: number, it: PlanItem, ii: number): T
     skip = open || day.rest ? null : skipped(R, day, it),
     at = { day: di, i: ii };
   const swap = html`<button type="button" class="btn sm" data-act="iSwap" data-uid=${it.uid}>Swap</button>`;
+  // A place up or down its day, for a hand that can't hold and drag.
+  const arrow = (by: -1 | 1): TemplateResult =>
+    html`<button type="button" class="ib u-asflex-end" aria-label=${`Move ${ex.name} ${by < 0 ? 'up' : 'down'}`} ${tap('iMove', { ...at, by })} ?disabled=${by < 0 ? !ii : !nx}>${by < 0 ? '↑' : '↓'}</button>`;
   const editor = open
     ? html`<div class="ied">${setsPart(day, it, ex)}
 <div class="row u-mt8"><label class="field u-f1">Move To<select data-moveto=${it.uid}>${R.days.map(
@@ -109,8 +115,8 @@ function itemPart(R: Routine, day: Day, di: number, it: PlanItem, ii: number): T
               ? html`<option value=${`${i}:2`} .selected=${live(i === di && !!it.pm)}>${dayLabel(R, i)}: ${pmNameOf(d)}</option>`
               : nothing
           }`
-      )}</select></label><button type="button" class="btn u-asflex-end" data-act="iSwap" data-uid=${it.uid}>Swap</button></div>
-<div class="row u-mt8">${nx ? html`<button type="button" class=${linked ? 'btn sm noted' : 'btn sm'} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink Superset' : 'Superset with Next'}</button>` : nothing}<button type="button" class="btn sm danger u-mlauto" ${tap('iDel', at)}>Remove</button></div>
+      )}</select></label>${arrow(-1)}${arrow(1)}</div>
+<div class="row u-mt8"><button type="button" class="btn sm" data-act="iSwap" data-uid=${it.uid}>Swap</button>${nx ? html`<button type="button" class=${linked ? 'btn sm noted' : 'btn sm'} data-act="ssToggle" data-uid=${it.uid}>${linked ? 'Unlink Superset' : 'Superset with Next'}</button>` : nothing}<button type="button" class="btn sm danger u-mlauto" ${tap('iDel', at)}>Remove</button></div>
 ${linked && nx ? html`<p class="small muted">Paired with ${itemName(nx)}: alternate sets, rest once after the pair.</p>` : nothing}${ex.note ? html`<p class="small muted">${ex.note}</p>` : nothing}</div>`
     : nothing;
   // Bodyweight asked where it matters: under the day's first bodyweight lift, as in a workout, never in a message.
@@ -180,19 +186,49 @@ function othersPart(R: Routine): TemplateResult {
   }`;
 }
 
-/** Plan, as a template of the log and `ui`: the routine shown (ui.bRoutine) as a week, its workouts, and the ways to its sets a muscle, the library and the other routines. */
+/** The parts of Plan that are a row: one after another, they stand on one surface. */
+const ROWS: readonly string[] = ['schedule', 'pvol', 'library'];
+/** Plan, as a template of the log and `ui`: the routine shown (ui.bRoutine) as a week, its workouts, and the ways to its sets a muscle, the library and the other routines, in the lifter's order (Edit Sections). */
 export function viewProgram(): TemplateResult {
   const R = curRoutineB(),
     vol = planVolume(R);
-  return html`${pageTitle('', 'Plan', '')}${weekCard(R)}
-<div id="dayList">${R.days.map((d, i) => (d.rest ? nothing : dayPart(R, d, i)))}</div>
-<div class="row u-mb10"><button type="button" class="btn sm" data-act="addDayOpen" aria-haspopup="dialog">+ Workout Day</button><button type="button" class="btn sm" data-act="schedOpen" aria-haspopup="dialog">Schedule</button></div>
-${group([
-  navRow('Weekly Sets', 'pvolOpen', {
-    sub: vol.of ? `${vol.on} of ${count(vol.of, 'muscle')} on target` : 'What this routine plans for each muscle'
-  }),
-  navRow('Exercise Library', 'planLib')
-])}${othersPart(R)}`;
+  const parts = placed('program', [
+    ['routine', weekCard(R)],
+    [
+      'days',
+      html`<div id="dayList">${R.days.map((d, i) => (d.rest ? nothing : dayPart(R, d, i)))}</div>
+<div class="row u-mb10"><button type="button" class="btn sm" data-act="addDayOpen" aria-haspopup="dialog">+ Workout Day</button></div>`
+    ],
+    [
+      'schedule',
+      navRow('Schedule', 'schedOpen', { sub: R.schedule === 'weekly' ? 'Set weekdays' : 'In order, any day' })
+    ],
+    [
+      'pvol',
+      navRow('Weekly Sets', 'pvolOpen', {
+        sub: vol.of ? `${vol.on} of ${count(vol.of, 'muscle')} on target` : 'What this routine plans for each muscle'
+      })
+    ],
+    [
+      'library',
+      section({ sk: 'program:library', key: 'library', title: 'Exercise Library', body: libraryPart(), late: true })
+    ],
+    ['others', othersPart(R)]
+  ]);
+  const drawn: Part[] = [];
+  let run: Part[] = [];
+  const close = (): void => {
+    if (run.length) drawn.push(group(run));
+    run = [];
+  };
+  for (const [key, part] of parts)
+    if (key && ROWS.includes(key)) run.push(part);
+    else {
+      close();
+      drawn.push(part);
+    }
+  close();
+  return html`${pageTitle('', 'Plan', '')}${drawn}${tabFoot('program')}`;
 }
 
 /* ---------- what Plan does ---------- */
@@ -430,21 +466,34 @@ export function planChange(t: Field): boolean {
 
 /* ---------- drags ---------- */
 
-/** An exercise held and moved within its day. Sortable's element goes back where lit-html drew it first (dragDrop), after
-    it has finished with the drop and in one task, so the old order is never painted; then the log changes and Plan draws it moved. */
-export function dropItem(evt: {
-  from: HTMLElement;
-  oldIndex?: number | undefined;
-  newIndex?: number | undefined;
-}): void {
+/* Sortable's element goes back where lit-html drew it first (dragDrop), after
+   it has finished with the drop and in one task, so the old order is never painted; then the log changes and Plan draws it moved. */
+/** An exercise held and moved within its day. */
+export function dropItem(evt: SortableEnd): void {
   const di = num(evt.from.dataset.day),
     from = evt.oldIndex ?? -1,
     to = evt.newIndex ?? -1;
+  pageDragEnd(evt.item);
   setTimeout(() => {
     dragDrop();
     const d = curRoutineB().days[di];
     if (from === to || !d?.items[from]) return;
     act(() => move(d.items, from, to), { core: true });
     rerenderKeepScroll();
+  }, 0);
+}
+/** An exercise held in the library and dropped in a day: among its exercises where it is open, last where it is folded, which opens it. */
+export function dropLib(evt: SortableEnd): void {
+  const id = evt.item.dataset.ex,
+    did = evt.to.closest<HTMLElement>('.pd')?.dataset.did,
+    open = evt.to.matches('ul.items'),
+    at = open ? evt.newIndex : undefined;
+  pageDragEnd(evt.item);
+  setTimeout(() => {
+    dragDrop();
+    const di = curRoutineB().days.findIndex(d => d.id === did);
+    if (di < 0 || !id) return;
+    pickAddDay({ ...planLibrary(), day: di }, id, at);
+    if (!open && did) showDay(did);
   }, 0);
 }

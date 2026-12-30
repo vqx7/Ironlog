@@ -3,7 +3,7 @@
    blank session, the fingerprint an edit is compared by, and hints said once.
    What reads the log or the settings to fill a session (suggestions, adjustments) is the engine's. */
 
-import type { DraftBlock, DraftSet, LineMark, Session, SessionEx, Target, Unit } from './types';
+import type { DraftBlock, DraftSet, LineMark, Session, SessionEx, Target, Unit, WarmUp } from './types';
 import { unitOnGrid } from './units';
 import { uid, today, iso, PERCENT, pctOf, shareWords } from './util';
 import { LIGHTER_SET_SHARE, LIGHT_SHARE, RIR_CALL_TOP } from './formulas';
@@ -246,6 +246,11 @@ export function joinRows(into: DraftBlock, from: DraftBlock): DraftSet[] {
    keeping another device's workout): its ticked sets as typed, a blank
    load 0, the range it was planned at (or, in an edit, the range it was
    saved with), its marks, and what its target asked, the keys in the order Finish always wrote. */
+/** A warm-up row as it is kept when it isn't logged. */
+export const warmLeft = (x: DraftSet): WarmUp => {
+  const r = Number(x.r ?? x.wr ?? 0);
+  return { w: x.w ?? 0, ...(r > 0 ? { r } : {}), ...(x.u && x.w ? { u: x.u } : {}) };
+};
 /** An exercise in the session in progress as Finish saves it; an exercise with no set ticked comes back with no sets. */
 export function savedEx(b: DraftBlock): SessionEx {
   const rr: [number, number] | null =
@@ -254,7 +259,9 @@ export function savedEx(b: DraftBlock): SessionEx {
       : b.plan && Number(b.plan.repMin) > 0 && Number(b.plan.repMax) > 0
         ? [Number(b.plan.repMin), Number(b.plan.repMax)]
         : null;
-  const goal = goalOf(b);
+  const goal = goalOf(b),
+    // Left out: one never given a weight or reps.
+    wu = [...b.sets.filter(x => x.warm && !x.done && (x.w != null || x.wr)).map(warmLeft), ...(b.wk ?? [])];
   return {
     exId: b.exId,
     note: b.note || '',
@@ -283,7 +290,9 @@ export function savedEx(b: DraftBlock): SessionEx {
     ...(b.vr ? { vr: b.vr } : {}),
     ...(goal ? { goal } : {}),
     // Which line of its lift's plan it is, and the sets that line was planned at: the plan's count is the whole lift's.
-    ...(b.ln ? { ps: b.full ?? b.plan.sets, ln: b.ln } : {})
+    ...(b.ln ? { ps: b.full ?? b.plan.sets, ln: b.ln } : {}),
+    // Its warm-ups not logged, for its next workout.
+    ...(wu.length ? { wu } : {})
   };
 }
 
@@ -293,13 +302,14 @@ export function savedEx(b: DraftBlock): SessionEx {
 /** The saved exercises with each one's pictures, its variation, what it was asked and its line moved to the end of its fields. */
 export function lastFields(ex: readonly SessionEx[]): SessionEx[] {
   return ex.map(b => {
-    const { pics, vr, goal, ln, ...rest } = b;
+    const { pics, vr, goal, ln, wu, ...rest } = b;
     return {
       ...rest,
       ...(pics ? { pics } : {}),
       ...(vr ? { vr } : {}),
       ...(goal ? { goal } : {}),
-      ...(ln ? { ln } : {})
+      ...(ln ? { ln } : {}),
+      ...(wu ? { wu } : {})
     };
   });
 }

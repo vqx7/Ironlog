@@ -25,7 +25,7 @@ never cute, never vague ("do more"), never a literal reading of the rule behind 
 | check off | tick | Marking a set done with its checkmark | `finishNow` |
 | weight | load (in a sentence) | What a lift is done at. "Load" stays in the names **Load Step**, **Load Jump %** and suggested load | `greyWIn` |
 | hard set | | A working set within 4 reps of failure; every working set, where sets aren't rated. Said only where a rating says a set was not one | `hardCredit` |
-| warm-up set | ramp-up (on screen) | A lighter set before the working sets; counts nowhere | `isHardIn` |
+| warm-up set | ramp-up (on screen) | A lighter set before the working sets; counts nowhere. Last time's come back over the first set by themselves | `isHardIn`, `lastWarmsIn` |
 | drop set | | A set at about 75% straight after one, half a weekly set; never a PR or target | `isHardIn` |
 | missed set | failed set, 0-rep set | A set checked off at 0 reps: kept and shown, counts toward no volume, PR or target | `setsHeldTo` |
 | usual | normal, typical | The load and reps a lift is held to: its plan's, else what it usually does | `atUsualLoad`, `atUsualWork` |
@@ -67,6 +67,8 @@ never cute, never vague ("do more"), never a literal reading of the rule behind 
 | page (a lift's, a muscle's) | card (for these), detail | Everything about one lift or one muscle: its chart, bests, every workout, what to do | `liftPage`, `musclePage` |
 | your account | cloud, sync | Where a signed-in lifter's log is saved beside the phone | `acct`, `acctSheet` |
 | Recently Deleted | trash, bin | Deletions kept 30 days to restore | `TRASH_DAYS` |
+| section | card, panel, widget | A part of a tab under its title: a tap folds it, a hold drags it, **Edit Sections** moves or hides it | `SECTIONS`, `layoutOf` |
+| Swap For | replace, substitute | The three closest exercises to do instead, today only; **Another Lift** opens the whole list | `closestTo` |
 | ~N min | about N minutes | A workout's time estimate | `estMin` |
 
 What 2.92 found in the app's words, as counts the wording test holds and that may only fall: 243 "session" where this

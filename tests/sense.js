@@ -8,7 +8,8 @@
 //      weight, breaks, a hurt shoulder, muscles that stand still or fall) whose true strength is known, because the test sets it:
 //      every ask by the limits, that whoever does what is shown moves up, and what Today and Stats say, against the truth;
 //   4  what real programs would ask next, asked of the app;
-//   5  the numbers around a workout: warm-ups, rest, its length, weekly sets, the ready-made plans, holds, Short on Time.
+//   5  the numbers around a workout: warm-ups, rest, its length, weekly sets, the ready-made plans, holds, Short on Time;
+//   6  a log brought in from another app, on a new phone: the plan made from it, and the first workout it asks for.
 // SENSE_ONLY=2,4 runs some sections.
 // What it can't judge: how advice feels, a real person's log, and anything it isn't given a limit for.
 const { open } = require('./h');
@@ -340,6 +341,38 @@ const HOLDS = [['plank', [3, 30, 60], [60, 60, 60], [45, 75]], ['plank', [3, 30,
 const BIG = ['chest', 'quads', 'hamstrings'], BACK = ['lats', 'upperBack'];
 
 
+/* Logs as other apps export them, one lift a line, oldest workout first, each set [weight, reps]; and what a coach would take for the
+   next workout: the sets, the weight and the reps of its first set, from to. Someone who did 5s, 8s or 3s every time is asked
+   for them again with a step more (StrongLifts, Starting Strength, Madcow), one who climbs from 8 to 12 climbs on until the
+   12s are done (double progression, ACSM 2009), and one odd day, a single or a light one, is no plan (judgment). */
+const row = (w, ...rs) => rs.map(r => [w, r]), SQ = 'Squat (Barbell)', BP = 'Bench Press (Barbell)';
+const BROUGHT = [
+  ['5 x 5, 5 lb more each time', SQ, [205, 210, 215, 220, 225].map(w => row(w, 5, 5, 5, 5, 5)), 5, [230, 235], [5, 5]],
+  ['8 to 12, one workout after a step up', BP, [row(100, 8, 8, 8), row(100, 9, 9, 8), row(100, 10, 10, 9), row(100, 11, 10, 10), row(100, 12, 11, 11), row(100, 12, 12, 12), row(105, 8, 8, 8)], 3, [105, 105], [8, 9]],
+  ['8 to 12, halfway up', BP, [row(100, 8, 8, 8), row(100, 10, 10, 9), row(100, 12, 12, 12), row(105, 8, 8, 8), row(105, 10, 9, 9)], 3, [105, 105], [10, 11]],
+  ['curls of 6 to 10, just up', 'Bicep Curl (Dumbbell)', [row(25, 6, 6, 6), row(25, 8, 7, 7), row(25, 10, 9, 8), row(25, 10, 10, 10), row(30, 6, 6, 6)], 3, [30, 30], [6, 7]],
+  ['falling from 8 to 5 at one weight', SQ, [row(225, 8, 8, 8), row(225, 8, 7, 7), row(225, 7, 7, 6), row(225, 6, 6, 6), row(225, 5, 5, 5)], 3, [200, 225], [5, 8]],
+  ['8s, and one bad day', SQ, [row(225, 8, 8, 8), row(225, 8, 8, 8), row(225, 8, 8, 8), row(225, 5, 5, 5)], 3, [215, 225], [5, 8]],
+  ['heavier for fewer each time', SQ, [row(185, 8, 8, 8), row(195, 8, 8, 8), row(205, 7, 7, 7), row(215, 6, 6, 6), row(225, 5, 5, 5)], 3, [220, 230], [5, 6]],
+  ['5s, then one heavy single', BP, [row(215, 5, 5, 5), row(220, 5, 5, 5), row(225, 5, 5, 5), row(265, 1)], 3, [225, 235], [5, 5]],
+  ['5s, then one heavy double', BP, [row(215, 5, 5, 5), row(220, 5, 5, 5), row(225, 5, 5, 5), row(250, 2)], 3, [225, 235], [5, 5]],
+  ['8s, then one heavy 4', BP, [row(205, 8, 8, 8), row(205, 8, 8, 8), row(215, 8, 8, 8), row(225, 8, 8, 8), row(255, 4)], 3, [225, 235], [8, 8]],
+  ['5s, a miss, then a single', BP, [row(215, 5, 5, 5), row(220, 5, 5, 5), row(225, 5, 5, 5), row(230, 4, 3, 3), row(265, 1)], 3, [210, 230], [5, 5]],
+  ['5s, a miss, then a single missed', BP, [row(215, 5, 5, 5), row(220, 5, 5, 5), row(225, 5, 5, 5), row(230, 4, 3, 3), row(275, 0)], 3, [210, 230], [5, 5]],
+  ['5s, the last ones missed', BP, [row(215, 5, 5, 5), row(220, 5, 5, 5), row(225, 5, 5, 5), row(230, 5, 4, 3)], 3, [225, 230], [5, 5]],
+  ['5s, then one set and home', BP, [row(215, 5, 5, 5), row(220, 5, 5, 5), row(225, 5, 5, 5), row(230, 3)], 3, [210, 230], [5, 5]],
+  ['8s, a single in between', BP, [row(205, 8, 8, 8), row(205, 8, 8, 8), row(255, 1), row(210, 8, 8, 8)], 3, [210, 215], [8, 8]],
+  ['8s, the last day light', BP, [row(205, 8, 8, 8), row(210, 8, 8, 8), row(215, 8, 8, 8), row(135, 8, 8, 8)], 3, [215, 225], [8, 8]],
+  ['triples going up', SQ, [275, 280, 285, 290, 295].map(w => row(w, 3, 3, 3)), 3, [300, 305], [3, 3]],
+  ['one set of 20', SQ, [185, 190, 195, 200].map(w => row(w, 20)), 1, [205, 210], [15, 20]],
+  ['raises of 12 to 15, a step up too big', 'Lateral Raise (Dumbbell)', [row(15, 12, 12, 12), row(15, 13, 12, 12), row(15, 15, 14, 13), row(15, 15, 15, 15), row(20, 10, 9, 8)], 3, [15, 20], [10, 15]],
+  ['pull-ups, fewer each set', 'Pull Up', [row(0, 8, 7, 6), row(0, 9, 7, 6), row(0, 9, 8, 7), row(0, 10, 8, 7)], 3, [0, 0], [10, 11]],
+  ['3 x 5 after warm-ups nobody marked', SQ, [205, 210, 215, 220, 225].map(w => [[135, 5], [w - 40, 3], [w - 20, 1], ...row(w, 5, 5, 5)]), 3, [230, 235], [5, 5]],
+  ['3 x 8 after a set of 10 and one of 5', BP, [155, 160, 165, 170].map(w => [[95, 10], [w - 30, 5], ...row(w, 8, 8, 8)]), 3, [175, 180], [8, 8]],
+  ['3 x 8, a little more each set', BP, [205, 210, 215].map(w => [[w - 40, 8], [w - 20, 8], [w, 8]]), 3, [195, 220], [8, 8]],
+  ['a pyramid up', BP, [185, 190, 195].map(w => [[135, 12], [155, 10], [175, 8], [w, 6]]), 4, [155, 200], [6, 12]]
+];
+
 (async () => {
   if (run(1)) {
     for (const l of ASK) {
@@ -465,6 +498,24 @@ const BIG = ['chest', 'quads', 'hamstrings'], BACK = ['lats', 'upperBack'];
       ok(kept && kept.now && kept.now !== kept.was && kept.after === kept.before, '5. Short on Time cuts a lift to fewer sets, and the lift swapped in keeps that many [judgment]', kept);
     }
     ok(!P.errors.length, '4 and 5. no page error', P.errors.slice(0, 3)); await P.browser.close();
+  }
+  if (run(6)) {
+    const said = [], errors = await atOnce('2026-12-16T10:00:00', () => {}, null, BROUGHT, async (P, [name, lift, days, sets, w, r]) => {
+      const lines = ['Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Notes'];
+      days.forEach((d, i) => { const on = new Date(Date.parse('2026-12-14T12:00:00Z') - 4 * (days.length - 1 - i) * 864e5).toISOString().slice(0, 10); d.forEach(([a, b], k) => lines.push(`${on} 18:00:00,Day A,${lift},${k + 1},${a},${b},`)); for (const k of [1, 2, 3]) lines.push(`${on} 18:00:00,Day A,Bent Over Row (Barbell),${k},135,10,`); });
+      const got = await P.page.evaluate(async text => {
+        const L = window.__ironlog, wait = () => new Promise(f => setTimeout(f, 60)), tap = q => document.querySelector(`#modal ${q}`)?.click();
+        L.state = L.normalize({}); L.invalidate(); L.saveNow(); L.render(); if (L.ui.modal) L.ACT.mClose(); L.ACT.impOpen(); await wait();
+        const t = document.getElementById('impText'); t.value = text; t.dispatchEvent(new Event('input', { bubbles: true })); tap('[data-act="impRead"]'); await wait(); tap('[data-u="lb"]'); await wait(); tap('[data-act="impGo"]'); await wait(); await wait();
+        const S = L.state, R = L.activeRoutine(), id = S.sessions.at(-1)?.ex.map(b => b.exId).find(x => x !== 'bbRow') ?? S.sessions[0]?.ex.map(b => b.exId).find(x => x !== 'bbRow'), d = R.days.find(x => x.items.some(i => i.exId === id)), it = d?.items.find(i => i.exId === id); if (!it) return { n: S.sessions.length, id };
+        const b = L.newBlock(id, { ...it }, { before: '2026-12-18', day: d.id }); S.draft = { id: 'dd', date: '2026-12-18', dayName: 'x', dayId: d.id, ex: [b], cardio: [], notes: '' };
+        const rows = b.sets.map((x, i) => [Math.round((L.effW(b, i, '2026-12-18') || 0) / 0.45359237 * 10) / 10, L.greyR(b, i)]); S.draft = null; return { id, plan: `${it.sets} x ${it.repMin}-${it.repMax}`, rows, n: S.sessions.length };
+      }, lines.join('\n'));
+      const good = got.rows && got.rows.length === sets && got.rows[0][0] >= w[0] - EPS && got.rows[0][0] <= w[1] + EPS && got.rows[0][1] >= r[0] && got.rows[0][1] <= r[1];
+      said.push([name, good, got]);
+    });
+    for (const [name, , , sets, w, r] of BROUGHT) { const [, good, got] = said.find(x => x[0] === name); ok(good, `6. brought in, ${name}: ${sets} ${sets > 1 ? 'sets' : 'set'} next, ${w[0] === w[1] ? w[0] : w.join(' to ')} lb for ${r[0] === r[1] ? r[0] : r.join(' to ')}`, got); }
+    ok(!errors.length, '6. no page error', errors.slice(0, 3));
   }
   /* A limit that was never put to anything holds nothing. */
   if (!ONLY) for (const l of ASK) ok(count[l.id] > 200, `every limit was put to the app: ${l.id}, ${count[l.id]} times`);

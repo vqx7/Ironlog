@@ -152,9 +152,13 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     // R70-4, the review of r70: Layout's Default layout tip says what the button does now.
     const tip = await F.page.evaluate(() => { const L = window.__ironlog; L.ui.tab = 'settings'; L.render(); L.ACT.setOpen({ dataset: { g: 'look' } }); const b = document.querySelector('[data-act="layoutDefault"]'); return b && b.getAttribute('data-tip') ? b.getAttribute('data-tip').replace(/\*\*/g, '') : null; }); // as shown: the marks gone
     ok(!!tip && !/Schedule/.test(tip) && /At a Glance, Coach, and Body hidden on Today/.test(tip) && fresh.hidden.length === 3, '2. R70-4: the Default layout tip no longer says Schedule is hidden', { tip, hidden: fresh.hidden });
-    // A phone's own layout with Schedule hidden, saved and opened again: it stays hidden.
-    const kept = await F.page.evaluate(() => { const L = window.__ironlog; const S = L.state; S.settings.hidden = ['program:schedule']; L.state = L.normalize(S); L.saveNow(); L.ui.tab = 'program'; L.ui.pages = []; L.render(); return { hidden: L.state.settings.hidden.slice(), shown: !!document.querySelector('#view [data-act="schedOpen"]') }; });
-    ok(kept.hidden.includes('program:schedule') && kept.shown, '2. a phone whose layout hides Schedule keeps that in its log, and Plan offers Schedule all the same (a guard)', kept);
+    // The mark a new install was given from r28 to r69, saved and opened again: it stays in the log, and Plan shows Schedule all the
+    // same, as in 3.0. Switched off in Edit Sections (3.1), it is gone from Plan, and its button at the foot brings it back.
+    const kept = await F.page.evaluate(async () => { const L = window.__ironlog; const S = L.state; S.settings.hidden = ['program:schedule']; L.state = L.normalize(S); L.saveNow(); L.ui.tab = 'program'; L.ui.pages = []; L.render(); const on = () => !!document.querySelector('#view [data-act="schedOpen"]');
+      const out = { hidden: L.state.settings.hidden.slice(), shown: on() };
+      document.querySelector('#moreLine [data-act="secEdit"]').click(); document.querySelector('#view [data-act="secSwitch"][data-k="program:schedule"]').click(); L.state = L.normalize(JSON.parse(JSON.stringify(L.state))); L.ui.pages = []; L.render();
+      out.off = !on(); document.querySelector('#moreLine [data-act="secShow"][data-k="program:schedule"]').click(); out.back = on(); return out; });
+    ok(kept.hidden.includes('program:schedule') && kept.shown && kept.off && kept.back, '2. Schedule hidden by an old default stays on Plan; switched off by the lifter it goes, and a tap at the foot brings it back', kept);
     await F.page.close();
   }
 
@@ -180,7 +184,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       const want = rows.map(x => { const t = latest(x.id); return t ? { w: t.w, r: +t.r } : null; });
       const sub = sec.querySelector('.sec-s').textContent;
       const hidden = L.state.settings.hidden.includes('today:moving');
-      return { sec: true, rows, mv, want, sub, first: document.querySelector('#view details.sec').dataset.sk, hidden, wide: (document.getElementById('page')||document.documentElement).scrollWidth };
+      return { sec: true, rows, mv, want, sub, first: [...document.querySelectorAll('#view details.sec')].slice(0, 2).map(e => e.dataset.sk).join(), hidden, wide: (document.getElementById('page')||document.documentElement).scrollWidth };
     });
     ok(r.sec && r.rows.length === Math.min(3, r.mv.length) && r.rows.every((x, i) => x.id === r.mv[i]), '4. 364 b-2: Today shows Lifts Moving, the lifts Stats\'s summary and the coach call rising, in their order, three at most (r69: no section)', r);
     if (r.sec) {
@@ -189,7 +193,7 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
       // The set as the app writes a set (setShort through the hook), against the log's own latest heaviest set.
       const sets = await pg.evaluate(w => { const L = window.__ironlog; return w.map((t, i) => { const id = [...document.querySelectorAll('#view .mvrow')][i].dataset.ex; return { shown: document.querySelectorAll('#view .mvrow')[i].querySelector('.mvset').textContent, want: t ? L.setShortOf(id, t.w, t.r) : null }; }); }, r.want);
       ok(sets.every(x => x.want && x.shown === x.want), '4. each set is the latest session\'s heaviest working set, read from the log', sets);
-      ok(r.first === 'today:moving' && !r.hidden && r.wide <= 390, '4. first on Today, not hidden, no sideways scroll at 390 px', r);
+      ok(r.first === 'today:session,today:moving' && !r.hidden && r.wide <= 390, '4. first on Today under the workout, not hidden, no sideways scroll at 390 px', r);
       // Opened as a thumb opens it, by its title; then a tap on a lift opens it on Stats.
       await pg.click('#view [data-sk="today:moving"] summary'); await pg.waitForSelector('#view .mvrow', { state: 'visible' });
       await pg.click('#view .mvrow');
@@ -339,26 +343,26 @@ const routine = n => ({ id: 'Rb', name: 'Chest', schedule: 'weekly', days: [{ id
     const pg = T.page;
     const r = await pg.evaluate(() => {
       const L = window.__ironlog; const S = L.state; S.settings.onboarded = true; L.makeDemo(); for (const x of L.state.sessions) delete x.demo;
-      L.state.settings.hidden = []; L.invalidate(); L.saveNow();
+      L.state.settings.hidden = []; L.state.settings.lay = 1; L.invalidate(); L.saveNow();
       // 3.0: each tab's sections are listed on its own "Edit Sections" page, a row and a switch each.
       const listed = [];
-      for (const t of ['today', 'dash', 'history', 'settings']) { L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.secEdit({ dataset: { v: t } }); document.querySelectorAll('#secList [data-act="secSwitch"]').forEach(b => listed.push(`${t}:${b.closest('[data-mkey]').dataset.mkey}`)); }
-      const drawn = new Set(), sections = [];
-      for (const t of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = t; L.ui.pages = []; L.render(); document.querySelectorAll('#view [data-sk]').forEach(e => { drawn.add(e.dataset.sk); if (e.matches('details.sec, .pvw')) sections.push(e.dataset.sk); }); }
-      // Settings' two are rows on its pages: drawn when what the pages say changes as one is hidden.
-      const pages = () => ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'].map(g => { L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g } }); return document.getElementById('view').textContent; }).join('|');
-      for (const k of ['settings:rir', 'settings:bands']) { L.state.settings.hidden = []; const shown = pages(); L.state.settings.hidden = [k]; if (pages() !== shown) drawn.add(k); }
+      for (const t of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = 'settings'; L.ui.pages = []; L.render(); L.ACT.secEdit({ dataset: { v: t } }); document.querySelectorAll('#view .sct [data-act="secSwitch"]').forEach(b => listed.push(`${t}:${b.closest('[data-mkey]').dataset.mkey}`)); }
+      const sections = [];
+      for (const t of ['today', 'program', 'dash', 'history', 'settings']) { L.ui.tab = t; L.ui.pages = []; L.render(); document.querySelectorAll('#view details.sec').forEach(e => sections.push(e.dataset.sk)); }
+      // Drawn when what the tab says, Settings' pages with it and the line at its foot without it, changes as the section is switched off.
+      const said = () => { document.getElementById('moreLine')?.remove(); return document.getElementById('view').textContent; };
+      const says = t => { L.ui.tab = t; L.ui.pages = []; L.render(); return [said(), ...(t === 'settings' ? ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'] : []).map(g => { L.ui.pages = []; L.render(); L.ACT.setOpen({ dataset: { g } }); return said(); })].join('|'); };
+      const drawn = new Set(listed.filter(k => { const t = k.split(':')[0]; L.state.settings.hidden = []; const shown = says(t); L.state.settings.hidden = [k]; return says(t) !== shown; }));
       L.state.settings.hidden = []; L.ui.pages = []; L.render();
       return { listed, drawn: [...drawn], sections };
     });
     // Sections drawn only when there is something in them (an injury, cardio, something deleted).
-    const onlyWithContent = ['today:injuries', 'history:cardio', 'history:trash'];
-    // Each tab's core sections, never hidden by design: the routine and its days, the sessions, and Settings' own
-    // (Appearance since 2.34, split from General, L-3).
-    const core = ['program:routine', 'program:days', 'history:sessions', 'settings:profile', 'settings:general', 'settings:look', 'settings:gym', 'settings:layout', 'settings:data', 'settings:help'];
+    const onlyWithContent = ['today:injuries', 'program:others', 'history:cardio', 'history:trash'];
+    // Never hidden by design, so in no list: History's workouts.
+    const core = ['history:sessions'];
     const missingDrawn = r.listed.filter(k => !r.drawn.includes(k) && !onlyWithContent.includes(k));
     const unlisted = r.sections.filter(k => !r.listed.includes(k) && !core.includes(k));
-    ok(r.listed.length > 0 && !missingDrawn.length && !unlisted.length && r.listed.includes('today:moving'), '9. AUD-70 (b): Layout lists every section a lifter can hide, each drawn on its tab, Lifts Moving among them; every other section is a core one', { missingDrawn, unlisted, listed: r.listed });
+    ok(r.listed.length > 0 && !missingDrawn.length && !unlisted.length && r.listed.includes('today:moving'), '9. AUD-70 (b): Edit Sections lists every section a lifter can hide, each drawn on its tab and gone once switched off, Lifts Moving among them; every other section is a core one', { missingDrawn, unlisted, listed: r.listed });
     // (c) An old single set through Import.
     await pg.evaluate(() => { const L = window.__ironlog; L.state.sessions = L.state.sessions.filter(x => !x.ex.some(e => e.exId === 'bench')); L.state.settings.unit = 'lb'; L.invalidate(); L.saveNow(); L.ACT.impOpen(); });
     await pg.waitForSelector('#impText');

@@ -250,7 +250,7 @@ const FILE = process.argv[2] || 'index.html';
     const ten = ['2026-08-06', '2026-08-13', ...thursdays];
     await log(ten.map((d, i) => sesM('s' + i, d, [['bench', [6, 10], [[100, 8], [100, 8]]]])), { unit: 'kg' });
     const h = await ev(() => { const L = window.__ironlog; L.invalidate(); const t = window.__t.lift('bench'); L.ACT.guideOpen({ dataset: { g: 'numbers' } }); const guide = (/No Gain: [^.]*\./.exec(document.getElementById('modal').textContent.replace(/\s+/g, ' ')) || [''])[0]; L.ACT.mClose(); return { text: t.stand, tip: t.tip, next: t.next, guide, word: L.IDX().exStats.bench.trend.word }; });
-    ok(h.word === 'flat' && /Around 100×8 for 9 weeks\b/.test(h.text) && /(^| )No gain in 9 weeks\. About 0% a week, give or take 0\.1%, by weight and reps over 10 workouts\.$/.test(h.tip) && /\bNo gain in 9 weeks\./.test(h.next) && /^No Gain: a lift you keep training that hasn't gone up in 8 weeks or more\./.test(h.guide), 'a bench press flat at 100 x 8, 8 for ten Thursdays: its headline on Stats says no gain over 9 weeks, the stretch its line covers, and its tip gives the rule (r53: "Stalled for 3 weeks")', h);
+    ok(h.word === 'flat' && /Around 100×8 for 9 weeks\b/.test(h.text) && /(^| )No gain in 9 weeks\. About 0% a week, give or take 0\.1%, by weight and reps over 10 workouts\.$/.test(h.tip) && /\bNo gain in 9 weeks\./.test(h.next) && /^No Gain: a lift you keep training that hasn't gone up, or had a PR, in 8 weeks or more\./.test(h.guide), 'a bench press flat at 100 x 8, 8 for ten Thursdays: its headline on Stats says no gain over 9 weeks, the stretch its line covers, and its tip gives the rule (r53: "Stalled for 3 weeks")', h);
     // Machine curls, on no day of the routine, at 30 kg for 15, 15, 15, the top of a 10 to 15 range, for ten Thursdays: what comes next is more weight.
     const mc = await ev(() => { const L = window.__ironlog; const R = L.activeRoutine(); return !R.days.some(d => d.items.some(i => i.exId === 'machCurl')) && L.state.exercises.some(e => e.id === 'machCurl'); });
     await log(ten.map((d, i) => sesM('l' + i, d, [['machCurl', [10, 15], [[30, 15], [30, 15], [30, 15]]]])), { unit: 'kg' });
@@ -327,7 +327,7 @@ const FILE = process.argv[2] || 'index.html';
     const swap = await mwf('2026-09-28', { swap: 4 });
     ok(swap.weeks === 1 && swap.chest === 5 && swap.st.chest === 'under' && /^Finish all your chest sets\. Chest: 5 weekly sets lately\./.test(swap.coach), 'an A day due and B trained instead in that one full week: the A day\'s chest sets were due and not done, so chest reads below target', swap);
     const free = await mwf('2026-09-14', { free: true });
-    ok(free.st.chest === 'track' && !/Chest/.test(free.coach) && /No targets set/.test(free.short), 'the same log with Today starting a blank session: no plan is followed, so its sets are counted with no number to reach', free);
+    ok(free.st.chest === 'track' && !/Chest/.test(free.coach) && free.short === '' && /\btrack\b/.test(free.row) && !/Target/.test(free.legend), 'the same log with Today starting a blank session: no plan is followed, so its sets are counted with no number to reach', free);
     await ev(() => { const L = window.__ironlog; const S = L.state; S.settings.todayStart = undefined; S.routines = S.routines.filter(r => r.name !== 'Strength, 5 x 5'); S.activeRoutineId = S.routines[0].id; S.sessions = []; S.draft = null; L.invalidate(); L.saveNow(); });
   }
 

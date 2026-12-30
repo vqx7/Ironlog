@@ -15,12 +15,11 @@ import {
   appU,
   blocks,
   dayStates,
-  EX,
   freeMode,
   fullWeeks,
-  IDX,
   lastLighterWeek,
   logBack,
+  pushes,
   sortedSessions,
   streakWhy,
   weekFrom,
@@ -29,7 +28,8 @@ import {
   weekStreak
 } from './live';
 import type { DayState } from './due';
-import { daySaid, fmtBig, fmtDateLong, noLog, tonnageNow } from './display';
+import { daySaid, fmtBig, fmtDateLong, noLog, planWaits, tonnageNow } from './display';
+import { bwLiftDone } from './bwnudge';
 import { closeX } from './sheetsmisc';
 import { state } from './store';
 import { act } from './act';
@@ -44,8 +44,15 @@ const GRID_WEEKS = 4;
 const CARDIO_WEEKS = 8;
 /* How a bodyweight lift is counted, said once on Stats, under Weight Lifted, the one total they are in (V, 2026-12-15:
    the workout shows the sets as done, and only Stats, where totals are, says a share was applied). */
-const BW_SAID =
-  'Bodyweight lifts count too: all of your bodyweight on pull-ups, chin-ups, and dips, and part of it on the rest.';
+/** The line under Weight Lifted on how bodyweight lifts are counted, with what was used before the first weigh-in; nothing without such a lift logged. */
+function bwSaid(): Part {
+  if (!bwLiftDone()) return nothing;
+  const first = firstDate(state.bodyweights);
+  const said = !first
+    ? 'Bodyweight lifts count only the weight you add until you log your bodyweight.'
+    : `Bodyweight lifts count too: all of your bodyweight on pull-ups, chin-ups, and dips, and part of it on the rest.${bwLiftDone(first) ? ` Workouts before your first weigh-in, ${fmtDate(first)}, use that one.` : ''}`;
+  return html`<p class="small muted u-m8-0-0">${said}</p>`;
+}
 
 /* ---------- the streak and the days ---------- */
 
@@ -125,9 +132,9 @@ function blockMin(x: Block): string {
   const mins = state.sessions.filter(s => s.date >= x.from && s.date <= x.to).flatMap(s => s.durMin || []);
   return mins.length >= TIMED_LEAST ? `${Math.round(mins.reduce((a, m) => a + m, 0) / mins.length)} min` : '–';
 }
-/** A block's weeks missed and left out, in words. */
+/** A block's weeks missed and left out, in words; none is called missed with "Push Me to Progress" off. */
 const blockLeft = (x: Block): string =>
-  [x.missed ? `${count(x.missed, 'week')} missed` : '', leftOutTxt(x.light, x.rest, x.brk)]
+  [x.missed && pushes() ? `${count(x.missed, 'week')} missed` : '', leftOutTxt(x.light, x.rest, x.brk)]
     .filter(Boolean)
     .join(' and ');
 
@@ -184,9 +191,7 @@ function liftedPart(): TemplateResult {
   return html`<h4 class="gl" id="sub-load">Weight Lifted ${tipButton(
     "Weight times reps, without warm-ups. It can drop when you go heavier for fewer reps, so don't read it as progress on its own.",
     'About weight lifted'
-  )}</h4>${kv('This week so far', of(t.now))}${kv('Same day last week', of(t.prev))}${kv('All of last week', of(t.prevFull))}${
-    Object.keys(IDX().byEx).some(id => EX(id).bw) ? html`<p class="small muted u-m8-0-0">${BW_SAID}</p>` : nothing
-  }${rangeChips('vol', weeksSpan(firstDate(state.sessions), weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartsLoading()}`;
+  )}</h4>${kv('This week so far', of(t.now))}${kv('Same day last week', of(t.prev))}${kv('All of last week', of(t.prevFull))}${bwSaid()}${rangeChips('vol', weeksSpan(firstDate(state.sessions), weekStart), CHART_WEEKS)}<div class="chartbox"><canvas id="chVol"></canvas></div>${chartsLoading()}`;
 }
 /** Cardio and mobility, minutes a week, where any is logged. */
 function cardioPart(): Part {
@@ -212,18 +217,23 @@ function foldSaid(): Part {
   const w = weekStats(),
     { weeks, best } = weekStreak();
   return [
-    w.planDays > 0 && !freeMode() ? `${w.doneDays} of ${w.planDays} this week` : `${w.doneDays} this week`,
+    w.planDays > 0 && !freeMode() && !planWaits()
+      ? `${w.doneDays} of ${w.planDays} this week`
+      : `${w.doneDays} this week`,
     weeks ? `${weeks}-week streak` : best ? `best streak ${count(best, 'week')}` : ''
   ]
     .filter(Boolean)
     .join(' · ');
 }
-/** The planned workouts done over the last full weeks. */
+/** The planned workouts done over the last full weeks, out of how many while the app pushes. */
 function plannedPart(): Part {
   const { weeks, done, need } = adherence(),
     planned = !freeMode() && activeRoutine().days.some(d => !d.rest);
   return planned && weeks && need > 0
-    ? kv(`Planned workouts, ${count(weeks, 'week')}`, `${Math.round(done)} of ${Math.round(need)}`)
+    ? kv(
+        `Planned workouts, ${count(weeks, 'week')}`,
+        pushes() ? `${Math.round(done)} of ${Math.round(need)}` : `${Math.round(done)} done`
+      )
     : nothing;
 }
 /** Consistency. */

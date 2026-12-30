@@ -141,7 +141,7 @@ function strongCsv() {
       // A 1RM only for compound lifts.
       L.state.sessions = ['2026-09-06', '2026-09-13', '2026-09-20', '2026-09-27'].map((d, i) => S('l' + i, d, 'dbLateral', [[20 + i * 2.5, 12, 1], [20 + i * 2.5, 12, 1]])); L.invalidate();
       out.iso = window.__t.lift('dbLateral').stand;
-      // Weight lifted from the bodyweight known at the time.
+      // Weight lifted before the first weigh-in goes by it.
       L.state.sessions = [S('w1', '2026-09-20', 'pullup', [[0, 10, 1], [0, 10, 1]])]; L.state.bodyweights = []; L.invalidate();
       const v0 = L.IDX().sessVol[0].vol; L.state.bodyweights = [{ id: 'bw', date: '2026-10-04', kg: 80 }]; L.invalidate(); out.bw = { v0, v1: L.IDX().sessVol[0].vol };
       // Average session length needs 3 timed sessions.
@@ -152,7 +152,7 @@ function strongCsv() {
     ok(!r.light.includes('Rep PR'), '40 x 10 after 95 x 5 is not a rep PR', r.light);
     ok(r.best.heavy === '2026-09-25' && /^Barbell Back Squat\nHeaviest, Sep 25 · [^\n]*\n270×5$/.test(r.best.txt || ''), 'the heaviest set shows the date it was set, not the latest session', r.best);
     ok(r.iso && !/Best estimate/i.test(r.iso) && /Best set/.test(r.iso), 'an isolation lift shows its best set, not a 1RM', r.iso);
-    ok(r.bw.v0 === r.bw.v1, 'a weigh-in logged today does not change weight lifted in an earlier session', r.bw);
+    ok(r.bw.v0 === 0 && r.bw.v1 === 80 * 20, 'the first weigh-in counts for the pull-ups done before it: 20 reps at 80 kg', r.bw);
     ok(r.len1 === null, 'no average session length from one timed session', r.len1);
 
     /* The PR toast never reads wrong beside a higher overall best: only a set stronger than every earlier one, by weight
@@ -223,7 +223,7 @@ function strongCsv() {
     await ev(() => { const L = window.__ironlog; L.state.sessions = []; L.invalidate(); });
 
     // A deload week is not averaged into weekly volume.
-    const av = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const S = (id, d, n, dl) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', deload: !!dl, ex: [{ exId: 'bench', sets: Array.from({ length: n }, () => ({ w: 100 * LB, r: 8, rir: 1, warm: false })) }] });
+    const av = await ev(() => { const L = window.__ironlog; const LB = 0.45359237; const S = (id, d, n, dl) => ({ id, date: d, dayIdx: 0, dayId: null, dayName: 'A', routineId: '', free: true, notes: '', deload: !!dl, ex: [{ exId: 'bench', rr: [6, 10], sets: Array.from({ length: n }, () => ({ w: 100 * LB, r: 8, rir: 1, warm: false })) }] });
       // From 17 August, so the week reached for is not the log's first, which the averages leave out since r54.
       L.state.sessions = [S('az', '2026-08-17', 12), S('a0', '2026-08-24', 12), S('a1', '2026-08-31', 12), S('a2', '2026-09-07', 12), S('a3', '2026-09-14', 12), S('a4', '2026-09-21', 6, true), S('a5', '2026-09-28', 12)]; L.invalidate(); const a = L.actualAvg4(); return { chest: a.chest, weeks: a._weeks }; });
     ok(av.chest === 12 && av.weeks === 4, 'the weekly average skips the deload week and reaches one week further back', av);

@@ -6,10 +6,10 @@
 
 import type { LineMark, Plan, Routine, Day, PlanItem, Session } from './types';
 import { cardsOf } from './session';
-import type { Exposure, Model } from './model';
+import type { ExPoint, Exposure, Model } from './model';
 import { EXIn, freeModeIn, itemNameIn } from './model';
-import { andList, isDate, count } from './util';
-import { offTarget } from './formulas';
+import { andList, isDate, count, EPS_SAME, median } from './util';
+import { atLoad, offTarget, WORK_FLOOR, workLoad } from './formulas';
 import { IDXIn } from './logindex';
 import { dayWorkout, defPlanIn, profRuleIn, routinePlanIn, DEFAULT_PLAN, fixSupersets, partOf } from './routines';
 import { setsSaid } from './linewords';
@@ -30,6 +30,75 @@ import { setsSaid } from './linewords';
    session stopped at half its sets would, and an exercise added to a past
    workout would read sessions after it. Never done in full, the default. plain (the pace model) reads past sessions
    without this, as without the profile. */
+/* The sets and reps a lift was done for, read from its workouts where none kept them, as in a log brought in from another
+   app. The last one alone says too little: 8s right after the weight went up belong to 8 to 12, and one heavy single is no
+   plan. So its last DONE_FOR.last full workouts are read, each by its middle set: one number where all of them but one came
+   to it (a miss is part of such a plan), else the narrowest range lifters write that holds them all, else all but one.
+   Where none does, the oldest is left out and the rest are read again, so a plan changed weeks ago isn't read into the new
+   one. Its sets are those of the latest workout done for them, but for warm-ups nobody marked: a set under WORK_FLOOR of the
+   day's heaviest, and one on the way up to sets at one weight, lighter than NEAR of it or for fewer reps than they were
+   (135 x 5, 185 x 3 and 205 x 1 before 225 for 3 x 5). All of it a convention. */
+/** How many of a lift's last workouts are read for its reps, how many it takes to tell a number or an odd one out, the most reps a plan is made of, the numbers lifters write on one, and the ranges, by how wide and each one's fewest, the narrowest first (2: 1 to 3, 3 to 5). */
+const DONE_FOR: {
+  last: number;
+  tell: number;
+  most: number;
+  one: readonly number[];
+  ranges: readonly (readonly [number, readonly number[]])[];
+} = {
+  last: 6,
+  tell: 3,
+  most: 30,
+  one: [3, 5, 6, 8, 10, 12, 15, 20],
+  ranges: [
+    [2, [1, 3, 4, 6, 8, 10]],
+    [3, [5, 12]],
+    [4, [6, 8]],
+    [5, [10, 15]],
+    [10, [20]]
+  ]
+};
+/** How near its working weight a set before it is done as one of the working sets. */
+const NEAR = 0.9;
+/** A workout's sets of a lift without the warm-ups nobody marked (above). */
+function workDone(pts: readonly ExPoint[]): ExPoint[] {
+  const top = Math.max(...pts.map(p => p.load)),
+    sets = atLoad(pts, workLoad(pts)),
+    from = sets.length > 1 ? pts.indexOf(sets[0]) : 0,
+    few = Math.min(...sets.map(p => p.r));
+  return pts.filter(
+    (p, i) =>
+      (!(top > 0) || p.load >= top * WORK_FLOOR - EPS_SAME) &&
+      (i >= from || p.load >= sets[0].load || (p.load >= sets[0].load * NEAR - EPS_SAME && p.r >= few))
+  );
+}
+/** The sets and the reps a lift was done for by its workouts `xs`, oldest first (above), and the workout its sets are of; null with none. */
+export function doneFor(xs: readonly Exposure[]): { sets: number; repMin: number; repMax: number; x: Exposure } | null {
+  const full = xs.filter(x => !offTarget(x));
+  const days = (full.length ? full : xs).slice(-DONE_FOR.last).flatMap(x => {
+    const at = workDone(x.pts),
+      r = median(at.map(p => p.r));
+    return r ? [{ x, r: Math.min(r, DONE_FOR.most), sets: at.length }] : [];
+  });
+  const one = DONE_FOR.one.map(n => ({ lo: n, hi: n })),
+    ranges = DONE_FOR.ranges.flatMap(([wide, from]) => from.map(lo => ({ lo, hi: lo + wide })));
+  for (let i = 0; i < days.length; i++) {
+    const of = days.slice(i),
+      n = of.length,
+      told = n >= DONE_FOR.tell;
+    const holding = (q: { lo: number; hi: number }): typeof of => of.filter(x => x.r >= q.lo && x.r <= q.hi);
+    const best =
+      (told && one.find(q => holding(q).length >= n - 1)) ||
+      ranges.find(q => holding(q).length === n) ||
+      (told && ranges.find(q => holding(q).length === n - 1));
+    if (best) {
+      const { x, sets } = holding(best)[holding(best).length - 1];
+      return { sets, repMin: best.lo, repMax: best.hi, x };
+    }
+  }
+  return null;
+}
+
 /** The plan a lift is done at: the routine's, else its own last full session's sets and range, else its default. */
 export function planForIn(
   M: Model,
@@ -54,8 +123,10 @@ export function planForIn(
   const own = [x, ...(x.others ?? [])].filter(o => !o.share),
     most = own.reduce<Exposure | null>((a, o) => (a && a.pts.length >= o.pts.length ? a : o), null);
   if (!most) return base;
-  const range = most.rr && !profRuleIn(M, EXIn(M, exId)) ? { repMin: most.rr[0], repMax: most.rr[1] } : {};
-  return { ...base, ...range, sets: most.pts.length };
+  // Its workouts since the last that kept its reps kept none: they say them, and its sets.
+  const did = most.rr || EXIn(M, exId).timed ? null : doneFor(xs.slice(xs.reduce((k, q, i) => (q.rr ? i + 1 : k), 0)));
+  const [repMin, repMax] = most.rr ?? (did ? [did.repMin, did.repMax] : [base.repMin, base.repMax]);
+  return { ...base, ...(profRuleIn(M, EXIn(M, exId)) ? {} : { repMin, repMax }), sets: did?.sets ?? most.pts.length };
 }
 
 /** The last workouts of a day read for a lift skipped on it, and how many times out of them say so (conventions). */

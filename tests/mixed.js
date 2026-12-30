@@ -1,7 +1,7 @@
 // Two builds on one account (PENDING 333): phones update at different times, so for a while after a release one phone
 // runs a build before and another runs this one, both synced to one account (tests/pageaccount.js). An older build
 // keeps the fields it does not know (keepExtra) and never reads them. What must hold, for the build before this one
-// (2.98), for 2.97.1 and for 2.96, the first whose account is its rows:
+// (3.0), for 2.98, 2.97.1 and 2.96, the first whose account is its rows:
 //   (1) a log made on this build reaches the older phone whole, each set's row id kept, and syncing it back and forth
 //       writes nothing more (the two builds read every record the same, so they never ping-pong);
 //   (2) an edit on either phone reaches the other, the row ids kept;
@@ -16,7 +16,9 @@
 //       account asks for this build, so a phone on 2.97.1 stops, says to update, writes nothing and keeps its log. A phone
 //       on 2.98 reads such a plan and goes on saving;
 //   (9) beside a phone on 2.98: a goal set here (3.0 keeps the day it was set, which 2.98 drops): from then on, and not
-//       before, the account asks for this build, and the phone on 2.98 stops the same way.
+//       before, the account asks for 3.0, and the phone on 2.98 stops the same way; one on 3.0 goes on saving;
+//   (10) beside a phone on 3.0: Plan's sections put in another order here, which 3.0 drops: from then on, and not before,
+//       the account asks for this build, the phone on 3.0 stops the same way, and the order stands.
 // And on one phone with no account:
 //   (7) the update from 2.69: a tab that takes it reads the log as it is and writes nothing it did not change, so a
 //       delete or an Undo made on 2.69 stands, in two tabs.
@@ -27,9 +29,11 @@ const { open, tab, engine } = require('./h');
 const { pageAccount } = require('./pageaccount');
 const fails = []; const check = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 800) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const OLDER = process.argv[2] ? [process.argv[2]] : ['baselines/r157.html', 'baselines/r156.html', 'baselines/r154.html'];
+const OLDER = process.argv[2] ? [process.argv[2]] : ['baselines/r158.html', 'baselines/r157.html', 'baselines/r156.html', 'baselines/r154.html'];
 // The first build that reads a plan of more than one kind of set (2.98): a phone on it goes on saving beside such a plan.
 const LINES_FROM = 157;
+// The first that keeps the day a goal was set (3.0).
+const DATED_FROM = 158;
 const CLOCK = '2026-10-21T10:00:00';
 
 // A phone: a page of the given build, signed in to the account as uid (cloud null: no account), past the first page.
@@ -211,12 +215,25 @@ async function beside(browser, OLD) {
     await N.ev(ex => window.__ironlog.ACT.goalOpen({ dataset: { ex } }), ex9); await wait(250);
     await N.page.fill('#goalW', '100'); await N.page.fill('#goalR', '5'); await N.page.click('#modal [data-act="goalSave"]'); await wait(250);
     await N.settle();
-    const level9 = await N.ev(() => window.__ironlog.rowsLevel);
+    const level9 = await N.ev(() => window.__ironlog.levelNeeded());
+    const dated = Number(said.slice(1)) >= DATED_FROM;
     const t = await typed8('typed later');
-    ok(asks() === level9 && level9 > 5 && t.o.said[0] === 'offline' && /^Update the app to keep saving to your account\. Your log stays on this phone\.$/.test(t.o.said[1]) && cloud.writes.length === t.w && t.o.log.join() === `${t.log},typed later`, '(9) a goal set here, whose day 2.98 would drop: the phone on 2.98 stops, says to update, writes nothing, and keeps its log and what is typed on it', { level: asks(), level9, t, wrote: cloud.writes.slice(t.w) });
+    if (dated) ok(asks() === level9 && level9 > 5 && t.o.said[0] === 'synced' && cloud.writes.length > t.w, '(9) a goal set here: a phone on 3.0, which keeps its day, goes on saving', { level: asks(), t });
+    else ok(asks() === level9 && level9 > 5 && t.o.said[0] === 'offline' && /^Update the app to keep saving to your account\. Your log stays on this phone\.$/.test(t.o.said[1]) && cloud.writes.length === t.w && t.o.log.join() === `${t.log},typed later`, '(9) a goal set here, whose day 2.98 would drop: the phone on 2.98 stops, says to update, writes nothing, and keeps its log and what is typed on it', { level: asks(), level9, t, wrote: cloud.writes.slice(t.w) });
     await N.ev(ex => { const L = window.__ironlog; L.ACT.goalOpen({ dataset: { ex } }); }, ex9); await wait(250);
     await N.page.click('#modal [data-act="goalClear"]'); await wait(250); await N.settle();
-    ok(asks() === level9 && (await said8(N))[0] === 'synced', '(9) the goal removed, the account goes on asking for this build', { level: asks(), said: await said8(N) });
+    ok(asks() === level9 && (await said8(N))[0] === 'synced', '(9) the goal removed, the account goes on asking for as much', { level: asks(), said: await said8(N) });
+    if (dated) {
+      // ---- (10) Plan's sections moved by taps on this phone, in "Edit Sections" at its foot: "Exercise Library" one up.
+      await N.ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.pages = []; L.render(); }); await wait(200);
+      await N.page.click('#moreLine [data-act="secEdit"]'); await wait(250);
+      await N.page.click('#secList [data-mkey="library"] [data-by="-1"]'); await wait(250);
+      await N.settle();
+      const plan = () => N.ev(() => (window.__ironlog.state.settings.secOrder.program || []).join()), set = await plan(), top = await N.ev(() => window.__ironlog.rowsLevel);
+      const t10 = await typed8('typed on 3.0'); await N.settle();
+      ok(asks() === top && top > level9 && t10.o.said[0] === 'offline' && /^Update the app to keep saving to your account\. Your log stays on this phone\.$/.test(t10.o.said[1]) && cloud.writes.length === t10.w && t10.o.log.join() === `${t10.log},typed on 3.0`, '(10) a section of Plan moved here, whose order 3.0 would drop: the phone on 3.0 stops, says to update, writes nothing, and keeps its log', { level: asks(), t10 });
+      ok(/library,pvol/.test(set) && (await plan()) === set && (await said8(N))[0] === 'synced', '(10) and the order stands here', { set, now: await plan() });
+    }
   }
   return pages;
 }

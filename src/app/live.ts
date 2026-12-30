@@ -90,7 +90,10 @@ import {
   weekPlanIn,
   weekSkippedIn,
   weekSlotsIn,
-  dueThenIn
+  dueThenIn,
+  planBegunIn,
+  wasDueIn,
+  plansBegunIn
 } from './due';
 import {
   IDXIn,
@@ -145,12 +148,13 @@ import {
   shortLineIn,
   weakLineOfIn,
   shortMusclesIn,
+  prNearIn,
   withinReachIn
 } from './coach';
 import { askSaidIn, briefIn, easierTextIn } from './askwords';
 import { linesAskIn, sameWeeksSaidIn, weekSaidIn } from './linewords';
 import { askCardIn, askLinesIn, askThemIn, cardMaxIn, leadAskIn, linesNowIn, maxFillIn, weekAsksIn } from './lineasks';
-import { daysOffIn, easesBackIn, liftStepIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
+import { daysOffIn, easesBackIn, liftStepIn, lastWarmsIn, suggestCoreIn, suggestIn, tapLoadIn } from './engine';
 import { hasLoadIn, heavierLoadIn, jumpIn, jumpOfDaysIn, lighterLoadIn, rackStepIn, usualStepIn } from './loadsteps';
 import { oddLoadIn, oddRepsIn, lightZeroIn, greyFromIn, greyWIn, effWIn, greyUIn, effUIn } from './oddloads';
 import { askedIn, greyRIn, lastRForIn } from './rowask';
@@ -332,6 +336,8 @@ export const liftRead = live(liftReadIn);
 export const goalState = live(goalStateIn);
 /** The lifts a PR is within reach of, as Stats' Work Toward lists them. */
 export const withinReach = live(withinReachIn);
+/** The PR near on a lift at what it is asked, or null (coach.ts). */
+export const prNear = live(prNearIn);
 export const draftMachine = live(draftMachineIn);
 export const liftMachines = live(liftMachinesIn);
 /** A lift with one of its machines' settings, by its key; and the machine it is on now. */
@@ -354,6 +360,11 @@ export const planAhead = live(planAheadIn);
 /** What each date was, is or will be: the one reading the week bar, This Week and the calendar draw. */
 export const dayStates = live(dayStatesIn);
 export const dueThen = live(dueThenIn);
+/** Whether a routine was begun (planBegunIn), and where plans begin in this log (plansBegunIn). */
+export const planBegun = live(planBegunIn);
+/** Whether a day of this week was due when it came (wasDueIn). */
+export const wasDue = live(wasDueIn);
+export const plansBegun = live(plansBegunIn);
 export const sessionMuscleSets = live(sessionMuscleSetsIn);
 export const rolling7 = live(rolling7In);
 export const recovery = live(recoveryIn);
@@ -465,6 +476,8 @@ export const bwNoLoad = live(bwNoLoadIn);
 export const lighterLoad = live(lighterLoadIn);
 export const rackStep = live(rackStepIn);
 export const suggestCore = live(suggestCoreIn);
+/** The warm-ups a lift had in its last workout (lastWarmsIn). */
+export const lastWarms = live(lastWarmsIn);
 export const suggest = live(suggestIn);
 export const easesBack = live(easesBackIn);
 /** What every line of a lift's plan is asked next, with where the plan stands (lineasks.ts); its next lines alone; and those lines asked again after the sets done today. */

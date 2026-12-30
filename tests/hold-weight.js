@@ -13,6 +13,8 @@
 //      "Adjust the Next Sets" out of use; on again, everything as it was, a lift held by itself still held.
 //   7  Seen: 320 and 390 px, light and dark, nothing wider than the screen, every new control 44 px tall.
 //   9  With it off, a week with a workout missed: Today, Stats, Rewards and the recap say a streak only where there is one, never what was missed.
+//  10  With it off the plan scores nothing (3.1): Stats and Plan count each muscle's sets with no target beside them, and workouts done with none asked; a
+//      target the lifter typed still counts; on again, as it was. Fails on 3.0, which kept both.
 //   8  Every log without a hold is asked exactly what it was (a guard).
 // HOLD_ONLY=1,6 runs some sections; SHOTS=dir keeps pictures.
 const { open } = require('./h');
@@ -251,6 +253,17 @@ const DOWN = Array.from({ length: 9 }, (_, i) => [225 - 5 * i, [8, 8, 8]]);
     const rc = await text(Q, '#modal .sheet'); ok(/Workout Saved/.test(rc) && !MISS.test(rc), '9. and so does the recap', rc.slice(0, 400));
     await shut(Q); const R = await lifter({ logs: { bench: FLAT.slice(-5) }, settings: { push: false } }); await tab(R, 'today');
     ok(/\b\d-week streak/.test(await text(R, '#view')), '9. off, a streak there is one of is said', (await text(R, '#view')).slice(0, 300)); await shut(R);
+  }
+  if (run(10)) {
+    const Q = await lifter({ logs: { bench: FLAT.slice(-5), backSquat: FLAT.slice(-5) }, two: true });
+    const said = async () => { await tab(Q, 'dash'); await Q.page.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = true; }); await wait(350); const t = await text(Q, '#view'), cut = (a, b) => (t.split(a)[1] || '').split(b)[0]; await tab(Q, 'program'); return { muscles: cut('Weekly sets, average', 'Week by Week'), planned: (/Planned workouts, 4 weeks (\d+ (?:of \d+|done))/i.exec(t) || [])[1], plan: (/Weekly Sets (.*?) Exercise Library/.exec(await text(Q, '#view')) || [])[1] }; };
+    const push = v => Q.page.evaluate(v => { const L = window.__ironlog; if (v) delete L.state.settings.push; else L.state.settings.push = false; L.invalidate(); L.saveNow(); L.render(); }, v);
+    const on = await said(); ok(/Chest 3 \/ 6/.test(on.muscles) && on.planned === '4 of 8' && /4 of 4 muscles on target/.test(on.plan), '10. a guard: on, the chest reads 3 of the 6 its plan aims for, and 4 of 8 workouts are done', on);
+    const bands = await Q.page.evaluate(() => window.__ironlog.state.settings.bands); await push(false); const off = await said(); ok(/Chest 3 (?!\/)/.test(off.muscles) && !/\d ?\/ ?\d|target/i.test(off.muscles) && off.planned === '4 done' && !/on target/.test(off.plan), '10. off, each muscle has its sets alone, the workouts are "4 done", and Plan names no target', off);
+    await Q.page.evaluate(() => window.__ironlog.ACT.bandsGo({ dataset: {} })); await wait(300); const page = await text(Q, '#page'); ok(/Your plan sets no targets while Push Me to Progress is off/.test(page), '10. "Weekly Set Targets" says why', page.slice(0, 200));
+    await Q.page.locator('#page input').first().fill('8'); await Q.page.locator('#page input').first().press('Tab'); await wait(250); await Q.page.evaluate(() => { const L = window.__ironlog; L.ui.pages = []; L.render(); });
+    const typed = await said(); ok(/Chest 3 \/ 8/.test(typed.muscles), '10. a target typed there still counts: 3 / 8', typed.muscles); await Q.page.evaluate(b => { const L = window.__ironlog; L.state.settings.bands = b; delete L.state.settings.ownTargets; L.invalidate(); L.saveNow(); }, bands);
+    await push(true); const again = await said(); ok(JSON.stringify(again) === JSON.stringify(on), '10. on again, as it was', again); await shut(Q);
   }
   if (run(7)) for (const [w, dark] of [[390, true], [390, false], [320, true]]) {
     const Q = await lifter({ logs: { bench: DUE }, w, dark }), look = async () => Q.page.evaluate(() => { const p = document.getElementById('page') || document.documentElement; return { page: p.scrollWidth, screen: innerWidth }; });

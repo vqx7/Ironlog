@@ -37,10 +37,10 @@ await page.click('[data-act="exSave"]');await page.waitForTimeout(80);
 ok(await ev(()=>{const e=window.__ironlog.state.exercises.find(x=>x.name==='Band Face Pull');return e&&e.primary==='rearDelts';}),'created with the chosen main muscle');
 ok(await ev(()=>{const L=window.__ironlog;const d=L.state.routines[0].days[1];const e=L.state.exercises.find(x=>x.name==='Band Face Pull');return e&&d.items.some(i=>i.exId===e.id);}),'created exercise added to routine day');
 // exEdit timed toggle rerenders former best fields
-// The library is a sheet since 3.0: closed over the day, opened from Plan, a lift's name, then "Edit Exercise".
+// The library is a section of Plan again (3.1): opened there, a lift's name, then "Edit Exercise".
 await page.click('#modal [data-act="mClose"]');await page.waitForTimeout(100);
-await page.click('#view [data-act="planLib"]');await page.waitForTimeout(200);
-await page.click('#modal .nav.lb .a');await page.waitForTimeout(200);
+await page.click('#view [data-sk="program:library"] > summary');await page.waitForTimeout(200);
+await page.click('#bLib .nav.lb .a');await page.waitForTimeout(200);
 await page.click('#modal [data-act="exEdit"]');await page.waitForTimeout(200);
 // Comeback is switched off: the editor has no former-best fields at all.
 ok(await ev(()=>!document.querySelector('[data-ebind="priorW"]')),'no former-best fields in the editor');

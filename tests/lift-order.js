@@ -7,8 +7,11 @@
 //   3  A second tap in the same place, at once, takes the first back; it never lands on another set.
 //   4  A lift ahead with warm-ups shows them and its first working set, and a set made a warm-up stays a row.
 //   5  A page of four lifts is calm: at most 56 buttons and boxes to start with.
-// ORDER_ONLY=1,2 runs some sections. On 2.98 (baselines/r157.html), where every lift was open, sections 1, 4 and 5 fail.
-const { open } = require('./h');
+//   6  A lift picked up by its handle stays under the finger, whatever the scroll: moved a finger's width and let go it is where it was, the page too;
+//      carried past the next it takes its place, and the next tap still works.
+//   7  Scrolled into an open lift its name stays at the top of the screen, and a message with Undo never covers it.
+// ORDER_ONLY=1,2 runs some sections. On 2.98 (baselines/r157.html), where every lift was open, sections 1, 4 and 5 fail; on 3.0, 6 and 7.
+const { open, touchDriver } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 900) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -146,9 +149,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     // Two warm-ups as a workout opened again shows them: on one line.
     await P.ev(() => { const L = window.__ironlog; L.act(() => { const b = L.state.draft.ex[2]; b.sets.unshift(...[60, 90].map(n => ({ ...structuredClone(b.sets[0]), rid: 'w' + n, w: n * 0.45359237, ap: n * 0.45359237, u: 'lb', warm: true }))); }, { inProgress: true }); L.render(); }); await wait(150);
     const rows = b => P.ev(b => [...document.querySelectorAll(`#blk-${b} .wul,#blk-${b} .sg:not(.head)`)].map(x => (x.classList.contains('wul') ? 'warm-ups' : x.querySelector('.wbtn').textContent)), b);
-    ok(same(await rows(2), ['warm-ups', '1']), 'a lift ahead with warm-ups shows them and its first working set', await rows(2));
+    ok(same(await rows(2), ['1']), 'a lift ahead with warm-ups shows its first working set alone, no taller for them', await rows(2));
+    await P.page.click('#blk-2 .ahn'); await wait(250);
+    ok(same(await rows(2), ['warm-ups', '1', '2', '3']), 'opened, its warm-ups are one line over its sets', await rows(2));
     await P.page.click('#blk-2 [data-act="warmDone"]'); await wait(250);
-    ok(await P.ev(() => window.__ironlog.state.draft.ex[2].sets.map(s => !!s.done).join()) === 'true,true,false,false,false' && (await P.cards()).cableRow === 'open', 'one tap logs its warm-ups and opens it');
+    ok(await P.ev(() => window.__ironlog.state.draft.ex[2].sets.map(s => !!s.done).join()) === 'true,true,false,false,false' && (await P.cards()).cableRow === 'open', 'one tap on that line logs them, the lift still open');
     await P.browser.close();
     const Q = await lifter(), q = b => Q.ev(b => [...document.querySelectorAll(`#blk-${b} .sg:not(.head)`)].map(x => x.querySelector('.wbtn').textContent), b);
     await Q.page.click(`.wbtn${S(2, 0)}`); await wait(200);
@@ -167,10 +172,54 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     ok(n <= 56, `a workout of four lifts has ${n} buttons and boxes to start with (101 in 2.98)`, n);
     await P.browser.close();
   };
+  const six = async () => {
+    const P = await lifter({ n: 5 }), T = await touchDriver(P.page); let at = [0, 0];
+    const touch = (k, x = at[0], y = at[1]) => { at = [x, y]; return T(k, x, y); }, order = () => P.ev(() => window.__ironlog.state.draft.ex.map(b => b.exId).join(' '));
+    const grip = b => `#blk-${b} .bgrip`, scroll = () => P.ev(() => document.getElementById('page').scrollTop), was = await order();
+    // A handle brought to a height on the screen, measured from the top of the page, where no name is held at the top.
+    const bring = async (b, y) => { await P.ev(([sel, y]) => { const p = document.getElementById('page'); p.scrollTop = 0; p.scrollTop = document.querySelector(sel).getBoundingClientRect().top - y; }, [grip(b), y]); await wait(250); };
+    // Every lift opened, so what is above the one picked up closes by a screen or more.
+    for (const b of [1, 2, 3, 4]) { await P.page.click(`#blk-${b} .ahn`); await wait(200); }
+    const off = [], jumped = [];
+    for (const b of [0, 1, 2, 3, 4]) for (const y of [180, 420, 600]) {
+      await bring(b, y);
+      const g = await P.page.locator(grip(b)).boundingBox(), x = g.x + g.width / 2, y0 = g.y + g.height / 2, p0 = await scroll();
+      if (y0 > 720) continue; // Under the bars: the lifter scrolls first.
+      await touch('touchStart', x, y0); await wait(120);
+      for (let i = 1; i <= 6; i++) { await touch('touchMove', x, y0 + i * 2); await wait(30); }
+      await wait(250);
+      const held = await P.ev(() => { const e = document.querySelector('.sortable-fallback .bgrip') || document.querySelector('.sortable-ghost .bgrip'), r = e && e.getBoundingClientRect(); return r && r.top + r.height / 2; });
+      if (held == null || Math.abs(held - (y0 + 12)) > 14) off.push([b, y, held && Math.round(held - y0 - 12)]);
+      await touch('touchEnd'); await wait(450);
+      if (await order() !== was || Math.abs(await scroll() - p0) > 2) jumped.push([b, y, await order(), Math.round(await scroll() - p0)]);
+    }
+    ok(!off.length, '6. a lift picked up by its handle stays under the finger, from anywhere on the page', off);
+    ok(!jumped.length, '6. let go 12 px from there, it and the page are where they were', jumped);
+    // Carried down until the next lift is above it.
+    await bring(1, 300);
+    const g = await P.page.locator(grip(1)).boundingBox(), x = g.x + g.width / 2; let y = g.y + g.height / 2;
+    const next = () => P.ev(() => { const l = [...document.querySelectorAll('#view section.block')].filter(e => !e.classList.contains('sortable-fallback')); return l.findIndex(e => e.classList.contains('sortable-ghost')); });
+    await touch('touchStart', x, y); await wait(120); for (let i = 0; i < 60 && await next() !== 2; i++) { y += 5; await touch('touchMove', x, y); await wait(40); }
+    await wait(300); await touch('touchEnd'); await wait(500);
+    ok(await order() === 'backSquat cableRow bench cableLateral latPulldown', '6. carried past the next, it takes its place', await order());
+    ok(await P.ev(() => !document.querySelector('.sortable-fallback,.sortable-ghost') && !document.body.classList.contains('blkdrag') && !document.getElementById('view').getAttribute('style')), '6. and nothing of the drag is left on the page');
+    const fold = () => P.ev(() => document.querySelector('#blk-2').classList.contains('ah')); await P.page.locator('#blk-2 [data-act="bFold"]').tap(); await wait(300);
+    ok(await fold(), '6. the next tap works: the arrow folds it'); ok(!P.errors.length, '6. no page errors', P.errors); await P.browser.close();
+  };
+  const seven = async (w, h) => {
+    const P = await lifter({ w, h }), at = `7. ${w} x ${h}: `;
+    const read = () => P.ev(() => { const r = e => { const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }, t = document.getElementById('toast'), n = document.querySelector('#blk-0 h3'), b = n.getBoundingClientRect(); return { name: r(n), seen: n.contains(document.elementFromPoint(b.left + 12, b.top + b.height / 2)), msg: t.hidden ? null : r(t), title: r(document.querySelector('#view h2,#view h1')) }; });
+    const say = () => P.ev(() => window.__ironlog.toast('Swapped to Dumbbell Bench Press', true)), to = y => P.ev(y => { document.getElementById('page').scrollTop = y; }, y);
+    await to(0); await say(); await wait(300); let a = await read(); ok(a.msg && a.msg[1] <= a.title[0], at + 'at the top of the page a message is above the title of the workout', a);
+    const low = await P.ev(() => { const p = document.getElementById('page'), r = document.querySelector('#blk-0').getBoundingClientRect(); return p.scrollTop + r.top + r.height * 0.45; });
+    await to(low); await say(); await wait(300); a = await read(); ok(a.msg && a.seen && a.name[0] >= a.msg[1], at + "scrolled into the lift, it is above the lift's name", a);
+    await P.ev(() => { document.getElementById('toast').hidden = true; }); await wait(300); a = await read(); ok(a.seen && a.name[0] >= 0 && a.name[1] < 80, at + 'and with no message the name is at the top of the screen', a);
+    await P.page.click('#blk-0 [data-act="bMenu"]'); await wait(250); ok(await P.ev(() => !!window.__ironlog.ui.modal), at + 'its menu opens from there'); await P.browser.close();
+  };
   const jobs = [];
   if (run(1)) jobs.push(one, oneB, oneC);
   if (run(2)) jobs.push(() => two(390, 844), () => two(375, 667), () => two(430, 932));
-  if (run(3)) jobs.push(three); if (run(4)) jobs.push(four); if (run(5)) jobs.push(five);
+  if (run(3)) jobs.push(three); if (run(4)) jobs.push(four); if (run(5)) jobs.push(five); if (run(6)) jobs.push(six); if (run(7)) jobs.push(() => seven(390, 844), () => seven(320, 640));
   // Three browsers at a time.
   const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j().catch(e => ok(false, 'a section stopped', e.message.slice(0, 500))); };
   await Promise.all([next(), next(), next()]);

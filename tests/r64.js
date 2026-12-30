@@ -255,7 +255,7 @@ const run = n => !ONLY || ONLY.includes(n);
       const d = L.state.draft;
       d.ex = [L.newBlock('bench', L.planFor('bench', null, null, false, d.date), {}), L.newBlock('dbCurl', { sets: 2, repMin: 8, repMax: 12, rir: 1, rest: 90, inc: 2 }, {})];
       // Each block given two warm-up rows above its sets and a drop row below, as the set number's taps make them.
-      for (const b of d.ex) { const t = b.sets[0]; const blank = k => ({ ...JSON.parse(JSON.stringify(t)), w: null, r: null, rir: null, done: false, warm: k === 'w', drop: k === 'd' }); b.sets = [blank('w'), blank('w'), ...b.sets, blank('d')]; }
+      for (const b of d.ex) { b.sets = b.sets.filter(x => !x.warm); const t = b.sets[0]; const blank = k => ({ ...JSON.parse(JSON.stringify(t)), w: null, r: null, rir: null, done: false, warm: k === 'w', drop: k === 'd' }); b.sets = [blank('w'), blank('w'), ...b.sets, blank('d')]; }
       L.saveNow(); L.ui.tab = 'today'; L.render(); await new Promise(q => setTimeout(q, 150));
       // A lift after the first is folded to one line since 3.0.
       L.ACT.bOpen({ dataset: { b: '1' } }); await new Promise(q => setTimeout(q, 150));

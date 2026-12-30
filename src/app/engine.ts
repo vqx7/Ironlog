@@ -4,7 +4,7 @@
    the log, the date or a cache takes the model as its first parameter
    (model.ts). */
 
-import type { Plan, Target } from './types';
+import type { Plan, Target, WarmUp } from './types';
 import type { Ask, End, ExPoint, Exposure, ExerciseLike, Model, Suggestion, Why, Worked } from './model';
 import { statsUpToIn } from './bests';
 import type { LiftBests } from './bests';
@@ -130,6 +130,10 @@ export function daysOffIn(M: Model, exId: string, opts?: SuggestOpts | null): nu
   if (!xs.length) return 0;
   return daysBetween(xs[xs.length - 1].date, T);
 }
+
+/** The day of a workout the ask is read from, where the lift was done again after it (a day that sets no target), or null: "last time" would name the wrong one. */
+const doneSinceIn = (M: Model, exId: string, date: string, T: string): string | null =>
+  daysBetween(date, T) > daysOffIn(M, exId, { before: T }) ? date : null;
 
 /* A lift is back after a break (BACK_DAYS) until a session since the break
    sets its target: the length of the break, from its session before it to
@@ -837,7 +841,7 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
       ...was,
       top: missed.w,
       w: again,
-      why: { k: 'missed', on: daysBetween(on, T) > daysOffIn(M, ex.id, { before: T }) ? on : null },
+      why: { k: 'missed', on: doneSinceIn(M, ex.id, on, T) },
       tgt: atLoadOf(plan, again, lo, prevBest)
     };
   }
@@ -869,7 +873,14 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
           ? { k: 'easy', rir }
           : s.past && rir == null
             ? { k: 'past', reps: least, ...(says?.out ? { out: true as const } : {}) }
-            : { k: 'up', cap: capOfIn(M, ex, plan, at), run: s.run ? (sameThree(tries) ?? []) : null, big: s.big, rir },
+            : {
+                k: 'up',
+                cap: capOfIn(M, ex, plan, at),
+                run: s.run ? (sameThree(tries) ?? []) : null,
+                on: s.run && a ? doneSinceIn(M, ex.id, a.x.date, T) : null,
+                big: s.big,
+                rir
+              },
       tgt: atLoadOf(plan, s.w, to != null ? lo : expected(L, at, Math.min(...felt), s.w), prevBest, s.run)
     };
   const beat = beatIn(C, L.above(at) == null ? endOfIn(M, C, at) : null),
@@ -885,7 +896,7 @@ function sgNextIn(M: Model, C: NextCtx): Ask {
     w: at,
     ...beat,
     ...brings,
-    why: { ...beat.why, more: { reps: a.reps, run: !!sameThree(tries) } },
+    why: { ...beat.why, more: { reps: a.reps, run: !!sameThree(tries), on: doneSinceIn(M, ex.id, a.x.date, T) } },
     tgt: beat.tgt && { ...beat.tgt, more: a.reps.map(r => Math.max(r, Math.min(r + repStep(ex), hi))) },
     capped
   };
@@ -1090,4 +1101,25 @@ function suggestTimedIn(
     drift: null
   });
   return next.tgt?.kind === 'load' ? { ...next, tgt: { ...next.tgt, n: planPts.length } } : next;
+}
+
+/* ---------- warm-ups ---------- */
+
+/* A lift's warm-ups are the lifter's own habit, so they come back as they were, from the workout its Last column reads: the
+   ones logged there and the ones only left (SessionEx.wu), the lightest first. Skipping them once loses nothing, and
+   one taken out is gone. No percent of today's load is worked out: 135 is 135 the next week too. */
+/** The warm-ups a lift had in its last workout (above), and the load of the first set they led to; null with none. */
+export function lastWarmsIn(M: Model, exId: string, plan: Plan, T: string): { list: WarmUp[]; first: number } | null {
+  const seen = readLiftIn(M, exId, plan, T).seen ?? [],
+    of = seen.length ? seen : liftReadIn(M, exId, T),
+    sid = of[of.length - 1]?.sid,
+    e = M.s.sessions.find(s => s.id === sid)?.ex.find(b => b.exId === exId),
+    first = e?.sets.find(x => !x.warm && !x.drop && x.r > 0);
+  if (!e || !first) return null;
+  const hard = EXIn(M, exId).assist ? -1 : 1,
+    list: WarmUp[] = [
+      ...e.sets.filter(x => x.warm).map(x => ({ w: x.w, ...(x.r > 0 ? { r: x.r } : {}), ...(x.u ? { u: x.u } : {}) })),
+      ...(e.wu ?? [])
+    ];
+  return list.length ? { list: list.sort((a, b) => hard * (a.w - b.w)), first: first.w } : null;
 }

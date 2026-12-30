@@ -33,6 +33,12 @@ export function placeDay(R: Routine, i: number, j: number): void {
     R.days[j] = a;
   } else move(R.days, i, j);
 }
+/** Puts the workouts in the order of `ids`, in the places workouts have: a rest day stays where it is. */
+export function orderDays(R: Routine, ids: readonly string[]): void {
+  const by = new Map(R.days.map(d => [d.id, d]));
+  let k = 0;
+  R.days = R.days.map(d => (d.rest ? d : (by.get(ids[k++] ?? '') ?? d)));
+}
 /** Whether another day can be added: a weekday with no workout, or a cycle not yet at its longest. */
 export const dayRoom = (R: Routine): boolean =>
   R.schedule === 'weekly' ? R.days.some(d => !hasWorkout(d) && d.rest) : R.days.length < MAX_DAYS;

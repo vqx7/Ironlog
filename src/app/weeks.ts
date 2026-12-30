@@ -18,6 +18,7 @@ import {
   weekStartIn
 } from './model';
 import { skipsIn } from './breaks';
+import { plansBegunIn } from './due';
 import { addDays, andList, dayOfWeek, daysBetween, EPS, WEEK_DAYS, SUNDAY, PERCENT } from './util';
 import { BACK_DAYS, DELOAD_GAP_DAYS, LIGHTER_SET_SHARE } from './formulas';
 import { sessCmp } from './records';
@@ -33,6 +34,7 @@ import {
   dayCreditIn,
   dayParts,
   dayWorkout,
+  keptWeekOf,
   lighterItem,
   nextTrainIdx,
   planCreditIn,
@@ -113,8 +115,10 @@ export function logBackIn(M: Model): boolean {
 export function firstFullWeekIn(M: Model): string | null {
   const f = logStartIn(M);
   if (!f) return null;
-  const w = weekStartIn(M, f);
-  return f > w ? addDays(w, WEEK_DAYS) : w;
+  const w = weekStartIn(M, f),
+    first = f > w ? addDays(w, WEEK_DAYS) : w,
+    held = heldNowIn(M);
+  return held > first ? held : first;
 }
 
 /* The weekly averages leave out the week the log starts in, however it
@@ -202,7 +206,12 @@ export function leftOutTxt(light: number, rest: number, brk: number): string {
    (avgFirstWeekIn). Otherwise a full week of training brings one. Read
    only where there is no average. */
 /** What brings a weekly average where there is none yet, with a lead sentence for a lifter back from a break, and why the first week waits. */
-export function avgWaitIn(M: Model): { kind: 'back' | 'second' | 'full'; lead: string; after: string; why: string } {
+export function avgWaitIn(M: Model): {
+  kind: 'back' | 'second' | 'full';
+  lead: string;
+  after: string;
+  why: string;
+} {
   const ago = addDays(weekStartIn(M, M.today()), -WEEK_DAYS * AVG_WEEKS);
   const af = avgFirstWeekIn(M);
   if (M.s.sessions.some(x => x.date < ago) && !M.s.sessions.some(x => x.date >= ago))
@@ -238,7 +247,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   const tot: Record<string, number> = {},
     con: Record<string, number> = {},
     all: Record<string, number> = {};
-  const ff = avgFirstWeekIn(M);
+  const ff = avgFirstWeekIn(M),
+    begins = heldNowIn(M);
   const back = judgedFromIn(M, addDays(cur, -WEEK_DAYS * 2 * n));
   /* The last n weeks, but a lighter week among them is skipped and the
      week before them takes its place, up to twice as far back: a
@@ -261,7 +271,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
       ffHit = true;
       continue;
     }
-    if (wk < back) break;
+    // Weeks before the plan in use was held to are averaged too while it has none of its own yet, against no target.
+    if (wk < back || (wk < begins && used.some(w => w >= begins))) break;
     span = k;
     const { kind } = weekReadIn(M, wk);
     if (kind === 'rest') {
@@ -306,13 +317,15 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   // Workouts a week over the same weeks, and those the weeks asked: read before how the sets were done (setsAdviceIn).
   const sess = used.reduce((a, wk) => a + weekSessionsIn(M, wk), 0) / weeks;
   const need = used.every(wk => weekPlanIn(M, wk).r) ? used.reduce((a, wk) => a + weekNeedIn(M, wk), 0) / weeks : null;
-  const ask = weeksAskIn(M, used);
+  const free = used.every(wk => wk < begins),
+    ask = weeksAskIn(M, used);
   const held: Record<string, number> = {};
   for (const m of MK)
     held[m] = used.reduce((a, wk) => a + (weekPlannedIn(M, wk)?.[m] ?? 0) * weekShareIn(M, wk), 0) / weeks;
   Object.defineProperty(out, '_sess', { value: sess, enumerable: false });
   Object.defineProperty(out, '_need', { value: need, enumerable: false });
-  Object.defineProperty(out, '_ask', { value: ask, enumerable: false });
+  Object.defineProperty(out, '_free', { value: free, enumerable: false });
+  Object.defineProperty(out, '_ask', { value: free ? undefined : ask, enumerable: false });
   Object.defineProperty(out, '_weeks', { value: weeks, enumerable: false });
   Object.defineProperty(out, '_missed', { value: missed, enumerable: false });
   Object.defineProperty(out, '_n', { value: n, enumerable: false });
@@ -327,8 +340,8 @@ export function avgWeeksIn(M: Model, n: number, lightToo?: boolean): WeeklyAvg |
   Object.defineProperty(out, '_conf', { value: conf, enumerable: false });
   Object.defineProperty(out, '_done', { value: done, enumerable: false });
   Object.defineProperty(out, '_held', { value: held, enumerable: false });
-  Object.defineProperty(out, '_mix', { value: cycleMixIn(M, used, out, ask), enumerable: false });
-  // The fifteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
+  Object.defineProperty(out, '_mix', { value: free ? {} : cycleMixIn(M, used, out, ask), enumerable: false });
+  // The sixteen defineProperty calls above add what an average says about itself, which TypeScript cannot see; the cast names them.
   return out as WeeklyAvg;
 }
 
@@ -476,9 +489,12 @@ export function weeksAvgIn(M: Model, wks: readonly string[]): Record<string, num
     const ws = I.weekSets[w] || {};
     for (const m in ws) out[m] = (out[m] || 0) + ws[m] / wks.length;
   }
-  const ask = weeksAskIn(M, wks);
-  Object.defineProperty(out, '_ask', { value: ask, enumerable: false });
-  Object.defineProperty(out, '_mix', { value: cycleMixIn(M, wks, out, ask), enumerable: false });
+  // Weeks on no plan are read against no plan's targets: the lifter's own, and the usual ranges (regionBalanceIn).
+  const free = wks.every(w => !weekPlanIn(M, w).r),
+    ask = weeksAskIn(M, wks);
+  Object.defineProperty(out, '_free', { value: free, enumerable: false });
+  Object.defineProperty(out, '_ask', { value: free ? undefined : ask, enumerable: false });
+  Object.defineProperty(out, '_mix', { value: free ? {} : cycleMixIn(M, wks, out, ask), enumerable: false });
   return out;
 }
 
@@ -489,7 +505,11 @@ export const ON_PLAN_TIP =
   'Your routine runs as a cycle, so some weeks have fewer days for a muscle. You did everything it had due, and it hits its target over the full cycle.';
 
 /** Weekly sets as the screens hand them on: an average carries what its weeks asked and the muscles on plan in it. */
-export type WeeklySets = MuscleSets & { readonly _ask?: MuscleSets; readonly _mix?: Readonly<Record<string, boolean>> };
+export type WeeklySets = MuscleSets & {
+  readonly _ask?: MuscleSets | undefined;
+  readonly _mix?: Readonly<Record<string, boolean>>;
+  readonly _free?: boolean;
+};
 
 /** A muscle's weekly hard sets against its target as every screen reads it: its sets, the sets to reach, the most, whose number it is, and its status. */
 export interface MuscleStatus {
@@ -515,7 +535,7 @@ export function muscleStatusIn(
   M: Model,
   src: WeeklySets | null,
   soFar?: boolean,
-  targets: (m: MuscleKey) => Target | null = m => targetNowIn(M, m)
+  targets: (m: MuscleKey) => Target | null = m => (src?._free ? targetOnIn(M, m, null) : targetNowIn(M, m))
 ): Record<string, MuscleStatus> {
   const out: Record<string, MuscleStatus> = {};
   for (const m of MK) {
@@ -588,15 +608,40 @@ export function weekRoutineIn(M: Model, ws: string): Routine {
   return (id && M.s.routines.find(r => r.id === id)) || activeRoutineIn(M);
 }
 
+/* A plan judges only the weeks it was there for. Workouts brought in from another app, and those done before the first
+   plan was picked, were on none, so the weeks up to the first workout on a plan are read as Freestyle's are: any workout
+   counts. A workout of the lifter's own done here with a plan in use is one on it, as it counts toward the plan's week. So
+   is the week a plan is first followed in here, begun as it may be on a Thursday, where the log is older: an
+   old log with the days made from it too. A log that begins on a plan is read as it was (firstFullWeekIn), and a change
+   from one plan followed here to another is too: a week by the plan it ended with. */
+/** The first day after every day there is: where a plan no workout was done on yet is held to from. */
+const NEVER = '9999-12-31';
+/** The first week a plan can be held to, by its first day: the one after the first workout on any; '' where the log began on a plan. */
+function heldFromIn(M: Model): string {
+  const { from } = plansBegunIn(M);
+  if (from === (firstDate(M.s.sessions) ?? '')) return '';
+  return from ? addDays(weekStartIn(M, from), WEEK_DAYS) : NEVER;
+}
+/** The same with a plan in use, '' in Freestyle, which holds a week to nothing. */
+const heldNowIn = (M: Model): string => (planOf(M.s).r ? heldFromIn(M) : '');
+/** Whether the week starting `ws` is held to no plan: one before any, or the one a plan is first followed in here, with older workouts behind it and none of them on that plan. */
+function unheldIn(M: Model, ws: string): boolean {
+  if (ws < heldFromIn(M)) return true;
+  const { here } = plansBegunIn(M),
+    on = here?.date ?? M.today(),
+    r = here ? here.r : planOf(M.s).r;
+  return ws === weekStartIn(M, on) && !!r && newPlanIn(M, r, on);
+}
+/** Whether routine `r` was new on date `on` to a log that was not: older workouts, none of them on it. */
+function newPlanIn(M: Model, r: string, on: string): boolean {
+  const old = M.s.sessions.filter(x => x.date < on);
+  return old.length > 0 && !old.some(x => x.routineId === r && !x.free);
+}
+
 /* The plan a week is read against (V, 2026-12-08: a week is judged against the plan you ended it with, whatever the
    plan is now): this week's is the plan in use now; a past week's the one it is known to have ended with
    (weekPlanKnownIn), else the routine its sessions were logged against as it is now, else the plan in use now, which
    it was read against while it ran: a change of plan keeps that one with it (act.ts keepWeekPlan). */
-/** The middle of a week's seven days, from its first. */
-const KEPT_MID = Math.floor(WEEK_DAYS / 2);
-/** The week a kept plan belongs to, given the week of a date: the one holding the middle of the seven days it was kept
-    for, so a change of the day the week starts leaves each plan with the week it overlaps most. */
-export const keptWeekOf = (id: string, weekOf: (d: string) => string): string => weekOf(addDays(id, KEPT_MID));
 /* A cycle's week was once asked for its average workouts, rounded down, and that is the count its weeks kept. Where
    the routine still comes to that average it is the plan those weeks had, so they are read by the ask of today. */
 /** The workouts a week kept as `n` of routine `id` asked for. */
@@ -605,9 +650,12 @@ function askedOf(M: Model, id: string, n: number): number {
   const was = R && R.schedule !== 'weekly' ? Math.max(1, Math.floor(workoutsAWeek(R) + EPS)) : 0;
   return R && n === was ? plannedPerWeek(R) : n;
 }
+/** What a week with no plan to hold it to asks: one workout. */
+const NO_PLAN = { r: '', n: 1 } as const;
 /** The plan a past week starting `ws` is known to have ended with: the one kept with it (the week plans act.ts keeps;
     the later if two), else as its routine's workouts recorded it, or null. */
 function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
+  if (unheldIn(M, ws)) return NO_PLAN;
   const kept = (M.s.weekPlans || []).filter(p => keptWeekOf(p.id, d => weekStartIn(M, d)) === ws).pop();
   if (kept) return { r: kept.r, n: askedOf(M, kept.r, kept.n) };
   const R = weekRoutineIn(M, ws);
@@ -619,7 +667,7 @@ function weekPlanKnownIn(M: Model, ws: string): Omit<WeekPlan, 'id'> | null {
 }
 /** The plan the week starting `ws` is read against. */
 function weekPlanIn(M: Model, ws: string): Omit<WeekPlan, 'id'> {
-  if (ws >= weekStartIn(M, M.today())) return planOf(M.s);
+  if (ws >= weekStartIn(M, M.today())) return unheldIn(M, ws) ? NO_PLAN : planOf(M.s);
   const P = weekPlanKnownIn(M, ws);
   if (P) return P;
   const I = IDXIn(M);
@@ -857,7 +905,8 @@ export function adherenceIn(M: Model): { weeks: number; done: number; need: numb
     const ws = addDays(cur, -WEEK_DAYS * k);
     if (!first || ws < first || ws < back) break;
     const was = weekDoneIn(M, ws);
-    if (was === 'none' || was === 'waits') continue;
+    // Only weeks held to a plan had workouts planned.
+    if (was === 'none' || was === 'waits' || !weekPlanIn(M, ws).r) continue;
     const need = weekNeedIn(M, ws);
     out.weeks++;
     out.done += Math.min(weekSessionsIn(M, ws), need);

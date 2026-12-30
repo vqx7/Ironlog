@@ -38,7 +38,7 @@ const readRows = raw => {
   for (const id of new Set(L.state.sessions.flatMap(x => x.ex.map(e => e.exId)))) {
     const ex = L.EX(id), base = L.planFor(id);
     for (const p of [base, { ...base, repMin: 8, repMax: 12 }, { ...base, repMin: 5, repMax: 5, sets: 5 }]) for (const o of [{}, { light: true }]) {
-      const mk = () => { const b = L.newBlock(id, { ...p }, o); L.state.draft = { id: 'dd', date: L.today(), dayName: 'x', ex: [b], cardio: [], notes: '', ...o }; return b; };
+      const mk = () => { const b = L.newBlock(id, { ...p }, o); b.sets = b.sets.filter(x => !x.warm); L.state.draft = { id: 'dd', date: L.today(), dayName: 'x', ex: [b], cardio: [], notes: '', ...o }; return b; };
       const see = (k, right, more) => { seen[k] = (seen[k] || 0) + 1; if (!right) bad.push({ k, lift: ex.name, plan: `${p.sets}x${p.repMin}-${p.repMax}`, o, ...more }); };
       let b = mk(); const t = b.tgt, w0 = L.effW(b, 0); if (w0 == null) continue;
       // The sets of the last session at the load they were most done at, as the Last column lists them ("185×10").

@@ -8,7 +8,7 @@ import { uid, numIn } from './util';
 import { BWF, LIB_EQUIP_BEFORE, MK, bwShare, kindable, loadMode, platesMode, EQUIP } from './library';
 import { itemsOf, partOf, planOn, stepOnPlans, trainOn, pmNameOf } from './routines';
 import type { DraftBlock, Exercise, Plan, Routine } from './types';
-import { cardOf, joinRows, joinable, cardsOf } from './session';
+import { cardOf, joinRows, joinable, cardsOf, notWarm } from './session';
 import { lineOfBlock, linesElsewhere } from './lineasks';
 import { LIMITS } from './records';
 import {
@@ -32,11 +32,21 @@ import { state, ui } from './store';
 import type { ExEdit, ExEditSheet, Modal, PickerModal } from './modals';
 import { act } from './act';
 import { curRoutineB, findItem, newItem } from './display';
-import { closeModal, confirmBox, openModal, renderModal, rerenderKeepScroll, sheetBack, closeSheets } from './page';
+import {
+  closeModal,
+  confirmBox,
+  openModal,
+  renderModal,
+  rerenderKeepScroll,
+  sheetBack,
+  closeSheets,
+  staysPut
+} from './page';
+import { libraryOn, narrow } from './sheetslibrary';
 import { say, sayWith } from './toast';
 import { keepOpen } from './workstate';
 import type { Draft, Tap } from './workstate';
-import { keepLiftMachine, newBlocks, pairCards, refreshEx, rowBlank } from './worksets';
+import { keepLiftMachine, newBlocks, pairCards, refreshEx, rowBlank, oneWarm } from './worksets';
 import { isMain } from './setkinds';
 import { HARD_SWAP } from './pick';
 import { eqNowPlan, eqSaid } from './workmenu';
@@ -97,6 +107,17 @@ function shownNumbers(x: Exercise): { inc: string; max: string; bar: string } {
 /** Scrolls to an exercise just added to the session and marks it, instead of leaving it somewhere below the fold. */
 function afterAdd(bi: number): void {
   rerenderKeepScroll();
+  bringUp(bi);
+}
+/** The session drawn again with a lift swapped in: the page stays where it was, unless that leaves the lift out of sight. */
+function afterSwap(bi: number): void {
+  rerenderKeepScroll();
+  const name = document.querySelector(`#blk-${bi} .bh, #blk-${bi} .ahh, #blk-${bi} .fdr`)?.getBoundingClientRect(),
+    tabs = document.getElementById('tabs')?.getBoundingClientRect().top ?? innerHeight;
+  if (name && (name.top < 0 || name.bottom > tabs)) bringUp(bi);
+}
+/** Scrolls the session to a lift, and marks it for a moment. */
+function bringUp(bi: number): void {
   const el = document.getElementById('blk-' + bi);
   if (!el) return;
   let calm = false;
@@ -118,8 +139,8 @@ function afterAdd(bi: number): void {
   el.addEventListener('animationend', () => el.classList.remove('flash'), { once: true });
 }
 
-/** The lift picked added to a routine day. */
-function pickAddDay(m: PickerModal, id: string): void {
+/** The lift picked added to a routine day, last, or at place `at` where it was dropped. */
+export function pickAddDay(m: PickerModal, id: string, at?: number): void {
   const R = curRoutineB();
   const di = m.day ?? -1;
   const d = R.days[di];
@@ -133,15 +154,17 @@ function pickAddDay(m: PickerModal, id: string): void {
   const it = { ...newItem(L.exId), ...(L.vr ? { vr: L.vr } : {}), ...(m.sets ? { sets: m.sets } : {}) };
   act(
     () => {
-      d.items.push(m.pm && R.schedule === 'weekly' ? { ...it, pm: true } : it);
+      d.items.splice(at ?? d.items.length, 0, m.pm && R.schedule === 'weekly' ? { ...it, pm: true } : it);
       Object.assign(d, trainOn(d));
     },
     { core: true, undo: true }
   );
   // The library stays open for the next lift, over the day this one went on.
   ui.dayFocus = d.id;
-  if (m.sets || ui.modal !== m) closeModal();
-  rerenderKeepScroll();
+  if (ui.modal && (m.sets || ui.modal !== m)) closeModal();
+  // Added with "+" on Plan, the library stays under the finger as the day above it grows.
+  if (m === ui.lib && at == null) staysPut('bLib', rerenderKeepScroll);
+  else rerenderKeepScroll();
   // Bodyweight, if this lift counts it and none is logged, is asked on Plan under the lift, not here (the message rule).
   sayWith('addedToDay', { lift: exName(id), day: m.pm ? pmNameOf(d) : d.name });
 }
@@ -182,7 +205,7 @@ function pickAddBlock(m: PickerModal, id: string, d: Draft): void {
     delete p.out;
   }
   const nb = newBlocks(id, p, { deload: !!d.deload, light: !!d.light, before: d.date });
-  if (m.one) nb[0].sets = nb[0].sets.slice(0, 1);
+  if (m.one) nb[0].sets = nb[0].sets.filter(notWarm).slice(0, 1);
   const li = d.ex.length - 1;
   const last = d.ex[li];
   if (nb.length === 1 && joinable(last, nb[0])) {
@@ -197,7 +220,13 @@ function pickAddBlock(m: PickerModal, id: string, d: Draft): void {
     sayWith('moreSets', { lift: EX(id).name, n: added.length });
     return;
   }
-  act(() => d.ex.push(...nb), { inProgress: true });
+  act(
+    () => {
+      d.ex.push(...nb);
+      oneWarm(d.ex);
+    },
+    { inProgress: true }
+  );
   // No bodyweight note here: the line under the lift asks, in a saved session being edited too.
   afterAdd(d.ex.length - nb.length);
 }
@@ -364,7 +393,7 @@ function pickSwapBlock(m: PickerModal, id: string, d: Draft): void {
     },
     { inProgress: true, undo: true }
   );
-  rerenderKeepScroll();
+  afterSwap(d.ex.indexOf(next ?? nb[0]));
   const max = card.find(x => x.ln?.max)?.ln?.max;
   if (max != null && nb.length === card.length)
     sayWith('swapOwnLoads', { max: saidLoad(EX(b.exId), max, null), lift: was });
@@ -481,18 +510,12 @@ const hasSets = (id: string, test: (w: number) => boolean): boolean =>
   state.sessions.some(x => x.ex.some(b => b.exId === id && b.sets.some(q => test(+q.w)))) ||
   !!(state.draft && state.draft.ex.some(b => b.exId === id && b.sets.some(q => test(+(q.w ?? 0)))));
 
-/** A change to what the open library is narrowed to: its list drawn again from the top. */
-function narrow(f: (m: PickerModal) => void): void {
-  const m = ui.modal;
-  if (!m || m.kind !== 'picker') return;
-  f(m);
-  renderModal();
-  const list = document.getElementById('pickList');
-  if (list) list.scrollTop = 0;
-}
-
 /** The library's and the exercise editor's taps, by data-act. */
 export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
+  /** The lift swapped for a match its menu names, as Swap's list would. */
+  bSwapTo(t) {
+    applyPick({ kind: 'picker', mode: 'swapBlock', b: Number(t.dataset.b), title: '' }, t.dataset.ex);
+  },
   bSwap(t) {
     const bi = Number(t.dataset.b);
     const b = state.draft && state.draft.ex[bi];
@@ -501,7 +524,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       kind: 'picker',
       mode: 'swapBlock',
       b: bi,
-      title: 'Swap Exercise',
+      title: `Swap ${itemName(b)}`,
       q: '',
       m: EX(b.exId).primary,
       more: true
@@ -509,17 +532,6 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   pickSession() {
     openModal({ kind: 'picker', mode: 'addBlock', title: 'Add Exercise to Workout', q: '', m: '' });
-  },
-  /** The exercise library from Plan: looked through, and added to the day it names. */
-  planLib() {
-    const R = curRoutineB(),
-      at = R.days.findIndex(d => d.id === ui.dayFocus);
-    openModal({
-      kind: 'picker',
-      mode: 'library',
-      day: Math.max(0, at < 0 ? R.days.findIndex(d => !d.rest) : at),
-      title: 'Exercise Library'
-    });
   },
   libPart(t) {
     narrow(m => {
@@ -540,8 +552,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   },
   /** A lift's name in the library: the lift opened over it. */
   libOne(t) {
-    const m = ui.modal;
-    openModal({ kind: 'libOne', exId: t.dataset.ex || '', from: m && m.kind === 'picker' ? m : null });
+    openModal({ kind: 'libOne', exId: t.dataset.ex || '', from: libraryOn() });
   },
   pickDay(t) {
     const di = Number(t.dataset.day);
@@ -563,16 +574,14 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       kind: 'picker',
       mode: 'swapItem',
       uid: t.dataset.uid,
-      title: 'Swap Exercise',
+      title: f ? `Swap ${itemName(f.it)}` : 'Swap',
       q: '',
       m: f ? EX(f.it.exId).primary : '',
       more: true
     });
   },
   pickDo(t) {
-    const m = ui.modal,
-      from = m && m.kind === 'libOne' ? m.back : m;
-    applyPick(from && from.kind === 'picker' ? from : null, t.dataset.ex);
+    applyPick(ui.modal?.kind === 'libOne' ? ui.modal.from : libraryOn(), t.dataset.ex);
   },
   /* Pick for me, inside a session: what to add next. */
   pickEx() {
@@ -591,18 +600,29 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const n = Math.round(+(t.dataset.full ?? t.dataset.sets ?? NaN));
     if (n >= 1 && n <= LIMITS.sets) p.sets = n;
     const nb = newBlocks(id, p, { deload: !!d.deload, light: !!d.light, before: d.date });
-    act(() => d.ex.push(...nb), { inProgress: true });
+    act(
+      () => {
+        d.ex.push(...nb);
+        oneWarm(d.ex);
+      },
+      { inProgress: true }
+    );
     closeModal();
     afterAdd(d.ex.length - nb.length);
-    sayWith('addedWithSets', { lift: exName(id), n: nb.reduce((k, x) => k + x.sets.length, 0) });
+    sayWith('addedWithSets', { lift: exName(id), n: nb.reduce((k, x) => k + x.sets.filter(notWarm).length, 0) });
   },
   exNew() {
     openModal({ kind: 'exEdit', isNew: true, e: newEx('', 'chest') });
   },
   exNewFromPicker() {
-    const back = ui.modal;
-    if (!back || back.kind !== 'picker') return;
-    openModal({ kind: 'exEdit', isNew: true, back, e: { ...newEx((back.q || '').trim(), back.m || ''), incRaw: '' } });
+    const from = libraryOn();
+    if (!from) return;
+    openModal({
+      kind: 'exEdit',
+      isNew: true,
+      ...(ui.modal ? { back: from } : { into: from }),
+      e: { ...newEx((from.q || '').trim(), from.m || ''), incRaw: '' }
+    });
   },
   exEdit(t) {
     ui.exBody = false;
@@ -692,7 +712,7 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // In a workout it takes the card's place as a swap does (pickSwapBlock): a variation that counts names the card only.
     const d = state.draft;
     if (m.b != null && d && d.ex[m.b]) {
-      applyPick({ kind: 'picker', mode: 'swapBlock', b: m.b, title: 'Swap Exercise', q: '', m: '' }, v.id);
+      applyPick({ kind: 'picker', mode: 'swapBlock', b: m.b, title: '', q: '', m: '' }, v.id);
       return;
     }
     // Made from Edit Exercise, it goes back to the edit, as that was left.
@@ -841,13 +861,14 @@ export const PICK_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // After the change, so the session's blocks read the exercise as saved.
     if (!m.isNew) refreshEx(e.id);
     // Created from a picker: it goes straight where the picker was adding or swapping, instead of back to the list for a second tap.
-    const back = m.back;
-    if (m.isNew && back && back.kind === 'picker') {
-      applyPick(back, e.id);
+    const back = m.back,
+      from = m.into ?? back;
+    if (m.isNew && from && from.kind === 'picker') {
+      applyPick(from, e.id);
       sayWith(
-        back.mode === 'addDay' || back.mode === 'library' || back.mode === 'swapBlock'
+        from.mode === 'addDay' || from.mode === 'library' || from.mode === 'swapBlock'
           ? 'exCreated'
-          : back.mode === 'addBlock'
+          : from.mode === 'addBlock'
             ? 'exCreatedAdded'
             : 'exCreatedSwapped',
         { lift: e.name }

@@ -71,7 +71,7 @@ import {
 } from './formulas';
 import type { Asked } from './formulas';
 import { onSameOne, sameExOnce } from './machines';
-import { liftTrendIn, wordOfLifts } from './trend';
+import { liftTrendIn, sincePR, wordOfLifts } from './trend';
 import { basePlanIn, routinePlanIn } from './routines';
 import { atCapOfIn, capOfIn } from './gym';
 import { fmtDateFrom, missedTag } from './format';
@@ -183,9 +183,11 @@ export function IDXIn(M: Model): Idx {
   for (const id of Object.keys(byEx)) {
     /* Each machine's PRs judged against that machine's sessions alone (another machine or gym starts the lift
        over), the list keeping every machine's. */
-    const xs = byEx[id];
-    for (const part of machinesOf(xs)) idxPRsIn(M, id, part, prs);
-    exStats[id] = idxLiftIn(M, id, xs);
+    const xs = byEx[id],
+      made: Pr[] = [];
+    for (const part of machinesOf(xs)) idxPRsIn(M, id, part, made);
+    prs.push(...made);
+    exStats[id] = idxLiftIn(M, id, xs, made);
   }
   const scores = idxScoresIn(M, exStats);
   prs.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -945,7 +947,7 @@ const toppedOut = (x: Exposure): boolean => {
 };
 
 /* Step 5: one lift's trend, signals and bests. */
-function idxLiftIn(M: Model, id: string, exps: Exposure[]): ExStat {
+function idxLiftIn(M: Model, id: string, exps: readonly Exposure[], prs: readonly Pr[]): ExStat {
   /* The lift as it is now: its sessions on the machine it was last done on, which its bests come from; its
      count is every session. Read with that machine's settings (exOnIn), not the session in progress's: the index is
      kept from one change of the log to the next, whatever a workout picks meanwhile. */
@@ -963,7 +965,9 @@ function idxLiftIn(M: Model, id: string, exps: Exposure[]): ExStat {
      nor of one on the way back to a load it was taken down from, lighter on purpose; and one held at its weight, by the
      lifter's own choice, is only ever said to be up. */
   const current = stillTrainedIn(M, id, exI, lastReal);
-  const t = liftTrendIn(M, exI, exps);
+  const pr = prs.reduce((d, p) => (p.big && p.date > d ? p.date : d), ''),
+    line = liftTrendIn(M, exI, exps),
+    t = pr && lastReal ? sincePR(line, lastReal.date, pr) : line;
   const said =
     !!lastReal &&
     current &&

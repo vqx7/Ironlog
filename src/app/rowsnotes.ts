@@ -6,6 +6,7 @@
 import { NET_MS } from './config';
 import { arr, parseJson, rec } from './records';
 import type { Rec } from './records';
+import { laidOutSince31 } from './layout';
 import { md5 } from './md5';
 import { cloud, state } from './store';
 import type { CloudRows, RowIn } from './store';
@@ -33,25 +34,29 @@ export const nowStored = (): string | null => prefGet(NOW_KEY);
     all-out, which a build before it drops from a workout in progress and never asks for; 6 keeps a set's partials and
     its two sides' reps, which a build before it drops as it edits a workout, reading a set of partials alone as missed; 7
     keeps the day a goal was set, the goals reached before it and the day an injury was cleared, which a build before it
-    drops as it edits the lift or the injuries, so a streak and a goal reached would change there. An account whose layout asks
+    drops as it edits the lift or the injuries, so a streak and a goal reached would change there; 8
+    keeps the order of Plan's sections and the sections hidden since 3.1, which a build before it drops as it reads them. An account whose layout asks
     for more is one this build cannot sync; one it syncs asks for the level its log needs (levelNeeded). */
-export const LEVEL = 7;
-/** The level of a log with sets of partials or two sides in it, of one with a plan of lines, and of one with neither. */
-const LEVEL_EXTRAS = 6,
+export const LEVEL = 8;
+/** The level of a log with a goal's day or a cleared injury in it, of one with sets of partials or two sides, of one with a plan of lines, and of one with none of them. */
+const LEVEL_DATED = 7,
+  LEVEL_EXTRAS = 6,
   LEVEL_LINES = 5,
   LEVEL_PLAIN = 4;
 const extras = (x: { sets: readonly { pt?: number | undefined; lr?: unknown }[] }): boolean =>
   x.sets.some(s => s.pt || s.lr);
 /** The level the log here needs of every phone on its account: a later one from the first record that needs it, so a phone on the build before is asked to update only once there is something it would lose. */
 export const levelNeeded = (): number =>
-  state.exercises.some(e => e.goal?.on || e.goalsMet) || (state.injuries || []).some(j => j.to !== undefined)
+  laidOutSince31(state.settings)
     ? LEVEL
-    : state.sessions.some(s => s.ex.some(extras)) || state.draft?.ex.some(extras)
-      ? LEVEL_EXTRAS
-      : state.routines.some(r => r.days.some(d => d.items.some(it => it.sp || it.out))) ||
-          state.draft?.ex.some(b => b.ln)
-        ? LEVEL_LINES
-        : LEVEL_PLAIN;
+    : state.exercises.some(e => e.goal?.on || e.goalsMet) || (state.injuries || []).some(j => j.to !== undefined)
+      ? LEVEL_DATED
+      : state.sessions.some(s => s.ex.some(extras)) || state.draft?.ex.some(extras)
+        ? LEVEL_EXTRAS
+        : state.routines.some(r => r.days.some(d => d.items.some(it => it.sp || it.out))) ||
+            state.draft?.ex.some(b => b.ln)
+          ? LEVEL_LINES
+          : LEVEL_PLAIN;
 /** The characters of the account's checksum the notes keep of each copy. */
 const SUM_LEN = 12;
 /** The findings kept for Diagnostics. */

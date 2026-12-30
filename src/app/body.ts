@@ -13,7 +13,7 @@ import { heightTxt, noLog, bwRate, bwRateSaid, LU, lenD, measAt, lenFrom } from 
 import { state, ui } from './store';
 import type { State } from './store';
 import { fmtDate } from './format';
-import { bodyFieldKg, BW_SHEET, bwEvery, bwLift, bwRow, weighRow } from './bwnudge';
+import { bodyFieldKg, BW_SHEET, bwEvery, bwLift, bwLiftDone, bwRow, weighRow } from './bwnudge';
 import { BWSNOOZE_KEY, prefGet, prefSet } from './storage';
 import { MEAS } from './library';
 import { whtrLine } from './statsbody';
@@ -215,7 +215,9 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     }
     ui.bwKept = undefined;
     // A second weigh-in on a day takes the first one's place, and says so with the way back.
-    const was = kg != null && state.bodyweights.some(b => b.date === date);
+    const was = kg != null && state.bodyweights.some(b => b.date === date),
+      // The first one counts for the bodyweight lifts done before it too (setread.ts tonnageIn).
+      back = kg != null && !state.bodyweights.length && bwLiftDone(date);
     act(
       () => {
         if (kg != null) {
@@ -231,7 +233,7 @@ export const BODY_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     // Saved from the bodyweight sheet: the sheet has done its job.
     if (sheet) closeModal();
     rerenderKeepScroll();
-    say(was ? 'bodyweightReplaced' : kg == null ? 'measurementsSaved' : 'bodyweightLogged');
+    say(was ? 'bodyweightReplaced' : kg == null ? 'measurementsSaved' : back ? 'bodyweightFirst' : 'bodyweightLogged');
   },
   bwLater() {
     prefSet(BWSNOOZE_KEY, addDays(today(), 2));

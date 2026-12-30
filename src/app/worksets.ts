@@ -65,7 +65,9 @@ import {
   itemName,
   holds,
   greyFrom,
-  planFor
+  planFor,
+  lastWarms,
+  lighterLoad
 } from './live';
 import { sessionShown, state, ui } from './store';
 import { goalOf, judge } from './judge';
@@ -82,12 +84,14 @@ import {
   nextSet,
   notWarm,
   rowForNew,
-  setLoad
+  setLoad,
+  madeLoad,
+  warmLeft
 } from './session';
 import type { LinesNow } from './lineasks';
 import { LOAD_MAX, LOAD_MIN } from './normalize';
 import type { BlkRef } from './session';
-import type { DraftBlock, DraftSet, Plan, PlanItem, Routine, Target, Unit } from './types';
+import type { DraftBlock, DraftSet, Plan, PlanItem, Routine, Target, Unit, WarmUp } from './types';
 import type { ExPoint, ExerciseLike, LineAsk, Suggestion } from './model';
 import { unitAt, everySet } from './model';
 import { fmtE, setShort, rirShow, wasE } from './display';
@@ -117,6 +121,7 @@ import { readSets } from './importing';
 import type { TypedSet } from './importing';
 import { say, sayWith, toastTakeBack } from './toast';
 import { confirmBox, rerenderKeepScroll } from './page';
+import { dragging } from './pagedrag';
 import { bottomBarsTop, restSays, startTimer, stopTimer, timer } from './timer';
 import { copyName, unname } from './machines';
 import { frameTop, pageBy, pageMost, pageTo, pageY } from './frame';
@@ -574,6 +579,46 @@ const askedOf = (sg: Suggestion): Partial<DraftBlock> => ({
 
 /* A variation that counts with another lift is that lift in the block, named by the variation (model.ts liftOfIn): picked
    by its own id, or planned as the lift with the variation it is done as (`vr`), kept only while it still counts with it. */
+/* Last time's warm-ups stand above a lift's first set again, as its one line of warm-ups, checked off in one tap
+   (V, item 64). When the first set is lighter than last time's (a deload, a lighter day, the way back from a break, a
+   load taken down), one no lighter than it would be no warm-up: it waits (`wk`) and is back with the weight. */
+/** Whether warm-up `x` of a lift has its place before a first set of `now`, where last time's was `was` (above). */
+const leadsTo = (ex: ExerciseLike, x: WarmUp, now: number | null | undefined, was: number): boolean => {
+  const hard = ex.assist ? -1 : 1;
+  return now == null || hard * (was - now) <= EPS_SAME || hard * (now - x.w) > EPS_SAME;
+};
+/** Puts last time's warm-ups on block `b` (above), a card's first, in place of those already brought back and untouched. */
+function putWarms(b: DraftBlock, plan: Plan, before: string): void {
+  const ex = EX(b.exId),
+    last = lastWarms(b.exId, plan, before);
+  b.sets = b.sets.filter(x => !(x.warm && x.wr != null && rowBlank(x)));
+  delete b.wk;
+  if (!last) return;
+  const here = last.list.filter(x => leadsTo(ex, x, b.sw, last.first)),
+    wait = last.list.filter(x => !here.includes(x));
+  b.sets.unshift(
+    ...here.map(x => {
+      const row = newRow({ warm: true, ...(x.r ? { wr: x.r } : {}) }),
+        // Entered in another unit than the lift's now: the nearest load it has, no heavier.
+        other = !!x.u && x.u !== liftU(ex) && b.sw != null && x.w < b.sw;
+      if (other && b.sw != null) madeLoad(row, lighterLoad(ex, plan, b.sw, x.w));
+      else setLoad(row, x.w, x.u, 'app');
+      return row;
+    })
+  );
+  if (wait.length) b.wk = wait;
+}
+/** One card of a lift has its warm-ups: any after its first in a workout loses those brought back. */
+export function oneWarm(ex: DraftBlock[]): DraftBlock[] {
+  for (const card of cardsOf(ex)) {
+    const [b] = card;
+    if (!ex.slice(0, ex.indexOf(b)).some(x => x.exId === b.exId)) continue;
+    b.sets = b.sets.filter(x => !(x.warm && x.wr != null && rowBlank(x)));
+    delete b.wk;
+  }
+  return ex;
+}
+
 /** A lift's card in a session: a block for each line of its plan (one, on a plan of sets all the same), with its rows and
     what it is asked. The plan's own sets are given, whatever the day: a deload, a lighter day and a lift eased back into
     do fewer, their full count kept. `given`, the lines left of the lift it is done in place of, as they are. */
@@ -587,7 +632,7 @@ export function newBlocks(
   const L = vr ? (liftOf(vr).exId === pick ? { exId: pick, vr } : { exId: pick }) : liftOf(pick);
   const exId = L.exId;
   const { ease, lines } = askLines(exId, plan, opts ?? {}, given);
-  return lines.map(({ plan: p, ln, sg }, i) => ({
+  const card: DraftBlock[] = lines.map(({ plan: p, ln, sg }, i) => ({
     ...{ bid: uid(), exId },
     ...(ease ? { light: true } : {}),
     ...(p.full != null ? { full: Math.min(p.full, LIMITS.sets) } : {}),
@@ -604,6 +649,8 @@ export function newBlocks(
     ...(L.vr ? { vr: L.vr } : {}),
     ...(ln ? { ln } : {})
   }));
+  if (card.length) putWarms(card[0], lines[0].plan, opts?.before ?? today());
+  return card;
 }
 
 /* A lift is on one machine in a workout, whichever of its cards holds the mark (a machine picked, mc, or added, nw):
@@ -731,12 +778,27 @@ export function refreshBlock(b: DraftBlock, backOff = backedOff(b)): void {
   const card = cardOf(d.ex, b),
     i = card.indexOf(b);
   if (!i) b.lastNote = lastNoteOf(b.exId, d.date);
-  if (ofLines(b)) {
-    putAsk(b, cardAsks(d, card), i);
-    return;
+  const on = b.prevOn,
+    from = b.sw;
+  if (ofLines(b)) putAsk(b, cardAsks(d, card), i);
+  else {
+    Object.assign(b, askedOf(suggest(b.exId, planOfBlock(b), { ...dayFor(d, b), backOff })));
+    toGray(b);
   }
-  Object.assign(b, askedOf(suggest(b.exId, planOfBlock(b), { ...dayFor(d, b), backOff })));
-  toGray(b);
+  rewarm(d, b, i, on, from);
+}
+/* Read again, a lift on another machine or range has that one's warm-ups, and one asked for another weight those that
+   still lead to it. One the lifter took out stays out. */
+/** The warm-ups of a block just read again, whose Last was of day `on` and whose load was `from` (above). */
+function rewarm(d: Draft, b: DraftBlock, i: number, on: string | undefined, from: number | null | undefined): void {
+  if (i || b.sets.some(x => x.done) || (b.prevOn === on && b.sw === from)) return;
+  if (d.ex.slice(0, d.ex.indexOf(b)).some(x => x.exId === b.exId)) return;
+  const had = [...b.sets.filter(x => x.warm && x.wr != null && rowBlank(x)).map(warmLeft), ...(b.wk ?? [])];
+  putWarms(b, planOfBlock(b), d.date);
+  if (b.prevOn !== on) return;
+  const out = (x: { w: number | null }): boolean => !had.some(h => Math.abs(h.w - (x.w ?? 0)) < EPS_SAME);
+  b.sets = b.sets.filter(x => !(x.warm && x.wr != null && rowBlank(x) && out(x)));
+  if (b.wk) b.wk = b.wk.filter(x => !out(x));
 }
 
 /* A workout set aside comes back to a log that may have changed while it waited: the session edited saved, a past
@@ -1423,6 +1485,13 @@ export function warmFolded(d: Draft, b: DraftBlock): number {
     (free || (x.w ?? greyW(b, i, d.date)) != null) && +(x.r ?? greyR(b, i) ?? 0) > 0;
   return b.sets.slice(0, k).every(shown) ? k : 0;
 }
+/* The first set is where the eye goes on a lift, so nothing stays above it that is done with: the line is on the open lift
+   alone, and goes once its warm-ups are checked off, or passed over for the first set. "Show Warm-Ups" in the lift's menu
+   brings them back as rows. In a saved workout being edited it stays, since its warm-ups are all done. */
+/** Whether an open lift draws its one line of warm-ups. */
+export const warmLineOn = (d: Draft, b: DraftBlock): boolean =>
+  !!d.editingId ||
+  (b.sets.some(x => x.warm && !x.done) && !cardOf(d.ex, b).some(x => x.sets.some(y => y.done && notWarm(y))));
 /** The line of a card a drop set goes to: the one with the last set done, else the one to do now. */
 export const dropLine = (card: readonly DraftBlock[]): DraftBlock =>
   card.filter(x => x.sets.some(y => y.done && isMain(y))).pop() ?? lineNow(card) ?? card[card.length - 1];
@@ -1677,7 +1746,7 @@ export function mixCheck(bi: number, si: number): void {
 /** The exercise a done block folds to, after its moment: the next one not done below it, or the first not started above, is brought up, unless the thumb is already in it. */
 export function autoFold(ref: BlkRef | null): void {
   W.foldT = null;
-  if (W.blockDrag) return;
+  if (dragging()) return;
   const d = state.draft;
   if (!d || d.editingId || ui.modal || !sessionShown()) return;
   const bi = blkIdx(ref);
@@ -1914,7 +1983,7 @@ export function orderRun(): void {
     !!ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || (ae instanceof HTMLElement && ae.isContentEditable));
   if (
     sessionShown() &&
-    (typing || W.blockDrag || drawing() || ui.modal || W.foldT != null || document.querySelector('.rirstrip'))
+    (typing || dragging() || drawing() || ui.modal || W.foldT != null || document.querySelector('.rirstrip'))
   ) {
     W.orderT = setTimeout(orderRun, ORDER_MS.again);
     return;

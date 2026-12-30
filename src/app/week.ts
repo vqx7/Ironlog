@@ -26,7 +26,7 @@ import {
 } from './live';
 import { state, ui } from './store';
 import { WKVIEW_KEY, log, prefGet } from './storage';
-import { cardNow, fmtBig, fmtDateLong, daySaid, noLog, sessionsOn, tonnageNow, weekVolume } from './display';
+import { cardNow, fmtBig, fmtDateLong, daySaid, noLog, planWaits, sessionsOn, tonnageNow, weekVolume } from './display';
 import { closeModal, openModal } from './page';
 import { section, tipButton, kv } from './view';
 import type { Part } from './view';
@@ -108,15 +108,17 @@ const RING_R = 26;
 /** The ring as drawn: `done` of `of` filled, the numbers in it. */
 export function ringArt(done: number, of: number): TemplateResult {
   const c = 2 * Math.PI * RING_R,
-    p = Math.max(0, Math.min(1, done / of));
-  return html`<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r=${RING_R} class="rt"></circle>${p ? svg`<circle cx="32" cy="32" r=${RING_R} class="rp" stroke-dasharray=${`${(c * p).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 32 32)"></circle>` : nothing}</svg><span class="rv">${noLog() ? NIL : html`${done}<small>/${of}</small>`}</span>`;
+    p = planWaits() ? 0 : Math.max(0, Math.min(1, done / of));
+  return html`<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r=${RING_R} class="rt"></circle>${p ? svg`<circle cx="32" cy="32" r=${RING_R} class="rp" stroke-dasharray=${`${(c * p).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 32 32)"></circle>` : nothing}</svg><span class="rv">${noLog() || planWaits() ? NIL : html`${done}<small>/${of}</small>`}</span>`;
 }
 /** The ring: sessions done of those planned this week; nothing when none is planned. */
 export function heroRing(w: WeekNow): TemplateResult | typeof nothing {
   if (!(w.planDays > 0)) return nothing;
   const lbl = noLog()
     ? `No workouts logged yet; ${w.planDays} planned this week`
-    : `${w.doneDays} of ${w.planDays} workouts this week`;
+    : planWaits()
+      ? `No workouts on this plan yet; ${w.planDays} planned this week`
+      : `${w.doneDays} of ${w.planDays} workouts this week`;
   return html`<button type="button" class="ring" data-act="goWeek" aria-label=${`${lbl}. Open This week`} data-tip=${lbl}>${ringArt(w.doneDays, w.planDays)}<span class="rl">week</span></button>`;
 }
 
@@ -287,7 +289,7 @@ export function weekCard(): TemplateResult {
   }
   if (w.rest) return card('This Week', w.doneDays ? `Rest week, ${done(w.doneDays)}` : 'Rest week');
   if (freeMode()) return card('This Week', noLog() ? 'Nothing logged yet' : done(w.doneDays));
-  if (noLog()) return card('This Week', `${done(w.planDays)} planned`);
+  if (noLog() || planWaits()) return card('This Week', `${done(w.planDays)} planned`);
   // The ring over it counts the week; the line says what is still to come in it, after today.
   const next = dayStates(cur, addDays(cur, WEEK_DAYS - 1), putFirst()).find(x => x.at === 'ahead' && x.due.length);
   if (!next) return card('This Week', `${w.doneDays} of ${done(w.planDays)}`);

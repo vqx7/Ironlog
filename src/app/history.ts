@@ -23,7 +23,7 @@ import { loadNote } from './loads';
 import { normalize } from './normalize';
 import { HIST_PAGE, setState, state, ui } from './store';
 import { distShow, distU, itemOfSet, setShort, setStr } from './display';
-import { group, markup, navRow, pageTitle, searchBox, tabFoot } from './view';
+import { group, markup, navRow, pageTitle, putAway, searchBox, tabFoot } from './view';
 import { PR_ICON } from './icons';
 import type { Part } from './view';
 import type { CardioEntry, LoggedSet, Session, SessionEx } from './types';
@@ -49,7 +49,7 @@ const DAY_CHIPS = 12;
 const DAY = 'day:';
 
 /** Whether a section of History is hidden (Edit Sections). */
-const hid = (k: string): boolean => state.settings.hidden.includes(`history:${k}`);
+const hid = (k: string): boolean => putAway('history', k);
 /** What a workout is called: a lighter week's name without its ending, which its tag says. */
 const nameOf = (s: Session): string => workoutName(s);
 

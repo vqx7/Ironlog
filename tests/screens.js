@@ -145,10 +145,14 @@ const PAGE = () => {
   /** c: two buttons in a row, by what is drawn of them, nearer than 8 px. */
   const gaps = joined => {
     const out = found(), used = new Set();
+    // A button scrolled out of sight in a list is beside nothing outside that list.
+    const inSight = (d, by) => { const b = d.getBoundingClientRect(); for (let p = d.parentElement; p && !p.contains(by); p = p.parentElement) { const s = getComputedStyle(p); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue; const r = p.getBoundingClientRect(); if (b.bottom < r.top + 1 || b.top > r.bottom - 1 || b.right < r.left + 1 || b.left > r.right - 1) return false; } return true; };
     const drawn = controls().map(([, d]) => d).filter(d => { if (d.matches('input,select,textarea,summary')) return false; const s = getComputedStyle(d); return colour(s.backgroundColor)[3] > 0.02 || s.backgroundImage !== 'none' || (parseFloat(s.borderLeftWidth) > 0 && colour(s.borderLeftColor)[3] > 0.02) || /inset/.test(s.boxShadow); }).map(d => [d, d.getBoundingClientRect()]);
     for (const [e, a] of drawn) for (const [f, b] of drawn) {
       const gap = b.left - a.right, share = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (!e.closest('.bh') !== !f.closest('.bh')) continue; // The open lift's name stays while its sets pass under it: they are beside each other only then.
       if (e === f || gap < -1 || gap > 7.5 || share < 0.5 * Math.min(a.height, b.height)) continue;
+      if (!inSight(e, f) || !inSight(f, e)) continue;
       const one = joined.findIndex(([sel, min]) => gap >= min - 0.5 && e.matches(sel) && f.matches(sel)); if (one >= 0) used.add(one); else out.add(e, `${name(e)}" and "${name(f)}`, `${Math.round(gap * 10) / 10} px apart`);
     }
     return { out: out.all(), used: [...used] };

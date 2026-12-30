@@ -14,7 +14,7 @@ new engineer. Success: V trusts it at the gym, lifters keep using it and train b
 It ships as an installable web app: built from `src/` into one page, served by GitHub Pages at https://ironapp.org,
 working offline, with the log on the phone and an optional account that saves it. Every pull request also publishes a
 preview app at https://vqx7.github.io/ironlog-preview/ to try on the phone before merging, with accounts of its
-own. Build r158, version 3.0, state schema v5.
+own. Build r159, version 3.1, state schema v5.
 
 The Claude artifact version was retired by V on 2026-09-27 (`docs/ARCHIVE.md`): never work on it or republish it.
 An account is saved by its rows, the one way since 2.96. The suites' stand-in account is those rows on a real Postgres engine
@@ -179,6 +179,8 @@ the documents, `docs/OPERATIONS.md` rechecked and dated, the tracker, the one me
   drawn in `volume.ts`); Rewards (`rewards.ts` counts them from the log, `rewardspage.ts` draws them); Plan's days (`days.ts`)
   and the library (`sheetslibrary.ts`); Settings as a search and seven pages (`setrows.ts`, one setting one row, with
   `settraining.ts`, `setgym.ts` and `setdata.ts`), "Edit Sections" (`editsections.ts`) and "What's New" (`news.ts`).
+  3.1 (r159) added `pagedrag.ts` (the one drag of things taller than the screen: a workout's lifts, a tab's sections, Plan's days) and
+  `folds.ts` (which sections this phone left open).
 - `src/01-head.html`, `src/02-style.css`, `src/03-body.html`, `src/99-tail.html`: the page head, styles, markup and
   close.
 - `index.html`: the whole app, built from `src/` by `npm run join` (`scripts/join.js`) and committed, because the

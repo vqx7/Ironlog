@@ -12,7 +12,7 @@ import type { WeeklyAvg } from './weeks';
 import { REGION_WKS } from './layout';
 import { avgWait, avgWeeks, bodyU, bwAt, fmtBody, IDX, injuredSet, muscleStatus, weekStart } from './live';
 import type { Idx } from './model';
-import { LU, lenD, noLog, onTarget, regionSrc, regionWk, sizeRows, sizeWhat } from './display';
+import { LU, lenD, noLog, onTarget, onTargetSaid, regionSrc, regionWk, sizeRows, sizeWhat } from './display';
 import { volumeRows } from './volume';
 import { closeX } from './sheetsmisc';
 import { state, ui } from './store';
@@ -116,12 +116,18 @@ export function musclesSec(I: Idx): TemplateResult {
     rs = regionSrc(),
     on = onTarget(avg),
     w = avgWait(),
-    all = !!ui.dashMore?.['tracked'];
+    // With no target at all every muscle trained is listed.
+    all = !!ui.dashMore?.['tracked'] || !on.of,
+    line = on.of
+      ? ' The line marks where your target starts.'
+      : avg?._free
+        ? ' Targets start with your first full week on this plan.'
+        : '';
   const bars = avg
-    ? html`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)} The line marks where your target starts.</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I)}`
+    ? html`${weeksPick()}<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, ${avgSaid(avg)}${line}</p>${volumeRows(avg, { conf: rirOff() ? null : avg._conf, open: true, all })}${rirCoverLine(I)}`
     : html`<p class="muted u-m0">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>${
         Object.values(on.sets).some(v => v > 0)
-          ? html`<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, this week so far. The line marks where your target starts.</p>${volumeRows(on.sets, { soFar: true, open: true, all })}`
+          ? html`<p class="small muted u-m8-0-0" id="avgLine">Weekly sets, this week so far.${line}</p>${volumeRows(on.sets, { soFar: true, open: true, all })}`
           : nothing
       }`;
   const st = avg ? muscleStatus(avg) : null,
@@ -135,9 +141,8 @@ export function musclesSec(I: Idx): TemplateResult {
     title: 'Muscles',
     sub: noLog()
       ? 'Nothing logged yet'
-      : // With no workout planned and no target typed there is nothing to be on.
-        !on.of
-        ? 'No targets set'
+      : !on.of
+        ? onTargetSaid(on)
         : html`<b>${on.n} of ${on.of}</b> on target${on.soFar ? ' so far' : ''}`,
     help: 'sec-volume',
     helpBody:

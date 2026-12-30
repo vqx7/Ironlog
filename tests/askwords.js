@@ -40,8 +40,8 @@ const readBack = raw => {
             see('one more on every set', t.more.every(r => r <= Math.max(p.repMax, ...q.why.more.reps)) && !!all && all[2].match(/\d+/g).join() === (same ? `${t.more[0]}` : t.more.join()) && !!all[3] === (same && t.more.length > 1) && says(all[1], q.w) && /goes up by (?:a rep|\d+s) each workout/.test(said), t.more.join());
           }
           else if (t.kind === 'reps') see('a target in total', !!total && +total[1] === t.total + 1 && +(total[3] || 1) === t.n && says(total[4], q.w), `${t.total + 1} over ${t.n}`);
-          // Asked for what every set showed three workouts in a row: the fewest that are fine there, and what happens if set 1 is too heavy.
-          else if (run) see('a target after three alike', every && t.repMin === fine(p.repMin) && /3 workouts in a row\. If (?:set|hold) 1 is too (?:heavy|hard), your next (?:sets|holds) go back to /.test(said), `${t.repMin} in every set`);
+          // Asked for what every set showed three workouts in a row: the fewest that are fine there, and what happens if set 1 is too heavy; with the day of the last of the three where the lift was done since, and never without.
+          else if (run) { const m = /3 workouts in a row(, up to [A-Z][a-z]{2} \d+(?:, \d{4})?)?\. If (?:set|hold) 1 is too (?:heavy|hard), your next (?:sets|holds) go back to /.exec(said); see('a target after three alike', every && t.repMin === fine(p.repMin) && !!m && !!m[1] === (q.why.on != null), `${t.repMin} in every set`); }
           else if (t.r != null) see('a target with fewer reps at first', !!few && few[2] === (p.repMin === p.repMax ? `${p.repMin}` : `${p.repMin}-${p.repMax}`) && +few[3] === fine(p.repMin) && t.repMin === (p.repMin === p.repMax ? p.repMin : fine(p.repMin)) && fine(p.repMin) <= t.r && t.r < p.repMin && says(few[1], q.w), `${t.repMin}, ${t.r} expected`);
           else see('a target in every set', every, `${t.repMin} in every set`);
         } else see('no target', q.target === '', 'nothing to beat, so nothing said');

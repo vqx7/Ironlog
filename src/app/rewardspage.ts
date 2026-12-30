@@ -136,7 +136,7 @@ function earnedPart(earned: readonly Earned[]): Part {
 /** The title, by weeks trained to plan in all, and the one after. */
 function titlePart(t: Rewards['title']): TemplateResult {
   // Before the first such week there is nothing to count, and a 0 says nothing was lost.
-  const weeks = t.weeks ? `${count(t.weeks, 'week')} on plan` : 'Goes by weeks on plan';
+  const weeks = t.weeks ? `${count(t.weeks, 'week')} so far` : 'Goes by weeks that count';
   return html`<h3 class="gl">Title</h3>${group(
     html`<div class="nav"><span class="a"><b>${t.name ?? 'None yet'}</b><span>${weeks}</span></span>${
       t.next ? html`<span class="v"><b>${t.next.name}</b>at ${t.next.at} weeks</span>` : nothing

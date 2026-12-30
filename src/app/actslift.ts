@@ -52,6 +52,7 @@ import {
   loadOut,
   newSetLoad,
   refreshBlock,
+  rowLoadBare,
   holdLift,
   maxOffer,
   putPlanMax,
@@ -426,10 +427,11 @@ export const LIFT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   bBackOff(t) {
     const d = state.draft,
       b = d?.ex[Number(t.dataset.b)];
-    if (!d || !b || !backOffAsk(d, b)) return;
+    const w = d && b ? backOffAsk(d, b)?.w : null;
+    if (!b || w == null) return;
     act(() => refreshBlock(b, true), { inProgress: true, undo: true });
     rerenderKeepScroll();
-    sayWith('backedOff', { lift: itemName(b) });
+    sayWith('backedOff', { lift: itemName(b), load: rowLoadBare(b, w) });
   },
   bCal(t) {
     const bi = Number(t.dataset.b);

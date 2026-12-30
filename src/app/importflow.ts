@@ -32,6 +32,7 @@ import { KM_MI, LB, TYPED_STEP, onStep } from './units';
 import { LIB_NAMES_BEFORE, ML, equipAsSaved, onMachines } from './library';
 import { dropStarter, routineSig } from './routines';
 import { offTarget } from './formulas';
+import { doneFor } from './plans';
 import { fmtDate } from './format';
 import {
   GENERIC_WORKOUT,
@@ -639,17 +640,6 @@ const FROM_LOG = {
 } as const;
 /** An order after any lift of the latest session, for a lift last done in an older one, and for one in none. */
 const ORDER = { older: 100, none: 999 } as const;
-/** The nearest common rep range to a lift's usual reps (a convention): each range by the most reps it takes. */
-const USUAL_RANGES: readonly (readonly [number, readonly [number, number]])[] = [
-  [3, [1, 3]],
-  [5, [3, 5]],
-  [8, [6, 8]],
-  [10, [8, 10]],
-  [12, [10, 12]],
-  [15, [12, 15]]
-];
-/** The rep range past the last of those. */
-const HIGH_RANGE: readonly [number, number] = [15, 20];
 /** The letter A's code, for days named Day A, Day B. */
 const LETTER_A = 65;
 type Sess = State['sessions'][number];
@@ -674,13 +664,6 @@ const jac = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
 const nameOf = (x: { dayName: string }) => String(x.dayName || '').trim();
 /** A workout's name as days are told apart by it. */
 const nameKey = (s: string) => s.trim().slice(0, FROM_LOG.name).toLowerCase();
-/** The median of the numbers given, the blanks and non-numbers left out. */
-const medianOf = (a: number[]) => median(a.filter(v => v != null && isFinite(v)));
-/** The common rep range a lift's median reps fall in. */
-const usualRange = (r: number): readonly [number, number] => {
-  for (const [top, range] of USUAL_RANGES) if (r <= top) return range;
-  return HIGH_RANGE;
-};
 /** A block's working sets: no warm-ups or drops. */
 const workSets = (b: Sess['ex'][number]) => b.sets.filter(isMain);
 
@@ -738,15 +721,17 @@ function groupSessions(rec: Sess[], named: boolean, offS: (x: Sess) => boolean):
   return { groups, pop };
 }
 
-/** One day of the routine from its group: the lifts in at least half of its latest full sessions, in the latest order, each with its sets, rep range and RIR from its latest full session there, and the file's supersets. */
+/** One day of the routine from its group: the lifts in at least half of its latest full sessions, in the latest order, each with the sets, reps and RIR it was done for there, and the file's supersets. */
 function logDay(
   g: Group,
   offS: (x: Sess) => boolean,
   ssOf: Readonly<Record<string, Readonly<Record<string, string>>>>,
   first: Sess
 ): KnownDay {
-  const full = g.list.filter(x => !offS(x));
-  const recent = (full.length ? full : g.list).slice(-FROM_LOG.latest);
+  const full = g.list.filter(x => !offS(x)),
+    on = full.length ? full : g.list,
+    sids = new Set(on.map(x => x.id));
+  const recent = on.slice(-FROM_LOG.latest);
   const latest = recent[recent.length - 1] || first;
   const cnt = new Map<string, number>();
   for (const x of recent) for (const id of liftsOf(x)) cnt.set(id, (cnt.get(id) || 0) + 1);
@@ -764,21 +749,17 @@ function logDay(
   const items = ids.map(id => {
     const ex = EX(id);
     const it = newItem(id);
-    let b: Sess['ex'][number] | null = null;
-    for (let k = recent.length - 1; k >= 0 && !b; k--) {
-      const s = recent[k];
-      b = (s && s.ex.find(q => q.exId === id && workSets(q).length)) || null;
-    }
+    // The sets and reps the lift was done for on this day (plans.ts doneFor); of a hold, its latest sets.
+    const did = ex.timed ? null : doneFor((IDX().byEx[id] || []).filter(x => sids.has(x.sid)));
+    if (did) [it.repMin, it.repMax] = [did.repMin, did.repMax];
+    const from = did ? on.filter(x => x.id === did.x.sid) : [...recent].reverse(),
+      b = from.flatMap(x => x.ex).find(q => q.exId === id && workSets(q).length);
     if (!b) return it;
     const ws = workSets(b);
-    it.sets = Math.min(FROM_LOG.sets, Math.max(1, ws.length));
-    if (!ex.timed) {
-      const r = medianOf(ws.map(q => Number(q.r)));
-      if (r != null && r > 0) [it.repMin, it.repMax] = usualRange(r);
-    }
+    it.sets = Math.min(FROM_LOG.sets, Math.max(1, did?.sets ?? ws.length));
     // RIR only when most of the sets were rated: one failure set in a file (Strong's F) is not a plan to fail every set.
-    const rt = ws.filter(x => x.rir != null);
-    const q = rt.length * 2 > ws.length ? medianOf(rt.map(x => Number(x.rir))) : null;
+    const rt = ws.flatMap(x => (x.rir != null ? [Number(x.rir)] : []));
+    const q = rt.length * 2 > ws.length ? median(rt) : null;
     if (q != null) it.rir = Math.min(FROM_LOG.rir, Math.max(0, Math.round(q)));
     return it;
   });
@@ -889,9 +870,9 @@ const onDay = (R: RoutineOut, d: KnownDay['day']) => ({
    from its latest 3 full sessions, so a program changed a few weeks ago is
    the program now (a bench moved from 5 x 5 to 3 x 8-10 is not brought back
    as 3 x 3-5): the lifts done in at least half of them, in the
-   latest order, and each lift's working sets, a rep range around its reps
-   (the nearest common range, a convention) and its RIR from its latest full
-   session there. Deload and lighter sessions are left out of that. Returns
+   latest order. Each lift's sets, reps and RIR are those it was done for
+   there (plans.ts doneFor). Deload and lighter sessions are left out of
+   that. Returns
    null when nothing repeats; the routine picker opens instead. */
 /** A routine made from an imported log, how many days a week it runs, and its days as a session is matched to them; null when nothing repeats. */
 export function routineFromLog(

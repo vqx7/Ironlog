@@ -1,5 +1,5 @@
 // r28 (V, 2026-10-02): the layout a new person starts with and how they find
-// the rest. Every section starts folded (Sessions on History excepted); a new
+// the rest. Every section starts folded but Workout Preview (3.1) and History's; a new
 // install hides At a glance, Coach and Body on Today and Schedule and Weekly
 // volume on Plan, leads Today with Workout preview, Muscle map, This week and
 // Stats with Lifts, and has auto-mark on; an older save keeps what it had.
@@ -7,18 +7,19 @@
 // > Help reach the Guide and reports; no ? sits in a section header; Lifts
 // lists PRs before Stalls and says how a blank RIR is read; Volume opens on
 // the balance chart, from the plan until anything is logged; This week reads
-// This month in Month view; the Exercise library has its own button; demo
+// This month in Month view; the Exercise Library is on Plan; demo
 // data looked at before setting up leaves no settings behind; sections still
 // drag after being hidden and shown; the status bar strip; 320 px.
 // Since 3.0 (every screen drawn again): a new install hides At a Glance, Coach
-// and Body, and Plan is one page with nothing to hide; a tab's foot has "Edit
-// Sections", the list where a section is switched off and dragged (Today and
-// Stats); the menu's "Show, Hide, or Reorder Sections" opens Settings' page
+// and Body; every tab's foot has "Edit Sections", the list where a section is
+// switched off and dragged (3.1: Plan and Settings again too); the menu's "Show, Hide, or Reorder Sections" opens Settings' page
 // "Look"; Settings is seven pages, "Help" one of them; Stats ends with
 // Consistency; a lift has its own page, so Strength opens on none.
 const { open } = require('./h');
 const fails = []; const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// The default order of Today, whole: a section put in it moves this line, on purpose.
+const ORDER = 'injuries,session,moving,streak,map,week,tiles,coach,body';
 const TABS = ['today', 'program', 'dash', 'history', 'settings'];
 
 (async () => {
@@ -35,15 +36,15 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     // foot has a chip for each hidden section (adds) and "Edit Sections" (edit).
     const tabState = t => ev(t => { const L = window.__ironlog; L.ui.tab = t; (document.getElementById('page')||document.documentElement).scrollTo(0, 0); L.render(); const kids = [...document.querySelectorAll('#view > [data-sk]')], key = e => e.dataset.sk.split(':')[1], line = document.getElementById('moreLine');
       return { keys: kids.map(key), open: kids.filter(e => e.open).map(key), hb: document.querySelectorAll('#view summary .hb').length, line: !!line, adds: line ? line.querySelectorAll('[data-act="secShow"]').length : 0, edit: !!line && !!line.querySelector('[data-act="secEdit"]'),
-        parts: [...document.querySelectorAll('#view button[data-act]')].map(b => b.dataset.act).filter((a, i, all) => all.indexOf(a) === i), pages: [...document.querySelectorAll('#setTab .nav b')].map(b => b.textContent.trim()) }; }, t);
+        parts: [...document.querySelectorAll('#view button[data-act]')].map(b => b.dataset.act).filter((a, i, all) => all.indexOf(a) === i), pages: [...document.querySelectorAll('#setTab .nav b')].map(b => b.textContent.trim()), fold: [...document.querySelectorAll('#view details[data-sk]')].map(e => e.dataset.sk).filter(k => !k.startsWith(t === 'program' ? 'program:d:' : '-')).join() }; }, t);
     const st = {}; for (const t of TABS) st[t] = await tabState(t);
     ok(st.today.keys.join() === 'session,map,week', 'Today shows Workout Preview, Muscle map, This week, in that order', st.today);
-    ok(st.program.keys.length === 0 && st.program.parts.join() === 'routineOpen,dFold,restOpen,addDayOpen,schedOpen,pvolOpen,planLib,rTemplate', 'Plan is one page: the routine with Options, its week and its days, then + Workout Day, Schedule, Weekly Sets, Exercise Library and + Routine (3.0)', st.program);
+    ok(st.program.parts.join() === 'routineOpen,dFold,restOpen,addDayOpen,schedOpen,pvolOpen,rTemplate,secEdit' && st.program.fold === 'program:library', 'Plan is one page: the routine with Options, its week and its days, then + Workout Day, Schedule, Weekly Sets, the Exercise Library, + Routine, and Edit Sections last (3.0, 3.1)', st.program);
     ok(st.dash.keys.join() === 'toward,exercise,records,volume,body,consistency', 'Stats has Work Toward, then Strength, Records, Muscles, Body, and Consistency last (3.0)', st.dash);
-    ok(['today', 'program', 'dash', 'settings'].every(t => st[t].open.length === 0), 'Today, Plan, Stats and Settings open with every section folded', TABS.map(t => [t, st[t].open]));
+    ok(st.today.open.join() === 'session' && ['program', 'dash', 'settings'].every(t => st[t].open.length === 0), 'Today, Plan, Stats and Settings open with every section folded but Workout Preview, the day itself', TABS.map(t => [t, st[t].open]));
     ok(st.settings.pages.includes('Help') && st.settings.pages.indexOf('Help') > st.settings.pages.indexOf('Your Data') && st.settings.pages.indexOf('Your Data') > 0 && st.settings.pages.indexOf('Help') < st.settings.pages.indexOf('More'), 'Settings has Help near the bottom, after Your data', st.settings.pages);
     ok(TABS.every(t => st[t].hb === 0), 'no ? in any section header on any tab', TABS.map(t => st[t].hb));
-    ok(st.today.line && st.today.adds === 3 && st.today.edit && !st.program.line && st.dash.line && st.dash.adds === 0 && st.dash.edit && st.history.line && st.history.adds === 0 && st.history.edit && !st.settings.line, 'Today ends with what it can also show; Stats and History, with nothing hidden, end with Edit Sections alone; Plan and Settings have no such line (3.0)', TABS.map(t => [t, st[t].line, st[t].adds, st[t].edit]));
+    ok(st.today.line && st.today.adds === 3 && st.today.edit && ['program', 'dash', 'history', 'settings'].every(t => st[t].line && st[t].adds === 0 && st[t].edit), 'Today ends with what it can also show; every other tab, with nothing hidden, ends with Edit Sections alone (3.1: Plan and Settings too)', TABS.map(t => [t, st[t].line, st[t].adds, st[t].edit]));
     // Today's Start card fits its date line on one line at 390 px.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     const eb = await ev(() => { const e = document.querySelector('.hero .eyebrow'); const lh = parseFloat(getComputedStyle(e).lineHeight) || 16; return { t: e.innerText, lines: Math.round(e.getBoundingClientRect().height / lh) }; });
@@ -70,9 +71,9 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['week', 'map', 'session']; L.render(); });
     await page.locator('[data-act="layoutDefault"]').click(); await wait(120);
     const back = await ev(() => { const s = window.__ironlog.state.settings; return { hidden: s.hidden.join(), order: s.secOrder.today.join(), pressed: document.querySelector('[data-act="layoutDefault"]').getAttribute('aria-pressed'), undo: !!document.querySelector('#toast [data-act="undo"]') }; });
-    ok(back.hidden === 'today:tiles,today:coach,today:body' /* Plan has no sections to hide since 3.0 */ && back.order.startsWith('injuries,session,moving,map,week') /* 3.0: what to do first, Workout Preview before Lifts Moving */ && back.pressed === 'true' && back.undo, 'Default layout restores the hidden list and the order, with Undo', back);
+    ok(back.hidden === 'today:tiles,today:coach,today:body' /* Plan has no sections to hide since 3.0 */ && back.order === ORDER /* 3.0: what to do first, Workout Preview before Lifts Moving */ && back.pressed === 'true' && back.undo, 'Default layout restores the hidden list and the order, with Undo', back);
     await ev(() => { const L = window.__ironlog; L.state.settings.secOrder.today = ['week', 'session', 'map']; L.ACT.layoutReset(); });
-    ok(await ev(() => window.__ironlog.state.settings.secOrder.today.join().startsWith('injuries,session,moving,map,week')), 'Reset Section Order goes back to the default order, not the code order');
+    ok(await ev(() => window.__ironlog.state.settings.secOrder.today.join()) === ORDER, 'Reset Section Order goes back to the default order, not the code order');
 
     // The menu: a tinted button, and Show, hide or reorder sections in it.
     const btn = await ev(() => { const el = document.getElementById('saveState'); const cs = getComputedStyle(el); return { bg: cs.backgroundColor, ring: cs.boxShadow, color: cs.color, surface: getComputedStyle(document.documentElement).getPropertyValue('--surface-2') }; });
@@ -93,7 +94,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await page.locator('#setPage [data-act="guideOpen"]').first().click(); await wait(80);
     ok(await ev(() => window.__ironlog.ui.modal && window.__ironlog.ui.modal.kind === 'guide'), 'and the Guide opens from there');
     const gsec = await ev(() => { const d = document.querySelector('#modal .gsec[data-g="sections"] .gbody'); return d && d.textContent; });
-    ok(/every section starts folded/.test(gsec) && /A section you hid also waits at the bottom of its tab, one tap to bring back/.test(gsec) && /Edit Sections/.test(gsec) && !/Simple view/.test(gsec), 'the Guide says sections start folded and where to add more', gsec);
+    ok(/most start folded/.test(gsec) && /each one stays the way you left it on this phone/.test(gsec) && /A section you hid waits at the bottom of its tab, one tap to bring back/.test(gsec) && /Edit Sections/.test(gsec) && !/Simple view/.test(gsec), 'the Guide says sections start folded, then stay as they were left, and where to add more', gsec);
     await page.click('#modal [data-act="mClose"]'); await wait(60);
 
     // Stats: How this works is inside the section; a tap on the title row only folds.
@@ -131,14 +132,13 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.ACT.wkView({ dataset: { v: 'week' } }); });
     ok(await ev(() => document.querySelector('#view > [data-mkey="week"] .sec-t').textContent === 'This Week'), 'and Week puts This Week back');
 
-    // Plan: the Exercise library button, and back to Plan.
+    // Plan: the Exercise Library, a section of its own as in 2.98 (3.1; 3.0 had a button that opened a sheet).
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.render(); });
-    const lb = await ev(() => { const b = document.querySelector('#view [data-act="planLib"]'); const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, vw: document.documentElement.clientWidth, text: b.innerText }; });
-    ok(lb.w >= lb.vw - 66 && lb.h >= 54 && /Exercise Library/.test(lb.text) && !/\d+ exercises/.test(lb.text), 'Plan: the Exercise Library is a full-width button, its title only (r34, V: no line under it)', lb);
-    // 3.0: the library opens over Plan, as a sheet (2.98: a view of its own, with "← Plan").
-    await page.locator('#view [data-act="planLib"]').click(); await wait(120);
-    const lib = await ev(async () => { const L = window.__ironlog; const o = { kind: L.ui.modal && L.ui.modal.kind, tab: L.ui.tab, rows: document.querySelectorAll('#modal .nav').length }; document.querySelector('#modal [data-act="mClose"]').click(); await new Promise(r => setTimeout(r, 100)); o.shut = !L.ui.modal && L.ui.tab === 'program' && !!document.querySelector('#view [data-act="planLib"]'); return o; });
-    ok(lib.kind === 'picker' && lib.tab === 'program' && lib.rows > 0 && lib.shut, 'it opens the library over Plan, and its ✕ is back on Plan (3.0)', lib);
+    const lb = await ev(() => { const b = document.querySelector('#view [data-sk="program:library"] > summary'); const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, vw: document.documentElement.clientWidth, text: b.innerText }; });
+    ok(lb.w >= lb.vw - 66 && lb.h >= 48 && /Exercise Library/.test(lb.text) && !/\d+ exercises/.test(lb.text), 'Plan: the Exercise Library is a full-width row, its title only (r34, V: no line under it)', lb);
+    await page.locator('#view [data-sk="program:library"] > summary').click(); await wait(150);
+    const lib = await ev(() => { const L = window.__ironlog; return { kind: L.ui.modal && L.ui.modal.kind, tab: L.ui.tab, rows: document.querySelectorAll('#bLib .nav.lb').length }; });
+    ok(!lib.kind && lib.tab === 'program' && lib.rows > 0, 'it opens in place, its exercises under it', lib);
 
     // The status bar strip: fixed at the top, as tall as the safe area, above the header.
     const strip = await ev(() => { const cs = getComputedStyle(document.body, '::before'); const top = getComputedStyle(document.querySelector('.top')); return { pos: cs.position, top: cs.top, z: +cs.zIndex, headZ: +top.zIndex, bg: cs.backgroundColor }; });
@@ -186,7 +186,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'today'; L.render(); });
     await page.locator('[data-act="demoStart"]').click(); await wait(200);
     const d2 = await ev(() => { const L = window.__ironlog; const s = L.state.settings; return { demo: L.state.sessions.length, hidden: s.hidden.join(), order: (s.secOrder.today || []).join(), auto: s.autoDone, rir: s.rirMode, ob: L.obActive(), kept: localStorage.getItem('ironlog.v1.demoSettings') }; });
-    ok(d2.demo === 0 && d2.ob && d2.hidden === 'today:tiles,today:coach,today:body' /* Plan has no sections to hide since 3.0 */ && d2.order.startsWith('injuries,session,moving,map,week') && d2.auto === true && d2.rir === 'on' && d2.kept === null, 'Clear Demo and Set Up puts every setting back to the new-install defaults', d2);
+    ok(d2.demo === 0 && d2.ob && d2.hidden === 'today:tiles,today:coach,today:body' /* Plan has no sections to hide since 3.0 */ && d2.order === ORDER && d2.auto === true && d2.rir === 'on' && d2.kept === null, 'Clear Demo and Set Up puts every setting back to the new-install defaults', d2);
     // Someone with their own log who loads the demo from Settings keeps their changes when clearing it.
     await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.state.sessions.push({ id: 'real1', date: '2026-10-01', dayName: 'Mine', ex: [] }); L.state = L.normalize(L.state); L.saveNow(); L.ui.tab = 'settings'; L.render(); });
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.ACT.layoutAll(); L.state.settings.autoDone = false; L.ACT.demoClear(); });
@@ -274,12 +274,12 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     await ev(() => { const L = window.__ironlog; L.makeDemo(); L.invalidate();
       const R = L.activeRoutine(), id = R.days[L.cycleState(R).next].items[0].exId; let k = 0; const first = L.state.sessions.find(s => s.ex.some(b => b.exId === id)); L.state.sessions.unshift(...[14, 7].map(n => ({ ...JSON.parse(JSON.stringify(first)), id: first.id + 'b' + n, date: L.addDays(first.date, -n) }))); L.state.sessions.forEach(s => s.ex.forEach(b => { if (b.exId === id) b.sets = [k++, 0, 0, 0, 0].map((_, i, a) => ({ w: 80 - 1.25 * a[0], r: 8, rir: null, warm: false, drop: false })); }));
       L.invalidate(); L.ui.tab = 'today'; L.render(); });
-    // 3.0's preview is an open block whose head counts the day's sets ("18 sets"; 2.98's fold counted its exercises), each lift a
+    // The preview is a section that starts open, its head counting the day's sets ("18 sets"; 2.98's counted its exercises), each lift a
     // row with what the workout will ask. The lift made to fall is one of its rows, and the head counts nothing but the sets.
-    const pv = await ev(() => { const L = window.__ironlog; const d = document.querySelector('#view > [data-sk="today:session"]'); if (!d) return null;
+    const pv = await ev(() => { const L = window.__ironlog; const d = document.querySelector('#view > [data-sk="today:session"]');
       const R = L.activeRoutine(), day = R.days[L.cycleState(R).next], rows = [...d.querySelectorAll('[data-act="liftOpen"]')].map(b => b.dataset.ex);
-      return { sub: d.querySelector('.lh2 span').innerText, head: d.querySelector('.lh2').innerText.replace(/\s+/g, ' '), rows: rows.length, items: day.items.length, sets: day.items.reduce((n, it) => n + it.sets, 0), stalled: rows.includes(day.items[0].exId) ? 1 : 0 }; });
-    ok(pv && pv.stalled > 0 && pv.rows === pv.items && pv.sub === `${pv.sets} set${pv.sets === 1 ? '' : 's'}` && pv.head === `Workout Preview ${pv.sub}`, 'Workout Preview counts its sets, never the lifts going down, with one on the day (3.0)', pv);
+      d.open = false; const head = d.querySelector('summary').innerText.trim().replace(/\s+/g, ' '); d.open = true; return { head, was: d.querySelector('summary').innerText.trim(), rows: rows.length, items: day.items.length, sets: day.items.reduce((n, it) => n + it.sets, 0), stalled: rows.includes(day.items[0].exId) ? 1 : 0 }; });
+    ok(pv.stalled > 0 && pv.rows === pv.items && pv.items > 1 && pv.sets > 1 && pv.head === `Workout Preview ${pv.items} exercises · ${pv.sets} sets` && pv.was === 'Workout Preview', 'Workout Preview folded says its exercises and sets, never the lifts going down, with one on the day; open, its name alone', pv);
     // + Workout preview is not offered on a rest day, where it cannot show.
     const rest = await ev(() => { const L = window.__ironlog; const R = L.state.routines[0]; const ri = R.days.findIndex(d => d.rest); L.state.settings.hidden = [...new Set([...L.state.settings.hidden, 'today:session'])]; L.ui.todayDay = ri; L.render(); const a = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.ui.todayDay = R.days.findIndex(d => !d.rest && d.items.length); L.render(); const b = [...document.querySelectorAll('#moreLine [data-act="secShow"]')].map(b => b.dataset.k); L.state.settings.hidden = L.state.settings.hidden.filter(k => k !== 'today:session'); L.ui.todayDay = null; L.render(); return { ri, rest: a, train: b }; });
     ok(rest.ri >= 0 && !rest.rest.includes('today:session') && rest.train.includes('today:session'), '+ Workout Preview is offered on a training day, not on a rest day', rest);
@@ -291,7 +291,7 @@ const TABS = ['today', 'program', 'dash', 'history', 'settings'];
     const ru = await ev(() => ({ order: window.__ironlog.state.settings.secOrder.today.join(), undo: !!document.querySelector('#toast [data-act="undo"]') }));
     await page.click('#toast [data-act="undo"]'); await wait(150);
     const back = await ev(() => window.__ironlog.state.settings.secOrder.today.join());
-    ok(loc.inLayout && !loc.inGeneral && ru.order.startsWith('injuries,session,moving,map,week') && ru.undo && back === 'week,map,session', 'Reset Section Order is in Layout, resets to the defaults, and Undo brings the old order back', { loc, ru, back });
+    ok(loc.inLayout && !loc.inGeneral && ru.order === ORDER && ru.undo && back === 'week,map,session', 'Reset Section Order is in Layout, resets to the defaults, and Undo brings the old order back', { loc, ru, back });
 
     await ev(() => { const L = window.__ironlog; L.ui.pages = []; L.ui.tab = 'program'; L.render(); });
     // The routine picker gives each routine's session length as a range, matching Today's day.

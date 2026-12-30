@@ -314,6 +314,13 @@ const barLabel = (P, d) => ev(P, d => { const b = document.querySelector(`.wkbar
     ok(listed.length === 1 && /left knee, squats only/.test(listed[0]), "8. On and Planned shows the knee with its note", listed);
     await ev(P, () => window.__ironlog.ACT.mClose());
     await P.ctx.close();
+    // In between it is one line on Today (3.1; 3.0 kept it open every day): the area and since when. A tap opens what it holds back, and "It's Better".
+    const box = p => ev(p, () => { const d = document.querySelector('#view [data-mkey="injuries"]'); return d && { open: d.open, high: Math.round(d.getBoundingClientRect().height), line: d.querySelector('summary').innerText.replace(/\s+/g, ' ').trim(), better: !!d.querySelector('[data-act="injClear"]')?.checkVisibility() }; });
+    const M = await lifter({ clock: '2026-12-11', sessions: fullWeeks('2026-11-16', 3), injuries: [{ id: 'j1', m: 'j_knee', note: 'left knee', date: WED, ask: '2026-12-16' }] });
+    const shut = await box(M); ok(shut && !shut.open && shut.high < 80 && shut.line === 'Injuries Knee, since Dec 9' && !shut.better, '8. two days in, the knee is one line on Today: "Knee, since Dec 9"', shut);
+    await M.page.click('#view [data-mkey="injuries"] > summary'); await wait(400); const opened = await box(M), says = await ev(M, () => document.querySelector('#view [data-mkey="injuries"]').innerText.replace(/\s+/g, ' '));
+    ok(opened.open && opened.better && /left knee/.test(says) && /Barbell Back Squat/.test(says), '8. a tap opens its note, the lift it holds back and "It\'s Better"', { opened, says }); await M.ctx.close();
+    const D = await lifter({ clock: WED, sessions: fullWeeks('2026-11-16', 3), injuries: [{ id: 'j1', m: 'j_knee', note: '', date: WED, ask: '2026-12-16' }] }); ok((await box(D)).open, '8. on the day it starts it is open'); await D.ctx.close();
     // A week on: Today asks; Clear It; Ease Back In.
     const Q = await lifter({ clock: '2026-12-16', sessions: fullWeeks('2026-11-16', 3), injuries: [{ id: 'j1', m: 'j_knee', note: '', date: WED, ask: '2026-12-16' }] });
     // 3.0 asks in a section of Today's own, "Injuries", under the card: "Knee, feeling better?" with "It's Better" (2.98: a banner on the card, "Ready to come back?" with "Clear It").

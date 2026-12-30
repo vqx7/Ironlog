@@ -16,31 +16,31 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await ev(() => { const L = window.__ironlog; L.state.settings.onboarded = true; L.saveNow(); L.render(); });
 
   // ---- Common lifts.
-  // The library is a sheet from Plan since 3.0; its Most Common and Less Common filters are under More Filters.
-  const openLib = () => ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'program'; L.render(); L.ACT.planLib(); L.ACT.libMore(); }).then(() => page.selectOption('#modal [data-mbind="day"]', '1'));  // "+ Adds To" Back, which holds no bench
+  // The library is a section of Plan again (3.1); its Most Common and Less Common filters are under More Filters.
+  const openLib = () => ev(() => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'program'; L.ui.lib = undefined; L.ui.folds['program:library'] = true; L.render(); document.querySelector('#view [data-act="libMore"]').click(); }).then(() => page.selectOption('#view [data-mbind="day"]', '1'));  // "+ Adds To" Back, which holds no bench
   await openLib(); await wait(150);
-  const lib = await ev(() => ({ chips: [...document.querySelectorAll('#modal [data-act="libCommon"]')].map(b => b.innerText.trim()), on: (document.querySelector('#modal [data-act="libCommon"].on') || {}).innerText, i: !!document.querySelector('#modal [aria-label="About most common and less common"]') }));
+  const lib = await ev(() => ({ chips: [...document.querySelectorAll('#view [data-act="libCommon"]')].map(b => b.innerText.trim()), on: (document.querySelector('#view [data-act="libCommon"].on') || {}).innerText, i: !!document.querySelector('#view [aria-label="About most common and less common"]') }));
   ok(lib.chips.join(',') === 'Most Common,Less Common' && lib.on === undefined && lib.i, 'the library filters All, Most common, and Less common, with an i that says what each means', lib);
   // A lift found by its name: the search's list tags every row.
-  const tagOf = async name => { await page.fill('#pickQ', name); await wait(100); return ev(n => { const it = [...document.querySelectorAll('#pickList .nav')].find(h => h.querySelector('b') && h.querySelector('b').innerText === n); return it ? [...it.querySelectorAll('.tag')].map(t => t.innerText) : null; }, name); };
+  const tagOf = async name => { await page.fill('#libQ', name); await wait(100); return ev(n => { const it = [...document.querySelectorAll('#bLib .nav')].find(h => h.querySelector('b') && h.querySelector('b').innerText === n); return it ? [...it.querySelectorAll('.tag')].map(t => t.innerText) : null; }, name); };
   ok((await tagOf('Barbell Bench Press'))[0] === 'Most Common', 'a most-logged lift (Barbell Bench Press) is tagged Most common, first', await tagOf('Barbell Bench Press'));
   ok((await tagOf('Meadows Row')).includes('Less Common') && !(await tagOf('Meadows Row')).includes('Most Common'), 'a less common lift keeps its Less common tag and is not Most common');
   const neither = await tagOf('Front Squat');
   ok(!neither.includes('Most Common') && !neither.includes('Less Common'), 'a lift in neither group carries neither tag', neither);
-  await page.fill('#pickQ', ''); await wait(100);
-  await page.click('#modal [data-act="libCommon"][data-v="common"]'); await wait(100);
-  const onlyC = await ev(() => { const rows = [...document.querySelectorAll('#pickList .nav')].filter(h => h.querySelector('b')); return { n: rows.length, allC: rows.every(h => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.name === h.querySelector('b').innerText); return L.isCommon(e) && ![...h.querySelectorAll('.tag')].some(t => t.innerText === 'Most Common'); }), on: document.querySelector('#modal [data-act="libCommon"].on').innerText, pressed: document.querySelector('#modal [data-act="libCommon"][data-v="common"]').getAttribute('aria-pressed') }; });
+  await page.fill('#libQ', ''); await wait(100);
+  await page.click('#view [data-act="libCommon"][data-v="common"]'); await wait(100);
+  const onlyC = await ev(() => { const rows = [...document.querySelectorAll('#bLib .nav')].filter(h => h.querySelector('b')); return { n: rows.length, allC: rows.every(h => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.name === h.querySelector('b').innerText); return L.isCommon(e) && ![...h.querySelectorAll('.tag')].some(t => t.innerText === 'Most Common'); }), on: document.querySelector('#view [data-act="libCommon"].on').innerText, pressed: document.querySelector('#view [data-act="libCommon"][data-v="common"]').getAttribute('aria-pressed') }; });
   ok(onlyC.n === 30 && onlyC.allC && onlyC.on === 'Most Common' && onlyC.pressed === 'true', 'Most common shows only the 30 most-logged lifts (r33: 53 was too many to help), without the tag repeating the filter on every row', onlyC);
-  await page.click('#modal [data-act="libCommon"][data-v="rare"]'); await wait(100);
-  const onlyR = await ev(() => { const rows = [...document.querySelectorAll('#pickList .nav')].filter(h => h.querySelector('b')); return { n: rows.length, allR: rows.every(h => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.name === h.querySelector('b').innerText); return e.rare && ![...h.querySelectorAll('.tag')].some(t => t.innerText === 'Less Common'); }) }; });
+  await page.click('#view [data-act="libCommon"][data-v="rare"]'); await wait(100);
+  const onlyR = await ev(() => { const rows = [...document.querySelectorAll('#bLib .nav')].filter(h => h.querySelector('b')); return { n: rows.length, allR: rows.every(h => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.name === h.querySelector('b').innerText); return e.rare && ![...h.querySelectorAll('.tag')].some(t => t.innerText === 'Less Common'); }) }; });
   ok(onlyR.n > 10 && onlyR.allR, 'Less common still filters as before', onlyR);
-  const chipH = await ev(() => Math.round(document.querySelector('#modal [data-act="libCommon"]').getBoundingClientRect().height));
+  const chipH = await ev(() => Math.round(document.querySelector('#view [data-act="libCommon"]').getBoundingClientRect().height));
   ok(chipH >= 40, 'filter chips are full-size chips', chipH);
   // Someone who marks a staple as less common does not see it called common.
   await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.id === 'bench'); e.rare = true; L.saveNow(); });
   await openLib(); await wait(150);
   const mark = await tagOf('Barbell Bench Press');
-  await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.id === 'bench'); e.rare = false; L.saveNow(); L.ACT.mClose(); });
+  await ev(() => { const L = window.__ironlog; const e = L.state.exercises.find(x => x.id === 'bench'); e.rare = false; L.saveNow(); });
   ok(mark.includes('Less Common') && !mark.includes('Most Common'), 'a most-logged lift marked less common by the lifter reads Less common only', mark);
   // Nothing is stored for it.
   ok(await ev(() => !JSON.stringify(window.__ironlog.state).includes('"common"')), 'nothing about Common is saved in the log');
@@ -65,11 +65,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(curl.length > 4 && fn > 0 && curl.slice(fn).every(x => !x.c), 'a search lists the common matches first', curl.map(x => x.n + (x.c ? '*' : '')));
   await ev(() => window.__ironlog.ACT.mClose());
 
-  // Plan's Add exercises list: common first.
+  // Plan's library: common first.
   await openLib(); await wait(100); await page.selectOption('[data-mbind="m"]', 'biceps'); await wait(100);
-  const plan = await ev(() => [...document.querySelectorAll('#pickList .nav')].filter(x => x.querySelector('b')).map(x => ({ n: x.querySelector('b').textContent, c: [...x.querySelectorAll('.tag')].some(t => t.textContent === 'Most Common') })));
+  const plan = await ev(() => [...document.querySelectorAll('#bLib .nav')].filter(x => x.querySelector('b')).map(x => ({ n: x.querySelector('b').textContent, c: [...x.querySelectorAll('.tag')].some(t => t.textContent === 'Most Common') })));
   const pfn = plan.findIndex(x => !x.c);
-  ok(plan.length > 4 && pfn > 0 && plan.slice(pfn).every(x => !x.c), "Plan's Add Exercises list puts common lifts first and says so", plan.slice(0, 8));
+  ok(plan.length > 4 && pfn > 0 && plan.slice(pfn).every(x => !x.c), "Plan's Exercise Library puts common lifts first and says so", plan.slice(0, 8));
 
   // ---- The target RIR of 1, explained.
   const tip = await ev(async () => { const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'program'; L.render(); if (!document.querySelector('[data-act="toggleItem"]')) { document.querySelector('[data-act="dFold"]').click(); await new Promise(r => setTimeout(r, 100)); } const it = document.querySelector('[data-act="toggleItem"]'); if (it && it.getAttribute('aria-expanded') !== 'true') it.click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('.ied [data-act="moreOpen"]')?.click(); await new Promise(r => setTimeout(r, 100)); const s = document.querySelector(`label.field button.tipi[aria-label="About Target RIR"]`); return s ? { tip: s.dataset.tip, i: true } : null; });

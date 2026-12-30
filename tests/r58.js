@@ -218,16 +218,16 @@ const SCREENS = [
   }
 
   // ---- 3. Drawn by lit-html and kept between draws: the searches keep their focus and text as they filter.
-  // One library in 3.0, a sheet: opened over a day of Plan, and to look through.
-  for (const [where, sel, typed, list] of [['Plan', '#modal #pickQ', 'curl', '#modal .nav.lb'], ['the library', '#modal #pickQ', 'curl', '#modal .nav.lb']]) {
+  // One library: a sheet over a day of Plan, and a section of Plan itself (3.1).
+  for (const [where, sel, typed, list] of [['Plan', '#modal #pickQ', 'curl', '#modal .nav.lb'], ['the library', '#view #libQ', 'curl', '#bLib .nav.lb']]) {
     const r = await ev(async ([where, sel, typed, list]) => {
       const L = window.__ironlog; if (L.ui.modal) L.ACT.mClose(); L.ui.pages = []; L.ui.tab = 'program'; L.render(); await new Promise(r => setTimeout(r, 60));
-      if (where === 'Plan') { const R = L.state.routines.find(r => r.id === L.ui.bRoutine); L.ACT.pickDay({ dataset: { day: String(R.days.findIndex(d => !d.rest)) } }); } else L.ACT.planLib({ dataset: {} });
+      if (where === 'Plan') { const R = L.state.routines.find(r => r.id === L.ui.bRoutine); L.ACT.pickDay({ dataset: { day: String(R.days.findIndex(d => !d.rest)) } }); } else { L.ui.folds['program:library'] = true; L.render(); }
       await new Promise(r => setTimeout(r, 60));
-      const head = document.querySelector('#modal .sheet-h'); const f = document.querySelector(sel); const n0 = document.querySelectorAll(list).length;
+      const top = '#modal .sheet-h,#view .ph', head = document.querySelector(top); const f = document.querySelector(sel); const n0 = document.querySelectorAll(list).length;
       f.focus(); f.value = typed; f.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 250));
       const again = document.querySelector(sel); const rows = [...document.querySelectorAll(list)].map(e => e.textContent);
-      return { same: again === f && document.querySelector('#modal .sheet-h') === head, focus: document.activeElement === again, text: again.value === typed, n0, n: rows.length, all: rows.every(t => /curl/i.test(t)), rows: rows.filter(t => !/curl/i.test(t)).slice(0, 4) };
+      return { same: again === f && document.querySelector(top) === head, focus: document.activeElement === again, text: again.value === typed, n0, n: rows.length, all: rows.every(t => /curl/i.test(t)), rows: rows.filter(t => !/curl/i.test(t)).slice(0, 4) };
     }, [where, sel, typed, list]);
     ok(r.same && r.focus && r.text && r.n > 0 && r.n < r.n0 && r.all, `3. ${where}: a search being typed keeps its element, focus and text while the list filters to it`, r);
   }

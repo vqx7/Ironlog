@@ -13,7 +13,7 @@ import type { Page } from './store';
 import { act } from './act';
 import { unpark } from './park';
 import { DRAG_MS, drawScreen, drawing, dragDrop, dragStart } from './view';
-import { mountSections, moveSection, sectionsPage } from './editsections';
+import { mountHeld, mountSections, moveSection, sectionsPage } from './editsections';
 import { applyTheme, render, renderModal, setSaveState } from './page';
 import type { Sheets } from './page';
 import { stopTimer, wakeOff } from './timer';
@@ -24,11 +24,13 @@ import { viewToday } from './today';
 import { daysPage, obActive } from './firstpage';
 import { trashSheet, viewHistory } from './history';
 import { settingsPage, viewSettings } from './settings';
-import { dropItem, viewProgram } from './plan';
+import { dayDropped } from './actsroutine';
+import { dropItem, dropLib, viewProgram } from './plan';
 import { viewDash } from './stats';
 import { viewWorkout, workoutFullDraw } from './workout';
 import { checkinSheet, wkmenuSheet } from './workmenu';
-import { blockDragStop, mountBlockDrag } from './workdrag';
+import { mountBlockDrag } from './workdrag';
+import { HOLD_MS, HOLD_PX, holdStart, pageDragStart, pageDragStop } from './pagedrag';
 import { calSheet } from './calendar';
 import { acctSheet, fbInboxSheet, fbSheet, menuSheet, photoSheet } from './sheetsaccount';
 import { acctClosed } from './account';
@@ -85,7 +87,7 @@ let sortables: { destroy(): void }[] = [];
 function killDynamic(): void {
   // A re-render in the middle of a drag (a cloud refresh) would leave Sortable's
   // floating copy of the block on the page; it goes with the old list.
-  blockDragStop();
+  pageDragStop();
   document.querySelectorAll('.sortable-fallback,.sortable-ghost').forEach(e => {
     if (!e.closest('#view')) e.remove();
   });
@@ -168,10 +170,12 @@ export function renderInner(): void {
     tab = TABS[ui.tab] || TABS['today'];
   if (v && page) drawScreen(v, drawPage(page));
   else if (v && tab) drawScreen(v, tab());
-  if (page?.k === 'sections' || sessionShown()) {
-    const s = page ? mountSections(page.tab) : mountBlockDrag();
-    if (s) sortables.push(s);
-  }
+  const drags = page
+    ? page.k === 'sections' && mountSections(page.tab)
+    : sessionShown()
+      ? mountBlockDrag()
+      : mountHeld(ui.tab);
+  if (drags) sortables.push(drags);
   if (ui.modal) renderModal();
   if (page?.k === 'lift') mountLiftChart(page.ex);
   if (page?.k === 'muscle') mountMuscleChart(page.m);
@@ -181,26 +185,57 @@ export function renderInner(): void {
   if (ui.tab === 'today' && !sessionShown()) mount3D();
 }
 
-/** Holding an exercise this long picks it up; a touch that moves sooner scrolls the page. */
-const HOLD_MS = 250;
-/** How far a finger may drift while it holds. */
-const HOLD_PX = 6;
-/** Makes the exercises of the day open in Plan draggable, within it: held, then moved. */
+/** Makes Plan's days draggable by their titles, the exercises of the one open within it, and the library's into a day: held, then moved. */
 function mountSortable(): void {
   const S = window.Sortable;
   if (!S) return;
   // Plan is drawn by lit-html: each drag ends in src/app/plan.ts, which puts the element back where it was drawn and changes the log.
-  document.querySelectorAll('ul.items').forEach(el =>
+  const hold = {
+    animation: DRAG_MS,
+    fallbackOnBody: true,
+    delay: HOLD_MS,
+    delayOnTouchOnly: true,
+    touchStartThreshold: HOLD_PX
+  };
+  const start =
+    (whole: boolean) =>
+    (e: { item: HTMLElement }): void => {
+      dragStart(e.item);
+      pageDragStart(e.item, whole);
+    };
+  const days = document.getElementById('dayList');
+  if (days && days.querySelectorAll('.pd').length > 1)
+    sortables.push(
+      S.create(days, {
+        ...hold,
+        group: { name: 'days', pull: false, put: false },
+        handle: '.pdh',
+        draggable: '.pd',
+        onStart: start(false),
+        onEnd: dayDropped
+      })
+    );
+  // An exercise of the library goes into a day: anywhere among an open one's exercises, or last in one folded or empty.
+  const into = { name: 'items', pull: false, put: ['library'] };
+  document
+    .querySelectorAll('ul.items')
+    .forEach(el =>
+      sortables.push(S.create(el, { ...hold, group: into, handle: '.pl', onStart: start(true), onEnd: dropItem }))
+    );
+  const lib = document.querySelectorAll('#bLib .gp');
+  if (!lib.length) return;
+  document
+    .querySelectorAll('.pd:not(:has(li.it))')
+    .forEach(el => sortables.push(S.create(el, { group: into, draggable: '.it' })));
+  lib.forEach(el =>
     sortables.push(
       S.create(el, {
-        animation: DRAG_MS,
-        fallbackOnBody: true,
-        onStart: (e: { item: HTMLElement }): void => dragStart(e.item),
-        handle: '.pl',
-        delay: HOLD_MS,
-        delayOnTouchOnly: true,
-        touchStartThreshold: HOLD_PX,
-        onEnd: dropItem
+        ...hold,
+        group: { name: 'library', pull: 'clone', put: false },
+        sort: false,
+        draggable: '.lb',
+        onStart: start(true),
+        onEnd: dropLib
       })
     )
   );
@@ -208,6 +243,7 @@ function mountSortable(): void {
 
 /** A tap or a key on a section's handle: the arrow keys move it, and a tap never folds the section or presses a button under it. */
 export function sectionsStart(): void {
+  holdStart();
   // A tap on the handle must never fold the section or fire a button under it.
   document.addEventListener(
     'click',

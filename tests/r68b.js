@@ -263,7 +263,8 @@ async function finish(page) {
 
   // ---- 10. The week bar's words for each of a day's workouts.
   if (run(10)) {
-    let P = await weekPage('2026-11-04T10:00:00', twoR(), [wkSess('w1', '2026-11-03', 0, 'Dmon', 'Push', { pw: 4 })]);
+    // On the plan since the week before: a plan begun on the Tuesday owes nothing for its Monday (3.1, tests/week.js 13).
+    let P = await weekPage('2026-11-04T10:00:00', twoR(), [wkSess('w0', '2026-10-26', 0, 'Dmon', 'Push', { pw: 4 }), wkSess('w1', '2026-11-03', 0, 'Dmon', 'Push', { pw: 4 })]);
     let b = await bar(P.page);
     // 3.0: a workout not done is not missed, it moves on to the next free day; its own day says where ("Moved to Wednesday") and the day it moved to names it (tests/days.js).
     ok(/^Mon Nov 2: Push, done Tuesday; Moved to Wednesday\./.test(b[0].label) && /\bmv\b/.test(b[0].cls) && /^Wed Nov 4: Arms, today\./.test(b[2].label), '10. Monday, Push done Tuesday and Arms not done: each said, the day marked moved, and Arms named on Wednesday', [b[0], b[2]]);

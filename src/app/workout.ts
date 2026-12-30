@@ -90,6 +90,7 @@ import {
   rowLoadBare,
   setDue,
   warmFolded,
+  warmLineOn,
   dropLine,
   rowPR,
   liftsOn,
@@ -346,7 +347,7 @@ function setRow(
     more = extrasSaid(ex, s);
   /* A drop set sits under the set it drops from: set in, marked ↳
      and named in the Last column, where it has no set of its own last time. */
-  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`${called}: a ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${setNo(card, b, si) ?? (s.warm ? 'W' : '↳')}</button><span class="ls" aria-label=${lt ? 'Last time ' + lt : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.drop ? 'Drop' : '–'}</span>
+  return html`<div class=${`sg${nr ? ' norir' : ''} ${s.done ? 'done' : ''}${pr ? ' pr' : ''}${s.drop ? ' sgdrop' : ''}`} data-pr=${pr || nothing}><button class=${'n wbtn' + (s.drop ? ' drop' : s.warm ? ' warm' : '')} aria-label=${`${called}: a ${s.warm ? 'warm-up' : s.drop ? 'drop set' : 'working set'}. Tap to change`} data-act="sWarm" data-b=${bi} data-s=${si}>${setNo(card, b, si) ?? (s.warm ? 'W' : '↳')}</button><span class=${`ls${s.warm ? ' wm' : ''}`} aria-label=${lt ? 'Last time ' + lt : s.warm ? 'Warm-up' : s.drop ? 'Drop set' : 'No set last time'}>${lt ? lastText(lt) : s.warm ? 'Warm' : s.drop ? 'Drop' : '–'}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} load`} data-f="w" data-b=${bi} data-s=${si} class=${needHere(bi, si) ? 'need' : nothing} .value=${fieldValue(loadIn(ex, s.w))} placeholder=${gw != null ? loadIn(ex, gw) : emptyLoad(ex)}>
         <input type="text" inputmode="numeric" enterkeyhint="next" aria-label=${`${ex.name}, ${nth} ${ex.timed ? 'seconds' : 'reps'}${ex.perSide ? ' per side' : ''}${extra ? `, ${repStep(ex)} more reaches the target` : ''}`} data-f="r" data-b=${bi} data-s=${si} class=${extra ? 'more' : nothing} .value=${fieldValue(s.r == null ? '' : String(s.r))} placeholder=${ph}>${extra ? html`<span class="xrep" aria-hidden="true" style=${`--digits:${ph.length}`}>+${repStep(ex)}</span>` : nothing}
         ${nr ? '' : rirButton(s.rir, bi, si, p.rir, nth)}
@@ -498,10 +499,10 @@ function warmLine(d: Draft, b: DraftBlock, bi: number, ex: ExerciseLike, n: numb
       u: x.w != null ? x.u : greyU(b, i, d.date)
     })
   );
-  return html`<div class="wul"><span class="n" aria-hidden="true">W</span><button type="button" class="wt" data-act="warmOpen" data-b=${bi} aria-label=${`${ex.name}, warm-ups: ${said.join(', ')}. Change`}>${said.join(', ')}</button><button type="button" class=${`cbtn ${all ? 'on' : next ? 'nx' : ''}`} data-act="warmDone" data-b=${bi} aria-pressed=${String(all)} aria-label=${`${ex.name}, warm-ups done`}>✓</button></div>`;
+  return html`<div class="wul"><button type="button" class="wt" data-act="warmOpen" data-b=${bi} aria-label=${`${ex.name}, warm-ups: ${said.join(', ')}. Change`}><span class="n">W</span><span>${said.join(', ')}</span></button><button type="button" class=${`cbtn ${all ? 'on' : next ? 'nx' : ''}`} data-act="warmDone" data-b=${bi} aria-pressed=${String(all)} aria-label=${`${ex.name}, warm-ups done`}>✓</button></div>`;
 }
 
-/** A line of a lift's sets: its warm-ups, a row a set, and the change a set made to the ones after it; of a lift ahead, only what is left up to its next working set. */
+/** A line of a lift's sets: its warm-ups' line while it is due (warmLineOn), a row a set, and the change a set made to the ones after it; of a lift ahead, only what is left up to its next working set. */
 function linePart(
   d: Draft,
   card: readonly DraftBlock[],
@@ -516,16 +517,18 @@ function linePart(
     extra = extraRepAt(d, b),
     n = warmFolded(d, b),
     next = ahead ? nextSet(b, notWarm) : b.sets.length,
-    warm = !ahead || b.sets.slice(0, n).some(x => !x.done) ? n : 0,
-    // The set to do next (`due`) has its checkmark outlined, the warm-ups' while no set is done yet.
-    warmNext =
-      due >= 0 && b.sets.slice(0, warm).some(x => !x.done) && !card.some(x => x.sets.some(y => y.done && notWarm(y)));
-  return html`${ahead || b === card[0] ? '' : html`<div class="lsep"></div>`}${warm ? warmLine(d, b, bi, ex, warm, warmNext) : ''}${repeatKeyed(
+    warm = !ahead && warmLineOn(d, b) ? n : 0,
+    // The set to do next (`due`) has its checkmark outlined, a warm-up's while no set is done yet.
+    warmAt =
+      due >= 0 && !card.some(x => x.sets.some(y => y.done && notWarm(y)))
+        ? b.sets.findIndex(x => x.warm && !x.done)
+        : -1;
+  return html`${ahead || b === card[0] ? '' : html`<div class="lsep"></div>`}${warm ? warmLine(d, b, bi, ex, warm, warmAt >= 0 && warmAt < warm) : ''}${repeatKeyed(
     b.sets.filter((x, i) => i >= n && (!ahead || (i <= next && !x.done))),
     x => x.rid,
     x => {
       const i = b.sets.indexOf(x);
-      return setRow(d, b, bi, i, ex, nr, dup, i === extra, !warmNext && i === due);
+      return setRow(d, b, bi, i, ex, nr, dup, i === extra, i === (warmAt >= 0 ? warmAt : due));
     }
   )}${ahead ? '' : adjLine(b, bi)}`;
 }
@@ -542,7 +545,8 @@ function headRow(ex: ExerciseLike): TemplateResult {
 function footPart(d: Draft, card: readonly DraftBlock[]): TemplateResult {
   const at = lineNow(card) ?? card[card.length - 1],
     b = d.ex.indexOf(at),
-    left = card.some(x => x.sets.some(s => !s.done)),
+    // Warm-ups alone are nothing left: with every other set checked off, or the lift swapped after them, they are back next time.
+    left = card.some(x => x.sets.some(s => !s.done && notWarm(s))),
     some = card.some(x => x.sets.some(s => s.done && notWarm(s))),
     ex = shownEx(at);
   return html`<div class="foot"><span class="ss1"><button type="button" data-act="sDel" data-b=${b} aria-label=${`Remove a set of ${ex.name}`} ?disabled=${!at.sets.length}>−</button><span aria-hidden="true">Set</span><button type="button" data-act="sAdd" data-b=${b} aria-label=${`Add a set to ${ex.name}`}>+</button></span>${
@@ -602,8 +606,8 @@ function openHead(sc: Scene, card: DraftBlock[], g: Group | null): TemplateResul
     ? html` <span class="u-wsnw">@${b.inj || ((d.light || d.deload || b.light) && b.last) ? effLeastShort(rirScale(), LIGHT_RIR) : effTgt(b.plan.rir)}</span>`
     : '';
   return html`<div class="bh">${bgrip(bi, ex.name)}<div class="bh-m"><h3 data-fit="2"><button type="button" class="nm" data-act="bFold" data-b=${bi} aria-expanded="true" aria-label=${`${ex.name}. Fold`}>${ex.name}</button>${ex.note ? html` ${tipButton(ex.note, 'About ' + ex.name)}` : ''}</h3></div>
-      <div class="bh-btns">${headBtns(b, bi, ex.name)}</div>
-      <div class="bh-sub"><p class="small muted">${groupTag(g)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords(d, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div></div>
+      <div class="bh-btns">${headBtns(b, bi, ex.name)}</div></div>
+      <div class="bh-sub"><p class="small muted">${groupTag(g)}<button type="button" class="linkbtn bmus" data-act="bMus" data-b=${String(bi)} aria-label=${`${ML[ex.primary]}: show the muscles worked on the body`}>${ML[ex.primary]}</button> · <span class="u-wsnw">${planWords(d, card, ex)}</span>${effort}</p><button type="button" class="ubadge" data-act="equipOpen" data-b=${bi} aria-label=${`${ex.name}: weights in ${liftU(ex)}. Weight and Equipment`}>${liftU(ex)}</button></div>
       ${machineLine(b.exId, bi)}${d.editingId ? '' : stripPart(d, card, sc.seen)}${bi === sc.bwAt ? bwWarn(b.exId, d.date) : ''}${!d.editingId && easierOf(b.exId) ? html`<div class="eznote"><p class="small"><b>Can’t do one yet?</b> The assisted machine or a band builds up to it.</p><button type="button" class="btn sm" data-act="bSwap" data-b=${bi}>Assisted Version</button></div>` : ''}${bi === sc.calAt ? html`<p class="small caldue">Time for an RIR check: take one set here to failure. <button type="button" class="linkbtn tall" data-act="bCal" data-b=${bi}>Calibration Set</button> <button type="button" class="linkbtn tall" data-act="calSnooze">Not Now</button></p>` : ''}
       ${b.lastNote && !b.note ? html`<p class="small lnote">Your note from ${fmtDate(b.lastNote.date)}: ${b.lastNote.text}</p>` : ''}
       <p class="small bnote" id=${`bn-${bi}`} ?hidden=${!b.note}>${b.note}</p>${picStrip(bi, false)}

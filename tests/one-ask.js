@@ -20,8 +20,10 @@
 //      load the lifter typed never moves.
 //   9  Next sets the app lowered (2.97): the target says the load they are at, with no count toward the one they left; Keep
 //      brings it back; what was asked is saved as it was. Fails on 2.97's part 4.
+//   10 The set that would be a PR (3.1), beside "Heaviest" and never instead of it: named where one rep more than last time's
+//      makes one, gone once one is made or the weight is another; done as named it is a PR, on many made-up logs.
 // ONEASK_ONLY=1,4 runs some sections.
-const { open } = require('./h');
+const { open, planPage } = require('./h');
 const fails = [];
 const ok = (c, m, x) => { if (!c) { fails.push(m); console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 1500) : ''); } else console.log('ok  ', m); return !!c; };
 const FILE = process.argv[2] || 'index.html';
@@ -33,18 +35,19 @@ const TODAY = '2026-11-02';
 const CLOCK = `(()=>{const R=Date;let off=new R('${TODAY}T10:00:00').getTime()-R.now();window.__setClock=t=>{off=new R(t).getTime()-R.now();};class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;})()`;
 
 /** A made-up lifter with one exercise, done the last two Mondays as `last` says, and today's workout open. */
-async function lift({ ex = 'bench', rr = [6, 10], last = [8, 8, 7, 6], w = 210, sets = last.length, w2 = null, width = 390, rir = 'on', settings = {} } = {}) {
+async function lift({ ex = 'bench', rr = [6, 10], last = [8, 8, 7, 6], w = 210, sets = last.length, w2 = null, width = 390, rir = 'on', settings = {}, old = [] } = {}) {
   const P = await open(FILE, { w: width, h: 844, rir, setup: ctx => ctx.addInitScript(CLOCK) });
   const ev = (f, a) => P.page.evaluate(f, a);
-  await ev(([ex, rr, last, w, sets, w2, settings]) => {
+  await ev(([ex, rr, last, w, sets, w2, settings, old]) => {
     const L = window.__ironlog, S = L.state, LB = 0.45359237;
     Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off' }, settings);
     S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: ex, sets, repMin: rr[0], repMax: rr[1], rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
     S.sessions = ['2026-10-19', '2026-10-26'].map((date, i) => ({ id: 'h' + i, date, dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr, sets: last.map(r => ({ w: (i || w2 == null ? w : w2) * LB, r, rir: 2 })) }] }));
+    S.sessions.unshift(...old.map(([w, reps], i) => ({ id: 'o' + i, date: `2026-10-0${5 + i}`, dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr, sets: reps.map(r => ({ w: w * LB, r, rir: 2 })) }] })));
     if (S.bodyweights && !S.bodyweights.length) S.bodyweights = [{ id: 'bw1', date: '2026-10-26', w: 80 }];
     localStorage.setItem(L.KEY + '.installLater', '1'); localStorage.setItem(L.KEY + '.tipWake', '1'); localStorage.setItem(L.KEY + '.rirTip', '1');
     L.state = L.normalize(S); L.invalidate(); L.saveNow(); L.ui.tab = 'today'; L.render();
-  }, [ex, rr, last, w, sets, w2, settings]);
+  }, [ex, rr, last, w, sets, w2, settings, old]);
   await P.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(200);
   return { ...P, ev };
 }
@@ -254,6 +257,41 @@ const saved = P => P.ev(() => { const s = window.__ironlog.state.sessions.slice(
     ok(/^Now, \d+\slb$/.test(c.target) && /^Next sets: \d+\slb per dumbbell, down because /.test(c.adj) && fits, '9. dumbbells, at 320 px: "down to" with what the load covers, and the page fits', { ...c, fits }); await D.ctx.close();
     const Z = await lift({ ex: 'ohCableExt', w: 10 }); await typed(Z, 0, 1); const z = await card(Z);
     ok(z.rows.slice(1).every(x => +x.w === 10) && !/^Now,/.test(z.target) && !/down/.test(z.adj), '9. a cable at its first pin, 10 lb, and one rep done: the next sets stay at 10, never 0 lb', z); await Z.ctx.close();
+  }
+  // ---- 10. The set that would be a PR.
+  if (run(10)) {
+    const pr = P => P.ev(() => { const e = document.querySelector('#strip-0 .forpr'), h = [...document.querySelectorAll('#strip-0 .sp2 > div')].map(c => c.innerText.replace(/\s+/g, ' ').trim()); return { said: e ? e.innerText.trim() : '', heavy: h.find(x => /^Heaviest/.test(x)) || '', row: [...document.querySelectorAll('#blk-0 .sg:not(.head)')].findIndex(x => x.matches('.pr')) }; });
+    const P = await lift({ old: [[205, [9, 9, 8, 8]], [210, [7, 7, 6, 6]]] }); const a = await pr(P);
+    ok(a.said === '210×9 is a PR' && /210×8$/.test(a.heavy), '10. last time 8 reps at 210: "210×9 is a PR" stands beside the heaviest, 210×8', a);
+    await tick(P, 0); ok((await pr(P)).said === '210×9 is a PR', '10. the first set done for 8 again: still said, with sets left', await pr(P));
+    await typed(P, 1, 9); const b = await pr(P); ok(b.said === '' && b.row === 1, '10. the second done for 9: it is marked a PR, and the line is gone', b); for (const k of [2, 3]) await tick(P, k); await recap(P); ok((await recapPRs(P)).length === 1, '10. and the recap has the PR', await recapPRs(P)); await P.ctx.close();
+    const Q = await lift({ old: [[230, [8, 8, 7, 7]], [225, [8, 7, 7, 6]]] }); ok((await pr(Q)).said === '' && /230×8$/.test((await pr(Q)).heavy), '10. a rep more at 210 is no PR after 230×8: none is named, the heaviest stays', await pr(Q)); await Q.ctx.close();
+    const R = await lift({ old: [[205, [9, 9, 8, 8]], [210, [7, 7, 6, 6]]] }); await R.page.fill('#view input[data-f="w"][data-b="0"][data-s="0"]', '185'); await tick(R, 0); const c = await pr(R); ok(c.said === '' || c.said === '210×9 is a PR', '10. a set done lighter names no set at the lighter weight', c); await R.ctx.close();
+    const N = await lift(); ok((await pr(N)).said === '', "10. a lift's third workout names none: its first ones are PRs by themselves", await pr(N)); await N.ctx.close();
+    // Logged in kilograms, then in pounds from today: the nearest weight there is the same weight, so ten reps of it are no PR and none is named.
+    const days = ['2026-12-05', '2026-12-09', '2026-12-13', '2026-12-17'], U = await planPage(FILE, { items: [['bench', 2, 6, 10, 90]], unit: 'kg', clock: '2026-12-21T18:00:00', sessions: days.map((d, i) => [d, [['bench', [6, 10], [[70, [8, 9, 10, 9][i]], [70, [8, 9, 10, 9][i]]]]]]) });
+    await U.page.evaluate(() => { const L = window.__ironlog; L.act(() => { L.state.settings.unit = 'lb'; }, {}); L.render(); }); await U.page.click('#tabs [data-tab="today"]'); await wait(100); await U.page.click('#view .hero [data-act="startSession"]:not([data-light="1"])'); await wait(300);
+    const kg = await pr({ ev: (f, a) => U.page.evaluate(f, a) }); await U.page.fill('#view input[data-f="r"][data-b="0"][data-s="0"]', '10'); await U.page.click('#view [data-act="sDone"][data-b="0"][data-s="0"]'); await wait(250);
+    ok(kg.said === '' && (await pr({ ev: (f, a) => U.page.evaluate(f, a) })).row === -1, '10. 70 kg for 9 last time, then the app in pounds: no PR is named at the nearest weight, and ten there are none', kg); await U.browser.close();
+    const F = await open(FILE, { w: 390, h: 844, rir: 'on', setup: ctx => ctx.addInitScript(CLOCK) });
+    const out = await F.page.evaluate(async () => {
+      const L = window.__ironlog, LB = 0.45359237, seen = { logs: 0, said: 0 }, bad = []; let s = 77; const rnd = n => (s = (s * 48271) % 2147483647) % n, rest = () => new Promise(r => setTimeout(r, 0));
+      for (const k of ['installLater', 'tipWake', 'rirTip']) localStorage.setItem(L.KEY + '.' + k, '1');
+      const LIFTS = [['bench', 6, 10, 210, 5], ['dbRow', 8, 12, 60, 5], ['pullup', 5, 10, 0, 0], ['backSquat', 3, 5, 315, 10], ['legPress', 10, 15, 400, 20], ['bbCurl', 8, 12, 70, 5], ['assistPull', 6, 10, 60, 10]].filter(x => L.EX(x[0]));
+      for (let i = 0; i < 160; i++) {
+        const [ex, lo, hi, w0, step] = LIFTS[i % LIFTS.length], S = L.state; S.draft = null; Object.assign(S.settings, { onboarded: true, unit: 'lb', autoDone: false, timerMode: 'off', rirMode: 'off' }); S.bodyweights = [{ id: 'b', date: '2026-09-01', kg: 80 }];
+        S.routines = [{ id: 'R1', name: 'M', schedule: 'weekly', days: [{ id: 'D1', name: 'Day', items: [{ uid: 'u1', exId: ex, sets: 3, repMin: lo, repMax: hi, rir: 2, rest: 120, ss: null }] }] }]; S.activeRoutineId = 'R1';
+        S.sessions = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26'].map((date, k) => { const w = Math.max(0, w0 + step * (rnd(4) - 1)), top = lo + rnd(hi - lo + 1); return { id: 'h' + k, date, dayIdx: 0, dayId: 'D1', dayName: 'Day', routineId: 'R1', notes: '', ex: [{ exId: ex, rr: [lo, hi], ps: 3, sets: [0, 1, 1].map(d => ({ w: w * LB, r: Math.max(1, top - rnd(2) * d) })) }] }; });
+        L.state = L.normalize(S); L.invalidate(); L.ui.modal = null; L.ui.tab = 'today'; L.render(); document.querySelector('#view .hero [data-act="startSession"]:not([data-light="1"])').click(); await rest(); seen.logs++;
+        const said = document.querySelector('#strip-0 .forpr')?.innerText.trim(); if (!said) continue; seen.said++;
+        const m = /^(?:BW)?[+−-]?([\d.]*)×(\d+) is a PR$/.exec(said.replace(/\s/g, ' ')), r = document.querySelector('#view input[data-f="r"][data-b="0"][data-s="0"]'), w = document.querySelector('#view input[data-f="w"][data-b="0"][data-s="0"]');
+        if (!m || (m[1] && w && parseFloat(w.placeholder) !== +m[1])) { bad.push([ex, said, w?.placeholder]); continue; }
+        r.focus(); r.value = m[2]; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); r.blur(); document.querySelector('#view [data-act="sDone"][data-b="0"][data-s="0"]').click(); await rest();
+        if (!document.querySelector('#blk-0 .sg.pr') || document.querySelector('#strip-0 .forpr')) bad.push([ex, said, S.sessions.map(x => x.ex[0].sets.map(q => Math.round(q.w / LB) + 'x' + q.r).join())]);
+      }
+      return { seen, n: bad.length, bad: bad.slice(0, 3) };
+    });
+    ok(out.seen.logs === 160 && out.seen.said >= 25 && !out.n, `10. ${out.seen.logs} made-up logs of seven lifts: each of the ${out.seen.said} sets named, done as named, is a PR`, out); await F.browser.close();
   }
   // ---- 7. Seen in every look.
   if (run(7)) {
