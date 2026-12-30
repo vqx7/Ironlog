@@ -270,6 +270,9 @@ function lifter(seed) {
           L.state.routines[0].days[di].items.forEach((it, i) => (it.ss = paired && i === 0));
           L.invalidate();
           L.ACT.startSession({ dataset: { day: String(di), light: '0' } });
+          // The rows are the working sets: last time's warm-ups are taken off.
+          for (const b of L.state.draft.ex) b.sets = b.sets.filter(q => !q.warm);
+          L.render();
         },
         [x.dayIdx, paired]
       );

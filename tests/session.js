@@ -2557,9 +2557,9 @@ const main = async () => {
         const seed = `(S, L) => { ${mkOf('dbRow')} S.sessions = [mk('a1', '2026-10-10', 60), mk('a2', '2026-10-17', 60), mk('b1', '2026-10-24', 40, { nw: true }), mk('c1', '2026-10-31', 45)]; }`;
         const P = await lifter({ items: [['dbRow', 3, 8, 12, 120]], fresh: true, seed, settings: { autoDone: false } });
         await P.page.click('#tabs [data-tab="program"]'); await wait(200);
-        // 3.0: the Exercise Library is a sheet opened from Plan; a lift's name opens it, and "Edit Exercise" is a row of it.
-        await P.tap('#view [data-act="planLib"]', 300); await P.page.fill('#pickQ', 'One-Arm DB Row'); await wait(400);
-        await P.tap('#modal [data-act="libOne"][data-ex="dbRow"]', 300); await P.tap('#modal [data-act="exEdit"]', 300); await P.page.selectOption('#modal [data-ebind="equip"]', 'machine'); await wait(150);
+        // The Exercise Library is a section of Plan; a lift's name opens it, and "Edit Exercise" is a row of its sheet.
+        await P.tap('#view [data-sk="program:library"] > summary', 300); await P.page.fill('#libQ', 'One-Arm DB Row'); await wait(400);
+        await P.tap('#bLib [data-act="libOne"][data-ex="dbRow"]', 300); await P.tap('#modal [data-act="exEdit"]', 300); await P.page.selectOption('#modal [data-ebind="equip"]', 'machine'); await wait(150);
         await P.tap('#modal [data-act="exSave"]', 300); await shutAll(P);
         await del(P, 'b1');
         const on = await P.ev(() => (window.__ironlog.IDX().byEx.dbRow || []).map(x => [x.sid, x.mk]));
@@ -3701,7 +3701,7 @@ const main = async () => {
     const read = () => P.ev(() => {
       const d = window.__ironlog.state.draft;
       return [...document.querySelectorAll('#view section.block:not(.folded)')].map(sec => {
-        const bi = +sec.id.slice(4), p = sec.querySelector('.bh p.small.muted'), u = sec.querySelector('[data-act="equipOpen"]'), h = sec.querySelector('.bh h3');
+        const bi = +sec.id.slice(4), p = sec.querySelector('.bh-sub p.small.muted'), u = sec.querySelector('[data-act="equipOpen"]'), h = sec.querySelector('.bh h3');
         const pr = p.getBoundingClientRect(), ur = u.getBoundingClientRect(), hr = h.getBoundingClientRect();
         const text = p.textContent.replace(/\s+/g, ' ').trim();
         const pieces = [...p.querySelectorAll('.bmus, .u-wsnw, .tag, .sslbl')];
@@ -3729,7 +3729,7 @@ const main = async () => {
     const Q = await lifter({ seed: seed2, settings: { autoDone: false } });
     await start(Q); await openEvery(Q);
     await Q.page.setViewportSize({ width: 393, height: 852 }); await wait(250);
-    const tags = await Q.ev(() => [...document.querySelectorAll('#view section.block .bh p.small.muted')].map(p => {
+    const tags = await Q.ev(() => [...document.querySelectorAll('#view section.block .bh-sub p.small.muted')].map(p => {
       const pill = p.querySelector('.tag, .sslbl');
       return { text: p.textContent.replace(/\s+/g, ' ').trim(), pill: !!pill && pill.getClientRects().length === 1, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)) };
     }));
@@ -4049,8 +4049,8 @@ const main = async () => {
     await P.tap('#view [data-act="bMenu"][data-b="0"]', 200);
     // 3.0: a row of the menu is its name over a line of what it holds.
     const menu = (await P.modal()).buttons.map(x => x.split('\n')[0]);
-    const at = menu.indexOf('Swap');
-    ok62(at > 0 && menu[at + 1] === 'Make a Variation' && menu.filter(x => /Equipment/.test(x)).join() === 'Weight and Equipment', 'the ⋯ menu has Make a Variation after Swap, and one row for its equipment, Weight and Equipment', menu);
+    const at = menu.indexOf('Sets, Reps, and Rest');
+    ok62(at > 0 && menu[at + 1] === 'Make a Variation' && menu.indexOf('Another Lift') === 4 && menu.filter(x => /Equipment/.test(x)).join() === 'Weight and Equipment', 'the ⋯ menu has Make a Variation after Swap, and one row for its equipment, Weight and Equipment', menu);
     await P.tap('#modal [data-act="bMenuDo"][data-op="varOpen"]', 250);
     let m = await P.modal();
     const typed = await P.ev(() => (document.getElementById('varName') || {}).value);

@@ -87,6 +87,10 @@ const week = (id, wk, m, loads, reps) => loads.map((w, i) => { const [lo, pc] = 
     await tick(F, 1); let m = await moved(F); ok(m.why === '' && /^Next sets: \d+\slb, down because /.test(m.next), '2. then one of five: only the line that says why the next sets are lighter', m); await shut(F);
     const O = await planPage(FILE, one('bench', null, null, { sessions: DAYS.map(d => [d, [['bench', [8, 10], at(180, 9, 9, 9), { ps: 3 }]]]) })); await start(O); m = await moved(O); const before = m.why;
     await tick(O, 2); m = await moved(O); ok(/9, 9, 9 for 3 workouts in a row/.test(before) && m.why === '' && /^Next sets: /.test(m.next), '2. the same on plain sets: the three workouts alike are no longer said once the first set moved the rest', { before, m }); await shut(O);
+    // What it is asked from is dated where a day since says nothing of it: the three alike were not the last. And reps past the top, which the target leaves out, are said beside it, not behind its i alone.
+    const on6 = ['2026-11-25', ...DAYS], plain = (lo, reps) => ({ items: [['bench', 3, lo, 10, 120]], sessions: on6.slice(-reps.length).map((d, i) => [d, [['bench', [lo, 10], at(180, ...reps[i]), { ps: 3 }]]]) });
+    const X = await planPage(FILE, plain(6, [[9, 8, 8], [9, 8, 8], [9, 8, 8], [9, 7, 6]])); await start(X); is([(await card(X)).why, await ev(X, () => /22 reps/.test(document.querySelector('#view .strip').innerText))], ['Same 9, 8, 8 for 3 workouts in a row, up to Dec 9. Time for one more rep. 180×10 is a PR', true], '2. three workouts alike and a worse one since: the line says up to when, beside last time\'s 22 reps'); await shut(X);
+    const Y = await planPage(FILE, plain(8, [[9, 9, 8], [12, 9, 8]])); await start(Y); is([(await card(Y)).target, (await card(Y)).why, await ev(Y, () => /29 reps/.test(document.querySelector('#view .strip').innerText))], ['28+ total reps', "Reps past 10 in a set don't count toward it.", true], '2. 12, 9 and 8 on 8 to 10 is 29 reps and the target 28: why is in sight'); await shut(Y);
     // A plan of one set is told of that set, in the reason and in the strip over it: "5 reps", never "5 a set"; made, it reads "Beaten", and short, the target stays.
     for (const [r, said] of [[5, 'Target beaten: 5 reps'], [3, 'Target, 480 lb: 5 reps']]) {
       const S = await planPage(FILE, { items: [['deadlift', 1, 5, 5, 180]], sessions: DAYS.map(d => [d, [['deadlift', [5, 5], at(470, 5), { ps: 1 }]]]) }); await start(S); const why = await tip(S); await tick(S, r);
@@ -174,8 +178,8 @@ const history = async id => { await ev(P, () => { const L = window.__ironlog; if
     const P = await planPage(FILE, { ...one('bench'), sessions: BENCH });
     await start(P);
     await ev(P, () => { const L = window.__ironlog, b = L.state.draft.ex[0]; b.sets.unshift({ w: 40, r: 5, rir: null, done: true, warm: true }, { w: 60, r: 3, rir: null, done: true, warm: true }); b.sets.push({ w: 60, r: 9, u: 'lb', rir: null, done: false, drop: true }); L.render(); });
-    // The warm-ups are one line over the sets; a tap on it opens them as rows.
-    await tap(P, '#view [data-act="warmOpen"]');
+    // The warm-ups are done, so nothing of them is over the sets; "Show Warm-Ups" in the lift's menu brings them back as rows.
+    await tap(P, '#view [data-act="bMenu"]'); await tap(P, '#modal [data-op="warmOpen"]');
     const names = await ev(P, () => [...document.querySelectorAll('#view .sg:not(.head)')].map(g => [g.querySelector('.wbtn').textContent.trim(), ...['.wbtn', '[data-f="w"]', '[data-f="r"]', '[data-act="sDone"]'].map(q => g.querySelector(q).getAttribute('aria-label').replace(/^Barbell Bench Press, /, '').replace(/( load| reps| done|: a|, 1 more).*$/, '').toLowerCase())]));
     const say = n => [n, n, n, n];
     is(names, [['W', ...say('warm-up 1')], ['W', ...say('warm-up 2')], ['1', ...say('set 1')], ['2', ...say('set 2')], ['3', ...say('set 3')], ['↳', ...say('drop set')]], '14. two warm-ups, three sets and a drop set: each has one name, and only the working sets have numbers');

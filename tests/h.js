@@ -445,7 +445,7 @@ async function planPage(file, { items, more = [], sessions = [], max = {}, unit 
       S.routines = [{ id: 'R1', name: 'Made Up', schedule: 'cycle', days: [{ id: 'D1', name: 'Day One', items: items.map(item) }, ...more.map((its, k) => ({ id: 'D' + (k + 2), name: 'Day ' + (k + 2), items: its.map((x, i) => item(x, `${k + 2}-${i}`)) }))] }];
       S.activeRoutineId = 'R1';
       for (const [id, [w, on]] of Object.entries(max)) Object.assign(S.exercises.find(e => e.id === id), { pmax: w * K, pmaxU: unit, pmaxOn: on });
-      const saved = ([exId, rr, sets, more]) => ({ exId, rr, ...more, sets: sets.map(([w, r]) => ({ w: w * K, r, u: unit })) });
+      const saved = ([exId, rr, sets, more]) => ({ exId, rr, ...more, sets: sets.map(([w, r, x]) => ({ w: w * K, r, u: unit, ...x })) });
       S.sessions = sessions.map(([date, ex, di = 0]) => ({ id: 's' + date, date, dayIdx: di, dayId: 'D' + (di + 1), dayName: di ? 'Day ' + (di + 1) : 'Day One', routineId: 'R1', notes: '', durMin: 55, pw: 3, ex: ex.map(saved) }));
       if (bw) S.bodyweights = [{ id: 'b1', date: '2026-11-01', kg: bw * K }];
       for (const k of ['.installLater', '.tipWake', '.rirTip', '.iconSeen']) localStorage.setItem(L.KEY + k, '1');

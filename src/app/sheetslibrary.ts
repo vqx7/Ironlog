@@ -1,5 +1,5 @@
-/* The exercise library, one sheet wherever a lift is picked: added to a workout or a day of the routine, swapped for
-   another, or only looked through. A search, a chip for a part of the body and More Filters narrow it; with none of them
+/* The exercise library, one list wherever a lift is picked: a sheet that adds to a workout or a day of the routine or
+   swaps a lift for another, and a section of Plan, whose lifts are also held and dragged into a day (plan.ts). A search, a chip for a part of the body and More Filters narrow it; with none of them
    it leads with the rest of today's plan and the lifts logged last, then the most common and all the others, and a swap
    with the closest matches. A lift's name opens the lift, "+" adds it, and adding to a day leaves the sheet open for the
    next one. Answered by actspick.ts's actions by their data-act; a search redraws the list in place, so the field keeps
@@ -8,30 +8,75 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { curRoutineB, findItem, libFiltered, setShort, easierOf } from './display';
+import { curRoutineB, findItem, libFiltered, setShort, closestTo } from './display';
 import { fmtDate } from './format';
 import { goalOk } from './goals';
-import { COMMON_TIP, commonFirst, EQL, EQUIP, injLabel, isCommon, ML, MUSCLES, PARTS } from './library';
-import { allTimeBests, EX, exInjury, fmtWOf, IDX, liftMax, liftU, recentExIds, swapCands } from './live';
+import { COMMON_TIP, commonFirst, EQL, EQUIP, injLabel, isCommon, matchRank, ML, MUSCLES, PARTS } from './library';
+import { allTimeBests, EX, exInjury, fmtWOf, IDX, liftMax, liftU, recentExIds } from './live';
 import { loadWords } from './loads';
-import type { PickerSheet } from './modals';
+import type { PickerModal, PickerSheet } from './modals';
 import type { ExerciseLike } from './model';
 import { dayLabel } from './routines';
 import { closeX } from './sheetsmisc';
 import { howToRow } from './sheetslift';
-import { state } from './store';
+import { renderModal, rerenderKeepScroll, staysPut } from './page';
+import { state, ui } from './store';
 import type { Exercise } from './types';
 import { group, navRow, tap, tipButton, searchBox } from './view';
 import type { Part } from './view';
 
 /** The lifts logged last the list leads with, newest first. */
 const RECENT_PICKS = 8;
-/** The closest matches a swap's list leads with. */
-const SWAP_PICKS = 3;
 /** The chip for the lifter's own exercises. */
 const YOURS = 'Yours';
 
-/** The lifts the sheet's search and filters leave, the common ones first. */
+/** The library on Plan: it adds to the day open there, else to the last one added to, else to the first workout. */
+export function planLibrary(): PickerModal {
+  const days = curRoutineB().days,
+    at = days.findIndex(d => d.id === ui.dayFocus),
+    m = (ui.lib ??= { kind: 'picker', mode: 'library', title: 'Exercise Library' });
+  if (at >= 0) m.day = at;
+  else if (!days[m.day ?? -1])
+    m.day = Math.max(
+      0,
+      days.findIndex(d => !d.rest)
+    );
+  return m;
+}
+/** The library in front of the lifter: the open sheet, or with none open the one on Plan. */
+export const libraryOn = (): PickerModal | null =>
+  ui.modal ? (ui.modal.kind === 'picker' ? ui.modal : null) : ui.tab === 'program' ? planLibrary() : null;
+/** The library's section on Plan. */
+export const LIBRARY = 'program:library';
+/* The library is low on Plan, so its search showed at the foot of the screen with its list under the tab bar, or the
+   keyboard. It comes up as a day opened does: as it opens, as its search is tapped, and as what it shows is chosen. */
+/** Brings Plan's library to the top of the page, where its list is in view, unless it is there or past it. */
+export function libraryUp(glide: boolean): void {
+  const el = document.querySelector<HTMLElement>(`#view [data-sk="${LIBRARY}"]`);
+  if (!el || el.getBoundingClientRect().top <= parseFloat(getComputedStyle(el).scrollMarginTop)) return;
+  try {
+    el.scrollIntoView({ block: 'start', behavior: glide ? 'smooth' : 'auto' });
+  } catch (e) {
+    // Scrolling is best effort: an old browser without the options object leaves the page where it is.
+  }
+}
+/** The library's search on Plan taking focus: brought up at once, once the tap that gave it is over. */
+export function libraryFocus(e: FocusEvent): void {
+  if (e.target instanceof HTMLElement && e.target.id === 'libQ') requestAnimationFrame(() => libraryUp(false));
+}
+/** A change to what the library in front is narrowed to, its list drawn again from the top. */
+export function narrow(f: (m: PickerModal) => void): void {
+  const m = libraryOn();
+  if (!m) return;
+  f(m);
+  if (ui.modal) renderModal();
+  else staysPut('bLib', rerenderKeepScroll);
+  const list = document.getElementById(ui.modal ? 'pickList' : 'bLib');
+  if (list) list.scrollTop = 0;
+  if (!ui.modal) libraryUp(true);
+}
+
+/** The lifts the sheet's search and filters leave: those whose name answers the search first, and the common ones first among them. */
 function listed(m: PickerSheet): Exercise[] {
   const part = PARTS.find(p => p[0] === m.part)?.[1];
   return commonFirst(
@@ -41,7 +86,7 @@ function listed(m: PickerSheet): Exercise[] {
         (m.part !== YOURS || !!e.custom) &&
         (m.mode !== 'goal' || goalOk(e))
     )
-  );
+  ).sort((a, b) => matchRank(a.name, m.q, ML[a.primary]) - matchRank(b.name, m.q, ML[b.primary]));
 }
 
 /** The lifts already where the sheet adds to or swaps, and how the list says so. */
@@ -78,10 +123,10 @@ function liftLine(
   const said = html`<b>${e.name}</b><span>${ML[e.primary]} · ${EQL[e.equip] || e.equip}${e.custom ? ' · yours' : ''}${top ? ` · best ${setShort(e, top.p)}` : ''}</span><span class="tags">${tags}</span>`;
   return picksWhole(m)
     ? html`<button type="button" class="nav" data-act="pickDo" data-ex=${e.id}><span class="a">${said}</span><i class="go"></i></button>`
-    : html`<div class="nav lb"><button type="button" class="a" data-act="libOne" data-ex=${e.id}>${said}</button><button type="button" class="ib" aria-label=${`Add ${e.name}`} data-act="pickDo" data-ex=${e.id}>+</button></div>`;
+    : html`<div class="nav lb" data-ex=${e.id}><button type="button" class="a" data-act="libOne" data-ex=${e.id}>${said}</button><button type="button" class="ib" aria-label=${`Add ${e.name}`} data-act="pickDo" data-ex=${e.id}>+</button></div>`;
 }
 
-/** The list under the sheet's search and filters. */
+/** The list under the search and filters. */
 function listPart(m: PickerSheet): Part {
   const used = usedIn(m),
     q = (m.q || '').trim(),
@@ -95,13 +140,7 @@ function listPart(m: PickerSheet): Part {
   if (q || m.m || m.part || m.e || m.common) {
     const list = listed(m),
       // In a Limited Equipment workout, only what the gym has.
-      easier = (swapId && easierOf(swapId)) || '',
-      cands =
-        !q && swapId && m.m === EX(swapId).primary
-          ? swapCands(swapId, sb && d && d.equip ? new Set(d.equip) : null, used.set).map(x => x.e)
-          : [],
-      // Not one rep of it yet: the version that builds up to it comes first.
-      best = [...cands.filter(e => e.id === easier), ...cands.filter(e => e.id !== easier)].slice(0, SWAP_PICKS);
+      best = !q && swapId && m.m === EX(swapId).primary ? closestTo(swapId, used.set, sb && d ? d.equip : null) : [];
     return html`${part('Closest Matches', best)}${
       list.length
         ? group(list.map(row), best.length && m.m ? `All ${ML[m.m]}` : undefined)
@@ -135,15 +174,13 @@ function listPart(m: PickerSheet): Part {
   )}`;
 }
 
-/** The exercise library: its search, the parts of the body, More Filters, and the list. */
-export function pickerSheet(m: PickerSheet): TemplateResult {
+/** What the library is narrowed by, its search field named `id`: a search, the parts of the body, the day it adds to, and More Filters. */
+function finder(m: PickerSheet, id: string): TemplateResult {
   const d = state.draft,
-    R = curRoutineB(),
-    swap = m.mode === 'swapBlock' || m.mode === 'swapItem';
+    R = curRoutineB();
   const chip = (name: string): TemplateResult =>
     html`<button type="button" class=${m.part === name ? 'chip on' : 'chip'} data-act="libPart" data-v=${name} aria-pressed=${String(m.part === name)}>${name}</button>`;
-  return html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="pickH"><div class="sheet-h"><h3 id="pickH">${m.title}</h3>${closeX()}</div>
-${searchBox(html`<input type="search" placeholder=${`Search ${state.exercises.filter(e => !e.archived).length} exercises`} aria-label="Search exercises" data-mbind="q" .value=${live(m.q || '')} id="pickQ" enterkeyhint="search" autocomplete="off">`)}
+  return html`${searchBox(html`<input type="search" placeholder=${`Search ${state.exercises.filter(e => !e.archived).length} exercises`} aria-label="Search exercises" data-mbind="q" .value=${live(m.q || '')} id=${id} enterkeyhint="search" autocomplete="off">`)}
 <div class="flt" role="group" aria-label="Part of the body">${[YOURS, ...PARTS.map(p => p[0])].map(chip)}</div>
 ${
   m.mode === 'library'
@@ -164,8 +201,21 @@ ${
           html`<button type="button" class=${m.common === k ? 'chip on' : 'chip'} data-act="libCommon" data-v=${k} aria-pressed=${String(m.common === k)}>${l}</button>`
       )}</div>${tipButton(COMMON_TIP, 'About most common and less common')}</div>`
     : nothing
+}`;
 }
+
+/** The exercise library as a sheet. */
+export function pickerSheet(m: PickerSheet): TemplateResult {
+  const swap = m.mode === 'swapBlock' || m.mode === 'swapItem';
+  return html`<div class="sheet fixed" role="dialog" aria-modal="true" aria-labelledby="pickH"><div class="sheet-h"><h3 id="pickH">${m.title}</h3>${closeX()}</div>
+${finder(m, 'pickQ')}
 <div class="sheet-scroll" id="pickList">${swap && !m.q ? html`<p class="small muted u-m0">Its sets and reps carry over.</p>` : nothing}${listPart(m)}</div></div>`;
+}
+
+/** The exercise library on Plan, its list in a panel of its own so the days stay near. */
+export function libraryPart(): TemplateResult {
+  const m = planLibrary();
+  return html`${finder(m, 'libQ')}<p class="small muted u-m8-0-0">Hold an exercise to drag it into a day, or tap +.</p><div class="libp" id="bLib">${listPart(m)}</div>`;
 }
 
 /* ---------- one exercise ---------- */

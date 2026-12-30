@@ -315,7 +315,7 @@ const weeks = (n = 7) => Array.from({ length: n }, (_, k) => n - 1 - k).flatMap(
     ok(await ev(() => !!document.getElementById('sec-records')), 'and switched on, it is back');
     // A routine with no workouts in it, and no target typed, has nothing to be on target with.
     await be(weeks(), { plan: {} });
-    ok(/^Muscles No targets set$/.test(await sum('volume')) && !/0 of 0/.test(await text('#view')), 'with no workout planned, Muscles says no targets are set, never "0 of 0"', await sum('volume'));
+    ok(/^Muscles \d+ muscles trained$/.test(await sum('volume')) && !/0 of 0/.test(await text('#view')), 'with no workout planned, Muscles says how many were trained, never "0 of 0"', await sum('volume'));
     await be([]);
     const t = await text('#view');
     ok(/No workouts yet/.test(t) && !/NaN|undefined|null|Infinity/.test(t), 'with nothing logged, plain words and no broken numbers', t);

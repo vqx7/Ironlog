@@ -6,7 +6,7 @@
 
 import type { Day, Plan, PlanItem, Profile, Routine, SetLine, SetPlan, WeekPlan } from './types';
 import type { ExerciseLike, Model } from './model';
-import { uid, WEEK_DAYS, LETTERS, numWord, upFirst } from './util';
+import { addDays, uid, WEEK_DAYS, LETTERS, numWord, upFirst } from './util';
 import { STEP_LB } from './units';
 import { EXIn, activeOf, activeRoutineIn, profIn, rirHalfOnIn } from './model';
 import { isCompound, libExercises, profHeavy } from './library';
@@ -381,6 +381,12 @@ export function planOf(s: {
   const R = activeOf(s.routines, s.activeRoutineId);
   return { r: R.id, n: Math.max(1, plannedPerWeek(R)) };
 }
+
+/** The middle of a week's seven days, from its first. */
+const KEPT_MID = Math.floor(WEEK_DAYS / 2);
+/** The week a kept plan belongs to, given the week of a date: the one holding the middle of the seven days it was kept
+    for, so a change of the day the week starts leaves each plan with the week it overlaps most. */
+export const keptWeekOf = (id: string, weekOf: (d: string) => string): string => weekOf(addDays(id, KEPT_MID));
 
 /* What a session records at Finish of the routine it was logged against: the
    sessions a week it planned then (else deleting the routine a month was

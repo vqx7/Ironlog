@@ -171,7 +171,7 @@ function strongCsv(weeks, name) {
     ok(a.name === 'From your log' && a.routines.length === 1, 'the starter nobody picked is replaced by a routine made from the import', a.routines);
     ok(a.days.filter(d => d !== 'Rest').sort().join() === 'Workout A,Workout B' && a.days.length === 5, 'its days are the file\'s workouts, with rest days for 3 a week (a 5-day cycle of 2 workouts)', a.days);
     ok(a.items.every(l => l.includes('backSquat')) && a.items.some(l => l.includes('bench')) && a.items.some(l => l.includes('deadlift')) && !a.items.flat().includes('latPulldown'), 'each day keeps the lifts done on it, nothing never done', a.items);
-    ok(a.sq.every(i => i && i[0] === 5 && i[1] === 3 && i[2] === 5), 'squat: 5 sets in a range around the usual 5 reps', a.sq);
+    ok(a.sq.every(i => i && i.join() === '5,5,5'), 'squat, 5 sets of 5 every workout: the plan made asks 5 x 5', a.sq);
     ok(a.sqRir.every(q => q >= 1), 'one failure set in the file does not make the plan go to failure (squat RIR stays at the default)', a.sqRir);
     ok(!/below target|is getting/.test(a.coach), 'the coach does not call the importer below a target fitted from their own log', a.coach);
     ok(JSON.stringify(a.bench) === '[3,8,10]', 'bench moved from 5 x 5 to 3 sets of 8 to 10 three weeks ago: the routine has the program now (3 x 8-10)', a.bench);

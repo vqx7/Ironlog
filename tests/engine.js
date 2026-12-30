@@ -199,7 +199,7 @@ const EXTRA = {
   // those let go; the workout Today offers; and, for the routine in use, what is planned up to a date and what each day was, is or will be, a
   // workout put first among them.
   cycleProjection: (s) => s.routines.flatMap(r => [[r], [r, 8], [r, 31]]),
-  ...Object.fromEntries(['weekPlan', 'weekSlots', 'weekSkipped', 'offeredDay'].map(n => [n, (s) => s.routines.map(r => [r])])),
+  ...Object.fromEntries(['weekPlan', 'weekSlots', 'weekSkipped', 'offeredDay', 'planBegun'].map(n => [n, (s) => s.routines.map(r => [r])])),
   planAhead: () => { const L = window.__ironlog, t = L.today(); return [-1, 0, 1, 12, 35].map(k => [L.addDays(t, k)]); },
   dayStates: () => { const L = window.__ironlog, t = L.today(); return [[L.addDays(t, -16), L.addDays(t, 16)], [t, t], [t, L.addDays(t, 6), { di: 0, part: 1 }], [t, L.addDays(t, 6), { di: 2, part: 2 }]]; },
   dueThen: (s) => { const L = window.__ironlog, t = L.today(); return s.routines.flatMap(r => [0, -1, -2, -5, -30].map(k => [r, L.addDays(t, k)])); },
@@ -226,6 +226,12 @@ const EXTRA = {
   goalOf: (s) => { const set = (w, r, o = {}) => ({ w, r, rir: null, done: true, ...o }), plan = { sets: 3, repMin: 8, repMax: 12 }, three = [set(20, 5, { warm: true }), set(80, 11), set(80, 10), set(80, 9), set(60, 9, { drop: true })];
     return [...(s.draft ? s.draft.ex.map(b => [b]) : []), [{ plan, sets: three }], [{ plan, sets: three, tgt: { kind: 'reps', w: 80, total: 30, n: 3 } }], [{ plan, sets: three, tgt: { kind: 'reps', w: 80, total: 30 } }],
       [{ plan, sets: three, tgt: { kind: 'load', w: 82.5, repMin: 8, n: 2 } }], [{ plan: { ...plan, sets: 0 }, sets: three.slice(1, 3), tgt: { kind: 'load', w: 82.5, repMin: 8 } }], [{ plan, sets: [], tgt: { kind: 'reps', w: 80, total: 0 } }], [{ plan, sets: three, tgt: { kind: 'load' } }]]; },
+  // Where plans begin in the log; and a lift's warm-ups as they come back, up to its middle session and up to today.
+  plansBegun: () => [[]],
+  lastWarms: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).flatMap(id => [s.sessions.length ? s.sessions[Math.floor(s.sessions.length / 2)].date : '', '9999-12-31'].map(t => [id, L.planFor(id), t])); },
+  // Whether each day of the week was due when it came; and the PR near on a lift at each line its plan asks now, at the plan's top and with none, and at a weight never lifted.
+  wasDue: (s) => s.routines.flatMap(r => [0, 1, 2, 3, 4, 5, 6].map(di => [r, di])),
+  prNear: (s, ids) => { const L = window.__ironlog; return ids.filter(id => !(id in {})).flatMap(id => { const p = L.planFor(id); return L.askLines(id, p, { before: L.today() }).lines.flatMap(x => [[id, x.sg, +x.plan.repMax], [id, x.sg, Infinity], [id, { ...x.sg, w: (x.sg.w || 0) + 5 }, Infinity]]); }); },
   easesBack: (s, ids) => { const t = window.__ironlog.today(); return ids.flatMap(id => [[id], [id, { before: t }], [id, { before: t, deload: true }]]); },
   // (byEx is a plain object: an id such as "constructor" would find Object's, as wide.js says.)
   askLines: (s, ids) => { const L = window.__ironlog; const t = L.today(); return ids.filter(id => !(id in {})).flatMap(id => [[id, L.planFor(id)], [id, L.planFor(id), { before: t }], [id, L.planFor(id), { before: t, deload: true }], [id, L.planFor(id), { before: t, backOff: true }], [id, { ...L.planFor(id), sets: 5, repMin: 5, repMax: 5 }]]); },
@@ -602,7 +608,11 @@ const SCENARIOS = [
       // The bench is now a plank at its own plan, with no lines, no all-out set, no jump and no variation; the row stays as it was, once; the press and the curl added are side by side.
       ['changedDay', a => !a[1].part, [{ uid: 'a', exId: 'plank', sets: 3, repMin: 30, repMax: 60, rir: 2, rest: 120, ss: null }, { uid: 'b', exId: 'bbRow', sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 120, ss: null }, { uid: 'c', exId: 'ohp', sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 120, ss: 's1' }, { sets: 4, repMin: 10, repMax: 15, rir: 1, rest: 60, inc: 5 * 0.45359237, uid: 'n1', exId: 'dbCurl', ss: 's1', vr: 'c_w' }, { uid: 'p', exId: 'bench', sets: 3, repMin: 8, repMax: 10, rir: 2, rest: 120, ss: null, pm: true }]],
       // In the day's second workout only: its bench is the incline one, and the press joins it there though the first workout has one.
-      ['changedDay', a => a[1].part === 2, /"uid":"a","exId":"bench".*"uid":"c","exId":"ohp".*\{"uid":"p","exId":"incBench","sets":3,"repMin":6,"repMax":8,"rir":2,"rest":120,"ss":null,"pm":true,"vr":"c_x","jump":2\.5\},\{"sets":2,[^{}]*"uid":"n3","exId":"ohp","ss":null,"pm":true\}\]$/]])
+      ['changedDay', a => a[1].part === 2, /"uid":"a","exId":"bench".*"uid":"c","exId":"ohp".*\{"uid":"p","exId":"incBench","sets":3,"repMin":6,"repMax":8,"rir":2,"rest":120,"ss":null,"pm":true,"vr":"c_x","jump":2\.5\},\{"sets":2,[^{}]*"uid":"n3","exId":"ohp","ss":null,"pm":true\}\]$/]]),
+  // Ten weeks brought in from another app, whose lifts keep no reps asked, no target of the lifter's own, and a plan picked today: nothing is said to be short by it.
+  says(line('Want to bring up a muscle\\?\\.? Raise its weekly target\\.'), h => ({ ...h, raw: { ...h.raw, injuries: [], deloadWeek: null, draft: null, breaks: [], ease: [], weekPlans: [], settings: { ...h.raw.settings, restWeeks: [], todayStart: undefined, bands: {}, ownTargets: undefined, priorities: [], profile: undefined },
+    sessions: Array.from({ length: 30 }, (_, i) => ({ id: 'old' + i, date: day(h.today, -70 + Math.floor(i * 7 / 3)), dayIdx: 0, dayId: null, dayName: 'Session', routineId: '', free: true, notes: '',
+      ex: [{ exId: 'bench', rr: null, sets: [{ w: 60, r: 8, rir: 1, done: true }, { w: 60, r: 8, rir: 1, done: true }] }] })) } }))
 ];
 
 // The child: the bundle on the page's histories, under V8's coverage.

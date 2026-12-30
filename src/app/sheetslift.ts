@@ -16,6 +16,7 @@ import {
   cardMax,
   draftMachine,
   EX,
+  exInjury,
   fmtWOf,
   gymRack,
   liftStep,
@@ -47,14 +48,15 @@ import {
   pendingMachine,
   rirShow,
   findItem,
-  setShort
+  setShort,
+  closestTo
 } from './display';
 import type { DraftBlock, Plan } from './types';
 import { cardOf } from './session';
 import { isMain } from './setkinds';
 import { loadNote } from './loads';
 import { effShow, rirScale } from './effort';
-import { canRepeat, onPlanMax, stepAt, stepTo, typedSets, typedInto } from './worksets';
+import { canRepeat, onPlanMax, stepAt, stepTo, typedSets, typedInto, warmFolded } from './worksets';
 import { state } from './store';
 import { closeX } from './sheetsmisc';
 import { HOWTO_SEARCH } from './config';
@@ -120,9 +122,13 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     html`<button type="button" class=${`btn ${x.cls ?? ''}`} data-act="bMenuDo" data-op=${o} data-b=${String(x.at ?? m.b)} data-k=${x.k ?? nothing} ?disabled=${!!x.off}>${l}</button>`;
   const row = (o: string, l: string, sub: string, data: Record<string, string> = {}): TemplateResult =>
     navRow(l, 'bMenuDo', { sub, data: { op: o, b: String(m.b), ...data } });
+  // One that loads a flagged injury is only in the list behind "Another Lift", which says so.
+  const close = closestTo(b.exId, new Set(d.ex.map(x => x.exId)), d.equip).filter(x => !exInjury(x));
   return html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bmH"><div class="sheet-h"><h3 id="bmH">${itemName(b)}</h3>${closeX()}</div>
+    <h4 class="gl">Swap For</h4>
+    <div class="mg">${close.map(x => html`<button type="button" class="btn" data-act="bMenuDo" data-op="bSwapTo" data-b=${String(m.b)} data-ex=${x.id}>${x.name}</button>`)}${op('bSwap', 'Another Lift')}</div>
     <h4 class="gl">Today's Sets</h4>
-    <div class="mg">${op('wAdd', '+ Warm-Up Set')}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${card.some(canRepeat) ? op('finSame', 'Same as Last Time') : nothing}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('xOpen', '+ Partials', { at: after, k: 'pt' })}${e.perSide ? op('xOpen', 'Left and Right', { at: after, k: 'lr' }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
+    <div class="mg">${warmFolded(d, b) ? op('warmOpen', 'Show Warm-Ups') : nothing}${op('wAdd', '+ Warm-Up Set')}${b.sets.some(x => x.warm && !x.done) ? op('wOut', '− Warm-Up Set') : nothing}${op('dropAdd', '+ Drop Set', { at: after })}${op('bQuick', 'Type or Dictate')}${card.some(canRepeat) ? op('finSame', 'Same as Last Time') : nothing}${op('bNote', 'Note or Picture')}${e.timed ? nothing : op('xOpen', '+ Partials', { at: after, k: 'pt' })}${e.perSide ? op('xOpen', 'Left and Right', { at: after, k: 'lr' }) : nothing}${rirShow(e) ? op('bCal', 'RIR Check', { at: after }) : nothing}</div>
     ${group([
       row('equipOpen', 'Weight and Equipment', `${gearSaid(b.exId)}, ${stepsSaid(b.exId, b.plan)}`),
       row('liftOpen', 'About This Lift', 'Chart, bests, every workout', { ex: b.exId }),
@@ -132,7 +138,6 @@ export function bmenuSheet(m: { b: number }): TemplateResult | null {
     <h4 class="gl">Change</h4>
     ${group([
       it ? row('setsOpen', 'Sets, Reps, and Rest', itemSaid(it.r.days[it.di], it.it, e), { uid: it.it.uid }) : nothing,
-      row('bSwap', 'Swap', 'Another lift for the same muscles'),
       row('varOpen', 'Make a Variation', 'Same lift, another grip or tempo'),
       nx ? row('bSs', linked ? 'Unlink Superset' : 'Superset with Next', itemName(nx)) : nothing
     ])}
@@ -208,10 +213,14 @@ export function equipSheet(m: { exId: string; b?: number | undefined }): Templat
     all = !pushes(),
     days = ex.jump == null ? jumpOfDays(ex.id).all : [];
   const load = (w: number): string => `${fmtWOf(ex, w)} ${u}`;
-  // The set the lifter is on, and the next step up from it.
+  // The set the lifter is on, or during a warm-up the first one after it, and the next step up from it.
   let next: Part = nothing;
   if (d && b && !ex.assist) {
-    const si = Math.max(stepAt(b, m.b ?? 0), 0),
+    const on = Math.max(stepAt(b, m.b ?? 0), 0),
+      si = Math.max(
+        b.sets.findIndex((x, i) => i >= on && !x.warm),
+        0
+      ),
       now = effW(b, si, d.date),
       up = now == null ? null : stepTo(b, si, 1, d.date);
     if (now && up != null) next = html`<p class="small muted">Next step up from ${load(now)}: ${load(up)}.</p>`;

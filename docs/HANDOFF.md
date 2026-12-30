@@ -5,7 +5,7 @@ One page, replaced in place at the end of every session. It says where the work 
 ## Who changes the code
 
 One Claude at a time: since 2026-12-26 a thread of V's Claude project, in the cloud (V's go, 2026-12-26; now the thread
-"Build Ironlog release 3.0"), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
+"Build Ironlog release 3.1"), so that the work goes on with his laptop off. Claude Code on the laptop changes no code until it is handed
 back. Whoever stops pushes both folders, this one and `private/`, rewrites the block under "Now" in `private/README.md`,
 and says so; whoever starts pulls both first. What any other chat says goes in `docs/REVIEWS.md`, weighed as any review.
 
@@ -20,46 +20,32 @@ approves each command and edit Claude Code asks about, so ask in batches that ma
 
 ## Where things stand
 
-Written 2026-12-29, with 3.0's last push.
+Written 2026-12-29, while 3.1 is being finished.
 
-- 2.92 to 2.98 are live, each merged and approved by V; 2.98, "More kinds of plans" (#172, build r157), since 2026-12-27.
-  Main's run on its merge passed and tagged it `v2.98`. CHANGELOG.md says what each holds. Nobody has used 2.98 on a real
-  iPhone.
-- **3.0, every screen drawn again as one app** (build r158), is on the branch `r158`, off 2.98's last commit, pull
-  request #173. V said yes to its drawing on 2026-12-27. It holds the first page, Today and its one message at a time, the
-  workout with one lift open, partials and two sides, "Complete Workout" and the recap, a page for every lift and muscle, Plan
-  as one page, Stats opening on "Progress" and "Where to Focus", Rewards, History, Settings as a search and seven pages, and
-  the wording pass. CHANGELOG.md has the list for a lifter, with what is gone or moved; docs/RULES.md, A, B, L and I, the rules.
-- **V tried its preview** (3c3c860b, green on every job) on 2026-12-28 and said yes to it, with the four things it takes away
-  (NEW-557, NEW-558, NEW-560, NEW-564), on one condition: that what was dropped or left for later is checked once more
-  against 3.0 itself. The last push, the commit after it, holds what he then asked for: every line read again and reworded
-  the way a lifter says it, marks and colors in place of sentences on how a lift is going, the light exercises that got stuck
-  (NEW-577), a test that judges the advice itself (`tests/sense.js`), and the faults found on the way (NEW-570 to NEW-584
-  but NEW-579, which is left for the next release). GitHub's run on it (1c4c5505) found three of its new lines breaking
-  checks that had been run here before the words were changed once more (NEW-583), and stopped the engine's suite for time on a
-  slow machine (NEW-584). One small push puts both right, and it is the one to merge.
-- **How it was checked** (Chromium, in the cloud): the suites a changed rule or line touches; the rule for
-  light exercises by someone who didn't write it, 840 made-up lifters over 80 workouts; the new lines read cold by someone
-  who hadn't seen them, 24 of them changed after it. What was dropped or left for later was checked against 3.0 by the
-  thread that proves V's asks. Not tried: a real iPhone, a lifter's own log.
+- 2.92 to 3.0 are live, each merged and approved by V; 3.0, every screen drawn again as one app (#173, build r158), since 2026-12-29,
+  08:34 his time. CHANGELOG.md says what each holds. 
+- **3.1, "Your workout, your way"** (build r159), is on the branch `r159`, on top of main. It was planned as 3.8; releases are numbered in order
+  from here. Its contents were closed on 2026-12-29: every page laid out by the lifter again, which 3.0 had taken away and
+  V took back (NEW-557, NEW-560, NEW-564), and two faults in how 3.0 kept a layout; last time's warm-ups (item 64); the set that would be a PR,
+  beside "Heaviest"; "Swap For" first in a lift's menu and the lift's name in sight (item 29); an injury as one line; an imported log read fairly
+  (NEW-579); the first weigh-in counting back (item 144); "Push Me to Progress" off setting no targets (item 148). CHANGELOG.md
+  has the list for a lifter; docs/RULES.md, sections I, L, N and V, the rules.
+- **Its size:** 8 screens, 5 new rules, one thing more saved in a workout (`wu`, a lift's warm-ups that weren't logged), 40 older test files brought up to it. An account
+  asks for 3.1 once its layout holds what 3.0 would drop (level 8, NEW-591).
+- **How it was checked** (Chromium and WebKit, in the cloud): every older suite a changed screen or rule touches, new checks that fail on 3.0 for each part
+  (`tests/layout.js` and `tests/warm-ups.js` are new; the rest are sections of the suites of their part), and saving, syncing, accounts and the engine on the finished
+  copy. One reviewer who had never seen Ironlog used it for weeks as three lifters do, beside 3.0: two faults and
+  nine smaller points, all but two of them fixed (NEW-592 to NEW-603), then its yes. Not tried: a real iPhone, a lifter's own log.
 - **The tests**: size, reach and legibility are held by one suite on every screen (`tests/screens.js`), words by another
   (`tests/wording.js`), both from one list of 167 screens (`tests/sheetstates.js`). Every check that changed is in PENDING.md's
-  table with its reason (NEW-554).
-- **The tracker**: of the rows placed in 3.0, 63 are FIXED with their commit and check, 5 are not a problem and 1 was not
-  reproduced. The 24 that had no release were placed by the plan's thread on 2026-12-29, five of them as a
-  question for V; "3.8 (proposed)" means V has not said yes to that release's contents yet. NEW-554 to NEW-584 are new.
-- **Taps** (V, 2026-12-27): `tests/taps.js` does 55 gym actions by their real buttons on 3.0 and on 2.98. Five take one tap
-  more: four on a later lift with nothing logged, which opens first, and last time's sets repeated. So does one digit put
-  right after typing (NEW-582), which that suite does not do.
+  table with its reason (NEW-554, NEW-590).
 - **One way of saving**: an account is its rows, on every phone and in every test. What reads an old account's documents, to
-  move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`). 3.0 adds two
-  levels of sync (a set's partials and sides; a goal's day and a cleared injury): a phone on 2.98 is asked to update only
-  once the log holds one of them (docs/RULES.md, R).
+  move them once, stays until V says so (NEW-394; `rowsmove.ts`, `rowsread.ts`, `tests/old-accounts.js`).
 - **How a release goes** (V, 2026-12-27; docs/STANDING.md): one design he says yes to, contents closed when the building
   starts, one build, one review, one push with one full run, one preview, one merge. What is found later goes to the next
   main release, unless it loses a log, gives wrong advice or blocks a workout.
-- **The order from here** (V, 2026-12-26): 3.0, 3.8, 4.0, 4.2, 4.3, the launch gate, 4.4, 4.7, 4.1. A row placed in 3.0 that it
-  did not build names one of these, or says it is not placed.
+- **The order from here**, proposed and not yet agreed by V: 3.2 (the recap, History and the charts), 3.3 (picks), 3.4 (reminders), 3.5 (the first invites),
+  then 4.0 on. A row placed in 3.0 that it did not build names one of these, or says it is not placed.
 - The backups run nightly in V's private repository `ironlog-backups`, which Claude can't see, on purpose. The first was
   kept and opened on 2026-12-22; the date of the newest green run V showed goes in `docs/OPERATIONS.md`, every 14 days
   (last seen 2026-12-25, so by 2027-01-08).
@@ -103,26 +89,23 @@ the session started from an old copy.
 
 ## Next, in order
 
-1. 3.0: the full run on GitHub of its last push, a yes from the two who try that copy, then one message to V with what
-   changed since he tried it, what was left out, and the merge steps. V merges it and approves it.
+1. 3.1: the review, one push with one full run on GitHub, its preview, then one message to V with the merge steps. V merges it and approves it.
 2. Whether ironapp.org renews by itself, and the backups' newest date (OWNER.md, Now).
-3. After the merge: 2.98's page is already in `baselines/`; 3.0's goes there with the next build.
-4. The release after 3.0, "3.8 (proposed)", once V says yes to what is in it: the actions' packages first (NEW-375), then the
-   rows that name it.
+3. After the merge: 3.0's page is already in `baselines/`; 3.1's goes there with the next build.
+4. 3.2, once V says yes to what is in it: the actions' packages first (NEW-375), then the rows that name it.
 5. Left of the tests' own work (V, 2026-12-26 and 2026-12-27): one suite for each part of the app, the suites named after
    releases joined into their part or removed with what covers each, a list V sees first (`tests/SUITES.md`); the rules no
    check holds (item 172); docs/RULES.md at one rule a line (item 73), its entry V read again against 3.0's screens.
 6. Two tabs on one phone still join a clash by the log's documents (`mergeChunk` and what follows it, sync.ts), with rules
    of their own beside the rows' one (`decide`, rowsrule.ts): the next place where one rule could do the work of two.
-7. 3.8, the reminders, next in V's order. Ask V item 112's question when its plans are next worked on.
+7. The reminders, 3.4. Ask V item 112's question when its plans are next worked on.
 
 ## Waiting on V
 
 The main ones; PENDING.md, "Decisions waiting on V", and OWNER.md have them all.
 
-- With 3.0's merge steps, one question: whether any setting of "You" is useless to him, since none was cut (item 76).
-- Told with them, no answer needed: gray now asks one more rep on every set at two moments (NEW-577), and an imported old
-  log is still judged by the plan picked today (NEW-579).
+- Whether any setting of "You" is useless to him, since none was cut (item 76).
+- Told, no answer needed: sections stay open or folded as he left them, which changes his older rule that each start folds them.
 - A second company's AI on the saving stack (NEW-380); the first page's line (NEW-358).
 - Code scanning's list (NEW-391): he sees it, then dismisses the false alarms on GitHub.
 - The leak plan read (NEW-347); D5, E1, E3, D6, the rate-limits screenshot; the 2.93 phone check (OWNER.md).

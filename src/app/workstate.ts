@@ -13,9 +13,8 @@ import type { DraftLike, BlkRef } from './session';
 import type { DraftSet, DraftBlock } from './types';
 /** What more than one module of the session screen changes between draws, read and written through W. */
 interface WorkState {
-  // A pending fold, the exercise drag and the timer for the blocks waiting to move up.
+  // A pending fold and the timer for the blocks waiting to move up.
   foldT: ReturnType<typeof setTimeout> | null;
-  blockDrag: boolean;
   orderT: ReturnType<typeof setTimeout> | null;
   // The set waiting to be confirmed after auto-mark (sDone's 15 s), the set whose auto-mark waits for its effort strip or its load field, and a far-off number answered Log it.
   lastAuto: { b: BlkRef | null; s: number; t: number } | null;
@@ -56,7 +55,6 @@ export const FOLD_MS = { tick: 1200, effort: 900, strip: 1500, glide: 320 } as c
 /** The session screen's state between draws (WorkState). */
 export const W: WorkState = {
   foldT: null,
-  blockDrag: false,
   orderT: null,
   lastAuto: null,
   pendAuto: null,

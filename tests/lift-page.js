@@ -166,8 +166,8 @@ const PLAN = [['bench', 3, 8, 10], ['latPulldown', 3, 8, 12], ['pullup', 3, 6, 1
       ok(/^Barbell Bench Press$/i.test(await text('#view .ph h2')) && await ev(() => window.__ironlog.pageY()) < 5, `${tab}: opens its page, from the top`, await text('#view .ph h2'));
       await tap('#view .bk'); ok(Math.abs(await ev(() => window.__ironlog.pageY()) - y) < 4 && await ev(() => window.__ironlog.ui.tab) === tab, `${tab}: Back is where it was`, [y, await ev(() => window.__ironlog.pageY())]);
     }
-    await tap('#tabs button[data-tab="program"]'); await tap('#view [data-act="planLib"]'); await P.page.fill('#pickQ', 'barbell bench'); await wait(150); await tap('#modal [data-act="libOne"]'); await tap('#modal [data-act="liftOpen"]', 400);
-    ok(/bench press/i.test(await text('#view .ph h2')) && !(await kind()), 'from the library, with its sheets closed', [await text('#view .ph h2'), await kind()]); await tap('#view .bk'); ok(await ev(() => window.__ironlog.ui.tab) === 'program', 'and back to Plan');
+    await tap('#tabs button[data-tab="program"]'); await tap('#view [data-sk="program:library"] > summary'); await P.page.fill('#libQ', 'barbell bench'); await wait(150); await tap('#bLib [data-act="libOne"]'); await tap('#modal [data-act="liftOpen"]', 400);
+    ok(/bench press/i.test(await text('#view .ph h2')) && !(await kind()), 'from the library, with its sheet closed', [await text('#view .ph h2'), await kind()]); await tap('#view .bk'); ok(await ev(() => window.__ironlog.ui.tab) === 'program', 'and back to Plan');
     // In a workout: a set typed is still there, and so is the place.
     await tap('#tabs button[data-tab="today"]'); await ev(() => window.__ironlog.ACT.startSession({ dataset: { day: '2' } })); await wait(300);
     await P.page.locator('.sg input[data-b="0"][data-f="r"]').first().fill('7'); await wait(100);

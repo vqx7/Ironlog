@@ -39,8 +39,7 @@ import type { Trashed } from './records';
 import type { State } from './store';
 import { fx, putWorkout, setState, state } from './store';
 import { addDays, today, WEEK_DAYS } from './util';
-import { planOf } from './routines';
-import { keptWeekOf } from './weeks';
+import { keptWeekOf, planOf } from './routines';
 import type { WeekPlan } from './types';
 
 /** How a change is made: its check, and the Undo step it keeps. */
@@ -277,7 +276,7 @@ function keepWeekPlan(was: Omit<WeekPlan, 'id'>): void {
   const now = planOf(state);
   if ((now.r === was.r && now.n === was.n) || !state.sessions.length) return;
   const cur = weekStart(today());
-  // Each kept plan by the week it belongs to (weeks.ts keptWeekOf), so a change of the day the week starts keeps them.
+  // Each kept plan by the week it belongs to (routines.ts keptWeekOf), so a change of the day the week starts keeps them.
   const kept = new Map((state.weekPlans || []).map(p => [keptWeekOf(p.id, weekStart), p]));
   const routine = new Set<string>();
   let first = cur;

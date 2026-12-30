@@ -5,6 +5,7 @@ import type { Day, MuscleKey, PlanItem, Session } from './types';
 import type { Ask, ExPoint, ExStat, Model, Pr, Score, TrendWord } from './model';
 import {
   EXIn,
+  liftUIn,
   activeRoutineIn,
   exInjuryIn,
   exNameIn,
@@ -145,7 +146,12 @@ interface Reach {
 /** The workouts of a lift before a PR is said to be near: its first ones set the record, every set a PR (a convention). */
 const REACH_FROM = 3;
 /** The PR near on a lift at what line `a` of its plan asks, `top` its most reps, or null (above). */
-function prNearIn(M: Model, id: string, a: Ask, top: number): Reach | null {
+export function prNearIn(
+  M: Model,
+  id: string,
+  a: Pick<Ask, 'w' | 'tgt' | 'lastR' | 'lastW'>,
+  top: number
+): Reach | null {
   const st = IDXIn(M).exStats[id],
     xs = st?.current && st.fresh && !EXIn(M, id).timed ? liftReadIn(M, id) : [],
     x = xs[xs.length - 1];
@@ -158,7 +164,8 @@ function prNearIn(M: Model, id: string, a: Ask, top: number): Reach | null {
     again = Math.abs(a.lastW - a.w) <= EPS_SAME,
     last = at(a.lastW, was);
   for (let k = again ? 1 : 0; k <= (again ? REACH_REPS : 0); k++) {
-    const to = at(a.w, again ? was + k : (a.tgt.r ?? a.tgt.repMin ?? 0)),
+    // In the unit its row will be saved in: a lifter who changes units has made no PR yet by lifting the nearest weight there (prSameLoad).
+    const to = { ...at(a.w, again ? was + k : (a.tgt.r ?? a.tgt.repMin ?? 0)), u: liftUIn(M, EXIn(M, id)) },
       type = to.r > 0 && to.r <= top ? prNextIn(M, id, to) : null;
     if (type) return { id, last, to, k, type };
   }
@@ -822,7 +829,7 @@ export function coachIn(M: Model): CoachLine {
   /* MISSED_WEEKS_SAID or more of the last AVG_WEEKS weeks with no training: the averages are
      per week trained, so they can look fine while most weeks are missed.
      Turning up comes before any set count. */
-  if (avg && avg._missed >= MISSED_WEEKS_SAID) {
+  if (avg && !avg._free && avg._missed >= MISSED_WEEKS_SAID) {
     return {
       head: 'Get a workout in every week',
       said: 'That does more for you than adding sets.',

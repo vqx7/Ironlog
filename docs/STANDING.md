@@ -138,7 +138,7 @@ What V settled, in the design lead's words; docs/RULES.md, section V, holds the 
   3.5.
 - Titles stand upright: none leans. No bevel, shine or inner highlight on a button, a disc or a badge (2026-11-30).
 - A change of look covers every color scheme, light, dark and each style, never one mode or one screen (2026-10-30).
-- A style (Sunset Coast; Main Event, designed and not built) changes paint only: every box, font, word, number and flow
+- A style (Sunset Coast; Main Event was designed, never built, and is dropped: V, 2026-12-29) changes paint only: every box, font, word, number and flow
   is the same as in Standard. It carries nothing from a game, a show, a brand or a real person (2026-11-21, 2026-11-29).
 - Clear, simple and a little game-like, details on demand; records, streaks and history made to pop (2026-11-29). More
   numbers on a screen is not better (2026-11-06).

@@ -125,6 +125,9 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
   const first = `${repSpan(plan.repMin, plan.repMax)} rep${+plan.repMax === 1 ? '' : 's'}. ${rr >= 1 ? `Stop with about ${count(rr, 'rep')} to spare` : 'Go to your last good rep'}`;
   const s = ex.timed ? 's' : '',
     what = ex.timed ? 'hold' : 'set';
+  // The workouts an ask is read from, dated where the lift was done again after them.
+  const day = (d: string): string => fmtDateFrom(d, M.today()),
+    inARow = (on: string | null): string => `${STUCK_RUN} workouts in a row${on == null ? '' : `, up to ${day(on)}`}`;
   // A plan of one set is told of that set: the others of the day may have been for other reps.
   const one = +plan.sets === 1,
     all = one ? 'You' : `Every ${what}`,
@@ -197,7 +200,7 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
     case 'bad day':
       return `${all} came in under ${plan.repMin}${s || ' reps'} at ${was}, a weight you've done for ${plan.repMin}${s}+ before. Give it another go: ${plan.repMin}${s}+${s ? '' : ' reps'}${one ? '' : ` in every ${what}`}.`;
     case 'missed':
-      return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} ${y.on == null ? 'last time' : `on ${fmtDateFrom(y.on, M.today())}`}${again ? '. Give it another go' : `. You've done ${plan.repMin}${s}+${s ? '' : ' reps'} at ${at}, so go back to that`}.`;
+      return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} ${y.on == null ? 'last time' : `on ${day(y.on)}`}${again ? '. Give it another go' : `. You've done ${plan.repMin}${s}+${s ? '' : ' reps'} at ${at}, so go back to that`}.`;
     case 'stuck':
       return `You missed ${ex.timed ? 'seconds' : 'reps'} at ${was} ${STUCK_RUN} workouts in a row. Go lighter, then work back up to it.`;
     case 'back off':
@@ -233,8 +236,8 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
           y.rir != null
             ? light(y.rir)
             : y.run.length
-              ? `You did ${y.run.map(r => `${r}${s}`).join(', ')} at ${was} ${STUCK_RUN} workouts in a row.`
-              : `${all} reached ${plan.repMax}${s || ' reps'} at ${was}, ${STUCK_RUN} workouts in a row.`;
+              ? `You did ${y.run.map(r => `${r}${s}`).join(', ')} at ${was} ${inARow(y.on)}.`
+              : `${all} reached ${plan.repMax}${s || ' reps'} at ${was}, ${inARow(y.on)}.`;
         return one
           ? three
           : `${three} If ${what} ${(a.from ?? 0) + 1} is too ${ex.assist ? 'hard' : 'heavy'}, your next ${what}s go back to ${was}.`;
@@ -248,13 +251,11 @@ function whyIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask, target: string): 
         // At the weight the target names already.
         const reps = y.more.reps.map(r => `${r}${s}`).join(', ');
         return y.more.run
-          ? `Same ${reps} for ${STUCK_RUN} workouts in a row. Time for ${ex.timed ? `${repStep(ex)}s more` : 'one more rep'}.`
-          : `You did ${reps} last time.`;
+          ? `Same ${reps} for ${inARow(y.more.on)}. Time for ${ex.timed ? `${repStep(ex)}s more` : 'one more rep'}.`
+          : `You did ${reps} ${y.more.on == null ? 'last time' : `on ${day(y.more.on)}`}.`;
       }
       const beat = `Beat ${t?.total}${ex.timed ? 's' : ' reps'} ${overSets(Number(t?.n), plan, what)} at ${at}`;
-      const over = y.over
-        ? `. ${ex.timed ? 'Time' : 'Reps'} past ${plan.repMax}${s} in a ${what} ${ex.timed ? "doesn't" : "don't"} count toward it`
-        : '';
+      const over = y.over ? `. ${pastTop(ex, plan)}` : '';
       return y.end
         ? [`${beat}${over}.`, STAYS[y.end] && `${STAYS[y.end]}, so add ${ex.timed ? 'seconds' : 'reps'} instead.`]
             .filter(Boolean)
@@ -279,6 +280,12 @@ function ruleOfIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): string {
       ? `Hit the top of your range on every ${what} ${STUCK_RUN} workouts in a row and you move to the next weight, even if it's a big jump.${y.big ? ` ${BETWEEN}` : ''}`
       : '';
 }
+
+/** What a set past the top of the plan counts as, toward a target of last time's reps. */
+const pastTop = (ex: ExerciseLike, plan: Plan): string =>
+  ex.timed
+    ? `Time past ${plan.repMax}s in a hold doesn't count toward it`
+    : `Reps past ${plan.repMax} in a set don't count toward it`;
 
 /** The asks that take a lift's weight down. */
 const DOWN: ReadonlySet<Ask['why']['k']> = new Set(['heavy', 'stuck', 'back off']);
@@ -358,7 +365,8 @@ export function wordedIn(M: Model, ex: ExerciseLike, plan: Plan, a: Ask): Sugges
     said = (...x: (string | false)[]): string => x.filter(Boolean).join(' ');
   // What the lifter wouldn't expect from the workouts before is said openly; the rest waits behind the target's i.
   const open = DOWN.has(y.k) || y.k === 'line' || (y.k === 'beat' && !!y.more) || (y.k === 'up' && !!y.run),
-    reason = open ? why : '';
+    // Last time's reps, beside a target that is no more than them, are explained in sight too.
+    reason = open ? why : y.k === 'beat' && y.over ? `${pastTop(ex, plan)}.` : '';
   // What was done earlier the same day is said in place of last time.
   const text = said(y.k !== 'same' && a.last, why, ...allOutWords(ex, plan), open && ruleOfIn(M, ex, plan, a));
   const harder = y.k !== 'more' || y.end == null || (ex.timed && y.end !== 'core') ? null : HARDER[y.end];

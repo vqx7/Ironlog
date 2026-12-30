@@ -99,6 +99,8 @@ export interface ExEditSheet {
   e: ExEdit;
   /** The picker it was opened from, which Cancel returns to and Save adds to. */
   back?: PickerModal | null | undefined;
+  /** The library on Plan it was opened from, which Save adds to. */
+  into?: PickerModal | undefined;
   /** More options opened or closed by hand. */
   moreOpen?: boolean | undefined;
 }
@@ -253,7 +255,7 @@ export type Modal =
   | (SheetBase & ExEditSheet & { kind: 'exEdit' })
   | (SheetBase & { kind: 'exMus' | 'goal' | 'liftWhat'; exId: string })
   | (SheetBase & { kind: 'liftNotes'; exId: string; mk: string })
-  | (SheetBase & { kind: 'libOne'; exId: string; from: PickerSheet | null })
+  | (SheetBase & { kind: 'libOne'; exId: string; from: PickerModal | null })
   | (SheetBase & { kind: 'bmenu'; b: number })
   | (SheetBase & RecapSheet & { kind: 'recap'; sid: string })
   | (SheetBase & { kind: 'finish' })

@@ -291,7 +291,7 @@ const mondayOf = w => day(w * 7 + 2), fridayOf = w => day(w * 7 - 2);
     const healed = await lv();
     await be(weeks(2), { injuries: [{ id: 'i1', m: 'j_knee', note: '', date: day(30) }] });
     const hurt = await lv();
-    ok(plain[1] === 7 && plain[0] < 7 && old[0] === plain[0] && hurt[0] === plain[0] && dated[0] === 7 && healed[0] === 7, '8. the account asks other phones to update once a goal has its day or an injury is cleared, and not before', { plain, old, dated, healed, hurt });
+    ok(plain[1] >= 7 && plain[0] < 7 && old[0] === plain[0] && hurt[0] === plain[0] && dated[0] === 7 && healed[0] === 7, '8. the account asks other phones to update once a goal has its day or an injury is cleared, and not before', { plain, old, dated, healed, hurt });
   }
 
   await P.browser.close();

@@ -33,16 +33,18 @@ an older build reads it.
 | `settings:data` | Keep | Backups, import, export; on the preview, a backup from the live app restores here (2.95.4) |
 | `settings:gym` | Fix | Your Gym: a test that each setting changes what it says it changes, and any that changes nothing cut (items 65, 76), 3.4 |
 | `settings:help` | Keep | Report a Problem, Ask a Question, Suggest Something, the Guide |
-| `settings:look` | Fix | Main Event added as a style beside Sunset Coast, every style in light and dark (item 122), 3.5 |
+| `settings:look` | Keep | **Look**: dark or light, style, accent color and every tab's sections. Main Event, once planned as a second style (item 122), is dropped (V, 2026-12-29) |
 | `settings:more` | Fix | The version alone; the rows check and the error log behind **Diagnostics**, still copyable for a report (item 4), 2.93 |
 | `settings:targets` | Keep | **Weekly Set Targets** per muscle, opened from **You**; each setting's effect proven in 3.4 (item 65) |
 | `settings:workout` | Keep | **Workout**: the rest timer, what a tick does, effort and what is shown; Rest Timer and Logging and Reps in Reserve were two groups before 3.0 |
 | `settings:you` | Keep | **You**: goal, experience, days a week, priority muscles and bodyweight; Your Training before 3.0. Each proven to change something or cut is `setting:profile`'s row |
+| `program:library` | Keep | Plan's **Exercise Library**, folded: the search and the list, each lift held and dragged into a day or added with **+**. 2.98's Add Exercises, back in 3.1 (V, 2026-12-29) |
 | `today:body` | Keep | Hidden by default; weigh-ins any day (item 19) |
 | `today:coach` | Keep | Hidden by default; Stats carries the coach's one change (decision 10: keep it off) |
-| `today:injuries` | Keep | An injury's ask and its areas (item 48 tests in 2.97) |
+| `today:injuries` | Keep | An injury's ask and its areas (item 48 tests in 2.97); one line until it is opened or asks, 3.1 |
 | `today:map` | Keep | The muscle map, Flat and 3D; the female body in 4.0 (item 62) |
 | `today:moving` | Keep | Lifts Moving: per-lift lines, a tap to the lift on Stats |
+| `today:session` | Keep | **Workout Preview**: today's lifts with their sets and weights, open unless folded; folds again since 3.1 |
 | `today:tiles` | Keep | At a Glance, hidden by default |
 | `today:week` | Fix | The week bar keeps its place across tabs and Back with the rest of the page (item 53), 2.93 |
 | `sheet:account` | Fix | The screens that send a sign-in code or reset link say how long it lasts (item 90), 2.94 |
@@ -109,7 +111,7 @@ an older build reads it.
 | `sheet:wkmenu` | Keep | The workout's menu: date, Check-In, Short on Time, Bodyweight, Save for Later, Discard |
 | `setting:accent` | Keep | The accent color |
 | `setting:askedShow` | Keep | History lists what the app asked of each set, off unless turned on |
-| `setting:autoAdj` | Keep | The sets after one clearly off plan adjust by themselves, on by default (item 165); rows it adjusted marked quietly in 3.1 (item 74) |
+| `setting:autoAdj` | Keep | The sets after one clearly off plan adjust by themselves, on by default (item 165); rows it adjusted are marked quietly since 3.0 (item 74) |
 | `setting:autoDone` | Keep | Auto-mark: **Next** on grey reps logs them |
 | `setting:bands` | Keep | The weekly set targets |
 | `setting:barKg` | Keep | The bar's weight |
@@ -121,11 +123,12 @@ an older build reads it.
 | `setting:calSnooze` | Keep | Bookkeeping: when the calibration nudge may come back |
 | `setting:dashFolded` | Cut | Nothing reads it; kept so builds several apart read the same settings (old row 382). Taken out with the old saving method, 2.96 |
 | `setting:fillFrom` | Keep | **Mark All Done Fills In**: what the app suggests, or the lifter's last set done. New in 3.0 |
-| `setting:folds` | Keep | Bookkeeping: which sections are open |
+| `setting:folds` | Keep | Bookkeeping: which sections are open. A tab's own sections are kept on the phone alone since 3.1 (`folds.ts`) |
 | `setting:gym` | Keep | Your Gym's plates, bars, dumbbells and machines; each proven in 3.4 |
 | `setting:heightCm` | Keep | Height, for waist to height |
 | `setting:hidden` | Keep | Bookkeeping: sections hidden |
 | `setting:homeFolded` | Cut | Nothing reads it (old row 382). Taken out in 2.96 |
+| `setting:lay` | Keep | Bookkeeping: the order and the hidden sections were laid out by the lifter, on 3.1 or later, so they are taken as they stand |
 | `setting:lastExport` | Keep | Bookkeeping: the last backup, for the backup nudge (item 154) |
 | `setting:loadFill` | Cut | **Fill In Suggested Loads** blurred the app's suggestion with what was typed and caused two bugs (REV43 F1, F2); a tap on the checkmark logs the load in gray (item 87). Gone in 2.97: nothing reads it, and a log that has it keeps it for the builds before, which do |
 | `setting:onboarded` | Keep | Bookkeeping: first run finished |
@@ -140,7 +143,7 @@ an older build reads it.
 | `setting:rirScale` | Fix | RIR or RPE; its label loses the brackets in 2.94 (item 96) |
 | `setting:secOrder` | Keep | Bookkeeping: section order |
 | `setting:smallPlates` | Keep | The small plates the gym has |
-| `setting:style` | Keep | Standard or Sunset Coast; Main Event joins in 3.5 |
+| `setting:style` | Keep | Standard or Sunset Coast; Main Event is dropped (V, 2026-12-29) |
 | `setting:theme` | Keep | Light, dark or the phone's |
 | `setting:tidyV` | Cut | Nothing reads it (old row 382). Taken out in 2.96 |
 | `setting:timeBudget` | Keep | Short on Time's minutes |
@@ -157,7 +160,7 @@ an older build reads it.
 
 <!-- generated by scripts/inventory.js: do not edit by hand -->
 
-27 sections, 62 sheets and 45 settings.
+29 sections, 62 sheets and 46 settings.
 
 ### Sections, by tab
 
@@ -175,6 +178,7 @@ an older build reads it.
 | `lift:records` | Records | `liftpage.ts` |
 | `lift:workouts` | Every Workout | `liftpage.ts` |
 | `muscle:lifts` | Your Lifts | `musclepage.ts` |
+| `program:library` | Exercise Library | `plan.ts` |
 | `settings:data` | Your Data | `settings.ts` |
 | `settings:gym` | Your Gym | `settings.ts` |
 | `settings:help` | Help | `settings.ts` |
@@ -188,6 +192,7 @@ an older build reads it.
 | `today:injuries` | Injuries | `today.ts` |
 | `today:map` | Muscle Map | `map.ts` |
 | `today:moving` | Lifts Moving Up | `today.ts` |
+| `today:session` | Workout Preview | `todaycard.ts` |
 | `today:tiles` | At a Glance | `today.ts` |
 | `today:week` | (set as it is drawn) | `week.ts` |
 
@@ -219,6 +224,7 @@ an older build reads it.
 | `setting:hidden` |  |
 | `setting:homeFolded` |  |
 | `setting:lastExport` |  |
+| `setting:lay` | The layout (secOrder, hidden) is the lifter's own as it stands, set the first time they lay out anything in 3.1 or later; absent, what older builds put there unasked is looked past (layout.ts layoutOf). |
 | `setting:loadFill` | Fill In Suggested Loads, a switch now gone: nothing reads it, and a log that has it keeps it for the older builds that do. |
 | `setting:onboarded` |  |
 | `setting:ownTargets` |  |

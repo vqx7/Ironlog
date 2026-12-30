@@ -11,7 +11,18 @@ import { PREVIEW_NAME, VERSION_LINE } from './config';
 import { effName, halfLbl, rirOff } from './effort';
 import { HARD_RIR } from './formulas';
 import { MENU_ICON } from './icons';
-import { ACCENT0, ACCENTS, DEFAULT_HIDDEN, HIDEABLE, HIDE_TABS, STYLES, defaultOrder, styleNow } from './layout';
+import {
+  ACCENT0,
+  ACCENTS,
+  DEFAULT_HIDDEN,
+  HIDEABLE,
+  HIDE_TABS,
+  STYLES,
+  defaultOrder,
+  layoutOf,
+  relayout,
+  styleNow
+} from './layout';
 import { calStats, pushes } from './live';
 import { openPage, rerenderKeepScroll } from './page';
 import { photoUrl } from './photo';
@@ -23,11 +34,25 @@ import { setChoice, setRow, setSwitch, setTo } from './setrows';
 import type { SetList, SetRow } from './setrows';
 import { TARGETS_HOW, targetLists, youLists } from './settraining';
 import { ENV } from './storage';
+import { foldsForget } from './folds';
 import { SET_KEYS, acct, state, ui } from './store';
 import type { Page, SetKey } from './store';
 import { say } from './toast';
 import { andList, r1 } from './util';
-import { drawScreen, group, howLine, markup, navRow, pageTitle, rowHead, searchBox, tap } from './view';
+import {
+  drawScreen,
+  group,
+  howLine,
+  markup,
+  navRow,
+  pageTitle,
+  putAway,
+  rowHead,
+  searchBox,
+  slotted,
+  tabFoot,
+  tap
+} from './view';
 import type { Field, Part } from './view';
 
 /* ---------- "Workout" ---------- */
@@ -187,7 +212,7 @@ const accentPart = (): TemplateResult =>
   )}</div></div>`;
 /** "Look": the theme, the style, the accent, and what each tab shows. */
 function lookLists(): SetList[] {
-  const h = state.settings.hidden,
+  const h = layoutOf(state.settings).hidden,
     usual = DEFAULT_HIDDEN.length === h.length && DEFAULT_HIDDEN.every(k => h.includes(k));
   return [
     {
@@ -221,7 +246,7 @@ function lookLists(): SetList[] {
           'layout sections show hide reorder'
         );
       }),
-      after: html`<div class="row"><button type="button" class=${usual ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(usual)} data-tip=${`How the app starts out: ${andList(HIDEABLE.filter(([t, k]) => DEFAULT_HIDDEN.includes(`${t}:${k}`)).map(x => `**${x[2]}**`))} hidden on **Today**, each tab in its first order`}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
+      after: html`<div class="row"><button type="button" class=${usual ? 'btn sm noted' : 'btn sm'} data-act="layoutDefault" aria-pressed=${String(usual)} data-tip=${`How the app starts out: ${andList(HIDEABLE.filter(([t, k]) => DEFAULT_HIDDEN.includes(`${t}:${k}`)).map(x => `**${x[2]}**`))} hidden on **Today**, each tab in its first order with its sections folded`}>Default Layout</button><button type="button" class="btn sm" data-act="layoutAll" ?disabled=${!h.length}>Show Everything</button><button type="button" class="btn sm" data-act="layoutReset">Reset Order</button></div>`
     }
   ];
 }
@@ -249,8 +274,7 @@ const PAGES: Readonly<Record<SetKey, Sheaf>> = {
 };
 
 /** Whether a row is put away with its section (Edit Sections), unless it is the one opened. */
-const away = (r: SetRow, at?: string): boolean =>
-  !!r.sec && r.id !== at && state.settings.hidden.includes(`settings:${r.sec}`);
+const away = (r: SetRow, at?: string): boolean => !!r.sec && r.id !== at && putAway('settings', r.sec);
 
 /** One page: its lists, the row it was opened at marked. */
 export function settingsPage(p: Extract<Page, { k: 'set' }>): TemplateResult {
@@ -293,12 +317,24 @@ function accountRow(): TemplateResult {
   return html`<button type="button" class="nav" id="syncInfo" ${go}>${face}${rowHead(now.name, { sub: now.sub })}<i class="go"></i></button>`;
 }
 
-/** The tab: the search, the account and the seven pages; or, while something is typed, what it finds. */
+/** What is put away inside a page comes back from "Edit Sections", not from the foot of the tab, where it wouldn't show. */
+const INSIDE: Readonly<Record<string, () => boolean>> = {
+  'settings:rir': () => false,
+  'settings:bands': () => false
+};
+/** The tab: the search, the account and the seven pages, in the lifter's order; or, while something is typed, what it finds. */
 export function viewSettings(): TemplateResult {
   const q = ui.setQ.trim(),
     hits = q ? found(q) : [];
   const list: Part = !q
-    ? html`${group(accountRow())}${group(SET_KEYS.filter(k => !PAGES[k].inner).map(k => navRow(PAGES[k].name, 'setOpen', { sub: PAGES[k].sub, data: { g: k } })))}`
+    ? html`${group(accountRow())}${group(
+        slotted(
+          'settings',
+          SET_KEYS.filter(k => !PAGES[k].inner).map(
+            k => [k, navRow(PAGES[k].name, 'setOpen', { sub: PAGES[k].sub, data: { g: k } })] as const
+          )
+        )
+      )}${tabFoot('settings', INSIDE)}`
     : hits.length
       ? group(hits.map(x => navRow(x.row.name, 'setOpen', { sub: PAGES[x.g].name, data: { g: x.g, at: x.row.id } })))
       : html`<p class="muted" id="setNone">No setting by that name.</p>`;
@@ -339,18 +375,23 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap 
   layoutDefault() {
     act(
       () => {
-        state.settings.hidden = DEFAULT_HIDDEN.slice();
-        state.settings.secOrder = defaultOrder();
+        relayout(state.settings, l => {
+          l.hidden = DEFAULT_HIDDEN.slice();
+          l.order = defaultOrder();
+        });
       },
       { core: true, undo: true }
     );
+    foldsForget();
     rerenderKeepScroll();
     say('layoutDefault');
   },
   layoutAll() {
     act(
       () => {
-        state.settings.hidden = [];
+        relayout(state.settings, l => {
+          l.hidden = [];
+        });
       },
       { core: true, undo: true }
     );
@@ -360,7 +401,9 @@ export const SETTINGS_ACTS: Readonly<Record<string, (t: { dataset: DOMStringMap 
   layoutReset() {
     act(
       () => {
-        state.settings.secOrder = defaultOrder();
+        relayout(state.settings, l => {
+          l.order = defaultOrder();
+        });
       },
       { core: true, undo: true }
     );

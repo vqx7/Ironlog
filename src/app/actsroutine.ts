@@ -3,13 +3,14 @@
    out (days.ts). Each change to the log goes through `act`. */
 
 import { act, toTrash } from './act';
-import { addDay, copyDay, dayRoom, daysNamed, dropDay, placeDay, restDay, setRest, spread } from './days';
+import { addDay, copyDay, dayRoom, daysNamed, dropDay, orderDays, placeDay, restDay, setRest, spread } from './days';
 import { curRoutineB, nameTaken } from './display';
 import { pageTo } from './frame';
 import { activeRoutine } from './live';
 import type { Modal } from './modals';
 import { plainTemplate, starterSigs } from './normalize';
 import { confirmBox, openModal, render, renderModal, rerenderKeepScroll, sheetBack, closeSheets } from './page';
+import { pageDragEnd } from './pagedrag';
 import { showDay } from './plan';
 import { LIMITS, TRASH_DAYS } from './records';
 import {
@@ -31,6 +32,8 @@ import type { State } from './store';
 import { say, sayWith } from './toast';
 import type { Day, Routine } from './types';
 import { count, uid, WEEK_DAYS } from './util';
+import { dragDrop } from './view';
+import type { SortableEnd } from './view';
 import type { Tap } from './workstate';
 import { openSettings } from './settings';
 
@@ -121,6 +124,35 @@ const typed = (id: string): string => {
   const el = document.getElementById(id);
   return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value.trim() : '';
 };
+/** A day of Plan held by its title and let go among the workouts (screens.ts): they stand in the order they were dropped. */
+export function dayDropped(evt: SortableEnd): void {
+  const ids = [...document.querySelectorAll<HTMLElement>('#dayList > .pd')].map(el => el.dataset.did ?? ''),
+    id = evt.item.dataset.did ?? '';
+  pageDragEnd(evt.item);
+  setTimeout(() => {
+    dragDrop();
+    if (evt.oldDraggableIndex === evt.newDraggableIndex) return;
+    change(R => orderDays(R, ids));
+    const at = dayAt(id);
+    if (at) sayWith('dayIsNow', { day: at.d.name, place: dayLabel(at.R, at.i) });
+  }, 0);
+}
+/** A day's name typed in its options, kept as the field is left; an empty one keeps the name it had. */
+export function dayNamed(id: string, v: string): void {
+  const name = v.trim().slice(0, LIMITS.name),
+    at = dayAt(id);
+  if (!at) return;
+  if (!name) say('nameIt');
+  else if (name !== at.d.name)
+    act(
+      () => {
+        const d = dayAt(id)?.d;
+        if (d) d.name = name;
+      },
+      { core: true }
+    );
+  rerenderKeepScroll();
+}
 /** Puts a new day in the routine shown and opens it. */
 function newDay(d: Day, at: number): void {
   let i = -1;

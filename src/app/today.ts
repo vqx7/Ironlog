@@ -1,5 +1,5 @@
-/* Today: the card (todaycard.ts), the streak, and under them the sections, in the lifter's order: an injury being looked
-   after, the workout's lifts, the lifts moving up, the muscle map, the week, and the three a new install starts without
+/* Today: the card (todaycard.ts) and under it the sections, in the lifter's order: an injury being looked
+   after, the workout's lifts, the lifts moving up, the streak, the muscle map, the week, and the three a new install starts without
    (At a Glance, the coach, the body). Before the first workout it is the first pages (firstpage.ts). What a button opens
    elsewhere is reached by its data-act through events.ts's table. */
 
@@ -7,13 +7,24 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { bodyCard, bwDueCard } from './body';
 import { cardNow, heldSaid, noLog, liftsWithPR, liftWord, nz, recent4w, setShort } from './display';
-import { cardPart, hasLifts, previewPart, streakPart } from './todaycard';
+import { cardPart, hasLifts, previewPart, streakPart, weekInSaid } from './todaycard';
 import type { Card } from './due';
 import { firstPage, obActive } from './firstpage';
 import { RECENT_WEEKS } from './formulas';
 import { fmtDate } from './format';
 import { injLabel } from './library';
-import { activeRoutine, coach, EX, exName, freeMode, liftsMoving, streakWhy, weekStart, weekStreak } from './live';
+import {
+  activeRoutine,
+  coach,
+  EX,
+  exName,
+  freeMode,
+  liftsMoving,
+  streakWhy,
+  weekStart,
+  weekStats,
+  weekStreak
+} from './live';
 import { mapCard } from './map';
 import { closeModal, render, rerenderKeepScroll } from './page';
 import { ACCT_LATER, ICON_NOTE, INSTALL_LATER, WKVIEW_KEY, prefSet } from './storage';
@@ -48,7 +59,7 @@ function under(c: Card): Part[] {
     ...(hasLifts(c) ? [['session', previewPart(c)] as const] : []),
     [null, preApp()],
     ...(mv ? [['moving', mv] as const] : []),
-    [null, streakPart()],
+    ['streak', streakPart()],
     ['map', mapCard()],
     ['week', weekCard()],
     ['tiles', glanceCard()],
@@ -71,7 +82,7 @@ const preApp = (): Part =>
     ? html`<p class="small muted" id="preApp"><button type="button" class="linkbtn" data-act="pastOpen">Log a Past Workout</button> so your targets start from your bests.</p>`
     : nothing;
 
-/** The injuries being looked after, open: what each holds back, and its two buttons; null with none. */
+/** The injuries being looked after, a line until the lifter opens it: what each holds back, and its two buttons. Open by itself on the day it starts and once it is time to ask how it feels; null with none. */
 function injuryCard(): TemplateResult | null {
   const inj = openInjuries(state.injuries),
     t = today();
@@ -80,19 +91,23 @@ function injuryCard(): TemplateResult | null {
   const back = inj.filter(due),
     names = (l: readonly Injury[]): string => l.map(x => injLabel(x.m)).join(', ');
   const row = (x: Injury): TemplateResult => {
-    const about = [inj.length > 1 ? injLabel(x.m) : '', x.date ? `Since ${fmtDate(x.date)}` : '', x.note ?? ''].filter(
-      Boolean
-    );
+    // One injury's day is in the line above it, until that line asks.
+    const about = [
+      inj.length > 1 ? injLabel(x.m) : '',
+      x.date && (inj.length > 1 || back.length) ? `Since ${fmtDate(x.date)}` : '',
+      x.note ?? ''
+    ].filter(Boolean);
     return html`<div class="injr">${about.length ? html`<p class="small muted u-m0">${about.join(' · ')}</p>` : nothing}<p class="small u-m0">${heldSaid(x.m) || "Lifts that use it stay at last time's weight until it's better."}</p><div class="row"><button type="button" class="btn sm" data-act="injClear" data-id=${x.id}>It's Better</button><button type="button" class="btn sm" data-act="brkOpen" data-k="injury">Change</button></div></div>`;
   };
   return section({
     sk: 'today:injuries',
     key: 'injuries',
     title: 'Injuries',
-    def: true,
+    asks: true,
+    def: back.length > 0 || inj.some(x => x.date === t),
     sub: back.length
       ? html`<b>${names(back)}</b>, feeling better?`
-      : html`<b>${names(inj)}</b>, going easy until ${inj.length === 1 ? "it's" : "they're"} better`,
+      : html`<b>${names(inj)}</b>${inj.length === 1 && inj[0].date ? `, since ${fmtDate(inj[0].date)}` : ''}`,
     body: inj.map(row)
   });
 }
@@ -149,7 +164,7 @@ function glanceCard(): TemplateResult {
         : freeMode()
           ? 'Weeks trained in a row'
           : sk.done
-            ? 'Done for the week'
+            ? weekInSaid(weekStats())
             : `Weeks with ${sk.need}+ workouts`
     }${sk.best > sk.weeks ? ` · best ${sk.best}` : ''}</div></button>
 <button type="button" class="tile" data-act="goDash" data-sec="records" aria-label=${`${noLog() ? 'No PRs yet' : `${n} ${liftWord(n)} with a PR in the last ${RECENT_WEEKS} weeks`}. Open Records`}><div class="tv">${nz(n)}</div><div class="tl">${liftWord(n)} with a PR in ${RECENT_WEEKS}\u00a0weeks</div><div class="ts">${

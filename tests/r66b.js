@@ -367,16 +367,17 @@ const stored = H => H.ev(async secret => {
     let d = await H.draft();
     const got = d.ex[0].sets.map(x => [x.done, Math.round(x.w / LB), x.r]);
     ok(JSON.stringify(got) === JSON.stringify([[true, 225, 8], [true, 225, 0], [true, 225, 8]]), '2. a 0 typed in a set left is logged as a missed set (225 x 0), the others as shown', got);
-    // A warm-up alone left (every working set done): Done asks about it as a set, says nothing of the target, and Log keeps it as a warm-up.
+    // A warm-up alone left (every working set done): nothing is left to mark or skip (3.1), and its own checkmark logs it as a warm-up.
     await H.ev(() => { const L = window.__ironlog; L.ACT.wAdd({ dataset: { b: '1' } }); if (L.ui.modal) L.ACT.mClose(); }); await wait(150);
     await H.ev(() => { const L = window.__ironlog; for (const s of L.state.draft.ex[1].sets) if (!s.warm) { s.w = 135 * 0.45359237; s.r = 8; s.done = true; } L.saveNow(); L.render(); }); await wait(150);
     await H.ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '1' } })); await wait(150);
     await H.page.fill('[data-f="w"][data-b="1"][data-s="0"]', '95'); await H.ev(() => document.activeElement && document.activeElement.blur()); await wait(150);
     const wShown = await H.ev(() => { const w = document.querySelector('[data-f="w"][data-b="1"][data-s="0"]'), r = document.querySelector('[data-f="r"][data-b="1"][data-s="0"]'); return [Number(w.value || w.placeholder), Number(r.value || r.placeholder)]; });
-    await liftTap(H, 'markAll', 1);
+    const none = await H.ev(() => !document.querySelector('#blk-1 [data-act="finOpen"],#blk-1 [data-act="markAll"],#blk-1 [data-act="skipRest"]'));
+    await H.page.click('#blk-1 [data-act="sDone"][data-s="0"]'); await wait(150);
     d = await H.draft();
     const wu = d.ex[1].sets[0];
-    ok(d.ex[1].sets.length === 3 && wu.warm && wu.done && Math.round(wu.w / LB) === wShown[0] && wu.r === wShown[1] && wShown[0] > 0, '2. ... Log keeps it, ticked as a warm-up at what it showed', { shown: wShown, sets: d.ex[1].sets.map(x => [x.warm, x.done, Math.round(x.w / LB), x.r]) });
+    ok(none && d.ex[1].sets.length === 3 && wu.warm && wu.done && Math.round(wu.w / LB) === wShown[0] && wu.r === wShown[1] && wShown[0] > 0, '2. ... a warm-up alone left is no set to mark or skip, and its checkmark logs it as a warm-up at what it showed', { none, shown: wShown, sets: d.ex[1].sets.map(x => [x.warm, x.done, Math.round(x.w / LB), x.r]) });
     ok(!H.P.errors.length, '2. no page errors (a 0 typed, a warm-up left)', H.P.errors);
     await H.P.ctx.close();
   }

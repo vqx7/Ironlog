@@ -3,13 +3,13 @@
 
 /** The lines, in the order a lifter meets the places. */
 export const NEWS: readonly string[] = [
-  '<b>Today</b> opens on your next workout. Tap <b>Change</b> to do something else.',
-  "<strong>In a workout</strong>, the exercise you're on stays open. The rest show their target and next set, so you can go in any order.",
-  "<b>Complete Workout</b> saves right away when every set is done, and shows what's left when some aren't. Then the recap shows what you did and any PRs.",
-  '<strong>Same reps three workouts in a row?</strong> The gray numbers now ask for one more rep on every set, for as long as you keep getting it.',
-  '<b>+ Partials</b> is over the keypad while you type reps. <b>Left and Right</b> is there too on an exercise done one side at a time.',
-  '<strong>Every exercise has its own page</strong> with its chart, PRs, and every set. Tap its name in <b>Plan</b>, <b>Stats</b> or <b>History</b>. Muscles have one too.',
-  '<b>Stats</b> starts with what matters: <b>Progress</b> shows how far your lifts have come, and <b>Where to Focus</b> names a muscle that needs work.',
-  '<b>Rewards</b> keeps your PRs, your streak, and what comes next in one place.',
-  '<b>Settings</b> has a search and seven short pages.'
+  "<strong>Your pages, your way.</strong> Hold a section's title on <b>Today</b> or <b>Stats</b> and drag it. Tap <b>Edit Sections</b> at the bottom of a tab to hide one or bring it back.",
+  '<strong>Sections stay open or folded</strong> the way you left them.',
+  '<strong>Your warm-ups come back.</strong> The ones you did last time wait above the first set. One tap checks them all off.',
+  "<strong>Tap a set's number</strong> to make it a warm-up. Your planned sets stay the same.",
+  '<strong>PR in reach?</strong> The exercise tells you which set would be one, like 185×9.',
+  "<b>Swap For</b> comes first in an exercise's menu, with the three closest exercises.",
+  '<b>Plan</b>: hold a day to move the whole workout. Hold an exercise in <b>Exercise Library</b> to drag it into a day.',
+  '<strong>Brought a log from another app?</strong> Your plan now starts with your first workout on it, so older weeks are never called missed.',
+  '<b>Push Me to Progress</b> off now means no targets on <b>Stats</b> either, so nothing is called missed.'
 ];

@@ -12,9 +12,10 @@ import type { DirectiveResult, PartInfo } from 'lit-html/directive.js';
 import { setCommittedValue } from 'lit-html/directive-helpers.js';
 import { live } from 'lit-html/directives/live.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { moreList, orderOf } from './layout';
+import { layoutOf, moreList, orderOf } from './layout';
 import { estMin, min5 } from './format';
 import { numIn, r1, today } from './util';
+import { isOpen } from './folds';
 import { state, ui } from './store';
 import { trashShown } from './act';
 import { marked } from './marks';
@@ -34,19 +35,21 @@ declare global {
   }
 }
 
-/** The options a screen gives SortableJS for a list it drags: the workout's exercises, a day's in Plan and a tab's sections. */
+/** The options a screen gives SortableJS for a list it drags: the workout's exercises, a tab's sections, and in Plan its days, a day's exercises and the library's; one it only drops into gives its group alone. */
 interface SortableOptions {
   group?: { name: string; pull: boolean | 'clone'; put: boolean | string[] } | undefined;
-  handle: string;
+  handle?: string | undefined;
   draggable?: string | undefined;
   /** A handle held this long before it drags, on a touch screen only, and how far a finger may drift meanwhile. */
   delay?: number | undefined;
   delayOnTouchOnly?: boolean | undefined;
   touchStartThreshold?: number | undefined;
-  animation: number;
-  fallbackOnBody: boolean;
-  onStart(e: { item: HTMLElement }): void;
-  onEnd(e: SortableEnd): void;
+  /** Whether the list's own order can be changed. */
+  sort?: boolean | undefined;
+  animation?: number | undefined;
+  fallbackOnBody?: boolean | undefined;
+  onStart?(e: { item: HTMLElement }): void;
+  onEnd?(e: SortableEnd): void;
 }
 /** What SortableJS says when a drag ends: the element, the lists it left and reached, the copy a copying list keeps, and the places, among all children and among the draggable ones. */
 export interface SortableEnd {
@@ -326,23 +329,18 @@ export function dragDrop(): boolean {
     if (h.next && h.next.parentNode !== h.parent) h.parent.appendChild(h.el);
     else h.parent.insertBefore(h.el, h.next);
   }
+  /* Sortable drops the first click after a drag, the one a mouse makes as it lets go. A finger makes none, so the
+     lifter's next tap, anywhere, would be lost: this click, on the page itself and heard by nothing else, is dropped for it. */
+  document.documentElement.dispatchEvent(new MouseEvent('click', { cancelable: true }));
   return true;
 }
 
 /* ---------- the shared parts ---------- */
 
-/* One component for every foldable block on every tab. Fold state lives in
-   memory for this visit only (ui.folds). Each time Ironlog opens, every
-   section starts folded (V: the titles say what is inside), except
-   Sessions on History, which is that tab's content. Every fold inside a
-   section starts closed too. Saved to the synced settings, one tap (or
-   another device) could leave a section open or closed for good. One ? button per explanation: the paragraph is in the page but
+/* One component for every foldable block on every tab, its fold as the lifter left it (folds.ts); every fold inside a
+   section starts closed each visit. One ? button per explanation: the paragraph is in the page but
    hidden until tapped, so nothing has to be read twice and nothing has to be
    scrolled past; inside a section the explanation is its last line, How This Works, after what the section shows. */
-/** Whether a section is open: what was chosen on this visit, else its default (folded unless it is the tab's content). */
-function isOpen(sk: string, def?: boolean): boolean {
-  return Object.prototype.hasOwnProperty.call(ui.folds, sk) ? !!ui.folds[sk] : !!def;
-}
 
 /** "~82 min", flagged when it runs past the lifting budget in Settings. */
 export function minPart(m: number): Part {
@@ -522,12 +520,16 @@ interface SecOpts {
   body: Part;
   def?: boolean | undefined;
   id?: string | undefined;
+  /** A body too long to draw while it is folded: drawn once it is opened (onToggle). */
+  late?: boolean | undefined;
+  /** It opens by itself when it has something to ask, so how it was left is not kept (folds.ts). */
+  asks?: boolean | undefined;
 }
 /** One foldable section, the one component every tab's sections are drawn with. */
 export function section(o: SecOpts): TemplateResult {
-  return html`<details class="sec" data-sk=${o.sk} data-mkey=${o.key ?? nothing} id=${o.id ?? nothing} .open=${live(isOpen(o.sk, o.def))}>
+  return html`<details class="sec" data-sk=${o.sk} data-mkey=${o.key ?? nothing} id=${o.id ?? nothing} data-late=${o.late ? '' : nothing} data-def=${o.def ? '' : nothing} data-asks=${o.asks ? '' : nothing} .open=${live(isOpen(o.sk, o.def))}>
 <summary><span class="sec-l"><span class="sec-t">${o.title}</span>${o.sub ? html`<span class="sec-s">${o.sub}</span>` : nothing}</span>${o.viz ? html`<span class="viz" aria-hidden="true">${o.viz}</span>` : nothing}<span class="chev" aria-hidden="true"></span></summary>
-<div class="sec-b">${o.body}${o.help ? howLink(o.help) : nothing}${o.help && o.helpBody ? howText(o.help, o.helpBody) : nothing}</div>
+<div class="sec-b">${o.late && !isOpen(o.sk, o.def) ? nothing : o.body}${o.help ? howLink(o.help) : nothing}${o.help && o.helpBody ? howText(o.help, o.helpBody) : nothing}</div>
 </details>
 `;
 }
@@ -537,32 +539,28 @@ export function labelTip(id: string, words: string, tip: string): TemplateResult
   return html`<span id=${id}>${words}</span> <button type="button" class="tipi" data-tip=${tip} aria-label=${'About ' + words}>i</button>`;
 }
 
-/* A tab whose movable sections have other elements between them (Plan's
-   note about routines to remove sits between Routine and Add exercises):
+/* A tab whose movable sections have other elements between them (Today's
+   line for workouts done before this app sits after Workout Preview):
    the sections take, in their saved order, the places sections hold in the
-   code's order, and the elements between stay where they are; then the hidden sections go (applyHidden). */
-/** A tab's parts in order, each [its section's key, or null for a part that does not move, the part]. */
-export function slotted(tab: string, parts: readonly (readonly [string | null, Part])[]): Part[] {
-  const keyed = parts.flatMap(([key, part]) => (key == null ? [] : [[key, part] as const]));
-  const order = orderOf(
-    tab,
-    state.settings.secOrder,
-    keyed.map(x => x[0])
-  );
-  const by = new Map(keyed);
-  const hidden = state.settings.hidden;
+   code's order, and the elements between stay where they are; then the hidden sections go. */
+/** A tab's parts in the order they show, the hidden ones gone, each [its section's key, or null for a part that does not move, the part]. */
+export function placed(
+  tab: string,
+  parts: readonly (readonly [string | null, Part])[]
+): (readonly [string | null, Part])[] {
+  const by = new Map(parts.flatMap(([key, part]) => (key == null ? [] : [[key, part] as const]))),
+    l = layoutOf(state.settings),
+    order = orderOf(tab, l, [...by.keys()]);
   let k = 0;
-  const out: Part[] = [];
-  for (const [key, part] of parts) {
-    if (key == null) {
-      out.push(part);
-      continue;
-    }
+  return parts.flatMap(([key, part]): (readonly [string | null, Part])[] => {
+    if (key == null) return [[key, part] as const];
     const at = order[k++] ?? key;
-    if (!hidden.includes(tab + ':' + at)) out.push(by.get(at) ?? nothing);
-  }
-  return out;
+    return l.hidden.includes(`${tab}:${at}`) ? [] : [[at, by.get(at) ?? nothing] as const];
+  });
 }
+/** The same, the parts alone. */
+export const slotted = (tab: string, parts: readonly (readonly [string | null, Part])[]): Part[] =>
+  placed(tab, parts).map(([, part]) => part);
 
 /** Whether a hidden section of History has something to show: cardio logged, or something recently deleted. */
 const MORE_OFFER: Readonly<Record<string, () => boolean>> = {
@@ -570,12 +568,15 @@ const MORE_OFFER: Readonly<Record<string, () => boolean>> = {
   'history:trash': () => trashShown().length > 0
 };
 
+/** Whether a section is put away (Edit Sections). */
+export const putAway = (tab: string, key: string): boolean => layoutOf(state.settings).hidden.includes(`${tab}:${key}`);
+
 /* The foot of a tab: the hidden sections it can show, one tap each, and the
    page that orders and hides them. The chips say what they do ("+ Coach"), so they need
    no heading (V, 2026-11-03: the app read as text heavy). */
 /** The foot of a tab: the hidden sections it can show, one tap each (with what the tab says of its own, `offer`), and Edit Sections. */
 export function tabFoot(tab: string, offer?: Readonly<Record<string, () => boolean>>): TemplateResult {
-  const list = moreList(tab, state.settings.hidden, offer ? { ...MORE_OFFER, ...offer } : MORE_OFFER);
+  const list = moreList(tab, layoutOf(state.settings).hidden, offer ? { ...MORE_OFFER, ...offer } : MORE_OFFER);
   return html`<div class="moreline" id="moreLine">${
     list.length
       ? html`<div class="chips">${list.map(

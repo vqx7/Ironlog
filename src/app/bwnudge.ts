@@ -21,7 +21,7 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import type { DirectiveResult } from 'lit-html/directive.js';
 import { BW_EVERY_DEFAULT, bwEveryKept } from './layout';
 import { state, ui } from './store';
-import { EX, activeRoutine, bodyU, fmtBody, freeMode, fromDBody } from './live';
+import { EX, IDX, activeRoutine, bodyU, fmtBody, freeMode, fromDBody } from './live';
 import { closeX } from './sheetsmisc';
 import { openModal } from './page';
 import { WEEKDAYS, fmtDate } from './format';
@@ -136,5 +136,8 @@ export function bwLift(): { id: string; on: string } | null {
   const id = planned?.id ?? state.sessions.flatMap(s => (s.demo ? [] : s.ex)).find(b => EX(b.exId).bw)?.exId;
   return id ? { id, on: planned && R.schedule === 'weekly' ? ` on ${WEEKDAYS[planned.i]}` : '' } : null;
 }
+/** Whether a bodyweight lift was logged before `date`, or at all with none given. */
+export const bwLiftDone = (date?: string): boolean =>
+  Object.entries(IDX().byEx).some(([id, xs]) => EX(id).bw && !!xs?.some(x => !date || x.date < date));
 /** Whether Today is where a first weigh-in is asked for (body.ts bwDueCard), put off or not: the workout then opens without asking the same again. */
 export const bwFirstOnToday = (): boolean => !!bwEvery() && !state.bodyweights.length && !!bwLift();

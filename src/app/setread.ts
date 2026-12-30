@@ -411,13 +411,11 @@ export function tonnageIn(M: Model, ex: ExerciseLike, s: LoadedSet, date?: strin
   const m = loadMode(ex);
   // A row with no load or reps reads as 0, as in loadOfIn.
   const w = Number(s.w) || 0;
-  // Assisted with no bodyweight logged would go below 0; weight lifted is then 0.
-  /* Bodyweight known on or before the date only: a first weigh-in
-     logged today, applied to every earlier session, would change weight
-     lifted in past weeks after the fact (4,420 to 6,634 kg). */
-  const known = ex?.bw ? bwKnownAtIn(M, date || M.today()) : null;
-  const bl = known != null ? known * bwShare(ex) : 0;
-  const load = m === 'bw' ? Math.max(0, bl + w) : m === 'each' || m === 'side' ? w * 2 : w;
+  /* That day's bodyweight, and before the first weigh-in, the first one (V, 2026-12-20): the weight lifted in those weeks
+     rises once, on the day of it, and Stats says why. A PR of a day before it stays as it was judged (prs.ts prReadIn).
+     Assisted with no bodyweight logged would go below 0; weight lifted is then 0. */
+  const load =
+    m === 'bw' ? Math.max(0, bwLoadIn(M, ex, date || M.today()) + w) : m === 'each' || m === 'side' ? w * 2 : w;
   // A lift done one side at a time moves it once a side, each side by its own reps.
   const [a, b] = (ex.perSide && sidesOf(s)) || [s.r, ex.perSide ? s.r : 0];
   return load * ((Number(a) || 0) + (Number(b) || 0));

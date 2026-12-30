@@ -12,7 +12,7 @@ import type { DbRack, EngineState, Measurement, Settings, MuscleKey } from './ty
 import type { BlkRef, DraftLike } from './session';
 import { rec } from './records';
 import type { Trashed } from './records';
-import type { Modal } from './modals';
+import type { Modal, PickerModal } from './modals';
 import type { SetsOpen } from './setplan';
 import { MK } from './library';
 
@@ -213,6 +213,8 @@ interface Ui {
   setsOpen: SetsOpen | null;
   histOpen: unknown;
   modal: Modal | null;
+  /** The library on Plan: what it is narrowed to and the day it adds to (planLibrary); null until it is opened. */
+  lib: PickerModal | null;
   /** Which sections are open this visit, by their key (view.ts's isOpen). */
   folds: Partial<Record<string, boolean>>;
   /** The range each chart's chips picked this visit, by the chart's id (view.ts's rangeKey). */
@@ -273,6 +275,7 @@ export const ui: Ui = {
   setsOpen: null,
   histOpen: null,
   modal: null,
+  lib: null,
   folds: {},
   rng: {},
   eqLast: null,

@@ -3,11 +3,12 @@
    training); else what the plan in use holds for the muscle, no more than the bottom of its usual range. It is worked
    out as it is read, never stored, so the same routine reads the same however it came to be the one in use, and a set
    added to the plan moves it that day. With nothing planned for a muscle and no number set, its sets are counted with
-   no number. */
+   no number. With "Push Me to Progress" off a plan asks for nothing, so it gives no target either (V, 2026-12-26, item
+   148): only the numbers the lifter asked for are left. */
 
 import type { MuscleKey, Settings } from './types';
 import type { Model } from './model';
-import { activeRoutineIn, freeModeIn, profIn } from './model';
+import { activeRoutineIn, freeModeIn, profIn, pushesIn } from './model';
 import { BANDS, MK, TARGETED, TRACK_ONLY } from './library';
 import { plannedSetsIn } from './routines';
 import type { NewRoutine } from './routines';
@@ -81,7 +82,7 @@ export function targetOnIn(M: Model, m: MuscleKey, planned: MuscleSets | null): 
     const [lo, hi] = raised(m);
     return { lo, hi, by: 'raised' };
   }
-  if (!planned || !TARGETED.has(m)) return null;
+  if (!planned || !TARGETED.has(m) || !pushesIn(M)) return null;
   const lo = Math.min(usualLo(m, focus), Math.floor((planned[m] || 0) + EPS));
   return lo > 0 ? { lo, hi: BANDS[m][1], by: 'plan' } : null;
 }

@@ -98,6 +98,7 @@ import { sessionWord, sessionTag } from './logindex';
 import { avgWeeksTxt } from './weeks';
 import { chunksOf } from './chunks';
 import { Hx, storedJson } from './merge';
+import { foldsStart } from './folds';
 import { acct, cloud, setFx, setState, state, ui } from './store';
 import {
   activeRoutine,
@@ -133,6 +134,7 @@ import {
   easierText,
   easing,
   easesBack,
+  lastWarms,
   effU,
   effW,
   eqPlan,
@@ -299,6 +301,10 @@ import {
   lapsed,
   nextWith,
   dueThen,
+  planBegun,
+  wasDue,
+  prNear,
+  plansBegun,
   setsBefore,
   fullWeeks,
   shortLine,
@@ -679,6 +685,7 @@ function exposeForTests(): void {
     spans,
     easing,
     easesBack,
+    lastWarms,
     weekSlots,
     weekSkipped,
     planAhead,
@@ -1008,6 +1015,10 @@ function exposeForTests(): void {
     lapsed,
     nextWith,
     dueThen,
+    planBegun,
+    wasDue,
+    prNear,
+    plansBegun,
     setsBefore,
     fullWeeks,
     shortLine,
@@ -1042,6 +1053,7 @@ function exposeForTests(): void {
 /** The first draw, then what waits on the page being up: the screen kept on, the rest timer, the account, Undo's steps and the pictures. */
 function firstDraw(): void {
   pageStart();
+  foldsStart();
   render();
   // The page's start, from the moment it began to load to its first draw (timing.ts).
   timed('start', performance.now());

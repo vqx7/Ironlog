@@ -211,13 +211,13 @@ const LB = 0.45359237;
         const hits = []; const walk = el => { for (const n of el.childNodes) { if (n.nodeType === 3) { const v = n.textContent.trim(); if (/(^|\s)0(\s|$|%)/.test(v) && !/RIR/.test(v)) hits.push(v); } else if (n.nodeType === 1 && !['OPTION', 'SELECT', 'INPUT', 'TEXTAREA'].includes(n.tagName) && !n.closest('[hidden]')) walk(n); } };
         walk(document.getElementById('view')); out[t] = hits;
       }
-      L.ui.tab = 'program'; L.ui.planView = 'program'; L.render(); out.lib = ([...document.querySelectorAll('#view [data-act="planLib"]')][0] || {}).innerText;
+      L.ui.tab = 'program'; L.ui.planView = 'program'; L.render(); out.lib = document.querySelector('#view [data-sk="program:library"] > summary').innerText;
       L.ui.tab = 'today'; L.render(); out.ring = (document.querySelector('.ring .rv') || {}).textContent; out.tiles = [...document.querySelectorAll('.tile .tv')].map(x => x.textContent);
       return out;
     });
     ok(!zeros.today.length && !zeros.dash.length && !zeros.history.length, 'before anything is logged, Today, Stats, and History show no bare zeros', zeros);
     ok(zeros.ring === '–' && zeros.tiles.every(x => x === '–'), 'the week ring and At a Glance show a dash', zeros);
-    ok(/^Exercise Library\s*›?$/.test((zeros.lib || '').trim()), 'the Exercise Library button has no line under it', zeros.lib);
+    ok(/^Exercise Library$/.test(zeros.lib.trim()), 'the Exercise Library has no line under its name', zeros.lib);
     const after = await ev(() => {
       const L = window.__ironlog; L.state.sessions = [{ id: 'z1', date: '2026-10-09', dayIdx: 0, dayId: null, dayName: 'T', routineId: '', notes: '', ex: [{ exId: 'bench', rr: [6, 10], sets: [{ w: 60, r: 8, rir: 1, done: true }] }] }];
       L.invalidate(); L.ui.tab = 'today'; L.render(); return { ring: document.querySelector('.ring .rv').textContent, tiles: [...document.querySelectorAll('.tile .tv')].map(x => x.textContent) };

@@ -11,7 +11,7 @@
 //      letter is never told to add anything
 //   7. one page gives one thing to do for a muscle
 //   8. who is offered a lighter week, and who is not
-//   9. one workout never turns a word; two weigh-ins give no rate
+//   9. one workout never turns a word, and no gain is said until 8 weeks after a PR; two weigh-ins give no rate
 //  10. weekly sets: a set rated 4 left counts in full and one at 5 doesn't, a plan raised today asks nothing of last
 //      month, a break is judged from the return, 40 sets is far above the range, a rotation followed to the day keeps
 //      its streak
@@ -154,6 +154,23 @@ function withoutOdd(p) {
   }
   return p.filter(q => left.has(q));
 }
+/* The day of a log's last PR: a set stronger than every one of the workouts before it, or as strong with more reps than any
+   as heavy; one of more than 12 reps read as 12 beside one of fewer. `maybe`: too near even for the two formulas' digits to say. */
+function lastPr(log) {
+  const strong = (p, q) => {
+    const n = Math.min(p.r, q.r) > 12 ? 99 : 12;
+    return oneRm(p.w, Math.min(p.r, n)) / oneRm(q.w, Math.min(q.r, n));
+  };
+  const sets = log.map(q => q.reps.map(r => ({ w: q.w, r })));
+  const at = { sure: -999, maybe: -999 };
+  for (let i = 1; i < log.length; i++) {
+    const were = sets.slice(0, i).flat(),
+      by = sets[i].map(p => (were.some(q => q.w >= p.w - 1e-6 && q.r >= p.r) ? 0 : Math.min(...were.map(q => strong(p, q)))));
+    if (by.some(x => x > 1.002)) at.sure = log[i].d;
+    if (by.some(x => x > 0.998)) at.maybe = log[i].d;
+  }
+  return at;
+}
 /** The word a lift's log gives: [{d, w, reps, k}], oldest first. */
 function wordOf(log) {
   const last = log[log.length - 1].d,
@@ -163,6 +180,11 @@ function wordOf(log) {
         .map(q => ({ d: q.d, k: q.k || '', v: q.reps.reduce((s, r) => s + oneRm(q.w, r), 0) / q.reps.length }))
     );
   const a = wordOnce(use);
+  // No gain is never said within 8 weeks of a PR (3.1).
+  if (a.w === 'flat') {
+    const pr = lastPr(log);
+    return last - pr.sure < 56 ? { ...a, w: 'unclear' } : { ...a, edge: a.edge || last - pr.maybe < 56 };
+  }
   if (a.w !== 'up' && a.w !== 'down') return a;
   const b = wordOnce(use.slice(0, -1));
   return { w: b.w === a.w ? a.w : b.w === 'early' ? 'early' : 'unclear', edge: a.edge || b.edge };
@@ -724,7 +746,11 @@ function trained({ seed, max, step, lo, hi, sets, gain, perWeek, kg }) {
     const rose = await read('bench', weekly([...climb, ...stuck(12)]), steps),
       fell = await read('bench', weekly([...fall, ...held(12)]), steps);
     const words = x => x.map(y => y.word).join(' ');
-    ok(rose[0].word === 'up' && rose[7].word === 'flat' && rose.slice(5).every(x => x.word !== 'up') && rose.slice(9).every(x => x.word === 'flat') && /in 8 weeks/.test(rose[7].said), '9. a lift that climbed for 8 weeks and then stood still says "No gain over 8 weeks" at the seventh week and never "Up" again after the fifth', { words: words(rose), at7: rose[7] });
+    ok(rose[0].word === 'up' && rose.slice(5).every(x => x.word !== 'up') && rose.slice(0, 8).every(x => x.word !== 'flat') && rose.slice(9).every(x => x.word === 'flat') && /in 9 weeks/.test(rose[9].said), '9. a lift that climbed for 8 weeks and then stood still is never "Up" again after the fifth week, and says "No gain in 9 weeks" the ninth: the weeks since its last PR, never fewer than 8', { words: words(rose), at9: rose[9] });
+    // Twelve weeks at the same sets, then a PR: no gain before it, none said with it nor in the weeks after (3.1; "No gain in 12 weeks" and "Back Off" stood beside the week-old PR).
+    const same = i => [70, [[9, 8, 7], [9, 9, 7], [9, 8, 8]][i % 3]],
+      won = await read('incDb', weekly([...Array.from({ length: 13 }, (_, i) => same(i)), [70, [11, 9, 8]], ...Array.from({ length: 11 }, (_, i) => same(i))]), Array.from({ length: 12 }, (_, i) => i + 13));
+    ok(won[0].word === 'flat' && won.slice(1, 9).every(x => x.word !== 'flat' && !/No gain/.test(x.said)) && won[9].word === 'flat' && /in 8 weeks/.test(won[9].said), '9. a lift with no gain that sets a PR is not said to have none until 8 weeks have gone by without another', { words: words(won), said: won.map(x => x.said) });
     ok(fell[0].word === 'down' && fell.slice(7).every(x => x.word !== 'down'), '9. one that fell and then held is not said to be going down from the seventh week on', words(fell));
     const bw = await ev(T => {
       const L = window.__ironlog;

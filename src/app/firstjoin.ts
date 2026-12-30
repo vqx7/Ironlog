@@ -115,11 +115,14 @@ export function madeHere(S: State): boolean {
 const JOINED_APART: ReadonlySet<string> = new Set(['routines', 'exercises', 'trash']);
 /* A setting is one choice, which the log the join is based on decides; one that is absent unless set (Your gym, the
    profile, a name) and set only on the other side is a choice made there alone, and kept, as a lift's setting made on
-   one side only is (joinExercises). */
+   one side only is (joinExercises). A layout laid out only there comes whole: its order and what it hides, with the
+   mark that says they were chosen (layout.ts). */
 /** The settings of `base` with each one set only in `other` taken from there. */
 function joinSettings(base: State, other: State): Rec {
   const out: Rec = { ...base.settings };
   for (const k of OPTIONAL_SETTINGS) if (!(k in out) && other.settings[k] !== undefined) out[k] = other.settings[k];
+  if (other.settings.lay && !base.settings.lay)
+    Object.assign(out, { hidden: other.settings.hidden, secOrder: other.settings.secOrder });
   return out;
 }
 /** Core's other lists of logs `first` and `second` joined by id, `first`'s copy kept where both hold a record. */

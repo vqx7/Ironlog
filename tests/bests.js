@@ -512,7 +512,7 @@ async function stats(P) {
     // Saved in a session before (with the raises done only as drop sets), none of them is the set to beat.
     P = await lifter({ log: [['2026-11-07', [['bench', [[225, 3, 2, 'w'], [185, 8, 2], [185, 8, 2], [205, 0, 2]]], ['dbLateral', [[25, 12, 2, 'd'], [25, 10, 2, 'd']]]]]] });
     await start(P);
-    await logSet(P, 0, 0, 195, 8, 2);
+    await logSet(P, 0, 1, 195, 8, 2);
     await logSet(P, 1, 0, 25, 13, 2);
     const t = await P.prToasts();
     ok(/^Weight PR: Barbell Bench Press, 195×8\. Heaviest before 185\slb/.test(t[0] || ''), 'B-8: 195 x 8 is a Weight PR over 185: the 225 warm-up and the missed 205 were never the heaviest', t);

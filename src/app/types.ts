@@ -260,6 +260,14 @@ export interface Goal {
   to?: number | undefined;
 }
 
+/** A warm-up of a lift not logged in a workout, kept for its next: left unchecked, or no lighter than that day's first set. */
+export interface WarmUp {
+  w: number;
+  /** Its reps, absent where none were known. */
+  r?: number | undefined;
+  u?: Unit | undefined;
+}
+
 /** One exercise in a saved session: its sets, the planned range at the time
     (null on sessions logged before ranges were kept), and whether it was made
     lighter mid-session, and the injury it was held for (`inj`, a muscle
@@ -294,6 +302,8 @@ export interface SessionEx {
   goal?: Goal | undefined;
   /** Which line of the lift's plan it was; absent on a lift planned as one line of plain sets. A lift's lines are saved one after another, each an exercise of its own, so a build before them reads the lift as done twice. */
   ln?: LineMark | undefined;
+  /** Its warm-ups not logged that day, back with the logged ones the next time; absent with none. */
+  wu?: WarmUp[] | undefined;
 }
 
 /** A saved session (cleanSess in the storage part). `t` is when it started,
@@ -518,6 +528,8 @@ export interface Settings extends EngineSettings {
   wakeLock: boolean;
   smallPlates?: true | undefined;
   hidden: string[];
+  /** The layout (secOrder, hidden) is the lifter's own as it stands, set the first time they lay out anything in 3.1 or later; absent, what older builds put there unasked is looked past (layout.ts layoutOf). */
+  lay?: 1 | undefined;
   onboarded: boolean;
   calSnooze: string | null;
   tidyV: 0 | 1;
@@ -649,6 +661,8 @@ export interface DraftSet {
   ap?: number | null | undefined;
   /** The unit `w` was entered in (LoggedSet's u), absent with no load; last, as there. */
   u?: Unit | undefined;
+  /** The reps of a warm-up brought back from last time, its gray number; absent on any other row. */
+  wr?: number | undefined;
   /** Its partials and its two sides' reps (LoggedSet). */
   pt?: number | undefined;
   lr?: Sides | undefined;
@@ -708,6 +722,8 @@ export type Need = readonly [string, string];
     from History keeps the saved range (`keepRR`); an exercise held for an
     injury carries its key (`inj`). */
 export interface DraftBlock extends LastSets {
+  /** Its warm-ups not on the screen today, being no lighter than its first set, or let go with its sets left; kept for next time. */
+  wk?: WarmUp[] | undefined;
   /** The exercise's own id in this session, which a move or a merge keeps; absent on a session begun on a build before r46. */
   bid?: string | undefined;
   exId: string;

@@ -67,7 +67,12 @@ import {
   toDOf,
   weeksAvg,
   weekStart,
-  todayCard
+  todayCard,
+  freeMode,
+  planBegun,
+  plansBegun,
+  swapCands,
+  exInjury
 } from './live';
 import { state, ui } from './store';
 import type { DayState, Picked, Card } from './due';
@@ -87,6 +92,11 @@ export function undoLabel(): string {
 /** Whether nothing is logged yet. */
 export function noLog(): boolean {
   return !state.sessions.length;
+}
+
+/** Whether the plan in use waits for its first workout, with only workouts brought in or done in Freestyle in the log: until then the week is not counted against it. */
+export function planWaits(): boolean {
+  return !noLog() && !freeMode() && !plansBegun().here && !planBegun(activeRoutine());
 }
 
 /** The sessions logged on a date, in the order done. */
@@ -122,6 +132,24 @@ export function setsFromTo(ex: ExerciseLike, [a, z]: readonly [ExPoint, ExPoint]
   return estSaid(ex) && (z.load - a.load) * (to - from) < 0
     ? `Best estimate ${fmtE(ex, from)} to ${fmtE(ex, to)} ${liftU(ex)}`
     : `${setShort(ex, a)} to ${setShort(ex, z)}`;
+}
+/** The closest matches a swap leads with. */
+const SWAP_PICKS = 3;
+/** The lifts closest to this one, best first, as a workout lift's menu and Swap's list both lead with: none already there
+    (`used`), and only on what the gym has where that is said. Where not one rep of it is done yet, the version that
+    builds up to it comes first. The three are never all on the lift's own kind of equipment where another kind has a
+    match, as what it is done on being taken is why most lifts are swapped. */
+export function closestTo(
+  exId: string,
+  used: ReadonlySet<string>,
+  equip?: readonly string[] | null | undefined
+): Exercise[] {
+  const easier = easierOf(exId),
+    all = swapCands(exId, equip ? new Set(equip) : null, used).map(x => x.e),
+    top = [...all.filter(e => e.id === easier), ...all.filter(e => e.id !== easier)].slice(0, SWAP_PICKS),
+    own = EX(exId).equip,
+    other = top.every(e => e.equip === own) ? all.slice(SWAP_PICKS).find(e => e.equip !== own && !exInjury(e)) : null;
+  return other ? [...top.slice(0, -1), other] : top;
 }
 /** The easier version of a lift not one rep of which was ever logged, in the workout open too; '' for any other. */
 export function easierOf(exId: string): string {
@@ -357,9 +385,12 @@ export function onTarget(avg: Readonly<Record<string, number>> | null): {
   const tg = Object.values(muscleStatus(sets, !avg)).filter(x => x.st !== 'track');
   return { n: tg.filter(metSt).length, of: tg.length, soFar: !avg, sets };
 }
-/** That count in words: "5 of 12 on target", and "so far" while it is of this week alone; with no muscle given a target, it says that. */
-export const onTargetSaid = (t: { n: number; of: number; soFar: boolean }): string =>
-  t.of ? `${t.n} of ${t.of} on target${t.soFar ? ' so far' : ''}` : 'No targets set';
+/** That count in words: "5 of 12 on target", and "so far" while it is of this week alone; with no muscle given a target, how many were trained. */
+export const onTargetSaid = (t: ReturnType<typeof onTarget>): string => {
+  if (t.of) return `${t.n} of ${t.of} on target${t.soFar ? ' so far' : ''}`;
+  const got = MK.filter(m => (t.sets[m] || 0) > 0).length;
+  return got ? `${count(got, 'muscle')} trained${t.soFar ? ' this week' : ''}` : 'Nothing logged this week';
+};
 /** The lifts with a counted PR among the PRs given: a lift with three PRs in a window is one lift that moved, the count Today and Stats both show. */
 export const liftsWithPR = (prs: readonly Pr[]): number => new Set(prs.map(p => p.exId)).size;
 /** "lift" or "lifts" for a count of them, as the PR tiles say it. */

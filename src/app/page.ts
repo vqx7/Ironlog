@@ -24,7 +24,7 @@ import { drawScreen, drawnBeforeToday, keepUnits, markup } from './view';
 import { stopTimer, wakeOff } from './timer';
 import { say, sayOnce, sayWith } from './toast';
 import { tipLabels } from './tips';
-import { pageTo, pageY, screenKey, screenPlace } from './frame';
+import { pageBy, pageTo, pageY, screenKey, screenPlace } from './frame';
 import { timed } from './timing';
 import type { TimedPart } from './timing';
 import { liftOf } from './live';
@@ -101,6 +101,14 @@ function focusKey(el: Element | null): string | null {
   for (const a of Array.from(el.attributes))
     if (a.name.indexOf('data-') === 0) at.push(`[${a.name}="${String(a.value).replace(/(["\\])/g, '\\$1')}"]`);
   return at.length ? el.tagName.toLowerCase() + at.join('') : null;
+}
+/** Draws with `draw`, the element named `id` kept where it is on the screen whatever changes above it. */
+export function staysPut(id: string, draw: () => void): void {
+  const top = (): number | undefined => document.getElementById(id)?.getBoundingClientRect().top,
+    was = top();
+  draw();
+  const now = top();
+  if (was != null && now != null && now !== was) pageBy(now - was);
 }
 /** Draws the page again keeping the scroll, the focused field, its caret, and the text typed in it. */
 export function rerenderKeepScroll(): void {

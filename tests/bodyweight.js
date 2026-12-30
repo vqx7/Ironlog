@@ -28,6 +28,8 @@
 //      the rest), and nowhere else on Stats; the workout shows the sets as done, with no share of bodyweight; the Guide
 //      lists each share and where it comes from; pull-ups, chin-ups and dips count the whole body, as the note says.
 //  14  A second weigh-in on a day takes the first one's place and says so, and Undo brings the first back (3.0, NEW-491).
+//  15  The first weigh-in counts for the pull-ups done before it too, and the message says so (3.1; V, 2026-12-20): their weight lifted was the
+//      weight added alone, 0 lb. The next weigh-in leaves them as they are, and says only that it was logged. Fails on 3.0.
 // BODYWEIGHT_ONLY=1,2 runs some sections.
 const { open } = require('./h');
 const fails = [];
@@ -385,6 +387,27 @@ async function fromSettings(P) {
     const back = await P.page.evaluate(() => window.__ironlog.state.bodyweights.map(b => Math.round(b.kg / 0.45359237)));
     ok(back.join() === '181', '14. Undo brings the first back', back);
     ok(!P.errors.length, '14. no page errors', P.errors);
+    await P.browser.close();
+  }
+
+  if (run(15)) {
+    const P = await phone({ onboarded: true });
+    await P.page.evaluate(() => { const L = window.__ironlog, S = L.state, on = (id, date) => ({ id, date, dayIdx: 0, dayName: 'A', routineId: '', notes: '', ex: [{ exId: 'pullup', rr: [6, 12], sets: [8, 8, 7].map(r => ({ w: 0, r, rir: null, warm: false, drop: false, done: true })) }] });
+      S.sessions = [on('p1', '2026-10-28'), on('p2', '2026-11-04')]; L.state = L.normalize(S); L.invalidate(); L.saveNow(); });
+    // Each workout's weight lifted in lb, newest first, as History says it opened, and how Stats says it is counted.
+    const read = () => P.page.evaluate(async () => { const L = window.__ironlog, rest = () => new Promise(r => setTimeout(r, 200)), go = async tab => { L.ui.pages = []; L.ui.tab = tab; L.render(); await rest(); }, view = () => document.getElementById('view').innerText, lb = [];
+      for (const id of ['p2', 'p1']) { await go('history'); const b = () => document.querySelector(`#view [data-act="histToggle"][data-id="${id}"]`); if (b().getAttribute('aria-expanded') !== 'true') b().click(); await rest(); lb.push(+(/([\d,]+)\slb\slifted/.exec(document.getElementById('h-' + id).innerText) || [0, 'NaN'])[1].replace(/,/g, '')); }
+      await go('dash'); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); await rest(); return { lb, said: (view().match(/Bodyweight lifts count[^\n]*/) || [''])[0] }; });
+    const weigh = async v => { await P.page.evaluate(() => window.__ironlog.openModal({ kind: 'bw' })); await wait(200); await P.page.fill('#modal input[inputmode="decimal"]', v); await P.page.click('#modal [data-act="addBW"]'); await wait(250); return toastNow(P); };
+    const none = await read(), said = await weigh('180'), one = await read();
+    ok(none.lb.join() === '0,0' && /only the weight you add until you log your bodyweight/.test(none.said), '15. with no weigh-in, pull-ups with nothing added lift 0 lb, and Stats says why', none);
+    ok(one.lb.join() === `${180 * 23},${180 * 23}` && /Your past workouts count it too/.test(said), '15. the first weigh-in, 180 lb, counts for the pull-ups of both workouts before it: 23 reps, 4,140 lb each, and the message says so', { one, said });
+    ok(/Workouts before your first weigh-in, Nov 10, use that one/.test(one.said), '15. and so does Stats', one.said);
+    // Two weeks on, 10 lb heavier: the next one is that day's, and what is behind it stays.
+    await P.page.evaluate(() => { const L = window.__ironlog; for (const b of L.state.bodyweights) b.date = '2026-11-02'; L.invalidate(); L.saveNow(); });
+    const later = await weigh('190'), two = await read();
+    ok(two.lb.join() === `${180 * 23},${180 * 23}` && /^Bodyweight logged/.test(later) && !/past workouts/.test(later), '15. the next weigh-in changes nothing of a workout behind it, and says only that it was logged', { two, later });
+    ok(!P.errors.length, '15. no page errors', P.errors);
     await P.browser.close();
   }
 

@@ -1006,18 +1006,23 @@ function wordForms(w: string): string[] {
   for (const f of [...out]) if (SEARCH_SAYS[f]) out.add(SEARCH_SAYS[f]);
   return [...out];
 }
-/** Whether every word of a search matches the lift's name, or its main muscle's name, in one of its forms. */
-export function nameMatch(name: unknown, q: unknown, muscle?: string): boolean {
-  const ws = String(q || '')
+/** The words of a name or a search, in small letters. */
+const wordsOf = (v: unknown): string[] =>
+  String(v || '')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
-  if (!ws.length) return true;
-  const squash = (v: unknown): string =>
-    String(v || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '');
-  const n = squash(name),
-    m = squash(muscle);
-  return ws.every(w => wordForms(w).some(f => n.includes(f) || (!!m && m.includes(f))));
+/** Whether every word of a search matches the lift's name, or its main muscle's name, in one of its forms. */
+export function nameMatch(name: unknown, q: unknown, muscle?: string): boolean {
+  const n = wordsOf(name).join(''),
+    m = wordsOf(muscle).join('');
+  return wordsOf(q).every(w => wordForms(w).some(f => n.includes(f) || m.includes(f)));
+}
+/** How closely a lift found by a search answers it, the closest first: 0, each word typed starts a word of its name ("chin", Chin-Up), or each a word of its main muscle's ("chest", Barbell Bench Press); 1, its name holds their letters (Assisted Pull-Up Machine); 2, it takes the two together ("trap bar", Barbell Shrug). */
+export function matchRank(name: unknown, q: unknown, muscle?: string): number {
+  const of = wordsOf(name),
+    ws = wordsOf(q).map(wordForms);
+  const all = (has: (f: string) => boolean): boolean => ws.every(fs => fs.some(has)),
+    starts = (xs: readonly string[]): boolean => all(f => xs.some(x => x.startsWith(f)));
+  return starts(of) || starts(wordsOf(muscle)) ? 0 : all(f => of.join('').includes(f)) ? 1 : 2;
 }

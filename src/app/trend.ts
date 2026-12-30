@@ -246,6 +246,16 @@ export function liftTrendIn(M: Model, ex: ExerciseLike, all: readonly Exposure[]
   };
 }
 
+/* "No gain in 12 weeks", with 10% off to go with it, is false to the lifter who set a PR last week, though one workout
+   alone moves no line. So the weeks with no gain start at the lift's last counted PR: said of those weeks, once there are
+   as many as no gain takes. Made-up lifters who hold still are told so nearly as often: 29 of 100 of their lifts for 32. */
+/** Trend `t` of a lift last done on `last` that made its last counted PR on `pr`. */
+export function sincePR(t: Trend, last: string, pr: string): Trend {
+  const days = daysBetween(pr, last);
+  if (days < LINE.hold) return { ...t, won: true, word: t.word === 'flat' ? 'unclear' : t.word };
+  return t.word === 'flat' ? { ...t, weeks: Math.min(t.weeks, Math.round(days / WEEK_DAYS)) } : t;
+}
+
 /* A lift logged the same every time has no swing, yet its strength is known no better for it: tests a few days apart differ
    by 2 to 3% (docs/EVIDENCE.md, Sigvaldsen 2023). At 2%, a lift done twice a week for 12 weeks has this margin. Far under
    it, one light lift logged the same for months outweighs every other lift of its muscle, and hides that they fall. */
@@ -275,14 +285,15 @@ export const trendSaid = (t: Pick<Trend, 'word' | 'weeks'>): string =>
 export const behind = (x: { word: TrendWord | 'mixed' | null } | null | undefined): boolean =>
   x?.word === 'flat' || x?.word === 'down';
 
-/** A muscle's word from its lifts' trends: any up and none down is up, any down and none up is down, both are mixed. Else no gain where a lift says it and the others don't leave it open: read as one line, a real gain is ruled out as for a lift, or they all say it. */
+/** A muscle's word from its lifts' trends: any up and none down is up, any down and none up is down, both are mixed. Else no gain where a lift says it, none made a PR in those weeks, and the others don't leave it open: read as one line, a real gain is ruled out as for a lift, or they all say it. */
 export const wordOfLifts = (ts: readonly Trend[]): TrendWord | 'mixed' => {
   const said = ts.map(t => t.word).filter(w => w !== 'early'),
     up = said.includes('up'),
     down = said.includes('down'),
     all = together(ts);
   if (up || down) return up && down ? 'mixed' : up ? 'up' : 'down';
-  if (said.includes('flat') && (said.every(w => w === 'flat') || (all && noGain(all)))) return 'flat';
+  if (said.includes('flat') && !ts.some(t => t.won) && (said.every(w => w === 'flat') || (all && noGain(all))))
+    return 'flat';
   return said.length ? 'unclear' : 'early';
 };
 

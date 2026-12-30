@@ -305,7 +305,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     // The set number marks a warm-up and a drop, as the W/D button did; the Last cell is blank on them.
     await G.page.click('[data-act="sWarm"][data-b="0"][data-s="0"]');
     const wm = await ge(() => ({ warm: window.__ironlog.state.draft.ex[0].sets[0].warm, t: document.querySelector('[data-act="sWarm"][data-b="0"][data-s="0"]').textContent, c: document.querySelector('[data-act="sWarm"][data-b="0"][data-s="0"]').closest('.sg').querySelector('.ls').textContent }));
-    ok(wm.warm === true && wm.t === 'W' && wm.c === '–', `${tag}: a tap on the set number makes it a warm-up (W), with no Last set beside it`, wm);
+    ok(wm.warm === true && wm.t === 'W' && wm.c === 'Warm', `${tag}: a tap on the set number makes it a warm-up (W), with no Last set beside it`, wm);
     await G.page.click('[data-act="sWarm"][data-b="0"][data-s="0"]'); await G.page.click('[data-act="sWarm"][data-b="0"][data-s="0"]');
     ok(await ge(() => { const s = window.__ironlog.state.draft.ex[0].sets[0]; return !s.warm && !s.drop; }), `${tag}: tapping on goes through the same cycle back to a working set`);
     if (w === 390) {

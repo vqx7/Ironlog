@@ -49,7 +49,7 @@ function standPart(m: MuscleKey): Part {
     return html`<p class="muted u-mt12">${w.lead}An average ${w.kind === 'back' ? 'comes back' : 'starts'} after ${w.after}.</p>`;
   }
   const x = muscleStatus(avg)[m];
-  return html`<div class="lp-n"><div class="b">${r1(x.v)}</div><div class="w"><b>${standSaid(x)}${x.st === 'plan' ? html` ${tipButton(ON_PLAN_TIP, 'On plan')}` : nothing}</b>Weekly sets, ${avgSaid(avg)}</div></div>`;
+  return html`<div class="lp-n"><div class="b">${r1(x.v)}</div><div class="w"><b>${avg._free ? 'From before this plan' : standSaid(x)}${x.st === 'plan' ? html` ${tipButton(ON_PLAN_TIP, 'On plan')}` : nothing}</b>Weekly sets, ${avgSaid(avg)}</div></div>`;
 }
 /** The lifts logged that train a muscle, its main ones first, each the latest done first. */
 function liftsPart(m: MuscleKey): Part {

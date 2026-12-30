@@ -20,6 +20,7 @@ import {
   priority,
   prof,
   profRule,
+  pushes,
   targetNow
 } from './live';
 import { confirmBox, rerenderKeepScroll } from './page';
@@ -125,10 +126,12 @@ function priorityPart(): TemplateResult {
       : nothing
   }</div>`;
 }
+/** Whether the plan gives the muscles targets: one is followed, and the app pushes (targets.ts targetOnIn). */
+const planSets = (): boolean => !freeMode() && pushes();
 /** Whose the weekly targets are, in a word or two. */
 function targetsWord(): string {
   const own = MK.filter(m => ownTarget(m)).length;
-  return own ? `${own} of your own` : freeMode() ? 'None set' : 'From your plan';
+  return own ? `${own} of your own` : planSets() ? 'From your plan' : 'None set';
 }
 /** The training: what it is for, how much of it, and what comes first. */
 function trainingRows(): SetList['rows'] {
@@ -147,7 +150,7 @@ function trainingRows(): SetList['rows'] {
     ),
     setSwitch('push', 'Push Me to Progress', {
       sub: "Off: every lift stays at last time's weight",
-      tip: 'Turn it off and your targets stop going up. PRs and your streak still count. To hold just one lift, turn on **Hold the Weight** under its **More** in **Plan**.'
+      tip: 'Turn it off and your targets stop going up, and nothing is called missed or below target. PRs and your streak still count. To hold just one lift, turn on **Hold the Weight** under its **More** in **Plan**.'
     }),
     setRow('priority', 'Priority Muscles', priorityPart(), 'focus raise weekly targets'),
     {
@@ -210,7 +213,7 @@ export const youLists = (): SetList[] => [
 /** What a muscle goes by once the lifter's own number is taken off: a raised target, the plan, or nothing. */
 function targetWithout(m: MuscleKey): 'raised' | 'plan' | null {
   if ((prof().focus || []).includes(m)) return 'raised';
-  return TARGETED.has(m) && !freeMode() ? 'plan' : null;
+  return TARGETED.has(m) && planSets() ? 'plan' : null;
 }
 /** What taking the lifter's own number off is called, by what the muscle then goes by. */
 const TARGET_OFF = { raised: 'Use the Raised Target', plan: 'Follow My Plan' } as const;
@@ -241,7 +244,9 @@ export function targetLists(): SetList[] {
     {
       before: MK.some(m => targetNow(m)?.by === 'plan')
         ? html`<p class="muted u-mb10">Gray numbers follow your plan.</p>`
-        : nothing,
+        : !pushes()
+          ? html`<p class="muted u-mb10">Your plan sets no targets while <b>Push Me to Progress</b> is off. Type a number to aim for one.</p>`
+          : nothing,
       rows: rows.filter(x => every || x.shown).map(x => x.row),
       after: html`<div class="row">${
         every ? nothing : html`<button type="button" class="btn sm" data-act="prioAll">More Muscles</button>`

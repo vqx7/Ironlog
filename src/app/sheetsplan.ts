@@ -30,7 +30,7 @@ import { closeX } from './sheetsmisc';
 import { state } from './store';
 import type { Day, Routine } from './types';
 import { count, everyDays, WEEK_DAYS } from './util';
-import { group, navRow, tap, tipButton } from './view';
+import { fieldValue, group, navRow, tap, tipButton } from './view';
 import type { Part } from './view';
 import { planEvidenceNote, planVolume, planVolumeTip, volumeRows } from './volume';
 
@@ -226,12 +226,13 @@ export function dayOptsSheet(m: { id: string }): TemplateResult | null {
   return sheet(
     'doH',
     `${dayLabel(R, i)}: ${d.name}`,
-    html`${group([
-      navRow('Rename', 'renameOpen', { data: { ...data, of: 'day' } }),
-      navRow('Move to Another Day', 'dayPlace', { data, off: R.days.length < 2 }),
-      navRow('Copy to Another Day', 'dayPlace', { data: { ...data, copy: 1 }, off: !d.items.length }),
-      navRow('Reorder Exercises', 'dayOrder', { sub: 'Or hold one and drag it', data, off: d.items.length < 2 })
-    ])}${
+    html`<label class="field">Name<input type="text" data-bind="dayName" data-id=${d.id} maxlength=${LIMITS.name} .value=${fieldValue(d.name)} autocomplete="off" enterkeyhint="done"></label>${group(
+      [
+        navRow('Move to Another Day', 'dayPlace', { data, off: R.days.length < 2 }),
+        navRow('Copy to Another Day', 'dayPlace', { data: { ...data, copy: 1 }, off: !d.items.length }),
+        navRow('Reorder Exercises', 'dayOrder', { sub: 'Or hold one and drag it', data, off: d.items.length < 2 })
+      ]
+    )}${
       R.schedule === 'weekly'
         ? group([
             navRow(two ? `Add to ${pmNameOf(d)}` : 'Add a Second Workout', 'pickDay', {

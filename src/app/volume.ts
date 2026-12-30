@@ -81,10 +81,13 @@ function rowTip(m: MuscleKey, x: MuscleStatus, rated: number | null): string {
 export function volumeRows(sets: WeeklySets, { conf, soFar, open, all, targets }: VolumeLook = {}): TemplateResult {
   const st = muscleStatus(sets, soFar, targets),
     first = open ? priority() : [],
+    // With a target on none of them a bar is the muscle's sets beside the most any got.
+    free = MK.every(m => st[m].st === 'track'),
+    most = Math.max(1, ...MK.map(m => sets[m] || 0)),
     // A muscle no one aims at and nothing was logged for says nothing on Stats.
     shown = open
       ? [...first, ...MK.filter(m => !first.includes(m))].filter(
-          m => st[m].st !== 'track' || first.includes(m) || (all && (sets[m] || 0) > 0)
+          m => st[m].st !== 'track' || first.includes(m) || ((all || free) && (sets[m] || 0) > 0)
         )
       : MK;
   const width = (v: number, hi: number): string => `width:${Math.min(PERCENT, (v / hi) * PERCENT)}%`;
@@ -99,7 +102,9 @@ export function volumeRows(sets: WeeklySets, { conf, soFar, open, all, targets }
     const inner = html`<span>${ML[m]}</span>${
       aim
         ? html`<div class="band"><div class=${`fill ${x.st}${rated == null ? '' : ' ghost'}`} style=${width(v, hi)}></div>${rated ? html`<div class=${`fill ${x.st}`} style=${width(rated, hi)}></div>` : nothing}<div class="zone" style=${`left:${(x.lo / hi) * PERCENT}%`}></div></div>`
-        : html`<span class="muted small">No target</span>`
+        : free
+          ? html`<div class="band"><div class="fill track" style=${width(x.v, most)}></div></div>`
+          : html`<span class="muted small">No target</span>`
     }<span class="r num">${r1(x.v)}${aim ? html`<span class="muted small"> / ${r1(x.lo)}-${hi}</span>` : nothing}</span>`;
     return open
       ? html`<button type="button" class="mrow" aria-label=${`${tip} Open`} ${tap('muscleOpen', { m })}>${inner}</button>`

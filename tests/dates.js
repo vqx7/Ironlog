@@ -70,7 +70,7 @@ const tab = (P, t) => P.page.evaluate(t => { const L = window.__ironlog; L.ui.ta
     await P.page.evaluate(() => { const L = window.__ironlog; for (const k of ['today:body', 'today:tape', 'today:injuries']) L.ui.folds[k] = true; L.render(); }); await wait(150);
     const t = await text(P);
     ok(t.includes(D.dec1), `3. Today's Body card dates last year's weigh-in and tape with their year (${D.dec1})`, t.slice(t.indexOf('Body'), t.indexOf('Body') + 800));
-    ok(t.includes(`Since ${D.dec15}`), `3. an injury flagged last year says since ${D.dec15}`, t.slice(0, 1500));
+    ok(t.includes(`, since ${D.dec15}`), `3. an injury flagged last year says since ${D.dec15}`, t.slice(0, 1500));
   }
   if (run(4)) {
     await tab(P, 'today');

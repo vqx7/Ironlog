@@ -7,10 +7,12 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import type { ExerciseLike } from './model';
 import type { DraftBlock, Need } from './types';
-import { cardMax, fmtWOf, IDX, liftU, shownEx } from './live';
+import { cardMax, fmtWOf, IDX, liftU, prNear, shownEx } from './live';
 import { heaviestSet, setShort } from './display';
 import { totalOf } from './askwords';
 import { fmtDayBrief } from './format';
+import { leadOf } from './formulas';
+import { lineOfBlock } from './lineasks';
 import { allOutWords } from './linewords';
 import { effTarget, hintBare, hintOnce, lastDup, lineNow, notWarm, setsAbove, whyTarget } from './session';
 import { isMain } from './setkinds';
@@ -28,7 +30,8 @@ import {
   maxOffer,
   onPlanMax,
   raisedByApp,
-  rowLoadBare
+  rowLoadBare,
+  rowPR
 } from './worksets';
 
 /** One of the strip's three: a label, a number and what it is of. */
@@ -106,6 +109,23 @@ function lastTime(b: DraftBlock, ex: ExerciseLike): Cell | null {
   };
 }
 
+/** The most reps over last time's a set named in a workout is ahead by: what the target itself asks (Stats names REACH_REPS). */
+const PR_REPS = 1;
+/** The set that would be a PR today, by the rule Stats' Work Toward goes by (coach.ts prNearIn), at what the lift's heaviest
+    sets were asked: while one of them is left, none is made yet, and the weight is still the one asked; '' for none. */
+function forPR(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): string {
+  const b = card[leadOf(card.map(lineOfBlock))],
+    left = b.sets.some(s => isMain(s) && !s.done),
+    moved = b.same || loweredTo(b) != null || raisedByApp(b);
+  if (d.past || d.editingId || !left || moved || card.some(x => x.sets.some((_, si) => rowPR(x, si, d)))) return '';
+  const r = prNear(
+    b.exId,
+    { w: b.sw ?? null, tgt: b.tgt ?? null, lastR: (b.lastR ?? []).map(Number), lastW: b.lastW },
+    b.ln?.out ? Infinity : b.plan.repMax
+  );
+  return r && r.k <= PR_REPS ? setShort(ex, r.to) : '';
+}
+
 /** The heaviest set there is of the lift, up to the workout's day, or, on a plan of percents, the training max they are of. */
 function heaviest(d: Draft, card: readonly DraftBlock[], ex: ExerciseLike): Cell | null {
   if (onPlanMax(card)) {
@@ -144,7 +164,12 @@ function underPart(
     p?.stays ? 'Fewer sets than usual, so this target carries over to next time.' : '',
     b.easier ? html`<span class="ez">${b.easier}</span>` : ''
   ];
-  const lines = said.flatMap(x => (x == null || x === '' ? [] : [html`<p class="x">${x}</p>`]));
+  // The set that would be a PR ends the first line, or is the one line where there is none.
+  const near = forPR(d, card, ex),
+    pr = near ? html` <b class="forpr">${near} is a PR</b>` : '',
+    say = said.filter(x => x != null && x !== '');
+  if (!say.length && near) say.push('');
+  const lines = say.map((x, i) => html`<p class="x">${x}${i ? '' : pr}</p>`);
   // The offer's line keeps its place, blank, once the offer is gone (worksets.ts backOffLine).
   if (card.length > 1 || !backOffLine(d, b)) return lines;
   const offer =

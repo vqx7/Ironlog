@@ -5,9 +5,10 @@
 
 import { APP_VERSION, FILE_PREFIX, STORAGE_ID } from './config';
 import { today } from './util';
+import { putAway } from './view';
 import { cardsOf } from './session';
 import { CARDIOL, CWHENL, MK, ML, noE1 } from './library';
-import { DSEC_ALIAS, HIDEABLE, HIDEABLE_KEYS } from './layout';
+import { DSEC_ALIAS, HIDEABLE, HIDEABLE_KEYS, relayout } from './layout';
 import { loadWords } from './loads';
 import { PHOTO_ASKED, RIRTIP_KEY, log, prefSet } from './storage';
 import { photoRemove, photoSet, photoUrl } from './photo';
@@ -397,7 +398,9 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     if (!k || !HIDEABLE_KEYS.has(k)) return;
     act(
       () => {
-        state.settings.hidden = state.settings.hidden.filter(x => x !== k);
+        relayout(state.settings, l => {
+          l.hidden = l.hidden.filter(x => x !== k);
+        });
       },
       { core: true }
     );
@@ -465,7 +468,7 @@ export const APP_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const sec = raw && DSEC_ALIAS[raw] ? DSEC_ALIAS[raw] : raw;
     showTab('dash');
     // A section put away is brought back where it was put away.
-    if (sec && state.settings.hidden.includes('dash:' + sec)) {
+    if (sec && putAway('dash', sec)) {
       openPage({ k: 'sections', tab: 'dash' });
       sayWith('sectionHidden', { section: HIDEABLE.find(x => x[0] === 'dash' && x[1] === sec)?.[2] ?? '' });
       return;

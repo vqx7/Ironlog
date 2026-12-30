@@ -134,10 +134,10 @@ const ALL = P.join(' ');
     // Plan with the custom exercise open, the library, and Add exercises, with the payload typed into each search.
     await ev(() => { const L = window.__ironlog; L.ui.tab = 'program'; L.ui.pages = []; const R = L.activeRoutine(); const d = R.days.find(d => d.items.some(i => i.exId === 'xsx')), it = d.items.find(i => i.exId === 'xsx'); L.ui.dayFocus = d.id; L.ui.openItem = it.uid; L.ui.setsOpen = { uid: it.uid, more: true }; L.render(); });
     await openAll(); await wait(60); bad.push(...await scan('plan, item open'));
-    // The library, over the day it adds to and from Plan's own row: one sheet, its search #pickQ.
-    for (const [name, f] of [['plan, add exercises search', () => { const L = window.__ironlog; L.ACT.pickDay({ dataset: { day: String(L.activeRoutine().days.findIndex(d => !d.rest)) } }); }], ['exercise library search', () => window.__ironlog.ACT.planLib({ dataset: {} })]]) {
+    // The library, over the day it adds to (its search #pickQ), and as Plan's own section (#libQ).
+    for (const [name, Q, f] of [['plan, add exercises search', '#pickQ', () => { const L = window.__ironlog; L.ACT.pickDay({ dataset: { day: String(L.activeRoutine().days.findIndex(d => !d.rest)) } }); }], ['exercise library search', '#libQ', () => { const L = window.__ironlog; L.ui.folds['program:library'] = true; L.render(); }]]) {
       await ev(f); await wait(80);
-      if (await B.page.$('#pickQ')) { await B.page.fill('#pickQ', P[0]); await wait(80); bad.push(...await scan(name)); await B.page.fill('#pickQ', P[2].slice(0, 30)); await wait(80); bad.push(...await scan(name + ' 2')); await B.page.fill('#pickQ', P[1]); await wait(80); bad.push(...await scan(name + ' 3')); } else notOpen.push(name);
+      if (await B.page.$(Q)) { await B.page.fill(Q, P[0]); await wait(80); bad.push(...await scan(name)); await B.page.fill(Q, P[2].slice(0, 30)); await wait(80); bad.push(...await scan(name + ' 2')); await B.page.fill(Q, P[1]); await wait(80); bad.push(...await scan(name + ' 3')); } else notOpen.push(name);
       await ev(() => { if (window.__ironlog.ui.modal) window.__ironlog.ACT.mClose(); });
     }
     // The session in progress, its exercise menu, and Pick for me.

@@ -30,13 +30,13 @@ export const DSEC_ALIAS: Readonly<Record<string, string>> = {
 /* The layout a new install starts with (V): every section folded,
    the extras hidden, and a line at the bottom of each tab that adds them
    back in one tap. Existing logs keep their own layout: these only seed a
-   fresh state, and Settings > Layout's "Default Layout" and "Reset section
-   order" go back to them. Today leads with what a session needs (the
+   fresh state, and Settings > Look's "Default Layout" and "Reset Order"
+   go back to them. Today leads with what a session needs (the
    workout, then the muscle map, then the week); Stats leads with Lifts.
-   Plan is one page, its week and its days, with nothing to order or hide. */
+   Plan's and Settings' own order is the code's (SECTIONS, below). */
 export const DEFAULT_HIDDEN: readonly string[] = ['today:tiles', 'today:coach', 'today:body'];
 const DEFAULT_ORDER: Readonly<Record<string, readonly string[]>> = {
-  today: ['injuries', 'session', 'moving', 'map', 'week', 'tiles', 'coach', 'body'],
+  today: ['injuries', 'session', 'moving', 'streak', 'map', 'week', 'tiles', 'coach', 'body'],
   dash: ['toward', 'exercise', 'records', 'volume', 'body', 'consistency']
 };
 
@@ -48,24 +48,80 @@ export const defaultHidden = (tab: string): string[] => DEFAULT_HIDDEN.filter(k 
 export const defaultOrder = (): Record<string, string[]> =>
   parseJson(JSON.stringify(DEFAULT_ORDER)) as Record<string, string[]>;
 
-/* The orders a new install started with before: a log that still holds one was never put in an order of the lifter's own. */
+/* ---------- the layout a log holds ---------- */
+
+/** What of a log's settings its layout is. */
+type Kept = Pick<Settings, 'hidden' | 'secOrder' | 'lay'>;
+/** A log's layout as the app draws it: the sections put away, as tab:key, and each tab's order where the lifter has one. */
+interface Layout {
+  hidden: readonly string[];
+  order: Readonly<Record<string, readonly string[]>>;
+}
+/* What a log from before 3.1 holds without the lifter having chosen it: the orders a new install started with (3.0 has
+   others), and Plan's "Weekly Sets" put away. 3.0 read such an order as never chosen for good, so a lifter who put
+   "Consistency" back above "Body" saw it snap back. So they are looked past only until the lifter lays out anything here
+   (settings.lay, `relayout`), and what stands from then on is theirs. Nothing is written when a log is only opened: two
+   phones a build apart would each write it back their way. */
 const OLD_ORDERS: Readonly<Record<string, readonly string[]>> = {
   today: ['moving', 'session', 'map', 'week', 'injuries', 'coach', 'tiles', 'body'],
   dash: ['toward', 'exercise', 'records', 'volume', 'consistency', 'body']
 };
-/** A tab's sections in the lifter's own order, or in the default one: `saved`, the orders kept (settings.secOrder). */
-export function orderOf(
-  tab: string,
-  saved: Readonly<Record<string, readonly string[]>>,
-  present: readonly string[]
-): string[] {
-  const own = saved[tab],
-    old = OLD_ORDERS[tab];
-  const mine = own?.length && !(old && own.length === old.length && old.every((k, i) => k === own[i]));
-  return orderKeys(mine ? own : (DEFAULT_ORDER[tab] ?? []), present);
+const OLD_HIDDEN: readonly string[] = ['program:pvol', 'program:schedule'];
+/** The groups Settings had before its pages (3.0), each by the page it is on now: an order kept from then puts a page where the first of its groups stood. */
+const OLD_GROUPS: Readonly<Record<string, string>> = {
+  profile: 'you',
+  general: 'you',
+  timer: 'workout',
+  rir: 'workout',
+  layout: 'look'
+};
+const same = (a: readonly string[], b: readonly string[] | undefined): boolean =>
+  !!b && a.length === b.length && a.every((k, i) => k === b[i]);
+
+/** The layout a log holds (above). */
+export function layoutOf(s: Kept): Layout {
+  const own = Object.entries(s.secOrder).filter(([t, l]) => l.length && (s.lay || !same(l, OLD_ORDERS[t])));
+  return {
+    hidden: s.lay ? s.hidden : s.hidden.filter(k => !OLD_HIDDEN.includes(k)),
+    order: Object.fromEntries(
+      own.map(([t, l]) => [t, t === 'settings' ? [...new Set(l.map(k => OLD_GROUPS[k] ?? k))] : l])
+    )
+  };
+}
+/** The sections 3.0 can't hide: it drops them from what a log hides as it reads it, and Plan's order with them. */
+const HIDE_31: readonly string[] = [
+  'today:streak',
+  'program:others',
+  'settings:you',
+  'settings:gym',
+  'settings:workout',
+  'settings:data',
+  'settings:help'
+];
+/** Whether a log's layout holds what 3.0 would drop, so that the account asks for this build from then on (rowsnotes.ts). */
+export const laidOutSince31 = (s: Kept): boolean =>
+  !!s.secOrder['program']?.length || s.hidden.some(k => HIDE_31.includes(k));
+/** Changes a log's layout: `f` is given it as drawn, and what it leaves is the lifter's own from here on. */
+export function relayout(s: Kept, f: (l: { hidden: string[]; order: Record<string, string[]> }) => void): void {
+  const now = layoutOf(s),
+    l = {
+      hidden: [...now.hidden],
+      order: Object.fromEntries(Object.entries(now.order).map(([t, o]) => [t, [...o]]))
+    };
+  f(l);
+  s.hidden = l.hidden;
+  s.secOrder = l.order;
+  s.lay = 1;
 }
 
-/** A saved order kept for the sections still present, each missing one placed after the one it follows. */
+/** A tab's sections in the lifter's own order, or in the default one: every one it can show, and with `keys` those alone. */
+export function orderOf(tab: string, l: Layout, keys?: readonly string[]): string[] {
+  const all = SECTIONS.filter(([t]) => t === tab).map(x => x[1]);
+  const order = orderKeys(l.order[tab] ?? DEFAULT_ORDER[tab] ?? all, all);
+  return keys ? order.filter(k => keys.includes(k)) : order;
+}
+
+/** A saved order kept for the sections there are, each missing one placed after the one it follows. */
 function orderKeys(saved: readonly string[], present: readonly string[]): string[] {
   // Each key once, at its first place, so none is saved twice.
   const order = saved.filter((k, i) => present.includes(k) && saved.indexOf(k) === i);
@@ -138,33 +194,50 @@ export function bwEveryKept(v: unknown): 0 | 7 | 30 | undefined {
 }
 
 /** The tabs whose sections keep an order and folds. */
-export const SEC_TABS: readonly string[] = ['today', 'dash', 'history', 'settings'];
+export const SEC_TABS: readonly string[] = ['today', 'program', 'dash', 'history', 'settings'];
 
-/* Sections that can be hidden from Settings > Layout, as tab:key. Hidden
-   sections are simply not shown; nothing stops being tracked. The routine
-   days, the session list and Settings itself are never hideable, so there is
-   always a way back. */
-/** Each hideable section: its tab, its key and its name in Settings > Layout. */
-export const HIDEABLE: readonly (readonly [string, string, string])[] = [
+/* What each tab is made of, in the order the code draws it: "Edit Sections" lists these, and each moves and hides but
+   for what its last word says. What keeps the way back always shows: the routine and its days, and Settings' "Look",
+   where every tab's sections are. A hidden section is simply not shown; nothing stops being tracked. */
+/** Each section: its tab, its key and its name; `moves` one that always shows, `hides` one that keeps its place. */
+export const SECTIONS: readonly (readonly [tab: string, key: string, name: string, only?: 'moves' | 'hides'])[] = [
+  ['today', 'injuries', 'Injuries'],
+  ['today', 'session', 'Workout Preview'],
+  ['today', 'moving', 'Lifts Moving Up'],
+  ['today', 'streak', 'Streak'],
+  ['today', 'map', 'Muscle Map'],
   ['today', 'week', 'This Week'],
   ['today', 'tiles', 'At a Glance'],
   ['today', 'coach', 'Coach'],
-  ['today', 'injuries', 'Injuries'],
-  ['today', 'map', 'Muscle Map'],
-  ['today', 'session', 'Workout Preview'],
-  ['today', 'moving', 'Lifts Moving Up'],
   ['today', 'body', 'Body'],
+  ['program', 'routine', 'Routine', 'moves'],
+  ['program', 'days', 'Days', 'moves'],
+  ['program', 'schedule', 'Schedule'],
+  ['program', 'pvol', 'Weekly Sets'],
+  ['program', 'library', 'Exercise Library'],
+  ['program', 'others', 'Other Routines'],
   ['dash', 'toward', 'Work Toward'],
   ['dash', 'exercise', 'Strength'],
   ['dash', 'records', 'Records'],
   ['dash', 'volume', 'Muscles'],
   ['dash', 'consistency', 'Consistency'],
   ['dash', 'body', 'Body'],
-  ['history', 'cardio', 'Cardio and Mobility'],
-  ['history', 'trash', 'Recently Deleted'],
-  ['settings', 'rir', 'Reps in Reserve'],
-  ['settings', 'bands', 'Weekly Set Targets']
+  ['history', 'cardio', 'Cardio and Mobility', 'hides'],
+  ['history', 'trash', 'Recently Deleted', 'hides'],
+  ['settings', 'you', 'You'],
+  ['settings', 'gym', 'Your Gym'],
+  ['settings', 'workout', 'Workout'],
+  ['settings', 'look', 'Look', 'moves'],
+  ['settings', 'data', 'Your Data'],
+  ['settings', 'help', 'Help'],
+  ['settings', 'more', 'More'],
+  ['settings', 'rir', 'Reps in Reserve', 'hides'],
+  ['settings', 'bands', 'Weekly Set Targets', 'hides']
 ];
+/** Each hideable section: its tab, its key and its name. */
+export const HIDEABLE: readonly (readonly [string, string, string])[] = SECTIONS.flatMap(([t, k, name, only]) =>
+  only === 'moves' ? [] : [[t, k, name] as const]
+);
 /** The hidden sections a tab's foot offers: its hideable ones that are hidden, each that would show nothing now left out (`live` says which have something to show). */
 export function moreList(
   tab: string,
@@ -178,18 +251,12 @@ export function moreList(
 }
 /** The hideable sections as tab:key. */
 export const HIDEABLE_KEYS: ReadonlySet<string> = new Set(HIDEABLE.map(([t, k]) => t + ':' + k));
-/** Sections a log may say are hidden: those, and the ones once hideable that always show now, kept in a log that has them for the older builds that read it. */
-export const HIDDEN_KEPT: ReadonlySet<string> = new Set([
-  ...HIDEABLE_KEYS,
-  'program:library',
-  'program:schedule',
-  'program:pvol',
-  'settings:timer',
-  'settings:more'
-]);
-/** The tabs in Settings > Layout, with their names. */
+/** Sections a log may say are hidden: those, and one once hideable that is part of a page now, kept in a log that has it for the older builds that read it. */
+export const HIDDEN_KEPT: ReadonlySet<string> = new Set([...HIDEABLE_KEYS, 'settings:timer']);
+/** The tabs with sections, by the names their buttons have. */
 export const HIDE_TABS: readonly (readonly [string, string])[] = [
   ['today', 'Today'],
+  ['program', 'Plan'],
   ['dash', 'Stats'],
   ['history', 'History'],
   ['settings', 'Settings']

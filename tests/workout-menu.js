@@ -6,6 +6,8 @@
 //   5  "Type or Dictate" shows what it reads before anything is logged.
 //   6  Discard: nothing entered goes at once; typed reps ask first and come back with Undo; sets done go to Recently Deleted, and out of there again
 //      with Undo; an edit leaves its saved workout as it was; another workout started in its place keeps its sets too.
+//   7  "Swap For" is first in a lift's menu (3.1), with its three closest lifts: two taps swap it, for that workout alone, with Undo; "Another Lift"
+//      opens the whole list with the same three on top. A lift with sets logged keeps them. Fails on 3.0, where a swap was four taps.
 // MENU_ONLY=1,3 runs some sections.
 const { open, setPlan } = require('./h');
 const fails = [];
@@ -141,6 +143,38 @@ const sess = (date, lifts) => ({ id: 's' + date, date, t: Date.parse(date + 'T18
     await be(base()); await ev(() => window.__ironlog.ACT.histEdit({ dataset: { id: 's2026-12-09' } })); await wait(300); await tap(D); ok(await gone() && /No changes/i.test(await toast()), 'an edit with nothing changed closes', await toast());
     await ev(() => window.__ironlog.ACT.histEdit({ dataset: { id: 's2026-12-09' } })); await wait(300); await P.page.fill('.sg input[data-b="0"][data-s="0"][data-f="r"]', '3'); await wait(100); await tap(D);
     ok(await text('#modal h3') === 'Discard Your Changes?', 'one with changes asks'); await tap('#modal [data-act="mOk"]'); ok(await gone() && await draft(() => window.__ironlog.state.sessions.find(s => s.id === 's2026-12-09').ex[0].sets[0].r === 8) && !(await trash()).length, 'and its saved workout is as it was');
+  }
+  if (run(7)) {
+    const near = () => ev(() => [...document.querySelectorAll('#modal [data-op="bSwapTo"]')].map(b => b.innerText.trim())), first = () => ev(() => { const h = document.querySelector('#modal h4'); return h ? h.innerText.toUpperCase() : null; });
+    const lift = () => ev(() => { const b = window.__ironlog.state.draft.ex[0]; return { id: b.exId, name: document.querySelector('#blk-0 h3 .nm').innerText.toUpperCase(), planned: b.sets.length, from: b.swappedFrom || null }; }), plan = () => ev(() => window.__ironlog.state.routines[0].days[0].items.map(i => i.exId).join(' '));
+    await start(); await tap('#blk-0 [data-act="bMenu"]'); const three = await near();
+    ok(await first() === 'SWAP FOR' && three.length === 3 && new Set(three).size === 3 && !three.some(n => /^Barbell Bench Press$/i.test(n)), '7. "Swap For" comes first in a lift\'s menu, with three other lifts by name', [await first(), three]);
+    const works = await ev(() => { const L = window.__ironlog; return [...document.querySelectorAll('#modal [data-op="bSwapTo"]')].map(b => L.EX(b.dataset.ex).primary); }); ok(works.every(m => m === 'chest'), '7. each for the same muscle', works);
+    const small = await ev(() => [...document.querySelectorAll('#modal [data-op="bSwapTo"],#modal [data-op="bSwap"]')].filter(b => b.getBoundingClientRect().height < 44).length); ok(!small, '7. each big enough to tap', small);
+    await tap('#modal [data-op="bSwapTo"]'); let now = await lift(); ok(now.name === three[0].toUpperCase() && now.from === 'bench' && now.planned === 3 && await kind() === null, '7. one tap there swaps it, its 3 sets kept: two taps in all', now);
+    ok(await plan() === 'bench cableRow cableLateral', '7. the plan keeps its own lift', await plan()); ok(/Undo/.test(await toast()), '7. with Undo', await toast()); await undo(); now = await lift(); ok(now.id === 'bench' && !now.from, '7. which puts it back', now);
+    await tap('#blk-0 [data-act="bMenu"]'); await tap('#modal [data-op="bSwap"]'); const top = await ev(() => { const g = document.querySelector('#modal #pickList .gp'); return g ? [...g.querySelectorAll('b')].map(b => b.innerText.trim()) : null; });
+    ok(JSON.stringify(top) === JSON.stringify(three), '7. "Another Lift" opens the list, the same three on top', top); await ev(() => window.__ironlog.ACT.mClose()); await wait(150);
+    await tick(0, 0); await tap('#blk-0 [data-act="bMenu"]'); await tap('#modal [data-op="bSwapTo"]'); const both = await ev(() => window.__ironlog.state.draft.ex.map(b => b.exId + ' ' + b.sets.filter(s => s.done).length + '/' + b.sets.length)); 
+    ok(both[0] === 'bench 1/1' && /^\w+ 0\/2$/.test(both[1]) && both.length === 4 && /added for your sets left\. The ones you did stay on Barbell Bench Press\./.test(await toast()), '7. with a set logged, the lift swapped in takes the 2 left and the one done stays', [both, await toast()]);
+    // Swapped after its warm-up alone: what was done stays with it, with nothing left to mark there and nothing said of it at the end.
+    await start(); await tap('#blk-0 [data-act="bMenu"]'); await tap('#modal [data-op="wAdd"]'); await P.page.fill('#blk-0 [data-f="w"][data-s="0"]', '45'); await wait(150);
+    await tap('#blk-0 [data-act="bMenu"]'); await tap('#modal [data-op="equipOpen"]'); const step = await ev(() => { const L = window.__ironlog, b = L.state.draft.ex[0], w = document.querySelector('#blk-0 [data-f="w"][data-s="1"]'); return [document.getElementById('modal').innerText.match(/Next step up from (\S+)/)?.[1], w.value || w.placeholder, b.sets[0].warm]; });
+    ok(step[0] === step[1] && step[2], '7. "Next step up" in Weight and Equipment is from the working weight, on the warm-up too', step); await ev(() => window.__ironlog.ACT.mClose()); await wait(150); await tick(0, 0);
+    await tap('#blk-0 [data-act="bMenu"]'); await tap('#modal [data-op="bSwapTo"]'); await ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '0' } })); await wait(200);
+    ok(await ev(() => !!document.querySelector('#blk-0 [data-act="sDone"]') && !document.querySelector('#blk-0 [data-act="markAll"]')), '7. a lift swapped after its warm-up has nothing left to mark done', await text('#blk-0'));
+    await ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '1' } })); await wait(200); await tap('#blk-1 [data-act="markAll"]'); await tap('#view [data-act="finish"]'); if (await kind() === 'finish') await tap('#modal [data-act="finSave"]', 500);
+    ok(await kind() === 'recap' && !/^Barbell Bench Press$/m.test(await ev(() => document.querySelector('#modal').innerText.split(/changed today/i)[0])), '7. and is no blank line in the recap', await text('#modal')); await ev(() => window.__ironlog.ACT.mClose()); await wait(200);
+    // A lift swapped far down the page is in sight afterward, its name included.
+    await P.page.setViewportSize({ width: 390, height: 667 });
+    for (const [foot, why] of [[true, 'from the foot of its card'], [false, 'at the foot of the screen']]) {
+      await start(); await ev(() => window.__ironlog.ACT.bOpen({ dataset: { b: '1' } })); await wait(300);
+      await ev(foot => { const e = document.querySelector('#blk-1'), y = foot ? e.querySelector('.foot').getBoundingClientRect().top - 150 : e.getBoundingClientRect().top - 560; document.getElementById('page').scrollTop += y; }, foot); await wait(200);
+      await ev(() => document.querySelector('#blk-1 [data-act="bMenu"]').click()); await wait(200); await tap('#modal [data-op="bSwapTo"]', 1200);
+      const seen = await ev(() => { const n = document.querySelector('#blk-1 .bh, #blk-1 .ahh').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect().top; return [window.__ironlog.state.draft.ex[1].swappedFrom, Math.round(n.top), Math.round(n.bottom), Math.round(t)]; });
+      ok(seen[0] === 'cableRow' && seen[1] >= 0 && seen[2] <= seen[3], `7. a lift swapped with the page scrolled is in sight after: ${why}`, seen);
+    }
+    await P.page.setViewportSize({ width: 390, height: 844 });
   }
   ok(!P.errors.length, 'no page errors', P.errors);
   await P.browser.close();

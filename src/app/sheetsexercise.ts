@@ -52,8 +52,9 @@ export function exEditSheet(m: ExEditSheet): TemplateResult {
     });
     return html`<label class="field">${labelTip('lt-ex-load', 'Weight Is Entered As', 'What the number you type means. Your targets use it the same way. Weight lifted counts both dumbbells or both sides.' + (has ? ' Sets you already logged keep their numbers.' : '') + (e.machineKind ? ' It applies to every machine you do this lift on.' : ''))}<select data-ebind="load" aria-labelledby="lt-ex-load"><option value="auto" ?selected=${!e.load}>Default for this equipment: ${def}</option>${LOAD_MODES.map(([k, l]) => html`<option value=${k} ?selected=${e.load === k}>${l}</option>`)}</select></label>`;
   };
+  const from = m.into ?? m.back;
   const save =
-    m.isNew && m.back && m.back.kind === 'picker' ? SAVE_INTO[m.back.mode || ''] || 'Save Exercise' : 'Save Exercise';
+    m.isNew && from && from.kind === 'picker' ? SAVE_INTO[from.mode || ''] || 'Save Exercise' : 'Save Exercise';
   return html`<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><h3>${m.isNew ? 'New Exercise' : 'Edit Exercise'}</h3>${closeX()}</div><div class="stack">
     <label class="field">Name<input type="text" data-ebind="name" maxlength=${LIMITS.exName} value=${e.name}></label>
     <div class="grid2"><label class="field">Primary Muscle<select data-ebind="primary">${e.primary ? '' : html`<option value="" selected disabled>Pick one</option>`}${MUSCLES.map(([k, l]) => html`<option value=${k} ?selected=${e.primary === k}>${l}</option>`)}</select></label>

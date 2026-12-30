@@ -295,8 +295,8 @@ const TABLE = {
   ),
   backedOff: valued(
     'tap',
-    (v: { lift: string }) => `${v.lift} is about 10% lighter today`,
-    { lift: 'Bench Press' },
+    (v: { lift: string; load: string }) => `${v.lift} is at ${v.load} today`,
+    { lift: 'Bench Press', load: '200 lb' },
     'a lift with no gain, or one going down, taken down by Back Off',
     { undo: true }
   ),
@@ -923,6 +923,11 @@ const TABLE = {
     'a weigh-in out of range'
   ),
   bodyweightLogged: fixed('tap', 'Bodyweight logged', 'a weigh-in saved'),
+  bodyweightFirst: fixed(
+    'tap',
+    'Bodyweight logged. Your past workouts count it too.',
+    'the first weigh-in saved, with bodyweight lifts already logged'
+  ),
   bodyweightReplaced: fixed('tap', "That day's bodyweight replaced", 'a second weigh-in saved for one day', {
     undo: true
   }),
@@ -1113,6 +1118,7 @@ const TABLE = {
     'Mark All Done with a set that has nothing to take, or a number far off'
   ),
   warmupAdded: fixed('tap', 'Warm-up set added', 'Add Warm-Up'),
+  warmupRemoved: fixed('tap', 'Warm-up set removed', '− Warm-Up Set', { undo: true }),
   setsSkipped: valued('tap', (v: { sets: string }) => `${v.sets} skipped`, { sets: '2 sets' }, 'Skip Remaining', {
     undo: true
   }),

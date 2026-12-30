@@ -29,7 +29,19 @@ import {
   oddReps
 } from './live';
 import { showTab, state, ui } from './store';
-import { blockDone, cardOf, cardsOf, newRow, editFp, madeLoad, setLoad, setName, draftCardio } from './session';
+import {
+  blockDone,
+  cardOf,
+  cardsOf,
+  newRow,
+  editFp,
+  madeLoad,
+  setLoad,
+  setName,
+  draftCardio,
+  notWarm,
+  warmLeft
+} from './session';
 import { onUnitSteps, unitOnGrid } from './units';
 import type { Unit, DraftBlock, DraftSet } from './types';
 import { setShort } from './display';
@@ -210,6 +222,40 @@ function settled(d: Draft, b: DraftBlock): void {
   W.foldT = setTimeout(() => autoFold(ref), FOLD_MS.tick);
 }
 
+/** How many warm-ups stand at the top of a lift. */
+const warmsAt = (b: DraftBlock): number => {
+  const n = b.sets.findIndex(notWarm);
+  return n < 0 ? b.sets.length : n;
+};
+/** The load of a warm-up put after the `at` ones a lift has: a share of its working load, climbing to it; null with none to go by. */
+function warmLoad(d: Draft, b: DraftBlock, at: number): number | null {
+  let base = 0;
+  for (let i = 0; i < b.sets.length; i++) {
+    const s = b.sets[i];
+    if (!isMain(s)) continue;
+    const w = +(effW(b, i, d.date) ?? 0) || 0;
+    if (w > 0) {
+      base = w;
+      break;
+    }
+  }
+  if (!base) base = Math.max(0, ...b.sets.map((_, i) => +(effW(b, i, d.date) ?? 0) || 0));
+  const n = b.sets.filter(s => s.warm).length;
+  const frac = WARM_RAMP[Math.min(n, WARM_RAMP.length - 1)];
+  let w = base > 0 ? lighterLoad(EX(b.exId), b.plan, base, base * frac) : null;
+  /* Each warm-up a step heavier than the one before where the loads allow: on a 10 lb step a 50 lb curl's
+     third warm-up came out at 30 again, the second's load; it takes the next load up, at most the ramp's top share
+     of the working load, so a warm-up never reaches it. Where no load fits there, it repeats the one before, never
+     a lighter one (not 20, 25, then 20 for a 30 kg bench on 5 kg steps). */
+  const prev = at > 0 ? +(effW(b, at - 1, d.date) ?? 0) || 0 : 0;
+  const top = WARM_RAMP[WARM_RAMP.length - 1] ?? frac;
+  if (w != null && prev > 0 && w <= prev + EPS) {
+    const up = base * top > prev ? heavierLoad(EX(b.exId), b.plan, prev, base * top) : null;
+    w = up != null && up < base - EPS ? up : prev;
+  }
+  return w;
+}
+
 /* − Set. It takes the last row that holds nothing of the lifter's (no tick, no reps, no RIR, and a load that is only
    the app's suggestion), quietly. When every row holds something, the last one not ticked goes, a logged set only after,
    with Undo and no question (V, 2026-12-25). The last set takes the exercise with it (item 130): an exercise is never
@@ -219,7 +265,10 @@ function setRemove(t: Tap): void {
   const bi = Number(t.dataset.b);
   const b = d && d.ex[bi];
   if (!d || !b || !b.sets.length) return;
-  const lastOf = (want: (x: DraftSet) => boolean): number => b.sets.reduce((k, x, i) => (want(x) ? i : k), -1);
+  // Last time's warm-ups are none of the sets it counts: they go by "− Warm-Up Set", or with nothing else left.
+  const works = b.sets.some(notWarm);
+  const lastOf = (want: (x: DraftSet) => boolean): number =>
+    b.sets.reduce((k, x, i) => (want(x) && !(works && x.warm && x.wr != null) ? i : k), -1);
   const blank = lastOf(rowBlank),
     open = lastOf(x => !x.done);
   if (blank >= 0 && b.sets.length > 1) {
@@ -509,17 +558,30 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
   // A set's number: working, warm-up, drop, working, the row where it was.
   sWarm(t) {
     const s = draftSet(t);
-    const b = tapBlock(t);
-    if (!s || !b) return;
+    const b = tapBlock(t),
+      d = state.draft;
+    if (!s || !b || !d) return;
     act(
       () => {
         if (isMain(s)) {
+          // It takes none of the lift's sets, marked before it is done or after: there are as many to do after it as there
+          // were, unless every set is done. One not done yet takes a warm-up's load.
+          const more = !d.editingId && b.sets.some(x => x !== s && !x.warm && !x.done);
+          if (!s.done && !d.editingId && s.w == null)
+            madeLoad(s, warmLoad(d, b, b.sets.slice(0, b.sets.indexOf(s)).filter(x => x.warm).length));
           s.warm = true;
           W.warmRow.add(s);
+          if (more || (!d.editingId && !b.sets.some(isMain))) b.sets.push(newRow());
         } else if (s.warm) {
           s.warm = false;
           s.drop = true;
-        } else s.drop = false;
+          if (rowBlank(s)) madeLoad(s, null);
+        } else {
+          s.drop = false;
+          // One of the lift's own sets again: the blank one under it that stood in for it goes.
+          const last = b.sets[b.sets.length - 1];
+          if (last !== s && rowBlank(last) && b.sets.filter(isMain).length > +b.plan.sets) b.sets.pop();
+        }
         adjSync(b);
       },
       { inProgress: true }
@@ -534,32 +596,8 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     const d = state.draft;
     const b = tapBlock(t);
     if (!d || !b) return;
-    let base = 0;
-    for (let i = 0; i < b.sets.length; i++) {
-      const s = b.sets[i];
-      if (!isMain(s)) continue;
-      const w = +(effW(b, i, d.date) ?? 0) || 0;
-      if (w > 0) {
-        base = w;
-        break;
-      }
-    }
-    if (!base) base = Math.max(0, ...b.sets.map((_, i) => +(effW(b, i, d.date) ?? 0) || 0));
-    const n = b.sets.filter(s => s.warm).length;
-    const frac = WARM_RAMP[Math.min(n, WARM_RAMP.length - 1)];
-    let at = 0;
-    while (at < b.sets.length && b.sets[at].warm) at++;
-    let w = base > 0 ? lighterLoad(EX(b.exId), b.plan, base, base * frac) : null;
-    /* Each warm-up a step heavier than the one before where the loads allow: on a 10 lb step a 50 lb curl's
-       third warm-up came out at 30 again, the second's load; it takes the next load up, at most the ramp's top share
-       of the working load, so a warm-up never reaches it. Where no load fits there, it repeats the one before, never
-       a lighter one (not 20, 25, then 20 for a 30 kg bench on 5 kg steps). */
-    const prev = at > 0 ? +(effW(b, at - 1, d.date) ?? 0) || 0 : 0;
-    const top = WARM_RAMP[WARM_RAMP.length - 1] ?? frac;
-    if (w != null && prev > 0 && w <= prev + EPS) {
-      const up = base * top > prev ? heavierLoad(EX(b.exId), b.plan, prev, base * top) : null;
-      w = up != null && up < base - EPS ? up : prev;
-    }
+    const at = warmsAt(b),
+      w = warmLoad(d, b, at);
     act(
       () => {
         const row = newRow({ warm: true });
@@ -591,7 +629,10 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       return;
     }
     if (!rows.length) return;
-    const said = rows.map(({ b: x, si }) => setShort(EX(x.exId), shownAs(d, x, si))),
+    // A warm-up is no set (V): it is checked off with them and not counted.
+    const sets = rows.filter(({ b: x, si }) => !x.sets[si].warm),
+      work = sets.length ? sets : rows,
+      said = work.map(({ b: x, si }) => setShort(EX(x.exId), shownAs(d, x, si))),
       alike = said.every(x => x === said[0]);
     // The first of a lift ahead of untouched ones: it moves up as with a checkmark, in the same change, so one Undo takes back both.
     const first = !card.some(x => x.sets.some(s => s.done));
@@ -606,7 +647,7 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
       );
       settled(d, b);
     });
-    sayWith('setsLogged', { sets: count(rows.length, 'set'), at: alike ? said[0] : null });
+    sayWith('setsLogged', { sets: count(work.length, 'set'), at: alike ? said[0] : null });
     // A PR said as a tick says it (prOfBatch).
     prOfBatch(d.ex.indexOf(b), done);
   },
@@ -620,6 +661,9 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     act(
       () => {
         for (const x of card) {
+          // Its warm-ups not done are back next time.
+          const left = x.sets.filter(y => y.warm && !y.done && y.w != null).map(warmLeft);
+          if (left.length) x.wk = [...left, ...(x.wk ?? [])];
           x.sets = x.sets.filter(y => y.done);
           if (x.sets.some(y => !y.warm)) adjSync(x);
           else lineOut(x);
@@ -629,6 +673,16 @@ export const WORKOUT_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
     );
     settled(d, card.find(x => d.ex.includes(x)) ?? b);
     sayWith('setsSkipped', { sets: count(n, 'set') });
+  },
+  // The last warm-up not checked off taken out, with Undo: it stays out next time.
+  wOut(t) {
+    const b = tapBlock(t);
+    if (!b) return;
+    const si = b.sets.reduce((k, x, i) => (x.warm && !x.done ? i : k), -1);
+    if (si < 0) return;
+    act(() => setOut(b, si), { inProgress: true, undo: true });
+    rerenderKeepScroll();
+    say('warmupRemoved');
   },
   // The one line of a lift's warm-ups ticked, or, all ticked, unticked.
   warmDone(t) {

@@ -35,6 +35,7 @@ import type {
   SetPlan,
   Settings,
   Unit,
+  WarmUp,
   WeekPlan
 } from './types';
 import type { DraftLike } from './session';
@@ -503,7 +504,9 @@ export function cleanSess(raw: unknown, si: number): Session {
                 // What it was asked to beat, last, where a build before it keeps the unknown field; absent when nothing was.
                 ...goalField(rec(b.goal)),
                 // Which line of its lift's plan it was, last; absent on a lift of plain sets, so older records keep their hash.
-                ...lineField(b.ln)
+                ...lineField(b.ln),
+                // Its warm-ups not logged, kept for its next workout, last; absent with none, so older records keep their hash.
+                ...wuField(b.wu)
               },
               KNOWN_SEX
             )
@@ -844,6 +847,8 @@ function cleanSettings(s: Rec, f: Fresh): Settings {
     ...(st.fillFrom === 'mine' ? { fillFrom: 'mine' as const } : {}),
     // Push Me to Progress is on unless turned off, stored as the one above.
     ...(st.push === false ? { push: false } : {}),
+    // The layout is the lifter's own as it stands (layout.ts): absent until they lay out anything.
+    ...(st.lay === 1 ? { lay: 1 as const } : {}),
     // The weigh-in reminder in days (0 off); absent is every BW_EVERY_DEFAULT days.
     ...(bwEvery !== undefined ? { bwEvery } : {}),
     // This block vs last's length; absent is BLOCK_WEEKS_DEFAULT, so saves without it hash as before.
@@ -909,6 +914,7 @@ export const OPTIONAL_SETTINGS = [
   'autoAdj',
   'fillFrom',
   'push',
+  'lay',
   'bwEvery',
   'blockWeeks',
   'todayStart',
@@ -1270,6 +1276,25 @@ function unitField(kg: number | null, u: unknown): { u?: Unit } {
   return v ? { u: v } : {};
 }
 
+/** Warm-ups kept for a lift's next workout, as saved (`wu`) or as the workout in progress holds them (`wk`); nothing with none. */
+function warmsRead(v: unknown): WarmUp[] | null {
+  const of = (arr(v) || []).slice(0, LIMITS.sets).flatMap((x0): WarmUp[] => {
+    const x = rec(x0);
+    if (!x || !isNum(x.w)) return [];
+    const w = clampN(x.w, LOAD_MIN, LOAD_MAX, 0),
+      r = Math.round(clampN(x.r, 0, LIMITS.reps, 0));
+    return [{ w, ...(r > 0 ? { r } : {}), ...unitField(w, x.u) }];
+  });
+  return of.length ? of : null;
+}
+function wuField(v: unknown): { wu?: WarmUp[] } {
+  const wu = warmsRead(v);
+  return wu ? { wu } : {};
+}
+function wkField(v: unknown): { wk?: WarmUp[] } {
+  const wk = warmsRead(v);
+  return wk ? { wk } : {};
+}
 /** A set row of the workout in progress as normalize reads it, or none when it is not one. */
 function cleanDraftSet(x0: unknown): DraftSet[] {
   const x = rec(x0);
@@ -1296,7 +1321,9 @@ function cleanDraftSet(x0: unknown): DraftSet[] {
         ...(x.ap === null ? { ap: null } : isNum(x.ap) ? { ap: clampN(x.ap, LOAD_MIN, LOAD_MAX, 0) } : {}),
         // The unit its load was entered in, last.
         ...unitField(x.w == null ? null : clampN(x.w, LOAD_MIN, LOAD_MAX, 0), x.u),
-        ...extrasRead(x, x.r == null || x.r === '' ? null : Math.round(clampN(x.r, 0, LIMITS.reps, 0)))
+        ...extrasRead(x, x.r == null || x.r === '' ? null : Math.round(clampN(x.r, 0, LIMITS.reps, 0))),
+        // The reps of a warm-up brought back from last time, last.
+        ...(x.warm && Number(x.wr) > 0 ? { wr: Math.round(clampN(x.wr, 1, LIMITS.reps, 1)) } : {})
       },
       KNOWN_SET
     )
@@ -1428,7 +1455,9 @@ function cleanDraftBlock(b0: unknown): DraftBlock[] {
         // The variation that counts with it, done as, last; absent unless done as one.
         ...vrField(b.vr, fixId(b.exId)),
         // Which line of its lift's plan it is, last; absent on a lift of plain sets.
-        ...lineField(b.ln)
+        ...lineField(b.ln),
+        // Its warm-ups that wait for next time, last; absent with none.
+        ...wkField(b.wk)
       } satisfies DraftBlock,
       KNOWN_BLOCK
     )

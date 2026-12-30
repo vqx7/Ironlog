@@ -56,8 +56,11 @@ import { REPORT_ACTS, reportChange, reportInput } from './report';
 import { IMPORT_ACTS, importChange } from './importflow';
 import { DEMO_ACTS } from './demo';
 import { APP_ACTS, photoChange } from './actsapp';
-import { ROUTINE_ACTS, weekdayPicked } from './actsroutine';
+import { ROUTINE_ACTS, dayNamed, weekdayPicked } from './actsroutine';
 import { PICK_ACTS } from './actspick';
+import { folded } from './folds';
+import { LIBRARY, libraryFocus, libraryUp, narrow } from './sheetslibrary';
+import { curRoutineB } from './display';
 import { START_ACTS } from './actsstart';
 import { LIFT_ACTS } from './actslift';
 import { PIC_ACTS, picChange } from './notepics';
@@ -296,13 +299,16 @@ function onInput(e: Event): void {
   }
   // The library's list drawn again in place (src/app/sheetslibrary.ts), so the search field keeps the focus and the keyboard; the list goes back to its top.
   const mb = t.dataset.mbind;
-  if (mb && m && m.kind === 'picker') {
-    if (mb === 'q') m.q = t.value;
-    else if (mb === 'm' || mb === 'e') m[mb] = t.value;
-    else if (mb === 'day') m.day = Number(t.value);
-    renderModal();
-    const pl = document.getElementById('pickList');
-    if (pl) pl.scrollTop = 0;
+  if (mb) {
+    narrow(p => {
+      if (mb === 'q') p.q = t.value;
+      else if (mb === 'm' || mb === 'e') p[mb] = t.value;
+      else if (mb === 'day') {
+        p.day = Number(t.value);
+        // On Plan the day it adds to is the day open there.
+        if (p === ui.lib) ui.dayFocus = curRoutineB().days[p.day]?.id;
+      }
+    });
     return;
   }
 }
@@ -365,12 +371,16 @@ function onChange(e: Event): void {
     weekdayPicked(Number(t.dataset.i), t.value);
     return;
   }
+  if (b === 'dayName') {
+    dayNamed(t.dataset.id ?? '', t.value);
+    return;
+  }
   // The fields of the body and of a break: each change through act.
   const own = BODY_BINDS[b] || BREAK_BINDS[b];
   if (own) own(t);
 }
 
-/** A section or a sheet's More opened or folded: remembered for this visit, and a chart inside given its size. */
+/** A section or a sheet's More opened or folded: noted (folds.ts), and a chart inside given its size. */
 function onToggle(e: Event): void {
   const el = e.target;
   if (!(el instanceof HTMLElement)) return;
@@ -379,9 +389,9 @@ function onToggle(e: Event): void {
     return;
   }
   if (!(el instanceof HTMLDetailsElement) || !el.dataset.sk) return;
-  // A main section opened by openMain() stays a default, not a choice.
-  if (el.dataset.auto) delete el.dataset.auto;
-  else ui.folds[el.dataset.sk] = el.open;
+  const tapped = folded(el);
+  if (el.open && el.dataset.late != null) rerenderKeepScroll();
+  if (tapped && el.open && el.dataset.sk === LIBRARY) libraryUp(true);
   // A chart created inside a closed <details> has no size; give it one now.
   if (el.open) chartsResize(el);
 }
@@ -433,5 +443,6 @@ export function eventListeners(): void {
   document.addEventListener('input', onInput);
   document.addEventListener('change', onChange);
   document.addEventListener('toggle', onToggle, true);
+  document.addEventListener('focusin', libraryFocus);
   document.addEventListener('keydown', onKey);
 }

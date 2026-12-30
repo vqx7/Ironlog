@@ -141,7 +141,7 @@ function moved(c: Card): Notice | null {
     title: `Left over from ${WEEKDAYS[c.from]}`,
     sub: due ? `${mine.day.name} is up after this one.` : undefined,
     go: [
-      button('skipIt', 'Skip It', { di: c.di, part: c.part }),
+      button('skipIt', `Skip ${c.day.name}`, { di: c.di, part: c.part }),
       ...(due ? [button('todayOwn', `Do ${mine.day.name}`, { di: wd, part: mine.part })] : [])
     ]
   };

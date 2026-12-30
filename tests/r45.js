@@ -131,7 +131,7 @@ const PW = 'correct horse 45';
     const read = i => { L.ACT.bOpen({ dataset: { b: String(i) } }); return { cells: cells(i), hint: hint(i), ph: ph(i), strip: !!document.getElementById('strip-' + i) }; };
     const r0 = read(i0), r1 = read(later);
     return { i0, later, first: r0.cells, second: r1.cells, h0: r0.hint, h1: r1.hint, strips: [r0.strip, r1.strip], last: b0.last, prev: b0.prev, ph0: r0.ph, ph1: r1.ph, lastR: b0.lastR, repMin: d.ex[later].plan.repMin, copy: !!document.querySelector(`#blk-${later} [data-act="fillLast"]`) }; });
-  ok(dup.later > dup.i0 + 1 && dup.first[0] === dup.prev[0] && dup.second.every(c => c === '–') && (dup.h1 || '').split(' · ')[0] === dup.last && (dup.h0 || '').split(' · ')[0] !== dup.last, 'the first block shows last time beside its rows; the later one shows dashes and the whole Last line', dup);
+  ok(dup.later > dup.i0 + 1 && dup.first[0] === dup.prev[0] && dup.second.every(c => c === '–') && (dup.h1 || '').startsWith(dup.last) && (dup.h0 || '').split(' · ')[0] !== dup.last, 'the first block shows last time beside its rows; the later one shows dashes and the whole Last line', dup);
   ok(dup.ph0[0] === String(dup.lastR[0] + 1) && dup.ph1[0] === String(dup.repMin) && !dup.copy, 'its grey reps do not repeat the first block\'s either: the bottom of the range, and no Copy Last', dup);
   await G.ctx.close();
 

@@ -161,6 +161,7 @@ function warmDropRIn(M: Model, b: DraftBlock, si: number): number | null {
   const s = b.sets[si];
   if (!s) return null;
   const warm = !!s.warm;
+  if (warm && s.wr) return s.wr;
   const same = (x: Pick<DraftSet, 'warm' | 'drop'>): boolean => (warm ? !!x.warm : !x.warm && !!x.drop);
   const k = b.sets.slice(0, si).filter(same).length;
   const d = M.s.draft;

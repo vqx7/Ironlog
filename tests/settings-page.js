@@ -194,7 +194,7 @@ const KEYS = ['you', 'gym', 'workout', 'look', 'data', 'help', 'more'];
     await go('look');
     await tap('#setPage [data-act="secEdit"][data-v="history"]');
     ok(await ev(() => !document.querySelector('#secList .sgrip')), "History's sections only hide: no grips");
-    await tap('#secList .swt >> nth=0');
+    await tap('#view .sct .swt >> nth=0');
     ok((await set()).hidden.some(k => k.startsWith('history:')), 'switched off, a section is hidden');
     await tap('[data-act="pageUp"]');
     await tap('#setPage [data-act="layoutAll"]');
@@ -231,7 +231,7 @@ if (run(8)) {
     const ROW = { bands: 'you bands', bwEvery: 'you bwEvery', bwGoalPct: 'you bwGoalPct', heightCm: 'you height', priorities: 'you priority', profile: 'you goal', push: 'you push', timeBudget: 'you timeBudget', weekFrom: 'you weekFrom', ownTargets: 'you bands',
       barKg: 'gym barKg', barU: 'gym barKg', gym: 'gym plates', smallPlates: 'gym plates', unit: 'gym unit', askedShow: 'workout askedShow', autoAdj: 'workout autoAdj', autoDone: 'workout autoDone', fillFrom: 'workout fillFrom', rirAsk: 'workout rirAsk', rirHalf: 'workout rirHalf', rirMode: 'workout rirMode', rirScale: 'workout rirScale',
       timerCompact: 'workout timerCompact', timerMode: 'workout timerMode', timerSound: 'workout timerSound', todayStart: 'workout todayStart', wakeLock: 'workout wakeLock', accent: 'look accent', style: 'look style', theme: 'look theme', hidden: 'look sections-today', secOrder: 'look sections-today', lastExport: 'data export' };
-    const ELSE = { blockWeeks: 'Stats, This Block vs Last', bwUnit: "the weigh-in's own lb or kg", calSnooze: "a set to failure's Not Now", dashFolded: 'a section folded', homeFolded: 'a section folded', folds: 'a section folded', loadFill: 'gone, kept for older builds', onboarded: 'the first page is behind', removedLib: "Plan's exercise list", tidyV: "the app's own", userName: 'gone, kept for older builds' };
+    const ELSE = { blockWeeks: 'Stats, This Block vs Last', bwUnit: "the weigh-in's own lb or kg", calSnooze: "a set to failure's Not Now", dashFolded: 'a section folded', homeFolded: 'a section folded', folds: 'a section folded', lay: 'a section moved or hidden', loadFill: 'gone, kept for older builds', onboarded: 'the first page is behind', removedLib: "Plan's exercise list", tidyV: "the app's own", userName: 'gone, kept for older builds' };
     const keys = [...require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', 'INVENTORY.md'), 'utf8').matchAll(/`setting:(\w+)`/g)].map(m => m[1]);
     ok(keys.length > 40 && !keys.filter(k => !(k in ROW) === !(k in ELSE)).length && ![...Object.keys(ROW), ...Object.keys(ELSE)].filter(k => !keys.includes(k)).length, 'every setting the log keeps has one place named here, and none that is gone', keys.filter(k => !(k in ROW) === !(k in ELSE)));
     await fresh(); await ev(() => { window.__ironlog.state.settings.rirMode = 'on'; window.__ironlog.render(); });

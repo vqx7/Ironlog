@@ -91,9 +91,9 @@ const same = (a, b) => near(a.w, b.w) && a.r === b.r && near(a.rir, b.rir) && a.
     od.ex.forEach((b, bi) => b.sets.forEach((s, si) => { const g = got.ex[bi] && got.ex[bi].sets[si]; if (!g || !same(pick(s), g)) lost.push({ bi, si, was: pick(s), now: g }); }));
     ok(!lost.length && got.ex.every((b, i) => b.sets.length === od.ex[i].sets.length), `${label}: every set kept as typed (load, reps, RIR, warm-up, drop, ticked)`, lost.slice(0, 3));
     ok(got.notes === 'carried over' && (od.cardio && od.cardio.length ? got.cardio[0] === 12 : true), `${label}: notes and cardio kept`, [got.notes, got.cardio]);
-    // What the screen shows is what was typed: each row's load and reps fields. 3.0: the warm-ups are one line over the
-    // sets, and a tap on it opens them as rows.
-    if (await ev(() => !!document.querySelector('#view [data-act="warmOpen"][data-b="0"]'))) { await N.page.click('#view [data-act="warmOpen"][data-b="0"]'); await wait(150); }
+    // What the screen shows is what was typed: each row's load and reps fields. Its warm-up is done, so its
+    // line is gone (3.1), and "Show Warm-Ups" in the lift's menu brings it back as a row.
+    if (oldSets[0].some(s => s.warm)) { await N.page.click('#view [data-act="bMenu"][data-b="0"]'); await wait(100); await N.page.click('#modal [data-op="warmOpen"]'); await wait(150); }
     const shown = await ev(() => [...document.querySelectorAll('#view .sg input[data-f="w"][data-b="0"]')].map(f => ({ s: +f.dataset.s, w: f.value, ph: f.placeholder, r: (document.querySelector(`#view .sg input[data-f="r"][data-b="0"][data-s="${f.dataset.s}"]`) || {}).value })));
     const want = oldSets[0].map(s => ({ w: s.w == null ? '' : String(Math.round(s.w / LB)), r: s.r == null ? '' : String(s.r) }));
     const off = want.map((w, i) => ({ i, want: w, shown: shown[i] })).filter(x => !x.shown || x.shown.w !== x.want.w || x.shown.r !== x.want.r);

@@ -3,13 +3,13 @@
    week bar, This Week, the calendar, Plan, Stats and Pick for Me all ask here, so none of them works a day out for
    itself. */
 
-import type { Model } from './model';
+import type { Model, PlansBegun } from './model';
 import { activeRoutineIn, freeModeIn, isRestWeekIn, restDayIn, weekFromIn, weekStartIn } from './model';
 import type { Day, Routine, Session } from './types';
-import { dateIndexIn } from './logindex';
+import { dateIndexIn, IDXIn } from './logindex';
 import { skipsIn, spanOn, spansOf } from './breaks';
 import { sessCmp } from './records';
-import { dayParts, dayWorkout, daySets, nextTrainIdx, partOf, sessDayIdx } from './routines';
+import { dayParts, dayWorkout, daySets, keptWeekOf, nextTrainIdx, partOf, planOf, sessDayIdx } from './routines';
 import { addDays, dayOfWeek, daysBetween, SUNDAY, WEEK_DAYS, weekPlace } from './util';
 import { setsDoneIn } from './setkinds';
 
@@ -148,6 +148,42 @@ interface PlannedDay {
   di: number;
   day: Day;
 }
+/** Whether a workout was brought in from another app: a lift logged here keeps the reps it was asked, one from a file has none (importflow.ts), also with a lift added to that workout here since. */
+const broughtIn = (s: Session): boolean => s.ex.some(b => !b.rr);
+/** Where plans begin in this log: the date of the first workout on one, '' for none yet, and the first done here with one in use, and that plan. */
+export function plansBegunIn(M: Model): PlansBegun {
+  const I = IDXIn(M);
+  if (I.plansBegun) return I.plansBegun;
+  const inUse = new Map((M.s.weekPlans || []).map(p => [keptWeekOf(p.id, d => weekStartIn(M, d)), p.r])),
+    out: PlansBegun = { from: '', here: null };
+  for (const x of M.s.sessions) {
+    const done = !broughtIn(x),
+      r = (!x.free && x.routineId) || (done ? (inUse.get(weekStartIn(M, x.date)) ?? planOf(M.s).r) : '');
+    if (!r) continue;
+    if (!out.from || x.date < out.from) out.from = x.date;
+    if (done && (!out.here || x.date < out.here.date)) out.here = { date: x.date, r };
+  }
+  return (I.plansBegun = out);
+}
+/* A plan owes nothing from before it was begun: one picked on a Wednesday starts with its first workout, and Monday was
+   never missed. So the days of that week before it are plain days, and what they hold is today's to do, in the plan's
+   order, not left over; to a lifter with years of workouts brought in as to one with none. */
+/** The day routine `R` was begun: of its first workout, or of the first one done here, whatever it was, with it in use; '' for not yet. */
+function begunOn(M: Model, R: Routine): string {
+  const { here } = plansBegunIn(M),
+    own = M.s.sessions.filter(s => s.routineId === R.id && !s.free).map(s => s.date);
+  return [...own, ...(here?.r === R.id ? [here.date] : [])].sort()[0] ?? '';
+}
+/** Whether routine `R` was begun (above). */
+export const planBegunIn = (M: Model, R: Routine): boolean => !!begunOn(M, R);
+/** Whether this week's day `di` (Monday 0) was due by routine `R`, of fixed weekdays, when it came: today and on, or since the plan was begun. */
+export const wasDueIn = (M: Model, R: Routine, di: number): boolean => {
+  const cur = weekStartIn(M, M.today()),
+    d = addDays(cur, (di - dayOfWeek(cur) + WEEK_DAYS) % WEEK_DAYS),
+    on = begunOn(M, R);
+  return d >= M.today() || (!!on && d >= on);
+};
+
 /* What is planned on each date of this week: {di, day}, or nothing for a
    past day of a cycle. */
 /** This week's planned day on each of its dates. */
@@ -395,8 +431,8 @@ export function dayStatesIn(
       taken = restDayIn(M, d),
       done = by[d] || [];
     const own: DayPart[] = [];
-    // With nothing logged at all, an earlier day of the week was never owed: the lifter has just begun.
-    if (day && !taken && (d >= t || M.s.sessions.length))
+    // Before the plan's first workout, an earlier day of the week was never owed (wasDueIn).
+    if (day && !taken && wasDueIn(M, R, di))
       for (const part of dayParts(day)) {
         const name = dayWorkout(day, part).name,
           slot = slots.find(x => x.di === di && x.part === part);
@@ -538,7 +574,7 @@ export function cardIn(M: Model, picked: Picked | null, free: boolean): Card {
   if (free) return card(now.done.length ? 'done' : 'free', at);
   const due = now.due[0];
   if (due) {
-    const late = weekly && due.di !== wd && M.s.sessions.length > 0;
+    const late = weekly && due.di !== wd && wasDueIn(M, R, due.di);
     return card(train(workoutOf(R, due.di, due.part)) ? 'ready' : 'empty', due.di, due.part, {
       from: late ? due.di : null
     });

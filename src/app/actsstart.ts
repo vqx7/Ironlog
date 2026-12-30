@@ -25,7 +25,15 @@ import { say, sayWith, toastQuiet } from './toast';
 import { stopTimer, wakeOff, wakeOn } from './timer';
 import { editFp0 } from './workstate';
 import type { Tap, Draft } from './workstate';
-import { draftEntered, keepLiftMachine, newBlocks, repairSupersets, shortPlan, takeBackMachine } from './worksets';
+import {
+  draftEntered,
+  keepLiftMachine,
+  newBlocks,
+  repairSupersets,
+  shortPlan,
+  takeBackMachine,
+  oneWarm
+} from './worksets';
 import { swapPlan, eqNow } from './actspick';
 import { nameAsIs } from './machines';
 import { pageTo } from './frame';
@@ -60,7 +68,7 @@ function begin(d: DraftLike, live: boolean, cards?: () => DraftBlock[]): void {
   act(
     () => {
       state.draft = d;
-      if (cards) d.ex = cards();
+      if (cards) d.ex = oneWarm(cards());
       if (live) d.note0 = d.notes || '';
     },
     { inProgress: true }
@@ -671,7 +679,8 @@ export const START_ACTS: Readonly<Record<string, (t: Tap) => void>> = {
             ...nameAsIs(b),
             ...(b.pics && b.pics.length ? { pics: [...b.pics] } : {}),
             // The variation it was done as: an edit keeps it.
-            ...(b.vr ? { vr: b.vr } : {})
+            ...(b.vr ? { vr: b.vr } : {}),
+            ...(b.wu ? { wk: b.wu } : {})
           };
         })
       };
